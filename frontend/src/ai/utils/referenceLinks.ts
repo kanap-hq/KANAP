@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Options } from 'react-markdown';
 import { useAuth } from '../../auth/AuthContext';
+import { richTextLinkAddress } from '../../lib/richTextLinkAddress';
 import { buildEntityUrl } from './entityUrls';
 
 /**
@@ -78,29 +79,45 @@ type ReferenceLinkOptions = {
   canRead: (resource: string) => boolean;
 };
 
+/**
+ * `[label](words)` left in a text node: a target with a space is not a link, so the parser keeps
+ * the syntax. Read it as `label (words)` before references are linked. An image (`![]()`) is left
+ * as written. A real address is already a link node and never reaches this text.
+ */
+function withoutPlainLinkSyntax(value: string): string {
+  return value.replace(
+    /(?<!!)\[([^\]]+)\]\(([^)]+)\)/g,
+    (_match, label: string, words: string) => `${label} (${words})`,
+  );
+}
+
 function linkedText(value: string, options: ReferenceLinkOptions): MarkdownNode[] {
+  const text = withoutPlainLinkSyntax(value);
   const nodes: MarkdownNode[] = [];
   let last = 0;
-  for (const match of value.matchAll(REFERENCE_PATTERN)) {
+  for (const match of text.matchAll(REFERENCE_PATTERN)) {
     const reference = match[0];
     const family = LINKED_REFERENCE_FAMILIES[match[1]];
     const url = family && options.canRead(family.resource) ? referenceUrl(family.entityType, reference) : null;
     if (!url) continue;
     const start = match.index ?? 0;
-    if (start > last) nodes.push({ type: 'text', value: value.slice(last, start) });
+    if (start > last) nodes.push({ type: 'text', value: text.slice(last, start) });
     nodes.push({ type: 'link', url, title: null, children: [{ type: 'text', value: reference }] });
     last = start + reference.length;
   }
-  if (last === 0) return [{ type: 'text', value }];
-  if (last < value.length) nodes.push({ type: 'text', value: value.slice(last) });
+  if (last === 0) return [{ type: 'text', value: text }];
+  if (last < text.length) nodes.push({ type: 'text', value: text.slice(last) });
   return nodes;
 }
 
-/** A link that leads nowhere (`[APP-32 - Figma](#)`, an empty address): Kad shows its text. */
+/**
+ * A link that leads nowhere: an empty address, `#`, or a target that is not an address
+ * (`[CTR-1](contrat)`). Kad shows its text.
+ */
 function isDeadLink(node: MarkdownNode): boolean {
   if (node.type !== 'link') return false;
   const url = String(node.url ?? '').trim();
-  return url === '' || url === '#';
+  return url === '' || url === '#' || richTextLinkAddress(url) === null;
 }
 
 function linkReferencesIn(node: MarkdownNode, options: ReferenceLinkOptions): void {
@@ -117,7 +134,13 @@ function linkReferencesIn(node: MarkdownNode, options: ReferenceLinkOptions): vo
     if (child.type === 'text' && child.value) return linkedText(child.value, options);
     // Its text stays, and the references in it link as anywhere else.
     if (isDeadLink(child)) {
-      const text: MarkdownNode = { type: 'emphasis', children: child.children ?? [] };
+      const url = String(child.url ?? '').trim();
+      const children = [...(child.children ?? [])];
+      // `[CTR-1](contrat)` did parse: the target is words, shown beside the label.
+      if (url !== '' && richTextLinkAddress(url) === null) {
+        children.push({ type: 'text', value: ` (${url})` });
+      }
+      const text: MarkdownNode = { type: 'emphasis', children };
       linkReferencesIn(text, options);
       return text.children ?? [];
     }
