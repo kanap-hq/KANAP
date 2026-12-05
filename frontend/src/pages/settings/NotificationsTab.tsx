@@ -159,23 +159,32 @@ export default function NotificationsTab({ onStatus }: { onStatus?: (status: Aut
     },
   });
 
+  // The values chosen as they stand, read when a save is sent (`chosen` renders them).
+  const chosenRef = useRef<Record<string, unknown>>({});
+  const keepChosen = useCallback((next: Record<string, unknown>) => {
+    chosenRef.current = next;
+    setChosen(next);
+  }, []);
+
   /** Removes the value kept for `field` once the server answered it, unless another one replaced it since. */
-  const settle = useCallback((field: string, value: unknown) => setChosen((current) => {
-    if (!(field in current) || current[field] !== value) return current;
+  const settle = useCallback((field: string, value: unknown) => {
+    const current = chosenRef.current;
+    if (!(field in current) || current[field] !== value) return;
     const { [field]: _answered, ...rest } = current;
-    return rest;
-  }), []);
+    keepChosen(rest);
+  }, [keepChosen]);
 
   /** One preference changed: shown at once and sent alone (an area's switch sends the areas as shown). */
   const change = (field: string, value: unknown) => {
     if (!data) return;
-    const next = { ...chosen, [field]: value };
     changedRef.current.add(field);
-    setChosen(next);
-    const body = field.startsWith('workspace_settings.')
-      ? { workspace_settings: withChosen(data, next).workspace_settings }
-      : { [field]: value };
+    keepChosen({ ...chosenRef.current, [field]: value });
     autosave.choose(field, async () => {
+      // Built when it is sent, sent again included: the areas as stored now, with the choices still kept.
+      const stored = queryClient.getQueryData<NotificationPreferencesData>(QUERY_KEY) ?? data;
+      const body = field.startsWith('workspace_settings.')
+        ? { workspace_settings: withChosen(stored, chosenRef.current).workspace_settings }
+        : { [field]: value };
       try {
         const res = await api.patch('/users/me/notification-preferences', body);
         queryClient.setQueryData(QUERY_KEY, res.data);

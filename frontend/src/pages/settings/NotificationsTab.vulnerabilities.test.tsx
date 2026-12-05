@@ -92,6 +92,34 @@ describe('NotificationsTab preferences on the page autosave', () => {
     }]);
   });
 
+  it('builds the areas when a save goes: a switch put off by a busy server never brings back an older choice', async () => {
+    // The server merges the areas, as the preferences service does.
+    let stored: any = JSON.parse(JSON.stringify(PREFS));
+    const bodies: any[] = [];
+    let putOff!: (failure: unknown) => void;
+    vi.mocked(api.patch).mockImplementation((_url: string, body: any) => {
+      bodies.push(JSON.parse(JSON.stringify(body)));
+      if (bodies.length === 1) return new Promise((_resolve, reject) => { putOff = reject; }) as any;
+      const areas = { ...stored.workspace_settings };
+      for (const [area, values] of Object.entries<any>(body.workspace_settings ?? {})) areas[area] = { ...areas[area], ...values };
+      stored = { ...stored, ...body, workspace_settings: areas };
+      return Promise.resolve({ data: stored }) as any;
+    });
+    await open();
+    const boxes = () => screen.getAllByRole('checkbox') as HTMLInputElement[];
+    // The tasks area turned off, then the portfolio comments while the first save is on its way.
+    fireEvent.click(boxes()[6]);
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    fireEvent.click(boxes()[5]);
+    putOff({ response: { status: 503, data: { code: 'busy' } } });
+    await waitFor(() => expect(bodies).toHaveLength(3), { timeout: 5000 });
+    expect(bodies[2].workspace_settings.portfolio.comments).toBe(false);
+    expect(stored.workspace_settings.portfolio.comments).toBe(false);
+    expect(stored.workspace_settings.tasks.enabled).toBe(false);
+    expect(boxes()[5].checked).toBe(false);
+    expect(boxes()[6].checked).toBe(false);
+  }, 10000);
+
   it('shows the stored value again with the refusal when the server refuses a switch', async () => {
     vi.mocked(api.patch).mockRejectedValue({ response: { status: 400, data: { message: 'Refused by the server' } } });
     await open();
