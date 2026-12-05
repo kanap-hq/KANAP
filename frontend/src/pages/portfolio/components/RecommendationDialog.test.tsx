@@ -1,0 +1,117 @@
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  SKIP_SCROLL_INTO_VIEW_TAG,
+  type LexicalEditor,
+  type TextNode,
+} from 'lexical';
+import { createAppTheme } from '../../../config/ThemeContext';
+import RecommendationDialog from './RecommendationDialog';
+
+const { t } = vi.hoisted(() => ({ t: (key: string) => key }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t, i18n: { language: 'en', resolvedLanguage: 'en' } }),
+}));
+
+const TITLE = 'portfolio:dialogs.recommendation.title';
+
+function renderDialog({ onImageUpload }: { onImageUpload?: (file: File, field: string) => Promise<string> } = {}) {
+  const onClose = vi.fn();
+  const onSubmit = vi.fn(async () => undefined);
+  render(
+    <ThemeProvider theme={createAppTheme('light')}>
+      <RecommendationDialog
+        open
+        currentStatus="pending_review"
+        allowedTransitions={[]}
+        statusOptions={[]}
+        onClose={onClose}
+        onSubmit={onSubmit}
+        onImageUpload={onImageUpload}
+      />
+    </ThemeProvider>,
+  );
+  return { onClose, onSubmit };
+}
+
+/** The rich text editor once it has loaded. */
+async function loadedEditor() {
+  const content = await waitFor(() => {
+    const element = document.querySelector<HTMLElement>('.kanap-mdx-content');
+    expect(element).not.toBeNull();
+    return element as HTMLElement;
+  }, { timeout: 5000 });
+  await settle();
+  return content;
+}
+
+const settle = () => act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 60));
+});
+
+/** Picks the first decision outcome, so that the decision could be submitted. */
+function pickOutcome() {
+  const dialog = screen.getByRole('dialog', { name: TITLE });
+  fireEvent.mouseDown(within(dialog).getAllByRole('combobox')[0]);
+  fireEvent.click(within(screen.getByRole('listbox')).getAllByRole('option')[0]);
+}
+
+describe('RecommendationDialog', () => {
+  it('carries its title, and Escape closes it without submitting', () => {
+    const { onClose, onSubmit } = renderDialog();
+    fireEvent.keyDown(screen.getByRole('dialog', { name: TITLE }), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('saves a link on Enter in the address of the editor\'s link dialog, without submitting the decision', async () => {
+    const { onClose, onSubmit } = renderDialog();
+    pickOutcome();
+    expect(screen.getByRole('button', { name: 'portfolio:dialogs.recommendation.actions.submit' })).toBeEnabled();
+
+    // The editor loads on demand; a word is typed with the caret in it (jsdom measures no selected
+    // range), then the toolbar opens the link dialog.
+    const content = await loadedEditor();
+    const editor = (content as unknown as { __lexicalEditor: LexicalEditor }).__lexicalEditor;
+    await act(async () => {
+      content.focus();
+    });
+    await act(async () => {
+      editor.update(() => {
+        const paragraph = $createParagraphNode().append($createTextNode('voir'));
+        $getRoot().clear().append(paragraph);
+        (paragraph.getFirstChild() as TextNode).select(4, 4);
+      }, { tag: SKIP_SCROLL_INTO_VIEW_TAG });
+    });
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'markdownEditor.mdx.toolbar.link' }));
+
+    const linkDialog = await screen.findByRole('dialog', { name: 'markdownLink.title' });
+    const url = within(linkDialog).getByRole('textbox', { name: 'markdownLink.url' });
+    fireEvent.change(url, { target: { value: 'https://exemple.test/a' } });
+    fireEvent.keyDown(url, { key: 'Enter' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'markdownLink.title' })).toBeNull());
+    await settle();
+    expect(content.querySelector('a')?.getAttribute('href')).toBe('https://exemple.test/a');
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: TITLE })).toBeInTheDocument();
+  });
+
+  it('keeps Enter in the editor\'s image dialog from submitting the decision', async () => {
+    const { onSubmit } = renderDialog({ onImageUpload: vi.fn(async () => '/image.png') });
+    pickOutcome();
+    await loadedEditor();
+    fireEvent.click(screen.getByRole('button', { name: 'markdownEditor.mdx.toolbar.image' }));
+    const alt = await screen.findByLabelText('markdownEditor.mdx.uploadImage.alt');
+    fireEvent.keyDown(alt, { key: 'Enter' });
+    await settle();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});

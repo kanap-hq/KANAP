@@ -2,11 +2,6 @@ import React from 'react';
 import {
   Alert,
   Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControl,
   InputLabel,
   MenuItem,
@@ -18,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { getDecisionOutcomeOptions } from '../../../utils/portfolioI18n';
+import KanapDialog from '../../../components/design/KanapDialog';
 
 const MarkdownEditor = React.lazy(() => import('../../../components/MarkdownEditor'));
 
@@ -112,104 +108,99 @@ export default function RecommendationDialog({
   };
 
   return (
-    <Dialog
+    <KanapDialog
       open={open}
-      onClose={submitting ? undefined : onClose}
-      maxWidth="md"
-      fullWidth
+      title={t('portfolio:dialogs.recommendation.title')}
+      onClose={() => { if (!submitting) onClose(); }}
+      onSave={handleSubmit}
+      saveLabel={t('portfolio:dialogs.recommendation.actions.submit')}
+      saveDisabled={submitting || !decisionOutcome}
       disableEnforceFocus
-      PaperProps={{ sx: { overflow: 'visible' } }}
+      // The editor's menus and popovers reach past the dialog's edges.
+      sx={{ maxWidth: 900, overflow: 'visible' }}
     >
-      <DialogTitle>{t('portfolio:dialogs.recommendation.title')}</DialogTitle>
-      <DialogContent sx={{ overflow: 'visible' }}>
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          {priorityScore != null && (
-            <Alert severity="info">
-              {t('portfolio:dialogs.recommendation.prioritySnapshot', {
-                score: Math.round(priorityScore),
-              })}
-            </Alert>
-          )}
-
-          {!!error && <Alert severity="error">{error}</Alert>}
-
-          <TextField
-            label={t('portfolio:dialogs.recommendation.fields.context')}
-            value={analysisRecommendationContext}
-            fullWidth
-            size="small"
-            disabled
-          />
-
-          <Stack direction="row" spacing={2}>
-            <FormControl size="small" fullWidth required>
-              <InputLabel>{t('portfolio:dialogs.recommendation.fields.decisionOutcome')}</InputLabel>
-              <Select
-                value={decisionOutcome}
-                label={t('portfolio:dialogs.recommendation.fields.decisionOutcome')}
-                onChange={(e) => setDecisionOutcome(e.target.value)}
-                disabled={submitting}
-              >
-                {decisionOutcomes.map((option) => (
-                  <MenuItem key={option.value} value={option.value}>
-                    {option.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <FormControl size="small" fullWidth>
-              <InputLabel>{t('portfolio:dialogs.recommendation.fields.changeStatus')}</InputLabel>
-              <Select
-                value={newStatus}
-                label={t('portfolio:dialogs.recommendation.fields.changeStatus')}
-                onChange={(e) => setNewStatus(e.target.value)}
-                disabled={submitting}
-              >
-                <MenuItem value="">
-                  {t('portfolio:activity.form.noChange')}
-                </MenuItem>
-                {allowedTransitions.map((status) => (
-                  <MenuItem key={status} value={status}>
-                    {statusOptions.find((s) => s.value === status)?.label || status}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Stack>
-
-          <Box>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-              {t('portfolio:dialogs.recommendation.fields.rationale')}
-            </Typography>
-            <React.Suspense fallback={<Box sx={{ minHeight: 10 * 24, border: 1, borderColor: 'divider', borderRadius: 1 }} />}>
-              <MarkdownEditor
-                key={editorKey}
-                value={rationale}
-                onChange={setRationale}
-                placeholder={t('portfolio:dialogs.recommendation.placeholders.rationale')}
-                minRows={10}
-                maxRows={18}
-                disabled={submitting}
-                onModSave={() => { void handleSubmit(); }}
-                onImageUpload={onImageUpload ? handleImageUpload : undefined}
-                onImageUrlImport={onImageUrlImport ? handleImageUrlImport : undefined}
-              />
-            </React.Suspense>
-          </Box>
-
-          <Typography variant="caption" color="text.secondary">
-            {t('portfolio:dialogs.recommendation.currentStatus', {
-              status: statusOptions.find((s) => s.value === currentStatus)?.label || currentStatus,
+      <Stack spacing={2}>
+        {priorityScore != null && (
+          <Alert severity="info">
+            {t('portfolio:dialogs.recommendation.prioritySnapshot', {
+              score: Math.round(priorityScore),
             })}
-          </Typography>
+          </Alert>
+        )}
+
+        {!!error && <Alert severity="error">{error}</Alert>}
+
+        <TextField
+          label={t('portfolio:dialogs.recommendation.fields.context')}
+          value={analysisRecommendationContext}
+          fullWidth
+          size="small"
+          disabled
+        />
+
+        <Stack direction="row" spacing={2}>
+          <FormControl size="small" fullWidth required>
+            <InputLabel>{t('portfolio:dialogs.recommendation.fields.decisionOutcome')}</InputLabel>
+            <Select
+              value={decisionOutcome}
+              label={t('portfolio:dialogs.recommendation.fields.decisionOutcome')}
+              onChange={(e) => setDecisionOutcome(e.target.value)}
+              disabled={submitting}
+            >
+              {decisionOutcomes.map((option) => (
+                <MenuItem key={option.value} value={option.value}>
+                  {option.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <FormControl size="small" fullWidth>
+            <InputLabel>{t('portfolio:dialogs.recommendation.fields.changeStatus')}</InputLabel>
+            <Select
+              value={newStatus}
+              label={t('portfolio:dialogs.recommendation.fields.changeStatus')}
+              onChange={(e) => setNewStatus(e.target.value)}
+              disabled={submitting}
+            >
+              <MenuItem value="">
+                {t('portfolio:activity.form.noChange')}
+              </MenuItem>
+              {allowedTransitions.map((status) => (
+                <MenuItem key={status} value={status}>
+                  {statusOptions.find((s) => s.value === status)?.label || status}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
         </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={onClose} disabled={submitting}>{t('common:buttons.cancel')}</Button>
-        <Button variant="action-primary" onClick={handleSubmit} disabled={submitting || !decisionOutcome}>
-          {t('portfolio:dialogs.recommendation.actions.submit')}
-        </Button>
-      </DialogActions>
-    </Dialog>
+
+        {/* Enter in the editor's own dialogs (link, image) answers them, never submits the decision. */}
+        <Box onKeyDown={(event) => { if (event.key === 'Enter') event.stopPropagation(); }}>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+            {t('portfolio:dialogs.recommendation.fields.rationale')}
+          </Typography>
+          <React.Suspense fallback={<Box sx={{ minHeight: 10 * 24, border: 1, borderColor: 'divider', borderRadius: 1 }} />}>
+            <MarkdownEditor
+              key={editorKey}
+              value={rationale}
+              onChange={setRationale}
+              placeholder={t('portfolio:dialogs.recommendation.placeholders.rationale')}
+              minRows={10}
+              maxRows={18}
+              disabled={submitting}
+              onModSave={() => { void handleSubmit(); }}
+              onImageUpload={onImageUpload ? handleImageUpload : undefined}
+              onImageUrlImport={onImageUrlImport ? handleImageUrlImport : undefined}
+            />
+          </React.Suspense>
+        </Box>
+
+        <Typography variant="caption" color="text.secondary">
+          {t('portfolio:dialogs.recommendation.currentStatus', {
+            status: statusOptions.find((s) => s.value === currentStatus)?.label || currentStatus,
+          })}
+        </Typography>
+      </Stack>
+    </KanapDialog>
   );
 }
