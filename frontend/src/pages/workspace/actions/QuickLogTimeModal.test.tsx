@@ -104,11 +104,21 @@ describe('QuickLogTimeModal', () => {
     fireEvent.click(await within(listbox).findByText('ERP rollout'));
     const hours = screen.getByLabelText(/hours/i);
     fireEvent.change(hours, { target: { value: '1.5' } });
-    // The main action is a form submit: the field's own constraint (min 1, step 1) already
-    // refuses 1.5 there. Enter reaches the dialog's save, whose check shows the refusal.
-    fireEvent.keyDown(hours, { key: 'Enter' });
+    const logButtons = screen.getAllByRole('button', { name: /log time/i });
+    fireEvent.click(logButtons[logButtons.length - 1]);
 
     expect(await screen.findByText(/valid hours/i)).toBeTruthy();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('refuses a log without a project chosen', async () => {
+    levels.portfolio_projects = 'contributor';
+    renderModal();
+
+    const logButtons = screen.getAllByRole('button', { name: /log time/i });
+    fireEvent.click(logButtons[logButtons.length - 1]);
+
+    expect(await screen.findByText(/project is required/i)).toBeTruthy();
     expect(api.post).not.toHaveBeenCalled();
   });
 
