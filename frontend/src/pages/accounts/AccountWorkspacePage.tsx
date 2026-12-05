@@ -58,6 +58,16 @@ type Account = {
   expected_units?: ExpectedUnit[] | null;
   /** The OPEX and CAPEX lines (all statuses) using the account; on `GET /accounts/:id` only. */
   line_counts?: AccountLineCounts;
+  /**
+   * What the quantity and price rule says of the account, on `GET /accounts/:id` only: its own
+   * setting (`account`) or its consolidation account's (`consolidation`, that account named), with
+   * the units of that level; null when its lines are not expected so.
+   */
+  quantity_price_expectation?: {
+    level: 'account' | 'consolidation';
+    units: ExpectedUnit[] | null;
+    consolidation_account: { number: number; name: string } | null;
+  } | null;
   status: string;
   disabled_at: string | null;
 };
@@ -107,7 +117,7 @@ function parseConsolidationFilter(raw: string | null): 'outside' | 'unmapped' | 
 const sectionLabelSx = { fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', mb: 1 } as const;
 
 export default function AccountWorkspacePage() {
-  const { t } = useTranslation(['master-data', 'common']);
+  const { t } = useTranslation(['master-data', 'common', 'ops']);
   const navigate = useNavigate();
   const params = useParams();
   const [searchParams] = useSearchParams();
@@ -213,7 +223,13 @@ export default function AccountWorkspacePage() {
         const chartBefore = queryClient.getQueryData<Account>(['accounts', recordId])?.coa_id;
         try {
           const res = await api.patch<Account>(`/accounts/${recordId}`, body);
-          queryClient.setQueryData<Account>(['accounts', recordId], (prev) => ({ ...prev, ...res.data }));
+          // An account's own setting removed may leave it its consolidation account's: only the
+          // account's read says so (`quantity_price_expectation`), taken in the same update so the
+          // box goes from the account's setting to the inherited one, never through an empty box.
+          const reread = body.quantity_price_expected === null
+            ? await fetchAccount(recordId).catch(() => null)
+            : null;
+          queryClient.setQueryData<Account>(['accounts', recordId], (prev) => ({ ...prev, ...res.data, ...reread }));
           afterWrite([chartBefore, res.data?.coa_id]);
         } catch (e) {
           if (currentIdRef.current !== recordId) return;
@@ -383,7 +399,19 @@ export default function AccountWorkspacePage() {
   };
 
   const disabled = !canEdit;
+  const inheritedNoteId = React.useId();
   const reference = data && !isCreate ? String(data.account_number) : null;
+  // An account not ticked itself whose consolidation account is ticked takes that setting: its box
+  // shows it ticked, in a muted tint, over one line naming that account and its units. A click
+  // gives the account its own setting, with those units.
+  const expectation = data?.quantity_price_expected === true ? null : data?.quantity_price_expectation;
+  const inheritedFrom = expectation?.level === 'consolidation' ? expectation.consolidation_account : null;
+  const inheritedNote = expectation && inheritedFrom
+    ? t(expectation.units?.length ? 'accounts.hints.inheritedQuantityPriceUnits' : 'accounts.hints.inheritedQuantityPrice', {
+      account: `${inheritedFrom.number} · ${inheritedFrom.name}`,
+      units: (expectation.units ?? []).map((unit) => t(`ops:budgetTab.lines.unitNames.${unit}`)).join(', '),
+    })
+    : undefined;
 
   const properties = data ? (
     <>
@@ -419,19 +447,32 @@ export default function AccountWorkspacePage() {
           />
           {!isCreate && <NatureConflictNote accountId={data.id} nature={parseAccountNature(data.nature)} lineCounts={data.line_counts} />}
         </PropertyRow>
-        <PropertyRow label={t('accounts.fields.quantityPriceExpected')} hint={t('accounts.hints.quantityPriceExpected')}>
+        <PropertyRow
+          label={t('accounts.fields.quantityPriceExpected')}
+          // Only an account of the consolidation chart passes the setting to the accounts attached to it.
+          hint={t(consolidationChartId && data.coa_id === consolidationChartId
+            ? 'accounts.hints.quantityPriceExpectedConsolidation'
+            : 'accounts.hints.quantityPriceExpected')}
+          helperText={inheritedNote && <span id={inheritedNoteId}>{inheritedNote}</span>}
+        >
           <ExpectedSettingCheckbox
-            checked={data.quantity_price_expected === true}
+            checked={data.quantity_price_expected === true || !!inheritedFrom}
+            inherited={!!inheritedFrom}
+            describedBy={inheritedNote ? inheritedNoteId : undefined}
             label={t('accounts.fields.quantityPriceExpected')}
             disabled={disabled}
             // A refusal of the units shows here while their field is hidden (the entry not ticked).
             error={errors.quantity_price_expected
               ?? (data.quantity_price_expected === true ? undefined : errors.expected_units)}
-            // Ticked: true; unticked: not set (null), never false, and the units go with it.
+            // Ticked: true; unticked: not set (null), never false, and the units go with it. A click
+            // on the inherited box gives the account its own setting, with the inherited units.
             onChange={(next) => {
               setErrors((prev) => ({ ...prev, expected_units: undefined }));
+              const inheritedUnits = inheritedFrom ? expectation?.units : null;
               void patch(
-                next ? { quantity_price_expected: true } : { quantity_price_expected: null, expected_units: null },
+                inheritedFrom
+                  ? { quantity_price_expected: true, ...(inheritedUnits?.length ? { expected_units: inheritedUnits } : {}) }
+                  : next ? { quantity_price_expected: true } : { quantity_price_expected: null, expected_units: null },
                 'quantity_price_expected',
               );
             }}
@@ -611,15 +652,23 @@ function ChartSelect({
   );
 }
 
-/** A setting that is ticked or not set: the box alone, under its row's label. */
+/**
+ * A setting that is ticked or not set: the box alone, under its row's label. An inherited setting
+ * shows ticked in the tertiary text tint (the read-only box keeps the disabled one), described by
+ * the line that names where it comes from.
+ */
 function ExpectedSettingCheckbox({
   checked,
+  inherited,
+  describedBy,
   label,
   disabled,
   error,
   onChange,
 }: {
   checked: boolean;
+  inherited?: boolean;
+  describedBy?: string;
   label: string;
   disabled?: boolean;
   error?: string;
@@ -632,8 +681,11 @@ function ExpectedSettingCheckbox({
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
-        inputProps={{ 'aria-label': label }}
-        sx={{ p: '2px', ml: '-2px' }}
+        inputProps={{ 'aria-label': label, 'aria-describedby': describedBy }}
+        sx={[
+          { p: '2px', ml: '-2px' },
+          !!inherited && ((theme) => ({ '&.Mui-checked:not(.Mui-disabled)': { color: theme.palette.kanap.text.tertiary } })),
+        ]}
       />
       {error && (
         <Typography role="alert" sx={{ mt: '3px', fontSize: 12, lineHeight: 1.35, color: 'error.main' }}>{error}</Typography>

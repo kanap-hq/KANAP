@@ -149,8 +149,9 @@ Cochez **Saisie en quantité et prix** dans le panneau Propriétés lorsque les 
 
 Une fois la case cochée, **Unités attendues** apparaît dessous, avec **Personnes**, **Jours** et **Pièces**. Cochez les unités que les lignes de calcul doivent utiliser : chaque colonne a alors besoin d'au moins une ligne de calcul dans l'une d'elles. Sans unité cochée, toute unité convient. Décocher **Saisie en quantité et prix** efface les unités.
 
-- Une ligne suit le réglage de son compte. Quand son compte n'est pas coché, elle suit son compte de consolidation
-- Cocher un compte de consolidation vaut pour tous les comptes qui s'y rattachent. Ils le suivent tous : aucun ne peut en être exclu
+- Une ligne suit le réglage de son compte. Quand son compte n'est pas coché, elle suit son compte de consolidation : le compte du [plan de consolidation](#le-plan-de-consolidation) qui porte ce numéro. Un compte du même numéro dans un autre plan ne transmet rien, même coché
+- Cocher un compte du plan de consolidation vaut pour tous les comptes qui s'y rattachent. Ils le suivent tous : aucun ne peut en être exclu
+- Un compte rattaché qui n'est pas coché l'indique sous la case : **Hérité du compte de consolidation**, suivi du numéro et du nom de ce compte et des unités qu'il attend. La case de ce compte apparaît cochée en teinte atténuée quand le réglage vient de son compte de consolidation, et un clic sur elle donne au compte son propre réglage, avec ces unités
 - Les unités vont avec le réglage. Un compte coché garde ses propres unités, ou aucune : il ne prend jamais les unités de son compte de consolidation. Un compte non coché prend à la fois le réglage et les unités de son compte de consolidation
 - Un compte désactivé et coché applique toujours son réglage
 - Chaque changement apparaît dans l'historique du compte

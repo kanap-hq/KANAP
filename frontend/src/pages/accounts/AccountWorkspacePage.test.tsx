@@ -15,8 +15,9 @@ const nav = vi.hoisted(() => ({
   calls: [] as Array<Record<string, unknown>>,
 }));
 // One stable `t` (a new one per render would loop the effects); interpolated codes and counts stay visible.
-const stableT = vi.hoisted(() => (key: string, options?: { code?: string; count?: number }) => {
+const stableT = vi.hoisted(() => (key: string, options?: { code?: string; count?: number; account?: string; units?: string }) => {
   if (options?.code) return `${key}:${options.code}`;
+  if (options?.account) return [key, options.account, options.units].filter(Boolean).join(':');
   return options?.count != null ? `${key}:${options.count}` : key;
 });
 
@@ -77,6 +78,18 @@ const ACCOUNT = {
   consolidation_status: 'mapped',
   status: 'enabled',
   disabled_at: null,
+};
+
+/** The quantity and price setting an attached account takes from its consolidation account. */
+const INHERITED = {
+  level: 'consolidation',
+  units: ['people', 'days'],
+  consolidation_account: { number: 1300, name: 'Impairments & write-offs' },
+};
+const qpBox = () => screen.getByRole('checkbox', { name: 'accounts.fields.quantityPriceExpected' });
+const hexToRgb = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  return `rgb(${r}, ${g}, ${b})`;
 };
 
 type Routes = { account?: Record<string, unknown>; coas?: unknown[] };
@@ -471,6 +484,125 @@ describe('AccountWorkspacePage', () => {
     fireEvent.click(box);
     await waitFor(() => expect(mocked.patch).toHaveBeenLastCalledWith('/accounts/acc-1', { quantity_price_expected: null, expected_units: null }));
     await waitFor(() => expect(box).not.toBeChecked());
+  });
+
+  it('says the setting reaches the attached accounts only on an account of the consolidation chart', async () => {
+    serve({ account: { ...ACCOUNT, coa_id: 'coa-ifrs' } });
+    const first = renderAt('/master-data/accounts/acc-1/overview');
+    expect(await screen.findByRole('img', { name: 'accounts.hints.quantityPriceExpectedConsolidation' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'accounts.hints.quantityPriceExpected' })).toBeNull();
+    first.unmount();
+
+    // An account of another chart: its own lines only.
+    serve();
+    const second = renderAt('/master-data/accounts/acc-1/overview');
+    // The charts are in once the account's chart is named.
+    await screen.findByText('PCG · French chart');
+    expect(screen.getByRole('img', { name: 'accounts.hints.quantityPriceExpected' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'accounts.hints.quantityPriceExpectedConsolidation' })).toBeNull();
+    second.unmount();
+
+    // No consolidation chart in the workspace: nowhere.
+    serve({ coas: COAS_WITHOUT_CONSOLIDATION, account: { ...ACCOUNT, coa_id: 'coa-ifrs', consolidation_status: null } });
+    renderAt('/master-data/accounts/acc-1/overview');
+    await screen.findByRole('link', { name: 'accounts.consolidation.noChartLink' });
+    expect(screen.getByRole('img', { name: 'accounts.hints.quantityPriceExpected' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'accounts.hints.quantityPriceExpectedConsolidation' })).toBeNull();
+  });
+
+  it('shows an attached account not ticked itself ticked, muted, described by its consolidation account', async () => {
+    serve({ account: { ...ACCOUNT, quantity_price_expectation: INHERITED } });
+    const first = renderAt('/master-data/accounts/acc-1/overview');
+    const note = await screen.findByText(
+      'accounts.hints.inheritedQuantityPriceUnits:1300 · Impairments & write-offs:ops:budgetTab.lines.unitNames.people, ops:budgetTab.lines.unitNames.days',
+    );
+    const box = qpBox();
+    expect(box).toBeChecked();
+    expect(box).toBeEnabled();
+    expect(box).toHaveAccessibleDescription(note.textContent!);
+    // Muted: the tertiary text tint, in place of the theme's primary colour of a box ticked itself.
+    expect(getComputedStyle(box.closest('.MuiCheckbox-root')!).color).toBe(hexToRgb(createAppTheme('light').palette.kanap.text.tertiary));
+    expect(screen.queryByText('accounts.fields.expectedUnits')).toBeNull();
+    first.unmount();
+
+    // Without units: the account alone.
+    serve({ account: { ...ACCOUNT, quantity_price_expectation: { ...INHERITED, units: null } } });
+    renderAt('/master-data/accounts/acc-1/overview');
+    expect(await screen.findByText('accounts.hints.inheritedQuantityPrice:1300 · Impairments & write-offs')).toBeInTheDocument();
+    expect(qpBox()).toBeChecked();
+  });
+
+  it('gives an inherited account its own setting with the inherited units in one write', async () => {
+    serve({ account: { ...ACCOUNT, quantity_price_expectation: INHERITED } });
+    const first = renderAt('/master-data/accounts/acc-1/overview');
+    await screen.findByText(/accounts\.hints\.inheritedQuantityPriceUnits/);
+    fireEvent.click(qpBox());
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/accounts/acc-1', { quantity_price_expected: true, expected_units: ['people', 'days'] }));
+    // Its own units, prefilled and editable; the line goes; the box keeps its normal tint.
+    await screen.findByText('accounts.fields.expectedUnits');
+    expect(screen.getByRole('checkbox', { name: 'BudgetTab.lines.unitNames.people' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'BudgetTab.lines.unitNames.days' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'BudgetTab.lines.unitNames.pieces' })).toBeEnabled();
+    expect(qpBox()).toBeChecked();
+    expect(qpBox()).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText(/accounts\.hints\.inheritedQuantityPrice/)).toBeNull();
+    expect(mocked.patch).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    // The inherited setting names no unit: none sent.
+    mocked.patch.mockClear();
+    serve({ account: { ...ACCOUNT, quantity_price_expectation: { ...INHERITED, units: null } } });
+    renderAt('/master-data/accounts/acc-1/overview');
+    await screen.findByText(/accounts\.hints\.inheritedQuantityPrice/);
+    fireEvent.click(qpBox());
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/accounts/acc-1', { quantity_price_expected: true }));
+    expect(mocked.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back to the inherited setting when the account gives up its own, never through an empty box', async () => {
+    serve({ account: { ...ACCOUNT, quantity_price_expected: true, expected_units: ['pieces'], quantity_price_expectation: { ...INHERITED, level: 'account', units: ['pieces'], consolidation_account: null } } });
+    renderAt('/master-data/accounts/acc-1/overview');
+    await screen.findByText('accounts.fields.expectedUnits');
+    // The server's read once the setting is removed: the consolidation account's. Held until released.
+    let release: () => void = () => undefined;
+    const reread = new Promise<void>((resolve) => { release = resolve; });
+    mocked.patch.mockImplementation(async (_url: string, body: Record<string, unknown>) => {
+      store.account = { ...store.account, ...body, quantity_price_expectation: INHERITED };
+      return { data: { ...store.account, quantity_price_expectation: undefined } };
+    });
+    const get = mocked.get.getMockImplementation() as (url: string, config?: unknown) => Promise<unknown>;
+    mocked.get.mockImplementation(async (url: string, config?: unknown) => {
+      if (url === '/accounts/acc-1' && store.account.quantity_price_expected === null) await reread;
+      return get(url, config);
+    });
+    fireEvent.click(qpBox());
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/accounts/acc-1', { quantity_price_expected: null, expected_units: null }));
+    // The write answered, the read not yet: the box still shows the account's own setting.
+    await act(async () => { await Promise.resolve(); });
+    expect(qpBox()).toBeChecked();
+    await act(async () => { release(); });
+    expect(await screen.findByText(/accounts\.hints\.inheritedQuantityPriceUnits/)).toBeInTheDocument();
+    expect(qpBox()).toBeChecked();
+    expect(screen.queryByText('accounts.fields.expectedUnits')).toBeNull();
+  });
+
+  it('shows the inherited setting of a read-only account ticked and disabled, and sends nothing', async () => {
+    auth.canEdit = false;
+    serve({ account: { ...ACCOUNT, quantity_price_expectation: INHERITED } });
+    renderAt('/master-data/accounts/acc-1/overview');
+    await screen.findByText(/accounts\.hints\.inheritedQuantityPriceUnits/);
+    const box = qpBox();
+    expect(box).toBeChecked();
+    expect(box).toBeDisabled();
+    fireEvent.click(box);
+    expect(mocked.patch).not.toHaveBeenCalled();
+  });
+
+  it('says nothing of an inherited setting when the rule gives the account none', async () => {
+    serve({ account: { ...ACCOUNT, quantity_price_expectation: null } });
+    renderAt('/master-data/accounts/acc-1/overview');
+    await screen.findByText('Software subscriptions');
+    expect(screen.queryByText(/accounts\.hints\.inheritedQuantityPrice/)).toBeNull();
   });
 
   it('shows a refusal of the units under the quantity and price entry while the units are hidden', async () => {

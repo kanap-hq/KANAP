@@ -718,7 +718,10 @@
       "expectedUnits": "Expected units"
     },
     "hints": {
-      "quantityPriceExpected": "Budget lines on this account are expected as quantity and price. On a consolidation account, the setting applies to the accounts attached to it.",
+      "quantityPriceExpected": "Budget lines on this account are expected as quantity and price.",
+      "quantityPriceExpectedConsolidation": "Budget lines on this account are expected as quantity and price. The setting also applies to the accounts attached to it, except those with their own setting.",
+      "inheritedQuantityPrice": "Inherited from consolidation account {{account}}.",
+      "inheritedQuantityPriceUnits": "Inherited from consolidation account {{account}}, expected units: {{units}}.",
       "expectedUnits": "Each column needs at least one calculation line in a ticked unit. None ticked: any unit."
     },
     "placeholders": {

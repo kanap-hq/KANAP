@@ -760,7 +760,7 @@ async function testBeforeWrite(h: Harness, runner: QueryRunner, s: Seed) {
     assert.equal(levels.get(s.accounts[line.account])?.level ?? null, reader.get(line.label)!.level, `${line.label}: the account's level is the line's`);
   }
   const some = await readAccountExpectations(runner.manager, s.tenantId, [s.accounts.cons, s.accounts.none]);
-  assert.deepEqual([...some], [[s.accounts.cons, { level: 'consolidation', units: null }]], 'asked for some accounts: those that expect it');
+  assert.deepEqual([...some], [[s.accounts.cons, { level: 'consolidation', units: null, consolidation_account: { number: 2400, name: 'External services' } }]], 'asked for some accounts: those that expect it');
   assert.equal((await readAccountExpectations(runner.manager, s.tenantId, [])).size, 0, 'none asked: none');
 
   const catalog = await loadCatalog(runner.manager, s.tenantId, null);

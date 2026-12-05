@@ -149,8 +149,9 @@ Tick **Quantity and price entry** in the properties panel when the budget lines 
 
 Once the box is ticked, **Expected units** appears below it, with **People**, **Days** and **Pieces**. Tick the units the calculation lines should use: each column then needs at least one calculation line in one of them. With no unit ticked, any unit is fine. Unticking **Quantity and price entry** clears the units.
 
-- A line follows the setting of its account. When its account is not ticked, it follows its consolidation account
-- Ticking a consolidation account applies to every account attached to it. They all follow it: none can be left out
+- A line follows the setting of its account. When its account is not ticked, it follows its consolidation account: the account of the [consolidation chart](#the-consolidation-chart) with that number. An account with the same number in another chart passes nothing on, even when it is ticked
+- Ticking an account of the consolidation chart applies to every account attached to it. They all follow it: none can be left out
+- An attached account that is not ticked shows it under the box: **Inherited from consolidation account**, followed by the number and name of that account and the units it expects. The box of that account appears ticked in a muted tint when the setting comes from its consolidation account, and a click on it gives the account its own setting, with those units
 - The units go with the setting. An account that is ticked keeps its own units, or none: it never takes the units of its consolidation account. An account that is not ticked takes both the setting and the units of its consolidation account
 - A disabled account that is ticked still applies its setting
 - Each change shows in the account's history

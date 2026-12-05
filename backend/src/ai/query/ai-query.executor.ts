@@ -72,7 +72,7 @@ import { aiAmountsCurrency } from './ai-amounts-currency.util';
 import { AI_TASK_CONVERTED_REQUEST_WITHHELD, aiLinkedReadNotes, mergeFieldNotes } from './ai-linked-read-notes.util';
 import { aiDataAccessCountsNote, aiDataAccessNote } from './ai-data-access-note.util';
 import { aiBudgetListAccess } from './ai-budget-list-access.util';
-import { readEntryChecks } from '../../spend/budget-line-entry-check';
+import { readAccountExpectations, readEntryChecks } from '../../spend/budget-line-entry-check';
 import { describeEntryCheckForAi } from './ai-entry-check-detail';
 import { compareNullableText } from '../../common/list-engine/sql-fragments';
 import type { BudgetListAccess } from '../../spend/budget-list/budget-list.runtime';
@@ -4029,7 +4029,10 @@ export class AiQueryExecutor {
     }
 
     if (entityType === 'accounts') {
-      const row = await this.accounts.get(entityId, { manager: context.manager });
+      const row: any = await this.accounts.get(entityId, { manager: context.manager });
+      // What the quantity and price rule says of the account, as its page reads it: its own setting
+      // or its consolidation account's, so that an account that takes it never reads as "not expected".
+      row.quantity_price_expectation = (await readAccountExpectations(context.manager, context.tenantId, [row.id])).get(row.id) ?? null;
       return this.toDetailResult(this.mapAccount(row), row);
     }
 

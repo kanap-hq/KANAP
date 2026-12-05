@@ -51,6 +51,7 @@ import {
 } from './consolidation';
 import { ACCOUNT_NUMBER_MAX, ACCOUNT_NUMBER_MAX_DIGITS, ACCOUNT_NUMBER_RULE, readAccountNumber } from './account-number';
 import { uploadedBytes } from '../common/upload';
+import { readAccountExpectations } from '../spend/budget-line-entry-check';
 import { ListExportCell, ListExportFile, writeListExport } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
 
@@ -855,8 +856,10 @@ export class AccountsService {
   }
 
   /**
-   * One account with its `consolidation_status` (see `list`) and `line_counts`: the OPEX and
-   * CAPEX lines that use it, whatever their status.
+   * One account with its `consolidation_status` (see `list`), `line_counts`: the OPEX and
+   * CAPEX lines that use it, whatever their status, and `quantity_price_expectation`: what the
+   * quantity and price rule says of it (`readAccountExpectations`), its own setting or its
+   * consolidation account's, null when its lines are not expected so.
    */
   async getWithConsolidationStatus(id: string, opts?: { manager?: EntityManager }) {
     const found = await this.get(id, opts);
@@ -867,10 +870,12 @@ export class AccountsService {
               (SELECT COUNT(*)::int FROM spend_items c WHERE c.tenant_id = $1 AND c.nature = 'capex' AND c.account_id = $2) AS capex`,
       [found.tenant_id, found.id],
     );
+    const expectation = (await readAccountExpectations(mg, found.tenant_id, [found.id])).get(found.id) ?? null;
     return {
       ...found,
       consolidation_status: consolidationStatusOf(found.consolidation_account_number, lookup),
       line_counts: { opex: Number(counts?.opex ?? 0), capex: Number(counts?.capex ?? 0) },
+      quantity_price_expectation: expectation,
     };
   }
 
