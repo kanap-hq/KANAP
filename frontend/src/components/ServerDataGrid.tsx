@@ -1618,6 +1618,10 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
     setContainerHeight(next);
   }, []);
 
+  // Again after every render: what loads above the grid (a band, a context line) moves it down
+  // after the first measure. No dependency array on purpose; the value converges at once.
+  useEffect(() => { measureContainerHeight(); });
+
   useEffect(() => {
     // Initial measure, on resize/orientation changes, and when the first-steps line above the
     // page appears, changes height or goes.
