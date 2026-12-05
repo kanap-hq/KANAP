@@ -3018,6 +3018,31 @@
     "userCount_other": "{{count}} users"
   },
   "scheduledTasks": {
+    "descriptions": {
+      "ai-agent-activity-retention-purge": "Deletes agent activity history older than the retention set for each agent.",
+      "ai-agent-approval-lifecycle-sweeper": "Expires the agent proposals not answered in time, keeps the tickets agents are working on up to date, and resumes the approved actions waiting their turn.",
+      "ai-conversation-retention": "Archives, then deletes Kad conversations according to the retention set for each workspace.",
+      "ai-helpdesk-glpi-new-ticket-ingestion": "Reads the new tickets of the queues chosen for the help desk agent.",
+      "ai-mutation-preview-expiration": "Expires the changes proposed by Kad that were not approved in time.",
+      "ai-search-index-reindex": "Rebuilds the search index of every workspace, so that renamed linked records are found under their new name.",
+      "ai-sre-monitoring-alert-ingestion": "Watches the connected monitoring tool for new alerts and passes them to the diagnosis agent.",
+      "attachment-orphan-cleanup": "Deletes the inline images no text uses any more, and moves the managed documents of deleted records to the unfiled documents of their library.",
+      "auth-event-retention": "Deletes from the audit log the sign-ins older than the retention set for the installation.",
+      "check-expirations": "Sends the expiry warnings of contracts and budget lines nearing their end date.",
+      "contract-renewal-tasks": "Creates a renewal decision task for the owner of each contract whose cancellation deadline enters the decision window.",
+      "entra-directory-sync": "Updates the details of Microsoft Entra users and deactivates the accounts removed or disabled in the directory (workspaces signed in with Microsoft, with administrator consent).",
+      "lifecycle-status-sync": "Keeps the status of master data, contracts and budget lines in line with their end of validity.",
+      "list-context-purge": "Deletes the saved list filters nobody has used for 90 days.",
+      "netbox-inventory-sync": "Keeps assets in step with the connected Netbox inventory.",
+      "send-trial-mails": "Sends the trial e-mails (welcome, day 5, day 12, end of trial) and the thank-you at the first subscription.",
+      "send-weekly-reviews": "Sends the weekly review e-mail to the people who asked for it, at the time they chose.",
+      "storage-ghost-cleanup": "Deletes the stored files no attachment refers to any more.",
+      "technology-catalog": "Keeps up to date the versions, end-of-support dates, product identifiers and CVE.org names of the technologies adopted from the catalog, with the corrections of the shipped catalog.",
+      "trial-signup-retention": "Deletes the trial sign-ups left unused for more than 90 days.",
+      "trial-workspace-expiry": "Deletes the workspaces whose trial ended more than 30 days ago without a subscription, and erases the discovery call note and date 60 days after the call.",
+      "vulnerability-feed": "Reads the vulnerabilities published by the NVD and CVE.org, and matches them with each workspace.",
+      "vulnerability-signals": "Reads which known vulnerabilities are exploited (CISA and the EU), their EPSS score and their EUVD identifier."
+    },
     "actions": {
       "runNow": "Run now",
       "runNowOf": "Run {{name}} now",

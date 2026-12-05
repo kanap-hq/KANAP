@@ -3018,6 +3018,31 @@
     "userCount_other": "{{count}} utilisateurs"
   },
   "scheduledTasks": {
+    "descriptions": {
+      "ai-agent-activity-retention-purge": "Supprime l'historique d'activité des agents au-delà de la durée de conservation fixée pour chaque agent.",
+      "ai-agent-approval-lifecycle-sweeper": "Fait expirer les propositions des agents restées sans réponse à temps, tient à jour les tickets pris en charge par les agents et reprend les actions approuvées qui attendent leur tour.",
+      "ai-conversation-retention": "Archive, puis supprime les conversations avec Kad selon la durée de conservation fixée pour chaque espace de travail.",
+      "ai-helpdesk-glpi-new-ticket-ingestion": "Lit les nouveaux tickets des files choisies pour l'agent du support.",
+      "ai-mutation-preview-expiration": "Fait expirer les modifications proposées par Kad qui n'ont pas été approuvées à temps.",
+      "ai-search-index-reindex": "Reconstruit l'index de recherche de chaque espace de travail, pour que les fiches liées renommées se retrouvent sous leur nouveau nom.",
+      "ai-sre-monitoring-alert-ingestion": "Surveille les nouvelles alertes de l'outil de supervision connecté et les transmet à l'agent de diagnostic.",
+      "attachment-orphan-cleanup": "Supprime les images intégrées qu'aucun texte n'utilise plus, et range les documents managés des fiches supprimées dans les documents non classés de leur bibliothèque.",
+      "auth-event-retention": "Supprime du journal d'audit les connexions plus anciennes que la durée de conservation fixée pour l'installation.",
+      "check-expirations": "Envoie les alertes d'échéance des contrats et des lignes budgétaires proches de leur date de fin.",
+      "contract-renewal-tasks": "Crée une tâche de décision de renouvellement pour le responsable de chaque contrat dont la date limite de résiliation entre dans le délai de décision.",
+      "entra-directory-sync": "Met à jour les informations des utilisateurs Microsoft Entra et désactive les comptes supprimés ou désactivés dans l'annuaire (espaces de travail connectés avec Microsoft, avec le consentement administrateur).",
+      "lifecycle-status-sync": "Aligne le statut des données de référence, des contrats et des lignes budgétaires sur leur fin de validité.",
+      "list-context-purge": "Supprime les filtres de liste enregistrés que personne n'a utilisés depuis 90 jours.",
+      "netbox-inventory-sync": "Tient les actifs à jour avec l'inventaire Netbox connecté.",
+      "send-trial-mails": "Envoie les e-mails de l'essai (bienvenue, jour 5, jour 12, fin de l'essai) et le remerciement au premier abonnement.",
+      "send-weekly-reviews": "Envoie l'e-mail de revue hebdomadaire aux personnes qui l'ont demandé, au moment qu'elles ont choisi.",
+      "storage-ghost-cleanup": "Supprime les fichiers stockés auxquels plus aucune pièce jointe ne renvoie.",
+      "technology-catalog": "Tient à jour les versions, les dates de fin de support, les identifiants produit et les noms CVE.org des technologies reprises du catalogue, avec les corrections du catalogue livré.",
+      "trial-signup-retention": "Supprime les inscriptions à l'essai restées inutilisées plus de 90 jours.",
+      "trial-workspace-expiry": "Supprime les espaces de travail dont l'essai a pris fin il y a plus de 30 jours sans abonnement, et efface la note et la date de l'appel découverte 60 jours après l'appel.",
+      "vulnerability-feed": "Lit les vulnérabilités publiées par la NVD et CVE.org, et les rapproche de chaque espace de travail.",
+      "vulnerability-signals": "Indique quelles vulnérabilités connues sont exploitées (CISA et UE), avec leur score EPSS et leur identifiant EUVD."
+    },
     "actions": {
       "runNow": "Exécuter maintenant",
       "runNowOf": "Exécuter {{name}} maintenant",
