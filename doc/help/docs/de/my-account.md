@@ -77,7 +77,7 @@ Steuern Sie, welche E-Mail-Benachrichtigungen Sie erhalten.
 
 Verwenden Sie die Schaltfläche **E-Mail-Vorschau**, um sich eine Test-E-Mail zu senden und das Format zu überprüfen. Eine Woche ohne Neuigkeiten sendet keine E-Mail, und die Vorschau weist darauf hin.
 
-Alle Änderungen werden automatisch gespeichert, sobald Sie Schalter umschalten oder Auswahlen ändern.
+Jede Änderung wird gespeichert, sobald Sie einen Schalter umschalten oder eine Auswahl ändern. Der Status oben rechts auf der Seite zeigt **Wird gespeichert…**, dann **Gespeichert**. Lehnt der Server eine Änderung ab, steht der Grund oben im Tab, und der Schalter oder die Liste zeigt wieder den gespeicherten Wert.
 
 ## Darstellung
 

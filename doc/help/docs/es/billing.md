@@ -76,7 +76,7 @@ Estos datos aparecen en sus facturas. Kadratis los copia en su registro de clien
 
 La sección contiene la empresa, el correo electrónico, el nombre del destinatario, el teléfono, la dirección (línea 1, línea 2, código postal, ciudad, estado/provincia), el país y el número de IVA.
 
-Cada campo se guarda por separado, sin botón de guardar. Un campo de texto se guarda al salir de él o al pulsar Intro, y el país en cuanto lo elige. Junto al título de la sección aparece «Guardando...» y después «Guardado». Para eliminar un valor, vacíe el campo y salga de él.
+Cada campo se guarda por separado, sin botón de guardar. Un campo de texto se guarda al salir de él o al pulsar Intro, y el país en cuanto lo elige. En la parte superior derecha de la página aparece «Guardando...» y después «Guardado». Un valor que el servidor rechaza muestra el motivo bajo el campo, y el campo vuelve a mostrar el valor guardado. Un texto que aún está escribiendo al salir de la página se guarda antes. Para eliminar un valor, vacíe el campo y salga de él.
 
 El campo **País** es una lista con búsqueda. Un país introducido como texto libre en una versión anterior aparece vacío hasta que elija un país de la lista.
 

@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import BillingCenter from './BillingCenter';
 import api from '../../api';
 import enAdmin from '../../locales/en/admin.json';
+import enCommon from '../../locales/en/common.json';
 import { createAppTheme } from '../../config/ThemeContext';
+import { KanapDialogProvider } from '../../components/design';
 
 vi.mock('../../api', () => ({
   default: {
@@ -21,10 +23,11 @@ vi.mock('../../api', () => ({
 // plurals. One stable `t` for every render, so effects that depend on it do not loop.
 const translation = vi.hoisted(() => ({ t: null as unknown as (key: string, options?: Record<string, unknown>) => string }));
 translation.t = (key: string, options?: Record<string, unknown>) => {
-  const path = key.replace(/^admin:/, '');
+  const common = key.startsWith('common:');
+  const path = key.replace(/^(admin|common):/, '');
   const lookup = (p: string) => p.split('.').reduce<unknown>(
     (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
-    enAdmin,
+    common ? enCommon : enAdmin,
   );
   let value = lookup(path);
   if (value === undefined && typeof options?.count === 'number') {
@@ -107,11 +110,13 @@ function renderPage(
     return { data: [] };
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  return render(
     <ThemeProvider theme={createAppTheme('light')}>
       <MemoryRouter initialEntries={[path]}>
         <QueryClientProvider client={client}>
-          <BillingCenter />
+          <KanapDialogProvider>
+            <BillingCenter />
+          </KanapDialogProvider>
         </QueryClientProvider>
       </MemoryRouter>
     </ThemeProvider>,
@@ -388,6 +393,36 @@ describe('BillingCenter unpaid invoice', () => {
     }));
   });
 
+  it('sends a field just left before going to the portal: no mark and no question while it runs, none left on a refusal', async () => {
+    sessionStore.clear();
+    let answer: (ok: boolean) => void = () => undefined;
+    (api.patch as any).mockImplementation(() => new Promise((resolve, reject) => {
+      answer = (ok) => (ok ? resolve({ data: { customer: EMPTY_CONTACT, invoice: FRENCH_INVOICE, invoice_missing_fields: [], invoices: [] } })
+        : reject({ response: { status: 400, data: { message: 'Refused by the server' } } }));
+    }));
+    (api.post as any).mockResolvedValue({ data: { url: '#portal' } });
+    renderPage(CARD_REFUSED, { invoice: FRENCH_INVOICE });
+    const leaveFieldAndPay = async () => {
+      editAndBlur(await loadedField('company'), 'Fromage SA');
+      fireEvent.click(screen.getByRole('button', { name: 'Update card and pay' }));
+      await waitFor(() => expect(api.patch).toHaveBeenCalled());
+    };
+    // Refused: the person stays, nothing goes to the portal, no mark.
+    await leaveFieldAndPay();
+    await act(async () => { answer(false); });
+    expect(await screen.findByText('Refused by the server')).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+    expect(sessionStore.has(PAY_ON_RETURN_MARK)).toBe(false);
+    // Saved: the portal opens once the save is answered, and leaving asks nothing.
+    await leaveFieldAndPay();
+    expect(api.post).not.toHaveBeenCalled();
+    await act(async () => { answer(true); });
+    await waitFor(() => expect(sessionStore.get(PAY_ON_RETURN_MARK)).toBe('1'));
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+  });
+
   it('marks this browser session when it opens the portal to pay', async () => {
     (api.post as any).mockResolvedValue({ data: { url: '#portal' } });
     renderPage(CARD_REFUSED);
@@ -478,7 +513,8 @@ describe('BillingCenter unpaid invoice', () => {
   it('says a payment accepted but not settled yet is being processed', async () => {
     await returnFromPortal({ ...CARD_REFUSED, payment: { status: 'processing' } });
     expect(await screen.findByText('Payment is being processed.')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Payment is being processed.');
+    // A status region of its own, beside the page's save state.
+    expect(screen.getAllByRole('status').some((region) => region.textContent === 'Payment is being processed.')).toBe(true);
   });
 
   it('opens the invoice page when the bank asks to confirm the payment', async () => {
@@ -621,6 +657,41 @@ describe('BillingCenter invoicing section', () => {
     await waitFor(() => expect(field('country').value).toBe('Germany'));
   });
 
+  it('shows the stored country again after two countries refused in a row', async () => {
+    const refusals: Array<() => void> = [];
+    (api.patch as any).mockImplementation(() => new Promise((_resolve, reject) => {
+      refusals.push(() => reject({ response: { status: 400, data: { message: 'Refused by the server' } } }));
+    }));
+    renderPage(LOCAL_TRIAL, { invoice: FRENCH_INVOICE });
+    const country = await loadedField('country');
+    await waitFor(() => expect(field('country').value).toBe('France'));
+    const pick = async (name: string) => {
+      act(() => { country.focus(); });
+      fireEvent.mouseDown(country);
+      fireEvent.change(country, { target: { value: name } });
+      fireEvent.click(await screen.findByRole('option', { name }));
+    };
+    await pick('Germany');
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    // Chosen while the first one is on its way.
+    await pick('Italy');
+    await act(async () => { refusals[0](); });
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
+    await act(async () => { refusals[1](); });
+    await waitFor(() => expect(field('country').value).toBe('France'));
+  });
+
+  it('does not send again by itself a field the busy server put off: each try reaches the payment provider', async () => {
+    (api.patch as any).mockRejectedValue({ response: { status: 503, data: { code: 'busy' } } });
+    renderPage(LOCAL_TRIAL, { invoice: FRENCH_INVOICE });
+    editAndBlur(await loadedField('city'), 'Lyon');
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(field('city').value).toBe('Paris'));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1500)); });
+    expect(api.patch).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Not saved')).toHaveAttribute('role', 'status');
+  });
+
   it('shows the missing fields the server reports, and follows its answers', async () => {
     let resolvePatch: (value: unknown) => void = () => undefined;
     (api.patch as any).mockImplementation(() => new Promise((resolve) => { resolvePatch = resolve; }));
@@ -648,12 +719,47 @@ describe('BillingCenter invoicing section', () => {
     await waitFor(() => expect(screen.queryByText(/Required before subscribing/)).not.toBeInTheDocument());
   });
 
-  it('shows a refused email on the field', async () => {
+  it('shows a refused email on the field, with the stored email again', async () => {
     (api.patch as any).mockRejectedValue({ response: { status: 400, data: { message: ['invoice.email must be an email'] } } });
     renderPage(LOCAL_TRIAL, { invoice: FRENCH_INVOICE });
     editAndBlur(await loadedField('email'), 'not-an-email');
     expect(await screen.findByText('Check the format of this email address.')).toBeInTheDocument();
-    expect(field('email').value).toBe('not-an-email');
+    expect(field('email').value).toBe('billing@fromage-co.com');
+    expect(screen.getByText('Not saved')).toHaveAttribute('role', 'status');
+  });
+
+  it('keeps a text typed until the field is left, then sends it alone, and nothing to the payment provider', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      (api.patch as any).mockResolvedValue(answer({ ...FRENCH_INVOICE, address: { ...FRENCH_INVOICE.address, city: 'Lyon' } }));
+      renderPage(LOCAL_TRIAL, { invoice: FRENCH_INVOICE });
+      const city = await loadedField('city');
+      fireEvent.focus(city);
+      fireEvent.change(city, { target: { value: 'Lyon' } });
+      // Typing sends nothing, even after the pause of the other settings' texts.
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(api.patch).not.toHaveBeenCalled();
+      expect(screen.getByText('Saving…')).toHaveAttribute('role', 'status');
+      fireEvent.blur(city);
+      await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+      expect(api.patch).toHaveBeenCalledWith('/billing/profile', { invoice: { address: { city: 'Lyon' } } });
+      expect(api.post).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends a text still typed when the page goes, and no payment gesture', async () => {
+    (api.patch as any).mockResolvedValue(answer({ ...FRENCH_INVOICE, phone: '+33 1 00 00 00 00' }));
+    const { unmount } = renderPage(LOCAL_TRIAL, { invoice: FRENCH_INVOICE });
+    const phone = await loadedField('phone');
+    fireEvent.focus(phone);
+    fireEvent.change(phone, { target: { value: '+33 1 00 00 00 00' } });
+    expect(api.patch).not.toHaveBeenCalled();
+    unmount();
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect(api.patch).toHaveBeenCalledWith('/billing/profile', { invoice: { phone: '+33 1 00 00 00 00' } });
+    expect(api.post).not.toHaveBeenCalled();
   });
 
   it('moves to the first missing field from the plan dialog', async () => {

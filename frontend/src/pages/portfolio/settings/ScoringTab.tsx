@@ -27,6 +27,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import InfoHint from '../../../components/workspace/InfoHint';
 import api from '../../../api';
+import { SettingsSaveStatus } from '../../../components/settings';
 import { formatDecimal } from '../../../i18n/formatters';
 import { useLocale } from '../../../i18n/useLocale';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
@@ -36,6 +37,10 @@ import { ListSeparator } from './ListSeparator';
 import TabActions from './TabActions';
 import { criteriaFromApi, type Criterion, type Settings, type SettingsTabProps } from './types';
 import { useSettingsDelete } from './useSettingsDelete';
+import { useSettingSwitches } from './useSettingSwitches';
+
+/** The field of the page's autosave for the mandatory bypass switch (a criterion's is its id). */
+const BYPASS_FIELD = 'settings.mandatory_bypass_enabled';
 
 /**
  * One evaluation criterion card. The left grip is shown only to whoever can
@@ -194,30 +199,24 @@ export default function ScoringTab({ canEdit }: SettingsTabProps) {
 
   const deleteItem = useSettingsDelete({ canEdit, onDeleted: criteriaChanged, onError: setError });
 
-  const handleToggleEnabled = useCallback(async (criterion: Criterion) => {
+  const switches = useSettingSwitches();
+  const handleToggleEnabled = (criterion: Criterion) => {
     if (!canEdit) return;
-    try {
-      await api.patch(`/portfolio/criteria/${criterion.id}`, {
-        enabled: !criterion.enabled,
-      });
-      criteriaChanged();
-    } catch (e: any) {
-      setError(getApiErrorMessage(e, t, t('settings.scoring.messages.updateFailed')));
-    }
-  }, [criteriaChanged, canEdit, t]);
+    switches.toggle(criterion.id, criterion.enabled, async (enabled) => {
+      await api.patch(`/portfolio/criteria/${criterion.id}`, { enabled });
+      await loadData();
+      invalidate('criteria');
+    });
+  };
 
-  const handleToggleBypassSetting = useCallback(async () => {
+  const handleToggleBypassSetting = () => {
     if (!canEdit) return;
-    try {
-      await api.patch('/portfolio/settings', {
-        mandatory_bypass_enabled: !settings.mandatory_bypass_enabled,
-      });
-      loadData();
+    switches.toggle(BYPASS_FIELD, settings.mandatory_bypass_enabled, async (mandatory_bypass_enabled) => {
+      await api.patch('/portfolio/settings', { mandatory_bypass_enabled });
+      await loadData();
       invalidate('settings');
-    } catch (e: any) {
-      setError(getApiErrorMessage(e, t, t('settings.scoring.messages.updateSettingsFailed')));
-    }
-  }, [settings.mandatory_bypass_enabled, loadData, invalidate, canEdit, t]);
+    });
+  };
 
   const handleEditClick = useCallback((criterion: Criterion) => {
     setEditingCriterion(criterion);
@@ -271,9 +270,12 @@ export default function ScoringTab({ canEdit }: SettingsTabProps) {
     <>
       {canEdit && (
         <TabActions>
-          <Button variant="action-primary" startIcon={<AddIcon sx={{ fontSize: '14px !important' }} />} onClick={handleCreateClick}>
-            {t('settings.actions.addCriterion')}
-          </Button>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <SettingsSaveStatus status={switches.autosave.status} />
+            <Button variant="action-primary" startIcon={<AddIcon sx={{ fontSize: '14px !important' }} />} onClick={handleCreateClick}>
+              {t('settings.actions.addCriterion')}
+            </Button>
+          </Stack>
         </TabActions>
       )}
 
@@ -282,6 +284,13 @@ export default function ScoringTab({ canEdit }: SettingsTabProps) {
           {error}
         </Alert>
       )}
+      {switches.refusals.map(({ field, failure }) => (
+        <Alert key={field} severity="error" sx={{ mb: 2 }}>
+          {getApiErrorMessage(failure, t, t(field === BYPASS_FIELD
+            ? 'settings.scoring.messages.updateSettingsFailed'
+            : 'settings.scoring.messages.updateFailed'))}
+        </Alert>
+      ))}
 
       {/* Mandatory Bypass Setting */}
       <Card sx={{ mb: 3 }}>
@@ -290,7 +299,7 @@ export default function ScoringTab({ canEdit }: SettingsTabProps) {
             <FormControlLabel
               control={
                 <Switch
-                  checked={settings.mandatory_bypass_enabled}
+                  checked={switches.shown(BYPASS_FIELD, settings.mandatory_bypass_enabled)}
                   onChange={handleToggleBypassSetting}
                   disabled={!canEdit}
                 />
@@ -334,7 +343,7 @@ export default function ScoringTab({ canEdit }: SettingsTabProps) {
             {criteria.map((criterion) => (
               <SortableCriterionCard
                 key={criterion.id}
-                criterion={criterion}
+                criterion={{ ...criterion, enabled: switches.shown(criterion.id, criterion.enabled) }}
                 canEdit={canEdit}
                 onToggle={handleToggleEnabled}
                 onEdit={handleEditClick}
