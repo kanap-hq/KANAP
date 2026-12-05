@@ -38,9 +38,6 @@ vi.mock('../../config/FeaturesContext', () => ({
     isLoading: false,
   }),
 }));
-vi.mock('../../components/PageHeader', () => ({
-  default: ({ title }: { title: string }) => <h1>{title}</h1>,
-}));
 
 const BASE = {
   status: 'idle',
