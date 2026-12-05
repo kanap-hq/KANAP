@@ -1611,7 +1611,8 @@
     "anchorText": "Anchor text",
     "editLink": "Edit link",
     "copyUrl": "Copy URL",
-    "removeLink": "Remove link"
+    "removeLink": "Remove link",
+    "title": "Link"
   },
   "taskTypes": {
     "task": {
