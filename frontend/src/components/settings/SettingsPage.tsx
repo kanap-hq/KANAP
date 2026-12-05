@@ -11,13 +11,12 @@ export function useSettingsReadOnly(): boolean {
 }
 
 /**
- * The page's save state, in one place: "Saving…" once a send goes out, then "Saved", grey 12 px.
- * Nothing while a typed value waits (`pending`): a text held by its field goes only once the field is
- * left, a text being typed only after its pause, so nothing has left the screen yet, and the last
- * "Saved" no longer says what is on it. The element stays, live and empty. A choice (a list, a
- * switch, a tick box) is sent at once, so it reads "Saving…" then "Saved" like any send. "Not saved"
- * in the danger colour after a failed save: the refusal shows under its field, a save the busy server
- * put off is sent again with the next change.
+ * The page's save state, in one place: "Saving…" while a request is on its way (what waits behind it
+ * included), then "Saved", grey 12 px. Nothing while a typed value waits and nothing goes (`pending`):
+ * a text held by its field goes only once the field is left, a text being typed only after its pause,
+ * and the last "Saved" no longer says what is on screen. The element stays, live and empty. "Not
+ * saved" in the danger colour while a refusal shows under its field (a text waiting elsewhere does
+ * not clear it), or while the busy server keeps a save, which goes again with the next change.
  */
 export function SettingsSaveStatus({ status }: { status?: AutosaveStatus }) {
   const { t } = useTranslation(['common']);
