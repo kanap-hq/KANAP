@@ -149,8 +149,9 @@ Kreuzen Sie **Erfassung nach Menge und Preis** im Eigenschaftenbereich an, wenn 
 
 Sobald das Kästchen angekreuzt ist, erscheint darunter **Erwartete Einheiten** mit **Personen**, **Tage** und **Stück**. Kreuzen Sie die Einheiten an, die die Berechnungszeilen verwenden sollen: Jede Spalte braucht dann mindestens eine Berechnungszeile in einer davon. Ist keine Einheit angekreuzt, passt jede Einheit. Wird **Erfassung nach Menge und Preis** abgewählt, werden die Einheiten geleert.
 
-- Eine Zeile folgt der Einstellung ihres Kontos. Ist sie bei ihrem Konto nicht angekreuzt, folgt die Zeile ihrem Konsolidierungskonto
-- Die Einstellung eines Konsolidierungskontos gilt für alle ihm zugeordneten Konten. Alle folgen ihr: Keines kann ausgenommen werden
+- Eine Zeile folgt der Einstellung ihres Kontos. Ist sie bei ihrem Konto nicht angekreuzt, folgt die Zeile ihrem Konsolidierungskonto: dem Konto des [Konsolidierungskontenplans](#der-konsolidierungskontenplan) mit dieser Nummer. Ein Konto mit derselben Nummer in einem anderen Kontenplan gibt nichts weiter, auch wenn es angekreuzt ist
+- Die Einstellung eines Kontos des Konsolidierungskontenplans gilt für alle ihm zugeordneten Konten. Alle folgen ihr: Keines kann ausgenommen werden
+- Ein zugeordnetes Konto, das nicht angekreuzt ist, zeigt dies unter dem Kästchen an: **Vom Konsolidierungskonto … übernommen**, mit Nummer und Name dieses Kontos und den Einheiten, die es erwartet
 - Die Einheiten gehören zur Einstellung. Ein angekreuztes Konto behält seine eigenen Einheiten oder keine: Es übernimmt nie die Einheiten seines Konsolidierungskontos. Ein nicht angekreuztes Konto übernimmt die Einstellung und die Einheiten seines Konsolidierungskontos
 - Ein deaktiviertes Konto mit angekreuzter Einstellung wendet sie weiterhin an
 - Jede Änderung erscheint in der Historie des Kontos
