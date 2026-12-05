@@ -4,7 +4,7 @@ Verträge dokumentieren Ihre Vereinbarungen mit Lieferanten: Softwarelizenzen, W
 
 ## Erste Schritte
 
-Öffnen Sie **Budgetverwaltung > Verträge**, um die Liste zu sehen. Klicken Sie auf **Neu**, um einen Vertrag anzulegen (`contracts:member`).
+Öffnen Sie **Budget > Verträge**, um die Liste zu sehen. Klicken Sie auf **Neu**, um einen Vertrag anzulegen (`contracts:member`).
 
 Die Seite des neuen Vertrags öffnet sich mit geöffnetem Eigenschaftenbereich. Geben Sie den Vertragsnamen im Titel oben auf der Seite ein und füllen Sie die unten genannten Pflichtfelder aus. Wenn Ihnen nur ein Unternehmen angeboten wird, ist **Vertragsunternehmen** bereits gewählt, und Sie können es ändern. Der Vertrag wird erstellt, sobald alle angegeben sind, und alle Reiter werden verfügbar. Drücken Sie Escape im Titel, um die Seite zu verlassen, ohne etwas zu erstellen, auch wenn Sie schon einen Namen eingegeben haben.
 

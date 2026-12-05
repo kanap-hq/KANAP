@@ -352,6 +352,7 @@
     "back": "Retour aux agents",
     "notFound": "Agent introuvable",
     "notFoundBody": "Cet agent n'est pas disponible dans l'espace de travail actuel.",
+    "settingsPageName": "Paramètres des agents IA",
     "tabs": {
       "monitor": "Suivi",
       "approvals": "Approbations",

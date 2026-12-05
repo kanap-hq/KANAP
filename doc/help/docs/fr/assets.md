@@ -4,7 +4,7 @@ Les Actifs documentent votre inventaire d'infrastructure : serveurs physiques, m
 
 ## Premiers pas
 
-Rendez-vous dans **Cartographie SI > Actifs** pour voir votre inventaire d'actifs. Pour créer un actif :
+Rendez-vous dans **Cartographie > Actifs** pour voir votre inventaire d'actifs. Pour créer un actif :
 
 1. Cliquez sur **Ajouter un actif**, puis sur **Ajouter un actif** ou **Ajouter un cluster**. La page de l'actif s'ouvre avec un titre vide dans l'en-tête. Seuls le titre, le **Type d'actif** et le **Site** sont ouverts. Le reste de la page est grisé.
 2. Saisissez le nom de l'actif, de 200 caractères au plus.
@@ -16,7 +16,7 @@ Quand votre espace de travail n'a qu'un site, **Site** est déjà rempli. Un act
 
 **Champs obligatoires** :
 - **Nom** : Le nom de l'actif ou son nom d'hôte, 200 caractères au plus
-- **Type d'actif** : Serveur web, Machine virtuelle, Serveur physique, Conteneur, etc. (configurable dans **Cartographie SI > Paramètres**). L'actif est créé dès qu'il en a un
+- **Type d'actif** : Serveur web, Machine virtuelle, Serveur physique, Conteneur, etc. (configurable dans **Cartographie > Paramètres**). L'actif est créé dès qu'il en a un
 - **Site** : Où l'actif est hébergé (détermine le fournisseur, le type d'hébergement et le pays). L'actif est créé dès qu'il en a un
 
 **Fortement recommandé** :
@@ -167,7 +167,7 @@ Une adresse qui ne désigne aucun actif ouvre une page **Actif introuvable**, av
 
 Les onglets sont **Vue d'ensemble**, **Exploitation**, **Réseau**, **Matériel** (types d'actifs physiques uniquement), **Dépendances**, **Relations** et **Historique** (les modifications apportées à l'actif, voir [Historique des fiches](record-history.md)). Un nouvel actif n'affiche que son titre, son type et son site. Tous les onglets s'ouvrent dès que l'actif est créé.
 
-**Valeurs qui ne sont plus proposées** : le type, le cycle de vie, le domaine, la zone d'administration, le type et le sous-réseau d'une adresse IP, et le rôle d'un serveur dans un déploiement listent les valeurs encore proposées dans les [Paramètres de la Cartographie SI](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les actifs qui l'ont déjà, et ils la gardent quand ils sont enregistrés. Les autres actifs ne peuvent pas la prendre, sur cette page, dans un import CSV ou par Kad.
+**Valeurs qui ne sont plus proposées** : le type, le cycle de vie, le domaine, la zone d'administration, le type et le sous-réseau d'une adresse IP, et le rôle d'un serveur dans un déploiement listent les valeurs encore proposées dans les [Paramètres de la cartographie](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les actifs qui l'ont déjà, et ils la gardent quand ils sont enregistrés. Les autres actifs ne peuvent pas la prendre, sur cette page, dans un import CSV ou par Kad.
 
 ### En-tête
 
@@ -188,7 +188,7 @@ Le panneau affiche la carte d'identité de l'actif sur chaque onglet. Les modifi
 - **Type d'actif** (obligatoire) : un nouvel actif le demande avant d'être créé
 - **Cluster** : activez-le pour marquer l'actif comme cluster. Le changement s'enregistre aussitôt et ne retire rien. Il est refusé pour un cluster qui a des membres et pour un membre d'un cluster. Voir [Clusters](#clusters)
 - **Environnement** : Prod, Pré-prod, QA, Test, Dev, Sandbox
-- **Zone d'administration** : La zone de votre modèle d'administration à laquelle appartient l'actif, par exemple le Tier 0 pour un contrôleur de domaine et l'hyperviseur qui le fait tourner. Choisissez parmi les zones configurées dans **Cartographie SI > Paramètres**, ou **Sans zone**. L'actif apparaît alors dans cette zone sur la page [Zones d'administration](administration-view.md)
+- **Zone d'administration** : La zone de votre modèle d'administration à laquelle appartient l'actif, par exemple le Tier 0 pour un contrôleur de domaine et l'hyperviseur qui le fait tourner. Choisissez parmi les zones configurées dans **Cartographie > Paramètres**, ou **Sans zone**. L'actif apparaît alors dans cette zone sur la page [Zones d'administration](administration-view.md)
 
 **Site** :
 - **Site** (obligatoire) : un nouvel actif est créé dès qu'il a son nom, son type et son site. Un actif créé par un import ou par l'assistant en a besoin aussi. Quand le site n'existe pas encore, tapez son nom et choisissez **+ Créer le site « … »** : indiquez son type d'hébergement, et le nouveau site se place dans le champ. Sur un nouvel actif, l'actif est alors créé avec lui. Il faut `locations:member`
@@ -243,7 +243,7 @@ L'onglet Exploitation montre le cluster de l'actif et ce qui tourne sur lui : le
 | **Depuis** | Date à laquelle le serveur a été affecté |
 | **Notes** | Notes en texte libre |
 
-Cliquez sur **Ajouter une affectation** pour rattacher cet actif à un déploiement d'application. Choisissez l'application, puis son déploiement. Quand l'application n'a pas encore de déploiement dans un environnement, **+ Créer le déploiement …** le crée avec l'affectation. Choisissez ensuite le rôle et la date / les notes optionnelles. Sur un membre d'un cluster, Kadratis demande d'abord s'il faut affecter le cluster ou ce serveur seulement. Voir [Applications sur un cluster](#applications-on-a-cluster). Le crayon en fin de ligne ouvre l'application : l'affectation se modifie dans son onglet **Déploiements**. L'icône corbeille retire l'affectation, après une confirmation. **Ajouter une affectation** est indisponible tant qu'aucun rôle serveur n'est configuré dans **Cartographie SI > Paramètres**. Ces commandes demandent `infrastructure:member` et `applications:member`. Sans les deux, le tableau est en lecture seule.
+Cliquez sur **Ajouter une affectation** pour rattacher cet actif à un déploiement d'application. Choisissez l'application, puis son déploiement. Quand l'application n'a pas encore de déploiement dans un environnement, **+ Créer le déploiement …** le crée avec l'affectation. Choisissez ensuite le rôle et la date / les notes optionnelles. Sur un membre d'un cluster, Kadratis demande d'abord s'il faut affecter le cluster ou ce serveur seulement. Voir [Applications sur un cluster](#applications-on-a-cluster). Le crayon en fin de ligne ouvre l'application : l'affectation se modifie dans son onglet **Déploiements**. L'icône corbeille retire l'affectation, après une confirmation. **Ajouter une affectation** est indisponible tant qu'aucun rôle serveur n'est configuré dans **Cartographie > Paramètres**. Ces commandes demandent `infrastructure:member` et `applications:member`. Sans les deux, le tableau est en lecture seule.
 
 Sur un membre, une application affectée à son cluster s'affiche « via » le nom du cluster, sans crayon ni corbeille : modifiez-la sur le cluster.
 
@@ -301,7 +301,7 @@ Sur un actif géré par Netbox, une ligne en haut indique que Netbox remplit les
 
 **Identité** :
 - **Nom d'hôte** : Le nom d'hôte réseau de l'actif. Dérivé du titre à la création de l'actif. Vous pouvez le changer à tout moment. Obligatoire lorsqu'un domaine est sélectionné. Il accepte les lettres, les chiffres, les traits d'union et les points, chaque partie entre deux points étant limitée à 63 caractères : un nom comme `DL3.ROBOT-15MS.IE2000` est donc valide tel quel.
-- **Domaine** : Le domaine Active Directory ou DNS auquel l'actif appartient. Choisissez parmi les domaines configurés dans **Cartographie SI > Paramètres**. Les options système incluent « Workgroup » (autonome) et « N/A » (non applicable).
+- **Domaine** : Le domaine Active Directory ou DNS auquel l'actif appartient. Choisissez parmi les domaines configurés dans **Cartographie > Paramètres**. Les options système incluent « Workgroup » (autonome) et « N/A » (non applicable).
 - **FQDN** : Fully Qualified Domain Name, calculé automatiquement à partir du nom d'hôte et du suffixe DNS du domaine. Lecture seule.
 - **Alias** : Noms DNS ou alias supplémentaires pour cet actif. Ouvrez le champ, tapez un alias et appuyez sur Entrée pour l'ajouter.
 
@@ -318,7 +318,7 @@ Les actifs prennent en charge plusieurs adresses IP, chacune avec sa propre conf
 
 Cela vous permet de documenter plusieurs interfaces réseau par actif, par exemple un serveur physique avec à la fois une IP hôte et une adresse de management IPMI sur des sous-réseaux différents.
 
-**Connexions** : Une vue en lecture seule des connexions de cet actif, une fois celui-ci créé : celles où il est une extrémité, un serveur ou l'équipement d'un saut, et celles de ses clusters. Chaque ligne affiche la référence et le nom (cliquez pour ouvrir la connexion), la topologie, les protocoles, la source et la destination, et le statut de cycle de vie. Sous le nom, **Saut 2** indique que l'actif est l'équipement de ce saut, et **via** nomme le cluster quand la connexion atteint l'actif par lui. Une connexion multi-serveur nomme ses serveurs à la place de la source et de la destination. Pour créer ou modifier une connexion, rendez-vous dans **Cartographie SI > Connexions**.
+**Connexions** : Une vue en lecture seule des connexions de cet actif, une fois celui-ci créé : celles où il est une extrémité, un serveur ou l'équipement d'un saut, et celles de ses clusters. Chaque ligne affiche la référence et le nom (cliquez pour ouvrir la connexion), la topologie, les protocoles, la source et la destination, et le statut de cycle de vie. Sous le nom, **Saut 2** indique que l'actif est l'équipement de ce saut, et **via** nomme le cluster quand la connexion atteint l'actif par lui. Une connexion multi-serveur nomme ses serveurs à la place de la source et de la destination. Pour créer ou modifier une connexion, rendez-vous dans **Cartographie > Connexions**.
 
 ---
 
@@ -453,7 +453,7 @@ La vérification préalable signale une erreur sur la ligne, et rien n'est charg
 
 - un nom d'hôte qui ne respecte pas la règle de l'onglet Réseau ;
 - une adresse IP mal formée ;
-- un type d'actif, un domaine, un cycle de vie, une zone d'administration ou un type d'adresse IP qui ne correspond à rien dans **Cartographie SI > Paramètres** ;
+- un type d'actif, un domaine, un cycle de vie, une zone d'administration ou un type d'adresse IP qui ne correspond à rien dans **Cartographie > Paramètres** ;
 - une date absente du calendrier, comme `31/02/2025`, ou une date écrite en toutes lettres. Les formes de date acceptées sont dans [Fichiers CSV et Excel](csv-files.md) ;
 - un emplacement d'adresse IP rempli alors qu'un emplacement précédent est vide, par exemple `ip_2_address` sans `ip_1_address` ;
 - un nom ou un FQDN qu'un autre actif porte déjà.
@@ -494,7 +494,7 @@ Pour un actif existant, le nom d'hôte et les adresses IP ne sont revérifiés q
 
 ### Acceptation des libellés et codes
 
-Pour les champs configurés dans **Cartographie SI > Paramètres**, vous pouvez utiliser soit le code interne, soit le libellé affiché à l'écran, en anglais, français, allemand ou espagnol :
+Pour les champs configurés dans **Cartographie > Paramètres**, vous pouvez utiliser soit le code interne, soit le libellé affiché à l'écran, en anglais, français, allemand ou espagnol :
 
 | Champ | Exemples de codes | Exemples de libellés |
 |-------|-------------------|----------------------|

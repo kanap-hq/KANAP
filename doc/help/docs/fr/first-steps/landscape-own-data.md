@@ -13,7 +13,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 ## 1. Vos sites
 
-**Cartographie SI > Sites**
+**Cartographie > Sites**
 
 **Le geste.** Cliquez sur **Ajouter un site** et créez vos salles serveurs, datacenters ou clouds : un nom et un type d'hébergement.
 
@@ -21,7 +21,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 ## 2. Vos applications
 
-**Cartographie SI > Applications**
+**Cartographie > Applications**
 
 **Le geste.** Importez la liste de vos applications ou créez-les une à une.
 
@@ -32,27 +32,27 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 ## 3. Vos technologies
 
-**Cartographie SI > Technologies**
+**Cartographie > Technologies**
 
 **Le geste.** Cliquez sur **Nouvelle technologie** et choisissez un produit dans le **Catalogue**, par exemple votre base de données. Ouvrez ensuite une application, onglet **Exploitation**, et sous **Technologies** cliquez sur **Ajouter** pour lier la technologie à sa version.
 
-**Ce que vous lisez.** Votre espace de travail contient déjà Windows Server et Ubuntu. Une technologie prise dans le catalogue arrive avec ses versions et leurs dates de fin de support, que Kadratis tient à jour. La fin de support s'affiche alors sur l'application, et **Cartographie SI > Fins de support** liste ce qui l'atteint.
+**Ce que vous lisez.** Votre espace de travail contient déjà Windows Server et Ubuntu. Une technologie prise dans le catalogue arrive avec ses versions et leurs dates de fin de support, que Kadratis tient à jour. La fin de support s'affiche alors sur l'application, et **Cartographie > Fins de support** liste ce qui l'atteint.
 
 ## 4. Vos actifs
 
-**Cartographie SI > Actifs**
+**Cartographie > Actifs**
 
 **Le geste.** Cliquez sur **Ajouter un actif**, ou **Importer** un fichier pour de nombreux actifs. Tapez son nom, choisissez son type d'actif et son site : l'actif est créé. Cliquez ensuite sur **Terminé**. Pour relier un actif à une application, ouvrez l'application, onglet **Déploiements** : **Ajouter un déploiement** pour l'environnement, puis **Ajouter un serveur**.
 
-**Ce que vous lisez.** Le bloc de déploiement de l'application liste ses serveurs, et l'actif liste l'application sous **Applications hébergées** dans son onglet **Exploitation**. Les fins de support de ses technologies remontent désormais jusqu'à l'actif. Les vulnérabilités d'un système d'exploitation ne figurent pas dans les alertes au départ, car Kadratis ne connaît pas le niveau de correctifs d'un serveur. Pour les voir, ouvrez **Cartographie SI > Vulnérabilités** et choisissez **Exclues** dans le filtre **Alertes**, ou **Afficher les exclues** quand la liste est vide.
+**Ce que vous lisez.** Le bloc de déploiement de l'application liste ses serveurs, et l'actif liste l'application sous **Applications hébergées** dans son onglet **Exploitation**. Les fins de support de ses technologies remontent désormais jusqu'à l'actif. Les vulnérabilités d'un système d'exploitation ne figurent pas dans les alertes au départ, car Kadratis ne connaît pas le niveau de correctifs d'un serveur. Pour les voir, ouvrez **Cartographie > Vulnérabilités** et choisissez **Exclues** dans le filtre **Alertes**, ou **Afficher les exclues** quand la liste est vide.
 
 ## 5. Un collègue
 
 **Administration > Utilisateurs**
 
-**Le geste.** Cliquez sur **Nouveau**, saisissez l'**E-mail** d'un responsable d'application ou d'actif, choisissez **Membre Cartographie SI** dans **Rôles**, puis **Enregistrer et inviter**. Ajoutez-le aux **Responsables IT** de son application.
+**Le geste.** Cliquez sur **Nouveau**, saisissez l'**E-mail** d'un responsable d'application ou d'actif, choisissez **Membre Cartographie** dans **Rôles**, puis **Enregistrer et inviter**. Ajoutez-le aux **Responsables IT** de son application.
 
-**Ce que vous lisez.** Votre collègue apparaît avec le statut **Invité** et reçoit un e-mail avec un lien pour choisir son mot de passe. **Membre Cartographie SI** modifie les applications et l'infrastructure.
+**Ce que vous lisez.** Votre collègue apparaît avec le statut **Invité** et reçoit un e-mail avec un lien pour choisir son mot de passe. **Membre Cartographie** modifie les applications et l'infrastructure.
 
 ## Et ensuite
 

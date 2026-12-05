@@ -4,7 +4,7 @@ Les processus métier vous permettent de construire et maintenir un catalogue ce
 
 ## Premiers pas
 
-Naviguez vers **Données de référence > Processus métier** pour ouvrir la liste.
+Naviguez vers **Référentiel > Processus métier** pour ouvrir la liste.
 
 **Champs obligatoires** :
 

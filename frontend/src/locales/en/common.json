@@ -1841,7 +1841,7 @@
         },
         "own_project_budget": {
           "title": "The project's budget",
-          "hint": "In the Relations tab, link one or more budget lines to your project to see its costs. A line that does not exist yet is created in Budget management > Budget lines, with New line."
+          "hint": "In the Relations tab, link one or more budget lines to your project to see its costs. A line that does not exist yet is created in Budget > Budget lines, with New line."
         },
         "map_applications": {
           "title": "The application list",

@@ -352,6 +352,7 @@
     "back": "Volver a agentes",
     "notFound": "Agente no encontrado",
     "notFoundBody": "Este agente no está disponible en el espacio de trabajo actual.",
+    "settingsPageName": "Configuración de los agentes IA",
     "tabs": {
       "monitor": "Monitor",
       "approvals": "Aprobaciones",

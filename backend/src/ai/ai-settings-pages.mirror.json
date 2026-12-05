@@ -553,10 +553,18 @@
         "es": "Personalizar la página de inicio"
       },
       "menu": {
-        "en": [],
-        "fr": [],
-        "de": [],
-        "es": []
+        "en": [
+          "My account"
+        ],
+        "fr": [
+          "Mon compte"
+        ],
+        "de": [
+          "Mein Konto"
+        ],
+        "es": [
+          "Mi cuenta"
+        ]
       },
       "settings": [
         {
@@ -747,16 +755,16 @@
       },
       "menu": {
         "en": [
-          "Budget management"
+          "Budget"
         ],
         "fr": [
-          "Gestion budgétaire"
+          "Budget"
         ],
         "de": [
-          "Budgetverwaltung"
+          "Budget"
         ],
         "es": [
-          "Gestión presupuestaria"
+          "Presupuesto"
         ]
       },
       "settings": [
@@ -846,19 +854,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -962,19 +970,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1078,19 +1086,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1194,19 +1202,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1310,19 +1318,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1426,19 +1434,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1584,25 +1592,25 @@
       },
       "label": {
         "en": "Freeze master data",
-        "fr": "Geler les données de référence",
+        "fr": "Geler le référentiel",
         "de": "Stammdaten einfrieren",
         "es": "Congelar datos maestros"
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1766,19 +1774,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1882,19 +1890,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Contracts"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Contrats"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Verträge"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Contratos"
         ]
       },
@@ -1966,7 +1974,7 @@
       },
       "label": {
         "en": "IT landscape settings",
-        "fr": "Paramètres de la cartographie SI",
+        "fr": "Paramètres de la cartographie",
         "de": "IT-Landschaft Einstellungen",
         "es": "Configuración del panorama IT"
       },
@@ -1976,7 +1984,7 @@
           "Settings"
         ],
         "fr": [
-          "Cartographie SI",
+          "Cartographie",
           "Paramètres"
         ],
         "de": [
@@ -2354,7 +2362,7 @@
           "Settings"
         ],
         "fr": [
-          "Cartographie SI",
+          "Cartographie",
           "Paramètres"
         ],
         "de": [
@@ -3256,10 +3264,10 @@
         "page": "agents-overview"
       },
       "label": {
-        "en": "Settings",
-        "fr": "Paramètres",
-        "de": "Einstellungen",
-        "es": "Configuración"
+        "en": "AI agent settings",
+        "fr": "Paramètres des agents IA",
+        "de": "Einstellungen der KI-Agenten",
+        "es": "Configuración de los agentes IA"
       },
       "menu": {
         "en": [
@@ -3390,13 +3398,13 @@
           "Knowledge"
         ],
         "fr": [
-          "Base de connaissances"
+          "Connaissances"
         ],
         "de": [
-          "Wissensdatenbank"
+          "Wissen"
         ],
         "es": [
-          "Base de conocimiento"
+          "Conocimiento"
         ]
       },
       "settings": [
@@ -3507,13 +3515,13 @@
           "Knowledge"
         ],
         "fr": [
-          "Base de connaissances"
+          "Connaissances"
         ],
         "de": [
-          "Wissensdatenbank"
+          "Wissen"
         ],
         "es": [
-          "Base de conocimiento"
+          "Conocimiento"
         ]
       },
       "settings": [
@@ -4369,6 +4377,30 @@
             "fr": "Téléverser le logo",
             "de": "Logo hochladen",
             "es": "Subir logo"
+          }
+        },
+        {
+          "key": "admin:branding.logo.uploadLight",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Light mode logo",
+            "fr": "Logo du mode clair",
+            "de": "Logo für den Hellmodus",
+            "es": "Logo del modo claro"
+          }
+        },
+        {
+          "key": "admin:branding.logo.uploadDark",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Dark mode logo",
+            "fr": "Logo du mode sombre",
+            "de": "Logo für den Dunkelmodus",
+            "es": "Logo del modo oscuro"
           }
         },
         {

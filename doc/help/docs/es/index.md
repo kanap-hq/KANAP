@@ -27,7 +27,7 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 
 ### Panel de control
 
-- [Panel de control](my-dashboard.md): Vista general personal con mosaicos configurables y la sección Gestión presupuestaria (haga clic en el logotipo de Kadratis)
+- [Panel de control](my-dashboard.md): Vista general personal con mosaicos configurables y la sección Presupuesto (haga clic en el logotipo de Kadratis)
 
 ### Gestión de portafolio
 
@@ -54,7 +54,7 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 - [Mapa de conexiones](connection-map.md): Visualización de la topología de conexiones
 - [Zonas de administración](administration-view.md): Quién administra qué: zonas, puntos de control, dominios y controladores de dominio
 
-**Datos de referencia**
+**Ubicaciones y tecnologías**
 
 - [Ubicaciones](locations.md): Seguimiento de centros de datos y regiones en la nube
 - [Tecnologías](technologies.md): Seguimiento de los productos sobre los que funcionan sus aplicaciones, sus versiones y su fin de soporte
@@ -70,11 +70,11 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 - [Configuración del Panorama IT](it-ops-settings.md): Configuración de valores desplegables y catálogos
 - [Sincronización con Netbox](netbox.md): Mantener sus activos alineados con su inventario de Netbox, desde la pestaña **Netbox** de la configuración
 
-### Base de conocimiento
+### Conocimiento
 
-- [Base de conocimiento](knowledge.md): Crear, gobernar, relacionar, revisar y exportar documentación de trabajo
+- [Conocimiento](knowledge.md): Crear, gobernar, relacionar, revisar y exportar documentación de trabajo
 
-### Gestión presupuestaria
+### Presupuesto
 
 - [Líneas presupuestarias](budget-lines.md): Planificar y seguir las líneas OPEX y CAPEX, sus presupuestos y sus asignaciones
 - [Contratos](contracts.md): Gestión de contratos con proveedores y renovaciones

@@ -185,7 +185,7 @@ Der Bereich ist einklappbar (klicken Sie auf die vertikale Registerkarte **Eigen
   - **Verbrachte Zeit**: Gesamte protokollierte Zeit, mit einem **+ Zeit erfassen**-Schnellzugriff
   - **Anwendungen**: Apps & Dienste, auf die sich diese Aufgabe bezieht
   - **Assets**: Hardware-/Cloud-Assets, auf die sich diese Aufgabe bezieht
-  - **Wissensdatenbank**: Verknüpfte Wissensdokumente und ein Schnellzugriff zum Erstellen neuer (erfordert `knowledge:member` für die Erstellung)
+  - **Wissen**: Verknüpfte Wissensdokumente und ein Schnellzugriff zum Erstellen neuer (erfordert `knowledge:member` für die Erstellung)
 
 **Hinweis**: Das Bearbeiten von Feldern im Eigenschaftenbereich speichert sofort. Es gibt dort keine Speichern-Schaltfläche.
 

@@ -6,8 +6,8 @@ The yearly metrics are the headcount, IT users and turnover of companies and the
 
 ## Where to find it
 
-- Module: **Budget management**
-- Path: **Budget management > Settings**, section **Operations**, tiles **Freeze master data** and **Copy yearly metrics**
+- Module: **Budget**
+- Path: **Budget > Settings**, section **Operations**, tiles **Freeze master data** and **Copy yearly metrics**
 - Permissions:
   - Access to the budget (the Reader level on Budget or on Budget settings and operations), plus one of `companies:admin`, `departments:admin` or `budget_ops:admin`
   - The tiles are hidden from other users
@@ -120,7 +120,7 @@ If you only have access to one scope, the other is greyed out in the Data Source
 
 Your 2025 budget is approved. Lock it so no one accidentally changes the numbers.
 
-1. Open **Budget management > Settings > Freeze master data**
+1. Open **Budget > Settings > Freeze master data**
 2. Select year **2025**
 3. Check **Companies** and **Departments**
 4. Click **Freeze data**, then confirm
@@ -131,7 +131,7 @@ All company and department metrics for 2025 are now read-only until you unfreeze
 
 You want to start 2026 planning using 2025 headcount and turnover as a baseline.
 
-1. Open **Budget management > Settings > Copy yearly metrics**
+1. Open **Budget > Settings > Copy yearly metrics**
 2. Set **Source Year** to **2025** and **Destination Year** to **2026**
 3. Under **Data Sources**, select **Companies**
 4. Under **Company Metrics**, select **Headcount** and **Turnover** (deselect IT Users if you do not need it)
@@ -144,7 +144,7 @@ All companies now carry 2025's headcount and turnover into 2026. Adjust individu
 
 You froze 2025 but spotted an error in one company's headcount.
 
-1. Open **Budget management > Settings > Freeze master data**
+1. Open **Budget > Settings > Freeze master data**
 2. Select year **2025**, check **Companies**, and click **Unfreeze data**
 3. Edit the company's headcount in **Master Data → Companies → Details**
 4. Return to **Freeze master data** and re-freeze 2025 Companies

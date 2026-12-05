@@ -201,7 +201,7 @@ Wenn Sie eine Aufgabe öffnen, haben Sie eine Seitenleiste links und einen Haupt
 - **Zeit**: Gesamtzeit und Schaltfläche Zeit erfassen (nur bei eigenständigen und Projektaufgaben)
 - **Personen**: Antragsteller, Beauftragter, Betrachter
 - **Termine**: Start- und Fälligkeitsdatum
-- **Wissensdatenbank**: Wissensdatenbank-Artikel mit der Aufgabe verknüpfen
+- **Wissen**: Wissensartikel mit der Aufgabe verknüpfen
 
 **Hauptinhalt**:
 

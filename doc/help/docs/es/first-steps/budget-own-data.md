@@ -21,7 +21,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 ## 2. Sus líneas
 
-**Gestión presupuestaria > Líneas presupuestarias**
+**Presupuesto > Líneas presupuestarias**
 
 **Qué hacer.** Importe su archivo de presupuesto o cree una primera línea a mano.
 
@@ -32,7 +32,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 ## 3. Un contrato vinculado
 
-**Gestión presupuestaria > Contratos**
+**Presupuesto > Contratos**
 
 **Qué hacer.** Haga clic en **Nuevo contrato**, indique su nombre y los campos obligatorios, y luego haga clic en **Listo**. En la pestaña **Presupuesto** del contrato, vincule la línea que paga con el selector bajo la tabla.
 
@@ -40,7 +40,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 ## 4. Su primer informe
 
-**Gestión presupuestaria > Informes > Top líneas**
+**Presupuesto > Informes > Top líneas**
 
 **Qué hacer.** Compruebe que los filtros siguen sus datos: **Año**, OPEX o CAPEX, **Cantidad top**. Añada más líneas para enriquecer los informes.
 

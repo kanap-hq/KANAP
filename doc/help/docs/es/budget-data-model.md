@@ -8,9 +8,9 @@ Los archivos descritos aquí son el contrato en el que apoyarse. Sus columnas es
 
 | Objeto | Qué contiene | Dónde gestionarlo |
 |---|---|---|
-| **Línea OPEX** | Un coste recurrente, que se mantiene de un año a otro | **Gestión presupuestaria > Líneas presupuestarias** |
-| **Línea CAPEX** | Una inversión, que se mantiene de un año a otro | **Gestión presupuestaria > Líneas presupuestarias** |
-| **Columnas presupuestarias** | Las cinco columnas de importes que cada línea tiene para cada año | **Gestión presupuestaria > Configuración > Columnas presupuestarias** |
+| **Línea OPEX** | Un coste recurrente, que se mantiene de un año a otro | **Presupuesto > Líneas presupuestarias** |
+| **Línea CAPEX** | Una inversión, que se mantiene de un año a otro | **Presupuesto > Líneas presupuestarias** |
+| **Columnas presupuestarias** | Las cinco columnas de importes que cada línea tiene para cada año | **Presupuesto > Configuración > Columnas presupuestarias** |
 | **Líneas de Cantidad y precio** | Las líneas a partir de las que se puede calcular una columna | La pestaña **Presupuesto** de una línea |
 | **Asignación** | Cómo se reparte el coste de un año de una línea entre empresas o departamentos | La pestaña **Asignaciones** de una línea |
 | **Empresa** | Una entidad jurídica que paga, con sus indicadores anuales | **Datos maestros > Empresas** |
@@ -21,7 +21,7 @@ Los archivos descritos aquí son el contrato en el que apoyarse. Sus columnas es
 | **Dimensión analítica** y **valor** | Clasificaciones libres para los informes | **Datos maestros > Dimensiones analíticas** |
 | **Calendario laboral** | Días laborables por mes y por año, para los precios por día | **Datos maestros > Calendarios laborales** |
 | **Usuario** | Responsables de IT y de negocio, responsables del presupuesto | **Administración > Usuarios** |
-| **Monedas** | Monedas permitidas, moneda de informes, tipos de cambio | **Gestión presupuestaria > Configuración > Monedas** |
+| **Monedas** | Monedas permitidas, moneda de informes, tipos de cambio | **Presupuesto > Configuración > Monedas** |
 
 ## Cómo se relacionan los objetos
 
@@ -197,7 +197,7 @@ Cada archivo de la tabla se exporta y se importa desde la página que gestiona e
 | Asignaciones | Desde los informes de contracargo | No | | [Informes](reports.md) |
 | Líneas de Cantidad y precio, configuración de las columnas presupuestarias, congelaciones, monedas | No | No | | Se configuran en pantalla |
 
-El archivo de presupuesto lee y escribe los importes de cualquier columna y año, como totales anuales o por meses, con los detalles de la línea en la misma fila. Es la vía de entrada para un presupuesto preparado en otro sitio y la vía de salida hacia una hoja de cálculo o una herramienta de BI. Un solo archivo contiene los dos tipos de línea, y su columna `nature` indica cuál. **Gestión presupuestaria > Líneas presupuestarias** exporta las líneas que muestra, de ambos tipos, e importa un archivo que contenga ambos tipos, con el nivel Administrador en Presupuesto.
+El archivo de presupuesto lee y escribe los importes de cualquier columna y año, como totales anuales o por meses, con los detalles de la línea en la misma fila. Es la vía de entrada para un presupuesto preparado en otro sitio y la vía de salida hacia una hoja de cálculo o una herramienta de BI. Un solo archivo contiene los dos tipos de línea, y su columna `nature` indica cuál. **Presupuesto > Líneas presupuestarias** exporta las líneas que muestra, de ambos tipos, e importa un archivo que contenga ambos tipos, con el nivel Administrador en Presupuesto.
 
 ### Llevar un presupuesto a Kadratis
 

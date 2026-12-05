@@ -4,7 +4,7 @@ Contracts document your vendor agreements: software licences, maintenance contra
 
 ## Getting started
 
-Navigate to **Budget management > Contracts** to see the list. Click **New** to create a contract (`contracts:member`).
+Navigate to **Budget > Contracts** to see the list. Click **New** to create a contract (`contracts:member`).
 
 The page of the new contract opens, its properties panel open. Type the contract name in the title at the top of the page and fill in the required fields below. When a single company is offered to you, **Contracting company** is already chosen, and you can change it. The contract is created as soon as they are all given, and every tab becomes available. Press Escape in the title to leave without creating anything, even with a name typed.
 

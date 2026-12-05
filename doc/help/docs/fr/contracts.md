@@ -4,7 +4,7 @@ Les contrats décrivent vos accords avec les fournisseurs : licences logicielles
 
 ## Premiers pas
 
-Rendez-vous dans **Gestion budgétaire > Contrats** pour voir la liste. Cliquez sur **Nouveau** pour créer un contrat (`contracts:member`).
+Rendez-vous dans **Budget > Contrats** pour voir la liste. Cliquez sur **Nouveau** pour créer un contrat (`contracts:member`).
 
 La page du nouveau contrat s'ouvre, son panneau Propriétés ouvert. Saisissez le nom du contrat dans le titre en haut de la page et remplissez les champs obligatoires ci-dessous. Quand une seule société vous est proposée, **Société contractante** est déjà choisie, et vous pouvez la changer. Le contrat est créé dès qu'ils sont tous renseignés, et tous ses onglets deviennent disponibles. Appuyez sur Échap dans le titre pour partir sans rien créer, même avec un nom saisi.
 
@@ -202,7 +202,7 @@ L'onglet liste les clauses qu'un contrat doit contenir, compte tenu des applicat
 
 - Une application qui contient des données personnelles rend attendus l'accord de sous-traitance et la localisation des données
 - Une criticité métier ou cyber élevée rend attendus la clause de réversibilité, le plan de sortie et le droit d'audit. Élevée signifie les deux niveaux les plus sévères de votre catalogue (le plus sévère seul quand le catalogue a moins de trois niveaux)
-- Une instance hébergée dans le cloud rend attendue la localisation des données. La catégorie du type d'hébergement, dans **Cartographie SI > Paramètres**, décide de ce qui compte comme cloud
+- Une instance hébergée dans le cloud rend attendue la localisation des données. La catégorie du type d'hébergement, dans **Cartographie > Paramètres**, décide de ce qui compte comme cloud
 
 La colonne **Attendue car** donne la première raison, par exemple « SAP S/4HANA contient des données personnelles », puis « et n autres ». Survolez-la pour toutes les lire. Une raison qui passe par un actif le nomme si vous pouvez lire l'infrastructure. Une application que vous ne pouvez pas lire (ou, pour un Contributeur métier, une application à laquelle vous ne participez pas) s'affiche « Une application que vous ne voyez pas » : l'exigence reste attendue.
 

@@ -57,7 +57,7 @@ Verwenden Sie dann das **Zweck**-Dokument auf der **Zusammenfassung**, um den Ge
 Solange Sie auf ihrer Seite sind, speichert **Fertig** in der Kopfzeile die neue Anfrage und bringt Sie zurück, und **Abbrechen** löscht sie.
 
 !!! tip "Halten Sie es schlank"
-    Sie können tiefere Analysen, verknüpfte Wissensdatenbank-Dokumente und Belege später hinzufügen. Das Ziel jetzt ist, die Anfrage in den gesteuerten Intake-Flow zu bekommen.
+    Sie können tiefere Analysen, verknüpfte Wissensdokumente und Belege später hinzufügen. Das Ziel jetzt ist, die Anfrage in den gesteuerten Intake-Flow zu bekommen.
 
 Für alle verfügbaren Felder und Optionen siehe [Anfragen-Referenz](../portfolio-requests.md).
 
@@ -155,7 +155,7 @@ Siehe [Anfragen-Referenz](../portfolio-requests.md) für alle Statusübergänge.
 
 Ihr neues Projekt erbt den Anfragenkontext, muss aber noch für die Umsetzung eingerichtet werden.
 
-Gehen Sie zu **Portfolio > Projekte** und öffnen Sie Ihr neu erstelltes Projekt. Der Projekt-Arbeitsbereich hat sieben Tabs (**Zusammenfassung**, **Aktivität**, **Zeitplan**, **Aufwand**, **Aufgaben**, **Bewertung** und **Wissensdatenbank**) mit einer dauerhaft sichtbaren **Projekteigenschaften**-Seitenleiste für Kernfelder, Team und Beziehungen.
+Gehen Sie zu **Portfolio > Projekte** und öffnen Sie Ihr neu erstelltes Projekt. Der Projekt-Arbeitsbereich hat sieben Tabs (**Zusammenfassung**, **Aktivität**, **Zeitplan**, **Aufwand**, **Aufgaben**, **Bewertung** und **Wissen**) mit einer dauerhaft sichtbaren **Projekteigenschaften**-Seitenleiste für Kernfelder, Team und Beziehungen.
 
 ### Seitenleiste: Ihre Personen und Kernstruktur zuweisen
 
@@ -278,7 +278,7 @@ Innerhalb jeder Phase (oder auf Projektebene) erstellen Sie Aufgaben für spezif
 - Detaillierte Beschreibungen mit dem Markdown-Editor schreiben, oder eine `.docx`-Datei direkt in das Beschreibungsfeld **importieren**
 - Zeit direkt gegen Aufgaben erfassen (IT- oder Fachbereichskategorie)
 - Aufgaben mit Phasen verknüpfen für strukturierte Verfolgung
-- **Wissensdatenbank**-Dokumente aus der Aufgaben-Seitenleiste als Referenzmaterial anhängen
+- **Wissen**-Dokumente aus der Aufgaben-Seitenleiste als Referenzmaterial anhängen
 
 Aufgaben können auch direkt von einer Zeitstrahl-Phase aus mit der **[+]**-Verknüpfung erstellt werden, die die Aufgabe sowohl mit dem Projekt als auch mit der ausgewählten Phase vorverknüpft.
 

@@ -19,7 +19,7 @@ Chaque application ou service appartient à une **catégorie** qui décrit son o
 **Conseils de classification** :
 - Choisissez en fonction de l'**objectif principal** de l'application, pas de qui la gère
 - En cas de doute, demandez-vous : « À quoi cet outil sert-il principalement ? »
-- Les catégories peuvent être personnalisées dans **Cartographie SI > Paramètres** pour correspondre à la terminologie de votre organisation
+- Les catégories peuvent être personnalisées dans **Cartographie > Paramètres** pour correspondre à la terminologie de votre organisation
 
 ### Filtrage par partie prenante
 
@@ -36,7 +36,7 @@ Les différentes équipes peuvent utiliser les catégories pour se concentrer su
 
 ## Premiers pas { #getting-started }
 
-Rendez-vous dans **Cartographie SI > Applications** pour voir votre liste. Pour créer une application :
+Rendez-vous dans **Cartographie > Applications** pour voir votre liste. Pour créer une application :
 
 1. Cliquez sur **Nouvelle application**. La page de l'application s'ouvre avec un titre vide dans l'en-tête. Le reste de la page est grisé.
 2. Saisissez le nom de l'application ou du service, de 200 caractères au plus. Voir [Noms uniques](#unique-names).
@@ -46,10 +46,10 @@ La nouvelle application est **Active**, dans la catégorie par défaut. Modifiez
 
 - **Catégorie** : l'objectif principal de cette application (voir les catégories ci-dessus)
 - **Cycle de vie** : Actif, Proposé, Obsolète, Retiré, ou tout code personnalisé défini dans les Paramètres
-- **Fournisseur** : le fournisseur du logiciel (lié à vos données de référence Fournisseurs)
+- **Fournisseur** : le fournisseur du logiciel (lié aux Fournisseurs de votre référentiel)
 - **Éditeur** : l'éditeur du logiciel (ex. : Microsoft, SAP, Oracle)
 - **Description** : ce que fait cette application
-- **Classification** : la **Criticité business**, la criticité cyber, la confidentialité des données et la vague de reprise se choisissent parmi les niveaux définis par votre organisation dans **Cartographie SI > Paramètres**. Chaque option affiche la définition du niveau. Elles restent non définies tant que vous ne les choisissez pas
+- **Classification** : la **Criticité business**, la criticité cyber, la confidentialité des données et la vague de reprise se choisissent parmi les niveaux définis par votre organisation dans **Cartographie > Paramètres**. Chaque option affiche la définition du niveau. Elles restent non définies tant que vous ne les choisissez pas
 - **Version**, **Mise en production**, **Fin de support**, **Date de retrait** : la version actuelle et ses dates. La **Fin de support** et la **Date de retrait** ne peuvent pas précéder la **Mise en production**
 - **Licences** et **Notes** : conditions de licence et notes internes libres
 - **Peut avoir des apps enfants** : utiliser cette application comme une « suite » regroupant d'autres applications
@@ -159,7 +159,7 @@ Une cellule sans valeur affiche un tiret.
 - Une modification porte sur 5 000 applications au plus. Au-delà, resserrez les filtres ou sélectionnez moins d'applications
 - Si la liste change entre le comptage et votre confirmation, la boîte de dialogue affiche le nouveau comptage. Vérifiez-le, puis confirmez à nouveau
 - Si le comptage échoue, cliquez sur **Réessayer** à côté du message pour compter à nouveau
-- **Catégorie**, **Cycle de vie**, **Criticité business** et **Criticité cyber** ne listent que les valeurs encore proposées dans **Cartographie SI > Paramètres**
+- **Catégorie**, **Cycle de vie**, **Criticité business** et **Criticité cyber** ne listent que les valeurs encore proposées dans **Cartographie > Paramètres**
 - Une nouvelle criticité business ou cyber fait passer une application revue à **À revoir**, comme sur la page de l'application
 - Chaque application modifiée a sa propre entrée dans son onglet **Historique**
 - [Kad](ai-assistant.md#changing-records-in-bulk) fait la même modification quand vous la lui demandez dans une conversation, avec les mêmes droits. Son aperçu liste les applications qu'il modifie, et vous pouvez en écarter avant de l'approuver
@@ -172,7 +172,7 @@ Cliquez sur n'importe quelle ligne pour ouvrir l'espace de travail. L'espace de 
 
 Les onglets sont **Vue d'ensemble**, **Déploiements**, **Interfaces**, **Exploitation**, **Conformité**, **Relations** et **Historique** (les modifications de l'application, voir [Historique des fiches](record-history.md)).
 
-**Valeurs qui ne sont plus proposées** : la catégorie, le cycle de vie, les méthodes d'accès et le cycle de vie d'un déploiement listent les valeurs encore proposées dans les [Paramètres de la Cartographie SI](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les applications qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres applications ne peuvent pas la prendre, sur cette page, en masse, dans un import CSV ou par Kad.
+**Valeurs qui ne sont plus proposées** : la catégorie, le cycle de vie, les méthodes d'accès et le cycle de vie d'un déploiement listent les valeurs encore proposées dans les [Paramètres de la cartographie](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les applications qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres applications ne peuvent pas la prendre, sur cette page, en masse, dans un import CSV ou par Kad.
 
 ### En-tête
 
@@ -216,7 +216,7 @@ Le retrait d'un responsable, d'un processus métier, d'une suite ou d'un contact
 - Ajoutez des lignes **Société / Départements** pour enregistrer qui utilise cette application. Choisissez une société et limitez optionnellement à des départements spécifiques. Chaque société et chaque département montre sa référence, par exemple `COMP-3` ou `DEPT-4`, à côté de son nom, et saisir la référence le trouve.
 - Sans département choisi, l'audience est toute la société (le champ affiche **Tous les départements**). Avec des départements choisis, elle se limite à ces départements : retirez-les pour inclure de nouveau toute la société.
 - Un nombre d'**Utilisateurs** en direct est affiché.
-- **Méthode de calcul** : **Dérivé** (calculé à partir de l'audience basé sur les métriques Utilisateurs IT / Effectif des données de référence) ou **Manuel** (un seul nombre de remplacement que vous saisissez).
+- **Méthode de calcul** : **Dérivé** (calculé à partir de l'audience basé sur les métriques Utilisateurs IT / Effectif du référentiel) ou **Manuel** (un seul nombre de remplacement que vous saisissez).
 
 ---
 
@@ -224,14 +224,14 @@ Le retrait d'un responsable, d'un processus métier, d'une suite ou d'un contact
 
 L'onglet Vue d'ensemble est le récit de l'application. Il contient :
 
-**Description** : Une description en texte enrichi de l'application. L'éditeur sauvegarde automatiquement au fur et à mesure que vous tapez. Toute personne qui peut modifier l'application peut modifier sa description, sans droit sur la base de connaissances. La description est conservée comme document managé dans la base de connaissances. Son titre reprend la référence et le nom de l'application, dans la langue de la personne qui l'a créée. Renommer l'application, dans l'espace de travail ou par un import, met ce titre à jour. Un import, l'API et Kad écrivent cette même description, et l'export la lit. Chaque modification qu'ils font est conservée comme une version du document.
+**Description** : Une description en texte enrichi de l'application. L'éditeur sauvegarde automatiquement au fur et à mesure que vous tapez. Toute personne qui peut modifier l'application peut modifier sa description, sans droit sur Connaissances. La description est conservée comme document managé dans Connaissances. Son titre reprend la référence et le nom de l'application, dans la langue de la personne qui l'a créée. Renommer l'application, dans l'espace de travail ou par un import, met ce titre à jour. Un import, l'API et Kad écrivent cette même description, et l'export la lit. Chaque modification qu'ils font est conservée comme une version du document.
 
 **Connexions** : Un résumé en lecture seule construit à partir des interfaces de l'application. Pour les apps non-middleware, il affiche deux lignes : **Reçoit de** et **Envoie vers**. Pour les apps ETL/middleware, il affiche une seule ligne **Connecté à**. Chaque entrée est une pastille cliquable qui ouvre l'application liée ; « + N de plus dans Interfaces » saute à l'onglet Interfaces.
 
 **Connaissances** : Articles de connaissances liés. Si vous avez `knowledge:member`, vous pouvez créer de nouveaux articles directement depuis cette section.
 
 **Support** :
-- Un tableau de contacts de support tirés de vos données de référence Contacts. Chaque ligne affiche le nom du contact, l'e-mail, le téléphone et un rôle en texte libre (ex. : Responsable commercial, Support N1).
+- Un tableau de contacts de support tirés des Contacts de votre référentiel. Chaque ligne affiche le nom du contact, l'e-mail, le téléphone et un rôle en texte libre (ex. : Responsable commercial, Support N1).
 - **Ajouter un contact** ouvre une boîte de dialogue pour choisir un contact et définir un rôle. Un contact qui n'existe pas encore peut être créé depuis la liste. Voir [Contacts](contacts.md#creer-un-contact-depuis-un-champ-contact).
 - **Notes de support** : texte libre pour les arrangements de support (SLA, voies d'escalade, infos d'astreinte).
 
@@ -264,7 +264,7 @@ Cliquez sur **Ajouter un serveur** dans l'en-tête du déploiement pour rattache
 
 Quand l'application est affectée directement à chaque membre en service d'un cluster, une ligne sous le tableau les nomme, avec un bouton pour affecter l'application au cluster (**Affecter à** et son nom). Après une confirmation, le cluster prend l'affectation et les affectations propres des membres sont retirées. L'application reste alors disponible tant qu'un membre tient.
 
-**Conseil** : Documentez les serveurs dans **Cartographie SI > Actifs** d'abord, puis liez-les ici. L'onglet Exploitation de l'actif affiche les mêmes affectations dans le sens inverse, sous **Applications hébergées**.
+**Conseil** : Documentez les serveurs dans **Cartographie > Actifs** d'abord, puis liez-les ici. L'onglet Exploitation de l'actif affiche les mêmes affectations dans le sens inverse, sous **Applications hébergées**.
 
 ---
 
@@ -289,7 +289,7 @@ Chaque ligne affiche le nom de l'interface, l'application contrepartie et un ind
 L'onglet Exploitation regroupe, dans cet ordre, la façon dont les utilisateurs accèdent à l'application (**Technique**), les technologies dont elle dépend et leurs vulnérabilités.
 
 **Technique** :
-- **Méthodes d'accès** (multi-sélection) : comment les utilisateurs accèdent à cette application. Les options sont configurables dans les [Paramètres de la Cartographie SI](it-ops-settings.md). Les options par défaut incluent Web, Application installée localement, Application mobile, IHM propriétaire (interface industrielle), Terminal / CLI, VDI / Bureau distant, Borne.
+- **Méthodes d'accès** (multi-sélection) : comment les utilisateurs accèdent à cette application. Les options sont configurables dans les [Paramètres de la cartographie](it-ops-settings.md). Les options par défaut incluent Web, Application installée localement, Application mobile, IHM propriétaire (interface industrielle), Terminal / CLI, VDI / Bureau distant, Borne.
 - **Exposition externe** : si l'application est accessible depuis Internet
 - **Intégration de données / ETL** : si l'application participe à des pipelines d'intégration de données (bascule également cette app en mode « middleware » pour les vues Interfaces et Connexions)
 - **Peut avoir des apps enfants** : transformer cette application en Suite qui regroupe d'autres applications. Vous ne pouvez pas décocher la case tant que des applications sont incluses dans la suite : retirez-les d'abord de la suite
@@ -334,7 +334,7 @@ L'onglet Conformité capture les informations de protection des données et de r
 - **Contient des PII** : si l'application stocke des données personnelles identifiables
 - **Résidence des données** : pays où les données sont stockées (multi-sélection, codes ISO + noms)
 
-**Conseil** : Les classifications de données sont configurables dans **Cartographie SI > Paramètres**. Personnalisez-les pour correspondre à la politique de classification des données de votre organisation.
+**Conseil** : Les classifications de données sont configurables dans **Cartographie > Paramètres**. Personnalisez-les pour correspondre à la politique de classification des données de votre organisation.
 
 ---
 
@@ -357,7 +357,7 @@ L'onglet est organisé en quatre blocs, dans l'ordre d'une analyse d'impact mét
 - La **Vague de reprise** indique l'ordre de restauration et ne représente ni une durée ni une gravité.
 - Le **RTO** est l'objectif de délai de reprise. Le **RPO** est la perte de données acceptable et peut être égal à zéro. Si le RTO atteint la durée maximale tolérable d'interruption définie sur le niveau de criticité business choisi, Kadratis affiche un avertissement mais conserve les deux valeurs.
 - Sous la vague, Kadratis liste les interfaces qui relient cette application à une application prévue dans une vague **ultérieure** (« Échange avec CRM, prévue en V3 »), avec un lien vers chaque interface. Les deux applications doivent être opérationnelles pour que le flux fonctionne ; le responsable du plan de reprise décide. Les interfaces retirées sont ignorées, et les utilisateurs disposant d'un périmètre restreint de Contributeur métier ne voient pas cette liste.
-- Le **Dernier test de reprise** contient la date du test le plus récent. Un lien ouvert depuis cette zone utilise l'unique section **Base de connaissances** de la Vue d'ensemble et ne crée pas de doublon. Les anciennes URL restent accessibles dans Relations.
+- Le **Dernier test de reprise** contient la date du test le plus récent. Un lien ouvert depuis cette zone utilise l'unique section **Connaissances** de la Vue d'ensemble et ne crée pas de doublon. Les anciennes URL restent accessibles dans Relations.
 
 Deux indications discrètes peuvent apparaître : des données au niveau de confidentialité le plus élevé combinées à la criticité cyber la plus faible, et une application au niveau business le plus critique sans test de reprise depuis douze mois. Elles ne bloquent jamais rien.
 
@@ -580,7 +580,7 @@ Depuis la liste des Applications :
 
 **Colonnes** : le fichier commence par `id` et la référence (`APP-12`), puis les colonnes suivent l'espace de travail, onglet par onglet. Leurs titres sont dans la langue de votre écran, et l'import les lit dans toutes les langues. L'import ignore la référence.
 
-**Langue des valeurs** : les valeurs de catalogue (catégorie, cycle de vie, criticité, criticité cyber, vague de reprise, classification des données, méthodes d'accès) et le statut sont écrits comme l'écran les affiche, dans la langue de votre écran : `Active` en anglais, `Actif` en français. Un nom que votre organisation a donné à une valeur dans **Cartographie SI > Paramètres** reste tel quel.
+**Langue des valeurs** : les valeurs de catalogue (catégorie, cycle de vie, criticité, criticité cyber, vague de reprise, classification des données, méthodes d'accès) et le statut sont écrits comme l'écran les affiche, dans la langue de votre écran : `Active` en anglais, `Actif` en français. Un nom que votre organisation a donné à une valeur dans **Cartographie > Paramètres** reste tel quel.
 
 **Préréglages** :
 
@@ -707,7 +707,7 @@ Les deux colonnes de vulnérabilités sont absentes quand les vulnérabilités n
 
 ### Acceptation des libellés et codes
 
-Pour les champs configurés dans **Cartographie SI > Paramètres**, vous pouvez utiliser soit le code interne, soit le libellé d'affichage :
+Pour les champs configurés dans **Cartographie > Paramètres**, vous pouvez utiliser soit le code interne, soit le libellé d'affichage :
 
 | Champ | Exemples de codes | Exemples de libellés |
 |-------|-------------------|----------------------|

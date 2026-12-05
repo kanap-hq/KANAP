@@ -4,7 +4,7 @@ La Configuración del presupuesto le ofrece un conjunto de herramientas para ges
 
 ## Dónde encontrarla
 
-- Ruta: **Gestión presupuestaria > Configuración**
+- Ruta: **Presupuesto > Configuración**
 - Permisos: cada tarjeta se muestra solo a los usuarios que pueden usarla (consulte la tabla a continuación). **Configuración** aparece en el menú cuando puede usar al menos una tarjeta.
 
 La página principal muestra primero la configuración, bajo el título de la página, y después la sección **Operaciones**. Cada tarjeta enlaza a una herramienta dedicada. Una sección vacía se oculta.
@@ -33,7 +33,7 @@ La página principal muestra primero la configuración, bajo el título de la p�
 | Copiar columnas presupuestarias, Vaciar una columna presupuestaria | Presupuesto con nivel de administrador (`budget:admin`). Cada **Tipo de línea** (**Todo**, **OPEX**, **CAPEX**) se abre con este nivel |
 | Congelar datos maestros, Copiar indicadores anuales | Usuarios con acceso al presupuesto que son administradores de Configuración y operaciones del presupuesto, de empresas o de departamentos. Los administradores de empresas y departamentos actúan sobre su propio alcance |
 
-El rol integrado Administrador de presupuesto ve todas las tarjetas. Miembro de presupuesto ve las tarjetas **Monedas**, **Columnas presupuestarias**, **Método de asignación por defecto** y **Congelar / descongelar datos**, que se abren en solo lectura, y ninguna operación. Lector de presupuesto lee las líneas presupuestarias y no su configuración: la entrada **Configuración** del menú Gestión presupuestaria no se muestra para este rol. Una persona con acceso a los datos limitado no ve ninguna de estas tarjetas.
+El rol integrado Administrador de presupuesto ve todas las tarjetas. Miembro de presupuesto ve las tarjetas **Monedas**, **Columnas presupuestarias**, **Método de asignación por defecto** y **Congelar / descongelar datos**, que se abren en solo lectura, y ninguna operación. Lector de presupuesto lee las líneas presupuestarias y no su configuración: la entrada **Configuración** del menú Presupuesto no se muestra para este rol. Una persona con acceso a los datos limitado no ve ninguna de estas tarjetas.
 
 Las columnas presupuestarias son Presupuesto, Revisión, Previsión, Realizado y Aterrizaje previsto. Son los nombres estándar. Su organización puede renombrarlas, ocultar algunas y elegir una columna por defecto en [Columnas presupuestarias](#columnas-presupuestarias). Cada página a continuación muestra los nombres que eligió su organización.
 

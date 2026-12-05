@@ -1,6 +1,6 @@
 # Fichiers CSV et Excel
 
-Chaque page de données de référence dispose de **Exporter** et **Importer** dans sa barre d'outils, et documente ses propres colonnes. Cette page décrit ce que ces fichiers ont en commun. Elle s'applique aussi à la liste des utilisateurs dans l'**Administration**.
+Chaque page du référentiel dispose de **Exporter** et **Importer** dans sa barre d'outils, et documente ses propres colonnes. Cette page décrit ce que ces fichiers ont en commun. Elle s'applique aussi à la liste des utilisateurs dans l'**Administration**.
 
 ## Export
 
@@ -87,7 +87,7 @@ Les noms, codes et e-mails doivent correspondre à des enregistrements de votre 
 
 **Les dates** s'écrivent année en premier (`2027-03-01`, `2027/03/01` ou `2027.03.01`), ou avec le jour et le mois avant l'année (`01/03/2027`, `01.03.2027`). Une date écrite en toutes lettres, comme `Mar 1 2027`, est refusée, de même qu'un jour qui n'existe pas au calendrier, comme `31/02/2027`.
 
-Sur les pages de données de référence, une date que le fichier ne peut pas trancher seul, comme `01/03/2027`, est lue dans l'ordre de la langue d'affichage de l'écran : le jour en premier en français, en allemand et en espagnol, le mois en premier en anglais. La vérification indique comment elle a lu le fichier, avec un bouton pour changer la lecture. Une date dont le jour dépasse 12 tranche la question d'elle-même, et le fichier ne garde aucune trace de la langue dans laquelle il a été exporté. Les fichiers des applications, des actifs, des incidents, des projets, des demandes et des tâches lisent toujours une telle date jour en premier.
+Sur les pages du référentiel, une date que le fichier ne peut pas trancher seul, comme `01/03/2027`, est lue dans l'ordre de la langue d'affichage de l'écran : le jour en premier en français, en allemand et en espagnol, le mois en premier en anglais. La vérification indique comment elle a lu le fichier, avec un bouton pour changer la lecture. Une date dont le jour dépasse 12 tranche la question d'elle-même, et le fichier ne garde aucune trace de la langue dans laquelle il a été exporté. Les fichiers des applications, des actifs, des incidents, des projets, des demandes et des tâches lisent toujours une telle date jour en premier.
 
 Un import lit oui ou non dans chacune de ces langues, ainsi que les `true`, `false`, `1` et `0` des fichiers plus anciens. Les fichiers des applications, des actifs, des incidents, des projets, des demandes et des tâches suivent le même tableau, de même que les fichiers de liens de la liste des technologies. Voir [Technologies](technologies.md#importer-et-exporter-les-liens).
 

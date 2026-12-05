@@ -1083,7 +1083,7 @@
       "previewFailed": "Les indicateurs à copier n'ont pas pu être lus."
     },
     "freeze": {
-      "title": "Geler les données de référence",
+      "title": "Geler le référentiel",
       "loadError": "Échec du chargement du statut de gel. Essayez de sélectionner une autre année.",
       "frozenSuccessfully": "Données gelées avec succès.",
       "unfrozenSuccessfully": "Données dégelées avec succès.",

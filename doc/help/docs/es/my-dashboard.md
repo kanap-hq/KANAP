@@ -17,7 +17,7 @@ La franja del encabezado en la parte superior del panel proporciona botones de a
 - **Nueva línea presupuestaria**: abre una nueva línea OPEX (consulte [Líneas presupuestarias](budget-lines.md#el-espacio-de-trabajo)). Requiere `budget:member` o superior.
 - **Nueva aplicación**: abre el flujo de creación de aplicación. Requiere `applications:member` o superior.
 - **Nuevo activo**: abre el flujo de creación de activo. Requiere `infrastructure:member` o superior.
-- **Nuevo documento** (botón dividido): crea un documento de Base de conocimiento en blanco, o abre el selector de plantillas para empezar desde una plantilla publicada. Requiere `knowledge:member` o superior.
+- **Nuevo documento** (botón dividido): crea un documento de conocimiento en blanco, o abre el selector de plantillas para empezar desde una plantilla publicada. Requiere `knowledge:member` o superior.
 - **Personalizar la página de inicio** (icono de controles deslizantes, a la derecha): pasa la página al modo de personalización. Consulte [Personalizar su panel](#customizing-the-budget-section).
 
 ### Registro rápido de tiempo
@@ -74,7 +74,7 @@ Durante la prueba, el mosaico también ofrece **Programar una llamada de descubr
 
 Durante una prueba, la sección de su recorrido aparece primero, encabezada por el mosaico de los primeros pasos:
 
-- **Presupuesto de TI**: **Gestión presupuestaria**.
+- **Presupuesto de TI**: **Presupuesto**.
 - **Mapa del SI**: **Panorama IT**.
 - **Portafolio**: **Portafolio**.
 
@@ -84,10 +84,10 @@ Sin recorrido, las secciones mantienen su orden predeterminado. En cuanto ordena
 
 La página de inicio agrupa sus mosaicos en cuatro secciones, cada una con su título. Por defecto aparecen en este orden:
 
-- **Mi trabajo**: **Mis tareas**, **Vistos recientemente**, **Mi tiempo de la semana pasada**, **Base de conocimiento**, **Tareas obsoletas**.
+- **Mi trabajo**: **Mis tareas**, **Vistos recientemente**, **Mi tiempo de la semana pasada**, **Conocimiento**, **Tareas obsoletas**.
 - **Portafolio**: **Proyectos que lidero**, **Proyectos en los que contribuyo**, **Nuevas solicitudes**, **Actividad del equipo**, **Cambios de estado de proyectos**.
 - **Panorama IT**: **Conformidad**, **Vulnerabilidades del parque**, **Sincronización con Netbox**.
-- **Gestión presupuestaria**: los [mosaicos del presupuesto](#budget-management-section).
+- **Presupuesto**: los [mosaicos del presupuesto](#budget-section).
 
 Una sección aparece cuando puede leer uno de sus mosaicos. Los mosaicos para los que no tiene permiso de visualización no se cargan en absoluto.
 
@@ -157,7 +157,7 @@ Muestra hasta 5 elementos.
 
 ### Vistos recientemente
 
-Muestra elementos que ha abierto recientemente en toda la aplicación: proyectos, solicitudes, aplicaciones, activos, interfaces, conexiones, contratos, tareas, líneas OPEX y CAPEX, empresas, departamentos, proveedores, contactos, procesos de negocio, y documentos de la Base de conocimiento. Cada entrada muestra el nombre del elemento, su referencia cuando la tiene (como `COMP-3`), su tipo y cuándo lo vio por última vez.
+Muestra elementos que ha abierto recientemente en toda la aplicación: proyectos, solicitudes, aplicaciones, activos, interfaces, conexiones, contratos, tareas, líneas OPEX y CAPEX, empresas, departamentos, proveedores, contactos, procesos de negocio, y documentos de la base de conocimiento. Cada entrada muestra el nombre del elemento, su referencia cuando la tiene (como `COMP-3`), su tipo y cuándo lo vio por última vez.
 
 Los elementos vistos recientemente se almacenan localmente en su navegador y están limitados al espacio de trabajo y usuario actual. Haga clic en **Limpiar** para restablecer la lista. Los elementos a los que ya no tiene permiso de acceso se filtran automáticamente. Los elementos eliminados desde entonces, solos o con otro elemento (como las tareas de un contrato eliminado), salen de la lista.
 
@@ -195,12 +195,12 @@ Muestra hasta 5 elementos.
 
 ---
 
-### Base de conocimiento
+### Conocimiento
 
-Muestra dos secciones centradas en Base de conocimiento en el mismo mosaico:
+Muestra dos secciones centradas en Conocimiento en el mismo mosaico:
 
 - **Por revisar**: documentos donde es el revisor o aprobador activo, incluyendo hace cuánto tiempo se solicitó la revisión y por quién. El color de la insignia indica si está en la etapa de revisión o de aprobación.
-- **Últimos 5 accedidos**: los últimos cinco documentos de Base de conocimiento que abrió en este navegador para el espacio de trabajo actual.
+- **Últimos 5 accedidos**: los últimos cinco documentos de conocimiento que abrió en este navegador para el espacio de trabajo actual.
 
 Las bibliotecas restringidas respetan sus reglas de acceso: solo ve elementos de revisión y documentos recientes de las bibliotecas que puede leer. Si ha perdido el acceso a un documento previamente visto, deja de aparecer aquí.
 
@@ -266,9 +266,9 @@ Muestra tareas que no se han actualizado durante mucho tiempo. Cada elemento mue
 
 **Requiere**: `tasks:reader`
 
-## Sección Gestión presupuestaria { #budget-management-section }
+## Sección Presupuesto { #budget-section }
 
-La sección **Gestión presupuestaria** muestra dónde se encuentra su gasto de TI: el presupuesto por tipo y año, sus propias líneas presupuestarias, las próximas renovaciones, la calidad de los datos y las líneas que merecen su atención. Aparece cuando puede leer las líneas presupuestarias o los contratos. **Próximas renovaciones** requiere acceso de lectura a los contratos, los demás mosaicos del presupuesto requieren `budget:reader`.
+La sección **Presupuesto** muestra dónde se encuentra su gasto de TI: el presupuesto por tipo y año, sus propias líneas presupuestarias, las próximas renovaciones, la calidad de los datos y las líneas que merecen su atención. Aparece cuando puede leer las líneas presupuestarias o los contratos. **Próximas renovaciones** requiere acceso de lectura a los contratos, los demás mosaicos del presupuesto requieren `budget:reader`.
 
 El mosaico **Presupuesto** ocupa dos columnas cuando muestra tres columnas de importes o más, una columna en caso contrario. Cada mosaico tiene un icono, un título y normalmente un botón que le lleva a la página completa detrás de los datos.
 

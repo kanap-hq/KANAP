@@ -1,6 +1,6 @@
 # Kad
 
-Kad est l'assistant conversationnel intégré de Kadratis. Il est connecté aux mêmes données que celles que vous manipulez déjà (applications, actifs, technologies, incidents, projets, demandes, tâches, contrats, documents de la base de connaissances et master data), afin que vous puissiez poser des questions en langage naturel au lieu de naviguer entre plusieurs écrans pour trouver une réponse.
+Kad est l'assistant conversationnel intégré de Kadratis. Il est connecté aux mêmes données que celles que vous manipulez déjà (applications, actifs, technologies, incidents, projets, demandes, tâches, contrats, documents de la base de connaissances et référentiel), afin que vous puissiez poser des questions en langage naturel au lieu de naviguer entre plusieurs écrans pour trouver une réponse.
 
 Kad ne remplace pas le reste de l'application. C'est un moyen plus rapide de synthétiser le contexte, de localiser des enregistrements, de rédiger du texte ou de préparer des modifications. Les opérations sensibles sont toujours présentées sous forme d'aperçus que vous devez approuver avant que quoi que ce soit ne soit écrit dans Kadratis.
 
@@ -133,7 +133,7 @@ La saisie de `@` ouvre le **sélecteur de mentions** au-dessus du composeur. Il 
   - `@PRJ`, `@REQ`, `@INC`, `@TEC`, `@AST`, `@CONN`, `@INT`, `@LOC`, `@CTR`, `@COMP`, `@CTCT`, `@DEPT`, `@SUP`, `@BP`
 - **Texte libre** : tout le reste (`@payroll`, `@server-2`) lance une recherche multi-types classée par pertinence. Elle trouve aussi les lignes budgétaires par le nom de leurs valeurs analytiques.
 
-Utilisez les touches fléchées pour parcourir les suggestions, **Entrée** ou **Tab** pour confirmer, **Échap** pour fermer le sélecteur. Les résultats sont regroupés par type d'entité (Base de connaissances, Tâches, Projets, Applications, Actifs, Contrats, etc.) afin que vous sachiez d'un coup d'œil quel type d'enregistrement vous vous apprêtez à insérer.
+Utilisez les touches fléchées pour parcourir les suggestions, **Entrée** ou **Tab** pour confirmer, **Échap** pour fermer le sélecteur. Les résultats sont regroupés par type d'entité (Connaissances, Tâches, Projets, Applications, Actifs, Contrats, etc.) afin que vous sachiez d'un coup d'œil quel type d'enregistrement vous vous apprêtez à insérer.
 
 Lorsque vous confirmez une suggestion, le composeur continue d'afficher un libellé lisible (`@DOC-152`, `@SAP S/4HANA`). À l'envoi du message, chaque mention est transformée en un véritable lien que Kad peut suivre jusqu'à l'enregistrement source.
 
@@ -223,7 +223,7 @@ Quand Kad essaie une valeur de filtre qu'un champ n'accepte pas, par exemple « 
 
 Quand vous demandez une modification que votre rôle ne permet pas, Kad nomme le droit qui vous manque, par exemple « vous avez besoin du droit de modifier les projets ». Un administrateur l'ajoute à votre rôle.
 
-Pour les valeurs des listes des [Paramètres de la Cartographie SI](it-ops-settings.md), comme la catégorie ou les méthodes d'accès d'une application, le type d'un serveur, le protocole d'une connexion ou le rôle d'un serveur dans un déploiement, Kad accepte le nom affiché à l'écran, en anglais, français, allemand ou espagnol, ou le code. Il refuse une valeur dont la case **Ne plus proposer** est cochée, sauf si la fiche l'a déjà, comme le fait sa page. Il refuse aussi une valeur inconnue et liste les valeurs autorisées.
+Pour les valeurs des listes des [Paramètres de la cartographie](it-ops-settings.md), comme la catégorie ou les méthodes d'accès d'une application, le type d'un serveur, le protocole d'une connexion ou le rôle d'un serveur dans un déploiement, Kad accepte le nom affiché à l'écran, en anglais, français, allemand ou espagnol, ou le code. Il refuse une valeur dont la case **Ne plus proposer** est cochée, sauf si la fiche l'a déjà, comme le fait sa page. Il refuse aussi une valeur inconnue et liste les valeurs autorisées.
 
 Kad ne fait que les modifications que vos écrans vous permettent, sur les fiches que vous pouvez y atteindre. Avec le droit de contribuer aux projets, vous pouvez faire changer par Kad l'objectif d'un projet et ses liens vers des applications, des actifs et des lignes budgétaires. Le droit de contribuer aux demandes couvre les mêmes liens sur les demandes. Un Business Contributor ne fait ces modifications que sur les projets et les demandes auxquels il participe. Lier une fiche demande le droit de lire son module. Renommer un projet ou changer ses autres champs demande le droit de modifier les projets, comme sur la page du projet. Quand Kad ajoute ou retire un lien, comme un contact, une application ou un lien web, l'onglet **Historique** de chaque fiche concernée montre la modification comme quand vous la faites à l'écran, avec Kad pour vous comme auteur.
 
@@ -278,7 +278,7 @@ Kad demande le niveau que demande l'écran :
 | Tâche | Administrateur des tâches |
 | Contact | Administrateur des contacts |
 | Site | Membre des sites |
-| Document | Administrateur de la base de connaissances, avec le droit d'écrire dans sa bibliothèque |
+| Document | Administrateur connaissances, avec le droit d'écrire dans sa bibliothèque |
 | Ligne budgétaire | Administrateur du budget |
 | Connexion | Membre de l'infrastructure |
 | Interface | Administrateur des applications |

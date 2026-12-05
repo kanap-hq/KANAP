@@ -2,7 +2,7 @@
 
 Un centre de coûts indique qui porte une ligne budgétaire : l'équipe ou l'unité qui répond de la dépense. Chaque ligne OPEX et CAPEX peut porter un centre de coûts. Les centres de coûts s'organisent en arbre de groupes, ce qui permet de lire le budget d'une direction entière aussi facilement que celui d'une seule équipe.
 
-## Ce qui distingue les centres de coûts des autres données de référence
+## Ce qui distingue les centres de coûts du reste du référentiel
 
 | Donnée de référence | Question à laquelle elle répond | Sur une ligne budgétaire |
 |---|---|---|
@@ -39,7 +39,7 @@ Ici, le groupe **IT division** rassemble des centres de coûts de deux société
 
 ## Premiers pas
 
-Naviguez vers **Données de référence > Centres de coûts** (dans la section **Organisation**) pour ouvrir la liste. Cliquez sur **Nouveau** pour créer votre première entrée.
+Naviguez vers **Référentiel > Centres de coûts** (dans la section **Organisation**) pour ouvrir la liste. Cliquez sur **Nouveau** pour créer votre première entrée.
 
 **Champs obligatoires** :
 
@@ -120,7 +120,7 @@ Cliquez sur n'importe quelle ligne de la liste pour ouvrir l'espace de travail. 
 | **Nom** | Jusqu'à 200 caractères | Le nom utilisé dans vos revues budgétaires |
 | **Type** | **Groupe** ou **Centre de coûts** | Un groupe rassemble ; un centre de coûts se place sur les lignes budgétaires |
 | **Groupe parent** | Un groupe, ou vide pour le premier niveau. Un élément ne peut pas passer sous lui-même ni sous un élément qu'il contient ; ceux-ci ne figurent donc pas dans la liste | Votre organigramme ou l'arbre des centres de coûts de votre équipe finance |
-| **Société** | Une société activée. Centres de coûts uniquement | L'entité juridique qui paie les coûts de ce centre de coûts. C'est l'une de vos sociétés dans **Données de référence > Sociétés** |
+| **Société** | Une société activée. Centres de coûts uniquement | L'entité juridique qui paie les coûts de ce centre de coûts. C'est l'une de vos sociétés dans **Référentiel > Sociétés** |
 | **Responsable budgétaire** | Un utilisateur actif | La personne qui rend compte de cette enveloppe budgétaire lors de la revue budgétaire. L'indication sous le champ le rappelle |
 | **Cycle de vie** | L'interrupteur de statut, dont le libellé indique l'état actuel (**Activé** ou **Désactivé**), et la date de **Fin de validité** | Fixez une date future pour programmer la fin (l'interrupteur affiche alors **Actif jusqu'au** et la date), ou désactivez l'interrupteur pour une désactivation immédiate |
 
@@ -208,7 +208,7 @@ Chargez ou mettez à jour l'arbre entier depuis un fichier.
 
 **Erreurs courantes** :
 
-- **« Unknown company '...' »** : créez la société dans **Données de référence > Sociétés**, ou corrigez le nom.
+- **« Unknown company '...' »** : créez la société dans **Référentiel > Sociétés**, ou corrigez le nom.
 - **« Unknown parent code '...' »** : ajoutez le groupe parent au fichier, ou corrigez le code.
 - **« Unknown budget holder email '...'. »** ou **« Budget holder '...' is not an active user. »** : la cellule `owner_email` désigne le responsable budgétaire. Utilisez l'e-mail d'un utilisateur actif, ou laissez la cellule vide.
 - **« Code ... is already used on row N. »** : deux lignes portent le même code. Gardez-en une.
@@ -227,7 +227,7 @@ Chargez ou mettez à jour l'arbre entier depuis un fichier.
 | `cost_centers:member` | Créer des centres de coûts et des groupes, et les modifier |
 | `cost_centers:admin` | Tout ce qui précède, plus l'import et l'export, et la suppression |
 
-Chaque rôle reçoit le niveau qu'il a sur les départements, sauf le rôle intégré Administrateur budget, qui reçoit admin. Ainsi, Administrateur budget et Administrateur données de référence sont admins, Membre budget et Membre données de référence sont membres, et les rôles lecteurs peuvent consulter. Toute personne qui peut consulter les lignes budgétaires (Budget) ou les rapports peut choisir un centre de coûts sur une ligne ou dans un filtre de rapport sans accès à cette page.
+Chaque rôle reçoit le niveau qu'il a sur les départements, sauf le rôle intégré Administrateur budget, qui reçoit admin. Ainsi, Administrateur budget et Administrateur référentiel sont admins, Membre budget et Membre référentiel sont membres, et les rôles lecteurs peuvent consulter. Toute personne qui peut consulter les lignes budgétaires (Budget) ou les rapports peut choisir un centre de coûts sur une ligne ou dans un filtre de rapport sans accès à cette page.
 
 ---
 

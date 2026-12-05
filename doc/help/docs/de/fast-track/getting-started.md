@@ -25,8 +25,8 @@ Kadratis ist um eine einfache Struktur herum organisiert. Die obere Leiste zeigt
 | **Dashboard** | Ihr persönlicher Hub. Klicken Sie auf das Kadratis-Logo oder navigieren Sie zu `/` |
 | **Portfolio** | Aufgaben, Anfragen, Projekte, Planung, Berichte, Mitwirkende |
 | **IT-Landschaft** | Anwendungen, Schnittstellen, Schnittstellenkarte, Assets, Verbindungen, Verbindungskarte, Administrationszonen, Standorte, Technologien, Vorfälle, Supportende, Schwachstellen, Einstellungen (Listen und Netbox) |
-| **Wissensdatenbank** | Dokumente und Vorlagen mit Review-Workflows |
-| **Budgetverwaltung** | OPEX, CAPEX, Verträge, Berichte, Administration (Währungen, Budgetspalten, Vorgänge zum Einfrieren und Kopieren) |
+| **Wissen** | Dokumente und Vorlagen mit Review-Workflows |
+| **Budget** | OPEX, CAPEX, Verträge, Berichte, Administration (Währungen, Budgetspalten, Vorgänge zum Einfrieren und Kopieren) |
 | **Stammdaten** | Unternehmen, Abteilungen, Kostenstellen, Lieferanten, Kontakte, Kontenpläne, Arbeitstagekalender, Analysedimensionen, Geschäftsprozesse |
 | **Administration** | Benutzer, Rollen, Audit-Protokoll, Abrechnung, Authentifizierung, Branding, Integrationen (nur Admin) |
 
@@ -50,7 +50,7 @@ Ein Raster aus Kacheln, die jeweils einen anderen Aspekt Ihrer Arbeit zeigen. Hi
 | **Meine Zeit letzte Woche** | Erfasste Stunden, Aufschlüsselung nach Kategorie, Top-Projekte |
 | **Zuletzt angesehen** | Elemente, die Sie kürzlich in der App geöffnet haben |
 | **Neue Anfragen** | Kürzlich erstellte Portfolio-Anfragen |
-| **Wissensdatenbank** | Dokumente, die auf Ihre Prüfung warten, plus kürzlich aufgerufene Dokumente |
+| **Wissen** | Dokumente, die auf Ihre Prüfung warten, plus kürzlich aufgerufene Dokumente |
 | **Team-Aktivität** | Aktuelle Projektaktivitäten bei Projekten, an denen Sie beteiligt sind |
 | **Projekt-Statusänderungen** | Neueste Projektstatusänderungen |
 | **Veraltete Aufgaben** | Aufgaben, die seit einer Weile nicht aktualisiert wurden |
@@ -61,7 +61,7 @@ Oben im Dashboard finden Sie Verknüpfungsschaltflächen für häufige Aktionen:
 
 - **Aufgabe erstellen**: öffnet einen Schnelldialog zum Erstellen einer Aufgabe, ohne das Dashboard zu verlassen
 - **Zeit erfassen**: erfassen Sie Stunden für ein Projekt in Sekunden
-- **Neues Dokument**: starten Sie ein leeres Wissensdatenbank-Dokument oder erstellen Sie eines aus einer Vorlage
+- **Neues Dokument**: starten Sie ein leeres Wissensdokument oder erstellen Sie eines aus einer Vorlage
 
 ### Anpassen
 

@@ -94,7 +94,7 @@ Ein Agent, dessen **Status aktualisieren** auf **Automatisch** steht, schließt 
 
 ## Entworfene Antworten lesen: der Fallback-Hinweis
 
-Wenn ein Agent eine **Antwort an Anfragende** oder eine **Interne Notiz** entwirft, stützt er diesen Entwurf normalerweise auf die Bibliotheken Ihrer [Wissensdatenbank](knowledge.md) und nennt die Quellen, die er herangezogen hat. Gelegentlich sehen Sie bei einem solchen Vorschlag den Hinweis **Diese Antwort ist nicht durch Ihre Wissensdatenbank belegt.**. Sie bedeutet, dass der Agent diesen bestimmten Entwurf nicht mit zitierten Quellen belegen konnte. Behandeln Sie ihn daher als bloße Empfehlung und lesen Sie ihn vor dem Freigeben genau, statt ihm als quellengeprüft zu vertrauen.
+Wenn ein Agent eine **Antwort an Anfragende** oder eine **Interne Notiz** entwirft, stützt er diesen Entwurf normalerweise auf Ihre Bibliotheken im Modul [Wissen](knowledge.md) und nennt die Quellen, die er herangezogen hat. Gelegentlich sehen Sie bei einem solchen Vorschlag den Hinweis **Diese Antwort ist nicht durch Ihre Wissensdatenbank belegt.**. Sie bedeutet, dass der Agent diesen bestimmten Entwurf nicht mit zitierten Quellen belegen konnte. Behandeln Sie ihn daher als bloße Empfehlung und lesen Sie ihn vor dem Freigeben genau, statt ihm als quellengeprüft zu vertrauen.
 
 **Details** öffnet den technischen Grund (für den Support), zum Beispiel einen Synthesefehler oder ein blockiertes Offenlegen interner Hinweise. Für Ihre Entscheidung brauchen Sie diese Codes nicht.
 

@@ -389,7 +389,7 @@
       "noRecentStatusChanges": "Aucun changement de statut de projet récent",
       "to": "vers",
       "authorOnDate": "{{author}} le {{date}}",
-      "knowledge": "Base de connaissances",
+      "knowledge": "Connaissances",
       "toReview": "À relire",
       "noActiveReviews": "Aucun document en attente de votre relecture",
       "approval": "Approbation",
@@ -1156,7 +1156,7 @@
     "importFailed": "Échec de l'importation du document"
   },
   "knowledgePanel": {
-    "title": "Base de connaissances",
+    "title": "Connaissances",
     "newDocument": "Nouveau document",
     "newDocumentLower": "Nouveau document",
     "blankDocument": "Document vierge",
@@ -1841,7 +1841,7 @@
         },
         "own_project_budget": {
           "title": "Le budget du projet",
-          "hint": "Dans l'onglet Relations, liez une ou plusieurs lignes budgétaires à votre projet pour en voir les coûts. Une ligne qui n'existe pas encore se crée dans Gestion budgétaire > Lignes budgétaires, avec Nouvelle ligne."
+          "hint": "Dans l'onglet Relations, liez une ou plusieurs lignes budgétaires à votre projet pour en voir les coûts. Une ligne qui n'existe pas encore se crée dans Budget > Lignes budgétaires, avec Nouvelle ligne."
         },
         "map_applications": {
           "title": "La liste des applications",

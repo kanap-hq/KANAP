@@ -5,7 +5,7 @@
     "portfolio": "Portfolio",
     "itOperations": "IT landscape",
     "knowledge": "Knowledge",
-    "budgetManagement": "Budget management",
+    "budgetManagement": "Budget",
     "masterData": "Master data",
     "admin": "Administration"
   },
@@ -63,7 +63,7 @@
         "infrastructure": "Infrastructure",
         "applications": "Applications",
         "operations": "Operations",
-        "referenceData": "Reference data"
+        "referenceData": "Locations and technologies"
       },
       "incidents": "Incidents",
       "locations": "Locations",

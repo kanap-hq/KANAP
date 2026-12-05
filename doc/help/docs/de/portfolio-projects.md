@@ -17,7 +17,7 @@ Für portfolio-weite Sequenzierung und Roadmap-Arbeit verwenden Sie [Portfolio-P
 - `portfolio_projects:contributor`: das verwaltete Dokument **Zweck** aktualisieren, Zeit auf dem Projekt erfassen (Projekt-Overhead-Einträge und Einträge auf Projektaufgaben) und im Reiter **Beziehungen** verknüpfte Datensätze, Links und Dateien pflegen (Abhängigkeiten erfordern `portfolio_projects:member`)
 - `portfolio_projects:member`: Projekte erstellen und Projektdaten, Status, Team, Beziehungen, Zeitleiste, Aufwand, Aufgaben, Bewertung, Kommentare und Entscheidungen verwalten
 - `portfolio_projects:admin`: enthält die Member-Funktionen und kann auch importieren und exportieren, Prioritäts-Überschreibungen speichern und Projekt-Overhead-Zeiteinträge anderer Benutzer pflegen
-- Die Anzeige der Wissensdatenbank erfordert auch Wissensdatenbank-Zugriff
+- Die Anzeige von Wissen erfordert auch Zugriff auf Wissen
 - Das Erstellen oder Verknüpfen von eigenständigem Wissen erfordert auch eine Wissens-Erstellungsrolle
 
 Wenn Projekte nicht in der Navigation erscheint, fragen Sie einen Administrator nach Zugriff.
@@ -99,7 +99,7 @@ Nur mit **Abbrechen** lässt sich ein Projekt löschen. Sobald Sie das Projekt v
 
 Der Projekt-Arbeitsbereich hat zwei Schichten:
 
-- Den **Hauptinhaltsbereich** für die operativen Reiter: **Zusammenfassung**, **Aufgaben**, **Zeitleiste**, **Aufwand**, **Bewertung**, **Beziehungen**, **Wissensdatenbank** und **Verlauf** (die Änderungen am Projekt, siehe [Verlauf der Datensätze](record-history.md))
+- Den **Hauptinhaltsbereich** für die operativen Reiter: **Zusammenfassung**, **Aufgaben**, **Zeitleiste**, **Aufwand**, **Bewertung**, **Beziehungen**, **Wissen** und **Verlauf** (die Änderungen am Projekt, siehe [Verlauf der Datensätze](record-history.md))
 - Einen persistenten **Eigenschaftenbereich** am rechten Rand für Kerneigenschaften, Teamzuweisung und Quell-Anfragen
 
 Öffnen oder schließen Sie den Eigenschaftenbereich mit der vertikalen Registerkarte am rechten Rand.
@@ -189,10 +189,10 @@ Der Zweck-Editor enthält Dokumentimport und -export:
 
 Diese Werkzeuge sind nützlich, wenn ein Projekt-Brief in Word entsteht oder wenn Stakeholder eine formatierte Kopie außerhalb von Kadratis benötigen.
 
-Das verwaltete Zweck-Dokument unterscheidet sich vom Reiter **Wissensdatenbank**:
+Das verwaltete Zweck-Dokument unterscheidet sich vom Reiter **Wissen**:
 
 - **Zweck** ist der eingebettete, projektgesteuerte Brief
-- **Wissensdatenbank** ist für eigenständige Dokumente, die möglicherweise ihren eigenen Lebenszyklus, ihre eigene Wiederverwendung oder Beziehungen benötigen
+- **Wissen** ist für eigenständige Dokumente, die möglicherweise ihren eigenen Lebenszyklus, ihre eigene Wiederverwendung oder Beziehungen benötigen
 
 ### Aktivität
 
@@ -357,9 +357,9 @@ Verknüpfungen mit Budgetzeilen, Anwendungen und Assets werden im Reiter **Verla
 - **Datei anhängen** öffnet die Dateiauswahl. Sie können Dateien auch auf den Abschnitt ziehen.
 - Um einen Link oder eine Datei zu entfernen, fahren Sie mit der Maus über die Zeile und klicken Sie auf das Kreuz. Das Entfernen eines Links zeigt eine Meldung und bietet **Rückgängig** an, womit der Link wieder angelegt wird. Das Löschen einer Datei fragt zuerst nach einer Bestätigung.
 
-## Wissensdatenbank
+## Wissen
 
-Der Reiter **Wissensdatenbank** verbindet das Projekt mit eigenständigen Wissensdokumenten. Das Reiter-Badge zeigt die Anzahl der verwandten Wissensdokumente.
+Der Reiter **Wissen** verbindet das Projekt mit eigenständigen Wissensdokumenten. Das Reiter-Badge zeigt die Anzahl der verwandten Wissensdokumente.
 
 Er unterscheidet zwischen:
 
@@ -377,7 +377,7 @@ Je nach Ihren Wissens-Berechtigungen können Sie:
 - ein verknüpftes Dokument aus einer Vorlage erstellen
 - ein vorhandenes Dokument verknüpfen
 - direkt verknüpfte Dokumente entkoppeln
-- jedes verknüpfte oder verwandte Dokument in der Wissensdatenbank öffnen
+- jedes verknüpfte oder verwandte Dokument in Wissen öffnen
 
 Wenn Sie das Projekt öffnen können, aber keine Wissensanzeige-Rechte haben, sagt Kadratis Ihnen, dass Wissen existiert, ohne den Dokumentinhalt offenzulegen. Das ist erwartetes Verhalten, kein defekter Reiter.
 
@@ -427,5 +427,5 @@ Erneut: Das Senden eines Links gewährt keinen Zugriff. Es erspart den Leuten nu
 - Verwenden Sie **Zusammenfassung** für die Projekterzählung, die neueste Aktivität und das übergeordnete Betriebsbild.
 - Verwenden Sie **Zeitleiste**, um die Lieferstruktur zu definieren, bevor das Aufgabenvolumen wächst.
 - Verwenden Sie **Aufwand** regelmäßig, sonst kommt die Aufwandsabweichung als Überraschung, obwohl die Daten Sie bereits gewarnt haben.
-- Verwenden Sie **Wissensdatenbank** für wiederverwendbare oder gesteuerte Dokumentation, nicht als zweite Kopie des Zweck-Briefs.
+- Verwenden Sie **Wissen** für wiederverwendbare oder gesteuerte Dokumentation, nicht als zweite Kopie des Zweck-Briefs.
 - Verwenden Sie **Importieren** im Zweck-Editor, wenn ein Projekt-Brief bereits als Word-Dokument existiert, anstatt ihn von Hand neu zu formatieren.

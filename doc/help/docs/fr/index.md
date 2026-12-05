@@ -27,7 +27,7 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 
 ### Tableau de bord
 
-- [Tableau de bord](my-dashboard.md): Vue d'ensemble personnelle avec des tuiles configurables et la section Gestion budgétaire (cliquez sur le logo Kadratis)
+- [Tableau de bord](my-dashboard.md): Vue d'ensemble personnelle avec des tuiles configurables et la section Budget (cliquez sur le logo Kadratis)
 
 ### Gestion du portefeuille
 
@@ -39,7 +39,7 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 - [Rapports](portfolio-reporting.md): Rapports de capacité et de charge de travail
 - [Paramètres](portfolio-settings.md): Configurez les critères, les équipes et l'évaluation
 
-### Cartographie SI
+### Cartographie
 
 **Applications**
 
@@ -54,7 +54,7 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 - [Carte des connexions](connection-map.md): Visualisez la topologie des connexions
 - [Zones d'administration](administration-view.md): Voyez qui administre quoi : zones, points de contrôle, domaines et contrôleurs de domaine
 
-**Référentiels**
+**Sites et technologies**
 
 - [Sites](locations.md): Suivez les datacenters et les régions cloud
 - [Technologies](technologies.md): Suivez les produits sur lesquels tournent vos applications, leurs versions et leur fin de support
@@ -67,24 +67,24 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 
 **Paramètres**
 
-- [Paramètres de la cartographie SI](it-ops-settings.md): Configurez les valeurs des listes déroulantes et les catalogues
+- [Paramètres de la cartographie](it-ops-settings.md): Configurez les valeurs des listes déroulantes et les catalogues
 - [Synchronisation Netbox](netbox.md): Maintenez vos actifs alignés sur votre inventaire Netbox, depuis l'onglet **Netbox** des paramètres
 
-### Base de connaissances
+### Connaissances
 
-- [Base de connaissances](knowledge.md): Créez, gouvernez, reliez, relisez et exportez la documentation de travail
+- [Connaissances](knowledge.md): Créez, gouvernez, reliez, relisez et exportez la documentation de travail
 
-### Gestion budgétaire
+### Budget
 
 - [Lignes budgétaires](budget-lines.md): Planifiez et suivez les lignes OPEX et CAPEX, leurs budgets et leurs ventilations
 - [Contrats](contracts.md): Gérez les contrats fournisseurs et les renouvellements
 - [Paramètres du budget](budget-operations.md): Paramètres budgétaires, opérations de gel, de copie et de réinitialisation
 - [Devises](currencies.md): Devises de reporting et par défaut, taux de change
-- [Geler les données de référence et copier les indicateurs annuels](master-data-operations.md): Verrouillez et reportez les indicateurs des sociétés et des départements
+- [Geler le référentiel et copier les indicateurs annuels](master-data-operations.md): Verrouillez et reportez les indicateurs des sociétés et des départements
 - [Rapports](reports.md): Générez des rapports budgétaires et de refacturation
 - [Modèle de données du budget](budget-data-model.md): Objets, identifiants et fichiers du budget, pour une migration ou un outil de BI
 
-### Données de référence
+### Référentiel
 
 **Organisation**
 

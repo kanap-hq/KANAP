@@ -6,11 +6,11 @@ Le partage des rôles est volontaire. Netbox reste la référence pour les équi
 
 ## Où le trouver
 
-- Module : **Cartographie SI**
-- Chemin : **Cartographie SI > Paramètres**, onglet **Netbox**
+- Module : **Cartographie**
+- Chemin : **Cartographie > Paramètres**, onglet **Netbox**
 - Route : `/it/settings/netbox`. Les anciennes adresses `/it/settings?tab=netbox` et `/it/netbox` ouvrent le même onglet.
 - Paramètres de connexion : **Administration > Intégrations**
-- Permission : `infrastructure:admin`, pour la carte de connexion comme pour l'onglet **Netbox**. Avec cette permission, l'entrée **Paramètres** du menu de la Cartographie SI apparaît même si vous ne voyez pas les listes de l'onglet **Listes**.
+- Permission : `infrastructure:admin`, pour la carte de connexion comme pour l'onglet **Netbox**. Avec cette permission, l'entrée **Paramètres** du menu de la Cartographie apparaît même si vous ne voyez pas les listes de l'onglet **Listes**.
 - Disponible dans l'édition cloud et dans l'édition on-premise. Aucun indicateur de fonctionnalité à activer.
 
 ---
@@ -41,7 +41,7 @@ Ouvrez **Administration > Intégrations**, puis la carte **Inventaire Netbox**.
 
 L'icône d'information à côté d'un champ indique où trouver sa valeur.
 
-**Tester** effectue un appel en lecture seule avec les valeurs de la carte, enregistrées ou non, dès que l'adresse et le jeton sont renseignés. La ligne d'état en haut à droite de la carte donne le résultat : « Dernier test réussi le … » avec la version de Netbox trouvée, ou la raison de l'échec. Lancez-le après chaque changement d'adresse ou de jeton. Le test des valeurs enregistrées est conservé et s'affiche de nouveau quand vous revenez sur la page, avec la version ou la raison ; le test de valeurs non enregistrées reste affiché jusqu'à ce que vous quittiez la page. Sans test, la ligne d'état indique **Enregistré, pas encore testé** ou **Jamais testé**, et **Modifications non enregistrées** tant que la carte contient des changements. **Enregistrer** est disponible dès que quelque chose a changé. Une fois les paramètres enregistrés, la carte propose un lien **Configurer la synchronisation**, qui mène à l'onglet **Netbox** de **Cartographie SI > Paramètres**.
+**Tester** effectue un appel en lecture seule avec les valeurs de la carte, enregistrées ou non, dès que l'adresse et le jeton sont renseignés. La ligne d'état en haut à droite de la carte donne le résultat : « Dernier test réussi le … » avec la version de Netbox trouvée, ou la raison de l'échec. Lancez-le après chaque changement d'adresse ou de jeton. Le test des valeurs enregistrées est conservé et s'affiche de nouveau quand vous revenez sur la page, avec la version ou la raison ; le test de valeurs non enregistrées reste affiché jusqu'à ce que vous quittiez la page. Sans test, la ligne d'état indique **Enregistré, pas encore testé** ou **Jamais testé**, et **Modifications non enregistrées** tant que la carte contient des changements. **Enregistrer** est disponible dès que quelque chose a changé. Une fois les paramètres enregistrés, la carte propose un lien **Configurer la synchronisation**, qui mène à l'onglet **Netbox** de **Cartographie > Paramètres**.
 
 **Retirer la connexion.** Videz l'adresse, enregistrez, puis confirmez. Kadratis supprime l'adresse et le jeton, coupe la connexion et la synchronisation automatique, et écrit une entrée au journal d'audit. Les actifs importés restent, avec leur lien vers Netbox, ainsi que vos correspondances. Une nouvelle connexion repart d'une synchronisation que vous appliquez vous-même avant que l'exécution horaire ne reprenne.
 
@@ -56,7 +56,7 @@ Dans l'onglet **Netbox**, ouvrez **Correspondances**. Quatre tableaux s'y trouve
 
 Tout ce qui reste sur **Ne pas importer** est laissé de côté : ces objets ne sont jamais créés, jamais mis à jour, jamais signalés comme absents. C'est ainsi que vous écartez les bandeaux de prises, les panneaux de brassage ou un site de laboratoire tout en important les serveurs qui les entourent.
 
-Un type d'actif choisi pour un rôle est utilisé tant que la correspondance est enregistrée. La liste **Types d'actif** de **Cartographie SI > Paramètres** cite les correspondances de rôles Netbox parmi ses usages et ne le supprime pas, et la restauration des listes par défaut le conserve. Modifiez d'abord la correspondance.
+Un type d'actif choisi pour un rôle est utilisé tant que la correspondance est enregistrée. La liste **Types d'actif** de **Cartographie > Paramètres** cite les correspondances de rôles Netbox parmi ses usages et ne le supprime pas, et la restauration des listes par défaut le conserve. Modifiez d'abord la correspondance.
 
 Une ligne supplémentaire figure parmi les rôles : **Machines virtuelles**. Toutes les machines virtuelles de Netbox passent par cette seule ligne, quel que soit le rôle que Netbox leur donne : une décision couvre l'ensemble. Une machine virtuelle prend le site de son cluster lorsqu'elle n'en porte pas elle-même.
 
@@ -182,7 +182,7 @@ La fiche de l'actif porte aussi une ligne **Source** : la date de la dernière s
 
 **Les modifications manuelles sont corrigées.** Chaque exécution compare aux valeurs réelles de l'actif : un champ géré modifié autrement est remis en ligne à l'exécution suivante.
 
-**Un point n'est un domaine que si vous le dites.** Un nom Netbox est découpé en nom d'hôte et domaine lorsqu'il se termine par un suffixe DNS de votre liste de domaines, dans **Cartographie SI > Paramètres**. Le suffixe le plus long l'emporte : un nom terminé par `corp.example.com` prend ce domaine plutôt que `example.com`. Tout le reste n'est qu'un nom : `dl3.robot-15ms.ie2000` devient le nom d'hôte tel quel, points compris, et le domaine n'est pas touché. Rien n'est signalé, car il n'y a rien d'anormal. Pour faire reconnaître un suffixe, ajoutez le domaine dans les paramètres : l'exécution suivante découpe le nom d'elle-même.
+**Un point n'est un domaine que si vous le dites.** Un nom Netbox est découpé en nom d'hôte et domaine lorsqu'il se termine par un suffixe DNS de votre liste de domaines, dans **Cartographie > Paramètres**. Le suffixe le plus long l'emporte : un nom terminé par `corp.example.com` prend ce domaine plutôt que `example.com`. Tout le reste n'est qu'un nom : `dl3.robot-15ms.ie2000` devient le nom d'hôte tel quel, points compris, et le domaine n'est pas touché. Rien n'est signalé, car il n'y a rien d'anormal. Pour faire reconnaître un suffixe, ajoutez le domaine dans les paramètres : l'exécution suivante découpe le nom d'elle-même.
 
 Les actifs importés avant cette règle, dont le nom d'hôte avait été coupé au premier point, sont remis en ligne par l'exécution suivante. La correction apparaît dans l'aperçu comme un simple changement de nom d'hôte.
 
@@ -241,7 +241,7 @@ Une exécution manuelle et une exécution automatique ne se chevauchent pas : si
 
 ## L'onglet Netbox
 
-L'onglet **Netbox** de **Cartographie SI > Paramètres** est l'endroit où tout se passe une fois la connexion établie. Le bandeau du haut résume la dernière exécution : quand elle a eu lieu, si elle a été lancée à la main ou automatiquement, sa durée, son résultat, et le nombre d'objets liés ou à regarder.
+L'onglet **Netbox** de **Cartographie > Paramètres** est l'endroit où tout se passe une fois la connexion établie. Le bandeau du haut résume la dernière exécution : quand elle a eu lieu, si elle a été lancée à la main ou automatiquement, sa durée, son résultat, et le nombre d'objets liés ou à regarder.
 
 En dessous, l'onglet **Objets** liste tous les objets Netbox du périmètre, filtrés par état.
 
@@ -269,7 +269,7 @@ Deux garde-fous s'appliquent. Rien n'est signalé comme absent si l'appel à Net
 
 ## La tuile du tableau de bord
 
-Une tuile **Synchronisation Netbox** est disponible sur votre tableau de bord personnel. Elle est désactivée par défaut. Pour l'activer, cliquez sur **Personnaliser l'accueil**, puis sur **Ajouter une tuile** dans la section **Cartographie SI**, et choisissez **Synchronisation Netbox**. Voir [Personnaliser votre tableau de bord](my-dashboard.md#customizing-the-budget-section). La tuile demande `infrastructure:admin`, comme le reste de l'intégration.
+Une tuile **Synchronisation Netbox** est disponible sur votre tableau de bord personnel. Elle est désactivée par défaut. Pour l'activer, cliquez sur **Personnaliser l'accueil**, puis sur **Ajouter une tuile** dans la section **Cartographie**, et choisissez **Synchronisation Netbox**. Voir [Personnaliser votre tableau de bord](my-dashboard.md#customizing-the-budget-section). La tuile demande `infrastructure:admin`, comme le reste de l'intégration.
 
 La tuile reste discrète quand il n'y a rien à faire : une ligne indiquant que la synchronisation est à jour, avec l'heure de la dernière exécution. Quand quelque chose demande votre attention, elle ne liste que cela, objets à décider, actifs absents de Netbox, erreurs ou exécution échouée, et chaque ligne ouvre la liste filtrée correspondante.
 
@@ -284,9 +284,9 @@ La tuile reste discrète quand il n'y a rien à faire : une ligne indiquant que 
 | Le certificat Netbox n'a pas pu être vérifié | Netbox présente un certificat auquel Kadratis ne fait pas confiance. Installez un certificat reconnu, ou activez **Ignorer les erreurs de certificat** s'il s'agit d'un de vos certificats. |
 | Le serveur Netbox n'a pas répondu à temps | Netbox est lent, injoignable, ou derrière un pare-feu qui bloque l'appel. Vérifiez depuis le serveur Kadratis, puis augmentez le délai d'attente des requêtes si l'instance est simplement volumineuse. |
 | Des objets apparaissent en « Rôle sans correspondance » ou « Site sans correspondance » | C'est attendu pour tout ce que vous avez laissé sur **Ne pas importer**. Si ce n'était pas voulu, mettez le rôle ou le site en correspondance et relancez. |
-| Un avertissement signale un système d'exploitation absent de votre catalogue | La plateforme Netbox n'a pas de correspondance dans **Correspondances > Systèmes d'exploitation**, et son nom ne correspond à aucune technologie de la famille **Système d'exploitation** ni à aucun système d'exploitation du catalogue. Mettez-la en correspondance dans l'onglet Correspondances, ou ajoutez la technologie dans **Cartographie SI > Technologies**, puis relancez. D'ici là, le système d'exploitation reste inchangé. |
+| Un avertissement signale un système d'exploitation absent de votre catalogue | La plateforme Netbox n'a pas de correspondance dans **Correspondances > Systèmes d'exploitation**, et son nom ne correspond à aucune technologie de la famille **Système d'exploitation** ni à aucun système d'exploitation du catalogue. Mettez-la en correspondance dans l'onglet Correspondances, ou ajoutez la technologie dans **Cartographie > Technologies**, puis relancez. D'ici là, le système d'exploitation reste inchangé. |
 | « Netbox n'a pas renvoyé ses plateformes » | Le jeton d'API ne peut pas lire les plateformes. Accordez-lui la permission sur `dcim.platform` dans Netbox, ou laissez-le ainsi : les équipements s'importent toujours, seule la mise en correspondance des systèmes d'exploitation est hors de portée. |
-| Un actif se retrouve avec le nom Netbox complet comme nom d'hôte | Le nom ne se termine pas par un suffixe DNS de votre liste de domaines, Kadratis le garde donc tel quel. C'est le résultat attendu pour un nom dont les points font partie du nom. S'il s'agit bien d'un domaine, ajoutez-le dans **Cartographie SI > Paramètres** et relancez. |
+| Un actif se retrouve avec le nom Netbox complet comme nom d'hôte | Le nom ne se termine pas par un suffixe DNS de votre liste de domaines, Kadratis le garde donc tel quel. C'est le résultat attendu pour un nom dont les points font partie du nom. S'il s'agit bien d'un domaine, ajoutez-le dans **Cartographie > Paramètres** et relancez. |
 | L'exécution a échoué après quelques objets | Dix objets consécutifs n'ont pas pu être enregistrés, l'exécution s'est donc arrêtée. La cause est en général la même pour tous, et les détails figurent dans le journal du serveur. |
 | « Netbox a renvoyé plus de pages que prévu. Certains objets n'ont pas été examinés. » | L'inventaire est plus grand que ce qu'une exécution lit. Ce qui a été lu est appliqué, et rien n'est marqué absent. Restreignez le périmètre dans **Correspondances** pour que l'exécution couvre ce qui compte pour vous. |
 | Un sous-site signale que son nom est déjà utilisé | Deux emplacements Netbox de ce site portent le même nom, ou deux sites mis en correspondance pointent vers le même site et portent chacun un emplacement de ce nom. Renommez l'un des deux dans Netbox, ou fusionnez-les là-bas. Les équipements sont importés dans tous les cas, sans sous-site. |
@@ -299,7 +299,7 @@ La tuile reste discrète quand il n'y a rien à faire : une ligne indiquant que 
 ## Conseils
 
 - **Les correspondances d'abord, la synchronisation ensuite.** Les correspondances définissent le périmètre. Commencez par les rôles et les sites dont vous êtes sûr, lancez une exécution, puis élargissez.
-- **Déclarez d'abord vos suffixes DNS.** Un nom Netbox n'est découpé en nom d'hôte et domaine que s'il se termine par un suffixe présent dans **Cartographie SI > Paramètres**. Ajoutez les domaines que vous utilisez avant la première exécution, et les noms arrivent déjà découpés.
+- **Déclarez d'abord vos suffixes DNS.** Un nom Netbox n'est découpé en nom d'hôte et domaine que s'il se termine par un suffixe présent dans **Cartographie > Paramètres**. Ajoutez les domaines que vous utilisez avant la première exécution, et les noms arrivent déjà découpés.
 - **Lisez l'aperçu de la première exécution.** C'est la seule où tous les rapprochements sont nouveaux, donc la seule qui mérite une lecture ligne à ligne.
 - **Équipements renommés : vérifiez la liste À créer.** Tout ce que vous y reconnaissez est sur le point d'être dupliqué. Liez-le à son actif dans l'aperçu, ou renseignez son numéro de série ou son nom d'hôte sur cet actif et rouvrez l'aperçu.
 - **Renseignez les numéros de série.** C'est le rapprochement le plus solide. Les actifs qui portent un numéro de série survivent aux renommages des deux côtés sans jamais atterrir dans **À décider**.

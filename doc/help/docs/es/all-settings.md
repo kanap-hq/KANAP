@@ -13,7 +13,7 @@ La página Toda la configuración reúne, en una sola pantalla, cada página de 
 Las páginas se agrupan en este orden:
 
 - **Mi cuenta**: su perfil, las notificaciones, la apariencia, las aplicaciones conectadas y la disposición de su página de inicio.
-- **Un grupo por módulo**: Agentes IA, Portafolio, Panorama IT, Base de conocimiento y Gestión presupuestaria, en el orden de la barra superior.
+- **Un grupo por módulo**: Agentes IA, Portafolio, Panorama IT, Conocimiento y Presupuesto, en el orden de la barra superior.
 - **Administración**: usuarios, roles, acceso a los datos, registro de auditoría, facturación, autenticación, personalización, IA e integraciones.
 - **Instalación**: las páginas que configuran la propia instalación, como las tareas programadas. En una instalación en sus propios servidores, se muestran al rol Administrador; en el servicio en la nube, al administrador de la plataforma, en el host de la plataforma.
 - **Plataforma**: en el host de la plataforma del servicio en la nube, las páginas de administración de la plataforma.
@@ -24,7 +24,7 @@ Cada línea indica el nombre de la página y, en gris, la ruta de menú que llev
 
 Escriba en el campo de búsqueda para filtrar la lista. La búsqueda tiene en cuenta los nombres de las páginas y los nombres de sus parámetros principales, en su idioma. Las mayúsculas y los acentos no importan.
 
-Por ejemplo, **moneda de reporting** encuentra la página **Monedas** de Gestión presupuestaria, porque la moneda de reporting se define allí. Varias palabras acotan la lista: cada palabra debe aparecer.
+Por ejemplo, **moneda de reporting** encuentra la página **Monedas** de Presupuesto, porque la moneda de reporting se define allí. Varias palabras acotan la lista: cada palabra debe aparecer.
 
 Cuando nada coincide, la página lo indica en una línea.
 
@@ -35,7 +35,7 @@ La lista muestra solo las páginas que usted puede abrir con sus roles, exactame
 - Una página que puede leer pero no modificar aparece en la lista. Se abre en solo lectura.
 - Una página que no puede abrir no aparece, y tampoco un grupo que queda vacío.
 - Las páginas que dependen de una funcionalidad solo aparecen cuando esa funcionalidad está activa: la facturación en la nube, **Autenticación** en una instalación on-premise o cuando el inicio de sesión con Microsoft está configurado, las páginas de IA cuando la IA está habilitada.
-- Con un acceso a los datos limitado, estas páginas no aparecen en la lista: las páginas de **Gestión presupuestaria > Configuración**, **Configuración de contratos**, **Acceso a los datos** y **Registro de auditoría**.
+- Con un acceso a los datos limitado, estas páginas no aparecen en la lista: las páginas de **Presupuesto > Configuración**, **Configuración de contratos**, **Acceso a los datos** y **Registro de auditoría**.
 - En una instalación en sus propios servidores, las páginas exclusivas de la nube (facturación, datos de ejemplo) no aparecen en la lista. El grupo **Instalación** se muestra al rol Administrador con acceso a todos los datos.
 - En el host de la plataforma, la lista solo contiene las páginas de la instalación y de la plataforma.
 

@@ -1,6 +1,6 @@
 # Devises
 
-La page Devises (**Gestion budgétaire > Paramètres > Devises**) règle la manière dont Kadratis enregistre, affiche et convertit les devises. Elle fixe la devise de reporting de tout l'espace de travail, la devise proposée par défaut sur les nouvelles lignes budgétaires et les nouveaux contrats et, si besoin, la liste des devises autorisées.
+La page Devises (**Budget > Paramètres > Devises**) règle la manière dont Kadratis enregistre, affiche et convertit les devises. Elle fixe la devise de reporting de tout l'espace de travail, la devise proposée par défaut sur les nouvelles lignes budgétaires et les nouveaux contrats et, si besoin, la liste des devises autorisées.
 
 ## Qui peut la consulter et la modifier
 
@@ -10,7 +10,7 @@ Les devises sont un paramètre budgétaire. La page se trouve avec les autres pa
 - **Modifier les paramètres, rafraîchir les taux et saisir des taux manuels** : Paramètres et opérations du budget au niveau Administrateur (`budget_ops:admin`).
 - **Utiliser les devises sur les lignes** : les utilisateurs OPEX et CAPEX choisissent parmi les devises autorisées dans leurs formulaires de ligne, sans ouvrir cette page.
 
-Une personne dont l'accès aux données est limité ne voit pas la page. Le droit **Paramètres** de la cartographie SI ne donne pas accès aux devises. Il couvre uniquement les paramètres de la cartographie SI.
+Une personne dont l'accès aux données est limité ne voit pas la page. Le droit **Paramètres** de la cartographie ne donne pas accès aux devises. Il couvre uniquement les paramètres de la cartographie.
 
 Pour le fonctionnement détaillé des devises et des conversions, consultez le guide de gestion des devises.
 
@@ -204,7 +204,7 @@ Le taux de l'année en cours est repris comme estimation. Il sert de repère pou
 ### Années gelées
 Geler la colonne budgétaire par défaut d'une année fige les taux de cette année pour le type gelé (OPEX ou CAPEX) : Kadratis met à jour les taux de l'année, puis garde ce jeu de taux pour tous les montants de l'année, même quand des taux plus récents arrivent. Si la devise de reporting change ensuite, ces montants gardent les taux du gel, puis sont convertis dans la nouvelle devise de reporting au taux de l'ancienne pour la même année. Sans ce taux, ils sont exclus des totaux et signalés comme tout taux manquant : l'ancienne devise de reporting apparaît alors pour cette année dans le bloc des taux manquants, et un taux manuel la complète. Dégeler la colonne par défaut libère les taux. Voir [Geler la colonne par défaut fige les taux de change](budget-operations.md#geler-la-colonne-par-defaut-fige-les-taux-de-change).
 
-**Taux manquant** : quand une année n'a pas de taux pour une devise utilisée, les montants des lignes budgétaires dans cette devise sont exclus de tous les totaux en devise de reporting de cette année. Cela vaut pour la liste des lignes budgétaires, la section Gestion budgétaire de la page d'accueil, les rapports budgétaires et de refacturation, les contrats et les onglets Relations des applications et des technologies. L'écran le signale là où c'est utile :
+**Taux manquant** : quand une année n'a pas de taux pour une devise utilisée, les montants des lignes budgétaires dans cette devise sont exclus de tous les totaux en devise de reporting de cette année. Cela vaut pour la liste des lignes budgétaires, la section Budget de la page d'accueil, les rapports budgétaires et de refacturation, les contrats et les onglets Relations des applications et des technologies. L'écran le signale là où c'est utile :
 
 - Un avertissement d'une ligne indique ce qui est exclu, par exemple « 3 lignes sans taux de change exclues : USD 2026. » Il s'affiche sous les totaux de la liste des lignes budgétaires, sur les tuiles de la vue d'ensemble, en haut de chaque rapport budgétaire et de refacturation, et sous les chiffres budgétaires des contrats, des applications et des technologies. Les personnes qui ont le niveau Administrateur sur Paramètres et opérations du budget voient aussi **Saisir un taux**, qui ouvre cette page sur le taux manquant.
 - Sur la ligne elle-même, le montant s'affiche dans sa propre devise avec une petite marque orange. Survolez la marque pour lire, par exemple, « Pas de taux de change USD pour 2026 : exclu des totaux. »
@@ -230,7 +230,7 @@ Kadratis récupère les taux de cette année en arrière-plan (au plus une fois 
 Votre groupe passe d'une consolidation en EUR à une consolidation en USD.
 
 **Étapes** :
-  1. Allez dans **Gestion budgétaire > Paramètres > Devises**
+  1. Allez dans **Budget > Paramètres > Devises**
   2. Choisissez `USD` dans la devise de reporting
   3. Lisez la fenêtre de confirmation (taux manuels qui ne s'appliquent plus, versions gelées), puis cliquez sur **Changer la devise**
   4. Lisez le résultat de la récupération des taux à côté de **Rafraîchir les taux**. Pour chaque paire encore manquante, saisissez un taux manuel ou relancez plus tard **Rafraîchir les taux**
@@ -243,7 +243,7 @@ Votre groupe passe d'une consolidation en EUR à une consolidation en USD.
 Votre direction financière impose que toutes les dépenses soient enregistrées en EUR, USD ou GBP.
 
 **Étapes** :
-  1. Allez dans **Gestion budgétaire > Paramètres > Devises**
+  1. Allez dans **Budget > Paramètres > Devises**
   2. Cochez EUR, USD et GBP dans les devises autorisées. Chaque case cochée est enregistrée aussitôt. Quand vous fermez la liste, les taux de l'année en cours sont récupérés en une fois pour les nouvelles devises
   3. Lancez **Rafraîchir les taux** pour disposer aussi des taux des autres années
 
@@ -253,7 +253,7 @@ Votre direction financière impose que toutes les dépenses soient enregistrées
 Votre entreprise ouvre une activité en Suisse et doit suivre des dépenses en CHF.
 
 **Étapes** :
-  1. Allez dans **Gestion budgétaire > Paramètres > Devises**
+  1. Allez dans **Budget > Paramètres > Devises**
   2. Ajoutez CHF aux devises autorisées. Kadratis l'enregistre, puis récupère ses taux de l'année en cours quand vous fermez la liste
   3. Cliquez sur **Rafraîchir les taux** pour récupérer les autres années
   4. Vérifiez que CHF apparaît dans le tableau des taux avec des valeurs
@@ -264,7 +264,7 @@ Votre entreprise ouvre une activité en Suisse et doit suivre des dépenses en C
 En décembre, vous préparez le budget de l'année prochaine.
 
 **Étapes** :
-  1. Allez dans **Gestion budgétaire > Paramètres > Devises**
+  1. Allez dans **Budget > Paramètres > Devises**
   2. Cliquez sur **Rafraîchir les taux** pour mettre à jour les taux de l'année à venir
   3. Consultez dans le tableau des taux les estimations de l'année prochaine
   4. Gardez en tête que les taux des années futures reprennent celui de l'année en cours : revoyez-les à l'approche de l'année

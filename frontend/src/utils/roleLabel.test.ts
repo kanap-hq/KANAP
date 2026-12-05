@@ -27,10 +27,11 @@ describe('roleLabel', () => {
     const frT = i18n.getFixedT('fr');
     expect(roleLabel(BUDGET_ADMIN, frT)).toBe('Administrateur budget');
     expect(roleDescription(BUDGET_ADMIN, frT)).toBe(
-      'Contrôle complet de la gestion budgétaire, y compris les lignes budgétaires, les contrats et les rapports',
+      'Contrôle complet du budget, y compris les lignes budgétaires, les contrats et les rapports',
     );
     expect(roleLabel({ role_name: 'Administrator', is_system: true }, frT)).toBe('Administrateur');
-    expect(roleLabel({ name: 'IT Landscape Reader' }, frT)).toBe('Lecteur Cartographie SI');
+    expect(roleLabel({ name: 'IT Landscape Reader' }, frT)).toBe('Lecteur Cartographie');
+    expect(roleLabel({ name: 'Master Data Reader' }, frT)).toBe('Lecteur référentiel');
     expect(roleLabel({ role_name: 'Acheteurs', role_description: 'Valide les achats', is_built_in: false, is_system: false }, frT)).toBe('Acheteurs');
     expect(roleDescription({ role_name: 'Acheteurs', role_description: 'Valide les achats', is_built_in: false, is_system: false }, frT)).toBe('Valide les achats');
   });

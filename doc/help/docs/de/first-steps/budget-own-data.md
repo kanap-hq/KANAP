@@ -21,7 +21,7 @@ Das sind die fünf Schritte der Kachel **Ihre ersten fünf Schritte** auf der St
 
 ## 2. Ihre Budgetzeilen
 
-**Budgetverwaltung > Budgetzeilen**
+**Budget > Budgetzeilen**
 
 **Was Sie tun.** Importieren Sie Ihre Budgetdatei oder legen Sie eine erste Zeile von Hand an.
 
@@ -32,7 +32,7 @@ Das sind die fünf Schritte der Kachel **Ihre ersten fünf Schritte** auf der St
 
 ## 3. Ein verknüpfter Vertrag
 
-**Budgetverwaltung > Verträge**
+**Budget > Verträge**
 
 **Was Sie tun.** Klicken Sie auf **Neuer Vertrag**, geben Sie seinen Namen und die Pflichtfelder ein und klicken Sie dann auf **Fertig**. Verknüpfen Sie im Reiter **Budget** des Vertrags die Zeile, die er bezahlt, mit der Auswahl unter der Tabelle.
 
@@ -40,7 +40,7 @@ Das sind die fünf Schritte der Kachel **Ihre ersten fünf Schritte** auf der St
 
 ## 4. Ihr erster Bericht
 
-**Budgetverwaltung > Berichte > Top-Zeilen**
+**Budget > Berichte > Top-Zeilen**
 
 **Was Sie tun.** Prüfen Sie, dass die Filter Ihren Eingaben folgen: **Jahr**, OPEX oder CAPEX, **Anzahl Top**. Legen Sie weitere Zeilen an, um die Berichte zu füllen.
 

@@ -2859,7 +2859,7 @@
       },
       "budgetAdministrator": {
         "name": "Administrador de presupuesto",
-        "description": "Control total de la gestión presupuestaria: líneas presupuestarias, contratos e informes"
+        "description": "Control total del presupuesto: líneas presupuestarias, contratos e informes"
       },
       "budgetMember": {
         "name": "Miembro de presupuesto",
@@ -2890,15 +2890,15 @@
         "description": "Acceso de solo lectura a los datos del panorama IT"
       },
       "knowledgeAdministrator": {
-        "name": "Administrador de base de conocimiento",
+        "name": "Administrador de conocimiento",
         "description": "Control total de los documentos, las bibliotecas, los tipos y las carpetas de la base de conocimiento"
       },
       "knowledgeMember": {
-        "name": "Miembro de base de conocimiento",
+        "name": "Miembro de conocimiento",
         "description": "Puede crear, editar y relacionar documentos de la base de conocimiento"
       },
       "knowledgeReader": {
-        "name": "Lector de base de conocimiento",
+        "name": "Lector de conocimiento",
         "description": "Acceso de solo lectura a los documentos de la base de conocimiento"
       },
       "masterDataAdministrator": {
@@ -2954,7 +2954,7 @@
       "Administration": "Administración",
       "Budget & Finance": "Presupuesto y finanzas",
       "IT Landscape": "Panorama IT",
-      "Knowledge": "Base de conocimiento",
+      "Knowledge": "Conocimiento",
       "Master Data": "Datos maestros",
       "Portfolio Management": "Gestión de portafolio",
       "Tasks": "Tareas"
@@ -2995,7 +2995,7 @@
       "departments": "Departamentos",
       "incidents": "Incidentes",
       "infrastructure": "Infraestructura",
-      "knowledge": "Base de conocimiento",
+      "knowledge": "Conocimiento",
       "locations": "Ubicaciones",
       "organization": "Organización",
       "portfolio_planning": "Planificación de portafolio",

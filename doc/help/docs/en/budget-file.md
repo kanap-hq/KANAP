@@ -8,7 +8,7 @@ One file holds both kinds of line. Its `nature` column says whether a row is an 
 
 ## Where to find it
 
-- Path: **Budget management > Budget lines**
+- Path: **Budget > Budget lines**
 - Export: **Export** in the list toolbar
 - Import: **Import** in the same toolbar
 - Permissions: both buttons need the Admin level on Budget (`budget:admin`), which covers OPEX and CAPEX lines alike

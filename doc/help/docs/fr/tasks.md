@@ -353,7 +353,7 @@ Lorsque les notifications de tâches sont activées, les mises à jour de statut
 
 Les tâches peuvent être liées à une ou plusieurs **Applications** (Apps et services) et **Actifs** (ressources matérielles ou cloud). Les liens vivent dans le groupe **Suivi** du panneau Propriétés.
 
-- Utilisez **Applications** pour signaler le travail qui touche des apps spécifiques de votre cartographie SI (ex. : un déploiement, un changement de configuration, un incident limité à cette app)
+- Utilisez **Applications** pour signaler le travail qui touche des apps spécifiques de votre cartographie (ex. : un déploiement, un changement de configuration, un incident limité à cette app)
 - Utilisez **Actifs** pour le travail limité à des serveurs, équipements ou actifs cloud spécifiques
 
 Les liens sont bidirectionnels : depuis l'espace de travail de l'Application ou de l'Actif lié, la tâche apparaît dans la relation **Tâches** dans le panneau Propriétés de cet espace de travail. Cela facilite le pivotement de « que se passe-t-il avec cette app/cet actif ? » au travail réellement en cours.

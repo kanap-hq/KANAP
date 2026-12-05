@@ -17,8 +17,8 @@ Para la secuenciación a nivel de portafolio y el trabajo de hoja de ruta, use [
 - `portfolio_projects:contributor`: actualizar el documento gestionado **Propósito**, registrar tiempo en el proyecto (entradas de gastos generales del proyecto y entradas en tareas del proyecto) y mantener los registros vinculados, los enlaces y los archivos de la pestaña **Relaciones** (las dependencias requieren `portfolio_projects:member`)
 - `portfolio_projects:member`: crear proyectos y gestionar datos del proyecto, estado, equipo, relaciones, cronograma, esfuerzo, tareas, evaluación, comentarios y decisiones
 - `portfolio_projects:admin`: incluye las capacidades del nivel miembro y también puede importar y exportar, guardar sobrescrituras de prioridad y mantener entradas de tiempo de gastos generales de otros usuarios
-- La visualización del conocimiento también requiere acceso a Base de conocimiento
-- Crear o vincular conocimiento independiente también requiere un rol de creación en Base de conocimiento
+- La visualización del conocimiento también requiere acceso a Conocimiento
+- Crear o vincular conocimiento independiente también requiere un rol de creación en Conocimiento
 
 Si Proyectos no aparece en la navegación, solicite acceso a un administrador.
 
@@ -359,7 +359,7 @@ Los vínculos con líneas presupuestarias, aplicaciones y activos quedan registr
 
 ## Conocimiento
 
-La pestaña **Conocimiento** conecta el proyecto a documentos independientes de la Base de conocimiento. La insignia de la pestaña muestra el conteo de documentos de conocimiento relacionados.
+La pestaña **Conocimiento** conecta el proyecto a documentos independientes de la base de conocimiento. La insignia de la pestaña muestra el conteo de documentos de conocimiento relacionados.
 
 Distingue entre:
 
@@ -371,15 +371,15 @@ Esta distinción importa:
 - los enlaces directos representan documentación que el proyecto explícitamente posee o usa
 - los enlaces relacionados proporcionan contexto sin pretender que todo pertenece directamente al proyecto
 
-Dependiendo de sus permisos de Base de conocimiento, puede:
+Dependiendo de sus permisos de Conocimiento, puede:
 
 - crear un nuevo documento en blanco ya vinculado al proyecto
 - crear un documento vinculado desde una plantilla
 - vincular un documento existente
 - desvincular documentos vinculados directamente
-- abrir cualquier documento vinculado o relacionado en la Base de conocimiento
+- abrir cualquier documento vinculado o relacionado en Conocimiento
 
-Si puede abrir el proyecto pero no tiene derechos de visualización de Base de conocimiento, Kadratis le dirá que existe conocimiento sin exponer el contenido del documento. Ese es el comportamiento esperado, no una pestaña rota.
+Si puede abrir el proyecto pero no tiene derechos de visualización de Conocimiento, Kadratis le dirá que existe conocimiento sin exponer el contenido del documento. Ese es el comportamiento esperado, no una pestaña rota.
 
 ## Importación y exportación CSV
 

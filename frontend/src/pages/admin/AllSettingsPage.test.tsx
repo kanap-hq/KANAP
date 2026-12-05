@@ -100,8 +100,13 @@ describe('AllSettingsPage', () => {
     renderPage();
     // The title of an Administration page, without the grey mention beside it.
     expect(screen.getByRole('heading', { name: 'All settings' }).parentElement).toHaveTextContent(/^All settings$/);
-    expect(groupNames()).toEqual(['My account', 'AI agents', 'Portfolio', 'IT landscape', 'Knowledge', 'Budget management', 'Administration']);
+    expect(groupNames()).toEqual(['My account', 'AI agents', 'Portfolio', 'IT landscape', 'Knowledge', 'Budget', 'Administration']);
     expect(linksOf('My account')).toEqual(['Profile', 'Security', 'Notifications', 'Appearance', 'Connected apps', 'Customize the home page']);
+    // Every page says where it lives, the home page included.
+    expect(screen.getByRole('link', { name: 'Customize the home page' }).parentElement).toHaveTextContent('My account');
+    // A page that the menu calls "Settings" is named after its module here.
+    expect(linksOf('AI agents')).toContain('AI agent settings');
+    expect(linksOf('AI agents')).not.toContain('Settings');
     expect(linksOf('Administration')).toEqual([
       'Users', 'Roles', 'Data access', 'Audit log', 'Billing', 'Authentication', 'Branding', 'Sample data',
       'AI models', 'Kad', 'Usage & costs', 'Integrations',
@@ -113,13 +118,13 @@ describe('AllSettingsPage', () => {
     expect(hrefOf('Notifications')).toBe('/settings/notifications');
     expect(hrefOf('Currencies')).toBe('/ops/operations/currency');
     // A grey menu path beside the name.
-    expect(screen.getByRole('link', { name: 'Currencies' }).parentElement).toHaveTextContent('Budget management › Settings');
+    expect(screen.getByRole('link', { name: 'Currencies' }).parentElement).toHaveTextContent('Budget › Settings');
   });
 
   it('shows the installation pages to the Administrator on site, Authentication, and neither billing nor sample data', () => {
     as({ perms: {}, administrator: true }, { mode: 'single-tenant' });
     renderPage();
-    expect(groupNames()).toEqual(['My account', 'AI agents', 'Portfolio', 'IT landscape', 'Knowledge', 'Budget management', 'Administration', 'Installation']);
+    expect(groupNames()).toEqual(['My account', 'AI agents', 'Portfolio', 'IT landscape', 'Knowledge', 'Budget', 'Administration', 'Installation']);
     expect(linksOf('Installation')).toEqual(['Email', 'Security', 'External feeds', 'Scheduled tasks', 'Configuration file']);
     const administration = linksOf('Administration');
     expect(administration).not.toContain('Billing');
@@ -131,8 +136,8 @@ describe('AllSettingsPage', () => {
   it('shows a budget administrator the budget settings alone', () => {
     as({ perms: { budget: 'admin', budget_ops: 'admin' } });
     renderPage();
-    expect(groupNames()).toEqual(['My account', 'Budget management']);
-    expect(linksOf('Budget management')).toEqual([
+    expect(groupNames()).toEqual(['My account', 'Budget']);
+    expect(linksOf('Budget')).toEqual([
       'Settings', 'Currencies', 'Budget columns', 'Default allocation method', 'Freeze / unfreeze data',
       'Copy budget columns', 'Clear a budget column', 'Freeze master data', 'Copy yearly metrics',
     ]);
@@ -144,8 +149,8 @@ describe('AllSettingsPage', () => {
   it('shows a reader of budget administration the budget settings pages and the budget freeze, which open read only, and no operation', () => {
     as({ perms: { budget: 'reader', budget_ops: 'reader' } });
     renderPage();
-    expect(groupNames()).toEqual(['My account', 'Budget management']);
-    expect(linksOf('Budget management')).toEqual(['Settings', 'Currencies', 'Budget columns', 'Default allocation method', 'Freeze / unfreeze data']);
+    expect(groupNames()).toEqual(['My account', 'Budget']);
+    expect(linksOf('Budget')).toEqual(['Settings', 'Currencies', 'Budget columns', 'Default allocation method', 'Freeze / unfreeze data']);
   });
 
   it('shows an IT landscape reader the lists, which open read only, and not Netbox', () => {

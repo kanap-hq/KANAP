@@ -18,7 +18,7 @@ Portfolio-Anfragen sind die Erfassungsebene für vorgeschlagene Arbeit. Eine Anf
 
 Die Umwandlung einer Anfrage in ein Projekt erfordert zusätzlich `portfolio_projects:member`.
 
-Der Reiter **Wissensdatenbank** folgt den Wissens-Berechtigungen für Erstellungs- und Verknüpfungsaktionen. Ein Benutzer kann erlaubt sein, an Anfrageninhalten zu arbeiten, ohne erlaubt zu sein, eigenständige Wissensdokumente zu erstellen oder erneut zu verknüpfen.
+Der Reiter **Wissen** folgt den Wissens-Berechtigungen für Erstellungs- und Verknüpfungsaktionen. Ein Benutzer kann erlaubt sein, an Anfrageninhalten zu arbeiten, ohne erlaubt zu sein, eigenständige Wissensdokumente zu erstellen oder erneut zu verknüpfen.
 
 ## Arbeiten mit der Liste
 
@@ -71,7 +71,7 @@ Das Standardraster hebt die Felder hervor, die während der Erfassung und Überp
 
 Der Arbeitsbereich verwendet ein Split-Modell:
 
-- Der Hauptbereich enthält die operativen Reiter: **Zusammenfassung**, **Analyse**, **Bewertung**, **Beziehungen**, **Wissensdatenbank** und **Verlauf** (die Änderungen an der Anfrage, siehe [Verlauf der Datensätze](record-history.md)).
+- Der Hauptbereich enthält die operativen Reiter: **Zusammenfassung**, **Analyse**, **Bewertung**, **Beziehungen**, **Wissen** und **Verlauf** (die Änderungen an der Anfrage, siehe [Verlauf der Datensätze](record-history.md)).
 - Ein persistenter **Eigenschaftenbereich** am rechten Rand enthält stabile Anfragen-Metadaten, Teamzuweisung und resultierende Projekte. Öffnen oder schließen Sie ihn mit der vertikalen Registerkarte am rechten Rand.
 
 Dies ist wichtig, weil nicht alles auf die gleiche Weise gespeichert wird:
@@ -303,9 +303,9 @@ Verknüpfungen mit Budgetzeilen, Anwendungen und Assets werden im Reiter **Verla
 - **Datei anhängen** öffnet die Dateiauswahl. Sie können Dateien auch auf den Abschnitt ziehen.
 - Um einen Link oder eine Datei zu entfernen, fahren Sie mit der Maus über die Zeile und klicken Sie auf das Kreuz. Das Entfernen eines Links zeigt eine Meldung und bietet **Rückgängig** an, womit der Link wieder angelegt wird. Das Löschen einer Datei fragt zuerst nach einer Bestätigung.
 
-## Wissensdatenbank
+## Wissen
 
-Der Reiter **Wissensdatenbank** verbindet die Anfrage mit eigenständigen Wissensdokumenten. Das Reiter-Badge zeigt die Anzahl der verwandten Wissensdokumente.
+Der Reiter **Wissen** verbindet die Anfrage mit eigenständigen Wissensdokumenten. Das Reiter-Badge zeigt die Anzahl der verwandten Wissensdokumente.
 
 Der Reiter unterscheidet zwischen zwei Arten von Wissen:
 
@@ -333,7 +333,7 @@ Ohne diese Berechtigungen funktioniert der Reiter weiterhin als Referenzansicht,
 
 Die verwalteten Dokumente **Zweck** und **Risiken & Mitigationen** sind Teil der Anfrage selbst. Sie sind nicht dasselbe wie Wissensdokumente.
 
-Verwenden Sie verwaltete Dokumente für die zentrale Anfragen-Erzählung, die immer mit der Anfrage reisen sollte. Verwenden Sie Wissensdatenbank für eigenständige Dokumente, die möglicherweise ihren eigenen Lebenszyklus, Beziehungen, Exporte, Vorlagen und Wiederverwendung über eine einzelne Anfrage hinaus benötigen.
+Verwenden Sie verwaltete Dokumente für die zentrale Anfragen-Erzählung, die immer mit der Anfrage reisen sollte. Verwenden Sie Wissen für eigenständige Dokumente, die möglicherweise ihren eigenen Lebenszyklus, Beziehungen, Exporte, Vorlagen und Wiederverwendung über eine einzelne Anfrage hinaus benötigen.
 
 ## Eine Anfrage in ein Projekt umwandeln
 

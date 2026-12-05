@@ -26,7 +26,7 @@ Kadratis is organized around a simple structure. The top bar shows the sections 
 | **Portfolio** | Tasks, Requests, Projects, Planning, Reporting, Contributors |
 | **IT Landscape** | Applications, Interfaces, Interface Map, Assets, Connections, Connection Map, Administration zones, Locations, Technologies, Incidents, End of support, Vulnerabilities, Settings (lists and Netbox) |
 | **Knowledge** | Documents and templates with review workflows |
-| **Budget Management** | OPEX, CAPEX, Contracts, Reporting, Administration (currencies, budget columns, freeze and copy operations) |
+| **Budget** | OPEX, CAPEX, Contracts, Reporting, Administration (currencies, budget columns, freeze and copy operations) |
 | **Master Data** | Companies, Departments, Cost centers, Suppliers, Contacts, Charts of Accounts, Working-day calendars, Analytics Dimensions, Business Processes |
 | **Administration** | Users, Roles, Audit Log, Billing, Authentication, Branding, Integrations (admin-only) |
 

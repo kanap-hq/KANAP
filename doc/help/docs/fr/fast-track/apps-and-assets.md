@@ -1,9 +1,9 @@
 ---
-title: "Fast Track Cartographie SI : de l'application au serveur"
+title: "Fast Track Cartographie : de l'application au serveur"
 description: Documentez votre paysage applicatif en quelques minutes. Un guide pratique de la création de l'application à l'affectation du serveur.
 ---
 
-# Fast Track Cartographie SI : de l'application au serveur
+# Fast Track Cartographie : de l'application au serveur
 
 Ce guide vous accompagne dans la documentation d'une application et de son infrastructure de support, de la création de l'entrée applicative à la liaison avec le serveur qui l'héberge. Il est conçu pour vous rendre productif rapidement, couvrant les étapes essentielles sans vous noyer dans les options.
 
@@ -20,7 +20,7 @@ Pour tous les détails, consultez la documentation de référence des [Applicati
 
 ![Vue d'ensemble Application vers Serveur](images/app-to-server-overview.png)
 
-Tout dans le module Cartographie SI de Kadratis se connecte pour dresser un tableau complet de votre paysage :
+Tout dans le module Cartographie de Kadratis se connecte pour dresser un tableau complet de votre paysage :
 
 | Objet | Ce qu'il représente |
 |-------|---------------------|
@@ -39,7 +39,7 @@ La chaîne est simple : **Application > Environnement > Serveur**. À la fin de 
 
 ## Étape 1 : Créez votre application
 
-Allez dans **Cartographie SI > Applications** et cliquez sur **Nouvelle application**.
+Allez dans **Cartographie > Applications** et cliquez sur **Nouvelle application**.
 
 Saisissez le nom dans le titre, par exemple `Salesforce CRM`, et appuyez sur Entrée. Votre application est maintenant dans le registre, et ses six onglets s'ouvrent pour une documentation détaillée : **Vue d'ensemble**, **Déploiements**, **Interfaces**, **Exploitation**, **Conformité** et **Relations**.
 
@@ -48,7 +48,7 @@ Complétez ensuite l'essentiel dans l'en-tête et dans le panneau Propriétés :
 | Champ | Quoi saisir | Exemple |
 |-------|------------|---------|
 | **Catégorie** | L'objectif principal | `Métier` |
-| **Fournisseur** | Le fournisseur (depuis vos données de référence) | `Salesforce Inc` |
+| **Fournisseur** | Le fournisseur (depuis votre référentiel) | `Salesforce Inc` |
 | **Criticité business** | Importance métier | `Critique métier` |
 | **Cycle de vie** | Statut actuel (Actif à la création) | `Actif` |
 
@@ -96,7 +96,7 @@ Les membres de l'équipe IT responsables de l'exploitation technique et du suppo
 
 ### Audience (optionnel)
 
-Sous **Audience**, choisissez la **Société** et les **Départements** qui utilisent cette application. Kadratis calcule le nombre d'utilisateurs à partir de vos données de référence, ou vous pouvez passer le calcul en manuel et saisir le nombre vous-même.
+Sous **Audience**, choisissez la **Société** et les **Départements** qui utilisent cette application. Kadratis calcule le nombre d'utilisateurs à partir de votre référentiel, ou vous pouvez passer le calcul en manuel et saisir le nombre vous-même.
 
 !!! warning "Pourquoi les responsables comptent"
     La responsabilité permet de **joindre les bonnes personnes** quand c'est important : maintenance planifiée, interruptions de service, décisions de mise à niveau, renouvellements de licences. Elle alimente aussi les filtres de périmètre **Mes apps** et **Apps de mon équipe** de la liste principale. Sans responsables, l'app n'est visible que dans la vue « Toutes les apps », ce qui signifie que personne ne s'en sent responsable et que personne n'est notifié.
@@ -115,7 +115,7 @@ Allez dans l'onglet **Exploitation**. Sous **Méthodes d'accès**, sélectionnez
 - **IHM propriétaire** : interface industrielle
 - **Kiosque** : terminal dédié
 
-Les méthodes d'accès sont configurables dans les [paramètres de la Cartographie SI](../it-ops-settings.md#methodes-dacces), votre liste peut donc inclure d'autres options.
+Les méthodes d'accès sont configurables dans les [paramètres de la Cartographie](../it-ops-settings.md#methodes-dacces), votre liste peut donc inclure d'autres options.
 
 Définissez aussi :
 
@@ -163,12 +163,12 @@ Allez dans l'onglet **Conformité**. C'est de plus en plus important pour les au
 L'onglet contient aussi la **Vague de reprise**, les objectifs de reprise (RTO et RPO) et une **Justification**. Une fois terminé, marquez la classification comme revue.
 
 !!! info "Les niveaux de classification sont configurables"
-    Les classes de données par défaut (Public, Interne, Confidentiel, Restreint) et les niveaux de criticité peuvent être personnalisés dans **Cartographie SI > Paramètres** pour correspondre à la politique de classification de votre organisation.
+    Les classes de données par défaut (Public, Interne, Confidentiel, Restreint) et les niveaux de criticité peuvent être personnalisés dans **Cartographie > Paramètres** pour correspondre à la politique de classification de votre organisation.
 ---
 
 ## Étape 7 : Créez votre serveur (Actif)
 
-Allez dans **Cartographie SI > Actifs** et cliquez sur **Ajouter un actif**.
+Allez dans **Cartographie > Actifs** et cliquez sur **Ajouter un actif**.
 
 ### Onglet Vue d'ensemble
 
@@ -189,7 +189,7 @@ Le panneau **Propriétés** à droite contient le reste : l'interrupteur **Clust
 - **Ville**
 
 !!! info "Le site est la clé"
-    Le site détermine automatiquement de nombreux attributs de votre actif. Les sites se gèrent dans **Cartographie SI > Sites** : configurez-les une fois et chaque actif qui leur est rattaché hérite du type d'hébergement, du fournisseur, du pays et de la ville. Vous n'avez pas à les saisir manuellement.
+    Le site détermine automatiquement de nombreux attributs de votre actif. Les sites se gèrent dans **Cartographie > Sites** : configurez-les une fois et chaque actif qui leur est rattaché hérite du type d'hébergement, du fournisseur, du pays et de la ville. Vous n'avez pas à les saisir manuellement.
 
 ### Onglet Réseau
 
@@ -270,9 +270,9 @@ Les actifs liés aux déploiements d'applications vous permettent de répondre �
 
 La classification des données, les indicateurs PII et la résidence des données alimentent les vues de conformité. Quand l'auditeur demande « où sont stockées les données clients ? », vous avez une réponse documentée et traçable.
 
-### Base de connaissances
+### Connaissances
 
-Les Applications et les Actifs ont tous deux une section **Base de connaissances** dans leur onglet **Vue d'ensemble**, où vous pouvez lier des runbooks, des décisions d'architecture, des procédures opérationnelles et de la documentation interne. Avoir ces références attachées aux bons enregistrements signifie que votre équipe peut trouver ce dont elle a besoin pendant les incidents sans fouiller dans les wikis.
+Les Applications et les Actifs ont tous deux une section **Connaissances** dans leur onglet **Vue d'ensemble**, où vous pouvez lier des runbooks, des décisions d'architecture, des procédures opérationnelles et de la documentation interne. Avoir ces références attachées aux bons enregistrements signifie que votre équipe peut trouver ce dont elle a besoin pendant les incidents sans fouiller dans les wikis.
 
 ### Carte des connexions
 
@@ -290,20 +290,20 @@ Puis utilisez la [Carte des interfaces](../interface-map.md) pour visualiser le 
 
 | Je veux... | Aller à... |
 |------------|-----------|
-| Créer une application | Cartographie SI > Applications > Nouvelle application |
+| Créer une application | Cartographie > Applications > Nouvelle application |
 | Ajouter des environnements | Ouvrir l'app > onglet Déploiements > Ajouter un déploiement |
 | Assigner des responsables | Ouvrir l'app > panneau Propriétés |
 | Définir les méthodes d'accès | Ouvrir l'app > onglet Exploitation |
 | Lier les budgets/contrats | Ouvrir l'app > onglet Relations |
-| Attacher des documents | Ouvrir l'app > onglet Vue d'ensemble > Base de connaissances |
+| Attacher des documents | Ouvrir l'app > onglet Vue d'ensemble > Connaissances |
 | Ajouter les infos de conformité | Ouvrir l'app > onglet Conformité |
-| Créer un serveur | Cartographie SI > Actifs > Ajouter un actif |
+| Créer un serveur | Cartographie > Actifs > Ajouter un actif |
 | Lier un serveur à une app (depuis l'app) | Ouvrir l'app > onglet Déploiements > Ajouter un serveur |
 | Lier un serveur à une app (depuis l'actif) | Ouvrir l'actif > onglet Exploitation > Applications hébergées > Ajouter une affectation |
 | Voir les connexions du serveur | Ouvrir l'actif > onglet Réseau > Connexions |
-| Voir la carte des connexions | Cartographie SI > Carte des connexions |
-| Voir la carte des interfaces | Cartographie SI > Carte des interfaces |
-| Configurer les menus déroulants | Cartographie SI > Paramètres |
+| Voir la carte des connexions | Cartographie > Carte des connexions |
+| Voir la carte des interfaces | Cartographie > Carte des interfaces |
+| Configurer les menus déroulants | Cartographie > Paramètres |
 
 ---
 

@@ -2,7 +2,7 @@
 
 Le rapport Fins de support liste ce qui a atteint, ou atteint bientôt, la fin de son support, et ce que chaque élément touche : les serveurs qui le font tourner et les applications qui en dépendent. Une seconde vue liste les données manquantes qui empêchent le rapport de répondre.
 
-Ouvrez-le depuis **Cartographie SI > Fins de support**, dans le groupe **Exploitation**. Il faut `infrastructure:reader`. Les colonnes et les lignes d'applications n'apparaissent que si vous pouvez aussi lire les applications.
+Ouvrez-le depuis **Cartographie > Fins de support**, dans le groupe **Exploitation**. Il faut `infrastructure:reader`. Les colonnes et les lignes d'applications n'apparaissent que si vous pouvez aussi lire les applications.
 
 ## Échéances
 
@@ -50,7 +50,7 @@ La vue **Données manquantes** liste les fiches à compléter pour que les éch�
 | **Application hébergée sans serveur** | Une application hébergée sur site ou en cloud privé n'a aucun serveur sur un déploiement en service |
 | **Machine virtuelle sans hôte** | Aucun actif ne contient cette machine virtuelle |
 | **Technologie sur site sur aucun serveur** | Une technologie dont le type d'hébergement est sur site (Sur site, Colocation) ne tourne sur aucun serveur |
-| **Technologie sans type d'hébergement des paramètres de la cartographie SI** | Le type d'hébergement de la technologie n'est plus dans la liste **Types d'hébergement** des paramètres. Choisissez-en un autre sur la technologie |
+| **Technologie sans type d'hébergement des paramètres de la cartographie** | Le type d'hébergement de la technologie n'est plus dans la liste **Types d'hébergement** des paramètres. Choisissez-en un autre sur la technologie |
 | **Serveur de base de données sans technologie de base de données** | Un serveur tient un rôle de base de données pour une application, mais ne porte aucune technologie de la famille **Base de données** |
 | **Application avec SSO sans technologie d'identité** | Une application utilise le SSO et n'a aucune technologie de la famille **Annuaire et identité** |
 | **Lien de technologie sans version** | Un serveur ou une application utilise une technologie sans dire quelle version |

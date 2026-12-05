@@ -13,7 +13,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 ## 1. La vista general
 
-**Gestión presupuestaria > Líneas presupuestarias**
+**Presupuesto > Líneas presupuestarias**
 
 ![La vista general](images/budget-example-1.webp)
 
@@ -29,11 +29,11 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 **Qué hacer.** Abra la pestaña **Presupuesto**, luego **Relaciones** e **Historial**.
 
-**Qué ve.** **Presupuesto** muestra los importes del año en cuatro de las cinco columnas presupuestarias posibles. Sus nombres y cuáles se muestran se configuran en **Gestión presupuestaria > Configuración**. **Relaciones** vincula la línea con lo que paga: contratos, aplicaciones, proyectos. **Historial** guarda cada cambio con su autor y su fecha.
+**Qué ve.** **Presupuesto** muestra los importes del año en cuatro de las cinco columnas presupuestarias posibles. Sus nombres y cuáles se muestran se configuran en **Presupuesto > Configuración**. **Relaciones** vincula la línea con lo que paga: contratos, aplicaciones, proyectos. **Historial** guarda cada cambio con su autor y su fecha.
 
 ## 3. Un informe
 
-**Gestión presupuestaria > Informes > Top líneas**
+**Presupuesto > Informes > Top líneas**
 
 ![Un informe](images/budget-example-3.webp)
 
@@ -55,7 +55,7 @@ Durante la prueba, Kad empieza desactivado. Un administrador lo activa marcando 
 
 ## 5. Sus datos
 
-**Gestión presupuestaria > Líneas presupuestarias**, **Exportar**
+**Presupuesto > Líneas presupuestarias**, **Exportar**
 
 ![Sus datos](images/budget-example-5.webp)
 

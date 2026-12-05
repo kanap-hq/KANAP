@@ -325,7 +325,7 @@ Avec des autorisations Connaissances suffisantes, vous pouvez :
 - créer un document lié à partir d'un modèle
 - lier un document de connaissances existant
 - délier un document lié directement
-- ouvrir n'importe quel document lié ou associé dans l'espace de travail Base de connaissances
+- ouvrir n'importe quel document lié ou associé dans le module Connaissances
 
 Sans ces autorisations, l'onglet fonctionne toujours comme une vue de référence tant que vous êtes autorisé à voir les connaissances sous-jacentes.
 
@@ -333,7 +333,7 @@ Sans ces autorisations, l'onglet fonctionne toujours comme une vue de référenc
 
 Les documents managés **Objectif** et **Risques et atténuations** font partie de la demande elle-même. Ils ne sont pas la même chose que les documents de connaissances.
 
-Utilisez les documents managés pour le récit de demande de base qui doit toujours voyager avec la demande. Utilisez la base de connaissances pour les documents autonomes qui peuvent avoir besoin de leur propre cycle de vie, relations, exports, modèles et réutilisation au-delà d'une seule demande.
+Utilisez les documents managés pour le récit de demande de base qui doit toujours voyager avec la demande. Utilisez le module Connaissances pour les documents autonomes qui peuvent avoir besoin de leur propre cycle de vie, relations, exports, modèles et réutilisation au-delà d'une seule demande.
 
 ## Convertir une demande en projet
 

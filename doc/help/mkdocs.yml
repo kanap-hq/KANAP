@@ -112,7 +112,7 @@ plugins:
             Contributors: Contributeurs
             Reporting: Rapports
             Settings: Paramètres
-            IT Landscape: Cartographie SI
+            IT Landscape: Cartographie
             Infrastructure: Infrastructure
             Locations: Sites
             Assets: Actifs
@@ -128,16 +128,16 @@ plugins:
             Administration zones: "Zones d'administration"
             "Netbox synchronisation": "Synchronisation Netbox"
             Settings: Paramètres
-            Knowledge: Base de connaissances
-            Budget Management: Gestion budgétaire
+            Knowledge: Connaissances
+            Budget: Budget
             Budget lines: Lignes budgétaires
             Contracts: Contrats
             Budget settings: Paramètres
             Load a budget from a spreadsheet: Charger un budget depuis un tableur
             "Budget data model": "Modèle de données du budget"
             Reports: Rapports
-            Master Data: Données de référence
-            Reference data: Référentiels
+            Master Data: Référentiel
+            Locations and technologies: Sites et technologies
             Organization: Organisation
             Companies: Sociétés
             Departments: Départements
@@ -162,7 +162,7 @@ plugins:
             "Record history": "Historique des fiches"
             Branding: Personnalisation
             Sample data: Données d'exemple
-            Master data freeze and metrics copy: Gel des données de référence et copie des indicateurs
+            Master data freeze and metrics copy: Gel du référentiel et copie des indicateurs
             CSV and Excel files: Fichiers CSV et Excel
             On-Premise: On-Premise
             Overview: Vue d'ensemble
@@ -233,8 +233,8 @@ plugins:
             Administration zones: Administrationszonen
             "Netbox synchronisation": "Netbox-Synchronisierung"
             Settings: Einstellungen
-            Knowledge: Wissensdatenbank
-            Budget Management: Budgetverwaltung
+            Knowledge: Wissen
+            Budget: Budget
             Budget lines: Budgetzeilen
             Contracts: Verträge
             Budget settings: Einstellungen
@@ -242,7 +242,7 @@ plugins:
             "Budget data model": "Datenmodell des Budgets"
             Reports: Berichte
             Master Data: Stammdaten
-            Reference data: Referenzdaten
+            Locations and technologies: Standorte und Technologien
             Organization: Organisation
             Companies: Unternehmen
             Departments: Abteilungen
@@ -338,8 +338,8 @@ plugins:
             Administration zones: "Zonas de administración"
             "Netbox synchronisation": "Sincronización con Netbox"
             Settings: Configuración
-            Knowledge: Base de conocimiento
-            Budget Management: Gestión presupuestaria
+            Knowledge: Conocimiento
+            Budget: Presupuesto
             Budget lines: Líneas presupuestarias
             Contracts: Contratos
             Budget settings: Configuración
@@ -347,7 +347,7 @@ plugins:
             "Budget data model": "Modelo de datos del presupuesto"
             Reports: Informes
             Master Data: Datos maestros
-            Reference data: Datos de referencia
+            Locations and technologies: Ubicaciones y tecnologías
             Organization: Organización
             Companies: Empresas
             Departments: Departamentos
@@ -444,7 +444,7 @@ nav:
       - Connections: connections.md
       - Connection Map: connection-map.md
       - Administration zones: administration-view.md
-    - Reference data:
+    - Locations and technologies:
       - Locations: locations.md
       - Technologies: technologies.md
     - Incidents: incidents.md
@@ -456,7 +456,7 @@ nav:
   - Knowledge:
     - Knowledge: knowledge.md
 
-  - Budget Management:
+  - Budget:
     - Budget lines: budget-lines.md
     - Contracts: contracts.md
     - Budget settings:

@@ -13,7 +13,7 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 ## 1. The overview
 
-**Budget management > Budget lines**
+**Budget > Budget lines**
 
 ![The overview](images/budget-example-1.webp)
 
@@ -29,11 +29,11 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 **What to do.** Open the **Budget** tab, then **Relations** and **History**.
 
-**What you see.** **Budget** shows the amounts of the year in four budget columns out of the five available. Their names and which ones show are set in **Budget management > Settings**. **Relations** links the line to what it pays for: contracts, applications, projects. **History** keeps every change with its author and date.
+**What you see.** **Budget** shows the amounts of the year in four budget columns out of the five available. Their names and which ones show are set in **Budget > Settings**. **Relations** links the line to what it pays for: contracts, applications, projects. **History** keeps every change with its author and date.
 
 ## 3. A report
 
-**Budget management > Reporting > Top lines**
+**Budget > Reporting > Top lines**
 
 ![A report](images/budget-example-3.webp)
 
@@ -55,7 +55,7 @@ During the trial, Kad starts turned off. An administrator turns it on by ticking
 
 ## 5. Your data
 
-**Budget management > Budget lines**, **Export**
+**Budget > Budget lines**, **Export**
 
 ![Your data](images/budget-example-5.webp)
 

@@ -224,7 +224,7 @@ Al quitar un responsable, un proceso de negocio, una suite o un contacto de sopo
 
 La pestaña Vista general es la narrativa de la aplicación. Contiene:
 
-**Descripción**: Una descripción enriquecida de la aplicación. El editor guarda automáticamente mientras escribe. Quien puede modificar la aplicación puede modificar su descripción, sin permiso sobre la base de conocimiento. La descripción se guarda como documento gestionado en la base de conocimiento. Su título lleva la referencia y el nombre de la aplicación, en el idioma de la persona que lo creó. Al renombrar la aplicación, en el espacio de trabajo o por una importación, ese título se actualiza. Una importación, la API y Kad escriben esta misma descripción, y la exportación la lee. Cada cambio que hacen se guarda como una versión del documento.
+**Descripción**: Una descripción enriquecida de la aplicación. El editor guarda automáticamente mientras escribe. Quien puede modificar la aplicación puede modificar su descripción, sin permiso sobre Conocimiento. La descripción se guarda como documento gestionado en Conocimiento. Su título lleva la referencia y el nombre de la aplicación, en el idioma de la persona que lo creó. Al renombrar la aplicación, en el espacio de trabajo o por una importación, ese título se actualiza. Una importación, la API y Kad escriben esta misma descripción, y la exportación la lee. Cada cambio que hacen se guarda como una versión del documento.
 
 **Conexiones**: Un resumen de solo lectura construido a partir de las interfaces de la aplicación. Para apps no middleware muestra dos filas: **Recibe de** y **Envía a**. Para apps ETL/middleware muestra una única fila **Conectado a**. Cada entrada es una píldora clicable que abre la aplicación relacionada; "+ N más en Interfaces" salta a la pestaña Interfaces.
 
@@ -357,7 +357,7 @@ La pestaña se organiza en cuatro bloques, en el orden de un análisis de impact
 - La **ola de recuperación** indica el orden de restauración; no representa una duración ni una gravedad.
 - El **RTO** es el objetivo de tiempo de recuperación. El **RPO** es la pérdida de datos aceptable y puede ser cero. Si el RTO alcanza la duración máxima tolerable de interrupción definida en el nivel de negocio elegido, Kadratis muestra una advertencia y conserva ambos valores.
 - Bajo la ola, Kadratis lista las interfaces que vinculan esta aplicación con una aplicación prevista en una ola **posterior** («Intercambio con CRM, prevista en V3»), con un enlace a cada interfaz. Ambas aplicaciones deben estar operativas para que el flujo funcione; el responsable del plan de recuperación decide. Las interfaces retiradas se ignoran, y los usuarios con un alcance restringido de Colaborador de negocio no ven esta lista.
-- **Última prueba de recuperación** contiene la fecha de la prueba más reciente. Un enlace abierto desde esta zona utiliza la única sección **Base de conocimiento** de Vista general y no crea un registro duplicado. Las URL antiguas siguen disponibles en Relaciones.
+- **Última prueba de recuperación** contiene la fecha de la prueba más reciente. Un enlace abierto desde esta zona utiliza la única sección **Conocimiento** de Vista general y no crea un registro duplicado. Las URL antiguas siguen disponibles en Relaciones.
 
 Pueden aparecer dos indicaciones discretas: datos en el nivel de confidencialidad más alto combinados con la criticidad cibernética más baja, y una aplicación en el nivel de negocio más crítico sin prueba de recuperación en los últimos doce meses. Nunca bloquean nada.
 

@@ -12,7 +12,7 @@ Bienvenue dans Kadratis. Ce guide vous accompagne dans tout ce dont vous avez be
 
     [:material-download: Télécharger l'aide-mémoire (PDF)](downloads/kadratis-getting-started.pdf){ .md-button .md-button--primary }
 
-Pour les flux de travail spécifiques à un rôle, consultez le [Fast Track Portefeuille](index.md) et le [Fast Track Cartographie SI](apps-and-assets.md).
+Pour les flux de travail spécifiques à un rôle, consultez le [Fast Track Portefeuille](index.md) et le [Fast Track Cartographie](apps-and-assets.md).
 
 ---
 
@@ -24,10 +24,10 @@ Kadratis est organisé autour d'une structure simple. La barre supérieure affic
 |------|---------------------|
 | **Tableau de bord** | Votre hub personnel : cliquez sur le logo Kadratis ou naviguez vers `/` |
 | **Portefeuille** | Tâches, Demandes, Projets, Planification, Rapports, Contributeurs |
-| **Cartographie SI** | Applications, Interfaces, Carte des interfaces, Actifs, Connexions, Carte des connexions, Zones d'administration, Sites, Technologies, Incidents, Fins de support, Vulnérabilités, Paramètres (listes et Netbox) |
-| **Base de connaissances** | Documents et modèles avec workflows de revue |
-| **Gestion budgétaire** | OPEX, CAPEX, Contrats, Rapports, Administration (devises, colonnes budgétaires, opérations de gel et de copie) |
-| **Données de référence** | Sociétés, Départements, Centres de coûts, Fournisseurs, Contacts, Plans comptables, Calendriers de jours ouvrés, Dimensions analytiques, Processus métier |
+| **Cartographie** | Applications, Interfaces, Carte des interfaces, Actifs, Connexions, Carte des connexions, Zones d'administration, Sites, Technologies, Incidents, Fins de support, Vulnérabilités, Paramètres (listes et Netbox) |
+| **Connaissances** | Documents et modèles avec workflows de revue |
+| **Budget** | OPEX, CAPEX, Contrats, Rapports, Administration (devises, colonnes budgétaires, opérations de gel et de copie) |
+| **Référentiel** | Sociétés, Départements, Centres de coûts, Fournisseurs, Contacts, Plans comptables, Calendriers de jours ouvrés, Dimensions analytiques, Processus métier |
 | **Administration** | Utilisateurs, Rôles, Journal d'audit, Facturation, Authentification, Personnalisation, Intégrations (admin uniquement) |
 
 Vous n'avez pas besoin d'accéder à tout. Votre rôle détermine quelles sections et actions sont disponibles. Si quelque chose manque dans votre menu, demandez à votre administrateur.
@@ -50,7 +50,7 @@ Une grille de tuiles, chacune montrant un aspect différent de votre travail. Vo
 | **Mon temps la semaine dernière** | Heures saisies, ventilation par catégorie, principaux projets |
 | **Consultés récemment** | Éléments récemment ouverts dans l'application |
 | **Nouvelles demandes** | Demandes du portefeuille créées récemment |
-| **Base de connaissances** | Documents en attente de votre revue, plus vos documents récemment consultés |
+| **Connaissances** | Documents en attente de votre revue, plus vos documents récemment consultés |
 | **Activité de l'équipe** | Activité récente sur les projets auxquels vous participez |
 | **Changements de statut projet** | Derniers changements de statut de projets |
 | **Tâches en retard** | Tâches qui n'ont pas été mises à jour depuis un moment |
@@ -61,7 +61,7 @@ En haut du tableau de bord, vous trouverez des boutons raccourcis pour les actio
 
 - **Créer une tâche** : ouvrir un formulaire rapide pour créer une tâche sans quitter le tableau de bord
 - **Saisir du temps** : saisir des heures sur un projet en quelques secondes
-- **Nouveau document** : créer un document vierge de la base de connaissances ou en créer un à partir d'un modèle
+- **Nouveau document** : créer un document vierge dans Connaissances ou en créer un à partir d'un modèle
 
 ### Personnalisez-le
 
@@ -152,7 +152,7 @@ Le filtre de périmètre **mémorise votre dernière sélection** entre les sess
 ### Où les filtres de périmètre apparaissent
 
 - **Portefeuille > Tâches** : Mes tâches / Tâches de mon équipe / Toutes les tâches
-- **Cartographie SI > Applications** : Mes apps / Apps de mon équipe / Toutes les apps
+- **Cartographie > Applications** : Mes apps / Apps de mon équipe / Toutes les apps
 - **Portefeuille > Projets** : Mes projets / Projets de mon équipe / Tous les projets
 - **Portefeuille > Demandes** : Mes demandes / Demandes de mon équipe / Toutes les demandes
 
@@ -277,7 +277,7 @@ L'e-mail hebdomadaire et les notifications en temps réel vous tiennent informé
 
 | Si vous travaillez avec... | Lisez le... |
 |-----------------------------|-------------|
-| Applications, serveurs, infrastructure | [Fast Track Cartographie SI](apps-and-assets.md) |
+| Applications, serveurs, infrastructure | [Fast Track Cartographie](apps-and-assets.md) |
 | Demandes, projets, planification de portefeuille | [Fast Track Portefeuille](index.md) |
 | Versions logicielles, dates de support, avis de sécurité | Pages [Technologies](../technologies.md), [Fins de support](../end-of-support.md) et [Vulnérabilités](../vulnerabilities.md) |
 | Pannes et leur impact | Page [Incidents](../incidents.md) |

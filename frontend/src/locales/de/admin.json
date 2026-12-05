@@ -2859,7 +2859,7 @@
       },
       "budgetAdministrator": {
         "name": "Budget-Administrator",
-        "description": "Volle Kontrolle über die Budgetverwaltung, einschließlich der Budgetzeilen, der Verträge und der Berichte"
+        "description": "Volle Kontrolle über das Budget, einschließlich der Budgetzeilen, der Verträge und der Berichte"
       },
       "budgetMember": {
         "name": "Budget-Mitglied",
@@ -2890,15 +2890,15 @@
         "description": "Schreibgeschützter Zugriff auf die Daten der IT-Landschaft"
       },
       "knowledgeAdministrator": {
-        "name": "Wissensdatenbank-Administrator",
+        "name": "Wissens-Administrator",
         "description": "Volle Kontrolle über Dokumente, Bibliotheken, Typen und Ordner der Wissensdatenbank"
       },
       "knowledgeMember": {
-        "name": "Wissensdatenbank-Mitglied",
+        "name": "Wissens-Mitglied",
         "description": "Kann Dokumente der Wissensdatenbank erstellen, bearbeiten und verknüpfen"
       },
       "knowledgeReader": {
-        "name": "Wissensdatenbank-Leser",
+        "name": "Wissens-Leser",
         "description": "Schreibgeschützter Zugriff auf die Dokumente der Wissensdatenbank"
       },
       "masterDataAdministrator": {
@@ -2954,7 +2954,7 @@
       "Administration": "Administration",
       "Budget & Finance": "Budget & Finanzen",
       "IT Landscape": "IT-Landschaft",
-      "Knowledge": "Wissensdatenbank",
+      "Knowledge": "Wissen",
       "Master Data": "Stammdaten",
       "Portfolio Management": "Portfoliomanagement",
       "Tasks": "Aufgaben"
@@ -2995,7 +2995,7 @@
       "departments": "Abteilungen",
       "incidents": "Vorfälle",
       "infrastructure": "Infrastruktur",
-      "knowledge": "Wissensdatenbank",
+      "knowledge": "Wissen",
       "locations": "Standorte",
       "organization": "Organisation",
       "portfolio_planning": "Portfolioplanung",

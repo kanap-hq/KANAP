@@ -8,7 +8,7 @@ Un seul fichier contient les deux types de ligne. Sa colonne `nature` indique si
 
 ## Où la trouver
 
-- Chemin : **Gestion budgétaire > Lignes budgétaires**
+- Chemin : **Budget > Lignes budgétaires**
 - Export : **Exporter** dans la barre d'outils de la liste
 - Import : **Importer** dans la même barre d'outils
 - Autorisations : les deux boutons demandent le niveau Admin sur Budget (`budget:admin`), qui couvre les lignes OPEX et CAPEX de la même façon
@@ -112,7 +112,7 @@ Une colonne absente conserve toutes les valeurs enregistrées de cette colonne. 
 - Une ligne budgétaire garde son type. Une ligne du fichier qui désigne une ligne budgétaire existante avec l'autre `nature` est refusée, par exemple « BL-125 is a CAPEX line, not an OPEX line. A file does not change the type of a line. »
 - Chaque ligne est vérifiée selon son propre type : les dimensions et les valeurs qu'elle peut porter, son compte, les colonnes gelées et l'avertissement de doublon. Une colonne gelée pour CAPEX refuse une modification sur une ligne CAPEX uniquement.
 - Il n'y a pas d'autre clé. Une nouvelle ligne qui ressemble à une autre nouvelle ligne du même type dans le fichier est un avertissement que vous pouvez ignorer. Une nouvelle ligne qui ressemble à une ligne budgétaire existante de son type est écartée, sauf si vous en décidez autrement : voir [Lignes qui ressemblent à une ligne existante](#lookalike-lines).
-- Les fournisseurs sont mis en correspondance par `supplier_erp_id` lorsqu'il est rempli, sinon par `supplier_name`, sans tenir compte de la casse ni des accents. Le fichier n'a pas de colonne pour la référence du fournisseur : une valeur comme `SUP-12` est un ID ERP dans `supplier_erp_id` et un nom dans `supplier_name`. Un fournisseur nommé par le fichier et absent de Kadratis est créé par le chargement lorsque **Créer les fournisseurs manquants** est cochée, une seule fois pour deux graphies du même nom. Sans cette option, la vérification les liste et vous demande de les créer dans **Données de référence > Fournisseurs**.
+- Les fournisseurs sont mis en correspondance par `supplier_erp_id` lorsqu'il est rempli, sinon par `supplier_name`, sans tenir compte de la casse ni des accents. Le fichier n'a pas de colonne pour la référence du fournisseur : une valeur comme `SUP-12` est un ID ERP dans `supplier_erp_id` et un nom dans `supplier_name`. Un fournisseur nommé par le fichier et absent de Kadratis est créé par le chargement lorsque **Créer les fournisseurs manquants** est cochée, une seule fois pour deux graphies du même nom. Sans cette option, la vérification les liste et vous demande de les créer dans **Référentiel > Fournisseurs**.
 - Une valeur de dimension est rapprochée d'une valeur existante sans tenir compte de la casse ni des accents. Sur une dimension recommandée, une valeur écrite dans une autre des quatre langues est rapprochée aussi, par exemple `Hardware` pour `Matériel`. Une valeur qui n'est rapprochée d'aucune autre est créée par le chargement, et listée dans la vérification. Les comptes, les centres de coûts, les sociétés et les utilisateurs ne sont jamais créés : un élément inconnu est une erreur de ligne qui indique où l'ajouter. Pour une personne dont l'accès aux données est limité, seulement sur une dimension à valeurs ouvertes : voir [Accès aux données limité](#limited-data-access).
 - Une valeur, ou `-`, sur une dimension réservée à l'autre type de ligne est une erreur de ligne sur sa cellule `analytics:<code>`, par exemple « The Recurrence dimension is for CAPEX lines only. Leave it out. » L'export laisse une telle cellule vide : une valeur masquée sur une ligne n'est donc pas exportée, et un chargement la laisse en place. Le réglage se trouve dans [Dimensions analytiques](analytics.md#dimensions-opex-ou-capex).
 - Une valeur utilisée pour l'autre type de ligne uniquement est une erreur de ligne sur sa cellule `analytics:<code>`, par exemple « Main-d'œuvre interne is for OPEX lines only. Pick a value for CAPEX lines. » Une ligne garde la valeur qu'elle porte déjà. Les valeurs que crée l'import sont utilisées pour OPEX et CAPEX. Le réglage se trouve dans [Dimensions analytiques](analytics.md#valeurs-opex-ou-capex).
@@ -233,7 +233,7 @@ Le fichier budgétaire contient des lignes budgétaires. La société payeuse, l
 2. Les sociétés, dans [Sociétés](companies.md)
 3. Le fichier budgétaire, avec **Créer les fournisseurs manquants** cochée. Il contient les lignes OPEX et CAPEX ensemble, ou vous chargez un fichier par type
 
-Une organisation plus grande ajoute le reste des données de référence entre les deux :
+Une organisation plus grande ajoute le reste du référentiel entre les deux :
 
 1. Le plan comptable et ses comptes
 2. Les sociétés

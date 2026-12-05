@@ -13,7 +13,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 ## 1. La liste des applications
 
-**Cartographie SI > Applications**
+**Cartographie > Applications**
 
 ![La liste des applications](images/landscape-example-1.webp)
 
@@ -33,7 +33,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 ## 3. Les actifs
 
-**Cartographie SI > Actifs**
+**Cartographie > Actifs**
 
 ![Les actifs](images/landscape-example-3.webp)
 
@@ -43,17 +43,17 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 ## 4. Les technologies, fins de support et failles
 
-**Cartographie SI > Fins de support**
+**Cartographie > Fins de support**
 
 ![Les technologies, fins de support et failles](images/landscape-example-4.webp)
 
 **Le geste.** Choisissez un **Horizon**, puis cliquez sur une ligne pour déplier les serveurs et les applications qu'elle touche. Ouvrez une technologie depuis sa ligne.
 
-**Ce que vous lisez.** Ce qui est arrivé ou arrive en fin de support dans l'horizon, avec son **État** : **Hors support**, **Support étendu** ou **Fin proche**. Sur une technologie, une version marquée **Catalogue** tient ses dates du catalogue Kadratis, tenu à jour à partir des calendriers des éditeurs. **Cartographie SI > Vulnérabilités** liste les vulnérabilités publiées (CVE) qui touchent les versions que vous déclarez, avec les serveurs et les applications concernés.
+**Ce que vous lisez.** Ce qui est arrivé ou arrive en fin de support dans l'horizon, avec son **État** : **Hors support**, **Support étendu** ou **Fin proche**. Sur une technologie, une version marquée **Catalogue** tient ses dates du catalogue Kadratis, tenu à jour à partir des calendriers des éditeurs. **Cartographie > Vulnérabilités** liste les vulnérabilités publiées (CVE) qui touchent les versions que vous déclarez, avec les serveurs et les applications concernés.
 
 ## 5. Vos données
 
-**Cartographie SI > Applications**, **Exporter**
+**Cartographie > Applications**, **Exporter**
 
 ![Vos données](images/landscape-example-5.webp)
 

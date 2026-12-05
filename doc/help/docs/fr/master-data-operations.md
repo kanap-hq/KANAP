@@ -1,22 +1,22 @@
-# Geler les données de référence et copier les indicateurs annuels
+# Geler le référentiel et copier les indicateurs annuels
 
-Deux outils des [paramètres du budget](budget-operations.md) gèrent les indicateurs des sociétés et des départements sur les exercices fiscaux : **Geler les données de référence** et **Copier les indicateurs annuels**. Utilisez-les pour verrouiller des chiffres finalisés, pour reporter une base vers la planification de l'année suivante, ou pour vérifier ce qui est gelé et ce qui ne l'est pas.
+Deux outils des [paramètres du budget](budget-operations.md) gèrent les indicateurs des sociétés et des départements sur les exercices fiscaux : **Geler le référentiel** et **Copier les indicateurs annuels**. Utilisez-les pour verrouiller des chiffres finalisés, pour reporter une base vers la planification de l'année suivante, ou pour vérifier ce qui est gelé et ce qui ne l'est pas.
 
-Les indicateurs annuels sont l'effectif, les utilisateurs IT et le chiffre d'affaires des sociétés, et l'effectif des départements. Ce sont des données de référence, et le cycle budgétaire les gèle et les reporte d'une année à l'autre. Les deux outils se trouvent donc avec les autres opérations budgétaires.
+Les indicateurs annuels sont l'effectif, les utilisateurs IT et le chiffre d'affaires des sociétés, et l'effectif des départements. Elles font partie du référentiel, et le cycle budgétaire les gèle et les reporte d'une année à l'autre. Les deux outils se trouvent donc avec les autres opérations budgétaires.
 
 ## Où la trouver
 
-- Module : **Gestion budgétaire**
-- Chemin : **Gestion budgétaire > Paramètres**, section **Opérations**, cartes **Geler les données de référence** et **Copier les indicateurs annuels**
+- Module : **Budget**
+- Chemin : **Budget > Paramètres**, section **Opérations**, cartes **Geler le référentiel** et **Copier les indicateurs annuels**
 - Autorisations :
   - Accès au budget (niveau Lecteur sur Budget ou sur Paramètres et opérations du budget), plus l'un des droits `companies:admin`, `departments:admin` ou `budget_ops:admin`
   - Les cartes sont masquées pour les autres utilisateurs
 
-Les données de référence n'ont pas d'entrée Administration propre.
+Le référentiel n'a pas d'entrée Administration propre.
 
 ---
 
-## Geler les données de référence
+## Geler le référentiel
 
 Utilisez cet outil pour verrouiller ou déverrouiller les métriques des sociétés et départements pour une année spécifique. Le gel empêche les modifications accidentelles après que les données ont été finalisées. C'est utile lors de la clôture de fin d'année, pendant les audits, ou avant de lancer le cycle budgétaire de l'année suivante.
 
@@ -95,11 +95,11 @@ Une ligne est ignorée quand l'année source ne contient aucun indicateur pour l
 
 ### Protection des données gelées
 
-Vous ne pouvez pas copier de données dans une année gelée. Si l'année de destination est gelée pour les Sociétés ou Départements, une bannière d'erreur apparaît, aucun aperçu ne se calcule et **Copier les données** est désactivé. Dégelez d'abord l'année de destination avec **Geler les données de référence**.
+Vous ne pouvez pas copier de données dans une année gelée. Si l'année de destination est gelée pour les Sociétés ou Départements, une bannière d'erreur apparaît, aucun aperçu ne se calcule et **Copier les données** est désactivé. Dégelez d'abord l'année de destination avec **Geler le référentiel**.
 
 ### Export
 
-Le bouton d'export, au bout des options, télécharge l'aperçu dans un fichier CSV ou Excel : ce que la copie ferait avec les années, les sources et les métriques à l'écran. C'est pratique pour une revue hors ligne ou un partage avec des collègues avant de valider. Une fois la copie faite, le bouton est désactivé : le tableau montre alors ce que la copie a fait, ce que l'aperçu ne décrit plus. Les fichiers que les pages de données de référence importent sont décrits dans [Fichiers CSV et Excel](csv-files.md).
+Le bouton d'export, au bout des options, télécharge l'aperçu dans un fichier CSV ou Excel : ce que la copie ferait avec les années, les sources et les métriques à l'écran. C'est pratique pour une revue hors ligne ou un partage avec des collègues avant de valider. Une fois la copie faite, le bouton est désactivé : le tableau montre alors ce que la copie a fait, ce que l'aperçu ne décrit plus. Les fichiers que les pages du référentiel importent sont décrits dans [Fichiers CSV et Excel](csv-files.md).
 
 ### Autorisations
 
@@ -120,7 +120,7 @@ Si vous n'avez accès qu'à un seul périmètre, l'autre est grisé dans le sél
 
 Votre budget 2025 est approuvé. Verrouillez-le pour que personne ne modifie accidentellement les chiffres.
 
-1. Ouvrez **Gestion budgétaire > Paramètres > Geler les données de référence**
+1. Ouvrez **Budget > Paramètres > Geler le référentiel**
 2. Sélectionnez l'année **2025**
 3. Cochez **Sociétés** et **Départements**
 4. Cliquez sur **Geler les données**, puis confirmez
@@ -131,7 +131,7 @@ Toutes les métriques des sociétés et départements pour 2025 sont maintenant 
 
 Vous souhaitez commencer la planification 2026 en utilisant l'effectif et le chiffre d'affaires 2025 comme base.
 
-1. Ouvrez **Gestion budgétaire > Paramètres > Copier les indicateurs annuels**
+1. Ouvrez **Budget > Paramètres > Copier les indicateurs annuels**
 2. Définissez **Année source** sur **2025** et **Année de destination** sur **2026**
 3. Sous **Sources de données**, sélectionnez **Sociétés**
 4. Sous **Indicateurs de la société**, sélectionnez **Effectif** et **Chiffre d'affaires** (désélectionnez Utilisateurs IT si vous n'en avez pas besoin)
@@ -144,10 +144,10 @@ Toutes les sociétés portent maintenant l'effectif et le chiffre d'affaires 202
 
 Vous avez gelé 2025 mais repéré une erreur dans l'effectif d'une société.
 
-1. Ouvrez **Gestion budgétaire > Paramètres > Geler les données de référence**
+1. Ouvrez **Budget > Paramètres > Geler le référentiel**
 2. Sélectionnez l'année **2025**, cochez **Sociétés**, et cliquez sur **Dégeler les données**
-3. Modifiez l'effectif de la société dans **Données de référence > Sociétés > Détails**
-4. Revenez à **Geler les données de référence** et regelez les Sociétés 2025
+3. Modifiez l'effectif de la société dans **Référentiel > Sociétés > Détails**
+4. Revenez à **Geler le référentiel** et regelez les Sociétés 2025
 
 ---
 

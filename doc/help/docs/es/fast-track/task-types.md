@@ -201,7 +201,7 @@ Cuando abre una tarea, tiene una barra lateral a la izquierda y un área de cont
 - **Tiempo**: tiempo total invertido y botón Registrar tiempo (solo tareas independientes y de proyecto)
 - **Personas**: solicitante, asignado, visores
 - **Fechas**: fechas de inicio y vencimiento
-- **Base de conocimiento**: vincular artículos de conocimiento a la tarea
+- **Conocimiento**: vincular artículos de conocimiento a la tarea
 
 **Contenido principal**:
 

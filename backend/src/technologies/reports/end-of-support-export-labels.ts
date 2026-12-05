@@ -124,7 +124,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     gap_application_without_server: 'Application hébergée sans serveur',
     gap_vm_without_host: 'Machine virtuelle sans hôte',
     gap_technology_not_installed: 'Technologie sur site sur aucun serveur',
-    gap_technology_without_hosting_type: "Technologie sans type d'hébergement des paramètres de la cartographie SI",
+    gap_technology_without_hosting_type: "Technologie sans type d'hébergement des paramètres de la cartographie",
     gap_database_server_without_dbms: 'Serveur de base de données sans technologie de base de données',
     gap_sso_application_without_identity: "Application avec SSO sans technologie d'identité",
     gap_link_without_version: 'Lien de technologie sans version',

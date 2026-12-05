@@ -377,7 +377,7 @@ Selon vos autorisations Connaissances, vous pouvez :
 - créer un document lié à partir d'un modèle
 - lier un document existant
 - délier les documents liés directement
-- ouvrir n'importe quel document lié ou associé dans la base de connaissances
+- ouvrir n'importe quel document lié ou associé dans Connaissances
 
 Si vous pouvez ouvrir le projet mais n'avez pas les droits de consultation des connaissances, Kadratis vous indiquera que des connaissances existent sans exposer le contenu du document. C'est un comportement attendu, pas un onglet cassé.
 

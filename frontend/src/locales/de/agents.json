@@ -352,6 +352,7 @@
     "back": "Zurück zu Agenten",
     "notFound": "Agent nicht gefunden",
     "notFoundBody": "Dieser Agent ist im aktuellen Arbeitsbereich nicht verfügbar.",
+    "settingsPageName": "Einstellungen der KI-Agenten",
     "tabs": {
       "monitor": "Monitor",
       "approvals": "Freigaben",

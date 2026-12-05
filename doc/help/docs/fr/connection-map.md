@@ -4,7 +4,7 @@ La Carte des connexions est une visualisation interactive de la topologie de vot
 
 ## Où la trouver
 
-Rendez-vous dans **Cartographie SI > Carte des connexions** pour ouvrir la visualisation.
+Rendez-vous dans **Cartographie > Carte des connexions** pour ouvrir la visualisation.
 
 **Autorisations** : Vous avez besoin d'au moins `applications:reader` pour consulter la carte.
 
@@ -84,7 +84,7 @@ Lorsque activé (par défaut), chaque leg d'une connexion multi-leg est rendu co
 Lorsque activé (par défaut), la carte conserve sa disposition à forces mais ajoute un guidage hiérarchique vertical :
 
 - Bandes **Haut / Supérieur / Centre / Inférieur / Bas**
-- **Les serveurs** utilisent les assignations de rôles configurées dans les paramètres Cartographie SI
+- **Les serveurs** utilisent les assignations de rôles configurées dans les paramètres Cartographie
 - **Les entités** utilisent leur **Niveau du graphe** configuré (par défaut Haut)
 - **Les serveurs non assignés** retombent au Centre
 - **Les clusters** utilisent les rôles qui leur sont affectés, sinon le niveau de plus haute priorité de leurs membres. Un membre prend aussi les rôles de son cluster
@@ -170,7 +170,7 @@ Les clusters apparaissent comme des nœuds distincts avec une bordure cyan point
 
 ## Configurer les niveaux du graphe
 
-Vous pouvez contrôler où les nœuds tendent à apparaître verticalement en modifiant les niveaux dans **Cartographie SI > Paramètres** :
+Vous pouvez contrôler où les nœuds tendent à apparaître verticalement en modifiant les niveaux dans **Cartographie > Paramètres** :
 
 - Liste **Rôles serveur** : définir le Niveau du graphe pour chaque rôle (ex. : Web = Haut, BD = Bas)
 - Liste **Entités** : définir le Niveau du graphe pour chaque type d'entité (les entités sont par défaut au niveau Haut)

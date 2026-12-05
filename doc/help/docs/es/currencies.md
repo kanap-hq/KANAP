@@ -1,6 +1,6 @@
 # Monedas
 
-La página Monedas (**Gestión presupuestaria > Configuración > Monedas**) es donde configura cómo se almacenan, muestran y convierten las monedas en su espacio de trabajo. Controla la moneda de reporte de todo el espacio de trabajo, la moneda predeterminada de las nuevas líneas presupuestarias y contratos, y restricciones opcionales sobre qué monedas pueden utilizarse.
+La página Monedas (**Presupuesto > Configuración > Monedas**) es donde configura cómo se almacenan, muestran y convierten las monedas en su espacio de trabajo. Controla la moneda de reporte de todo el espacio de trabajo, la moneda predeterminada de las nuevas líneas presupuestarias y contratos, y restricciones opcionales sobre qué monedas pueden utilizarse.
 
 ## Quién puede verla y modificarla
 
@@ -205,7 +205,7 @@ Se reutiliza el tipo del año en curso como estimación. Sirve de referencia par
 ### Años congelados
 Congelar la columna presupuestaria por defecto de un año fija los tipos de ese año para el tipo de línea congelado (OPEX o CAPEX): Kadratis actualiza los tipos del año y conserva ese conjunto para todos los importes del año, aunque lleguen tipos más recientes. Si la moneda de reporte cambia después, estos importes conservan los tipos congelados y luego se convierten a la nueva moneda de reporte al tipo de la anterior en ese mismo año. Sin ese tipo, quedan excluidos de los totales y se señalan como cualquier tipo faltante: la moneda de reporte anterior aparece entonces para ese año en el bloque de tipos faltantes, y un tipo manual lo completa. Descongelar la columna por defecto los libera. Consulte [Congelar la columna por defecto fija los tipos de cambio](budget-operations.md#congelar-la-columna-por-defecto-fija-los-tipos-de-cambio).
 
-**Tipo faltante**: Cuando un año no tiene tipo para una moneda en uso, los importes de las líneas presupuestarias en esa moneda quedan excluidos de todos los totales en la moneda de reporte de ese año. Esto afecta a la lista de líneas presupuestarias, a la sección Gestión presupuestaria de la página de inicio, a los informes presupuestarios y de contracargo, a los contratos y a las pestañas Relaciones de las aplicaciones y las tecnologías. La pantalla lo indica donde importa:
+**Tipo faltante**: Cuando un año no tiene tipo para una moneda en uso, los importes de las líneas presupuestarias en esa moneda quedan excluidos de todos los totales en la moneda de reporte de ese año. Esto afecta a la lista de líneas presupuestarias, a la sección Presupuesto de la página de inicio, a los informes presupuestarios y de contracargo, a los contratos y a las pestañas Relaciones de las aplicaciones y las tecnologías. La pantalla lo indica donde importa:
 
 - Un aviso de una línea indica lo que se excluye, por ejemplo «Se excluyen 3 líneas sin tipo de cambio: USD 2026.» Aparece bajo los totales de la lista de líneas presupuestarias, en los mosaicos de la vista general, en la parte superior de cada informe presupuestario y de contracargo, y bajo las cifras presupuestarias de contratos, aplicaciones y tecnologías. Las personas con el nivel Administrador en Configuración y operaciones del presupuesto ven además **Introducir un tipo**, que abre esta página en el tipo faltante.
 - En la propia línea, el importe aparece en su propia moneda con una pequeña marca naranja. Pase el cursor sobre la marca para leer, por ejemplo, «Sin tipo de cambio de USD para 2026: excluido de los totales.»
@@ -231,7 +231,7 @@ Kadratis obtiene los tipos de ese año en segundo plano (como máximo una vez ca
 Su grupo pasa de un reporte en EUR a un reporte en USD.
 
 **Pasos**:
-  1. Vaya a **Gestión presupuestaria > Configuración > Monedas**
+  1. Vaya a **Presupuesto > Configuración > Monedas**
   2. Elija `USD` en la moneda de reporte
   3. Lea el diálogo de confirmación (tipos manuales que dejan de aplicarse, versiones congeladas) y haga clic en **Cambiar la moneda**
   4. Lea el resultado de la recuperación de tipos junto a **Actualizar los tipos**. Para cada par que siga faltando, introduzca un tipo manual o ejecute más tarde **Actualizar los tipos**
@@ -244,7 +244,7 @@ Su grupo pasa de un reporte en EUR a un reporte en USD.
 Su equipo financiero exige que todo el gasto se registre solo en EUR, USD o GBP.
 
 **Pasos**:
-  1. Vaya a **Gestión presupuestaria > Configuración > Monedas**
+  1. Vaya a **Presupuesto > Configuración > Monedas**
   2. Marque EUR, USD y GBP en las monedas permitidas. Cada marca se guarda al momento. Al cerrar la lista, los tipos del año en curso se recuperan de una vez para las nuevas monedas
   3. Ejecute **Actualizar los tipos** para disponer también de los tipos de los demás años
 
@@ -254,7 +254,7 @@ Su equipo financiero exige que todo el gasto se registre solo en EUR, USD o GBP.
 Su empresa inicia operaciones en Suiza y necesita registrar gasto en CHF.
 
 **Pasos**:
-  1. Vaya a **Gestión presupuestaria > Configuración > Monedas**
+  1. Vaya a **Presupuesto > Configuración > Monedas**
   2. Añada CHF a las monedas permitidas. Kadratis la guarda y recupera sus tipos del año en curso al cerrar la lista
   3. Haga clic en **Actualizar los tipos** para recuperar los demás años
   4. Verifique que CHF aparece en la tabla de tipos de cambio con valores
@@ -265,7 +265,7 @@ Su empresa inicia operaciones en Suiza y necesita registrar gasto en CHF.
 Es diciembre y prepara el presupuesto del próximo año.
 
 **Pasos**:
-  1. Vaya a **Gestión presupuestaria > Configuración > Monedas**
+  1. Vaya a **Presupuesto > Configuración > Monedas**
   2. Haga clic en **Actualizar los tipos** para actualizar los tipos del próximo año
   3. Consulte en la tabla de tipos de cambio las estimaciones del próximo año
   4. Tenga en cuenta que los tipos de los años futuros reutilizan el del año en curso: revíselos a medida que se acerque el año

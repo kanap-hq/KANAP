@@ -389,7 +389,7 @@
       "noRecentStatusChanges": "Sin cambios recientes de estado de proyecto",
       "to": "a",
       "authorOnDate": "{{author}} el {{date}}",
-      "knowledge": "Base de conocimiento",
+      "knowledge": "Conocimiento",
       "toReview": "Por revisar",
       "noActiveReviews": "Ningún documento espera su revisión",
       "approval": "Aprobación",
@@ -1156,7 +1156,7 @@
     "importFailed": "Error en la importación del documento"
   },
   "knowledgePanel": {
-    "title": "Base de conocimiento",
+    "title": "Conocimiento",
     "newDocument": "Nuevo documento",
     "newDocumentLower": "Nuevo documento",
     "blankDocument": "Documento en blanco",
@@ -1841,7 +1841,7 @@
         },
         "own_project_budget": {
           "title": "El presupuesto del proyecto",
-          "hint": "En la pestaña Relaciones, vincule una o varias líneas presupuestarias a su proyecto para ver sus costes. Una línea que aún no existe se crea en Gestión presupuestaria > Líneas presupuestarias, con Nueva línea."
+          "hint": "En la pestaña Relaciones, vincule una o varias líneas presupuestarias a su proyecto para ver sus costes. Una línea que aún no existe se crea en Presupuesto > Líneas presupuestarias, con Nueva línea."
         },
         "map_applications": {
           "title": "La lista de aplicaciones",

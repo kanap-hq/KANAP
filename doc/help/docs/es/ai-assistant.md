@@ -278,7 +278,7 @@ Kad necesita el nivel que pide la pantalla:
 | Tarea | Administrador de las tareas |
 | Contacto | Administrador de los contactos |
 | Ubicación | Miembro de las ubicaciones |
-| Documento | Administrador de la base de conocimiento, con el derecho de escribir en su biblioteca |
+| Documento | Administrador de conocimiento, con el derecho de escribir en su biblioteca |
 | Línea presupuestaria | Administrador del presupuesto |
 | Conexión | Miembro de la infraestructura |
 | Interfaz | Administrador de las aplicaciones |

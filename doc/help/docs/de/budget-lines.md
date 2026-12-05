@@ -9,7 +9,7 @@ Beide Typen stehen in einer Liste und öffnen sich im selben Arbeitsbereich, mit
 
 ## Erste Schritte
 
-Navigieren Sie zu **Budgetverwaltung > Budgetzeilen**, um die Liste zu sehen. Klicken Sie auf **Neue Zeile**, um eine Zeile zu erstellen.
+Navigieren Sie zu **Budget > Budgetzeilen**, um die Liste zu sehen. Klicken Sie auf **Neue Zeile**, um eine Zeile zu erstellen.
 
 Der Arbeitsbereich öffnet sich auf einer neuen Zeile mit dem Titel **Neue OPEX-Zeile** oder **Neue CAPEX-Zeile**. Ihr **Typ** steht im Bereich **Eigenschaften** an erster Stelle, neben dem Titel: der Typ, auf den die Liste in ihrer Spalte **Typ** gefiltert ist, sonst **OPEX**. Geben Sie den Namen der Zeile oben im Titel ein. Die Felder, die zum Erstellen nötig sind, sind im Bereich **Eigenschaften** offen: **Typ**, **Kostenstelle**, **Zahlendes Unternehmen**, **Konto**, **Währung**, jede für den Typ erforderliche Dimension und **Beginn der Gültigkeit**. **Währung** startet mit der Währung Ihres Arbeitsbereichs und **Beginn der Gültigkeit** mit dem 1. Januar des angezeigten Jahres. **Konto** öffnet sich, sobald das zahlende Unternehmen gewählt ist. Die übrigen Felder bleiben abgeblendet, bis die Zeile erstellt ist.
 
@@ -98,7 +98,7 @@ Zeilen, die vor der einzigen Reihe angelegt wurden, hatten zusätzlich eine Numm
 
 ## Mit der Liste arbeiten
 
-Die Liste (unter **Budgetverwaltung > Budgetzeilen**) enthält die OPEX- und CAPEX-Zeilen zusammen. Ihr Titel nennt die Berichtswährung, zum Beispiel **Budgetzeilen (EUR)**. Jeder Betrag der Liste ist in dieser Währung.
+Die Liste (unter **Budget > Budgetzeilen**) enthält die OPEX- und CAPEX-Zeilen zusammen. Ihr Titel nennt die Berichtswährung, zum Beispiel **Budgetzeilen (EUR)**. Jeder Betrag der Liste ist in dieser Währung.
 
 **Standardspalten**:
 
@@ -337,7 +337,7 @@ Der Budget-Tab enthält die Beträge der Zeile, Jahr für Jahr und Spalte für S
     - **Prognose**: Eine zusätzliche Planungsspalte, standardmäßig ausgeblendet
     - **Ist-Werte**: Tatsächliche Ausgaben, so wie sie im Jahresverlauf erfasst werden
     - **Erwarteter Endwert**: Ihre beste Schätzung des Werts zum Jahresende
-- Ein Budgetadministrator kann die Spalten umbenennen, einige ausblenden und die Standardspalte unter **Budgetverwaltung > Einstellungen > Budgetspalten** wählen (siehe [Budgetspalten](budget-operations.md#budgetspalten)). Eine ausgeblendete Spalte behält ihre Beträge
+- Ein Budgetadministrator kann die Spalten umbenennen, einige ausblenden und die Standardspalte unter **Budget > Einstellungen > Budgetspalten** wählen (siehe [Budgetspalten](budget-operations.md#budgetspalten)). Eine ausgeblendete Spalte behält ihre Beträge
 - Jede angezeigte Spalte hat unter den Jahres-Tabs eine Karte: ihren Namen, ihre Summe für das Jahr, die Herkunft ihrer Beträge und ihren Zeitraum, zum Beispiel „Gleichmäßig verteilt“ und „9 Monate, April bis Dezember“. Eine leere Spalte zeigt nur ihre Null. Bewegen Sie den Mauszeiger über eine Karte, um ihre Zeilen unter Menge und Preis zu sehen
 - Klicken Sie auf eine Karte, um an dieser Spalte zu arbeiten. Der Tab öffnet sich auf der [Standardspalte](budget-operations.md#budgetspalten) oder, wenn die Standardspalte eingefroren ist, auf der ersten angezeigten Spalte, die nicht eingefroren ist
 - Bei nur einer angezeigten Spalte gibt es keine Karten: Der Editor zeigt die Spalte direkt
@@ -543,7 +543,7 @@ Eine Spalte ist zu prüfen, wenn sie angezeigt wird, nicht eingefroren ist, für
 
 Die [Budgetdatei](budget-file.md#consistency-warnings) und [Kad](ai-assistant.md#tool-calls) schreiben nur Gesamtbeträge. Ein Betrag, den sie auf ein solches Konto schreiben, ist zu prüfen, bis seine Spalte aus Zeilen nach Menge und Preis aufgebaut ist, davon eine in einer Einheit, die das Konto erwartet, wenn es welche nennt. Beide warnen vor dem Schreiben, und das Schreiben ist erlaubt. Eine [Änderung in großer Zahl](#zeilen-in-groer-zahl-andern), die Zeilen auf ein solches Konto setzt, zählt die zu prüfenden Zeilen in ihrem Ergebnis. Auch [Budgetspalten kopieren](budget-operations.md#budgetspalten-kopieren) zählt die kopierten zu prüfenden Zeilen in seinem Ergebnis.
 
-Um diese Zeilen zu finden, blenden Sie die Spalte **Zu prüfen** der Liste ein und filtern Sie sie auf **Menge und Preis**, oder klicken Sie in der Kachel [Datenqualität](my-dashboard.md#data-hygiene) auf **Menge und Preis zu prüfen**. Diese Kachel ist ausgeschaltet, bis Sie sie hinzufügen: **Startseite anpassen**, dann **Kachel hinzufügen** (+) im Bereich **Budgetverwaltung**.
+Um diese Zeilen zu finden, blenden Sie die Spalte **Zu prüfen** der Liste ein und filtern Sie sie auf **Menge und Preis**, oder klicken Sie in der Kachel [Datenqualität](my-dashboard.md#data-hygiene) auf **Menge und Preis zu prüfen**. Diese Kachel ist ausgeschaltet, bis Sie sie hinzufügen: **Startseite anpassen**, dann **Kachel hinzufügen** (+) im Bereich **Budget**.
 
 #### VZÄ
 
@@ -584,7 +584,7 @@ Der Tab Zuordnungen verteilt die Ausgabe eines Jahres auf Ihre Unternehmen und A
 
 **Standard- und fixierte Methoden**:
 
-- Der **Standard**-Eintrag, angezeigt als *Mitarbeiterzahl (Standard)*, bis Ihre Organisation eine andere Methode konfiguriert, folgt der Einstellung unter **Budgetverwaltung > Einstellungen > Standard-Zuordnungsmethode**. Jede Zeile, die auf Standard bleibt, wird neu berechnet, wenn ein Administrator diese Einstellung ändert
+- Der **Standard**-Eintrag, angezeigt als *Mitarbeiterzahl (Standard)*, bis Ihre Organisation eine andere Methode konfiguriert, folgt der Einstellung unter **Budget > Einstellungen > Standard-Zuordnungsmethode**. Jede Zeile, die auf Standard bleibt, wird neu berechnet, wenn ein Administrator diese Einstellung ändert
 - Diese Einstellung kann den Standard auch auf eine **Auswahl von Unternehmen** beschränken (zum Beispiel das Unternehmen, das das IT-Budget trägt): Der Treiber gilt dann nur für diese Unternehmen, und die Option lautet *Standard (n Unternehmen)*
 - **Mitarbeiterzahl**, **IT-Benutzer** und **Umsatz** fixieren diese Methode an der Zeile: Eine fixierte Methode funktioniert weiterhin, auch wenn sich der Standard der Organisation später ändert
 - Zeilen mit einer manuellen Zuordnung sind vom Standard nie betroffen

@@ -25,8 +25,8 @@ Kadratis está organizado en torno a una estructura simple. La barra superior mu
 | **Panel de control** | Su centro personal. Haga clic en el logotipo de Kadratis o navegue a `/` |
 | **Portafolio** | Tareas, Solicitudes, Proyectos, Planificación, Informes, Colaboradores |
 | **Panorama IT** | Aplicaciones, Interfaces, Mapa de interfaces, Activos, Conexiones, Mapa de conexiones, Zonas de administración, Ubicaciones, Tecnologías, Incidentes, Fin de soporte, Vulnerabilidades, Configuración (listas y Netbox) |
-| **Base de conocimiento** | Documentos y plantillas con flujos de trabajo de revisión |
-| **Gestión presupuestaria** | OPEX, CAPEX, Contratos, Informes, Administración (monedas, columnas presupuestarias, operaciones de congelación y copia) |
+| **Conocimiento** | Documentos y plantillas con flujos de trabajo de revisión |
+| **Presupuesto** | OPEX, CAPEX, Contratos, Informes, Administración (monedas, columnas presupuestarias, operaciones de congelación y copia) |
 | **Datos maestros** | Empresas, Departamentos, Centros de coste, Proveedores, Contactos, Planes de cuentas, Calendarios laborales, Dimensiones analíticas, Procesos de negocio |
 | **Administración** | Usuarios, Roles, Registro de auditoría, Facturación, Autenticación, Personalización, Integraciones (solo admin) |
 
@@ -50,7 +50,7 @@ Una cuadrícula de mosaicos, cada uno mostrando un aspecto diferente de su traba
 | **Mi tiempo la última semana** | Horas registradas, desglose por categoría, principales proyectos |
 | **Vistos recientemente** | Elementos que abrió recientemente en la aplicación |
 | **Nuevas solicitudes** | Solicitudes del portafolio creadas recientemente |
-| **Base de conocimiento** | Documentos pendientes de su revisión, más sus documentos accedidos recientemente |
+| **Conocimiento** | Documentos pendientes de su revisión, más sus documentos accedidos recientemente |
 | **Actividad del equipo** | Actividad reciente en proyectos donde está involucrado |
 | **Cambios de estado de proyectos** | Últimos cambios de estado de proyectos |
 | **Tareas inactivas** | Tareas que no se han actualizado hace tiempo |
@@ -61,7 +61,7 @@ En la parte superior del panel de control, encontrará botones de acceso directo
 
 - **Crear tarea**: abrir un diálogo rápido para crear una tarea sin salir del panel de control
 - **Registrar tiempo**: registrar horas en un proyecto en segundos
-- **Nuevo documento**: iniciar un documento de Base de conocimiento en blanco o crear uno desde una plantilla
+- **Nuevo documento**: iniciar un documento de conocimiento en blanco o crear uno desde una plantilla
 
 ### Personalícelo
 

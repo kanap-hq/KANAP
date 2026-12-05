@@ -9,7 +9,7 @@ Les deux types se trouvent dans une seule liste et s'ouvrent dans le même espac
 
 ## Premiers pas
 
-Rendez-vous dans **Gestion budgétaire > Lignes budgétaires** pour voir la liste. Cliquez sur **Nouvelle ligne** pour créer une ligne.
+Rendez-vous dans **Budget > Lignes budgétaires** pour voir la liste. Cliquez sur **Nouvelle ligne** pour créer une ligne.
 
 L'espace de travail s'ouvre sur une nouvelle ligne, intitulée **Nouvelle ligne OPEX** ou **Nouvelle ligne CAPEX**. Son **Type** vient en premier dans le panneau **Propriétés**, à côté du titre : le type sur lequel la liste est filtrée dans sa colonne **Type**, sinon **OPEX**. Saisissez le nom de la ligne dans le titre en haut. Les rangées utiles à la création sont ouvertes dans le panneau **Propriétés** : **Type**, **Centre de coûts**, **Société payeuse**, **Compte**, **Devise**, chaque dimension obligatoire pour le type et **Début d'effet**. **Devise** part de la devise de votre espace de travail et **Début d'effet** du 1er janvier de l'année affichée. **Compte** s'ouvre une fois la société payeuse choisie. Les autres rangées restent estompées jusqu'à la création de la ligne.
 
@@ -39,7 +39,7 @@ Quitter une nouvelle ligne avant sa création n'enregistre rien et ne demande ri
 
 **Optionnel mais utile** :
 
-- **Fournisseur** : À qui vous payez. Lié à vos fournisseurs dans les données de référence
+- **Fournisseur** : À qui vous payez. Lié à vos fournisseurs dans le référentiel
 - **Centre de coûts** : Qui porte la dépense. Voir [Centres de coûts](cost-centers.md). Une fois la société payeuse choisie, la liste présente les centres de coûts de cette société. Lorsque la société payeuse est encore vide, choisir un centre de coûts la remplit avec la société du centre de coûts
 - **Run ou build** : **Run** pour une dépense qui maintient les services existants, **Build** pour une dépense qui les crée ou les fait évoluer
 - **Dimensions analytiques** : Un champ par dimension utilisée pour le type de la ligne, à son nom, pour des regroupements personnalisés dans les rapports (ex. : **Logiciel** sur **Nature de coût**). La dimension par défaut s'affiche comme **Dimension analytique** tant qu'elle n'est pas renommée. Voir [Dimensions analytiques](analytics.md)
@@ -98,7 +98,7 @@ Les lignes créées avant cette série unique avaient aussi un numéro `OPX-12` 
 
 ## Travailler avec la liste
 
-La liste (dans **Gestion budgétaire > Lignes budgétaires**) contient les lignes OPEX et CAPEX ensemble. Son titre indique la devise de reporting, par exemple **Lignes budgétaires (EUR)**. Tous les montants de la liste sont dans cette devise.
+La liste (dans **Budget > Lignes budgétaires**) contient les lignes OPEX et CAPEX ensemble. Son titre indique la devise de reporting, par exemple **Lignes budgétaires (EUR)**. Tous les montants de la liste sont dans cette devise.
 
 **Colonnes par défaut** :
 
@@ -337,7 +337,7 @@ L'onglet Budget porte les montants de la ligne, année par année et colonne par
     - **Prévision** : Une colonne de planification complémentaire, masquée par défaut
     - **Réalisé** : La dépense réelle, telle qu'elle est enregistrée pendant l'année
     - **Atterrissage prévu** : Votre meilleure estimation du chiffre de fin d'année
-- Un administrateur budgétaire peut renommer les colonnes, en masquer certaines et choisir la colonne par défaut dans **Gestion budgétaire > Paramètres > Colonnes budgétaires** (voir [Colonnes budgétaires](budget-operations.md#colonnes-budgetaires)). Une colonne masquée garde ses montants
+- Un administrateur budgétaire peut renommer les colonnes, en masquer certaines et choisir la colonne par défaut dans **Budget > Paramètres > Colonnes budgétaires** (voir [Colonnes budgétaires](budget-operations.md#colonnes-budgetaires)). Une colonne masquée garde ses montants
 - Chaque colonne affichée a une carte sous les onglets d'année : son nom, son total pour l'année, l'origine de ses montants et sa période, par exemple « Répartition linéaire » et « 9 mois, avril à décembre ». Une colonne vide affiche son zéro seul. Survolez une carte pour voir ses lignes de quantité et prix
 - Cliquez sur une carte pour travailler sur cette colonne. L'onglet s'ouvre sur la [colonne par défaut](budget-operations.md#colonnes-budgetaires), ou sur la première colonne affichée qui n'est pas gelée quand la colonne par défaut est gelée
 - Avec une seule colonne affichée, il n'y a pas de cartes : l'éditeur montre directement la colonne
@@ -543,7 +543,7 @@ Une colonne est à vérifier quand elle est affichée, n'est pas gelée, a un to
 
 Le [fichier budget](budget-file.md#consistency-warnings) et [Kad](ai-assistant.md#tool-calls) n'écrivent que des totaux. Un montant qu'ils écrivent sur un tel compte est à vérifier tant que sa colonne n'est pas construite à partir de lignes en quantité et prix, dont une dans une unité que le compte attend quand il en nomme. Tous deux préviennent avant l'écriture, et l'écriture est permise. Une [modification en masse](#modifier-des-lignes-en-masse) qui place des lignes sur un tel compte compte les lignes à vérifier dans son résultat. [Copier les colonnes budgétaires](budget-operations.md#copier-les-colonnes-budgetaires) compte aussi les lignes copiées à vérifier dans son résultat.
 
-Pour retrouver ces lignes, affichez la colonne **À vérifier** de la liste et filtrez-la sur **Quantité et prix**, ou cliquez sur **Quantité et prix à vérifier** dans la tuile [Hygiène des données](my-dashboard.md#data-hygiene). Cette tuile est désactivée tant que vous ne l'ajoutez pas : **Personnaliser l'accueil**, puis **Ajouter une tuile** (+) dans la section **Gestion budgétaire**.
+Pour retrouver ces lignes, affichez la colonne **À vérifier** de la liste et filtrez-la sur **Quantité et prix**, ou cliquez sur **Quantité et prix à vérifier** dans la tuile [Hygiène des données](my-dashboard.md#data-hygiene). Cette tuile est désactivée tant que vous ne l'ajoutez pas : **Personnaliser l'accueil**, puis **Ajouter une tuile** (+) dans la section **Budget**.
 
 #### ETP
 
@@ -584,7 +584,7 @@ L'onglet Ventilations répartit la dépense d'une année entre vos sociétés et
 
 **Méthodes par défaut et méthodes épinglées** :
 
-- L'option **par défaut**, affichée comme *Effectif (par défaut)* tant que votre organisation n'a pas configuré une autre méthode, suit le réglage défini dans **Gestion budgétaire > Paramètres > Méthode de ventilation par défaut**. Chaque ligne laissée sur la valeur par défaut est recalculée lorsqu'un administrateur modifie ce réglage
+- L'option **par défaut**, affichée comme *Effectif (par défaut)* tant que votre organisation n'a pas configuré une autre méthode, suit le réglage défini dans **Budget > Paramètres > Méthode de ventilation par défaut**. Chaque ligne laissée sur la valeur par défaut est recalculée lorsqu'un administrateur modifie ce réglage
 - Ce réglage peut également restreindre la valeur par défaut à une **sélection de sociétés** (par exemple l'entité qui porte le budget IT) : l'inducteur ne s'applique alors qu'à ces sociétés, et l'option affiche *Par défaut (n sociétés)*
 - **Effectif**, **Utilisateurs IT** et **Chiffre d'affaires** épinglent cette méthode sur la ligne : une méthode épinglée continue de fonctionner même si la valeur par défaut de l'organisation change par la suite
 - Les lignes dotées d'une ventilation manuelle ne sont jamais affectées par le réglage par défaut
@@ -612,7 +612,7 @@ L'onglet Ventilations répartit la dépense d'une année entre vos sociétés et
 
 **Problèmes courants** :
 
-- **Métriques manquantes** : Une ou plusieurs sociétés ont un effectif, un nombre d'utilisateurs IT ou un chiffre d'affaires nul ou manquant pour l'année sélectionnée. Remplissez les métriques dans **Données de référence > Sociétés** (onglet Détails)
+- **Métriques manquantes** : Une ou plusieurs sociétés ont un effectif, un nombre d'utilisateurs IT ou un chiffre d'affaires nul ou manquant pour l'année sélectionnée. Remplissez les métriques dans **Référentiel > Sociétés** (onglet Détails)
 - **« Les pourcentages manuels doivent totaliser 100 %. »** : Ajustez les rangées, ou cliquez sur **Répartir équitablement**
 
 **Lorsqu'une autre personne modifie la ventilation** :

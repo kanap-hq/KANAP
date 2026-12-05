@@ -49,12 +49,13 @@
   },
 
   "workspaces": {
-    "_note": "Navigation/domain names",
+    "_note": "Navigation/domain names. A module has one short name: the menu, menu paths, roles, rights and page titles use it. The English text is the reference: where it names the module, the other languages use the module name; where it names the thing (\"the knowledge base\"), the common noun stays.",
     "portfolio": { "fr": "portefeuille", "de": "Portfolio", "es": "portafolio", "note": "Portfolio management workspace" },
-    "IT landscape": { "fr": "cartographie SI", "de": "IT-Landschaft", "es": "panorama IT", "note": "IT landscape workspace" },
-    "budget management": { "fr": "gestion budgétaire", "de": "Budgetverwaltung", "es": "gestión presupuestaria", "note": "Budget workspace" },
-    "master data": { "fr": "master data", "de": "Stammdaten", "es": "datos maestros", "note": "Reference data workspace" },
-    "knowledge": { "fr": "base de connaissances", "de": "Wissensdatenbank", "es": "base de conocimiento", "note": "Knowledge workspace" },
+    "IT landscape": { "fr": "cartographie", "de": "IT-Landschaft", "es": "panorama IT", "note": "IT landscape module (menu: Cartographie, IT-Landschaft, Panorama IT)" },
+    "budget": { "fr": "budget", "de": "Budget", "es": "presupuesto", "note": "Budget module (menu: Budget, Budget, Budget, Presupuesto)" },
+    "master data": { "fr": "référentiel", "de": "Stammdaten", "es": "datos maestros", "note": "Master data module (menu: Master data, Référentiel, Stammdaten, Datos maestros). In French, the content of the module in a sentence is also \"le référentiel\"" },
+    "knowledge": { "fr": "connaissances", "de": "Wissen", "es": "conocimiento", "note": "Knowledge module (menu: Knowledge, Connaissances, Wissen, Conocimiento), its roles and its right" },
+    "knowledge base": { "fr": "base de connaissances", "de": "Wissensdatenbank", "es": "base de conocimiento", "note": "The documents themselves, in a sentence (\"search the knowledge base\")" },
     "dashboard": { "fr": "tableau de bord", "de": "Dashboard", "es": "panel de control", "note": "Home dashboard" }
   },
 

@@ -13,7 +13,7 @@ La page Tous les paramètres liste, sur un seul écran, chaque page de paramètr
 Les pages sont regroupées dans cet ordre :
 
 - **Mon compte** : votre profil, les notifications, l'apparence, les applications connectées et la disposition de votre page d'accueil.
-- **Un groupe par module** : Agents IA, Portefeuille, Cartographie SI, Base de connaissances et Gestion budgétaire, dans l'ordre de la barre du haut.
+- **Un groupe par module** : Agents IA, Portefeuille, Cartographie, Connaissances et Budget, dans l'ordre de la barre du haut.
 - **Administration** : utilisateurs, rôles, accès aux données, journal d'audit, facturation, authentification, personnalisation, IA et intégrations.
 - **Installation** : les pages qui configurent l'installation elle-même, comme les tâches planifiées. Sur une installation sur vos propres serveurs, elles s'affichent pour le rôle Administrateur ; sur le service cloud, pour l'administrateur de la plateforme, sur l'hôte de la plateforme.
 - **Plateforme** : sur l'hôte de la plateforme du service cloud, les pages d'administration de la plateforme.
@@ -24,7 +24,7 @@ Chaque ligne donne le nom de la page et, en gris, le chemin de menu qui y mène.
 
 Saisissez du texte dans le champ de recherche pour filtrer la liste. La recherche porte sur les noms des pages et sur les noms de leurs principaux paramètres, dans votre langue. Les majuscules et les accents ne comptent pas.
 
-Par exemple, **devise de reporting** trouve la page **Devises** de la Gestion budgétaire, car la devise de reporting s'y règle. Plusieurs mots resserrent la liste : chaque mot doit apparaître.
+Par exemple, **devise de reporting** trouve la page **Devises** du Budget, car la devise de reporting s'y règle. Plusieurs mots resserrent la liste : chaque mot doit apparaître.
 
 Quand rien ne correspond, la page le dit en une ligne.
 
@@ -35,7 +35,7 @@ La liste ne montre que les pages que vos rôles vous permettent d'ouvrir, exacte
 - Une page que vous pouvez lire sans pouvoir la modifier figure dans la liste. Elle s'ouvre en lecture seule.
 - Une page que vous ne pouvez pas ouvrir n'apparaît pas, pas plus qu'un groupe resté vide.
 - Les pages qui dépendent d'une fonctionnalité n'apparaissent que si cette fonctionnalité est active : la facturation dans le cloud, **Authentification** sur une installation on-premise ou quand la connexion Microsoft est configurée, les pages de l'IA quand l'IA est activée.
-- Avec un accès aux données limité, ces pages ne figurent pas dans la liste : les pages de **Gestion budgétaire > Paramètres**, **Paramètres des contrats**, **Accès aux données** et **Journal d'audit**.
+- Avec un accès aux données limité, ces pages ne figurent pas dans la liste : les pages de **Budget > Paramètres**, **Paramètres des contrats**, **Accès aux données** et **Journal d'audit**.
 - Sur une installation sur vos propres serveurs, les pages réservées au cloud (facturation, données d'exemple) ne figurent pas dans la liste. Le groupe **Installation** s'affiche pour le rôle Administrateur avec accès à toutes les données.
 - Sur l'hôte de la plateforme, la liste ne contient que les pages de l'installation et de la plateforme.
 

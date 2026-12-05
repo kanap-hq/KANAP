@@ -344,7 +344,7 @@ describe('Layout links and a page with unsaved edits (lot 3C review)', () => {
   });
 });
 
-describe('Layout budget management sidebar', () => {
+describe('Layout budget sidebar', () => {
   afterEach(() => {
     access.grants = null;
   });
@@ -394,7 +394,7 @@ describe('Layout budget management sidebar', () => {
     expect(screen.queryByRole('link', { name: 'nav:sidebar.ops.administration' })).not.toBeInTheDocument();
   });
 
-  it('has no home entry in Budget management nor in Master data: the home page holds the budget tiles', () => {
+  it('has no home entry in Budget nor in Master data: the home page holds the budget tiles', () => {
     renderSidebar('/ops/budget');
     expect(screen.queryByRole('link', { name: 'nav:sidebar.ops.overview' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'nav:sidebar.masterData.home' })).not.toBeInTheDocument();

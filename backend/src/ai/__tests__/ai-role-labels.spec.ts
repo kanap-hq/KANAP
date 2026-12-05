@@ -44,7 +44,7 @@ function testTheLanguageOfThePerson() {
   assert.equal(aiResourceLabel('budget', 'es'), 'Presupuesto');
   // The organisation right, and the two settings rights named for their pages.
   assert.equal(aiResourceLabel('organization', 'fr'), 'Organisation');
-  assert.equal(aiResourceLabel('settings', 'fr'), 'Paramètres de la cartographie SI');
+  assert.equal(aiResourceLabel('settings', 'fr'), 'Paramètres de la cartographie');
   assert.equal(aiResourceLabel('budget_ops', 'en'), 'Budget settings and operations');
   assert.equal(aiPermissionLevelLabel('admin', 'fr'), 'Administrateur');
   assert.equal(aiPermissionLevelLabel('contributor', 'de'), 'Mitwirkender');

@@ -4,8 +4,8 @@
     "agents": "Agentes IA",
     "portfolio": "Portafolio",
     "itOperations": "Panorama IT",
-    "knowledge": "Base de conocimiento",
-    "budgetManagement": "Gestión presupuestaria",
+    "knowledge": "Conocimiento",
+    "budgetManagement": "Presupuesto",
     "masterData": "Datos maestros",
     "admin": "Administración"
   },
@@ -63,7 +63,7 @@
         "infrastructure": "Infraestructura",
         "applications": "Aplicaciones",
         "operations": "Operaciones",
-        "referenceData": "Datos de referencia"
+        "referenceData": "Ubicaciones y tecnologías"
       },
       "incidents": "Incidentes",
       "locations": "Ubicaciones",

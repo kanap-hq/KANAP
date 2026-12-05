@@ -8,9 +8,9 @@ The files described here are the contract to rely on. Their columns are document
 
 | Object | What it holds | Where to manage it |
 |---|---|---|
-| **OPEX line** | A recurring cost, carried from year to year | **Budget management > Budget lines** |
-| **CAPEX line** | An investment, carried from year to year | **Budget management > Budget lines** |
-| **Budget columns** | The five amount columns every line has for each year | **Budget management > Settings > Budget columns** |
+| **OPEX line** | A recurring cost, carried from year to year | **Budget > Budget lines** |
+| **CAPEX line** | An investment, carried from year to year | **Budget > Budget lines** |
+| **Budget columns** | The five amount columns every line has for each year | **Budget > Settings > Budget columns** |
 | **Quantity and price lines** | The lines a column can be calculated from | The **Budget** tab of a line |
 | **Allocation** | How a line's cost of one year is split over companies or departments | The **Allocations** tab of a line |
 | **Company** | A legal entity that pays, with its yearly metrics | **Master data > Companies** |
@@ -21,7 +21,7 @@ The files described here are the contract to rely on. Their columns are document
 | **Analytics dimension** and **value** | Free classifications for reporting | **Master data > Analytics dimensions** |
 | **Working-day calendar** | Working days per month and year, for prices per day | **Master data > Working-day calendars** |
 | **User** | IT and business owners, budget holders | **Administration > Users** |
-| **Currencies** | Allowed currencies, reporting currency, exchange rates | **Budget management > Settings > Currencies** |
+| **Currencies** | Allowed currencies, reporting currency, exchange rates | **Budget > Settings > Currencies** |
 
 ## How the objects relate
 
@@ -197,7 +197,7 @@ Every file below exports and imports from the page that manages the object. Impo
 | Allocations | From the chargeback reports | No | | [Reporting](reports.md) |
 | Quantity and price lines, budget column settings, freezes, currencies | No | No | | Set on the screen |
 
-The budget file reads and writes the amounts of any column and year, as yearly totals or months, with the line details in the same row. It is the way in for a budget prepared elsewhere and the way out for a spreadsheet or a BI tool. One file holds both kinds of line, its `nature` column saying which. **Budget management > Budget lines** exports the lines it shows, of both types, and imports a file that holds both, given the Admin level on Budget.
+The budget file reads and writes the amounts of any column and year, as yearly totals or months, with the line details in the same row. It is the way in for a budget prepared elsewhere and the way out for a spreadsheet or a BI tool. One file holds both kinds of line, its `nature` column saying which. **Budget > Budget lines** exports the lines it shows, of both types, and imports a file that holds both, given the Admin level on Budget.
 
 ### Moving a budget into Kadratis
 

@@ -39,7 +39,7 @@ Das sind die fünf Schritte der Kachel **Ihre ersten fünf Schritte** auf der St
 
 **Der Reiter Beziehungen des Projekts**, vom Schritt geöffnet
 
-**Was Sie tun.** Verknüpfen Sie unter den Budgetzeilen eine oder mehrere Zeilen mit dem Projekt. Eine Zeile, die es noch nicht gibt, legen Sie unter **Budgetverwaltung > Budgetzeilen** mit **Neue Zeile** an.
+**Was Sie tun.** Verknüpfen Sie unter den Budgetzeilen eine oder mehrere Zeilen mit dem Projekt. Eine Zeile, die es noch nicht gibt, legen Sie unter **Budget > Budgetzeilen** mit **Neue Zeile** an.
 
 **Was Sie sehen.** Jede verknüpfte Zeile mit ihrem Betrag für das Jahr: Die Kosten des Projekts erscheinen in seinem Datensatz.
 

@@ -39,7 +39,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 **La pestaña Relaciones del proyecto**, abierta por el paso
 
-**Qué hacer.** En las líneas presupuestarias, vincule una o varias líneas al proyecto. Una línea que aún no existe se crea en **Gestión presupuestaria > Líneas presupuestarias** con **Nueva línea**.
+**Qué hacer.** En las líneas presupuestarias, vincule una o varias líneas al proyecto. Una línea que aún no existe se crea en **Presupuesto > Líneas presupuestarias** con **Nueva línea**.
 
 **Qué ve.** Cada línea vinculada con su importe del año: los costes del proyecto aparecen en su ficha.
 

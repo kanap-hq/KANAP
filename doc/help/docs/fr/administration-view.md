@@ -2,13 +2,13 @@
 
 La page Zones d'administration montre qui administre quoi. Elle suit le modèle d'administration en tiers, une bonne pratique reconnue pour administrer les annuaires comme Active Directory : vos zones d'administration, les actifs de chacune, les points à corriger, puis vos services d'annuaire et vos domaines. Elle aide à répondre aux questions d'une revue NIS2 sur les accès à privilèges.
 
-Ouvrez-la depuis **Cartographie SI > Zones d'administration**, dans le groupe **Infrastructure**. Il faut `infrastructure:reader` pour la lire, et `infrastructure:member` pour y affecter des zones.
+Ouvrez-la depuis **Cartographie > Zones d'administration**, dans le groupe **Infrastructure**. Il faut `infrastructure:reader` pour la lire, et `infrastructure:member` pour y affecter des zones.
 
 ## Avant de commencer
 
 La page lit ce que vous saisissez ailleurs :
 
-1. Définissez vos zones d'administration et complétez vos domaines dans **Cartographie SI > Paramètres**. Mettez les zones dans l'ordre : la première est la plus sensible. Voir [Zones d'administration](it-ops-settings.md#zones-dadministration) et [Domaines](it-ops-settings.md#domaines).
+1. Définissez vos zones d'administration et complétez vos domaines dans **Cartographie > Paramètres**. Mettez les zones dans l'ordre : la première est la plus sensible. Voir [Zones d'administration](it-ops-settings.md#zones-dadministration) et [Domaines](it-ops-settings.md#domaines).
 2. Placez chaque actif dans sa zone, ici en masse (voir [Affecter une zone](#affecter-une-zone)) ou avec le champ **Zone d'administration** du panneau Propriétés de l'actif. Voir [Actifs](assets.md#panneau-proprietes).
 3. Liez les technologies d'annuaire, comme Active Directory, aux serveurs qui les portent. Voir [Lier une technologie à un serveur](technologies.md#lier-une-technologie-a-un-serveur).
 4. Un service d'annuaire qui ne tourne sur aucun de vos serveurs, comme Entra ID, prend sa zone du champ **Zone d'administration** de son panneau Propriétés. Voir [Technologies](technologies.md#panneau-proprietes).
