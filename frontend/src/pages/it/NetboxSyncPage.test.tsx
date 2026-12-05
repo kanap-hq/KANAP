@@ -508,7 +508,7 @@ describe('NetboxSyncPage', () => {
     expect(screen.queryByLabelText('Search the objects')).not.toBeInTheDocument();
   });
 
-  it('puts the tab in the address, and the way back returns to the tab before', async () => {
+  it('puts the tab in the address in place of the current entry, as the settings tabs do', async () => {
     (apiClient.get as any).mockImplementation((url: string, config?: any) => {
       if (url === '/netbox/status') return Promise.resolve(STATUS);
       if (url === '/netbox/mapping-options') return Promise.resolve(MAPPING_OPTIONS);
@@ -521,10 +521,13 @@ describe('NetboxSyncPage', () => {
     expect(await screen.findByText('Netbox roles')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/it/settings/netbox?state=linked&view=mappings');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Objects' }));
     expect(await screen.findByLabelText('Search the objects')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Objects' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/settings/netbox?state=linked');
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/it\/settings\/netbox\?state=linked$/);
+
+    // No entry was added: the way back leaves the page for the one before it.
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/it$/));
   });
 
   /** Mounts the page on the Mappings tab with the given mapping options. */

@@ -1439,12 +1439,12 @@ export function NetboxSyncPanel({ autosave }: { autosave: SettingsAutosave }) {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const tab: 'records' | 'mappings' = searchParams.get(VIEW_PARAM) === 'mappings' ? 'mappings' : 'records';
-  // A new entry in the history: the way back returns to the tab shown before.
+  // The address is replaced, as the page's own tabs do: a reload or a link opens the same tab.
   const selectTab = React.useCallback((next: 'records' | 'mappings') => {
     const params = new URLSearchParams(searchParams);
     if (next === 'mappings') params.set(VIEW_PARAM, 'mappings');
     else params.delete(VIEW_PARAM);
-    setSearchParams(params);
+    setSearchParams(params, { replace: true });
   }, [searchParams, setSearchParams]);
   const [page, setPage] = React.useState(1);
   // What is typed, and what is actually searched: hundreds of objects are
