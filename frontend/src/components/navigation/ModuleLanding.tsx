@@ -3,7 +3,7 @@ import { useAuth } from '../../auth/AuthContext';
 
 type Landing = { to: string; resources: string[] };
 
-/** The lists of Budget management, in the order of its menu. */
+/** The lists of Budget, in the order of its menu. */
 export const OPS_LANDINGS: Landing[] = [
   { to: '/ops/budget', resources: ['budget'] },
   { to: '/ops/contracts', resources: ['contracts'] },

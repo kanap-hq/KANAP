@@ -3,10 +3,10 @@
     "ai": "{{agent}}",
     "agents": "Agents IA",
     "portfolio": "Portefeuille",
-    "itOperations": "Cartographie SI",
-    "knowledge": "Base de connaissances",
-    "budgetManagement": "Gestion budgétaire",
-    "masterData": "Données de référence",
+    "itOperations": "Cartographie",
+    "knowledge": "Connaissances",
+    "budgetManagement": "Budget",
+    "masterData": "Référentiel",
     "admin": "Administration"
   },
   "topBar": {
@@ -63,7 +63,7 @@
         "infrastructure": "Infrastructure",
         "applications": "Applications",
         "operations": "Exploitation",
-        "referenceData": "Référentiels"
+        "referenceData": "Sites et technologies"
       },
       "incidents": "Incidents",
       "locations": "Sites",

@@ -108,7 +108,7 @@
   "BUDGET_FILE_ACCOUNT_NOT_IN_CHART": "Le compte {{value}} n'est pas dans le plan comptable de la société.",
   "BUDGET_FILE_FOR_NATURE_ONLY": "« {{value}} » est réservé aux lignes {{nature}}.",
   "BUDGET_FILE_SUPPLIER_CONFLICT": "Le fournisseur « {{name}} » et l'ID ERP « {{erp}} » désignent deux fournisseurs différents.",
-  "BUDGET_FILE_SUPPLIER_ERP_UNKNOWN": "L'ID ERP « {{erp}} » est inconnu et « {{name}} » est déjà un fournisseur. Ajoutez l'ID ERP dans Données de référence > Fournisseurs ou laissez la cellule vide.",
+  "BUDGET_FILE_SUPPLIER_ERP_UNKNOWN": "L'ID ERP « {{erp}} » est inconnu et « {{name}} » est déjà un fournisseur. Ajoutez l'ID ERP dans Référentiel > Fournisseurs ou laissez la cellule vide.",
   "BUDGET_FILE_SUPPLIER_NAME_DIFFERS": "« {{name}} » n'est pas le nom du fournisseur d'ID ERP « {{erp}} » ({{supplier}}).",
   "BUDGET_FILE_SUPPLIER_NAME_DIFFERS_UNREAD": "« {{name}} » n'est pas le nom du fournisseur d'ID ERP « {{erp}} ».",
   "BUDGET_FILE_CURRENCY_NOT_ALLOWED": "La devise {{value}} n'est pas autorisée.",

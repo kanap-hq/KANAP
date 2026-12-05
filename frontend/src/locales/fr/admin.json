@@ -2859,7 +2859,7 @@
       },
       "budgetAdministrator": {
         "name": "Administrateur budget",
-        "description": "Contrôle complet de la gestion budgétaire, y compris les lignes budgétaires, les contrats et les rapports"
+        "description": "Contrôle complet du budget, y compris les lignes budgétaires, les contrats et les rapports"
       },
       "budgetMember": {
         "name": "Membre budget",
@@ -2878,40 +2878,40 @@
         "description": "Contact de l'annuaire, sans accès à l'application par défaut"
       },
       "itLandscapeAdministrator": {
-        "name": "Administrateur Cartographie SI",
-        "description": "Contrôle complet de la cartographie SI, y compris les applications, l'infrastructure et les paramètres"
+        "name": "Administrateur Cartographie",
+        "description": "Contrôle complet de la cartographie, y compris les applications, l'infrastructure et les paramètres"
       },
       "itLandscapeMember": {
-        "name": "Membre Cartographie SI",
+        "name": "Membre Cartographie",
         "description": "Peut gérer les applications et l'infrastructure"
       },
       "itLandscapeReader": {
-        "name": "Lecteur Cartographie SI",
-        "description": "Accès en lecture seule aux données de la cartographie SI"
+        "name": "Lecteur Cartographie",
+        "description": "Accès en lecture seule aux données de la cartographie"
       },
       "knowledgeAdministrator": {
-        "name": "Administrateur base de connaissances",
+        "name": "Administrateur connaissances",
         "description": "Contrôle complet des documents, des bibliothèques, des types et des dossiers de la base de connaissances"
       },
       "knowledgeMember": {
-        "name": "Membre base de connaissances",
+        "name": "Membre connaissances",
         "description": "Peut créer, modifier et relier les documents de la base de connaissances"
       },
       "knowledgeReader": {
-        "name": "Lecteur base de connaissances",
+        "name": "Lecteur connaissances",
         "description": "Accès en lecture seule aux documents de la base de connaissances"
       },
       "masterDataAdministrator": {
-        "name": "Administrateur données de référence",
-        "description": "Contrôle complet des données de référence, y compris les sociétés, les départements, les fournisseurs et les sites"
+        "name": "Administrateur référentiel",
+        "description": "Contrôle complet du référentiel, y compris les sociétés, les départements, les fournisseurs et les sites"
       },
       "masterDataMember": {
-        "name": "Membre données de référence",
-        "description": "Peut gérer les fiches de données de référence"
+        "name": "Membre référentiel",
+        "description": "Peut gérer les fiches du référentiel"
       },
       "masterDataReader": {
-        "name": "Lecteur données de référence",
-        "description": "Accès en lecture seule aux données de référence"
+        "name": "Lecteur référentiel",
+        "description": "Accès en lecture seule au référentiel"
       },
       "portfolioAdministrator": {
         "name": "Administrateur portefeuille",
@@ -2953,9 +2953,9 @@
       "AI": "IA",
       "Administration": "Administration",
       "Budget & Finance": "Budget et finances",
-      "IT Landscape": "Cartographie SI",
-      "Knowledge": "Base de connaissances",
-      "Master Data": "Données de référence",
+      "IT Landscape": "Cartographie",
+      "Knowledge": "Connaissances",
+      "Master Data": "Référentiel",
       "Portfolio Management": "Gestion de portefeuille",
       "Tasks": "Tâches"
     },
@@ -2995,7 +2995,7 @@
       "departments": "Départements",
       "incidents": "Incidents",
       "infrastructure": "Infrastructure",
-      "knowledge": "Base de connaissances",
+      "knowledge": "Connaissances",
       "locations": "Sites",
       "organization": "Organisation",
       "portfolio_planning": "Planification du portefeuille",
@@ -3004,7 +3004,7 @@
       "portfolio_requests": "Demandes du portefeuille",
       "portfolio_settings": "Paramètres du portefeuille",
       "reporting": "Reporting",
-      "settings": "Paramètres de la cartographie SI",
+      "settings": "Paramètres de la cartographie",
       "suppliers": "Fournisseurs",
       "tasks": "Tâches",
       "users": "Utilisateurs",

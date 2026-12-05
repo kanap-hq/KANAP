@@ -4,8 +4,8 @@
     "agents": "KI-Agenten",
     "portfolio": "Portfolio",
     "itOperations": "IT-Landschaft",
-    "knowledge": "Wissensdatenbank",
-    "budgetManagement": "Budgetverwaltung",
+    "knowledge": "Wissen",
+    "budgetManagement": "Budget",
     "masterData": "Stammdaten",
     "admin": "Administration"
   },
@@ -63,7 +63,7 @@
         "infrastructure": "Infrastruktur",
         "applications": "Anwendungen",
         "operations": "Betrieb",
-        "referenceData": "Referenzdaten"
+        "referenceData": "Standorte und Technologien"
       },
       "incidents": "Vorfälle",
       "locations": "Standorte",

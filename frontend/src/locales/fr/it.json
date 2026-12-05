@@ -398,7 +398,7 @@
         "application_without_server": "Application hébergée sans serveur",
         "vm_without_host": "Machine virtuelle sans hôte",
         "technology_not_installed": "Technologie sur site sur aucun serveur",
-        "technology_without_hosting_type": "Technologie sans type d'hébergement des paramètres de la cartographie SI",
+        "technology_without_hosting_type": "Technologie sans type d'hébergement des paramètres de la cartographie",
         "database_server_without_dbms": "Serveur de base de données sans technologie de base de données",
         "sso_application_without_identity": "Application avec SSO sans technologie d'identité",
         "link_without_version": "Lien de technologie sans version",
@@ -854,7 +854,7 @@
       "exportFailed": "L'export a échoué.",
       "zones": "Zones d'administration",
       "noZones": "Aucune zone d'administration définie pour l'instant.",
-      "openSettings": "Les définir dans les paramètres de la cartographie SI",
+      "openSettings": "Les définir dans les paramètres de la cartographie",
       "noZone": "Sans zone",
       "filterZone": "Afficher les actifs de {{name}}.",
       "unknownZone": "Zone inconnue ({{code}})",
@@ -889,7 +889,7 @@
       "controlsCount_one": "{{count}} contrôle",
       "controlsCount_other": "{{count}} contrôles",
       "controlsHint": "La zone la plus sensible est {{zone}}.",
-      "controlsNoCatalog": "Ajoutez une zone d'administration dans les paramètres de la cartographie SI pour lancer les autres contrôles.",
+      "controlsNoCatalog": "Ajoutez une zone d'administration dans les paramètres de la cartographie pour lancer les autres contrôles.",
       "controlsList": {
         "assetsWithoutZone": {
           "title": "Actifs sans zone d'administration",
@@ -1006,12 +1006,12 @@
       "clusterEndpoint": "{{name}} (cluster)"
     },
     "settings": {
-      "title": "Paramètres de la cartographie SI",
+      "title": "Paramètres de la cartographie",
       "tabs": {
         "lists": "Listes",
         "netbox": "Netbox"
       },
-      "loadFailed": "Échec du chargement des paramètres de la cartographie SI.",
+      "loadFailed": "Échec du chargement des paramètres de la cartographie.",
       "updateFailed": "Échec de la mise à jour des paramètres",
       "groups": {
         "locations": {
@@ -1757,7 +1757,7 @@
         "ownership": "Responsabilité et audience",
         "technical": "Technique et support",
         "relations": "Relations",
-        "knowledge": "Base de connaissances",
+        "knowledge": "Connaissances",
         "compliance": "Conformité",
         "deployments": "Déploiements",
         "operations": "Exploitation",
@@ -2119,7 +2119,7 @@
           "lifecycle": "cycle de vie",
           "cyber_criticality": "criticité cyber",
           "recovery_wave": "vague de reprise",
-          "hosting_type": "type d’hébergement (aucun en usage dans les paramètres de la cartographie SI)",
+          "hosting_type": "type d’hébergement (aucun en usage dans les paramètres de la cartographie)",
           "rto_minutes": "RTO",
           "rpo_minutes": "RPO"
         },
@@ -2258,7 +2258,7 @@
         "roleRequired": "Le rôle est requis",
         "selectAppForEnv": "Sélectionnez une application pour choisir un déploiement.",
         "chooseEnvironment": "Choisissez un déploiement.",
-        "noServerRoles": "Aucun rôle serveur configuré ; mettez à jour les paramètres de la cartographie SI.",
+        "noServerRoles": "Aucun rôle serveur configuré ; mettez à jour les paramètres de la cartographie.",
         "assign": "Affecter",
         "createDeployment": "+ Créer le déploiement {{environment}}"
       },
@@ -3255,7 +3255,7 @@
     "serverAssignments": {
       "title": "Affectations serveur",
       "description": "Suivez quels serveurs hébergent chaque instance d'application.",
-      "noRolesWarning": "Aucun rôle serveur configuré. Mettez à jour les paramètres de la cartographie SI avant de créer de nouvelles affectations.",
+      "noRolesWarning": "Aucun rôle serveur configuré. Mettez à jour les paramètres de la cartographie avant de créer de nouvelles affectations.",
       "addAssignment": "Ajouter une affectation",
       "noServersAssigned": "Aucun serveur affecté.",
       "assignmentUpdated": "Affectation mise à jour",
@@ -3267,7 +3267,7 @@
       "hosting": "Hébergement",
       "derivedFromServer": "Dérivé du serveur/site",
       "sinceDate": "Date de début",
-      "noRolesHelperText": "Aucun rôle serveur configuré. Mettez à jour les paramètres de la cartographie SI pour ajouter des rôles.",
+      "noRolesHelperText": "Aucun rôle serveur configuré. Mettez à jour les paramètres de la cartographie pour ajouter des rôles.",
       "editAssignment": "Modifier l'affectation",
       "removeAssignment": "Retirer l'affectation"
     },

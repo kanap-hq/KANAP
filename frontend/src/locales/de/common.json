@@ -389,7 +389,7 @@
       "noRecentStatusChanges": "Keine aktuellen Projektstatusänderungen",
       "to": "zu",
       "authorOnDate": "{{author}} am {{date}}",
-      "knowledge": "Wissensdatenbank",
+      "knowledge": "Wissen",
       "toReview": "Zu prüfen",
       "noActiveReviews": "Kein Dokument wartet auf Ihre Prüfung",
       "approval": "Genehmigung",
@@ -1156,7 +1156,7 @@
     "importFailed": "Dokumentimport fehlgeschlagen"
   },
   "knowledgePanel": {
-    "title": "Wissensdatenbank",
+    "title": "Wissen",
     "newDocument": "Neues Dokument",
     "newDocumentLower": "Neues Dokument",
     "blankDocument": "Leeres Dokument",
@@ -1841,7 +1841,7 @@
         },
         "own_project_budget": {
           "title": "Das Budget des Projekts",
-          "hint": "Verknüpfen Sie im Tab Beziehungen eine oder mehrere Budgetzeilen mit Ihrem Projekt, um seine Kosten zu sehen. Eine Zeile, die es noch nicht gibt, legen Sie unter Budgetverwaltung > Budgetzeilen mit Neue Zeile an."
+          "hint": "Verknüpfen Sie im Tab Beziehungen eine oder mehrere Budgetzeilen mit Ihrem Projekt, um seine Kosten zu sehen. Eine Zeile, die es noch nicht gibt, legen Sie unter Budget > Budgetzeilen mit Neue Zeile an."
         },
         "map_applications": {
           "title": "Die Anwendungsliste",

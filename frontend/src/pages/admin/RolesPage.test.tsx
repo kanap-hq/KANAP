@@ -199,7 +199,7 @@ describe('RolesPage built-in names', () => {
     ];
     renderPage();
     expect((await screen.findAllByText('Administrateur budget')).length).toBeGreaterThan(0);
-    expect(screen.getByText('Contrôle complet de la gestion budgétaire, y compris les lignes budgétaires, les contrats et les rapports')).toBeTruthy();
+    expect(screen.getByText('Contrôle complet du budget, y compris les lignes budgétaires, les contrats et les rapports')).toBeTruthy();
     expect(screen.getAllByText('Acheteurs').length).toBeGreaterThan(0);
     expect(screen.getByText('Valide les achats')).toBeTruthy();
     expect(screen.queryByText('Budget Administrator')).toBeNull();
