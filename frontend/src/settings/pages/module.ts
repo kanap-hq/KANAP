@@ -361,7 +361,8 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
     path: '/agents',
     component: 'AgentsOverviewPage',
     source: 'pages/agents/AgentWorkspacePage.tsx',
-    labelKey: 'agents:workspace.tabs.settings',
+    // Named after its module here; the agent's tab keeps "Settings" (`agents:workspace.tabs.settings`).
+    labelKey: 'agents:workspace.settingsPageName',
     menuKeys: ['nav:workspaces.agents', 'nav:sidebar.agents.overview'],
     settingKeys: [
       'agents:settings.objective',

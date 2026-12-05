@@ -18,7 +18,7 @@ Die Seite [Alle Einstellungen](all-settings.md) der Anwendung führt zu denselbe
 | Mein Konto > **Benachrichtigungen** | E-Mail-Benachrichtigungen · Aufgaben-Benachrichtigungen · Portfolio-Benachrichtigungen · Budget-Benachrichtigungen · Ablaufwarnungen | Jede angemeldete Person | [Mein Konto > Benachrichtigungen](my-account.md#benachrichtigungen) |
 | Mein Konto > **Darstellung** | Hell · Dunkel · System | Jede angemeldete Person | [Mein Konto > Darstellung](my-account.md#darstellung) |
 | Mein Konto > **Verbundene Apps** | Verbundene Anwendungen · API-Schlüssel · Trennen · Widerrufen | KI MCP: Leser | [Verbundene Apps](connected-apps.md) |
-| **Startseite anpassen** | Kachel hinzufügen · Kachel ausblenden · Kacheloptionen · Abschnitt ausblenden | Jede angemeldete Person | [Mein Dashboard > Dashboard-Kacheln](my-dashboard.md#dashboard-kacheln) |
+| Mein Konto > **Startseite anpassen** | Kachel hinzufügen · Kachel ausblenden · Kacheloptionen · Abschnitt ausblenden | Jede angemeldete Person | [Mein Dashboard > Dashboard-Kacheln](my-dashboard.md#dashboard-kacheln) |
 
 ## Module
 
@@ -43,7 +43,7 @@ Die Seite [Alle Einstellungen](all-settings.md) der Anwendung führt zu denselbe
 | Portfolio > Einstellungen > **Teams** | Team hinzufügen · Standardwerte hinzufügen · Mitglieder · Team erstellen | Portfolioeinstellungen: Administrator | [Portfolio-Einstellungen > Teams](portfolio-settings.md#teams) |
 | Portfolio > Einstellungen > **Vertragsarten** | Vertragsart hinzufügen · Standardwerte hinzufügen · Mitwirkende · Vertragsart erstellen | Portfolioeinstellungen: Administrator | [Portfolio-Einstellungen > Vertragsarten](portfolio-settings.md#vertragsarten) |
 | KI-Agenten > **Gemeinsamer Kontext** | Profile · Beschreibung · Name · Kontextzeilen | Von der Installation angebotene KI-Agenten und KI-Agenten: Leser und (KI-Agenten: Administrator oder KI-Einstellungen: Administrator) | [KI-Agenten: Gemeinsamer Kontext](agents-shared-context.md) |
-| KI-Agenten > Übersicht > **Einstellungen** | Ziel · Zielauswahl · Fähigkeiten · Wissens- und Webquellen · Betriebseinstellungen · KI-Modell | Von der Installation angebotene KI-Agenten und KI-Agenten: Leser und (KI-Agenten: Administrator oder KI-Einstellungen: Administrator) | [KI-Agenten: Übersicht](agents-overview.md) |
+| KI-Agenten > Übersicht > **Einstellungen der KI-Agenten** | Ziel · Zielauswahl · Fähigkeiten · Wissens- und Webquellen · Betriebseinstellungen · KI-Modell | Von der Installation angebotene KI-Agenten und KI-Agenten: Leser und (KI-Agenten: Administrator oder KI-Einstellungen: Administrator) | [KI-Agenten: Übersicht](agents-overview.md) |
 | Wissen > **Typen verwalten** | Name · Beschreibung · Reihenfolge · Nicht mehr anbieten · Standard | Wissen: Administrator | [Wissen > Vorlagen und Dokumenttypen](knowledge.md#vorlagen-und-dokumenttypen) |
 | Wissen > **Bibliothek verwalten** | Name der Bibliothek · Eigentümer · Eingeschränkter Zugriff | Wissen: Leser und das Recht, die Bibliothek zu verwalten, je Bibliothek vergeben | [Wissen > Bibliotheken](knowledge.md#bibliotheken) |
 
@@ -57,7 +57,7 @@ Die Seite [Alle Einstellungen](all-settings.md) der Anwendung führt zu denselbe
 | Administration > **Audit-Protokoll** | Benutzer · Aktion · Tabelle · Vorher · Nachher | Organisation: Leser und Zugriff auf alle Daten | [Audit-Protokoll](audit-log.md) |
 | Administration > **Abrechnung** (nur Cloud) | Plan ändern · Zahlung verwalten · USt-IdNr · Rechnungsinformationen | Abrechnung: Leser und (die Rolle Administrator oder Abrechnung: Administrator) | [Abrechnung](billing.md) |
 | Administration > **Authentifizierung** | Microsoft Entra ID · Verzeichnis-ID (Mandant) · Verbinden · Anmeldung testen · Jetzt synchronisieren · Tägliche Synchronisierung · Microsoft Entra-Anwendung (Installation) · Anwendungs-ID (Client-ID) (Installation) | Organisation: Administrator und Benutzer: Administrator und Zugriff auf alle Daten | [Authentifizierung](authentication.md) |
-| Administration > **Branding** | Primärfarben · Primärfarbe Hellmodus · Primärfarbe Dunkelmodus · Logo hochladen · Namen des Arbeitsbereichs verwenden · Logo des Hellmodus verwenden | Organisation: Administrator | [Branding](branding.md) |
+| Administration > **Branding** | Primärfarben · Primärfarbe Hellmodus · Primärfarbe Dunkelmodus · Logo hochladen · Logo für den Hellmodus · Logo für den Dunkelmodus · Namen des Arbeitsbereichs verwenden · Logo des Hellmodus verwenden | Organisation: Administrator | [Branding](branding.md) |
 | Administration > **Beispieldaten** (nur Cloud) | Beispieldaten laden · Alles löschen und neu beginnen · Status | Die Rolle Administrator | [Beispieldaten](sample-data.md) |
 | Administration > Künstliche Intelligenz > **KI-Modelle** | Modell · Standard · Eingabepreis / M Tokens · API-Schlüssel | KI-Einstellungen: Administrator | [KI-Modelle](ai-models.md) |
 | Administration > Künstliche Intelligenz > **Kad** | Von Kad verwendetes Modell · Chat aktivieren · MCP aktivieren · Websuche · Aufbewahrung von Gesprächen (Tage) · Max. Lebensdauer des Schlüssels (Tage) · Schlüssel für die Websuche (Installation) · Maximale Länge einer Antwort von Kad (Token) (Installation) | KI-Einstellungen: Administrator | [Kad-Einstellungen](ai-settings.md) |

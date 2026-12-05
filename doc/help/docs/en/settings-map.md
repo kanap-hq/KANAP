@@ -18,7 +18,7 @@ The [All settings](all-settings.md) page of the application leads to the same pa
 | My account > **Notifications** | Email notifications · Task notifications · Portfolio notifications · Budget notifications · Expiration warnings | Any signed-in person | [My account > Notifications](my-account.md#notifications) |
 | My account > **Appearance** | Light · Dark · System | Any signed-in person | [My account > Appearance](my-account.md#appearance) |
 | My account > **Connected apps** | Connected applications · API keys · Disconnect · Revoke | AI MCP: Reader | [Connected apps](connected-apps.md) |
-| **Customize the home page** | Add a tile · Hide the tile · Tile options · Hide the section | Any signed-in person | [My Dashboard > Dashboard tiles](my-dashboard.md#dashboard-tiles) |
+| My account > **Customize the home page** | Add a tile · Hide the tile · Tile options · Hide the section | Any signed-in person | [My Dashboard > Dashboard tiles](my-dashboard.md#dashboard-tiles) |
 
 ## Modules
 
@@ -43,7 +43,7 @@ The [All settings](all-settings.md) page of the application leads to the same pa
 | Portfolio > Settings > **Teams** | Add team · Add default values · Members · Create team | Portfolio settings: Admin | [Portfolio Settings > Teams](portfolio-settings.md#teams) |
 | Portfolio > Settings > **Contract types** | Add contract type · Add default values · Contributors · Create contract type | Portfolio settings: Admin | [Portfolio Settings > Contract Types](portfolio-settings.md#contract-types) |
 | AI agents > **Shared context** | Profiles · Description · Name · Context lines | AI agents offered by the installation and AI agents: Reader and (AI agents: Admin or AI settings: Admin) | [AI Agents: Shared context](agents-shared-context.md) |
-| AI agents > Overview > **Settings** | Objective · Targeting · Capabilities · Knowledge and web sources · Operating settings · AI model | AI agents offered by the installation and AI agents: Reader and (AI agents: Admin or AI settings: Admin) | [AI Agents: Overview](agents-overview.md) |
+| AI agents > Overview > **AI agent settings** | Objective · Targeting · Capabilities · Knowledge and web sources · Operating settings · AI model | AI agents offered by the installation and AI agents: Reader and (AI agents: Admin or AI settings: Admin) | [AI Agents: Overview](agents-overview.md) |
 | Knowledge > **Manage types** | Name · Description · Order · Stop offering · Default | Knowledge: Admin | [Knowledge > Templates and document types](knowledge.md#templates-and-document-types) |
 | Knowledge > **Manage library** | Library name · Owner · Restricted access | Knowledge: Reader and the right to manage the library, given on each library | [Knowledge > Libraries](knowledge.md#libraries) |
 
@@ -57,7 +57,7 @@ The [All settings](all-settings.md) page of the application leads to the same pa
 | Administration > **Audit log** | User · Action · Table · Before · After | Organization: Reader and access to all data | [Audit log](audit-log.md) |
 | Administration > **Billing** (cloud only) | Change plan · Manage payment · VAT number · Invoicing information | Billing: Reader and (the Administrator role or Billing: Admin) | [Billing](billing.md) |
 | Administration > **Authentication** | Microsoft Entra ID · Directory (tenant) ID · Connect · Test sign-in · Sync now · Daily sync · Microsoft Entra application (installation) · Application (client) ID (installation) | Organization: Admin and Users: Admin and access to all data | [Authentication](authentication.md) |
-| Administration > **Branding** | Primary colors · Light mode primary · Dark mode primary · Upload logo · Use the workspace name · Use the light mode logo | Organization: Admin | [Branding](branding.md) |
+| Administration > **Branding** | Primary colors · Light mode primary · Dark mode primary · Upload logo · Light mode logo · Dark mode logo · Use the workspace name · Use the light mode logo | Organization: Admin | [Branding](branding.md) |
 | Administration > **Sample data** (cloud only) | Load sample data · Erase everything and start over · Status | The Administrator role | [Sample data](sample-data.md) |
 | Administration > Artificial intelligence > **AI models** | Model · Default · Input price / M tokens · API key | AI settings: Admin | [AI models](ai-models.md) |
 | Administration > Artificial intelligence > **Kad** | Model used by Kad · Enable chat · Enable MCP · Web search · Conversation retention (days) · Key max lifetime (days) · Web search key (installation) · Maximum length of a Kad answer (tokens) (installation) | AI settings: Admin | [Kad Settings](ai-settings.md) |

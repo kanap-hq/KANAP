@@ -475,6 +475,10 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['logo', 'fr', 'org.branding', 'first'],
   ['Logo', 'de', 'org.branding', 'first'],
   ['logo', 'es', 'org.branding', 'first'],
+  ['Dark mode logo', 'en', 'org.branding', 'first'],
+  ['Logo du mode clair', 'fr', 'org.branding', 'first'],
+  ['Logo für den Dunkelmodus', 'de', 'org.branding', 'first'],
+  ['Logo del modo oscuro', 'es', 'org.branding', 'first'],
   ['Where do I upload the company logo?', 'en', 'org.branding', 'first'],
   ['company logo', 'en', 'org.branding', 'first'],
   ['logo de notre société', 'fr', 'org.branding', 'first'],
@@ -580,14 +584,20 @@ async function testEverydayQuestions() {
     // The verbs of a question name nothing: "trouvent" is not said missing.
     const [devises] = (await find(ADMINISTRATOR, { query: 'Où trouvent les devises de reporting ?' })).items;
     assert.deepEqual([devises.id, devises.words_not_found], ['budget.currency', []]);
-    // A person without any settings right: only their own account pages open, as on the screen.
+    // The two logos of the Branding page, by the words of its fields.
+    for (const query of ['Logo du mode clair', 'Logo du mode sombre']) {
+      const [logo] = (await find(ADMINISTRATOR, { query, language: 'fr' })).items;
+      assert.deepEqual([logo.id, logo.words_not_found], ['org.branding', []], query);
+    }
+    // A person without any settings right: only the pages of their own account open, as on the
+    // screen (the home page customisation is one of them).
     const nobody: Persona = { permissions: { tasks: 'reader' } };
     for (const query of ['Où se règle la devise de reporting ?', 'GLPI', 'Où puis-je changer la langue ?', 'paramètres de mon compte', 'Kontoeinstellungen']) {
       const { items } = await find(nobody, { query });
       assert.ok(items.length > 0, query);
       for (const item of items) {
         if ('held_by' in item) continue;
-        assert.equal(item.you_can_open, item.id.startsWith('account.'), `${query}: ${item.id}`);
+        assert.equal(item.you_can_open, item.id.startsWith('account.') || item.id === 'home.personalize', `${query}: ${item.id}`);
         if (!item.you_can_open) assert.deepEqual(['page_url' in item, 'page_url' in item, typeof item.right_needed], [false, false, 'string'], `${query}: ${item.id}`);
       }
     }

@@ -352,6 +352,7 @@
     "back": "Back to agents",
     "notFound": "Agent not found",
     "notFoundBody": "This agent is not available in the current workspace.",
+    "settingsPageName": "AI agent settings",
     "tabs": {
       "monitor": "Monitor",
       "approvals": "Approvals",

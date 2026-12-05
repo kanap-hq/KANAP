@@ -109,7 +109,7 @@ export const PERSON_SETTINGS_PAGES: SettingsPageEntry[] = [
     component: 'HomeRoute',
     source: 'pages/workspace/TileSection.tsx',
     labelKey: 'common:dashboard.customize.start',
-    menuKeys: [],
+    menuKeys: ['nav:userMenu.myProfile'],
     settingKeys: [
       'common:dashboard.customize.addTile',
       'common:dashboard.customize.hideTile',

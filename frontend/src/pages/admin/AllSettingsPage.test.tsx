@@ -102,6 +102,11 @@ describe('AllSettingsPage', () => {
     expect(screen.getByRole('heading', { name: 'All settings' }).parentElement).toHaveTextContent(/^All settings$/);
     expect(groupNames()).toEqual(['My account', 'AI agents', 'Portfolio', 'IT landscape', 'Knowledge', 'Budget', 'Administration']);
     expect(linksOf('My account')).toEqual(['Profile', 'Security', 'Notifications', 'Appearance', 'Connected apps', 'Customize the home page']);
+    // Every page says where it lives, the home page included.
+    expect(screen.getByRole('link', { name: 'Customize the home page' }).parentElement).toHaveTextContent('My account');
+    // A page that the menu calls "Settings" is named after its module here.
+    expect(linksOf('AI agents')).toContain('AI agent settings');
+    expect(linksOf('AI agents')).not.toContain('Settings');
     expect(linksOf('Administration')).toEqual([
       'Users', 'Roles', 'Data access', 'Audit log', 'Billing', 'Authentication', 'Branding', 'Sample data',
       'AI models', 'Kad', 'Usage & costs', 'Integrations',

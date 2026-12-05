@@ -553,10 +553,18 @@
         "es": "Personalizar la página de inicio"
       },
       "menu": {
-        "en": [],
-        "fr": [],
-        "de": [],
-        "es": []
+        "en": [
+          "My account"
+        ],
+        "fr": [
+          "Mon compte"
+        ],
+        "de": [
+          "Mein Konto"
+        ],
+        "es": [
+          "Mi cuenta"
+        ]
       },
       "settings": [
         {
@@ -3256,10 +3264,10 @@
         "page": "agents-overview"
       },
       "label": {
-        "en": "Settings",
-        "fr": "Paramètres",
-        "de": "Einstellungen",
-        "es": "Configuración"
+        "en": "AI agent settings",
+        "fr": "Paramètres des agents IA",
+        "de": "Einstellungen der KI-Agenten",
+        "es": "Configuración de los agentes IA"
       },
       "menu": {
         "en": [
@@ -4369,6 +4377,30 @@
             "fr": "Téléverser le logo",
             "de": "Logo hochladen",
             "es": "Subir logo"
+          }
+        },
+        {
+          "key": "admin:branding.logo.uploadLight",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Light mode logo",
+            "fr": "Logo du mode clair",
+            "de": "Logo für den Hellmodus",
+            "es": "Logo del modo claro"
+          }
+        },
+        {
+          "key": "admin:branding.logo.uploadDark",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Dark mode logo",
+            "fr": "Logo du mode sombre",
+            "de": "Logo für den Dunkelmodus",
+            "es": "Logo del modo oscuro"
           }
         },
         {
