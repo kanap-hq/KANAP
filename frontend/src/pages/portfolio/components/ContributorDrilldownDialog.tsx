@@ -1,12 +1,12 @@
 import React, { useCallback, useMemo, useRef } from 'react';
-import { Box, Dialog, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
+import { Box, Typography } from '@mui/material';
 import { AgGridReact } from 'ag-grid-react';
 import { useAgGridLocaleText } from '../../../components/grid/useAgGridLocaleText';
 import type { ColDef } from 'ag-grid-community';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { KanapDialog } from '../../../components/design';
 import api from '../../../api';
 import { buildItemPath, itemAddress } from '../../../utils/item-ref';
 import AgGridBox from '../../../components/AgGridBox';
@@ -51,7 +51,7 @@ export default function ContributorDrilldownDialog({
   statuses,
   onClose,
 }: ContributorDrilldownDialogProps) {
-  const { t } = useTranslation('portfolio');
+  const { t } = useTranslation(['portfolio', 'common']);
   const locale = useLocale();
   const gridLocaleText = useAgGridLocaleText();
   const gridApiRef = useRef<any>(null);
@@ -138,42 +138,37 @@ export default function ContributorDrilldownDialog({
   ]), [locale, openProject, t]);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth>
-      <DialogTitle sx={{ pr: 6, fontSize: 16, fontWeight: 500, color: 'kanap.text.primary' }}>
-        {contributorName
-          ? t('dialogs.contributorDrilldown.titleWithName', { name: contributorName })
-          : t('dialogs.contributorDrilldown.title')}
-        <IconButton
-          aria-label={t('dialogs.contributorDrilldown.actions.close')}
-          onClick={onClose}
-          size="small"
-          sx={{ position: 'absolute', right: 8, top: 8 }}
-        >
-          <CloseIcon fontSize="small" />
-        </IconButton>
-      </DialogTitle>
-      <DialogContent sx={{ pt: 1.5 }}>
-        <Box component={AgGridBox} sx={{ height: '60vh', minHeight: 320, width: '100%' }}>
-          <AgGridReact
-            localeText={gridLocaleText}
-            rowData={rows}
-            columnDefs={columns}
-            defaultColDef={{ sortable: true, resizable: true }}
-            onGridReady={(e) => { gridApiRef.current = e.api; }}
-            suppressNoRowsOverlay={false}
-          />
-        </Box>
-        {isLoading && (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            {t('dialogs.contributorDrilldown.states.loadingProjects')}
-          </Typography>
-        )}
-        {!isLoading && rows.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            {t('dialogs.contributorDrilldown.states.noMatchingProjects')}
-          </Typography>
-        )}
-      </DialogContent>
-    </Dialog>
+    <KanapDialog
+      open={open}
+      title={contributorName
+        ? t('dialogs.contributorDrilldown.titleWithName', { name: contributorName })
+        : t('dialogs.contributorDrilldown.title')}
+      onClose={onClose}
+      onSave={onClose}
+      showSave={false}
+      cancelLabel={t('common:buttons.close')}
+      sx={{ maxWidth: 1200 }}
+    >
+      <Box component={AgGridBox} sx={{ height: '60vh', minHeight: 320, width: '100%' }}>
+        <AgGridReact
+          localeText={gridLocaleText}
+          rowData={rows}
+          columnDefs={columns}
+          defaultColDef={{ sortable: true, resizable: true }}
+          onGridReady={(e) => { gridApiRef.current = e.api; }}
+          suppressNoRowsOverlay={false}
+        />
+      </Box>
+      {isLoading && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          {t('dialogs.contributorDrilldown.states.loadingProjects')}
+        </Typography>
+      )}
+      {!isLoading && rows.length === 0 && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          {t('dialogs.contributorDrilldown.states.noMatchingProjects')}
+        </Typography>
+      )}
+    </KanapDialog>
   );
 }
