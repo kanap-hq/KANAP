@@ -58,7 +58,7 @@ L'onglet **Correspondances** fixe le périmètre, en trois tableaux.
 - **Les sites.** Chaque site Netbox reçoit l'un de vos sites. Ses emplacements de premier niveau deviennent des sous-sites, automatiquement.
 - **Les systèmes d'exploitation.** Chaque plateforme Netbox est rapprochée d'un système de votre catalogue : « Debian 12 » côté Netbox devient « Debian 12 (bookworm) » côté Kadratis.
 
-Chaque ligne affiche le nombre d'objets qu'elle couvre, donc vous voyez la portée d'un choix avant de le faire. Kadratis pré-remplit ce qu'il reconnaît, et vos choix s'appliquent une fois enregistrés avec **Enregistrer les correspondances**.
+Chaque ligne affiche le nombre d'objets qu'elle couvre, donc vous voyez la portée d'un choix avant de le faire. Kadratis pré-remplit ce qu'il reconnaît. Chaque choix s'enregistre dès que vous le faites, et **Garder les suggestions** enregistre celles de Kadratis.
 
 ![L'onglet Correspondances : chaque rôle Netbox reçoit un type d'actif ou Ne pas importer](/screenshots/blog/netbox-mappings.png)
 
@@ -80,7 +80,7 @@ Sur un grand parc, la revue avance par lots de 500. **Appliquer ce lot** écrit 
 
 <aside class="tip">
   <b>Astuce</b>
-  <p>Avant le premier passage, complétez les numéros de série dans Kadratis et déclarez vos suffixes DNS dans Cartographie SI > Paramètres. Le numéro de série est le rapprochement le plus solide : il résiste aux renommages des deux côtés.</p>
+  <p>Avant le premier passage, complétez les numéros de série dans Kadratis et déclarez vos suffixes DNS dans Cartographie > Paramètres. Le numéro de série est le rapprochement le plus solide : il résiste aux renommages des deux côtés.</p>
 </aside>
 
 ## Ensuite, le parc vit

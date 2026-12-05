@@ -21,7 +21,7 @@ Dans Kadratis, chacun saisit le budget dans la devise de sa facture. Tout se con
 
 ## Tous les réglages sur une page
 
-Tout se passe dans **Gestion budgétaire › Administration › Devises**.
+Tout se passe dans **Budget › Paramètres › Devises**.
 
 - **La devise de reporting** : celle de la consolidation du groupe. Listes, totaux et rapports s'affichent dans cette devise.
 - **Les devises par défaut**, une pour l'OPEX et une pour le CAPEX : elles sont proposées à la création d'une ligne, sans limiter le choix.
@@ -64,7 +64,7 @@ Par défaut, vous n'avez rien à faire. Kadratis récupère un taux par devise e
 - **Année en cours** : le taux du jour.
 - **Années futures** : le taux de l'année en cours, repris comme estimation pour préparer le budget.
 
-Le tableau des taux, sous les réglages, montre chaque taux et sa source. Avant un comité, le bouton **Forcer la synchronisation des taux de change** les met à jour tout de suite et dit ce qu'il a récupéré.
+Le tableau des taux, sous les réglages, montre chaque taux et sa source. Avant un comité, le bouton **Rafraîchir les taux** les met à jour tout de suite et dit ce qu'il a récupéré.
 
 ## Vos taux budgétaires, si vous en avez
 

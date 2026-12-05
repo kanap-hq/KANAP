@@ -17,7 +17,7 @@ La dimension analytique apporte cette seconde lecture. Chaque dimension est une 
 
 ### Les dimensions et leurs valeurs
 
-Direction **Données de référence > Dimensions analytiques**. Un bandeau en haut liste les dimensions ; un clic sur l'une affiche ses valeurs. Un nouvel espace arrive avec quatre dimensions recommandées, chacune avec ses valeurs et une description d'une phrase :
+Direction **Référentiel > Dimensions analytiques**. Un bandeau en haut liste les dimensions ; un clic sur l'une affiche ses valeurs. Un nouvel espace arrive avec quatre dimensions recommandées, chacune avec ses valeurs et une description d'une phrase :
 
 - **Nature de coût**, la dimension par défaut : ce que paie l'argent (Matériel, Logiciel, Main-d'œuvre externe, Services externes...).
 - **Domaine IT** : la partie de l'IT que sert la dépense (Calcul, Réseau, Poste de travail, Application, Sécurité et conformité...).

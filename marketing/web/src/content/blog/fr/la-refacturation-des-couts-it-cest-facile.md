@@ -32,7 +32,7 @@ Trois usages reviennent :
 
 Par défaut, Kadratis utilise l'effectif des sociétés définies dans les données de référence : tous les coûts seront répartis entre toutes les sociétés en fonction de l'effectif.
 
-Vous pouvez modifier cette règle par défaut dans Administration, Méthode de ventilation par défaut. La règle définie s'appliquera année par année sur les lignes qui n'auront pas encore été personnalisées (vous ne perdez pas le travail déjà effectué).
+Vous pouvez modifier cette règle par défaut dans Paramètres, Méthode de ventilation par défaut. La règle définie s'appliquera année par année sur les lignes qui n'auront pas encore été personnalisées (vous ne perdez pas le travail déjà effectué).
 
 ![La méthode de ventilation par défaut pour 2026 : exercice, sociétés et critère, ici toutes les sociétés actives à l'effectif.](/screenshots/blog/chargeback-default-method-2026-10-13.png)
 

@@ -73,7 +73,7 @@ In a few clicks you build a complete variant of the budget, which can then be co
 
 ## Lock
 
-Budget approved? In Administration, "Freeze / unfreeze data" locks columns. Freeze the 2027 Budget column, OPEX and CAPEX. Frozen columns turn read-only everywhere: entry, CSV imports, copies. The figures approved in committee will not move again, and become the reference for the next cycle. Freezing the default column also freezes the year's FX rates: amounts converted to the reporting currency will not move either.
+Budget approved? In Settings, "Freeze / unfreeze data" locks columns. Freeze the 2027 Budget column, OPEX and CAPEX. Frozen columns turn read-only everywhere: entry, CSV imports, copies. The figures approved in committee will not move again, and become the reference for the next cycle. Freezing the default column also freezes the year's FX rates: amounts converted to the reporting currency will not move either.
 
 Across three parts we covered a full budget cycle: a reliable landing, the 2027 budget, the key figures and the presentation, the review, the lock.
 

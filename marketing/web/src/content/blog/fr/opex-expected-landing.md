@@ -55,7 +55,7 @@ Pour une régie, un forfait mensuel ou des licences à l'unité, un montant annu
 
 Deux consultants à 650 € par jour, à temps plein de mars à décembre : Kadratis calcule chaque mois avec les jours ouvrés du calendrier du pays de la société payeuse, jours fériés déduits. Si la mission s'arrête fin octobre ou si le TJM a été renégocié, vous changez la date ou le prix, et l'atterrissage se recalcule. Plus besoin de refaire la multiplication à la main.
 
-Les calendriers se trouvent dans Données de référence > Calendriers de jours ouvrés. Le calendrier standard d'un pays se crée tout seul avec la société ; un calendrier personnalisé couvre une usine qui ferme trois semaines en août.
+Les calendriers se trouvent dans Référentiel > Calendriers de jours ouvrés. Le calendrier standard d'un pays se crée tout seul avec la société ; un calendrier personnalisé couvre une usine qui ferme trois semaines en août.
 
 Au passage, chaque ligne en personnes ou en jours déclare ses ETP (équivalents temps plein). L'épisode 3 s'en sert pour répondre à « combien de personnes, à quel coût ? ».
 
@@ -69,7 +69,7 @@ Ces montants saisis à la main ne risquent rien : la copie automatique de l'épi
 
 ## Astuce : les devises d'abord
 
-Kadratis gère les budgets multi-devises, mais il faut y penser avant ! Dans Gestion budgétaire → Administration → **Devises**, définissez la devise de reporting, les devises par défaut OPEX et CAPEX et la liste des devises autorisées. Les taux de change se synchronisent automatiquement par exercice, et se figent quand vous gelez la colonne budgétaire par défaut. Chaque ligne garde sa devise ; totaux et rapports convertissent en devise de reporting.
+Kadratis gère les budgets multi-devises, mais il faut y penser avant ! Dans Budget → Paramètres → **Devises**, définissez la devise de reporting, les devises par défaut OPEX et CAPEX et la liste des devises autorisées. Les taux de change se synchronisent automatiquement par exercice, et se figent quand vous gelez la colonne budgétaire par défaut. Chaque ligne garde sa devise ; totaux et rapports convertissent en devise de reporting.
 
 ![Les paramètres de devise : devise de reporting, devises par défaut, devises autorisées et taux de change de 2025 à 2027.](/screenshots/budget-currency-2026-10-13.png)
 

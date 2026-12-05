@@ -74,7 +74,7 @@ En unos pocos clics construye una variante completa del presupuesto, que una vez
 
 ## Cerrar
 
-¿Presupuesto aprobado? En Administración, «Congelar / descongelar datos» bloquea columnas. Congele la columna Presupuesto 2027, OPEX y CAPEX. Las columnas congeladas pasan a ser de solo lectura en todas partes: introducción de datos, importaciones CSV, copias. Las cifras aprobadas en el comité ya no se moverán y se convierten en la referencia del siguiente ciclo. Congelar la columna por defecto congela también los tipos de cambio del año: los importes convertidos a la moneda de informes tampoco se moverán.
+¿Presupuesto aprobado? En Configuración, «Congelar / descongelar datos» bloquea columnas. Congele la columna Presupuesto 2027, OPEX y CAPEX. Las columnas congeladas pasan a ser de solo lectura en todas partes: introducción de datos, importaciones CSV, copias. Las cifras aprobadas en el comité ya no se moverán y se convierten en la referencia del siguiente ciclo. Congelar la columna por defecto congela también los tipos de cambio del año: los importes convertidos a la moneda de informes tampoco se moverán.
 
 En tres partes hemos recorrido un ciclo presupuestario completo: un aterrizaje fiable, el presupuesto 2027, las cifras clave y la presentación, la revisión y el cierre.
 

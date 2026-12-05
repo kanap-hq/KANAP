@@ -21,7 +21,7 @@ In Kadratis, everyone enters the budget in the currency of their invoice. Everyt
 
 ## All the settings on one page
 
-Everything happens in **Budget management › Administration › Currencies**.
+Everything happens in **Budget › Settings › Currencies**.
 
 - **The reporting currency**: the one the group consolidates in. Lists, totals and reports are shown in this currency.
 - **The default currencies**, one for OPEX and one for CAPEX: they are suggested when a line is created, without limiting the choice.
@@ -64,7 +64,7 @@ By default, there is nothing to do. Kadratis fetches one rate per currency and p
 - **Current year**: today's rate.
 - **Future years**: the current year's rate, carried forward as an estimate to prepare the budget.
 
-The rate table, under the settings, shows each rate and its source. Before a committee, the **Force FX rates sync** button updates them right away and says what it fetched.
+The rate table, under the settings, shows each rate and its source. Before a committee, the **Refresh rates** button updates them right away and says what it fetched.
 
 ## Your budget rates, if you have them
 

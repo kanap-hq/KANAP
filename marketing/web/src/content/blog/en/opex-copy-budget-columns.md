@@ -17,7 +17,7 @@ Part 1 was a targeted review: the 2026 landing now reflects the main movements, 
 
 ## The two passes
 
-In Budget management > Administration, open "Copy budget columns". The All tab, the default, copies OPEX and CAPEX lines together; OPEX or CAPEX keeps one type. The tool copies one budget column to another, from one year to another, with an optional percentage adjustment.
+In Budget > Settings, open "Copy budget columns". The All tab, the default, copies OPEX and CAPEX lines together; OPEX or CAPEX keeps one type. The tool copies one budget column to another, from one year to another, with an optional percentage adjustment.
 
 First pass: complete the 2026 landing. Source: Budget 2026 (or Revision, or Actuals, depending on your practice - copies can be chained, for example Actuals first, then Revision). Destination: Expected landing 2026. The lines reviewed in part 1 already have a value; the tool ignores them and fills only the empty cells.
 
