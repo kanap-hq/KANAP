@@ -182,6 +182,45 @@ async function testSameNameTwice() {
   });
 }
 
+// Lot N2: a run of inner spaces is one space, as the catalogs fold it and `foldKey` takes it. A cell
+// written `Serveur  Compta` finds the server `Serveur Compta`, exactly or case aside, in the server
+// column and in the technology one, and for a person who reads no family (the case step needs no
+// right). Two records whose names differ only by their spaces are one name written twice: refused,
+// as two equal names are.
+async function testDoubledInnerSpaces() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'links-csv-inner-spaces');
+    const csv = service();
+    const ctx = { manager: runner.manager, tenantId, userId: null };
+    await asset(runner, tenantId, 'Serveur Compta');
+    await technology(runner, tenantId, 1, 'Pilote Reseau');
+    const run = async (row: string, options: Record<string, unknown> = {}) => {
+      const result = await csv.importAssetLinks({
+        file: csvFile([ASSETS, row]), dryRun: false, language: 'en', access: ADMIN, ...options,
+      }, ctx);
+      return codes(result).map(([, column, code, params]) => [column, code, sortedNames(params)]);
+    };
+    assert.deepEqual(await run(',Serveur  Compta,,Pilote  Reseau,,,'), [], 'both columns');
+    assert.deepEqual(await storedVersions(runner, tenantId), ['Serveur Compta/Pilote Reseau/'], 'the records as they are stored');
+    assert.deepEqual(
+      await run(',  SERVEUR   Compta ,,pilote reseau,,,', { dryRun: true, access: undefined }),
+      [],
+      'case aside, and with no right on any family',
+    );
+
+    await asset(runner, tenantId, 'Serveur  Compta');
+    await technology(runner, tenantId, 2, 'Pilote  Reseau');
+    for (const cell of ['Serveur Compta', 'Serveur  Compta', 'SERVEUR   Compta']) {
+      assert.deepEqual(await run(`,${cell},,Pilote Reseau,,,`, { dryRun: true }), [['asset_name', 'CSV_NAME_AMBIGUOUS', null]], cell);
+    }
+    // The technology column, on a server of its own: the same name written twice there.
+    await asset(runner, tenantId, 'Poste');
+    for (const cell of ['Pilote Reseau', 'Pilote  Reseau', 'PILOTE   reseau']) {
+      assert.deepEqual(await run(`,Poste,,${cell},,,`, { dryRun: true }), [['technology_name', 'CSV_NAME_AMBIGUOUS', null]], cell);
+    }
+  });
+}
+
 // Lot I6b of 26.12.1: the server's own match comes first, in every column of the two files. Kad
 // proposing the record (or the version) a value finds alone, accents aside or by the prefix rule, is
 // the server's match: nothing of Kad's is listed, taken or refused. Kad proposing what only its
@@ -247,5 +286,6 @@ void runSpecs('technology-links-csv-matching.integration.spec.ts', [
   ['server links', testServerLinks],
   ['application links', testApplicationLinks],
   ['the same name twice', testSameNameTwice],
+  ['a run of inner spaces', testDoubledInnerSpaces],
   ['the server\'s own match before Kad\'s proposal', testServerMatchBeforeKadsProposal],
 ]);

@@ -31,6 +31,7 @@ import type { CsvCallerAccess } from '../common/csv/csv-field.types';
 import { hasLevel } from '../common/relations/relations-access';
 import {
   findRecordByName,
+  foldKey,
   listedMatches,
   listedRefusedProposals,
   noteNameMatch,
@@ -717,7 +718,8 @@ function ambiguousAmong(line: number, column: string, name: string, among: strin
  * person who `reads` the family (a name of several records refuses the row, naming them); then the name exactly or case aside (several: refused, as before);
  * then accents aside for a person who reads the family and has not undone that match (several:
  * `CSV_NAME_AMBIGUOUS_AMONG`, named by reference). A match beyond case is noted. `missing` is the
- * error of a name nothing finds.
+ * error of a name nothing finds. A run of inner spaces is one space at every step (lot N2), as
+ * `foldKey` and `findRecordByName` take it.
  */
 function recordByName<T extends { name: string }>(
   line: number,
@@ -734,8 +736,8 @@ function recordByName<T extends { name: string }>(
   });
   if (proposed?.kind === 'one') return proposed.row;
   if (proposed?.kind === 'many') return ambiguousAmong(line, column, name, proposed.names);
-  const key = name.trim().toLowerCase();
-  const hits = rows.filter((row) => row.name.trim().toLowerCase() === key);
+  const key = foldKey(name);
+  const hits = rows.filter((row) => foldKey(row.name) === key);
   if (hits.length > 1) return rowError(line, column, 'CSV_NAME_AMBIGUOUS', `Several records are named "${name}".`, { value: name });
   if (hits.length === 1) return hits[0];
   if (!reads || undoneMatch(request.unmatched, column, name)) return missing();
