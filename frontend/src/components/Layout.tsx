@@ -619,8 +619,7 @@ export default function Layout() {
           )}
         </Toolbar>
       </AppBar>
-      {/* As tall as the top bar, its bottom border included, so nothing starts under that border. */}
-      <Toolbar sx={{ flexShrink: 0, boxSizing: 'content-box', borderBottom: '1px solid transparent' }} />
+      <Toolbar sx={{ flexShrink: 0 }} />
       {/* The open first step, on the whole width under the top bar. It stays when the page scrolls. */}
       <StepHint workspace={workspace} />
 
