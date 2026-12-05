@@ -65,6 +65,7 @@ Mientras el espacio de trabajo está vacío y nunca se han cargado datos de ejem
 
 - **Cargar** abre el mismo cuadro de diálogo que la página.
 - **Ocultar** elimina la línea de forma definitiva, para todos los administradores del espacio de trabajo. La página en **Administración** › **Datos de ejemplo** sigue disponible.
+- Mientras los datos de ejemplo están a punto de cargarse, la línea lo indica y muestra un indicador de progreso.
 - Mientras se ejecuta una carga, la línea muestra el paso en curso.
 - Si una carga falla, la línea indica el motivo y ofrece **Reintentar**.
 

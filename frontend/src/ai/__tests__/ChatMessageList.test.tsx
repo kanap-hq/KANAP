@@ -603,6 +603,35 @@ describe('ChatMessageList', () => {
     expect(screen.getByText(/Figma and Billing/)).toBeInTheDocument();
   });
 
+  it('reads a reference written as a link to words as text, and links the reference', () => {
+    readableResources = null;
+    const { container } = renderWithTheme(
+      <ChatMessageList
+        messages={[{
+          id: 'assistant-1',
+          role: 'assistant',
+          content: [
+            'liée au contrat [CTR-1](contrat Caisse Pro) et [CTR-1](contrat).',
+            'See [the notes](https://exemple.test/notes) and [the contract](/ops/contracts/CTR-9).',
+          ].join('\n\n'),
+        }]}
+        previews={[]}
+        onSend={() => undefined}
+      />,
+    );
+    expect(container.textContent).toContain('CTR-1 (contrat Caisse Pro)');
+    expect(container.textContent).toContain('CTR-1 (contrat).');
+    expect(container.textContent).not.toContain('[');
+    expect(container.textContent).not.toContain(']');
+    const contractLinks = screen.getAllByRole('link', { name: 'CTR-1' });
+    expect(contractLinks).toHaveLength(2);
+    for (const link of contractLinks) {
+      expect(link.getAttribute('href')).toBe('/ops/contracts/CTR-1');
+    }
+    expect(screen.getByRole('link', { name: 'the notes' }).getAttribute('href')).toBe('https://exemple.test/notes');
+    expect(screen.getByRole('link', { name: 'the contract' }).getAttribute('href')).toBe('/ops/contracts/CTR-9');
+  });
+
   it('links a company and a department by their reference, for a person who may read them', () => {
     readableResources = ['companies'];
     try {

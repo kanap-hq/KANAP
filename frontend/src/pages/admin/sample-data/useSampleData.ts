@@ -58,10 +58,10 @@ export function useSampleDataAvailable(): boolean {
 }
 
 /**
- * The sample data state of the workspace, polled every 3 s while a load or a reset runs, and the
- * actions. When a load or a reset ends and has changed the workspace, every other cached query is
- * reset and the profile reloaded, so no page shows data from before; the sample data answer is
- * read again in place (no flicker).
+ * The sample data state of the workspace, polled every 3 s while a load or a reset runs, or while
+ * the automatic load is waiting for its turn (`queued`), and the actions. When a load or a reset
+ * ends and has changed the workspace, every other cached query is reset and the profile reloaded,
+ * so no page shows data from before; the sample data answer is read again in place (no flicker).
  */
 export function useSampleData(enabled: boolean, view: SampleDataView = 'page') {
   const queryClient = useQueryClient();
@@ -75,7 +75,9 @@ export function useSampleData(enabled: boolean, view: SampleDataView = 'page') {
     retry: (count, error) => !isPersistent(error) && count < 2,
     refetchInterval: (current: Query<SampleDataOverview>) => {
       if (isPersistent(current.state.error)) return false;
-      return current.state.data && RUNNING.includes(current.state.data.status) ? 3000 : false;
+      const data = current.state.data;
+      if (!data) return false;
+      return RUNNING.includes(data.status) || data.queued ? 3000 : false;
     },
   });
   const data = query.data;

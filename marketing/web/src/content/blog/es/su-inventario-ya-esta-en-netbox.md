@@ -57,7 +57,7 @@ La pestaña **Correspondencias** fija el alcance, en tres tablas.
 - **Sitios.** Cada sitio de Netbox recibe una de sus ubicaciones. Sus Locations de Netbox de primer nivel se convierten automáticamente en sububicaciones.
 - **Sistemas operativos.** Cada plataforma de Netbox se asocia a un sistema operativo de su catálogo: «Debian 12» en Netbox pasa a ser «Debian 12 (bookworm)» en Kadratis.
 
-Cada fila muestra cuántos objetos abarca, así que ve el alcance de una decisión antes de tomarla. Kadratis rellena de antemano lo que reconoce, y sus elecciones se aplican una vez guardadas con **Guardar correspondencias**.
+Cada fila muestra cuántos objetos abarca, así que ve el alcance de una decisión antes de tomarla. Kadratis rellena de antemano lo que reconoce. Cada elección se guarda en cuanto la hace, y **Conservar las sugerencias** guarda las de Kadratis.
 
 ![La pestaña Correspondencias: cada rol de Netbox recibe un tipo de activo o No importar](/screenshots/blog/netbox-mappings.png)
 

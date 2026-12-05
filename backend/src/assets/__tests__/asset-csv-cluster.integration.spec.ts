@@ -172,6 +172,34 @@ async function testImport() {
 }
 
 /**
+ * Lot N2: a run of inner spaces is one space, as the common rule folds it. A cell written with one
+ * space finds the cluster stored with two, at the check and at the load (the database fetch folds its
+ * own column the same way the key does), and a second cluster whose name differs only by its spaces
+ * is one name written twice: refused, as two equal names are.
+ */
+async function testInnerSpaces() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'acc-sp');
+    const locationId = await seedLocation(runner, tenantId);
+    await asset(runner, tenantId, 'Cluster  Nord', true);
+    await asset(runner, tenantId, 'node-1');
+    await place(runner, tenantId, locationId);
+
+    const rows = ['node-1;LOC-1;vm;prod;no;Cluster Nord'];
+    let result = await importCsv(runner, tenantId, rows, { dryRun: true });
+    assert.equal(result.ok, true, JSON.stringify(result.errors));
+    assert.deepEqual([result.updated, result.unchanged, result.cleared], [1, 0, 0]);
+    result = await importCsv(runner, tenantId, rows, {});
+    assert.equal(result.ok, true, JSON.stringify(result.errors));
+    assert.deepEqual(await memberships(runner, tenantId), ['Cluster  Nord>node-1'], 'the cluster as it is stored');
+
+    await asset(runner, tenantId, 'Cluster Nord', true);
+    const twice = await importCsv(runner, tenantId, rows, { dryRun: true });
+    assert.deepEqual(twice.errors.map((error) => [error.column, error.code]), [['cluster', 'CSV_CLUSTER_AMBIGUOUS']]);
+  });
+}
+
+/**
  * The operating system cell: blank keeps the marked link, `-` removes it (one value cleared, said at
  * the check), and `-` on an asset without one changes nothing.
  */
@@ -311,6 +339,7 @@ async function testErrors() {
 runSpecs('asset-csv-cluster.integration.spec.ts', [
   ['the export writes the names of the real clusters', testExport],
   ['a filled cell replaces the clusters, `-` clears them, a blank cell keeps them, counted', testImport],
+  ['a run of inner spaces is one space, in the cell and in the stored name', testInnerSpaces],
   ['the operating system: blank keeps, `-` removes the link', testOperatingSystem],
   ['an export read back changes nothing', testRoundTrip],
   ['the import refuses each wrong name at the check and at the load', testErrors],

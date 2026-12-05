@@ -21,7 +21,7 @@ In Kadratis erfasst jeder das Budget in der Währung seiner Rechnung. Alles wird
 
 ## Alle Einstellungen auf einer Seite
 
-Alles geschieht unter **Budgetverwaltung › Administration › Währungen**.
+Alles geschieht unter **Budget › Einstellungen › Währungen**.
 
 - **Die Berichtswährung**: die Währung, in der die Gruppe konsolidiert. Listen, Summen und Berichte werden in dieser Währung angezeigt.
 - **Die Standardwährungen**, eine für OPEX und eine für CAPEX: Sie werden beim Anlegen einer Zeile vorgeschlagen, ohne die Auswahl einzuschränken.
@@ -64,7 +64,7 @@ Standardmäßig müssen Sie nichts tun. Kadratis holt für jede verwendete Währ
 - **Laufendes Jahr**: der Tageskurs.
 - **Künftige Jahre**: der Kurs des laufenden Jahres, als Schätzung übernommen, um das Budget vorzubereiten.
 
-Die Kurstabelle unter den Einstellungen zeigt jeden Kurs und seine Quelle. Vor einem Gremium aktualisiert die Schaltfläche **Wechselkurssynchronisierung erzwingen** die Kurse sofort und meldet, was sie abgerufen hat.
+Die Kurstabelle unter den Einstellungen zeigt jeden Kurs und seine Quelle. Vor einem Gremium aktualisiert die Schaltfläche **Kurse aktualisieren** die Kurse sofort und meldet, was sie abgerufen hat.
 
 ## Ihre Budgetkurse, wenn Sie welche haben
 

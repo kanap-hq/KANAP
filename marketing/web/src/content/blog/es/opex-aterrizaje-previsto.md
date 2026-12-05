@@ -70,7 +70,7 @@ Estos importes introducidos a mano están a salvo: la copia automática de la pa
 
 ## Consejo práctico: primero las monedas
 
-Kadratis gestiona presupuestos en varias monedas, pero configúrelas antes. En Gestión presupuestaria → Administración → **Monedas**, defina la moneda de informes, las monedas por defecto de OPEX y CAPEX y la lista de monedas permitidas. Los tipos de cambio se sincronizan automáticamente por ejercicio fiscal y se congelan cuando usted congela la columna de presupuesto por defecto. Cada línea conserva su moneda. Los totales y los informes convierten a la moneda de informes.
+Kadratis gestiona presupuestos en varias monedas, pero configúrelas antes. En Presupuesto → Configuración → **Monedas**, defina la moneda de informes, las monedas por defecto de OPEX y CAPEX y la lista de monedas permitidas. Los tipos de cambio se sincronizan automáticamente por ejercicio fiscal y se congelan cuando usted congela la columna de presupuesto por defecto. Cada línea conserva su moneda. Los totales y los informes convierten a la moneda de informes.
 
 ![Los ajustes de monedas: moneda de informes, monedas por defecto, monedas permitidas y los tipos de cambio de 2025 a 2027.](/screenshots/budget-currency-2026-10-13.png)
 

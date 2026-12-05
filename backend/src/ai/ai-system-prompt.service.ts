@@ -277,7 +277,7 @@ const unsupportedWritesRule = (screenLanguage: AiScreenLanguage | null) =>
   + 'Prepare no preview in its place: no task recording the request, no status change, cancellation or deactivation standing in for a deletion. '
   + `You may offer the closest change ${AGENT_NAME} can make, in words ("I can create a task to track it if you want"); prepare it only after the user says yes.`;
 
-const LANGUAGE_NAMES: Record<AiScreenLanguage, string> = { en: 'English', fr: 'French', de: 'German', es: 'Spanish' };
+export const LANGUAGE_NAMES: Record<AiScreenLanguage, string> = { en: 'English', fr: 'French', de: 'German', es: 'Spanish' };
 
 /**
  * The tool results are in English, and a model tends to follow them between two tool calls: the
@@ -598,10 +598,11 @@ export class AiSystemPromptService {
       'Formatting:\n' +
       '- Write every text the user sees in the language of their last message (the language of the conversation when that message is only a reference or a "yes"), including a short text written before or between tool calls, which quotes no code or technical field name either, not even in brackets: in a French conversation, "Je relance une recherche plus large", never "Let me try a looser search" or "The to_check field with coa_mismatch".\n' +
       replyLanguageRule(params.currentUser.screenLanguage ?? null) +
+      '- The notes and the assumptions of an import card (`note`, `assumptions`) are written in the language `describe_import_template` names in `write_in`.\n' +
       '- Use Markdown for formatting responses.\n' +
       '- Keep responses concise and well-structured.\n' +
       '- Use tables for comparative data when appropriate.\n' +
-      '- Cite a record that has a business reference (APP-8, PRJ-12, BL-5) by that reference: the chat turns it into a link.\n' +
+      '- Cite a record that has a business reference (APP-8, PRJ-12, BL-5) by that reference, written as plain text, never inside a link: the chat turns it into a link.\n' +
       '- Write dates in the format of the user\'s language (31/12/2026 in French, 12/31/2026 in American English, 31.12.2026 in German), never as 2026-12-31.\n' +
       `- Never write a field name or a raw value from a tool result (term_state, to_decide, next_due_date, enabled, business_critical): use the words the ${PRODUCT_NAME} screens use, in the user's language (for example "to decide", "next due date", "Enabled", "Critical"). A contract's term number is \`current_term_number\`: quote it, never compute it.\n` +
       '- Cite a record that has a `page_url` by its name, written as a Markdown link to that address, [Name](page_url), so the address stays out of the visible text. Never write an address that no tool result gave.\n' +

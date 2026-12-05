@@ -265,6 +265,54 @@ async function testNamesBeyondAccents() {
   console.log('  names beyond accents, case first, ambiguity named: OK');
 }
 
+// Lot N2: a run of inner spaces is one space, as the common rule of the imports folds it: a cell
+// written `Acme  Corp` (a copy-paste, a spreadsheet concatenation) finds the supplier `Acme Corp`,
+// and the ranking stays `exact`, `case` or `translation`: a name that differs only by its spaces is
+// no translation, and the name the record holds is never rewritten.
+async function testNamesWithDoubledInnerSpaces() {
+  const service = new CsvResolverService();
+  const mockData = {
+    suppliers: [
+      { id: 's1', name: 'Acme Corp', item_number: 1, tenant_id: 't1' },
+      { id: 's2', name: 'Bertie Supplies', item_number: 2, tenant_id: 't1' },
+    ],
+    departments: [
+      { id: 'd1', name: 'New  York', company_id: 'c1', item_number: 1, tenant_id: 't1' },
+      { id: 'd2', name: 'New York', company_id: 'c2', item_number: 2, tenant_id: 't1' },
+      { id: 'd3', name: 'Finance', company_id: 'c1', item_number: 3, tenant_id: 't1' },
+    ],
+  };
+  const fields: CsvFieldDefinition[] = [
+    { csvColumn: 'supplier_name', entityProperty: 'supplier_id', type: CsvFieldType.FK_BY_NAME, fkEntity: 'suppliers' },
+    { csvColumn: 'department_name', entityProperty: 'department_id', type: CsvFieldType.FK_BY_NAME, fkEntity: 'departments' },
+  ];
+  const cache = await service.preloadResolvers('t1', fields, createMockManager(mockData));
+  const beyond = { beyondCase: true };
+
+  // The case-blind lookup folds them too: the record the name holds.
+  assert.equal(service.resolveId('suppliers', 'Acme  Corp', cache), 's1');
+  assert.equal(service.resolveId('suppliers', '  ACME   Corp ', cache), 's1');
+  const found = service.resolveName('suppliers', 'Acme  Corp', cache, beyond);
+  assert.deepEqual(found.kind === 'one' && [found.entry.id, found.how, found.target, found.ref], ['s1', 'case', 'Acme Corp', 'SUP-1']);
+  // A name written as the record holds it is still the exact one, and a name of no record is none.
+  const written = service.resolveName('suppliers', 'Acme Corp', cache, beyond);
+  assert.deepEqual(written.kind === 'one' && [written.entry.id, written.how], ['s1', 'exact']);
+  assert.deepEqual(service.resolveName('suppliers', 'Acme  Works', cache, beyond), { kind: 'none' });
+
+  // A family whose names several records may share: two records of one name, however they write it.
+  const several = service.resolveName('departments', 'New York', cache, beyond);
+  assert.deepEqual(
+    several.kind === 'many' && [several.names, several.scoped?.how, several.scoped?.entries.map((entry) => entry.id)],
+    [['DEPT-1', 'DEPT-2'], 'case', ['d1', 'd2']],
+  );
+  const doubled = service.resolveName('departments', 'New  York', cache, beyond);
+  assert.deepEqual(doubled.kind === 'many' && doubled.names, ['DEPT-1', 'DEPT-2']);
+  // One record of the name is still found, spaces aside.
+  const one = service.resolveName('departments', 'Finance  ', cache, beyond);
+  assert.deepEqual(one.kind === 'one' && [one.entry.id, one.how], ['d3', 'exact']);
+  console.log('  a run of inner spaces finds the record, two names of one are several: OK');
+}
+
 // The same name held by several records (two departments "Finance" of two companies). A family whose
 // records belong to a parent (a department to its company, a stream to its category) answers "several"
 // at every tier, with the records, for the import to look the name up in the row's parent (P12, lot I7a
@@ -369,6 +417,7 @@ async function testListOfReferencesPreloadsItsFamily() {
   await testGetLookupColumn();
   await testTaskTypesAcceptTheirShownNames();
   await testNamesBeyondAccents();
+  await testNamesWithDoubledInnerSpaces();
   await testSameNameOfSeveralRecordsBeyondAccents();
   await testTranslationsAndCodesBeyondCase();
   await testBeyondCaseFollowsReadRights();

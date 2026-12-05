@@ -205,6 +205,12 @@ async function testIncidentRefAndValueParsing() {
   assert.equal(transform(incidentCsvConfig, 'status', 'in_progress'), 'in_progress');
   assert.throws(() => transform(incidentCsvConfig, 'severity', 'blocker'), /Invalid severity/);
 
+  // Lot N2: a label reads the way the common rule folds a name: a run of inner spaces is one space,
+  // in any of the four languages, so `En   cours` is the label `En cours`. (`In  progress` reads
+  // through the code path already: its code is the label with an underscore.)
+  assert.equal(transform(incidentCsvConfig, 'status', '  En   cours '), 'in_progress');
+  assert.equal(transform(incidentCsvConfig, 'status', 'IN\tBEARBEITUNG'), 'in_progress');
+
   // Timestamps keep their time: ISO and the export language's form (what the export
   // writes, the European format Excel produces) must both round-trip.
   const iso = transform(incidentCsvConfig, 'detected_at', '2026-09-02T14:32:00Z') as Date;
@@ -353,6 +359,34 @@ async function testIncidentImportHooks() {
   assert.deepEqual([stored.status, stored.detected_at.getTime()], ['resolved', 0], 'a stored incident keeps its status and detection time');
 }
 
+/**
+ * Lot N2: the label tables of the project, the request and the task imports read the way the common
+ * rule of the imports folds a name: a run of inner spaces is one space, so `In  progress` is the
+ * label `In progress`. Every entity carries its item number, so the hook reads its labels and nothing
+ * else (no number to allocate, no name to resolve).
+ */
+async function testLabelTablesFoldTheirInnerSpaces() {
+  const context = { tenantId: 'tenant-1', manager: { query: async () => { throw new Error('no query expected'); } } } as any;
+
+  const project = { item_number: 1, status: 'On  Hold', origin: 'Fast  Track' };
+  await portfolioProjectCsvConfig.beforeCommit!([project], context);
+  assert.deepEqual([project.status, project.origin], ['on_hold', 'fast_track']);
+
+  const request = { item_number: 1, status: 'Pending  review' };
+  await portfolioRequestCsvConfig.beforeCommit!([request], context);
+  assert.equal(request.status, 'pending_review');
+
+  // The task carries its object's id (not one to look up): the hook reads its labels and nothing else.
+  const task = { item_number: 1, status: 'In  progress', priority_level: 'Nice  to have', related_object_type: 'Spend  item', related_object_id: 'line-1' };
+  await taskCsvConfig.beforeCommit!([task], context);
+  assert.deepEqual([task.status, task.priority_level, task.related_object_type], ['in_progress', 'optional', 'spend_item']);
+
+  // A label no table holds stays as the file wrote it, and the shared import refuses it.
+  const unknown = { item_number: 1, status: 'In  progresss' };
+  await portfolioRequestCsvConfig.beforeCommit!([unknown], context);
+  assert.equal(unknown.status, 'In  progresss');
+}
+
 (async () => {
   testUniqueCsvColumns();
   testRequiredFieldsAreImportable();
@@ -365,6 +399,7 @@ async function testIncidentImportHooks() {
   await testIncidentRecordColumns();
   await testIncidentReviewIsVirtual();
   await testIncidentImportHooks();
+  await testLabelTablesFoldTheirInnerSpaces();
 
   console.log('Entity CSV config invariant tests passed.');
 })().catch((err) => {

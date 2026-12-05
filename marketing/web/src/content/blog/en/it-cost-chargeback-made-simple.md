@@ -32,7 +32,7 @@ Three uses come up again and again:
 
 By default, Kadratis uses the headcount of the companies defined in the reference data: all costs are shared across all companies based on headcount.
 
-You can change this default rule in Administration, Default allocation method. The rule you set applies year by year to lines that have not been customised yet (you do not lose work already done).
+You can change this default rule in Settings, Default allocation method. The rule you set applies year by year to lines that have not been customised yet (you do not lose work already done).
 
 ![The default allocation method for 2026: fiscal year, companies and driver, here all enabled companies by headcount.](/screenshots/blog/chargeback-default-method-2026-10-13.png)
 

@@ -159,6 +159,11 @@ export type DemoDataOverview = DemoDataState & {
   workspace_name: string;
   /** Who started the last load: their name, or their email address when they have none. */
   loaded_by_name: string | null;
+  /**
+   * The automatic load is waiting for a free slot in this API process (`provisioning`).
+   * True only while the stored status is `idle` or `failed`. Not stored.
+   */
+  queued: boolean;
 };
 
 /**
@@ -666,14 +671,17 @@ export class DemoDataService implements OnApplicationShutdown {
 
   /**
    * What an administrator of the tenant sees of its sample data: the state, whether a load can
-   * start now, the objects created since a load, the name to type for a reset. The `banner` view
-   * skips what the home banner does not need (`DemoOverviewView`).
+   * start now, whether the automatic load is waiting for a slot (`queued`), the objects created
+   * since a load, the name to type for a reset. The `banner` view skips what the home banner does
+   * not need (`DemoOverviewView`).
    */
   async getOverview(params: { tenantId: string; actorId: string; view?: DemoOverviewView }): Promise<DemoDataOverview> {
     const tenant = await this.readTenant(params.tenantId);
     await withTenant(this.dataSource, tenant.id, (manager) => this.requireAdministrator(manager, tenant.id, params.actorId));
     const state = publicState(await this.reconcile(tenant.id, readDemoState(tenant.demo)));
     const banner = params.view === 'banner';
+    // The trial load waits in this process before the stored status leaves `idle` or `failed`.
+    const queued = (state.status === 'idle' || state.status === 'failed') && this.provisioning.has(tenant.id);
     return withTenant(this.dataSource, tenant.id, async (manager) => {
       const mayLoad = state.status === 'idle' || state.status === 'failed';
       const bannerOver = banner && (!!state.dismissed_at || !!state.ever_loaded_at);
@@ -714,6 +722,7 @@ export class DemoDataService implements OnApplicationShutdown {
         can_reset: canReset,
         workspace_name: workspaceConfirmationName(tenant),
         loaded_by_name: loadedByName,
+        queued,
       };
     });
   }

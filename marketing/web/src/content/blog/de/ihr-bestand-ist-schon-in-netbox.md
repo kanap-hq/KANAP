@@ -57,7 +57,7 @@ Der Reiter **Zuordnungen** legt den Umfang fest, in drei Tabellen.
 - **Standorte.** Jeder Netbox-Site wird einer Ihrer Standorte zugeordnet. Ihre Netbox-Locations der obersten Ebene werden automatisch zu Unterstandorten.
 - **Betriebssysteme.** Jede Netbox-Plattform wird einem Betriebssystem aus Ihrem Katalog zugeordnet: Aus „Debian 12“ in Netbox wird „Debian 12 (bookworm)“ in Kadratis.
 
-Jede Zeile zeigt, wie viele Objekte sie abdeckt. So sehen Sie die Reichweite einer Entscheidung, bevor Sie sie treffen. Kadratis füllt vor, was es erkennt, und Ihre Auswahl gilt, sobald sie mit **Zuordnungen speichern** gespeichert ist.
+Jede Zeile zeigt, wie viele Objekte sie abdeckt. So sehen Sie die Reichweite einer Entscheidung, bevor Sie sie treffen. Kadratis füllt vor, was es erkennt. Jede Auswahl wird gespeichert, sobald Sie sie treffen, und **Vorschläge übernehmen** speichert die von Kadratis.
 
 ![Der Reiter Zuordnungen: Jede Netbox-Rolle erhält einen Asset-Typ oder Nicht importieren](/screenshots/blog/netbox-mappings.png)
 

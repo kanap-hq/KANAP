@@ -9,7 +9,7 @@ import type { CsvCallerAccess, CsvImportParams, CsvImportResult } from '../../co
 import type { IncidentViewer } from '../../incidents/incident-visibility';
 import { TasksCsvService } from '../tasks-csv.service';
 import { seedUser } from '../../spend/__tests__/cost-center.fixtures';
-import { inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
+import { inRolledBackTransaction, runSpecs, seedItem, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 
 // Lot I3 of 26.11.9, fixes C. A row that names an existing task's related object by its name, without
 // its id, has that name read as for a new task: the same rule, the same listed match, the same refusal;
@@ -262,6 +262,71 @@ async function testSameNameAccentsAside() {
   });
 }
 
+// Lot N2: a run of inner spaces is one space, in the cell and in the stored name. A related object
+// named `Projet  Alpha` (a copy-paste, a spreadsheet concatenation) is the project `Projet Alpha`, at
+// the check as at the load, and a phase of the project found that way is taken. Two projects whose
+// names differ only by their spaces are one name written twice: the related object keeps the first
+// record read, as two records of the very same name leave it.
+async function testRelatedObjectNameInnerSpaces() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'task-csv-n2-spaces');
+    const alpha = await seedProject(runner, tenantId, 'Projet Alpha', 1);
+    // Stored the other way round: the name the file would write with one space.
+    const beta = await seedProject(runner, tenantId, 'Projet  Beta', 2);
+    const [build] = await runner.query(
+      `INSERT INTO portfolio_project_phases (tenant_id, project_id, name) VALUES ($1, $2, 'Build') RETURNING id`, [tenantId, alpha],
+    );
+    const csv = [
+      'title;related_object_type;related_object_name;phase_name',
+      'Deux espaces;project;Projet  Alpha;Build',
+      'Un espace;project;Projet Beta;',
+    ].join('\n');
+    // A person who does not read the portfolio finds no name accents aside: the lookup reads the names
+    // of the file only, so the query compares them itself, on both sides (lot N2).
+    const limited: CsvCallerAccess = { isAdmin: false, permissions: { tasks: 'admin' } };
+    const check = await importCsv(runner.manager, tenantId, csv, {}, limited);
+    assert.deepEqual(codes(check), [], 'the project is found, however its name is written');
+    const load = await importCsv(runner.manager, tenantId, csv, { dryRun: false }, limited);
+    assert.equal(load.ok, true, JSON.stringify(load.errors));
+    const rows = await runner.query(
+      `SELECT title, related_object_id, phase_id FROM tasks WHERE tenant_id = $1 ORDER BY title`, [tenantId],
+    );
+    assert.deepEqual(rows.map((r: any) => [r.related_object_id, r.phase_id]), [[alpha, build.id], [beta, null]]);
+
+    // An administrator reads every name of the family: the same cell finds the project the same way.
+    const admin = await importCsv(
+      runner.manager, tenantId, ['title;related_object_type;related_object_name', 'Admin;project;Projet  Alpha'].join('\n'), {},
+    );
+    assert.deepEqual(codes(admin), []);
+
+    // One name written twice: the first record read, as two records of the very same name leave it.
+    const [twins] = await runner.query(
+      `INSERT INTO portfolio_projects (tenant_id, name, item_number) VALUES ($1, 'Projet  Alpha', 3) RETURNING id`, [tenantId],
+    );
+    const twin = await importCsv(
+      runner.manager, tenantId, ['title;related_object_type;related_object_name', 'Twin;project;Projet Alpha'].join('\n'), { dryRun: false },
+    );
+    assert.equal(twin.ok, true, JSON.stringify(twin.errors));
+    const [moved] = await runner.query(`SELECT related_object_id FROM tasks WHERE tenant_id = $1 AND title = 'Twin'`, [tenantId]);
+    assert.ok([alpha, twins.id].includes(moved.related_object_id), 'the first record read, as before');
+
+    // A budget line, whose name lives in another column (`product_name`): the query folds it the
+    // same way, and the row takes the type of the line it finds.
+    const line = await seedItem(runner, 'opex', tenantId, 990601, 'Ligne  Budget');
+    const budget = await importCsv(
+      runner.manager, tenantId,
+      ['title;related_object_type;related_object_name', 'Ligne;spend_item;Ligne Budget'].join('\n'),
+      { dryRun: false }, limited,
+    );
+    assert.deepEqual(codes(budget), [], 'the line is found, however its name is written');
+    const [linked] = await runner.query(
+      `SELECT related_object_id, related_object_type FROM tasks WHERE tenant_id = $1 AND title = 'Ligne'`, [tenantId],
+    );
+    assert.equal(linked.related_object_id, line);
+    assert.equal(linked.related_object_type, 'spend_item');
+  });
+}
+
 // Fixes F: a task outside a project, as on the task screen. Moved out of a project without the cells,
 // its phase is cleared and said, and its source, category, stream and company too when it moves to an
 // incident (to none, it keeps them). A phase or a classification the file gives a task that cannot have
@@ -368,4 +433,5 @@ void runSpecs('task-csv-object-by-name.integration.spec', [
   ['testPhaseOfAMovedTask', testPhaseOfAMovedTask],
   ['testRestrictedIncident', testRestrictedIncident],
   ['testSameNameAccentsAside', testSameNameAccentsAside],
+  ['testRelatedObjectNameInnerSpaces', testRelatedObjectNameInnerSpaces],
 ]);

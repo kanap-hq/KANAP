@@ -215,7 +215,7 @@ The state lives in `tenants.metadata.demo` (no table of its own). Status values:
 
 - GET `/admin/sample-data`
   - Returns the state plus what the page needs:
-    - `{ status, step, started_at, heartbeat_at, loaded_at, loaded_by, failed_at, error_code, dismissed_at, ever_loaded_at, reset_failed_at, language, can_load, load_refusal, blocking, created_since_load, can_reset, workspace_name, loaded_by_name }`
+    - `{ status, step, started_at, heartbeat_at, loaded_at, loaded_by, failed_at, error_code, dismissed_at, ever_loaded_at, reset_failed_at, language, can_load, load_refusal, blocking, created_since_load, can_reset, workspace_name, loaded_by_name, queued }`
   - `?view=banner` returns the light view the home banner polls: no `created_since_load`, no `loaded_by_name`, and no check of the workspace content once the banner can no longer show (hidden, or sample data loaded once): `can_load` is then `false`. The page uses the full view.
   - `ever_loaded_at` is set when a load completes and is kept by a reset. The home banner never shows again once it is set.
   - `reset_failed_at` is set when a reset an Administrator asked for failed (nothing was changed). The next load or reset clears it.
@@ -223,6 +223,7 @@ The state lives in `tenants.metadata.demo` (no table of its own). Status values:
   - `language` is the sample data language of the last load that named one: the load trial activation starts by itself (`en`, the only one so far). Absent when no such load ran.
   - `error_code` when `status = failed`: `load_failed`, `load_timeout`, `load_not_started`, `load_interrupted` or `reset_failed` (the automatic reset after the failed load failed too).
   - `can_load` is true when the status is `idle` or `failed`, the subscription is in good standing and the workspace is still in its starting state (no business data, no added configuration; what activation creates does not count).
+  - `queued` is true when the stored status is `idle` or `failed` and this API process is already waiting to load the sample data into the workspace (the trial load, held until a slot is free). It is false once the load has started, and for every other status. The home banner then says the sample data is about to load and keeps reading until the load starts. The flag is not stored: it lives in the API process, like the set of workspaces it is provisioning.
   - `load_refusal` says why a load would be refused now (status `idle` or `failed` only): `SUBSCRIPTION_FROZEN`, `TRIAL_EXPIRED` or `tenant_not_empty`. `null` when it would not be. The page shows that reason, and no Load button.
   - `blocking` lists what stands in the way when `load_refusal` is `tenant_not_empty`: `{ table, count }` for each table, where `count` is how many rows are outside the starting state (every row of a table that must be empty; the extras where activation leaves rows, such as companies beyond the first). `null` otherwise, and always on `?view=banner`.
   - `can_reset` is true when the status is `loaded` or `failed`, or when it is `idle` while the trial runs in a workspace that holds data (`load_refusal` `tenant_not_empty`). False on the banner view for an idle workspace whose banner can no longer show.

@@ -967,6 +967,87 @@ async function testLoadResetsItemSequences() {
   }
 }
 
+// A trial load waiting for a free slot: the overview says `queued` while the stored status is
+// still `idle`, and also when that status is `failed`. Once the load starts, and once it has
+// loaded, `queued` is false. The flag is the in-memory set, not a column.
+async function testQueuedWhileWaitingForASlot() {
+  const svc = buildServices();
+  const h = harness(svc);
+  h.service.config.maxConcurrent = 1;
+  h.service.config.provisionRetryMs = 2_000;
+  h.service.config.provisionRetryMaxMs = 30_000;
+  let busy: ActivatedTenant | undefined;
+  let waiting: ActivatedTenant | undefined;
+  try {
+    busy = await createActivatedTenant(svc, { tag: 'dd-qbusy', orgName: 'Queue Busy' });
+    waiting = await createActivatedTenant(svc, { tag: 'dd-qwait', orgName: 'Queue Wait' });
+    const slot = busy;
+    const waiter = waiting;
+    if (!slot || !waiter) throw new Error('tenants missing');
+    await setDemo(slot.tenantId, {
+      status: 'loading',
+      run_id: randomUUID(),
+      heartbeat_at: new Date().toISOString(),
+      started_at: new Date().toISOString(),
+    });
+    const overviewOf = (view?: 'banner') => h.service.getOverview({
+      tenantId: waiter.tenantId,
+      actorId: waiter.ownerId,
+      ...(view ? { view } : {}),
+    });
+
+    const before = await overviewOf('banner');
+    assert.equal(before.status, 'idle');
+    assert.equal(before.queued, false, 'nothing is waiting yet');
+    assert.equal(before.can_load, true, 'the banner would offer Load');
+
+    const run = h.service.provisionTrialSampleData({
+      tenantId: waiter.tenantId,
+      actorId: waiter.ownerId,
+      tenantUrl: `http://${hostOf(waiter)}`,
+      language: 'en',
+    });
+    const queued = await waitFor('queued', () => overviewOf('banner'), (value) => value.queued === true);
+    assert.equal(queued.status, 'idle');
+    assert.equal(queued.can_load, true, 'a load can still be asked for; the banner must not offer it');
+    assert.equal(h.spawns.length, 0, 'no loader while the slot is taken');
+
+    // The same wait with a failed load still queued: the next try has not started.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await setDemo(waiter.tenantId, {
+      status: 'failed',
+      error_code: 'load_timeout',
+      failed_at: new Date().toISOString(),
+    });
+    const failed = await overviewOf('banner');
+    assert.equal(failed.status, 'failed');
+    assert.equal(failed.queued, true, 'a failed load waiting for a slot stays queued');
+    await setDemo(waiter.tenantId, { status: 'idle' });
+
+    const runningElsewhere = await h.service.getOverview({ tenantId: slot.tenantId, actorId: slot.ownerId });
+    assert.equal(runningElsewhere.status, 'loading');
+    assert.equal(runningElsewhere.queued, false, 'a load that already runs is not queued');
+
+    await setDemo(slot.tenantId, { status: 'loaded', run_id: null, heartbeat_at: null });
+    await waitFor('the waiting load starts', () => demoOf(waiter.tenantId), (demo) => demo.status === 'loading');
+    const started = await overviewOf();
+    assert.equal(started.status, 'loading');
+    assert.equal(started.queued, false);
+
+    await waitFor('the loader starts', async () => h.spawns.length, (count) => count === 1);
+    h.spawns[0].child.finish(0);
+    await settle();
+    await run;
+    const loaded = await overviewOf();
+    assert.equal(loaded.status, 'loaded');
+    assert.equal(loaded.queued, false);
+  } finally {
+    h.service.stop();
+    await h.finishAll();
+    await cleanupTenants([busy?.tenantId, waiting?.tenantId]);
+  }
+}
+
 // The time limit stays 60 s under the lifetime of the loader's token; the loader is looked up
 // below the backend directory only.
 async function testTimeLimitAndScriptLookup() {
@@ -1011,6 +1092,7 @@ runSpecs('demo-data.service.integration.spec', [
   testStopDuringClaim,
   testLoadedIsWrittenAgain,
   testLoadResetsItemSequences,
+  testQueuedWhileWaitingForASlot,
   testTimeLimitAndScriptLookup,
 ]).catch((err) => {
   console.error(err);

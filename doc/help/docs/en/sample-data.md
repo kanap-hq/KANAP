@@ -65,6 +65,7 @@ While the workspace is empty and sample data has never been loaded, Administrato
 
 - **Load** opens the same dialog as the page.
 - **Hide** removes the line for good, for every Administrator of the workspace. The page under **Administration** › **Sample data** stays available.
+- While the sample data is about to load, the line says so and shows a progress indicator.
 - While a load runs, the line shows the current step.
 - If a load fails, the line gives the reason and offers **Try again**.
 
