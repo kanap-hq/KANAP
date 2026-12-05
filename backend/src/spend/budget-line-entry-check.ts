@@ -338,12 +338,20 @@ export async function readEntryChecks(
  * once the write is made.
  */
 
-/** What an account expects of its lines: the level that sets it and that level's units (null: any unit). */
-export type AccountExpectation = { level: EntryCheckLevel; units: AccountExpectedUnit[] | null };
+/**
+ * What an account expects of its lines: the level that sets it and that level's units (null: any
+ * unit), and for `consolidation` the consolidation account that sets it (null otherwise).
+ */
+export type AccountExpectation = {
+  level: EntryCheckLevel;
+  units: AccountExpectedUnit[] | null;
+  consolidation_account: { number: number; name: string } | null;
+};
 
 /**
  * The level at which each of `accountIds` expects quantity and price (`expectedAccountsSql`), with
- * the units of that level, as a block: the account a write puts lines on, before they are. Every
+ * the units of that level, as a block, and the consolidation account that sets it: the account a
+ * write puts lines on, before they are, and the account's page (`getWithConsolidationStatus`). Every
  * account of the tenant when `accountIds` is absent (the budget file's catalog). An account that is
  * not expected is absent from the answer.
  */
@@ -357,9 +365,18 @@ export async function readAccountExpectations(
   const stmt = new SqlStatement(tenantId);
   const only = accountIds ? ` WHERE ea.account_id = ANY(${stmt.bind(Array.from(new Set(accountIds)), 'uuid[]')})` : '';
   const query = stmt.finalize(`WITH ea AS (${expectedAccountsSql(stmt)})
-    SELECT ea.account_id::text AS account_id, ea.level, ea.units FROM ea${only}`);
-  const rows: Array<{ account_id: string; level: EntryCheckLevel; units: string[] | null }> = await manager.query(query.sql, query.params);
-  for (const row of rows) result.set(row.account_id, { level: row.level, units: expectedUnitsSetting(row.units) });
+    SELECT ea.account_id::text AS account_id, ea.level, ea.units, ea.cons_number::text AS cons_number, ea.cons_name FROM ea${only}`);
+  const rows: Array<{ account_id: string; level: EntryCheckLevel; units: string[] | null; cons_number: string | null; cons_name: string | null }> =
+    await manager.query(query.sql, query.params);
+  for (const row of rows) {
+    result.set(row.account_id, {
+      level: row.level,
+      units: expectedUnitsSetting(row.units),
+      consolidation_account: row.level === 'consolidation' && row.cons_number != null
+        ? { number: Number(row.cons_number), name: row.cons_name ?? '' }
+        : null,
+    });
+  }
   return result;
 }
 

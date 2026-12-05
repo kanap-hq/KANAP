@@ -10,12 +10,14 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
+import { SettingsSaveStatus } from '../../../components/settings';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { useInvalidateSharedLists } from './sharedLists';
 import { SkillEditDialog } from './SkillEditDialog';
 import TabActions from './TabActions';
 import type { SettingsTabProps, Skill } from './types';
 import { useSettingsDelete } from './useSettingsDelete';
+import { useSettingSwitches } from './useSettingSwitches';
 
 /** The skills tab: the skills of the contributors, by category. */
 export default function SkillsTab({ canEdit }: SettingsTabProps) {
@@ -64,15 +66,16 @@ export default function SkillsTab({ canEdit }: SettingsTabProps) {
     }
   }, [canEdit, skillsChanged, t]);
 
-  const handleSkillToggle = useCallback(async (skill: Skill) => {
+  const switches = useSettingSwitches();
+  const handleSkillToggle = (skill: Skill) => {
     if (!canEdit) return;
-    try {
-      await api.patch(`/portfolio/skills/${skill.id}`, { enabled: !skill.enabled });
-      skillsChanged();
-    } catch (e: any) {
-      setError(getApiErrorMessage(e, t, t('settings.skills.messages.updateFailed')));
-    }
-  }, [canEdit, skillsChanged, t]);
+    switches.toggle(skill.id, skill.enabled, async (enabled) => {
+      await api.patch(`/portfolio/skills/${skill.id}`, { enabled });
+      await loadData();
+      invalidate('skills');
+    });
+  };
+  const shownSkill = (skill: Skill): Skill => ({ ...skill, enabled: switches.shown(skill.id, skill.enabled) });
 
   const handleDeleteSkill = useCallback((id: string) => deleteItem({
     id,
@@ -98,7 +101,8 @@ export default function SkillsTab({ canEdit }: SettingsTabProps) {
     <>
       {canEdit && (
         <TabActions>
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <SettingsSaveStatus status={switches.autosave.status} />
             {skills.length === 0 && (
               <Button variant="action" startIcon={<PlaylistAddIcon sx={{ fontSize: '14px !important' }} />} onClick={handleSeedDefaults}>
                 {t('settings.actions.seedDefaults')}
@@ -116,10 +120,15 @@ export default function SkillsTab({ canEdit }: SettingsTabProps) {
           {error}
         </Alert>
       )}
+      {switches.refusals.map(({ field, failure }) => (
+        <Alert key={field} severity="error" sx={{ mb: 2 }}>
+          {getApiErrorMessage(failure, t, t('settings.skills.messages.updateFailed'))}
+        </Alert>
+      ))}
 
       <SkillsSection
-        skills={skills}
-        skillsGrouped={skillsGrouped}
+        skills={skills.map(shownSkill)}
+        skillsGrouped={Object.fromEntries(Object.entries(skillsGrouped).map(([category, list]) => [category, list.map(shownSkill)]))}
         canEdit={canEdit}
         onToggle={handleSkillToggle}
         onEdit={handleEditSkill}

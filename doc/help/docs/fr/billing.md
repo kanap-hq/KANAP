@@ -76,7 +76,7 @@ Ces informations figurent sur vos factures. Kadratis les copie dans votre fiche 
 
 La section contient la société, l'e-mail, le nom du destinataire, le téléphone, l'adresse (ligne 1, ligne 2, code postal, ville, état/province), le pays et le numéro de TVA.
 
-Chaque champ est enregistré séparément, sans bouton d'enregistrement. Un champ texte est enregistré lorsque vous le quittez ou appuyez sur Entrée, et le pays dès que vous le choisissez. « Enregistrement... » puis « Enregistré » s'affichent à côté du titre de la section. Pour supprimer une valeur, videz le champ et quittez-le.
+Chaque champ est enregistré séparément, sans bouton d'enregistrement. Un champ texte est enregistré lorsque vous le quittez ou appuyez sur Entrée, et le pays dès que vous le choisissez. « Enregistrement... » puis « Enregistré » s'affichent en haut à droite de la page. Une valeur refusée par le serveur affiche sa raison sous le champ, et le champ reprend la valeur enregistrée. Un texte encore en cours de saisie quand vous quittez la page est d'abord enregistré. Pour supprimer une valeur, videz le champ et quittez-le.
 
 Le champ **Pays** est une liste avec recherche. Un pays saisi en texte libre dans une version précédente apparaît vide tant que vous n'en choisissez pas un dans la liste.
 

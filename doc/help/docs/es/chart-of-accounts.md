@@ -149,8 +149,9 @@ Marque **Introducción por cantidad y precio** en el panel de propiedades cuando
 
 Una vez marcada la casilla, **Unidades esperadas** aparece debajo, con **Personas**, **Días** y **Piezas**. Marque las unidades que deben usar las líneas de cálculo: cada columna necesita entonces al menos una línea de cálculo en una de ellas. Sin ninguna unidad marcada, cualquier unidad vale. Desmarcar **Introducción por cantidad y precio** borra las unidades.
 
-- Una línea sigue el ajuste de su cuenta. Cuando su cuenta no lo tiene marcado, sigue su cuenta de consolidación
-- Marcar una cuenta de consolidación se aplica a todas las cuentas vinculadas a ella. Todas la siguen: ninguna puede quedar excluida
+- Una línea sigue el ajuste de su cuenta. Cuando su cuenta no lo tiene marcado, sigue su cuenta de consolidación: la cuenta del [plan de consolidación](#el-plan-de-consolidacion) con ese número. Una cuenta con el mismo número en otro plan no transmite nada, aunque esté marcada
+- Marcar una cuenta del plan de consolidación se aplica a todas las cuentas vinculadas a ella. Todas la siguen: ninguna puede quedar excluida
+- Una cuenta vinculada que no está marcada lo indica bajo la casilla: **Heredado de la cuenta de consolidación**, seguido del número y el nombre de esa cuenta y de las unidades que espera. La casilla de esa cuenta aparece marcada en un tono atenuado cuando el ajuste viene de su cuenta de consolidación, y un clic en ella da a la cuenta su propio ajuste, con esas unidades
 - Las unidades van con el ajuste. Una cuenta marcada conserva sus propias unidades, o ninguna: nunca toma las unidades de su cuenta de consolidación. Una cuenta sin marcar toma a la vez el ajuste y las unidades de su cuenta de consolidación
 - Una cuenta deshabilitada con el ajuste marcado lo sigue aplicando
 - Cada cambio aparece en el historial de la cuenta

@@ -55,6 +55,24 @@ const option = {...catalog.cyberCriticalityLevels[3],deprecated:true};
 assert.throws(()=>resolveClassificationOption('low',[option])); assert.equal(resolveClassificationOption('low',[option],'low'),'low');
 assert.throws(()=>resolveClassificationOption('Same',[{code:'a',label:'Same'},{code:'b',label:'Same'}]));
 
+// A name is read as the other catalogs read it: a run of inner white space is one space, on both
+// sides of the comparison. A name written with doubled spaces takes its value, and two names that
+// only their doubled spaces set apart are one name, so the list is refused. What is stored is the
+// name as it was written, trimmed.
+assert.equal(resolveClassificationOption('V1  —  Vital activities',catalog.recoveryWaves),'vital');
+const wider = validateClassificationCatalog({...structuredClone(catalog),businessCriticalityLevels:[
+  ...catalog.businessCriticalityLevels,
+  {code:'very_high',label:'Very  high',description:'',rank:0,maxMtdMinutes:600},
+]});
+assert.equal(wider.businessCriticalityLevels[4].label,'Very  high');
+assert.equal(resolveClassificationOption('Very high',wider.businessCriticalityLevels),'very_high');
+assert.equal(resolveClassificationOption('Very  high',wider.businessCriticalityLevels),'very_high');
+assert.throws(()=>validateClassificationCatalog({...structuredClone(catalog),dataClasses:[
+  ...catalog.dataClasses,
+  {code:'spaced_a',label:'A b',description:'',rank:0},
+  {code:'spaced_b',label:'A  b',description:'',rank:0},
+]}),(error:unknown)=>(error as any)?.getResponse?.()?.code==='classification_name_taken');
+
 // Review is a timestamp: never invalidated by the catalog, flagged when the application changes.
 const complete:any = {...chosen,cyber_criticality:'high',data_class:'internal',recovery_wave:'vital',classification_justification:'Agreed service needs',classification_review:null};
 assert.deepEqual(classificationReadState({...complete,criticality:null}),{classification_review_state:'incomplete',classification_review_reason:'missing_fields',classification_reviewed_at:null});
