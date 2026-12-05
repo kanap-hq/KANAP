@@ -2,8 +2,6 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Box,
-  Button,
-  Dialog,
   IconButton,
   Paper,
   Popper,
@@ -29,6 +27,7 @@ import {
   activeEditor$,
 } from '@mdxeditor/editor';
 import { richTextLinkAddress } from '../lib/richTextLinkAddress';
+import KanapDialog from './design/KanapDialog';
 
 /**
  * Custom replacement for MDXEditor's built-in link dialog.
@@ -43,7 +42,7 @@ import { richTextLinkAddress } from '../lib/richTextLinkAddress';
  * Wired via `linkDialogPlugin({ LinkDialog: MarkdownLinkDialog })`.
  */
 
-interface LinkEditFormProps {
+interface LinkEditDialogProps {
   initialUrl: string;
   initialText: string;
   withAnchorText: boolean;
@@ -52,57 +51,55 @@ interface LinkEditFormProps {
   onCancel: () => void;
 }
 
-function LinkEditForm({
+/**
+ * The edit form, a centered modal. The editor keeps the focus rules: the dialog neither takes the
+ * focus (the URL field does) nor gives it back, since the editor puts its caret back itself.
+ */
+function LinkEditDialog({
   initialUrl,
   initialText,
   withAnchorText,
   title,
   onSubmit,
   onCancel,
-}: LinkEditFormProps) {
+}: LinkEditDialogProps) {
   const { t } = useTranslation('common');
   const [url, setUrl] = React.useState(initialUrl);
   const [text, setText] = React.useState(initialText);
 
   return (
-    <Box
-      component="form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        onSubmit({ url: url.trim(), text, title });
-      }}
-      sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.25 }}
+    <KanapDialog
+      open
+      title={t('markdownLink.title')}
+      onClose={onCancel}
+      onSave={() => onSubmit({ url: url.trim(), text, title })}
+      disableEnforceFocus
+      disableAutoFocus
+      disableRestoreFocus
     >
-      <TextField
-        label={t('markdownLink.url')}
-        placeholder="https://example.com"
-        value={url}
-        onChange={(e) => setUrl(e.target.value)}
-        size="small"
-        autoFocus
-        fullWidth
-        InputLabelProps={{ shrink: true }}
-      />
-      {withAnchorText && (
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
         <TextField
-          label={t('markdownLink.anchorText')}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
+          label={t('markdownLink.url')}
+          placeholder="https://example.com"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
           size="small"
+          autoFocus
           fullWidth
           InputLabelProps={{ shrink: true }}
         />
-      )}
-      <Stack direction="row" justifyContent="flex-end" spacing={1}>
-        <Button variant="action" onClick={onCancel}>
-          {t('buttons.cancel')}
-        </Button>
-        <Button type="submit" variant="action-primary">
-          {t('buttons.save')}
-        </Button>
-      </Stack>
-    </Box>
+        {withAnchorText && (
+          <TextField
+            label={t('markdownLink.anchorText')}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            size="small"
+            fullWidth
+            InputLabelProps={{ shrink: true }}
+          />
+        )}
+      </Box>
+    </KanapDialog>
   );
 }
 
@@ -118,8 +115,12 @@ export default function MarkdownLinkDialog() {
   const publishWindowChange = usePublisher(onWindowChange$);
 
   // Keep the anchor rectangle in sync while scrolling/resizing (mirrors the
-  // default dialog), so the popover follows the caret.
+  // default dialog), so the preview popover follows the caret. Only while it shows: a window change
+  // recomputes the state from the selection, which would close the edit form (a centered modal,
+  // anchored nowhere) as soon as anything scrolls, such as the dialog the editor sits in.
+  const previewing = state.type === 'preview';
   React.useEffect(() => {
+    if (!previewing) return undefined;
     const update = () => {
       activeEditor?.getEditorState().read(() => {
         publishWindowChange(true);
@@ -131,7 +132,7 @@ export default function MarkdownLinkDialog() {
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, true);
     };
-  }, [activeEditor, publishWindowChange]);
+  }, [activeEditor, previewing, publishWindowChange]);
 
   const rect = state.type !== 'inactive' ? state.rectangle : null;
   const virtualAnchor = React.useMemo(() => {
@@ -155,25 +156,15 @@ export default function MarkdownLinkDialog() {
   // when the caret sat at the editor's top-left (e.g. an empty Description).
   if (state.type === 'edit') {
     return (
-      <Dialog
-        open
-        onClose={() => cancelLinkEdit()}
-        fullWidth
-        maxWidth="xs"
-        disableEnforceFocus
-        disableAutoFocus
-        disableRestoreFocus
-      >
-        <LinkEditForm
-          key={state.linkNodeKey}
-          initialUrl={state.url}
-          initialText={state.text}
-          withAnchorText={state.withAnchorText}
-          title={state.title}
-          onSubmit={(payload) => updateLink(payload)}
-          onCancel={() => cancelLinkEdit()}
-        />
-      </Dialog>
+      <LinkEditDialog
+        key={state.linkNodeKey}
+        initialUrl={state.url}
+        initialText={state.text}
+        withAnchorText={state.withAnchorText}
+        title={state.title}
+        onSubmit={(payload) => updateLink(payload)}
+        onCancel={() => cancelLinkEdit()}
+      />
     );
   }
 

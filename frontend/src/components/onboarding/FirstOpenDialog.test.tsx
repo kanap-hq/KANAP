@@ -339,7 +339,8 @@ describe('AboutOnboardingLine', () => {
     // The dialog on top hides the others from the accessibility tree: the About window is open
     // when its title is in the page and its modal is not hidden.
     const aboutOpen = () => {
-      const root = document.getElementById('about-dialog-title')?.closest('.MuiModal-root') as HTMLElement | null;
+      const title = Array.from(document.querySelectorAll('h2')).find((heading) => /^About /.test(heading.textContent ?? ''));
+      const root = title?.closest('.MuiModal-root') as HTMLElement | null;
       return !!root && !root.classList.contains('MuiModal-hidden');
     };
     expect(aboutOpen()).toBe(true);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -82,7 +82,7 @@ describe('ArtifactPanel', () => {
     </ThemeProvider>,
   );
 
-  it('offers guarded bulk approval for pending preview groups', () => {
+  it('offers guarded bulk approval for pending preview groups', async () => {
     const previews = Array.from({ length: 3 }, (_, index) => ({
       preview_id: `${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}-${index + 1}${index + 1}${index + 1}${index + 1}-4${index + 1}${index + 1}${index + 1}-8${index + 1}${index + 1}${index + 1}-${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}`,
       tool_name: 'create_task' as const,
@@ -127,6 +127,12 @@ describe('ArtifactPanel', () => {
         onRejectMany={() => undefined}
       />,
     );
+
+    // The confirmation carries its title, and Escape drops it without approving anything.
+    fireEvent.click(screen.getByText('previewBatch.approveAll'));
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'previewBatch.confirmTitle:3' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onApproveMany).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByText('previewBatch.approveAll'));
     fireEvent.click(screen.getAllByText('previewBatch.approveAll')[1]);

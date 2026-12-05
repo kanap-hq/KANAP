@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { $getSelection, $isRangeSelection, type LexicalEditor } from 'lexical';
 import {
   editorHtmlNode,
   editorParagraphNode,
@@ -285,6 +287,54 @@ describe('MarkdownEditor: the preview of a link', () => {
     expect(document.body.textContent).toContain(address);
     expect(anchorsOutsideTheText(editor.content())).toEqual([]);
 
+    editor.unmount();
+  });
+});
+
+describe('MarkdownEditor: the dialog that edits a link', () => {
+  /** The caret of the editor: the text it sits in and its offset, or null without a caret. */
+  const caret = (content: HTMLElement) => {
+    const lexical = (content as unknown as { __lexicalEditor: LexicalEditor }).__lexicalEditor;
+    return lexical.getEditorState().read(() => {
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection)) return null;
+      return { text: selection.anchor.getNode().getTextContent(), offset: selection.anchor.offset };
+    });
+  };
+
+  async function openLinkDialog() {
+    const editor = await mountEditor('voir [le lien](https://exemple.test/a) ici');
+    await editor.placeCaretInLink();
+    fireEvent.click(screen.getByRole('button', { name: 'markdownLink.editLink' }));
+    const dialog = await screen.findByRole('dialog', { name: 'markdownLink.title' });
+    return { editor, dialog };
+  }
+
+  it('gives the caret back to the editor where it was when the edit is dropped with Escape', async () => {
+    const { editor, dialog } = await openLinkDialog();
+    const url = within(dialog).getByRole('textbox', { name: 'markdownLink.url' });
+    expect(document.activeElement).toBe(url);
+
+    fireEvent.keyDown(url, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // jsdom leaves the page focus on the body (the editor's own focus call has no effect there):
+    // the caret the editor keeps is what a test can read.
+    expect(caret(editor.content())).toEqual({ text: 'le lien', offset: 1 });
+    expect(editor.onChange).not.toHaveBeenCalled();
+    editor.unmount();
+  });
+
+  it('saves the link on Enter in its address and gives the caret back to the editor', async () => {
+    const { editor, dialog } = await openLinkDialog();
+    const url = within(dialog).getByRole('textbox', { name: 'markdownLink.url' });
+
+    fireEvent.change(url, { target: { value: 'https://exemple.test/b' } });
+    fireEvent.keyDown(url, { key: 'Enter' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await waitFor(() => expect(editor.lastChange()).toContain('(https://exemple.test/b)'));
+    expect(caret(editor.content())?.text).toBe('le lien');
     editor.unmount();
   });
 });

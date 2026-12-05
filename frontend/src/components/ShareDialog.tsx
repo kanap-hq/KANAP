@@ -3,10 +3,6 @@ import {
   Alert,
   Box,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Divider,
   Stack,
   TextField,
@@ -23,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { MONO_FONT_FAMILY } from '../config/ThemeContext';
 import { formatItemRef } from '../utils/item-ref';
 import { getApiErrorCode, getApiErrorMessage } from '../utils/apiErrorMessage';
+import KanapDialog from './design/KanapDialog';
 
 export type ShareItemType = 'task' | 'project' | 'request' | 'contract' | 'opex' | 'capex' | 'asset' | 'application' | 'location' | 'connection' | 'interface' | 'document';
 
@@ -236,161 +233,153 @@ export default function ShareDialog({
   };
 
   return (
-    <Dialog open={open} onClose={sending ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle component="div" sx={{ pb: 1 }}>
-        <Typography sx={{ fontSize: 16, fontWeight: 500, lineHeight: 1.3 }}>
-          {t('share.sendLink')}
-        </Typography>
-        <Stack direction="row" alignItems="baseline" spacing={1} sx={{ mt: 0.25, minWidth: 0 }}>
+    <KanapDialog
+      open={open}
+      title={t('share.sendLink')}
+      subtitle={(
+        <Box component="span" sx={{ display: 'flex', alignItems: 'baseline', gap: 1, minWidth: 0 }}>
           {displayRef && (
-            <Typography sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: 11, color: 'kanap.text.tertiary', flexShrink: 0 }}>
+            <Box component="span" sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: 11, color: 'kanap.text.tertiary', flexShrink: 0 }}>
               {displayRef}
+            </Box>
+          )}
+          <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {itemName}
+          </Box>
+        </Box>
+      )}
+      onClose={() => { if (!sending) onClose(); }}
+      onSave={handleSend}
+      saveLabel={sending ? t('status.sending') : t('share.sendEmail')}
+      saveDisabled={sending || recipients.length === 0 || tooManyRecipients}
+      cancelLabel={t('buttons.close')}
+    >
+      <Stack spacing={2}>
+        {error && <Alert severity="error">{error}</Alert>}
+        {cannotOpen.length > 0 && (
+          <Alert severity="warning">
+            {cannotOpen.map((name, index) => (
+              <Box key={`${name}-${index}`}>{t('share.cannotOpen', { name })}</Box>
+            ))}
+          </Alert>
+        )}
+
+        <Box
+          sx={{
+            bgcolor: 'kanap.bg.composer',
+            border: '1px solid',
+            borderColor: 'kanap.border.default',
+            borderRadius: '8px',
+            p: '12px 14px',
+          }}
+        >
+          <Typography sx={{ ...fieldLabelSx, mb: 0.75 }}>{t('labels.link')}</Typography>
+          <Stack direction="row" alignItems="center" spacing={1.25}>
+            <Typography
+              noWrap
+              sx={{ flex: 1, minWidth: 0, fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: 'kanap.text.primary' }}
+            >
+              {itemUrl}
+            </Typography>
+            <Button
+              variant="action"
+              onClick={handleCopy}
+              startIcon={<ContentCopyIcon sx={{ fontSize: '13px !important' }} />}
+            >
+              {t('share.copy')}
+            </Button>
+          </Stack>
+          {copied && (
+            <Typography sx={{ fontSize: 11, color: 'success.main', mt: 0.75 }}>
+              ✓ {t('share.copiedToClipboard')}
             </Typography>
           )}
-          <Typography noWrap sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>
-            {itemName}
-          </Typography>
-        </Stack>
-      </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 0.5 }}>
-          {error && <Alert severity="error">{error}</Alert>}
-          {cannotOpen.length > 0 && (
-            <Alert severity="warning">
-              {cannotOpen.map((name, index) => (
-                <Box key={`${name}-${index}`}>{t('share.cannotOpen', { name })}</Box>
-              ))}
-            </Alert>
-          )}
+        </Box>
 
+        <Divider sx={{ borderColor: 'kanap.border.soft' }} />
+
+        <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary' }}>
+          {t('share.orEmailSection')}
+        </Typography>
+
+        {/* Enter in the recipients adds an address or a person, never sends the mail. */}
+        <Box onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}>
+          <Typography sx={fieldLabelSx}>{t('labels.recipients')}</Typography>
+          <MultiChoiceField<RecipientValue>
+            options={search.items}
+            value={recipients}
+            onOpen={() => setListOpen(true)}
+            onClose={() => {
+              setListOpen(false);
+              // An address typed and left in the search is kept, as when leaving the field.
+              addTypedEmail(inputValue);
+            }}
+            onInputChange={(_, value, reason) => {
+              if (reason !== 'reset') setInputValue(value);
+            }}
+            onChange={(newValue) => {
+              setRecipients(newValue);
+              setInputValue('');
+            }}
+            // A typed entry is kept only when it reads as an address.
+            createOption={(text) => (EMAIL_RE.test(text) ? text : null)}
+            autoHighlight
+            getOptionLabel={(option) =>
+              typeof option === 'string' ? option : formatUserOption(option)
+            }
+            getOptionKey={(option) => (typeof option === 'string' ? option : option.id)}
+            // The server matched the names; while the next page loads, the rows shown keep only
+            // the names that still match the text typed (no stale person picked by Enter).
+            filterOptions={(options) => narrowToText(options, search.pendingText, (option) => (
+              typeof option === 'string' ? option : formatUserOption(option)
+            ))}
+            PaperComponent={LookupListPaper as React.JSXElementConstructor<React.HTMLAttributes<HTMLElement>>}
+            slotProps={{ paper: listPaperProps }}
+            isOptionEqualToValue={(option, value) => {
+              if (typeof option === 'string' || typeof value === 'string') {
+                return option === value;
+              }
+              return option.id === value.id;
+            }}
+            size="small"
+            placeholder={t('share.searchUsersOrEmail')}
+            searchPlaceholder={t('share.searchUsersOrEmail')}
+            ariaLabel={t('labels.recipients')}
+            loading={isLoading}
+            noOptionsText={isLoading ? t('selects.loading') : t('share.typeEmailAddress')}
+          />
+          {tooManyRecipients && (
+            <Typography sx={{ fontSize: 11, color: 'warning.main', mt: 0.75 }}>
+              {t('errors:SHARE_TOO_MANY_RECIPIENTS')}
+            </Typography>
+          )}
+        </Box>
+
+        <Box>
+          <Typography sx={fieldLabelSx}>{t('share.messageOptional')}</Typography>
           <Box
             sx={{
               bgcolor: 'kanap.bg.composer',
               border: '1px solid',
               borderColor: 'kanap.border.default',
               borderRadius: '8px',
-              p: '12px 14px',
+              p: '8px 12px',
+              '&:focus-within': { borderColor: 'primary.main' },
             }}
           >
-            <Typography sx={{ ...fieldLabelSx, mb: 0.75 }}>{t('labels.link')}</Typography>
-            <Stack direction="row" alignItems="center" spacing={1.25}>
-              <Typography
-                noWrap
-                sx={{ flex: 1, minWidth: 0, fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: 'kanap.text.primary' }}
-              >
-                {itemUrl}
-              </Typography>
-              <Button
-                variant="action"
-                onClick={handleCopy}
-                startIcon={<ContentCopyIcon sx={{ fontSize: '13px !important' }} />}
-              >
-                {t('share.copy')}
-              </Button>
-            </Stack>
-            {copied && (
-              <Typography sx={{ fontSize: 11, color: 'success.main', mt: 0.75 }}>
-                ✓ {t('share.copiedToClipboard')}
-              </Typography>
-            )}
-          </Box>
-
-          <Divider sx={{ borderColor: 'kanap.border.soft' }} />
-
-          <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary' }}>
-            {t('share.orEmailSection')}
-          </Typography>
-
-          <Box>
-            <Typography sx={fieldLabelSx}>{t('labels.recipients')}</Typography>
-            <MultiChoiceField<RecipientValue>
-              options={search.items}
-              value={recipients}
-              onOpen={() => setListOpen(true)}
-              onClose={() => {
-                setListOpen(false);
-                // An address typed and left in the search is kept, as when leaving the field.
-                addTypedEmail(inputValue);
-              }}
-              onInputChange={(_, value, reason) => {
-                if (reason !== 'reset') setInputValue(value);
-              }}
-              onChange={(newValue) => {
-                setRecipients(newValue);
-                setInputValue('');
-              }}
-              // A typed entry is kept only when it reads as an address.
-              createOption={(text) => (EMAIL_RE.test(text) ? text : null)}
-              autoHighlight
-              getOptionLabel={(option) =>
-                typeof option === 'string' ? option : formatUserOption(option)
-              }
-              getOptionKey={(option) => (typeof option === 'string' ? option : option.id)}
-              // The server matched the names; while the next page loads, the rows shown keep only
-              // the names that still match the text typed (no stale person picked by Enter).
-              filterOptions={(options) => narrowToText(options, search.pendingText, (option) => (
-                typeof option === 'string' ? option : formatUserOption(option)
-              ))}
-              PaperComponent={LookupListPaper as React.JSXElementConstructor<React.HTMLAttributes<HTMLElement>>}
-              slotProps={{ paper: listPaperProps }}
-              isOptionEqualToValue={(option, value) => {
-                if (typeof option === 'string' || typeof value === 'string') {
-                  return option === value;
-                }
-                return option.id === value.id;
-              }}
-              size="small"
-              placeholder={t('share.searchUsersOrEmail')}
-              searchPlaceholder={t('share.searchUsersOrEmail')}
-              ariaLabel={t('labels.recipients')}
-              loading={isLoading}
-              noOptionsText={isLoading ? t('selects.loading') : t('share.typeEmailAddress')}
+            <TextField
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              multiline
+              rows={3}
+              placeholder={t('share.addPersonalMessage')}
+              inputProps={{ maxLength: MESSAGE_MAX_LENGTH }}
+              fullWidth
+              sx={fieldResetSx}
             />
-            {tooManyRecipients && (
-              <Typography sx={{ fontSize: 11, color: 'warning.main', mt: 0.75 }}>
-                {t('errors:SHARE_TOO_MANY_RECIPIENTS')}
-              </Typography>
-            )}
           </Box>
-
-          <Box>
-            <Typography sx={fieldLabelSx}>{t('share.messageOptional')}</Typography>
-            <Box
-              sx={{
-                bgcolor: 'kanap.bg.composer',
-                border: '1px solid',
-                borderColor: 'kanap.border.default',
-                borderRadius: '8px',
-                p: '8px 12px',
-                '&:focus-within': { borderColor: 'primary.main' },
-              }}
-            >
-              <TextField
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                multiline
-                rows={3}
-                placeholder={t('share.addPersonalMessage')}
-                inputProps={{ maxLength: MESSAGE_MAX_LENGTH }}
-                fullWidth
-                sx={fieldResetSx}
-              />
-            </Box>
-          </Box>
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={onClose} disabled={sending}>
-          {t('buttons.close')}
-        </Button>
-        <Button
-          variant="action-primary"
-          onClick={handleSend}
-          disabled={sending || recipients.length === 0 || tooManyRecipients}
-        >
-          {sending ? t('status.sending') : t('share.sendEmail')}
-        </Button>
-      </DialogActions>
-    </Dialog>
+        </Box>
+      </Stack>
+    </KanapDialog>
   );
 }

@@ -4,10 +4,6 @@ import {
   Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   LinearProgress,
   Stack,
   TextField,
@@ -18,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
+import KanapDialog from '../design/KanapDialog';
 
 export type KnowledgeLinkOption = {
   id: string;
@@ -41,7 +38,7 @@ type KnowledgeLinkPickerDialogProps = {
   onLink: (document: KnowledgeLinkOption) => void;
   linkedDocumentIds?: Iterable<string>;
   linkPending?: boolean;
-  title?: React.ReactNode;
+  title?: string;
 };
 
 const LINK_OPTIONS_PAGE_SIZE = 200;
@@ -63,6 +60,7 @@ export default function KnowledgeLinkPickerDialog({
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const requestIdRef = React.useRef(0);
+  const searchRef = React.useRef<HTMLInputElement>(null);
   const trimmedSearch = search.trim();
 
   const linkedIds = React.useMemo(() => new Set(linkedDocumentIds || []), [linkedDocumentIds]);
@@ -165,118 +163,16 @@ export default function KnowledgeLinkPickerDialog({
   }, [availableDocs.length, hasMore, loadOptions, loading, loadingMore, open, page]);
 
   return (
-    <Dialog
+    <KanapDialog
       open={open}
+      title={title || t('knowledgePanel.linkExistingKnowledge')}
       onClose={handleClose}
-      fullWidth
-      maxWidth="sm"
-      PaperProps={{
-        sx: (theme) => ({
-          borderRadius: '8px',
-          border: `0.5px solid ${theme.palette.kanap.border.default}`,
-          bgcolor: theme.palette.kanap.bg.primary,
-          backgroundImage: 'none',
-          boxShadow: 'none',
-        }),
-      }}
-    >
-      <DialogTitle sx={{ fontSize: 16, fontWeight: 500, pb: 1.5 }}>
-        {title || t('knowledgePanel.linkExistingKnowledge')}
-      </DialogTitle>
-      <DialogContent sx={{ pt: '0 !important' }}>
-        <Stack spacing={1.25}>
-          <TextField
-            autoFocus
-            fullWidth
-            size="small"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('knowledgePanel.searchByNameOrRef')}
-            variant="standard"
-            sx={[fieldResetSx, (theme) => ({
-              px: 1,
-              py: 0.75,
-              borderRadius: '6px',
-              bgcolor: theme.palette.kanap.bg.composer,
-              '& input': { fontSize: 13, py: 0 },
-            })]}
-          />
-
-          {error && (
-            <Alert severity="error">{error}</Alert>
-          )}
-
-          <Box
-            aria-busy={loading}
-            sx={(theme) => ({
-              border: `1px solid ${theme.palette.kanap.border.default}`,
-              borderRadius: '6px',
-              height: 360,
-              overflowY: 'auto',
-              position: 'relative',
-            })}
-          >
-            {loading && availableDocs.length > 0 && (
-              <LinearProgress
-                sx={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: 2,
-                  zIndex: 1,
-                }}
-              />
-            )}
-            {availableDocs.map((document) => {
-              const ref = document.item_ref || `DOC-${document.item_number}`;
-              return (
-                <Box
-                  key={document.id}
-                  sx={(theme) => ({
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1,
-                    px: 1,
-                    py: 0.875,
-                    borderBottom: `1px solid ${theme.palette.kanap.border.soft}`,
-                    '&:last-of-type': { borderBottom: 0 },
-                  })}
-                >
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography noWrap title={document.title} sx={{ fontSize: 13, fontWeight: 500, color: 'kanap.text.primary' }}>
-                      {document.title || ref}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: 'kanap.text.secondary', fontFamily: MONO_FONT_FAMILY }}>
-                      {ref}
-                    </Typography>
-                  </Box>
-                  <Button
-                    variant="action"
-                    size="small"
-                    onClick={() => onLink(document)}
-                    disabled={linkPending || loading}
-                  >
-                    {t('knowledgePanel.linkExisting')}
-                  </Button>
-                </Box>
-              );
-            })}
-            {loading && availableDocs.length === 0 && (
-              <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
-                <CircularProgress size={20} />
-              </Box>
-            )}
-            {!loading && !error && availableDocs.length === 0 && (
-              <Typography sx={{ px: 1.25, py: 2, fontSize: 13, color: 'kanap.text.secondary' }}>
-                {trimmedSearch ? t('knowledgePanel.noMatchingKnowledge') : t('knowledgePanel.noAvailableKnowledge')}
-              </Typography>
-            )}
-          </Box>
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-        <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 1 }}>
+      onSave={() => undefined}
+      showSave={false}
+      initialFocusRef={searchRef}
+      sx={{ maxWidth: 600 }}
+      footerLeft={(
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           {loading && availableDocs.length > 0 ? <CircularProgress size={16} /> : null}
           {total > 0 && (
             <Typography sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>
@@ -284,20 +180,108 @@ export default function KnowledgeLinkPickerDialog({
             </Typography>
           )}
         </Box>
-        {hasMore && (
-          <Button
-            variant="action"
-            onClick={fetchMore}
-            disabled={loadingMore}
-            startIcon={loadingMore ? <CircularProgress size={14} /> : undefined}
-          >
-            {t('buttons.loadMore')}
-          </Button>
-        )}
-        <Button variant="action" onClick={handleClose}>
-          {t('buttons.cancel')}
+      )}
+      secondaryActions={hasMore ? (
+        <Button
+          variant="action"
+          onClick={fetchMore}
+          disabled={loadingMore}
+          startIcon={loadingMore ? <CircularProgress size={14} /> : undefined}
+        >
+          {t('buttons.loadMore')}
         </Button>
-      </DialogActions>
-    </Dialog>
+      ) : null}
+    >
+      <Stack spacing={1.25}>
+        <TextField
+          inputRef={searchRef}
+          fullWidth
+          size="small"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={t('knowledgePanel.searchByNameOrRef')}
+          variant="standard"
+          sx={[fieldResetSx, (theme) => ({
+            px: 1,
+            py: 0.75,
+            borderRadius: '6px',
+            bgcolor: theme.palette.kanap.bg.composer,
+            '& input': { fontSize: 13, py: 0 },
+          })]}
+        />
+
+        {error && (
+          <Alert severity="error">{error}</Alert>
+        )}
+
+        <Box
+          aria-busy={loading}
+          sx={(theme) => ({
+            border: `1px solid ${theme.palette.kanap.border.default}`,
+            borderRadius: '6px',
+            height: 360,
+            overflowY: 'auto',
+            position: 'relative',
+          })}
+        >
+          {loading && availableDocs.length > 0 && (
+            <LinearProgress
+              sx={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 2,
+                zIndex: 1,
+              }}
+            />
+          )}
+          {availableDocs.map((document) => {
+            const ref = document.item_ref || `DOC-${document.item_number}`;
+            return (
+              <Box
+                key={document.id}
+                sx={(theme) => ({
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1,
+                  px: 1,
+                  py: 0.875,
+                  borderBottom: `1px solid ${theme.palette.kanap.border.soft}`,
+                  '&:last-of-type': { borderBottom: 0 },
+                })}
+              >
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography noWrap title={document.title} sx={{ fontSize: 13, fontWeight: 500, color: 'kanap.text.primary' }}>
+                    {document.title || ref}
+                  </Typography>
+                  <Typography sx={{ fontSize: 12, color: 'kanap.text.secondary', fontFamily: MONO_FONT_FAMILY }}>
+                    {ref}
+                  </Typography>
+                </Box>
+                <Button
+                  variant="action"
+                  size="small"
+                  onClick={() => onLink(document)}
+                  disabled={linkPending || loading}
+                >
+                  {t('knowledgePanel.linkExisting')}
+                </Button>
+              </Box>
+            );
+          })}
+          {loading && availableDocs.length === 0 && (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
+              <CircularProgress size={20} />
+            </Box>
+          )}
+          {!loading && !error && availableDocs.length === 0 && (
+            <Typography sx={{ px: 1.25, py: 2, fontSize: 13, color: 'kanap.text.secondary' }}>
+              {trimmedSearch ? t('knowledgePanel.noMatchingKnowledge') : t('knowledgePanel.noAvailableKnowledge')}
+            </Typography>
+          )}
+        </Box>
+      </Stack>
+    </KanapDialog>
   );
 }

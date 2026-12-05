@@ -246,6 +246,80 @@ describe('ShareDialog limits', () => {
   });
 });
 
+describe('ShareDialog keyboard', () => {
+  const apiPost = (api as unknown as { post: ReturnType<typeof vi.fn> }).post;
+  function renderShare(onClose = vi.fn()) {
+    const client = new QueryClient();
+    render(<QueryClientProvider client={client}><ThemeProvider theme={createAppTheme('light')}>
+      <ShareDialog open onClose={onClose} itemType="task" itemId="t-1" itemName="Task" />
+    </ThemeProvider></QueryClientProvider>);
+    return onClose;
+  }
+
+  beforeEach(() => {
+    apiPost.mockReset();
+    apiPost.mockResolvedValue({ data: { success: true, cannot_open: [] } });
+  });
+
+  it('carries its title, and Escape closes it without sending', () => {
+    const onClose = renderShare();
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'share.sendLink' }), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('adds an address on Enter in the recipients and never sends the mail from there', async () => {
+    renderShare();
+    const input = openRecipients();
+    fireEvent.change(input, { target: { value: 'buyer@example.com' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(screen.getByRole('option', { name: 'buyer@example.com' })).toBeInTheDocument();
+    await closeRecipients(input);
+    expect(screen.getByRole('button', { name: 'share.sendEmail' })).toBeEnabled();
+
+    // A recipient is chosen and the list is closed: an Enter from a one-line input of the field that
+    // the list does not handle (the select's own input) does not send either.
+    const fieldInput = document.querySelector<HTMLInputElement>('input.MuiSelect-nativeInput');
+    expect(fieldInput).not.toBeNull();
+    fireEvent.keyDown(fieldInput as HTMLInputElement, { key: 'Enter' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(apiPost).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'share.sendEmail' })).toBeEnabled();
+  });
+
+  it('stays open while the mail is on its way, then closes as before', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    apiPost.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    const onClose = renderShare();
+    const input = openRecipients();
+    fireEvent.change(input, { target: { value: 'buyer@example.com' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await closeRecipients(input);
+    fireEvent.click(screen.getByRole('button', { name: 'share.sendEmail' }));
+    await screen.findByRole('button', { name: 'status.sending' });
+
+    const dialog = screen.getByRole('dialog', { name: 'share.sendLink' });
+    fireEvent.click(screen.getByRole('button', { name: 'labels.closeDialog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'buttons.close' }));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => { answer({ data: { success: true, cannot_open: [] } }); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not send without a recipient, whatever submits the dialog', () => {
+    renderShare();
+    const dialog = screen.getByRole('dialog', { name: 'share.sendLink' });
+    fireEvent.keyDown(screen.getByPlaceholderText('share.addPersonalMessage'), { key: 'Enter' });
+    fireEvent.submit(dialog.querySelector('form') as HTMLFormElement);
+    expect(screen.getByRole('button', { name: 'share.sendEmail' })).toBeDisabled();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+});
+
 describe('ShareDialog people who cannot open the item', () => {
   it('stays open after sending and names each chosen person who cannot open it', async () => {
     const apiPost = (api as unknown as { post: ReturnType<typeof vi.fn> }).post;

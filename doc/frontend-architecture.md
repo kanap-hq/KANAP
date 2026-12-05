@@ -534,11 +534,9 @@ type WorkingDayProfiles = {
 - `buildWorkingDayProfiles(list)` is the hook's pure core; tests mock the hook with it.
 
 ## Shared Components
-- `FormModal` (`src/components/forms/FormModal.tsx`)
-  - Replaces `FormDrawer` for create/edit forms, providing a centered modal overlay.
-  - Props: `title`, `open`, `onClose`, `children`, `formId`, `disableSave`, `saving`, `fullWidth`, `maxWidth`.
-  - Uses MUI Dialog for accessibility (focus trap, aria-labelledby) and consistent styling.
-  - Recommended for all new create/edit forms to ensure a consistent user experience.
+- `KanapDialog` (`src/components/design/KanapDialog.tsx`)
+  - The one dialog frame: title (names the dialog), close cross, body, footer with Cancel and the main action.
+  - Width 480 by default; a wider dialog passes `sx={{ maxWidth: ... }}`.
 - `StatusLifecycleField` (`src/components/fields/StatusLifecycleField.tsx`)
   - Composite field exposing an Enabled toggle and a Disabled Date input.
   - The toggle is a convenience; the Disabled Date (`disabled_at`) is the source of truth.
@@ -701,14 +699,13 @@ export const applicationsApi = {
       - `ServerDataGrid` exposes `context.getQueryState()` (q, filterModel, extraParams) so filters can request scoped values from a `filter-values` endpoint.
 
 ## Modal UX
-- Save on Enter: All form modals listen for Enter and submit the associated form (`formId`).
-  - Plain Enter submits unless a dropdown/menu is open.
-  - In multiline fields, Enter inserts a newline; Ctrl/Cmd+Enter submits.
-  - Implemented centrally in `FormModal` via `onKeyDown` to keep behavior consistent across modals.
+- Save on Enter: Enter in a one-line field runs the dialog's main action, unless something handled it first (a select, a list option, an inner dialog).
+  - In multiline fields, Enter inserts a newline.
+  - Implemented centrally in `KanapDialog` via `onKeyDown` to keep behavior consistent across modals.
 - Typable dropdowns: All dropdowns within modals are typable with MUI `Autocomplete`.
   - Enum-like fields use `EnumAutocomplete` to present a fixed option list (no free text).
   - Data selects (Company, Department, Account, Supplier, User, Role) are Autocompletes with client-side filter and loading adorners.
-- Forms: Each modal wraps fields in a `<form id=...>` and uses the Save button with `type=submit` + `form={formId}`.
+- Forms: `KanapDialog` wraps its body in a `<form>` whose main action is the submit button.
 - Escape closes via MUI Dialog defaults; focus is trapped while open.
 
 ## Global Quick Filter

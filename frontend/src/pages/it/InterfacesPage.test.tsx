@@ -1,5 +1,6 @@
 import React from 'react';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +11,7 @@ vi.mock('react-i18next', () => {
 vi.mock('../../i18n', () => ({ default: { t: (key: string) => key, language: 'en' } }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
-vi.mock('../../components/PageHeader', () => ({ default: () => null }));
+vi.mock('../../components/PageHeader', () => ({ default: ({ actions }: { actions?: React.ReactNode }) => <>{actions}</> }));
 vi.mock('../../components/DeleteSelectedButton', () => ({ default: () => null }));
 vi.mock('../../api', () => ({ default: { get: vi.fn(async () => ({ data: [] })), post: vi.fn() } }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({
@@ -33,6 +34,8 @@ vi.mock('../../components/ServerDataGrid', () => ({
   },
 }));
 
+import api from '../../api';
+import { createAppTheme } from '../../config/ThemeContext';
 import CheckboxSetFilter from '../../components/CheckboxSetFilter';
 import InterfacesPage from './InterfacesPage';
 
@@ -104,5 +107,34 @@ describe('InterfacesPage', () => {
     expect(container.textContent).toContain('enums.environment.preProd');
     expect(container.textContent).toContain('enums.environment.qa');
     expect(container.textContent).not.toMatch(/PROD|PRE-PROD|PRE_PROD/);
+  });
+
+  it('keeps the duplicate dialog open while the copy is on its way, then closes as before', async () => {
+    const apiPost = (api as unknown as { post: ReturnType<typeof vi.fn> }).post;
+    let fail: () => void = () => undefined;
+    apiPost.mockImplementation(() => new Promise((_resolve, reject) => { fail = () => reject(new Error('down')); }));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(<MemoryRouter><ThemeProvider theme={createAppTheme('light')}><InterfacesPage /></ThemeProvider></MemoryRouter>);
+    act(() => {
+      (lastProps() as any).onSelectionChanged([{ id: 'i-1', name: 'Payslips' }]);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'pages.interfaces.duplicateInterface' }));
+    const dialogName = { name: 'it:pages.interfaces.duplicateDialogTitle' };
+    fireEvent.click(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' }));
+    await screen.findByRole('button', { name: 'it:pages.interfaces.duplicating' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'labels.closeDialog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'buttons.cancel' }));
+    fireEvent.keyDown(screen.getByRole('dialog', dialogName), { key: 'Escape' });
+    // Longer than the closing transition: a dialog closed here would be gone.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
+    expect(screen.getByRole('dialog', dialogName)).toBeInTheDocument();
+
+    // The copy fails: the dialog is still there with the error, and Escape now closes it.
+    await act(async () => { fail(); });
+    expect(await screen.findByText('messages.duplicateInterfaceFailed')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', dialogName)).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('dialog', dialogName), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', dialogName)).toBeNull());
   });
 });
