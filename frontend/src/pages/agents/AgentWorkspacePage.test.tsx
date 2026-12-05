@@ -721,7 +721,9 @@ describe('AgentWorkspacePage mission', { timeout: 20000 }, () => {
     expect(harness.updateAgent.mock.lastCall![1].persona_json.mission).toBe('PRO');
   });
 
-  it('says the mission waits while it is typed, then Saved once the field is left', async () => {
+  it('says nothing while the mission waits, then Saving…, then Saved once the field is left', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    harness.updateAgent.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
     renderPage('/agents/payroll?tab=settings');
     const field = await screen.findByPlaceholderText(PLACEHOLDER, {}, { timeout: 5000 });
     const section = screen.getByRole('region', { name: 'Objective' });
@@ -731,8 +733,15 @@ describe('AgentWorkspacePage mission', { timeout: 20000 }, () => {
     fireEvent.change(field, { target: { value: 'PRO' } });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
     expect(harness.updateAgent).not.toHaveBeenCalled();
-    expect(state()).toBe('Saving…');
+    // Nothing is sent while the text waits for the field's exit: the state says nothing.
+    expect(state()).toBe('');
     fireEvent.blur(field);
+    await waitFor(() => {
+      expect(harness.updateAgent).toHaveBeenCalledTimes(1);
+    }, { timeout: 3000 });
+    // The send on its way says Saving…, and only then.
+    expect(state()).toBe('Saving…');
+    await act(async () => { answer({ agent_definition: definition, diff: {} }); });
     await waitFor(() => {
       expect(state()).toBe('Saved');
     }, { timeout: 3000 });
