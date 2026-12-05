@@ -277,12 +277,12 @@ describe('ShareDialog keyboard', () => {
     await closeRecipients(input);
     expect(screen.getByRole('button', { name: 'share.sendEmail' })).toBeEnabled();
 
-    // A recipient is chosen and the list opens again with nothing typed: Enter does not send.
-    const again = openRecipients();
-    fireEvent.keyDown(again, { key: 'Enter' });
-    fireEvent.change(again, { target: { value: 'second@example.com' } });
-    fireEvent.keyDown(again, { key: 'Enter' });
-    await closeRecipients(again);
+    // A recipient is chosen and the list is closed: an Enter from a one-line input of the field that
+    // the list does not handle (the select's own input) does not send either.
+    const fieldInput = document.querySelector<HTMLInputElement>('input.MuiSelect-nativeInput');
+    expect(fieldInput).not.toBeNull();
+    fireEvent.keyDown(fieldInput as HTMLInputElement, { key: 'Enter' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(apiPost).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'share.sendEmail' })).toBeEnabled();
   });
