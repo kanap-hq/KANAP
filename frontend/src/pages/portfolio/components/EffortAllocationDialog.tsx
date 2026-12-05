@@ -239,10 +239,10 @@ export default function EffortAllocationDialog({
             spacing={1}
           >
             <Stack direction="row" spacing={1}>
-              <Button size="small" onClick={handleSplitEqually}>
+              <Button size="small" onClick={handleSplitEqually} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
                 {t('portfolio:dialogs.effortAllocation.actions.splitEqually')}
               </Button>
-              <Button size="small" onClick={handleClearPins} disabled={!hasPinnedRows}>
+              <Button size="small" onClick={handleClearPins} disabled={!hasPinnedRows} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
                 {t('portfolio:dialogs.effortAllocation.actions.clearManualPins')}
               </Button>
             </Stack>
