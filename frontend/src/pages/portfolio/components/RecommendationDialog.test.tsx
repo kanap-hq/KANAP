@@ -108,13 +108,36 @@ describe('RecommendationDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the editor\'s link dialog open when the decision scrolls', async () => {
+    renderDialog();
+    await openLinkDialog();
+    // The link dialog hides the decision from assistive technologies while it is open.
+    fireEvent.scroll(screen.getByRole('dialog', { name: TITLE, hidden: true }));
+    await settle();
+    expect(screen.getByRole('dialog', { name: 'markdownLink.title' })).toBeInTheDocument();
+  });
+
   it('saves a link on Enter in the address of the editor\'s link dialog, without submitting the decision', async () => {
     const { onClose, onSubmit } = renderDialog();
     pickOutcome();
     expect(screen.getByRole('button', { name: 'portfolio:dialogs.recommendation.actions.submit' })).toBeEnabled();
 
-    // The editor loads on demand; a word is typed with the caret in it (jsdom measures no selected
-    // range), then the toolbar opens the link dialog.
+    const { content, linkDialog } = await openLinkDialog();
+    const url = within(linkDialog).getByRole('textbox', { name: 'markdownLink.url' });
+    fireEvent.change(url, { target: { value: 'https://exemple.test/a' } });
+    fireEvent.keyDown(url, { key: 'Enter' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'markdownLink.title' })).toBeNull());
+    await settle();
+    expect(content.querySelector('a')?.getAttribute('href')).toBe('https://exemple.test/a');
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: TITLE })).toBeInTheDocument();
+  });
+
+  /** Types a word with the caret in it, then opens the link dialog from the toolbar. */
+  async function openLinkDialog() {
+    // The editor loads on demand; jsdom measures no selected range, hence a collapsed caret.
     const content = await loadedEditor();
     const editor = (content as unknown as { __lexicalEditor: LexicalEditor }).__lexicalEditor;
     await act(async () => {
@@ -129,19 +152,9 @@ describe('RecommendationDialog', () => {
     });
     await settle();
     fireEvent.click(screen.getByRole('button', { name: 'markdownEditor.mdx.toolbar.link' }));
-
     const linkDialog = await screen.findByRole('dialog', { name: 'markdownLink.title' });
-    const url = within(linkDialog).getByRole('textbox', { name: 'markdownLink.url' });
-    fireEvent.change(url, { target: { value: 'https://exemple.test/a' } });
-    fireEvent.keyDown(url, { key: 'Enter' });
-
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'markdownLink.title' })).toBeNull());
-    await settle();
-    expect(content.querySelector('a')?.getAttribute('href')).toBe('https://exemple.test/a');
-    expect(onSubmit).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: TITLE })).toBeInTheDocument();
-  });
+    return { content, linkDialog };
+  }
 
   it('keeps Enter in the editor\'s image dialog from submitting the decision', async () => {
     const { onSubmit } = renderDialog({ onImageUpload: vi.fn(async () => '/image.png') });

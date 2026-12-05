@@ -115,8 +115,12 @@ export default function MarkdownLinkDialog() {
   const publishWindowChange = usePublisher(onWindowChange$);
 
   // Keep the anchor rectangle in sync while scrolling/resizing (mirrors the
-  // default dialog), so the popover follows the caret.
+  // default dialog), so the preview popover follows the caret. Only while it shows: a window change
+  // recomputes the state from the selection, which would close the edit form (a centered modal,
+  // anchored nowhere) as soon as anything scrolls, such as the dialog the editor sits in.
+  const previewing = state.type === 'preview';
   React.useEffect(() => {
+    if (!previewing) return undefined;
     const update = () => {
       activeEditor?.getEditorState().read(() => {
         publishWindowChange(true);
@@ -128,7 +132,7 @@ export default function MarkdownLinkDialog() {
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, true);
     };
-  }, [activeEditor, publishWindowChange]);
+  }, [activeEditor, previewing, publishWindowChange]);
 
   const rect = state.type !== 'inactive' ? state.rectangle : null;
   const virtualAnchor = React.useMemo(() => {
