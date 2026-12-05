@@ -175,12 +175,15 @@ export default function RecommendationDialog({
         </Stack>
 
         {/* Enter in the editor's own dialogs (link, image) answers them, never submits the decision;
-            Escape there closes that dialog only. */}
+            Escape there, or on an open menu of the editor (block type), closes that dialog or menu only. */}
         <Box
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.stopPropagation();
-            const inner = (event.target as Element).closest('[role="dialog"]');
-            if (event.key === 'Escape' && inner && !inner.contains(event.currentTarget)) event.stopPropagation();
+            if (event.key !== 'Escape') return;
+            const target = event.target as Element;
+            const inner = target.closest('[role="dialog"]');
+            const openMenu = target.closest('[role="menu"]') || target.getAttribute('aria-expanded') === 'true';
+            if ((inner && !inner.contains(event.currentTarget)) || openMenu) event.stopPropagation();
           }}
         >
           <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>

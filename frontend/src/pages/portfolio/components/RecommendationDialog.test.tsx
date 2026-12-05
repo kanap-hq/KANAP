@@ -74,6 +74,20 @@ describe('RecommendationDialog', () => {
     expect(getComputedStyle(screen.getByRole('dialog', { name: TITLE })).overflowY).toBe('auto');
   });
 
+  it('closes only the editor\'s block type menu on Escape, and the decision on a second Escape', async () => {
+    const { onClose } = renderDialog();
+    await loadedEditor();
+    const blockType = screen.getByRole('button', { name: 'markdownEditor.mdx.toolbar.blockTypes.paragraph' });
+    fireEvent.click(blockType);
+    const menu = await screen.findByRole('menu', { name: 'markdownEditor.blockStyle' });
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu', { name: 'markdownEditor.blockStyle' })).toBeNull());
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(blockType, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('stays open while the decision is on its way, then closes as before', async () => {
     const { onClose, onSubmit } = renderDialog();
     let answer: () => void = () => undefined;
