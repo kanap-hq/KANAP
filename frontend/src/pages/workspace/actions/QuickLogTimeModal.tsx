@@ -1,10 +1,5 @@
 import { useState } from 'react';
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
   TextField,
   FormControl,
   InputLabel,
@@ -18,6 +13,7 @@ import {
 } from '@mui/material';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { KanapDialog } from '../../../components/design';
 import api from '../../../api';
 import { useAuth } from '../../../auth/AuthContext';
 import { localTodayYmd } from '../../../lib/datetime';
@@ -195,121 +191,116 @@ export default function QuickLogTimeModal({
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{t('dashboard.quickLogTime.logTime')}</DialogTitle>
-      <DialogContent>
-        <Box sx={{ pt: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {error && (
-            <Alert severity="error" onClose={() => setError(null)}>
-              {error}
-            </Alert>
-          )}
+    <KanapDialog
+      open={open}
+      title={t('dashboard.quickLogTime.logTime')}
+      onClose={handleClose}
+      onSave={handleSubmit}
+      saveLabel={t('dashboard.quickLogTime.logTime')}
+      saveLoading={logTimeMutation.isPending}
+      sx={{ maxWidth: 600 }}
+    >
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {error && (
+          <Alert severity="error" onClose={() => setError(null)}>
+            {error}
+          </Alert>
+        )}
 
-          {canLogProject && canLogTask && (
-            <Box>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                {t('dashboard.quickLogTime.logOn')}
-              </Typography>
-              <ToggleButtonGroup
-                value={target}
-                exclusive
-                onChange={(_, val) => {
-                  if (val) {
-                    setTarget(val);
-                    setProjectId('');
-                    setTaskId('');
-                    setError(null);
-                  }
-                }}
-                size="small"
-                fullWidth
-              >
-                <ToggleButton value="project">{t('labels.project')}</ToggleButton>
-                <ToggleButton value="task">{t('labels.task')}</ToggleButton>
-              </ToggleButtonGroup>
-            </Box>
-          )}
-
-          {target === 'project' ? (
-            <FormControl fullWidth required>
-              <InputLabel>{t('labels.project')}</InputLabel>
-              <Select
-                value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                label={t('labels.project')}
-              >
-                {projectsData?.map((project) => (
-                  <MenuItem key={project.id} value={project.id}>
-                    {project.name}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          ) : (
-            <FormControl fullWidth required>
-              <InputLabel>{t('labels.task')}</InputLabel>
-              <Select
-                value={taskId}
-                onChange={(e) => setTaskId(e.target.value)}
-                label={t('labels.task')}
-              >
-                {loggableTasks.map((task) => (
-                  <MenuItem key={task.id} value={task.id}>
-                    {formatTaskLabel(task)}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          )}
-
-          <TextField
-            label={t('labels.hours')}
-            type="number"
-            value={hours}
-            onChange={(e) => setHours(e.target.value)}
-            fullWidth
-            required
-            inputProps={{ min: 1, step: 1 }}
-            placeholder={t('dashboard.quickLogTime.hoursPlaceholder')}
-          />
-
+        {canLogProject && canLogTask && (
           <Box>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-              {t('labels.category')}
+              {t('dashboard.quickLogTime.logOn')}
             </Typography>
             <ToggleButtonGroup
-              value={category}
+              value={target}
               exclusive
-              onChange={(_, val) => val && setCategory(val)}
+              onChange={(_, val) => {
+                if (val) {
+                  setTarget(val);
+                  setProjectId('');
+                  setTaskId('');
+                  setError(null);
+                }
+              }}
               size="small"
               fullWidth
             >
-              <ToggleButton value="it">{t('dashboard.quickLogTime.it')}</ToggleButton>
-              <ToggleButton value="business">{t('dashboard.quickLogTime.business')}</ToggleButton>
+              <ToggleButton value="project">{t('labels.project')}</ToggleButton>
+              <ToggleButton value="task">{t('labels.task')}</ToggleButton>
             </ToggleButtonGroup>
           </Box>
+        )}
 
-          <TextField
-            label={t('dashboard.quickLogTime.notesOptional')}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+        {target === 'project' ? (
+          <FormControl fullWidth required>
+            <InputLabel>{t('labels.project')}</InputLabel>
+            <Select
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+              label={t('labels.project')}
+            >
+              {projectsData?.map((project) => (
+                <MenuItem key={project.id} value={project.id}>
+                  {project.name}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        ) : (
+          <FormControl fullWidth required>
+            <InputLabel>{t('labels.task')}</InputLabel>
+            <Select
+              value={taskId}
+              onChange={(e) => setTaskId(e.target.value)}
+              label={t('labels.task')}
+            >
+              {loggableTasks.map((task) => (
+                <MenuItem key={task.id} value={task.id}>
+                  {formatTaskLabel(task)}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        )}
+
+        <TextField
+          label={t('labels.hours')}
+          type="number"
+          value={hours}
+          onChange={(e) => setHours(e.target.value)}
+          fullWidth
+          required
+          inputProps={{ min: 1, step: 1 }}
+          placeholder={t('dashboard.quickLogTime.hoursPlaceholder')}
+        />
+
+        <Box>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            {t('labels.category')}
+          </Typography>
+          <ToggleButtonGroup
+            value={category}
+            exclusive
+            onChange={(_, val) => val && setCategory(val)}
+            size="small"
             fullWidth
-            multiline
-            rows={2}
-            placeholder={t('dashboard.quickLogTime.whatDidYouWorkOn')}
-          />
+          >
+            <ToggleButton value="it">{t('dashboard.quickLogTime.it')}</ToggleButton>
+            <ToggleButton value="business">{t('dashboard.quickLogTime.business')}</ToggleButton>
+          </ToggleButtonGroup>
         </Box>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={handleClose}>{t('buttons.cancel')}</Button>
-        <Button
-          variant="action-primary"
-          onClick={handleSubmit}
-          disabled={logTimeMutation.isPending}
-        >
-          {t('dashboard.quickLogTime.logTime')}
-        </Button>
-      </DialogActions>
-    </Dialog>
+
+        <TextField
+          label={t('dashboard.quickLogTime.notesOptional')}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          fullWidth
+          multiline
+          rows={2}
+          placeholder={t('dashboard.quickLogTime.whatDidYouWorkOn')}
+        />
+      </Box>
+    </KanapDialog>
   );
 }
