@@ -14,15 +14,12 @@ import {
   Typography,
   Menu,
   MenuItem,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   ListSubheader,
   TextField,
   useMediaQuery,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
+import { KanapDialog } from '../../components/design';
 import TuneIcon from '@mui/icons-material/Tune';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
@@ -521,41 +518,39 @@ export default function WorkspaceDashboardPage() {
         </MenuItem>
       </Menu>
 
-      <Dialog open={templatePickerOpen} onClose={() => setTemplatePickerOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{t('dashboard.selectTemplate')}</DialogTitle>
-        <DialogContent>
-          <TextField
-            select
-            fullWidth
-            margin="dense"
-            label={t('labels.template')}
-            value={selectedTemplateId}
-            onChange={(event) => setSelectedTemplateId(event.target.value)}
-          >
-            {groupedTemplates.map((group) => ([
-              <ListSubheader key={`${group.typeName}-header`} disableSticky>
-                {group.typeName}
-              </ListSubheader>,
-              ...group.items.map((row) => (
-                <MenuItem key={row.id} value={row.id}>
-                  {`DOC-${row.item_number} - ${row.title}`}
-                </MenuItem>
-              )),
-            ]))}
-          </TextField>
-          {!templatesData?.items?.length && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              {t('dashboard.noTemplatesAvailable')}
-            </Typography>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button variant="action" onClick={() => setTemplatePickerOpen(false)}>{t('buttons.cancel')}</Button>
-          <Button variant="action-primary" onClick={createFromTemplate} disabled={!selectedTemplateId}>
-            {t('dashboard.useTemplate')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <KanapDialog
+        open={templatePickerOpen}
+        title={t('dashboard.selectTemplate')}
+        onClose={() => setTemplatePickerOpen(false)}
+        onSave={createFromTemplate}
+        saveLabel={t('dashboard.useTemplate')}
+        saveDisabled={!selectedTemplateId}
+      >
+        <TextField
+          select
+          fullWidth
+          margin="dense"
+          label={t('labels.template')}
+          value={selectedTemplateId}
+          onChange={(event) => setSelectedTemplateId(event.target.value)}
+        >
+          {groupedTemplates.map((group) => ([
+            <ListSubheader key={`${group.typeName}-header`} disableSticky>
+              {group.typeName}
+            </ListSubheader>,
+            ...group.items.map((row) => (
+              <MenuItem key={row.id} value={row.id}>
+                {`DOC-${row.item_number} - ${row.title}`}
+              </MenuItem>
+            )),
+          ]))}
+        </TextField>
+        {!templatesData?.items?.length && (
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            {t('dashboard.noTemplatesAvailable')}
+          </Typography>
+        )}
+      </KanapDialog>
     </Box>
   );
 }
