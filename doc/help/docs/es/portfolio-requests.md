@@ -263,7 +263,7 @@ En la práctica:
 
 Si se usa la sobrescritura de prioridad, debe tratarse como una excepción, no como un estilo de vida.
 
-Donde lo habiliten los ajustes del portafolio, las reglas obligatorias de bypass pueden forzar la prioridad máxima para las solicitudes que califiquen. Esto se utiliza típicamente para trabajo que no puede competir sensatamente con la demanda discrecional.
+Donde lo habilite la configuración del portafolio, las reglas obligatorias de bypass pueden forzar la prioridad máxima para las solicitudes que califiquen. Esto se utiliza típicamente para trabajo que no puede competir sensatamente con la demanda discrecional.
 
 Una vez que una solicitud está **Convertida**, la evaluación se vuelve de solo lectura. En ese punto la solicitud ya ha hecho su trabajo como registro de recepción y priorización.
 

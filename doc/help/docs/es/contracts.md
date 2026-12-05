@@ -112,7 +112,7 @@ La fila fijada abajo dice **Total (n contratos)**. Suma los importes anuales de 
 - **Nuevo**: crear un contrato (`contracts:member`)
 - **Importar** y **Exportar**: vea [Importación y exportación CSV](#importacion-y-exportacion-csv) (`contracts:admin`)
 - **Exportar el registro**: el registro de conformidad de los contratos que muestra la lista (`contracts:admin`). Vea [Conformidad](#conformidad)
-- **Ajustes**: el plazo de decisión del espacio de trabajo (`contracts:admin`). Vea [Plazo de decisión](#plazo-de-decision)
+- **Configuración**: el plazo de decisión del espacio de trabajo (`contracts:admin`). Vea [Plazo de decisión](#plazo-de-decision)
 - **Eliminar**: eliminar los contratos marcados (`contracts:admin`). Vea [Eliminar un contrato](#eliminar-un-contrato)
 
 ---
@@ -272,7 +272,7 @@ Kadratis pide al responsable que decida cada renovación antes de que ocurra, y 
 
 ### Plazo de decisión
 
-Un contrato con renovación tácita espera una decisión cuando su próxima fecha límite de rescisión cae dentro del plazo de decisión. Un contrato sin renovación espera una cuando su fin cae dentro del plazo. El plazo es de 90 días por defecto. Los administradores de contratos lo cambian con **Ajustes** en la lista, de 0 a 365 días.
+Un contrato con renovación tácita espera una decisión cuando su próxima fecha límite de rescisión cae dentro del plazo de decisión. Un contrato sin renovación espera una cuando su fin cae dentro del plazo. El plazo es de 90 días por defecto. Los administradores de contratos lo cambian con **Configuración** en la lista, de 0 a 365 días.
 
 El plazo determina la situación **Por decidir**, el filtro rápido, el recuadro de decisión, la línea de tiempo y las tareas de decisión.
 

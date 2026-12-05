@@ -18,9 +18,10 @@ import { OperationPanel } from '../../components/settings/OperationPanel';
 import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../components/settings/OperationEffectFilters';
 import { operationLinesRequest, readOperationLines } from '../reports/reportAggregates';
 import { SUMMARY_QUERY_KEY, useBudgetAggregate } from '../reports/useBudgetAggregate';
+import { useReportScope } from '../reports/useReportScope';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { forgetAllAllocations } from '../../components/finance/allocationsCache';
-import { clearBudgetColumn, BudgetColumn, BudgetOperationScope, BudgetScope, previewClearBudgetColumn } from '../../services/budgetOperations';
+import { clearBudgetColumn, BudgetColumn, BudgetOperationScope, previewClearBudgetColumn } from '../../services/budgetOperations';
 import { useFreezeState } from '../../hooks/useFreezeState';
 import useLastDefined from '../../hooks/useLastDefined';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
@@ -66,7 +67,8 @@ export default function BudgetColumnResetPage() {
   // Generate years from Y-1 to Y+5
   const years = Array.from({ length: 7 }, (_, i) => Y - 1 + i);
 
-  const [scope, setScope] = useState<BudgetScope>('all');
+  // The line type is in the address (`?scope=`, replaced): a link or a reload opens on it.
+  const [scope, setScope] = useReportScope('all');
   const [year, setYear] = useState<number>(Y);
   const [pickedColumn, setColumn] = useState<BudgetColumn | null>(null);
   // A column hidden since it was picked is no longer offered.

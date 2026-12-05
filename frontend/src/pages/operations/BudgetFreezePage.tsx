@@ -11,6 +11,7 @@ import { useSettingsAutosave } from '../../components/settings/useSettingsAutosa
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import YearTabs from '../../components/navigation/YearTabs';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { FreezeColumn, freezeTargets, FreezeTarget, unfreezeTargets } from '../../services/freeze';
 import { useFreezeState } from '../../hooks/useFreezeState';
@@ -50,7 +51,15 @@ export default function BudgetFreezePage() {
   const years = Array.from({ length: 6 }, (_, i) => currentYear - 1 + i);
   const { hasLevel } = useAuth();
   const canModify = hasLevel('budget_ops', 'admin');
-  const [year, setYear] = React.useState(currentYear);
+  // The year is in the address (`?year=`, replaced as the settings tabs do): a link or a reload opens on it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const yearParam = searchParams.get('year') ?? '';
+  const year = /^\d{4}$/.test(yearParam) ? Number(yearParam) : currentYear;
+  const setYear = (next: number) => setSearchParams((prev) => {
+    const params = new URLSearchParams(prev);
+    params.set('year', String(next));
+    return params;
+  }, { replace: true });
   const [pending, setPending] = React.useState<ReadonlySet<string>>(new Set());
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const queryClient = useQueryClient();

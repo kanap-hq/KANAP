@@ -228,12 +228,14 @@ export default function ScheduledTasksPage() {
               const scheduleErrorId = `${idBase}-schedule-${index}`;
               const switchErrorId = `${idBase}-enabled-${index}`;
               const human = humanCron(schedule.trim(), t);
+              // The server names the task; its description is in the person's language, by that name.
+              const description = t(`scheduledTasks.descriptions.${task.name}`, { defaultValue: '' });
               return (
                 <TableRow key={task.name}>
                   <TableCell sx={{ verticalAlign: 'top' }}>
                     <Typography variant="body2" fontWeight={500} sx={{ overflowWrap: 'anywhere' }}>{task.name}</Typography>
-                    {task.description && (
-                      <Typography sx={{ fontSize: 12, color: 'kanap.text.secondary', mt: 0.25 }}>{task.description}</Typography>
+                    {description && (
+                      <Typography sx={{ fontSize: 12, color: 'kanap.text.secondary', mt: 0.25 }}>{description}</Typography>
                     )}
                     {/* The switch's column is narrow: its refusal reads here, in the widest cell of the row. */}
                     {switchError && <Typography id={switchErrorId} role="alert" sx={errorLineSx}>{switchError}</Typography>}

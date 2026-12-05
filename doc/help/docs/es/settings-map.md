@@ -7,11 +7,11 @@ Los parámetros se ajustan en cuatro niveles:
 - **Administración**: lo que vale para toda la organización, como los usuarios, los roles y la autenticación.
 - **Instalación**: lo que vale para la propia instalación, como el correo electrónico y las tareas programadas. En sus propios servidores, los ajusta el rol Administrador con acceso a todos los datos. En el servicio en la nube, lo hace el operador del servicio.
 
-La página [Toda la configuración](all-settings.md) de la aplicación lleva a las mismas páginas, filtradas según sus derechos. Las tablas siguientes indican, para cada página, su ruta de menú, los ajustes que contiene, el derecho necesario para modificarlos y la página de este manual que la describe.
+La página [Toda la configuración](all-settings.md) de la aplicación lleva a las mismas páginas, filtradas según sus derechos. Las tablas siguientes indican, para cada página, su ruta de menú, los parámetros que contiene, el derecho necesario para modificarlos y la página de este manual que la describe.
 
 ## Mi cuenta
 
-| Página | Ajustes | Derecho para modificarlos | Manual |
+| Página | Configuración | Derecho para modificarlos | Manual |
 |---|---|---|---|
 | Mi cuenta > **Perfil** | Nombre · Apellido · Cargo · Teléfono profesional · Teléfono móvil · Idioma | Cualquier persona con sesión iniciada | [Mi cuenta > Perfil](my-account.md#perfil) |
 | Mi cuenta > **Seguridad** | Contraseña actual · Nueva contraseña · Confirmar la nueva contraseña · Cambiar la contraseña | Una cuenta con contraseña propia | [Mi cuenta > Seguridad](my-account.md#seguridad) |
@@ -22,7 +22,7 @@ La página [Toda la configuración](all-settings.md) de la aplicación lleva a l
 
 ## Módulos
 
-| Página | Ajustes | Derecho para modificarlos | Manual |
+| Página | Configuración | Derecho para modificarlos | Manual |
 |---|---|---|---|
 | Presupuesto > **Configuración** | Configuración · Operaciones | (Configuración y operaciones del presupuesto: Administrador o Presupuesto: Administrador o ((Presupuesto: Lector o Configuración y operaciones del presupuesto: Lector) y (Empresas: Administrador o Departamentos: Administrador))) y acceso a todos los datos | [Configuración del presupuesto](budget-operations.md) |
 | Presupuesto > Configuración > **Monedas** | Moneda de reporting · Moneda predeterminada · Monedas permitidas · Tipos de cambio | Configuración y operaciones del presupuesto: Administrador y acceso a todos los datos | [Monedas](currencies.md) |
@@ -49,7 +49,7 @@ La página [Toda la configuración](all-settings.md) de la aplicación lleva a l
 
 ## Administración
 
-| Página | Ajustes | Derecho para modificarlos | Manual |
+| Página | Configuración | Derecho para modificarlos | Manual |
 |---|---|---|---|
 | Administración > **Usuarios** | Invitar · Importar CSV · Desactivar · Tipo de cuenta · Acceso | Usuarios: Administrador | [Usuarios](users.md) |
 | Administración > **Roles** | Nombre del rol · Descripción · Nuevo rol · Duplicar | Usuarios: Administrador | [Roles](roles.md) |
@@ -66,7 +66,7 @@ La página [Toda la configuración](all-settings.md) de la aplicación lleva a l
 
 ## Instalación
 
-| Página | Ajustes | Derecho para modificarlos | Manual |
+| Página | Configuración | Derecho para modificarlos | Manual |
 |---|---|---|---|
 | Administración > Instalación > **Correo electrónico** | Servidor SMTP · Resend · Dirección del servidor · Puerto · TLS implícito · Nombre de usuario · Remitente · Clave de API | El rol Administrador y acceso a todos los datos | [Correo electrónico](email.md) |
 | Administración > Instalación > **Seguridad** | Sesiones y enlaces · Inactividad antes del cierre de sesión · Enlace de restablecimiento de contraseña · Enlace de invitación · Conservación · Eventos de inicio de sesión | El rol Administrador y acceso a todos los datos | [Seguridad](security.md) |

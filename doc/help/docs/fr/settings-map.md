@@ -7,11 +7,11 @@ Les paramètres se règlent à quatre niveaux :
 - **Administration** : ce qui vaut pour toute l'organisation, comme les utilisateurs, les rôles et l'authentification.
 - **Installation** : ce qui vaut pour l'installation elle-même, comme l'e-mail et les tâches planifiées. Sur vos propres serveurs, le rôle Administrateur avec accès à toutes les données les règle. Sur le service cloud, c'est l'exploitant du service.
 
-La page [Tous les paramètres](all-settings.md) de l'application mène aux mêmes pages, filtrées selon vos droits. Les tables ci-dessous donnent, pour chaque page, son chemin de menu, les réglages qu'elle porte, le droit qu'il faut pour les modifier et la page de ce manuel qui la décrit.
+La page [Tous les paramètres](all-settings.md) de l'application mène aux mêmes pages, filtrées selon vos droits. Les tables ci-dessous donnent, pour chaque page, son chemin de menu, les paramètres qu'elle porte, le droit qu'il faut pour les modifier et la page de ce manuel qui la décrit.
 
 ## Mon compte
 
-| Page | Réglages | Droit pour les modifier | Manuel |
+| Page | Paramètres | Droit pour les modifier | Manuel |
 |---|---|---|---|
 | Mon compte > **Profil** | Prénom · Nom · Poste · Téléphone professionnel · Téléphone portable · Langue | Toute personne connectée | [Mon compte > Profil](my-account.md#profil) |
 | Mon compte > **Sécurité** | Mot de passe actuel · Nouveau mot de passe · Confirmer le nouveau mot de passe · Changer le mot de passe | Un compte avec son propre mot de passe | [Mon compte > Sécurité](my-account.md#securite) |
@@ -22,7 +22,7 @@ La page [Tous les paramètres](all-settings.md) de l'application mène aux même
 
 ## Modules
 
-| Page | Réglages | Droit pour les modifier | Manuel |
+| Page | Paramètres | Droit pour les modifier | Manuel |
 |---|---|---|---|
 | Budget > **Paramètres** | Paramètres · Opérations | (Paramètres et opérations du budget : Administrateur ou Budget : Administrateur ou ((Budget : Lecteur ou Paramètres et opérations du budget : Lecteur) et (Sociétés : Administrateur ou Départements : Administrateur))) et l'accès à toutes les données | [Paramètres du budget](budget-operations.md) |
 | Budget > Paramètres > **Devises** | Devise de reporting · Devise par défaut · Devises autorisées · Taux de change | Paramètres et opérations du budget : Administrateur et l'accès à toutes les données | [Devises](currencies.md) |
@@ -49,7 +49,7 @@ La page [Tous les paramètres](all-settings.md) de l'application mène aux même
 
 ## Administration
 
-| Page | Réglages | Droit pour les modifier | Manuel |
+| Page | Paramètres | Droit pour les modifier | Manuel |
 |---|---|---|---|
 | Administration > **Utilisateurs** | Inviter · Importer CSV · Désactiver · Type de compte · Accès | Utilisateurs : Administrateur | [Utilisateurs](users.md) |
 | Administration > **Rôles** | Nom du rôle · Description · Nouveau rôle · Dupliquer | Utilisateurs : Administrateur | [Rôles](roles.md) |
@@ -66,7 +66,7 @@ La page [Tous les paramètres](all-settings.md) de l'application mène aux même
 
 ## Installation
 
-| Page | Réglages | Droit pour les modifier | Manuel |
+| Page | Paramètres | Droit pour les modifier | Manuel |
 |---|---|---|---|
 | Administration > Installation > **Courriel** | Serveur SMTP · Resend · Adresse du serveur · Port · TLS implicite · Nom d'utilisateur · Expéditeur · Clé d'API | Le rôle Administrateur et l'accès à toutes les données | [Courriel](email.md) |
 | Administration > Installation > **Sécurité** | Sessions et liens · Inactivité avant déconnexion · Lien de réinitialisation du mot de passe · Lien d'invitation · Conservation · Événements de connexion | Le rôle Administrateur et l'accès à toutes les données | [Sécurité](security.md) |
