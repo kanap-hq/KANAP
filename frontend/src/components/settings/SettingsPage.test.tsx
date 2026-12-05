@@ -46,6 +46,13 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('heading', { level: 1 }).parentElement?.nextElementSibling).toHaveTextContent('fields');
   });
 
+  it('says nothing while a typed value waits, the live region kept empty', () => {
+    renderIn(<SettingsPage title="T" status="pending" />);
+    const status = screen.getByRole('status');
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    expect(status).toHaveTextContent('');
+  });
+
   it('says Saved, then nothing at rest', () => {
     const { rerender } = renderIn(<SettingsPage title="T" status="saved" />);
     expect(screen.getByRole('status')).toHaveTextContent('common:status.saved');
