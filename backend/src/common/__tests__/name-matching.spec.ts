@@ -60,11 +60,58 @@ function testProposalOfSeveralRecords() {
   assert.equal(proposedRecord(state, { ...args, value: 'Serveur-É', caseBlind: false }), undefined, 'no proposal: the value itself');
 }
 
+// Lot N2: a run of inner spaces is one space, as the catalogs fold it (`normalizeAlias`): a cell
+// written `Acme  Corp` (a copy-paste, a spreadsheet concatenation) is the name `Acme Corp`.
+const spaced: Row[] = [
+  { id: 'a', name: 'Acme Corp', ref: 'SUP-1' },
+  { id: 'b', name: 'Autre', ref: 'SUP-2' },
+];
+// Two records whose names differ only by their spaces: one name written twice.
+const twins: Row[] = [
+  { id: 'a', name: 'Acme Corp', ref: 'SUP-1' },
+  { id: 'b', name: 'Acme  Corp', ref: 'SUP-2' },
+];
+
+function testInnerSpacesFindTheRecord() {
+  // A run of inner spaces is one space, at every step: the name the record holds, however the cell
+  // writes it (`how` tells the first step that found it, the spaces aside).
+  const cells: Array<[string, 'exact' | 'case']> = [
+    ['Acme  Corp', 'exact'],
+    ['  Acme   Corp ', 'exact'],
+    ['Acme\u00a0Corp', 'exact'], // a non-breaking space, as a copy-paste leaves it
+    ['ACME\tCorp', 'case'],
+    ['acme  corp', 'case'],
+  ];
+  for (const [cell, how] of cells) {
+    const found = findRecordByName(spaced, cell, { beyondCase: true, caseBlind: false, label });
+    assert.deepEqual(found.kind === 'one' && [found.row.id, found.how], ['a', how], cell);
+  }
+  // Without the accents step, a name of two spaces still finds the record.
+  const plain = findRecordByName(spaced, 'acme  corp', { beyondCase: false, caseBlind: false, label });
+  assert.deepEqual(plain.kind === 'one' && [plain.row.id, plain.how], ['a', 'case']);
+  // A name nothing holds is still nothing.
+  assert.equal(findRecordByName(spaced, 'Acme  Works', { beyondCase: true, caseBlind: false, label }).kind, 'none');
+}
+
+function testInnerSpaceTwinsAreAnAmbiguity() {
+  // An import that keeps the first record of a name keeps the first, as two equal names leave it.
+  const blind = findRecordByName(twins, 'Acme  Corp', { beyondCase: true, caseBlind: true, label });
+  assert.deepEqual(blind.kind === 'one' && [blind.row.id, blind.how], ['a', 'exact'], 'the first record, as before');
+  // An import that refuses a name of several records refuses it, however the cell writes the spaces.
+  for (const cell of ['Acme  Corp', 'Acme Corp', 'ACME   CORP']) {
+    const found = findRecordByName(twins, cell, { beyondCase: true, caseBlind: false, label });
+    assert.equal(found.kind, 'many', cell);
+    assert.deepEqual(found.kind === 'many' && [found.level, found.names], ['case', ['SUP-1', 'SUP-2']], cell);
+  }
+}
+
 function run() {
   testSameNameRefusedWhenNotCaseBlind();
   testFirstRecordKeptWhenCaseBlind();
   testSameNameRefusedAccentsAsideWhenCaseBlind();
   testProposalOfSeveralRecords();
+  testInnerSpacesFindTheRecord();
+  testInnerSpaceTwinsAreAnAmbiguity();
   console.log('name-matching.spec: ok');
 }
 
