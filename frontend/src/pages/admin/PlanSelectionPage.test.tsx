@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -213,6 +213,24 @@ describe('PlanSelectionDialog', () => {
     acceptTerms();
     expect(screen.getByRole('button', { name: 'Pay by card' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Pay by bank transfer' })).toBeEnabled();
+  });
+
+  it('sends the page\'s changes before paying by card, and stays when one is refused', async () => {
+    (api.post as any).mockResolvedValue({ data: {} });
+    let settle: (sent: boolean) => void = () => undefined;
+    const beforeLeave = vi.fn(() => new Promise<boolean>((resolve) => { settle = resolve; }));
+    renderDialog({ invoiceMissingFields: [], beforeLeave });
+    await planLoaded();
+    acceptTerms();
+    fireEvent.click(screen.getByRole('button', { name: 'Pay by card' }));
+    await waitFor(() => expect(beforeLeave).toHaveBeenCalledTimes(1));
+    expect(api.post).not.toHaveBeenCalled();
+    await act(async () => { settle(false); });
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Pay by card' }));
+    await waitFor(() => expect(beforeLeave).toHaveBeenCalledTimes(2));
+    await act(async () => { settle(true); });
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/billing/checkout', expect.objectContaining({ plan_key: 'max' })));
   });
 
   it('sends the accepted terms version with the card and the bank transfer requests', async () => {

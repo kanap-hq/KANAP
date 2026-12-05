@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { Tab, Tabs } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { SettingsPage as SettingsFrame } from '../../components/settings';
 import { useAuth } from '../../auth/AuthContext';
 import { useFeatures } from '../../config/FeaturesContext';
+import type { AutosaveStatus } from '../../hooks/useAutosave';
 import ProfileTab from './ProfileTab';
 import SecurityTab from './SecurityTab';
 import NotificationsTab from './NotificationsTab';
@@ -39,6 +41,8 @@ export default function SettingsPage() {
   ];
   // An address of a tab the person does not have (or no longer exists) shows the profile.
   const activeSlug: TabSlug = tabSlugs.includes(tab as TabSlug) ? (tab as TabSlug) : 'profile';
+  // The save state of the notifications, shown in the header while their tab is open.
+  const [notificationsStatus, setNotificationsStatus] = useState<AutosaveStatus | undefined>(undefined);
 
   const handleTabChange = (_: unknown, index: number) => {
     navigate(`/settings/${tabSlugs[index]}`, { replace: true });
@@ -48,6 +52,7 @@ export default function SettingsPage() {
     // The frame of every settings page: the title aligned with the tabs and the content.
     <SettingsFrame
       title={t('pageTitle')}
+      status={activeSlug === 'notifications' ? notificationsStatus : undefined}
       tabs={(
         <Tabs value={tabSlugs.indexOf(activeSlug)} onChange={handleTabChange} aria-label={t('pageTitle')}>
           {tabSlugs.map((slug) => (
@@ -58,7 +63,7 @@ export default function SettingsPage() {
     >
       {activeSlug === 'profile' && <ProfileTab />}
       {activeSlug === 'security' && <SecurityTab />}
-      {activeSlug === 'notifications' && <NotificationsTab />}
+      {activeSlug === 'notifications' && <NotificationsTab onStatus={setNotificationsStatus} />}
       {activeSlug === 'appearance' && <AppearanceTab />}
       {activeSlug === 'connected-apps' && <ConnectedAppsTab />}
     </SettingsFrame>

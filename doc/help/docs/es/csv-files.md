@@ -44,7 +44,7 @@ Todas las importaciones leen sus celdas con la misma regla, desde el botón **Im
 
 Cada página lista las columnas de su archivo y lo que hace `-` en ellas. Para el archivo de presupuesto, vea [Qué significa una celda](budget-file.md#que-significa-una-celda). Para Kad, vea [Importar una hoja de cálculo](ai-assistant.md#importar-una-hoja-de-calculo).
 
-En el diálogo de importación de aplicaciones, activos, proyectos, solicitudes, tareas e incidentes, los tres ajustes predefinidos eligen si el archivo crea registros, los actualiza o ambas cosas.
+En el diálogo de importación de aplicaciones, activos, proyectos, solicitudes, tareas e incidentes, las tres opciones predefinidas eligen si el archivo crea registros, los actualiza o ambas cosas.
 
 ## Nombres de registros { #names-of-records }
 

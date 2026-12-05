@@ -21,6 +21,8 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { useFeatures } from '../../config/FeaturesContext';
 import InfoHint from '../../components/workspace/InfoHint';
+import { useSettingsAutosave } from '../../components/settings';
+import { autosaveErrorMessage, isTransientSaveFailure, type AutosaveStatus } from '../../hooks/useAutosave';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 
 interface WorkspaceSettings {
@@ -88,15 +90,41 @@ const COMMON_TIMEZONES = [
   'UTC',
 ];
 
-export default function NotificationsTab() {
+type TopLevelField = 'emails_enabled' | 'weekly_review_enabled' | 'weekly_review_day' | 'weekly_review_hour' | 'timezone';
+const QUERY_KEY = ['notification-preferences'];
+
+/** The stored preferences with the values chosen and not answered yet (`workspace_settings.<area>.<switch>` for an area's switch). */
+function withChosen(stored: NotificationPreferencesData, chosen: Record<string, unknown>): NotificationPreferencesData {
+  const prefs = { ...stored, workspace_settings: { ...stored.workspace_settings } } as any;
+  for (const [field, value] of Object.entries(chosen)) {
+    const [head, area, name] = field.split('.');
+    if (head !== 'workspace_settings') prefs[head] = value;
+    else prefs.workspace_settings[area] = { ...prefs.workspace_settings[area], [name]: value };
+  }
+  return prefs;
+}
+
+/**
+ * The person's email notifications, on the page's one autosave (`useSettingsAutosave`): a switch or a
+ * list goes at once. Refused, the stored value shows again with the refusal; `onStatus` gives the save
+ * state to the page, which shows it in its header.
+ */
+export default function NotificationsTab({ onStatus }: { onStatus?: (status: AutosaveStatus) => void }) {
   const queryClient = useQueryClient();
   const { t } = useTranslation(['settings', 'common', 'errors']);
   const { config } = useFeatures();
-  const [prefs, setPrefs] = useState<NotificationPreferencesData | null>(null);
+  const autosave = useSettingsAutosave();
+  // What the person chose and the server has not answered yet, by field: shown in place of the stored value.
+  const [chosen, setChosen] = useState<Record<string, unknown>>({});
+  // The fields changed on this visit: the refusals shown are theirs.
+  const changedRef = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState('');
   const [sendingTest, setSendingTest] = useState(false);
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    onStatus?.(autosave.status);
+  }, [autosave.status, onStatus]);
 
   const dayOptions = useMemo(
     () => DAY_KEYS.map((key, i) => ({ value: i, label: t(`settings:notifications.days.${key}`) })),
@@ -124,96 +152,62 @@ export default function NotificationsTab() {
 
   // Fetch current preferences
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['notification-preferences'],
+    queryKey: QUERY_KEY,
     queryFn: async () => {
       const res = await api.get('/users/me/notification-preferences');
       return res.data as NotificationPreferencesData;
     },
   });
 
-  // Initialize local state from fetched data
-  useEffect(() => {
-    if (data) {
-      setPrefs(data);
-    }
-  }, [data]);
-
-  // Debounced save function. Changes made within the delay go out together, and any still waiting
-  // when the tab goes are sent then (once).
-  const pendingUpdatesRef = useRef<Partial<NotificationPreferencesData> | null>(null);
-  const sendPending = useCallback(async () => {
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    saveTimeoutRef.current = null;
-    const updates = pendingUpdatesRef.current;
-    pendingUpdatesRef.current = null;
-    if (!updates) return;
-    setError(null);
-    try {
-      await api.patch('/users/me/notification-preferences', updates);
-      queryClient.invalidateQueries({ queryKey: ['notification-preferences'] });
-    } catch (e: any) {
-      setError(getApiErrorMessage(e, t, t('common:messages.saveFailed')));
-    }
-  }, [queryClient, t]);
-  const sendPendingRef = useRef(sendPending);
-  sendPendingRef.current = sendPending;
-
-  const debouncedSave = useCallback(
-    (updates: Partial<NotificationPreferencesData>) => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
-      pendingUpdatesRef.current = { ...pendingUpdatesRef.current, ...updates };
-      saveTimeoutRef.current = setTimeout(() => { void sendPendingRef.current(); }, 500);
-    },
-    []
-  );
-
-  // The tab goes before the delay: what waits is sent now.
-  useEffect(() => {
-    return () => { void sendPendingRef.current(); };
+  // The values chosen as they stand, read when a save is sent (`chosen` renders them).
+  const chosenRef = useRef<Record<string, unknown>>({});
+  const keepChosen = useCallback((next: Record<string, unknown>) => {
+    chosenRef.current = next;
+    setChosen(next);
   }, []);
 
-  const updatePrefs = useCallback(
-    (updates: Partial<NotificationPreferencesData>) => {
-      setPrefs((prev) => {
-        if (!prev) return prev;
-        const newPrefs = { ...prev, ...updates };
-        debouncedSave(updates);
-        return newPrefs;
-      });
-    },
-    [debouncedSave]
-  );
+  /** Removes the value kept for `field` once the server answered it, unless another one replaced it since. */
+  const settle = useCallback((field: string, value: unknown) => {
+    const current = chosenRef.current;
+    if (!(field in current) || current[field] !== value) return;
+    const { [field]: _answered, ...rest } = current;
+    keepChosen(rest);
+  }, [keepChosen]);
 
-  const updateWorkspaceSettings = useCallback(
-    (
-      workspace: keyof WorkspaceSettings,
-      field: string,
-      value: boolean
-    ) => {
-      setPrefs((prev) => {
-        if (!prev) return prev;
-        const newWorkspaceSettings = {
-          ...prev.workspace_settings,
-          [workspace]: {
-            ...prev.workspace_settings[workspace],
-            [field]: value,
-          },
-        };
-        const updates = { workspace_settings: newWorkspaceSettings };
-        debouncedSave(updates);
-        return { ...prev, workspace_settings: newWorkspaceSettings };
-      });
-    },
-    [debouncedSave]
-  );
+  /** One preference changed: shown at once and sent alone (an area's switch sends the areas as shown). */
+  const change = (field: string, value: unknown) => {
+    if (!data) return;
+    changedRef.current.add(field);
+    keepChosen({ ...chosenRef.current, [field]: value });
+    autosave.choose(field, async () => {
+      // Built when it is sent, sent again included: the areas as stored now, with the choices still kept.
+      const stored = queryClient.getQueryData<NotificationPreferencesData>(QUERY_KEY) ?? data;
+      const body = field.startsWith('workspace_settings.')
+        ? { workspace_settings: withChosen(stored, chosenRef.current).workspace_settings }
+        : { [field]: value };
+      try {
+        const res = await api.patch('/users/me/notification-preferences', body);
+        queryClient.setQueryData(QUERY_KEY, res.data);
+        settle(field, value);
+      } catch (failure) {
+        // Refused: the stored value shows again. A busy server keeps the choice, sent again.
+        if (!isTransientSaveFailure(failure)) settle(field, value);
+        throw failure;
+      }
+    });
+  };
+  const updatePrefs = (updates: Partial<Pick<NotificationPreferencesData, TopLevelField>>) => {
+    for (const [field, value] of Object.entries(updates)) change(field, value);
+  };
+  const updateWorkspaceSettings = (workspace: keyof WorkspaceSettings, field: string, value: boolean) => {
+    change(`workspace_settings.${workspace}.${field}`, value);
+  };
 
   if (isLoading) {
     return <Typography>{t('common:status.loading')}</Typography>;
   }
 
-  if (isError || !prefs) {
+  if (isError || !data) {
     return (
       <Alert severity="error">
         {t('common:messages.loadFailedRefresh')}
@@ -221,9 +215,13 @@ export default function NotificationsTab() {
     );
   }
 
+  const prefs = withChosen(data, chosen);
   const emailsEnabled = prefs.emails_enabled;
   // On by default (the server's defaults): an owner hears of a critical flaw unless he turns it off.
   const technologies = prefs.workspace_settings.technologies ?? { enabled: true, vulnerabilities: true };
+  const refusals = [...changedRef.current]
+    .map((field) => ({ field, failure: autosave.errorOf(field) }))
+    .filter((entry) => !!entry.failure);
 
   return (
     <Stack spacing={3}>
@@ -231,6 +229,12 @@ export default function NotificationsTab() {
         <Alert severity="error" onClose={() => setError(null)}>
           {error}
         </Alert>
+      )}
+      {refusals.map(({ field, failure }) => (
+        <Alert key={field} severity="error">{getApiErrorMessage(failure, t, t('common:messages.saveFailed'))}</Alert>
+      ))}
+      {!!autosave.error && (
+        <Alert severity="error">{autosaveErrorMessage(autosave.error, t, t('common:messages.saveFailed'))}</Alert>
       )}
       {successMessage && (
         <Alert severity="success" sx={{ opacity: 0.9 }}>

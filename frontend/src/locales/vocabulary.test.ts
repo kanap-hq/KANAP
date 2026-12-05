@@ -64,8 +64,27 @@ const TEST_FILE = import.meta.url;
 const MANUAL = new URL('../../../doc/help/docs/', TEST_FILE);
 const manualFound = fs.existsSync(MANUAL);
 
+/** Every line of the manual's pages, with its language and its place. */
+function manualLines(): Array<{ language: Language; where: string; text: string }> {
+  return LANGUAGES.flatMap((language) => {
+    const root = new URL(`${language}/`, MANUAL);
+    return fs.readdirSync(root, { recursive: true })
+      .filter((name) => name.endsWith('.md'))
+      .flatMap((page) => fs.readFileSync(new URL(page, root), 'utf8').split('\n')
+        .map((text, index) => ({ language, where: `${language}/${page}:${index + 1}`, text })));
+  });
+}
+
 // Spanish "ajustes" also means adjustments: the overrides of a planning scenario keep it.
 const SPANISH_ADJUSTMENTS = /^portfolio:planning\.roadmap\./;
+
+// What the locale checks below forbid, in the manual: no "Admin >" path, no plural "réglages", no
+// "ajustes" (the manual names no planning adjustment). Whole words: the presets ("préréglages") stay.
+const MANUAL_FORBIDDEN: Partial<Record<Language, RegExp>> = {
+  en: /\bAdmin ?(>|›|→)/,
+  fr: /(?<!\p{L})réglages(?!\p{L})/iu,
+  es: /(?<!\p{L})ajustes(?!\p{L})/iu,
+};
 
 describe('settings vocabulary', () => {
   for (const { namespace, key, words } of EXPECTED) {
@@ -96,19 +115,16 @@ describe('settings vocabulary', () => {
   });
 
   it.skipIf(!manualFound)('names the right budget_ops by its role editor name in the user manual', () => {
-    const offenders: string[] = [];
-    let pages = 0;
-    for (const language of LANGUAGES) {
-      const root = new URL(`${language}/`, MANUAL);
-      for (const page of fs.readdirSync(root, { recursive: true }).filter((name) => name.endsWith('.md'))) {
-        pages += 1;
-        fs.readFileSync(new URL(page, root), 'utf8').split('\n').forEach((line, index) => {
-          if (FORMER_BUDGET_OPS_NAME[language].test(line)) offenders.push(`${language}/${page}:${index + 1}`);
-        });
-      }
-    }
-    expect(pages).toBeGreaterThan(0);
-    expect(offenders).toEqual([]);
+    const lines = manualLines();
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.filter(({ language, text }) => FORMER_BUDGET_OPS_NAME[language].test(text)).map(({ where }) => where)).toEqual([]);
+  });
+
+  // The same words as the screens: the generated pages included (`settings-map`, from `env-registry.labels.json`).
+  it.skipIf(!manualFound)('writes the settings vocabulary of the screens in the user manual', () => {
+    const lines = manualLines();
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.filter(({ language, text }) => MANUAL_FORBIDDEN[language]?.test(text)).map(({ where }) => where)).toEqual([]);
   });
 
   it('keeps the words that name something else', () => {

@@ -139,25 +139,46 @@ describe('portfolio SettingsPage deletes', () => {
     expect(await trashOf('settings.tabs.teams', 'Spare')).toBeInTheDocument();
   });
 
-  it.each([
+  const SWITCHES = [
     ['settings.tabs.employmentTypes', 'Intern', '/portfolio/employment-types/' + id(9)],
     ['settings.tabs.teams', 'Spare', '/portfolio/teams/' + id(7)],
     ['settings.tabs.classification', 'Board', '/portfolio/classification/sources/' + id(1)],
     ['settings.tabs.classification', 'Growth', '/portfolio/classification/categories/' + id(3)],
-  ])('in %s, the switch of %s sends once and stays inactive until the list is read again', async (tab, name, url) => {
+    ['settings.tabs.classification', 'Sales', '/portfolio/classification/streams/' + id(4)],
+    ['settings.tabs.classification', 'Review', '/portfolio/classification/task-types/' + id(5)],
+  ];
+
+  it.each(SWITCHES)('in %s, the switch of %s shows the choice, sends it on its route, and a second one after it', async (tab, name, url) => {
     let release: () => void = () => undefined;
     api.patch.mockImplementation(() => new Promise((resolve) => { release = () => resolve({ data: {} }); }));
     renderPage();
     fireEvent.click(await screen.findByRole('tab', { name: tab }));
-    const toggle = await screen.findByLabelText(`settings.labels.offer {"name":"${name}"}`);
+    const toggle = await screen.findByLabelText(`settings.labels.offer {"name":"${name}"}`) as HTMLInputElement;
     fireEvent.click(toggle);
-    fireEvent.click(toggle);
-    expect(api.patch).toHaveBeenCalledTimes(1);
+    expect(toggle.checked).toBe(false);
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
     expect(api.patch).toHaveBeenCalledWith(url, { is_active: false });
-    await waitFor(() => expect(toggle).toBeDisabled());
-    release();
-    await waitFor(() => expect(toggle).not.toBeDisabled());
+    expect(screen.getByRole('status')).toHaveTextContent('common:status.saving');
+    // Changed again while the first save runs: shown at once, sent once the first is answered.
+    fireEvent.click(toggle);
+    expect(toggle.checked).toBe(true);
     expect(api.patch).toHaveBeenCalledTimes(1);
+    release();
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
+    expect(api.patch).toHaveBeenLastCalledWith(url, { is_active: true });
+    release();
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('common:status.saved'));
+  });
+
+  it.each(SWITCHES)('in %s, a refused switch of %s shows the stored value again with the refusal', async (tab, name) => {
+    api.patch.mockRejectedValue({ response: { status: 400, data: { message: 'Refused by the server' } } });
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: tab }));
+    const toggle = await screen.findByLabelText(`settings.labels.offer {"name":"${name}"}`) as HTMLInputElement;
+    fireEvent.click(toggle);
+    expect(await screen.findByText('Refused by the server')).toBeInTheDocument();
+    expect(toggle.checked).toBe(true);
+    expect(screen.getByRole('status')).toHaveTextContent('common:status.notSaved');
   });
 
   it('names the chevrons of the classification tab, with their tooltip, folded and unfolded', async () => {

@@ -78,7 +78,7 @@ Control which email notifications you receive.
 
 Use the **Preview email** button to send yourself a test email and verify the format. A week with nothing to report sends no email, and the preview says so.
 
-All changes are saved automatically as you toggle switches or change selections.
+Each change is saved as soon as you toggle a switch or change a selection. The state at the top right of the page says **Saving…**, then **Saved**. A change the server refuses shows its reason at the top of the tab, and the switch or the list shows the saved value again.
 
 ## Appearance
 

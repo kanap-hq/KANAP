@@ -41,4 +41,4 @@ La lista muestra solo las páginas que usted puede abrir con sus roles, exactame
 
 Desde esta página no se modifica nada: solo lleva a las páginas donde se define la configuración.
 
-[Dónde se ajusta cada parámetro](settings-map.md) enumera las mismas páginas en este manual, con sus ajustes y el derecho necesario para modificarlos.
+[Dónde se ajusta cada parámetro](settings-map.md) enumera las mismas páginas en este manual, con sus parámetros y el derecho necesario para modificarlos.

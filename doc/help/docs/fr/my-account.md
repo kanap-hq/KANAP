@@ -77,7 +77,7 @@ Les **Notifications des technologies** envoient un e-mail aux responsables IT d'
 
 Utilisez le bouton **Aperçu de l'e-mail** pour vous envoyer un e-mail de test et vérifier le format. Une semaine sans rien à signaler n'envoie pas d'e-mail, et l'aperçu le signale.
 
-Toutes les modifications sont enregistrées automatiquement lorsque vous basculez les commutateurs ou changez les sélections.
+Chaque modification est enregistrée dès que vous basculez un commutateur ou changez une sélection. L'état en haut à droite de la page indique **Enregistrement…**, puis **Enregistré**. Une modification refusée par le serveur affiche sa raison en haut de l'onglet, et le commutateur ou la liste reprend la valeur enregistrée.
 
 ## Apparence
 
