@@ -51,7 +51,7 @@ export default function BudgetFreezePage() {
   const years = Array.from({ length: 6 }, (_, i) => currentYear - 1 + i);
   const { hasLevel } = useAuth();
   const canModify = hasLevel('budget_ops', 'admin');
-  // The year is in the address (`?year=`): a link or a reload opens on it, Back returns to the previous one.
+  // The year is in the address (`?year=`, replaced as the settings tabs do): a link or a reload opens on it.
   const [searchParams, setSearchParams] = useSearchParams();
   const yearParam = searchParams.get('year') ?? '';
   const year = /^\d{4}$/.test(yearParam) ? Number(yearParam) : currentYear;
@@ -59,7 +59,7 @@ export default function BudgetFreezePage() {
     const params = new URLSearchParams(prev);
     params.set('year', String(next));
     return params;
-  });
+  }, { replace: true });
   const [pending, setPending] = React.useState<ReadonlySet<string>>(new Set());
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const queryClient = useQueryClient();

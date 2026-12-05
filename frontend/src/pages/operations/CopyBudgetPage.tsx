@@ -179,8 +179,8 @@ export default function CopyBudgetPage() {
   const Y = new Date().getFullYear();
   const years = Array.from({ length: 7 }, (_, i) => Y - 1 + i);
 
-  // The line type is in the address (`?scope=`): a link or a reload opens on it, Back returns to the previous one.
-  const [scope, setScope] = useReportScope('all', { history: 'push' });
+  // The line type is in the address (`?scope=`, replaced): a link or a reload opens on it.
+  const [scope, setScope] = useReportScope('all');
   const [sourceYear, setSourceYear] = useState<number>(Y);
   const [destinationYear, setDestinationYear] = useState<number>(Y + 1);
   // The former allocation copy opens this page with the amounts unticked (`?amounts=0`).
