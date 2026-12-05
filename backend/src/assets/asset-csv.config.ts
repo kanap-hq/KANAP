@@ -21,7 +21,7 @@ import { ItOpsSettings, ItOpsSettingsService } from '../it-ops-settings/it-ops-s
 import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
 import { OperatingSystemService, type OperatingSystemPreview } from '../technologies/operating-system.service';
 import { hasLevel } from '../common/relations/relations-access';
-import { accentFreeKey, foldKey, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch, AMBIGUOUS_NAMES_SHOWN } from '../common/name-matching';
+import { accentFreeKey, foldKey, foldedNameSql, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch, AMBIGUOUS_NAMES_SHOWN } from '../common/name-matching';
 import { VULNERABILITY_CSV_HEADERS, vulnerabilityCsvFields } from '../vulnerabilities/vulnerability-list-column';
 import { isValidHostname } from './hostname.util';
 import { isValidIpAddress } from './ip-address.util';
@@ -117,22 +117,12 @@ function clusterNames(raw: unknown): string[] {
 
 /**
  * The name as the import compares it: the common rule of the imports (`foldKey`), so a run of inner
- * spaces is one space too (`Cluster  A` is the cluster `Cluster A`, lot N2). The two cluster fetches
- * fold their own column the same way (`foldedNameSql`), or a stored name written so would never come
- * back to meet the key.
+ * spaces is one space too (`Cluster  A` is the cluster `Cluster A`, lot N2). The cluster fetches fold
+ * their own column the same way (`foldedNameSql`, the SQL side of the rule), or a stored name written
+ * so would never come back to meet the key.
  */
 function nameKey(name: unknown): string {
   return foldKey(String(name ?? ''));
-}
-
-/**
- * The name as SQL writes the key `nameKey` gives: outer spaces trimmed, every run of inner spaces one,
- * lower case. The two fetches that use it are bounded to the tenant and to the names of the file, and
- * no index covers the name, so folding costs them nothing.
- */
-function foldedNameSql(column = 'name', alias?: string): string {
-  const whole = alias ? `${alias}.${column}` : column;
-  return `regexp_replace(lower(btrim(${whole})), '\\s+', ' ', 'g')`;
 }
 
 /**
@@ -401,8 +391,8 @@ async function writeClusterMemberships(entities: any[], context: CsvImportContex
   const { manager, tenantId } = context;
   const keys = Array.from(new Set(entries.flatMap((entry) => entry.names.map(nameKey))));
   const clusters: Array<{ id: string; key: string }> = keys.length === 0 ? [] : await manager.query(
-    `SELECT id, ${foldedNameSql()} AS key FROM assets
-      WHERE tenant_id = $1 AND is_cluster AND ${foldedNameSql()} = ANY($2::text[])`,
+    `SELECT id, ${foldedNameSql('name')} AS key FROM assets
+      WHERE tenant_id = $1 AND is_cluster AND ${foldedNameSql('name')} = ANY($2::text[])`,
     [tenantId, keys],
   );
   const idsByKey = new Map<string, string[]>();

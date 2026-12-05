@@ -1,5 +1,5 @@
 import * as assert from 'node:assert/strict';
-import { findRecordByName, proposedRecord, type ImportMatchState } from '../name-matching';
+import { findRecordByName, foldedNameSql, proposedRecord, type ImportMatchState } from '../name-matching';
 
 // Lot I3 of 26.11.9, fixes after the adversarial review (finding 3). An import that refuses a name
 // of several records exactly or case aside (`caseBlind: false`: the links of the technologies, the
@@ -105,6 +105,16 @@ function testInnerSpaceTwinsAreAnAmbiguity() {
   }
 }
 
+// The SQL side of the rule (lot N2): an import that compares a name in SQL folds its column the way
+// `foldKey` folds the cell, or a stored `Serveur  Compta` would never come back to meet the cell.
+function testFoldedNameSql() {
+  assert.equal(foldedNameSql('name'), `regexp_replace(lower(btrim(name)), '\\s+', ' ', 'g')`);
+  assert.equal(foldedNameSql('product_name', 's'), `regexp_replace(lower(btrim(s.product_name)), '\\s+', ' ', 'g')`);
+  // A column name, never an expression: the fragment goes into the query as it is.
+  assert.throws(() => foldedNameSql('name) OR 1 = 1 --'), /Unsafe name column/);
+  assert.throws(() => foldedNameSql('name', 'a; DROP TABLE assets'), /Unsafe name column/);
+}
+
 function run() {
   testSameNameRefusedWhenNotCaseBlind();
   testFirstRecordKeptWhenCaseBlind();
@@ -112,6 +122,7 @@ function run() {
   testProposalOfSeveralRecords();
   testInnerSpacesFindTheRecord();
   testInnerSpaceTwinsAreAnAmbiguity();
+  testFoldedNameSql();
   console.log('name-matching.spec: ok');
 }
 

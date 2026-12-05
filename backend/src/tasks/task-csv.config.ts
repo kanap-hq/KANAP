@@ -19,7 +19,7 @@ import { contractReference, contractReferenceNumber } from '../contracts/contrac
 import type { CsvLanguage } from '../common/csv-sheet';
 import type { CsvCallerAccess, CsvImportParams } from '../common/csv';
 import { hasLevel } from '../common/relations/relations-access';
-import { findRecordByName, foldKey, noteNameMatch, noteRefusedProposal, proposalFor, takeProposal, undoneMatch, type MatchHow } from '../common/name-matching';
+import { findRecordByName, foldKey, foldedNameSql, noteNameMatch, noteRefusedProposal, proposalFor, takeProposal, undoneMatch, type MatchHow } from '../common/name-matching';
 import { budgetLineReference } from '../spend/budget-nature';
 import { numberedReference } from '../common/csv-sheet/master-data';
 import { shownTaskClassification } from './task-shown-classification';
@@ -253,10 +253,17 @@ export async function relatedObjectsByName(
   const beyondCase = (name: string) => !!mapping.module && options.beyondCase?.(name) === true;
   const itemNumber = mapping.ref ? ', item_number' : '';
   // Beyond case, every name of the family is a candidate; else only the names of the file, case aside.
+  // A name is compared the way the common rule folds it (lot N2): a run of inner spaces is one space
+  // on both sides of the comparison, or a stored `Serveur  Compta` would never come back to meet the
+  // cell `Serveur Compta`. An incident is named by its reference (`INC-4`), an expression that holds
+  // no space: it stays a plain `LOWER`.
+  const byNameColumn = type !== 'incident';
+  const compared = byNameColumn ? foldedNameSql(nameColumn) : `LOWER(${nameColumn})`;
+  const keys = byNameColumn ? names.map((name) => foldKey(name)) : names.map((name) => name.toLowerCase());
   const params: unknown[] = [tenantId];
   const byName = names.some(beyondCase)
     ? ''
-    : ` AND LOWER(${nameColumn}) = ANY($${params.push(names.map((name) => name.toLowerCase()))})`;
+    : ` AND ${compared} = ANY($${params.push(keys)})`;
   const visible = type === 'incident' ? incidentVisibilitySql(table, incidentViewerForSql(options.viewer), params) : '';
   const read: Array<{ id: string; name: string | null; item_number?: unknown }> = await manager.query(
     `SELECT id, ${nameColumn} AS name${itemNumber} FROM ${table} WHERE tenant_id = $1${where ?? ''}${byName}${visible}`,

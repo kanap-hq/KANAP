@@ -28,6 +28,23 @@ export function accentFreeKey(value: string): string {
   return foldKey(value).normalize('NFD').replace(/\p{M}/gu, '');
 }
 
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * A name column as SQL writes the key `foldKey` gives: outer spaces trimmed, every run of inner
+ * spaces one, lower case. For the import that compares a name in SQL instead of reading its list
+ * (lot N2): such a query is bounded to the tenant and to the names of the file, and no index covers
+ * the name, so folding costs it nothing, and a stored name written with a run of spaces comes back
+ * to meet the cell. `column` is a column name, never an expression; `alias` qualifies it (`a`).
+ * PostgreSQL's `\s` is ASCII: a non-breaking space, which `foldKey` folds, stays in a name a query
+ * folds this way.
+ */
+export function foldedNameSql(column: string, alias?: string): string {
+  if (!IDENTIFIER.test(column) || (alias !== undefined && !IDENTIFIER.test(alias))) throw new Error(`Unsafe name column: ${column}`);
+  const whole = alias === undefined ? column : `${alias}.${column}`;
+  return `regexp_replace(lower(btrim(${whole})), '\\s+', ' ', 'g')`;
+}
+
 export type MatchHow = 'exact' | 'case' | 'accents' | 'translation';
 
 /** The words of a text, as pg_trgm cuts them: runs of letters and digits, lower case and accents aside. */
