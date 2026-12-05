@@ -9,7 +9,7 @@ import type { CsvCallerAccess, CsvImportParams, CsvImportResult } from '../../co
 import type { IncidentViewer } from '../../incidents/incident-visibility';
 import { TasksCsvService } from '../tasks-csv.service';
 import { seedUser } from '../../spend/__tests__/cost-center.fixtures';
-import { inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
+import { inRolledBackTransaction, runSpecs, seedItem, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 
 // Lot I3 of 26.11.9, fixes C. A row that names an existing task's related object by its name, without
 // its id, has that name read as for a new task: the same rule, the same listed match, the same refusal;
@@ -309,6 +309,21 @@ async function testRelatedObjectNameInnerSpaces() {
     assert.equal(twin.ok, true, JSON.stringify(twin.errors));
     const [moved] = await runner.query(`SELECT related_object_id FROM tasks WHERE tenant_id = $1 AND title = 'Twin'`, [tenantId]);
     assert.ok([alpha, twins.id].includes(moved.related_object_id), 'the first record read, as before');
+
+    // A budget line, whose name lives in another column (`product_name`): the query folds it the
+    // same way, and the row takes the type of the line it finds.
+    const line = await seedItem(runner, 'opex', tenantId, 990601, 'Ligne  Budget');
+    const budget = await importCsv(
+      runner.manager, tenantId,
+      ['title;related_object_type;related_object_name', 'Ligne;spend_item;Ligne Budget'].join('\n'),
+      { dryRun: false }, limited,
+    );
+    assert.deepEqual(codes(budget), [], 'the line is found, however its name is written');
+    const [linked] = await runner.query(
+      `SELECT related_object_id, related_object_type FROM tasks WHERE tenant_id = $1 AND title = 'Ligne'`, [tenantId],
+    );
+    assert.equal(linked.related_object_id, line);
+    assert.equal(linked.related_object_type, 'spend_item');
   });
 }
 
