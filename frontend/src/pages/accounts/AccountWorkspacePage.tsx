@@ -117,7 +117,7 @@ function parseConsolidationFilter(raw: string | null): 'outside' | 'unmapped' | 
 const sectionLabelSx = { fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', mb: 1 } as const;
 
 export default function AccountWorkspacePage() {
-  const { t } = useTranslation(['master-data', 'common']);
+  const { t } = useTranslation(['master-data', 'common', 'ops']);
   const navigate = useNavigate();
   const params = useParams();
   const [searchParams] = useSearchParams();
@@ -394,6 +394,16 @@ export default function AccountWorkspacePage() {
 
   const disabled = !canEdit;
   const reference = data && !isCreate ? String(data.account_number) : null;
+  // An account not ticked itself whose consolidation account is ticked takes that setting: one
+  // line names that account and its units. Ticking the account gives it its own setting instead.
+  const expectation = data?.quantity_price_expected === true ? null : data?.quantity_price_expectation;
+  const inheritedFrom = expectation?.level === 'consolidation' ? expectation.consolidation_account : null;
+  const inheritedNote = expectation && inheritedFrom
+    ? t(expectation.units?.length ? 'accounts.hints.inheritedQuantityPriceUnits' : 'accounts.hints.inheritedQuantityPrice', {
+      account: `${inheritedFrom.number} · ${inheritedFrom.name}`,
+      units: (expectation.units ?? []).map((unit) => t(`ops:budgetTab.lines.unitNames.${unit}`)).join(', '),
+    })
+    : undefined;
 
   const properties = data ? (
     <>
@@ -435,6 +445,7 @@ export default function AccountWorkspacePage() {
           hint={t(consolidationChartId && data.coa_id === consolidationChartId
             ? 'accounts.hints.quantityPriceExpectedConsolidation'
             : 'accounts.hints.quantityPriceExpected')}
+          helperText={inheritedNote}
         >
           <ExpectedSettingCheckbox
             checked={data.quantity_price_expected === true}

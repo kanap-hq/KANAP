@@ -15,8 +15,9 @@ const nav = vi.hoisted(() => ({
   calls: [] as Array<Record<string, unknown>>,
 }));
 // One stable `t` (a new one per render would loop the effects); interpolated codes and counts stay visible.
-const stableT = vi.hoisted(() => (key: string, options?: { code?: string; count?: number }) => {
+const stableT = vi.hoisted(() => (key: string, options?: { code?: string; count?: number; account?: string; units?: string }) => {
   if (options?.code) return `${key}:${options.code}`;
+  if (options?.account) return [key, options.account, options.units].filter(Boolean).join(':');
   return options?.count != null ? `${key}:${options.count}` : key;
 });
 
@@ -495,6 +496,45 @@ describe('AccountWorkspacePage', () => {
     await screen.findByRole('link', { name: 'accounts.consolidation.noChartLink' });
     expect(screen.getByRole('img', { name: 'accounts.hints.quantityPriceExpected' })).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: 'accounts.hints.quantityPriceExpectedConsolidation' })).toBeNull();
+  });
+
+  it('says an attached account not ticked itself takes the setting of its consolidation account', async () => {
+    const inherited = {
+      level: 'consolidation',
+      units: ['people', 'days'],
+      consolidation_account: { number: 1300, name: 'Impairments & write-offs' },
+    };
+    serve({ account: { ...ACCOUNT, quantity_price_expectation: inherited } });
+    const first = renderAt('/master-data/accounts/acc-1/overview');
+    expect(await screen.findByText(
+      'accounts.hints.inheritedQuantityPriceUnits:1300 · Impairments & write-offs:ops:budgetTab.lines.unitNames.people, ops:budgetTab.lines.unitNames.days',
+    )).toBeInTheDocument();
+    // The box stays unticked and can be ticked: the account then has its own setting.
+    expect(screen.getByRole('checkbox', { name: 'accounts.fields.quantityPriceExpected' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'accounts.fields.quantityPriceExpected' })).toBeEnabled();
+    first.unmount();
+
+    // Without units: the account alone.
+    serve({ account: { ...ACCOUNT, quantity_price_expectation: { ...inherited, units: null } } });
+    const second = renderAt('/master-data/accounts/acc-1/overview');
+    expect(await screen.findByText('accounts.hints.inheritedQuantityPrice:1300 · Impairments & write-offs')).toBeInTheDocument();
+    second.unmount();
+
+    // Ticked itself: its own setting, the line goes.
+    serve({ account: { ...ACCOUNT, quantity_price_expectation: inherited } });
+    renderAt('/master-data/accounts/acc-1/overview');
+    await screen.findByText(/accounts\.hints\.inheritedQuantityPriceUnits/);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'accounts.fields.quantityPriceExpected' }));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/accounts/acc-1', { quantity_price_expected: true }));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'accounts.fields.quantityPriceExpected' })).toBeChecked());
+    expect(screen.queryByText(/accounts\.hints\.inheritedQuantityPrice/)).toBeNull();
+  });
+
+  it('says nothing of an inherited setting when the rule gives the account none', async () => {
+    serve({ account: { ...ACCOUNT, quantity_price_expectation: null } });
+    renderAt('/master-data/accounts/acc-1/overview');
+    await screen.findByText('Software subscriptions');
+    expect(screen.queryByText(/accounts\.hints\.inheritedQuantityPrice/)).toBeNull();
   });
 
   it('shows a refusal of the units under the quantity and price entry while the units are hidden', async () => {
