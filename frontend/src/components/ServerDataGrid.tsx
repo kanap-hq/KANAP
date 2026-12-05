@@ -61,6 +61,7 @@ import { getApiErrorMessage } from '../utils/apiErrorMessage';
 import { foldText } from '../utils/foldText';
 import { fieldResetSx } from '../theme/formSx';
 import { GRID_DATE_COMPONENTS } from './GridDateField';
+import { subscribeStepLineHeight } from './onboarding/stepLineHeight';
 
 // AG Grid merges a column's filterParams into defaultColDef's, so each set names its own default
 // option: the text filters' `contains` is not a date or number operator. A filter reset (Clear, a
@@ -1618,7 +1619,8 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   }, []);
 
   useEffect(() => {
-    // Initial measure and on resize/orientation changes
+    // Initial measure, on resize/orientation changes, and when the first-steps line above the
+    // page appears, changes height or goes.
     const onResize = () => {
       measureContainerHeight();
       // recalc horizontal scrollbar width after height changes
@@ -1627,9 +1629,11 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
     onResize();
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize as any);
+    const unsubscribeStepLine = subscribeStepLineHeight(onResize);
     return () => {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize as any);
+      unsubscribeStepLine();
     };
   }, [measureContainerHeight, recalcTopScrollWidth]);
 

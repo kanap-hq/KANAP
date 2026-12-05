@@ -32,6 +32,7 @@ import RoadmapGenerator from './components/RoadmapGenerator';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useLocale } from '../../i18n/useLocale';
+import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
 
 interface TimelineData {
   projects: Array<{
@@ -272,7 +273,7 @@ export default function PlanningPage() {
             )}
 
             {!isLoading && !error && timelineData && (
-              <LightModeIsland sx={{ height: 'calc(100vh - 320px)', minHeight: 320, overflow: 'hidden' }}>
+              <LightModeIsland sx={{ height: `calc(100vh - 320px - ${STEP_LINE_HEIGHT})`, minHeight: 320, overflow: 'hidden' }}>
                 <PortfolioGantt
                   projects={timelineData.projects ?? []}
                   dependencies={timelineData.dependencies ?? []}

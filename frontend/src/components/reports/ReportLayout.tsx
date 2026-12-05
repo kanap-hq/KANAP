@@ -13,6 +13,7 @@ import { REPORT_DATA_STATUS_CLASS } from './ReportDataStatus';
 import FxMissingNotice from '../finance/FxMissingNotice';
 import type { FxMissing } from '../finance/fxMissing';
 import ReportExportButton, { type ReportTableExport } from './ReportExportButton';
+import { subscribeStepLineHeight } from '../onboarding/stepLineHeight';
 
 /**
  * Label-above wrapper for a filter control in a report filter bar. The charter bans
@@ -77,9 +78,12 @@ export function useFillViewportHeight(minHeight = 320, bottomPad = 16) {
     const onResize = () => measure();
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
+    // The first-steps line above the page moves the grid without a render of the report.
+    const unsubscribeStepLine = subscribeStepLineHeight(onResize);
     return () => {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
+      unsubscribeStepLine();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [minHeight, bottomPad]);

@@ -18,6 +18,7 @@ import {
   type SkillsMatrixOrientation,
 } from '../skillsMatrix';
 import type { SkillOption, SkillProficiency } from './ContributorSkillsTab';
+import { STEP_LINE_HEIGHT } from '../../../components/onboarding/stepLineHeight';
 
 export type MatrixContributor = {
   id: string;
@@ -318,7 +319,7 @@ export default function ContributorsSkillsMatrix({
             overflow: 'auto',
             width: 'fit-content',
             maxWidth: '100%',
-            maxHeight: 'calc(100vh - 250px)',
+            maxHeight: `calc(100vh - 250px - ${STEP_LINE_HEIGHT})`,
             border: `1px solid ${theme.palette.kanap.border.default}`,
             borderRadius: '8px',
             bgcolor: theme.palette.kanap.bg.primary,
