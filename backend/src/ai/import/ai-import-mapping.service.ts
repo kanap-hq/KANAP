@@ -10,6 +10,7 @@ import { AiAttachmentService } from '../ai-attachment.service';
 import { AiPolicyService } from '../ai-policy.service';
 import type { AiExecutionContextWithManager, AiImportMappingPreviewDto, AiImportRunDto } from '../ai.types';
 import { readTableAttachment, TABLE_ATTACHMENT_KIND } from '../attachments/table-attachment';
+import { LANGUAGE_NAMES } from '../ai-system-prompt.service';
 import { personWriteLanguage } from '../ai-write-texts';
 import { AI_IMPORT_KEYS, aiImportAccess, type AiImportKey } from './ai-import-access';
 import { importRightRefusal, isImportModuleRefusal } from './ai-import-right-refusal';
@@ -155,7 +156,7 @@ export class AiImportMappingService {
     context: AiExecutionContextWithManager,
     key: unknown,
     language: CsvLanguage,
-  ): Promise<{ import: AiImportKey; name: string; about: string; columns: AiImportTemplateColumnDto[] }> {
+  ): Promise<{ import: AiImportKey; name: string; about: string; write_in: string; columns: AiImportTemplateColumnDto[] }> {
     const target = aiImportTarget(key);
     await this.assertImportRights(context, target);
     const { specs, columns } = await this.templateColumns(context, target, language);
@@ -164,6 +165,8 @@ export class AiImportMappingService {
       import: target.key,
       name: target.names[language],
       about: target.about,
+      // The notes and assumptions are free text: the tool results are English, so the language is named here.
+      write_in: LANGUAGE_NAMES[language],
       columns: columns.map((column, index) => ({
         column: column.column,
         title: column.title,

@@ -606,6 +606,10 @@ async function testPromptKeepsTheUserLanguageBetweenToolCalls() {
     contextProfile: selectAiContextProfile('Importe ce fichier'),
   });
   assert.match(french, /The person's profile is in French: write in French when their messages give no other language\./);
+  // Issue 1952: the notes and assumptions of an import card follow the language the template names.
+  for (const text of [prompt, french]) {
+    assert.match(text, /The notes and the assumptions of an import card \(`note`, `assumptions`\) are written in the language `describe_import_template` names in `write_in`\./);
+  }
 }
 
 

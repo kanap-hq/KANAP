@@ -97,6 +97,11 @@ function instructionsNameLinesAndColumnsNeverCodes() {
     assert.match(text, /what a value becomes/);
   }
   assert.match(assumptions, /in the person's language/);
+  // Issue 1952: the language is the one the template names (`write_in`), not a guess from the English tool results.
+  const note = (operation.inputSchema.shape.columns as any).element.shape.note.description as string;
+  for (const text of [note, assumptions, operation.inputSummary.assumptions]) {
+    assert.match(text, /`describe_import_template` names in `write_in`/);
+  }
   console.log('  the model names lines and columns as the person sees them, never a code: OK');
 }
 
