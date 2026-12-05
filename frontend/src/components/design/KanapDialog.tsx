@@ -33,6 +33,8 @@ export type KanapDialogProps = {
   saveLoading?: boolean;
   /** The main action takes the focus when the dialog opens (its answer is the safe one). */
   saveAutoFocus?: boolean;
+  /** The browser's own field validation does not gate the main action (the screen shows its refusals). */
+  noValidate?: boolean;
   /** A field that takes the focus once the dialog is shown (the modal takes it back from `autoFocus`). */
   initialFocusRef?: React.RefObject<HTMLElement | null>;
   /** Defaults to the localized "Cancel"; pass one only for a non-standard label. */
@@ -42,8 +44,6 @@ export type KanapDialogProps = {
   showSave?: boolean;
   /** Escape does not close the dialog (while it means something inside it, such as cancelling a drag). */
   disableEscapeKeyDown?: boolean;
-  /** The browser's own field validation does not gate the main action (the screen shows its refusals). */
-  noValidate?: boolean;
   sx?: SxProps<Theme>;
 };
 
@@ -77,12 +77,12 @@ export default function KanapDialog({
   saveDisabled = false,
   saveLoading = false,
   saveAutoFocus = false,
+  noValidate = false,
   initialFocusRef,
   cancelLabel,
   showCancel = true,
   showSave = true,
   disableEscapeKeyDown = false,
-  noValidate = false,
   sx,
 }: KanapDialogProps) {
   const { t } = useTranslation('common');
