@@ -278,7 +278,7 @@ Kad braucht die Stufe, die der Bildschirm verlangt:
 | Aufgabe | Administrator der Aufgaben |
 | Kontakt | Administrator der Kontakte |
 | Standort | Mitglied der Standorte |
-| Dokument | Administrator der Wissensdatenbank, mit dem Recht, in seine Bibliothek zu schreiben |
+| Dokument | Wissens-Administrator, mit dem Recht, in seine Bibliothek zu schreiben |
 | Budgetzeile | Administrator des Budgets |
 | Verbindung | Mitglied der Infrastruktur |
 | Schnittstelle | Administrator der Anwendungen |

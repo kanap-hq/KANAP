@@ -1,12 +1,12 @@
-# Wissensdatenbank
+# Wissen
 
-Die Wissensdatenbank ist Kadratis' Dokumenten-Arbeitsbereich für Richtlinien, Verfahren, technische Notizen, Referenzmaterial und die Dokumentation, die mit der tatsächlichen Arbeit verbunden bleiben muss. Sie kombiniert freies Schreiben mit Governance-Funktionen wie Vorlagen, Verantwortlichkeit, Review, Versionshistorie und Verknüpfungen zu Anwendungen, Assets, Projekten, Anfragen und Aufgaben.
+Das Modul Wissen ist Kadratis' Dokumenten-Arbeitsbereich für Richtlinien, Verfahren, technische Notizen, Referenzmaterial und die Dokumentation, die mit der tatsächlichen Arbeit verbunden bleiben muss. Sie kombiniert freies Schreiben mit Governance-Funktionen wie Vorlagen, Verantwortlichkeit, Review, Versionshistorie und Verknüpfungen zu Anwendungen, Assets, Projekten, Anfragen und Aufgaben.
 
-Anders als ein Dateifreigabesystem ist die Wissensdatenbank nicht nur ein Ort zum Speichern von Dokumenten. Die wichtige Designentscheidung ist, dass jeder Artikel klassifiziert, geprüft, versioniert, exportiert und mit operativen Objekten auf der gesamten Plattform verknüpft werden kann. Das macht den Artikel leichter auffindbar und gibt ihm Kontext, wenn Personen ihn aus einem anderen Arbeitsbereich öffnen.
+Anders als ein Dateifreigabesystem ist das Modul Wissen nicht nur ein Ort zum Speichern von Dokumenten. Die wichtige Designentscheidung ist, dass jeder Artikel klassifiziert, geprüft, versioniert, exportiert und mit operativen Objekten auf der gesamten Plattform verknüpft werden kann. Das macht den Artikel leichter auffindbar und gibt ihm Kontext, wenn Personen ihn aus einem anderen Arbeitsbereich öffnen.
 
 ## Wo Sie es finden
 
-- Modul: **Wissensdatenbank**
+- Modul: **Wissen**
 - Berechtigungen:
   - `knowledge:reader` ermöglicht das Öffnen und Lesen von Dokumenten
   - `knowledge:member` ermöglicht das Erstellen, Bearbeiten, Kommentieren, Organisieren von Ordnern und Verwalten von Dokumentmetadaten
@@ -14,9 +14,9 @@ Anders als ein Dateifreigabesystem ist die Wissensdatenbank nicht nur ein Ort zu
 
 Wenn Sie ein Dokument lesen, aber nicht bearbeiten können, bleibt der Arbeitsbereich im schreibgeschützten Modus verfügbar.
 
-## Wie die Wissensdatenbank organisiert ist
+## Wie das Modul Wissen organisiert ist
 
-Die Wissensdatenbank ist um vier Organisationsschichten herum aufgebaut: Bibliotheken, Ordner, Dokumenttypen und Beziehungen.
+Das Modul Wissen ist um vier Organisationsschichten herum aufgebaut: Bibliotheken, Ordner, Dokumenttypen und Beziehungen.
 
 ### Bibliotheken
 
@@ -31,7 +31,7 @@ Konsequenzen der Bibliothekswahl:
 - Die aktive Bibliothek bestimmt, welchen Ordnerbaum Sie sehen und wo neue leere Dokumente erstellt werden.
 - In einer normalen Bibliothek verhalten sich Dokumente wie Standard-Wissensartikel.
 - In **Vorlagen** werden veröffentlichte Dokumente zu wiederverwendbaren Ausgangspunkten für neue Artikel und werden im Vorlagen-Picker nach Dokumenttyp gruppiert.
-- In **Verwaltete Dokumente** sind Artikel möglicherweise immer noch lesbar und bearbeitbar, aber einige Metadaten werden vom Quell-Arbeitsbereich gesteuert anstatt von der Wissensdatenbank selbst.
+- In **Verwaltete Dokumente** sind Artikel möglicherweise immer noch lesbar und bearbeitbar, aber einige Metadaten werden vom Quell-Arbeitsbereich gesteuert anstatt vom Modul Wissen selbst.
 
 Die Bibliotheksverwaltung ist absichtlich strenger als die Dokumentbearbeitung. Das Erstellen, Umbenennen, Löschen oder Reorganisieren von Bibliotheken ist eine Admin-Verantwortung, weil diese Änderungen die Navigation und Verantwortlichkeit für alle beeinflussen. Die Standardbibliothek (die erste in der Leiste, in der neue Dokumente angelegt werden) kann nicht gelöscht werden. Ebenso wenig eine integrierte Bibliothek oder die letzte Bibliothek, die Sie verwenden können: Legen Sie zuerst eine andere an.
 
@@ -47,7 +47,7 @@ In einer eingeschränkten Bibliothek:
 - Der Verantwortliche kann die Bibliothek immer lesen und verwalten.
 - Der Wechsel von **Eingeschränkt** zurück zu **Standard** löscht die Leser- und Schreiberlisten. Der Dialog fragt vor dem Verwerfen der Mitgliedschaft um Bestätigung.
 
-Verwenden Sie eingeschränkte Bibliotheken für sensible Inhalte (Sicherheitsverfahren, HR-Dokumente, Führungskräftematerial), bei denen Sie eine feinkörnige Zugriffskontrolle innerhalb der Wissensdatenbank wünschen, anstatt sich nur auf globale Rollen zu verlassen.
+Verwenden Sie eingeschränkte Bibliotheken für sensible Inhalte (Sicherheitsverfahren, HR-Dokumente, Führungskräftematerial), bei denen Sie eine feinkörnige Zugriffskontrolle innerhalb des Moduls Wissen wünschen, anstatt sich nur auf globale Rollen zu verlassen.
 
 Eingeschränkte Bibliotheken begrenzen auch, was ein KI-Agent lesen kann. Wenn ein Administrator einen Agenten in dessen Einstellungen **Wissens- und Webquellen** auf eine ausgewählte Gruppe von Bibliotheken beschränkt, wird diese Auswahl mit den Bibliotheken kombiniert, die der konfigurierende Administrator bereits lesen kann. Ein Agent sieht nie mehr als die Person, die ihn eingerichtet hat. Eine eingeschränkte Bibliothek, auf die der Administrator keinen Zugriff hat, bleibt auch für den Agenten unsichtbar.
 
@@ -99,21 +99,21 @@ Jede Änderung an einem Dokumenttyp wird im Audit-Protokoll festgehalten.
 
 Einige Wissensartikel werden aus Anfragen, Projekten, Anwendungen, Assets, Aufgaben oder Vorfällen erstellt. Diese erscheinen als **Integrierte** Dokumente, in der Bibliothek **Verwaltete Dokumente** nach dem Arbeitsbereich gruppiert, aus dem sie stammen.
 
-Verwaltete Dokumente halten das Schreiberlebnis innerhalb der Wissensdatenbank, aber der Quell-Arbeitsbereich kontrolliert weiterhin einen Teil ihrer Metadaten. In der Praxis bedeutet das:
+Verwaltete Dokumente halten das Schreiberlebnis innerhalb des Moduls Wissen, aber der Quell-Arbeitsbereich kontrolliert weiterhin einen Teil ihrer Metadaten. In der Praxis bedeutet das:
 - Status kann vom Quellobjekt gesteuert werden
 - Ordnerplatzierung kann vom Quell-Arbeitsbereich festgelegt werden
 - Dokumenttyp oder Vorlage kann fixiert sein
-- Direkte Beziehungen können in der Wissensdatenbank schreibgeschützt sein
+- Direkte Beziehungen können im Modul Wissen schreibgeschützt sein
 - Der Wissens-Review-Workflow ist für diese Dokumente nicht verfügbar
-- Verwaltete Dokumente können nicht aus der Wissensdatenbank verschoben oder aus der Wissensliste gelöscht werden
+- Verwaltete Dokumente können nicht aus dem Modul Wissen verschoben oder aus der Wissensliste gelöscht werden
 
 Dies schützt die Verknüpfung zwischen dem Dokument und dem operativen Datensatz, dem es gehört.
 
-Auch der Zugriff folgt dem Quellobjekt. Wer eine Anwendung, eine Schnittstelle, ein Projekt oder eine Anfrage bearbeiten darf, darf auch ihre verwalteten Dokumente von diesem Datensatz aus bearbeiten, ohne Berechtigung für die Wissensdatenbank. Der deutlichste Fall ist der Ordner **Vorfälle**: Eine Vorfallanalyse kann nur öffnen, wer den zugehörigen Vorfall sehen darf, unabhängig von seinen Berechtigungen in der Wissensdatenbank. Sie wird schreibgeschützt, sobald der Vorfall geschlossen oder abgebrochen ist, und sie verschwindet aus Listen, Suche, Exporten und dem Assistenten für alle, die von einem eingeschränkten Vorfall ausgeschlossen sind. Siehe [Vorfälle](incidents.md).
+Auch der Zugriff folgt dem Quellobjekt. Wer eine Anwendung, eine Schnittstelle, ein Projekt oder eine Anfrage bearbeiten darf, darf auch ihre verwalteten Dokumente von diesem Datensatz aus bearbeiten, ohne Berechtigung für Wissen. Der deutlichste Fall ist der Ordner **Vorfälle**: Eine Vorfallanalyse kann nur öffnen, wer den zugehörigen Vorfall sehen darf, unabhängig von seinen Berechtigungen in Wissen. Sie wird schreibgeschützt, sobald der Vorfall geschlossen oder abgebrochen ist, und sie verschwindet aus Listen, Suche, Exporten und dem Assistenten für alle, die von einem eingeschränkten Vorfall ausgeschlossen sind. Siehe [Vorfälle](incidents.md).
 
 ## Arbeiten mit der Wissensliste
 
-Die Hauptseite der Wissensdatenbank ist ein Dokumentenregister mit Navigations- und Organisationswerkzeugen drumherum.
+Die Hauptseite des Moduls Wissen ist ein Dokumentenregister mit Navigations- und Organisationswerkzeugen drumherum.
 
 ### Was die Liste zeigt
 
@@ -134,7 +134,7 @@ Das Standardraster konzentriert sich auf Dokumentidentität und Governance:
 
 ### Suche, Filter und Browsing
 
-Die Wissensdatenbank unterstützt zwei Navigationsstile:
+Das Modul Wissen unterstützt zwei Navigationsstile:
 
 - Eine Bibliothek mit ihrem Ordnerbaum durchsuchen, wenn Sie den Themenbereich bereits kennen.
 - Über alle Bibliotheken hinweg suchen, wenn Ihnen der Artikel mehr am Herzen liegt als sein Speicherort.
@@ -209,11 +209,11 @@ Status ist keine Dekoration. Er sagt Lesern, wie ernst sie den Artikel nehmen so
 
 KI-Agenten lesen und zitieren nur veröffentlichte Dokumente. Kad liest jedes Dokument, das Sie öffnen können, und nennt den Status eines nicht veröffentlichten Dokuments, das er zitiert.
 
-Die Wissensdatenbank erlaubt direktes Veröffentlichen auch ohne formalen Review-Workflow. Das ist nützlich für risikoarmes Material, bedeutet aber auch, dass Teams Disziplin brauchen, wann Review optional ist und wann er zu erwarten ist.
+Das Modul Wissen erlaubt direktes Veröffentlichen auch ohne formalen Review-Workflow. Das ist nützlich für risikoarmes Material, bedeutet aber auch, dass Teams Disziplin brauchen, wann Review optional ist und wann er zu erwarten ist.
 
 ## Schreiben, Sperren und Autosave
 
-Die Wissensdatenbank verwendet eine Bearbeitungssperre, sodass nur eine Person ein Dokument aktiv zur gleichen Zeit bearbeitet.
+Das Modul Wissen verwendet eine Bearbeitungssperre, sodass nur eine Person ein Dokument aktiv zur gleichen Zeit bearbeitet.
 
 So funktioniert es:
 - Das Wechseln in den Bearbeitungsmodus erwirbt die Sperre
@@ -336,7 +336,7 @@ Konsequenzen des Hinzufügens von Beziehungen:
 - Berichterstattung und Governance rund um das Objekt werden vollständiger
 
 Konsequenzen schlechter Beziehungen:
-- nützliche Dokumente bleiben außerhalb der Wissensdatenbank unsichtbar
+- nützliche Dokumente bleiben außerhalb des Moduls Wissen unsichtbar
 - Benutzer erstellen Duplikate, weil sie den vorhandenen Artikel nicht finden können
 - dasselbe Thema beginnt über mehrere Dokumente zu driften
 

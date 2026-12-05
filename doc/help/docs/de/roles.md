@@ -14,7 +14,7 @@ Definieren Sie, was jede Rolle in Kadratis tun kann.
 Jede Rolle hat Berechtigungsstufen für verschiedene Ressourcen:
 - **Keine**: Kein Zugriff auf diese Ressource
 - **Leser**: Nur Ansicht
-- **Mitwirkender**: Ansicht und Bearbeitung bestehender Elemente, Kommentare und Anhänge hinzufügen, aber keine neuen übergeordneten Elemente erstellen. Der Rolleneditor bietet diese Stufe bei den meisten Ressourcen an (nicht bei Wissensdatenbank, KI-Einstellungen, Kad-Chat, MCP-Zugriff, Organisation und Einstellungen der IT-Landschaft). Portfolio-Projekte, Vorfälle und KI-Agenten nutzen sie heute. Bei allen anderen Ressourcen erfordern Änderungen die Stufe Mitglied, ein Mitwirkender hat dort also Leserechte.
+- **Mitwirkender**: Ansicht und Bearbeitung bestehender Elemente, Kommentare und Anhänge hinzufügen, aber keine neuen übergeordneten Elemente erstellen. Der Rolleneditor bietet diese Stufe bei den meisten Ressourcen an (nicht bei Wissen, KI-Einstellungen, Kad-Chat, MCP-Zugriff, Organisation und Einstellungen der IT-Landschaft). Portfolio-Projekte, Vorfälle und KI-Agenten nutzen sie heute. Bei allen anderen Ressourcen erfordern Änderungen die Stufe Mitglied, ein Mitwirkender hat dort also Leserechte.
 - **Mitglied**: Ansicht, Erstellen und Bearbeiten
 - **Administrator**: Vollzugriff einschließlich Löschen
 
@@ -69,12 +69,12 @@ Die Namen des Lieferanten, der Unternehmen und der Abteilungen, die eine Budgetz
 |-----------|-----------------|
 | `tasks` | Aufgabenverwaltung |
 
-**Wissensdatenbank**
+**Wissen**
 | Ressource | Was sie steuert |
 |-----------|-----------------|
 | `knowledge` | Wissensdatenbank-Artikel |
 
-Die Wissensdatenbank-Ressource unterstützt die Stufen Leser, Mitglied und Administrator (Mitwirkender ist für diese Ressource nicht verfügbar).
+Die Ressource Wissen unterstützt die Stufen Leser, Mitglied und Administrator (Mitwirkender ist für diese Ressource nicht verfügbar).
 
 **Administration**
 | Ressource | Was sie steuert |

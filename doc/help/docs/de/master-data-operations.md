@@ -6,8 +6,8 @@ Die Jahreskennzahlen sind Mitarbeiterzahl, IT-Benutzer und Umsatz der Unternehme
 
 ## Wo Sie es finden
 
-- Modul: **Budgetverwaltung**
-- Pfad: **Budgetverwaltung > Einstellungen**, Abschnitt **Vorgänge**, Karten **Stammdaten einfrieren** und **Jahreskennzahlen kopieren**
+- Modul: **Budget**
+- Pfad: **Budget > Einstellungen**, Abschnitt **Vorgänge**, Karten **Stammdaten einfrieren** und **Jahreskennzahlen kopieren**
 - Berechtigungen:
   - Zugriff auf das Budget (Stufe Leser für Budget oder für Budgeteinstellungen und -operationen) sowie eines der Rechte `companies:admin`, `departments:admin` oder `budget_ops:admin`
   - Die Karten sind für andere Benutzer ausgeblendet
@@ -120,7 +120,7 @@ Wenn Sie nur Zugriff auf einen Bereich haben, ist der andere in der Datenquellen
 
 Ihr Budget 2025 ist genehmigt. Sperren Sie es, damit niemand versehentlich die Zahlen ändert.
 
-1. Öffnen Sie **Budgetverwaltung > Einstellungen > Stammdaten einfrieren**
+1. Öffnen Sie **Budget > Einstellungen > Stammdaten einfrieren**
 2. Wählen Sie Jahr **2025**
 3. Aktivieren Sie **Unternehmen** und **Abteilungen**
 4. Klicken Sie auf **Daten einfrieren** und bestätigen Sie
@@ -131,7 +131,7 @@ Alle Unternehmens- und Abteilungskennzahlen für 2025 sind jetzt schreibgeschüt
 
 Sie möchten die 2026-Planung mit der Mitarbeiterzahl und dem Umsatz von 2025 als Baseline starten.
 
-1. Öffnen Sie **Budgetverwaltung > Einstellungen > Jahreskennzahlen kopieren**
+1. Öffnen Sie **Budget > Einstellungen > Jahreskennzahlen kopieren**
 2. Setzen Sie **Quelljahr** auf **2025** und **Zieljahr** auf **2026**
 3. Wählen Sie unter **Datenquellen** **Unternehmen**
 4. Wählen Sie unter **Unternehmenskennzahlen** **Mitarbeiterzahl** und **Umsatz** (deaktivieren Sie IT-Benutzer, wenn nicht benötigt)
@@ -144,7 +144,7 @@ Alle Unternehmen tragen jetzt die Mitarbeiterzahl und den Umsatz von 2025 ins Ja
 
 Sie haben 2025 eingefroren, aber einen Fehler in der Mitarbeiterzahl eines Unternehmens entdeckt.
 
-1. Öffnen Sie **Budgetverwaltung > Einstellungen > Stammdaten einfrieren**
+1. Öffnen Sie **Budget > Einstellungen > Stammdaten einfrieren**
 2. Wählen Sie Jahr **2025**, aktivieren Sie **Unternehmen** und klicken Sie auf **Daten freigeben**
 3. Bearbeiten Sie die Mitarbeiterzahl des Unternehmens unter **Stammdaten > Unternehmen > Details**
 4. Kehren Sie zu **Stammdaten einfrieren** zurück und frieren Sie 2025 Unternehmen erneut ein

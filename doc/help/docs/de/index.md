@@ -27,7 +27,7 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 
 ### Dashboard
 
-- [Dashboard](my-dashboard.md): Persönliche Übersicht mit konfigurierbaren Kacheln und dem Bereich Budgetverwaltung (klicken Sie auf das Kadratis-Logo)
+- [Dashboard](my-dashboard.md): Persönliche Übersicht mit konfigurierbaren Kacheln und dem Bereich Budget (klicken Sie auf das Kadratis-Logo)
 
 ### Portfolio-Management
 
@@ -54,7 +54,7 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 - [Verbindungskarte](connection-map.md): Verbindungstopologie visualisieren
 - [Administrationszonen](administration-view.md): Sehen, wer was verwaltet: Zonen, Kontrollpunkte, Domänen und Domänencontroller
 
-**Referenzdaten**
+**Standorte und Technologien**
 
 - [Standorte](locations.md): Rechenzentren und Cloud-Regionen verfolgen
 - [Technologien](technologies.md): Die Produkte verfolgen, auf denen Ihre Anwendungen laufen, mit Versionen und Supportende
@@ -70,11 +70,11 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 - [IT-Landschaft-Einstellungen](it-ops-settings.md): Dropdown-Werte und Kataloge konfigurieren
 - [Netbox-Synchronisierung](netbox.md): Ihre Assets im Einklang mit Ihrem Netbox-Inventar halten, im Tab **Netbox** der Einstellungen
 
-### Wissensdatenbank
+### Wissen
 
-- [Wissensdatenbank](knowledge.md): Arbeitsdokumentation erstellen, steuern, verknüpfen, prüfen und exportieren
+- [Wissen](knowledge.md): Arbeitsdokumentation erstellen, steuern, verknüpfen, prüfen und exportieren
 
-### Budgetverwaltung
+### Budget
 
 - [Budgetzeilen](budget-lines.md): OPEX- und CAPEX-Zeilen mit ihren Budgets und Zuordnungen planen und verfolgen
 - [Verträge](contracts.md): Lieferantenverträge und Verlängerungen verwalten

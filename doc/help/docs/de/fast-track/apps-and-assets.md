@@ -270,9 +270,9 @@ Assets, die mit Anwendungsbereitstellungen verknüpft sind, ermöglichen es Ihne
 
 Datenklassifizierung, PII-Kennzeichnungen und Datenresidenz fließen in Compliance-Ansichten ein. Wenn der Auditor fragt „Wo werden Kundendaten gespeichert?", haben Sie eine dokumentierte, nachvollziehbare Antwort.
 
-### Wissensdatenbank
+### Wissen
 
-Sowohl Anwendungen als auch Assets haben im Tab **Übersicht** einen Abschnitt **Wissensdatenbank**, in dem Sie Runbooks, Architekturentscheidungen, Betriebsverfahren und interne Dokumentation verknüpfen können. Diese Referenzen an den richtigen Datensätzen zu haben bedeutet, dass Ihr Team bei Vorfällen findet, was es braucht, ohne Wikis zu durchsuchen.
+Sowohl Anwendungen als auch Assets haben im Tab **Übersicht** einen Abschnitt **Wissen**, in dem Sie Runbooks, Architekturentscheidungen, Betriebsverfahren und interne Dokumentation verknüpfen können. Diese Referenzen an den richtigen Datensätzen zu haben bedeutet, dass Ihr Team bei Vorfällen findet, was es braucht, ohne Wikis zu durchsuchen.
 
 ### Verbindungskarte
 
@@ -295,7 +295,7 @@ Verwenden Sie dann die [Schnittstellenkarte](../interface-map.md), um den vollst
 | Verantwortliche zuweisen | App öffnen > Bereich Eigenschaften |
 | Zugriffsmethoden festlegen | App öffnen > Tab Betrieb |
 | Budgets/Verträge verknüpfen | App öffnen > Tab Beziehungen |
-| Wissensdatenbank-Dokumente anhängen | App öffnen > Tab Übersicht > Wissensdatenbank |
+| Wissensdokumente anhängen | App öffnen > Tab Übersicht > Wissen |
 | Compliance-Infos hinzufügen | App öffnen > Compliance-Tab |
 | Einen Server erstellen | IT-Landschaft > Assets > Asset hinzufügen |
 | Server mit App verknüpfen (von App) | App öffnen > Tab Bereitstellungen > Server hinzufügen |

@@ -8,7 +8,7 @@ Eine Datei enthält beide Arten von Budgetzeilen. Ihre Spalte `nature` gibt an, 
 
 ## Wo Sie es finden
 
-- Pfad: **Budgetverwaltung > Budgetzeilen**
+- Pfad: **Budget > Budgetzeilen**
 - Export: **Exportieren** in der Symbolleiste der Liste
 - Import: **Importieren** in derselben Symbolleiste
 - Berechtigungen: Beide Schaltflächen erfordern die Administratorstufe auf Budget (`budget:admin`), die für OPEX- und CAPEX-Zeilen gleichermaßen gilt

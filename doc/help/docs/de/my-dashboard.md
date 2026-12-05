@@ -74,7 +74,7 @@ Während der Testphase bietet die Kachel außerdem **Kennenlerngespräch vereinb
 
 Während einer Testphase steht der Bereich Ihres Pfads an erster Stelle, angeführt von der Kachel der ersten Schritte:
 
-- **IT-Budget**: **Budgetverwaltung**.
+- **IT-Budget**: **Budget**.
 - **IT-Landkarte**: **IT-Landschaft**.
 - **Portfolio**: **Portfolio**.
 
@@ -84,10 +84,10 @@ Ohne Pfad behalten die Bereiche ihre Standardreihenfolge. Sobald Sie die Bereich
 
 Die Startseite gruppiert ihre Kacheln in vier Bereiche, jeder mit seinem Titel. Standardmäßig kommen sie in dieser Reihenfolge:
 
-- **Meine Arbeit**: **Meine Aufgaben**, **Kürzlich angesehen**, **Meine Zeit letzte Woche**, **Wissensdatenbank**, **Veraltete Aufgaben**.
+- **Meine Arbeit**: **Meine Aufgaben**, **Kürzlich angesehen**, **Meine Zeit letzte Woche**, **Wissen**, **Veraltete Aufgaben**.
 - **Portfolio**: **Projekte, die ich leite**, **Projekte, an denen ich mitarbeite**, **Neue Anfragen**, **Team-Aktivität**, **Projektstatusänderungen**.
 - **IT-Landschaft**: **Compliance**, **Schwachstellen im Bestand**, **Netbox-Synchronisierung**.
-- **Budgetverwaltung**: die [Budgetkacheln](#budget-management-section).
+- **Budget**: die [Budgetkacheln](#budget-section).
 
 Ein Bereich erscheint, wenn Sie eine seiner Kacheln lesen können. Kacheln, für die Sie keine Anzeigeberechtigung haben, werden überhaupt nicht geladen.
 
@@ -195,7 +195,7 @@ Zeigt bis zu 5 Elemente an.
 
 ---
 
-### Wissensdatenbank
+### Wissen
 
 Zeigt zwei Wissens-fokussierte Bereiche in derselben Kachel:
 
@@ -266,9 +266,9 @@ Zeigt Aufgaben an, die seit langem nicht aktualisiert wurden. Jedes Element zeig
 
 **Erfordert**: `tasks:reader`
 
-## Bereich Budgetverwaltung { #budget-management-section }
+## Bereich Budget { #budget-section }
 
-Der Bereich **Budgetverwaltung** zeigt, wo Ihre IT-Ausgaben stehen: das Budget nach Art und Jahr, Ihre eigenen Budgetzeilen, die nächsten Verlängerungen, die Datenqualität und die Zeilen, die Ihre Aufmerksamkeit verdienen. Er erscheint, wenn Sie Budgetzeilen oder Verträge lesen können. **Nächste Verlängerungen** erfordert Lesezugriff auf Verträge, die anderen Budgetkacheln erfordern `budget:reader`.
+Der Bereich **Budget** zeigt, wo Ihre IT-Ausgaben stehen: das Budget nach Art und Jahr, Ihre eigenen Budgetzeilen, die nächsten Verlängerungen, die Datenqualität und die Zeilen, die Ihre Aufmerksamkeit verdienen. Er erscheint, wenn Sie Budgetzeilen oder Verträge lesen können. **Nächste Verlängerungen** erfordert Lesezugriff auf Verträge, die anderen Budgetkacheln erfordern `budget:reader`.
 
 Die Kachel **Budget** belegt zwei Spalten, wenn sie drei Betragsspalten oder mehr zeigt, sonst eine Spalte. Jede Kachel hat ein Symbol, einen Titel und meist eine Schaltfläche, die Sie zur vollständigen Seite hinter den Daten bringt.
 

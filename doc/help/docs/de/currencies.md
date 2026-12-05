@@ -1,6 +1,6 @@
 # Währungen
 
-Die Seite Währungen (**Budgetverwaltung > Einstellungen > Währungen**) ist der Ort, an dem Sie konfigurieren, wie Währungen in Ihrem Arbeitsbereich gespeichert, angezeigt und umgerechnet werden. Sie steuert die mandantenweite Berichtswährung, die Standardwährung neuer Budgetzeilen und Verträge und optionale Einschränkungen, welche Währungen verwendet werden können.
+Die Seite Währungen (**Budget > Einstellungen > Währungen**) ist der Ort, an dem Sie konfigurieren, wie Währungen in Ihrem Arbeitsbereich gespeichert, angezeigt und umgerechnet werden. Sie steuert die mandantenweite Berichtswährung, die Standardwährung neuer Budgetzeilen und Verträge und optionale Einschränkungen, welche Währungen verwendet werden können.
 
 ## Wer sie sehen und ändern kann
 
@@ -205,7 +205,7 @@ Der Kurs des aktuellen Jahres wird als Forward-Schätzung wiederverwendet. Dies 
 ### Eingefrorene Jahre
 Das Einfrieren der Standard-Budgetspalte eines Jahres schreibt die Kurse dieses Jahres für den eingefrorenen Typ (OPEX oder CAPEX) fest: Kadratis aktualisiert die Kurse des Jahres und behält diesen Satz dann für alle Beträge des Jahres, auch wenn neuere Kurse eintreffen. Wechselt die Berichtswährung später, behalten diese Beträge die eingefrorenen Kurse und werden dann zum Kurs der früheren Berichtswährung im selben Jahr in die neue umgerechnet. Fehlt dieser Kurs, sind sie in keiner Summe enthalten und werden wie jeder fehlende Kurs genannt: Die frühere Berichtswährung erscheint dann für dieses Jahr im Block der fehlenden Kurse, und ein manueller Kurs schließt die Lücke. Das Auftauen der Standardspalte gibt sie wieder frei. Siehe [Das Einfrieren der Standardspalte schreibt die Wechselkurse fest](budget-operations.md#das-einfrieren-der-standardspalte-schreibt-die-wechselkurse-fest).
 
-**Fehlender Kurs**: Hat ein Jahr keinen Kurs für eine verwendete Währung, sind die Beträge der Budgetzeilen in dieser Währung für dieses Jahr in keiner Summe in der Berichtswährung enthalten. Das betrifft die Liste der Budgetzeilen, den Bereich Budgetverwaltung der Startseite, die Budget- und Leistungsverrechnungsberichte, die Verträge und die Reiter Beziehungen der Anwendungen und Technologien. Der Bildschirm weist dort darauf hin, wo es zählt:
+**Fehlender Kurs**: Hat ein Jahr keinen Kurs für eine verwendete Währung, sind die Beträge der Budgetzeilen in dieser Währung für dieses Jahr in keiner Summe in der Berichtswährung enthalten. Das betrifft die Liste der Budgetzeilen, den Bereich Budget der Startseite, die Budget- und Leistungsverrechnungsberichte, die Verträge und die Reiter Beziehungen der Anwendungen und Technologien. Der Bildschirm weist dort darauf hin, wo es zählt:
 
 - Ein einzeiliger Hinweis nennt, was ausgeschlossen ist, zum Beispiel „3 Zeilen ohne Wechselkurs ausgeschlossen: USD 2026.“ Er erscheint unter den Summen der Liste der Budgetzeilen, auf den Kacheln der Übersicht, oben in jedem Budget- und Leistungsverrechnungsbericht und unter den Budgetzahlen von Verträgen, Anwendungen und Technologien. Personen mit der Stufe Administrator für Budgeteinstellungen und -operationen sehen außerdem **Kurs eingeben**, das diese Seite beim fehlenden Kurs öffnet.
 - In der Zeile selbst erscheint der Betrag in seiner eigenen Währung mit einer kleinen orangefarbenen Markierung. Fahren Sie mit der Maus über die Markierung, um zum Beispiel „Kein Wechselkurs für USD im Jahr 2026: nicht in den Summen enthalten.“ zu lesen.
@@ -231,7 +231,7 @@ Kadratis ruft die Kurse dieses Jahres im Hintergrund ab (höchstens einmal alle 
 Ihr Konzern wechselt von EUR-basierter zu USD-basierter Berichterstattung.
 
 **Schritte**:
-  1. Gehen Sie zu **Budgetverwaltung > Einstellungen > Währungen**
+  1. Gehen Sie zu **Budget > Einstellungen > Währungen**
   2. Wählen Sie `USD` als Berichtswährung
   3. Lesen Sie den Bestätigungsdialog (manuelle Kurse, die nicht mehr gelten, eingefrorene Versionen) und klicken Sie dann auf **Währung ändern**
   4. Lesen Sie das Ergebnis des Kursabrufs neben **Kurse aktualisieren**. Geben Sie für jedes noch fehlende Paar einen manuellen Kurs ein oder führen Sie später **Kurse aktualisieren** aus
@@ -244,7 +244,7 @@ Ihr Konzern wechselt von EUR-basierter zu USD-basierter Berichterstattung.
 Ihre Finanzabteilung verlangt, dass alle Ausgaben nur in EUR, USD oder GBP erfasst werden.
 
 **Schritte**:
-  1. Gehen Sie zu **Budgetverwaltung > Einstellungen > Währungen**
+  1. Gehen Sie zu **Budget > Einstellungen > Währungen**
   2. Kreuzen Sie EUR, USD und GBP bei den erlaubten Währungen an. Jedes Häkchen wird sofort gespeichert. Wenn Sie die Liste schließen, werden die Kurse des laufenden Jahres für die neuen Währungen in einem Schritt abgerufen
   3. Führen Sie **Kurse aktualisieren** aus, damit auch für die übrigen Jahre Kurse verfügbar sind
 
@@ -254,7 +254,7 @@ Ihre Finanzabteilung verlangt, dass alle Ausgaben nur in EUR, USD oder GBP erfas
 Ihr Unternehmen beginnt Geschäftstätigkeit in der Schweiz und muss CHF-Ausgaben erfassen.
 
 **Schritte**:
-  1. Gehen Sie zu **Budgetverwaltung > Einstellungen > Währungen**
+  1. Gehen Sie zu **Budget > Einstellungen > Währungen**
   2. Fügen Sie CHF zu den erlaubten Währungen hinzu. Kadratis speichert sie und ruft ihre Kurse des laufenden Jahres ab, wenn Sie die Liste schließen
   3. Klicken Sie auf **Kurse aktualisieren**, um die übrigen Jahre abzurufen
   4. Überprüfen Sie, dass CHF in der Wechselkurstabelle mit gültigen Kursen erscheint
@@ -265,7 +265,7 @@ Ihr Unternehmen beginnt Geschäftstätigkeit in der Schweiz und muss CHF-Ausgabe
 Es ist Dezember, und Sie bereiten die Budgetplanung für das nächste Jahr vor.
 
 **Schritte**:
-  1. Gehen Sie zu **Budgetverwaltung > Einstellungen > Währungen**
+  1. Gehen Sie zu **Budget > Einstellungen > Währungen**
   2. Klicken Sie auf **Kurse aktualisieren**, um die Kurse für das kommende Jahr zu aktualisieren
   3. Prüfen Sie die Wechselkurstabelle, um die Forward-Schätzungen für das nächste Jahr zu sehen
   4. Beachten Sie, dass Kurse für zukünftige Jahre Forward-Schätzungen sind (Wiederverwendung des Kurses des aktuellen Jahres). Überprüfen Sie sie, wenn das Jahr näher rückt

@@ -4,7 +4,7 @@ Die Budget-Einstellungen bieten Ihnen eine Reihe von Werkzeugen zur Verwaltung u
 
 ## Wo Sie es finden
 
-- Pfad: **Budgetverwaltung > Einstellungen**
+- Pfad: **Budget > Einstellungen**
 - Berechtigungen: Jede Karte wird nur den Benutzern angezeigt, die sie verwenden können (siehe die Tabelle unten). **Einstellungen** erscheint im Menü, sobald Sie mindestens eine Karte verwenden können.
 
 Die Startseite zeigt zuerst die Einstellungen, unter dem Seitentitel, dann den Abschnitt **Vorgänge**. Jede Karte führt zu einem eigenen Werkzeug. Ein leerer Abschnitt wird ausgeblendet.
@@ -33,7 +33,7 @@ Die Startseite zeigt zuerst die Einstellungen, unter dem Seitentitel, dann den A
 | Budgetspalten kopieren, Budgetspalte leeren | Budget auf Administratorebene (`budget:admin`). Jeder **Zeilentyp** (**Alle**, **OPEX**, **CAPEX**) öffnet sich mit dieser Stufe |
 | Stammdaten einfrieren, Jahreskennzahlen kopieren | Benutzer mit Zugriff auf das Budget, die Administratoren von Budgeteinstellungen und -operationen, von Unternehmen oder Abteilungen sind. Administratoren von Unternehmen und Abteilungen handeln für ihren eigenen Bereich |
 
-Die integrierte Rolle Budget-Administrator sieht alle Karten. Budget-Mitglied sieht die Karten **Währungen**, **Budgetspalten**, **Standard-Zuordnungsmethode** und **Daten einfrieren / auftauen**, die sich schreibgeschützt öffnen, und keine Operation. Budget-Leser liest die Budgetzeilen und nicht ihre Einstellungen: Der Eintrag **Einstellungen** im Menü Budgetverwaltung wird für diese Rolle nicht angezeigt. Eine Person mit eingeschränktem Datenzugriff sieht keine dieser Karten.
+Die integrierte Rolle Budget-Administrator sieht alle Karten. Budget-Mitglied sieht die Karten **Währungen**, **Budgetspalten**, **Standard-Zuordnungsmethode** und **Daten einfrieren / auftauen**, die sich schreibgeschützt öffnen, und keine Operation. Budget-Leser liest die Budgetzeilen und nicht ihre Einstellungen: Der Eintrag **Einstellungen** im Menü Budget wird für diese Rolle nicht angezeigt. Eine Person mit eingeschränktem Datenzugriff sieht keine dieser Karten.
 
 Die Budgetspalten sind Budget, Revision, Prognose, Ist-Werte und Erwarteter Endwert. Das sind die Standardnamen. Ihre Organisation kann sie umbenennen, einige ausblenden und unter [Budgetspalten](#budgetspalten) eine Standardspalte wählen. Jede der folgenden Seiten zeigt die Namen, die Ihre Organisation gewählt hat.
 

@@ -8,9 +8,9 @@ Die hier beschriebenen Dateien sind der Vertrag, auf den Sie sich stützen. Ihre
 
 | Objekt | Was es enthält | Wo Sie es verwalten |
 |---|---|---|
-| **OPEX-Zeile** | Laufende Kosten, von Jahr zu Jahr fortgeführt | **Budgetverwaltung > Budgetzeilen** |
-| **CAPEX-Zeile** | Eine Investition, von Jahr zu Jahr fortgeführt | **Budgetverwaltung > Budgetzeilen** |
-| **Budgetspalten** | Die fünf Betragsspalten, die jede Budgetzeile für jedes Jahr hat | **Budgetverwaltung > Einstellungen > Budgetspalten** |
+| **OPEX-Zeile** | Laufende Kosten, von Jahr zu Jahr fortgeführt | **Budget > Budgetzeilen** |
+| **CAPEX-Zeile** | Eine Investition, von Jahr zu Jahr fortgeführt | **Budget > Budgetzeilen** |
+| **Budgetspalten** | Die fünf Betragsspalten, die jede Budgetzeile für jedes Jahr hat | **Budget > Einstellungen > Budgetspalten** |
 | **Zeilen unter Menge und Preis** | Die Zeilen, aus denen eine Spalte berechnet werden kann | Der Tab **Budget** einer Budgetzeile |
 | **Zuordnung** | Wie die Kosten eines Jahres einer Budgetzeile auf Unternehmen oder Abteilungen verteilt werden | Der Tab **Zuordnungen** einer Budgetzeile |
 | **Unternehmen** | Eine juristische Person, die zahlt, mit ihren jährlichen Kennzahlen | **Stammdaten > Unternehmen** |
@@ -21,7 +21,7 @@ Die hier beschriebenen Dateien sind der Vertrag, auf den Sie sich stützen. Ihre
 | **Analysedimension** und **Wert** | Freie Klassifizierungen für das Reporting | **Stammdaten > Analysedimensionen** |
 | **Arbeitstagekalender** | Arbeitstage pro Monat und Jahr, für Preise pro Tag | **Stammdaten > Arbeitstagekalender** |
 | **Benutzer** | IT- und Fachverantwortliche, Budgetverantwortliche | **Administration > Benutzer** |
-| **Währungen** | Erlaubte Währungen, Reportingwährung, Wechselkurse | **Budgetverwaltung > Einstellungen > Währungen** |
+| **Währungen** | Erlaubte Währungen, Reportingwährung, Wechselkurse | **Budget > Einstellungen > Währungen** |
 
 ## Wie die Objekte zusammenhängen
 
@@ -197,7 +197,7 @@ Jede der folgenden Dateien wird auf der Seite exportiert und importiert, die das
 | Zuordnungen | Aus den Berichten zur Leistungsverrechnung | Nein | | [Berichte](reports.md) |
 | Zeilen unter Menge und Preis, Einstellungen der Budgetspalten, Einfrierungen, Währungen | Nein | Nein | | In der Oberfläche festgelegt |
 
-Die Budgetdatei liest und schreibt die Beträge jeder Spalte und jedes Jahres, als Jahressummen oder Monate, mit den Details der Budgetzeile in derselben Zeile. Sie ist der Weg hinein für ein anderswo erstelltes Budget und der Weg hinaus zu einer Tabellenkalkulation oder einem BI-Werkzeug. Eine Datei enthält beide Arten von Budgetzeilen, ihre Spalte `nature` gibt die Art an. **Budgetverwaltung > Budgetzeilen** exportiert die angezeigten Budgetzeilen beider Typen und importiert eine Datei mit beiden Arten, mit der Administratorstufe auf Budget.
+Die Budgetdatei liest und schreibt die Beträge jeder Spalte und jedes Jahres, als Jahressummen oder Monate, mit den Details der Budgetzeile in derselben Zeile. Sie ist der Weg hinein für ein anderswo erstelltes Budget und der Weg hinaus zu einer Tabellenkalkulation oder einem BI-Werkzeug. Eine Datei enthält beide Arten von Budgetzeilen, ihre Spalte `nature` gibt die Art an. **Budget > Budgetzeilen** exportiert die angezeigten Budgetzeilen beider Typen und importiert eine Datei mit beiden Arten, mit der Administratorstufe auf Budget.
 
 ### Ein Budget nach Kadratis übernehmen
 
