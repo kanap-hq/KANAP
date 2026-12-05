@@ -1,9 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Button,
   Stack,
   Typography,
@@ -26,6 +22,7 @@ import { CsvFieldSelector } from './CsvFieldSelector';
 import { CsvFieldInfo, CsvExportPreset } from './csv.types';
 import { csvEntityOf, csvPresetLabel } from './csvLabels';
 import { ExportFormat, readExportFormat, writeExportFormat } from './exportFormat';
+import KanapDialog from '../design/KanapDialog';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -167,9 +164,22 @@ export default function CsvExportDialogV2({
   ];
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{titleProp || t('export.button')}</DialogTitle>
-      <DialogContent>
+    <KanapDialog
+      open={open}
+      title={titleProp || t('export.button')}
+      onClose={onClose}
+      onSave={() => download('data')}
+      saveLabel={t('csv.exportData')}
+      saveDisabled={loadingFields || loading || fieldCount === 0}
+      cancelLabel={t('buttons.close')}
+      sx={{ maxWidth: 600 }}
+    >
+      <Box
+        // Enter on a choice chooses; it never starts the export (the form would submit it).
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && event.target instanceof HTMLInputElement && (event.target.type === 'radio' || event.target.type === 'checkbox')) event.preventDefault();
+        }}
+      >
         {loadingFields ? (
           <LinearProgress sx={{ my: 2 }} />
         ) : (
@@ -227,7 +237,7 @@ export default function CsvExportDialogV2({
             )}
 
             {/* File format */}
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mb: 2 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
               <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary' }}>
                 {t('ops:operations.budgetFile.format')}
               </Typography>
@@ -253,15 +263,6 @@ export default function CsvExportDialogV2({
               </Typography>
             </Box>
 
-            {/* Action button */}
-            <Button
-              variant="contained"
-              onClick={() => download('data')}
-              disabled={loading || fieldCount === 0}
-            >
-              {t('csv.exportData')}
-            </Button>
-
             {loading && <LinearProgress sx={{ mt: 2 }} />}
           </>
         )}
@@ -270,10 +271,7 @@ export default function CsvExportDialogV2({
             {error}
           </Alert>
         )}
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={onClose}>{t('buttons.close')}</Button>
-      </DialogActions>
-    </Dialog>
+      </Box>
+    </KanapDialog>
   );
 }
