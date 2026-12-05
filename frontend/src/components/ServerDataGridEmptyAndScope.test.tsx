@@ -112,16 +112,39 @@ describe('ServerDataGrid', () => {
       expect(await screen.findByRole('button', { name: 'Create the first thing' })).toBeInTheDocument();
       expect(screen.queryByText('common:filters.noResultsFiltered')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'common:filters.clearAll' })).not.toBeInTheDocument();
-      const withOpeningFilters = get.mock.calls.some((call) => {
-        const filters = (call[1] as Config | undefined)?.params.filters;
-        return typeof filters === 'string' && filters.includes('"al"');
-      });
-      expect(withOpeningFilters).toBe(true);
+      // Nothing exists at all: one extra request, without the opening filters, and no more.
+      expect(get).toHaveBeenCalledTimes(2);
+      const first = (get.mock.calls[0][1] as Config).params;
+      const probe = (get.mock.calls[1][1] as Config).params;
+      expect(typeof first.filters).toBe('string');
+      expect(first.filters).toContain('"al"');
+      expect(probe.filters).toBeUndefined();
+      expect(probe.limit).toBe(1);
+      expect(probe.page).toBe(1);
 
       await act(async () => { gridApi.setFilterModel({ name: { filterType: 'text', type: 'contains', filter: 'zz' } }); });
       expect(await screen.findByText('common:filters.noResultsFiltered')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Create the first thing' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'common:filters.clearAll' })).toBeInTheDocument();
+      view.unmount();
+    }, 20_000);
+
+    it('says the opening filters hide every row when one exists without them, and clears those filters', async () => {
+      const opening = { name: { filterType: 'text', type: 'contains', filter: 'al' } };
+      get.mockImplementation(async (_url: string, config: Config) => (
+        config.params.filters ? page([]) : page(['Converted'])
+      ));
+      const view = render(<Grid defaultFilterModel={opening} emptyState={<button type="button">Create the first thing</button>} />);
+      expect(await screen.findByText('common:filters.noResultsFiltered')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'common:filters.clearAll' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Create the first thing' })).not.toBeInTheDocument();
+      const probe = get.mock.calls.find((call) => (call[1] as Config | undefined)?.params.filters == null);
+      expect(probe).toBeTruthy();
+      expect((probe![1] as Config).params.limit).toBe(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'common:filters.clearAll' }));
+      expect(await screen.findByText('Converted')).toBeInTheDocument();
+      expect(screen.queryByText('common:filters.noResultsFiltered')).not.toBeInTheDocument();
       view.unmount();
     }, 20_000);
 
