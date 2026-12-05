@@ -1,6 +1,13 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAppTheme } from '../../config/ThemeContext';
+
+const theme = createAppTheme('light');
+const render = (ui: React.ReactElement) => rtlRender(ui, {
+  wrapper: ({ children }) => <ThemeProvider theme={theme}>{children}</ThemeProvider>,
+});
 
 vi.mock('react-i18next', () => {
   // Counted messages come back as `key:count`, the ignored columns as
@@ -77,6 +84,16 @@ describe('CsvImportDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'csv.load' }));
     expect(await screen.findByText('csv.loadedCreated:1, csv.loadedUpdated:1, csv.loadedUnchanged:2')).toBeInTheDocument();
     expect(screen.queryByText(/csv\.valuesWillBeCleared/)).not.toBeInTheDocument();
+  });
+
+  it('closes on Escape without sending anything, a file chosen', () => {
+    const onClose = vi.fn();
+    render(<CsvImportDialog open onClose={onClose} endpoint="/suppliers" />);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['a;b'], 'rows.csv', { type: 'text/csv' })] } });
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('says nothing of clearing when the check clears no value', async () => {

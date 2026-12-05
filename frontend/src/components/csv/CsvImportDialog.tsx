@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Box, Typography, Stack, Alert, LinearProgress, Divider } from '@mui/material';
+import { Button, Box, Typography, Alert, LinearProgress, Divider } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -15,6 +15,7 @@ import ImportExampleButton, { type ImportExampleKey } from './ImportExampleButto
 import ImportMatchesView, { type UndoneMatch } from './ImportMatchesView';
 import { importFollowsClearingRule } from './clearingRule';
 import InfoHint from '../workspace/InfoHint';
+import KanapDialog from '../design/KanapDialog';
 import type { CsvImportResult } from './csv.types';
 
 type ImportReport = {
@@ -283,12 +284,21 @@ export default function CsvImportDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" onTransitionExited={reset}>
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-        {titleProp || t(workbook ? 'buttons.import' : 'csv.importTitle')}
-        {importFollowsClearingRule(endpoint) && <InfoHint text={t('csv.clearingRule')} />}
-      </DialogTitle>
-      <DialogContent>
+    <KanapDialog
+      open={open}
+      title={titleProp || t(workbook ? 'buttons.import' : 'csv.importTitle')}
+      titleAdornment={importFollowsClearingRule(endpoint) ? <InfoHint text={t('csv.clearingRule')} /> : undefined}
+      onClose={onClose}
+      onExited={reset}
+      cancelLabel={t('buttons.close')}
+      secondaryActions={preflight ? (
+        <Button variant="action" onClick={() => upload(true)} disabled={!file || loading}>{t('csv.preflightCheck')}</Button>
+      ) : undefined}
+      onSave={() => upload(false)}
+      saveLabel={preflight ? t('csv.load') : t('buttons.upload')}
+      saveDisabled={!file || loading || (preflight && !canLoad)}
+      sx={{ maxWidth: 600 }}
+    >
         <Typography variant="body2" sx={{ mb: 2 }}>
           {t(flexibleFormat
             ? (workbook ? 'csv.uploadDescriptionFlexibleWorkbook' : 'csv.uploadDescriptionFlexible')
@@ -328,23 +338,12 @@ export default function CsvImportDialog({
             p: 3,
             textAlign: 'center',
             cursor: 'pointer',
-            mb: 2,
           }}
           onClick={onPick}
         >
           <Typography>{file ? file.name : t(workbook ? 'csv.dragDropFileOrClick' : 'csv.dragDropOrClick')}</Typography>
           <input type="file" ref={inputRef} onChange={onFileChange} hidden accept={accept} />
         </Box>
-        <Stack direction="row" spacing={1}>
-          {preflight ? (
-            <>
-              <Button variant="outlined" onClick={() => upload(true)} disabled={!file || loading}>{t('csv.preflightCheck')}</Button>
-              <Button variant="contained" onClick={() => upload(false)} disabled={!file || loading || !canLoad}>{t('csv.load')}</Button>
-            </>
-          ) : (
-            <Button variant="contained" onClick={() => upload(false)} disabled={!file || loading}>{t('buttons.upload')}</Button>
-          )}
-        </Stack>
         {loading && <LinearProgress sx={{ mt: 2 }} />}
         {requestError && <Alert severity="error" sx={{ mt: 2 }}>{requestError}</Alert>}
         {report && !completed && (dateNotice || amountNotice || ignoredColumns.length > 0 || firstSheetOnly !== undefined) && (
@@ -436,11 +435,7 @@ export default function CsvImportDialog({
             )}
           </Box>
         )}
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={onClose}>{t('buttons.close')}</Button>
-      </DialogActions>
-    </Dialog>
+    </KanapDialog>
   );
 }
 

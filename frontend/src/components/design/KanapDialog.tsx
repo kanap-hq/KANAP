@@ -15,6 +15,8 @@ import type { SxProps, Theme } from '@mui/material/styles';
 export type KanapDialogProps = {
   open: boolean;
   title: string;
+  /** Drawn after the title, inside its heading (an `InfoHint`, for example). */
+  titleAdornment?: React.ReactNode;
   /** Quiet line under the title (13px, secondary text). */
   subtitle?: React.ReactNode;
   onClose: () => void;
@@ -60,6 +62,7 @@ function isSubmitEnter(event: React.KeyboardEvent<HTMLElement>) {
 export default function KanapDialog({
   open,
   title,
+  titleAdornment,
   subtitle,
   onClose,
   onExited,
@@ -159,9 +162,11 @@ export default function KanapDialog({
                 fontWeight: 500,
                 color: theme.palette.kanap.text.primary,
                 m: 0,
+                ...(titleAdornment ? { display: 'flex', alignItems: 'center', gap: 0.75 } : {}),
               })}
             >
               {title}
+              {titleAdornment}
             </Typography>
             {subtitle ? (
               <Typography
