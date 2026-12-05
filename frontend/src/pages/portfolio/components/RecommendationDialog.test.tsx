@@ -69,6 +69,11 @@ describe('RecommendationDialog', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('scrolls as a whole when the window is lower than the dialog, so that its footer stays reachable', () => {
+    renderDialog();
+    expect(getComputedStyle(screen.getByRole('dialog', { name: TITLE })).overflowY).toBe('auto');
+  });
+
   it('stays open while the decision is on its way, then closes as before', async () => {
     const { onClose, onSubmit } = renderDialog();
     let answer: () => void = () => undefined;

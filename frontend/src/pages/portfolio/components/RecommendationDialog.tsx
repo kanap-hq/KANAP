@@ -116,8 +116,8 @@ export default function RecommendationDialog({
       saveLabel={t('portfolio:dialogs.recommendation.actions.submit')}
       saveDisabled={submitting || !decisionOutcome}
       disableEnforceFocus
-      // The editor's menus and popovers reach past the dialog's edges.
-      sx={{ maxWidth: 900, overflow: 'visible' }}
+      // The dialog scrolls on a low window: the editor's menus and dialogs are drawn in the page body.
+      sx={{ maxWidth: 900 }}
     >
       <Stack spacing={2}>
         {priorityScore != null && (
