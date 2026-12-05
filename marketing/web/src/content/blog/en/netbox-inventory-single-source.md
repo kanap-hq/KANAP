@@ -58,7 +58,7 @@ The **Mappings** tab sets the scope, in three tables.
 - **Sites.** Each Netbox site gets one of your locations. Its top-level Netbox Locations become sub-locations automatically.
 - **Operating systems.** Each Netbox platform is matched with an operating system from your catalogue: "Debian 12" in Netbox becomes "Debian 12 (bookworm)" in Kadratis.
 
-Each row shows how many objects it covers, so you see the reach of a choice before you make it. Kadratis pre-fills what it recognises, and your choices apply once saved with **Save mappings**.
+Each row shows how many objects it covers, so you see the reach of a choice before you make it. Kadratis pre-fills what it recognises. Each choice saves as soon as you make it, and **Keep the suggestions** saves Kadratis's own.
 
 ![The Mappings tab: each Netbox role gets an asset type or Do not import](/screenshots/blog/netbox-mappings.png)
 
@@ -80,7 +80,7 @@ On a large estate, the review moves in batches of 500. **Apply this batch** writ
 
 <aside class="tip">
   <b>Tip</b>
-  <p>Before the first run, fill in the serial numbers in Kadratis and declare your DNS suffixes in IT Landscape > Settings. The serial number is the sturdiest match there is: it survives renames on both sides.</p>
+  <p>Before the first run, fill in the serial numbers in Kadratis and declare your DNS suffixes in IT landscape > Settings. The serial number is the sturdiest match there is: it survives renames on both sides.</p>
 </aside>
 
 ## Then the estate lives

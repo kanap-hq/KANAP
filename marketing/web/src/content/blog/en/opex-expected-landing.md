@@ -69,7 +69,7 @@ These hand-entered amounts are safe: part 2's automatic copy only fills empty ce
 
 ## Pro tip: currencies first
 
-Kadratis handles multi-currency budgets, but set them up beforehand. In Budget management → Administration → **Currencies**, define the reporting currency, the default OPEX and CAPEX currencies and the list of allowed currencies. FX rates sync automatically per fiscal year, and they freeze when you freeze the default budget column. Each line keeps its currency; totals and reports convert to the reporting currency.
+Kadratis handles multi-currency budgets, but set them up beforehand. In Budget → Settings → **Currencies**, define the reporting currency, the default OPEX and CAPEX currencies and the list of allowed currencies. FX rates sync automatically per fiscal year, and they freeze when you freeze the default budget column. Each line keeps its currency; totals and reports convert to the reporting currency.
 
 ![Currency settings: reporting currency, default currencies, allowed currencies and the FX rates for 2025 to 2027.](/screenshots/budget-currency-2026-10-13.png)
 

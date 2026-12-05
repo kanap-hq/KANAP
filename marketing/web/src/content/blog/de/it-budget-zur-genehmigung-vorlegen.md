@@ -74,7 +74,7 @@ Mit wenigen Klicks bauen Sie eine vollständige Variante des Budgets, die nach d
 
 ## Festschreiben
 
-Budget genehmigt? Unter Administration sperrt „Daten einfrieren / auftauen“ Spalten. Frieren Sie die Spalte Budget 2027 ein, OPEX und CAPEX. Eingefrorene Spalten sind überall schreibgeschützt: Eingabe, CSV-Importe, Kopien. Die im Gremium genehmigten Zahlen bewegen sich nicht mehr und werden zur Referenz für den nächsten Zyklus. Das Einfrieren der Standardspalte friert auch die Wechselkurse des Jahres ein: Die in die Berichtswährung umgerechneten Beträge bewegen sich ebenfalls nicht mehr.
+Budget genehmigt? Unter Einstellungen sperrt „Daten einfrieren / auftauen“ Spalten. Frieren Sie die Spalte Budget 2027 ein, OPEX und CAPEX. Eingefrorene Spalten sind überall schreibgeschützt: Eingabe, CSV-Importe, Kopien. Die im Gremium genehmigten Zahlen bewegen sich nicht mehr und werden zur Referenz für den nächsten Zyklus. Das Einfrieren der Standardspalte friert auch die Wechselkurse des Jahres ein: Die in die Berichtswährung umgerechneten Beträge bewegen sich ebenfalls nicht mehr.
 
 In drei Teilen haben wir einen vollständigen Budgetzyklus durchlaufen: ein verlässlicher Endwert, das Budget 2027, die Kennzahlen und die Präsentation, die Überarbeitung, das Festschreiben.
 

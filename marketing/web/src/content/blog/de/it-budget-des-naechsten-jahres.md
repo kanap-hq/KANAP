@@ -18,7 +18,7 @@ Teil 1 war eine gezielte Durchsicht: Der Endwert 2026 bildet jetzt die wichtigst
 
 ## Die zwei Durchgänge
 
-Öffnen Sie unter Budgetverwaltung > Administration „Budgetspalten kopieren“. Der Reiter Alle, die Voreinstellung, kopiert OPEX- und CAPEX-Zeilen zusammen. OPEX oder CAPEX beschränkt auf einen Typ. Das Werkzeug kopiert eine Budgetspalte in eine andere, von einem Jahr in ein anderes, auf Wunsch mit einer prozentualen Anpassung.
+Öffnen Sie unter Budget > Einstellungen „Budgetspalten kopieren“. Der Reiter Alle, die Voreinstellung, kopiert OPEX- und CAPEX-Zeilen zusammen. OPEX oder CAPEX beschränkt auf einen Typ. Das Werkzeug kopiert eine Budgetspalte in eine andere, von einem Jahr in ein anderes, auf Wunsch mit einer prozentualen Anpassung.
 
 Erster Durchgang: den Endwert 2026 vervollständigen. Quelle: Budget 2026 (oder Revision, oder Ist-Werte, je nach Ihrer Praxis; Kopien lassen sich verketten, zum Beispiel zuerst Ist-Werte, dann Revision). Ziel: Erwarteter Endwert 2026. Die in Teil 1 geprüften Zeilen haben bereits einen Wert. Das Werkzeug lässt sie aus und füllt nur die leeren Zellen.
 

@@ -32,7 +32,7 @@ Drei Anwendungen kehren immer wieder:
 
 Standardmäßig verwendet Kadratis die Mitarbeiterzahl der in den Stammdaten angelegten Unternehmen: Alle Kosten werden nach Mitarbeiterzahl auf alle Unternehmen verteilt.
 
-Sie können diese Standardregel unter Administration, Standard-Zuordnungsmethode ändern. Die festgelegte Regel gilt Jahr für Jahr für die Zeilen, die noch nicht angepasst wurden (bereits geleistete Arbeit geht nicht verloren).
+Sie können diese Standardregel unter Einstellungen, Standard-Zuordnungsmethode ändern. Die festgelegte Regel gilt Jahr für Jahr für die Zeilen, die noch nicht angepasst wurden (bereits geleistete Arbeit geht nicht verloren).
 
 ![Die Standard-Zuordnungsmethode für 2026: Geschäftsjahr, Unternehmen und Schlüssel, hier alle aktiven Unternehmen nach Mitarbeiterzahl.](/screenshots/blog/chargeback-default-method-2026-10-13.png)
 

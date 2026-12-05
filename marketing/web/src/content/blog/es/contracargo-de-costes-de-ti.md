@@ -32,7 +32,7 @@ Tres usos se repiten una y otra vez:
 
 Por defecto, Kadratis usa la plantilla de las empresas definidas en los datos maestros: todos los costes se reparten entre todas las empresas según su plantilla.
 
-Puede cambiar esta regla por defecto en Administración, Método de asignación por defecto. La regla que fije se aplica año a año a las líneas que todavía no se han personalizado (no pierde el trabajo ya hecho).
+Puede cambiar esta regla por defecto en Configuración, Método de asignación por defecto. La regla que fije se aplica año a año a las líneas que todavía no se han personalizado (no pierde el trabajo ya hecho).
 
 ![El método de asignación por defecto para 2026: ejercicio fiscal, empresas y criterio, aquí todas las empresas activas por plantilla.](/screenshots/blog/chargeback-default-method-2026-10-13.png)
 

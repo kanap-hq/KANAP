@@ -73,7 +73,7 @@ Vous construisez ainsi en quelques clics une variante complète du budget, qui p
 
 ## Verrouiller
 
-Budget approuvé ? Dans Administration, « Geler / Dégeler les données » permet de verrouiller des colonnes. Par exemple, verrouillez la colonne Budget 2027, OPEX et CAPEX. Les colonnes gelées passent en lecture seule partout : saisie, imports CSV, copies. Les chiffres validés en comité ne bougeront plus et serviront de référence solide pour le prochain cycle. Geler la colonne par défaut fige aussi les taux de change de l'année : les montants convertis en devise de reporting ne bougeront plus.
+Budget approuvé ? Dans Paramètres, « Geler / dégeler les données » permet de verrouiller des colonnes. Par exemple, verrouillez la colonne Budget 2027, OPEX et CAPEX. Les colonnes gelées passent en lecture seule partout : saisie, imports CSV, copies. Les chiffres validés en comité ne bougeront plus et serviront de référence solide pour le prochain cycle. Geler la colonne par défaut fige aussi les taux de change de l'année : les montants convertis en devise de reporting ne bougeront plus.
 
 En trois épisodes, nous avons parcouru un cycle budgétaire complet : préparation d'un atterrissage fiable, établissement du budget 2027, préparation des chiffres clés et de la présentation budgétaire, révision et verrouillage.
 

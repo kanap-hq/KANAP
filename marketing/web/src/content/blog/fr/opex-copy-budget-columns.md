@@ -17,7 +17,7 @@ L'épisode 1 a consisté en une revue ciblée : l'atterrissage 2026 a intégré 
 
 ## Les deux passes
 
-Dans Gestion budgétaire > Administration, ouvrez « Copier les colonnes budgétaires ». L'onglet Tout, par défaut, copie les lignes OPEX et CAPEX ensemble ; OPEX ou CAPEX n'en garde qu'une. L'outil copie une colonne budgétaire vers une autre, d'une année vers une autre, avec un ajustement en pourcentage si besoin.
+Dans Budget > Paramètres, ouvrez « Copier les colonnes budgétaires ». L'onglet Tout, par défaut, copie les lignes OPEX et CAPEX ensemble ; OPEX ou CAPEX n'en garde qu'une. L'outil copie une colonne budgétaire vers une autre, d'une année vers une autre, avec un ajustement en pourcentage si besoin.
 
 Premier passage : compléter l'atterrissage 2026. Source : Budget 2026 (ou Révision, ou Réalisé, selon votre pratique - vous pouvez enchaîner les copies, par exemple commencer par copier le réalisé puis copier la révision). Destination : Atterrissage prévu 2026. Les lignes revues à l'épisode 1 ont déjà une valeur ; l'outil les ignore et ne remplit que les cellules vides.
 

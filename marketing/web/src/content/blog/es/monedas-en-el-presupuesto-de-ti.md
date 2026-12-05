@@ -21,7 +21,7 @@ En Kadratis, cada uno introduce el presupuesto en la moneda de su factura. Todo 
 
 ## Todos los ajustes en una página
 
-Todo ocurre en **Gestión presupuestaria › Administración › Monedas**.
+Todo ocurre en **Presupuesto › Configuración › Monedas**.
 
 - **La moneda de reporte**: aquella en la que consolida el grupo. Listas, totales e informes se muestran en esa moneda.
 - **Las monedas predeterminadas**, una para OPEX y otra para CAPEX: se proponen al crear una línea, sin limitar la elección.
@@ -64,7 +64,7 @@ Por defecto, no tiene nada que hacer. Kadratis obtiene un tipo por moneda y por 
 - **Año en curso**: el tipo del día.
 - **Años futuros**: el tipo del año en curso, retomado como estimación para preparar el presupuesto.
 
-La tabla de tipos, debajo de los ajustes, muestra cada tipo y su fuente. Antes de un comité, el botón **Forzar sincronización de tipos de cambio** los actualiza al momento e indica lo que ha obtenido.
+La tabla de tipos, debajo de los ajustes, muestra cada tipo y su fuente. Antes de un comité, el botón **Actualizar los tipos** los actualiza al momento e indica lo que ha obtenido.
 
 ## Sus tipos presupuestarios, si los tiene
 

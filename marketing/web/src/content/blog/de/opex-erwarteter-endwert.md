@@ -70,7 +70,7 @@ Diese von Hand eingetragenen Beträge sind sicher: Die automatische Kopie aus Te
 
 ## Profi-Tipp: zuerst die Währungen
 
-Kadratis verwaltet Budgets in mehreren Währungen, aber richten Sie diese vorher ein. Unter Budgetverwaltung → Administration → **Währungen** legen Sie die Berichtswährung, die Standardwährungen für OPEX und CAPEX und die Liste der zulässigen Währungen fest. Die Wechselkurse werden pro Geschäftsjahr automatisch abgeglichen und eingefroren, wenn Sie die Standard-Budgetspalte einfrieren. Jede Zeile behält ihre Währung. Summen und Berichte rechnen in die Berichtswährung um.
+Kadratis verwaltet Budgets in mehreren Währungen, aber richten Sie diese vorher ein. Unter Budget → Einstellungen → **Währungen** legen Sie die Berichtswährung, die Standardwährungen für OPEX und CAPEX und die Liste der zulässigen Währungen fest. Die Wechselkurse werden pro Geschäftsjahr automatisch abgeglichen und eingefroren, wenn Sie die Standard-Budgetspalte einfrieren. Jede Zeile behält ihre Währung. Summen und Berichte rechnen in die Berichtswährung um.
 
 ![Die Währungseinstellungen: Berichtswährung, Standardwährungen, zulässige Währungen und die Wechselkurse für 2025 bis 2027.](/screenshots/budget-currency-2026-10-13.png)
 

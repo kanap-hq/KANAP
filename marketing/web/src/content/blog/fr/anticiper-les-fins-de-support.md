@@ -20,7 +20,7 @@ Voici comment Kadratis y répond : une vue de toutes les échéances, ce que tou
 
 ![La vue Échéances du rapport des fins de support, à 24 mois : systèmes d'exploitation, bases de données, applications et matériel.](/screenshots/end-of-support-deadlines-2026-11-07.png)
 
-Le rapport s'ouvre depuis **Cartographie SI > Fins de support**. Sa vue Échéances réunit quatre types d'échéances :
+Le rapport s'ouvre depuis **Cartographie > Fins de support**. Sa vue Échéances réunit quatre types d'échéances :
 
 - **Les technologies** : une version en service sur un serveur, ou déclarée par une application. SQL Server 2016, vSphere 7, Tomcat 9.
 - **Les systèmes d'exploitation** : Windows Server, les distributions Linux, AIX, en service sur vos serveurs.

@@ -18,7 +18,7 @@ La parte 1 fue una revisión selectiva: el aterrizaje 2026 refleja ya los princi
 
 ## Las dos pasadas
 
-En Gestión presupuestaria > Administración, abra «Copiar columnas presupuestarias». La pestaña Todas, la predeterminada, copia juntas las líneas OPEX y CAPEX. OPEX o CAPEX se limita a un tipo. La herramienta copia una columna de presupuesto en otra, de un año a otro, con un ajuste porcentual opcional.
+En Presupuesto > Configuración, abra «Copiar columnas presupuestarias». La pestaña Todas, la predeterminada, copia juntas las líneas OPEX y CAPEX. OPEX o CAPEX se limita a un tipo. La herramienta copia una columna de presupuesto en otra, de un año a otro, con un ajuste porcentual opcional.
 
 Primera pasada: completar el aterrizaje 2026. Origen: Presupuesto 2026 (o Revisión, o Realizado, según su práctica; las copias se pueden encadenar, por ejemplo primero Realizado y luego Revisión). Destino: Aterrizaje previsto 2026. Las líneas revisadas en la parte 1 ya tienen un valor. La herramienta las omite y solo rellena las celdas vacías.
 
