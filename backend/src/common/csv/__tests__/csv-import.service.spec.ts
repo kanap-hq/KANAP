@@ -830,6 +830,26 @@ async function testUnknownCellKeepsTheStoredList() {
   console.log('  an update keeps a stored list with a cell nothing finds; `-` clears it: OK');
 }
 
+// Lot N2: the name of a list the screens name reads the way the common rule folds a name: a run of
+// inner spaces is one space, in any of the four languages, so `Pending  review` is `Pending review`.
+async function testEnumLabelsWithDoubledInnerSpaces() {
+  const resolver = new CsvResolverService();
+  const validators = new CsvJsonValidators();
+  const service = new CsvImportService(resolver, validators);
+  const config = createTestConfig();
+  const status = config.fields.find((f) => f.csvColumn === 'status')!;
+  status.enumValues = ['pending_review', 'candidate', 'approved', 'on_hold', 'rejected', 'converted'];
+  const parse = (value: string) => (service as any).parseEnum(value, status, 'en');
+
+  assert.equal(parse('Pending  review'), 'pending_review');
+  assert.equal(parse('  On   hold '), 'on_hold');
+  assert.equal(parse('EN\tATTENTE\tDE\tREVUE'), 'pending_review');
+  // The code still reads, and a name no list holds is still refused.
+  assert.equal(parse('pending_review'), 'pending_review');
+  assert.throws(() => parse('Pending  reviews'), /Invalid status/);
+  console.log('  a label of a named list reads through a run of inner spaces: OK');
+}
+
 async function testCaseInsensitiveEnumMatching() {
   const resolver = new CsvResolverService();
   const validators = new CsvJsonValidators();
@@ -1272,6 +1292,7 @@ async function testTimeZoneColumnsAreNamedInTheScreenLanguage() {
   await testKeptReferenceFollowsWhatItBelongsTo();
   await testNumberedColumnsBeyondDeclared();
   await testCaseInsensitiveEnumMatching();
+  await testEnumLabelsWithDoubledInnerSpaces();
   await testFormulaApostropheIsStrippedOnImport();
   await testBeforeValidateErrorsSurviveDryRun();
   await testWindows1252FileIsDecodedOnDryRun();

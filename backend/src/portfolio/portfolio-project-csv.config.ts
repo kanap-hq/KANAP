@@ -8,6 +8,7 @@ import {
   CsvImportRow,
 } from '../common/csv';
 import { importCell, noteCleared, refuseClear } from '../common/csv/csv-import-cells';
+import { foldKey } from '../common/name-matching';
 import { richTextCell } from '../common/csv/rich-text-cell';
 import { allocateItemNumbers } from '../common/item-number.service';
 import { keepStoredSlotBodies, sameAsStoredWithDocuments } from '../knowledge/integrated-document-bodies';
@@ -51,11 +52,15 @@ const originLookup = new Map<string, string>([
   ['fast-track', 'fast_track'],
 ]);
 
-/** Status and origin accept a code or a common label. */
+/**
+ * Status and origin accept a code or a common label. The label reads the way the common rule of the
+ * imports folds a name (`foldKey`, lot N2): outer spaces trimmed, a run of inner spaces one, lower
+ * case, so `In  progress` is the label `In progress`.
+ */
 function normalizeCodes(entity: any): void {
   for (const [key, lookup] of [['status', statusLookup], ['origin', originLookup]] as const) {
     if (!entity[key]) continue;
-    const resolved = lookup.get(String(entity[key]).trim().toLowerCase());
+    const resolved = lookup.get(foldKey(String(entity[key])));
     if (resolved) entity[key] = resolved;
   }
 }

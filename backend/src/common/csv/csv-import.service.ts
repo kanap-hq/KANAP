@@ -29,7 +29,7 @@ import {
 } from './csv-field.types';
 import { CsvResolverService, type FkNameLookup } from './csv-resolver.service';
 import { checkImportMembership, settlePendingNames } from './csv-membership';
-import { listedMatches, listedRefusedProposals, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch } from '../name-matching';
+import { foldKey, listedMatches, listedRefusedProposals, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch } from '../name-matching';
 import { denormalizeCsvFormulaValue } from './csv-export.service';
 import { CsvJsonValidators } from './csv-json-validators';
 import { isRichTextContentRefusal } from '../markdown-limits';
@@ -1245,6 +1245,8 @@ export class CsvImportService {
    * Parse an enum value: its code, whatever its case, or, for a list the screens name
    * (`labelsForEnum`), its name in any of the four languages. A value of neither is refused with the
    * names of the file's language (lot I2 of 26.11.9), the codes for a list the screens do not name.
+   * A name reads the way the common rule of the imports folds a name (`foldKey`, lot N2): a run of
+   * inner spaces is one space, so `In  progress` is the name `In progress`.
    */
   private parseEnum(value: string, field: CsvFieldDefinition, language?: CsvLanguage): string {
     if (!field.enumValues) {
@@ -1258,7 +1260,7 @@ export class CsvImportService {
     const labels = labelsForEnum(field.enumValues);
     const named = labels && Object.values(labels)
       .flatMap((names) => Object.entries(names))
-      .find(([, name]) => name.toLowerCase() === normalized.trim());
+      .find(([, name]) => foldKey(name) === foldKey(value));
     if (named) return named[0];
 
     const allowed = field.enumValues.map((code) => labels?.[language ?? 'en']?.[code] ?? code).join(', ');
