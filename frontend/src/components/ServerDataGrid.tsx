@@ -751,7 +751,8 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   const [rowCountAnswer, setRowCountAnswer] = useState<Record<string, unknown> | null>(null);
   // Set once the first page of the current query came back empty: 'filtered' when a search, a filter
   // other than the page's opening filters, or a Show scope other than the default narrows it.
-  // Never while loading or after an error.
+  // An empty page that carries only the opening filters asks once, without them, whether any row
+  // exists: a row means those filters hide it. Never while loading or after an error.
   const [emptyResult, setEmptyResult] = useState<null | 'empty' | 'filtered'>(null);
   // The last loaded list had a search, filters other than the page's default or a Show scope other than the default.
   const [offDefault, setOffDefault] = useState(false);
@@ -1218,11 +1219,31 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
           setRowCountAnswer(answer);
         }
         if (startRow === 0) {
-          // The filters a page opens on are sent with every request. They are not a narrowing:
-          // an empty list under them is empty, the same way "Reset filters" treats them.
+          // The filters a page opens on are not a narrowing the user chose. An empty first page
+          // under them asks once, without those filters, whether any row exists: one row means
+          // they hide it, and the list says so. No row means the list is empty.
           const filtersOffDefault = filterModelKey(fm) !== defaultFilterKeyRef.current;
           const narrowed = !!reqParams.q || filtersOffDefault || scopeNarrowsRef.current();
-          setEmptyResult(total === 0 ? (narrowed ? 'filtered' : 'empty') : null);
+          let empty: null | 'empty' | 'filtered' = total === 0 ? (narrowed ? 'filtered' : 'empty') : null;
+          if (empty === 'empty' && reqParams.filters) {
+            const probeParams = { ...reqParams, page: 1, limit: 1 };
+            delete probeParams.filters;
+            try {
+              const probe = await getWithListContext<ServerResponse<T>>(endpointRef.current, probeParams, { signal: controller.signal });
+              if (superseded()) {
+                releaseSupersededBlock(params);
+                return;
+              }
+              const probeRows = (probe?.data?.items ?? []) as unknown[];
+              if ((probe?.data?.total ?? probeRows.length) > 0) empty = 'filtered';
+            } catch {
+              if (superseded()) {
+                releaseSupersededBlock(params);
+                return;
+              }
+            }
+          }
+          setEmptyResult(empty);
           const openingSort = `${defaultSortRef.current.field}:${defaultSortRef.current.direction}`;
           const sortOff = resetSortOnResetRef.current
             && parseSortParam((params as any).sortModel, defaultSortRef.current) !== openingSort;
