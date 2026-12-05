@@ -1,6 +1,6 @@
 # Currencies
 
-The Currencies page (**Budget management > Settings > Currencies**) is where you configure how currencies are stored, displayed, and converted across your workspace. It controls the tenant-wide reporting currency, the default currency of new budget lines and contracts, and optional restrictions on which currencies can be used.
+The Currencies page (**Budget > Settings > Currencies**) is where you configure how currencies are stored, displayed, and converted across your workspace. It controls the tenant-wide reporting currency, the default currency of new budget lines and contracts, and optional restrictions on which currencies can be used.
 
 ## Who can see and change it
 
@@ -205,7 +205,7 @@ Reuse the current year's rate as a forward estimate. This provides budget planni
 ### Frozen years
 Freezing the default budget column of a year fixes that year's rates for the type you freeze (OPEX or CAPEX): Kadratis refreshes the year's rates, then keeps that set for every amount of the year, even when newer rates arrive. If the reporting currency changes later, these amounts keep the frozen rates and then convert into the new reporting currency at that year's rate of the former one. Without that rate, they are left out of the totals and named like any missing rate: the former reporting currency then shows in the missing rates block for that year, and a manual rate fills it. Unfreezing the default column releases them. See [Freezing the default column fixes the exchange rates](budget-operations.md#freezing-the-default-column-fixes-the-exchange-rates).
 
-**Missing rate**: When a year has no rate for a currency in use, the budget line amounts in that currency are left out of every total in the reporting currency for that year. This covers the budget lines list, the Budget management section of the home page, the budget and chargeback reports, the contracts and the Relations tabs of applications and technologies. The screen says so where it matters:
+**Missing rate**: When a year has no rate for a currency in use, the budget line amounts in that currency are left out of every total in the reporting currency for that year. This covers the budget lines list, the Budget section of the home page, the budget and chargeback reports, the contracts and the Relations tabs of applications and technologies. The screen says so where it matters:
 
 - A one-line warning names what is left out, for example "Excluding 3 lines with no exchange rate: USD 2026." It shows under the totals of the budget lines list, on the overview tiles, at the top of each budget and chargeback report, and under the budget figures of contracts, applications and technologies. People with the Admin level on Budget settings and operations also see **Enter a rate**, which opens this page on the missing rate.
 - On the line itself, the amount shows in its own currency with a small orange mark. Hover the mark to read, for example, "No USD exchange rate for 2026: left out of totals."
@@ -231,7 +231,7 @@ Kadratis fetches the rates of that year in the background (at most once every si
 Your group switches from EUR-based to USD-based reporting.
 
 **Steps**:
-  1. Go to **Budget management > Settings > Currencies**
+  1. Go to **Budget > Settings > Currencies**
   2. Choose `USD` in Reporting Currency
   3. Read the confirmation dialog (manual rates that stop applying, frozen versions), then click **Change the currency**
   4. Read the result of the rate fetch beside **Refresh rates**. For each pair still missing, enter a manual rate or run **Refresh rates** later
@@ -244,7 +244,7 @@ Your group switches from EUR-based to USD-based reporting.
 Your finance team requires all spend to be recorded in EUR, USD, or GBP only.
 
 **Steps**:
-  1. Go to **Budget management > Settings > Currencies**
+  1. Go to **Budget > Settings > Currencies**
   2. Tick EUR, USD and GBP in Allowed Currencies. Each tick is saved at once. When you close the list, the rates of the current year are fetched for the new currencies, in one go
   3. Run **Refresh rates** to ensure rates are available for the other years too
 
@@ -254,7 +254,7 @@ Your finance team requires all spend to be recorded in EUR, USD, or GBP only.
 Your company starts operations in Switzerland and needs to track CHF spend.
 
 **Steps**:
-  1. Go to **Budget management > Settings > Currencies**
+  1. Go to **Budget > Settings > Currencies**
   2. Add CHF to Allowed Currencies. Kadratis saves it, then fetches its rates of the current year when you close the list
   3. Click **Refresh rates** to fetch the other years
   4. Verify CHF appears in the exchange rates table with valid rates
@@ -265,7 +265,7 @@ Your company starts operations in Switzerland and needs to track CHF spend.
 It's December, and you're preparing for next year's budget planning.
 
 **Steps**:
-  1. Go to **Budget management > Settings > Currencies**
+  1. Go to **Budget > Settings > Currencies**
   2. Click **Refresh rates** to refresh rates for the upcoming year
   3. Check the exchange rates table to see the forward estimates for the next year
   4. Note that future year rates are forward estimates (reusing current year's rate). Review them as the year approaches

@@ -4,7 +4,7 @@ Budget settings gives you a set of tools for managing and transforming budget da
 
 ## Where to find it
 
-- Path: **Budget Management > Settings**
+- Path: **Budget > Settings**
 - Permissions: each card shows only to the users who can use it (see the table below). **Settings** appears in the menu when you can use at least one card.
 
 The landing page shows the settings first, under the page title, then the **Operations** section. Each card links to a dedicated tool. An empty section is hidden.
@@ -33,7 +33,7 @@ The landing page shows the settings first, under the page title, then the **Oper
 | Copy budget columns, Clear a budget column | Budget at admin level (`budget:admin`). Every **Line type** (**All**, **OPEX**, **CAPEX**) opens with it |
 | Freeze master data, Copy yearly metrics | Users with access to the budget who are admins of Budget settings and operations, companies or departments. Company and department admins act on their own scope |
 
-The built-in Budget Administrator role sees every card. Budget Member sees the **Currencies**, **Budget columns**, **Default allocation method** and **Freeze / unfreeze data** cards, which open read-only, and no operation. Budget Reader reads the budget lines and not their settings: the **Settings** entry of the Budget management menu does not show for it. A person whose data access is limited sees none of these cards.
+The built-in Budget Administrator role sees every card. Budget Member sees the **Currencies**, **Budget columns**, **Default allocation method** and **Freeze / unfreeze data** cards, which open read-only, and no operation. Budget Reader reads the budget lines and not their settings: the **Settings** entry of the Budget menu does not show for it. A person whose data access is limited sees none of these cards.
 
 The budget columns are Budget, Revision, Forecast, Actuals and Expected landing. These are the standard names. Your organisation can rename them, hide some and choose a default column in [Budget columns](#budget-columns). Every page below shows the names your organisation chose.
 

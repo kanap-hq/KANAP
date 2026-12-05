@@ -74,7 +74,7 @@ During the trial, the tile also offers **Book a discovery call**: a 30-minute vi
 
 During a trial, the section of your path comes first, led by the first steps tile:
 
-- **IT budget**: **Budget management**.
+- **IT budget**: **Budget**.
 - **IT landscape map**: **IT landscape**.
 - **Portfolio**: **Portfolio**.
 
@@ -87,7 +87,7 @@ The home page groups its tiles in four sections, each with its title. By default
 - **My work**: **My Tasks**, **Recently Viewed**, **My Time Last Week**, **Knowledge**, **Stale Tasks**.
 - **Portfolio**: **Projects I Lead**, **Projects I Contribute To**, **New Requests**, **Team Activity**, **Project Status Changes**.
 - **IT landscape**: **Compliance**, **Vulnerabilities in your estate**, **Netbox synchronisation**.
-- **Budget management**: the [budget tiles](#budget-management-section).
+- **Budget**: the [budget tiles](#budget-section).
 
 A section appears when you can read one of its tiles. Tiles you do not have permission to view are not loaded at all.
 
@@ -266,9 +266,9 @@ Shows tasks that have not been updated for a long time. Each item shows the days
 
 **Requires**: `tasks:reader`
 
-## Budget management section { #budget-management-section }
+## Budget section { #budget-section }
 
-The **Budget management** section shows where your IT spend stands: the budget by type and year, your own budget lines, upcoming renewals, data quality, and the lines that deserve your attention. It appears when you can read budget lines or contracts. **Next renewals** needs read access to contracts, the other budget tiles need `budget:reader`.
+The **Budget** section shows where your IT spend stands: the budget by type and year, your own budget lines, upcoming renewals, data quality, and the lines that deserve your attention. It appears when you can read budget lines or contracts. **Next renewals** needs read access to contracts, the other budget tiles need `budget:reader`.
 
 The **Budget** tile takes two columns when it shows three amount columns or more, one column otherwise. Each tile has an icon, a title, and usually a button that takes you to the full page behind the data.
 

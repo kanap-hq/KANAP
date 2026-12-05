@@ -27,7 +27,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 
 ### Dashboard
 
-- [Dashboard](my-dashboard.md): Personal overview with configurable tiles and the budget management section (click the Kadratis logo)
+- [Dashboard](my-dashboard.md): Personal overview with configurable tiles and the Budget section (click the Kadratis logo)
 
 ### Portfolio Management
 
@@ -54,7 +54,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 - [Connection Map](connection-map.md): Visualize connection topology
 - [Administration zones](administration-view.md): See who administers what: zones, control points, domains and domain controllers
 
-**Reference data**
+**Locations and technologies**
 
 - [Locations](locations.md): Track datacenters and cloud regions
 - [Technologies](technologies.md): Track the products your applications run on, their versions and their end of support
@@ -74,7 +74,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 
 - [Knowledge](knowledge.md): Create, govern, relate, review, and export working documentation
 
-### Budget Management
+### Budget
 
 - [Budget lines](budget-lines.md): Plan and track OPEX and CAPEX lines, their budgets and allocations
 - [Contracts](contracts.md): Manage vendor contracts and renewals

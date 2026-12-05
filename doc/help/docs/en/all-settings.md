@@ -13,7 +13,7 @@ The All settings page lists, on one screen, every settings page you can open: yo
 The pages are grouped in this order:
 
 - **My account**: your profile, notifications, appearance, connected apps and the arrangement of your home page.
-- **One group per module**: AI agents, Portfolio, IT landscape, Knowledge and Budget management, in the order of the top bar.
+- **One group per module**: AI agents, Portfolio, IT landscape, Knowledge and Budget, in the order of the top bar.
 - **Administration**: users, roles, data access, audit log, billing, authentication, branding, AI and integrations.
 - **Installation**: the pages that set up the installation itself, such as scheduled tasks. On an installation on your own servers, they show to the Administrator role; on the cloud service, to the platform administrator, on the platform host.
 - **Platform**: on the platform host of the cloud service, the platform administration pages.
@@ -24,7 +24,7 @@ Each line gives the name of the page and, in grey, the menu path that leads to i
 
 Type in the search field to filter the list. The search looks at the names of the pages and at the names of their main settings, in your language. Case and accents do not matter.
 
-For example, **reporting currency** finds the **Currencies** page of Budget management, because the reporting currency is set there. Several words narrow the list: every word must appear.
+For example, **reporting currency** finds the **Currencies** page of Budget, because the reporting currency is set there. Several words narrow the list: every word must appear.
 
 When nothing matches, the page says so in one line.
 
@@ -35,7 +35,7 @@ The list shows only the pages you can open with your roles, exactly as the menus
 - A page you can read but not change is listed. It opens in read-only mode.
 - A page you cannot open does not appear, and neither does a group left empty.
 - Pages that depend on a feature appear only when that feature is on: billing in the cloud, **Authentication** on an on-premise installation or when Microsoft sign-in is configured, the AI pages when AI is enabled.
-- With limited data access, these pages are not listed: the pages of **Budget management > Settings**, **Contract settings**, **Data access** and **Audit log**.
+- With limited data access, these pages are not listed: the pages of **Budget > Settings**, **Contract settings**, **Data access** and **Audit log**.
 - On an installation on your own servers, the cloud-only pages (billing, sample data) are not listed. The **Installation** group shows to the Administrator role with access to all data.
 - On the platform host, the list holds the installation and platform pages only.
 

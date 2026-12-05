@@ -21,7 +21,7 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 ## 2. Your budget lines
 
-**Budget management > Budget lines**
+**Budget > Budget lines**
 
 **What to do.** Either import your budget file, or create a first line by hand.
 
@@ -32,7 +32,7 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 ## 3. A linked contract
 
-**Budget management > Contracts**
+**Budget > Contracts**
 
 **What to do.** Click **New contract**, fill in its name and required fields, then click **Done**. In the contract's **Budget** tab, link the line it pays for with the picker under the table.
 
@@ -40,7 +40,7 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 ## 4. Your first report
 
-**Budget management > Reporting > Top lines**
+**Budget > Reporting > Top lines**
 
 **What to do.** Check that the filters follow your entries: **Year**, OPEX or CAPEX, **Top count**. Add more lines to enrich the reports.
 

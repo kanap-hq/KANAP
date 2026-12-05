@@ -39,7 +39,7 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 **The project's Relations tab**, opened by the step
 
-**What to do.** Under budget lines, link one or more lines to the project. A line that does not exist yet is created in **Budget management > Budget lines** with **New line**.
+**What to do.** Under budget lines, link one or more lines to the project. A line that does not exist yet is created in **Budget > Budget lines** with **New line**.
 
 **What you see.** Each linked line with its amount for the year, so the project's costs show on its record.
 

@@ -9,7 +9,7 @@ Both types live in one list and open in the same workspace, with year-by-year bu
 
 ## Getting started
 
-Navigate to **Budget management > Budget lines** to see the list. Click **New line** to create a line.
+Navigate to **Budget > Budget lines** to see the list. Click **New line** to create a line.
 
 The workspace opens on a new line, titled **New OPEX line** or **New CAPEX line**. Its **Type** comes first in the **Properties** panel, beside the title: the type the list is filtered on in its **Type** column, else **OPEX**. Type the line's name in the title at the top. The rows needed to create the line are open in the **Properties** panel: **Type**, **Cost center**, **Paying company**, **Account**, **Currency**, each dimension required for the type, and **Effective start**. **Currency** starts on your workspace currency and **Effective start** on 1 January of the year you are viewing. **Account** opens once the paying company is chosen. The other rows are dimmed until the line is created.
 
@@ -98,7 +98,7 @@ Lines created before the single series also had an `OPX-12` or `CPX-3` number. T
 
 ## Working with the list
 
-The list (at **Budget management > Budget lines**) holds the OPEX and CAPEX lines together. Its title gives the reporting currency, for example **Budget lines (EUR)**. Every amount of the list is in that currency.
+The list (at **Budget > Budget lines**) holds the OPEX and CAPEX lines together. Its title gives the reporting currency, for example **Budget lines (EUR)**. Every amount of the list is in that currency.
 
 **Default columns**:
 
@@ -337,7 +337,7 @@ The Budget tab holds the amounts of the line, year by year and column by column.
     - **Forecast**: An additional planning column, hidden by default
     - **Actuals**: Actual spend, as it is recorded during the year
     - **Expected landing**: Your best estimate of the year-end figure
-- A budget administrator can rename the columns, hide some and choose the default column in **Budget management > Settings > Budget columns** (see [Budget columns](budget-operations.md#budget-columns)). A hidden column keeps its amounts
+- A budget administrator can rename the columns, hide some and choose the default column in **Budget > Settings > Budget columns** (see [Budget columns](budget-operations.md#budget-columns)). A hidden column keeps its amounts
 - Each shown column has a card under the year tabs: its name, its total for the year, how its amounts were produced and its period, for example "Spread flat" and "9 months, April to December". A column with nothing in it shows its zero alone. Hover a card to see its quantity and price lines
 - Click a card to work on that column. The tab opens on the [default column](budget-operations.md#budget-columns), or on the first shown column that is not frozen when the default column is frozen
 - With a single shown column, there are no cards: the editor shows the column directly
@@ -544,7 +544,7 @@ A column is to check when it is shown, is not frozen, has a total other than zer
 
 The [budget file](budget-file.md#consistency-warnings) and [Kad](ai-assistant.md#tool-calls) write totals only. An amount they write on such an account is to check until its column is built from quantity and price lines, with one in a unit the account expects when it names some. Both warn before the write, and the write is allowed. A [change in bulk](#changing-lines-in-bulk) that moves lines onto such an account counts the lines to check in its outcome. [Copy budget columns](budget-operations.md#copy-budget-columns) counts the copied lines to check in its outcome too.
 
-To find these lines, show the **To check** column of the list and filter it on **Quantity and price**, or click **Quantity and price to check** in the [Data hygiene](my-dashboard.md#data-hygiene) tile. That tile is off until you add it: **Customize the home page**, then **Add a tile** (+) in the **Budget management** section.
+To find these lines, show the **To check** column of the list and filter it on **Quantity and price**, or click **Quantity and price to check** in the [Data hygiene](my-dashboard.md#data-hygiene) tile. That tile is off until you add it: **Customize the home page**, then **Add a tile** (+) in the **Budget** section.
 
 #### FTE
 
@@ -585,7 +585,7 @@ The Allocations tab distributes the spend of a year across your companies and de
 
 **Default vs pinned methods**:
 
-- The **default** entry, shown as *Headcount (default)* until your organisation configures another method, follows the setting in **Budget management > Settings > Default allocation method**. Every line left on the default is re-driven when an admin changes that setting
+- The **default** entry, shown as *Headcount (default)* until your organisation configures another method, follows the setting in **Budget > Settings > Default allocation method**. Every line left on the default is re-driven when an admin changes that setting
 - That setting can also restrict the default to a **selection of companies** (for example the entity that carries the IT budget): the driver then applies to those companies only, and the option reads *Default (n companies)*
 - **Headcount**, **IT users** and **Turnover** pin that method on the line: a pinned method keeps working even if the organisation default changes later
 - Lines with a manual allocation are never affected by the default setting
