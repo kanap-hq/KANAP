@@ -731,18 +731,23 @@ describe('BillingCenter invoicing section', () => {
   it('keeps a text typed until the field is left, then sends it alone, and nothing to the payment provider', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      (api.patch as any).mockResolvedValue(answer({ ...FRENCH_INVOICE, address: { ...FRENCH_INVOICE.address, city: 'Lyon' } }));
+      let resolvePatch: (value: unknown) => void = () => undefined;
+      (api.patch as any).mockImplementation(() => new Promise((resolve) => { resolvePatch = resolve; }));
       renderPage(LOCAL_TRIAL, { invoice: FRENCH_INVOICE });
       const city = await loadedField('city');
       fireEvent.focus(city);
       fireEvent.change(city, { target: { value: 'Lyon' } });
-      // Typing sends nothing, even after the pause of the other settings' texts.
+      // Typing sends nothing, even after the pause of the other settings' texts, and the header says
+      // nothing while the text waits for the field's exit.
       await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
       expect(api.patch).not.toHaveBeenCalled();
-      expect(screen.getByText('Saving…')).toHaveAttribute('role', 'status');
+      expect(screen.queryByText('Saving…')).not.toBeInTheDocument();
       fireEvent.blur(city);
       await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
       expect(api.patch).toHaveBeenCalledWith('/billing/profile', { invoice: { address: { city: 'Lyon' } } });
+      // The send on its way says Saving…, and only then.
+      expect(screen.getByText('Saving…')).toHaveAttribute('role', 'status');
+      await act(async () => { resolvePatch(answer({ ...FRENCH_INVOICE, address: { ...FRENCH_INVOICE.address, city: 'Lyon' } })); });
       expect(api.post).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();

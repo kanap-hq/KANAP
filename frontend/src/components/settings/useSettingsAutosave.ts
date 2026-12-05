@@ -24,10 +24,11 @@ export const SETTINGS_TEXT_DELAY_MS = 700;
 
 export interface SettingsAutosave {
   /**
-   * The page's one save state, shown by `SettingsPage` in its header. `pending` while a text waits
-   * (`hold`), like a text waiting for its pause. Once nothing waits or goes, `error` ("Not saved")
+   * The page's one save state, shown by `SettingsPage` in its header. `saving` while a request is on
+   * its way, whatever waits behind it. Otherwise `pending` while a text waits (`hold`), like a text
+   * waiting for its pause. Once nothing goes, `error` ("Not saved")
    * while the page shows a refusal (that of a field, `errorOf` and `refusalShown`, or its own,
-   * `refused`), whatever the other fields do, and while the busy server keeps a save.
+   * `refused`), whatever the other fields do or wait for, and while the busy server keeps a save.
    */
   status: AutosaveStatus;
   /**
@@ -177,6 +178,8 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
   const syncHolding = React.useCallback(() => setHolding(heldRef.current.size > 0), []);
   // A run of the waiting saves is on its way: its outcome must not be dropped.
   const runningRef = React.useRef(false);
+  // The same for the state shown: a request on its way says "Saving…", whatever waits behind it.
+  const [sending, setSending] = React.useState(false);
   const scheduleRef = React.useRef(schedule);
   scheduleRef.current = schedule;
   const flushRef = React.useRef(flushAutosave);
@@ -194,6 +197,7 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
     let putOff: unknown = null;
     let stored = false;
     runningRef.current = true;
+    setSending(true);
     try {
       for (const [field, save] of entries) {
         try {
@@ -214,6 +218,7 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
       }
     } finally {
       runningRef.current = false;
+      setSending(false);
       setStoredNothing(!stored);
     }
     const standing = [...standingRef.current].filter((field) => refusalsRef.current.has(field));
@@ -333,12 +338,14 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
 
   const errorOf = React.useCallback((field: string) => refusals[field] ?? null, [refusals]);
 
-  // Once nothing waits or goes, "Not saved" while, and only while, a refusal stands under a field (or
-  // the busy server keeps a save, `error`): the saves of the other fields neither clear it nor raise it.
+  // Once nothing goes, "Not saved" while, and only while, a refusal stands under a field (or the busy
+  // server keeps a save, `error`), a text waiting elsewhere included: the saves of the other fields
+  // neither clear it nor raise it. A request on its way is `saving`, whatever waits behind it.
   const refusalShown = options?.refusalShown;
   const refusalStands = Object.keys(refusals).some((field) => !refusalShown || refusalShown(field)) || !!options?.refused;
-  const progress: AutosaveStatus = holding && (status === 'idle' || status === 'saved') ? 'pending' : status;
-  const busy = progress === 'pending' || progress === 'saving' || progress === 'conflict';
+  const progress: AutosaveStatus = sending ? 'saving'
+    : holding && (status === 'idle' || status === 'saved') ? 'pending' : status;
+  const busy = progress === 'saving' || progress === 'conflict';
   const shownStatus: AutosaveStatus = busy ? progress
     : refusalStands ? 'error'
       : (progress === 'error' && !error) || (progress === 'saved' && storedNothing) ? 'idle' : progress;

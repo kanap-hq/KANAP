@@ -83,7 +83,10 @@ const IT_LANDSCAPE_LISTS = [
   'technologyFamilies', 'adminZones', 'businessCriticalityLevels', 'cyberCriticalityLevels', 'recoveryWaves',
 ] as const;
 
-const NETBOX_MAPPINGS = ['role_map', 'site_map', 'os_map', 'cluster_map', 'cluster_names'] as const;
+const NETBOX_MAPPINGS = [
+  'role_map', 'site_map', 'os_map', 'cluster_map', 'cluster_names',
+  'declined_roles', 'declined_sites', 'declined_operating_systems', 'declined_clusters',
+] as const;
 const CONNECTION = ['enabled', 'environment', 'base_url', 'server_timezone', 'request_timeout_seconds', 'credential', 'secret_replaced', 'insecure_tls', 'auto_sync', 'default_environment'] as const;
 const GLPI = ['glpi_enabled', 'glpi_url', 'has_glpi_user_token', 'has_glpi_app_token', 'glpi_user_token_replaced', 'glpi_app_token_replaced'] as const;
 const BILLING = [

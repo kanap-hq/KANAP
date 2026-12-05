@@ -158,6 +158,11 @@ export interface NetboxMappingOptions {
   cluster_map?: Record<string, string>;
   /** Netbox cluster id -> the Netbox name stored with the match. */
   cluster_names?: Record<string, string>;
+  /** Keys set to "Do not import". Absent on a server that does not store the choice yet. */
+  declined_roles?: string[];
+  declined_sites?: string[];
+  declined_operating_systems?: string[];
+  declined_clusters?: string[];
   /** Label-match suggestions, for unmapped entries only. Not saved yet. */
   suggested_role_map: Record<string, string>;
   suggested_site_map: Record<string, string>;
@@ -173,6 +178,14 @@ export interface NetboxMappingSaveInput {
   cluster_map?: Record<string, string>;
   /** Netbox cluster id -> its Netbox name, kept with the match for display. */
   cluster_names?: Record<string, string>;
+}
+
+/** What a mapping save answers: the stored matches, and the keys set to "Do not import". */
+export interface NetboxMappingSaveResult extends NetboxMappingSaveInput {
+  declined_roles?: string[];
+  declined_sites?: string[];
+  declined_operating_systems?: string[];
+  declined_clusters?: string[];
 }
 
 export interface NetboxAssetRef {
@@ -370,8 +383,8 @@ export const netboxApi = {
   getMappingOptions: (): Promise<NetboxMappingOptions> =>
     api.get<NetboxMappingOptions>('/netbox/mapping-options'),
 
-  saveMapping: (data: NetboxMappingSaveInput): Promise<NetboxMappingSaveInput> =>
-    api.put<NetboxMappingSaveInput, NetboxMappingSaveInput>('/netbox/mapping', data),
+  saveMapping: (data: NetboxMappingSaveInput): Promise<NetboxMappingSaveResult> =>
+    api.put<NetboxMappingSaveResult, NetboxMappingSaveInput>('/netbox/mapping', data),
 
   previewSync: (input?: NetboxSyncInput): Promise<NetboxPreviewResult> =>
     api.post<NetboxPreviewResult, NetboxSyncInput>('/netbox/sync/preview', input ?? {}),

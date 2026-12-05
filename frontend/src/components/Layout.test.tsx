@@ -6,7 +6,6 @@ import Drawer from '@mui/material/Drawer';
 import { ThemeProvider, type Theme } from '@mui/material/styles';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import Layout from './Layout';
-import { stepHintScrollReserve } from './onboarding/StepHint';
 import { writeActiveStep } from './onboarding/activeStep';
 import { aiAgentControlApi } from '../ai/aiApi';
 import { registerLeaveGuard } from '../hooks/leaveGuard';
@@ -1328,8 +1327,7 @@ describe('Layout agent badges', () => {
   });
 });
 
-describe('Layout first-steps hint', () => {
-  const HINT_HEIGHT = 137.4;
+describe('Layout first-steps line', () => {
   let appTheme: Theme;
 
   beforeAll(async () => {
@@ -1389,42 +1387,63 @@ describe('Layout first-steps hint', () => {
     return Number.parseFloat(getComputedStyle(navScroll(container)).paddingBottom) || 0;
   }
 
-  it('reserves room at the bottom of the menu for a hint, and none when no hint is shown', async () => {
+  it('puts the line under the top bar, above the side menu and the page, and reserves nothing in the menu', async () => {
     const plain = renderIt('/it/applications');
     expect(bottomPadding(plain.container)).toBe(0);
     plain.unmount();
 
     access.profile.id = 'user-1';
     onboardingGet.mockResolvedValue(hintState());
-    const realRect = HTMLElement.prototype.getBoundingClientRect;
-    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      if (this.getAttribute('role') === 'dialog') {
-        return {
-          x: 0, y: 0, top: 0, left: 16, right: 376, bottom: HINT_HEIGHT, width: 360, height: HINT_HEIGHT, toJSON() { return {}; },
-        } as DOMRect;
-      }
-      return realRect.call(this);
-    });
-    try {
-      const hinted = renderIt('/it/applications?step=own_applications');
-      await screen.findByRole('dialog', { name: 'onboarding.firstSteps.steps.own_applications.title' });
-      // The room is the hint's real height, not a fixed guess: 137.4px measures as 154px.
-      expect(stepHintScrollReserve(HINT_HEIGHT)).toBe(154);
-      await waitFor(() => expect(bottomPadding(hinted.container)).toBe(154));
+    const { container } = renderIt('/it/applications?step=own_applications');
+    const line = await screen.findByRole('region', { name: 'onboarding.firstSteps.steps.own_applications.title' });
+    const appBar = container.querySelector('.MuiAppBar-root') as HTMLElement;
+    const menu = container.querySelector('.MuiDrawer-paper') as HTMLElement;
+    const main = container.querySelector('main') as HTMLElement;
+    const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-      fireEvent.click(screen.getByRole('button', { name: 'onboarding.firstSteps.gotIt' }));
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(bottomPadding(hinted.container)).toBe(0);
-    } finally {
-      spy.mockRestore();
-    }
+    // A line of the shell, outside the menu and the page, between the top bar and both.
+    expect(menu).not.toContainElement(line);
+    expect(main).not.toContainElement(line);
+    expect(follows(appBar, line)).toBe(true);
+    expect(follows(line, menu)).toBe(true);
+    expect(follows(line, main)).toBe(true);
+    // In the flow: the menu and the page start under it instead of under the window's top edge.
+    expect(getComputedStyle(line).position).not.toBe('fixed');
+    expect(getComputedStyle(menu).position).toBe('relative');
+    expect(bottomPadding(container)).toBe(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'onboarding.firstSteps.gotIt' }));
+    await waitFor(() => expect(screen.queryByRole('region')).not.toBeInTheDocument());
+    expect(bottomPadding(container)).toBe(0);
   });
 
-  it('puts an open drawer in front of the hint and the hint in front of the side menu', async () => {
+  it('takes the module of the top bar: on a refusal, the section of the refused address', async () => {
+    access.profile.id = 'user-1';
+    onboardingGet.mockResolvedValue(hintState());
+    writeActiveStep({ key: 'own_applications' });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ThemeProvider theme={appTheme}>
+          <MemoryRouter initialEntries={[{ pathname: '/403', state: { from: '/it/applications/APP-1' } }]}>
+            <Routes>
+              <Route element={<Layout />}>
+                <Route path="/403" element={<div>refused</div>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    const line = await screen.findByRole('region', { name: 'onboarding.firstSteps.steps.own_applications.title' });
+    expect(within(line).getByRole('button', { name: 'onboarding.firstSteps.gotIt' })).toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: 'onboarding.firstSteps.line.resume' })).not.toBeInTheDocument();
+  });
+
+  it('puts an open drawer and a dialog in front of the line', async () => {
     access.profile.id = 'user-1';
     onboardingGet.mockResolvedValue(hintState());
     const { container } = renderIt('/it/applications?step=own_applications');
-    const hint = await screen.findByRole('dialog', { name: 'onboarding.firstSteps.steps.own_applications.title' });
+    const line = await screen.findByRole('region', { name: 'onboarding.firstSteps.steps.own_applications.title' });
     const menu = container.querySelector('.MuiDrawer-paper') as HTMLElement;
     const appBar = container.querySelector('.MuiAppBar-root') as HTMLElement;
     const drawer = render(
@@ -1436,20 +1455,15 @@ describe('Layout first-steps hint', () => {
     );
     const modal = document.querySelector('.MuiModal-root') as HTMLElement;
     const z = appTheme.zIndex;
-    const menuZ = Number(getComputedStyle(menu).zIndex);
-    const hintZ = Number(getComputedStyle(hint).zIndex);
-    const drawerZ = Number(getComputedStyle(modal).zIndex);
-    const appBarZ = Number(getComputedStyle(appBar).zIndex);
 
-    expect(menuZ).toBe(z.drawer - 2);
-    expect(hintZ).toBe(z.drawer - 1);
-    expect(drawerZ).toBe(z.drawer);
-    expect(appBarZ).toBe(z.drawer + 1);
-    expect(menuZ).toBeLessThan(hintZ);
-    expect(hintZ).toBeLessThan(drawerZ);
-    expect(hintZ).toBeLessThan(z.modal);
-    expect(appBarZ).toBeGreaterThan(menuZ);
-    expect(hint).toHaveStyle({ position: 'fixed', left: '16px', bottom: '16px' });
+    // The line is a block of the page with no stacking level of its own: anything positioned
+    // above the page, an open drawer (`drawer`) or a dialog (`modal`), stands in front of it.
+    expect(['', 'static']).toContain(getComputedStyle(line).position);
+    expect(['', 'auto']).toContain(getComputedStyle(line).zIndex);
+    expect(Number(getComputedStyle(modal).zIndex)).toBe(z.drawer);
+    expect(z.modal).toBeGreaterThan(z.drawer);
+    expect(Number(getComputedStyle(menu).zIndex)).toBeLessThan(z.drawer);
+    expect(Number(getComputedStyle(appBar).zIndex)).toBe(z.drawer + 1);
     drawer.unmount();
   });
 });

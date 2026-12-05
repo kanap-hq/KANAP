@@ -157,6 +157,38 @@ assert.equal(suggest('Photon OS'), null);
   assert.deepEqual(mapped.warnings, []);
 }
 
+// A declined platform is not matched by name, even when the name is exact.
+// The object is still imported: the operating system is left as it is, with no notice.
+{
+  const mapped = mapNetboxObject(device({ slug: 'debian-12', name: 'Debian 12 (bookworm)' }), {
+    ...MAP_OPTIONS,
+    osDeclined: ['debian-12'],
+  });
+  assert.equal(mapped.asset?.operating_system, null);
+  assert.equal(mapped.skipReason, null);
+  assert.ok(mapped.asset);
+  assert.deepEqual(mapped.warnings, []);
+}
+
+// A saved match still wins when a decline for the same slug was left beside it.
+{
+  const mapped = mapNetboxObject(device({ slug: 'debian-12', name: 'Debian 12' }), {
+    ...MAP_OPTIONS,
+    osMap: { 'debian-12': 'Debian 12 (bookworm)' },
+    osDeclined: ['debian-12'],
+  });
+  assert.equal(mapped.asset?.operating_system, 'Debian 12 (bookworm)');
+}
+
+// Another platform keeps the name comparison.
+{
+  const mapped = mapNetboxObject(device({ slug: 'windows', name: 'Windows Server 2022' }), {
+    ...MAP_OPTIONS,
+    osDeclined: ['debian-12'],
+  });
+  assert.equal(mapped.asset?.operating_system, 'Windows Server 2022');
+}
+
 // --- saving the matches ----------------------------------------------------
 
 function harness(initial: Record<string, unknown>) {
@@ -229,7 +261,10 @@ async function main() {
   // Netbox grants permissions per object type, so a token that reads devices,
   // roles and sites may still be refused the platforms. The whole Mappings tab
   // used to depend on that one call succeeding.
-  function mappingOptionsHarness(listPlatforms: () => Promise<unknown>) {
+  function mappingOptionsHarness(
+    listPlatforms: () => Promise<unknown>,
+    saved: Record<string, unknown> = {},
+  ) {
     const client: any = {
       listRoles: async () => [{ slug: 'server', name: 'Server', device_count: 3, vm_count: 0 }],
       listSites: async () => [{ slug: 'paris', name: 'Paris DC', device_count: 3, vm_count: 0 }],
@@ -241,7 +276,11 @@ async function main() {
       getConfig: async () => ({ metadata_json: {} }),
       toView: () => ({ configured: true }),
       buildConnection: () => ({ baseUrl: BASE_URL, token: 'secret' }),
-      getMapping: () => ({ role_map: {}, site_map: {}, os_map: {}, cluster_map: {} }),
+      getMapping: () => ({
+        role_map: {}, site_map: {}, os_map: {}, cluster_map: {},
+        declined_roles: [], declined_sites: [], declined_operating_systems: [], declined_clusters: [],
+        ...saved,
+      }),
     };
     const itOpsSettings: any = {
       getSettings: async () => ({
@@ -292,6 +331,102 @@ async function main() {
       throw new NetboxApiError('forbidden', 'This Netbox token may not read that.');
     };
     await assert.rejects(() => service.mappingOptions(manager, 'tenant-1'), BadRequestException);
+  }
+
+  // "Do not import" on a row that has a suggestion is stored, read back, and
+  // not suggested again. A real value replaces it. The maps keep real matches
+  // only, which is what the preview counts.
+  {
+    const { config, manager, service } = harness({
+      role_map: { server: 'physical_server' },
+      site_map: { paris: 'loc-paris' },
+      os_map: { esxi: 'vmware_esxi_8' },
+      cluster_map: { 7: 'cluster-a' },
+    });
+    const rows: Array<{ before_json: any; after_json: any }> = [];
+    const repository = manager.getRepository();
+    manager.getRepository = () => ({
+      ...repository,
+      insert: async (row: any) => {
+        rows.push(row);
+        return { identifiers: [{ id: 'audit-entry' }] };
+      },
+    });
+    const declined = await service.saveMapping(manager, 'tenant-1', {
+      role_map: { server: 'physical_server', switch: '' },
+      site_map: { paris: '  ' },
+      os_map: { esxi: 'vmware_esxi_8', 'debian-12': '' },
+      cluster_map: { 7: '' },
+    });
+    assert.deepEqual(declined.role_map, { server: 'physical_server' });
+    assert.deepEqual(declined.site_map, {});
+    assert.deepEqual(declined.os_map, { esxi: 'vmware_esxi_8' });
+    assert.deepEqual(declined.cluster_map, {});
+    assert.equal(Object.keys(declined.role_map).length, 1);
+    assert.equal(Object.keys(declined.site_map).length, 0);
+    assert.equal(Object.keys(declined.os_map).length, 1);
+    assert.equal(Object.keys(declined.cluster_map).length, 0);
+    assert.deepEqual(declined.declined_roles, ['switch']);
+    assert.deepEqual(declined.declined_sites, ['paris']);
+    assert.deepEqual(declined.declined_operating_systems, ['debian-12']);
+    assert.deepEqual(declined.declined_clusters, ['7']);
+    assert.deepEqual(config.metadata_json.declined_roles, ['switch']);
+    assert.deepEqual(service.getMapping(config).declined_roles, ['switch']);
+    assert.deepEqual(rows[0].before_json.declined_roles, undefined);
+    assert.deepEqual(rows[0].after_json.declined_roles, ['switch']);
+    assert.deepEqual(rows[0].after_json.declined_sites, ['paris']);
+    assert.deepEqual(rows[0].after_json.declined_operating_systems, ['debian-12']);
+    assert.deepEqual(rows[0].after_json.declined_clusters, ['7']);
+    assert.deepEqual(rows[0].after_json.role_map, { server: 'physical_server' });
+
+    // A real value replaces the decline. A map the body leaves out keeps its decline.
+    const replaced = await service.saveMapping(manager, 'tenant-1', {
+      role_map: { server: 'physical_server', switch: 'network_switch' },
+      site_map: { paris: 'loc-paris' },
+      os_map: { esxi: 'vmware_esxi_8', 'debian-12': 'Debian 12 (bookworm)' },
+    });
+    assert.deepEqual(replaced.role_map, { server: 'physical_server', switch: 'network_switch' });
+    assert.deepEqual(replaced.site_map, { paris: 'loc-paris' });
+    assert.deepEqual(replaced.os_map, { esxi: 'vmware_esxi_8', 'debian-12': 'Debian 12 (bookworm)' });
+    assert.deepEqual(replaced.declined_roles, []);
+    assert.deepEqual(replaced.declined_sites, []);
+    assert.deepEqual(replaced.declined_operating_systems, []);
+    assert.deepEqual(replaced.declined_clusters, ['7']);
+    assert.equal(config.metadata_json.declined_roles, undefined);
+    assert.deepEqual(rows[1].before_json.declined_roles, ['switch']);
+    assert.equal(rows[1].after_json.declined_roles, undefined);
+    assert.deepEqual(rows[1].after_json.declined_clusters, ['7']);
+  }
+
+  // A declined key is not suggested again. A row nobody touched still is.
+  {
+    const { service, manager } = mappingOptionsHarness(async () => [
+      { slug: 'debian-12', name: 'Debian 12', device_count: 1, vm_count: 4 },
+      { slug: 'windows', name: 'Windows Server 2022', device_count: 1, vm_count: 0 },
+    ], {
+      declined_roles: ['server'],
+      declined_sites: ['paris'],
+      declined_operating_systems: ['debian-12'],
+    });
+    (service as any).client.listRoles = async () => [
+      { slug: 'server', name: 'Server', device_count: 3, vm_count: 0 },
+      { slug: 'blade', name: 'Server', device_count: 1, vm_count: 0 },
+    ];
+    (service as any).client.listSites = async () => [
+      { slug: 'paris', name: 'Paris DC', device_count: 3, vm_count: 0 },
+      { slug: 'lyon', name: 'Paris DC', device_count: 1, vm_count: 0 },
+    ];
+    const options: any = await service.mappingOptions(manager, 'tenant-1');
+    assert.equal(options.suggested_role_map.server, undefined);
+    assert.equal(options.suggested_role_map.blade, 'physical_server');
+    assert.equal(options.suggested_site_map.paris, undefined);
+    assert.equal(options.suggested_site_map.lyon, 'loc-1');
+    assert.equal(options.suggested_os_map['debian-12'], undefined);
+    assert.equal(options.suggested_os_map.windows, 'Windows Server 2022');
+    assert.deepEqual(options.declined_roles, ['server']);
+    assert.deepEqual(options.declined_sites, ['paris']);
+    assert.deepEqual(options.declined_operating_systems, ['debian-12']);
+    assert.equal(Object.keys(options.role_map).length, 0);
   }
 
   console.log('netbox-os-mapping.spec.ts OK');

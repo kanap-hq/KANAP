@@ -17,6 +17,7 @@ import { buildOrgForest, contributorName, orgReference, type OrgContributor, typ
 import { exportOrgChartAsPng, type OrgPngLink, type OrgPngNode } from './contributors-org-png';
 import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
 import { employmentTypeLabel } from '../../../utils/employmentTypeLocalization';
+import { STEP_LINE_HEIGHT } from '../../../components/onboarding/stepLineHeight';
 
 type EmploymentTypeOption = { id: string; name: string; is_active: boolean; is_system?: boolean };
 
@@ -395,7 +396,7 @@ export default function ContributorsOrgChart({ contributors, employmentTypes, on
             // scrolls on both axes inside its own frame.
             overflow: 'auto',
             width: '100%',
-            maxHeight: 'calc(100vh - 260px)',
+            maxHeight: `calc(100vh - 260px - ${STEP_LINE_HEIGHT})`,
             border: `1px solid ${theme.palette.kanap.border.default}`,
             borderRadius: '8px',
             bgcolor: theme.palette.kanap.bg.primary,

@@ -255,6 +255,8 @@ type LocalContext = {
   roleMap: Record<string, string>;
   siteMap: Record<string, string>;
   osMap: Record<string, string>;
+  /** Platform slugs set to "Do not import": no match by name. */
+  osDeclined: readonly string[];
   clusters: NetboxClusterContext;
 };
 
@@ -716,10 +718,14 @@ export class NetboxSyncService {
     );
     const assetKinds = settings.serverKinds.map((option) => ({ code: option.code, label: option.label }));
     const saved = this.config.getMapping(config);
+    const declinedRoles = new Set(saved.declined_roles ?? []);
+    const declinedSites = new Set(saved.declined_sites ?? []);
+    const declinedOperatingSystems = new Set(saved.declined_operating_systems ?? []);
+    const declinedClusters = new Set(saved.declined_clusters ?? []);
 
     const suggestedRoleMap: Record<string, string> = {};
     for (const role of roles) {
-      if (saved.role_map[role.slug]) continue;
+      if (saved.role_map[role.slug] || declinedRoles.has(role.slug)) continue;
       // "Virtual machines" has no Netbox name to match on, so it is suggested
       // the virtual-machine asset type directly when the tenant has one.
       const match = role.slug === NETBOX_VIRTUAL_MACHINES_SLUG
@@ -729,7 +735,7 @@ export class NetboxSyncService {
     }
     const suggestedSiteMap: Record<string, string> = {};
     for (const site of sites) {
-      if (saved.site_map[site.slug]) continue;
+      if (saved.site_map[site.slug] || declinedSites.has(site.slug)) continue;
       const match = locations.find((location) => location.name.trim().toLowerCase() === site.name.trim().toLowerCase());
       if (match) suggestedSiteMap[site.slug] = match.id;
     }
@@ -738,7 +744,7 @@ export class NetboxSyncService {
     // maps above cannot be — "Debian 12" pre-fills "Debian 12 (bookworm)".
     const suggestedOsMap: Record<string, string> = {};
     for (const platform of platforms ?? []) {
-      if (saved.os_map[platform.slug]) continue;
+      if (saved.os_map[platform.slug] || declinedOperatingSystems.has(platform.slug)) continue;
       const match = suggestOperatingSystem(platform.name, operatingSystems);
       if (match) suggestedOsMap[platform.slug] = match.code;
     }
@@ -747,7 +753,7 @@ export class NetboxSyncService {
     const savedClusterMap = saved.cluster_map ?? {};
     const suggestedClusterMap: Record<string, string> = {};
     for (const cluster of clusters ?? []) {
-      if (savedClusterMap[cluster.id]) continue;
+      if (savedClusterMap[cluster.id] || declinedClusters.has(cluster.id)) continue;
       const match = suggestClusterAsset(cluster.name, kanapClusters);
       if (match) suggestedClusterMap[cluster.id] = match;
     }
@@ -770,6 +776,10 @@ export class NetboxSyncService {
       os_map: saved.os_map,
       cluster_map: savedClusterMap,
       cluster_names: saved.cluster_names ?? {},
+      declined_roles: saved.declined_roles ?? [],
+      declined_sites: saved.declined_sites ?? [],
+      declined_operating_systems: saved.declined_operating_systems ?? [],
+      declined_clusters: saved.declined_clusters ?? [],
       suggested_role_map: suggestedRoleMap,
       suggested_site_map: suggestedSiteMap,
       suggested_os_map: suggestedOsMap,
@@ -848,6 +858,7 @@ export class NetboxSyncService {
       roleMap: mapping.role_map,
       siteMap: mapping.site_map,
       osMap: mapping.os_map,
+      osDeclined: mapping.declined_operating_systems,
       clusters,
     };
   }
@@ -957,6 +968,7 @@ export class NetboxSyncService {
       roleMap: local.roleMap,
       siteMap: local.siteMap,
       osMap: local.osMap,
+      osDeclined: local.osDeclined,
       defaultEnvironment: local.defaultEnvironment,
       catalogs: local.catalogs,
       locations: fetched.locations,
@@ -2010,6 +2022,7 @@ export class NetboxSyncService {
       roleMap: local.roleMap,
       siteMap: local.siteMap,
       osMap: local.osMap,
+      osDeclined: local.osDeclined,
       defaultEnvironment: local.defaultEnvironment,
       catalogs: local.catalogs,
       locations: locationIndex,

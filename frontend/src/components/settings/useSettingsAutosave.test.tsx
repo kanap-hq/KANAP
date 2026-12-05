@@ -329,8 +329,49 @@ describe('useSettingsAutosave', () => {
       act(() => current.type('vlan', text));
       await act(async () => { refuse(refused); });
       await flushPromises();
-      // A text waits: the state says so first.
+      // The refusal shows at once: the text waiting elsewhere does not hide it.
+      expect(getByTestId('status').textContent).toBe('error');
+      await act(async () => { vi.advanceTimersByTime(700); });
+      await flushPromises();
+      expect(text).toHaveBeenCalledTimes(1);
+      expect(getByTestId('status').textContent).toBe('error');
+      expect(current.errorOf('enabled')).toBe(refused);
+    });
+
+    it('says Saving while a request is on its way, whatever waits behind it', async () => {
+      const chosen = vi.fn(async () => undefined);
+      const typed = vi.fn(async () => undefined);
+      const held = vi.fn(async () => undefined);
+      const { getByTestId } = render(<Probe />);
+      const first = choiceOnItsWay();
+      await flushPromises();
+      expect(getByTestId('status').textContent).toBe('saving');
+      act(() => current.choose('zone', chosen));
+      act(() => current.type('vlan', typed));
+      act(() => current.hold('notes', held));
+      await act(async () => { vi.advanceTimersByTime(2000); });
+      await flushPromises();
+      expect(chosen).not.toHaveBeenCalled();
+      expect(getByTestId('status').textContent).toBe('saving');
+      await act(async () => { first.answer(); });
+      await flushPromises();
+      expect(chosen).toHaveBeenCalledTimes(1);
+      expect(typed).toHaveBeenCalledTimes(1);
+      // Nothing goes any more and the held text waits for its field's exit.
+      expect(held).not.toHaveBeenCalled();
       expect(getByTestId('status').textContent).toBe('pending');
+    });
+
+    it('keeps Not saved while a text waits elsewhere and nothing goes', async () => {
+      const text = vi.fn(async () => undefined);
+      const { getByTestId } = render(<Probe />);
+      act(() => current.choose('enabled', () => Promise.reject(refused)));
+      await flushPromises();
+      expect(getByTestId('status').textContent).toBe('error');
+      act(() => current.type('name', text));
+      expect(getByTestId('status').textContent).toBe('error');
+      act(() => current.hold('notes', text));
+      expect(getByTestId('status').textContent).toBe('error');
       await act(async () => { vi.advanceTimersByTime(700); });
       await flushPromises();
       expect(text).toHaveBeenCalledTimes(1);
@@ -346,7 +387,7 @@ describe('useSettingsAutosave', () => {
       act(() => current.type('name', async () => undefined));
       await act(async () => { refuse(refused); });
       await flushPromises();
-      expect(getByTestId('status').textContent).toBe('pending');
+      expect(getByTestId('status').textContent).toBe('error');
       // The text waiting is typed back to its stored value: the refusal still stands.
       act(() => current.type('name', null));
       await flushPromises();

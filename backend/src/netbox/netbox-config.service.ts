@@ -113,6 +113,14 @@ export type NetboxMappingView = {
   cluster_map: Record<string, string>;
   /** Netbox cluster id -> its Netbox name when the match was saved, for display only. */
   cluster_names: Record<string, string>;
+  /**
+   * Keys the person set to "Do not import". Kept out of the maps above, so a
+   * count of mapped rows and every reader of those maps stays as it is.
+   */
+  declined_roles: string[];
+  declined_sites: string[];
+  declined_operating_systems: string[];
+  declined_clusters: string[];
 };
 
 const CLUSTER_MAP_SHAPE_MESSAGE = 'Send the cluster matches as a list of matches, or leave them out to keep the saved ones.';
@@ -168,16 +176,89 @@ function stringMap(value: unknown): Record<string, string> {
   return result;
 }
 
-/** The matches an audit entry of a mapping save keeps: the five maps, nothing else of the connection. */
+function sortedKeys(values: Iterable<string>): string[] {
+  return [...new Set(values)].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+}
+
+/** A stored list of keys. Anything else, and a blank entry, is left out. */
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const keys: string[] = [];
+  for (const entry of value) {
+    const clean = textOrNull(entry);
+    if (clean) keys.push(clean);
+  }
+  return sortedKeys(keys);
+}
+
+/** Keys of a sent map whose value is empty: "Do not import" on that row. */
+function emptyKeys(value: unknown): string[] {
+  const record = asRecord(value);
+  if (!record) return [];
+  const keys: string[] = [];
+  for (const [key, entry] of Object.entries(record)) {
+    const cleanKey = textOrNull(key);
+    if (cleanKey && !textOrNull(entry)) keys.push(cleanKey);
+  }
+  return keys;
+}
+
+/**
+ * The matches a sent map keeps, and the declined keys stored beside it.
+ * A real value leaves the declined list and stays in the map. An empty value
+ * joins the list and stays out of the map. A key the body does not mention
+ * keeps the decline it already had: the page resends the saved matches only.
+ */
+function applySentMap(storedDeclined: unknown, sent: unknown): { map: Record<string, string>; declined: string[] } {
+  const map = stringMap(sent);
+  const declined = new Set(stringList(storedDeclined));
+  for (const key of Object.keys(map)) declined.delete(key);
+  for (const key of emptyKeys(sent)) declined.add(key);
+  return { map, declined: sortedKeys(declined) };
+}
+
+/** Declined keys that are not also mapped. A stored overlap keeps the match. */
+function declinedBeside(
+  stored: Record<string, unknown> | null | undefined,
+  key: string,
+  map: Record<string, string>,
+): string[] {
+  const mapped = new Set(Object.keys(map));
+  return stringList(stored?.[key]).filter((item) => !mapped.has(item));
+}
+
+function storeDeclined(metadata: Record<string, unknown>, key: string, declined: string[]): void {
+  if (declined.length === 0) delete metadata[key];
+  else metadata[key] = declined;
+}
+
+/**
+ * The matches an audit entry of a mapping save keeps: the five maps, and a
+ * declined list when that kind has one. Nothing else of the connection.
+ */
 function mappingAuditView(metadata: unknown) {
   const stored = asRecord(metadata);
-  return {
-    role_map: stringMap(stored?.role_map),
-    site_map: stringMap(stored?.site_map),
-    os_map: stringMap(stored?.os_map),
-    cluster_map: stringMap(stored?.cluster_map),
+  const roleMap = stringMap(stored?.role_map);
+  const siteMap = stringMap(stored?.site_map);
+  const osMap = stringMap(stored?.os_map);
+  const clusterMap = stringMap(stored?.cluster_map);
+  const view: Record<string, unknown> = {
+    role_map: roleMap,
+    site_map: siteMap,
+    os_map: osMap,
+    cluster_map: clusterMap,
     cluster_names: stringMap(stored?.cluster_names),
   };
+  const declined = {
+    declined_roles: declinedBeside(stored, 'declined_roles', roleMap),
+    declined_sites: declinedBeside(stored, 'declined_sites', siteMap),
+    declined_operating_systems: declinedBeside(stored, 'declined_operating_systems', osMap),
+    declined_clusters: declinedBeside(stored, 'declined_clusters', clusterMap),
+  };
+  for (const [key, list] of Object.entries(declined)) {
+    if (list.length > 0) view[key] = list;
+  }
+  return view;
 }
 
 /** Longest Netbox address accepted, in characters. */
@@ -313,12 +394,19 @@ export class NetboxConfigService {
     if (roleMap[NETBOX_LEGACY_VM_ROLE_SLUG] && !roleMap[NETBOX_VIRTUAL_MACHINES_SLUG]) {
       roleMap[NETBOX_VIRTUAL_MACHINES_SLUG] = roleMap[NETBOX_LEGACY_VM_ROLE_SLUG];
     }
+    const siteMap = stringMap(metadata?.site_map);
+    const osMap = stringMap(metadata?.os_map);
+    const clusterMap = stringMap(metadata?.cluster_map);
     return {
       role_map: roleMap,
-      site_map: stringMap(metadata?.site_map),
-      os_map: stringMap(metadata?.os_map),
-      cluster_map: stringMap(metadata?.cluster_map),
+      site_map: siteMap,
+      os_map: osMap,
+      cluster_map: clusterMap,
       cluster_names: stringMap(metadata?.cluster_names),
+      declined_roles: declinedBeside(metadata, 'declined_roles', roleMap),
+      declined_sites: declinedBeside(metadata, 'declined_sites', siteMap),
+      declined_operating_systems: declinedBeside(metadata, 'declined_operating_systems', osMap),
+      declined_clusters: declinedBeside(metadata, 'declined_clusters', clusterMap),
     };
   }
 
@@ -527,16 +615,25 @@ export class NetboxConfigService {
       throw new BadRequestException('Send both the role matches and the site matches together when saving.');
     }
     const metadata: Record<string, unknown> = { ...(asRecord(existing.metadata_json) ?? {}) };
-    metadata.role_map = stringMap(input.role_map);
-    metadata.site_map = stringMap(input.site_map);
+    // A full replacement of the real matches. An empty value is the choice
+    // "Do not import": the key leaves the map and is remembered beside it, so
+    // the suggestion does not come back. A real value replaces that choice.
+    const roles = applySentMap(metadata.declined_roles, input.role_map);
+    const sites = applySentMap(metadata.declined_sites, input.site_map);
+    metadata.role_map = roles.map;
+    metadata.site_map = sites.map;
+    storeDeclined(metadata, 'declined_roles', roles.declined);
+    storeDeclined(metadata, 'declined_sites', sites.declined);
     // The operating system matches came later: a page that does not know about
     // them sends nothing, and that must keep the saved ones rather than clear
-    // them. Sent, they are replaced in full like the other two.
+    // them. Sent, they are replaced in full like the other two, declines included.
     if (input.os_map !== undefined) {
       if (asRecord(input.os_map) == null) {
         throw new BadRequestException('Send the operating system matches as a list of matches, or leave them out to keep the saved ones.');
       }
-      metadata.os_map = stringMap(input.os_map);
+      const operatingSystems = applySentMap(metadata.declined_operating_systems, input.os_map);
+      metadata.os_map = operatingSystems.map;
+      storeDeclined(metadata, 'declined_operating_systems', operatingSystems.declined);
     }
     // Same rule as the operating systems: a page that does not know about
     // cluster matches must not wipe the ones already saved. Sent, they replace
@@ -558,6 +655,13 @@ export class NetboxConfigService {
       }
       await this.assertClusterTargets(manager, tenantId, changed);
       metadata.cluster_map = clusterMap;
+      // An empty choice declines the cluster the same way as a role. Computed
+      // from the body, stored only once the new targets have been accepted.
+      storeDeclined(
+        metadata,
+        'declined_clusters',
+        applySentMap(metadata.declined_clusters, input.cluster_map).declined,
+      );
       // The Netbox name is kept next to each match for display. A name the
       // page did not send keeps the one stored before.
       const sentNames = stringMap(input.cluster_names);

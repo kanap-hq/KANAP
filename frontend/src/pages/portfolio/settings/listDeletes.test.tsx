@@ -163,6 +163,8 @@ describe('portfolio SettingsPage deletes', () => {
     fireEvent.click(toggle);
     expect(toggle.checked).toBe(true);
     expect(api.patch).toHaveBeenCalledTimes(1);
+    // The first save is still on its way: the state keeps saying so.
+    expect(screen.getByRole('status')).toHaveTextContent('common:status.saving');
     release();
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
     expect(api.patch).toHaveBeenLastCalledWith(url, { is_active: true });
