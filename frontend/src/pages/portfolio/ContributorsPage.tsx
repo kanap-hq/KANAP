@@ -2,13 +2,14 @@ import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Box, Button,
   IconButton, Stack, Tab, Tabs, type Theme,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import PageHeader from '../../components/PageHeader';
+import { KanapDialog } from '../../components/design';
 import UserSelect from '../../components/fields/UserSelect';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import api from '../../api';
@@ -427,28 +428,27 @@ export default function ContributorsPage() {
         )}
       </Box>
 
-      <Dialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>{t('contributors.dialog.title')}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            {error && <Alert severity="error">{error}</Alert>}
-            <UserSelect
-              label={t('contributors.dialog.selectUser')}
-              placeholder={t('contributors.dialog.searchUsers')}
-              value={selectedUserId}
-              onChange={(id) => setSelectedUserId(id)}
-              excludeUserIds={contributorUserIds}
-              disabled={adding}
-            />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="action" onClick={() => setAddDialogOpen(false)}>{t('common:buttons.cancel')}</Button>
-          <Button variant="action-primary" onClick={handleAdd} disabled={adding || !selectedUserId}>
-            {adding ? t('contributors.dialog.adding') : t('common:buttons.add')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <KanapDialog
+        open={addDialogOpen}
+        title={t('contributors.dialog.title')}
+        onClose={() => setAddDialogOpen(false)}
+        onSave={handleAdd}
+        saveLabel={adding ? t('contributors.dialog.adding') : t('common:buttons.add')}
+        saveDisabled={!selectedUserId}
+        saveLoading={adding}
+      >
+        <Stack spacing={2}>
+          {error && <Alert severity="error">{error}</Alert>}
+          <UserSelect
+            label={t('contributors.dialog.selectUser')}
+            placeholder={t('contributors.dialog.searchUsers')}
+            value={selectedUserId}
+            onChange={(id) => setSelectedUserId(id)}
+            excludeUserIds={contributorUserIds}
+            disabled={adding}
+          />
+        </Stack>
+      </KanapDialog>
     </>
   );
 }

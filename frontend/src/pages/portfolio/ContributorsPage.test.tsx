@@ -408,4 +408,21 @@ describe('ContributorsPage add contributor', () => {
     ));
     await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/portfolio/contributors/MEM-4'));
   });
+
+  it('carries its title', async () => {
+    renderAt('/portfolio/contributors');
+    await screen.findByText('Ada Lovelace');
+    fireEvent.click(screen.getByRole('button', { name: /Add contributor/ }));
+    expect(await screen.findByRole('dialog', { name: 'Add contributor' })).toBeInTheDocument();
+  });
+
+  it('closes on Escape without adding', async () => {
+    renderAt('/portfolio/contributors');
+    await screen.findByText('Ada Lovelace');
+    fireEvent.click(screen.getByRole('button', { name: /Add contributor/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add contributor' });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(vi.mocked(api.post)).not.toHaveBeenCalled();
+  });
 });
