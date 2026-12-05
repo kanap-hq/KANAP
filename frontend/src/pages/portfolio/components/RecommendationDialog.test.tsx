@@ -134,4 +134,18 @@ describe('RecommendationDialog', () => {
     await settle();
     expect(onSubmit).not.toHaveBeenCalled();
   });
+
+  it('closes only the editor\'s image dialog on Escape, and keeps the decision open', async () => {
+    const { onClose } = renderDialog({ onImageUpload: vi.fn(async () => '/image.png') });
+    await loadedEditor();
+    fireEvent.click(screen.getByRole('button', { name: 'markdownEditor.mdx.toolbar.image' }));
+    const alt = await screen.findByLabelText('markdownEditor.mdx.uploadImage.alt');
+    fireEvent.keyDown(alt, { key: 'Escape' });
+    await settle();
+    expect(screen.queryByLabelText('markdownEditor.mdx.uploadImage.alt')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    // Escape in the decision itself still closes it.
+    fireEvent.keyDown(screen.getByRole('dialog', { name: TITLE }), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

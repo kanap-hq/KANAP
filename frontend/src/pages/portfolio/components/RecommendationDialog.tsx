@@ -174,8 +174,15 @@ export default function RecommendationDialog({
           </FormControl>
         </Stack>
 
-        {/* Enter in the editor's own dialogs (link, image) answers them, never submits the decision. */}
-        <Box onKeyDown={(event) => { if (event.key === 'Enter') event.stopPropagation(); }}>
+        {/* Enter in the editor's own dialogs (link, image) answers them, never submits the decision;
+            Escape there closes that dialog only. */}
+        <Box
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.stopPropagation();
+            const inner = (event.target as Element).closest('[role="dialog"]');
+            if (event.key === 'Escape' && inner && !inner.contains(event.currentTarget)) event.stopPropagation();
+          }}
+        >
           <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
             {t('portfolio:dialogs.recommendation.fields.rationale')}
           </Typography>
