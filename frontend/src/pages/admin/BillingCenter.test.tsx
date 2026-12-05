@@ -393,6 +393,36 @@ describe('BillingCenter unpaid invoice', () => {
     }));
   });
 
+  it('sends a field just left before going to the portal: no mark and no question while it runs, none left on a refusal', async () => {
+    sessionStore.clear();
+    let answer: (ok: boolean) => void = () => undefined;
+    (api.patch as any).mockImplementation(() => new Promise((resolve, reject) => {
+      answer = (ok) => (ok ? resolve({ data: { customer: EMPTY_CONTACT, invoice: FRENCH_INVOICE, invoice_missing_fields: [], invoices: [] } })
+        : reject({ response: { status: 400, data: { message: 'Refused by the server' } } }));
+    }));
+    (api.post as any).mockResolvedValue({ data: { url: '#portal' } });
+    renderPage(CARD_REFUSED, { invoice: FRENCH_INVOICE });
+    const leaveFieldAndPay = async () => {
+      editAndBlur(await loadedField('company'), 'Fromage SA');
+      fireEvent.click(screen.getByRole('button', { name: 'Update card and pay' }));
+      await waitFor(() => expect(api.patch).toHaveBeenCalled());
+    };
+    // Refused: the person stays, nothing goes to the portal, no mark.
+    await leaveFieldAndPay();
+    await act(async () => { answer(false); });
+    expect(await screen.findByText('Refused by the server')).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+    expect(sessionStore.has(PAY_ON_RETURN_MARK)).toBe(false);
+    // Saved: the portal opens once the save is answered, and leaving asks nothing.
+    await leaveFieldAndPay();
+    expect(api.post).not.toHaveBeenCalled();
+    await act(async () => { answer(true); });
+    await waitFor(() => expect(sessionStore.get(PAY_ON_RETURN_MARK)).toBe('1'));
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+  });
+
   it('marks this browser session when it opens the portal to pay', async () => {
     (api.post as any).mockResolvedValue({ data: { url: '#portal' } });
     renderPage(CARD_REFUSED);
@@ -625,6 +655,41 @@ describe('BillingCenter invoicing section', () => {
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
     expect(api.patch).toHaveBeenCalledWith('/billing/profile', { invoice: { address: { country: 'DE' } } });
     await waitFor(() => expect(field('country').value).toBe('Germany'));
+  });
+
+  it('shows the stored country again after two countries refused in a row', async () => {
+    const refusals: Array<() => void> = [];
+    (api.patch as any).mockImplementation(() => new Promise((_resolve, reject) => {
+      refusals.push(() => reject({ response: { status: 400, data: { message: 'Refused by the server' } } }));
+    }));
+    renderPage(LOCAL_TRIAL, { invoice: FRENCH_INVOICE });
+    const country = await loadedField('country');
+    await waitFor(() => expect(field('country').value).toBe('France'));
+    const pick = async (name: string) => {
+      act(() => { country.focus(); });
+      fireEvent.mouseDown(country);
+      fireEvent.change(country, { target: { value: name } });
+      fireEvent.click(await screen.findByRole('option', { name }));
+    };
+    await pick('Germany');
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    // Chosen while the first one is on its way.
+    await pick('Italy');
+    await act(async () => { refusals[0](); });
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
+    await act(async () => { refusals[1](); });
+    await waitFor(() => expect(field('country').value).toBe('France'));
+  });
+
+  it('does not send again by itself a field the busy server put off: each try reaches the payment provider', async () => {
+    (api.patch as any).mockRejectedValue({ response: { status: 503, data: { code: 'busy' } } });
+    renderPage(LOCAL_TRIAL, { invoice: FRENCH_INVOICE });
+    editAndBlur(await loadedField('city'), 'Lyon');
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(field('city').value).toBe('Paris'));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1500)); });
+    expect(api.patch).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Not saved')).toHaveAttribute('role', 'status');
   });
 
   it('shows the missing fields the server reports, and follows its answers', async () => {

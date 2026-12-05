@@ -67,11 +67,14 @@ function fieldPatch(key: InvoiceFieldKey, value: string | null): BillingContactP
   return { [key]: value } as BillingContactPatch;
 }
 
-/** The saved contact with one field replaced, for a change shown before the server answers. */
-function withField(contact: BillingContact, key: InvoiceFieldKey, value: string | null): BillingContact {
-  const addressKey = ADDRESS_FIELDS[key];
-  if (addressKey) return { ...contact, address: { ...contact.address, [addressKey]: value } };
-  return { ...contact, [key]: value };
+/**
+ * Each save of the invoicing details also updates the customer at the payment provider: a save the
+ * busy server put off is not sent again by itself. It reads as refused, the stored value shown again.
+ */
+function withoutRetry(failure: unknown): unknown {
+  if (!isTransientSaveFailure(failure)) return failure;
+  const response = (failure as { response: { data?: Record<string, unknown> } }).response;
+  return { response: { ...response, data: { ...response.data, code: undefined } } };
 }
 
 function formatMoney(locale: string, amount?: number | null, currency?: string | null) {
@@ -610,7 +613,9 @@ export default function BillingCenter() {
   const planActionLabel = hasSubscription ? t('billing.actions.changePlan') : t('billing.actions.choosePlan');
   const invoices = profileQuery.data?.invoices ?? [];
   const invoiceMissingFields = profileQuery.data?.invoice_missing_fields ?? [];
-  const savedCountry = savedValue(invoice, 'country');
+  // The country chosen and not answered yet, shown in place of the stored one (null: emptied).
+  const [chosenCountry, setChosenCountry] = React.useState<string | null | undefined>(undefined);
+  const savedCountry = chosenCountry === undefined ? savedValue(invoice, 'country') : chosenCountry ?? '';
   const vatRequired = isEuCountry(savedCountry);
   const sectionRef = React.useRef<HTMLDivElement>(null);
   const focusInvoiceOnExit = React.useRef(false);
@@ -638,7 +643,9 @@ export default function BillingCenter() {
    * fields and invoices, so the plan dialog and the missing line follow what is saved.
    */
   const sendField = async (key: InvoiceFieldKey, value: string | null) => {
-    const data = await updateBillingProfile({ invoice: fieldPatch(key, value) });
+    const data = await updateBillingProfile({ invoice: fieldPatch(key, value) }).catch((failure) => {
+      throw withoutRetry(failure);
+    });
     queryClient.setQueryData<BillingProfileResponse | undefined>(['billing-profile'], (prev) => (prev ? {
       ...prev,
       customer: data.customer ?? prev.customer,
@@ -674,7 +681,7 @@ export default function BillingCenter() {
         await sendField(key, next);
       } catch (failure) {
         // Refused: the stored value shows again, unless something else was typed since.
-        if (!isTransientSaveFailure(failure)) revert(text);
+        revert(text);
         throw failure;
       }
     }));
@@ -685,19 +692,13 @@ export default function BillingCenter() {
     if (!invoice || !canManage) return;
     const next = code || null;
     if ((next ?? '') === savedCountry) return;
-    const setCountry = (value: string | null) => queryClient.setQueryData<BillingProfileResponse | undefined>(
-      ['billing-profile'],
-      (prev) => (prev ? { ...prev, invoice: withField(prev.invoice, 'country', value) } : prev),
-    );
-    const previous = savedCountry || null;
-    setCountry(next);
+    setChosenCountry(next);
     autosave.choose('country', async () => {
       try {
         await sendField('country', next);
-      } catch (failure) {
-        // Refused: the country before shows again. A busy server keeps the choice, sent again.
-        if (!isTransientSaveFailure(failure)) setCountry(previous);
-        throw failure;
+      } finally {
+        // Answered or refused: the stored country shows, unless another one was chosen since.
+        setChosenCountry((current) => (current === next ? undefined : current));
       }
     });
   };
@@ -726,10 +727,14 @@ export default function BillingCenter() {
     setPortalError(null);
     setOpening(true);
     try {
+      // What is typed goes first, and a refusal keeps the person here: the page is left only once
+      // nothing waits, so the browser asks nothing and the mark below is never left behind.
+      if (!(await autosave.flush())) return;
       const returnUrl = window.location.origin + '/admin/billing' + (payOnReturn ? '?pay_invoice=1' : '');
       const res = await api.post('/billing/portal', { returnUrl });
       const url = res.data?.url;
       if (url) {
+        if (autosave.isBusy() && !(await autosave.flush())) return;
         if (payOnReturn) markPayOnReturn();
         window.location.href = url;
       } else {
@@ -1031,6 +1036,7 @@ export default function BillingCenter() {
         invoiceMissingFields={invoiceMissingFields}
         subscription={subscriptionSummary}
         onCompleteInvoiceDetails={handleCompleteInvoiceDetails}
+        beforeLeave={autosave.flush}
         onExited={handlePlanDialogExited}
       />
     </>
