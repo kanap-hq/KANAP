@@ -141,7 +141,7 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 - [Intégrations](integrations.md): Connectez GLPI pour l'import de tickets et pour les agents
 - [Tâches planifiées](scheduled-tasks.md): Consultez et gérez les tâches d'arrière-plan récurrentes
 - [Tous les paramètres](all-settings.md): Toutes les pages de paramètres que vous pouvez ouvrir, sur un seul écran
-- [Où se règle quoi](settings-map.md): Chaque page de paramètres par niveau, avec ses réglages et le droit qu'il faut pour les modifier
+- [Où se règle quoi](settings-map.md): Chaque page de paramètres par niveau, avec ses paramètres et le droit qu'il faut pour les modifier
 
 ### Déploiement et opérations
 

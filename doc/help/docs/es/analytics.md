@@ -197,12 +197,12 @@ Una línea conserva el valor que ya tiene en una dimensión que deja de aplicars
 
 Dar a una línea un valor en una dimensión que no se aplica a ella se rechaza, en la aplicación, en un archivo de presupuesto y por la API. En la aplicación y por la API, reenviar el valor que la línea ya tiene no cambia nada. En un archivo de presupuesto, deje esa celda vacía: la exportación lo hace.
 
-Un valor también puede limitarse a un solo tipo de línea. Los dos ajustes actúan en niveles distintos. Por ejemplo, la dimensión **Tipo de coste** se usa para **OPEX y CAPEX**, y su valor **Personal interno** es **Solo OPEX**:
+Un valor también puede limitarse a un solo tipo de línea. Los dos parámetros actúan en niveles distintos. Por ejemplo, la dimensión **Tipo de coste** se usa para **OPEX y CAPEX**, y su valor **Personal interno** es **Solo OPEX**:
 
 - El ajuste de la dimensión decide si el campo existe para un tipo de línea. Cuando el campo desaparece, los valores que tienen las líneas quedan ocultos.
 - El ajuste del valor filtra las opciones. El campo se mantiene, las líneas CAPEX ya no ofrecen **Personal interno**, y una línea CAPEX que ya lo tiene lo conserva, lo muestra y sigue siendo editable. Consulte [Valores OPEX o CAPEX](#valores-opex-o-capex).
 
-Los dos ajustes deben ser coherentes. Una dimensión no puede limitarse a un tipo de línea mientras algunos de sus valores sean solo para el otro: Kadratis lo rechaza y nombra los valores (como máximo tres, y después "and N more"), por ejemplo "2 values of this dimension are for CAPEX lines only (Hardware, Software). Set them to OPEX and CAPEX first."
+Los dos parámetros deben ser coherentes. Una dimensión no puede limitarse a un tipo de línea mientras algunos de sus valores sean solo para el otro: Kadratis lo rechaza y nombra los valores (como máximo tres, y después "and N more"), por ejemplo "2 values of this dimension are for CAPEX lines only (Hardware, Software). Set them to OPEX and CAPEX first."
 
 ### Dimensiones obligatorias
 

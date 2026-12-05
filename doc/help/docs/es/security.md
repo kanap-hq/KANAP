@@ -39,7 +39,7 @@ Una nueva duración se aplica a los enlaces enviados después y a cada sesión e
 
 El campo se guarda al salir de él. Una conservación más corta que la que se aplica pide primero una confirmación: los eventos más antiguos que la nueva conservación se eliminan la noche siguiente, mediante la tarea `auth-event-retention` (consulte [Tareas programadas](scheduled-tasks.md)), y no se pueden recuperar. **Cancelar** o **Escape** conserva el valor guardado. Una conservación más larga se guarda sin confirmación y no recupera nada de lo ya eliminado.
 
-## Ajustes del archivo de configuración
+## Parámetros del archivo de configuración
 
 El archivo de configuración prevalece. Cuando define `JWT_REFRESH_TOKEN_TTL`, `PASSWORD_RESET_TTL` o `INVITE_LINK_TTL`, el campo correspondiente muestra el valor del archivo, bloqueado, con **Definido en el archivo de configuración**. Un valor que ninguna unidad contiene de forma exacta se muestra en segundos. Para definirlo en esta página, quite la línea del archivo y reinicie Kadratis. Un valor que el archivo define pero que Kadratis no puede leer (`0`, una duración negativa, un formato desconocido) se ignora: el campo lo indica, se aplica el valor definido en esta página o el predeterminado, y la API escribe una advertencia `[CONFIG]` al arrancar. Las variables se describen en [Configuración on-premise](on-premise/configuration.md#opcional-avanzado).
 
@@ -53,4 +53,4 @@ La conservación de los eventos de inicio de sesión no tiene variable en el arc
 
 ## Auditoría
 
-Cada cambio se registra en el registro de auditoría, con los ajustes cambiados: las duraciones en segundos, la conservación en días. Una confirmación cancelada no registra nada.
+Cada cambio se registra en el registro de auditoría, con los parámetros cambiados: las duraciones en segundos, la conservación en días. Una confirmación cancelada no registra nada.

@@ -3,7 +3,7 @@ import { Alert, Box, Button, Link, Stack, Typography } from '@mui/material';
 import { useTheme, type Theme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
-import PageHeader from '../../components/PageHeader';
+import { SettingsPage } from '../../components/settings/SettingsPage';
 import { StatusDot } from '../../components/design';
 import { formatShortDateTime } from '../../lib/dateFormat';
 import { useLocale } from '../../i18n/useLocale';
@@ -175,9 +175,8 @@ export default function SampleDataPage() {
   })();
 
   return (
-    <Box sx={pageSx}>
-      <PageHeader title={t('sampleData.title')} />
-      <Stack spacing={2.5} sx={{ maxWidth: 880 }}>
+    <SettingsPage title={t('sampleData.title')}>
+      <Stack spacing={2.5} sx={pageSx}>
         <Typography variant="body2" color="text.secondary">{t('sampleData.intro')}</Typography>
         {query.isError ? (
           <Alert severity="error">{getApiErrorMessage(query.error, t, t('sampleData.messages.statusFailed'))}</Alert>
@@ -205,6 +204,6 @@ export default function SampleDataPage() {
         onClose={() => setResetOpen(false)}
         onConfirm={confirmReset}
       />
-    </Box>
+    </SettingsPage>
   );
 }

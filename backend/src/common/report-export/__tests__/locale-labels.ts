@@ -22,7 +22,9 @@ export function assertLocaleLabels<K extends string>(
     const json = JSON.parse(fs.readFileSync(file, 'utf8'));
     for (const [name, key] of Object.entries(keys) as Array<[K, string]>) {
       const value = key.split('.').reduce<any>((node, part) => (node == null ? undefined : node[part]), json);
-      assert.equal(labels[language][name as string], value, `${language}/${namespace}.json ${key} (label ${name})`);
+      // A soft hyphen (U+00AD) only tells the screen where a long word may break: the word is the same.
+      const word = typeof value === 'string' ? value.replace(/­/g, '') : value;
+      assert.equal(labels[language][name as string], word, `${language}/${namespace}.json ${key} (label ${name})`);
     }
   }
 }

@@ -15,7 +15,7 @@ En una instalación local, **Enviar mediante** ofrece **Servidor SMTP** y **Rese
 
 Cuando no hay nada elegido y el archivo de configuración no define ninguno de los dos proveedores, Kadratis no envía ningún correo. Las invitaciones y los restablecimientos de contraseña no envían entonces nada: consulte [Restablecimiento de contraseña](on-premise/operations.md#restablecimiento-de-contrasena) para la alternativa.
 
-La elección se oculta cuando el archivo de configuración define las variables de correo: entonces elige el archivo (consulte [Ajustes del archivo de configuración](#ajustes-del-archivo-de-configuracion)).
+La elección se oculta cuando el archivo de configuración define las variables de correo: entonces elige el archivo (consulte [Parámetros del archivo de configuración](#parametros-del-archivo-de-configuracion)).
 
 ## La tarjeta Servidor SMTP
 
@@ -59,7 +59,7 @@ Cuando su dirección de inicio de sesión está en un dominio de ejemplo (uno qu
 
 **Guardar** escribe la tarjeta y la aplica de inmediato: el siguiente mensaje usa la nueva configuración, sin reinicio. Cada guardado queda anotado en el registro de auditoría, sin la contraseña ni la clave.
 
-## Ajustes del archivo de configuración
+## Parámetros del archivo de configuración
 
 El archivo de configuración tiene prioridad. En cuanto define una de las variables SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`), toda la tarjeta Servidor SMTP se lee del archivo y se muestra bloqueada. Lo mismo ocurre con la tarjeta Resend con `RESEND_API_KEY` y `RESEND_FROM_EMAIL`. Una tarjeta bloqueada muestra lo que le falta al archivo, por ejemplo un remitente, y **Probar** sigue funcionando en ella. Para definir los valores en esta página, quite esas líneas del archivo y reinicie Kadratis. Las variables se describen en [Configuración local](on-premise/configuration.md#opcional-correo-con-smtp-solo-single-tenant-on-premise).
 

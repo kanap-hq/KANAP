@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -206,6 +206,13 @@ const copyCalls = () => operation.mock.calls.filter(([url]) => url === COPY_URL)
 const lastCopyCall = () => copyCalls()[copyCalls().length - 1];
 const aggregateUrls = () => post.mock.calls.map(([url]) => url as string).filter((url) => url.endsWith('/summary/aggregate'));
 
+/** The address the page is on, and how it got there (`REPLACE`: no history entry added). */
+function Address() {
+  const location = useLocation();
+  // A plain span: an `output` is a status region, which the page's own status queries would find.
+  return <span data-testid="address">{`${useNavigationType()} ${location.search}`}</span>;
+}
+
 function renderPage(path = '/ops/operations/copy-budget') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -213,6 +220,7 @@ function renderPage(path = '/ops/operations/copy-budget') {
       <ThemeProvider theme={createAppTheme('light')}>
         <MemoryRouter initialEntries={[path]}>
           <CopyBudgetPage />
+          <Address />
         </MemoryRouter>
       </ThemeProvider>
     </QueryClientProvider>,
@@ -303,6 +311,20 @@ describe('CopyBudgetPage', () => {
       if (url === '/capex-items/summary/aggregate') return { data: fakeAggregate([capexAliasLine], body) };
       return operation(url, body);
     });
+  });
+
+  it('opens on the line type of the address', async () => {
+    renderPage('/ops/operations/copy-budget?scope=capex');
+    expect(screen.getByRole('tab', { name: 'operations.scope.capex' })).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(copyCalls()[0]).toMatchObject({ scope: 'capex' }));
+  });
+
+  it('puts the chosen line type in the address, in place of the current entry', async () => {
+    renderPage();
+    await previewed();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.opex' }));
+    expect(screen.getByTestId('address')).toHaveTextContent('REPLACE ?scope=opex');
+    expect(screen.getByRole('tab', { name: 'operations.scope.opex' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('opens on all lines, with both parts ticked between two years, and previews them by itself', async () => {
