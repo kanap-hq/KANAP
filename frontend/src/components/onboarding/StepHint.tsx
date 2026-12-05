@@ -1,15 +1,16 @@
 import React from 'react';
-import { Box, Button, IconButton, Typography } from '@mui/material';
+import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CloseIcon from '@mui/icons-material/Close';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { workspaceOfPath } from '../navigation/workspaces';
+import { useGuardedLeave } from '../../hooks/leaveGuard';
+import type { WorkspaceKey } from '../navigation/workspaces';
 import { readActiveStep, writeActiveStep, type ActiveStep } from './activeStep';
 import { onboardingApi } from './onboardingApi';
 import {
-  STEP_ANGLE_PARAM, STEP_PARAM, stepHintKey, stepModules, stepScreen, stepTitleKey, type StepLocationState,
+  STEP_ANGLE_PARAM, STEP_PARAM, listedSteps, stepHintKey, stepModules, stepScreen, stepTitleKey, type StepLocationState,
 } from './onboardingPaths';
 import { publishStepLineHeight } from './stepLineHeight';
 import { ONBOARDING_QUERY_KEY, useOnboarding, useOnboardingActions } from './useOnboarding';
@@ -18,14 +19,14 @@ import { useOpenStep } from './useOpenStep';
 /** While the hint waits for the object of its step, the state is read again this often. */
 export const STEP_OBJECT_POLL_MS = 5000;
 
-/** Under 600 px the buttons go under the sentence. */
+/** Under the `md` breakpoint the buttons go under the sentence, so that it keeps the width. */
 const buttonsSx = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'flex-end',
   gap: 1,
   flexShrink: 0,
-  width: { xs: '100%', sm: 'auto' },
+  width: { xs: '100%', md: 'auto' },
 } as const;
 
 /**
@@ -34,12 +35,17 @@ const buttonsSx = {
  * data, the object the step creates does, or "Done" for a step that creates none. It stays until
  * it is closed (`activeStep.ts`); once the step is done, it opens the next step, or the home page
  * at the end of the path. Outside the modules of its step (`stepModules`) it shrinks to the
- * step's title, with "Resume" back to its screen.
+ * step's title, with "Resume" back to its screen. Its moves to another screen ask a page with
+ * unsaved edits first, as the top bar does.
  */
-export default function StepHint() {
+export default function StepHint({ workspace }: {
+  /** The module the top bar shows for the address on screen (Layout); the home page is in none. */
+  workspace: WorkspaceKey | 'home';
+}) {
   const { t, i18n } = useTranslation('common');
   const location = useLocation();
   const navigate = useNavigate();
+  const guardedLeave = useGuardedLeave();
   const { state } = useOnboarding();
   const { markDone } = useOnboardingActions();
   const openStep = useOpenStep();
@@ -94,10 +100,12 @@ export default function StepHint() {
   }, [location.pathname, location.search, navigate, paramKey]);
 
   const finish = React.useCallback(() => {
-    writeActiveStep(null);
-    setActive(null);
-    navigate('/');
-  }, [navigate]);
+    void guardedLeave(() => {
+      writeActiveStep(null);
+      setActive(null);
+      navigate('/');
+    });
+  }, [guardedLeave, navigate]);
 
   // A record opened by its step is named in the hint, when the step has a sentence for it.
   const record = step ? (location.state as StepLocationState | null)?.onboardingRecord : undefined;
@@ -130,12 +138,14 @@ export default function StepHint() {
   if (!step || !state) return null;
 
   const title = t(stepTitleKey(step.key, state.angle));
+  // Counted on the steps the first steps tile lists.
+  const listed = listedSteps(state.steps);
   const rank = t('onboarding.firstSteps.line.rank', {
-    rank: state.steps.findIndex((candidate) => candidate.key === step.key) + 1,
-    total: state.steps.length,
+    rank: listed.findIndex((candidate) => candidate.key === step.key) + 1,
+    total: listed.length,
   });
-  // The module of the top bar for the address shown; the home page belongs to none.
-  const inModule = stepModules(step.key, state.angle).includes(workspaceOfPath(location.pathname));
+  const inModule = stepModules(step.key, state.angle).includes(workspace);
+  const open = (stepKey: string) => { void guardedLeave(() => { void openStep(stepKey, state.angle); }); };
 
   return (
     // A line of the page, between the top bar and the side menu and page: it covers nothing. An
@@ -148,7 +158,7 @@ export default function StepHint() {
         flexShrink: 0,
         display: 'flex',
         alignItems: 'center',
-        flexWrap: { xs: 'wrap', sm: 'nowrap' },
+        flexWrap: { xs: 'wrap', md: 'nowrap' },
         columnGap: 2,
         rowGap: 1,
         px: 2,
@@ -172,7 +182,7 @@ export default function StepHint() {
               <>
                 <Button variant="action" onClick={close}>{t('onboarding.firstSteps.gotIt')}</Button>
                 {state.next_step ? (
-                  <Button variant="action-primary" onClick={() => { void openStep(state.next_step!, state.angle); }}>
+                  <Button variant="action-primary" onClick={() => open(state.next_step!)}>
                     {t('onboarding.firstSteps.nextStep')}
                   </Button>
                 ) : (
@@ -199,12 +209,14 @@ export default function StepHint() {
         <>
           <Typography variant="body2" sx={{ flex: '1 1 0', minWidth: 0, color: 'text.primary' }}>{title}</Typography>
           <Box sx={buttonsSx}>
-            <Button variant="action" onClick={() => { void openStep(step.key, state.angle); }}>
+            <Button variant="action" onClick={() => open(step.key)}>
               {t('onboarding.firstSteps.line.resume')}
             </Button>
-            <IconButton size="small" aria-label={t('onboarding.firstSteps.line.close')} onClick={close} sx={{ color: 'text.secondary' }}>
-              <CloseIcon fontSize="small" />
-            </IconButton>
+            <Tooltip title={t('onboarding.firstSteps.line.close')}>
+              <IconButton size="small" aria-label={t('onboarding.firstSteps.line.close')} onClick={close} sx={{ color: 'text.secondary' }}>
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
           </Box>
         </>
       )}

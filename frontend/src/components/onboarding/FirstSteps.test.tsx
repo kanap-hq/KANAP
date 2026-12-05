@@ -11,7 +11,10 @@ import { createFakeOnboardingServer } from '../../test/fakeOnboardingServer';
 import FirstStepsTile from './FirstStepsTile';
 import StepHint, { STEP_OBJECT_POLL_MS } from './StepHint';
 import { writeActiveStep } from './activeStep';
+import { subscribeStepLineHeight } from './stepLineHeight';
 import { ONBOARDING_QUERY_KEY } from './useOnboarding';
+import { workspaceOfPath } from '../navigation/workspaces';
+import { registerLeaveGuard } from '../../hooks/leaveGuard';
 import { AGENT_NAME } from '../../config/product';
 import enCommon from '../../locales/en/common.json';
 import frCommon from '../../locales/fr/common.json';
@@ -66,6 +69,12 @@ function Where() {
 function Go({ to }: { to: string }) {
   const navigate = useNavigate();
   return <button type="button" onClick={() => navigate(to)}>{`go ${to}`}</button>;
+}
+
+/** The line as Layout mounts it, in the module of the address. */
+function Line() {
+  const location = useLocation();
+  return <StepHint workspace={workspaceOfPath(location.pathname)} />;
 }
 
 function renderAt(
@@ -263,7 +272,7 @@ describe('StepHint', () => {
   const page = (
     <main>
       <h5 className="MuiTypography-h5">Budget lines</h5>
-      <StepHint />
+      <Line />
     </main>
   );
 
@@ -383,13 +392,75 @@ describe('StepHint', () => {
     expect(within(line).getByRole('button', { name: 'Resume' })).toBeInTheDocument();
   });
 
+  it('keeps the sentence of the data step in Kad, which can convert a file', async () => {
+    env.server = createFakeOnboardingServer({ angle: 'budget', mode: 'example' });
+    renderAt('/ops/budget?step=budget_import', <>{page}<Go to="/ai" /></>);
+    const sentence = 'Try the export to get the data as csv or xlsx.';
+    expect(await screen.findByRole('region', { name: 'Your data' })).toHaveTextContent(sentence);
+    fireEvent.click(screen.getByRole('button', { name: 'go /ai' }));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/ai'));
+    expect(screen.getByRole('region', { name: 'Your data' })).toHaveTextContent(sentence);
+  });
+
+  it('asks a page with unsaved edits before "Resume" leaves it', async () => {
+    env.server = createFakeOnboardingServer({ angle: 'budget', mode: 'own_data' });
+    writeActiveStep({ key: 'own_company' });
+    const leave = vi.fn(async () => false);
+    const unregister = registerLeaveGuard({ isBusy: () => true, leave });
+    try {
+      renderAt('/portfolio/tasks/T-1', page);
+      const line = await screen.findByRole('region', { name: 'Your company' });
+      fireEvent.click(within(line).getByRole('button', { name: 'Resume' }));
+      await waitFor(() => expect(leave).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(screen.getByTestId('where').textContent).toBe('/portfolio/tasks/T-1');
+    } finally {
+      unregister();
+    }
+  });
+
+  it('publishes its height for the pages sized to the window, rounded up, and none once closed or gone', async () => {
+    const VAR = '--kanap-step-line-height';
+    const real = HTMLElement.prototype.getBoundingClientRect;
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.tagName === 'SECTION') return { x: 0, y: 48, top: 48, left: 0, right: 1280, bottom: 105.3, width: 1280, height: 57.3, toJSON() { return {}; } } as DOMRect;
+      return real.call(this);
+    });
+    const listener = vi.fn();
+    const unsubscribe = subscribeStepLineHeight(listener);
+    try {
+      env.server = createFakeOnboardingServer({ angle: 'budget', mode: 'example' });
+      const view = renderAt('/ops/budget?step=budget_overview', page);
+      const line = await screen.findByRole('region', { name: 'The overview' });
+      await waitFor(() => expect(document.documentElement.style.getPropertyValue(VAR)).toBe('58px'));
+      expect(listener).toHaveBeenCalled();
+      listener.mockClear();
+      fireEvent.click(within(line).getByRole('button', { name: 'Got it' }));
+      await waitFor(() => expect(screen.queryByRole('region')).not.toBeInTheDocument());
+      expect(document.documentElement.style.getPropertyValue(VAR)).toBe('');
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      // Open again, then the shell goes (a sign-out): nothing is left behind.
+      view.unmount();
+      writeActiveStep({ key: 'budget_overview' });
+      const again = renderAt('/ops/budget', page);
+      await screen.findByRole('region', { name: 'The overview' });
+      await waitFor(() => expect(document.documentElement.style.getPropertyValue(VAR)).toBe('58px'));
+      again.unmount();
+      expect(document.documentElement.style.getPropertyValue(VAR)).toBe('');
+    } finally {
+      unsubscribe();
+      spy.mockRestore();
+    }
+  });
+
   it('names the line its step opened', async () => {
     env.server = createFakeOnboardingServer({ angle: 'budget', mode: 'example' });
     renderAt({ pathname: '/ops/budget/BL-7', search: '?step=budget_line', state: { onboardingRecord: 'BL-7 Microsoft Enterprise' } }, (
       <main>
         <h5 className="MuiTypography-h5">Microsoft Enterprise</h5>
         <div role="tablist" aria-label="tabs" data-testid="tabs" />
-        <StepHint />
+        <Line />
       </main>
     ));
     const hint = await screen.findByRole('region', { name: 'A budget line' });
@@ -402,7 +473,7 @@ describe('StepHint', () => {
       <main>
         <h5 className="MuiTypography-h5">Budget lines</h5>
         <button type="button">Export</button>
-        <StepHint />
+        <Line />
       </main>
     ));
     const hint = await screen.findByRole('region', { name: 'Your data' });
@@ -415,7 +486,7 @@ describe('StepHint', () => {
       <main>
         <h5 className="MuiTypography-h5">SAP S/4HANA</h5>
         <div role="tablist" aria-label="tabs" />
-        <StepHint />
+        <Line />
       </main>
     ));
     const hint = await screen.findByRole('region', { name: 'An application record' });

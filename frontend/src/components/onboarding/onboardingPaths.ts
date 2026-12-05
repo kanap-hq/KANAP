@@ -87,6 +87,11 @@ export function stepHref(key: string, angle: OnboardingAngle | null = null): str
   return `${screen.to}?${search}`;
 }
 
+/** The steps the first steps list, in their order: those with a screen here. */
+export function listedSteps<T extends { key: string }>(steps: T[]): T[] {
+  return steps.filter((step) => stepHref(step.key) !== null);
+}
+
 /** The title of a step: on the portfolio, the last one is the person's own contributor profile. */
 export function stepTitleKey(key: string, angle: OnboardingAngle | null): string {
   return key === 'own_invite' && angle === 'portfolio'

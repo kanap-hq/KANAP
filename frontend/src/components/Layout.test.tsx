@@ -1417,6 +1417,28 @@ describe('Layout first-steps line', () => {
     expect(bottomPadding(container)).toBe(0);
   });
 
+  it('takes the module of the top bar: on a refusal, the section of the refused address', async () => {
+    access.profile.id = 'user-1';
+    onboardingGet.mockResolvedValue(hintState());
+    writeActiveStep({ key: 'own_applications' });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ThemeProvider theme={appTheme}>
+          <MemoryRouter initialEntries={[{ pathname: '/403', state: { from: '/it/applications/APP-1' } }]}>
+            <Routes>
+              <Route element={<Layout />}>
+                <Route path="/403" element={<div>refused</div>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    const line = await screen.findByRole('region', { name: 'onboarding.firstSteps.steps.own_applications.title' });
+    expect(within(line).getByRole('button', { name: 'onboarding.firstSteps.gotIt' })).toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: 'onboarding.firstSteps.line.resume' })).not.toBeInTheDocument();
+  });
+
   it('puts an open drawer and a dialog in front of the line', async () => {
     access.profile.id = 'user-1';
     onboardingGet.mockResolvedValue(hintState());
