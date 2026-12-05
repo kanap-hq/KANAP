@@ -14,7 +14,7 @@ Définissez ce que chaque rôle peut faire dans Kadratis.
 Chaque rôle a des niveaux d'autorisation pour différentes ressources :
 - **Aucun** : Pas d'accès à cette ressource
 - **Reader** : Consultation uniquement
-- **Contributeur** : Consultation et modification des éléments existants, ajout de commentaires et pièces jointes, mais pas de création de nouveaux éléments de premier niveau. L'éditeur de rôles propose ce niveau sur la plupart des ressources (pas sur Knowledge, les paramètres d'IA, le chat Kad, l'accès MCP, Organisation ni les paramètres de la cartographie SI). Les projets du portefeuille, les incidents et les agents IA l'utilisent aujourd'hui. Sur toutes les autres ressources, les modifications exigent le niveau Membre : un Contributeur y a donc un accès Lecteur.
+- **Contributeur** : Consultation et modification des éléments existants, ajout de commentaires et pièces jointes, mais pas de création de nouveaux éléments de premier niveau. L'éditeur de rôles propose ce niveau sur la plupart des ressources (pas sur Knowledge, les paramètres d'IA, le chat Kad, l'accès MCP, Organisation ni les paramètres de la cartographie). Les projets du portefeuille, les incidents et les agents IA l'utilisent aujourd'hui. Sur toutes les autres ressources, les modifications exigent le niveau Membre : un Contributeur y a donc un accès Lecteur.
 - **Member** : Consultation, création et modification
 - **Admin** : Accès complet incluant la suppression
 
@@ -44,22 +44,22 @@ Les noms du fournisseur, des sociétés et des départements portés par une lig
 | `portfolio_reports` | Rapports du portefeuille |
 | `portfolio_settings` | Paramètres du portefeuille |
 
-**Cartographie SI**
+**Cartographie**
 | Ressource | Ce qu'elle contrôle |
 |-----------|---------------------|
 | `applications` | Applications |
 | `infrastructure` | Serveurs et infrastructure |
-| `locations` | Données de référence des sites |
-| `settings` | **Paramètres de la cartographie SI** uniquement. Lecteur ou Administrateur |
+| `locations` | Référentiel des sites |
+| `settings` | **Paramètres de la cartographie** uniquement. Lecteur ou Administrateur |
 
-**Données de référence**
+**Référentiel**
 | Ressource | Ce qu'elle contrôle |
 |-----------|---------------------|
-| `companies` | Données de référence des sociétés |
-| `departments` | Données de référence des départements |
+| `companies` | Référentiel des sociétés |
+| `departments` | Référentiel des départements |
 | `cost_centers` | Centres de coûts et leurs groupes |
 | `working_day_profiles` | Calendriers de jours ouvrés, pour les lignes au prix par jour |
-| `suppliers` | Données de référence des fournisseurs |
+| `suppliers` | Référentiel des fournisseurs |
 | `contacts` | Répertoire des contacts |
 | `accounts` | Plan comptable |
 | `business_processes` | Catalogue des processus métier |
@@ -69,7 +69,7 @@ Les noms du fournisseur, des sociétés et des départements portés par une lig
 |-----------|---------------------|
 | `tasks` | Gestion des tâches |
 
-**Base de connaissances**
+**Connaissances**
 | Ressource | Ce qu'elle contrôle |
 |-----------|---------------------|
 | `knowledge` | Articles de la base de connaissances |
@@ -83,7 +83,7 @@ La ressource Knowledge supporte les niveaux Reader, Member et Admin (Contributeu
 | `organization` | **Organisation** : Authentification, Personnalisation et Journal d'audit. Lecteur ou Administrateur |
 | `billing` | Facturation et abonnement |
 
-Organisation et Paramètres de la cartographie SI ont deux niveaux, Lecteur et Administrateur. Un rôle qui avait Membre sur les paramètres de la cartographie SI affiche Lecteur, avec le même accès qu'avant.
+Organisation et Paramètres de la cartographie ont deux niveaux, Lecteur et Administrateur. Un rôle qui avait Membre sur les paramètres de la cartographie affiche Lecteur, avec le même accès qu'avant.
 
 ## Types de rôles
 
@@ -101,8 +101,8 @@ Kadratis est livré avec des rôles pré-configurés organisés par domaine fonc
 
 **Budget** : Administrateur budget, Membre budget, Lecteur budget
 **Portefeuille** : Administrateur portefeuille, Membre portefeuille, Lecteur portefeuille, **Contributeur métier**
-**Cartographie SI** : Administrateur Cartographie SI, Membre Cartographie SI, Lecteur Cartographie SI
-**Données de référence** : Administrateur données de référence, Membre données de référence, Lecteur données de référence
+**Cartographie** : Administrateur Cartographie, Membre Cartographie, Lecteur Cartographie
+**Référentiel** : Administrateur référentiel, Membre référentiel, Lecteur référentiel
 **Tâches** : Administrateur tâches, Membre tâches, Lecteur tâches
 
 ### Le rôle Contributeur métier

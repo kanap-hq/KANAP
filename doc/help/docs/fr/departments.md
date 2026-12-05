@@ -6,7 +6,7 @@ Pour indiquer qui porte chaque ligne budgétaire, utilisez les [Centres de coût
 
 ## Premiers pas
 
-Naviguez vers **Données de référence > Départements** pour voir votre liste de départements. Cliquez sur **Nouveau** pour créer votre première entrée.
+Naviguez vers **Référentiel > Départements** pour voir votre liste de départements. Cliquez sur **Nouveau** pour créer votre première entrée.
 
 **Champs obligatoires** :
 - **Nom** : Le nom du département
@@ -69,7 +69,7 @@ L'onglet Vue d'ensemble contient la description. Les autres champs se trouvent d
 
 **Ce que vous pouvez modifier** :
 - **Nom** : Nom du département (obligatoire), dans l'en-tête
-- **Société** : Société parente, liée aux données de référence Sociétés (obligatoire). Une société qui a déjà un département du même nom est refusée : « A department with this name already exists in the selected company. » Un département qu'utilisent des personnes, des demandes, des projets ou des ventilations de lignes budgétaires reste dans sa société : le changement est refusé, et le message compte ce qui l'utilise
+- **Société** : Société parente, liée aux Sociétés du référentiel (obligatoire). Une société qui a déjà un département du même nom est refusée : « A department with this name already exists in the selected company. » Un département qu'utilisent des personnes, des demandes, des projets ou des ventilations de lignes budgétaires reste dans sa société : le changement est refusé, et le message compte ce qui l'utilise
 - **Description** : Description libre
 - **Cycle de vie** : l'interrupteur de statut, dont le libellé indique l'état actuel (**Activé** ou **Désactivé**), et la date de **Fin de validité**. Laissez la date vide pour que le département reste actif indéfiniment, ou fixez une date future pour programmer sa fin. Passer à **Désactivé** fixe la fin de validité à maintenant : la désactivation est immédiate. Tant qu'une date future est fixée, l'interrupteur affiche **Actif jusqu'au** et cette date
 
@@ -92,7 +92,7 @@ L'onglet Détails gère les métriques d'effectif année par année.
 - L'effectif est enregistré pour l'année sélectionnée quand vous quittez le champ (ou appuyez sur Entrée). Toute valeur autre qu'un nombre entier de zéro ou plus affiche « Saisissez un nombre entier, 0 ou plus. » sous le champ
 - L'effectif alimente les calculs d'audience pour les applications
 - Chaque année est enregistrée séparément : changer d'année charge la valeur de cette année
-- Si les métriques pour l'année sélectionnée ont été **gelées** (par un administrateur), le champ est verrouillé et un avis indique qu'un administrateur budgétaire peut les dégeler (**Gestion budgétaire > Paramètres > Geler les données de référence**)
+- Si les métriques pour l'année sélectionnée ont été **gelées** (par un administrateur), le champ est verrouillé et un avis indique qu'un administrateur budgétaire peut les dégeler (**Budget > Paramètres > Geler le référentiel**)
 
 **Conseil** : Mettez à jour l'effectif annuellement lors de votre cycle de planification budgétaire. Utilisez les onglets d'année pour consulter ou pré-remplir les années futures.
 

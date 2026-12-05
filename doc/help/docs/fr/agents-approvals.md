@@ -94,7 +94,7 @@ Un agent dont la **Mise à jour statut** est en **Automatique** clôture et rés
 
 ## Lire les réponses rédigées : la note de secours
 
-Lorsqu'un agent rédige une **Réponse demandeur** ou une **Note interne**, il ancre normalement ce brouillon dans vos bibliothèques de la [Base de connaissances](knowledge.md) et cite les sources qu'il a utilisées. Il arrive que vous voyiez la mention **Cette réponse n'est pas étayée par votre base de connaissances.** sur une telle proposition. Cela signifie que l'agent n'a pas pu étayer ce brouillon particulier avec des sources citées : traitez-le donc comme une simple suggestion et lisez-le attentivement avant de l'approuver, plutôt que de lui faire confiance comme s'il était vérifié par rapport aux sources.
+Lorsqu'un agent rédige une **Réponse demandeur** ou une **Note interne**, il ancre normalement ce brouillon dans vos bibliothèques [Connaissances](knowledge.md) et cite les sources qu'il a utilisées. Il arrive que vous voyiez la mention **Cette réponse n'est pas étayée par votre base de connaissances.** sur une telle proposition. Cela signifie que l'agent n'a pas pu étayer ce brouillon particulier avec des sources citées : traitez-le donc comme une simple suggestion et lisez-le attentivement avant de l'approuver, plutôt que de lui faire confiance comme s'il était vérifié par rapport aux sources.
 
 **Détails** ouvre la raison technique (pour le support), par exemple une erreur de synthèse ou une fuite de consignes internes bloquée. Vous n'avez pas besoin de ces codes pour décider.
 

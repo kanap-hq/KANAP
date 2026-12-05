@@ -22,7 +22,7 @@ N'enregistrez pas le travail courant : réinitialisations de mot de passe, probl
 
 ## Premiers pas { #getting-started }
 
-Rendez-vous dans **Cartographie SI > Incidents** pour voir le registre. Pour enregistrer un incident :
+Rendez-vous dans **Cartographie > Incidents** pour voir le registre. Pour enregistrer un incident :
 
 1. Cliquez sur **Nouvel incident**. La page de l'incident s'ouvre avec un titre vide dans l'en-tête. Le reste de la page est grisé.
 2. Saisissez un résumé court et factuel, ex. : « Messagerie indisponible sur le site de Lyon ».
@@ -56,9 +56,9 @@ Tant que l'incident est en cours de création, son en-tête affiche **Créer** e
 - Création, modification, journal, liens, pièces jointes : `incidents:contributor`
 - Réouverture, annulation, suppression et levée d'une restriction : `incidents:admin`
 
-Ces autorisations couvrent aussi la revue d'incident et l'export PDF : celui qui traite les incidents n'a besoin d'aucune autorisation sur la base de connaissances pour rédiger la revue. Voir [Vue d'ensemble](#vue-densemble).
+Ces autorisations couvrent aussi la revue d'incident et l'export PDF : celui qui traite les incidents n'a besoin d'aucune autorisation sur Connaissances pour rédiger la revue. Voir [Vue d'ensemble](#vue-densemble).
 
-Un incident restreint est masqué pour tout le monde sauf les administrateurs du registre, le déclarant et le responsable. Sur un tenant standard, cela veut dire Administrateur et Administrateur cartographie SI, plus la personne qui a consigné l'incident ou qui en est responsable. Un lecteur ou un contributeur qui n'est ni le déclarant ni le responsable ne le voit pas dans la liste, la recherche, le chat ou un export. L'ouvrir par sa référence renvoie la même page « introuvable » qu'un numéro inexistant. Ses tâches liées leur sont aussi masquées : dans la liste des tâches, la recherche, le tableau de bord, Kad et les objets liés. La revue d'incident est soumise à la même restriction, quel que soit le chemin emprunté : base de connaissances, recherche, assistant, exports et images collées dans le texte.
+Un incident restreint est masqué pour tout le monde sauf les administrateurs du registre, le déclarant et le responsable. Sur un tenant standard, cela veut dire Administrateur et Administrateur cartographie, plus la personne qui a consigné l'incident ou qui en est responsable. Un lecteur ou un contributeur qui n'est ni le déclarant ni le responsable ne le voit pas dans la liste, la recherche, le chat ou un export. L'ouvrir par sa référence renvoie la même page « introuvable » qu'un numéro inexistant. Ses tâches liées leur sont aussi masquées : dans la liste des tâches, la recherche, le tableau de bord, Kad et les objets liés. La revue d'incident est soumise à la même restriction, quel que soit le chemin emprunté : Connaissances, recherche, assistant, exports et images collées dans le texte.
 
 **Restreindre aux administrateurs du registre** se trouve dans le panneau Propriétés, sous Classification. Un contributeur peut l'activer tant qu'il voit encore la fiche ; seul un administrateur peut la désactiver, y compris après clôture. Le changement est écrit dans le journal. Le journal d'audit ne montre les lignes d'un incident restreint, de sa revue et de ses tâches qu'aux personnes qui voient l'incident, et les pastilles de relation documentaire n'affichent pas son titre. Seule la liste « récemment consultés », conservée dans le navigateur de chacun, peut encore afficher le titre à une personne qui a ouvert l'incident avant sa restriction.
 
@@ -74,7 +74,7 @@ La liste, c'est le registre lui-même : tous les incidents, détection la plus r
 |---------|--------------------|
 | **Réf** | Référence de l'incident (ex. : `INC-14`), monospace |
 | **Titre** | Résumé court (cliquez pour ouvrir l'incident) |
-| **Catégorie** | Classification issue des paramètres Cartographie SI |
+| **Catégorie** | Classification issue des paramètres Cartographie |
 | **Gravité** | Critique, Majeur, Mineur, Faible, avec un point coloré |
 | **Statut** | Ouvert, En cours, Résolu, Clôturé, Annulé, avec un point coloré |
 | **Détecté** | Quand l'incident a été remarqué |
@@ -113,7 +113,7 @@ Le panneau reste visible sur chaque onglet et enregistre au fur et à mesure.
 
 **Classification** :
 
-- **Catégorie** : depuis la liste configurée dans les paramètres Cartographie SI
+- **Catégorie** : depuis la liste configurée dans les paramètres Cartographie
 - **Gravité** : Critique, Majeur, Mineur, Faible. Choisissez le niveau qui reflète l'impact métier du moment ; chaque changement est consigné au journal, la revoir à la hausse ou à la baisse ensuite est donc normal et traçable
 - **Statut** : Ouvert, En cours, Résolu, Clôturé. Le statut n'avance que vers l'avant. Le retour en arrière passe par **Rouvrir**, pour que le registre ne puisse pas être discrètement rembobiné
 - **Restreindre aux administrateurs du registre** : masquer l'incident aux autres lecteurs et contributeurs. Le déclarant et le responsable le voient toujours. Seul un administrateur peut lever la restriction, y compris après clôture. Quand elle est active, la ligne de métadonnées affiche **Restreint**
@@ -159,7 +159,7 @@ Le modèle est un document ordinaire de la base de connaissances, rangé dans la
 
 Chaque enregistrement qui modifie la revue conserve une version : le texte peut donc être relu tel qu'il était à n'importe quel moment, y compris à la clôture de l'incident. Voir [Journal](#journal).
 
-La revue est elle-même un document de la base de connaissances, avec sa propre référence `DOC-N`, rangé dans le dossier **Incidents** de la bibliothèque **Documents managés**. La rédiger depuis l'incident et exporter le PDF n'utilisent que les autorisations incidents. Ouvrir ce même document directement dans la base de connaissances demande en plus les autorisations documentaires de cette bibliothèque. Dans les deux cas, la revue reste liée à l'incident : elle est gelée dès que l'incident est clôturé ou annulé, et masquée à quiconque ne peut pas voir un incident restreint.
+La revue est elle-même un document de la base de connaissances, avec sa propre référence `DOC-N`, rangé dans le dossier **Incidents** de la bibliothèque **Documents managés**. La rédiger depuis l'incident et exporter le PDF n'utilisent que les autorisations incidents. Ouvrir ce même document directement dans Connaissances demande en plus les autorisations documentaires de cette bibliothèque. Dans les deux cas, la revue reste liée à l'incident : elle est gelée dès que l'incident est clôturé ou annulé, et masquée à quiconque ne peut pas voir un incident restreint.
 
 **Pièces jointes** : les fichiers qui étayent le dossier, comme les captures d'écran, les extraits de logs, les exports de mails ou le rapport d'incident du fournisseur. Avec `incidents:contributor`, glissez-déposez des fichiers ou cliquez pour les sélectionner. Cliquez sur une pièce jointe pour la télécharger. La section apparaît dès que l'incident a un fichier, ou quand vous pouvez le modifier. Sur un incident clôturé ou annulé, les fichiers restent consultables ; l'ajout et la suppression reprennent après la réouverture.
 
@@ -229,7 +229,7 @@ La revue d'incident n'apparaît pas ici. Elle appartient à l'incident lui-même
 
 **Résolu** signifie que le service est rétabli. **Clôturé** signifie que l'enregistrement est définitif.
 
-La clôture verrouille l'incident. Champs, revue d'incident, notes de journal, liens, pièces jointes et création de tâches sont tous refusés, dans l'interface, dans la base de connaissances, dans l'assistant comme via l'API. La Vue d'ensemble affiche un bandeau d'une ligne : « Clôturé le 12 mars 2026. Rouvrez-le pour le modifier. » La revue est gelée sur la version nommée par l'entrée de journal, que la clôture vienne de l'incident ou d'un import.
+La clôture verrouille l'incident. Champs, revue d'incident, notes de journal, liens, pièces jointes et création de tâches sont tous refusés, dans l'interface, dans Connaissances, dans l'assistant comme via l'API. La Vue d'ensemble affiche un bandeau d'une ligne : « Clôturé le 12 mars 2026. Rouvrez-le pour le modifier. » La revue est gelée sur la version nommée par l'entrée de journal, que la clôture vienne de l'incident ou d'un import.
 
 **Rouvrir** (`incidents:admin`) ramène un incident résolu, clôturé ou annulé à En cours et efface les dates de résolution et de clôture. Un motif est obligatoire et il est écrit dans le journal : l'enregistrement montre donc pourquoi on y est revenu.
 
@@ -305,7 +305,7 @@ L'export est une lecture. Il fonctionne sur un incident clôturé ou annulé ; l
 
 ## Catégories
 
-Les catégories d'incident vous appartiennent : définissez-les dans **Cartographie SI > Paramètres**, sous **Incidents > Catégories d'incident**. Kadratis fournit par défaut infrastructure, sécurité, application, données, fournisseur et autre.
+Les catégories d'incident vous appartiennent : définissez-les dans **Cartographie > Paramètres**, sous **Incidents > Catégories d'incident**. Kadratis fournit par défaut infrastructure, sécurité, application, données, fournisseur et autre.
 
 Gardez la liste courte. Les catégories sont ce qui vous servira à regrouper une année d'incidents, et une liste de trente est une liste que personne n'utilise de façon cohérente. Plutôt que de supprimer une catégorie déjà utilisée, marquez-la comme obsolète : elle disparaît du sélecteur pour les nouveaux incidents tandis que les existants conservent leur historique.
 

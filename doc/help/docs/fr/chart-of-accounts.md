@@ -34,7 +34,7 @@ Lignes OPEX/CAPEX -> Sélection de compte (filtré aux comptes FR-2024 uniquemen
 
 ## Où trouver cette page
 
-- Chemin : **Données de référence -> Plans comptables**
+- Chemin : **Référentiel -> Plans comptables**
 - Autorisations :
   - Consultation : `accounts:reader`
   - Créer/modifier des comptes et des CoA : `accounts:member`
@@ -201,7 +201,7 @@ Les modèles sont des ensembles de comptes standard gérés par les administrate
   - Globaux (disponibles pour tous les pays)
 
 **Fonctionnement** :
-  - Allez dans **Données de référence -> Plans comptables**
+  - Allez dans **Référentiel -> Plans comptables**
   - Cliquez sur **Nouveau** dans la barre de pastilles
   - Sous **Partir de**, choisissez **Un modèle**
   - Sélectionnez un modèle. Les modèles globaux affichent « Tous les pays » et créent un plan pour tous les pays ; les modèles pays affichent leur pays
@@ -451,7 +451,7 @@ plan comptable de la société. Veuillez mettre à jour le compte.
 
 ## Statut et cycle de vie
 
-Les comptes suivent la même gestion du cycle de vie que les autres données de référence :
+Les comptes suivent la même gestion du cycle de vie que le reste du référentiel :
 
   - **Activé** par défaut
   - Définissez une **Fin de validité** pour cesser d'utiliser un compte à partir d'une date donnée. Laissez-la vide pour que le compte reste actif indéfiniment

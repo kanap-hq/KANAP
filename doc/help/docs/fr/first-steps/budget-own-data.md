@@ -13,15 +13,15 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 ## 1. Votre société
 
-**Données de référence > Sociétés**
+**Référentiel > Sociétés**
 
-**Le geste.** Ouvrez la société créée avec votre espace de travail. Vérifiez sa **Devise de base** et son **Plan comptable**, puis complétez les autres champs. Ajoutez votre propre plan dans **Données de référence > Plans comptables** si celui proposé ne convient pas. Créez vos autres sociétés avec **Nouveau**.
+**Le geste.** Ouvrez la société créée avec votre espace de travail. Vérifiez sa **Devise de base** et son **Plan comptable**, puis complétez les autres champs. Ajoutez votre propre plan dans **Référentiel > Plans comptables** si celui proposé ne convient pas. Créez vos autres sociétés avec **Nouveau**.
 
 **Ce que vous lisez.** La société est l'entité juridique qui paie. Elle fixe la devise de ses lignes et le plan comptable d'où viennent leurs comptes.
 
 ## 2. Vos lignes
 
-**Gestion budgétaire > Lignes budgétaires**
+**Budget > Lignes budgétaires**
 
 **Le geste.** Importez votre fichier budget ou créez une première ligne à la main.
 
@@ -32,7 +32,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 ## 3. Un contrat lié
 
-**Gestion budgétaire > Contrats**
+**Budget > Contrats**
 
 **Le geste.** Cliquez sur **Nouveau contrat**, renseignez son nom et ses champs obligatoires, puis cliquez sur **Terminé**. Dans l'onglet **Budget** du contrat, liez la ligne qu'il paie avec le sélecteur sous le tableau.
 
@@ -40,7 +40,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 ## 4. Votre premier rapport
 
-**Gestion budgétaire > Rapports > Top lignes**
+**Budget > Rapports > Top lignes**
 
 **Le geste.** Vérifiez que les filtres suivent vos saisies : **Année**, OPEX ou CAPEX, **Nombre de premiers**. Ajoutez des lignes pour enrichir les rapports.
 

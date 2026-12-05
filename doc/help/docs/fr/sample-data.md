@@ -32,7 +32,7 @@ Les utilisateurs fictifs n'ont ni mot de passe ni accès. Ils servent à donner 
 Les données d'exemple se chargent uniquement dans un espace de travail vide. Un espace de travail est considéré comme vide quand il ne contient rien de ce qui suit :
 
 - des données métier comme des applications, des actifs, des contrats, des lignes budgétaires, des projets, des demandes ou des tâches
-- des données de référence au-delà de ce qu'un nouvel espace de travail contient au départ : sociétés supplémentaires, fournisseurs, contacts, départements, centres de coûts ou sites
+- des fiches du référentiel au-delà de ce qu'un nouvel espace de travail contient au départ : sociétés supplémentaires, fournisseurs, contacts, départements, centres de coûts ou sites
 - une configuration que vous avez ajoutée : un plan comptable à vous, des catégories analytiques, une classification du portefeuille, des calendriers de jours ouvrés supplémentaires, des intégrations ou des agents IA
 - des documents en dehors de la bibliothèque de modèles
 
@@ -83,7 +83,7 @@ Une fois effacé, l'espace de travail est vide et la page propose **Charger les 
 
 **Ce qui est effacé** :
 
-- tous les enregistrements : applications, contrats, budget, projets, demandes, tâches, documents, données de référence, etc.
+- tous les enregistrements : applications, contrats, budget, projets, demandes, tâches, documents, référentiel, etc.
 - les fichiers téléversés et les pièces jointes
 - les utilisateurs d'exemple
 

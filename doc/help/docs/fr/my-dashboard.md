@@ -74,8 +74,8 @@ Pendant l'essai, la tuile propose aussi **Planifier un appel découverte** : un 
 
 Pendant un essai, la section de votre parcours vient en premier, ouverte par la tuile des premiers pas :
 
-- **Budget IT** : **Gestion budgétaire**.
-- **Cartographie du SI** : **Cartographie SI**.
+- **Budget IT** : **Budget**.
+- **Cartographie du SI** : **Cartographie**.
 - **Portefeuille** : **Portefeuille**.
 
 Sans parcours, les sections gardent leur ordre par défaut. Dès que vous ordonnez les sections vous-même, votre ordre s'applique.
@@ -86,8 +86,8 @@ La page d'accueil regroupe ses tuiles en quatre sections, chacune avec son titre
 
 - **Mon travail** : **Mes tâches**, **Récemment consultés**, **Mon temps la semaine dernière**, **Connaissances**, **Tâches en attente**.
 - **Portefeuille** : **Projets que je dirige**, **Projets auxquels je contribue**, **Nouvelles demandes**, **Activité de l'équipe**, **Changements de statut des projets**.
-- **Cartographie SI** : **Conformité**, **Vulnérabilités du parc**, **Synchronisation Netbox**.
-- **Gestion budgétaire** : les [tuiles du budget](#budget-management-section).
+- **Cartographie** : **Conformité**, **Vulnérabilités du parc**, **Synchronisation Netbox**.
+- **Budget** : les [tuiles du budget](#budget-section).
 
 Une section apparaît quand vous pouvez lire l'une de ses tuiles. Les tuiles que vous n'avez pas l'autorisation de voir ne sont pas chargées du tout.
 
@@ -215,7 +215,7 @@ Indique où en est la campagne de classification pour les applications que vous 
 - **Avancement** : une barre et trois compteurs : revues, à revoir (la classification a changé depuis la dernière revue ou n'a jamais été revue) et à compléter (un champ de classification est encore vide). Chaque compteur ouvre la liste des applications filtrée sur cet état.
 - **Points d'attention** : applications au niveau de criticité métier le plus élevé sans test de reprise depuis douze mois, applications au niveau le plus critique sans vague de reprise, et applications détenant les données les plus confidentielles avec la criticité cyber la plus faible. Seuls les points comptant au moins une application sont listés ; chacun ouvre la liste filtrée correspondante. Quand rien n'appelle d'action, la tuile l'indique.
 
-Les niveaux sont ceux définis dans les paramètres de la cartographie SI ; un niveau qui n'est plus proposé n'est jamais compté comme le plus élevé ou le plus faible.
+Les niveaux sont ceux définis dans les paramètres de la cartographie ; un niveau qui n'est plus proposé n'est jamais compté comme le plus élevé ou le plus faible.
 
 **Nécessite** : `applications:reader`
 
@@ -266,9 +266,9 @@ Affiche les tâches qui n'ont pas été mises à jour depuis longtemps. Chaque �
 
 **Nécessite** : `tasks:reader`
 
-## Section Gestion budgétaire { #budget-management-section }
+## Section Budget { #budget-section }
 
-La section **Gestion budgétaire** montre où en sont vos dépenses IT : le budget par type et par année, vos propres lignes budgétaires, les prochains renouvellements, la qualité des données et les lignes qui méritent votre attention. Elle apparaît lorsque vous pouvez lire les lignes budgétaires ou les contrats. **Prochains renouvellements** nécessite l'accès en lecture aux contrats, les autres tuiles du budget nécessitent `budget:reader`.
+La section **Budget** montre où en sont vos dépenses IT : le budget par type et par année, vos propres lignes budgétaires, les prochains renouvellements, la qualité des données et les lignes qui méritent votre attention. Elle apparaît lorsque vous pouvez lire les lignes budgétaires ou les contrats. **Prochains renouvellements** nécessite l'accès en lecture aux contrats, les autres tuiles du budget nécessitent `budget:reader`.
 
 La tuile **Budget** occupe deux colonnes quand elle affiche trois colonnes de montant ou plus, une colonne sinon. Chaque tuile comporte une icône, un titre et généralement un bouton qui vous amène à la page complète derrière les données.
 

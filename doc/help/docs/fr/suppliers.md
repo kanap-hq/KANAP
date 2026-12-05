@@ -4,7 +4,7 @@ Les fournisseurs (également appelés vendeurs) représentent les entreprises au
 
 ## Premiers pas
 
-Naviguez vers **Données de référence > Fournisseurs** pour ouvrir le répertoire des fournisseurs. Cliquez sur **Nouveau** pour créer votre première entrée.
+Naviguez vers **Référentiel > Fournisseurs** pour ouvrir le répertoire des fournisseurs. Cliquez sur **Nouveau** pour créer votre première entrée.
 
 **Champs obligatoires** :
 - **Nom** : Le nom du fournisseur ou du vendeur
@@ -160,4 +160,4 @@ Le fichier titre les colonnes dans la langue de votre écran. Le tableau donne l
 - **Ajoutez les ID ERP tôt** : Si vous utilisez un ERP, enregistrer l'identifiant fournisseur facilite les recoupements.
 - **Désactivez plutôt que supprimer** : Lorsque vous cessez de travailler avec un vendeur, désactivez-le au lieu de le supprimer pour préserver les données historiques dans les contrats et applications.
 - **Organisez les contacts par rôle** : Utilisez les quatre catégories de rôle pour permettre aux collègues de trouver facilement la bonne personne chez chaque vendeur.
-- **Créez avant de lier** : Ajoutez les fournisseurs aux données de référence avant de créer les applications ou contrats qui les référencent.
+- **Créez avant de lier** : Ajoutez les fournisseurs au référentiel avant de créer les applications ou contrats qui les référencent.

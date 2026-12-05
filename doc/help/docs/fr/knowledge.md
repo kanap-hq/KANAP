@@ -1,12 +1,12 @@
-# Base de connaissances
+# Connaissances
 
-La base de connaissances est l'espace de travail documentaire de Kadratis pour les politiques, procédures, notes techniques, documents de référence et toute documentation qui doit rester connectée au travail réel. Elle combine la rédaction libre avec des fonctionnalités de gouvernance telles que les modèles, la responsabilité, la revue, l'historique des versions et les relations avec les applications, actifs, projets, demandes et tâches.
+Le module Connaissances est l'espace de travail documentaire de Kadratis pour les politiques, procédures, notes techniques, documents de référence et toute documentation qui doit rester connectée au travail réel. Elle combine la rédaction libre avec des fonctionnalités de gouvernance telles que les modèles, la responsabilité, la revue, l'historique des versions et les relations avec les applications, actifs, projets, demandes et tâches.
 
-Contrairement à un partage de fichiers, la base de connaissances n'est pas seulement un endroit où stocker des documents. Le choix de conception important est que chaque article peut être classé, relu, versionné, exporté et lié à des objets opérationnels à travers la plateforme. Cela rend l'article plus facile à trouver et lui donne du contexte lorsque les gens l'ouvrent depuis un autre espace de travail.
+Contrairement à un partage de fichiers, le module Connaissances n'est pas seulement un endroit où stocker des documents. Le choix de conception important est que chaque article peut être classé, relu, versionné, exporté et lié à des objets opérationnels à travers la plateforme. Cela rend l'article plus facile à trouver et lui donne du contexte lorsque les gens l'ouvrent depuis un autre espace de travail.
 
 ## Où la trouver
 
-- Module : **Base de connaissances**
+- Module : **Connaissances**
 - Autorisations :
   - `knowledge:reader` vous permet d'ouvrir et de lire des documents
   - `knowledge:member` vous permet de créer, modifier, commenter, organiser des dossiers et gérer les métadonnées des documents
@@ -14,9 +14,9 @@ Contrairement à un partage de fichiers, la base de connaissances n'est pas seul
 
 Si vous pouvez lire un document mais ne pouvez pas le modifier, l'espace de travail reste disponible en mode lecture seule.
 
-## Comment la base de connaissances est organisée
+## Comment le module Connaissances est organisé
 
-La base de connaissances est construite autour de quatre couches d'organisation : bibliothèques, dossiers, types de documents et relations.
+Le module Connaissances est construit autour de quatre couches d'organisation : bibliothèques, dossiers, types de documents et relations.
 
 ### Bibliothèques
 
@@ -31,7 +31,7 @@ Conséquences du choix de bibliothèque :
 - La bibliothèque active détermine quelle arborescence de dossiers vous voyez et où les nouveaux documents vierges sont créés.
 - Dans une bibliothèque normale, les documents se comportent comme des articles de connaissances standard.
 - Dans **Modèles**, les documents publiés deviennent des points de départ réutilisables pour de nouveaux articles et sont regroupés par type de document dans le sélecteur de modèles.
-- Dans **Documents managés**, les articles peuvent rester lisibles et modifiables, mais certaines métadonnées sont contrôlées par l'espace de travail source plutôt que depuis la base de connaissances elle-même.
+- Dans **Documents managés**, les articles peuvent rester lisibles et modifiables, mais certaines métadonnées sont contrôlées par l'espace de travail source plutôt que depuis le module Connaissances lui-même.
 
 L'administration des bibliothèques est intentionnellement plus stricte que l'édition des documents. La création, le renommage, la suppression ou la réorganisation des bibliothèques est une responsabilité d'administrateur car ces changements affectent la navigation et la responsabilité pour tout le monde. La bibliothèque par défaut (la première de la barre, où sont créés les nouveaux documents) ne peut pas être supprimée. Une bibliothèque intégrée ne peut pas non plus être supprimée, ni la dernière bibliothèque que vous pouvez utiliser : créez-en d'abord une autre.
 
@@ -47,7 +47,7 @@ Dans une bibliothèque restreinte :
 - Le responsable peut toujours lire et gérer la bibliothèque.
 - Repasser de **Restreint** à **Standard** efface les listes de lecteurs et rédacteurs. La boîte de dialogue demande confirmation avant de supprimer l'appartenance.
 
-Utilisez les bibliothèques restreintes pour le contenu sensible (procédures de sécurité, documents RH, matériel exécutif) où vous voulez un contrôle d'accès fin au sein de la base de connaissances plutôt que de vous appuyer uniquement sur les rôles globaux.
+Utilisez les bibliothèques restreintes pour le contenu sensible (procédures de sécurité, documents RH, matériel exécutif) où vous voulez un contrôle d'accès fin au sein du module Connaissances plutôt que de vous appuyer uniquement sur les rôles globaux.
 
 Les bibliothèques restreintes limitent également ce qu'un agent IA peut consulter. Lorsqu'un administrateur restreint un agent à un ensemble de bibliothèques choisi dans ses paramètres **Sources de connaissances et web**, ce choix est combiné avec les bibliothèques que l'administrateur configurant peut déjà consulter : un agent ne voit jamais plus que la personne qui l'a configuré. Une bibliothèque restreinte à laquelle l'administrateur n'a pas accès reste également invisible pour l'agent.
 
@@ -99,21 +99,21 @@ Chaque modification d'un type de document est enregistrée dans le journal d'aud
 
 Certains articles de la base de connaissances sont créés depuis des Demandes, Projets, Applications, Actifs, Tâches ou Incidents. Ils apparaissent comme des documents **Intégrés**, regroupés dans la bibliothèque **Documents managés** par espace de travail d'origine.
 
-Les documents managés conservent l'expérience d'écriture au sein de la base de connaissances, mais l'espace de travail source continue de contrôler une partie de leurs métadonnées. En pratique, cela signifie que :
+Les documents managés conservent l'expérience d'écriture au sein du module Connaissances, mais l'espace de travail source continue de contrôler une partie de leurs métadonnées. En pratique, cela signifie que :
 - le statut peut être contrôlé par l'objet source
 - l'emplacement du dossier peut être fixé par l'espace de travail source
 - le type de document ou modèle peut être fixé
-- les relations directes peuvent être en lecture seule dans la base de connaissances
-- le workflow de revue de la base de connaissances n'est pas disponible pour ces documents
-- les documents managés ne peuvent pas être déplacés hors de la base de connaissances ni supprimés depuis la liste de la base de connaissances
+- les relations directes peuvent être en lecture seule dans le module Connaissances
+- le workflow de revue du module Connaissances n'est pas disponible pour ces documents
+- les documents managés ne peuvent pas être déplacés hors du module Connaissances ni supprimés depuis sa liste
 
 Cela protège le lien entre le document et l'enregistrement opérationnel qui le possède.
 
-L'accès suit lui aussi l'objet source. Toute personne qui peut modifier une application, une interface, un projet ou une demande peut modifier ses documents managés depuis cette fiche, sans droit sur la base de connaissances. Le cas le plus net est le dossier **Incidents** : une revue d'incident ne peut être ouverte que par une personne autorisée à voir cet incident, quelles que soient ses autorisations sur la base de connaissances ; elle passe en lecture seule dès que l'incident est clôturé ou annulé ; et elle disparaît des listes, de la recherche, des exports et de l'assistant pour toute personne écartée d'un incident restreint. Voir [Incidents](incidents.md).
+L'accès suit lui aussi l'objet source. Toute personne qui peut modifier une application, une interface, un projet ou une demande peut modifier ses documents managés depuis cette fiche, sans droit sur Connaissances. Le cas le plus net est le dossier **Incidents** : une revue d'incident ne peut être ouverte que par une personne autorisée à voir cet incident, quelles que soient ses autorisations sur Connaissances ; elle passe en lecture seule dès que l'incident est clôturé ou annulé ; et elle disparaît des listes, de la recherche, des exports et de l'assistant pour toute personne écartée d'un incident restreint. Voir [Incidents](incidents.md).
 
-## Travailler avec la liste de la base de connaissances
+## Travailler avec la liste Connaissances
 
-La page principale de la base de connaissances est un registre de documents avec des outils de navigation et d'organisation autour.
+La page principale du module Connaissances est un registre de documents avec des outils de navigation et d'organisation autour.
 
 ### Ce que la liste affiche
 
@@ -134,7 +134,7 @@ La grille par défaut se concentre sur l'identité et la gouvernance des documen
 
 ### Recherche, filtres et navigation
 
-La base de connaissances prend en charge deux styles de navigation :
+Le module Connaissances prend en charge deux styles de navigation :
 
 - Parcourir une bibliothèque avec son arborescence de dossiers lorsque vous connaissez déjà la thématique.
 - Rechercher dans toutes les bibliothèques lorsque vous vous souciez plus de l'article que de son emplacement de stockage.
@@ -209,11 +209,11 @@ Le statut n'est pas décoratif. Il indique aux lecteurs avec quel sérieux ils d
 
 Les agents IA ne lisent et ne citent que les documents publiés. Kad lit tous les documents que vous pouvez ouvrir et indique le statut d'un document non publié qu'il cite.
 
-La base de connaissances permet la publication directe même sans workflow de revue formel. C'est utile pour le matériel à faible risque, mais cela signifie aussi que les équipes ont besoin de discipline sur le moment où la revue est optionnelle et celui où elle devrait être attendue.
+Le module Connaissances permet la publication directe même sans workflow de revue formel. C'est utile pour le matériel à faible risque, mais cela signifie aussi que les équipes ont besoin de discipline sur le moment où la revue est optionnelle et celui où elle devrait être attendue.
 
 ## Écriture, verrous et sauvegarde automatique
 
-La base de connaissances utilise un verrou d'édition pour qu'une seule personne édite activement un document à la fois.
+Le module Connaissances utilise un verrou d'édition pour qu'une seule personne édite activement un document à la fois.
 
 Comment ça fonctionne :
 - entrer en mode édition acquiert le verrou
@@ -292,7 +292,7 @@ Conséquences importantes :
 - vous ne pouvez pas demander de revue tant qu'il y a des modifications non sauvegardées
 - vous avez besoin de relecteurs ou approbateurs assignés avant qu'une revue puisse être demandée
 - les documents archivés et obsolètes ne sont pas candidats à une nouvelle demande de revue
-- les documents managés (intégrés) n'utilisent pas le workflow de revue de la base de connaissances
+- les documents managés (intégrés) n'utilisent pas le workflow de revue du module Connaissances
 - une fois que la revue commence, l'édition normale est désactivée jusqu'à ce que la revue soit approuvée, que des modifications soient demandées, ou que la revue soit annulée
 
 Cela rend la revue significative. Si les auteurs pouvaient continuer à modifier le contenu pendant l'approbation, le document approuvé serait une cible mouvante, ce qui est une excellente façon de créer des disputes et une mauvaise façon de créer de la documentation.
@@ -336,11 +336,11 @@ Conséquences de l'ajout de relations :
 - le reporting et la gouvernance autour de l'objet deviennent plus complets
 
 Conséquences de mauvaises relations :
-- les documents utiles restent invisibles en dehors de la base de connaissances
+- les documents utiles restent invisibles en dehors du module Connaissances
 - les utilisateurs créent des doublons parce qu'ils ne trouvent pas l'article existant
 - le même sujet commence à dériver à travers plusieurs documents
 
-Dans les espaces de travail liés, les panneaux de la base de connaissances distinguent entre :
+Dans les espaces de travail liés, les panneaux Connaissances distinguent entre :
 - **Documents liés** : directement attachés à l'objet
 - **Documents associés** : remontés via le contexte et la provenance du travail connecté
 

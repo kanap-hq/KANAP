@@ -201,7 +201,7 @@ Lorsque vous ouvrez une tâche, vous obtenez une barre latérale à gauche et un
 - **Temps** : temps total passé et bouton Saisir du temps (tâches autonomes et projet uniquement)
 - **Personnes** : demandeur, responsable, observateurs
 - **Dates** : dates de début et d'échéance
-- **Base de connaissances** : lier des articles de la base de connaissances à la tâche
+- **Connaissances** : lier des articles de la base de connaissances à la tâche
 
 **Contenu principal** :
 

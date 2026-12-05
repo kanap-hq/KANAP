@@ -4,7 +4,7 @@ Les sites documentent l'emplacement de votre infrastructure IT : centres de donn
 
 ## Premiers pas
 
-Naviguez vers **Cartographie SI > Sites** pour ouvrir le registre des sites. Cliquez sur **Ajouter un site** pour créer une nouvelle entrée : la page du nouveau site s'ouvre, son panneau Propriétés ouvert. Saisissez le nom dans le titre en haut de la page. Le site est créé dès qu'il a son nom et son **Type d'hébergement**, qui commence sur le premier type de la liste. Tous ses onglets deviennent alors disponibles, et les autres champs s'enregistrent automatiquement. Appuyez sur Échap dans le titre pour partir sans rien créer, même avec un nom saisi.
+Naviguez vers **Cartographie > Sites** pour ouvrir le registre des sites. Cliquez sur **Ajouter un site** pour créer une nouvelle entrée : la page du nouveau site s'ouvre, son panneau Propriétés ouvert. Saisissez le nom dans le titre en haut de la page. Le site est créé dès qu'il a son nom et son **Type d'hébergement**, qui commence sur le premier type de la liste. Tous ses onglets deviennent alors disponibles, et les autres champs s'enregistrent automatiquement. Appuyez sur Échap dans le titre pour partir sans rien créer, même avec un nom saisi.
 
 Tant que le site est en cours de création, l'en-tête affiche **Créer** et **Annuler** jusqu'à ce que vous quittiez la page. **Ctrl+S** agit comme le bouton affiché. **Créer** enregistre le site quand ses champs obligatoires sont renseignés et le laisse ouvert. S'il en manque un, son libellé passe en rouge avec une icône d'alerte et le curseur y va. Une fois le site créé, **Créer** devient **Terminé** : il enregistre ce que vous êtes en train de saisir et vous ramène à votre point de départ, la liste ou l'écran précédent. **Annuler** part sans rien conserver. Sur un site déjà créé, il le supprime. Si vous avez saisi plus que le nécessaire à la création, une confirmation liste ce qui sera supprimé. Vous pouvez annuler votre propre création sans le droit de supprimer des sites. Dès qu'une autre personne y a apporté une modification, ou qu'un document y est lié, **Annuler** est refusé. Si vous quittez la page autrement, le site est conservé.
 
@@ -55,7 +55,7 @@ L'onglet Vue d'ensemble capture les informations d'identité et de géographie, 
 
 **Informations de base** :
 - **Nom** : Nom d'affichage (obligatoire)
-- **Type d'hébergement** : Catégorie d'installation (obligatoire). Les types d'hébergement sont configurables dans **Cartographie SI > Paramètres**.
+- **Type d'hébergement** : Catégorie d'installation (obligatoire). Les types d'hébergement sont configurables dans **Cartographie > Paramètres**.
 
 **Détails du site** : les champs affichés ici dépendent de la catégorie de type d'hébergement :
 
@@ -93,7 +93,7 @@ Cet onglet organise les personnes et références associées à un site en trois
 
 **Contacts internes** : Membres de l'équipe de votre organisation liés à ce site. Chaque ligne a un sélecteur **Utilisateur** et un champ **Rôle** en texte libre (par ex., « Resp. Ops », « Responsable sécurité »).
 
-**Contacts externes** : Contacts tiers tirés de vos données de référence Contacts. Chaque ligne a un sélecteur **Contact** et un champ **Rôle** (par ex., « Gestionnaire de compte », « Contact NOC »). Un contact qui n'existe pas encore peut être créé depuis le sélecteur. Voir [Contacts](contacts.md#creer-un-contact-depuis-un-champ-contact).
+**Contacts externes** : Contacts tiers tirés des Contacts de votre référentiel. Chaque ligne a un sélecteur **Contact** et un champ **Rôle** (par ex., « Gestionnaire de compte », « Contact NOC »). Un contact qui n'existe pas encore peut être créé depuis le sélecteur. Voir [Contacts](contacts.md#creer-un-contact-depuis-un-champ-contact).
 
 **Sites web pertinents** : Liens utiles comme les portails fournisseur, la documentation des installations ou les pages de statut. Chaque ligne a une **Description** et une **URL**.
 
@@ -133,7 +133,7 @@ Depuis l'en-tête de l'espace de travail, cliquez sur **Supprimer** (icône corb
 
 ## Types d'hébergement
 
-Les types d'hébergement sont configurables dans **Cartographie SI > Paramètres**. Chaque type appartient à une catégorie qui contrôle quels champs apparaissent dans l'espace de travail.
+Les types d'hébergement sont configurables dans **Cartographie > Paramètres**. Chaque type appartient à une catégorie qui contrôle quels champs apparaissent dans l'espace de travail.
 
 | Type | Catégorie | Exemple |
 |------|-----------|---------|
@@ -143,7 +143,7 @@ Les types d'hébergement sont configurables dans **Cartographie SI > Paramètres
 | Cloud privé | Cloud | Plateforme cloud exploitée par l'entreprise |
 | Edge | Cloud | Sites de calcul edge |
 
-**Valeurs qui ne sont plus proposées** : le type d'hébergement et le fournisseur listent les valeurs encore proposées dans les [Paramètres de la Cartographie SI](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les sites qui l'ont déjà, et ils la gardent quand ils sont enregistrés. Les autres sites ne peuvent pas la prendre, sur cette page ou par Kad. Une zone réseau dont la case **Ne plus proposer** est cochée reste sur les sous-réseaux qui l'ont ; un nouveau sous-réseau ne peut pas la prendre.
+**Valeurs qui ne sont plus proposées** : le type d'hébergement et le fournisseur listent les valeurs encore proposées dans les [Paramètres de la cartographie](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les sites qui l'ont déjà, et ils la gardent quand ils sont enregistrés. Les autres sites ne peuvent pas la prendre, sur cette page ou par Kad. Une zone réseau dont la case **Ne plus proposer** est cochée reste sur les sous-réseaux qui l'ont ; un nouveau sous-réseau ne peut pas la prendre.
 
 ---
 

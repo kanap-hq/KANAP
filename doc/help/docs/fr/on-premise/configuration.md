@@ -36,7 +36,7 @@ Définissez-les avant le premier démarrage :
 
 - Modifier `DEFAULT_TENANT_SLUG` par la suite fait créer à Kadratis un second espace de travail, vide, et c'est celui-là qui est servi. Le premier espace de travail reste dans la base de données, hors d'atteinte.
 - Modifier `DEFAULT_TENANT_NAME` par la suite n'a aucun effet. Un administrateur modifie le nom de l'espace de travail dans **Administration → Personnalisation**. L'adresse de l'espace de travail reste la même.
-- Modifier `DEFAULT_TENANT_LANGUAGE` par la suite n'a aucun effet : les dimensions gardent leurs noms. Vous pouvez les renommer dans **Données de référence > Dimensions analytiques**.
+- Modifier `DEFAULT_TENANT_LANGUAGE` par la suite n'a aucun effet : les dimensions gardent leurs noms. Vous pouvez les renommer dans **Référentiel > Dimensions analytiques**.
 
 Pour donner à Kadratis l'apparence de votre organisation, définissez son nom, son logo et ses couleurs dans **Administration → Personnalisation**.
 
@@ -510,7 +510,7 @@ Remarques :
 
 ## Facultatif : imports Excel { #optional-excel-imports }
 
-Chaque import de données lit un classeur Excel (`.xlsx`) comme un fichier CSV : les listes de données de référence, les registres IT et portefeuille, le fichier budgétaire, les fichiers de liens des technologies, l'accès aux données et le plan comptable. Kadratis lit la première feuille d'un classeur, sur le serveur, avec les mêmes colonnes et les mêmes contrôles qu'un fichier CSV. Voir [Fichiers CSV et Excel](../csv-files.md).
+Chaque import de données lit un classeur Excel (`.xlsx`) comme un fichier CSV : les listes du référentiel, les registres IT et portefeuille, le fichier budgétaire, les fichiers de liens des technologies, l'accès aux données et le plan comptable. Kadratis lit la première feuille d'un classeur, sur le serveur, avec les mêmes colonnes et les mêmes contrôles qu'un fichier CSV. Voir [Fichiers CSV et Excel](../csv-files.md).
 
 | Variable | Description | Défaut |
 |----------|-------------|---------|
@@ -882,7 +882,7 @@ L'API exécute les tâches planifiées ci-dessous. Les heures ci-dessous sont le
 | `check-expirations` | Tous les jours à 08:00 | Envoie un e-mail aux responsables des contrats et des lignes budgétaires 30, 14, 7 et 1 jour(s) avant la prochaine date limite de résiliation d'un contrat, la fin d'un contrat qui ne sera pas reconduit ou la fin de validité d'une ligne. Seuls les utilisateurs qui ont activé ces notifications les reçoivent, une fois par jour. |
 | `contract-renewal-tasks` | Tous les jours à 07:30 | Crée une tâche de décision de renouvellement pour le responsable de chaque contrat dont la date limite de résiliation, ou la fin pour un contrat sans reconduction, entre dans le délai de décision. Une tâche par contrat et par terme. Voir [Contrats](../contracts.md#decisions-de-renouvellement). |
 | `send-weekly-reviews` | Toutes les heures | Envoie le récapitulatif de la revue hebdomadaire aux utilisateurs qui l'ont demandé, au jour et dans le fuseau horaire qu'ils ont choisis. |
-| `lifecycle-status-sync` | Toutes les heures, et une fois au démarrage | Passe à l'état désactivé les master data, contrats, lignes OPEX et CAPEX dont la fin de validité est dépassée. |
+| `lifecycle-status-sync` | Toutes les heures, et une fois au démarrage | Passe à l'état désactivé les fiches du référentiel, contrats, lignes OPEX et CAPEX dont la fin de validité est dépassée. |
 | `entra-directory-sync` | Tous les jours à 03:00 | Actualise les attributs des utilisateurs et désactive les comptes retirés ou désactivés dans l'annuaire. Fonctionne uniquement quand le SSO Entra est connecté et approuvé. Voir [SSO Microsoft Entra](sso-entra.md). |
 | `attachment-orphan-cleanup` | Tous les jours à 03:00 | Supprime les enregistrements de pièces jointes des images intégrées qu'aucun texte n'utilise plus. Déplace les documents d'un enregistrement supprimé (la vue d'ensemble d'une application, par exemple) vers les documents non classés de la bibliothèque Documents managés, avec une entrée dans le journal d'audit, pour qu'un administrateur les examine. |
 | `storage-ghost-cleanup` | Le dimanche à 04:00 | Supprime les fichiers stockés qui n'ont aucun enregistrement de pièce jointe et datent de plus de 7 jours. |

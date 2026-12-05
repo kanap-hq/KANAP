@@ -167,7 +167,7 @@ Consultez la [référence Demandes](../portfolio-requests.md) pour toutes les tr
 
 Votre nouveau projet hérite du contexte de la demande, mais il a encore besoin d'une configuration d'exécution.
 
-Allez dans **Portefeuille > Projets** et ouvrez votre projet nouvellement créé. L'espace de travail du projet comporte sept onglets (**Résumé**, **Activité**, **Chronologie**, **Charge**, **Tâches**, **Évaluation** et **Base de connaissances**), avec une barre latérale persistante **Propriétés du projet** pour les champs principaux, l'équipe et les relations.
+Allez dans **Portefeuille > Projets** et ouvrez votre projet nouvellement créé. L'espace de travail du projet comporte sept onglets (**Résumé**, **Activité**, **Chronologie**, **Charge**, **Tâches**, **Évaluation** et **Connaissances**), avec une barre latérale persistante **Propriétés du projet** pour les champs principaux, l'équipe et les relations.
 
 ### Barre latérale : Assignez vos personnes et la structure principale
 
@@ -304,7 +304,7 @@ Au sein de chaque phase (ou au niveau projet), créez des tâches pour des élé
 - Rédigez des descriptions détaillées avec l'éditeur markdown, ou **importez un fichier `.docx`** directement dans le champ Description
 - Saisissez du temps directement contre les tâches (catégorie IT ou Métier)
 - Liez les tâches aux phases pour un suivi structuré
-- Attachez des documents de la **base de connaissances** depuis la barre latérale de la tâche pour le matériel de référence
+- Attachez des documents **Connaissances** depuis la barre latérale de la tâche pour le matériel de référence
 
 Les tâches peuvent aussi être créées directement depuis une phase de la chronologie en utilisant le raccourci **[+]**, qui pré-lie la tâche à la fois au projet et à la phase sélectionnée.
 

@@ -1,19 +1,19 @@
-# Paramètres de la cartographie SI
+# Paramètres de la cartographie
 
-La page **Paramètres de la cartographie SI** vous permet de personnaliser les valeurs des menus déroulants utilisés dans toute la Cartographie SI. Ces listes contrôlent les options qui apparaissent lorsque les utilisateurs créent ou modifient des Applications, Interfaces, Actifs, Connexions et Sites. Les modifications ici s'appliquent à tous les utilisateurs de votre espace de travail.
+La page **Paramètres de la cartographie** vous permet de personnaliser les valeurs des menus déroulants utilisés dans toute la Cartographie. Ces listes contrôlent les options qui apparaissent lorsque les utilisateurs créent ou modifient des Applications, Interfaces, Actifs, Connexions et Sites. Les modifications ici s'appliquent à tous les utilisateurs de votre espace de travail.
 
 Pour la lisibilité des cartes, les **Entités** et les **Rôles de serveur** incluent également un champ **Niveau du graphe** utilisé par le placement basé sur les rôles de la Carte des connexions.
 
 ## Où trouver cette page
 
-- Module : **Cartographie SI**
-- Chemin : **Cartographie SI > Paramètres**, dernière entrée du menu
+- Module : **Cartographie**
+- Chemin : **Cartographie > Paramètres**, dernière entrée du menu
 - Autorisations :
   - Vous avez besoin au minimum de `settings:reader` pour consulter l'onglet **Listes**.
   - Vous avez besoin de `settings:admin` pour modifier les valeurs.
   - Vous avez besoin de `infrastructure:admin` pour voir l'onglet **Netbox**.
 
-Vous ne voyez que les onglets que vos autorisations permettent. Si vous ne voyez pas l'entrée **Paramètres** dans le tiroir de la Cartographie SI, demandez à votre administrateur de vous accorder les autorisations appropriées. D'autres écrans appellent cette page les paramètres de l'IT.
+Vous ne voyez que les onglets que vos autorisations permettent. Si vous ne voyez pas l'entrée **Paramètres** dans le tiroir de la Cartographie, demandez à votre administrateur de vous accorder les autorisations appropriées. D'autres écrans appellent cette page les paramètres de l'IT.
 
 ## Organisation de la page
 
@@ -34,7 +34,7 @@ Dans l'onglet **Listes**, les listes sont regroupées en cinq sections repliable
 4. **Applications, services et interfaces**
 5. **Incidents**
 
-Les listes des technologies sont dans deux sections : **Familles de technologies** et **Zones d'administration** sous **Serveurs et connexions**, **Types d'hébergement** sous **Sites**. Les autres écrans appellent cette page les paramètres de la cartographie SI.
+Les listes des technologies sont dans deux sections : **Familles de technologies** et **Zones d'administration** sous **Serveurs et connexions**, **Types d'hébergement** sous **Sites**. Les autres écrans appellent cette page les paramètres de la cartographie.
 
 Dans une section, les listes sont triées par nom, sauf les quatre catalogues de **Classifications et continuité**, qui gardent leur ordre métier. Chaque liste apparaît comme un panneau extensible, avec une courte indication de l'endroit où ses valeurs sont utilisées (par exemple, *Applications / Choix de la catégorie*). Quand les valeurs ne disent pas à quoi sert une liste, une icône d'information à côté de son nom le dit au survol. Cliquez sur un en-tête de panneau pour le développer et voir les valeurs. Le contenu de chaque section ne se charge que lorsque vous la développez pour la première fois, ce qui maintient la rapidité de la page même avec de nombreuses listes.
 
@@ -142,7 +142,7 @@ L'ordre de la liste compte : la première zone est la plus sensible. Faites glis
 **Où c'est utilisé** :
 - Espace de travail Actifs > panneau Propriétés > **Zone d'administration**
 - Espace de travail Technologies > panneau Propriétés > **Zone d'administration**, pour les technologies de la famille **Annuaire et identité**
-- **Cartographie SI > Zones d'administration**, qui compte les actifs et les services d'annuaire de chaque zone, lance les points de contrôle et affecte les zones en masse. Voir [Zones d'administration](administration-view.md).
+- **Cartographie > Zones d'administration**, qui compte les actifs et les services d'annuaire de chaque zone, lance les points de contrôle et affecte les zones en masse. Voir [Zones d'administration](administration-view.md).
 
 Une zone qui n'est plus proposée reste sur les technologies et les actifs déjà placés dedans.
 
@@ -189,7 +189,7 @@ Survolez les en-têtes **Forêt**, **Nombre de comptes** et **Nombre d'ordinateu
 **Où c'est utilisé** :
 - Espace de travail Actifs > Onglet Réseau > Sélecteur **Domaine**
 - Espace de travail Actifs > Onglet Réseau > **FQDN** (auto-calculé depuis hostname + suffixe DNS)
-- **Cartographie SI > Zones d'administration** : domaines groupés par forêt, avec leurs approbations, leurs comptages et leurs contrôleurs de domaine. Voir [Zones d'administration](administration-view.md#services-dannuaire-et-domaines).
+- **Cartographie > Zones d'administration** : domaines groupés par forêt, avec leurs approbations, leurs comptages et leurs contrôleurs de domaine. Voir [Zones d'administration](administration-view.md#services-dannuaire-et-domaines).
 
 **Entrées système** (ne peuvent pas être modifiées ni supprimées, et s'affichent comme une ligne de texte) :
 - **Workgroup**: Pour les actifs autonomes non joints à un domaine

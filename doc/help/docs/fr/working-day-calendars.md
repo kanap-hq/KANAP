@@ -13,7 +13,7 @@ Dans l'onglet Budget d'une ligne budgétaire, chaque ligne de quantité et prix 
 
 ## Premiers pas
 
-Naviguez vers **Données de référence > Calendriers de jours ouvrés** (dans la section **Finance**) pour ouvrir la liste.
+Naviguez vers **Référentiel > Calendriers de jours ouvrés** (dans la section **Finance**) pour ouvrir la liste.
 
 Le plus rapide est de commencer par un calendrier standard pour chaque pays où se trouvent vos sociétés :
 
@@ -241,7 +241,7 @@ Chargez ou mettez à jour des calendriers et leurs jours ouvrés depuis un fichi
 | `working_day_profiles:member` | Créer des calendriers, les modifier ainsi que leurs jours ouvrés |
 | `working_day_profiles:admin` | Tout ce qui précède, plus l'import et l'export, et la suppression |
 
-Les administrateurs budgétaires sont administrateurs des calendriers : le rôle intégré Administrateur budget reçoit admin. Chaque autre rôle reçoit au départ le niveau qu'il a sur les départements. Ainsi, Administrateur données de référence est admin, Membre budget et Membre données de référence sont membres, et les rôles lecteurs peuvent consulter.
+Les administrateurs budgétaires sont administrateurs des calendriers : le rôle intégré Administrateur budget reçoit admin. Chaque autre rôle reçoit au départ le niveau qu'il a sur les départements. Ainsi, Administrateur référentiel est admin, Membre budget et Membre référentiel sont membres, et les rôles lecteurs peuvent consulter.
 
 Toute personne qui peut consulter les lignes budgétaires (Budget) peut choisir un calendrier dans l'onglet Budget sans accès à cette page.
 

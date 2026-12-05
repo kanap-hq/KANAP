@@ -65,7 +65,7 @@ Le code d'une dimension donne son nom à sa colonne dans le fichier budgétaire,
 
 ## Premiers pas
 
-Naviguez vers **Données de référence > Dimensions analytiques** (dans la section **Finance**).
+Naviguez vers **Référentiel > Dimensions analytiques** (dans la section **Finance**).
 
 1. **Passez en revue les dimensions recommandées** : un nouvel espace de travail a déjà **Nature de coût**, **Domaine IT**, **Motif** et **Priorité**, avec leurs valeurs. Sélectionnez-en une dans la barre de sélection pour voir ses valeurs. Renommez une valeur, ajoutez-en une ou désactivez celles dont vous n'avez pas besoin. Un espace de travail plus ancien peut les ajouter avec **Dimensions recommandées**. Voir [Dimensions recommandées](#dimensions-recommandees).
 2. **Nommez la dimension par défaut** si elle affiche encore « Dimension analytique » : sélectionnez-la dans la barre de sélection, cliquez sur **Modifier**, puis saisissez un nom dans son espace de travail.

@@ -1,12 +1,12 @@
 # Sociétés
 
-Les sociétés sont le socle de vos données de référence. Elles représentent les entités juridiques auxquelles vous imputez les dépenses IT et pour lesquelles vous établissez les refacturations. Chaque ventilation, ligne de dépense et de nombreux rapports font référence à une société, il est donc important de maintenir ces données à jour.
+Les sociétés sont le socle de votre référentiel. Elles représentent les entités juridiques auxquelles vous imputez les dépenses IT et pour lesquelles vous établissez les refacturations. Chaque ventilation, ligne de dépense et de nombreux rapports font référence à une société, il est donc important de maintenir ces données à jour.
 
 Lorsque votre espace de travail est créé, il démarre avec une société portant le nom de votre organisation. Son pays est celui que vous avez sélectionné lors de l'inscription à l'essai, et elle sera automatiquement assignée au plan comptable par défaut pour ce pays lorsqu'il est disponible. Vous pouvez la renommer ou en ajouter d'autres.
 
 ## Premiers pas
 
-Rendez-vous dans **Données de référence > Sociétés** pour ouvrir la liste.
+Rendez-vous dans **Référentiel > Sociétés** pour ouvrir la liste.
 
 **Champs obligatoires** :
 
@@ -142,7 +142,7 @@ L'onglet Détails gère les **métriques annuelles**. Utilisez les onglets d'ann
 - Chaque valeur est enregistrée pour l'année sélectionnée quand vous quittez le champ (ou appuyez sur Entrée). Une valeur non valide affiche un message sous le champ, par exemple « Saisissez un nombre entier, 0 ou plus. » Le champ reprend la valeur enregistrée, et le message reste jusqu'à ce que vous tapiez de nouveau
 - Les nombres suivent la langue de Kadratis : tapez `12,5` en français, en allemand ou en espagnol, et `12.5` en anglais
 - Chaque année est enregistrée séparément : changer d'année charge les valeurs de cette année
-- Si les chiffres de la société pour l'année sont **gelés**, les champs sont verrouillés et un avis indique qu'un administrateur budgétaire peut les dégeler (**Gestion budgétaire > Paramètres > Geler les données de référence**)
+- Si les chiffres de la société pour l'année sont **gelés**, les champs sont verrouillés et un avis indique qu'un administrateur budgétaire peut les dégeler (**Budget > Paramètres > Geler le référentiel**)
 - Vous avez besoin de `companies:member` pour modifier les métriques
 
 ## Plan comptable
@@ -163,7 +163,7 @@ Chaque société peut être liée à un **Plan comptable** (CoA), qui définit l
 - **Sociétés sans CoA** (historique) : peuvent utiliser des comptes qui n'appartiennent à aucun plan comptable. Cela supporte la migration progressive vers le système de CoA.
 - **Changer de CoA** : si vous basculez une société vers un autre CoA, les lignes de dépenses existantes conservent leurs comptes actuels (avec un avertissement s'ils ne correspondent pas au nouveau CoA), mais les nouvelles lignes utiliseront les comptes du nouveau CoA.
 
-**Configurer les plans comptables** : rendez-vous dans **Données de référence > Plans comptables** pour consulter, créer ou gérer vos ensembles de CoA. Vous pouvez créer des CoA de zéro ou les charger depuis des modèles de la plateforme (ensembles de comptes standard par pays). Chaque pays peut avoir un CoA par défaut (**Plan par défaut du pays ({pays})**), proposé lorsque vous créez une société dans ce pays. Les sociétés d'un pays sans plan par défaut utilisent le plan **Plan par défaut des autres pays**. Voir [Rôles des plans](chart-of-accounts.md#roles-des-plans).
+**Configurer les plans comptables** : rendez-vous dans **Référentiel > Plans comptables** pour consulter, créer ou gérer vos ensembles de CoA. Vous pouvez créer des CoA de zéro ou les charger depuis des modèles de la plateforme (ensembles de comptes standard par pays). Chaque pays peut avoir un CoA par défaut (**Plan par défaut du pays ({pays})**), proposé lorsque vous créez une société dans ce pays. Les sociétés d'un pays sans plan par défaut utilisent le plan **Plan par défaut des autres pays**. Voir [Rôles des plans](chart-of-accounts.md#roles-des-plans).
 
 **Conseil** : Si vous voyez un avertissement « compte obsolète » lors de la modification de lignes OPEX/CAPEX, cela signifie que le compte n'appartient pas au plan comptable actuel de la société. Mettez à jour le compte vers un compte du bon CoA pour résoudre cet avertissement.
 
@@ -205,7 +205,7 @@ De nombreuses parties de l'application sont sensibles à l'année. Les société
 **Gel et copie** :
 
 - Vous pouvez **geler** une année une fois finalisée pour empêcher les modifications.
-- Utilisez **Copier les indicateurs annuels** dans **Gestion budgétaire > Paramètres** pour copier les métriques d'une année à l'autre (choisissez quelles métriques copier). Les années gelées ne peuvent pas être écrasées.
+- Utilisez **Copier les indicateurs annuels** dans **Budget > Paramètres** pour copier les métriques d'une année à l'autre (choisissez quelles métriques copier). Les années gelées ne peuvent pas être écrasées.
 
 ## Import/export CSV
 
@@ -248,7 +248,7 @@ Les colonnes, dans cet ordre. Les colonnes de métriques suivent l'année sélec
 - **Années lues** : le dialogue nomme les années qu'il lit, par exemple « Métriques lues : 2025, 2026, 2027, d'après l'année de la liste. Chaque année est facultative. »
 - **Chaque année est facultative** : une année a trois colonnes, `headcount_<année>`, `it_users_<année>` et `turnover_<année>`. Chacune peut être omise, et la valeur enregistrée d'une colonne omise reste telle quelle. Une colonne d'une année hors des trois années lues est ignorée, et la vérification la liste avec les colonnes ignorées
 - **Métriques** : une ligne qui donne une métrique pour une année où la société n'a pas de métriques exige `headcount_<année>` pour cette année. `it_users_<année>` et `turnover_<année>` peuvent rester vides. Une ligne qui n'a que des `-` pour une année ne crée aucune métrique
-- **Années gelées** : une ligne qui porte des métriques pour une année dont les métriques des sociétés sont gelées est refusée dès la vérification : « Les indicateurs pour 2025 sont gelés. Un administrateur budgétaire peut les dégeler. » Omettez les colonnes de cette année, ou dégelez d'abord l'année (voir [Geler les données de référence](master-data-operations.md))
+- **Années gelées** : une ligne qui porte des métriques pour une année dont les métriques des sociétés sont gelées est refusée dès la vérification : « Les indicateurs pour 2025 sont gelés. Un administrateur budgétaire peut les dégeler. » Omettez les colonnes de cette année, ou dégelez d'abord l'année (voir [Geler le référentiel](master-data-operations.md))
 
 **Notes** :
 
@@ -261,6 +261,6 @@ Les colonnes, dans cet ordre. Les colonnes de métriques suivent l'année sélec
 - **Plan comptable** : assignez des CoA aux sociétés pour garantir une utilisation cohérente des comptes dans les lignes OPEX/CAPEX.
 - **Chiffre d'affaires** : saisissez les valeurs en millions de la devise de base de la société (ex. : 2,5 = 2,5 millions dans cette devise).
 - **Effectif** est le driver de ventilation le plus courant ; maintenez-le à jour pour l'année en cours.
-- **Métriques gelées** : vous pouvez toujours les consulter, mais les modifications sont bloquées tant qu'un administrateur budgétaire ne dégèle pas l'année dans **Gestion budgétaire > Paramètres > Geler les données de référence**.
+- **Métriques gelées** : vous pouvez toujours les consulter, mais les modifications sont bloquées tant qu'un administrateur budgétaire ne dégèle pas l'année dans **Budget > Paramètres > Geler le référentiel**.
 - **Sélecteur de colonnes** : utilisez-le pour afficher ou masquer les colonnes comme Ville, Adresse, État ou Créé selon votre flux de travail.
 - **Les colonnes de métriques renvoient aux Détails** : cliquer sur une valeur d'Effectif, d'Utilisateurs IT ou de Chiffre d'affaires ouvre directement l'onglet Détails pour cette société.

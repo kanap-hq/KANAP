@@ -4,7 +4,7 @@ La Carte des interfaces est une visualisation interactive de votre paysage d'int
 
 ## Où la trouver
 
-Rendez-vous dans **Cartographie SI > Carte des interfaces** pour ouvrir la visualisation.
+Rendez-vous dans **Cartographie > Carte des interfaces** pour ouvrir la visualisation.
 
 **Autorisations** : Vous avez besoin d'au moins `applications:reader` pour consulter la carte.
 

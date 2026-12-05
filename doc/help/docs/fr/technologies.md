@@ -29,7 +29,7 @@ Une technologie couvre un produit dans son ensemble. « SQL Server » désigne t
 
 ## Premiers pas
 
-Rendez-vous dans **Cartographie SI > Technologies** et cliquez sur **Nouvelle technologie**.
+Rendez-vous dans **Cartographie > Technologies** et cliquez sur **Nouvelle technologie**.
 
 La fenêtre s'ouvre sur le **Catalogue** : une liste de produits courants avec une description courte, leur éditeur, leur famille et leur type d'hébergement. Cherchez par nom, puis cliquez sur une entrée. Kadratis crée aussitôt la technologie avec son éditeur, sa famille, son type d'hébergement, ses identifiants CPE produit, ses noms CVE.org, ses versions avec leurs dates de fin de support et la description courte dans votre langue, puis l'ouvre. Une entrée reste proposée lorsqu'une technologie du même nom a été saisie à la main. L'ajout la complète, et l'entrée l'indique (Complète TEC-10). Une recherche qui correspond à une entrée du catalogue déjà adoptée la liste sous **Déjà dans vos technologies**, avec la référence de votre technologie, et un clic ouvre cette technologie ; tant que la recherche est vide, cette section reste masquée.
 
@@ -120,17 +120,17 @@ L'espace de travail comporte un en-tête, un panneau Propriétés à droite et s
 ### Panneau Propriétés
 
 - **Éditeur**, **Famille** et **Type d'hébergement**.
-- **Zone d'administration** : affichée pour les seules technologies de la famille **Annuaire et identité**. Elle place un service d'annuaire dans une zone de votre modèle d'administration, par exemple le tier 0 pour Entra ID, qui ne tourne sur aucun de vos serveurs. Les zones viennent de **Cartographie SI > Paramètres**, et la page [Zones d'administration](administration-view.md) liste les services d'annuaire avec leur zone. Les autres technologies ne prennent pas de zone : placez plutôt les serveurs qui les portent. Une zone posée auparavant sur une technologie d'une autre famille reste affichée, en lecture seule, avec une mention indiquant que la valeur n'est plus utilisée.
+- **Zone d'administration** : affichée pour les seules technologies de la famille **Annuaire et identité**. Elle place un service d'annuaire dans une zone de votre modèle d'administration, par exemple le tier 0 pour Entra ID, qui ne tourne sur aucun de vos serveurs. Les zones viennent de **Cartographie > Paramètres**, et la page [Zones d'administration](administration-view.md) liste les services d'annuaire avec leur zone. Les autres technologies ne prennent pas de zone : placez plutôt les serveurs qui les portent. Une zone posée auparavant sur une technologie d'une autre famille reste affichée, en lecture seule, avec une mention indiquant que la valeur n'est plus utilisée.
 - **Remplacée par** : la technologie qui prend la suite de celle-ci, par exemple un produit plus récent vers lequel vos équipes migrent.
 - **Responsables IT** : les personnes responsables de la technologie.
 
 Les modifications s'enregistrent au fil de la saisie.
 
-**Valeurs qui ne sont plus proposées** : la famille, le type d'hébergement, le cycle de vie, la zone d'administration, la criticité cyber et la vague de reprise listent les valeurs encore proposées dans les [Paramètres de la Cartographie SI](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les technologies qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres technologies ne peuvent pas la prendre, sur cette page ou par Kad. Une technologie ajoutée depuis le catalogue dont la famille n'est plus proposée prend la famille Autre.
+**Valeurs qui ne sont plus proposées** : la famille, le type d'hébergement, le cycle de vie, la zone d'administration, la criticité cyber et la vague de reprise listent les valeurs encore proposées dans les [Paramètres de la cartographie](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les technologies qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres technologies ne peuvent pas la prendre, sur cette page ou par Kad. Une technologie ajoutée depuis le catalogue dont la famille n'est plus proposée prend la famille Autre.
 
 #### Type d'hébergement
 
-Le type d'hébergement dit où tourne la technologie. La liste est celle des **Types d'hébergement** de **Cartographie SI > Paramètres**, partagée avec les sites : **Sur site**, **Colocation**, **Cloud public**, **Cloud privé** et **SaaS** par défaut. Chaque type est sur site ou dans le cloud :
+Le type d'hébergement dit où tourne la technologie. La liste est celle des **Types d'hébergement** de **Cartographie > Paramètres**, partagée avec les sites : **Sur site**, **Colocation**, **Cloud public**, **Cloud privé** et **SaaS** par défaut. Chaque type est sur site ou dans le cloud :
 
 - **Sur site** (Sur site, Colocation) : la technologie est attendue sur vos serveurs. Celle qui ne tourne sur aucun serveur apparaît dans les **Données manquantes** du rapport [Fins de support](end-of-support.md#donnees-manquantes).
 - **Dans le cloud** (Cloud public, Cloud privé, SaaS) : le fournisseur la fait tourner, par exemple Entra ID ou un service Kubernetes managé. Déclarez-la sur les applications qui l'utilisent.
@@ -266,7 +266,7 @@ La même classification que pour les applications, pour les technologies qui com
 - **Criticités** : **Criticité cyber**.
 - **Continuité et reprise** : **Vague de reprise**, **Objectif de délai de reprise (RTO)** et **Objectif de perte de données (RPO)**.
 
-Les niveaux et les vagues viennent de **Classifications et continuité** dans les [Paramètres de la cartographie SI](it-ops-settings.md#classifications-et-continuite). Survolez le point d'interrogation à côté d'un champ pour voir sa signification.
+Les niveaux et les vagues viennent de **Classifications et continuité** dans les [Paramètres de la cartographie](it-ops-settings.md#classifications-et-continuite). Survolez le point d'interrogation à côté d'un champ pour voir sa signification.
 
 Dessous, quand les vulnérabilités sont suivies, la section **Vulnérabilités** résume les vulnérabilités connues de chaque version. Voir [Vulnérabilités](#vulnerabilites).
 

@@ -4,7 +4,7 @@ Les paramètres du budget mettent à votre disposition un ensemble d'outils pour
 
 ## Où trouver cette page
 
-- Chemin : **Gestion budgétaire > Paramètres**
+- Chemin : **Budget > Paramètres**
 - Autorisations : chaque carte s'affiche uniquement pour les utilisateurs qui peuvent l'utiliser (voir le tableau ci-dessous). **Paramètres** apparaît dans le menu dès que vous pouvez utiliser au moins une carte.
 
 La page d'accueil affiche d'abord les paramètres, sous le titre de la page, puis la section **Opérations**. Chaque carte renvoie à un outil dédié. Une section vide est masquée.
@@ -24,16 +24,16 @@ La page d'accueil affiche d'abord les paramètres, sous le titre de la page, pui
 |-------|----------|
 | **Copier les colonnes budgétaires** | Copier les montants entre années et colonnes, avec un pourcentage facultatif, et les ventilations vers une autre année |
 | **Vider une colonne budgétaire** | Effacer toutes les données d'une colonne spécifique |
-| **Geler les données de référence** | Verrouiller les indicateurs des sociétés et des départements pour une année. Voir [Geler les données de référence et copier les indicateurs annuels](master-data-operations.md) |
-| **Copier les indicateurs annuels** | Copier les indicateurs des sociétés et des départements d'une année à l'autre. Voir [Geler les données de référence et copier les indicateurs annuels](master-data-operations.md) |
+| **Geler le référentiel** | Verrouiller les indicateurs des sociétés et des départements pour une année. Voir [Geler le référentiel et copier les indicateurs annuels](master-data-operations.md) |
+| **Copier les indicateurs annuels** | Copier les indicateurs des sociétés et des départements d'une année à l'autre. Voir [Geler le référentiel et copier les indicateurs annuels](master-data-operations.md) |
 
 | Cartes | Qui les voit |
 |---|---|
 | Devises, Colonnes budgétaires, Méthode de ventilation par défaut, Geler / dégeler les données | Paramètres et opérations du budget au niveau Lecteur (`budget_ops:reader`, comme le rôle intégré Membre budget), en lecture seule. Les modifier nécessite le niveau administrateur (`budget_ops:admin`) |
 | Copier les colonnes budgétaires, Vider une colonne budgétaire | Budget au niveau administrateur (`budget:admin`). Chaque **Type de ligne** (**Tout**, **OPEX**, **CAPEX**) s'ouvre avec ce niveau |
-| Geler les données de référence, Copier les indicateurs annuels | Utilisateurs ayant accès au budget qui sont administrateurs de Paramètres et opérations du budget, des sociétés ou des départements. Les administrateurs des sociétés et des départements agissent sur leur propre périmètre |
+| Geler le référentiel, Copier les indicateurs annuels | Utilisateurs ayant accès au budget qui sont administrateurs de Paramètres et opérations du budget, des sociétés ou des départements. Les administrateurs des sociétés et des départements agissent sur leur propre périmètre |
 
-Le rôle intégré Administrateur budget voit toutes les cartes. Membre budget voit les cartes **Devises**, **Colonnes budgétaires**, **Méthode de ventilation par défaut** et **Geler / dégeler les données**, qui s'ouvrent en lecture seule, et aucune opération. Lecteur budget lit les lignes budgétaires et non leurs réglages : l'entrée **Paramètres** du menu Gestion budgétaire ne s'affiche pas pour lui. Une personne dont l'accès aux données est limité ne voit aucune de ces cartes.
+Le rôle intégré Administrateur budget voit toutes les cartes. Membre budget voit les cartes **Devises**, **Colonnes budgétaires**, **Méthode de ventilation par défaut** et **Geler / dégeler les données**, qui s'ouvrent en lecture seule, et aucune opération. Lecteur budget lit les lignes budgétaires et non leurs réglages : l'entrée **Paramètres** du menu Budget ne s'affiche pas pour lui. Une personne dont l'accès aux données est limité ne voit aucune de ces cartes.
 
 Les colonnes budgétaires sont Budget, Révision, Prévision, Réalisé et Atterrissage prévu. Ce sont les noms standard. Votre organisation peut les renommer, en masquer certaines et choisir une colonne par défaut dans [Colonnes budgétaires](#colonnes-budgetaires). Chaque page ci-dessous affiche les noms choisis par votre organisation.
 
@@ -315,7 +315,7 @@ Définissez la méthode que les lignes OPEX et CAPEX suivent lorsqu'elles resten
 - L'inducteur s'applique uniquement aux sociétés sélectionnées : leurs pourcentages sont calculés à partir de leur propre effectif, de leurs utilisateurs IT ou de leur chiffre d'affaires pour l'année
 - La page affiche la répartition obtenue, ce qui vous permet de vérifier l'effet avant de vous y appuyer. La colonne **Inducteur** affiche la valeur de chaque société. Un chiffre d'affaires s'affiche avec la devise de base de la société, par exemple **35 M USD**, et la répartition l'utilise converti dans la devise de reporting, comme dans l'[onglet Ventilations](budget-lines.md#ventilations). Quand une devise n'a pas de taux pour l'année, les sociétés dans cette devise sont écartées de la répartition : elles ne reçoivent aucune part, les autres sociétés sélectionnées se partagent 100 %, et un avertissement au-dessus de la répartition nomme chaque société écartée
 - Une seule société sélectionnée prend toujours **100 %**, sans valeur d'inducteur requise
-- À partir de deux sociétés, chaque société sélectionnée doit disposer d'une valeur pour l'inducteur choisi. Une société sans valeur est rejetée à l'enregistrement. Corrigez d'abord les métriques de la société dans **Données de référence > Sociétés**
+- À partir de deux sociétés, chaque société sélectionnée doit disposer d'une valeur pour l'inducteur choisi. Une société sans valeur est rejetée à l'enregistrement. Corrigez d'abord les métriques de la société dans **Référentiel > Sociétés**
 - Une société désactivée pour l'année ne peut pas être sélectionnée : les sociétés désactivées sont exclues des ventilations de cette année
 
 ### Ce que cela affecte

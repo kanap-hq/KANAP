@@ -39,7 +39,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 **L'onglet Relations du projet**, ouvert par l'étape
 
-**Le geste.** Sous les lignes budgétaires, liez une ou plusieurs lignes au projet. Une ligne qui n'existe pas encore se crée dans **Gestion budgétaire > Lignes budgétaires** avec **Nouvelle ligne**.
+**Le geste.** Sous les lignes budgétaires, liez une ou plusieurs lignes au projet. Une ligne qui n'existe pas encore se crée dans **Budget > Lignes budgétaires** avec **Nouvelle ligne**.
 
 **Ce que vous lisez.** Chaque ligne liée avec son montant de l'année : les coûts du projet s'affichent sur sa fiche.
 

@@ -4,7 +4,7 @@ Les contacts documentent les personnes avec lesquelles vous travaillez : respons
 
 ## Premiers pas
 
-Naviguez vers **Données de référence > Contacts** pour voir votre répertoire de contacts. Cliquez sur **Nouveau** pour créer votre première entrée.
+Naviguez vers **Référentiel > Contacts** pour voir votre répertoire de contacts. Cliquez sur **Nouveau** pour créer votre première entrée.
 
 **Champs obligatoires** :
 - **Email** : L'adresse email du contact (utilisée comme identifiant unique)

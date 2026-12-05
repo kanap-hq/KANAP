@@ -8,20 +8,20 @@ Les fichiers décrits ici sont le contrat sur lequel s'appuyer. Leurs colonnes s
 
 | Objet | Ce qu'il contient | Où le gérer |
 |---|---|---|
-| **Ligne OPEX** | Un coût récurrent, reporté d'une année sur l'autre | **Gestion budgétaire > Lignes budgétaires** |
-| **Ligne CAPEX** | Un investissement, reporté d'une année sur l'autre | **Gestion budgétaire > Lignes budgétaires** |
-| **Colonnes budgétaires** | Les cinq colonnes de montants que chaque ligne budgétaire a pour chaque année | **Gestion budgétaire > Paramètres > Colonnes budgétaires** |
+| **Ligne OPEX** | Un coût récurrent, reporté d'une année sur l'autre | **Budget > Lignes budgétaires** |
+| **Ligne CAPEX** | Un investissement, reporté d'une année sur l'autre | **Budget > Lignes budgétaires** |
+| **Colonnes budgétaires** | Les cinq colonnes de montants que chaque ligne budgétaire a pour chaque année | **Budget > Paramètres > Colonnes budgétaires** |
 | **Lignes Quantité et prix** | Les lignes à partir desquelles une colonne peut être calculée | L'onglet **Budget** d'une ligne |
 | **Ventilation** | La répartition du coût d'une année d'une ligne entre sociétés ou départements | L'onglet **Ventilations** d'une ligne |
-| **Société** | Une entité juridique qui paie, avec ses indicateurs annuels | **Données de référence > Sociétés** |
-| **Département** | Une unité d'une société, avec son effectif annuel | **Données de référence > Départements** |
-| **Plan comptable** et **compte** | Les comptes sur lesquels une société impute ses lignes budgétaires | **Données de référence > Plans comptables** |
-| **Centre de coûts** | Qui porte la dépense, dans une arborescence de groupes | **Données de référence > Centres de coûts** |
-| **Fournisseur** | Qui est payé | **Données de référence > Fournisseurs** |
-| **Dimension analytique** et **valeur** | Des classifications libres pour le reporting | **Données de référence > Dimensions analytiques** |
-| **Calendrier de jours ouvrés** | Les jours ouvrés par mois et par année, pour les prix par jour | **Données de référence > Calendriers de jours ouvrés** |
+| **Société** | Une entité juridique qui paie, avec ses indicateurs annuels | **Référentiel > Sociétés** |
+| **Département** | Une unité d'une société, avec son effectif annuel | **Référentiel > Départements** |
+| **Plan comptable** et **compte** | Les comptes sur lesquels une société impute ses lignes budgétaires | **Référentiel > Plans comptables** |
+| **Centre de coûts** | Qui porte la dépense, dans une arborescence de groupes | **Référentiel > Centres de coûts** |
+| **Fournisseur** | Qui est payé | **Référentiel > Fournisseurs** |
+| **Dimension analytique** et **valeur** | Des classifications libres pour le reporting | **Référentiel > Dimensions analytiques** |
+| **Calendrier de jours ouvrés** | Les jours ouvrés par mois et par année, pour les prix par jour | **Référentiel > Calendriers de jours ouvrés** |
 | **Utilisateur** | Responsables IT et métier, responsables budgétaires | **Administration > Utilisateurs** |
-| **Devises** | Devises autorisées, devise de reporting, taux de change | **Gestion budgétaire > Paramètres > Devises** |
+| **Devises** | Devises autorisées, devise de reporting, taux de change | **Budget > Paramètres > Devises** |
 
 ## Les relations entre les objets
 
@@ -197,7 +197,7 @@ Chaque fichier ci-dessous s'exporte et s'importe depuis la page qui gère l'obje
 | Ventilations | Depuis les rapports de refacturation | Non | | [Rapports](reports.md) |
 | Lignes Quantité et prix, paramètres des colonnes budgétaires, gels, devises | Non | Non | | Réglés à l'écran |
 
-Le fichier budgétaire lit et écrit les montants de n'importe quelle colonne et année, en totaux annuels ou en mois, avec le détail de la ligne budgétaire sur la même ligne du fichier. C'est la porte d'entrée d'un budget préparé ailleurs et la porte de sortie vers un tableur ou un outil de BI. Un seul fichier contient les deux types de ligne, et sa colonne `nature` indique lequel. **Gestion budgétaire > Lignes budgétaires** exporte les lignes budgétaires qu'elle affiche, des deux types, et importe un fichier qui contient les deux, avec le niveau Admin sur Budget.
+Le fichier budgétaire lit et écrit les montants de n'importe quelle colonne et année, en totaux annuels ou en mois, avec le détail de la ligne budgétaire sur la même ligne du fichier. C'est la porte d'entrée d'un budget préparé ailleurs et la porte de sortie vers un tableur ou un outil de BI. Un seul fichier contient les deux types de ligne, et sa colonne `nature` indique lequel. **Budget > Lignes budgétaires** exporte les lignes budgétaires qu'elle affiche, des deux types, et importe un fichier qui contient les deux, avec le niveau Admin sur Budget.
 
 ### Faire entrer un budget dans Kadratis
 
@@ -221,7 +221,7 @@ Avant de le faire, gardez trois points en tête.
 
 **Vos objets peuvent bloquer une mise à jour.** PostgreSQL refuse de modifier ou de supprimer une colonne dont dépend une vue. Une vue créée sur les tables de Kadratis peut faire échouer une mise à jour. Gardez vos requêtes dans l'outil de BI ou dans une base de reporting séparée.
 
-Pour un outil de BI, utilisez d'abord les exports. Le fichier budgétaire et les fichiers des données de référence portent des noms et des identifiants métier, documentés dans ce manuel.
+Pour un outil de BI, utilisez d'abord les exports. Le fichier budgétaire et les fichiers du référentiel portent des noms et des identifiants métier, documentés dans ce manuel.
 
 Quand un outil doit lire la base, donnez-lui son propre rôle en lecture seule. Ne réutilisez jamais le rôle applicatif. Par exemple, en tant qu'administrateur PostgreSQL, avec `kanap` comme rôle applicatif et comme base :
 
