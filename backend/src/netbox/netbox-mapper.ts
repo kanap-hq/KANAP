@@ -46,6 +46,11 @@ export type NetboxMapOptions = {
    * operating system alone, it never puts the object out of scope.
    */
   osMap?: Record<string, string>;
+  /**
+   * Platform slugs the person declined. No match by name, and no notice:
+   * the operating system is left as it is.
+   */
+  osDeclined?: readonly string[];
   /** Written once, when the asset is created; never rewritten afterwards. */
   defaultEnvironment: string;
   catalogs: NetboxCatalogs;
@@ -219,20 +224,23 @@ export function suggestClusterAsset(
  * A saved match on the platform slug decides first. Its value is a readable label
  * that the operating-system resolver turns into a technology of any family (VMware
  * ESXi, Cisco Meraki), so it is kept even when the proposed choices, operating-system
- * technologies first, do not list it. Without a saved match, the platform name is
- * compared with the choices.
+ * technologies first, do not list it. A slug the person declined is left alone:
+ * the name is not compared. Without either, the platform name is compared with
+ * the choices.
  */
 function resolveOperatingSystem(
   object: NetboxObject,
   osMap: Record<string, string>,
   options: CatalogOptionLike[],
   warnings: NetboxNotice[],
+  declined?: readonly string[],
 ): CatalogOptionLike | null {
   const mappedCode = object.platformSlug ? String(osMap[object.platformSlug] ?? '').trim() : '';
   if (mappedCode) {
     const key = mappedCode.toLowerCase();
     return options.find((option) => option.code.toLowerCase() === key) ?? { code: mappedCode, label: mappedCode };
   }
+  if (object.platformSlug && declined?.includes(object.platformSlug)) return null;
   const value = object.platformName ?? object.platformSlug ?? '';
   const { option, ambiguous } = matchCatalogOption(value, options);
   if (option) return option;
@@ -605,7 +613,7 @@ export function mapNetboxObject(object: NetboxObject, options: NetboxMapOptions)
   }
 
   const operatingSystem = object.platformName || object.platformSlug
-    ? resolveOperatingSystem(object, options.osMap ?? {}, catalogs.operatingSystems, warnings)?.code ?? null
+    ? resolveOperatingSystem(object, options.osMap ?? {}, catalogs.operatingSystems, warnings, options.osDeclined)?.code ?? null
     : null;
 
   const ipAddresses = object.primaryIp ? mapPrimaryIp(object.primaryIp, catalogs, warnings) : null;

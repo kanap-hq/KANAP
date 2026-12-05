@@ -2,18 +2,14 @@ import React from 'react';
 import {
   Alert,
   Box,
-  Button,
   Checkbox,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControlLabel,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { KanapDialog } from '../../../components/design';
 import api from '../../../api';
 import { itemAddress } from '../../../utils/item-ref';
 import { MarkdownContent } from '../../../components/MarkdownContent';
@@ -77,71 +73,67 @@ export default function ConvertToRequestDialog({
   const taskRef = task.item_number ? `T-${task.item_number}` : task.id;
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{t('portfolio:dialogs.convertToRequest.title')}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          {error && <Alert severity="error">{error}</Alert>}
+    <KanapDialog
+      open={open}
+      title={t('portfolio:dialogs.convertToRequest.title')}
+      onClose={onClose}
+      onSave={handleSubmit}
+      saveLabel={saving
+        ? t('portfolio:dialogs.convertToRequest.actions.converting')
+        : t('portfolio:dialogs.convertToRequest.actions.convert')}
+      saveDisabled={!name.trim()}
+      saveLoading={saving}
+      noValidate
+    >
+      <Stack spacing={2}>
+        {error && <Alert severity="error">{error}</Alert>}
 
-          <Typography variant="body2" color="text.secondary">
-            {t('portfolio:dialogs.convertToRequest.summary', {
-              taskRef,
-              taskTitle: task.title || t('portfolio:workspace.task.title.untitled'),
-            })}
+        <Typography variant="body2" color="text.secondary">
+          {t('portfolio:dialogs.convertToRequest.summary', {
+            taskRef,
+            taskTitle: task.title || t('portfolio:workspace.task.title.untitled'),
+          })}
+        </Typography>
+
+        <TextField
+          label={t('portfolio:dialogs.convertToRequest.fields.requestName')}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          fullWidth
+          required
+        />
+
+        <Box>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+            {t('portfolio:dialogs.convertToRequest.sections.purposePreview')}
           </Typography>
-
-          <TextField
-            label={t('portfolio:dialogs.convertToRequest.fields.requestName')}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            fullWidth
-            required
-          />
-
-          <Box>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-              {t('portfolio:dialogs.convertToRequest.sections.purposePreview')}
-            </Typography>
-            <Box
-              sx={{
-                border: 1,
-                borderColor: 'divider',
-                borderRadius: 1,
-                p: 1.5,
-                minHeight: 90,
-                bgcolor: 'action.hover',
-              }}
-            >
-              <MarkdownContent
-                content={task.description || t('portfolio:dialogs.convertToRequest.states.noDescription')}
-                variant="compact"
-              />
-            </Box>
+          <Box
+            sx={{
+              border: 1,
+              borderColor: 'divider',
+              borderRadius: 1,
+              p: 1.5,
+              minHeight: 90,
+              bgcolor: 'action.hover',
+            }}
+          >
+            <MarkdownContent
+              content={task.description || t('portfolio:dialogs.convertToRequest.states.noDescription')}
+              variant="compact"
+            />
           </Box>
+        </Box>
 
-          <FormControlLabel
-            control={(
-              <Checkbox
-                checked={closeTask}
-                onChange={(e) => setCloseTask(e.target.checked)}
-              />
-            )}
-            label={t('portfolio:dialogs.convertToRequest.fields.closeTask')}
-          />
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={onClose}>{t('common:buttons.cancel')}</Button>
-        <Button
-          variant="action-primary"
-          onClick={handleSubmit}
-          disabled={saving || !name.trim()}
-        >
-          {saving
-            ? t('portfolio:dialogs.convertToRequest.actions.converting')
-            : t('portfolio:dialogs.convertToRequest.actions.convert')}
-        </Button>
-      </DialogActions>
-    </Dialog>
+        <FormControlLabel
+          control={(
+            <Checkbox
+              checked={closeTask}
+              onChange={(e) => setCloseTask(e.target.checked)}
+            />
+          )}
+          label={t('portfolio:dialogs.convertToRequest.fields.closeTask')}
+        />
+      </Stack>
+    </KanapDialog>
   );
 }

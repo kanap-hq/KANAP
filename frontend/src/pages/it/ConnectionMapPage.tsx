@@ -36,6 +36,7 @@ import { classificationText } from '../../utils/applicationClassification';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../utils/interfaceLegType';
 import { catalogOptionLabel } from '../../utils/catalogOffered';
+import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
 type ApiConnectionMapNode = {
   id: string;
   name: string;
@@ -959,7 +960,7 @@ export default function ConnectionMapPage() {
       {!isLoading && !isError && filteredGraph.nodes.length > 0 && (
         <LightModeIsland
           sx={{
-            height: 'calc(100vh - 220px)',
+            height: `calc(100vh - 220px - ${STEP_LINE_HEIGHT})`,
             minHeight: 400,
             borderRadius: 2,
             border: (theme) => `1px solid ${theme.palette.divider}`,

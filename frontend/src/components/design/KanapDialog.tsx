@@ -33,6 +33,8 @@ export type KanapDialogProps = {
   saveLoading?: boolean;
   /** The main action takes the focus when the dialog opens (its answer is the safe one). */
   saveAutoFocus?: boolean;
+  /** The browser's own field validation does not gate the main action (the screen shows its refusals). */
+  noValidate?: boolean;
   /** A field that takes the focus once the dialog is shown (the modal takes it back from `autoFocus`). */
   initialFocusRef?: React.RefObject<HTMLElement | null>;
   /** Defaults to the localized "Cancel"; pass one only for a non-standard label. */
@@ -85,6 +87,7 @@ export default function KanapDialog({
   saveDisabled = false,
   saveLoading = false,
   saveAutoFocus = false,
+  noValidate = false,
   initialFocusRef,
   cancelLabel,
   showCancel = true,
@@ -154,6 +157,7 @@ export default function KanapDialog({
     >
       <Box
         component="form"
+        noValidate={noValidate}
         onSubmit={handleSubmit}
         onKeyDown={(event: React.KeyboardEvent<HTMLFormElement>) => {
           if (isSubmitEnter(event)) {

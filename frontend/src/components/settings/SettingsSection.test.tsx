@@ -84,6 +84,16 @@ describe('SettingsSection', () => {
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
+  it('says nothing while a typed value waits in a flat section with an autosave of its own', () => {
+    const { rerender } = render(<SettingsSection variant="flat" title="Objective" status="pending"><p>fields</p></SettingsSection>);
+    const status = screen.getByRole('status');
+    expect(screen.getByRole('region', { name: 'Objective' }).contains(status)).toBe(true);
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    expect(status.textContent).toBe('');
+    rerender(<SettingsSection variant="flat" title="Objective" status="saving"><p>fields</p></SettingsSection>);
+    expect(screen.getByRole('status').textContent).toBe('common:status.saving');
+  });
+
   it('puts a grey word beside the title of a section given a tag, and none otherwise', () => {
     const { rerender } = render(<SettingsSection variant="flat" title="Limits" tag="installation"><p>fields</p></SettingsSection>);
     const heading = screen.getByRole('heading', { level: 2, name: 'Limits' });

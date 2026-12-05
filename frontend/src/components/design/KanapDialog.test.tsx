@@ -101,6 +101,22 @@ describe('KanapDialog Enter key', () => {
   });
 });
 
+describe('KanapDialog native validation', () => {
+  it('lets the main action through a field the browser would refuse once noValidate is set', () => {
+    const onSave = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <KanapDialog open title="Dialog" onClose={vi.fn()} onSave={onSave} saveLabel="Save" noValidate>
+          <TextField variant="standard" type="number" required inputProps={{ min: 1, step: 1, 'aria-label': 'Hours' }} defaultValue="1.5" />
+        </KanapDialog>
+      </ThemeProvider>,
+    );
+    // Without noValidate the browser's constraint check (min 1, step 1) refuses the click first.
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('KanapDialog optional slots', () => {
   it('renders the subtitle and the secondary actions between cancel and the main action', () => {
     const onSecondary = vi.fn();

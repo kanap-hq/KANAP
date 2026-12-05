@@ -1048,10 +1048,16 @@ type MappingEntry = [kind: MappingKind, key: string, value: string];
 const MAPPING_KINDS: MappingKind[] = ['role', 'site', 'os', 'cluster'];
 const SAVED_MAP = { role: 'role_map', site: 'site_map', os: 'os_map', cluster: 'cluster_map' } as const;
 const SUGGESTED_MAP = { role: 'suggested_role_map', site: 'suggested_site_map', os: 'suggested_os_map', cluster: 'suggested_cluster_map' } as const;
+const DECLINED = { role: 'declined_roles', site: 'declined_sites', os: 'declined_operating_systems', cluster: 'declined_clusters' } as const;
 const MAPPING_OPTIONS_KEY = ['netbox-mapping-options'];
+const STORED_MAPPING_FIELDS = [
+  'role_map', 'site_map', 'os_map', 'cluster_map', 'cluster_names',
+  'declined_roles', 'declined_sites', 'declined_operating_systems', 'declined_clusters',
+] as const;
 
 const savedMapOf = (data: MappingOptions | undefined, kind: MappingKind) => (data?.[SAVED_MAP[kind]] ?? {}) as Record<string, string>;
 const suggestedMapOf = (data: MappingOptions | undefined, kind: MappingKind) => (data?.[SUGGESTED_MAP[kind]] ?? {}) as Record<string, string>;
+const declinedOf = (data: MappingOptions | undefined, kind: MappingKind) => new Set(data?.[DECLINED[kind]] ?? []);
 
 /**
  * The body of a save: the matches stored as last known (the cache, which every save updates) and the
@@ -1103,7 +1109,7 @@ function MappingsSection({ autosave }: { autosave: SettingsAutosave }) {
   const send = async (entries: MappingEntry[]) => {
     const result = await netboxApi.saveMapping(mappingBody(queryClient.getQueryData<MappingOptions>(MAPPING_OPTIONS_KEY), entries));
     const stored = Object.fromEntries(
-      (['role_map', 'site_map', 'os_map', 'cluster_map', 'cluster_names'] as const)
+      STORED_MAPPING_FIELDS
         .filter((key) => result?.[key] !== undefined)
         .map((key) => [key, result[key]]),
     );
@@ -1139,11 +1145,20 @@ function MappingsSection({ autosave }: { autosave: SettingsAutosave }) {
   if (!data) return null;
 
   // A row shows its choice waiting, else its stored match, else Kadratis' suggestion.
+  // A key set to "Do not import" shows that choice: no suggestion, even one the
+  // last read of Netbox still carries, until a real value replaces it.
   const suggestion = (kind: MappingKind, key: string) => (
-    !(`${kind}:${key}` in choices) && !savedMapOf(data, kind)[key] && !!suggestedMapOf(data, kind)[key]
+    !(`${kind}:${key}` in choices)
+    && !savedMapOf(data, kind)[key]
+    && !declinedOf(data, kind).has(key)
+    && !!suggestedMapOf(data, kind)[key]
   );
   const shownMap = (kind: MappingKind): Record<string, string> => {
-    const shown: Record<string, string> = { ...suggestedMapOf(data, kind) };
+    const declined = declinedOf(data, kind);
+    const shown: Record<string, string> = {};
+    for (const [key, value] of Object.entries(suggestedMapOf(data, kind))) {
+      if (!declined.has(key)) shown[key] = value;
+    }
     for (const [key, value] of Object.entries(savedMapOf(data, kind))) if (value) shown[key] = value;
     for (const [id, value] of Object.entries(choices)) {
       if (id.startsWith(`${kind}:`)) shown[id.slice(kind.length + 1)] = value;

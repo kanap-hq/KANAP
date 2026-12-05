@@ -1744,6 +1744,11 @@
       "changePath": "Cambiar de recorrido",
       "done": "Hecho",
       "later": "Más tarde",
+      "line": {
+        "rank": "Primeros pasos · {{rank}} de {{total}}",
+        "resume": "Retomar",
+        "close": "Cerrar"
+      },
       "end": {
         "title": "¡Recorrido {{path}} terminado!",
         "others": "Los otros dos recorridos:"

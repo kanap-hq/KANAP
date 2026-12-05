@@ -1,9 +1,10 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 import EffortAllocationDialog, { type EligibleUser } from './EffortAllocationDialog';
+import api from '../../../api';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -18,12 +19,12 @@ vi.mock('../../../api', () => ({
 
 const theme = createAppTheme('light');
 
-function renderDialog(users: EligibleUser[]) {
+function renderDialog(users: EligibleUser[], onClose = () => {}) {
   return render(
     <ThemeProvider theme={theme}>
       <EffortAllocationDialog
         open
-        onClose={() => {}}
+        onClose={onClose}
         projectId="project-1"
         effortType="it"
         eligibleUsers={users}
@@ -63,5 +64,18 @@ describe('EffortAllocationDialog', () => {
       'Zoe Bernard',
     ]);
     expect(document.body.textContent ?? '').not.toMatch(/null null|undefined undefined/);
+  });
+
+  it('carries its title', () => {
+    renderDialog([]);
+    expect(screen.getByRole('dialog', { name: 'portfolio:dialogs.effortAllocation.title.it' })).toBeTruthy();
+  });
+
+  it('closes on Escape without saving', () => {
+    const onClose = vi.fn();
+    renderDialog([], onClose);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(api.post).not.toHaveBeenCalled();
   });
 });

@@ -36,12 +36,12 @@ function mockApi() {
   });
 }
 
-function renderModal() {
+function renderModal(onClose = () => {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <QuickLogTimeModal open onClose={() => {}} />
+        <QuickLogTimeModal open onClose={onClose} />
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -102,11 +102,23 @@ describe('QuickLogTimeModal', () => {
 
     const listbox = await openSelect();
     fireEvent.click(await within(listbox).findByText('ERP rollout'));
-    fireEvent.change(screen.getByLabelText(/hours/i), { target: { value: '1.5' } });
+    const hours = screen.getByLabelText(/hours/i);
+    fireEvent.change(hours, { target: { value: '1.5' } });
     const logButtons = screen.getAllByRole('button', { name: /log time/i });
     fireEvent.click(logButtons[logButtons.length - 1]);
 
     expect(await screen.findByText(/valid hours/i)).toBeTruthy();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('refuses a log without a project chosen', async () => {
+    levels.portfolio_projects = 'contributor';
+    renderModal();
+
+    const logButtons = screen.getAllByRole('button', { name: /log time/i });
+    fireEvent.click(logButtons[logButtons.length - 1]);
+
+    expect(await screen.findByText(/project is required/i)).toBeTruthy();
     expect(api.post).not.toHaveBeenCalled();
   });
 
@@ -125,5 +137,27 @@ describe('QuickLogTimeModal', () => {
     expect(url).toBe('/portfolio/projects/p-own/time-entries');
     expect(body.logged_at).toBe(localTodayYmd());
     expect(body.hours).toBe(2);
+  });
+
+  it('carries its title', async () => {
+    levels.portfolio_projects = 'contributor';
+    renderModal();
+    expect(await screen.findByRole('dialog', { name: 'Log time' })).toBeTruthy();
+  });
+
+  it('closes on Escape without posting', async () => {
+    levels.portfolio_projects = 'contributor';
+    const onClose = vi.fn();
+    renderModal(onClose);
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('does not send on Enter in the hours field while the form is incomplete', async () => {
+    levels.portfolio_projects = 'contributor';
+    renderModal();
+    fireEvent.keyDown(await screen.findByLabelText(/hours/i), { key: 'Enter' });
+    expect(api.post).not.toHaveBeenCalled();
   });
 });

@@ -1058,6 +1058,10 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   'ai_adapter_configs.os_map': { key: 'it:pages.netbox.mappings.operatingSystems', fallback: 'Operating systems' },
   'ai_adapter_configs.cluster_map': { key: 'it:pages.netbox.mappings.clusters', fallback: 'Clusters' },
   'ai_adapter_configs.cluster_names': { key: 'it:pages.netbox.mappings.columns.netboxCluster', fallback: 'Netbox cluster' },
+  'ai_adapter_configs.declined_roles': { key: 'it:pages.netbox.mappings.declinedRoles', fallback: 'Roles not imported' },
+  'ai_adapter_configs.declined_sites': { key: 'it:pages.netbox.mappings.declinedSites', fallback: 'Sites not imported' },
+  'ai_adapter_configs.declined_operating_systems': { key: 'it:pages.netbox.mappings.declinedOperatingSystems', fallback: 'Operating systems not matched' },
+  'ai_adapter_configs.declined_clusters': { key: 'it:pages.netbox.mappings.declinedClusters', fallback: 'Clusters not matched' },
 };
 
 /** The fields whose keys are table names (`<table>.<field>`): a workspace reset's count of rows per table emptied. */

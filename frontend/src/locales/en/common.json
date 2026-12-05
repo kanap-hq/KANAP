@@ -1744,6 +1744,11 @@
       "changePath": "Change path",
       "done": "Done",
       "later": "Later",
+      "line": {
+        "rank": "First steps · {{rank}} of {{total}}",
+        "resume": "Resume",
+        "close": "Close"
+      },
       "end": {
         "title": "{{path}} path complete!",
         "others": "The other two paths:"

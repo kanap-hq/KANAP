@@ -22,14 +22,17 @@ vi.mock('../../../auth/AuthContext', () => ({
   useAuth: () => ({ profile: { id: 'user-1', first_name: 'Ada', last_name: 'Martin' } }),
 }));
 
-function renderDialog(editEntry?: ComponentProps<typeof LogTimeDialog>['editEntry']) {
+function renderDialog(
+  editEntry?: ComponentProps<typeof LogTimeDialog>['editEntry'],
+  onClose = () => {},
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
         <LogTimeDialog
           open
-          onClose={() => {}}
+          onClose={onClose}
           projectId="p-1"
           onSuccess={() => {}}
           editEntry={editEntry}
@@ -85,5 +88,24 @@ describe('LogTimeDialog', () => {
       notes: 'Workshop',
       logged_at: '2020-03-15',
     });
+  });
+
+  it('carries its title', async () => {
+    renderDialog();
+    expect(await screen.findByRole('dialog', { name: 'Log time' })).toBeTruthy();
+  });
+
+  it('closes on Escape without posting', async () => {
+    const onClose = vi.fn();
+    renderDialog(undefined, onClose);
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('does not send on Enter in a one-line field while the action is disabled', async () => {
+    renderDialog();
+    fireEvent.keyDown(await screen.findByLabelText(/^Hours/), { key: 'Enter' });
+    expect(api.post).not.toHaveBeenCalled();
   });
 });

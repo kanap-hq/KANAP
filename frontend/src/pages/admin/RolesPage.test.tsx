@@ -120,6 +120,9 @@ const RULE_TEST_TIMEOUT = 15_000;
 
 const combobox = (resource: string) => screen.getByRole('combobox', { name: `roles.resources.${resource}` });
 
+/** Whether the page's save state says a send is on its way. */
+const savingShown = () => screen.getAllByRole('status').some((node) => node.textContent === 'common:status.saving');
+
 async function choose(resource: string, level: string) {
   fireEvent.mouseDown(combobox(resource));
   const listbox = await screen.findByRole('listbox');
@@ -430,17 +433,23 @@ describe('RolesPage name and description', () => {
   });
 
   it('saves the name when the field is left, never after a pause', async () => {
-    api.put.mockResolvedValue({ data: { id: 'r1', role_name: 'Purchasers', role_description: null } });
+    const save = deferred<{ data: { id: string; role_name: string; role_description: null } }>();
+    api.put.mockImplementationOnce(() => save.promise);
     renderPage();
     const name = await screen.findByLabelText('roles.fields.roleName') as HTMLInputElement;
     await waitFor(() => expect(name.value).toBe('Buyers'));
     fireEvent.change(name, { target: { value: ' Purchasers ' } });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
     expect(api.put).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('status').some((node) => node.textContent === 'common:status.saving')).toBe(true);
+    // The text waits for its field's exit, nothing has gone: the header says nothing.
+    expect(savingShown()).toBe(false);
     fireEvent.blur(name);
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/roles/r1', { role_name: 'Purchasers' }));
     expect(api.put).toHaveBeenCalledTimes(1);
+    // The send on its way says Saving, then Saved once the answer lands.
+    expect(savingShown()).toBe(true);
+    await act(async () => { save.resolve({ data: { id: 'r1', role_name: 'Purchasers', role_description: null } }); });
+    await waitFor(() => expect(screen.getAllByRole('status').some((node) => node.textContent === 'common:status.saved')).toBe(true));
   });
 
   it('sends an emptied description as none, and nothing for the stored value', async () => {
