@@ -107,9 +107,9 @@ export default function KanapDialog({
     event.preventDefault();
     // A dialog opened from inside another one is its React child: its submit must not reach the outer form.
     event.stopPropagation();
-    if (!showSave || saveDisabled || saveLoading) return;
+    if (!showFooter || !showSave || saveDisabled || saveLoading) return;
     void onSave();
-  }, [onSave, saveDisabled, saveLoading, showSave]);
+  }, [onSave, saveDisabled, saveLoading, showFooter, showSave]);
 
   return (
     <Dialog
@@ -158,7 +158,7 @@ export default function KanapDialog({
         onKeyDown={(event: React.KeyboardEvent<HTMLFormElement>) => {
           if (isSubmitEnter(event)) {
             event.preventDefault();
-            if (showSave && !saveDisabled && !saveLoading) void onSave();
+            if (showFooter && showSave && !saveDisabled && !saveLoading) void onSave();
           }
         }}
       >

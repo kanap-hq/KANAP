@@ -173,6 +173,20 @@ describe('KanapDialog footer and mounting', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('never saves from Enter in a field when it draws no footer', () => {
+    const onSave = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <KanapDialog open title="Dialog" onClose={vi.fn()} onSave={onSave} showFooter={false}>
+          <Fields />
+        </KanapDialog>
+      </ThemeProvider>,
+    );
+    fireEvent.keyDown(screen.getByLabelText('Code'), { key: 'Enter' });
+    fireEvent.submit(screen.getByRole('dialog', { name: 'Dialog' }).querySelector('form') as HTMLFormElement);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('keeps its content mounted while closed only when asked', () => {
     const renderClosed = (keepMounted: boolean) => render(
       <ThemeProvider theme={createAppTheme('light')}>
