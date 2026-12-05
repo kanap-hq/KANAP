@@ -6,6 +6,7 @@ import { PortfolioCriterionValue } from './portfolio-criterion-value.entity';
 import { PortfolioRequest } from './portfolio-request.entity';
 import { PortfolioProject } from './portfolio-project.entity';
 import { PortfolioSettings } from './portfolio-settings.entity';
+import { ensurePortfolioSettings } from './portfolio-settings.defaults';
 import { PortfolioActivity } from './portfolio-activity.entity';
 import { AuditService, writeAuditLogs, type AuditEntry } from '../audit/audit.service';
 import {
@@ -1159,18 +1160,7 @@ export class PortfolioCriteriaService {
     tenantId: string,
     mg: EntityManager,
   ): Promise<PortfolioSettings> {
-    const repo = mg.getRepository(PortfolioSettings);
-    let settings = await repo.findOne({ where: { tenant_id: tenantId } });
-
-    if (!settings) {
-      settings = repo.create({
-        tenant_id: tenantId,
-        mandatory_bypass_enabled: false,
-      });
-      settings = await repo.save(settings);
-    }
-
-    return settings;
+    return ensurePortfolioSettings(mg, tenantId);
   }
 
   private async isMandatoryBypassActive(
@@ -1266,11 +1256,10 @@ export class PortfolioCriteriaService {
   /**
    * Seed default evaluation criteria for a new tenant, in its seed language.
    * Based on specification section 4.5 "Default Criteria".
+   * Reads sent together may all find no criteria: the insert of a criterion another one has just
+   * written waits for that transaction, then does nothing, and the criterion keeps its values.
    */
   private async seedDefaultCriteria(tenantId: string, mg: EntityManager) {
-    const criteriaRepo = mg.getRepository(PortfolioCriterion);
-    const valuesRepo = mg.getRepository(PortfolioCriterionValue);
-
     // Named in the workspace seed language (`metadata.language`), English when absent.
     const [tenant] = await mg.query(`SELECT metadata FROM tenants WHERE id = $1`, [tenantId]);
     const defaultCriteria = defaultCriteriaIn(tenantSeedLanguage(tenant?.metadata));
@@ -1278,29 +1267,23 @@ export class PortfolioCriteriaService {
     for (let i = 0; i < defaultCriteria.length; i++) {
       const def = defaultCriteria[i];
 
-      // Create criterion
-      const criterion = criteriaRepo.create({
-        tenant_id: tenantId,
-        name: def.name,
-        system_key: def.system_key || null,
-        enabled: true,
-        inverted: def.inverted,
-        weight: def.weight,
-        display_order: i,
-      });
-      const savedCriterion = await criteriaRepo.save(criterion);
+      // No conflict target: the name and the system key are both unique in the tenant.
+      const [criterion] = await mg.query(
+        `INSERT INTO portfolio_criteria (tenant_id, name, system_key, enabled, inverted, weight, display_order)
+         VALUES ($1, $2, $3, true, $4, $5, $6)
+         ON CONFLICT DO NOTHING
+         RETURNING id`,
+        [tenantId, def.name, def.system_key || null, def.inverted, def.weight, i],
+      );
+      if (!criterion) continue;
 
-      // Create values
       for (let j = 0; j < def.values.length; j++) {
         const v = def.values[j];
-        const value = valuesRepo.create({
-          tenant_id: savedCriterion.tenant_id,
-          criterion_id: savedCriterion.id,
-          label: v.label,
-          position: j,
-          triggers_mandatory_bypass: v.triggers_mandatory_bypass === true,
-        });
-        await valuesRepo.save(value);
+        await mg.query(
+          `INSERT INTO portfolio_criterion_values (tenant_id, criterion_id, label, position, triggers_mandatory_bypass)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [tenantId, criterion.id, v.label, j, v.triggers_mandatory_bypass === true],
+        );
       }
     }
   }
