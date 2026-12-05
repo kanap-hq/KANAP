@@ -4,11 +4,6 @@ import {
   Box,
   Button,
   Checkbox,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
   Divider,
   IconButton,
   InputAdornment,
@@ -980,6 +975,7 @@ export default function ProjectTimelineTab({
   const [expandedPhases, setExpandedPhases] = React.useState<Set<string>>(() => new Set());
   const [linkDialogPhase, setLinkDialogPhase] = React.useState<any | null>(null);
   const [linkTaskValue, setLinkTaskValue] = React.useState<any | null>(null);
+  const linkTaskInputRef = React.useRef<HTMLInputElement | null>(null);
 
   React.useEffect(() => {
     api.get('/portfolio/phase-templates')
@@ -1611,73 +1607,59 @@ export default function ProjectTimelineTab({
         </Select>
       </KanapDialog>
 
-      <Dialog
+      <KanapDialog
         open={Boolean(linkDialogPhase)}
+        title={t('workspace.project.timeline.dialogs.linkTask.title', { defaultValue: 'Link an existing task' })}
         onClose={() => setLinkDialogPhase(null)}
-        fullWidth
-        maxWidth="sm"
+        onSave={handleConfirmLinkTask}
+        saveLabel={t('workspace.project.timeline.actions.link', { defaultValue: 'Link' })}
+        saveDisabled={!linkTaskValue}
+        initialFocusRef={linkTaskInputRef}
       >
-        <DialogTitle>
-          {t('workspace.project.timeline.dialogs.linkTask.title', { defaultValue: 'Link an existing task' })}
-        </DialogTitle>
-        <DialogContent>
-          <DialogContentText sx={{ mb: 2 }}>
-            {t('workspace.project.timeline.dialogs.linkTask.description', {
-              phase: linkDialogPhase?.name || '',
-              defaultValue: 'Attach an existing project task to phase "{{phase}}".',
-            })}
-          </DialogContentText>
-          <Autocomplete
-            options={linkTaskOptions}
-            value={linkTaskValue}
-            onChange={(_, value) => setLinkTaskValue(value)}
-            getOptionLabel={(option) => option?.title || ''}
-            isOptionEqualToValue={(option, value) => option.id === value?.id}
-            renderOption={(props, option) => {
-              const { key, ...optionProps } = props as any;
-              return (
-              <Box
-                component="li"
-                key={key ?? option.id}
-                {...optionProps}
-                sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start !important', gap: '2px' }}
-              >
-                <Box sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.primary })}>{option.title}</Box>
-                <Box sx={(theme) => ({ fontSize: 11, color: theme.palette.kanap.text.tertiary })}>
-                  {option.phase_id
-                    ? t('workspace.project.timeline.dialogs.linkTask.currentPhase', {
-                      phase: phaseNameById.get(option.phase_id) || '—',
-                      defaultValue: 'Phase: {{phase}}',
-                    })
-                    : t('workspace.project.timeline.dialogs.linkTask.noPhase', { defaultValue: 'No phase' })}
-                </Box>
+        <Typography sx={{ fontSize: 13.5, color: 'kanap.text.primary', mb: 2 }}>
+          {t('workspace.project.timeline.dialogs.linkTask.description', {
+            phase: linkDialogPhase?.name || '',
+            defaultValue: 'Attach an existing project task to phase "{{phase}}".',
+          })}
+        </Typography>
+        <Autocomplete
+          options={linkTaskOptions}
+          value={linkTaskValue}
+          onChange={(_, value) => setLinkTaskValue(value)}
+          getOptionLabel={(option) => option?.title || ''}
+          isOptionEqualToValue={(option, value) => option.id === value?.id}
+          renderOption={(props, option) => {
+            const { key, ...optionProps } = props as any;
+            return (
+            <Box
+              component="li"
+              key={key ?? option.id}
+              {...optionProps}
+              sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start !important', gap: '2px' }}
+            >
+              <Box sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.primary })}>{option.title}</Box>
+              <Box sx={(theme) => ({ fontSize: 11, color: theme.palette.kanap.text.tertiary })}>
+                {option.phase_id
+                  ? t('workspace.project.timeline.dialogs.linkTask.currentPhase', {
+                    phase: phaseNameById.get(option.phase_id) || '—',
+                    defaultValue: 'Phase: {{phase}}',
+                  })
+                  : t('workspace.project.timeline.dialogs.linkTask.noPhase', { defaultValue: 'No phase' })}
               </Box>
-              );
-            }}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                size="small"
-                autoFocus
-                placeholder={t('workspace.project.timeline.dialogs.linkTask.placeholder', { defaultValue: 'Search tasks' })}
-              />
-            )}
-            noOptionsText={t('workspace.project.timeline.dialogs.linkTask.empty', { defaultValue: 'No tasks available' })}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button variant="action" onClick={() => setLinkDialogPhase(null)}>
-            {t('common:buttons.cancel')}
-          </Button>
-          <Button
-            variant="action-primary"
-            disabled={!linkTaskValue}
-            onClick={handleConfirmLinkTask}
-          >
-            {t('workspace.project.timeline.actions.link', { defaultValue: 'Link' })}
-          </Button>
-        </DialogActions>
-      </Dialog>
+            </Box>
+            );
+          }}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              size="small"
+              inputRef={linkTaskInputRef}
+              placeholder={t('workspace.project.timeline.dialogs.linkTask.placeholder', { defaultValue: 'Search tasks' })}
+            />
+          )}
+          noOptionsText={t('workspace.project.timeline.dialogs.linkTask.empty', { defaultValue: 'No tasks available' })}
+        />
+      </KanapDialog>
 
       {doneGuard.dialog}
     </Stack>
