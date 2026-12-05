@@ -40,7 +40,6 @@ import {
   AllocationsPart,
   AmountsPart,
   BudgetColumn,
-  BudgetScope,
   CalendarIssue,
   copyBudget,
   CopyBudgetOperation,
@@ -50,6 +49,7 @@ import { drawerMenuItemSx } from '../../theme/formSx';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { operationLinesRequest, readOperationLines } from '../reports/reportAggregates';
 import { SUMMARY_QUERY_KEY, useBudgetAggregate } from '../reports/useBudgetAggregate';
+import { useReportScope } from '../reports/useReportScope';
 import ItemScopeTabs, { SCOPE_NATURES } from './ItemScopeTabs';
 import OperationLineCell from './OperationLineCell';
 import { formatOperationAmount } from './operationAmount';
@@ -179,7 +179,8 @@ export default function CopyBudgetPage() {
   const Y = new Date().getFullYear();
   const years = Array.from({ length: 7 }, (_, i) => Y - 1 + i);
 
-  const [scope, setScope] = useState<BudgetScope>('all');
+  // The line type is in the address (`?scope=`): a link or a reload opens on it, Back returns to the previous one.
+  const [scope, setScope] = useReportScope('all', { history: 'push' });
   const [sourceYear, setSourceYear] = useState<number>(Y);
   const [destinationYear, setDestinationYear] = useState<number>(Y + 1);
   // The former allocation copy opens this page with the amounts unticked (`?amounts=0`).

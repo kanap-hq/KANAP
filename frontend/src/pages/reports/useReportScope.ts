@@ -35,8 +35,13 @@ export function itemHref(scope: BudgetScope, id: string | null | undefined, item
  * Item type of a budget report, kept in `?scope=` so links can open a report on CAPEX.
  * A missing, unknown or unreadable type falls back to the report's default: all budget lines,
  * unless the report names another one (the chargeback reports open on OPEX).
+ * `history`: a page where Back returns to the previous choice (the budget operations) adds an entry per
+ * choice; the reports replace theirs.
  */
-export function useReportScope(fallback: BudgetScope = 'all'): [BudgetScope, (next: BudgetScope) => void] {
+export function useReportScope(
+  fallback: BudgetScope = 'all',
+  { history = 'replace' }: { history?: 'push' | 'replace' } = {},
+): [BudgetScope, (next: BudgetScope) => void] {
   const { hasLevel } = useAuth();
   const [params, setParams] = useSearchParams();
   const raw = params.get('scope');
@@ -46,7 +51,7 @@ export function useReportScope(fallback: BudgetScope = 'all'): [BudgetScope, (ne
       const nextParams = new URLSearchParams(prev);
       nextParams.set('scope', next);
       return nextParams;
-    }, { replace: true });
-  }, [setParams]);
+    }, { replace: history === 'replace' });
+  }, [setParams, history]);
   return [scope, setScope];
 }

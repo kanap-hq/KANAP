@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 
@@ -52,13 +53,23 @@ import { DEFAULT_BUDGET_COLUMNS } from '../../services/budgetColumns';
 
 const post = (api as unknown as { post: ReturnType<typeof vi.fn> }).post;
 
-function renderPage() {
+/** The address the page is on, and Back. */
+function Address() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return <button type="button" data-testid="address" onClick={() => navigate(-1)}>{location.search}</button>;
+}
+
+function renderPage(path = '/ops/operations/freeze') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={createAppTheme('light')}>
         <KanapDialogProvider>
-          <BudgetFreezePage />
+          <MemoryRouter initialEntries={[path]}>
+            <BudgetFreezePage />
+            <Address />
+          </MemoryRouter>
         </KanapDialogProvider>
       </ThemeProvider>
     </QueryClientProvider>,
@@ -246,5 +257,22 @@ describe('BudgetFreezePage', () => {
     // jsdom lays nothing out: the width is the one the page frame gives its content.
     const frame = screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!;
     expect(getComputedStyle(frame).maxWidth).toBe('880px');
+  });
+
+  it('opens on the year of the address', () => {
+    const next = new Date().getFullYear() + 1;
+    renderPage(`/ops/operations/freeze?year=${next}`);
+    expect(screen.getByRole('tab', { name: String(next) })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('puts the chosen year in the address, and Back returns to the year before', async () => {
+    const year = new Date().getFullYear();
+    renderPage();
+    expect(screen.getByRole('tab', { name: String(year) })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByRole('tab', { name: String(year + 2) }));
+    expect(screen.getByTestId('address')).toHaveTextContent(`?year=${year + 2}`);
+    expect(screen.getByRole('tab', { name: String(year + 2) })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByTestId('address'));
+    await waitFor(() => expect(screen.getByRole('tab', { name: String(year) })).toHaveAttribute('aria-selected', 'true'));
   });
 });
