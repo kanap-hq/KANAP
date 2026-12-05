@@ -51,7 +51,7 @@ Limitar las monedas permitidas ayuda cuando:
 
 ## Guardar cambios
 
-Cada campo se guarda en cuanto elige un valor: no hay botón Guardar. La cabecera de la página indica **Guardando…** y después **Guardado**. Cada cambio queda registrado en el registro de auditoría, con los ajustes de antes y de después.
+Cada campo se guarda en cuanto elige un valor: no hay botón Guardar. La cabecera de la página indica **Guardando…** y después **Guardado**. Cada cambio queda registrado en el registro de auditoría, con los valores de antes y de después.
 
 Cuando el servidor rechaza un valor, el campo vuelve a mostrar el valor guardado y el motivo aparece debajo.
 

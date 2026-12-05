@@ -77,7 +77,7 @@ Las **Notificaciones de tecnologías** envían un correo a los responsables de T
 
 Utilice el botón **Vista previa del correo** para enviarse un correo de prueba y verificar el formato. Una semana sin novedades no envía ningún correo, y la vista previa lo indica.
 
-Todos los cambios se guardan automáticamente al activar/desactivar interruptores o cambiar selecciones.
+Cada cambio se guarda en cuanto activa o desactiva un interruptor o cambia una selección. El estado en la parte superior derecha de la página indica **Guardando…** y después **Guardado**. Un cambio que el servidor rechaza muestra el motivo en la parte superior de la pestaña, y el interruptor o la lista vuelve a mostrar el valor guardado.
 
 ## Apariencia
 

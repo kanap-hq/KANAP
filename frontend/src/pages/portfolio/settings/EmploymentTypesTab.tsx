@@ -4,6 +4,7 @@ import AddIcon from '@mui/icons-material/Add';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
+import { SettingsSaveStatus } from '../../../components/settings';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { employmentTypeLabel, keepsShippedEmploymentTypeName } from '../../../utils/employmentTypeLocalization';
 import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
@@ -12,6 +13,7 @@ import { useInvalidateSharedLists } from './sharedLists';
 import TabActions from './TabActions';
 import type { EmploymentType, SettingsTabProps } from './types';
 import { useSettingsDelete } from './useSettingsDelete';
+import { useSettingSwitches } from './useSettingSwitches';
 import { ValueRow } from './ValueRow';
 
 /** The contract types tab: the contract types of the contributors. */
@@ -69,15 +71,14 @@ export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
     failed: t('settings.employmentTypes.messages.deleteFailed'),
   }), [deleteItem, employmentTypes, locale, t]);
 
-  const handleToggleEmploymentType = useCallback(async (type: EmploymentType) => {
+  const switches = useSettingSwitches();
+  const handleToggleEmploymentType = (type: EmploymentType) => {
     if (!canEdit) return;
-    try {
-      await api.patch(`/portfolio/employment-types/${type.id}`, { is_active: !type.is_active });
+    switches.toggle(type.id, type.is_active, async (is_active) => {
+      await api.patch(`/portfolio/employment-types/${type.id}`, { is_active });
       await employmentTypesChanged();
-    } catch (e: any) {
-      setError(getApiErrorMessage(e, t, t('settings.employmentTypes.messages.updateFailed')));
-    }
-  }, [canEdit, employmentTypesChanged, t]);
+    });
+  };
 
   const handleSeedEmploymentTypes = useCallback(async () => {
     if (!canEdit) return;
@@ -98,7 +99,8 @@ export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
     <>
       {canEdit && (
         <TabActions>
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <SettingsSaveStatus status={switches.autosave.status} />
             {employmentTypes.length === 0 && (
               <Button variant="action" startIcon={<PlaylistAddIcon sx={{ fontSize: '14px !important' }} />} onClick={handleSeedEmploymentTypes}>
                 {t('settings.actions.seedDefaults')}
@@ -116,9 +118,14 @@ export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
           {error}
         </Alert>
       )}
+      {switches.refusals.map(({ field, failure }) => (
+        <Alert key={field} severity="error" sx={{ mb: 2 }}>
+          {getApiErrorMessage(failure, t, t('settings.employmentTypes.messages.updateFailed'))}
+        </Alert>
+      ))}
 
       <EmploymentTypesSection
-        employmentTypes={employmentTypes}
+        employmentTypes={employmentTypes.map((type) => ({ ...type, is_active: switches.shown(type.id, type.is_active) }))}
         canEdit={canEdit}
         onEdit={handleEditEmploymentType}
         onDelete={handleDeleteEmploymentType}
@@ -159,7 +166,7 @@ function EmploymentTypesSection({
   canEdit: boolean;
   onEdit: (type: EmploymentType) => void;
   onDelete: (id: string) => void;
-  onToggle: (type: EmploymentType) => void | Promise<unknown>;
+  onToggle: (type: EmploymentType) => void;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
   const locale = useCatalogLocale();

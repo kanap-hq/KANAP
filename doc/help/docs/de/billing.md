@@ -76,7 +76,7 @@ Diese Angaben erscheinen auf Ihren Rechnungen. Kadratis kopiert sie in Ihren Str
 
 Der Bereich enthält Unternehmen, E-Mail, Empfängername, Telefon, Adresse (Zeile 1, Zeile 2, Postleitzahl, Stadt, Bundesland/Kanton), Land und USt-IdNr.
 
-Jedes Feld wird einzeln gespeichert, ohne Speichern-Schaltfläche. Ein Textfeld wird gespeichert, wenn Sie es verlassen oder die Eingabetaste drücken, das Land sobald Sie es auswählen. Neben dem Bereichstitel erscheint „Wird gespeichert...“ und dann „Gespeichert“. Um einen Wert zu entfernen, leeren Sie das Feld und verlassen Sie es.
+Jedes Feld wird einzeln gespeichert, ohne Speichern-Schaltfläche. Ein Textfeld wird gespeichert, wenn Sie es verlassen oder die Eingabetaste drücken, das Land sobald Sie es auswählen. Oben rechts auf der Seite erscheint „Wird gespeichert...“ und dann „Gespeichert“. Lehnt der Server einen Wert ab, steht der Grund unter dem Feld, und das Feld zeigt wieder den gespeicherten Wert. Ein Text, den Sie beim Verlassen der Seite noch eingeben, wird zuerst gespeichert. Um einen Wert zu entfernen, leeren Sie das Feld und verlassen Sie es.
 
 Das Feld **Land** ist eine durchsuchbare Liste. Ein Land, das in einer früheren Version als Freitext eingegeben wurde, erscheint leer, bis Sie ein Land aus der Liste auswählen.
 

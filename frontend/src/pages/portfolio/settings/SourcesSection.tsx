@@ -20,7 +20,7 @@ export function SourcesSection({
   onCreateSource: () => void;
   /** Absent: no delete offered. */
   onDeleteSource?: (id: string) => void;
-  onToggleSource: (source: PortfolioSource) => void | Promise<unknown>;
+  onToggleSource: (source: PortfolioSource) => void;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
 

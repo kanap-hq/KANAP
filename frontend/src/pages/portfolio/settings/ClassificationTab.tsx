@@ -3,17 +3,31 @@ import { Alert, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { useDataAccessLimited } from '../../../auth/dataAccess';
+import { SettingsSaveStatus } from '../../../components/settings';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { keepsShippedName } from '../../../utils/taskTypeLocalization';
 import { CategoriesSection } from './CategoriesSection';
 import { NameDescriptionDialog } from './NameDescriptionDialog';
 import { useInvalidateSharedLists } from './sharedLists';
 import { SourcesSection } from './SourcesSection';
+import TabActions from './TabActions';
 import { TaskTypesSection } from './TaskTypesSection';
 import type {
   PortfolioCategory, PortfolioSource, PortfolioStream, PortfolioTaskType, SettingsTabProps,
 } from './types';
 import { useSettingsDelete } from './useSettingsDelete';
+import { useSettingSwitches } from './useSettingSwitches';
+
+/** The lists of the tab whose values have a switch, as named in their route. */
+type SwitchKind = 'sources' | 'categories' | 'streams' | 'task-types';
+
+/** What a refused switch says when the server gives no reason, by list. */
+const UPDATE_FAILED: Record<SwitchKind, string> = {
+  sources: 'settings.classification.messages.updateSourceFailed',
+  categories: 'settings.classification.messages.updateCategoryFailed',
+  streams: 'settings.classification.messages.updateStreamFailed',
+  'task-types': 'settings.classification.messages.updateTaskTypeFailed',
+};
 
 /** The classification tab: the sources, the categories with their streams, and the task types. */
 export default function ClassificationTab({ canEdit }: SettingsTabProps) {
@@ -79,15 +93,18 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     failed: t('settings.classification.messages.deleteSourceFailed'),
   }), [deleteItem, sources, t]);
 
-  const handleToggleSource = useCallback(async (source: PortfolioSource) => {
+  const switches = useSettingSwitches();
+  /** Turns a value of a list on or off: `kind` is its list, in its route and in its switch's field. */
+  const toggle = (kind: SwitchKind, item: { id: string; is_active: boolean }) => {
     if (!canEdit) return;
-    try {
-      await api.patch(`/portfolio/classification/sources/${source.id}`, { is_active: !source.is_active });
+    switches.toggle(`${kind}:${item.id}`, item.is_active, async (is_active) => {
+      await api.patch(`/portfolio/classification/${kind}/${item.id}`, { is_active });
       await classificationChanged();
-    } catch (e: any) {
-      setError(getApiErrorMessage(e, t, t('settings.classification.messages.updateSourceFailed')));
-    }
-  }, [canEdit, classificationChanged, t]);
+    });
+  };
+  const shown = <T extends { id: string; is_active: boolean }>(kind: SwitchKind, item: T): T => (
+    { ...item, is_active: switches.shown(`${kind}:${item.id}`, item.is_active) }
+  );
 
   const handleEditCategory = useCallback((category: PortfolioCategory) => {
     setEditingCategory(category);
@@ -107,16 +124,6 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     message: t('settings.classification.confirmations.deleteCategory'),
     failed: t('settings.classification.messages.deleteCategoryFailed'),
   }), [categories, deleteItem, t]);
-
-  const handleToggleCategory = useCallback(async (category: PortfolioCategory) => {
-    if (!canEdit) return;
-    try {
-      await api.patch(`/portfolio/classification/categories/${category.id}`, { is_active: !category.is_active });
-      await classificationChanged();
-    } catch (e: any) {
-      setError(getApiErrorMessage(e, t, t('settings.classification.messages.updateCategoryFailed')));
-    }
-  }, [canEdit, classificationChanged, t]);
 
   const handleEditStream = useCallback((stream: PortfolioStream) => {
     setEditingStream(stream);
@@ -138,16 +145,6 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     failed: t('settings.classification.messages.deleteStreamFailed'),
   }), [categories, deleteItem, t]);
 
-  const handleToggleStream = useCallback(async (stream: PortfolioStream) => {
-    if (!canEdit) return;
-    try {
-      await api.patch(`/portfolio/classification/streams/${stream.id}`, { is_active: !stream.is_active });
-      await classificationChanged();
-    } catch (e: any) {
-      setError(getApiErrorMessage(e, t, t('settings.classification.messages.updateStreamFailed')));
-    }
-  }, [canEdit, classificationChanged, t]);
-
   const handleEditTaskType = useCallback((taskType: PortfolioTaskType) => {
     setEditingTaskType(taskType);
     setTaskTypeDialogOpen(true);
@@ -166,16 +163,6 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     failed: t('settings.classification.messages.deleteTaskTypeFailed'),
   }), [deleteItem, taskTypes, t]);
 
-  const handleToggleTaskType = useCallback(async (taskType: PortfolioTaskType) => {
-    if (!canEdit) return;
-    try {
-      await api.patch(`/portfolio/classification/task-types/${taskType.id}`, { is_active: !taskType.is_active });
-      await classificationChanged();
-    } catch (e: any) {
-      setError(getApiErrorMessage(e, t, t('settings.classification.messages.updateTaskTypeFailed')));
-    }
-  }, [canEdit, classificationChanged, t]);
-
   const saved = (close: () => void) => () => {
     close();
     classificationChanged();
@@ -186,40 +173,54 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
 
   return (
     <>
+      {canEdit && (
+        <TabActions>
+          <SettingsSaveStatus status={switches.autosave.status} />
+        </TabActions>
+      )}
+
       {error && (
         <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>
           {error}
         </Alert>
       )}
+      {switches.refusals.map(({ field, failure }) => (
+        <Alert key={field} severity="error" sx={{ mb: 2 }}>
+          {getApiErrorMessage(failure, t, t(UPDATE_FAILED[field.split(':')[0] as SwitchKind]))}
+        </Alert>
+      ))}
 
       <Stack spacing={1.5}>
         <SourcesSection
-          sources={sources}
+          sources={sources.map((source) => shown('sources', source))}
           canEdit={canEdit}
           onEditSource={handleEditSource}
           onCreateSource={handleCreateSource}
           onDeleteSource={canDelete ? handleDeleteSource : undefined}
-          onToggleSource={handleToggleSource}
+          onToggleSource={(source) => toggle('sources', source)}
         />
         <CategoriesSection
-          categories={categories}
+          categories={categories.map((category) => shown('categories', {
+            ...category,
+            streams: (category.streams ?? []).map((stream) => shown('streams', stream)),
+          }))}
           canEdit={canEdit}
           onEditCategory={handleEditCategory}
           onCreateCategory={handleCreateCategory}
           onDeleteCategory={canDelete ? handleDeleteCategory : undefined}
-          onToggleCategory={handleToggleCategory}
+          onToggleCategory={(category) => toggle('categories', category)}
           onEditStream={handleEditStream}
           onCreateStream={handleCreateStream}
           onDeleteStream={canDelete ? handleDeleteStream : undefined}
-          onToggleStream={handleToggleStream}
+          onToggleStream={(stream) => toggle('streams', stream)}
         />
         <TaskTypesSection
-          taskTypes={taskTypes}
+          taskTypes={taskTypes.map((taskType) => shown('task-types', taskType))}
           canEdit={canEdit}
           onEditTaskType={handleEditTaskType}
           onCreateTaskType={handleCreateTaskType}
           onDeleteTaskType={canDelete ? handleDeleteTaskType : undefined}
-          onToggleTaskType={handleToggleTaskType}
+          onToggleTaskType={(taskType) => toggle('task-types', taskType)}
         />
       </Stack>
 

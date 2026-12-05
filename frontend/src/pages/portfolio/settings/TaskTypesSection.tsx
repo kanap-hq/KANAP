@@ -22,7 +22,7 @@ export function TaskTypesSection({
   onCreateTaskType: () => void;
   /** Absent: no delete offered. */
   onDeleteTaskType?: (id: string) => void;
-  onToggleTaskType: (taskType: PortfolioTaskType) => void | Promise<unknown>;
+  onToggleTaskType: (taskType: PortfolioTaskType) => void;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
   const catalogLocale = useCatalogLocale();

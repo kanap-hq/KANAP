@@ -253,6 +253,11 @@ type PlanSelectionDialogProps = {
   initialInterval?: BillingInterval;
   /** A line shown when the dialog opens (back from the card setup page). */
   notice?: string | null;
+  /**
+   * Run before a card choice, which may leave for the payment provider's page: the page's changes
+   * are sent first. False (a change refused) keeps the person here and sends nothing.
+   */
+  beforeLeave?: () => Promise<boolean>;
 };
 
 export default function PlanSelectionDialog({
@@ -265,6 +270,7 @@ export default function PlanSelectionDialog({
   subscription: currentSubscription,
   initialInterval,
   notice = null,
+  beforeLeave,
 }: PlanSelectionDialogProps) {
   const auth = useAuth();
   const { claims } = auth;
@@ -326,6 +332,7 @@ export default function PlanSelectionDialog({
     setInvoiceUrl(null);
     setActionLoading(`${planKey}:card`);
     try {
+      if (beforeLeave && !(await beforeLeave())) return;
       if (hasHealthyStripeSubscription) {
         const res = await api.post<{ change?: PlanChange }>('/billing/change-plan', {
           plan_key: planKey,
