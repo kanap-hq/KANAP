@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { codedRefusal, matchCatalogAliases, normalizeTranslations, type CatalogTranslations } from './catalog-codes';
+import { codedRefusal, matchCatalogAliases, normalizeAlias, normalizeTranslations, type CatalogTranslations } from './catalog-codes';
 
 export type ClassificationLevel = { code: string; label: string; description: string; rank: number; deprecated?: boolean; translations?: CatalogTranslations };
 export type BusinessCriticalityLevel = ClassificationLevel & { maxMtdMinutes: number | null };
@@ -100,7 +100,7 @@ export function validateClassificationCatalog(catalog: ClassificationCatalog): C
       if (typeof item.code !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(item.code) || codes.has(item.code)) throw codedRefusal('classification_code_invalid', `${key}: codes must be unique, stable lowercase identifiers`, { list: key, value: String(item.code ?? '') });
       codes.add(item.code);
       if (typeof item.label !== 'string' || !item.label.trim() || item.label.length > 200 || typeof item.description !== 'string' || item.description.length > 4000) throw codedRefusal('classification_level_invalid', `${key}: label and description are required strings`, { list: key, max: 200, maxDescription: 4000 });
-      const label = item.label.trim().toLowerCase();
+      const label = normalizeAlias(item.label);
       if (labels.has(label)) throw codedRefusal('classification_name_taken', `${key}: names must be unique`, { list: key, value: item.label.trim() });
       labels.add(label);
       if (item.deprecated !== undefined && typeof item.deprecated !== 'boolean') throw codedRefusal('classification_level_invalid', `${key}: deprecated must be boolean`, { list: key, max: 200, maxDescription: 4000 });
@@ -120,7 +120,7 @@ export function validateClassificationCatalog(catalog: ClassificationCatalog): C
 export function resolveClassificationOption(value: unknown, options: Array<{ code: string; label: string; deprecated?: boolean; translations?: CatalogTranslations; shippedLabels?: string[] }>, existing?: string | null): string | null {
   if (value === null) return null;
   if (typeof value !== 'string' || !value.trim()) throw codedRefusal('classification_value_required', 'Classification must be a tenant code or unambiguous label; use null to clear it');
-  const text = value.trim().toLowerCase();
+  const text = normalizeAlias(value);
   // Code, name and translated names are aliases; an input matching several entries is refused.
   const matches = [...new Map(matchCatalogAliases(options, text).map((item) => [item.code, item])).values()];
   if (matches.length !== 1) {
