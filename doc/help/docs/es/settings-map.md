@@ -44,8 +44,8 @@ La página [Toda la configuración](all-settings.md) de la aplicación lleva a l
 | Portafolio > Configuración > **Tipos de contrato** | Añadir tipo de contrato · Añadir los valores predeterminados · Colaboradores · Crear tipo de contrato | Configuración de portafolio: Administrador | [Configuración del portafolio > Tipos de contrato](portfolio-settings.md#tipos-de-contrato) |
 | Agentes IA > **Contexto compartido** | Perfiles · Descripción · Nombre · Líneas de contexto | Agentes IA ofrecidos por la instalación y Agentes IA: Lector y (Agentes IA: Administrador o Configuración IA: Administrador) | [Agentes IA: contexto compartido](agents-shared-context.md) |
 | Agentes IA > Vista general > **Configuración** | Objetivo · Segmentación · Capacidades · Fuentes de conocimiento y web · Configuración operativa · Modelo IA | Agentes IA ofrecidos por la instalación y Agentes IA: Lector y (Agentes IA: Administrador o Configuración IA: Administrador) | [Agentes IA: vista general](agents-overview.md) |
-| Conocimiento > **Gestionar tipos** | Nombre · Descripción · Orden · Dejar de proponer · Predeterminado | Conocimiento: Administrador | [Base de conocimiento > Plantillas y tipos de documento](knowledge.md#plantillas-y-tipos-de-documento) |
-| Conocimiento > **Gestionar biblioteca** | Nombre de la biblioteca · Propietario · Acceso restringido | Conocimiento: Lector y el derecho de gestionar la biblioteca, otorgado en cada biblioteca | [Base de conocimiento > Bibliotecas](knowledge.md#bibliotecas) |
+| Conocimiento > **Gestionar tipos** | Nombre · Descripción · Orden · Dejar de proponer · Predeterminado | Conocimiento: Administrador | [Conocimiento > Plantillas y tipos de documento](knowledge.md#plantillas-y-tipos-de-documento) |
+| Conocimiento > **Gestionar biblioteca** | Nombre de la biblioteca · Propietario · Acceso restringido | Conocimiento: Lector y el derecho de gestionar la biblioteca, otorgado en cada biblioteca | [Conocimiento > Bibliotecas](knowledge.md#bibliotecas) |
 
 ## Administración
 

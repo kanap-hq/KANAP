@@ -44,8 +44,8 @@ Die Seite [Alle Einstellungen](all-settings.md) der Anwendung führt zu denselbe
 | Portfolio > Einstellungen > **Vertragsarten** | Vertragsart hinzufügen · Standardwerte hinzufügen · Mitwirkende · Vertragsart erstellen | Portfolioeinstellungen: Administrator | [Portfolio-Einstellungen > Vertragsarten](portfolio-settings.md#vertragsarten) |
 | KI-Agenten > **Gemeinsamer Kontext** | Profile · Beschreibung · Name · Kontextzeilen | Von der Installation angebotene KI-Agenten und KI-Agenten: Leser und (KI-Agenten: Administrator oder KI-Einstellungen: Administrator) | [KI-Agenten: Gemeinsamer Kontext](agents-shared-context.md) |
 | KI-Agenten > Übersicht > **Einstellungen** | Ziel · Zielauswahl · Fähigkeiten · Wissens- und Webquellen · Betriebseinstellungen · KI-Modell | Von der Installation angebotene KI-Agenten und KI-Agenten: Leser und (KI-Agenten: Administrator oder KI-Einstellungen: Administrator) | [KI-Agenten: Übersicht](agents-overview.md) |
-| Wissen > **Typen verwalten** | Name · Beschreibung · Reihenfolge · Nicht mehr anbieten · Standard | Wissen: Administrator | [Wissensdatenbank > Vorlagen und Dokumenttypen](knowledge.md#vorlagen-und-dokumenttypen) |
-| Wissen > **Bibliothek verwalten** | Name der Bibliothek · Eigentümer · Eingeschränkter Zugriff | Wissen: Leser und das Recht, die Bibliothek zu verwalten, je Bibliothek vergeben | [Wissensdatenbank > Bibliotheken](knowledge.md#bibliotheken) |
+| Wissen > **Typen verwalten** | Name · Beschreibung · Reihenfolge · Nicht mehr anbieten · Standard | Wissen: Administrator | [Wissen > Vorlagen und Dokumenttypen](knowledge.md#vorlagen-und-dokumenttypen) |
+| Wissen > **Bibliothek verwalten** | Name der Bibliothek · Eigentümer · Eingeschränkter Zugriff | Wissen: Leser und das Recht, die Bibliothek zu verwalten, je Bibliothek vergeben | [Wissen > Bibliotheken](knowledge.md#bibliotheken) |
 
 ## Administration
 
