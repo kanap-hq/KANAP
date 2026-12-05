@@ -40,7 +40,7 @@ La clave de la NVD es opcional. Con ella, la NVD admite 50 solicitudes cada 30 s
 
 Guardar una clave requiere el secreto de cifrado de la instalación (`SETTINGS_ENCRYPTION_SECRET`). Sin él, la tarjeta indica que la clave no se puede guardar.
 
-## Ajustes del archivo de configuración
+## Parámetros del archivo de configuración
 
 El archivo de configuración prevalece. Cuando define `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` o `NVD_API_KEY`, el interruptor o la tarjeta correspondiente muestra el valor del archivo, bloqueado, con **Definido en el archivo de configuración**. **Probar** sigue disponible para una clave del archivo. Para definir el valor en esta página, elimine la línea del archivo y reinicie Kadratis. Las variables se describen en [Configuración on-premise](on-premise/configuration.md#optional-vulnerabilities).
 

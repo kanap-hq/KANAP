@@ -175,8 +175,9 @@ export default function ProfileTab() {
   const localeRefusal = autosave.errorOf('locale');
   const languageLabel = t('settings:profile.fields.language');
 
+  // The frame of the settings page (`SettingsPage`) sets the width.
   return (
-    <Box sx={{ maxWidth: 880 }}>
+    <>
       <SettingsSection variant="flat" title={t('settings:profile.sections.accountInformation')} status={autosave.status}>
         <SettingField label={t('common:labels.email')}>
           {() => (
@@ -243,6 +244,6 @@ export default function ProfileTab() {
           </Link>
         </SettingsSection>
       )}
-    </Box>
+    </>
   );
 }

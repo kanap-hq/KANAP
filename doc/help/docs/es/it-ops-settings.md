@@ -34,7 +34,7 @@ En la pestaña **Listas**, las listas se agrupan en cinco secciones plegables:
 4. **Aplicaciones, servicios e interfaces**
 5. **Incidentes**
 
-Las listas de las tecnologías están en dos secciones: **Familias de tecnologías** y **Zonas de administración** en **Servidores y conexiones**, **Tipos de alojamiento** en **Ubicaciones**. Otras pantallas llaman a esta página los ajustes de TI.
+Las listas de las tecnologías están en dos secciones: **Familias de tecnologías** y **Zonas de administración** en **Servidores y conexiones**, **Tipos de alojamiento** en **Ubicaciones**. Otras pantallas llaman a esta página la configuración de TI.
 
 Dentro de una sección, las listas se ordenan por nombre, salvo los cuatro catálogos de **Clasificaciones y continuidad**, que mantienen su orden de negocio. Cada lista aparece como un panel expandible con una breve indicación de dónde se usan sus valores (por ejemplo, *Aplicaciones / Selector de categoría*). Cuando los valores no dicen para qué sirve una lista, un icono de información junto a su nombre lo indica al pasar el ratón. Haga clic en el encabezado de un panel para expandirlo y ver los valores. Solo una sección carga su contenido cuando la expande por primera vez, lo que mantiene la página rápida incluso cuando tiene muchas listas.
 

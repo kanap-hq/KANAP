@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
+import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 
@@ -189,12 +190,22 @@ async function chooseColumn(name: string) {
   fireEvent.click(await screen.findByRole('option', { name }));
 }
 
-function renderPage() {
+/** The address the page is on, and how it got there (`REPLACE`: no history entry added). */
+function Address() {
+  const location = useLocation();
+  // A plain span: an `output` is a status region, which the page's own status queries would find.
+  return <span data-testid="address">{`${useNavigationType()} ${location.search}`}</span>;
+}
+
+function renderPage(path = '/ops/operations/column-reset') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <BudgetColumnResetPage />
+        <MemoryRouter initialEntries={[path]}>
+          <BudgetColumnResetPage />
+          <Address />
+        </MemoryRouter>
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -220,6 +231,19 @@ describe('BudgetColumnResetPage', () => {
     offset.ids.clear();
     offset.extra = [];
     offset.fail = false;
+  });
+
+  it('opens on the line type of the address', () => {
+    renderPage('/ops/operations/column-reset?scope=capex');
+    expect(screen.getByRole('tab', { name: 'operations.scope.capex' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('puts the chosen line type in the address, in place of the current entry', () => {
+    renderPage();
+    expect(screen.getByRole('tab', { name: 'operations.scope.all' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.opex' }));
+    expect(screen.getByTestId('address')).toHaveTextContent('REPLACE ?scope=opex');
+    expect(screen.getByRole('tab', { name: 'operations.scope.opex' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('offers the server export of the grid once a column is chosen', async () => {
