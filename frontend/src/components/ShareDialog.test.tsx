@@ -246,6 +246,57 @@ describe('ShareDialog limits', () => {
   });
 });
 
+describe('ShareDialog keyboard', () => {
+  const apiPost = (api as unknown as { post: ReturnType<typeof vi.fn> }).post;
+  function renderShare(onClose = vi.fn()) {
+    const client = new QueryClient();
+    render(<QueryClientProvider client={client}><ThemeProvider theme={createAppTheme('light')}>
+      <ShareDialog open onClose={onClose} itemType="task" itemId="t-1" itemName="Task" />
+    </ThemeProvider></QueryClientProvider>);
+    return onClose;
+  }
+
+  beforeEach(() => {
+    apiPost.mockReset();
+    apiPost.mockResolvedValue({ data: { success: true, cannot_open: [] } });
+  });
+
+  it('carries its title, and Escape closes it without sending', () => {
+    const onClose = renderShare();
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'share.sendLink' }), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('adds an address on Enter in the recipients and never sends the mail from there', async () => {
+    renderShare();
+    const input = openRecipients();
+    fireEvent.change(input, { target: { value: 'buyer@example.com' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(screen.getByRole('option', { name: 'buyer@example.com' })).toBeInTheDocument();
+    await closeRecipients(input);
+    expect(screen.getByRole('button', { name: 'share.sendEmail' })).toBeEnabled();
+
+    // A recipient is chosen and the list opens again with nothing typed: Enter does not send.
+    const again = openRecipients();
+    fireEvent.keyDown(again, { key: 'Enter' });
+    fireEvent.change(again, { target: { value: 'second@example.com' } });
+    fireEvent.keyDown(again, { key: 'Enter' });
+    await closeRecipients(again);
+    expect(apiPost).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'share.sendEmail' })).toBeEnabled();
+  });
+
+  it('does not send without a recipient, whatever submits the dialog', () => {
+    renderShare();
+    const dialog = screen.getByRole('dialog', { name: 'share.sendLink' });
+    fireEvent.keyDown(screen.getByPlaceholderText('share.addPersonalMessage'), { key: 'Enter' });
+    fireEvent.submit(dialog.querySelector('form') as HTMLFormElement);
+    expect(screen.getByRole('button', { name: 'share.sendEmail' })).toBeDisabled();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+});
+
 describe('ShareDialog people who cannot open the item', () => {
   it('stays open after sending and names each chosen person who cannot open it', async () => {
     const apiPost = (api as unknown as { post: ReturnType<typeof vi.fn> }).post;
