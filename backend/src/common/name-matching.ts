@@ -6,16 +6,43 @@
  *   listed so the person may undo it;
  * - a name in another of the four languages, for the lists the server translates: a match too.
  * Accents are set aside in JavaScript, never with SQL's `unaccent` (which also folds œ, ß and ø).
+ * A run of inner spaces is one space at every step (`Acme  Corp` is the name `Acme Corp`), as the
+ * catalogs fold it (`it-ops-settings/catalog-codes.ts`, `normalizeAlias`).
  */
 
-/** A value as the file and the list are compared: compatibility forms folded, outer spaces trimmed, lower case. */
+/**
+ * A value as the file and the list are compared: compatibility forms folded, outer spaces trimmed,
+ * every run of inner spaces (any whitespace) one space, lower case.
+ */
 export function foldKey(value: string): string {
-  return value.normalize('NFKC').trim().toLowerCase();
+  return value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/** A value with its outer spaces trimmed and its inner runs folded to one, its case kept: the first step of `matchByName`. */
+function spacedKey(value: string): string {
+  return value.trim().replace(/\s+/g, ' ');
 }
 
 /** A value set apart from its accents, the way exports often write capitals (`Elevee` for `Élevée`). */
 export function accentFreeKey(value: string): string {
   return foldKey(value).normalize('NFD').replace(/\p{M}/gu, '');
+}
+
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * A name column as SQL writes the key `foldKey` gives: outer spaces trimmed, every run of inner
+ * spaces one, lower case. For the import that compares a name in SQL instead of reading its list
+ * (lot N2): such a query is bounded to the tenant and to the names of the file, and no index covers
+ * the name, so folding costs it nothing, and a stored name written with a run of spaces comes back
+ * to meet the cell. `column` is a column name, never an expression; `alias` qualifies it (`a`).
+ * PostgreSQL's `\s` is ASCII: a non-breaking space, which `foldKey` folds, stays in a name a query
+ * folds this way.
+ */
+export function foldedNameSql(column: string, alias?: string): string {
+  if (!IDENTIFIER.test(column) || (alias !== undefined && !IDENTIFIER.test(alias))) throw new Error(`Unsafe name column: ${column}`);
+  const whole = alias === undefined ? column : `${alias}.${column}`;
+  return `regexp_replace(lower(btrim(${whole})), '\\s+', ' ', 'g')`;
 }
 
 export type MatchHow = 'exact' | 'case' | 'accents' | 'translation';
@@ -53,7 +80,9 @@ export type NameMatch<T> = { kind: 'none' } | { kind: 'many' } | { kind: 'one'; 
 /**
  * The row of `rows` whose name is `cell`: exactly, then case aside, then accents aside (`accents`),
  * then, for a dimension the server translates, by the value's name in another language (`translate`). Several
- * rows at the first step that finds any: `many`.
+ * rows at the first step that finds any: `many`. A run of inner spaces is one space at every step: a
+ * name written with two (`Acme  Corp`) is the name written with one, and two records whose names
+ * differ only by their spaces are several rows at the first step that finds any.
  */
 export function matchByName<T extends { name: string }>(
   rows: readonly T[],
@@ -65,9 +94,9 @@ export function matchByName<T extends { name: string }>(
     if (found.length === 1) return { kind: 'one', row: found[0], how };
     return found.length > 1 ? { kind: 'many' } : null;
   };
-  const exact = pick(rows.filter((row) => row.name.trim() === text), 'exact');
+  const exact = pick(rows.filter((row) => spacedKey(row.name) === spacedKey(text)), 'exact');
   if (exact) return exact;
-  const folded = pick(rows.filter((row) => row.name.trim().toLowerCase() === text.toLowerCase()), 'case');
+  const folded = pick(rows.filter((row) => foldKey(row.name) === foldKey(text)), 'case');
   if (folded) return folded;
   if (!options.beyondCase) return { kind: 'none' };
   const key = accentFreeKey(text);
@@ -164,7 +193,8 @@ export type RecordNameLookup<T> =
  * cost centers, business processes, a task's related object and phase), by `matchByName`'s steps. With
  * `caseBlind` (an import that kept the first record of a name), records whose names are equal case
  * aside are one name, the first listed, exactly and case aside. Accents aside, and at every step
- * without `caseBlind`, each record counts: two records of the very same name are several (T-I3a).
+ * without `caseBlind`, each record counts: two records of the very same name are several (T-I3a), as
+ * two records whose names differ only by a run of spaces are.
  * Several records at a step: `many`, named by `label` (a reference, else the name), the first
  * `AMBIGUOUS_NAMES_SHOWN`.
  */
@@ -176,7 +206,7 @@ export function findRecordByName<T extends { name: string }>(
   if (options.caseBlind) {
     const named = new Map<string, T>();
     for (const row of rows) {
-      const key = row.name.trim().toLowerCase();
+      const key = foldKey(row.name);
       if (!named.has(key)) named.set(key, row);
     }
     // One record per name: exactly or case aside, at most one answers.
@@ -185,8 +215,8 @@ export function findRecordByName<T extends { name: string }>(
   }
   const found = matchByName(rows, cell, { beyondCase: options.beyondCase });
   if (found.kind !== 'many') return found;
-  const text = cell.trim().toLowerCase();
-  const sameCase = rows.filter((row) => row.name.trim().toLowerCase() === text);
+  const text = foldKey(cell);
+  const sameCase = rows.filter((row) => foldKey(row.name) === text);
   const level = sameCase.length > 1 ? 'case' : 'accents';
   const among = level === 'case' ? sameCase : rows.filter((row) => accentFreeKey(row.name) === accentFreeKey(cell));
   return {

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { CsvCallerAccess, CsvFieldDefinition, CsvFieldType } from './csv-field.types';
 import { SHIPPED_TASK_TYPE_LABELS } from '../../it-ops-settings/catalog-shipped-labels.data';
-import { accentFreeKey, AMBIGUOUS_NAMES_SHOWN, type MatchHow } from '../name-matching';
+import { accentFreeKey, foldKey, AMBIGUOUS_NAMES_SHOWN, type MatchHow } from '../name-matching';
 import { parentReadLock } from '../record-membership';
 
 /**
@@ -249,6 +249,8 @@ export class CsvResolverService {
    * In a family whose names several records may share (`parent`, lot I7a of 26.12.1), several records
    * of the name, case aside, are an ambiguity too; there, an ambiguity carries its records (`scoped`),
    * for the import to look the name up in the row's parent.
+   * A run of inner spaces is one space at every step (lot N2): the ranking stays `exact`, `case` or
+   * `translation`, a name that differs only by its spaces being no translation.
    */
   resolveName(
     entityType: string,
@@ -519,10 +521,11 @@ export class CsvResolverService {
   }
 
   /**
-   * Normalize a lookup value for case-insensitive matching.
+   * Normalize a lookup value for case-insensitive matching: the common rule of the imports
+   * (`foldKey`), so a run of inner spaces is one space too (`Acme  Corp` is the name `Acme Corp`).
    */
   private normalizeValue(value: string): string {
-    return value.toLowerCase().trim();
+    return foldKey(value);
   }
 
   /**

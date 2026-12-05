@@ -19,7 +19,7 @@ import { contractReference, contractReferenceNumber } from '../contracts/contrac
 import type { CsvLanguage } from '../common/csv-sheet';
 import type { CsvCallerAccess, CsvImportParams } from '../common/csv';
 import { hasLevel } from '../common/relations/relations-access';
-import { findRecordByName, noteNameMatch, noteRefusedProposal, proposalFor, takeProposal, undoneMatch, type MatchHow } from '../common/name-matching';
+import { findRecordByName, foldKey, foldedNameSql, noteNameMatch, noteRefusedProposal, proposalFor, takeProposal, undoneMatch, type MatchHow } from '../common/name-matching';
 import { budgetLineReference } from '../spend/budget-nature';
 import { numberedReference } from '../common/csv-sheet/master-data';
 import { shownTaskClassification } from './task-shown-classification';
@@ -89,13 +89,24 @@ const objectTypeLookup = new Map<string, string>([
   ['capex', 'capex_item'],
 ]);
 
-/** Status, priority and related object type accept a code or a common label. */
+/**
+ * Status, priority and related object type accept a code or a common label. The label reads the way
+ * the common rule of the imports folds a name (`foldKey`, lot N2): outer spaces trimmed, a run of
+ * inner spaces one, lower case, so `Spend  item` is the label `Spend item`. The three tables are read
+ * the same way wherever the file's cell reaches them (`objectTypeOf`, `keepObjectsOutsideAccess`).
+ */
 function normalizeTaskCodes(entity: any): void {
   for (const [key, lookup] of [['status', statusLookup], ['priority_level', priorityLookup], ['related_object_type', objectTypeLookup]] as const) {
     if (!entity[key]) continue;
-    const resolved = lookup.get(String(entity[key]).trim().toLowerCase());
+    const resolved = lookup.get(foldKey(String(entity[key])));
     if (resolved) entity[key] = resolved;
   }
+}
+
+/** The code of a related object type cell, or the cell folded when no label of the table holds it. */
+function objectTypeOf(value: unknown): string {
+  const key = foldKey(String(value ?? ''));
+  return objectTypeLookup.get(key) ?? key;
 }
 
 /** The addresses a row's numbered email columns give, in order, in every one the file holds (a `-` among them adds nothing). */
@@ -242,10 +253,17 @@ export async function relatedObjectsByName(
   const beyondCase = (name: string) => !!mapping.module && options.beyondCase?.(name) === true;
   const itemNumber = mapping.ref ? ', item_number' : '';
   // Beyond case, every name of the family is a candidate; else only the names of the file, case aside.
+  // A name is compared the way the common rule folds it (lot N2): a run of inner spaces is one space
+  // on both sides of the comparison, or a stored `Serveur  Compta` would never come back to meet the
+  // cell `Serveur Compta`. An incident is named by its reference (`INC-4`), an expression that holds
+  // no space: it stays a plain `LOWER`.
+  const byNameColumn = type !== 'incident';
+  const compared = byNameColumn ? foldedNameSql(nameColumn) : `LOWER(${nameColumn})`;
+  const keys = byNameColumn ? names.map((name) => foldKey(name)) : names.map((name) => name.toLowerCase());
   const params: unknown[] = [tenantId];
   const byName = names.some(beyondCase)
     ? ''
-    : ` AND LOWER(${nameColumn}) = ANY($${params.push(names.map((name) => name.toLowerCase()))})`;
+    : ` AND ${compared} = ANY($${params.push(keys)})`;
   const visible = type === 'incident' ? incidentVisibilitySql(table, incidentViewerForSql(options.viewer), params) : '';
   const read: Array<{ id: string; name: string | null; item_number?: unknown }> = await manager.query(
     `SELECT id, ${nameColumn} AS name${itemNumber} FROM ${table} WHERE tenant_id = $1${where ?? ''}${byName}${visible}`,
@@ -304,12 +322,16 @@ export function relatedObjectBeyondCase(
   return (name: string) => reads && !undoneMatch(unmatched, column, name);
 }
 
-/** The hidden contract's label in any of the export's languages, lower case. */
-const CONTRACT_OUTSIDE_ACCESS_LABELS = new Set(Object.values(CONTRACT_OUTSIDE_ACCESS).map((label) => label.toLowerCase()));
+/**
+ * The hidden contract's label in any of the export's languages, as the common rule of the imports
+ * folds it (`foldKey`, lot N2): a run of inner spaces is one space, so a cell written
+ * `Contract  outside your access` is the label the export writes.
+ */
+const CONTRACT_OUTSIDE_ACCESS_LABELS = new Set(Object.values(CONTRACT_OUTSIDE_ACCESS).map((label) => foldKey(label)));
 
 /** Whether a related object name is the label of a contract outside the exporting person's access. */
 export function isContractOutsideAccessLabel(name: unknown): boolean {
-  return CONTRACT_OUTSIDE_ACCESS_LABELS.has(String(name ?? '').trim().toLowerCase());
+  return CONTRACT_OUTSIDE_ACCESS_LABELS.has(foldKey(String(name ?? '')));
 }
 
 /**
@@ -321,7 +343,7 @@ export function isContractOutsideAccessLabel(name: unknown): boolean {
 function keepObjectsOutsideAccess(rows: CsvImportRow[], operation: string): void {
   for (const row of rows) {
     if (row.errors.length > 0 || cellText(row, 'related_object_id')) continue;
-    const type = objectTypeLookup.get(cellText(row, 'related_object_type').toLowerCase());
+    const type = objectTypeOf(cellText(row, 'related_object_type'));
     const name = cellText(row, 'related_object_name');
     const labelled = type === 'contract' && isContractOutsideAccessLabel(name);
     const hiddenLine = (type === 'spend_item' || type === 'capex_item') && !name;
@@ -378,7 +400,7 @@ async function resolveRelatedObjects(rows: CsvImportRow[], context: CsvImportCon
     if (row.errors.length > 0 || skippedByOperation(row, context.params.operation)) continue;
     const name = String(row.parsed._related_object_name ?? '').trim();
     if (!name || givesRelatedObjectId(row)) continue;
-    const type = objectTypeLookup.get(String(importedValue(row, 'related_object_type') ?? '').trim().toLowerCase());
+    const type = objectTypeOf(importedValue(row, 'related_object_type'));
     if (!type || (type === 'contract' && isContractOutsideAccessLabel(name))) continue;
     byType.set(type, [...(byType.get(type) ?? []), row]);
   }
@@ -440,8 +462,7 @@ async function resolveRelatedObjects(rows: CsvImportRow[], context: CsvImportCon
 
 /** The related object type a row's task has once imported, as a code (`incident`, `project`...); '' for none. */
 function importedObjectType(row: CsvImportRow): string {
-  const value = String(importedValue(row, 'related_object_type') ?? '').trim().toLowerCase();
-  return objectTypeLookup.get(value) ?? value;
+  return objectTypeOf(importedValue(row, 'related_object_type'));
 }
 
 /**
@@ -511,7 +532,7 @@ async function anchorPhases(rows: CsvImportRow[], context: CsvImportContext): Pr
     .filter((row) => row.errors.length === 0 && !skippedByOperation(row, params.operation))
     .filter((row) => cellText(row, 'phase_name'))
     .map((row) => {
-      const type = String(importedValue(row, 'related_object_type') ?? '').trim().toLowerCase();
+      const type = objectTypeOf(importedValue(row, 'related_object_type'));
       const id = importedValue(row, 'related_object_id');
       const projectId = type === 'project' && id ? String(id).trim().toLowerCase() : null;
       return { row, projectId: projectId && TASK_UUID_RE.test(projectId) ? projectId : null };
