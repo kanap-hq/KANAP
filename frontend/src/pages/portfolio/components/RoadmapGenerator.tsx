@@ -7,11 +7,6 @@ import {
   CircularProgress,
   Collapse,
   Divider,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
   Drawer,
   FormControl,
   FormControlLabel,
@@ -3416,40 +3411,35 @@ export default function RoadmapGenerator({ onApplied }: Props) {
         </Box>
       </Drawer>
 
-      <Dialog open={!!pinDialogProjectId} onClose={() => !loading && closePinDialog()} maxWidth="xs" fullWidth>
-        <DialogTitle>{t('planning.roadmap.actions.pinStart')}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={1.5} sx={{ pt: 0.5 }}>
-            <DialogContentText>
-              {t('planning.roadmap.pinDialog.description', { project: pinDialogProjectName || t('planning.roadmap.pinDialog.thisProject') })}
-            </DialogContentText>
-            <DateEUField
-              label={t('planning.roadmap.pinDialog.startWeek')}
-              valueYmd={pinDialogWeek}
-              onChangeYmd={setPinDialogWeek}
-              required
-            />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="action" onClick={closePinDialog} disabled={loading}>
-            {t('common:buttons.cancel')}
-          </Button>
-          <Button variant="action"
+      <KanapDialog
+        open={!!pinDialogProjectId}
+        title={t('planning.roadmap.actions.pinStart')}
+        onClose={() => { if (!loading) closePinDialog(); }}
+        onSave={handleSavePinDialog}
+        saveLabel={t('planning.roadmap.pinDialog.save')}
+        saveDisabled={loading || !pinDialogProjectId || !pinDialogWeek}
+        secondaryActions={(
+          <Button
+            variant="action"
             onClick={() => { void handleClearPinDialog(); }}
             disabled={loading || !(pinDialogProjectId && projectOverrideById.get(pinDialogProjectId)?.constraint)}
           >
             {t('common:buttons.clear')}
           </Button>
-          <Button
-            variant="action-primary"
-            onClick={() => { void handleSavePinDialog(); }}
-            disabled={loading || !pinDialogProjectId || !pinDialogWeek}
-          >
-            {t('planning.roadmap.pinDialog.save')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        )}
+      >
+        <Stack spacing={1.5}>
+          <Typography variant="body2" color="text.secondary">
+            {t('planning.roadmap.pinDialog.description', { project: pinDialogProjectName || t('planning.roadmap.pinDialog.thisProject') })}
+          </Typography>
+          <DateEUField
+            label={t('planning.roadmap.pinDialog.startWeek')}
+            valueYmd={pinDialogWeek}
+            onChangeYmd={setPinDialogWeek}
+            required
+          />
+        </Stack>
+      </KanapDialog>
 
       <KanapDialog
         open={confirmOpen}
