@@ -713,7 +713,8 @@ export default function ContractsPage() {
             variant="standard"
             value={budgetChoice.column}
             onChange={(event) => budgetChoice.setColumn(event.target.value as AmountMeasure)}
-            sx={[drawerSelectSx, inlineControlSx, { width: 'auto', minWidth: 90 }]}
+            // The last control of the row: its hover surface ends at the row's edge, not 6 px past it.
+            sx={[drawerSelectSx, inlineControlSx, { width: 'auto', minWidth: 90, '&.MuiInputBase-root': { mr: 0 } }]}
             MenuProps={compactSelectMenuProps}
             inputProps={{ 'aria-label': t('contracts.budget.column') }}
           >
