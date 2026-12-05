@@ -5,10 +5,6 @@ import {
   Box,
   Button,
   Checkbox,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Drawer,
   FormControlLabel,
   IconButton,
@@ -2007,152 +2003,135 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
         </Box>
       </Popover>
 
-      <Dialog
+      <KanapDialog
         open={groupManagerOpen}
+        title={t('it:workspace.interface.mapping.manageGroupsTitle')}
         onClose={() => setGroupManagerOpen(false)}
-        maxWidth="sm"
-        fullWidth
+        onSave={() => undefined}
+        showSave={false}
+        cancelLabel={t('common:buttons.close')}
+        sx={{ maxWidth: 600 }}
       >
-        <DialogTitle>{t('it:workspace.interface.mapping.manageGroupsTitle')}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={1.5} sx={{ pt: 1 }}>
-            <Stack direction="row" justifyContent="flex-end" alignItems="center">
-              <Button
-                size="small"
-                startIcon={<AddIcon />}
-                onClick={openCreateGroup}
-                disabled={groupActionsDisabled}
-              >
-                {t('it:workspace.interface.mapping.addGroup')}
-              </Button>
-            </Stack>
-            <Paper variant="outlined">
-              <List dense disablePadding>
-                <ListItem disablePadding>
+        <Stack spacing={1.5}>
+          <Stack direction="row" justifyContent="flex-end" alignItems="center">
+            <Button
+              size="small"
+              startIcon={<AddIcon />}
+              onClick={openCreateGroup}
+              disabled={groupActionsDisabled}
+            >
+              {t('it:workspace.interface.mapping.addGroup')}
+            </Button>
+          </Stack>
+          <Paper variant="outlined">
+            <List dense disablePadding>
+              <ListItem disablePadding>
+                <ListItemButton
+                  selected={selectedGroupId === UNGROUPED_GROUP_KEY}
+                  onClick={() => {
+                    setSelectedGroupId(UNGROUPED_GROUP_KEY);
+                    setGroupManagerOpen(false);
+                  }}
+                >
+                  <ListItemText
+                    primary={t('it:workspace.interface.mapping.ungrouped')}
+                    secondary={formatRuleCount(t, ruleCounts.ungrouped)}
+                  />
+                </ListItemButton>
+              </ListItem>
+              {sortGroups(draftGroups).map((group) => (
+                <ListItem
+                  key={group.id}
+                  disablePadding
+                  secondaryAction={isReservedGroup(group) ? (
+                    <Typography variant="body2" color="text.secondary">{t('it:workspace.interface.mapping.defaultGroup')}</Typography>
+                  ) : canManage ? (
+                    <Stack direction="row" spacing={0.5}>
+                      <IconButton
+                        size="small"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openEditGroup(group);
+                        }}
+                        disabled={groupActionsDisabled}
+                      >
+                        <EditIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          deleteGroup(group);
+                        }}
+                        disabled={groupActionsDisabled}
+                      >
+                        <DeleteIcon fontSize="small" />
+                      </IconButton>
+                    </Stack>
+                  ) : undefined}
+                >
                   <ListItemButton
-                    selected={selectedGroupId === UNGROUPED_GROUP_KEY}
+                    selected={selectedGroupId === group.id}
                     onClick={() => {
-                      setSelectedGroupId(UNGROUPED_GROUP_KEY);
+                      setSelectedGroupId(group.id);
                       setGroupManagerOpen(false);
                     }}
                   >
                     <ListItemText
-                      primary={t('it:workspace.interface.mapping.ungrouped')}
-                      secondary={formatRuleCount(t, ruleCounts.ungrouped)}
+                      primary={group.title}
+                      secondary={group.description || formatRuleCount(t, ruleCounts.counts.get(group.id) || 0)}
                     />
                   </ListItemButton>
                 </ListItem>
-                {sortGroups(draftGroups).map((group) => (
-                  <ListItem
-                    key={group.id}
-                    disablePadding
-                    secondaryAction={isReservedGroup(group) ? (
-                      <Typography variant="body2" color="text.secondary">{t('it:workspace.interface.mapping.defaultGroup')}</Typography>
-                    ) : canManage ? (
-                      <Stack direction="row" spacing={0.5}>
-                        <IconButton
-                          size="small"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            openEditGroup(group);
-                          }}
-                          disabled={groupActionsDisabled}
-                        >
-                          <EditIcon fontSize="small" />
-                        </IconButton>
-                        <IconButton
-                          size="small"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            deleteGroup(group);
-                          }}
-                          disabled={groupActionsDisabled}
-                        >
-                          <DeleteIcon fontSize="small" />
-                        </IconButton>
-                      </Stack>
-                    ) : undefined}
-                  >
-                    <ListItemButton
-                      selected={selectedGroupId === group.id}
-                      onClick={() => {
-                        setSelectedGroupId(group.id);
-                        setGroupManagerOpen(false);
-                      }}
-                    >
-                      <ListItemText
-                        primary={group.title}
-                        secondary={group.description || formatRuleCount(t, ruleCounts.counts.get(group.id) || 0)}
-                      />
-                    </ListItemButton>
-                  </ListItem>
-                ))}
-              </List>
-            </Paper>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="action" onClick={() => setGroupManagerOpen(false)}>{t('common:buttons.close')}</Button>
-        </DialogActions>
-      </Dialog>
+              ))}
+            </List>
+          </Paper>
+        </Stack>
+      </KanapDialog>
 
-      <Dialog
+      <KanapDialog
         open={groupEditor.open}
+        title={groupEditor.mode === 'create' ? t('it:workspace.interface.mapping.createGroup') : t('it:workspace.interface.mapping.editGroup')}
         onClose={() => setGroupEditor(createClosedGroupEditor())}
-        maxWidth="sm"
-        fullWidth
+        onSave={() => { commitGroupEditor(); }}
+        saveLabel={t('it:workspace.interface.mapping.apply')}
+        saveDisabled={!canManage}
+        sx={{ maxWidth: 600 }}
       >
-        <DialogTitle>
-          {groupEditor.mode === 'create' ? t('it:workspace.interface.mapping.createGroup') : t('it:workspace.interface.mapping.editGroup')}
-        </DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            {groupEditor.error ? <Alert severity="error">{groupEditor.error}</Alert> : null}
-            <PropertyRow label={t('it:workspace.interface.mapping.groupTitle')} required>
-              <TextField
-                value={groupEditor.form.title}
-                onChange={(event) => setGroupEditor((current) => ({
-                  ...current,
-                  error: null,
-                  form: { ...current.form, title: event.target.value },
-                }))}
-                placeholder={t('it:workspace.interface.mapping.groupTitlePlaceholder')}
-                variant="standard"
-                sx={drawerFieldValueSx}
-                fullWidth
-              />
-            </PropertyRow>
-            <PropertyRow label={t('it:workspace.interface.mapping.description')}>
-              <TextField
-                value={groupEditor.form.description}
-                onChange={(event) => setGroupEditor((current) => ({
-                  ...current,
-                  error: null,
-                  form: { ...current.form, description: event.target.value },
-                }))}
-                placeholder={t('it:workspace.interface.mapping.descriptionPlaceholder')}
-                variant="standard"
-                multiline
-                minRows={3}
-                sx={drawerFieldValueSx}
-                fullWidth
-              />
-            </PropertyRow>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="action" onClick={() => setGroupEditor(createClosedGroupEditor())}>
-            {t('common:buttons.cancel')}
-          </Button>
-          <Button
-            variant="action-primary"
-            onClick={commitGroupEditor}
-            disabled={!canManage}
-          >
-            {t('it:workspace.interface.mapping.apply')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        <Stack spacing={2}>
+          {groupEditor.error ? <Alert severity="error">{groupEditor.error}</Alert> : null}
+          <PropertyRow label={t('it:workspace.interface.mapping.groupTitle')} required>
+            <TextField
+              value={groupEditor.form.title}
+              onChange={(event) => setGroupEditor((current) => ({
+                ...current,
+                error: null,
+                form: { ...current.form, title: event.target.value },
+              }))}
+              placeholder={t('it:workspace.interface.mapping.groupTitlePlaceholder')}
+              variant="standard"
+              sx={drawerFieldValueSx}
+              fullWidth
+            />
+          </PropertyRow>
+          <PropertyRow label={t('it:workspace.interface.mapping.description')}>
+            <TextField
+              value={groupEditor.form.description}
+              onChange={(event) => setGroupEditor((current) => ({
+                ...current,
+                error: null,
+                form: { ...current.form, description: event.target.value },
+              }))}
+              placeholder={t('it:workspace.interface.mapping.descriptionPlaceholder')}
+              variant="standard"
+              multiline
+              minRows={3}
+              sx={drawerFieldValueSx}
+              fullWidth
+            />
+          </PropertyRow>
+        </Stack>
+      </KanapDialog>
 
       <Drawer
         anchor="right"

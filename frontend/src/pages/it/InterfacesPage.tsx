@@ -5,14 +5,9 @@ import {
   Box,
   Button,
   Stack,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   FormControlLabel,
   Checkbox,
   Typography,
-  CircularProgress,
   Link,
   useTheme,
 } from '@mui/material';
@@ -26,7 +21,7 @@ import CheckboxSetFilter, { type CheckboxSetFilterOption } from '../../component
 import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilter';
 import { LinkCellRenderer, wholeCellLinkSx } from '../../components/grid/renderers';
 import { getEnvDotColor } from '../../components/grid/renderers/StatusCellRenderer';
-import { StatusDot } from '../../components/design';
+import { KanapDialog, StatusDot } from '../../components/design';
 import { useAuth } from '../../auth/AuthContext';
 import ForbiddenPage from '../ForbiddenPage';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
@@ -410,41 +405,32 @@ export default function InterfacesPage() {
       />
 
       {/* Duplicate Interface Dialog */}
-      <Dialog open={duplicateDialogOpen} onClose={handleCloseDuplicateDialog} maxWidth="sm" fullWidth>
-        <DialogTitle>{t('it:pages.interfaces.duplicateDialogTitle')}</DialogTitle>
-        <DialogContent>
-          {duplicateError && <Alert severity="error" sx={{ mb: 2 }}>{duplicateError}</Alert>}
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {t('it:pages.interfaces.duplicateDescription', { name: selectedRows[0]?.name || t('it:pages.interfaces.thisInterface') })}
-          </Typography>
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={copyBindings}
-                onChange={(e) => setCopyBindings(e.target.checked)}
-                disabled={duplicating}
-              />
-            }
-            label={t('it:pages.interfaces.copyEnvBindings')}
-          />
-          <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 4 }}>
-            {t('it:pages.interfaces.copyEnvBindingsDescription')}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="action" onClick={handleCloseDuplicateDialog} disabled={duplicating}>
-            {t('common:buttons.cancel')}
-          </Button>
-          <Button
-            onClick={handleConfirmDuplicate}
-            variant="action-primary"
-            disabled={duplicating}
-            startIcon={duplicating ? <CircularProgress size={16} /> : undefined}
-          >
-            {duplicating ? t('it:pages.interfaces.duplicating') : t('it:pages.interfaces.duplicate')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <KanapDialog
+        open={duplicateDialogOpen}
+        title={t('it:pages.interfaces.duplicateDialogTitle')}
+        onClose={handleCloseDuplicateDialog}
+        onSave={handleConfirmDuplicate}
+        saveLabel={duplicating ? t('it:pages.interfaces.duplicating') : t('it:pages.interfaces.duplicate')}
+        saveLoading={duplicating}
+      >
+        {duplicateError && <Alert severity="error" sx={{ mb: 2 }}>{duplicateError}</Alert>}
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          {t('it:pages.interfaces.duplicateDescription', { name: selectedRows[0]?.name || t('it:pages.interfaces.thisInterface') })}
+        </Typography>
+        <FormControlLabel
+          control={
+            <Checkbox
+              checked={copyBindings}
+              onChange={(e) => setCopyBindings(e.target.checked)}
+              disabled={duplicating}
+            />
+          }
+          label={t('it:pages.interfaces.copyEnvBindings')}
+        />
+        <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 4 }}>
+          {t('it:pages.interfaces.copyEnvBindingsDescription')}
+        </Typography>
+      </KanapDialog>
     </>
   );
 }
