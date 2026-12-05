@@ -70,6 +70,7 @@ import DevBuildIndicator from './DevBuildIndicator';
 import NamePromptDialog from './NamePromptDialog';
 import FirstOpenDialog from './onboarding/FirstOpenDialog';
 import NavigationTracker from './navigation/NavigationTracker';
+import { workspaceOfPath, type WorkspaceKey } from './navigation/workspaces';
 import StepHint from './onboarding/StepHint';
 import { focusPageScroller } from './appScroll';
 import { useAiCapabilities } from '../ai/useAiCapabilities';
@@ -104,7 +105,6 @@ type NavItem = {
 };
 type NavDivider = { divider: string };
 type NavEntry = NavItem | NavDivider;
-type WorkspaceKey = 'ops' | 'it' | 'master-data' | 'portfolio' | 'ai' | 'agents' | 'knowledge' | 'admin';
 
 const workspaceRoutes: Record<WorkspaceKey, string> = {
   ai: '/ai',
@@ -143,21 +143,6 @@ const ADMIN_MENU_ICONS: Record<AdminMenuIcon, React.ReactNode> = {
 
 function isNavItem(entry: NavEntry): entry is NavItem {
   return 'to' in entry;
-}
-
-/** The workspace of an address, which the top bar highlights. */
-function workspaceOfPath(p: string): WorkspaceKey | 'home' {
-  // A refusal of a section the person does not see belongs to none, as the home page.
-  if (p === '/' || p === '/403') return 'home';
-  if (p.startsWith('/admin')) return 'admin';
-  if (p.startsWith('/ai')) return 'ai';
-  if (p.startsWith('/agents')) return 'agents';
-  if (p.startsWith('/master-data')) return 'master-data';
-  if (p.startsWith('/portfolio')) return 'portfolio';
-  if (p.startsWith('/knowledge')) return 'knowledge';
-  if (p.startsWith('/it')) return 'it';
-  if (p.startsWith('/settings')) return 'home';
-  return 'ops';
 }
 
 /** The resources that grant an item: any one suffices. Empty for an item open to everyone. */
@@ -388,9 +373,6 @@ export default function Layout() {
     const ws = workspaceOfPath(shownPath);
     return ws === 'admin' && !visibleWorkspaces.includes('admin') ? 'home' : ws;
   }, [shownPath, isPlatformHost, visibleWorkspaces]);
-  // Spare room at the bottom of the side menu while a first-steps hint covers that corner.
-  // Zero when no hint is shown, so the menu ends where it does today.
-  const [hintReserve, setHintReserve] = React.useState(0);
   const [navOpen, setNavOpen] = React.useState<boolean>(() => {
     // Default to open unless explicitly stored as 'false'
     try {
@@ -473,7 +455,9 @@ export default function Layout() {
 
   return (
     <NotifyProvider>
-    <Box sx={{ display: 'flex' }}>
+    {/* The shell is exactly one viewport tall: the top bar, the first-steps line when a step is
+        open, then the side menu and the page. print.css unbinds it so a report prints in full. */}
+    <Box className="kanap-app-shell" sx={{ display: 'flex', flexDirection: 'column', height: '100dvh' }}>
       <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}>
         <Toolbar>
           <IconButton
@@ -635,7 +619,11 @@ export default function Layout() {
           )}
         </Toolbar>
       </AppBar>
+      <Toolbar sx={{ flexShrink: 0 }} />
+      {/* The open first step, on the whole width under the top bar. It stays when the page scrolls. */}
+      <StepHint workspace={workspace} />
 
+      <Box sx={{ display: 'flex', flex: 1, minHeight: 0 }}>
       {workspace !== 'home' && workspace !== 'knowledge' && workspace !== 'ai' && <Drawer
         variant="permanent"
         sx={{
@@ -645,9 +633,12 @@ export default function Layout() {
             width: navOpen ? drawerWidth : `calc(${theme.spacing(7)} + 1px)`,
             boxSizing: 'border-box',
             overflowX: 'hidden',
-            // One step under the first-steps hint (`drawer - 1`), which stays under an open
-            // temporary drawer (`drawer`). The app bar stays at `drawer + 1`, above this menu.
-            zIndex: theme.zIndex.drawer - 2,
+            // In the flow, under the top bar and the first-steps line, instead of fixed to the
+            // window's top edge.
+            position: 'relative',
+            height: '100%',
+            // Under an open temporary drawer (`drawer`) and the app bar (`drawer + 1`).
+            zIndex: theme.zIndex.drawer - 1,
             transition: theme.transitions.create('width', {
               easing: theme.transitions.easing.sharp,
               duration: navOpen ? theme.transitions.duration.enteringScreen : theme.transitions.duration.leavingScreen,
@@ -655,14 +646,7 @@ export default function Layout() {
           }),
         }}
       >
-        <Toolbar />
-        <Box sx={{
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          // While the hint covers the bottom of the menu, the last entry can scroll above it.
-          // The room follows the hint's height and is absent when no hint is shown.
-          ...(hintReserve > 0 ? { pb: `${hintReserve}px` } : {}),
-        }}>
+        <Box sx={{ overflowY: 'auto', overflowX: 'hidden' }}>
           {(() => {
             // Determine which nav entries to render
             let entries: NavEntry[];
@@ -776,7 +760,7 @@ export default function Layout() {
         </Box>
       </Drawer>}
 
-      {/* The shell is exactly one viewport tall and the page scrolls inside `kanap-app-scroll`,
+      {/* The page takes the rest of the viewport's height and scrolls inside `kanap-app-scroll`,
           not the window. That bounded height is what lets a workspace root (`height: 100%`)
           keep its topbar and title in place while its content column scrolls. Ordinary pages
           are flex items that never shrink, so they keep their natural height and scroll in
@@ -784,9 +768,8 @@ export default function Layout() {
       <Box
         component="main"
         className="kanap-app-main"
-        sx={{ flexGrow: 1, height: '100dvh', display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}
+        sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}
       >
-        <Toolbar sx={{ flexShrink: 0 }} />
         {/* Another page is loading behind this one: a thin bar under the top bar, shown only
             when the wait lasts, so a quick move shows nothing. */}
         {pagePending && (
@@ -835,11 +818,11 @@ export default function Layout() {
           </React.Suspense>
         </Box>
       </Box>
+      </Box>
       {/* The previous in-app address, where a cancelled creation returns. */}
       <NavigationTracker />
       {/* The name prompt is mounted last, so it comes first when both are open. */}
       <FirstOpenDialog />
-      <StepHint onReserveChange={setHintReserve} />
       <NamePromptDialog />
     </Box>
     </NotifyProvider>

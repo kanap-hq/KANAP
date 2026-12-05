@@ -55,7 +55,7 @@ Si vous fermez la fenêtre, le choix vous attend dans **À propos de Kadratis**.
 
 ### Vos cinq premiers pas
 
-Une fois le parcours choisi, la tuile **Vos cinq premiers pas** vient en premier sur la page d'accueil. Elle liste les cinq étapes du parcours et votre progression, par exemple **2/5**. Chaque étape ouvre son écran et dit en une phrase ce qu'il faut y regarder, en bas à gauche de la fenêtre. L'explication reste sur chaque écran jusqu'à ce que vous la fermiez. Une fois l'étape faite, **Étape suivante** ouvre la prochaine étape à faire (**Terminer** après la dernière).
+Une fois le parcours choisi, la tuile **Vos cinq premiers pas** vient en premier sur la page d'accueil. Elle liste les cinq étapes du parcours et votre progression, par exemple **2/5**. Chaque étape ouvre son écran et dit en une phrase ce qu'il faut y regarder, sur une ligne sous la barre du haut. La ligne commence par le numéro de l'étape (**Premiers pas · 4 sur 5**) et reste sur chaque écran jusqu'à ce que vous la fermiez. Hors du module de l'étape, elle ne montre que le numéro et le titre de l'étape, **Reprendre** (qui ramène à l'écran de l'étape) et un bouton de fermeture (**×**). Une fois l'étape faite, **Étape suivante** ouvre la prochaine étape à faire (**Terminer** après la dernière).
 
 - Avec l'exemple, ouvrir une étape la marque comme faite.
 - Avec vos données, une étape qui crée quelque chose est marquée comme faite dès que cet élément existe. Pour les autres étapes, cliquez sur **Fait** dans l'explication, ou sur la marque à côté de l'étape dans la tuile. La marque annule aussi une étape, sauf celle dont l'élément existe.

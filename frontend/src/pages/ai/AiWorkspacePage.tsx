@@ -426,18 +426,20 @@ export default function AiWorkspacePage() {
 
         {isEmpty ? (
           /* ── Welcome screen: centered empty state + input ── */
+          // On a low window it scrolls inside the page instead of pushing the input out of it.
+          // The auto margins centre it while it fits and keep its top reachable once it does not.
           <Box
             sx={{
               flex: 1,
+              minHeight: 0,
               display: 'flex',
-              alignItems: 'center',
               justifyContent: 'center',
               overflow: 'auto',
               px: 3,
               pb: 6,
             }}
           >
-            <Box sx={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH }}>
+            <Box sx={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH, my: 'auto' }}>
               <Stack spacing={4}>
                 <ChatEmptyState
                   onSuggestion={handleSuggestion}

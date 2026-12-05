@@ -43,6 +43,7 @@ import { releaseLockKeepalive } from '../../lib/releaseLockKeepalive';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { classifyKnowledgeLoadError, isKnowledgeDocumentAddress } from './knowledgeLoadError';
 import EditableTitle from '../../components/workspace/EditableTitle';
+import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
 import { CreationActions, CreationPreview, useCreationFieldFocus, useCreationReturn, useRecordCreation, useTitleCreation } from '../../components/workspace/creation';
 
 const MarkdownEditor = React.lazy(() => import('../../components/MarkdownEditor'));
@@ -2116,7 +2117,7 @@ export default function KnowledgeWorkspacePage() {
         </Alert>
       )}
 
-      <Stack direction="row" spacing={0} sx={{ height: 'calc(100vh - 130px)' }}>
+      <Stack direction="row" spacing={0} sx={{ height: `calc(100vh - 130px - ${STEP_LINE_HEIGHT})` }}>
         {/* Folder tree */}
         {!!workspaceLibraryId && (
           <FolderTreePanel

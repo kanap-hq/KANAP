@@ -11,7 +11,7 @@ import DashboardTile from '../../pages/workspace/tiles/DashboardTile';
 import { ONBOARDING_ANGLES, type OnboardingAngle, type OnboardingState } from './onboardingApi';
 import BookDiscoveryCallButton from '../BookDiscoveryCallButton';
 import OnboardingChoiceDialog from './OnboardingChoiceDialog';
-import { stepHref, stepScreen, stepTitleKey } from './onboardingPaths';
+import { listedSteps, stepHref, stepScreen, stepTitleKey } from './onboardingPaths';
 import { useOnboarding, useOnboardingActions } from './useOnboarding';
 import { useOpenStep } from './useOpenStep';
 
@@ -152,7 +152,7 @@ export default function FirstStepsTile() {
   const { markDone, markUndone, dismiss } = useOnboardingActions();
   if (!state || !firstStepsShown(state)) return null;
 
-  const steps = state.steps.filter((step) => stepHref(step.key) !== null);
+  const steps = listedSteps(state.steps);
   const doneCount = steps.filter((step) => step.done_at).length;
   const busy = markDone.isPending || markUndone.isPending;
 
