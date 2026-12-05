@@ -10,6 +10,9 @@ import type { IntegratedDocumentsService } from '../knowledge/integrated-documen
  * the record's screen shows them (`prepareRecoveredContent`: a text saved as HTML converted). The
  * export gives them for the records that have no document for the text, which then reads empty.
  *
+ * `missing` names, per record, the columns that record still holds: only those are read and
+ * converted, a record that has a document for one of them keeping that document's text.
+ *
  * Read in one query on the ids, with `SELECT *` as the import reads the records it updates
  * (`CsvImportService`): a column an installation does not have is absent from the row, and the
  * record has no text to recover. One record after the other, for the reason given in
@@ -19,16 +22,17 @@ export async function loadLegacyColumnTexts(
   manager: { query: (sql: string, params: unknown[]) => Promise<any[]> },
   tenantId: string,
   table: 'portfolio_projects' | 'portfolio_requests',
-  ids: string[],
-  columns: string[],
+  missing: Map<string, string[]>,
 ): Promise<Map<string, Record<string, string>>> {
   const texts = new Map<string, Record<string, string>>();
-  if (ids.length === 0) return texts;
+  if (missing.size === 0) return texts;
   const rows: Array<Record<string, unknown>> = await manager.query(
     `SELECT * FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
-    [tenantId, ids],
+    [tenantId, [...missing.keys()]],
   );
   for (const row of rows) {
+    const columns = missing.get(String(row.id));
+    if (!columns?.length) continue;
     const stored: Record<string, string> = {};
     for (const column of columns) {
       stored[column] = (await prepareRecoveredContent(row[column] as string | null)) ?? '';

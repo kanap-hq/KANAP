@@ -125,14 +125,12 @@ export class PortfolioProjectsCsvService {
     }
 
     // A project with no purpose document keeps its text in the table's column the documents replaced:
-    // the export gives it as the project's screen shows it, and not an empty cell (lot N1).
-    const legacy = await loadLegacyColumnTexts(
-      manager,
-      tenantId,
-      'portfolio_projects',
-      projects.filter((project) => !purposeByProjectId.has(project.id)).map((project) => project.id),
-      ['purpose'],
-    );
+    // the export gives it as the project's screen shows it, and not an empty cell.
+    const withoutDocument = new Map<string, string[]>();
+    for (const project of projects) {
+      if (!purposeByProjectId.has(project.id)) withoutDocument.set(project.id, ['purpose']);
+    }
+    const legacy = await loadLegacyColumnTexts(manager, tenantId, 'portfolio_projects', withoutDocument);
 
     for (const project of projects) {
       project.purpose = purposeByProjectId.get(project.id) ?? legacy.get(project.id)?.purpose ?? '';

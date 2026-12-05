@@ -149,20 +149,16 @@ export class PortfolioRequestsCsvService {
     }
 
     // A request with no document for one of its two texts keeps that text in the table's column the
-    // documents replaced: the export gives it as the request's screen shows it, not an empty cell
-    // (lot N1).
-    const legacy = await loadLegacyColumnTexts(
-      manager,
-      tenantId,
-      'portfolio_requests',
-      requests
-        .filter((request) => {
-          const managed = contentByRequestId.get(request.id);
-          return managed?.purpose === undefined || managed?.risks === undefined;
-        })
-        .map((request) => request.id),
-      ['purpose', 'risks'],
-    );
+    // documents replaced: the export gives it as the request's screen shows it, not an empty cell.
+    const withoutDocument = new Map<string, string[]>();
+    for (const request of requests) {
+      const managed = contentByRequestId.get(request.id);
+      const columns: string[] = [];
+      if (managed?.purpose === undefined) columns.push('purpose');
+      if (managed?.risks === undefined) columns.push('risks');
+      if (columns.length > 0) withoutDocument.set(request.id, columns);
+    }
+    const legacy = await loadLegacyColumnTexts(manager, tenantId, 'portfolio_requests', withoutDocument);
 
     for (const request of requests) {
       const managed = contentByRequestId.get(request.id);
