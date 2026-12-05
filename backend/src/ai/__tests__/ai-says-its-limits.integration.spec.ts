@@ -185,24 +185,24 @@ async function testUnreadFamilies(h: Harness, runner: QueryRunner, s: Seed) {
   const code = await h.tools.execute(full, 'search_all', { query: 'FR-TRV-600' });
   assert.equal(code.items.length, 0);
   // The profile sets no language: the screens in the four languages of the menus.
-  assert.ok(code.families_not_read.some((line: string) => line.startsWith('cost centers (en: Master data › Cost centers; fr: Données de référence › Centres de coûts;')), 'no match: the unread families, cost centers first');
+  assert.ok(code.families_not_read.some((line: string) => line.startsWith('cost centers (en: Master data › Cost centers; fr: Référentiel › Centres de coûts;')), 'no match: the unread families, cost centers first');
   assert.match(code.no_match_note, /may exist/);
   const named = await h.tools.execute(full, 'search_all', { query: 'centre de coûts FR-TRV-600' });
   assert.equal(named.not_read_here[0].family, 'cost centers');
-  assert.match(named.not_read_here[0].note, /^The workspace has cost centers; this server does not read them for this person\. They are on the screen named, in the person's language, en: Master data › Cost centers; fr: Données de référence › Centres de coûts;/);
+  assert.match(named.not_read_here[0].note, /^The workspace has cost centers; this server does not read them for this person\. They are on the screen named, in the person's language, en: Master data › Cost centers; fr: Référentiel › Centres de coûts;/);
   assert.match(named.not_read_here[0].note, /for a person with the Cost centers right, which this person's role does not give/);
 
   // A French profile: the screens as the French menus name them (P2 q10b, q12, q20).
   await runner.query(`UPDATE users SET locale = 'fr' WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.users.full]);
   try {
     const french = await h.tools.execute(full, 'search_all', { query: 'centre de coûts FR-TRV-600' });
-    assert.equal(french.not_read_here[0].where, 'Données de référence › Centres de coûts');
-    assert.match(french.not_read_here[0].note, /They are on the screen Données de référence › Centres de coûts\./);
+    assert.equal(french.not_read_here[0].where, 'Référentiel › Centres de coûts');
+    assert.match(french.not_read_here[0].note, /They are on the screen Référentiel › Centres de coûts\./);
     assert.ok(french.families_not_read.includes('audit log (Administration › Journal d\'audit)'));
     const access = await h.tools.execute(full, 'search_all', { query: 'accès limité aux données' });
     assert.ok(access.not_read_here.some((entry: any) => entry.where === 'Administration › Accès aux données'), 'data access');
     const chargeback = await h.tools.execute(full, 'search_all', { query: 'refacturation 2026 par société bénéficiaire' });
-    const unread = chargeback.not_read_here.find((entry: any) => entry.where === 'Gestion budgétaire › Rapports › Refacturation globale');
+    const unread = chargeback.not_read_here.find((entry: any) => entry.where === 'Budget › Rapports › Refacturation globale');
     assert.ok(unread, 'chargeback');
     assert.match(unread.note, /for a person with the Reporting right, which this person's role does not give/, 'without the Reporting right: the right that is missing');
     const frenchFilters = await h.tools.execute(full, 'describe_entity_filters', { entity_type: 'applications' });

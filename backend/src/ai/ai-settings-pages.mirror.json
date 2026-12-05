@@ -747,16 +747,16 @@
       },
       "menu": {
         "en": [
-          "Budget management"
+          "Budget"
         ],
         "fr": [
-          "Gestion budgétaire"
+          "Budget"
         ],
         "de": [
-          "Budgetverwaltung"
+          "Budget"
         ],
         "es": [
-          "Gestión presupuestaria"
+          "Presupuesto"
         ]
       },
       "settings": [
@@ -846,19 +846,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -962,19 +962,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1078,19 +1078,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1194,19 +1194,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1310,19 +1310,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1426,19 +1426,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1584,25 +1584,25 @@
       },
       "label": {
         "en": "Freeze master data",
-        "fr": "Geler les données de référence",
+        "fr": "Geler le référentiel",
         "de": "Stammdaten einfrieren",
         "es": "Congelar datos maestros"
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1766,19 +1766,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Settings"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Paramètres"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Einstellungen"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Configuración"
         ]
       },
@@ -1882,19 +1882,19 @@
       },
       "menu": {
         "en": [
-          "Budget management",
+          "Budget",
           "Contracts"
         ],
         "fr": [
-          "Gestion budgétaire",
+          "Budget",
           "Contrats"
         ],
         "de": [
-          "Budgetverwaltung",
+          "Budget",
           "Verträge"
         ],
         "es": [
-          "Gestión presupuestaria",
+          "Presupuesto",
           "Contratos"
         ]
       },
@@ -1966,7 +1966,7 @@
       },
       "label": {
         "en": "IT landscape settings",
-        "fr": "Paramètres de la cartographie SI",
+        "fr": "Paramètres de la cartographie",
         "de": "IT-Landschaft Einstellungen",
         "es": "Configuración del panorama IT"
       },
@@ -1976,7 +1976,7 @@
           "Settings"
         ],
         "fr": [
-          "Cartographie SI",
+          "Cartographie",
           "Paramètres"
         ],
         "de": [
@@ -2354,7 +2354,7 @@
           "Settings"
         ],
         "fr": [
-          "Cartographie SI",
+          "Cartographie",
           "Paramètres"
         ],
         "de": [
@@ -3390,13 +3390,13 @@
           "Knowledge"
         ],
         "fr": [
-          "Base de connaissances"
+          "Connaissances"
         ],
         "de": [
-          "Wissensdatenbank"
+          "Wissen"
         ],
         "es": [
-          "Base de conocimiento"
+          "Conocimiento"
         ]
       },
       "settings": [
@@ -3507,13 +3507,13 @@
           "Knowledge"
         ],
         "fr": [
-          "Base de connaissances"
+          "Connaissances"
         ],
         "de": [
-          "Wissensdatenbank"
+          "Wissen"
         ],
         "es": [
-          "Base de conocimiento"
+          "Conocimiento"
         ]
       },
       "settings": [

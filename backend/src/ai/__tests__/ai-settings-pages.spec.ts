@@ -122,7 +122,7 @@ function testTheWordsOfTheFourLanguages(mirror: SettingsPagesMirror) {
   const currency = mirror.pages.find((page) => page.id === 'budget.currency')!;
   const reporting = currency.settings.find((setting) => setting.key === 'ops:operations.currency.reportingCurrency')!;
   assert.deepEqual(reporting.label, { en: 'Reporting currency', fr: 'Devise de reporting', de: 'Reporting-Währung', es: 'Moneda de reporting' });
-  assert.deepEqual(currency.menu.fr, ['Gestion budgétaire', 'Paramètres']);
+  assert.deepEqual(currency.menu.fr, ['Budget', 'Paramètres']);
   // `{{agent}}` is the agent's name, as the screen's default variable.
   const ai = mirror.pages.find((page) => page.id === 'org.ai')!;
   assert.equal(ai.label.en, AGENT_NAME);

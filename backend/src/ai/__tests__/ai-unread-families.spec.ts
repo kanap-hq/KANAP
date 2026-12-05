@@ -141,22 +141,22 @@ async function testScreensInThePersonsLanguage() {
   assert.equal(aiScreenLanguage(null), null);
 
   const french = unreadFamiliesAskedBy('centre de coûts FR-TRV-600', 'fr');
-  assert.equal(french[0].where, 'Données de référence › Centres de coûts');
-  assert.match(french[0].note, /They are on the screen Données de référence › Centres de coûts\./);
+  assert.equal(french[0].where, 'Référentiel › Centres de coûts');
+  assert.match(french[0].note, /They are on the screen Référentiel › Centres de coûts\./);
   assert.equal(unreadFamiliesAskedBy('accès limité aux données', 'fr')[0].where, 'Administration › Accès aux données');
   assert.equal(unreadFamiliesAskedBy("journal d'audit", 'fr')[0].where, "Administration › Journal d'audit");
-  assert.equal(unreadFamiliesAskedBy('refacturation 2026', 'fr')[0].where, 'Gestion budgétaire › Rapports › Refacturation globale');
-  assert.equal(unreadFamiliesAskedBy('taux de change', 'fr')[0].where, 'Gestion budgétaire › Paramètres › Devises');
-  assert.equal(unreadFamiliesAskedBy('chargeback', 'en')[0].where, 'Budget management › Reporting › Global chargeback');
+  assert.equal(unreadFamiliesAskedBy('refacturation 2026', 'fr')[0].where, 'Budget › Rapports › Refacturation globale');
+  assert.equal(unreadFamiliesAskedBy('taux de change', 'fr')[0].where, 'Budget › Paramètres › Devises');
+  assert.equal(unreadFamiliesAskedBy('chargeback', 'en')[0].where, 'Budget › Reporting › Global chargeback');
   assert.equal(unreadFamiliesAskedBy('Kostenstelle', 'de')[0].where, 'Stammdaten › Kostenstellen');
   assert.equal(unreadFamiliesAskedBy('agentes IA', 'es')[0].where, 'Agentes IA');
 
   // No profile language: the four names, for the answer to pick the person's.
   const unknown = unreadFamiliesAskedBy('cost center', null)[0];
-  assert.equal(unknown.where, 'en: Master data › Cost centers; fr: Données de référence › Centres de coûts; de: Stammdaten › Kostenstellen; es: Datos maestros › Centros de coste');
+  assert.equal(unknown.where, 'en: Master data › Cost centers; fr: Référentiel › Centres de coûts; de: Stammdaten › Kostenstellen; es: Datos maestros › Centros de coste');
   assert.match(unknown.note, /on the screen named, in the person's language, en: Master data/);
   assert.ok(unreadFamilyLines('fr').includes('audit log (Administration › Journal d\'audit)'));
-  assert.match(unreadFamiliesSentence('fr'), /cost centers \(Données de référence › Centres de coûts\)/);
+  assert.match(unreadFamiliesSentence('fr'), /cost centers \(Référentiel › Centres de coûts\)/);
   assert.match(unreadFamiliesSentence(null), /Quote a screen name exactly as given, never translated/);
   // The tool descriptions, shared with the MCP server, name the families and leave the screens to the results.
   assert.doesNotMatch(AI_UNREAD_FAMILIES_SENTENCE, /›/);
@@ -231,10 +231,10 @@ function testTheChargebackFollowsTheReportingRight() {
 
   // Without the right: listed, with the right that is missing and what is read instead.
   const other = unreadFamilyLines('fr', 'right', { reports: false });
-  assert.ok(other.includes(`${chargeback} (Gestion budgétaire › Rapports › Refacturation globale): The tools read it (the families chargeback and chargeback_lines) for a person with the Reporting right, which this person's role does not give.`), other.join('\n'));
+  assert.ok(other.includes(`${chargeback} (Budget › Rapports › Refacturation globale): The tools read it (the families chargeback and chargeback_lines) for a person with the Reporting right, which this person's role does not give.`), other.join('\n'));
   const asked = unreadFamiliesAskedBy('refacturation 2026 par société', 'fr', 'right', { reports: false })[0];
   assert.equal(asked.family, chargeback);
-  assert.match(asked.note, /^The workspace has chargeback by beneficiary company; this server does not read them for this person\. They are on the screen Gestion budgétaire › Rapports › Refacturation globale\. The tools read it \(the families chargeback and chargeback_lines\) for a person with the Reporting right, which this person's role does not give\. A budget line's allocation to companies is in get_entity_detail of the line\.$/);
+  assert.match(asked.note, /^The workspace has chargeback by beneficiary company; this server does not read them for this person\. They are on the screen Budget › Rapports › Refacturation globale\. The tools read it \(the families chargeback and chargeback_lines\) for a person with the Reporting right, which this person's role does not give\. A budget line's allocation to companies is in get_entity_detail of the line\.$/);
   assert.doesNotMatch(asked.note, /no tool computes the chargeback/, 'the tools do compute it');
 
   // Not known (the tool descriptions, common to everyone): the right is named.
@@ -262,7 +262,7 @@ async function testTheReferenceDataFollowTheirRights() {
   const rates = notSearchedFamiliesAskedBy('taux de change EUR', 'fr', reader);
   assert.equal(rates.length, 1);
   assert.equal(rates[0].family, 'exchange rates');
-  assert.equal(rates[0].where, 'Gestion budgétaire › Paramètres › Devises');
+  assert.equal(rates[0].where, 'Budget › Paramètres › Devises');
   assert.equal(rates[0].note, 'The exchange rates are read by query_entities on exchange_rates, not searched by search_all.');
   assert.deepEqual(notSearchedFamiliesAskedBy('centre de coûts Group IT', 'fr', reader), [], 'the cost centers are searched');
   assert.deepEqual(notSearchedFamiliesAskedBy('taux de change', 'fr', { readable: [] }), [], 'without the right: not read, said so');
@@ -273,7 +273,7 @@ async function testTheReferenceDataFollowTheirRights() {
   assert.ok(otherLines.includes('cost centers (Master data › Cost centers): The tools read it (the family cost_centers) for a person with the Cost centers right, which this person\'s role does not give.'), otherLines.join('\n'));
   assert.ok(otherLines.some((line) => line.startsWith('working-day calendars (Master data › Working-day calendars): The tools read it (the family working_day_calendars) for a person with the Working-day calendars right,')));
   assert.ok(otherLines.some((line) => line.startsWith('analytics dimensions (Master data › Analytics dimensions): The tools read it (the family analytics_axes) for a person with the Analytics right,')));
-  assert.ok(otherLines.some((line) => line.startsWith('exchange rates (Budget management › Settings › Currencies): The tools read it (the family exchange_rates) for a person with the Budget right,')));
+  assert.ok(otherLines.some((line) => line.startsWith('exchange rates (Budget › Settings › Currencies): The tools read it (the family exchange_rates) for a person with the Budget right,')));
   const asked = unreadFamiliesAskedBy('cost center FR-TRV-600', 'en', 'right', other)[0];
   assert.match(asked.note, /^The workspace has cost centers; this server does not read them for this person\. They are on the screen Master data › Cost centers\. The tools read it \(the family cost_centers\) for a person with the Cost centers right, which this person's role does not give\./);
   // Not known: the right is named.
@@ -310,7 +310,7 @@ function testTheWordsOfAReferenceSearch() {
   assert.equal(referenceSearchExact('group', 'DSI-GRP', 'Group IT'), false);
   const note = unmatchedReferenceFamilyNote('cost_centers', 'fr')!;
   assert.equal(note.family, 'cost centers');
-  assert.equal(note.where, 'Données de référence › Centres de coûts');
+  assert.equal(note.where, 'Référentiel › Centres de coûts');
   assert.match(note.note, /query_entities on cost_centers with q/);
   assert.equal(unmatchedReferenceFamilyNote('exchange_rates', 'fr'), null, 'the rates are not searched by code or name');
 }

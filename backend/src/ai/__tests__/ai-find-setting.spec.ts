@@ -97,7 +97,7 @@ async function testTheReportingCurrencyInFourLanguages() {
       items: [{
         id: 'budget.currency',
         name: 'Devises',
-        menu_path: 'Gestion budgétaire › Paramètres › Devises',
+        menu_path: 'Budget › Paramètres › Devises',
         matched_settings: ['Devise de reporting'],
         you_can_open: true,
         you_can_change: true,
@@ -113,9 +113,9 @@ async function testTheReportingCurrencyInFourLanguages() {
       complete: true,
     });
     const cases: Array<[string, string, string]> = [
-      ['en', 'reporting currency', 'Budget management › Settings › Currencies'],
-      ['de', 'Reporting-Währung', 'Budgetverwaltung › Einstellungen › Währungen'],
-      ['es', 'moneda de reporting', 'Gestión presupuestaria › Configuración › Monedas'],
+      ['en', 'reporting currency', 'Budget › Settings › Currencies'],
+      ['de', 'Reporting-Währung', 'Budget › Einstellungen › Währungen'],
+      ['es', 'moneda de reporting', 'Presupuesto › Configuración › Monedas'],
     ];
     for (const [language, query, menuPath] of cases) {
       const result = await find(ADMINISTRATOR, { query, language });
@@ -124,7 +124,7 @@ async function testTheReportingCurrencyInFourLanguages() {
       assert.equal(result.language, language);
     }
     // The four languages are searched at once, whatever the language of the result.
-    assert.equal((await find(ADMINISTRATOR, { query: 'Reporting-Währung', language: 'fr' })).items[0].menu_path, 'Gestion budgétaire › Paramètres › Devises');
+    assert.equal((await find(ADMINISTRATOR, { query: 'Reporting-Währung', language: 'fr' })).items[0].menu_path, 'Budget › Paramètres › Devises');
     // The words of a question that name no setting are left out.
     assert.deepEqual(findSettingWords('Où se règle la devise de reporting ?'), ['devise', 'reporting']);
     assert.deepEqual(findSettingWords('Where is the reporting currency set?'), ['reporting', 'currency']);
@@ -158,7 +158,7 @@ async function testWhatThePersonMayDo() {
     assert.equal(reader.right_needed, 'the right "Paramètres et opérations du budget" at the "Lecteur" level');
     assert.equal('page_url' in reader, false);
     assert.equal(reader.granted_by, 'an administrator of this workspace');
-    assert.equal(reader.menu_path, 'Gestion budgétaire › Paramètres › Devises');
+    assert.equal(reader.menu_path, 'Budget › Paramètres › Devises');
 
     // A limited person: reserved to people with access to all data, nothing else to try.
     const [limited] = (await find(LIMITED, { query: 'devise de reporting' })).items;
@@ -675,7 +675,7 @@ async function testMcpLinksAndLanguages() {
       assert.equal(item.page_url, 'https://app.example.test/ops/operations/currency');
       assert.equal('path' in item, false);
       // Without a known language, the four of them.
-      assert.equal(item.menu_path, 'en: Budget management › Settings › Currencies; fr: Gestion budgétaire › Paramètres › Devises; de: Budgetverwaltung › Einstellungen › Währungen; es: Gestión presupuestaria › Configuración › Monedas');
+      assert.equal(item.menu_path, 'en: Budget › Settings › Currencies; fr: Budget › Paramètres › Devises; de: Budget › Einstellungen › Währungen; es: Presupuesto › Configuración › Monedas');
       assert.equal(item.doc_url, 'https://doc.kadratis.com/currencies/');
       const [reader] = (await find({ ...BUDGET_READER, locale: null }, { query: 'reporting currency' }, 'mcp')).items;
       assert.equal(reader.you_can_open, false);
