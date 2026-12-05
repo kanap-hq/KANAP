@@ -146,6 +146,8 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
       'admin:branding.colors.lightModePrimary',
       'admin:branding.colors.darkModePrimary',
       'admin:branding.actions.uploadLogo',
+      'admin:branding.logo.uploadLight',
+      'admin:branding.logo.uploadDark',
       'admin:branding.fields.useWorkspaceName',
       'admin:branding.fields.useLightLogoInDark',
     ],
