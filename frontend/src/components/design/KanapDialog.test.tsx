@@ -157,6 +157,77 @@ describe('KanapDialog footer buttons', () => {
   });
 });
 
+describe('KanapDialog footer and mounting', () => {
+  it('draws no footer when asked, and the cross still closes it', () => {
+    const onClose = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <KanapDialog open title="Dialog" onClose={onClose} onSave={vi.fn()} showFooter={false}>
+          <div>content</div>
+        </KanapDialog>
+      </ThemeProvider>,
+    );
+    expect(screen.queryByRole('button', { name: 'buttons.cancel' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'buttons.save' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'labels.closeDialog' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps its content mounted while closed only when asked', () => {
+    const renderClosed = (keepMounted: boolean) => render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <KanapDialog open={false} title="Dialog" onClose={vi.fn()} onSave={vi.fn()} keepMounted={keepMounted}>
+          <div>kept content</div>
+        </KanapDialog>
+      </ThemeProvider>,
+    );
+    const view = renderClosed(false);
+    expect(screen.queryByText('kept content')).toBeNull();
+    view.unmount();
+    renderClosed(true);
+    expect(screen.getByText('kept content')).toBeInTheDocument();
+  });
+});
+
+describe('KanapDialog focus settings', () => {
+  type FocusProps = { disableEnforceFocus?: boolean; disableAutoFocus?: boolean; disableRestoreFocus?: boolean };
+
+  function FocusHarness({ open, ...focusProps }: FocusProps & { open: boolean }) {
+    return (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <button type="button">outside</button>
+        <KanapDialog open={open} title="Dialog" onClose={vi.fn()} onSave={vi.fn()} {...focusProps}>
+          <div>content</div>
+        </KanapDialog>
+      </ThemeProvider>
+    );
+  }
+
+  const outside = () => screen.getByRole('button', { name: 'outside', hidden: true });
+
+  it.each([false, true])('takes the focus when it opens unless asked not to (disableAutoFocus=%s)', (disableAutoFocus) => {
+    const view = render(<FocusHarness open={false} disableAutoFocus={disableAutoFocus} />);
+    outside().focus();
+    view.rerender(<FocusHarness open disableAutoFocus={disableAutoFocus} />);
+    expect(document.activeElement === outside()).toBe(disableAutoFocus);
+  });
+
+  it.each([false, true])('lets the focus leave it only when asked (disableEnforceFocus=%s)', (disableEnforceFocus) => {
+    render(<FocusHarness open disableEnforceFocus={disableEnforceFocus} />);
+    outside().focus();
+    expect(document.activeElement === outside()).toBe(disableEnforceFocus);
+  });
+
+  it.each([false, true])('gives the focus back to the opener on close unless asked not to (disableRestoreFocus=%s)', (disableRestoreFocus) => {
+    const view = render(<FocusHarness open={false} disableRestoreFocus={disableRestoreFocus} />);
+    outside().focus();
+    view.rerender(<FocusHarness open disableRestoreFocus={disableRestoreFocus} />);
+    expect(document.activeElement).not.toBe(outside());
+    view.rerender(<FocusHarness open={false} disableRestoreFocus={disableRestoreFocus} />);
+    expect(document.activeElement === outside()).toBe(!disableRestoreFocus);
+  });
+});
+
 // A dialog opened from inside another dialog (a picker's "create" dialog) is a React child of the
 // outer one: its form events bubble through the portal and must not submit the outer form.
 describe('KanapDialog nested in another dialog', () => {

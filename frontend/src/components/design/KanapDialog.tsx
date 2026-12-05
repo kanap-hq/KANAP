@@ -42,6 +42,16 @@ export type KanapDialogProps = {
   showSave?: boolean;
   /** Escape does not close the dialog (while it means something inside it, such as cancelling a drag). */
   disableEscapeKeyDown?: boolean;
+  /** False for a dialog that only shows (an information window): no footer at all, the cross closes it. */
+  showFooter?: boolean;
+  /** The content stays mounted while the dialog is closed (a question opened from it outlives it). */
+  keepMounted?: boolean;
+  /** Focus may leave the dialog (a rich text editor's menus and popovers drawn outside it). */
+  disableEnforceFocus?: boolean;
+  /** The dialog does not take the focus when it opens (a field or an editor keeps it). */
+  disableAutoFocus?: boolean;
+  /** The focus is not given back to the opener on close (an editor puts its own caret back). */
+  disableRestoreFocus?: boolean;
   sx?: SxProps<Theme>;
 };
 
@@ -80,6 +90,11 @@ export default function KanapDialog({
   showCancel = true,
   showSave = true,
   disableEscapeKeyDown = false,
+  showFooter = true,
+  keepMounted = false,
+  disableEnforceFocus = false,
+  disableAutoFocus = false,
+  disableRestoreFocus = false,
   sx,
 }: KanapDialogProps) {
   const { t } = useTranslation('common');
@@ -102,6 +117,10 @@ export default function KanapDialog({
       onClose={onClose}
       aria-labelledby={titleId}
       disableEscapeKeyDown={disableEscapeKeyDown}
+      keepMounted={keepMounted}
+      disableEnforceFocus={disableEnforceFocus}
+      disableAutoFocus={disableAutoFocus}
+      disableRestoreFocus={disableRestoreFocus}
       fullWidth
       maxWidth={false}
       TransitionProps={onExited || saveAutoFocus || initialFocusRef ? {
@@ -190,38 +209,40 @@ export default function KanapDialog({
           {children}
         </Box>
 
-        <Box
-          sx={(theme) => ({
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1,
-            px: '20px',
-            py: '14px',
-            borderTop: `1px solid ${theme.palette.kanap.border.soft}`,
-          })}
-        >
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            {footerLeft}
+        {showFooter ? (
+          <Box
+            sx={(theme) => ({
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
+              px: '20px',
+              py: '14px',
+              borderTop: `1px solid ${theme.palette.kanap.border.soft}`,
+            })}
+          >
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              {footerLeft}
+            </Box>
+            {showCancel ? (
+              <Button variant="action" onClick={onClose}>
+                {resolvedCancelLabel}
+              </Button>
+            ) : null}
+            {secondaryActions}
+            {showSave ? (
+              <Button
+                ref={saveButtonRef}
+                type="submit"
+                autoFocus={saveAutoFocus}
+                variant={saveVariant}
+                disabled={saveDisabled || saveLoading}
+                startIcon={saveLoading ? <CircularProgress color="inherit" size={14} /> : undefined}
+              >
+                {saveLabel}
+              </Button>
+            ) : null}
           </Box>
-          {showCancel ? (
-            <Button variant="action" onClick={onClose}>
-              {resolvedCancelLabel}
-            </Button>
-          ) : null}
-          {secondaryActions}
-          {showSave ? (
-            <Button
-              ref={saveButtonRef}
-              type="submit"
-              autoFocus={saveAutoFocus}
-              variant={saveVariant}
-              disabled={saveDisabled || saveLoading}
-              startIcon={saveLoading ? <CircularProgress color="inherit" size={14} /> : undefined}
-            >
-              {saveLabel}
-            </Button>
-          ) : null}
-        </Box>
+        ) : null}
       </Box>
     </Dialog>
   );
