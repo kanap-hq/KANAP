@@ -5,6 +5,40 @@ import type { IntegratedDocumentSlotKey } from '../knowledge/integrated-document
 import type { IntegratedDocumentsService } from '../knowledge/integrated-documents.service';
 
 /**
+ * The texts some records still hold in the table's columns the documents replaced (a record older
+ * than the documents, never opened since, where they are not rolled out automatically), in the form
+ * the record's screen shows them (`prepareRecoveredContent`: a text saved as HTML converted). The
+ * export gives them for the records that have no document for the text, which then reads empty.
+ *
+ * Read in one query on the ids, with `SELECT *` as the import reads the records it updates
+ * (`CsvImportService`): a column an installation does not have is absent from the row, and the
+ * record has no text to recover. One record after the other, for the reason given in
+ * `settleWithSlotBodies`: the Markdown workers keep two calls of a person waiting at most.
+ */
+export async function loadLegacyColumnTexts(
+  manager: { query: (sql: string, params: unknown[]) => Promise<any[]> },
+  tenantId: string,
+  table: 'portfolio_projects' | 'portfolio_requests',
+  ids: string[],
+  columns: string[],
+): Promise<Map<string, Record<string, string>>> {
+  const texts = new Map<string, Record<string, string>>();
+  if (ids.length === 0) return texts;
+  const rows: Array<Record<string, unknown>> = await manager.query(
+    `SELECT * FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+    [tenantId, ids],
+  );
+  for (const row of rows) {
+    const stored: Record<string, string> = {};
+    for (const column of columns) {
+      stored[column] = (await prepareRecoveredContent(row[column] as string | null)) ?? '';
+    }
+    texts.set(String(row.id), stored);
+  }
+  return texts;
+}
+
+/**
  * `settleRows` of the projects and requests imports (lot I6 of 26.11.9): the record a row updates
  * carries, as the stored value of each text that lives in a bound document (the purpose, the risks),
  * that document's text, never the table's column of the same name, which the documents replaced and

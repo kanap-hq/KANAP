@@ -18,7 +18,7 @@ import type { ExportFileFormat } from '../common/xlsx';
 import { portfolioProjectCsvConfig } from './portfolio-project-csv.config';
 import { inIdOrder } from '../common/pagination';
 import { IntegratedDocumentsService } from '../knowledge/integrated-documents.service';
-import { repairBeforeSlotWrite } from './portfolio-csv-document-slots';
+import { loadLegacyColumnTexts, repairBeforeSlotWrite } from './portfolio-csv-document-slots';
 
 /**
  * Service for importing and exporting Portfolio Projects via CSV
@@ -124,8 +124,18 @@ export class PortfolioProjectsCsvService {
       purposeByProjectId.set(row.source_entity_id, row.content_markdown ?? '');
     }
 
+    // A project with no purpose document keeps its text in the table's column the documents replaced:
+    // the export gives it as the project's screen shows it, and not an empty cell (lot N1).
+    const legacy = await loadLegacyColumnTexts(
+      manager,
+      tenantId,
+      'portfolio_projects',
+      projects.filter((project) => !purposeByProjectId.has(project.id)).map((project) => project.id),
+      ['purpose'],
+    );
+
     for (const project of projects) {
-      project.purpose = purposeByProjectId.get(project.id) ?? '';
+      project.purpose = purposeByProjectId.get(project.id) ?? legacy.get(project.id)?.purpose ?? '';
     }
   }
 
