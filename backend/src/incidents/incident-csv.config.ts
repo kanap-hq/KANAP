@@ -79,15 +79,19 @@ const INCIDENT_STATUS_LABELS: Record<CsvLanguage, Record<string, string>> = {
   es: { open: 'Abierto', in_progress: 'En curso', resolved: 'Resuelto', closed: 'Cerrado', cancelled: 'Cancelado' },
 };
 
-/** The code of a value written in any of the four languages, or null when no label matches. */
+/**
+ * The code of a value written in any of the four languages, or null when no label matches. The
+ * common rule of the imports (`foldKey`): a run of inner spaces is one space, so a cell written
+ * `In  progress` reads the label `In progress`.
+ */
 function codeFromLabels(
   value: string,
   labels: Record<CsvLanguage, Record<string, string>>,
 ): string | null {
-  const text = value.trim().toLowerCase().normalize('NFC');
+  const text = foldKey(value);
   for (const byCode of Object.values(labels)) {
     for (const [code, label] of Object.entries(byCode)) {
-      if (label.toLowerCase().normalize('NFC') === text) return code;
+      if (foldKey(label) === text) return code;
     }
   }
   return null;
@@ -312,10 +316,9 @@ type PeopleIndex = Record<'case' | 'accents', Map<string, Map<string, NamedPerso
 
 const userNameIndexes = new WeakMap<Map<string, any>, PeopleIndex>();
 
-/** The spelling the import compares at each step: trimmed, inner spaces collapsed, case aside, then accents aside. */
+/** The spelling the import compares at each step: case aside (a run of inner spaces one space), then accents aside. */
 function personNameKeys(value: string): Record<keyof PeopleIndex, string> {
-  const spaced = value.normalize('NFKC').trim().replace(/\s+/g, ' ');
-  return { case: foldKey(spaced), accents: accentFreeKey(spaced) };
+  return { case: foldKey(value), accents: accentFreeKey(value) };
 }
 
 function peopleByName(users: Map<string, any>): PeopleIndex {

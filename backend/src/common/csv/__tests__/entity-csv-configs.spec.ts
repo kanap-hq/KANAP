@@ -205,6 +205,12 @@ async function testIncidentRefAndValueParsing() {
   assert.equal(transform(incidentCsvConfig, 'status', 'in_progress'), 'in_progress');
   assert.throws(() => transform(incidentCsvConfig, 'severity', 'blocker'), /Invalid severity/);
 
+  // Lot N2: a label reads the way the common rule folds a name: a run of inner spaces is one space,
+  // in any of the four languages, so `En   cours` is the label `En cours`. (`In  progress` reads
+  // through the code path already: its code is the label with an underscore.)
+  assert.equal(transform(incidentCsvConfig, 'status', '  En   cours '), 'in_progress');
+  assert.equal(transform(incidentCsvConfig, 'status', 'IN\tBEARBEITUNG'), 'in_progress');
+
   // Timestamps keep their time: ISO and the export language's form (what the export
   // writes, the European format Excel produces) must both round-trip.
   const iso = transform(incidentCsvConfig, 'detected_at', '2026-09-02T14:32:00Z') as Date;
