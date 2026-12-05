@@ -14,7 +14,7 @@ Defina qué puede hacer cada rol en todo Kadratis.
 Cada rol tiene niveles de permiso para diferentes recursos:
 - **Ninguno**: Sin acceso a este recurso
 - **Lector**: Solo lectura
-- **Colaborador**: Ver y editar elementos existentes, añadir comentarios y adjuntos, pero no puede crear nuevos elementos de nivel superior. El editor de roles ofrece este nivel en la mayoría de los recursos (no en Base de conocimiento, configuración de IA, chat de Kad, acceso MCP, Organización ni configuración del panorama IT). Los proyectos del portafolio, los incidentes y los agentes IA lo usan hoy. En todos los demás recursos, los cambios exigen el nivel Miembro, así que un Colaborador tiene allí acceso de Lector.
+- **Colaborador**: Ver y editar elementos existentes, añadir comentarios y adjuntos, pero no puede crear nuevos elementos de nivel superior. El editor de roles ofrece este nivel en la mayoría de los recursos (no en Conocimiento, configuración de IA, chat de Kad, acceso MCP, Organización ni configuración del panorama IT). Los proyectos del portafolio, los incidentes y los agentes IA lo usan hoy. En todos los demás recursos, los cambios exigen el nivel Miembro, así que un Colaborador tiene allí acceso de Lector.
 - **Miembro**: Ver, crear y editar
 - **Administrador**: Acceso completo incluyendo eliminación
 
@@ -69,12 +69,12 @@ Los nombres del proveedor, de las empresas y de los departamentos que lleva una 
 |---------|--------------|
 | `tasks` | Gestión de tareas |
 
-**Base de conocimiento**
+**Conocimiento**
 | Recurso | Qué controla |
 |---------|--------------|
 | `knowledge` | Artículos de la base de conocimiento |
 
-El recurso de Base de conocimiento admite los niveles Lector, Miembro y Administrador (Colaborador no está disponible para este recurso).
+El recurso Conocimiento admite los niveles Lector, Miembro y Administrador (Colaborador no está disponible para este recurso).
 
 **Administración**
 | Recurso | Qué controla |

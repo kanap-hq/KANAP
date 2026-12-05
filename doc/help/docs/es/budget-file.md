@@ -8,7 +8,7 @@ Un solo archivo contiene los dos tipos de línea. Su columna `nature` indica si 
 
 ## Dónde encontrarlo
 
-- Ruta: **Gestión presupuestaria > Líneas presupuestarias**
+- Ruta: **Presupuesto > Líneas presupuestarias**
 - Exportación: **Exportar** en la barra de herramientas de la lista
 - Importación: **Importar** en la misma barra de herramientas
 - Permisos: ambos botones requieren el nivel Administrador en Presupuesto (`budget:admin`), que cubre por igual las líneas OPEX y CAPEX

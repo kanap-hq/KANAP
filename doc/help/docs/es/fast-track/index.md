@@ -155,7 +155,7 @@ Consulte la [referencia de Solicitudes](../portfolio-requests.md) para todas las
 
 Su nuevo proyecto hereda el contexto de la solicitud, pero aún necesita la configuración de ejecución.
 
-Vaya a **Portafolio > Proyectos** y abra su proyecto recién creado. El espacio de trabajo del proyecto tiene siete pestañas (**Resumen**, **Actividad**, **Cronograma**, **Esfuerzo**, **Tareas**, **Evaluación** y **Base de conocimiento**), con una barra lateral persistente de **Propiedades del proyecto** para campos principales, equipo y relaciones.
+Vaya a **Portafolio > Proyectos** y abra su proyecto recién creado. El espacio de trabajo del proyecto tiene siete pestañas (**Resumen**, **Actividad**, **Cronograma**, **Esfuerzo**, **Tareas**, **Evaluación** y **Conocimiento**), con una barra lateral persistente de **Propiedades del proyecto** para campos principales, equipo y relaciones.
 
 ### Barra lateral: asigne sus personas y estructura central
 
@@ -278,7 +278,7 @@ Dentro de cada fase (o a nivel de proyecto), cree tareas para elementos de traba
 - Escriba descripciones detalladas usando el editor markdown, o **importe un archivo `.docx`** directamente en el campo Descripción
 - Registre tiempo directamente contra las tareas (categoría IT o Negocio)
 - Vincule tareas a fases para seguimiento estructurado
-- Adjunte documentos de **Base de conocimiento** desde la barra lateral de la tarea como material de referencia
+- Adjunte documentos de **Conocimiento** desde la barra lateral de la tarea como material de referencia
 
 Las tareas también pueden crearse directamente desde una fase del cronograma usando el acceso directo **[+]**, que pre-vincula la tarea tanto al proyecto como a la fase seleccionada.
 

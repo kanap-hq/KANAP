@@ -9,7 +9,7 @@ Ambos tipos están en una sola lista y se abren en el mismo espacio de trabajo, 
 
 ## Primeros pasos
 
-Navegue a **Gestión presupuestaria > Líneas presupuestarias** para ver la lista. Haga clic en **Nueva línea** para crear una línea.
+Navegue a **Presupuesto > Líneas presupuestarias** para ver la lista. Haga clic en **Nueva línea** para crear una línea.
 
 El espacio de trabajo se abre en una línea nueva, con el título **Nueva línea OPEX** o **Nueva línea CAPEX**. Su **Tipo** aparece primero en el panel de propiedades, junto al título: el tipo por el que está filtrada la lista en su columna **Tipo** y, si no, **OPEX**. Escriba el nombre de la línea en el título de arriba. Las filas necesarias para crear la línea están abiertas en el panel de propiedades: **Tipo**, **Centro de coste**, **Empresa pagadora**, **Cuenta**, **Moneda**, cada dimensión obligatoria para el tipo e **Inicio de vigencia**. **Moneda** parte de la moneda de su espacio de trabajo e **Inicio de vigencia** del 1 de enero del año que está viendo. **Cuenta** se abre una vez elegida la empresa pagadora. Las demás filas quedan atenuadas hasta que se crea la línea.
 
@@ -98,7 +98,7 @@ Las líneas creadas antes de la serie única tenían además un número `OPX-12`
 
 ## Trabajar con la lista
 
-La lista (en **Gestión presupuestaria > Líneas presupuestarias**) reúne las líneas OPEX y CAPEX. Su título indica la moneda de reporte, por ejemplo **Líneas presupuestarias (EUR)**. Todos los importes de la lista están en esa moneda.
+La lista (en **Presupuesto > Líneas presupuestarias**) reúne las líneas OPEX y CAPEX. Su título indica la moneda de reporte, por ejemplo **Líneas presupuestarias (EUR)**. Todos los importes de la lista están en esa moneda.
 
 **Columnas predeterminadas**:
 
@@ -337,7 +337,7 @@ La pestaña Presupuesto contiene los importes de la línea, año por año y colu
     - **Previsión**: Una columna de planificación adicional, oculta por defecto
     - **Realizado**: El gasto real, tal como se registra durante el año
     - **Aterrizaje previsto**: Su mejor estimación de la cifra de fin de año
-- Un administrador de presupuesto puede renombrar las columnas, ocultar algunas y elegir la columna por defecto en **Gestión presupuestaria > Configuración > Columnas presupuestarias** (consulte [Columnas presupuestarias](budget-operations.md#columnas-presupuestarias)). Una columna oculta conserva sus importes
+- Un administrador de presupuesto puede renombrar las columnas, ocultar algunas y elegir la columna por defecto en **Presupuesto > Configuración > Columnas presupuestarias** (consulte [Columnas presupuestarias](budget-operations.md#columnas-presupuestarias)). Una columna oculta conserva sus importes
 - Cada columna visible tiene una tarjeta bajo las pestañas de año: su nombre, su total del año, el origen de sus importes y su periodo, por ejemplo «Reparto uniforme» y «9 meses, abril a diciembre». Una columna vacía muestra solo su cero. Pase el cursor sobre una tarjeta para ver sus líneas de cantidad y precio
 - Haga clic en una tarjeta para trabajar en esa columna. La pestaña se abre en la [columna por defecto](budget-operations.md#columnas-presupuestarias), o en la primera columna visible que no está congelada cuando la columna por defecto está congelada
 - Con una sola columna visible no hay tarjetas: el editor muestra la columna directamente
@@ -543,7 +543,7 @@ Una columna está por verificar cuando se muestra, no está congelada, tiene un 
 
 El [archivo de presupuesto](budget-file.md#consistency-warnings) y [Kad](ai-assistant.md#tool-calls) solo escriben totales. Un importe que escriben en una cuenta así queda por verificar hasta que su columna se construye a partir de líneas de cantidad y precio, con una en una unidad que espera la cuenta cuando nombra alguna. Ambos avisan antes de la escritura, y la escritura está permitida. Una [modificación en bloque](#modificar-lineas-en-bloque) que pasa líneas a una cuenta así cuenta las líneas por verificar en su resultado. [Copiar columnas presupuestarias](budget-operations.md#copiar-columnas-presupuestarias) también cuenta las líneas copiadas por verificar en su resultado.
 
-Para encontrar estas líneas, muestre la columna **Por verificar** de la lista y fíltrela por **Cantidad y precio**, o haga clic en **Cantidad y precio por verificar** en el mosaico [Calidad de datos](my-dashboard.md#data-hygiene). Ese mosaico está desactivado hasta que lo añada: **Personalizar la página de inicio** y luego **Añadir un mosaico** (+) en la sección **Gestión presupuestaria**.
+Para encontrar estas líneas, muestre la columna **Por verificar** de la lista y fíltrela por **Cantidad y precio**, o haga clic en **Cantidad y precio por verificar** en el mosaico [Calidad de datos](my-dashboard.md#data-hygiene). Ese mosaico está desactivado hasta que lo añada: **Personalizar la página de inicio** y luego **Añadir un mosaico** (+) en la sección **Presupuesto**.
 
 #### ETC
 
@@ -584,7 +584,7 @@ La pestaña Asignaciones distribuye el gasto de un año entre sus empresas y dep
 
 **Métodos por defecto y fijados**:
 
-- La opción **por defecto**, mostrada como *Plantilla (por defecto)* hasta que su organización configure otro método, sigue la configuración de **Gestión presupuestaria > Configuración > Método de asignación por defecto**. Cada línea que se deje en el valor por defecto se recalcula cuando un administrador cambia esa configuración
+- La opción **por defecto**, mostrada como *Plantilla (por defecto)* hasta que su organización configure otro método, sigue la configuración de **Presupuesto > Configuración > Método de asignación por defecto**. Cada línea que se deje en el valor por defecto se recalcula cuando un administrador cambia esa configuración
 - Esa configuración también puede restringir el valor por defecto a una **selección de empresas** (por ejemplo la entidad que lleva el presupuesto IT): el inductor se aplica entonces solo a esas empresas, y la opción muestra *Por defecto (n sociedades)*
 - **Plantilla**, **Usuarios IT** y **Facturación** fijan ese método en la línea: un método fijado sigue funcionando aunque el valor por defecto de la organización cambie más adelante
 - Las líneas con una asignación manual nunca se ven afectadas por la configuración por defecto

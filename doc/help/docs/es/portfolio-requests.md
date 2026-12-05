@@ -18,7 +18,7 @@ Las Solicitudes del portafolio son la capa de recepción para el trabajo propues
 
 Convertir una solicitud en proyecto también requiere `portfolio_projects:member`.
 
-La pestaña **Conocimiento** sigue los permisos de Base de conocimiento para las acciones de creación y vinculación. A un usuario se le puede permitir trabajar en el contenido de la solicitud sin permitirle crear o revincular documentos de conocimiento independientes.
+La pestaña **Conocimiento** sigue los permisos de Conocimiento para las acciones de creación y vinculación. A un usuario se le puede permitir trabajar en el contenido de la solicitud sin permitirle crear o revincular documentos de conocimiento independientes.
 
 ## Trabajar con la lista
 
@@ -305,7 +305,7 @@ Los vínculos con líneas presupuestarias, aplicaciones y activos quedan registr
 
 ## Conocimiento
 
-La pestaña **Conocimiento** conecta la solicitud a documentos independientes de la Base de conocimiento. La insignia de la pestaña muestra el conteo de documentos de conocimiento relacionados.
+La pestaña **Conocimiento** conecta la solicitud a documentos independientes de la base de conocimiento. La insignia de la pestaña muestra el conteo de documentos de conocimiento relacionados.
 
 La pestaña distingue entre dos tipos de conocimiento:
 
@@ -319,21 +319,21 @@ Esta distinción importa:
 
 ### Qué puede hacer
 
-Con permisos suficientes de Base de conocimiento, puede:
+Con permisos suficientes de Conocimiento, puede:
 
 - crear un nuevo documento de conocimiento en blanco ya vinculado a la solicitud
 - crear un documento vinculado desde una plantilla
 - vincular un documento de conocimiento existente
 - desvincular un documento vinculado directamente
-- abrir cualquier documento vinculado o relacionado en el espacio de trabajo de Base de conocimiento
+- abrir cualquier documento vinculado o relacionado en el módulo Conocimiento
 
 Sin esos permisos, la pestaña sigue funcionando como vista de referencia siempre que tenga permitido ver el conocimiento subyacente.
 
-### Documentos gestionados versus documentos de Base de conocimiento
+### Documentos gestionados versus documentos de Conocimiento
 
-Los documentos gestionados **Propósito** y **Riesgos y mitigaciones** son parte de la propia solicitud. No son lo mismo que los documentos de Base de conocimiento.
+Los documentos gestionados **Propósito** y **Riesgos y mitigaciones** son parte de la propia solicitud. No son lo mismo que los documentos de Conocimiento.
 
-Use documentos gestionados para la narrativa principal de la solicitud que siempre debe viajar con la solicitud. Use Base de conocimiento para documentos independientes que pueden necesitar su propio ciclo de vida, relaciones, exportaciones, plantillas y reutilización más allá de una sola solicitud.
+Use documentos gestionados para la narrativa principal de la solicitud que siempre debe viajar con la solicitud. Use Conocimiento para documentos independientes que pueden necesitar su propio ciclo de vida, relaciones, exportaciones, plantillas y reutilización más allá de una sola solicitud.
 
 ## Convertir una solicitud en proyecto
 

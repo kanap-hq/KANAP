@@ -94,7 +94,7 @@ Un agente cuya **Actualización de estado** está en **Automático** cierra y re
 
 ## Leer las respuestas redactadas: la nota de respaldo
 
-Cuando un agente redacta una **Respuesta al solicitante** o una **Nota interna**, normalmente fundamenta ese borrador en sus bibliotecas de [Base de conocimiento](knowledge.md) y cita las fuentes que utilizó. Ocasionalmente verá la nota **Esta respuesta no está respaldada por su base de conocimiento.** en una propuesta de este tipo. Significa que el agente no pudo respaldar ese borrador concreto con fuentes citadas; por tanto, trátelo como una simple sugerencia y léalo con atención antes de aprobarlo, en lugar de confiar en él como verificado con fuentes.
+Cuando un agente redacta una **Respuesta al solicitante** o una **Nota interna**, normalmente fundamenta ese borrador en sus bibliotecas de [Conocimiento](knowledge.md) y cita las fuentes que utilizó. Ocasionalmente verá la nota **Esta respuesta no está respaldada por su base de conocimiento.** en una propuesta de este tipo. Significa que el agente no pudo respaldar ese borrador concreto con fuentes citadas; por tanto, trátelo como una simple sugerencia y léalo con atención antes de aprobarlo, en lugar de confiar en él como verificado con fuentes.
 
 **Detalles** abre el motivo técnico (para soporte), por ejemplo un error de síntesis o una filtración bloqueada de guía interna. No necesita esos códigos para decidir.
 

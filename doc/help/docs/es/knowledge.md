@@ -1,12 +1,12 @@
-# Base de conocimiento
+# Conocimiento
 
-La Base de conocimiento es el espacio de trabajo de documentos de Kadratis para políticas, procedimientos, notas técnicas, material de referencia y la documentación que necesita mantenerse conectada al trabajo real. Combina la escritura de forma libre con funcionalidades de gobernanza como plantillas, propiedad, revisión, historial de versiones y relaciones con aplicaciones, activos, proyectos, solicitudes y tareas.
+El módulo Conocimiento es el espacio de trabajo de documentos de Kadratis para políticas, procedimientos, notas técnicas, material de referencia y la documentación que necesita mantenerse conectada al trabajo real. Combina la escritura de forma libre con funcionalidades de gobernanza como plantillas, propiedad, revisión, historial de versiones y relaciones con aplicaciones, activos, proyectos, solicitudes y tareas.
 
-A diferencia de un recurso compartido de archivos, la Base de conocimiento no es solo un lugar para almacenar documentos. La decisión de diseño importante es que cada artículo puede clasificarse, revisarse, versionarse, exportarse y vincularse a objetos operativos en toda la plataforma. Eso facilita encontrar el artículo y le da contexto cuando alguien lo abre desde otro espacio de trabajo.
+A diferencia de un recurso compartido de archivos, el módulo Conocimiento no es solo un lugar para almacenar documentos. La decisión de diseño importante es que cada artículo puede clasificarse, revisarse, versionarse, exportarse y vincularse a objetos operativos en toda la plataforma. Eso facilita encontrar el artículo y le da contexto cuando alguien lo abre desde otro espacio de trabajo.
 
 ## Dónde encontrarlo
 
-- Módulo: **Base de conocimiento**
+- Módulo: **Conocimiento**
 - Permisos:
   - `knowledge:reader` le permite abrir y leer documentos
   - `knowledge:member` le permite crear, editar, comentar, organizar carpetas y gestionar metadatos de documentos
@@ -14,9 +14,9 @@ A diferencia de un recurso compartido de archivos, la Base de conocimiento no es
 
 Si puede leer un documento pero no editarlo, el espacio de trabajo permanece disponible en modo de solo lectura.
 
-## Cómo está organizada la Base de conocimiento
+## Cómo está organizado el módulo Conocimiento
 
-La Base de conocimiento se construye en torno a cuatro capas de organización: bibliotecas, carpetas, tipos de documento y relaciones.
+El módulo Conocimiento se construye en torno a cuatro capas de organización: bibliotecas, carpetas, tipos de documento y relaciones.
 
 ### Bibliotecas
 
@@ -31,7 +31,7 @@ Consecuencias de la elección de la biblioteca:
 - La biblioteca activa determina qué árbol de carpetas ve y dónde se crean los nuevos documentos en blanco.
 - En una biblioteca normal, los documentos se comportan como artículos de conocimiento estándar.
 - En **Plantillas**, los documentos publicados se convierten en puntos de partida reutilizables para nuevos artículos y se agrupan por tipo de documento en el selector de plantillas.
-- En **Documentos gestionados**, los artículos pueden seguir siendo legibles y editables, pero algunos metadatos están controlados por el espacio de trabajo de origen en lugar de desde la propia Base de conocimiento.
+- En **Documentos gestionados**, los artículos pueden seguir siendo legibles y editables, pero algunos metadatos están controlados por el espacio de trabajo de origen en lugar de desde el propio módulo Conocimiento.
 
 La administración de bibliotecas es intencionadamente más estricta que la edición de documentos. Crear, renombrar, eliminar o reorganizar bibliotecas es responsabilidad del administrador porque esos cambios afectan a la navegación y la propiedad para todos. La biblioteca predeterminada (la primera de la barra, donde se crean los documentos nuevos) no se puede eliminar. Tampoco una biblioteca integrada, ni la última biblioteca que usted puede usar: cree antes otra.
 
@@ -47,7 +47,7 @@ En una biblioteca restringida:
 - El responsable siempre puede leer y gestionar la biblioteca.
 - Cambiar de **Restringido** de vuelta a **Predeterminado** borra las listas de lectores y escritores. El diálogo pide confirmación antes de descartar la membresía.
 
-Use bibliotecas restringidas para contenido sensible (procedimientos de seguridad, documentos de RRHH, material ejecutivo) donde desee un control de acceso de grano fino dentro de la Base de conocimiento en lugar de depender solo de roles globales.
+Use bibliotecas restringidas para contenido sensible (procedimientos de seguridad, documentos de RRHH, material ejecutivo) donde desee un control de acceso de grano fino dentro del módulo Conocimiento en lugar de depender solo de roles globales.
 
 Las bibliotecas restringidas también limitan lo que un agente de IA puede leer. Cuando un administrador restringe un agente a un conjunto de bibliotecas elegido en su configuración **Fuentes de conocimiento y web**, esa elección se combina con las bibliotecas que el administrador que lo configura ya puede leer: un agente nunca ve más que la persona que lo configuró. Una biblioteca restringida a la que el administrador no puede acceder también permanece invisible para el agente.
 
@@ -76,7 +76,7 @@ Si no está asignado a un equipo, el alcance de equipo no está disponible. La p
 
 ### Plantillas y tipos de documento
 
-Las plantillas son documentos ordinarios de la Base de conocimiento almacenados en la biblioteca **Plantillas** y publicados para su reutilización. Crear un documento a partir de una plantilla copia el contenido de la plantilla en un nuevo artículo y preserva la referencia a la plantilla.
+Las plantillas son documentos ordinarios de la base de conocimiento almacenados en la biblioteca **Plantillas** y publicados para su reutilización. Crear un documento a partir de una plantilla copia el contenido de la plantilla en un nuevo artículo y preserva la referencia a la plantilla.
 
 Los tipos de documento importan porque:
 - clasifican el artículo para filtrado e informes
@@ -97,23 +97,23 @@ Cada cambio en un tipo de documento queda registrado en el registro de auditorí
 
 ### Documentos gestionados
 
-Algunos artículos de la Base de conocimiento se crean a partir de Solicitudes, Proyectos, Aplicaciones, Activos, Tareas o Incidentes. Estos aparecen como documentos **Integrados**, agrupados en la biblioteca **Documentos gestionados** por el espacio de trabajo del que proceden.
+Algunos artículos de la base de conocimiento se crean a partir de Solicitudes, Proyectos, Aplicaciones, Activos, Tareas o Incidentes. Estos aparecen como documentos **Integrados**, agrupados en la biblioteca **Documentos gestionados** por el espacio de trabajo del que proceden.
 
-Los documentos gestionados mantienen la experiencia de escritura dentro de la Base de conocimiento, pero el espacio de trabajo de origen sigue controlando parte de sus metadatos. En la práctica, esto significa:
+Los documentos gestionados mantienen la experiencia de escritura dentro del módulo Conocimiento, pero el espacio de trabajo de origen sigue controlando parte de sus metadatos. En la práctica, esto significa:
 - el estado puede estar controlado por el objeto de origen
 - la ubicación de la carpeta puede estar fijada por el espacio de trabajo de origen
 - el tipo de documento o la plantilla pueden estar fijados
-- las relaciones directas pueden ser de solo lectura en la Base de conocimiento
-- el flujo de trabajo de revisión de la Base de conocimiento no está disponible para estos documentos
-- los documentos gestionados no pueden moverse fuera de la Base de conocimiento ni eliminarse de la lista de la Base de conocimiento
+- las relaciones directas pueden ser de solo lectura en el módulo Conocimiento
+- el flujo de trabajo de revisión del módulo Conocimiento no está disponible para estos documentos
+- los documentos gestionados no pueden moverse fuera del módulo Conocimiento ni eliminarse de su lista
 
 Esto protege el vínculo entre el documento y el registro operativo que lo posee.
 
-El acceso también sigue al objeto de origen. Quien puede modificar una aplicación, una interfaz, un proyecto o una solicitud puede modificar sus documentos gestionados desde esa ficha, sin permiso sobre la base de conocimiento. El caso más claro es la carpeta **Incidentes**: una revisión del incidente solo puede abrirla quien tenga derecho a ver ese incidente, sean cuales sean sus permisos sobre la Base de conocimiento; pasa a ser de solo lectura en cuanto el incidente se cierra o se cancela, y desaparece de las listas, la búsqueda, las exportaciones y el asistente para cualquiera excluido de un incidente restringido. Consulte [Incidentes](incidents.md).
+El acceso también sigue al objeto de origen. Quien puede modificar una aplicación, una interfaz, un proyecto o una solicitud puede modificar sus documentos gestionados desde esa ficha, sin permiso sobre Conocimiento. El caso más claro es la carpeta **Incidentes**: una revisión del incidente solo puede abrirla quien tenga derecho a ver ese incidente, sean cuales sean sus permisos sobre Conocimiento; pasa a ser de solo lectura en cuanto el incidente se cierra o se cancela, y desaparece de las listas, la búsqueda, las exportaciones y el asistente para cualquiera excluido de un incidente restringido. Consulte [Incidentes](incidents.md).
 
-## Trabajar con la lista de la Base de conocimiento
+## Trabajar con la lista de Conocimiento
 
-La página principal de la Base de conocimiento es un registro de documentos con herramientas de navegación y organización a su alrededor.
+La página principal del módulo Conocimiento es un registro de documentos con herramientas de navegación y organización a su alrededor.
 
 ### Qué muestra la lista
 
@@ -134,7 +134,7 @@ La cuadrícula predeterminada se centra en la identidad y la gobernanza del docu
 
 ### Búsqueda, filtros y navegación
 
-La Base de conocimiento admite dos estilos de navegación:
+El módulo Conocimiento admite dos estilos de navegación:
 
 - Navegar por una biblioteca con su árbol de carpetas cuando ya conoce el área temática.
 - Buscar en todas las bibliotecas cuando le importa más el artículo que su ubicación de almacenamiento.
@@ -209,11 +209,11 @@ El estado no es decoración. Le dice a los lectores con qué seriedad deben trat
 
 Los agentes IA solo leen y citan documentos publicados. Kad lee todos los documentos que usted puede abrir e indica el estado de un documento no publicado que cite.
 
-La Base de conocimiento permite la publicación directa incluso sin un flujo de trabajo de revisión formal. Eso es útil para material de bajo riesgo, pero también significa que los equipos necesitan disciplina sobre cuándo la revisión es opcional y cuándo debería esperarse.
+El módulo Conocimiento permite la publicación directa incluso sin un flujo de trabajo de revisión formal. Eso es útil para material de bajo riesgo, pero también significa que los equipos necesitan disciplina sobre cuándo la revisión es opcional y cuándo debería esperarse.
 
 ## Escritura, bloqueos y autoguardado
 
-La Base de conocimiento usa un bloqueo de edición para que solo una persona edite activamente un documento a la vez.
+El módulo Conocimiento usa un bloqueo de edición para que solo una persona edite activamente un documento a la vez.
 
 Cómo funciona:
 - entrar en modo de edición adquiere el bloqueo
@@ -231,7 +231,7 @@ El espacio de trabajo también admite la subida de imágenes en línea dentro de
 
 ## Importar un documento Word
 
-Puede importar un documento Word (`.docx`) a un artículo existente de la Base de conocimiento. El botón **Importar** aparece en la barra de herramientas del espacio de trabajo cuando está en modo de edición. En un documento nuevo, está disponible en cuanto se introduce el título.
+Puede importar un documento Word (`.docx`) a un artículo existente de la base de conocimiento. El botón **Importar** aparece en la barra de herramientas del espacio de trabajo cuando está en modo de edición. En un documento nuevo, está disponible en cuanto se introduce el título.
 
 Cómo funciona:
 
@@ -244,11 +244,11 @@ Si la importación encuentra un conflicto de bloqueo (alguien más adquirió el 
 
 Las advertencias de importación (por ejemplo, un formato no soportado que se simplificó durante la conversión) aparecen brevemente como una notificación en la parte inferior de la pantalla.
 
-Use la función de importación al migrar documentos Word existentes a la Base de conocimiento. Es más rápida y segura que copiar y pegar, y preserva las imágenes incrustadas automáticamente.
+Use la función de importación al migrar documentos Word existentes a la base de conocimiento. Es más rápida y segura que copiar y pegar, y preserva las imágenes incrustadas automáticamente.
 
 ## Formatos de exportación
 
-Los artículos de la Base de conocimiento pueden exportarse como:
+Los artículos de la base de conocimiento pueden exportarse como:
 
 - **PDF**
 - **DOCX**
@@ -259,11 +259,11 @@ La exportación está disponible cuando el artículo tiene contenido. Esto es ú
 - un revisor prefiere marcado en formato Word
 - se necesita una instantánea PDF estable para compartir o conservar
 
-La exportación no reemplaza el artículo en vivo. La versión de la Base de conocimiento sigue siendo la fuente gobernada, mientras que los archivos exportados son formatos de distribución.
+La exportación no reemplaza el artículo en vivo. La versión de la base de conocimiento sigue siendo la fuente gobernada, mientras que los archivos exportados son formatos de distribución.
 
 ## Generar documentos desde el chat
 
-Si el Asistente IA está habilitado en su Kadratis, puede pedirle que redacte un artículo de la Base de conocimiento por usted desde el chat. El asistente prepara una vista previa que usted revisa antes de que se guarde nada. Confirmar la vista previa crea un documento real de la Base de conocimiento con el contenido, el tipo, el linaje de plantilla y cualquier relación que haya especificado, exactamente como si lo hubiera escrito usted mismo.
+Si el Asistente IA está habilitado en su Kadratis, puede pedirle que redacte un artículo de la base de conocimiento por usted desde el chat. El asistente prepara una vista previa que usted revisa antes de que se guarde nada. Confirmar la vista previa crea un documento real de la base de conocimiento con el contenido, el tipo, el linaje de plantilla y cualquier relación que haya especificado, exactamente como si lo hubiera escrito usted mismo.
 
 Los documentos generados siguen las mismas reglas de gobernanza que los escritos a mano: propiedad, estado, historial de versiones, bloqueos y flujo de trabajo de revisión, todo se aplica.
 
@@ -292,7 +292,7 @@ Consecuencias importantes:
 - no puede solicitar revisión mientras hay cambios sin guardar
 - necesita revisores o aprobadores asignados antes de poder solicitar una revisión
 - los documentos archivados y obsoletos no son candidatos para una nueva solicitud de revisión
-- los documentos gestionados (integrados) no usan el flujo de trabajo de revisión de la Base de conocimiento
+- los documentos gestionados (integrados) no usan el flujo de trabajo de revisión del módulo Conocimiento
 - una vez que comienza la revisión, la edición normal se deshabilita hasta que la revisión se aprueba, se solicitan cambios o se cancela la revisión
 
 Esto hace que la revisión tenga sentido. Si los autores pudieran seguir editando el contenido durante la aprobación, el documento aprobado sería un objetivo móvil, lo cual es una espléndida forma de crear discusiones y una pobre forma de crear documentación.
@@ -318,7 +318,7 @@ La pestaña Comentarios muestra la actividad alrededor del documento: comentario
 
 ## Relaciones y contexto entre espacios de trabajo
 
-Los documentos de la Base de conocimiento pueden relacionarse directamente con:
+Los documentos de la base de conocimiento pueden relacionarse directamente con:
 
 - Aplicaciones
 - Activos
@@ -336,7 +336,7 @@ Consecuencias de añadir relaciones:
 - los informes y la gobernanza alrededor del objeto se vuelven más completos
 
 Consecuencias de relaciones deficientes:
-- documentos útiles permanecen invisibles fuera de la Base de conocimiento
+- documentos útiles permanecen invisibles fuera del módulo Conocimiento
 - los usuarios crean duplicados porque no pueden encontrar el artículo existente
 - el mismo tema empieza a derivar entre múltiples documentos
 
@@ -353,5 +353,5 @@ Esa distinción importa. Los enlaces directos expresan una relación intencional
 - Use plantillas cuando la coherencia importe entre equipos.
 - Use revisión para documentos que impulsan decisiones, controles o procesos repetibles.
 - Marque el contenido desactualizado como archivado u obsoleto en lugar de dejar que los lectores adivinen.
-- Importe documentos Word al migrar contenido existente a la Base de conocimiento en lugar de copiar y pegar, de modo que las imágenes incrustadas se preserven automáticamente.
+- Importe documentos Word al migrar contenido existente a la base de conocimiento en lugar de copiar y pegar, de modo que las imágenes incrustadas se preserven automáticamente.
 - Recurra a las bibliotecas restringidas cuando el acceso importe a nivel de biblioteca. No confíe en el diseño de carpetas para ocultar contenido sensible.

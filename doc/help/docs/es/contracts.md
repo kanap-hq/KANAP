@@ -4,7 +4,7 @@ Los contratos documentan sus acuerdos con proveedores: licencias de software, co
 
 ## Primeros pasos
 
-Vaya a **Gestión presupuestaria > Contratos** para ver la lista. Haga clic en **Nuevo** para crear un contrato (`contracts:member`).
+Vaya a **Presupuesto > Contratos** para ver la lista. Haga clic en **Nuevo** para crear un contrato (`contracts:member`).
 
 Se abre la página del contrato nuevo, con su panel de propiedades abierto. Escriba el nombre del contrato en el título de la parte superior de la página y rellene los campos obligatorios de abajo. Cuando solo se le ofrece una empresa, **Empresa contratante** ya está elegida, y puede cambiarla. El contrato se crea en cuanto están todos indicados, y todas sus pestañas quedan disponibles. Pulse Escape en el título para salir sin crear nada, aunque ya haya escrito un nombre.
 

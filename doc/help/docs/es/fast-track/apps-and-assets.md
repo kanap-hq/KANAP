@@ -270,9 +270,9 @@ Los activos vinculados a despliegues de aplicación le permiten responder pregun
 
 La clasificación de datos, indicadores de PII y la residencia de datos fluyen hacia vistas de conformidad. Cuando el auditor pregunta "¿dónde se almacenan los datos de clientes?", tiene una respuesta documentada y trazable.
 
-### Base de conocimiento
+### Conocimiento
 
-Tanto Aplicaciones como Activos tienen una sección de **Base de conocimiento** en su pestaña **Vista general** donde puede vincular runbooks, decisiones de arquitectura, procedimientos operativos y documentación interna. Tener estas referencias adjuntas a los registros correctos significa que su equipo puede encontrar lo que necesita durante incidentes sin buscar en wikis.
+Tanto Aplicaciones como Activos tienen una sección **Conocimiento** en su pestaña **Vista general** donde puede vincular runbooks, decisiones de arquitectura, procedimientos operativos y documentación interna. Tener estas referencias adjuntas a los registros correctos significa que su equipo puede encontrar lo que necesita durante incidentes sin buscar en wikis.
 
 ### Mapa de conexiones
 
@@ -295,7 +295,7 @@ Luego utilice el [Mapa de interfaces](../interface-map.md) para visualizar el fl
 | Asignar responsables | Abrir app > panel de propiedades |
 | Configurar métodos de acceso | Abrir app > pestaña Operaciones |
 | Vincular presupuestos/contratos | Abrir app > pestaña Relaciones |
-| Adjuntar documentos de conocimiento | Abrir app > pestaña Vista general > Base de conocimiento |
+| Adjuntar documentos de conocimiento | Abrir app > pestaña Vista general > Conocimiento |
 | Añadir información de conformidad | Abrir app > pestaña Conformidad |
 | Crear un servidor | Panorama IT > Activos > Añadir activo |
 | Vincular servidor a app (desde la app) | Abrir app > pestaña Despliegues > Agregar servidor |
