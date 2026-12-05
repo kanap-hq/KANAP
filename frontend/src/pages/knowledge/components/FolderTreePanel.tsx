@@ -29,6 +29,7 @@ import { recordRefusal } from '../../../utils/deleteCheck';
 import { deleteFailureReason } from '../../../utils/deleteRefusal';
 import { KanapDialog, PropertyRow, useKanapDialogs } from '../../../components/design';
 import { drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
+import { STEP_LINE_HEIGHT } from '../../../components/onboarding/stepLineHeight';
 
 type FolderNode = {
   id: string;
@@ -606,7 +607,7 @@ const FolderTreePanel = React.memo(function FolderTreePanel({
         minWidth: 240,
         alignSelf: 'flex-start',
         overflow: 'auto',
-        maxHeight: 'calc(100vh - 180px)',
+        maxHeight: `calc(100vh - 180px - ${STEP_LINE_HEIGHT})`,
         border: 1,
         borderColor: 'kanap.border.default',
         borderRadius: '8px',

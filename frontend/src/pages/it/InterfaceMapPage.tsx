@@ -37,6 +37,7 @@ import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { APPLICATION_ENVIRONMENTS, environmentLabel } from '../../utils/applicationEnvironments';
 import { legTypeLabel, routeTypeLabel } from '../../utils/interfaceLegType';
 import { catalogOptionLabel } from '../../utils/catalogOffered';
+import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
 
 type ApiMapNode = {
   id: string;
@@ -647,7 +648,7 @@ export default function InterfaceMapPage() {
 	      {!isLoading && !isError && filteredGraph.nodes.length > 0 && (
 	        <LightModeIsland
 	          sx={{
-	            height: 'calc(100vh - 220px)',
+	            height: `calc(100vh - 220px - ${STEP_LINE_HEIGHT})`,
 	            minHeight: 400,
 	            borderRadius: 2,
 	            border: (theme) => `1px solid ${theme.palette.divider}`,
