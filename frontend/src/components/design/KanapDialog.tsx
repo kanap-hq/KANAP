@@ -42,6 +42,8 @@ export type KanapDialogProps = {
   showSave?: boolean;
   /** Escape does not close the dialog (while it means something inside it, such as cancelling a drag). */
   disableEscapeKeyDown?: boolean;
+  /** The browser's own field validation does not gate the main action (the screen shows its refusals). */
+  noValidate?: boolean;
   sx?: SxProps<Theme>;
 };
 
@@ -80,6 +82,7 @@ export default function KanapDialog({
   showCancel = true,
   showSave = true,
   disableEscapeKeyDown = false,
+  noValidate = false,
   sx,
 }: KanapDialogProps) {
   const { t } = useTranslation('common');
@@ -135,6 +138,7 @@ export default function KanapDialog({
     >
       <Box
         component="form"
+        noValidate={noValidate}
         onSubmit={handleSubmit}
         onKeyDown={(event: React.KeyboardEvent<HTMLFormElement>) => {
           if (isSubmitEnter(event)) {
