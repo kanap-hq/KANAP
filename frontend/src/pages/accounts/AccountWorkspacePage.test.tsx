@@ -473,6 +473,30 @@ describe('AccountWorkspacePage', () => {
     await waitFor(() => expect(box).not.toBeChecked());
   });
 
+  it('says the setting reaches the attached accounts only on an account of the consolidation chart', async () => {
+    serve({ account: { ...ACCOUNT, coa_id: 'coa-ifrs' } });
+    const first = renderAt('/master-data/accounts/acc-1/overview');
+    expect(await screen.findByRole('img', { name: 'accounts.hints.quantityPriceExpectedConsolidation' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'accounts.hints.quantityPriceExpected' })).toBeNull();
+    first.unmount();
+
+    // An account of another chart: its own lines only.
+    serve();
+    const second = renderAt('/master-data/accounts/acc-1/overview');
+    // The charts are in once the account's chart is named.
+    await screen.findByText('PCG · French chart');
+    expect(screen.getByRole('img', { name: 'accounts.hints.quantityPriceExpected' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'accounts.hints.quantityPriceExpectedConsolidation' })).toBeNull();
+    second.unmount();
+
+    // No consolidation chart in the workspace: nowhere.
+    serve({ coas: COAS_WITHOUT_CONSOLIDATION, account: { ...ACCOUNT, coa_id: 'coa-ifrs', consolidation_status: null } });
+    renderAt('/master-data/accounts/acc-1/overview');
+    await screen.findByRole('link', { name: 'accounts.consolidation.noChartLink' });
+    expect(screen.getByRole('img', { name: 'accounts.hints.quantityPriceExpected' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'accounts.hints.quantityPriceExpectedConsolidation' })).toBeNull();
+  });
+
   it('shows a refusal of the units under the quantity and price entry while the units are hidden', async () => {
     mocked.patch.mockRejectedValueOnce({
       response: {

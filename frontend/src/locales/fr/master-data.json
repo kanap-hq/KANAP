@@ -718,7 +718,8 @@
       "expectedUnits": "Unités attendues"
     },
     "hints": {
-      "quantityPriceExpected": "Les lignes budgétaires de ce compte sont attendues en quantité et prix. Sur un compte de consolidation, le réglage vaut pour les comptes qui s'y rattachent.",
+      "quantityPriceExpected": "Les lignes budgétaires de ce compte sont attendues en quantité et prix.",
+      "quantityPriceExpectedConsolidation": "Les lignes budgétaires de ce compte sont attendues en quantité et prix. Le réglage vaut aussi pour les comptes qui s'y rattachent, sauf ceux qui ont leur propre réglage.",
       "expectedUnits": "Chaque colonne a besoin d'au moins une ligne de calcul dans une unité cochée. Aucune cochée : toutes les unités conviennent."
     },
     "placeholders": {

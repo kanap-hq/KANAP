@@ -718,7 +718,8 @@
       "expectedUnits": "Erwartete Einheiten"
     },
     "hints": {
-      "quantityPriceExpected": "Budgetzeilen auf diesem Konto werden nach Menge und Preis erwartet. Auf einem Konsolidierungskonto gilt die Einstellung für die ihm zugeordneten Konten.",
+      "quantityPriceExpected": "Budgetzeilen auf diesem Konto werden nach Menge und Preis erwartet.",
+      "quantityPriceExpectedConsolidation": "Budgetzeilen auf diesem Konto werden nach Menge und Preis erwartet. Die Einstellung gilt auch für die ihm zugeordneten Konten, außer für Konten mit eigener Einstellung.",
       "expectedUnits": "Jede Spalte braucht mindestens eine Berechnungszeile in einer angehakten Einheit. Keine angehakt: jede Einheit passt."
     },
     "placeholders": {

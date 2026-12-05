@@ -58,6 +58,16 @@ type Account = {
   expected_units?: ExpectedUnit[] | null;
   /** The OPEX and CAPEX lines (all statuses) using the account; on `GET /accounts/:id` only. */
   line_counts?: AccountLineCounts;
+  /**
+   * What the quantity and price rule says of the account, on `GET /accounts/:id` only: its own
+   * setting (`account`) or its consolidation account's (`consolidation`, that account named), with
+   * the units of that level; null when its lines are not expected so.
+   */
+  quantity_price_expectation?: {
+    level: 'account' | 'consolidation';
+    units: ExpectedUnit[] | null;
+    consolidation_account: { number: number; name: string } | null;
+  } | null;
   status: string;
   disabled_at: string | null;
 };
@@ -419,7 +429,13 @@ export default function AccountWorkspacePage() {
           />
           {!isCreate && <NatureConflictNote accountId={data.id} nature={parseAccountNature(data.nature)} lineCounts={data.line_counts} />}
         </PropertyRow>
-        <PropertyRow label={t('accounts.fields.quantityPriceExpected')} hint={t('accounts.hints.quantityPriceExpected')}>
+        <PropertyRow
+          label={t('accounts.fields.quantityPriceExpected')}
+          // Only an account of the consolidation chart passes the setting to the accounts attached to it.
+          hint={t(consolidationChartId && data.coa_id === consolidationChartId
+            ? 'accounts.hints.quantityPriceExpectedConsolidation'
+            : 'accounts.hints.quantityPriceExpected')}
+        >
           <ExpectedSettingCheckbox
             checked={data.quantity_price_expected === true}
             label={t('accounts.fields.quantityPriceExpected')}
