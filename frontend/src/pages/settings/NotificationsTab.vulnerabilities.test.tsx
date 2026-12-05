@@ -1,10 +1,11 @@
 import '../../i18n';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../api';
 import { createAppTheme } from '../../config/ThemeContext';
+import { KanapDialogProvider } from '../../components/design';
 import NotificationsTab from './NotificationsTab';
 
 vi.mock('../../api', () => ({ default: { get: vi.fn(), patch: vi.fn(), post: vi.fn() } }));
@@ -43,7 +44,9 @@ describe('NotificationsTab vulnerability email', () => {
     render(
       <ThemeProvider theme={createAppTheme('light')}>
         <QueryClientProvider client={client}>
-          <NotificationsTab />
+          <KanapDialogProvider>
+            <NotificationsTab />
+          </KanapDialogProvider>
         </QueryClientProvider>
       </ThemeProvider>,
     );
@@ -51,7 +54,7 @@ describe('NotificationsTab vulnerability email', () => {
   });
 });
 
-describe('NotificationsTab preferences waiting to be saved', () => {
+describe('NotificationsTab preferences on the page autosave', () => {
   beforeEach(() => {
     vi.mocked(api.get).mockReset();
     vi.mocked(api.get).mockImplementation(async (url: string) => {
@@ -59,41 +62,43 @@ describe('NotificationsTab preferences waiting to be saved', () => {
       throw new Error(`unexpected ${url}`);
     });
     vi.mocked(api.patch).mockReset();
-    vi.mocked(api.patch).mockResolvedValue({ data: {} } as any);
   });
 
   const open = async () => {
     const view = render(
       <ThemeProvider theme={createAppTheme('light')}>
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-          <NotificationsTab />
+          <KanapDialogProvider>
+            <NotificationsTab />
+          </KanapDialogProvider>
         </QueryClientProvider>
       </ThemeProvider>,
     );
     await screen.findByText(PHRASE);
     return view;
   };
-  const pause = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 
-  it('sends a switch changed in the last half second once, when the tab goes', async () => {
-    const view = await open();
+  it('sends a switch at once, alone, on the same route and with the same body as before', async () => {
+    vi.mocked(api.patch).mockImplementation(async (_url: string, body: any) => ({ data: { ...PREFS, ...body } }) as any);
+    await open();
     fireEvent.click(screen.getAllByRole('checkbox')[0]);
-    expect(api.patch).not.toHaveBeenCalled();
-    view.unmount();
-    expect(api.patch).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
     expect(api.patch).toHaveBeenCalledWith('/users/me/notification-preferences', { emails_enabled: false });
-    await pause(700);
-    expect(api.patch).toHaveBeenCalledTimes(1);
+    // An area's switch sends the areas as shown, as the page always did.
+    fireEvent.click(screen.getAllByRole('checkbox')[1]);
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.patch).mock.calls[1]).toEqual(['/users/me/notification-preferences', {
+      workspace_settings: { ...PREFS.workspace_settings, portfolio: { ...PREFS.workspace_settings.portfolio, enabled: false } },
+    }]);
   });
 
-  it('sends nothing at unmount when nothing changed or the delay already ran', async () => {
-    const idle = await open();
-    idle.unmount();
-    const view = await open();
-    fireEvent.click(screen.getAllByRole('checkbox')[0]);
-    await pause(700);
-    expect(api.patch).toHaveBeenCalledTimes(1);
-    view.unmount();
-    expect(api.patch).toHaveBeenCalledTimes(1);
+  it('shows the stored value again with the refusal when the server refuses a switch', async () => {
+    vi.mocked(api.patch).mockRejectedValue({ response: { status: 400, data: { message: 'Refused by the server' } } });
+    await open();
+    const master = screen.getAllByRole('checkbox')[0] as HTMLInputElement;
+    fireEvent.click(master);
+    expect(master.checked).toBe(false);
+    expect(await screen.findByText('Refused by the server')).toBeTruthy();
+    expect((screen.getAllByRole('checkbox')[0] as HTMLInputElement).checked).toBe(true);
   });
 });
