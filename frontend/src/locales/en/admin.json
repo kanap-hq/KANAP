@@ -3021,9 +3021,9 @@
     "descriptions": {
       "ai-agent-activity-retention-purge": "Deletes agent activity history older than the retention set for each agent.",
       "ai-agent-approval-lifecycle-sweeper": "Expires the agent proposals not answered in time, keeps the tickets agents are working on up to date, and resumes the approved actions waiting their turn.",
-      "ai-conversation-retention": "Archives, then deletes Kad conversations according to the retention set for each workspace.",
+      "ai-conversation-retention": "Archives, then deletes {{agent}} conversations according to the retention set for each workspace.",
       "ai-helpdesk-glpi-new-ticket-ingestion": "Reads the new tickets of the queues chosen for the help desk agent.",
-      "ai-mutation-preview-expiration": "Expires the changes proposed by Kad that were not approved in time.",
+      "ai-mutation-preview-expiration": "Expires the changes proposed by {{agent}} that were not approved in time.",
       "ai-search-index-reindex": "Rebuilds the search index of every workspace, so that renamed linked records are found under their new name.",
       "ai-sre-monitoring-alert-ingestion": "Watches the connected monitoring tool for new alerts and passes them to the diagnosis agent.",
       "attachment-orphan-cleanup": "Deletes the inline images no text uses any more, and moves the managed documents of deleted records to the unfiled documents of their library.",

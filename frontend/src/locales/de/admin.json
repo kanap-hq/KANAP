@@ -3021,9 +3021,9 @@
     "descriptions": {
       "ai-agent-activity-retention-purge": "Löscht den Aktivitätsverlauf der Agenten, der älter ist als die für jeden Agenten festgelegte Aufbewahrungsdauer.",
       "ai-agent-approval-lifecycle-sweeper": "Lässt nicht rechtzeitig beantwortete Vorschläge der Agenten ablaufen, hält die von Agenten bearbeiteten Tickets aktuell und setzt freigegebene Aktionen fort, die auf ihre Ausführung warten.",
-      "ai-conversation-retention": "Archiviert und löscht danach Kad-Unterhaltungen gemäß der für jeden Arbeitsbereich festgelegten Aufbewahrungsdauer.",
+      "ai-conversation-retention": "Archiviert und löscht danach {{agent}}-Unterhaltungen gemäß der für jeden Arbeitsbereich festgelegten Aufbewahrungsdauer.",
       "ai-helpdesk-glpi-new-ticket-ingestion": "Liest die neuen Tickets der für den Helpdesk-Agenten ausgewählten Warteschlangen.",
-      "ai-mutation-preview-expiration": "Lässt die von Kad vorgeschlagenen Änderungen ablaufen, die nicht rechtzeitig freigegeben wurden.",
+      "ai-mutation-preview-expiration": "Lässt die von {{agent}} vorgeschlagenen Änderungen ablaufen, die nicht rechtzeitig freigegeben wurden.",
       "ai-search-index-reindex": "Baut den Suchindex jedes Arbeitsbereichs neu auf, damit umbenannte verknüpfte Datensätze unter ihrem neuen Namen gefunden werden.",
       "ai-sre-monitoring-alert-ingestion": "Überwacht das verbundene Monitoring-Tool auf neue Alarme und übergibt sie an den Diagnose-Agenten.",
       "attachment-orphan-cleanup": "Löscht eingebettete Bilder, die kein Text mehr verwendet, und verschiebt die verwalteten Dokumente gelöschter Datensätze in die nicht abgelegten Dokumente ihrer Bibliothek.",

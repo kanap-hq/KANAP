@@ -3021,9 +3021,9 @@
     "descriptions": {
       "ai-agent-activity-retention-purge": "Elimina el historial de actividad de los agentes que supera el plazo de conservación fijado para cada agente.",
       "ai-agent-approval-lifecycle-sweeper": "Hace caducar las propuestas de los agentes que no se respondieron a tiempo, mantiene al día los tickets que atienden los agentes y reanuda las acciones aprobadas que esperan su turno.",
-      "ai-conversation-retention": "Archiva y después elimina las conversaciones con Kad según el plazo de conservación fijado para cada espacio de trabajo.",
+      "ai-conversation-retention": "Archiva y después elimina las conversaciones con {{agent}} según el plazo de conservación fijado para cada espacio de trabajo.",
       "ai-helpdesk-glpi-new-ticket-ingestion": "Lee los tickets nuevos de las colas elegidas para el agente de soporte.",
-      "ai-mutation-preview-expiration": "Hace caducar los cambios propuestos por Kad que no se aprobaron a tiempo.",
+      "ai-mutation-preview-expiration": "Hace caducar los cambios propuestos por {{agent}} que no se aprobaron a tiempo.",
       "ai-search-index-reindex": "Reconstruye el índice de búsqueda de cada espacio de trabajo, para que los registros vinculados renombrados se encuentren con su nuevo nombre.",
       "ai-sre-monitoring-alert-ingestion": "Vigila las nuevas alertas de la herramienta de monitorización conectada y las pasa al agente de diagnóstico.",
       "attachment-orphan-cleanup": "Elimina las imágenes integradas que ningún texto usa ya, y mueve los documentos gestionados de los registros eliminados a los documentos sin clasificar de su biblioteca.",
