@@ -205,7 +205,11 @@ async function main() {
 
   // --- the options of the Mappings tab -------------------------------------
 
-  function optionsHarness(listClusters: () => Promise<unknown>, saved: Record<string, string> = {}) {
+  function optionsHarness(
+    listClusters: () => Promise<unknown>,
+    saved: Record<string, string> = {},
+    declined: string[] = [],
+  ) {
     const client: any = {
       listRoles: async () => [],
       listSites: async () => [],
@@ -219,6 +223,7 @@ async function main() {
       buildConnection: () => ({ baseUrl: BASE_URL, token: 'secret' }),
       getMapping: () => ({
         role_map: {}, site_map: {}, os_map: {}, cluster_map: saved, cluster_names: { 7: 'Paris vSphere' },
+        declined_roles: [], declined_sites: [], declined_operating_systems: [], declined_clusters: declined,
       }),
     };
     const itOpsSettings: any = { getSettings: async () => ({ serverKinds: [] }) };
@@ -254,6 +259,38 @@ async function main() {
     assert.deepEqual(options.suggested_cluster_map, { 7: CLUSTER_A });
     assert.deepEqual(options.cluster_names, { 7: 'Paris vSphere' });
     assert.deepEqual(clusterQueries, [[TENANT]]);
+  }
+
+  // A declined cluster is not suggested. One nobody touched still is, and the
+  // declined key is absent from the mapped count.
+  {
+    const { service, manager } = optionsHarness(async () => [
+      { id: '7', name: 'Paris vSphere', vm_count: 4 },
+      { id: '8', name: 'Gouda vSphere', vm_count: 4 },
+    ], {}, ['7']);
+    const options: any = await service.mappingOptions(manager, TENANT);
+    assert.equal(options.suggested_cluster_map['7'], undefined);
+    assert.equal(options.suggested_cluster_map['8'], CLUSTER_B);
+    assert.deepEqual(options.declined_clusters, ['7']);
+    assert.equal(Object.keys(options.cluster_map).length, 0);
+  }
+
+  // An empty choice declines the cluster; a real value replaces the decline.
+  {
+    const { config, manager, service } = harness({ cluster_map: { 7: CLUSTER_A }, cluster_names: { 7: 'Paris vSphere' } });
+    const declined = await service.saveMapping(manager, TENANT, {
+      role_map: {}, site_map: {}, cluster_map: { 7: ' ' },
+    });
+    assert.deepEqual(declined.cluster_map, {});
+    assert.deepEqual(declined.declined_clusters, ['7']);
+    assert.equal(Object.keys(declined.cluster_map).length, 0);
+    assert.deepEqual(config.metadata_json.declined_clusters, ['7']);
+    const replaced = await service.saveMapping(manager, TENANT, {
+      role_map: {}, site_map: {}, cluster_map: { 7: CLUSTER_A }, cluster_names: { 7: 'Paris vSphere' },
+    });
+    assert.deepEqual(replaced.cluster_map, { 7: CLUSTER_A });
+    assert.deepEqual(replaced.declined_clusters, []);
+    assert.equal(config.metadata_json.declined_clusters, undefined);
   }
 
   // Refused the clusters: the rest of the tab still comes back.
