@@ -287,6 +287,29 @@ describe('ShareDialog keyboard', () => {
     expect(screen.getByRole('button', { name: 'share.sendEmail' })).toBeEnabled();
   });
 
+  it('stays open while the mail is on its way, then closes as before', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    apiPost.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    const onClose = renderShare();
+    const input = openRecipients();
+    fireEvent.change(input, { target: { value: 'buyer@example.com' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await closeRecipients(input);
+    fireEvent.click(screen.getByRole('button', { name: 'share.sendEmail' }));
+    await screen.findByRole('button', { name: 'status.sending' });
+
+    const dialog = screen.getByRole('dialog', { name: 'share.sendLink' });
+    fireEvent.click(screen.getByRole('button', { name: 'labels.closeDialog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'buttons.close' }));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => { answer({ data: { success: true, cannot_open: [] } }); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
   it('does not send without a recipient, whatever submits the dialog', () => {
     renderShare();
     const dialog = screen.getByRole('dialog', { name: 'share.sendLink' });

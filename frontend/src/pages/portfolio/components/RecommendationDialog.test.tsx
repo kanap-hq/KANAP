@@ -69,6 +69,26 @@ describe('RecommendationDialog', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('stays open while the decision is on its way, then closes as before', async () => {
+    const { onClose, onSubmit } = renderDialog();
+    let answer: () => void = () => undefined;
+    onSubmit.mockImplementation(() => new Promise<undefined>((resolve) => { answer = () => resolve(undefined); }));
+    pickOutcome();
+    fireEvent.click(screen.getByRole('button', { name: 'portfolio:dialogs.recommendation.actions.submit' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+
+    const dialog = screen.getByRole('dialog', { name: TITLE });
+    fireEvent.click(screen.getByRole('button', { name: 'labels.closeDialog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'buttons.cancel' }));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => { answer(); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
   it('saves a link on Enter in the address of the editor\'s link dialog, without submitting the decision', async () => {
     const { onClose, onSubmit } = renderDialog();
     pickOutcome();
