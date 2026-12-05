@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography,
+  Alert, Box, CircularProgress, Stack, TextField, Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { KanapDialog } from '../../../components/design';
 import DateEUField from '../../../components/fields/DateEUField';
 import FormattedNumberField from '../../../components/inputs/FormattedNumberField';
 import { decimalMark } from '../../../i18n/formatters';
@@ -116,100 +117,101 @@ export default function ConvertToProjectDialog({
   }, [request.id, name, plannedStart, plannedEnd, effortIt, effortBusiness, onSuccess, t]);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{t('portfolio:dialogs.convertToProject.title')}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          {error && <Alert severity="error">{error}</Alert>}
+    <KanapDialog
+      open={open}
+      title={t('portfolio:dialogs.convertToProject.title')}
+      onClose={onClose}
+      onSave={handleSubmit}
+      saveLabel={saving
+        ? t('portfolio:dialogs.convertToProject.actions.converting')
+        : t('portfolio:dialogs.convertToProject.actions.create')}
+      saveDisabled={loadingEffort || !name.trim()}
+      saveLoading={saving}
+      noValidate
+      sx={{ maxWidth: 600 }}
+    >
+      <Stack spacing={2}>
+        {error && <Alert severity="error">{error}</Alert>}
 
-          <TextField
-            label={t('portfolio:dialogs.convertToProject.fields.projectName')}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            fullWidth
-            required
-          />
+        <TextField
+          label={t('portfolio:dialogs.convertToProject.fields.projectName')}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          fullWidth
+          required
+        />
 
-          {(loadingPurpose || purposePreview) && (
-            <Box>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                {t('portfolio:dialogs.convertToProject.sections.purpose')}
-              </Typography>
-              <Box
-                sx={{
-                  border: 1,
-                  borderColor: 'divider',
-                  borderRadius: 1,
-                  p: 1.5,
-                  maxHeight: 150,
-                  overflow: 'auto',
-                  bgcolor: 'action.hover',
-                }}
-              >
-                {loadingPurpose ? (
-                  <Stack direction="row" alignItems="center" spacing={1}>
-                    <CircularProgress size={16} />
-                    <span>{t('portfolio:dialogs.convertToProject.states.loadingPurpose')}</span>
-                  </Stack>
-                ) : (
-                  <MarkdownContent content={purposePreview} variant="compact" />
-                )}
-              </Box>
-            </Box>
-          )}
-
-          {loadingEffort ? (
-            <Stack direction="row" alignItems="center" spacing={1}>
-              <CircularProgress size={16} />
-              <span>{t('portfolio:dialogs.convertToProject.states.loadingEffort')}</span>
-            </Stack>
-          ) : (
+        {(loadingPurpose || purposePreview) && (
+          <Box>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+              {t('portfolio:dialogs.convertToProject.sections.purpose')}
+            </Typography>
             <Box
               sx={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: 2,
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: 1,
+                p: 1.5,
+                maxHeight: 150,
+                overflow: 'auto',
+                bgcolor: 'action.hover',
               }}
             >
-              <DateEUField
-                label={t('portfolio:dialogs.convertToProject.fields.plannedStart')}
-                valueYmd={plannedStart}
-                onChangeYmd={setPlannedStart}
-              />
-              <DateEUField
-                label={t('portfolio:dialogs.convertToProject.fields.plannedEnd')}
-                valueYmd={plannedEnd}
-                onChangeYmd={setPlannedEnd}
-              />
-              <FormattedNumberField
-                label={t('portfolio:dialogs.convertToProject.fields.effortIt')}
-                value={effortIt ?? ''}
-                // Person-days are stored as numeric(10,2).
-                decimals={2}
-                decimalSeparator={decimalMark(locale)}
-                onChange={(event) => setEffortIt(event.target.value === '' ? null : Number(event.target.value))}
-                helperText={t('portfolio:dialogs.convertToProject.helper.effortIt')}
-              />
-              <FormattedNumberField
-                label={t('portfolio:dialogs.convertToProject.fields.effortBusiness')}
-                value={effortBusiness ?? ''}
-                decimals={2}
-                decimalSeparator={decimalMark(locale)}
-                onChange={(event) => setEffortBusiness(event.target.value === '' ? null : Number(event.target.value))}
-                helperText={t('portfolio:dialogs.convertToProject.helper.effortBusiness')}
-              />
+              {loadingPurpose ? (
+                <Stack direction="row" alignItems="center" spacing={1}>
+                  <CircularProgress size={16} />
+                  <span>{t('portfolio:dialogs.convertToProject.states.loadingPurpose')}</span>
+                </Stack>
+              ) : (
+                <MarkdownContent content={purposePreview} variant="compact" />
+              )}
             </Box>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={onClose}>{t('common:buttons.cancel')}</Button>
-        <Button variant="action-primary" onClick={handleSubmit} disabled={saving || loadingEffort || !name.trim()}>
-          {saving
-            ? t('portfolio:dialogs.convertToProject.actions.converting')
-            : t('portfolio:dialogs.convertToProject.actions.create')}
-        </Button>
-      </DialogActions>
-    </Dialog>
+          </Box>
+        )}
+
+        {loadingEffort ? (
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <CircularProgress size={16} />
+            <span>{t('portfolio:dialogs.convertToProject.states.loadingEffort')}</span>
+          </Stack>
+        ) : (
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: 2,
+            }}
+          >
+            <DateEUField
+              label={t('portfolio:dialogs.convertToProject.fields.plannedStart')}
+              valueYmd={plannedStart}
+              onChangeYmd={setPlannedStart}
+            />
+            <DateEUField
+              label={t('portfolio:dialogs.convertToProject.fields.plannedEnd')}
+              valueYmd={plannedEnd}
+              onChangeYmd={setPlannedEnd}
+            />
+            <FormattedNumberField
+              label={t('portfolio:dialogs.convertToProject.fields.effortIt')}
+              value={effortIt ?? ''}
+              // Person-days are stored as numeric(10,2).
+              decimals={2}
+              decimalSeparator={decimalMark(locale)}
+              onChange={(event) => setEffortIt(event.target.value === '' ? null : Number(event.target.value))}
+              helperText={t('portfolio:dialogs.convertToProject.helper.effortIt')}
+            />
+            <FormattedNumberField
+              label={t('portfolio:dialogs.convertToProject.fields.effortBusiness')}
+              value={effortBusiness ?? ''}
+              decimals={2}
+              decimalSeparator={decimalMark(locale)}
+              onChange={(event) => setEffortBusiness(event.target.value === '' ? null : Number(event.target.value))}
+              helperText={t('portfolio:dialogs.convertToProject.helper.effortBusiness')}
+            />
+          </Box>
+        )}
+      </Stack>
+    </KanapDialog>
   );
 }

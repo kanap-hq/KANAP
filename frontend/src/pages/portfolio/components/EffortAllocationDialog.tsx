@@ -2,10 +2,6 @@ import React from 'react';
 import {
   Alert,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Stack,
   Table,
   TableBody,
@@ -16,6 +12,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { KanapDialog } from '../../../components/design';
 import api from '../../../api';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { formatUserName } from '../../../utils/userDisplay';
@@ -216,131 +213,124 @@ export default function EffortAllocationDialog({
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle>
-        {t(`portfolio:dialogs.effortAllocation.title.${effortType}`)}
-      </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          {error && <Alert severity="error">{error}</Alert>}
+    <KanapDialog
+      open={open}
+      title={t(`portfolio:dialogs.effortAllocation.title.${effortType}`)}
+      onClose={handleClose}
+      onSave={handleSubmit}
+      saveLabel={saving ? t('common:status.saving') : t('common:buttons.save')}
+      saveDisabled={!isValid || sortedUsers.length === 0}
+      saveLoading={saving}
+      noValidate
+      sx={{ maxWidth: 600 }}
+    >
+      <Stack spacing={2}>
+        {error && <Alert severity="error">{error}</Alert>}
 
-          <Typography variant="body2" color="text.secondary">
-            {t('portfolio:dialogs.effortAllocation.description')}
-          </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {t('portfolio:dialogs.effortAllocation.description')}
+        </Typography>
 
-          {sortedUsers.length > 0 && (
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              justifyContent="space-between"
-              alignItems={{ xs: 'flex-start', sm: 'center' }}
-              spacing={1}
-            >
-              <Stack direction="row" spacing={1}>
-                <Button size="small" onClick={handleSplitEqually}>
-                  {t('portfolio:dialogs.effortAllocation.actions.splitEqually')}
-                </Button>
-                <Button size="small" onClick={handleClearPins} disabled={!hasPinnedRows}>
-                  {t('portfolio:dialogs.effortAllocation.actions.clearManualPins')}
-                </Button>
-              </Stack>
-              <Typography variant="caption" color="text.secondary">
-                {t('portfolio:dialogs.effortAllocation.helper.autoRedistribution')}
-              </Typography>
+        {sortedUsers.length > 0 && (
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            justifyContent="space-between"
+            alignItems={{ xs: 'flex-start', sm: 'center' }}
+            spacing={1}
+          >
+            <Stack direction="row" spacing={1}>
+              <Button size="small" onClick={handleSplitEqually} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                {t('portfolio:dialogs.effortAllocation.actions.splitEqually')}
+              </Button>
+              <Button size="small" onClick={handleClearPins} disabled={!hasPinnedRows} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                {t('portfolio:dialogs.effortAllocation.actions.clearManualPins')}
+              </Button>
             </Stack>
-          )}
-
-          {sortedUsers.length === 0 ? (
-            <Alert severity="info">
-              {t('portfolio:dialogs.effortAllocation.messages.noEligibleUsers', {
-                effortType: effortTypeLabel,
-              })}
-            </Alert>
-          ) : (
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ fontWeight: 500 }}>
-                    {t('portfolio:dialogs.effortAllocation.table.contributor')}
-                  </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 500, width: 100 }}>%</TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 500, width: 80 }}>{t('portfolio:dialogs.effortAllocation.table.md')}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {sortedUsers.map((user) => {
-                  const pct = allocations[user.user_id] || 0;
-                  const md = estimatedEffort > 0
-                    ? Math.round((pct / 100) * estimatedEffort * 10) / 10
-                    : 0;
-                  const displayName = contributorLabel(user);
-
-                  return (
-                    <TableRow key={user.user_id}>
-                      <TableCell>
-                        <Stack direction="row" spacing={1} alignItems="center">
-                          <Typography variant="body2">{displayName}</Typography>
-                          {user.is_lead && (
-                            <Typography variant="body2" color="text.secondary">
-                              {t('portfolio:dialogs.effortAllocation.chips.lead')}
-                            </Typography>
-                          )}
-                          {pinnedUserIds.has(user.user_id) && (
-                            <Typography variant="body2" color="text.secondary">
-                              {t('portfolio:dialogs.effortAllocation.chips.manual')}
-                            </Typography>
-                          )}
-                        </Stack>
-                      </TableCell>
-                      <TableCell align="right">
-                        <TextField
-                          type="number"
-                          size="small"
-                          value={pct}
-                          onChange={(e) => handleChange(user.user_id, e.target.value)}
-                          inputProps={{ min: 0, max: 100, step: 1, style: { textAlign: 'right' } }}
-                          sx={{ width: 80 }}
-                        />
-                      </TableCell>
-                      <TableCell align="right">
-                        <Typography variant="body2" color="text.secondary">{md}</Typography>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-
-          <Stack direction="row" justifyContent="flex-end" alignItems="center" spacing={2}>
-            <Typography
-              variant="body1"
-              sx={{
-                fontWeight: 500,
-                color: isValid ? 'success.main' : 'error.main',
-              }}
-            >
-              {t('portfolio:dialogs.effortAllocation.total', { total })}
+            <Typography variant="caption" color="text.secondary">
+              {t('portfolio:dialogs.effortAllocation.helper.autoRedistribution')}
             </Typography>
-            {!isValid && (
-              <Typography variant="caption" color="error.main">
-                {t('portfolio:dialogs.effortAllocation.validation.totalDisplay')}
-              </Typography>
-            )}
           </Stack>
+        )}
+
+        {sortedUsers.length === 0 ? (
+          <Alert severity="info">
+            {t('portfolio:dialogs.effortAllocation.messages.noEligibleUsers', {
+              effortType: effortTypeLabel,
+            })}
+          </Alert>
+        ) : (
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell sx={{ fontWeight: 500 }}>
+                  {t('portfolio:dialogs.effortAllocation.table.contributor')}
+                </TableCell>
+                <TableCell align="right" sx={{ fontWeight: 500, width: 100 }}>%</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 500, width: 80 }}>{t('portfolio:dialogs.effortAllocation.table.md')}</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {sortedUsers.map((user) => {
+                const pct = allocations[user.user_id] || 0;
+                const md = estimatedEffort > 0
+                  ? Math.round((pct / 100) * estimatedEffort * 10) / 10
+                  : 0;
+                const displayName = contributorLabel(user);
+
+                return (
+                  <TableRow key={user.user_id}>
+                    <TableCell>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <Typography variant="body2">{displayName}</Typography>
+                        {user.is_lead && (
+                          <Typography variant="body2" color="text.secondary">
+                            {t('portfolio:dialogs.effortAllocation.chips.lead')}
+                          </Typography>
+                        )}
+                        {pinnedUserIds.has(user.user_id) && (
+                          <Typography variant="body2" color="text.secondary">
+                            {t('portfolio:dialogs.effortAllocation.chips.manual')}
+                          </Typography>
+                        )}
+                      </Stack>
+                    </TableCell>
+                    <TableCell align="right">
+                      <TextField
+                        type="number"
+                        size="small"
+                        value={pct}
+                        onChange={(e) => handleChange(user.user_id, e.target.value)}
+                        inputProps={{ min: 0, max: 100, step: 1, style: { textAlign: 'right' } }}
+                        sx={{ width: 80 }}
+                      />
+                    </TableCell>
+                    <TableCell align="right">
+                      <Typography variant="body2" color="text.secondary">{md}</Typography>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+
+        <Stack direction="row" justifyContent="flex-end" alignItems="center" spacing={2}>
+          <Typography
+            variant="body1"
+            sx={{
+              fontWeight: 500,
+              color: isValid ? 'success.main' : 'error.main',
+            }}
+          >
+            {t('portfolio:dialogs.effortAllocation.total', { total })}
+          </Typography>
+          {!isValid && (
+            <Typography variant="caption" color="error.main">
+              {t('portfolio:dialogs.effortAllocation.validation.totalDisplay')}
+            </Typography>
+          )}
         </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={handleClose} disabled={saving}>
-          {t('common:buttons.cancel')}
-        </Button>
-        <Button
-          variant="action-primary"
-          onClick={handleSubmit}
-          disabled={saving || !isValid || sortedUsers.length === 0}
-        >
-          {saving ? t('common:status.saving') : t('common:buttons.save')}
-        </Button>
-      </DialogActions>
-    </Dialog>
+      </Stack>
+    </KanapDialog>
   );
 }

@@ -6,11 +6,6 @@
 import React from 'react';
 import {
   Box,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Button,
   Menu,
   MenuItem,
   Typography,
@@ -18,6 +13,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { KanapDialog } from '../../../components/design';
 import api from '../../../api';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import KnowledgeLinkPickerDialog, { type KnowledgeLinkOption } from '../../../components/knowledge/KnowledgeLinkPickerDialog';
@@ -293,44 +289,38 @@ export default function DrawerKnowledgeSection({ taskId, canCreate }: DrawerKnow
       />
 
       {/* Template picker dialog */}
-      <Dialog open={templatePickerOpen} onClose={() => setTemplatePickerOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontSize: 14 }}>{t('portfolio:knowledgePanel.selectTemplate', 'Select a template')}</DialogTitle>
-        <DialogContent>
-          {(templatesData || []).length > 0 ? (
-            <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
-              {(templatesData || []).map((tmpl) => (
-                <MenuItem
-                  key={tmpl.id}
-                  selected={tmpl.id === selectedTemplateId}
-                  onClick={() => setSelectedTemplateId(tmpl.id)}
-                  sx={{ fontSize: 13, borderRadius: 1 }}
-                >
-                  {tmpl.title}
-                  {tmpl.document_type_name && (
-                    <Typography component="span" sx={{ ml: 1, fontSize: 11, color: 'text.secondary' }}>
-                      ({tmpl.document_type_name})
-                    </Typography>
-                  )}
-                </MenuItem>
-              ))}
-            </Box>
-          ) : (
-            <Typography color="text.secondary" sx={{ fontSize: 13, mt: 1 }}>
-              {t('portfolio:knowledgePanel.noTemplatesAvailable', 'No templates available')}
-            </Typography>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button variant="action" onClick={() => setTemplatePickerOpen(false)}>{t('common:buttons.cancel')}</Button>
-          <Button
-            variant="action-primary"
-            onClick={handleCreateFromTemplate}
-            disabled={!selectedTemplateId}
-          >
-            {t('portfolio:knowledgePanel.useTemplate', 'Use template')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <KanapDialog
+        open={templatePickerOpen}
+        title={t('portfolio:knowledgePanel.selectTemplate', 'Select a template')}
+        onClose={() => setTemplatePickerOpen(false)}
+        onSave={handleCreateFromTemplate}
+        saveLabel={t('portfolio:knowledgePanel.useTemplate', 'Use template')}
+        saveDisabled={!selectedTemplateId}
+      >
+        {(templatesData || []).length > 0 ? (
+          <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
+            {(templatesData || []).map((tmpl) => (
+              <MenuItem
+                key={tmpl.id}
+                selected={tmpl.id === selectedTemplateId}
+                onClick={() => setSelectedTemplateId(tmpl.id)}
+                sx={{ fontSize: 13, borderRadius: 1 }}
+              >
+                {tmpl.title}
+                {tmpl.document_type_name && (
+                  <Typography component="span" sx={{ ml: 1, fontSize: 11, color: 'text.secondary' }}>
+                    ({tmpl.document_type_name})
+                  </Typography>
+                )}
+              </MenuItem>
+            ))}
+          </Box>
+        ) : (
+          <Typography color="text.secondary" sx={{ fontSize: 13, mt: 1 }}>
+            {t('portfolio:knowledgePanel.noTemplatesAvailable', 'No templates available')}
+          </Typography>
+        )}
+      </KanapDialog>
     </Box>
   );
 }

@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
 import {
-  Alert, Button, Checkbox, Dialog, DialogActions, DialogContent,
-  DialogTitle, FormControl, FormControlLabel, InputLabel, MenuItem,
+  Alert, Checkbox, FormControl, FormControlLabel, InputLabel, MenuItem,
   Select, Stack, TextField,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { getDecisionOutcomeOptions } from '../../../utils/portfolioI18n';
+import { KanapDialog } from '../../../components/design';
 
 interface StatusChangeDialogProps {
   open: boolean;
@@ -67,74 +67,71 @@ export default function StatusChangeDialog({
   }, [onCancel]);
 
   return (
-    <Dialog open={open} onClose={handleCancel} maxWidth="sm" fullWidth>
-      <DialogTitle>{t('portfolio:dialogs.statusChange.title')}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          <Alert severity="info">
-            {t('portfolio:dialogs.statusChange.summary', {
-              currentStatus: formatStatusLabel(currentStatus),
-              newStatus: formatStatusLabel(newStatus),
-            })}
-          </Alert>
+    <KanapDialog
+      open={open}
+      title={t('portfolio:dialogs.statusChange.title')}
+      onClose={handleCancel}
+      onSave={handleConfirm}
+      saveLabel={t('portfolio:dialogs.statusChange.actions.confirm')}
+    >
+      <Stack spacing={2}>
+        <Alert severity="info">
+          {t('portfolio:dialogs.statusChange.summary', {
+            currentStatus: formatStatusLabel(currentStatus),
+            newStatus: formatStatusLabel(newStatus),
+          })}
+        </Alert>
 
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={isDecision}
-                onChange={(e) => setIsDecision(e.target.checked)}
-              />
-            }
-            label={t('portfolio:dialogs.statusChange.formalDecision')}
-          />
+        <FormControlLabel
+          control={
+            <Checkbox
+              checked={isDecision}
+              onChange={(e) => setIsDecision(e.target.checked)}
+            />
+          }
+          label={t('portfolio:dialogs.statusChange.formalDecision')}
+        />
 
-          {isDecision && (
-            <>
-              <FormControl fullWidth required>
-                <InputLabel id="decision-outcome-label">
-                  {t('portfolio:dialogs.statusChange.fields.decisionOutcome')}
-                </InputLabel>
-                <Select
-                  labelId="decision-outcome-label"
-                  value={outcome}
-                  label={t('portfolio:dialogs.statusChange.fields.decisionOutcome')}
-                  onChange={(e) => setOutcome(e.target.value)}
-                >
-                  <MenuItem value="" disabled>
-                    {t('portfolio:dialogs.statusChange.fields.selectOutcome')}
+        {isDecision && (
+          <>
+            <FormControl fullWidth required>
+              <InputLabel id="decision-outcome-label">
+                {t('portfolio:dialogs.statusChange.fields.decisionOutcome')}
+              </InputLabel>
+              <Select
+                labelId="decision-outcome-label"
+                value={outcome}
+                label={t('portfolio:dialogs.statusChange.fields.decisionOutcome')}
+                onChange={(e) => setOutcome(e.target.value)}
+              >
+                <MenuItem value="" disabled>
+                  {t('portfolio:dialogs.statusChange.fields.selectOutcome')}
+                </MenuItem>
+                {decisionOutcomes.map((opt) => (
+                  <MenuItem key={opt.value} value={opt.value}>
+                    {opt.label}
                   </MenuItem>
-                  {decisionOutcomes.map((opt) => (
-                    <MenuItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-              <TextField
-                label={t('portfolio:dialogs.statusChange.fields.meetingContext')}
-                placeholder={t('portfolio:dialogs.statusChange.fields.meetingContextPlaceholder')}
-                value={context}
-                onChange={(e) => setContext(e.target.value)}
-                fullWidth
-              />
-              <TextField
-                label={t('portfolio:dialogs.statusChange.fields.rationaleNotes')}
-                value={rationale}
-                onChange={(e) => setRationale(e.target.value)}
-                multiline
-                rows={3}
-                fullWidth
-              />
-            </>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={handleCancel}>{t('common:buttons.cancel')}</Button>
-        <Button variant="action-primary" onClick={handleConfirm}>
-          {t('portfolio:dialogs.statusChange.actions.confirm')}
-        </Button>
-      </DialogActions>
-    </Dialog>
+                ))}
+              </Select>
+            </FormControl>
+            <TextField
+              label={t('portfolio:dialogs.statusChange.fields.meetingContext')}
+              placeholder={t('portfolio:dialogs.statusChange.fields.meetingContextPlaceholder')}
+              value={context}
+              onChange={(e) => setContext(e.target.value)}
+              fullWidth
+            />
+            <TextField
+              label={t('portfolio:dialogs.statusChange.fields.rationaleNotes')}
+              value={rationale}
+              onChange={(e) => setRationale(e.target.value)}
+              multiline
+              rows={3}
+              fullWidth
+            />
+          </>
+        )}
+      </Stack>
+    </KanapDialog>
   );
 }
