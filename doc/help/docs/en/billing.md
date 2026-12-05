@@ -76,7 +76,7 @@ These details appear on your invoices. Kadratis copies them to your Stripe custo
 
 The section holds the company, email, recipient name, phone, address (line 1, line 2, postal code, city, state/province), country and VAT number.
 
-Each field is saved on its own, with no save button. A text field is saved when you leave it or press Enter, and the country as soon as you pick it. "Saving..." and then "Saved" appear next to the section title. To remove a value, clear the field and leave it.
+Each field is saved on its own, with no save button. A text field is saved when you leave it or press Enter, and the country as soon as you pick it. "Saving..." and then "Saved" appear at the top right of the page. A value the server refuses shows its reason under the field, and the field shows the saved value again. A text still being typed when you leave the page is saved first. To remove a value, clear the field and leave it.
 
 The **Country** field is a searchable list. A country entered as free text in an earlier version shows empty until you pick a country from the list.
 
