@@ -33,7 +33,7 @@ import { getDotColor } from '../../utils/statusColors';
 import InfoHint from '../../components/workspace/InfoHint';
 import AssetPickerPopover from './netbox/AssetPickerPopover';
 import { SettingsSaveStatus, useSettingsAutosave, type SettingsAutosave } from '../../components/settings';
-import { autosaveErrorMessage } from '../../hooks/useAutosave';
+import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import {
   netboxApi,
   type NetboxAssetRef,
@@ -1042,12 +1042,44 @@ const RESERVED_ROLE_LABEL_KEYS: Record<string, string> = {
   'kanap:virtual-machines': 'pages.netbox.mappings.reservedRoles.virtualMachines',
 };
 
-type MappingMaps = { role: Record<string, string>; site: Record<string, string>; os: Record<string, string>; cluster: Record<string, string> };
+type MappingKind = 'role' | 'site' | 'os' | 'cluster';
+type MappingOptions = Awaited<ReturnType<typeof netboxApi.getMappingOptions>>;
+type MappingEntry = [kind: MappingKind, key: string, value: string];
+const MAPPING_KINDS: MappingKind[] = ['role', 'site', 'os', 'cluster'];
+const SAVED_MAP = { role: 'role_map', site: 'site_map', os: 'os_map', cluster: 'cluster_map' } as const;
+const SUGGESTED_MAP = { role: 'suggested_role_map', site: 'suggested_site_map', os: 'suggested_os_map', cluster: 'suggested_cluster_map' } as const;
+const MAPPING_OPTIONS_KEY = ['netbox-mapping-options'];
+
+const savedMapOf = (data: MappingOptions | undefined, kind: MappingKind) => (data?.[SAVED_MAP[kind]] ?? {}) as Record<string, string>;
+const suggestedMapOf = (data: MappingOptions | undefined, kind: MappingKind) => (data?.[SUGGESTED_MAP[kind]] ?? {}) as Record<string, string>;
+
+/**
+ * The body of a save: the matches stored as last known (the cache, which every save updates) and the
+ * entries given. Never the screen's maps: a suggestion is sent only when kept, and a screen drawn while a
+ * save waited cannot send an empty map.
+ */
+function mappingBody(data: MappingOptions | undefined, entries: MappingEntry[]) {
+  const maps = Object.fromEntries(MAPPING_KINDS.map((kind) => [kind, { ...savedMapOf(data, kind) }])) as Record<MappingKind, Record<string, string>>;
+  for (const [kind, key, value] of entries) maps[kind][key] = value;
+  return {
+    role_map: maps.role,
+    site_map: maps.site,
+    os_map: maps.os,
+    // A server that does not match clusters yet sends no list, and a Netbox
+    // that did not return its clusters shows no table: leave the saved
+    // cluster matches alone so the other matches still save.
+    ...(data?.clusters && !data.clusters_unavailable ? {
+      cluster_map: maps.cluster,
+      cluster_names: Object.fromEntries(data.clusters.map((cluster) => [cluster.id, cluster.name])),
+    } : {}),
+  };
+}
 
 /**
  * Netbox roles and sites decide what is imported at all, so the mapping form lives next to the records.
- * Each choice saves itself through the page's autosave: the matches are stored as one record, so a save
- * sends every match on screen, as the former Save button did.
+ * Each choice saves itself through the page's autosave, one field per row: the save sends the stored
+ * matches with that choice, and its answer (the stored matches) replaces them in the cache. Suggestions
+ * are saved only through "Keep the suggestions".
  */
 function MappingsSection({ autosave }: { autosave: SettingsAutosave }) {
   const { t } = useTranslation(['it', 'common']);
@@ -1059,72 +1091,86 @@ function MappingsSection({ autosave }: { autosave: SettingsAutosave }) {
   };
   const queryClient = useQueryClient();
   const optionsQuery = useQuery({
-    queryKey: ['netbox-mapping-options'],
+    queryKey: MAPPING_OPTIONS_KEY,
     queryFn: () => netboxApi.getMappingOptions(),
   });
-  const [roleMap, setRoleMap] = React.useState<Record<string, string>>({});
-  const [siteMap, setSiteMap] = React.useState<Record<string, string>>({});
-  const [osMap, setOsMap] = React.useState<Record<string, string>>({});
-  const [clusterMap, setClusterMap] = React.useState<Record<string, string>>({});
+  // The choices not saved yet, by `<kind>:<key>`: shown over the stored match until their save ends.
+  const [choices, setChoices] = React.useState<Record<string, string>>({});
   const data = optionsQuery.data;
 
-  React.useEffect(() => {
-    // A choice waiting or on its way stays on screen: the stored matches come back once it is saved.
-    if (!data || autosave.isBusy()) return;
-    // Suggestions pre-fill the unmapped rows; the saved map always wins.
-    setRoleMap({ ...data.suggested_role_map, ...data.role_map });
-    setSiteMap({ ...data.suggested_site_map, ...data.site_map });
-    setOsMap({ ...(data.suggested_os_map ?? {}), ...(data.os_map ?? {}) });
-    setClusterMap({ ...(data.suggested_cluster_map ?? {}), ...(data.cluster_map ?? {}) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data]);
-
-  const maps: MappingMaps = { role: roleMap, site: siteMap, os: osMap, cluster: clusterMap };
-  const save = (next: MappingMaps) => {
-    const body = {
-      role_map: next.role,
-      site_map: next.site,
-      os_map: next.os,
-      // A server that does not match clusters yet sends no list, and a Netbox
-      // that did not return its clusters shows no table: leave the saved
-      // cluster matches alone so the other matches still save.
-      ...(data?.clusters && !data.clusters_unavailable ? {
-        cluster_map: next.cluster,
-        cluster_names: Object.fromEntries(data.clusters.map((cluster) => [cluster.id, cluster.name])),
-      } : {}),
-    };
-    autosave.choose('mapping', async () => {
-      const result = await netboxApi.saveMapping(body);
-      void queryClient.invalidateQueries({ queryKey: ['netbox-mapping-options'] });
-      return result;
+  // Sends the stored matches with `entries`, then writes the server's answer into the cache before
+  // "Saved". Runs when the autosave reaches it, so it reads the matches the saves before it stored.
+  const send = async (entries: MappingEntry[]) => {
+    const result = await netboxApi.saveMapping(mappingBody(queryClient.getQueryData<MappingOptions>(MAPPING_OPTIONS_KEY), entries));
+    const stored = Object.fromEntries(
+      (['role_map', 'site_map', 'os_map', 'cluster_map', 'cluster_names'] as const)
+        .filter((key) => result?.[key] !== undefined)
+        .map((key) => [key, result[key]]),
+    );
+    queryClient.setQueryData<MappingOptions>(MAPPING_OPTIONS_KEY, (old) => (old ? { ...old, ...stored } : old));
+    return result;
+  };
+  // A choice whose save ended leaves the screen to the stored match (refused: the stored match comes back).
+  const settle = (id: string, value: string) => setChoices((current) => {
+    if (current[id] !== value) return current;
+    const next = { ...current };
+    delete next[id];
+    return next;
+  });
+  const choose = (kind: MappingKind, key: string, value: string) => {
+    const id = `${kind}:${key}`;
+    setChoices((current) => ({ ...current, [id]: value }));
+    autosave.choose(`mapping:${id}`, async () => {
+      try {
+        const result = await send([[kind, key, value]]);
+        settle(id, value);
+        return result;
+      } catch (failure) {
+        // The busy server keeps the save to send it again: the choice stays on screen meanwhile.
+        if (!isTransientSaveFailure(failure)) settle(id, value);
+        throw failure;
+      }
     });
   };
-  const choose = (kind: keyof MappingMaps, key: string, value: string) => {
-    const next: MappingMaps = { ...maps, [kind]: { ...maps[kind], [key]: value } };
-    ({ role: setRoleMap, site: setSiteMap, os: setOsMap, cluster: setClusterMap })[kind](next[kind]);
-    save(next);
-  };
-  const refusal = autosave.errorOf('mapping');
 
   if (optionsQuery.isError) {
     return <Alert severity="error">{netboxErrorText(optionsQuery.error, t, t('pages.netbox.messages.mappingFailed'))}</Alert>;
   }
   if (!data) return null;
 
-  const suggestion = (slug: string, current: Record<string, string>, savedMap: Record<string, string>) => (
-    !!current[slug] && !savedMap[slug]
+  // A row shows its choice waiting, else its stored match, else Kadratis' suggestion.
+  const suggestion = (kind: MappingKind, key: string) => (
+    !(`${kind}:${key}` in choices) && !savedMapOf(data, kind)[key] && !!suggestedMapOf(data, kind)[key]
   );
+  const shownMap = (kind: MappingKind): Record<string, string> => {
+    const shown: Record<string, string> = { ...suggestedMapOf(data, kind) };
+    for (const [key, value] of Object.entries(savedMapOf(data, kind))) if (value) shown[key] = value;
+    for (const [id, value] of Object.entries(choices)) {
+      if (id.startsWith(`${kind}:`)) shown[id.slice(kind.length + 1)] = value;
+    }
+    return shown;
+  };
+  const roleMap = shownMap('role');
+  const siteMap = shownMap('site');
+  const osMap = shownMap('os');
+  const clusterMap = shownMap('cluster');
 
-  // Rows whose value on screen is not the saved one: a suggestion never saved
-  // (a choice saves itself). Nothing here decides an import until it is saved.
-  const unsavedIn = (current: Record<string, string>, savedMap: Record<string, string>) => (
-    Array.from(new Set([...Object.keys(current), ...Object.keys(savedMap)]))
-      .filter((slug) => (current[slug] || '') !== (savedMap[slug] || '')).length
-  );
-  const unsavedCount = unsavedIn(roleMap, data.role_map)
-    + unsavedIn(siteMap, data.site_map)
-    + unsavedIn(osMap, data.os_map ?? {})
-    + unsavedIn(clusterMap, data.cluster_map ?? {});
+  // The suggestions shown: nothing here decides an import until they are kept.
+  const suggestions: MappingEntry[] = MAPPING_KINDS.flatMap((kind) => Object.entries(suggestedMapOf(data, kind))
+    .filter(([key]) => suggestion(kind, key))
+    .map(([key, value]): MappingEntry => [kind, key, value]));
+  const unsavedCount = suggestions.length;
+  const keepSuggestions = () => autosave.choose('mapping:suggestions', () => send(suggestions));
+  const refusal = [
+    'mapping:suggestions',
+    ...MAPPING_KINDS.flatMap((kind) => [
+      ...Object.keys(suggestedMapOf(data, kind)), ...Object.keys(savedMapOf(data, kind)),
+      ...(kind === 'role' ? data.roles.map((role) => role.slug) : []),
+      ...(kind === 'site' ? data.sites.map((site) => site.slug) : []),
+      ...(kind === 'os' ? (data.platforms ?? []).map((platform) => platform.slug) : []),
+      ...(kind === 'cluster' ? (data.clusters ?? []).map((cluster) => cluster.id) : []),
+    ].map((key) => `mapping:${kind}:${key}`)),
+  ].map((field) => autosave.errorOf(field)).find(Boolean) ?? null;
   const refusalText = refusal
     ? netboxErrorText(refusal, t, t('pages.netbox.messages.mappingSaveFailed'))
     : autosave.error ? autosaveErrorMessage(autosave.error, t, t('pages.netbox.messages.mappingSaveFailed')) : null;
@@ -1172,7 +1218,7 @@ function MappingsSection({ autosave }: { autosave: SettingsAutosave }) {
         <Alert
           severity="warning"
           action={(
-            <Button variant="action" onClick={() => save(maps)} sx={{ whiteSpace: 'nowrap' }}>
+            <Button variant="action" onClick={keepSuggestions} sx={{ whiteSpace: 'nowrap' }}>
               {t('pages.netbox.mappings.keepSuggestions')}
             </Button>
           )}
@@ -1219,7 +1265,7 @@ function MappingsSection({ autosave }: { autosave: SettingsAutosave }) {
                         <MenuItem key={kind.code} value={kind.code} sx={drawerMenuItemSx}>{assetKindLabel(kind)}</MenuItem>
                       ))}
                     </TextField>
-                    {suggestion(role.slug, roleMap, data.role_map) ? (
+                    {suggestion('role', role.slug) ? (
                       <Box component="span" className="kanap-muted" sx={{ fontSize: 11 }}>
                         {t('pages.netbox.mappings.suggested')}
                       </Box>
@@ -1272,7 +1318,7 @@ function MappingsSection({ autosave }: { autosave: SettingsAutosave }) {
                         <MenuItem key={location.id} value={location.id} sx={drawerMenuItemSx}>{location.name}</MenuItem>
                       ))}
                     </TextField>
-                    {suggestion(site.slug, siteMap, data.site_map) ? (
+                    {suggestion('site', site.slug) ? (
                       <Box component="span" className="kanap-muted" sx={{ fontSize: 11 }}>
                         {t('pages.netbox.mappings.suggested')}
                       </Box>
@@ -1333,7 +1379,7 @@ function MappingsSection({ autosave }: { autosave: SettingsAutosave }) {
                           <MenuItem key={option.code} value={option.code} sx={drawerMenuItemSx}>{option.label}</MenuItem>
                         ))}
                       </TextField>
-                      {suggestion(platform.slug, osMap, data.os_map ?? {}) ? (
+                      {suggestion('os', platform.slug) ? (
                         <Box component="span" className="kanap-muted" sx={{ fontSize: 11 }}>
                           {t('pages.netbox.mappings.suggested')}
                         </Box>
@@ -1405,7 +1451,7 @@ function MappingsSection({ autosave }: { autosave: SettingsAutosave }) {
                             <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>{option.name}</MenuItem>
                           ))}
                         </TextField>
-                        {suggestion(cluster.id, clusterMap, data.cluster_map ?? {}) ? (
+                        {suggestion('cluster', cluster.id) ? (
                           <Box component="span" className="kanap-muted" sx={{ fontSize: 11 }}>
                             {t('pages.netbox.mappings.suggested')}
                           </Box>
