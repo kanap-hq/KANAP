@@ -21,7 +21,7 @@ import { ItOpsSettings, ItOpsSettingsService } from '../it-ops-settings/it-ops-s
 import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
 import { OperatingSystemService, type OperatingSystemPreview } from '../technologies/operating-system.service';
 import { hasLevel } from '../common/relations/relations-access';
-import { accentFreeKey, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch, AMBIGUOUS_NAMES_SHOWN } from '../common/name-matching';
+import { accentFreeKey, foldKey, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch, AMBIGUOUS_NAMES_SHOWN } from '../common/name-matching';
 import { VULNERABILITY_CSV_HEADERS, vulnerabilityCsvFields } from '../vulnerabilities/vulnerability-list-column';
 import { isValidHostname } from './hostname.util';
 import { isValidIpAddress } from './ip-address.util';
@@ -115,8 +115,24 @@ function clusterNames(raw: unknown): string[] {
   return names;
 }
 
+/**
+ * The name as the import compares it: the common rule of the imports (`foldKey`), so a run of inner
+ * spaces is one space too (`Cluster  A` is the cluster `Cluster A`, lot N2). The two cluster fetches
+ * fold their own column the same way (`foldedNameSql`), or a stored name written so would never come
+ * back to meet the key.
+ */
 function nameKey(name: unknown): string {
-  return String(name ?? '').trim().toLowerCase();
+  return foldKey(String(name ?? ''));
+}
+
+/**
+ * The name as SQL writes the key `nameKey` gives: outer spaces trimmed, every run of inner spaces one,
+ * lower case. The two fetches that use it are bounded to the tenant and to the names of the file, and
+ * no index covers the name, so folding costs them nothing.
+ */
+function foldedNameSql(column = 'name', alias?: string): string {
+  const whole = alias ? `${alias}.${column}` : column;
+  return `regexp_replace(lower(btrim(${whole})), '\\s+', ' ', 'g')`;
 }
 
 /**
@@ -231,8 +247,8 @@ async function resolveClusterNames(
   const stored: Array<{ id: string; ref: string | null; name: string; is_cluster: boolean; os: string | null }> = await context.manager.query(
     `SELECT a.id, a.asset_reference AS ref, a.name, COALESCE(a.is_cluster, false) AS is_cluster, ${operatingSystemLabelSql('a')} AS os
        FROM assets a
-      WHERE a.tenant_id = $1 AND (lower(btrim(a.name)) = ANY($2::text[]) OR a.id = ANY($3::uuid[]) OR COALESCE(a.is_cluster, false))
-      ORDER BY lower(btrim(a.name)), a.id`,
+      WHERE a.tenant_id = $1 AND (${foldedNameSql('name', 'a')} = ANY($2::text[]) OR a.id = ANY($3::uuid[]) OR COALESCE(a.is_cluster, false))
+      ORDER BY ${foldedNameSql('name', 'a')}, a.id`,
     [context.tenantId, named, matched.map((row) => String(row.existingEntity.id))],
   );
   const byId = new Map<string, Candidate>(stored.map((a) => [a.id, { id: a.id, ref: a.ref, row: null, name: a.name, isCluster: a.is_cluster, os: a.os ?? null }]));
@@ -385,8 +401,8 @@ async function writeClusterMemberships(entities: any[], context: CsvImportContex
   const { manager, tenantId } = context;
   const keys = Array.from(new Set(entries.flatMap((entry) => entry.names.map(nameKey))));
   const clusters: Array<{ id: string; key: string }> = keys.length === 0 ? [] : await manager.query(
-    `SELECT id, lower(btrim(name)) AS key FROM assets
-      WHERE tenant_id = $1 AND is_cluster AND lower(btrim(name)) = ANY($2::text[])`,
+    `SELECT id, ${foldedNameSql()} AS key FROM assets
+      WHERE tenant_id = $1 AND is_cluster AND ${foldedNameSql()} = ANY($2::text[])`,
     [tenantId, keys],
   );
   const idsByKey = new Map<string, string[]>();
