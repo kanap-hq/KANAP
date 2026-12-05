@@ -226,13 +226,14 @@ export class PortfolioCriteriaService {
 
     // Seed default criteria if none exist for this tenant
     if (criteria.length === 0) {
-      await this.seedDefaultCriteria(tenantId, mg);
+      const inserted = await this.seedDefaultCriteria(tenantId, mg);
       criteria = await criteriaRepo.find({
         where: { tenant_id: tenantId },
         order: { display_order: 'ASC', name: 'ASC' },
       });
-      // The criteria given back count in every open score, as a new active criterion does.
-      if (criteria.length > 0) await recalculatePortfolioScores(mg, tenantId);
+      // The criteria given back count in every open score, as a new active criterion does. A read
+      // that found them written by another one meanwhile leaves the scores to that one.
+      if (inserted > 0) await recalculatePortfolioScores(mg, tenantId);
     }
 
     if (criteria.length === 0) return [];
@@ -1258,11 +1259,13 @@ export class PortfolioCriteriaService {
    * Based on specification section 4.5 "Default Criteria".
    * Reads sent together may all find no criteria: the insert of a criterion another one has just
    * written waits for that transaction, then does nothing, and the criterion keeps its values.
+   * Returns how many criteria this call inserted.
    */
-  private async seedDefaultCriteria(tenantId: string, mg: EntityManager) {
+  private async seedDefaultCriteria(tenantId: string, mg: EntityManager): Promise<number> {
     // Named in the workspace seed language (`metadata.language`), English when absent.
     const [tenant] = await mg.query(`SELECT metadata FROM tenants WHERE id = $1`, [tenantId]);
     const defaultCriteria = defaultCriteriaIn(tenantSeedLanguage(tenant?.metadata));
+    let inserted = 0;
 
     for (let i = 0; i < defaultCriteria.length; i++) {
       const def = defaultCriteria[i];
@@ -1276,6 +1279,7 @@ export class PortfolioCriteriaService {
         [tenantId, def.name, def.system_key || null, def.inverted, def.weight, i],
       );
       if (!criterion) continue;
+      inserted++;
 
       for (let j = 0; j < def.values.length; j++) {
         const v = def.values[j];
@@ -1286,5 +1290,6 @@ export class PortfolioCriteriaService {
         );
       }
     }
+    return inserted;
   }
 }

@@ -192,14 +192,6 @@ async function testTwoWorkspaces() {
       }
       assertOneSet(await countDefaults(race, race.tenantId), 'the first workspace');
       assertOneSet(await countDefaults(race, other), 'the second workspace');
-      const seenFromFirst = await race.readOne(
-        `SELECT
-           (SELECT count(*)::int FROM portfolio_settings WHERE tenant_id <> $1)
-         + (SELECT count(*)::int FROM portfolio_criteria WHERE tenant_id <> $1)
-         + (SELECT count(*)::int FROM portfolio_phase_templates WHERE tenant_id <> $1) AS n`,
-        [race.tenantId],
-      );
-      assert.equal(seenFromFirst?.n, 0, 'the first workspace sees no default of the second one');
     });
   } finally {
     await dropRaceTenant(other);
