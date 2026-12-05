@@ -1438,10 +1438,9 @@
         "noOperatingSystem": "No match",
         "doNotImport": "Do not import",
         "suggested": "Suggested",
-        "save": "Save mappings",
-        "saved": "Mappings saved.",
-        "unsaved_one": "{{count}} match is not saved yet. It decides nothing until you save.",
-        "unsaved_other": "{{count}} matches are not saved yet. They decide nothing until you save.",
+        "keepSuggestions": "Keep the suggestions",
+        "unsaved_one": "{{count}} suggested match is not saved yet. It decides nothing until you keep it.",
+        "unsaved_other": "{{count}} suggested matches are not saved yet. They decide nothing until you keep them.",
         "columns": {
           "netboxRole": "Netbox role",
           "netboxSite": "Netbox site",

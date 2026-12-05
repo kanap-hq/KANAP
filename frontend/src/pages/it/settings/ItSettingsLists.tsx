@@ -30,7 +30,7 @@ import { useNotify } from '../../../components/notify/NotifyProvider';
 import { useAuth } from '../../../auth/AuthContext';
 import useItOpsSettings from '../../../hooks/useItOpsSettings';
 import { useLocationOptions } from '../../../hooks/useLocationOptions';
-import { autosaveErrorMessage, isTransientSaveFailure } from '../../../hooks/useAutosave';
+import { autosaveErrorMessage, isTransientSaveFailure, type AutosaveStatus } from '../../../hooks/useAutosave';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { visuallyHiddenSx } from '../../../components/design/FieldLabel';
 import { resetItOpsSettingsToDefaults, updateItOpsSettings, type ItOpsSettings } from '../../../services/itOpsSettings';
@@ -226,6 +226,8 @@ type ItSettingsListsProps = {
   /** The Lists tab is the one on screen; otherwise the lists stay mounted, hidden, under `netbox`. */
   listsShown: boolean;
   netbox: React.ReactNode;
+  /** The save state of the Netbox mappings, shown in the header while the Netbox tab is on screen. */
+  netboxStatus?: AutosaveStatus;
 };
 
 /**
@@ -233,7 +235,7 @@ type ItSettingsListsProps = {
  * sends the list alone (`PATCH`) once its rows pass the checks, a text after its delay or when the
  * field loses the focus. A refused save shows the stored rows again and the refusal under the list.
  */
-export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItSettingsListsProps) {
+export default function ItSettingsLists({ title, tabs, listsShown, netbox, netboxStatus }: ItSettingsListsProps) {
   const { t } = useTranslation(['it', 'common']);
   const { t: tc } = useTranslation('common');
   const locale = useCatalogLocale();
@@ -498,7 +500,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     <SettingsPage
       title={title}
       tabs={tabs}
-      status={autosave.status}
+      status={listsShown ? autosave.status : netboxStatus}
       actions={listsShown && data ? <Button variant="action" onClick={() => void restore()} disabled={restoring}>{t('pages.settings.restore.action')}</Button> : undefined}
       history={(
         <SettingsHistoryButton key={listsShown ? 'lists' : 'netbox'} pageId={listsShown ? 'it.settings-lists' : 'it.settings-netbox'} />

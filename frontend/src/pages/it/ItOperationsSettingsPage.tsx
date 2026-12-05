@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { SettingsPage } from '../../components/settings';
+import { SettingsPage, useSettingsAutosave } from '../../components/settings';
 import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { useAuth } from '../../auth/AuthContext';
 import ForbiddenPage from '../ForbiddenPage';
@@ -32,6 +32,8 @@ export default function ItOperationsSettingsPage() {
   const navigate = useNavigate();
   const canLists = hasLevel('settings', 'reader');
   const canNetbox = hasLevel('infrastructure', 'admin');
+  // The Netbox mappings save themselves; the page header shows their state on the Netbox tab.
+  const netboxAutosave = useSettingsAutosave();
   const tabs = [
     ...(canLists ? [{ key: LISTS_TAB, label: t('pages.settings.tabs.lists') }] : []),
     ...(canNetbox ? [{ key: NETBOX_TAB, label: t('pages.settings.tabs.netbox') }] : []),
@@ -57,13 +59,13 @@ export default function ItOperationsSettingsPage() {
   if (!active) return <ForbiddenPage />;
 
   const tabRow = <WorkspaceTabs tabs={tabs} activeTab={active} onTabChange={changeTab} ariaLabel={t('pages.settings.title')} />;
-  const netbox = active === NETBOX_TAB ? <NetboxSyncPanel /> : null;
+  const netbox = active === NETBOX_TAB ? <NetboxSyncPanel autosave={netboxAutosave} /> : null;
   if (!canLists) {
     return (
-      <SettingsPage title={t('pages.settings.title')} tabs={tabRow} history={<SettingsHistoryButton pageId="it.settings-netbox" />}>
+      <SettingsPage title={t('pages.settings.title')} tabs={tabRow} status={netboxAutosave.status} history={<SettingsHistoryButton pageId="it.settings-netbox" />}>
         {netbox}
       </SettingsPage>
     );
   }
-  return <ItSettingsLists title={t('pages.settings.title')} tabs={tabRow} listsShown={active === LISTS_TAB} netbox={netbox} />;
+  return <ItSettingsLists title={t('pages.settings.title')} tabs={tabRow} listsShown={active === LISTS_TAB} netbox={netbox} netboxStatus={netboxAutosave.status} />;
 }

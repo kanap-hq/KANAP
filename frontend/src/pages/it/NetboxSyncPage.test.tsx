@@ -1,7 +1,8 @@
 import React from 'react';
 import i18n from '../../i18n';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
+import { KanapDialogProvider } from '../../components/design';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -39,7 +40,7 @@ const enumOptions = vi.hoisted(() => {
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({ default: () => enumOptions }));
 
 vi.mock('../../components/PageHeader', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, actions }: { title: string; actions?: React.ReactNode }) => <div>{title}{actions}</div>,
 }));
 
 const STATUS = {
@@ -169,6 +170,18 @@ const MAPPING_OPTIONS_WITH_OS_SUGGESTION = {
   suggested_os_map: { 'debian-12': 'Debian 12 (bookworm)' },
 };
 
+/** The address on screen, and the way back of the page's history. */
+function LocationProbe() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <div data-testid="location">{`${location.pathname}${location.search}`}</div>
+      <button type="button" onClick={() => navigate(-1)}>Go back</button>
+    </>
+  );
+}
+
 function renderPage(initialPath = '/it/settings/netbox') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -176,9 +189,12 @@ function renderPage(initialPath = '/it/settings/netbox') {
   render(
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <MemoryRouter initialEntries={[initialPath]}>
-          <NetboxSyncPage />
-        </MemoryRouter>
+        <KanapDialogProvider>
+          <MemoryRouter initialEntries={['/it', initialPath]} initialIndex={1}>
+            <NetboxSyncPage />
+            <LocationProbe />
+          </MemoryRouter>
+        </KanapDialogProvider>
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -412,7 +428,7 @@ describe('NetboxSyncPage', () => {
     expect(screen.getByRole('option', { name: 'Commutateur' })).toBeInTheDocument();
   });
 
-  it('says that suggestions are not saved, and offers to save them from the top', async () => {
+  it('says that suggestions are not saved, and keeps them from the top through the autosave', async () => {
     let saved = false;
     (apiClient.get as any).mockImplementation((url: string) => {
       if (url === '/netbox/status') return Promise.resolve(STATUS);
@@ -434,17 +450,81 @@ describe('NetboxSyncPage', () => {
     fireEvent.click(await screen.findByText('Mappings'));
 
     // One suggestion pre-fills its row; it looks chosen and is not saved.
-    expect(await screen.findByText('1 match is not saved yet. It decides nothing until you save.'))
+    expect(await screen.findByText('1 suggested match is not saved yet. It decides nothing until you keep it.'))
       .toBeInTheDocument();
-    // Two save buttons: the one next to the notice, and the one under the tables.
-    const buttons = screen.getAllByRole('button', { name: 'Save mappings' });
-    expect(buttons).toHaveLength(2);
+    // No Save button on the page: the choices save themselves, the suggestions are kept from the notice.
+    expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
 
-    fireEvent.click(buttons[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Keep the suggestions' }));
 
-    expect(await screen.findByText('Mappings saved.')).toBeInTheDocument();
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(/not saved yet/)).not.toBeInTheDocument());
+    expect((apiClient.put as any).mock.calls).toHaveLength(1);
+    expect((apiClient.put as any).mock.calls[0][0]).toBe('/netbox/mapping');
     expect((apiClient.put as any).mock.calls[0][1].role_map.switch).toBe('network_switch');
+  });
+
+  it('saves a choice as soon as it is made, on the same route with every match on screen', async () => {
+    (apiClient.put as any).mockImplementation((_url: string, body: any) => Promise.resolve(body));
+    await openMappings(MAPPING_OPTIONS);
+
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'PDU' }));
+    fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Network switch' }));
+
+    await waitFor(() => expect((apiClient.put as any).mock.calls).toHaveLength(1));
+    expect((apiClient.put as any).mock.calls[0]).toEqual(['/netbox/mapping', {
+      role_map: { 'kanap:virtual-machines': 'virtual_machine', switch: 'network_switch', pdu: 'network_switch' },
+      site_map: {},
+      os_map: { photon: 'Windows Server 2022' },
+    }]);
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+  });
+
+  it('says the choice is not saved, with the translated message, when the server fails', async () => {
+    (apiClient.put as any).mockRejectedValue({
+      response: { status: 500, data: { message: 'Internal server error', error: 'Internal Server Error' } },
+    });
+    await openMappings(MAPPING_OPTIONS);
+
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'PDU' }));
+    fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Network switch' }));
+
+    expect(await screen.findByText('The mappings could not be saved.')).toBeInTheDocument();
+    expect(screen.getByText('Not saved')).toBeInTheDocument();
+    expect(screen.queryByText('Internal server error')).not.toBeInTheDocument();
+  });
+
+  it('opens on the tab the address names', async () => {
+    (apiClient.get as any).mockImplementation((url: string) => {
+      if (url === '/netbox/status') return Promise.resolve(STATUS);
+      if (url === '/netbox/mapping-options') return Promise.resolve(MAPPING_OPTIONS);
+      if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
+      throw new Error(`Unexpected GET ${url}`);
+    });
+    renderPage('/it/settings/netbox?view=mappings');
+
+    expect(await screen.findByText('Netbox roles')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Mappings' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByLabelText('Search the objects')).not.toBeInTheDocument();
+  });
+
+  it('puts the tab in the address, and the way back returns to the tab before', async () => {
+    (apiClient.get as any).mockImplementation((url: string, config?: any) => {
+      if (url === '/netbox/status') return Promise.resolve(STATUS);
+      if (url === '/netbox/mapping-options') return Promise.resolve(MAPPING_OPTIONS);
+      if (url === '/netbox/records') return Promise.resolve({ items: config?.params?.state === 'linked' ? [LINKED_ROW] : [], total: 0 });
+      throw new Error(`Unexpected GET ${url}`);
+    });
+    renderPage('/it/settings/netbox?state=linked');
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Mappings' }));
+    expect(await screen.findByText('Netbox roles')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/it/settings/netbox?state=linked&view=mappings');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    expect(await screen.findByLabelText('Search the objects')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Objects' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('location')).toHaveTextContent('/it/settings/netbox?state=linked');
   });
 
   /** Mounts the page on the Mappings tab with the given mapping options. */
@@ -483,9 +563,10 @@ describe('NetboxSyncPage', () => {
       response: { status: 400, data: { message: 'Set up the Netbox connection first, then save the matches.', error: 'Bad Request' } },
     });
 
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Save mappings' }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep the suggestions' }));
 
     expect(await screen.findByText('Set up the Netbox connection first, then save the matches.')).toBeInTheDocument();
+    expect(screen.getByText('Not saved')).toBeInTheDocument();
     expect(screen.queryByText('The mappings could not be saved.')).not.toBeInTheDocument();
   });
 
@@ -502,7 +583,7 @@ describe('NetboxSyncPage', () => {
     expect(screen.getByText('Debian 12 (bookworm)')).toBeInTheDocument();
     expect(screen.getAllByText('Suggested')).toHaveLength(2);
     // One unsaved role match plus one unsaved operating system match.
-    expect(screen.getByText('2 matches are not saved yet. They decide nothing until you save.'))
+    expect(screen.getByText('2 suggested matches are not saved yet. They decide nothing until you keep them.'))
       .toBeInTheDocument();
   });
 
@@ -513,7 +594,7 @@ describe('NetboxSyncPage', () => {
     });
 
     await openMappings(MAPPING_OPTIONS_WITH_OS_SUGGESTION);
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Save mappings' }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep the suggestions' }));
 
     await waitFor(() => expect((apiClient.put as any).mock.calls).toHaveLength(1));
     expect((apiClient.put as any).mock.calls[0][1].os_map).toEqual({
@@ -582,7 +663,7 @@ describe('NetboxSyncPage', () => {
     expect(screen.queryByText('cl-gone')).not.toBeInTheDocument();
     // One unsaved role match plus one unsaved cluster match.
     expect(screen.getAllByText('Suggested')).toHaveLength(2);
-    expect(screen.getByText('2 matches are not saved yet. They decide nothing until you save.'))
+    expect(screen.getByText('2 suggested matches are not saved yet. They decide nothing until you keep them.'))
       .toBeInTheDocument();
   });
 
@@ -617,7 +698,7 @@ describe('NetboxSyncPage', () => {
     });
 
     await openMappings(MAPPING_OPTIONS_WITH_CLUSTERS);
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Save mappings' }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep the suggestions' }));
 
     await waitFor(() => expect((apiClient.put as any).mock.calls).toHaveLength(1));
     const body = (apiClient.put as any).mock.calls[0][1];
@@ -639,7 +720,7 @@ describe('NetboxSyncPage', () => {
     await openMappings({ ...MAPPING_OPTIONS_WITH_CLUSTERS, clusters: [], clusters_unavailable: true });
 
     expect(await screen.findByText(/Check that the API token can read clusters/)).toBeInTheDocument();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Save mappings' }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep the suggestions' }));
     await waitFor(() => expect((apiClient.put as any).mock.calls).toHaveLength(1));
     const body = (apiClient.put as any).mock.calls[0][1];
     expect(body).toHaveProperty('role_map');
@@ -656,7 +737,7 @@ describe('NetboxSyncPage', () => {
     fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'No match' }));
     expect(screen.queryByText('Asset no longer available')).not.toBeInTheDocument();
 
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Save mappings' }))[0]);
+    // The choice saves itself.
     await waitFor(() => expect((apiClient.put as any).mock.calls).toHaveLength(1));
     // An empty choice is how a match is removed: the server drops it.
     expect((apiClient.put as any).mock.calls[0][1].cluster_map).toEqual({ 7: '', 8: 'cl-gouda' });
@@ -668,7 +749,7 @@ describe('NetboxSyncPage', () => {
 
     expect(await screen.findByText('Operating systems')).toBeInTheDocument();
     expect(screen.queryByText('Clusters')).not.toBeInTheDocument();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Save mappings' }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep the suggestions' }));
     await waitFor(() => expect((apiClient.put as any).mock.calls).toHaveLength(1));
     expect((apiClient.put as any).mock.calls[0][1]).not.toHaveProperty('cluster_map');
   });

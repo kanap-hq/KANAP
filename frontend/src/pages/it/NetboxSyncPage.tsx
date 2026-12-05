@@ -32,6 +32,8 @@ import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import { getDotColor } from '../../utils/statusColors';
 import InfoHint from '../../components/workspace/InfoHint';
 import AssetPickerPopover from './netbox/AssetPickerPopover';
+import { SettingsSaveStatus, useSettingsAutosave, type SettingsAutosave } from '../../components/settings';
+import { autosaveErrorMessage } from '../../hooks/useAutosave';
 import {
   netboxApi,
   type NetboxAssetRef,
@@ -54,6 +56,8 @@ const RECORD_STATES: NetboxRecordState[] = ['ambiguous', 'missing', 'error', 'ig
 /** States surfaced first when the page opens without an explicit filter. */
 const ATTENTION_STATES: NetboxRecordState[] = ['ambiguous', 'missing', 'error'];
 const PAGE_SIZE = 50;
+/** The address parameter of the inner tab: `mappings`, or absent for the objects. */
+const VIEW_PARAM = 'view';
 
 /** Stable diff keys from the API; anything else falls back to the raw key. */
 const DIFF_FIELD_KEYS: string[] = [
@@ -1038,8 +1042,14 @@ const RESERVED_ROLE_LABEL_KEYS: Record<string, string> = {
   'kanap:virtual-machines': 'pages.netbox.mappings.reservedRoles.virtualMachines',
 };
 
-/** Netbox roles and sites decide what is imported at all, so the mapping form lives next to the records. */
-function MappingsSection({ onError }: { onError: (message: string) => void }) {
+type MappingMaps = { role: Record<string, string>; site: Record<string, string>; os: Record<string, string>; cluster: Record<string, string> };
+
+/**
+ * Netbox roles and sites decide what is imported at all, so the mapping form lives next to the records.
+ * Each choice saves itself through the page's autosave: the matches are stored as one record, so a save
+ * sends every match on screen, as the former Save button did.
+ */
+function MappingsSection({ autosave }: { autosave: SettingsAutosave }) {
   const { t } = useTranslation(['it', 'common']);
   const { labelFor } = useItOpsEnumOptions();
   // The mapping endpoint returns the stored catalog label. The screen prefers the localized name.
@@ -1056,37 +1066,45 @@ function MappingsSection({ onError }: { onError: (message: string) => void }) {
   const [siteMap, setSiteMap] = React.useState<Record<string, string>>({});
   const [osMap, setOsMap] = React.useState<Record<string, string>>({});
   const [clusterMap, setClusterMap] = React.useState<Record<string, string>>({});
-  const [saved, setSaved] = React.useState(false);
   const data = optionsQuery.data;
 
   React.useEffect(() => {
-    if (!data) return;
+    // A choice waiting or on its way stays on screen: the stored matches come back once it is saved.
+    if (!data || autosave.isBusy()) return;
     // Suggestions pre-fill the unmapped rows; the saved map always wins.
     setRoleMap({ ...data.suggested_role_map, ...data.role_map });
     setSiteMap({ ...data.suggested_site_map, ...data.site_map });
     setOsMap({ ...(data.suggested_os_map ?? {}), ...(data.os_map ?? {}) });
     setClusterMap({ ...(data.suggested_cluster_map ?? {}), ...(data.cluster_map ?? {}) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
-  const saveMapping = useMutation({
-    mutationFn: () => netboxApi.saveMapping({
-      role_map: roleMap,
-      site_map: siteMap,
-      os_map: osMap,
+  const maps: MappingMaps = { role: roleMap, site: siteMap, os: osMap, cluster: clusterMap };
+  const save = (next: MappingMaps) => {
+    const body = {
+      role_map: next.role,
+      site_map: next.site,
+      os_map: next.os,
       // A server that does not match clusters yet sends no list, and a Netbox
       // that did not return its clusters shows no table: leave the saved
       // cluster matches alone so the other matches still save.
       ...(data?.clusters && !data.clusters_unavailable ? {
-        cluster_map: clusterMap,
+        cluster_map: next.cluster,
         cluster_names: Object.fromEntries(data.clusters.map((cluster) => [cluster.id, cluster.name])),
       } : {}),
-    }),
-    onSuccess: async () => {
-      setSaved(true);
-      await queryClient.invalidateQueries({ queryKey: ['netbox-mapping-options'] });
-    },
-    onError: (error: unknown) => onError(netboxErrorText(error, t, t('pages.netbox.messages.mappingSaveFailed'))),
-  });
+    };
+    autosave.choose('mapping', async () => {
+      const result = await netboxApi.saveMapping(body);
+      void queryClient.invalidateQueries({ queryKey: ['netbox-mapping-options'] });
+      return result;
+    });
+  };
+  const choose = (kind: keyof MappingMaps, key: string, value: string) => {
+    const next: MappingMaps = { ...maps, [kind]: { ...maps[kind], [key]: value } };
+    ({ role: setRoleMap, site: setSiteMap, os: setOsMap, cluster: setClusterMap })[kind](next[kind]);
+    save(next);
+  };
+  const refusal = autosave.errorOf('mapping');
 
   if (optionsQuery.isError) {
     return <Alert severity="error">{netboxErrorText(optionsQuery.error, t, t('pages.netbox.messages.mappingFailed'))}</Alert>;
@@ -1097,9 +1115,8 @@ function MappingsSection({ onError }: { onError: (message: string) => void }) {
     !!current[slug] && !savedMap[slug]
   );
 
-  // Rows whose value on screen is not the saved one: a suggestion never saved,
-  // or a choice just changed. Nothing here decides an import until it is saved,
-  // and the save button sits below two tables that can be long.
+  // Rows whose value on screen is not the saved one: a suggestion never saved
+  // (a choice saves itself). Nothing here decides an import until it is saved.
   const unsavedIn = (current: Record<string, string>, savedMap: Record<string, string>) => (
     Array.from(new Set([...Object.keys(current), ...Object.keys(savedMap)]))
       .filter((slug) => (current[slug] || '') !== (savedMap[slug] || '')).length
@@ -1108,16 +1125,9 @@ function MappingsSection({ onError }: { onError: (message: string) => void }) {
     + unsavedIn(siteMap, data.site_map)
     + unsavedIn(osMap, data.os_map ?? {})
     + unsavedIn(clusterMap, data.cluster_map ?? {});
-  const saveButton = (variant: 'contained' | 'action') => (
-    <Button
-      variant={variant}
-      onClick={() => saveMapping.mutate()}
-      disabled={saveMapping.isPending}
-      sx={{ whiteSpace: 'nowrap' }}
-    >
-      {saveMapping.isPending ? t('common:status.saving') : t('pages.netbox.mappings.save')}
-    </Button>
-  );
+  const refusalText = refusal
+    ? netboxErrorText(refusal, t, t('pages.netbox.messages.mappingSaveFailed'))
+    : autosave.error ? autosaveErrorMessage(autosave.error, t, t('pages.netbox.messages.mappingSaveFailed')) : null;
 
   /** Roles count devices, the reserved row counts virtual machines, a site can have both. */
   const countLabel = (entry: NetboxMappingEntry): string => {
@@ -1153,15 +1163,23 @@ function MappingsSection({ onError }: { onError: (message: string) => void }) {
     <Stack spacing={2.5}>
       <Typography variant="body2" color="text.secondary">{t('pages.netbox.mappings.intro')}</Typography>
 
+      {refusalText ? (
+        <Typography role="alert" sx={{ fontSize: 12, color: 'kanap.danger' }}>{refusalText}</Typography>
+      ) : null}
       {unsavedCount > 0 ? (
-        // Sized to its text, so the button stays next to the sentence instead
+        // Sized to its text, so the action stays next to the sentence instead
         // of drifting to the far edge of a wide page.
-        <Alert severity="warning" action={saveButton('action')} sx={{ width: 'fit-content', maxWidth: '100%' }}>
+        <Alert
+          severity="warning"
+          action={(
+            <Button variant="action" onClick={() => save(maps)} sx={{ whiteSpace: 'nowrap' }}>
+              {t('pages.netbox.mappings.keepSuggestions')}
+            </Button>
+          )}
+          sx={{ width: 'fit-content', maxWidth: '100%' }}
+        >
           {t('pages.netbox.mappings.unsaved', { count: unsavedCount })}
         </Alert>
-      ) : null}
-      {saved && unsavedCount === 0 ? (
-        <Alert severity="success" onClose={() => setSaved(false)}>{t('pages.netbox.mappings.saved')}</Alert>
       ) : null}
 
       <Box>
@@ -1193,7 +1211,7 @@ function MappingsSection({ onError }: { onError: (message: string) => void }) {
                       SelectProps={{ displayEmpty: true }}
                       inputProps={{ 'aria-label': entryLabel(role) }}
                       value={roleMap[role.slug] || ''}
-                      onChange={(event) => setRoleMap((prev) => ({ ...prev, [role.slug]: event.target.value }))}
+                      onChange={(event) => choose('role', role.slug, event.target.value)}
                       sx={pageSelectSx}
                     >
                       <MenuItem value="" sx={drawerMenuItemSx}>{t('pages.netbox.mappings.doNotImport')}</MenuItem>
@@ -1246,7 +1264,7 @@ function MappingsSection({ onError }: { onError: (message: string) => void }) {
                       SelectProps={{ displayEmpty: true }}
                       inputProps={{ 'aria-label': site.name }}
                       value={siteMap[site.slug] || ''}
-                      onChange={(event) => setSiteMap((prev) => ({ ...prev, [site.slug]: event.target.value }))}
+                      onChange={(event) => choose('site', site.slug, event.target.value)}
                       sx={pageSelectSx}
                     >
                       <MenuItem value="" sx={drawerMenuItemSx}>{t('pages.netbox.mappings.doNotImport')}</MenuItem>
@@ -1304,7 +1322,7 @@ function MappingsSection({ onError }: { onError: (message: string) => void }) {
                         SelectProps={{ displayEmpty: true }}
                         inputProps={{ 'aria-label': platform.name }}
                         value={osMap[platform.slug] || ''}
-                        onChange={(event) => setOsMap((prev) => ({ ...prev, [platform.slug]: event.target.value }))}
+                        onChange={(event) => choose('os', platform.slug, event.target.value)}
                         sx={pageSelectSx}
                       >
                         <MenuItem value="" sx={drawerMenuItemSx}>{t('pages.netbox.mappings.noOperatingSystem')}</MenuItem>
@@ -1373,7 +1391,7 @@ function MappingsSection({ onError }: { onError: (message: string) => void }) {
                           SelectProps={{ displayEmpty: true }}
                           inputProps={{ 'aria-label': cluster.name }}
                           value={clusterMap[cluster.id] || ''}
-                          onChange={(event) => setClusterMap((prev) => ({ ...prev, [cluster.id]: event.target.value }))}
+                          onChange={(event) => choose('cluster', cluster.id, event.target.value)}
                           sx={pageSelectSx}
                         >
                           <MenuItem value="" sx={drawerMenuItemSx}>{t('pages.netbox.mappings.noCluster')}</MenuItem>
@@ -1401,8 +1419,6 @@ function MappingsSection({ onError }: { onError: (message: string) => void }) {
           )}
         </Box>
       ) : null}
-
-      <Box>{saveButton('contained')}</Box>
     </Stack>
   );
 }
@@ -1411,17 +1427,25 @@ function MappingsSection({ onError }: { onError: (message: string) => void }) {
  * Netbox synchronisation, without the page title: the settings page keeps its own header and
  * draws this on the Netbox tab. What the last run did, a preview before anything is written,
  * the objects that need a decision, and the role/site mapping that decides what is imported.
- * `state` in the address selects a record filter. The two inner tabs stay in component state,
- * so they do not use the page's `tab` parameter.
+ * `state` in the address selects a record filter, `view=mappings` the Mappings tab (the Objects tab
+ * when absent); the page's own tab is in the path. The mapping choices save through `autosave`, the
+ * page's, whose state the page header shows.
  */
-export function NetboxSyncPanel() {
+export function NetboxSyncPanel({ autosave }: { autosave: SettingsAutosave }) {
   const { t } = useTranslation(['it', 'common']);
   const { hasLevel } = useAuth();
   const queryClient = useQueryClient();
   const noticeText = useNoticeText();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [tab, setTab] = React.useState<'records' | 'mappings'>('records');
+  const tab: 'records' | 'mappings' = searchParams.get(VIEW_PARAM) === 'mappings' ? 'mappings' : 'records';
+  // A new entry in the history: the way back returns to the tab shown before.
+  const selectTab = React.useCallback((next: 'records' | 'mappings') => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'mappings') params.set(VIEW_PARAM, 'mappings');
+    else params.delete(VIEW_PARAM);
+    setSearchParams(params);
+  }, [searchParams, setSearchParams]);
   const [page, setPage] = React.useState(1);
   // What is typed, and what is actually searched: hundreds of objects are
   // listed, so the list follows the field a moment after the last keystroke.
@@ -1614,7 +1638,7 @@ export function NetboxSyncPanel() {
             ) : null}
           </Stack>
 
-          <Tabs value={tab} onChange={(_event, value) => setTab(value)}>
+          <Tabs value={tab} onChange={(_event, value) => selectTab(value)}>
             <Tab value="records" label={t('pages.netbox.tabs.records')} />
             <Tab value="mappings" label={t('pages.netbox.tabs.mappings')} />
           </Tabs>
@@ -1693,7 +1717,7 @@ export function NetboxSyncPanel() {
               )}
             </Stack>
           ) : (
-            <MappingsSection onError={setPageError} />
+            <MappingsSection autosave={autosave} />
           )}
         </Stack>
       ) : null}
@@ -1736,7 +1760,7 @@ export function NetboxSyncPanel() {
         onClose={() => setPreviewOpen(false)}
         onApply={(decisions) => applyMutation.mutate(decisions)}
         onPreviewResult={setPreview}
-        onOpenMappings={() => { setPreviewOpen(false); setTab('mappings'); }}
+        onOpenMappings={() => { setPreviewOpen(false); selectTab('mappings'); }}
       />
     </Box>
   );
@@ -1746,11 +1770,12 @@ export function NetboxSyncPanel() {
 export default function NetboxSyncPage() {
   const { t } = useTranslation(['it', 'common']);
   const { hasLevel } = useAuth();
+  const autosave = useSettingsAutosave();
   if (!hasLevel('infrastructure', 'admin')) return <ForbiddenPage resource="infrastructure" level="admin" />;
   return (
     <>
-      <PageHeader title={t('pages.netbox.title')} />
-      <NetboxSyncPanel />
+      <PageHeader title={t('pages.netbox.title')} actions={<SettingsSaveStatus status={autosave.status} />} />
+      <NetboxSyncPanel autosave={autosave} />
     </>
   );
 }

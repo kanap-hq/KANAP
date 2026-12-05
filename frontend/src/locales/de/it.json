@@ -1438,10 +1438,9 @@
         "noOperatingSystem": "Keine Zuordnung",
         "doNotImport": "Nicht importieren",
         "suggested": "Vorschlag",
-        "save": "Zuordnungen speichern",
-        "saved": "Zuordnungen gespeichert.",
-        "unsaved_one": "{{count}} Zuordnung ist noch nicht gespeichert. Sie wirkt erst, wenn Sie speichern.",
-        "unsaved_other": "{{count}} Zuordnungen sind noch nicht gespeichert. Sie wirken erst, wenn Sie speichern.",
+        "keepSuggestions": "Vorschläge übernehmen",
+        "unsaved_one": "{{count}} vorgeschlagene Zuordnung ist noch nicht gespeichert. Sie wirkt erst, wenn Sie sie übernehmen.",
+        "unsaved_other": "{{count}} vorgeschlagene Zuordnungen sind noch nicht gespeichert. Sie wirken erst, wenn Sie sie übernehmen.",
         "columns": {
           "netboxRole": "Netbox-Rolle",
           "netboxSite": "Netbox-Standort",
