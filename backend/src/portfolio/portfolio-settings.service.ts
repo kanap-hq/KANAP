@@ -4,6 +4,7 @@ import { Repository, EntityManager } from 'typeorm';
 import { PortfolioSettings } from './portfolio-settings.entity';
 import { writeAuditLog } from '../audit/audit.service';
 import { recalculatePortfolioScores } from './portfolio-criteria.service';
+import { ensurePortfolioSettings } from './portfolio-settings.defaults';
 
 @Injectable()
 export class PortfolioSettingsService {
@@ -13,21 +14,7 @@ export class PortfolioSettingsService {
   ) {}
 
   async get(tenantId: string, opts?: { manager?: EntityManager }): Promise<PortfolioSettings> {
-    const mg = opts?.manager ?? this.repo.manager;
-    const repo = mg.getRepository(PortfolioSettings);
-
-    let settings = await repo.findOne({ where: { tenant_id: tenantId } });
-
-    if (!settings) {
-      // Create default settings
-      settings = repo.create({
-        tenant_id: tenantId,
-        mandatory_bypass_enabled: false,
-      });
-      settings = await repo.save(settings);
-    }
-
-    return settings;
+    return ensurePortfolioSettings(opts?.manager ?? this.repo.manager, tenantId);
   }
 
   async update(

@@ -279,7 +279,6 @@ export class PortfolioPhaseTemplatesService {
   async seedDefaults(tenantId: string, userId: string | null, opts?: { manager?: EntityManager }) {
     const mg = opts?.manager ?? this.repo.manager;
     const templateRepo = mg.getRepository(PortfolioPhaseTemplate);
-    const itemRepo = mg.getRepository(PortfolioPhaseTemplateItem);
 
     // Check if already seeded
     const count = await templateRepo.count({ where: { tenant_id: tenantId } });
@@ -294,26 +293,23 @@ export class PortfolioPhaseTemplatesService {
     for (let seq = 0; seq < DEFAULT_PHASE_TEMPLATES.length; seq++) {
       const def = DEFAULT_PHASE_TEMPLATES[seq];
 
-      const template = await templateRepo.save(
-        templateRepo.create({
-          tenant_id: tenantId,
-          name: def.name[language],
-          is_system: true,
-          sequence: seq,
-        }),
+      // Reads sent together may all find no template: the insert of a template another one has
+      // just written waits for that transaction, then does nothing, and the template keeps its phases.
+      const [template] = await mg.query(
+        `INSERT INTO portfolio_phase_templates (tenant_id, name, is_system, sequence)
+         VALUES ($1, $2, true, $3)
+         ON CONFLICT (tenant_id, name) DO NOTHING
+         RETURNING id`,
+        [tenantId, def.name[language], seq],
       );
+      if (!template) continue;
 
       for (let i = 0; i < def.items.length; i++) {
         const item = def.items[i];
-        await itemRepo.save(
-          itemRepo.create({
-            tenant_id: tenantId,
-            template_id: template.id,
-            name: item.name[language],
-            sequence: i,
-            has_milestone: item.has_milestone,
-            milestone_name: item.milestone_name[language],
-          }),
+        await mg.query(
+          `INSERT INTO portfolio_phase_template_items (tenant_id, template_id, name, sequence, has_milestone, milestone_name)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [tenantId, template.id, item.name[language], i, item.has_milestone, item.milestone_name[language]],
         );
       }
 
