@@ -876,6 +876,9 @@ const SOURCE_LABEL_KEYS: Record<string, string> = {
 
 const headSx = { fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', px: 1, py: 0.75, whiteSpace: 'nowrap', verticalAlign: 'bottom' } as const;
 const cellSx = { px: 1, py: 0.75, fontSize: 13, color: 'kanap.text.primary', fontVariantNumeric: 'tabular-nums' } as const;
+// Breaks between words, or at the soft hyphens the long German words carry: never inside a word
+// without a hyphen, and never relying on the browser's hyphenation dictionary.
+const sourceLabelSx = { fontSize: 11, fontWeight: 400, whiteSpace: 'normal', hyphens: 'manual', overflowWrap: 'normal' } as const;
 const markSx = { ml: 0.75, fontSize: 11, color: 'kanap.text.tertiary', fontVariantNumeric: 'normal' } as const;
 const manualStarSx = {
   ml: 0.25,
@@ -1034,7 +1037,8 @@ function CurrencyRatesTable({
                   return (
                     <Box component="th" key={year} sx={{ ...headSx, textAlign: 'right' }}>
                       <Box sx={{ color: 'kanap.text.secondary', fontVariantNumeric: 'tabular-nums' }}>{year}</Box>
-                      <Box sx={{ fontSize: 11, fontWeight: 400 }}>{sourceLabel}</Box>
+                      {/* The source wraps under its year (`sourceLabelSx`): the rates set the width of the columns, so the years fit the page. */}
+                      <Box sx={sourceLabelSx}>{sourceLabel}</Box>
                     </Box>
                   );
                 })}

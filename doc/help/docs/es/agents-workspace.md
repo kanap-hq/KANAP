@@ -177,7 +177,7 @@ De dónde saca el agente sus datos:
 
 Los agentes de supervisión tienen aquí **Buscar en su inventario** en su lugar, que permite al agente consultar su propio inventario de TI (**Aplicaciones**, **Activos**, **Interfaces**, **Conexiones**, **Ubicaciones**) para añadir contexto de negocio a un diagnóstico.
 
-### Ajustes operativos
+### Parámetros operativos
 
 Los controles de ritmo y presupuesto. Cuatro de ellos están a la vista: **Comprobar cada (minutos)**, **Tickets por comprobación**, **Ejecuciones por día** y **Coste por día (EUR)**. Todo lo demás, incluido el modelo IA, está en **Más opciones**. Cada campo lleva una información sobre herramientas que explica qué hace y qué ocurre cuando se alcanza.
 
