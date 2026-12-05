@@ -27,7 +27,16 @@ describe('AboutDialog', () => {
 
     expect(screen.getByRole('dialog', { name: 'settings:about.title' })).toBeInTheDocument();
     expect(screen.getByText('about-content')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'common:labels.closeDialog' }));
+    // The common dialog names its cross from its own namespace.
+    fireEvent.click(screen.getByRole('button', { name: 'labels.closeDialog' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes on Escape, and draws no footer', () => {
+    const onClose = renderDialog(true);
+
+    expect(screen.queryByRole('button', { name: 'buttons.cancel' })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'settings:about.title' }), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
