@@ -127,6 +127,7 @@ export default function ConvertToProjectDialog({
         : t('portfolio:dialogs.convertToProject.actions.create')}
       saveDisabled={loadingEffort || !name.trim()}
       saveLoading={saving}
+      noValidate
       sx={{ maxWidth: 600 }}
     >
       <Stack spacing={2}>

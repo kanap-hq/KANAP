@@ -83,6 +83,7 @@ export default function ConvertToRequestDialog({
         : t('portfolio:dialogs.convertToRequest.actions.convert')}
       saveDisabled={!name.trim()}
       saveLoading={saving}
+      noValidate
     >
       <Stack spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}

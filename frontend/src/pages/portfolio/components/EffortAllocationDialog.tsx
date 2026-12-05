@@ -221,6 +221,7 @@ export default function EffortAllocationDialog({
       saveLabel={saving ? t('common:status.saving') : t('common:buttons.save')}
       saveDisabled={!isValid || sortedUsers.length === 0}
       saveLoading={saving}
+      noValidate
       sx={{ maxWidth: 600 }}
     >
       <Stack spacing={2}>

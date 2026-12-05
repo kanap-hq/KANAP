@@ -3418,6 +3418,7 @@ export default function RoadmapGenerator({ onApplied }: Props) {
         onSave={handleSavePinDialog}
         saveLabel={t('planning.roadmap.pinDialog.save')}
         saveDisabled={loading || !pinDialogProjectId || !pinDialogWeek}
+        noValidate
         secondaryActions={(
           <Button
             variant="action"

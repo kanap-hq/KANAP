@@ -162,6 +162,7 @@ export default function LogTimeDialog({
         : t('portfolio:dialogs.logTime.actions.logTime')}
       saveDisabled={totalHours <= 0 || !userId || !loggedAt}
       saveLoading={saving}
+      noValidate
       sx={{ maxWidth: 600 }}
     >
       <Stack spacing={3}>

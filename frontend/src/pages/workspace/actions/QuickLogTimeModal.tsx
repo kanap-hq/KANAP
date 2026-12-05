@@ -198,6 +198,7 @@ export default function QuickLogTimeModal({
       onSave={handleSubmit}
       saveLabel={t('dashboard.quickLogTime.logTime')}
       saveLoading={logTimeMutation.isPending}
+      noValidate
       sx={{ maxWidth: 600 }}
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
