@@ -68,6 +68,18 @@ describe('CsvExportDialog', () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it('does not export on Enter on a choice', () => {
+    stubStorage();
+    const onClose = vi.fn();
+    render(<CsvExportDialog open onClose={onClose} endpoint="/suppliers" listRequest={{ params: {}, total: 3 }} entity="suppliers" />);
+    for (const radio of screen.getAllByRole('radio')) {
+      // A prevented Enter is what keeps the browser from submitting the form.
+      expect(fireEvent.keyDown(radio, { key: 'Enter' })).toBe(false);
+    }
+    expect(get).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('stays open with the error when the export fails', async () => {
     get.mockRejectedValueOnce({ response: { status: 500, data: { message: 'Boom' } } });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

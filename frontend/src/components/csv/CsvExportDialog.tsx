@@ -124,7 +124,13 @@ export default function CsvExportDialog({
       saveDisabled={listEmpty}
       cancelLabel={t('buttons.close')}
     >
-      <Stack spacing={2}>
+      <Stack
+        spacing={2}
+        // Enter on a choice chooses; it never starts the export (the form would submit it).
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.type === 'radio') event.preventDefault();
+        }}
+      >
         {csvOnly && (
           <Typography variant="body2">
             {t(flexibleFormat ? 'csv.exportDescriptionFlexible' : 'csv.exportDescription')}
