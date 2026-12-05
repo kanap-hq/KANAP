@@ -481,20 +481,68 @@ describe('NetboxSyncPage', () => {
     expect(screen.getByText('1 suggested match is not saved yet. It decides nothing until you keep it.')).toBeInTheDocument();
   });
 
-  /** A server that stores what a PUT sends (empty values dropped) and answers the stored matches. */
+  /**
+   * A server that stores what a PUT sends. An empty value declines the key and
+   * drops it from the map; a real value replaces that decline. A key the body
+   * does not mention keeps its decline.
+   */
   function fakeMappingServer() {
     const stored = {
       role_map: { 'kanap:virtual-machines': 'virtual_machine' } as Record<string, string>,
       site_map: {} as Record<string, string>,
       os_map: { photon: 'Windows Server 2022' } as Record<string, string>,
+      declined_roles: [] as string[],
+      declined_sites: [] as string[],
+      declined_operating_systems: [] as string[],
+      declined_clusters: [] as string[],
     };
-    const clean = (map: Record<string, string>) => Object.fromEntries(Object.entries(map ?? {}).filter(([, value]) => !!value));
-    const answer = () => ({ role_map: { ...stored.role_map }, site_map: { ...stored.site_map }, os_map: { ...stored.os_map } });
-    const view = () => ({ ...MAPPING_OPTIONS, ...answer(), suggested_role_map: stored.role_map.switch ? {} : { switch: 'network_switch' } });
+    const apply = (sent: Record<string, string> | undefined, declined: string[]) => {
+      if (!sent) return null;
+      const nextDeclined = new Set(declined);
+      const map: Record<string, string> = {};
+      for (const [key, value] of Object.entries(sent)) {
+        const cleanKey = key.trim();
+        const cleanValue = String(value ?? '').trim();
+        if (!cleanKey) continue;
+        if (cleanValue) {
+          map[cleanKey] = cleanValue;
+          nextDeclined.delete(cleanKey);
+        } else {
+          nextDeclined.add(cleanKey);
+        }
+      }
+      return { map, declined: [...nextDeclined].sort() };
+    };
+    const answer = () => ({
+      role_map: { ...stored.role_map },
+      site_map: { ...stored.site_map },
+      os_map: { ...stored.os_map },
+      declined_roles: [...stored.declined_roles],
+      declined_sites: [...stored.declined_sites],
+      declined_operating_systems: [...stored.declined_operating_systems],
+      declined_clusters: [...stored.declined_clusters],
+    });
+    const view = () => ({
+      ...MAPPING_OPTIONS,
+      ...answer(),
+      suggested_role_map: stored.role_map.switch || stored.declined_roles.includes('switch')
+        ? {}
+        : { switch: 'network_switch' },
+    });
     const put = (body: any) => {
-      stored.role_map = clean(body.role_map);
-      stored.site_map = clean(body.site_map);
-      if (body.os_map) stored.os_map = clean(body.os_map);
+      const roles = apply(body.role_map, stored.declined_roles);
+      const sites = apply(body.site_map, stored.declined_sites);
+      stored.role_map = roles!.map;
+      stored.declined_roles = roles!.declined;
+      stored.site_map = sites!.map;
+      stored.declined_sites = sites!.declined;
+      const operatingSystems = apply(body.os_map, stored.declined_operating_systems);
+      if (operatingSystems) {
+        stored.os_map = operatingSystems.map;
+        stored.declined_operating_systems = operatingSystems.declined;
+      }
+      const clusters = apply(body.cluster_map, stored.declined_clusters);
+      if (clusters) stored.declined_clusters = clusters.declined;
       return answer();
     };
     return { stored, view, put };
@@ -597,6 +645,46 @@ describe('NetboxSyncPage', () => {
     await waitFor(() => expect(putBodies()).toHaveLength(2));
     expect(putBodies()[1].role_map).not.toHaveProperty('switch');
     expect(server.stored.role_map.switch).toBeUndefined();
+    expect(server.stored.declined_roles).toEqual(['switch']);
+  });
+
+  it('keeps "Do not import" on a suggested row after the save, and leaves it out of the suggestions', async () => {
+    const server = fakeMappingServer();
+    (apiClient.get as any).mockImplementation((url: string) => {
+      if (url === '/netbox/status') return Promise.resolve(STATUS);
+      if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
+      if (url === '/netbox/mapping-options') {
+        return Promise.resolve({
+          ...server.view(),
+          suggested_os_map: { 'debian-12': 'Debian 12 (bookworm)' },
+        });
+      }
+      throw new Error(`Unexpected GET ${url}`);
+    });
+    (apiClient.put as any).mockImplementation((_url: string, body: any) => Promise.resolve(server.put(body)));
+    renderPage();
+    fireEvent.click(await screen.findByText('Mappings'));
+
+    expect(await screen.findByText('2 suggested matches are not saved yet. They decide nothing until you keep them.'))
+      .toBeInTheDocument();
+    await pick('Switch', 'Do not import');
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+
+    const role = screen.getByRole('combobox', { name: 'Switch' });
+    expect(role).toHaveTextContent('Do not import');
+    expect(role).not.toHaveTextContent('Network switch');
+    expect(screen.getAllByText('Suggested')).toHaveLength(1);
+    expect(screen.getByText('1 suggested match is not saved yet. It decides nothing until you keep it.')).toBeInTheDocument();
+    expect(server.stored.declined_roles).toEqual(['switch']);
+    expect(server.stored.role_map.switch).toBeUndefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep the suggestions' }));
+    await waitFor(() => expect(putBodies()).toHaveLength(2));
+    expect(putBodies()[1].role_map.switch).toBeUndefined();
+    expect(putBodies()[1].os_map['debian-12']).toBe('Debian 12 (bookworm)');
+    expect(server.stored.role_map.switch).toBeUndefined();
+    expect(server.stored.declined_roles).toEqual(['switch']);
+    expect(server.stored.os_map['debian-12']).toBe('Debian 12 (bookworm)');
   });
 
   it('says the choice is not saved, with the translated message, when the server fails', async () => {
