@@ -277,7 +277,7 @@ const unsupportedWritesRule = (screenLanguage: AiScreenLanguage | null) =>
   + 'Prepare no preview in its place: no task recording the request, no status change, cancellation or deactivation standing in for a deletion. '
   + `You may offer the closest change ${AGENT_NAME} can make, in words ("I can create a task to track it if you want"); prepare it only after the user says yes.`;
 
-const LANGUAGE_NAMES: Record<AiScreenLanguage, string> = { en: 'English', fr: 'French', de: 'German', es: 'Spanish' };
+export const LANGUAGE_NAMES: Record<AiScreenLanguage, string> = { en: 'English', fr: 'French', de: 'German', es: 'Spanish' };
 
 /**
  * The tool results are in English, and a model tends to follow them between two tool calls: the
@@ -598,6 +598,7 @@ export class AiSystemPromptService {
       'Formatting:\n' +
       '- Write every text the user sees in the language of their last message (the language of the conversation when that message is only a reference or a "yes"), including a short text written before or between tool calls, which quotes no code or technical field name either, not even in brackets: in a French conversation, "Je relance une recherche plus large", never "Let me try a looser search" or "The to_check field with coa_mismatch".\n' +
       replyLanguageRule(params.currentUser.screenLanguage ?? null) +
+      '- The notes and the assumptions of an import card (`note`, `assumptions`) are written in the language `describe_import_template` names in `write_in`.\n' +
       '- Use Markdown for formatting responses.\n' +
       '- Keep responses concise and well-structured.\n' +
       '- Use tables for comparative data when appropriate.\n' +

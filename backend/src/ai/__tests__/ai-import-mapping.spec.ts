@@ -713,6 +713,22 @@ async function testRights() {
   console.log('  rights: contributor, reader refused, limited person: OK');
 }
 
+/**
+ * Issue 1952: the notes and assumptions of the card are free text the model writes. The template
+ * names the language to write them in (`write_in`), so a French, German or Spanish profile is not
+ * left with English notes. The tool results stay in English; the name is the one `LANGUAGE_NAMES` gives.
+ */
+async function testTemplateNamesTheLanguageToWriteIn() {
+  const { mapping, context } = createImport({}, { incidents: 'contributor' });
+  const names = { fr: 'French', de: 'German', es: 'Spanish', en: 'English' } as const;
+  for (const language of ['fr', 'de', 'es', 'en'] as const) {
+    const template = await mapping.describeTemplate(context, 'incidents', language);
+    assert.equal(template.write_in, names[language], language);
+    assert.ok(template.columns.some((column) => column.column === 'title'), `${language}: the template is still described`);
+  }
+  console.log('  the template names the language of the notes and assumptions: OK');
+}
+
 // --- Approval and what the model receives ----------------------------------------------------
 
 async function testApprovalRunsTheImportAndTheModelSeesNoCell() {
@@ -1182,6 +1198,7 @@ async function run() {
     await testAFrenchTaskFileShowsLabels();
     await testUnknownColumns();
     await testRights();
+    await testTemplateNamesTheLanguageToWriteIn();
     await testApprovalRunsTheImportAndTheModelSeesNoCell();
     await testARefusedFileIsNotImported();
     testBilanOnThePersonsLines();

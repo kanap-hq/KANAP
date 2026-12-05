@@ -40,7 +40,7 @@ const ColumnMappingSchema = z.object({
       + 'read in the template (a dimension\'s `values`, a name of `matching.candidates`) or found by a search; never a case or accents '
       + 'variant, which the check matches itself. The check refuses a record that does not exist or that the person cannot read.'),
   note: z.string().trim().max(200).nullable().optional()
-    .describe('What you supposed for this column, in the person\'s language, when it is not obvious.'),
+    .describe('What you supposed for this column, in the person\'s language, the one `describe_import_template` names in `write_in`, when it is not obvious.'),
 });
 
 const PrepareImportMappingInputSchema = z.object({
@@ -51,7 +51,7 @@ const PrepareImportMappingInputSchema = z.object({
   columns: z.array(ColumnMappingSchema).min(1).max(150)
     .describe('One entry per template column the file fills, in any order. A template column left out stays empty.'),
   assumptions: z.array(z.string().trim().min(1).max(300)).max(12).optional()
-    .describe('What the mapping supposes about the whole file, in the person\'s language: a column left out, a date format, '
+    .describe('What the mapping supposes about the whole file, in the person\'s language, the one `describe_import_template` names in `write_in`: a column left out, a date format, '
       + 'the currency of the amounts. Never about one row, never what the import creates, updates or leaves out, nor what a value '
       + 'becomes: the card shows the rows, what each one does, the matches and the values not read.'),
   left_aside: z.array(z.string().trim().min(1).max(200)).max(150).optional()
@@ -93,7 +93,7 @@ export class PrepareImportMappingAiMutationOperation implements AiMutationOperat
     attachment_id: 'The id of the attached spreadsheet, from its `<attached_table id="...">` summary.',
     entity_type: `The import the file fills: ${AI_IMPORT_KEYS.join(', ')}.`,
     columns: 'One entry per template column the file fills: column, source (file column position) or value (for every row), confidence, and optionally date_order, decimal_mark, values (file value to the value it stands for) and note.',
-    assumptions: 'What the mapping supposes about the whole file, never about one row, in the user\'s language.',
+    assumptions: 'What the mapping supposes about the whole file, never about one row, in the person\'s language, the one `describe_import_template` names in `write_in`.',
     left_aside: 'Optional: the file columns, by header, that the person\'s message asks to leave out.',
   };
   readonly businessResource = 'applications';
