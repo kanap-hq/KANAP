@@ -1,11 +1,6 @@
 import React from 'react';
 import {
   Alert,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControl,
   FormControlLabel,
   FormLabel,
@@ -16,6 +11,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { KanapDialog } from '../../../components/design';
 import api from '../../../api';
 import { useAuth } from '../../../auth/AuthContext';
 import DateEUField from '../../../components/fields/DateEUField';
@@ -152,112 +148,104 @@ export default function LogTimeDialog({
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle>
-        {isEdit
-          ? t('portfolio:dialogs.logTime.title.edit')
-          : t('portfolio:dialogs.logTime.title.create')}
-      </DialogTitle>
-      <DialogContent>
-        <Stack spacing={3} sx={{ mt: 1 }}>
-          {error && <Alert severity="error">{error}</Alert>}
+    <KanapDialog
+      open={open}
+      title={isEdit
+        ? t('portfolio:dialogs.logTime.title.edit')
+        : t('portfolio:dialogs.logTime.title.create')}
+      onClose={handleClose}
+      onSave={handleSubmit}
+      saveLabel={saving
+        ? t('common:status.saving')
+        : isEdit
+        ? t('common:buttons.saveChanges')
+        : t('portfolio:dialogs.logTime.actions.logTime')}
+      saveDisabled={totalHours <= 0 || !userId || !loggedAt}
+      saveLoading={saving}
+      sx={{ maxWidth: 600 }}
+    >
+      <Stack spacing={3}>
+        {error && <Alert severity="error">{error}</Alert>}
 
-          <FormControl component="fieldset">
-            <FormLabel component="legend">{t('portfolio:dialogs.logTime.fields.category')}</FormLabel>
-            <RadioGroup
-              row
-              value={category}
-              onChange={(e) => setCategory(e.target.value as TimeEntryCategory)}
-            >
-              <FormControlLabel
-                value="it"
-                control={<Radio />}
-                label={t('portfolio:dialogs.logTime.categories.it')}
-              />
-              <FormControlLabel
-                value="business"
-                control={<Radio />}
-                label={t('portfolio:dialogs.logTime.categories.business')}
-              />
-            </RadioGroup>
-          </FormControl>
-
-          <UserSelect
-            label={t('portfolio:dialogs.logTime.fields.person')}
-            value={userId}
-            onChange={setUserId}
-            placeholder={t('portfolio:dialogs.logTime.placeholders.searchUsers')}
-            required
-          />
-
-          <DateEUField
-            label={t('portfolio:dialogs.logTime.fields.date')}
-            valueYmd={loggedAt}
-            onChangeYmd={setLoggedAt}
-            required
-          />
-
-          <Stack direction="row" spacing={2} alignItems="flex-start">
-            <TextField
-              label={t('portfolio:dialogs.logTime.fields.hours')}
-              type="number"
-              value={hours}
-              onChange={(e) => {
-                const val = Math.max(0, Math.min(7, Math.floor(Number(e.target.value) || 0)));
-                setHours(val);
-              }}
-              inputProps={{ min: 0, max: 7, step: 1 }}
-              sx={{ flex: 1 }}
-              helperText={t('portfolio:dialogs.logTime.helper.hoursRange')}
+        <FormControl component="fieldset">
+          <FormLabel component="legend">{t('portfolio:dialogs.logTime.fields.category')}</FormLabel>
+          <RadioGroup
+            row
+            value={category}
+            onChange={(e) => setCategory(e.target.value as TimeEntryCategory)}
+          >
+            <FormControlLabel
+              value="it"
+              control={<Radio />}
+              label={t('portfolio:dialogs.logTime.categories.it')}
             />
-            <TextField
-              label={t('portfolio:dialogs.logTime.fields.days')}
-              type="number"
-              value={days}
-              onChange={(e) => {
-                const val = Math.max(0, Math.floor(Number(e.target.value) || 0));
-                setDays(val);
-              }}
-              inputProps={{ min: 0, step: 1 }}
-              sx={{ flex: 1 }}
-              helperText={t('portfolio:dialogs.logTime.helper.dayLength')}
+            <FormControlLabel
+              value="business"
+              control={<Radio />}
+              label={t('portfolio:dialogs.logTime.categories.business')}
             />
-          </Stack>
+          </RadioGroup>
+        </FormControl>
 
-          <Typography variant="body2" color="text.secondary">
-            {t('portfolio:dialogs.logTime.helper.total', {
-              hours: totalHours,
-              md: formatLocaleFigure(totalHours / 8, locale, 1),
-            })}
-          </Typography>
+        <UserSelect
+          label={t('portfolio:dialogs.logTime.fields.person')}
+          value={userId}
+          onChange={setUserId}
+          placeholder={t('portfolio:dialogs.logTime.placeholders.searchUsers')}
+          required
+        />
 
+        <DateEUField
+          label={t('portfolio:dialogs.logTime.fields.date')}
+          valueYmd={loggedAt}
+          onChangeYmd={setLoggedAt}
+          required
+        />
+
+        <Stack direction="row" spacing={2} alignItems="flex-start">
           <TextField
-            label={t('portfolio:dialogs.logTime.fields.notes')}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            multiline
-            rows={2}
-            placeholder={t('portfolio:dialogs.logTime.placeholders.notes')}
-            fullWidth
+            label={t('portfolio:dialogs.logTime.fields.hours')}
+            type="number"
+            value={hours}
+            onChange={(e) => {
+              const val = Math.max(0, Math.min(7, Math.floor(Number(e.target.value) || 0)));
+              setHours(val);
+            }}
+            inputProps={{ min: 0, max: 7, step: 1 }}
+            sx={{ flex: 1 }}
+            helperText={t('portfolio:dialogs.logTime.helper.hoursRange')}
+          />
+          <TextField
+            label={t('portfolio:dialogs.logTime.fields.days')}
+            type="number"
+            value={days}
+            onChange={(e) => {
+              const val = Math.max(0, Math.floor(Number(e.target.value) || 0));
+              setDays(val);
+            }}
+            inputProps={{ min: 0, step: 1 }}
+            sx={{ flex: 1 }}
+            helperText={t('portfolio:dialogs.logTime.helper.dayLength')}
           />
         </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={handleClose} disabled={saving}>
-          {t('common:buttons.cancel')}
-        </Button>
-        <Button
-          variant="action-primary"
-          onClick={handleSubmit}
-          disabled={saving || totalHours <= 0 || !userId || !loggedAt}
-        >
-          {saving
-            ? t('common:status.saving')
-            : isEdit
-            ? t('common:buttons.saveChanges')
-            : t('portfolio:dialogs.logTime.actions.logTime')}
-        </Button>
-      </DialogActions>
-    </Dialog>
+
+        <Typography variant="body2" color="text.secondary">
+          {t('portfolio:dialogs.logTime.helper.total', {
+            hours: totalHours,
+            md: formatLocaleFigure(totalHours / 8, locale, 1),
+          })}
+        </Typography>
+
+        <TextField
+          label={t('portfolio:dialogs.logTime.fields.notes')}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          multiline
+          rows={2}
+          placeholder={t('portfolio:dialogs.logTime.placeholders.notes')}
+          fullWidth
+        />
+      </Stack>
+    </KanapDialog>
   );
 }
