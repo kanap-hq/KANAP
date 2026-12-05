@@ -1,6 +1,13 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAppTheme } from '../../config/ThemeContext';
+
+const theme = createAppTheme('light');
+const render = (ui: React.ReactElement) => rtlRender(ui, {
+  wrapper: ({ children }) => <ThemeProvider theme={theme}>{children}</ThemeProvider>,
+});
 
 vi.mock('react-i18next', () => {
   const t = (key: string) => key;

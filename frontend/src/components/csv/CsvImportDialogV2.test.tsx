@@ -1,6 +1,13 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAppTheme } from '../../config/ThemeContext';
+
+const theme = createAppTheme('light');
+const render = (ui: React.ReactElement) => rtlRender(ui, {
+  wrapper: ({ children }) => <ThemeProvider theme={theme}>{children}</ThemeProvider>,
+});
 
 vi.mock('react-i18next', () => {
   // A stable `t` that returns the key, so the tests read which string is shown.
@@ -19,8 +26,8 @@ import CsvImportDialogV2 from './CsvImportDialogV2';
 const post = (api as unknown as { post: ReturnType<typeof vi.fn> }).post;
 const get = (api as unknown as { get: ReturnType<typeof vi.fn> }).get;
 
-function renderDialog() {
-  const view = render(<CsvImportDialogV2 open onClose={() => undefined} endpoint="/portfolio/projects" />);
+function renderDialog(onClose: () => void = () => undefined) {
+  const view = render(<CsvImportDialogV2 open onClose={onClose} endpoint="/portfolio/projects" />);
   const input = document.querySelector('input[type="file"]') as HTMLInputElement;
   fireEvent.change(input, { target: { files: [new File(['name'], 'projects.csv', { type: 'text/csv' })] } });
   return view;
@@ -40,6 +47,53 @@ describe('CsvImportDialogV2', () => {
     renderDialog();
     fireEvent.click(screen.getByRole('button', { name: 'buttons.validate' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(ENCODING_ERROR);
+  });
+
+  it('closes on Escape and on the cross without sending anything, a file chosen', () => {
+    const onClose = vi.fn();
+    renderDialog(onClose);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'labels.closeDialog' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('still closes on Escape while the check is under way', () => {
+    post.mockReturnValueOnce(new Promise(() => undefined));
+    const onClose = vi.fn();
+    renderDialog(onClose);
+    fireEvent.click(screen.getByRole('button', { name: 'buttons.validate' }));
+    expect(screen.getByRole('button', { name: 'buttons.validate' })).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not check the file on Enter on a workflow choice', () => {
+    const onClose = vi.fn();
+    renderDialog(onClose);
+    const radios = screen.getAllByRole('radio');
+    expect(radios.length).toBeGreaterThan(0);
+    for (const radio of radios) {
+      // A prevented Enter is what keeps the browser from submitting the form.
+      expect(fireEvent.keyDown(radio, { key: 'Enter' })).toBe(false);
+    }
+    expect(post).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the file from the check, and loads from the main action', async () => {
+    post.mockResolvedValue({
+      data: { ok: true, dryRun: true, total: 1, inserted: 1, updated: 0, skipped: 0, errors: [], warnings: [] },
+    });
+    renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'buttons.validate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'buttons.back' }));
+    expect(screen.getByText('csv.importWorkflow')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'buttons.validate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'buttons.import' }));
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(3));
+    expect(post.mock.calls[2][2].params).toEqual(expect.objectContaining({ dryRun: false, operation: 'upsert', language: 'en' }));
   });
 
   it('shows a fallback when the request fails without a message', async () => {

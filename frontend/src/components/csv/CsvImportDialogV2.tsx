@@ -1,13 +1,8 @@
 import React, { useCallback, useRef } from 'react';
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Button,
   Box,
   Typography,
-  Stack,
   Alert,
   LinearProgress,
   Divider,
@@ -29,6 +24,7 @@ import ImportLookalikesView, { applicationLookalikeReason, applicationUpdateChoi
 import { buildEntityUrl } from '../../ai/utils/entityUrls';
 import { importFollowsClearingRule } from './clearingRule';
 import InfoHint from '../workspace/InfoHint';
+import KanapDialog from '../design/KanapDialog';
 
 /** A load refused for a row whose situation changed since the check: nothing was written (T-I3l). */
 const LOAD_REFUSALS = new Set(['CSV_LOOKALIKE_CHANGED', 'CSV_LOOKALIKE_GONE', 'CSV_LOOKALIKE_NAME_FOUND', 'CSV_LOOKALIKE_NEW', 'CSV_RECORD_DELETED']);
@@ -215,12 +211,25 @@ export default function CsvImportDialogV2({
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-        {titleProp || t(workbook ? 'buttons.import' : 'csv.importTitle')}
-        {importFollowsClearingRule(endpoint) && <InfoHint text={t('csv.clearingRule')} />}
-      </DialogTitle>
-      <DialogContent>
+    <KanapDialog
+      open={open}
+      title={titleProp || t(workbook ? 'buttons.import' : 'csv.importTitle')}
+      titleAdornment={importFollowsClearingRule(endpoint) ? <InfoHint text={t('csv.clearingRule')} /> : undefined}
+      onClose={handleClose}
+      footerLeft={phase === 'validate' ? <Button variant="action" onClick={goBack}>{t('buttons.back')}</Button> : undefined}
+      onSave={() => upload(phase === 'upload')}
+      saveLabel={phase === 'upload' ? t('buttons.validate') : t('buttons.import')}
+      saveDisabled={phase === 'upload' ? !canValidate : !canImport}
+      showSave={phase !== 'result'}
+      cancelLabel={phase === 'result' ? t('buttons.close') : t('buttons.cancel')}
+      sx={{ maxWidth: 600 }}
+    >
+      <Box
+        // Enter on a choice chooses; it never starts the check or the import (the form would submit it).
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && event.target instanceof HTMLInputElement && (event.target.type === 'radio' || event.target.type === 'checkbox')) event.preventDefault();
+        }}
+      >
         {phase === 'upload' && (
           <>
             <Typography variant="body2" sx={{ mb: 2 }}>
@@ -318,40 +327,7 @@ export default function CsvImportDialogV2({
             {error}
           </Alert>
         )}
-      </DialogContent>
-
-      <DialogActions>
-        {phase === 'upload' && (
-          <>
-            <Button variant="action" onClick={handleClose}>{t('buttons.cancel')}</Button>
-            <Button
-              variant="action-primary"
-              onClick={() => upload(true)}
-              disabled={!canValidate}
-            >
-              {t('buttons.validate')}
-            </Button>
-          </>
-        )}
-
-        {phase === 'validate' && (
-          <>
-            <Button variant="action" onClick={goBack}>{t('buttons.back')}</Button>
-            <Button variant="action" onClick={handleClose}>{t('buttons.cancel')}</Button>
-            <Button
-              variant="action-primary"
-              onClick={() => upload(false)}
-              disabled={!canImport}
-            >
-              {t('buttons.import')}
-            </Button>
-          </>
-        )}
-
-        {phase === 'result' && (
-          <Button variant="action" onClick={handleClose}>{t('buttons.close')}</Button>
-        )}
-      </DialogActions>
-    </Dialog>
+      </Box>
+    </KanapDialog>
   );
 }
