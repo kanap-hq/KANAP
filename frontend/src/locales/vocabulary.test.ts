@@ -112,11 +112,81 @@ describe('settings vocabulary', () => {
   });
 
   it('keeps the words that name something else', () => {
-    // The section of the IT landscape menu that groups Locations and Technologies.
-    expect(value('fr', 'nav', 'sidebar.it.sections.referenceData')).toBe('Référentiels');
+    // A data class of the interface catalog, and the knowledge base named in a sentence.
+    expect(value('fr', 'it', 'catalogDefaults.interfaceDataCategories.master_data')).toBe('Données de référence');
+    expect(value('fr', 'agents', 'settings.knowledgeEnabled')).toBe('Rechercher dans la base de connaissances');
+    expect(value('de', 'agents', 'settings.knowledgeEnabled')).toBe('Wissensdatenbank durchsuchen');
+    expect(value('es', 'agents', 'settings.knowledgeEnabled')).toBe('Buscar en la base de conocimiento');
     // A level of a right, a shipped role, the administration zones of the IT landscape.
     expect(value('en', 'admin', 'roles.levels.admin')).toBe('Admin');
     expect(value('en', 'admin', 'roles.builtIn.agentAdmin.name')).toBe('Agent Admin');
     expect(value('en', 'nav', 'sidebar.it.administrationView')).toBe('Administration zones');
+  });
+});
+
+// A module has one short name: the top menu, the menu paths written in a text, the shipped roles
+// and the rights name it the same way.
+type Module = 'itOperations' | 'knowledge' | 'budgetManagement' | 'masterData';
+const MODULE_NAMES: Record<Language, Record<Module, string>> = {
+  en: { itOperations: 'IT landscape', knowledge: 'Knowledge', budgetManagement: 'Budget', masterData: 'Master data' },
+  fr: { itOperations: 'Cartographie', knowledge: 'Connaissances', budgetManagement: 'Budget', masterData: 'Référentiel' },
+  de: { itOperations: 'IT-Landschaft', knowledge: 'Wissen', budgetManagement: 'Budget', masterData: 'Stammdaten' },
+  es: { itOperations: 'Panorama IT', knowledge: 'Conocimiento', budgetManagement: 'Presupuesto', masterData: 'Datos maestros' },
+};
+
+// Former module names that have no other use. The English description of the Budget
+// Administrator role keeps "budget management" in lower case: it is the text stored with the role
+// (`backend/src/tenants/tenants.service.ts`), which `roleDescription` compares.
+const FORMER_MODULE_NAMES: Record<Language, RegExp> = {
+  en: /Budget management/,
+  fr: /cartographie SI|gestion budgétaire/i,
+  de: /Budgetverwaltung/i,
+  es: /gestión presupuestaria/i,
+};
+
+// The shipped roles of each module, and the group of rights that holds them in the role editor.
+const MODULE_ROLES: Array<{ module: Module; group: string; roles: string[] }> = [
+  { module: 'itOperations', group: 'IT Landscape', roles: ['itLandscapeAdministrator', 'itLandscapeMember', 'itLandscapeReader'] },
+  { module: 'knowledge', group: 'Knowledge', roles: ['knowledgeAdministrator', 'knowledgeMember', 'knowledgeReader'] },
+  { module: 'masterData', group: 'Master Data', roles: ['masterDataAdministrator', 'masterDataMember', 'masterDataReader'] },
+];
+
+describe('module names', () => {
+  it('names the modules of the top menu by their short names', () => {
+    for (const language of LANGUAGES) {
+      for (const [module, name] of Object.entries(MODULE_NAMES[language])) {
+        expect(value(language, 'nav', `workspaces.${module}`), `${language} ${module}`).toBe(name);
+      }
+    }
+  });
+
+  it('writes none of the former names in the locale texts', () => {
+    for (const language of LANGUAGES) {
+      expect(valuesOf(language).filter(([, text]) => FORMER_MODULE_NAMES[language].test(text))).toEqual([]);
+    }
+  });
+
+  it('names the shipped roles, their group and the knowledge right after the module', () => {
+    for (const language of LANGUAGES) {
+      for (const { module, group, roles } of MODULE_ROLES) {
+        const name = MODULE_NAMES[language][module];
+        expect(value(language, 'admin', `roles.groups.${group}`), `${language} ${group}`).toBe(name);
+        for (const role of roles) {
+          const roleName = value(language, 'admin', `roles.builtIn.${role}.name`) as string;
+          expect(roleName.toLowerCase(), `${language} ${role}`).toContain(name.toLowerCase());
+        }
+      }
+      expect(value(language, 'admin', 'roles.resources.knowledge')).toBe(MODULE_NAMES[language].knowledge);
+    }
+  });
+
+  it('names the section of the IT landscape menu after the two entries it holds', () => {
+    const sections = Object.fromEntries(LANGUAGES.map((language) => [language, value(language, 'nav', 'sidebar.it.sections.referenceData')]));
+    expect(sections).toEqual({
+      en: 'Locations and technologies',
+      fr: 'Sites et technologies',
+      de: 'Standorte und Technologien',
+      es: 'Ubicaciones y tecnologías',
+    });
   });
 });
