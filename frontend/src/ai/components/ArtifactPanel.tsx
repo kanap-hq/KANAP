@@ -2,10 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Box,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   IconButton,
   Stack,
   Typography,
@@ -23,6 +19,7 @@ import { getPreviewStatusColorKey, getPreviewStatusDisplay } from '../utils/prev
 import { getDotColor } from '../../utils/statusColors';
 import PreviewCard from './PreviewCard';
 import PanelResizeHandle, { clampPanelWidth, useStoredPanelWidth } from '../../components/workspace/PanelResizeHandle';
+import KanapDialog from '../../components/design/KanapDialog';
 
 const DEFAULT_PANEL_WIDTH = 480;
 const MIN_PANEL_WIDTH = 320;
@@ -359,59 +356,42 @@ export default function ArtifactPanel({
             />
           </Box>
 
-          <Dialog
+          <KanapDialog
             open={confirmBulkOpen}
+            title={t('previewBatch.confirmTitle', { count: approvablePreviews.length })}
             onClose={() => setConfirmBulkOpen(false)}
-            maxWidth="xs"
-            fullWidth
+            onSave={handleApproveAll}
+            saveLabel={t('previewBatch.approveAll')}
+            saveDisabled={disabled || counting || approvablePreviews.length === 0}
+            cancelLabel={t('messageList.cancel')}
           >
-            <DialogTitle sx={{ fontSize: 14, fontWeight: 500, color: 'kanap.text.primary' }}>
-              {t('previewBatch.confirmTitle', { count: approvablePreviews.length })}
-            </DialogTitle>
-            <DialogContent>
-              <Stack spacing={1}>
-                <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary', lineHeight: 1.5 }}>
-                  {t('previewBatch.confirmBody', { count: approvablePreviews.length })}
-                </Typography>
-                <Stack spacing={0.5}>
-                  {visibleConfirmPreviews.map((preview) => (
-                    <Typography
-                      key={preview.preview_id}
-                      sx={{
-                        fontSize: 12,
-                        color: 'kanap.text.secondary',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {getPreviewLabel(preview)}
-                    </Typography>
-                  ))}
-                  {remainingConfirmCount > 0 && (
-                    <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>
-                      {t('previewBatch.more', { count: remainingConfirmCount })}
-                    </Typography>
-                  )}
-                </Stack>
+            <Stack spacing={1}>
+              <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary', lineHeight: 1.5 }}>
+                {t('previewBatch.confirmBody', { count: approvablePreviews.length })}
+              </Typography>
+              <Stack spacing={0.5}>
+                {visibleConfirmPreviews.map((preview) => (
+                  <Typography
+                    key={preview.preview_id}
+                    sx={{
+                      fontSize: 12,
+                      color: 'kanap.text.secondary',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {getPreviewLabel(preview)}
+                  </Typography>
+                ))}
+                {remainingConfirmCount > 0 && (
+                  <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>
+                    {t('previewBatch.more', { count: remainingConfirmCount })}
+                  </Typography>
+                )}
               </Stack>
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2 }}>
-              <Button
-                variant="action"
-                onClick={() => setConfirmBulkOpen(false)}
-              >
-                {t('messageList.cancel')}
-              </Button>
-              <Button
-                variant="action-primary"
-                onClick={handleApproveAll}
-                disabled={disabled || counting || approvablePreviews.length === 0}
-              >
-                {t('previewBatch.approveAll')}
-              </Button>
-            </DialogActions>
-          </Dialog>
+            </Stack>
+          </KanapDialog>
         </Box>
       )}
     </Box>

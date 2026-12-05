@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
 import ChatMessageList from '../components/ChatMessageList';
@@ -202,7 +202,7 @@ describe('ChatMessageList', () => {
     expect(screen.queryByText('ai:previewCard.after')).toBeNull();
   });
 
-  it('groups multiple previews and sends an explicit batch approval marker', () => {
+  it('groups multiple previews and sends an explicit batch approval marker', async () => {
     const previews = Array.from({ length: 2 }, (_, index) => ({
       preview_id: `${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}-${index + 1}${index + 1}${index + 1}${index + 1}-4${index + 1}${index + 1}${index + 1}-8${index + 1}${index + 1}${index + 1}-${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}${index + 1}`,
       tool_name: 'update_task_assignee' as const,
@@ -262,6 +262,12 @@ describe('ChatMessageList', () => {
 
     expect(screen.getByText('previewBatch.title')).toBeInTheDocument();
     expect(screen.getByText('previewBatch.approveAll')).toBeInTheDocument();
+
+    // The confirmation carries its title, and Escape drops it without approving anything.
+    fireEvent.click(screen.getByText('previewBatch.approveAll'));
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'previewBatch.confirmTitle' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onSend).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByText('previewBatch.approveAll'));
     fireEvent.click(screen.getAllByText('previewBatch.approveAll')[1]);

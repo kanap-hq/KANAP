@@ -2,10 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Box,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   IconButton,
   Stack,
   TextField,
@@ -21,6 +17,7 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import { useTranslation } from 'react-i18next';
 import { MarkdownContent } from '../../components/MarkdownContent';
+import KanapDialog from '../../components/design/KanapDialog';
 import { AiMutationPreview, ChatMessage } from '../aiTypes';
 import { isApprovable, isRejectable } from '../previewApproval';
 import { getPreviewLabel } from '../utils/previewClassification';
@@ -685,59 +682,42 @@ function PreviewBatch({
         )}
       </Stack>
 
-      <Dialog
+      <KanapDialog
         open={confirmOpen}
+        title={t('previewBatch.confirmTitle', { count: approvablePreviews.length })}
         onClose={() => setConfirmOpen(false)}
-        maxWidth="xs"
-        fullWidth
+        onSave={handleApproveAll}
+        saveLabel={t('previewBatch.approveAll')}
+        saveDisabled={disabled || counting || approvablePreviews.length === 0}
+        cancelLabel={t('messageList.cancel')}
       >
-        <DialogTitle sx={{ fontSize: 14, fontWeight: 500, color: 'kanap.text.primary' }}>
-          {t('previewBatch.confirmTitle', { count: approvablePreviews.length })}
-        </DialogTitle>
-        <DialogContent>
-          <Stack spacing={1}>
-            <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary', lineHeight: 1.5 }}>
-              {t('previewBatch.confirmBody', { count: approvablePreviews.length })}
-            </Typography>
-            <Stack spacing={0.5}>
-              {visibleConfirmPreviews.map((preview) => (
-                <Typography
-                  key={preview.preview_id}
-                  sx={{
-                    fontSize: 12,
-                    color: 'kanap.text.secondary',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {getPreviewLabel(preview)}
-                </Typography>
-              ))}
-              {remainingConfirmCount > 0 && (
-                <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>
-                  {t('previewBatch.more', { count: remainingConfirmCount })}
-                </Typography>
-              )}
-            </Stack>
+        <Stack spacing={1}>
+          <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary', lineHeight: 1.5 }}>
+            {t('previewBatch.confirmBody', { count: approvablePreviews.length })}
+          </Typography>
+          <Stack spacing={0.5}>
+            {visibleConfirmPreviews.map((preview) => (
+              <Typography
+                key={preview.preview_id}
+                sx={{
+                  fontSize: 12,
+                  color: 'kanap.text.secondary',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {getPreviewLabel(preview)}
+              </Typography>
+            ))}
+            {remainingConfirmCount > 0 && (
+              <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>
+                {t('previewBatch.more', { count: remainingConfirmCount })}
+              </Typography>
+            )}
           </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button
-            variant="action"
-            onClick={() => setConfirmOpen(false)}
-          >
-            {t('messageList.cancel')}
-          </Button>
-          <Button
-            variant="action-primary"
-            onClick={handleApproveAll}
-            disabled={disabled || counting || approvablePreviews.length === 0}
-          >
-            {t('previewBatch.approveAll')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        </Stack>
+      </KanapDialog>
     </Box>
   );
 }
