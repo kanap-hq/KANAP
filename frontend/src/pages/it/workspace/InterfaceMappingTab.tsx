@@ -2049,6 +2049,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
                     <Stack direction="row" spacing={0.5}>
                       <IconButton
                         size="small"
+                        aria-label={t('common:buttons.edit')}
                         onClick={(event) => {
                           event.stopPropagation();
                           openEditGroup(group);
@@ -2059,6 +2060,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
                       </IconButton>
                       <IconButton
                         size="small"
+                        aria-label={t('common:buttons.delete')}
                         onClick={(event) => {
                           event.stopPropagation();
                           deleteGroup(group);
