@@ -18,7 +18,7 @@ import type { ExportFileFormat } from '../common/xlsx';
 import { portfolioRequestCsvConfig } from './portfolio-request-csv.config';
 import { inIdOrder } from '../common/pagination';
 import { IntegratedDocumentsService } from '../knowledge/integrated-documents.service';
-import { repairBeforeSlotWrite } from './portfolio-csv-document-slots';
+import { loadLegacyColumnTexts, repairBeforeSlotWrite } from './portfolio-csv-document-slots';
 
 /**
  * Service for importing and exporting Portfolio Requests via CSV
@@ -148,10 +148,23 @@ export class PortfolioRequestsCsvService {
       contentByRequestId.set(row.source_entity_id, bucket);
     }
 
+    // A request with no document for one of its two texts keeps that text in the table's column the
+    // documents replaced: the export gives it as the request's screen shows it, not an empty cell.
+    const withoutDocument = new Map<string, string[]>();
     for (const request of requests) {
       const managed = contentByRequestId.get(request.id);
-      request.purpose = managed?.purpose ?? '';
-      request.risks = managed?.risks ?? '';
+      const columns: string[] = [];
+      if (managed?.purpose === undefined) columns.push('purpose');
+      if (managed?.risks === undefined) columns.push('risks');
+      if (columns.length > 0) withoutDocument.set(request.id, columns);
+    }
+    const legacy = await loadLegacyColumnTexts(manager, tenantId, 'portfolio_requests', withoutDocument);
+
+    for (const request of requests) {
+      const managed = contentByRequestId.get(request.id);
+      const recovered = legacy.get(request.id);
+      request.purpose = managed?.purpose ?? recovered?.purpose ?? '';
+      request.risks = managed?.risks ?? recovered?.risks ?? '';
     }
   }
 

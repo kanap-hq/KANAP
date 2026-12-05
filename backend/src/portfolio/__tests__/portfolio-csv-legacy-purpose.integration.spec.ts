@@ -11,6 +11,8 @@ import { CsvResolverService } from '../../common/csv/csv-resolver.service';
 import type { CsvImportResult } from '../../common/csv';
 import dataSource from '../../data-source';
 import { prepareRecoveredContent } from '../../common/markdown-worker';
+import { csvSeparatorOf } from '../../common/csv-sheet/read';
+import { denormalizeCsvFormulaValue } from '../../common/csv/csv-export.service';
 import {
   boundDocuments,
   inRolledBackTransaction,
@@ -79,6 +81,12 @@ async function testProjects() {
     };
     const [left, blank, filled, cleared] = [await project(1), await project(2), await project(3), await project(4)];
 
+    // The export gives the text the project's screen shows (lot N1): its column while the project has
+    // no purpose document. Read here, before anything opens the record, which makes that document.
+    const purposeOf = async (id: string) =>
+      (await exportedCells(projects, runner.manager, tenantId, [id], ['id', 'name', 'purpose'])).purpose;
+    assert.equal(await purposeOf(left), 'Old goal', 'a project with no document exports the text of its column');
+
     assert.deepEqual(await checkAndLoad(projects, runner, tenantId, userId, `id;name\n${left};Legacy project 1`), { updated: 0, unchanged: 1, cleared: 0 }, 'a file without the column');
     assert.deepEqual(await checkAndLoad(projects, runner, tenantId, userId, `id;name;purpose\n${blank};Legacy project 2;`), { updated: 0, unchanged: 1, cleared: 0 }, 'a blank cell');
     assert.equal(await boundDocuments(runner, tenantId, 'projects', left), 0, 'nothing written: no document');
@@ -91,6 +99,10 @@ async function testProjects() {
 
     assert.deepEqual(await checkAndLoad(projects, runner, tenantId, userId, `id;name;purpose\n${cleared};Legacy project 4;-`), { updated: 1, unchanged: 0, cleared: 1 }, '`-` clears the purpose');
     assert.equal(await shown(documents, runner, 'projects', cleared, 'purpose', userId), '', 'the purpose is empty');
+
+    // Once the project has a purpose document, the export gives the document's text, empty included.
+    assert.equal(await purposeOf(filled), 'New goal', 'a project with a document exports the document');
+    assert.equal(await purposeOf(cleared), '', 'an empty document exports nothing');
   });
 }
 
@@ -113,6 +125,13 @@ async function testRequests() {
       await shown(documents, runner, 'requests', id, 'purpose', userId),
       await shown(documents, runner, 'requests', id, 'risks_mitigations', userId),
     ];
+    // The export gives each text the request's screen shows (lot N1): its column while it has no
+    // document for it. Read here, before anything opens the record, which makes those documents.
+    const texts = async (id: string) => {
+      const cells = await exportedCells(requests, runner.manager, tenantId, [id], ['id', 'name', 'purpose', 'risks']);
+      return [cells.purpose, cells.risks];
+    };
+    assert.deepEqual(await texts(left), ['Old purpose', 'Old risks'], 'a request with no documents exports the texts of its columns');
 
     assert.deepEqual(await checkAndLoad(requests, runner, tenantId, userId, `id;name\n${left};Legacy request 1`), { updated: 0, unchanged: 1, cleared: 0 }, 'a file without the columns');
     assert.deepEqual(await checkAndLoad(requests, runner, tenantId, userId, `id;name;purpose;risks\n${blank};Legacy request 2;;`), { updated: 0, unchanged: 1, cleared: 0 }, 'blank cells');
@@ -126,6 +145,10 @@ async function testRequests() {
 
     assert.deepEqual(await checkAndLoad(requests, runner, tenantId, userId, `id;name;purpose;risks\n${cleared};Legacy request 4;-;-`), { updated: 1, unchanged: 0, cleared: 2 }, '`-` clears both');
     assert.deepEqual(await both(cleared), ['', ''], 'both texts are empty');
+
+    // Once the request has a document for a text, the export gives that document's text, empty included.
+    assert.deepEqual(await texts(filled), ['New purpose', 'New risks'], 'a request with documents exports their texts');
+    assert.deepEqual(await texts(cleared), ['', ''], 'empty documents export nothing');
   });
 }
 
@@ -150,9 +173,28 @@ async function storedDocument(runner: QueryRunner, tenantId: string, type: strin
 }
 
 /** An export of these records, as the list's export button gives it, the text of the file. */
-async function exported(service: Service, manager: EntityManager, tenantId: string, ids: string[]) {
-  const result = await service.export({ manager, tenantId, language: 'en', ids });
+async function exported(service: Service, manager: EntityManager, tenantId: string, ids: string[], fields?: string[]) {
+  const result = await service.export({ manager, tenantId, language: 'en', ids, fields });
   return String(result.content).replace(/^﻿/, '');
+}
+
+/**
+ * The cells of the export of `ids` (one record here), by column name in lower case: the headers as
+ * the file writes them ('Purpose'), in the language the export writes ('en', so commas), and the
+ * cells as the import reads them back (the protective apostrophe of a text the guard prefixes undone).
+ * The cells read here hold no separator, no quote and no line break, so the line splits as written.
+ */
+async function exportedCells(service: Service, manager: EntityManager, tenantId: string, ids: string[], fields: string[]) {
+  const file = await exported(service, manager, tenantId, ids, fields);
+  const separator = csvSeparatorOf(file) ?? ';';
+  const [header = '', line = ''] = file.replace(/^﻿/, '').trim().split('\n');
+  const columns = header.split(separator);
+  const cells = line.split(separator);
+  const byColumn: Record<string, string> = {};
+  columns.forEach((column, index) => {
+    byColumn[column.trim().toLowerCase()] = denormalizeCsvFormulaValue(cells[index] ?? '');
+  });
+  return byColumn;
 }
 
 async function testHtmlProjects() {
@@ -186,6 +228,12 @@ async function testHtmlProjects() {
     const file = await exported(projects, runner.manager, tenantId, [roundTrip]);
     assert.deepEqual(await checkAndLoad(projects, runner, tenantId, userId, file), { updated: 0, unchanged: 1, cleared: 0 }, 'an export imported as it is');
     assert.equal(await boundDocuments(runner, tenantId, 'projects', roundTrip), 0, 'nothing written: no document');
+
+    // The export gives the column in the Markdown of the screen, not the HTML it holds (lot N1).
+    const cells = await exportedCells(projects, runner.manager, tenantId, [roundTrip], ['id', 'name', 'purpose']);
+    assert.equal(cells.purpose, MARKDOWN_GOAL, 'the exported purpose is the converted text');
+    const documented = await exportedCells(projects, runner.manager, tenantId, [renamed], ['id', 'name', 'purpose']);
+    assert.equal(documented.purpose, MARKDOWN_GOAL, 'a project with a document exports the document');
 
     assert.deepEqual(await checkAndLoad(projects, runner, tenantId, userId, `id;name\n${pictured};Pictured project`), { updated: 1, unchanged: 0, cleared: 0 }, 'a renamed project with an inline image');
     const document = await storedDocument(runner, tenantId, 'projects', pictured, 'purpose');
@@ -227,6 +275,15 @@ async function testHtmlRequests() {
     const file = await exported(requests, runner.manager, tenantId, [roundTrip]);
     assert.deepEqual(await checkAndLoad(requests, runner, tenantId, userId, file), { updated: 0, unchanged: 1, cleared: 0 }, 'an export imported as it is');
     assert.equal(await boundDocuments(runner, tenantId, 'requests', roundTrip), 0, 'nothing written: no document');
+
+    // The export gives each column in the Markdown of the screen, not the HTML it holds (lot N1),
+    // and the request that has a document gives the document's text.
+    const texts = async (id: string) => {
+      const cells = await exportedCells(requests, runner.manager, tenantId, [id], ['id', 'name', 'purpose', 'risks']);
+      return [cells.purpose, cells.risks];
+    };
+    assert.deepEqual(await texts(roundTrip), [MARKDOWN_GOAL, risks], 'the exported texts are the converted columns');
+    assert.deepEqual(await texts(renamed), [MARKDOWN_GOAL, risks], 'a request with documents exports their texts');
   });
 }
 
