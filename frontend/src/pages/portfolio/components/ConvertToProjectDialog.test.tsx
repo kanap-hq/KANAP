@@ -11,17 +11,18 @@ vi.mock('../../../api', () => ({ default: api }));
 
 function renderDialog() {
   const onSuccess = vi.fn();
+  const onClose = vi.fn();
   render(
     <ThemeProvider theme={createAppTheme('light')}>
       <ConvertToProjectDialog
         open
-        onClose={vi.fn()}
+        onClose={onClose}
         onSuccess={onSuccess}
         request={{ id: 'req-1', name: 'Portail' }}
       />
     </ThemeProvider>,
   );
-  return { onSuccess };
+  return { onSuccess, onClose };
 }
 
 describe('ConvertToProjectDialog effort', () => {
@@ -62,5 +63,17 @@ describe('ConvertToProjectDialog effort', () => {
     await screen.findByRole('textbox', { name: 'Charge IT (JH)' });
     fireEvent.click(screen.getByRole('button', { name: 'Créer le projet' }));
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('PRJ-12'));
+  });
+
+  it('carries its title', async () => {
+    renderDialog();
+    expect(await screen.findByRole('dialog', { name: 'Convertir en projet' })).toBeTruthy();
+  });
+
+  it('closes on Escape without converting', async () => {
+    const { onClose } = renderDialog();
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(api.post).not.toHaveBeenCalled();
   });
 });
