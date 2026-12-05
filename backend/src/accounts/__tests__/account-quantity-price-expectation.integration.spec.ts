@@ -5,17 +5,19 @@ import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { AuditService } from '../../audit/audit.service';
 import { AccountsService } from '../accounts.service';
+import { AiQueryExecutor } from '../../ai/query/ai-query.executor';
 
 // What the quantity and price rule says of one account, on the account's read
-// (`GET /accounts/:id`, `getWithConsolidationStatus`, field `quantity_price_expectation`),
-// against a real database, each test in a transaction rolled back.
+// (`GET /accounts/:id`, `getWithConsolidationStatus`, field `quantity_price_expectation`) and on
+// Kad's detail of an account, against a real database, each test in a transaction rolled back.
 // The rule itself lives in `budget-line-entry-check.ts` (`readAccountExpectations`):
 // - an account mapped to a ticked account of the consolidation chart takes it: level
 //   `consolidation`, that account's units, that account named by number and name;
 // - an account ticked itself keeps its own setting: level `account`, its own units, no account named;
 // - only a same-number, same-name account of a local chart is ticked: the mapped account takes
 //   nothing (the rule reads the consolidation chart only);
-// - without a consolidation chart, a mapped account takes nothing.
+// - without a consolidation chart, a mapped account takes nothing;
+// - Kad's detail of an account carries the same value.
 
 async function inRolledBackTransaction(fn: (runner: QueryRunner) => Promise<void>) {
   const runner = dataSource.createQueryRunner();
@@ -113,11 +115,32 @@ async function testNoConsolidationChart() {
   });
 }
 
+async function testKadDetail() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await seed(runner);
+    const args: any[] = Array.from({ length: 25 }, () => undefined);
+    args[13] = service();
+    const executor = new AiQueryExecutor(...(args as ConstructorParameters<typeof AiQueryExecutor>));
+    const context = {
+      tenantId: s.tenantId,
+      userId: randomUUID(),
+      isPlatformHost: false,
+      surface: 'mcp' as const,
+      authMethod: 'api_key' as const,
+      manager: runner.manager,
+    };
+    for (const key of ['mapped', 'mappedToHomonym', 'ownSetting'] as const) {
+      const detail = await executor.executeDetail(context as any, { entity_type: 'accounts', entity_id: s.ids[key] });
+      assert.deepEqual(detail.data.quantity_price_expectation, await expectationOf(runner, s.ids[key]), `${key}: Kad reads what the page reads`);
+    }
+  });
+}
+
 async function main() {
   await dataSource.initialize();
   const failures: string[] = [];
   try {
-    for (const test of [testMappedAccountTakesIt, testLocalHomonymGivesNothing, testNoConsolidationChart]) {
+    for (const test of [testMappedAccountTakesIt, testLocalHomonymGivesNothing, testNoConsolidationChart, testKadDetail]) {
       try {
         await test();
         console.log(`ok - ${test.name}`);
