@@ -208,6 +208,15 @@ async function testDoubledInnerSpaces() {
       'case aside, and with no right on any family',
     );
 
+    // A row that names the server by its reference and writes its name with two spaces: the name is
+    // the one the reference names.
+    const references: Array<{ ref: string }> = await runner.query(
+      `SELECT asset_reference AS ref FROM assets WHERE tenant_id = $1 AND name = 'Serveur Compta'`, [tenantId],
+    );
+    assert.equal(references.length, 1);
+    const reference = references[0].ref;
+    assert.deepEqual(await run(`${reference},Serveur  Compta,,Pilote Reseau,,,`, { dryRun: true }), [], 'the reference and the name');
+
     await asset(runner, tenantId, 'Serveur  Compta');
     await technology(runner, tenantId, 2, 'Pilote  Reseau');
     for (const cell of ['Serveur Compta', 'Serveur  Compta', 'SERVEUR   Compta']) {

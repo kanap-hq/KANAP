@@ -267,7 +267,9 @@ export class TechnologyLinksCsvService {
           if (reference) {
             const hit = assets.byReference.get(reference.toUpperCase());
             if (!hit) return notFound(row.line, 'asset_reference', reference);
-            if (name && name.toLowerCase() !== hit.name_key) {
+            // The name the row gives beside the reference is the record's name, as the common rule
+            // folds it (lot N2): a run of inner spaces is one space.
+            if (name && foldKey(name) !== foldKey(hit.name_key)) {
               return rowError(
                 row.line, 'asset_name', 'CSV_ASSET_REFERENCE_MISMATCH',
                 `"${reference}" is the server "${hit.name}". Fix the reference or the name, or leave one of them empty.`,
