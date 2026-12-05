@@ -1,3 +1,4 @@
+import { workspaceOfPath, type WorkspaceKey } from '../navigation/workspaces';
 import type { OnboardingAngle } from './onboardingApi';
 
 /**
@@ -12,15 +13,18 @@ export type OpenedRecord = 'topBudgetLine' | 'mostCriticalApplication' | 'topSco
  * Where each step opens. The step keys and their order come from the API
  * (`backend/src/onboarding/onboarding-paths.ts`); a key missing here is left out of the list.
  * `tab`: the tab (or the properties panel section, `team`) the opened project shows; its summary by default.
+ * `alsoIn`: the other modules the sentence of the step sends the person to. The hint keeps its
+ * sentence there as in the module of `to`; in every other module it shrinks to the step's title.
  */
-export type StepScreen = { to: string; opensRecord?: OpenedRecord; tab?: string };
+export type StepScreen = { to: string; opensRecord?: OpenedRecord; tab?: string; alsoIn?: WorkspaceKey[] };
 
 export const STEP_SCREENS: Record<string, StepScreen> = {
   budget_overview: { to: '/ops/budget' },
   budget_line: { to: '/ops/budget', opensRecord: 'topBudgetLine' },
   budget_report: { to: '/ops/reports/top-opex' },
   budget_plaid: { to: '/ai' },
-  budget_import: { to: '/ops/budget' },
+  // Kad can convert an existing file.
+  budget_import: { to: '/ops/budget', alsoIn: ['ai'] },
   own_company: { to: '/master-data/companies' },
   own_budget_lines: { to: '/ops/budget' },
   own_contract: { to: '/ops/contracts' },
@@ -44,7 +48,8 @@ export const STEP_SCREENS: Record<string, StepScreen> = {
   own_request: { to: '/portfolio/requests' },
   own_projects: { to: '/portfolio/projects', opensRecord: 'projectFromRequest' },
   own_tasks: { to: '/portfolio/tasks' },
-  own_project_budget: { to: '/portfolio/projects', opensRecord: 'projectFromRequest', tab: 'relations' },
+  // A line that does not exist yet is created in Budget.
+  own_project_budget: { to: '/portfolio/projects', opensRecord: 'projectFromRequest', tab: 'relations', alsoIn: ['ops'] },
 };
 
 /** The screens a step opens on one path only: on the portfolio, the person sets up their own contributor profile. */
@@ -54,6 +59,12 @@ const ANGLE_SCREENS: Record<string, Partial<Record<OnboardingAngle, StepScreen>>
 
 export function stepScreen(key: string, angle: OnboardingAngle | null): StepScreen | null {
   return (angle ? ANGLE_SCREENS[key]?.[angle] : undefined) ?? STEP_SCREENS[key] ?? null;
+}
+
+/** The modules where the hint of a step shows its sentence: the one of its screen, and `alsoIn`. */
+export function stepModules(key: string, angle: OnboardingAngle | null): Array<WorkspaceKey | 'home'> {
+  const screen = stepScreen(key, angle);
+  return screen ? [workspaceOfPath(screen.to), ...(screen.alsoIn ?? [])] : [];
 }
 
 /** The query parameter that carries a step to its screen. */

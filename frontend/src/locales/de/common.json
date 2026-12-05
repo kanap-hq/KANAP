@@ -1743,6 +1743,11 @@
       "changePath": "Pfad wechseln",
       "done": "Erledigt",
       "later": "Später",
+      "line": {
+        "rank": "Erste Schritte · {{rank}} von {{total}}",
+        "resume": "Fortsetzen",
+        "close": "Schließen"
+      },
       "end": {
         "title": "Pfad {{path}} abgeschlossen!",
         "others": "Die beiden anderen Pfade:"
