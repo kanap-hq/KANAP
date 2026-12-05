@@ -151,7 +151,7 @@ Sobald das Kästchen angekreuzt ist, erscheint darunter **Erwartete Einheiten** 
 
 - Eine Zeile folgt der Einstellung ihres Kontos. Ist sie bei ihrem Konto nicht angekreuzt, folgt die Zeile ihrem Konsolidierungskonto: dem Konto des [Konsolidierungskontenplans](#der-konsolidierungskontenplan) mit dieser Nummer. Ein Konto mit derselben Nummer in einem anderen Kontenplan gibt nichts weiter, auch wenn es angekreuzt ist
 - Die Einstellung eines Kontos des Konsolidierungskontenplans gilt für alle ihm zugeordneten Konten. Alle folgen ihr: Keines kann ausgenommen werden
-- Ein zugeordnetes Konto, das nicht angekreuzt ist, zeigt dies unter dem Kästchen an: **Vom Konsolidierungskonto … übernommen**, mit Nummer und Name dieses Kontos und den Einheiten, die es erwartet
+- Ein zugeordnetes Konto, das nicht angekreuzt ist, zeigt dies unter dem Kästchen an: **Vom Konsolidierungskonto … übernommen**, mit Nummer und Name dieses Kontos und den Einheiten, die es erwartet. Das Kästchen dieses Kontos erscheint in abgeschwächter Farbe angekreuzt, wenn die Einstellung von seinem Konsolidierungskonto kommt; ein Klick darauf gibt dem Konto seine eigene Einstellung, mit diesen Einheiten
 - Die Einheiten gehören zur Einstellung. Ein angekreuztes Konto behält seine eigenen Einheiten oder keine: Es übernimmt nie die Einheiten seines Konsolidierungskontos. Ein nicht angekreuztes Konto übernimmt die Einstellung und die Einheiten seines Konsolidierungskontos
 - Ein deaktiviertes Konto mit angekreuzter Einstellung wendet sie weiterhin an
 - Jede Änderung erscheint in der Historie des Kontos
