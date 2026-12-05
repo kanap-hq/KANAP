@@ -3675,7 +3675,8 @@
       "load": "Load",
       "hide": "Hide",
       "loading": "Loading sample data. {{step}}.",
-      "loadingNoStep": "Loading sample data."
+      "loadingNoStep": "Loading sample data.",
+      "queued": "Sample data is about to load."
     },
     "messages": {
       "statusFailed": "The sample data status could not be read.",

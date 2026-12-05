@@ -65,6 +65,7 @@ Tant que l'espace de travail est vide et que les données d'exemple n'ont jamais
 
 - **Charger** ouvre la même fenêtre que la page.
 - **Masquer** supprime la ligne définitivement, pour tous les administrateurs de l'espace de travail. La page sous **Administration** › **Données d'exemple** reste disponible.
+- Tant que les données d'exemple vont être chargées, la ligne le dit et affiche un indicateur de progression.
 - Pendant un chargement, la ligne indique l'étape en cours.
 - Si un chargement échoue, la ligne en donne la raison et propose **Réessayer**.
 

@@ -3675,7 +3675,8 @@
       "load": "Cargar",
       "hide": "Ocultar",
       "loading": "Cargando datos de ejemplo. {{step}}.",
-      "loadingNoStep": "Cargando datos de ejemplo."
+      "loadingNoStep": "Cargando datos de ejemplo.",
+      "queued": "Los datos de ejemplo están a punto de cargarse."
     },
     "messages": {
       "statusFailed": "No se pudo leer el estado de los datos de ejemplo.",
