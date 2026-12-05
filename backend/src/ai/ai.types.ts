@@ -549,8 +549,9 @@ export type AiImportMappingPreviewDto = {
   /** What the mapping supposes, in the person's words. */
   assumptions: string[];
   /**
-   * The first rows as the template will hold them, by template column; `unread` marks the cells the
-   * import will not read, shown as the file writes them. The model reads them too.
+   * The first rows as the import will hold them, by template column. A catalog value is named as the
+   * screens name it, and so is a value the check matched. `unread` marks the cells the import will
+   * not read, shown as the file writes them. The model reads them too.
    */
   sample: { columns: string[]; rows: string[][]; unread: boolean[][] };
   /** Rows a required column leaves blank or unread: the import will refuse them. */

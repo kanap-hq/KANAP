@@ -214,7 +214,11 @@ export class AiImportMappingService {
     ]);
     const onApproval = budgetFacts ?? (checked.report.kind === 'rows' ? rowsApprovalFacts(checked, { titles, language }) : undefined);
     const preview = withoutUndoneNotes(target.key, converted, checked, input.choices ?? []);
-    return { target, mapping: { ...(onApproval ? { on_approval: onApproval } : {}), ...preview, validation: checked }, timeZone };
+    // A matched cell of the first rows shows the name the check will import. A refused or undone match is not in the list.
+    const shown = checked.report.kind === 'rows'
+      ? sampleShowsMatches(preview, checked.report.matches ?? [], NAME_LIST_COLUMNS[target.key] ?? [])
+      : preview;
+    return { target, mapping: { ...(onApproval ? { on_approval: onApproval } : {}), ...shown, validation: checked }, timeZone };
   }
 
   /**
@@ -375,6 +379,48 @@ export const AI_IMPORT_MATCH_SOURCE_COLUMNS: Readonly<Partial<Record<AiImportKey
 
 /** The columns whose cell holds several names, separated by commas, each one matched on its own. */
 const NAME_LIST_COLUMNS: Partial<Record<AiImportKey, readonly string[]>> = { assets: ['cluster'] };
+
+/**
+ * The first rows after the check: a sample cell whose column and value the check matched shows that
+ * match's target, the name the screens use (a type's label, a record's name), so the card's two
+ * tables name the same value. The file built for the import keeps the code (`writeMatches`). A match
+ * the person refused or undid is absent from the list, and the cell keeps the file's word. In a cell
+ * of several names (`listColumns`), each name is shown on its own, as `writeMatches` writes the file.
+ */
+function sampleShowsMatches(
+  preview: AiImportMappingPreviewDto,
+  matches: readonly { column: string; value: string; target: string }[],
+  listColumns: readonly string[],
+): AiImportMappingPreviewDto {
+  if (matches.length === 0 || preview.sample.rows.length === 0) return preview;
+  const byKey = new Map(matches.map((match) => [cellKey(match.column, match.value), match.target]));
+  let changed = false;
+  const rows = preview.sample.rows.map((row) => {
+    const next = row.slice();
+    preview.sample.columns.forEach((column, index) => {
+      const cell = next[index];
+      if (!cell) return;
+      const whole = byKey.get(cellKey(column, cell));
+      if (whole !== undefined) {
+        if (whole !== cell) {
+          next[index] = whole;
+          changed = true;
+        }
+        return;
+      }
+      if (!listColumns.includes(column) || !cell.includes(',')) return;
+      const names = cell.split(',').map((name) => name.trim()).filter((name) => name !== '');
+      if (!names.some((name) => byKey.has(cellKey(column, name)))) return;
+      const rewritten = names.map((name) => byKey.get(cellKey(column, name)) ?? name).join(', ');
+      if (rewritten !== cell) {
+        next[index] = rewritten;
+        changed = true;
+      }
+    });
+    return next;
+  });
+  return changed ? { ...preview, sample: { ...preview.sample, rows } } : preview;
+}
 
 /**
  * Writes the matched values in the file, for the list's own import, which reads no proposal of Kad
