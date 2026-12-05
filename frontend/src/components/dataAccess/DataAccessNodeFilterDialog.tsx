@@ -1,6 +1,6 @@
 import React from 'react';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import KanapDialog from '../design/KanapDialog';
 import DataAccessNodePicker from './DataAccessNodePicker';
 import type { AccessNode } from './dataAccess';
 
@@ -14,19 +14,19 @@ type Props = {
 export default function DataAccessNodeFilterDialog({ open, onClose, onPick }: Props) {
   const { t } = useTranslation(['admin', 'common']);
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>{t('admin:dataAccess.filters.node')}</DialogTitle>
-      <DialogContent>
-        <DataAccessNodePicker
-          onPick={(node) => {
-            onPick(node);
-            onClose();
-          }}
-        />
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={onClose}>{t('common:buttons.cancel')}</Button>
-      </DialogActions>
-    </Dialog>
+    <KanapDialog
+      open={open}
+      title={t('admin:dataAccess.filters.node')}
+      onClose={onClose}
+      onSave={() => undefined}
+      showSave={false}
+    >
+      <DataAccessNodePicker
+        onPick={(node) => {
+          onPick(node);
+          onClose();
+        }}
+      />
+    </KanapDialog>
   );
 }

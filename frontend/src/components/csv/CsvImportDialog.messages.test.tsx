@@ -1,5 +1,12 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { createAppTheme } from '../../config/ThemeContext';
+
+const theme = createAppTheme('light');
+const render = (ui: React.ReactElement) => rtlRender(ui, {
+  wrapper: ({ children }) => <ThemeProvider theme={theme}>{children}</ThemeProvider>,
+});
 import i18next from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import frCommon from '../../locales/fr/common.json';

@@ -1,6 +1,13 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAppTheme } from '../../config/ThemeContext';
+
+const theme = createAppTheme('light');
+const render = (ui: React.ReactElement) => rtlRender(ui, {
+  wrapper: ({ children }) => <ThemeProvider theme={theme}>{children}</ThemeProvider>,
+});
 
 vi.mock('react-i18next', () => {
   const t = (key: string, options?: { count?: number; limit?: string; total?: string }) => (
@@ -49,6 +56,28 @@ describe('CsvExportDialog', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(get).toHaveBeenCalledWith('/suppliers/export', expect.objectContaining({ params: expect.objectContaining({ scope: 'data' }) }));
     expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes on Escape without sending anything', () => {
+    stubStorage();
+    const onClose = vi.fn();
+    render(<CsvExportDialog open onClose={onClose} endpoint="/suppliers" flexibleFormat />);
+    fireEvent.click(screen.getByRole('radio', { name: 'ops:operations.budgetFile.formatXlsx' }));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('does not export on Enter on a choice', () => {
+    stubStorage();
+    const onClose = vi.fn();
+    render(<CsvExportDialog open onClose={onClose} endpoint="/suppliers" listRequest={{ params: {}, total: 3 }} entity="suppliers" />);
+    for (const radio of screen.getAllByRole('radio')) {
+      // A prevented Enter is what keeps the browser from submitting the form.
+      expect(fireEvent.keyDown(radio, { key: 'Enter' })).toBe(false);
+    }
+    expect(get).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('stays open with the error when the export fails', async () => {

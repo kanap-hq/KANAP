@@ -1438,10 +1438,9 @@
         "noOperatingSystem": "Sin correspondencia",
         "doNotImport": "No importar",
         "suggested": "Sugerido",
-        "save": "Guardar correspondencias",
-        "saved": "Correspondencias guardadas.",
-        "unsaved_one": "{{count}} correspondencia aún no está guardada. No decide nada hasta que guarde.",
-        "unsaved_other": "{{count}} correspondencias aún no están guardadas. No deciden nada hasta que guarde.",
+        "keepSuggestions": "Conservar las sugerencias",
+        "unsaved_one": "{{count}} correspondencia sugerida aún no está guardada. No decide nada hasta que la conserve.",
+        "unsaved_other": "{{count}} correspondencias sugeridas aún no están guardadas. No deciden nada hasta que las conserve.",
         "columns": {
           "netboxRole": "Rol de Netbox",
           "netboxSite": "Sitio de Netbox",

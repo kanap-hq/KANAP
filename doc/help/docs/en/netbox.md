@@ -60,7 +60,7 @@ An asset type chosen for a role is in use while the match is saved. The **Asset 
 
 One extra row sits with the roles: **Virtual machines**. Every virtual machine Netbox holds goes through that single row, whatever role Netbox gives it, so one decision covers the lot. A virtual machine takes its site from its cluster when it does not carry one itself.
 
-Each row shows how many devices and virtual machines it covers, so you can see what a choice is about to bring in. When a Netbox name clearly matches one of yours, the row is pre-filled and marked **Suggested**. A suggestion is only a proposal: nothing is used until you press **Save mappings**. While matches are waiting to be saved, a notice at the top of the tab says how many, with the save button next to it. If you press **Synchronise now** before any role or any site is saved, the preview says so and sends you back to this tab instead of listing every object as skipped.
+Each row shows how many devices and virtual machines it covers, so you can see what a choice is about to bring in. When a Netbox name clearly matches one of yours, the row is pre-filled and marked **Suggested**. A suggestion is only a proposal: nothing is used until it is saved. A choice saves itself as soon as you make it. A suggestion is saved only when you keep it. While suggestions wait, a notice at the top of the tab says how many, with **Keep the suggestions** next to it. If you press **Synchronise now** before any role or any site is saved, the preview says so and sends you back to this tab instead of listing every object as skipped.
 
 Mapping a site also brings its Netbox Locations across as sub-locations of the location you chose. Only the top-level Locations of that site, and only the ones an imported device actually sits in. An equipment parked deeper, in "Building A > Floor 1 > Room 101", is attached to "Building A": Kadratis records where equipment is at the level of a site and a building, not a room. There is nothing to configure for this.
 
@@ -70,7 +70,7 @@ The third table matches each Netbox platform with a technology. Netbox says "Deb
 
 The list offers your technologies of the **Operating system** family, alone and with each of their versions, then the operating systems of the technology catalog you have not added yet. The value kept is the technology name, with its version when you pick one. At the next run, Kadratis records that technology and version as the server's operating system, and adds a catalog entry to your technologies when you picked one.
 
-Rows are pre-filled when Kadratis can see the answer: the same name, or the single choice whose name starts with the platform name. "Debian 12" suggests "Debian 12 (Bookworm)". As with the other tables, a suggestion counts only once you press **Save mappings**.
+Rows are pre-filled when Kadratis can see the answer: the same name, or the single choice whose name starts with the platform name. "Debian 12" suggests "Debian 12 (Bookworm)". As with the other tables, a suggestion counts only once it is saved.
 
 This table is not a filter. A platform left on **No match** never keeps anything out of the import. The equipment comes in and its operating system is left exactly as it is. Match the platform later and the next run fills the field.
 
@@ -78,7 +78,7 @@ Netbox grants read access per object type, so a token allowed to read devices, r
 
 ### Clusters { #clusters }
 
-The **Clusters** section matches each Netbox cluster with a cluster in your workspace: an asset marked as a cluster, in service. Each row shows how many virtual machines the Netbox cluster holds. A cluster with the same name is suggested, and as elsewhere a suggestion counts only once you press **Save mappings**.
+The **Clusters** section matches each Netbox cluster with a cluster in your workspace: an asset marked as a cluster, in service. Each row shows how many virtual machines the Netbox cluster holds. A cluster with the same name is suggested, and as elsewhere a suggestion counts only once it is saved.
 
 At the next run, each virtual machine of a matched cluster is added to the **Contains** relations of the corresponding cluster. A technology installed on the cluster then reaches the machine and the applications hosted on it. A machine whose only change is its cluster shows under **To update**, with a **Cluster** line. A machine the run creates joins its cluster at once.
 

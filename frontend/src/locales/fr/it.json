@@ -1438,10 +1438,9 @@
         "noOperatingSystem": "Aucune correspondance",
         "doNotImport": "Ne pas importer",
         "suggested": "Suggéré",
-        "save": "Enregistrer les correspondances",
-        "saved": "Correspondances enregistrées.",
-        "unsaved_one": "{{count}} correspondance n'est pas encore enregistrée. Elle ne décide de rien tant que vous n'avez pas enregistré.",
-        "unsaved_other": "{{count}} correspondances ne sont pas encore enregistrées. Elles ne décident de rien tant que vous n'avez pas enregistré.",
+        "keepSuggestions": "Garder les suggestions",
+        "unsaved_one": "{{count}} correspondance suggérée n'est pas encore enregistrée. Elle ne décide de rien tant que vous ne l'avez pas gardée.",
+        "unsaved_other": "{{count}} correspondances suggérées ne sont pas encore enregistrées. Elles ne décident de rien tant que vous ne les avez pas gardées.",
         "columns": {
           "netboxRole": "Rôle Netbox",
           "netboxSite": "Site Netbox",

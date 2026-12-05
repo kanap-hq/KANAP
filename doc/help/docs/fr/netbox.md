@@ -60,7 +60,7 @@ Un type d'actif choisi pour un rôle est utilisé tant que la correspondance est
 
 Une ligne supplémentaire figure parmi les rôles : **Machines virtuelles**. Toutes les machines virtuelles de Netbox passent par cette seule ligne, quel que soit le rôle que Netbox leur donne : une décision couvre l'ensemble. Une machine virtuelle prend le site de son cluster lorsqu'elle n'en porte pas elle-même.
 
-Chaque ligne indique combien d'équipements et de machines virtuelles elle représente, ce qui vous montre la portée réelle d'un choix. Quand un nom Netbox correspond clairement à l'un des vôtres, la ligne est préremplie et marquée **Suggéré**. Une suggestion n'est qu'une proposition : rien n'est pris en compte avant **Enregistrer les correspondances**. Tant que des correspondances attendent d'être enregistrées, un message en haut de l'onglet indique combien, avec le bouton d'enregistrement à côté. Si vous lancez **Synchroniser maintenant** avant qu'un rôle ou un site soit enregistré, l'aperçu le dit et vous ramène à cet onglet au lieu de lister tous les objets comme ignorés.
+Chaque ligne indique combien d'équipements et de machines virtuelles elle représente, ce qui vous montre la portée réelle d'un choix. Quand un nom Netbox correspond clairement à l'un des vôtres, la ligne est préremplie et marquée **Suggéré**. Une suggestion n'est qu'une proposition : rien n'est pris en compte avant d'être enregistré. Un choix s'enregistre dès que vous le faites. Une suggestion ne s'enregistre que si vous la gardez. Tant que des suggestions attendent, un message en haut de l'onglet indique combien, avec **Garder les suggestions** à côté. Si vous lancez **Synchroniser maintenant** avant qu'un rôle ou un site soit enregistré, l'aperçu le dit et vous ramène à cet onglet au lieu de lister tous les objets comme ignorés.
 
 Mettre un site en correspondance fait aussi passer ses emplacements Netbox en sous-sites du site que vous avez choisi. Seuls les emplacements de premier niveau de ce site, et seulement ceux dans lesquels se trouve réellement un équipement importé. Un équipement placé plus bas, dans « Bâtiment A > Étage 1 > Salle 101 », est rattaché à « Bâtiment A » : Kadratis enregistre où se trouve un équipement au niveau d'un site et d'un bâtiment, pas d'une salle. Rien n'est à configurer pour cela.
 
@@ -70,7 +70,7 @@ Le troisième tableau met chaque plateforme Netbox en correspondance avec une te
 
 La liste propose vos technologies de la famille **Système d'exploitation**, seules et avec chacune de leurs versions, puis les systèmes d'exploitation du catalogue des technologies que vous n'avez pas encore ajoutés. La valeur retenue est le nom de la technologie, avec sa version quand vous en choisissez une. À l'exécution suivante, Kadratis enregistre cette technologie et cette version comme système d'exploitation du serveur, et ajoute à vos technologies une entrée du catalogue quand vous en avez choisi une.
 
-Les lignes sont préremplies quand Kadratis voit la réponse : le même nom, ou le seul choix dont le nom commence par le nom de la plateforme. « Debian 12 » suggère « Debian 12 (Bookworm) ». Comme pour les autres tableaux, une suggestion ne compte qu'une fois **Enregistrer les correspondances** cliqué.
+Les lignes sont préremplies quand Kadratis voit la réponse : le même nom, ou le seul choix dont le nom commence par le nom de la plateforme. « Debian 12 » suggère « Debian 12 (Bookworm) ». Comme pour les autres tableaux, une suggestion ne compte qu'une fois enregistrée.
 
 Ce tableau n'est pas un filtre. Une plateforme laissée sur **Aucune correspondance** n'écarte jamais rien de l'import. L'équipement entre et son système d'exploitation reste exactement tel qu'il est. Mettez la plateforme en correspondance plus tard et l'exécution suivante renseigne le champ.
 
@@ -78,7 +78,7 @@ Netbox accorde les droits de lecture par type d'objet : un jeton autorisé à li
 
 ### Clusters { #clusters }
 
-La section **Clusters** associe chaque cluster Netbox à un cluster de votre espace de travail : un actif marqué comme cluster et en service. Chaque ligne indique combien de machines virtuelles le cluster Netbox contient. Un cluster du même nom est suggéré et, comme ailleurs, une suggestion ne compte qu'une fois que vous appuyez sur **Enregistrer les correspondances**.
+La section **Clusters** associe chaque cluster Netbox à un cluster de votre espace de travail : un actif marqué comme cluster et en service. Chaque ligne indique combien de machines virtuelles le cluster Netbox contient. Un cluster du même nom est suggéré et, comme ailleurs, une suggestion ne compte qu'une fois enregistrée.
 
 À la synchronisation suivante, chaque machine virtuelle d'un cluster associé est ajoutée aux relations **Contient** du cluster correspondant. Une technologie installée sur le cluster atteint alors la machine et les applications qu'elle héberge. Une machine dont seul le cluster change apparaît sous **À mettre à jour**, avec une ligne **Cluster**. Une machine créée par la synchronisation rejoint son cluster tout de suite.
 

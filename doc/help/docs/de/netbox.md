@@ -60,7 +60,7 @@ Ein Asset-Typ, der einer Rolle zugeordnet ist, gilt als verwendet, solange die Z
 
 Bei den Rollen steht eine zusätzliche Zeile: **Virtuelle Maschinen**. Jede virtuelle Maschine in Netbox läuft über diese eine Zeile, unabhängig von der Rolle, die Netbox ihr gibt. Eine Entscheidung deckt also alle ab. Eine virtuelle Maschine übernimmt den Standort ihres Clusters, wenn sie selbst keinen trägt.
 
-Jede Zeile zeigt, wie viele Geräte und virtuelle Maschinen sie umfasst, damit Sie sehen, worum es bei einer Auswahl geht. Wenn ein Netbox-Name eindeutig einem Ihrer Namen entspricht, ist die Zeile vorbelegt und mit **Vorschlag** gekennzeichnet. Ein Vorschlag ist nur ein Vorschlag: Nichts wird verwendet, bevor Sie **Zuordnungen speichern** drücken. Solange Zuordnungen noch nicht gespeichert sind, zeigt ein Hinweis oben im Reiter an, wie viele es sind, mit der Schaltfläche zum Speichern daneben. Wenn Sie **Jetzt synchronisieren** drücken, bevor eine Rolle oder ein Standort gespeichert ist, sagt die Vorschau das und führt Sie zu diesem Reiter zurück, statt jedes Objekt als übersprungen aufzulisten.
+Jede Zeile zeigt, wie viele Geräte und virtuelle Maschinen sie umfasst, damit Sie sehen, worum es bei einer Auswahl geht. Wenn ein Netbox-Name eindeutig einem Ihrer Namen entspricht, ist die Zeile vorbelegt und mit **Vorschlag** gekennzeichnet. Ein Vorschlag ist nur ein Vorschlag: Nichts wird verwendet, bevor es gespeichert ist. Eine Auswahl speichert sich, sobald Sie sie treffen. Ein Vorschlag wird erst gespeichert, wenn Sie ihn übernehmen. Solange Vorschläge warten, zeigt ein Hinweis oben im Reiter an, wie viele es sind, mit **Vorschläge übernehmen** daneben. Wenn Sie **Jetzt synchronisieren** drücken, bevor eine Rolle oder ein Standort gespeichert ist, sagt die Vorschau das und führt Sie zu diesem Reiter zurück, statt jedes Objekt als übersprungen aufzulisten.
 
 Wird ein Netbox-Standort zugeordnet, werden seine Netbox-Locations als Unterstandorte des gewählten Standorts übernommen. Nur die Locations der ersten Ebene dieses Netbox-Standorts, und nur die, in denen tatsächlich ein importiertes Gerät steht. Ein Gerät, das tiefer steht, in „Gebäude A > Etage 1 > Raum 101“, wird „Gebäude A“ zugeordnet: Kadratis erfasst, wo sich ein Gerät befindet, auf der Ebene eines Standorts und eines Gebäudes, nicht eines Raums. Dafür gibt es nichts zu konfigurieren.
 
@@ -70,7 +70,7 @@ Die dritte Tabelle ordnet jeder Netbox-Plattform eine Technologie zu. Netbox sag
 
 Die Liste bietet Ihre Technologien der Familie **Betriebssystem** an, allein und mit jeder ihrer Versionen, danach die Betriebssysteme des Technologiekatalogs, die Sie noch nicht hinzugefügt haben. Gespeichert wird der Name der Technologie, mit ihrer Version, wenn Sie eine wählen. Beim nächsten Lauf erfasst Kadratis diese Technologie und Version als Betriebssystem des Servers und fügt Ihren Technologien einen Katalogeintrag hinzu, wenn Sie einen gewählt haben.
 
-Die Zeilen sind vorbelegt, wenn Kadratis die Antwort erkennt: derselbe Name oder die einzige Auswahl, deren Name mit dem Plattformnamen beginnt. „Debian 12“ schlägt „Debian 12 (Bookworm)“ vor. Wie bei den anderen Tabellen zählt ein Vorschlag erst, wenn Sie **Zuordnungen speichern** drücken.
+Die Zeilen sind vorbelegt, wenn Kadratis die Antwort erkennt: derselbe Name oder die einzige Auswahl, deren Name mit dem Plattformnamen beginnt. „Debian 12“ schlägt „Debian 12 (Bookworm)“ vor. Wie bei den anderen Tabellen zählt ein Vorschlag erst, wenn er gespeichert ist.
 
 Diese Tabelle ist kein Filter. Eine Plattform, die auf **Keine Zuordnung** bleibt, hält nie etwas vom Import ab. Das Gerät kommt herein, und sein Betriebssystem bleibt genau so, wie es ist. Ordnen Sie die Plattform später zu, und der nächste Lauf füllt das Feld.
 
@@ -78,7 +78,7 @@ Netbox vergibt Leserechte je Objekttyp. Ein Token, das Geräte, Rollen und Stand
 
 ### Cluster { #clusters }
 
-Der Abschnitt **Cluster** ordnet jedem Netbox-Cluster einen Cluster in Ihrem Arbeitsbereich zu: ein Asset, das als Cluster markiert und in Betrieb ist. Jede Zeile zeigt, wie viele virtuelle Maschinen der Netbox-Cluster enthält. Ein Cluster mit demselben Namen wird vorgeschlagen, und wie überall zählt ein Vorschlag erst, wenn Sie **Zuordnungen speichern** drücken.
+Der Abschnitt **Cluster** ordnet jedem Netbox-Cluster einen Cluster in Ihrem Arbeitsbereich zu: ein Asset, das als Cluster markiert und in Betrieb ist. Jede Zeile zeigt, wie viele virtuelle Maschinen der Netbox-Cluster enthält. Ein Cluster mit demselben Namen wird vorgeschlagen, und wie überall zählt ein Vorschlag erst, wenn er gespeichert ist.
 
 Beim nächsten Lauf wird jede virtuelle Maschine eines zugeordneten Clusters zu den Beziehungen **Enthält** des entsprechenden Clusters hinzugefügt. Eine auf dem Cluster installierte Technologie erreicht dann die Maschine und die darauf gehosteten Anwendungen. Eine Maschine, bei der sich nur der Cluster ändert, erscheint unter **Zu aktualisieren**, mit einer Zeile **Cluster**. Eine Maschine, die der Lauf anlegt, kommt sofort in ihren Cluster.
 

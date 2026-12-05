@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Box, Dialog, DialogTitle, DialogContent, DialogActions, Button, FormControlLabel, Radio, RadioGroup, Typography } from '@mui/material';
+import { Alert, Box, FormControlLabel, Radio, RadioGroup, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { withListContext } from '../../lib/listContext';
@@ -7,6 +7,7 @@ import type { ListRequest } from '../ServerDataGrid';
 import { screenLanguage } from './readings';
 import { csvRequestErrorMessage } from './csvRequestError';
 import { ExportFormat, readExportFormat, writeExportFormat } from './exportFormat';
+import KanapDialog from '../design/KanapDialog';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -114,17 +115,30 @@ export default function CsvExportDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>{title}</DialogTitle>
-      <DialogContent>
+    <KanapDialog
+      open={open}
+      title={title}
+      onClose={onClose}
+      onSave={() => download('data')}
+      saveLabel={t('csv.exportData')}
+      saveDisabled={listEmpty}
+      cancelLabel={t('buttons.close')}
+    >
+      <Stack
+        spacing={2}
+        // Enter on a choice chooses; it never starts the export (the form would submit it).
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.type === 'radio') event.preventDefault();
+        }}
+      >
         {csvOnly && (
-          <Typography variant="body2" sx={{ mb: 2 }}>
+          <Typography variant="body2">
             {t(flexibleFormat ? 'csv.exportDescriptionFlexible' : 'csv.exportDescription')}
           </Typography>
         )}
-        {note && <Typography variant="body2" sx={{ mb: 2 }}>{note}</Typography>}
+        {note && <Typography variant="body2">{note}</Typography>}
         {followsList && rows === 'list' && listRequest!.total > EXPORT_ROW_LIMIT && (
-          <Alert severity="warning" sx={{ mb: 2 }}>
+          <Alert severity="warning">
             {t('csv.exportRowLimit', {
               limit: EXPORT_ROW_LIMIT.toLocaleString(i18n.resolvedLanguage || i18n.language),
               total: listRequest!.total.toLocaleString(i18n.resolvedLanguage || i18n.language),
@@ -135,14 +149,13 @@ export default function CsvExportDialog({
           <RadioGroup
             value={rows}
             onChange={(event) => setRows(event.target.value === 'all' ? 'all' : 'list')}
-            sx={{ mb: 2 }}
           >
             <FormControlLabel value="list" control={<Radio size="small" />} label={t('csv.exportScopeList')} />
             <FormControlLabel value="all" control={<Radio size="small" />} label={t('csv.exportScopeAll')} />
           </RadioGroup>
         )}
         {!csvOnly && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mb: 2 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
             <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary' }}>
               {t('ops:operations.budgetFile.format')}
             </Typography>
@@ -168,12 +181,8 @@ export default function CsvExportDialog({
             </Typography>
           </Box>
         )}
-        <Button variant="contained" disabled={listEmpty} onClick={() => download('data')}>{t('csv.exportData')}</Button>
-        {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={onClose}>{t('buttons.close')}</Button>
-      </DialogActions>
-    </Dialog>
+        {error && <Alert severity="error">{error}</Alert>}
+      </Stack>
+    </KanapDialog>
   );
 }

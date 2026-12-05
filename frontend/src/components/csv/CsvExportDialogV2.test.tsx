@@ -1,6 +1,13 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAppTheme } from '../../config/ThemeContext';
+
+const theme = createAppTheme('light');
+const render = (ui: React.ReactElement) => rtlRender(ui, {
+  wrapper: ({ children }) => <ThemeProvider theme={theme}>{children}</ThemeProvider>,
+});
 
 vi.mock('react-i18next', () => {
   const t = (key: string) => key;
@@ -48,6 +55,43 @@ describe('CsvExportDialogV2', () => {
     fireEvent.click(screen.getByRole('button', { name: 'csv.exportData' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes on Escape and on the cross without sending anything', async () => {
+    const onClose = vi.fn();
+    render(<CsvExportDialogV2 open onClose={onClose} endpoint="/assets" />);
+    expect(await screen.findByText('csv.csvFileNoteFlexible')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'labels.closeDialog' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(get).not.toHaveBeenCalledWith('/assets/export', expect.anything());
+  });
+
+  it('does not export on Enter on a choice', async () => {
+    stubStorage();
+    const onClose = vi.fn();
+    render(<CsvExportDialogV2 open onClose={onClose} endpoint="/assets" />);
+    expect(await screen.findByText('csv.csvFileNoteFlexible')).toBeInTheDocument();
+    for (const radio of screen.getAllByRole('radio')) {
+      // A prevented Enter is what keeps the browser from submitting the form.
+      expect(fireEvent.keyDown(radio, { key: 'Enter' })).toBe(false);
+    }
+    expect(get).not.toHaveBeenCalledWith('/assets/export', expect.anything());
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('does not export on Enter on a field box', async () => {
+    const onClose = vi.fn();
+    render(<CsvExportDialogV2 open onClose={onClose} endpoint="/assets" />);
+    fireEvent.mouseDown(await screen.findByRole('combobox'));
+    fireEvent.click(await screen.findByRole('option', { name: 'csv.customSelection' }));
+    // The field groups start folded: their boxes are in the page, out of sight.
+    const boxes = await screen.findAllByRole('checkbox', { hidden: true });
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const box of boxes) expect(fireEvent.keyDown(box, { key: 'Enter' })).toBe(false);
+    expect(get).not.toHaveBeenCalledWith('/assets/export', expect.anything());
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('stays open with the error when the export fails', async () => {

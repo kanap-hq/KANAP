@@ -125,6 +125,17 @@ describe('KanapDialog optional slots', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Other' }));
     expect(onSecondary).toHaveBeenCalledTimes(1);
   });
+
+  it('draws the title adornment inside the title heading', () => {
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <KanapDialog open title="Dialog" titleAdornment={<span>hint</span>} onClose={vi.fn()} onSave={vi.fn()}>
+          <div />
+        </KanapDialog>
+      </ThemeProvider>,
+    );
+    expect(screen.getByText('hint').closest('h2')).toHaveTextContent('Dialoghint');
+  });
 });
 
 describe('KanapDialog footer buttons', () => {
