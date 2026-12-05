@@ -3675,7 +3675,8 @@
       "load": "Charger",
       "hide": "Masquer",
       "loading": "Chargement des données d'exemple. {{step}}.",
-      "loadingNoStep": "Chargement des données d'exemple."
+      "loadingNoStep": "Chargement des données d'exemple.",
+      "queued": "Les données d'exemple vont être chargées."
     },
     "messages": {
       "statusFailed": "L'état des données d'exemple n'a pas pu être lu.",

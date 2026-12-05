@@ -118,6 +118,29 @@ describe('SampleDataBanner', () => {
     await waitFor(() => expect(screen.queryByText(TEXT)).not.toBeInTheDocument());
   });
 
+  it('says the sample data is about to load, with no button, and keeps reading until the load starts', async () => {
+    let calls = 0;
+    (apiClient.get as any).mockImplementation(() => {
+      calls += 1;
+      if (calls < 2) return Promise.resolve({ ...EMPTY, queued: true });
+      return Promise.resolve({ ...EMPTY, status: 'loading', step: 'settings', can_load: false, queued: false });
+    });
+    renderBanner();
+
+    const waiting = await screen.findByRole('status');
+    expect(waiting).toHaveTextContent('Sample data is about to load.');
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+
+    // The hook polls every 3 s while queued, until the load has started.
+    expect(await screen.findByText(
+      new RegExp(`Loading sample data\\. Step 1 of ${SAMPLE_DATA_STEPS.length}: settings\\.`),
+      {},
+      { timeout: 7_000 },
+    )).toBeInTheDocument();
+    expect(calls).toBeGreaterThanOrEqual(2);
+  }, 10_000);
+
   it('follows a running load on the same line', async () => {
     (apiClient.get as any).mockResolvedValue({ ...EMPTY, status: 'loading', step: 'landscape', can_load: false });
     renderBanner();

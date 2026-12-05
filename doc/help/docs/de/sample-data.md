@@ -65,6 +65,7 @@ Solange der Arbeitsbereich leer ist und noch nie Beispieldaten geladen wurden, s
 
 - **Laden** öffnet denselben Dialog wie die Seite.
 - **Ausblenden** entfernt die Zeile dauerhaft, für alle Administratoren des Arbeitsbereichs. Die Seite unter **Administration** › **Beispieldaten** bleibt verfügbar.
+- Solange die Beispieldaten gleich geladen werden, sagt die Zeile das und zeigt eine Fortschrittsanzeige.
 - Während eines Ladevorgangs zeigt die Zeile den aktuellen Schritt.
 - Wenn ein Ladevorgang fehlschlägt, nennt die Zeile den Grund und bietet **Erneut versuchen** an.
 

@@ -3675,7 +3675,8 @@
       "load": "Laden",
       "hide": "Ausblenden",
       "loading": "Beispieldaten werden geladen. {{step}}.",
-      "loadingNoStep": "Beispieldaten werden geladen."
+      "loadingNoStep": "Beispieldaten werden geladen.",
+      "queued": "Die Beispieldaten werden gleich geladen."
     },
     "messages": {
       "statusFailed": "Der Status der Beispieldaten konnte nicht gelesen werden.",

@@ -47,6 +47,11 @@ export type SampleDataOverview = SampleDataState & {
   can_reset: boolean;
   workspace_name: string;
   loaded_by_name: string | null;
+  /**
+   * The automatic load is waiting for a free slot. True only while the status is `idle` or
+   * `failed`. The home banner then says the sample data is about to load, and keeps reading.
+   */
+  queued: boolean;
 };
 
 /** `banner`: the light answer of the home banner (no count since the load, no loader name). */
