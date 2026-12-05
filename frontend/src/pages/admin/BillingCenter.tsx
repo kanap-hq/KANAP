@@ -1,6 +1,7 @@
 import React from 'react';
-import PageHeader from '../../components/PageHeader';
 import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
+import { SettingsPage, useRequestedValues, useSettingsAutosave } from '../../components/settings';
+import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import { Alert, Autocomplete, Box, Button, CircularProgress, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import type { ChipProps } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
@@ -41,7 +42,6 @@ type InvoiceTextField = {
   autoComplete?: string;
 };
 type InvoiceFieldKey = InvoiceTextField['key'] | 'country';
-type FieldErrors = Partial<Record<InvoiceFieldKey, string>>;
 
 const ADDRESS_FIELDS: Partial<Record<InvoiceFieldKey, keyof BillingContact['address']>> = {
   addressLine1: 'line1',
@@ -343,7 +343,6 @@ const keepActionSx = {
   '&:disabled': { color: 'kanap.text.tertiary', cursor: 'default', textDecoration: 'none' },
 } as const;
 const sectionHeadSx = { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 2, mb: 1.5 } as const;
-const saveStatusSx = { fontSize: 12, color: 'kanap.text.tertiary' } as const;
 const twoColumnsSx = {
   display: 'grid',
   gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
@@ -420,14 +419,18 @@ function CountryPicker({
   );
 }
 
-/** A one-line invoicing field: saved on blur (or Enter) when its value changed. */
+/**
+ * A one-line invoicing field: what is typed waits for the field to be left (or Enter), then goes
+ * when its value changed (`onType`, `onLeave`). A refused value shows the stored one again (`revert`).
+ */
 function InvoiceTextRow({
   field,
   value,
   disabled,
   error,
   invalidMessage,
-  onCommit,
+  onType,
+  onLeave,
 }: {
   field: InvoiceTextField;
   value: string;
@@ -435,20 +438,24 @@ function InvoiceTextRow({
   error?: string;
   /** Shown while the field holds its saved value (the server does not accept it). */
   invalidMessage?: string;
-  onCommit: (next: string | null) => void;
+  onType: (text: string, revert: (refused?: string) => void) => void;
+  onLeave: () => void;
 }) {
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur, revert } = useFieldDraft(value);
   const message = error ?? (invalidMessage && draft === value ? invalidMessage : undefined);
   return (
     <PropertyRow label={field.label} required={field.required}>
       <TextField
         fullWidth
         value={draft}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          onType(event.target.value, revert);
+        }}
         onFocus={onFocus}
         onBlur={() => {
           onBlur();
-          onCommit(draft.trim() || null);
+          onLeave();
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') (event.target as HTMLInputElement).blur();
@@ -566,9 +573,9 @@ export default function BillingCenter() {
   const [portalError, setPortalError] = React.useState<string | null>(null);
   const [planDialogOpen, setPlanDialogOpen] = React.useState(false);
   const [opening, setOpening] = React.useState(false);
-  const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
-  const [savesInFlight, setSavesInFlight] = React.useState(0);
-  const [justSaved, setJustSaved] = React.useState(false);
+  // The invoicing details are the page's settings: one autosave, a field sent when it is left.
+  const autosave = useSettingsAutosave();
+  const requested = useRequestedValues();
   const [keeping, setKeeping] = React.useState(false);
   const [keepError, setKeepError] = React.useState<string | null>(null);
   const [payNotice, setPayNotice] = React.useState<PaymentNotice | null>(null);
@@ -576,9 +583,6 @@ export default function BillingCenter() {
   // Back from the card setup page: the plan dialog reopens on the interval to confirm.
   const [confirmInterval, setConfirmInterval] = React.useState<BillingInterval | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
-  const savedTimerRef = React.useRef<number | null>(null);
-  // Saves run one after the other, so an answer never overwrites a newer one.
-  const chainRef = React.useRef<Promise<unknown>>(Promise.resolve());
 
   const canManage = !!claims?.isBillingAdmin;
   const queryClient = useQueryClient();
@@ -587,10 +591,6 @@ export default function BillingCenter() {
     queryKey: ['billing-profile'],
     queryFn: getBillingProfile,
   });
-
-  React.useEffect(() => () => {
-    if (savedTimerRef.current != null) window.clearTimeout(savedTimerRef.current);
-  }, []);
 
   const invoice = profileQuery.data?.invoice;
   const subscriptionSummary = profileQuery.data?.subscription ?? subscription;
@@ -637,52 +637,47 @@ export default function BillingCenter() {
    * Sends one field. The answer replaces the cached profile's invoicing details, missing
    * fields and invoices, so the plan dialog and the missing line follow what is saved.
    */
-  const saveField = (key: InvoiceFieldKey, value: string | null, rollback?: () => void) => {
-    setFieldErrors((prev) => ({ ...prev, [key]: undefined }));
-    setSavesInFlight((count) => count + 1);
-    setJustSaved(false);
-    const run = async () => {
-      try {
-        const data = await updateBillingProfile({ invoice: fieldPatch(key, value) });
-        queryClient.setQueryData<BillingProfileResponse | undefined>(['billing-profile'], (prev) => (prev ? {
-          ...prev,
-          customer: data.customer ?? prev.customer,
-          invoice: data.invoice,
-          invoice_missing_fields: data.invoice_missing_fields ?? [],
-          invoices: data.invoices,
-        } : prev));
-        return true;
-      } catch (error) {
-        rollback?.();
-        const status = (error as { response?: { status?: number } } | null)?.response?.status;
-        const message = key === 'email' && status === 400
-          ? t('billing.invoiceDetails.emailFormat')
-          : getApiErrorMessage(error, t, t('billing.messages.saveFailed'));
-        setFieldErrors((prev) => ({ ...prev, [key]: message }));
-        return false;
-      }
-    };
-    const result = chainRef.current.then(run, run);
-    chainRef.current = result.catch(() => undefined);
-    void result.then((ok) => {
-      setSavesInFlight((count) => count - 1);
-      if (!ok) return;
-      setJustSaved(true);
-      if (savedTimerRef.current != null) window.clearTimeout(savedTimerRef.current);
-      savedTimerRef.current = window.setTimeout(() => {
-        savedTimerRef.current = null;
-        setJustSaved(false);
-      }, 1500);
-    });
+  const sendField = async (key: InvoiceFieldKey, value: string | null) => {
+    const data = await updateBillingProfile({ invoice: fieldPatch(key, value) });
+    queryClient.setQueryData<BillingProfileResponse | undefined>(['billing-profile'], (prev) => (prev ? {
+      ...prev,
+      customer: data.customer ?? prev.customer,
+      invoice: data.invoice,
+      invoice_missing_fields: data.invoice_missing_fields ?? [],
+      invoices: data.invoices,
+    } : prev));
   };
 
-  const commitText = (key: InvoiceTextField['key'], next: string | null) => {
+  /** The refusal of a field's last value, until the field changes again. */
+  const fieldError = (key: InvoiceFieldKey): string | undefined => {
+    const failure = autosave.errorOf(key);
+    if (!failure) return undefined;
+    const status = (failure as { response?: { status?: number } } | null)?.response?.status;
+    return key === 'email' && status === 400
+      ? t('billing.invoiceDetails.emailFormat')
+      : getApiErrorMessage(failure, t, t('billing.messages.saveFailed'));
+  };
+
+  /**
+   * A text typed: it waits for the field to be left (each save also updates the customer at the
+   * payment provider), and goes only when it differs from the value stored or last asked for.
+   */
+  const typeText = (key: InvoiceTextField['key'], text: string, revert: (refused?: string) => void) => {
     if (!invoice || !canManage) return;
-    if ((next ?? '') === savedValue(invoice, key)) {
-      setFieldErrors((prev) => ({ ...prev, [key]: undefined }));
+    const next = text.trim() || null;
+    if ((next ?? '') === requested.held(key, savedValue(invoice, key))) {
+      autosave.hold(key, null);
       return;
     }
-    saveField(key, next);
+    autosave.hold(key, () => requested.send(key, next ?? '', async () => {
+      try {
+        await sendField(key, next);
+      } catch (failure) {
+        // Refused: the stored value shows again, unless something else was typed since.
+        if (!isTransientSaveFailure(failure)) revert(text);
+        throw failure;
+      }
+    }));
   };
 
   /** The country saves at once and shows before the answer (the VAT requirement follows it). */
@@ -696,7 +691,15 @@ export default function BillingCenter() {
     );
     const previous = savedCountry || null;
     setCountry(next);
-    saveField('country', next, () => setCountry(previous));
+    autosave.choose('country', async () => {
+      try {
+        await sendField('country', next);
+      } catch (failure) {
+        // Refused: the country before shows again. A busy server keeps the choice, sent again.
+        if (!isTransientSaveFailure(failure)) setCountry(previous);
+        throw failure;
+      }
+    });
   };
 
   const handleCompleteInvoiceDetails = () => {
@@ -818,9 +821,6 @@ export default function BillingCenter() {
     isHealthyRef.current = isHealthy;
   }, [isHealthy, signInPaymentPending, canManage]);
 
-  const saveStatus = savesInFlight > 0
-    ? t('common:status.saving', { defaultValue: 'Saving…' })
-    : justSaved ? t('common:status.saved', { defaultValue: 'Saved' }) : null;
   const missingLine = invoiceMissingFields.length > 0
     ? t('billing.invoiceDetails.missing', {
       fields: invoiceMissingFields
@@ -838,177 +838,184 @@ export default function BillingCenter() {
       field={field}
       value={savedValue(invoice, field.key)}
       disabled={disabled}
-      error={fieldErrors[field.key]}
+      error={fieldError(field.key)}
       invalidMessage={field.key === 'vatNumber' && vatMalformed ? t('billing.invoiceDetails.vatNumberFormat') : undefined}
-      onCommit={(next) => commitText(field.key, next)}
+      onType={(text, revert) => typeText(field.key, text, revert)}
+      onLeave={autosave.commit}
     />
   );
 
   return (
     <>
-      <PageHeader title={t('billing.title')} actions={<SettingsHistoryButton pageId="org.billing" />} />
-      <Stack spacing={4} sx={{ maxWidth: 960 }}>
-        {(!!portalError || !!keepError || profileQuery.isError) && (
-          <Stack spacing={1}>
-            {!!portalError && <Alert severity="error">{portalError}</Alert>}
-            {!!keepError && <Alert severity="error">{keepError}</Alert>}
-            {profileQuery.isError && (
-              <Alert severity="error">{getApiErrorMessage(profileQuery.error, t, t('billing.messages.loadFailed'))}</Alert>
-            )}
-          </Stack>
-        )}
-
-        <Box component="section">
-          <Box sx={sectionHeadSx}>
-            <Typography component="h2" sx={sectionTitleSx}>{t('billing.subscription.title')}</Typography>
-          </Box>
-          <Box sx={summarySx}>
-            <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-              {planLine && (
-                <Typography sx={{ fontSize: 14, fontWeight: 500, color: 'kanap.text.primary', lineHeight: 1.4 }}>
-                  {planLine}
-                </Typography>
+      <SettingsPage
+        title={t('billing.title')}
+        status={autosave.status}
+        history={<SettingsHistoryButton pageId="org.billing" />}
+        readOnly={!canManage}
+      >
+        <Stack spacing={4}>
+          {(!!portalError || !!keepError || !!autosave.error || profileQuery.isError) && (
+            <Stack spacing={1}>
+              {!!portalError && <Alert severity="error">{portalError}</Alert>}
+              {!!keepError && <Alert severity="error">{keepError}</Alert>}
+              {!!autosave.error && <Alert severity="error">{autosaveErrorMessage(autosave.error, t, t('billing.messages.saveFailed'))}</Alert>}
+              {profileQuery.isError && (
+                <Alert severity="error">{getApiErrorMessage(profileQuery.error, t, t('billing.messages.loadFailed'))}</Alert>
               )}
-              <Box sx={{ ...inlineStatusSx, flexWrap: 'wrap', fontSize: 13, lineHeight: 1.4, color: 'kanap.text.secondary' }}>
-                <StatusDot color={statusColor} />
-                <Box component="span" sx={{ color: statusColor, fontWeight: 500 }}>{statusMeta.label}</Box>
-                {detailParts.map((part) => (
-                  <Box component="span" key={part}>{`· ${part}`}</Box>
-                ))}
-                {cancelled && canManage && (
-                  // The cancellation is taken back in the Stripe customer portal.
-                  <Box component="button" type="button" onClick={() => openPortal()} disabled={opening} sx={keepActionSx}>
-                    {t('billing.subscription.keepSubscription')}
+            </Stack>
+          )}
+
+          <Box component="section">
+            <Box sx={sectionHeadSx}>
+              <Typography component="h2" sx={sectionTitleSx}>{t('billing.subscription.title')}</Typography>
+            </Box>
+            <Box sx={summarySx}>
+              <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                {planLine && (
+                  <Typography sx={{ fontSize: 14, fontWeight: 500, color: 'kanap.text.primary', lineHeight: 1.4 }}>
+                    {planLine}
+                  </Typography>
+                )}
+                <Box sx={{ ...inlineStatusSx, flexWrap: 'wrap', fontSize: 13, lineHeight: 1.4, color: 'kanap.text.secondary' }}>
+                  <StatusDot color={statusColor} />
+                  <Box component="span" sx={{ color: statusColor, fontWeight: 500 }}>{statusMeta.label}</Box>
+                  {detailParts.map((part) => (
+                    <Box component="span" key={part}>{`· ${part}`}</Box>
+                  ))}
+                  {cancelled && canManage && (
+                    // The cancellation is taken back in the Stripe customer portal.
+                    <Box component="button" type="button" onClick={() => openPortal()} disabled={opening} sx={keepActionSx}>
+                      {t('billing.subscription.keepSubscription')}
+                    </Box>
+                  )}
+                </Box>
+                {unpaid && (
+                  <Box sx={unpaidLineSx}>
+                    <StatusDot color={getDotColor(unpaid.frozen ? 'error' : 'warning', mode)} />
+                    <span>{unpaid.invoice}</span>
+                  </Box>
+                )}
+                {unpaid?.access && (
+                  <Box sx={unpaidLineSx}>
+                    <StatusDot color={getDotColor(unpaid.frozen ? 'error' : 'warning', mode)} />
+                    <span>{unpaid.access}</span>
+                  </Box>
+                )}
+                {switchLine && (
+                  <Typography component="div" sx={{ fontSize: 13, lineHeight: 1.4, color: 'kanap.text.secondary' }}>
+                    {switchLine.text}
+                    {canManage && (
+                      <>
+                        {' '}
+                        <Box component="button" type="button" onClick={keepCurrentPlan} disabled={keeping} sx={keepActionSx}>
+                          {switchLine.keepLabel}
+                        </Box>
+                      </>
+                    )}
+                  </Typography>
+                )}
+              </Box>
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
+                {unpaid?.payable && !unpaid.onInvoicePage && (
+                  <Button variant="contained" size="small" onClick={() => openPortal(true)} disabled={!canManage || opening}>
+                    {t('billing.actions.updateCardAndPay')}
+                  </Button>
+                )}
+                {unpaid?.payable && unpaid.onInvoicePage && unpaid.invoiceUrl && (
+                  <Button
+                    variant="contained"
+                    size="small"
+                    component="a"
+                    href={unpaid.invoiceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t('billing.actions.payInvoice')}
+                  </Button>
+                )}
+                {planChangeBlocked ? (
+                  <Tooltip title={planChangeBlocked}>
+                    <span>
+                      <Button variant="action" size="small" disabled>
+                        {planActionLabel}
+                      </Button>
+                    </span>
+                  </Tooltip>
+                ) : (
+                  <Button
+                    variant={isHealthy === false ? 'contained' : 'action'}
+                    size="small"
+                    onClick={() => setPlanDialogOpen(true)}
+                    disabled={!canManage}
+                  >
+                    {planActionLabel}
+                  </Button>
+                )}
+                {hasSubscription && (
+                  <Button variant="action" size="small" onClick={() => openPortal()} disabled={!canManage || opening}>
+                    {opening ? <CircularProgress size={14} sx={{ color: 'inherit' }} /> : t('billing.actions.managePayment')}
+                  </Button>
+                )}
+              </Stack>
+            </Box>
+            {payNotice && (
+              <Box role={payNotice.tone === 'error' ? 'alert' : 'status'} sx={{ ...unpaidLineSx, mt: 1 }}>
+                <StatusDot color={getDotColor(payNotice.tone, mode)} />
+                <span>{payNotice.text}</span>
+                {payNotice.invoiceUrl && (
+                  <Box component="a" href={payNotice.invoiceUrl} target="_blank" rel="noopener noreferrer" sx={{ ...tealLinkSx, fontSize: 13 }}>
+                    {t('billing.payment.openInvoice')}
                   </Box>
                 )}
               </Box>
-              {unpaid && (
-                <Box sx={unpaidLineSx}>
-                  <StatusDot color={getDotColor(unpaid.frozen ? 'error' : 'warning', mode)} />
-                  <span>{unpaid.invoice}</span>
-                </Box>
-              )}
-              {unpaid?.access && (
-                <Box sx={unpaidLineSx}>
-                  <StatusDot color={getDotColor(unpaid.frozen ? 'error' : 'warning', mode)} />
-                  <span>{unpaid.access}</span>
-                </Box>
-              )}
-              {switchLine && (
-                <Typography component="div" sx={{ fontSize: 13, lineHeight: 1.4, color: 'kanap.text.secondary' }}>
-                  {switchLine.text}
-                  {canManage && (
-                    <>
-                      {' '}
-                      <Box component="button" type="button" onClick={keepCurrentPlan} disabled={keeping} sx={keepActionSx}>
-                        {switchLine.keepLabel}
-                      </Box>
-                    </>
-                  )}
-                </Typography>
-              )}
-            </Box>
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
-              {unpaid?.payable && !unpaid.onInvoicePage && (
-                <Button variant="contained" size="small" onClick={() => openPortal(true)} disabled={!canManage || opening}>
-                  {t('billing.actions.updateCardAndPay')}
-                </Button>
-              )}
-              {unpaid?.payable && unpaid.onInvoicePage && unpaid.invoiceUrl && (
-                <Button
-                  variant="contained"
-                  size="small"
-                  component="a"
-                  href={unpaid.invoiceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t('billing.actions.payInvoice')}
-                </Button>
-              )}
-              {planChangeBlocked ? (
-                <Tooltip title={planChangeBlocked}>
-                  <span>
-                    <Button variant="action" size="small" disabled>
-                      {planActionLabel}
-                    </Button>
-                  </span>
-                </Tooltip>
-              ) : (
-                <Button
-                  variant={isHealthy === false ? 'contained' : 'action'}
-                  size="small"
-                  onClick={() => setPlanDialogOpen(true)}
-                  disabled={!canManage}
-                >
-                  {planActionLabel}
-                </Button>
-              )}
-              {hasSubscription && (
-                <Button variant="action" size="small" onClick={() => openPortal()} disabled={!canManage || opening}>
-                  {opening ? <CircularProgress size={14} sx={{ color: 'inherit' }} /> : t('billing.actions.managePayment')}
-                </Button>
-              )}
-            </Stack>
+            )}
+            {!canManage && (
+              <Typography sx={{ display: 'block', mt: 1, fontSize: 12, color: 'kanap.text.tertiary' }}>
+                {t('shared.billingAdminRequired')}
+              </Typography>
+            )}
           </Box>
-          {payNotice && (
-            <Box role={payNotice.tone === 'error' ? 'alert' : 'status'} sx={{ ...unpaidLineSx, mt: 1 }}>
-              <StatusDot color={getDotColor(payNotice.tone, mode)} />
-              <span>{payNotice.text}</span>
-              {payNotice.invoiceUrl && (
-                <Box component="a" href={payNotice.invoiceUrl} target="_blank" rel="noopener noreferrer" sx={{ ...tealLinkSx, fontSize: 13 }}>
-                  {t('billing.payment.openInvoice')}
-                </Box>
-              )}
-            </Box>
-          )}
-          {!canManage && (
-            <Typography sx={{ display: 'block', mt: 1, fontSize: 12, color: 'kanap.text.tertiary' }}>
-              {t('shared.billingAdminRequired')}
-            </Typography>
-          )}
-        </Box>
 
-        <Box component="section" ref={sectionRef}>
-          <Box sx={sectionHeadSx}>
-            <Typography component="h2" sx={sectionTitleSx}>{t('billing.invoiceDetails.title')}</Typography>
-            {saveStatus && <Typography sx={saveStatusSx} role="status">{saveStatus}</Typography>}
-          </Box>
-          {invoice && (
-            <>
-              <Box sx={twoColumnsSx}>
-                {fields.map(renderTextRow)}
-                <PropertyRow label={t('billing.fields.country')} required>
-                  <CountryPicker
-                    label={t('billing.fields.country')}
-                    placeholder={t('billing.placeholders.country')}
-                    value={savedCountry}
-                    onChange={changeCountry}
-                    disabled={disabled}
-                    error={fieldErrors.country}
-                  />
-                </PropertyRow>
-                {renderTextRow(vatField)}
-              </Box>
-              {missingLine && (
-                <Box sx={{ ...inlineStatusSx, mt: 1.5, fontSize: 13, color: 'kanap.text.secondary' }}>
-                  <StatusDot color={getDotColor('warning', mode)} />
-                  <span>{missingLine}</span>
-                </Box>
-              )}
-            </>
-          )}
-        </Box>
-
-        {invoices.length > 0 && (
-          <Box component="section">
+          <Box component="section" ref={sectionRef}>
             <Box sx={sectionHeadSx}>
-              <Typography component="h2" sx={sectionTitleSx}>{t('billing.invoices.title')}</Typography>
+              <Typography component="h2" sx={sectionTitleSx}>{t('billing.invoiceDetails.title')}</Typography>
             </Box>
-            <InvoicesTable invoices={invoices} locale={locale} t={t} />
+            {invoice && (
+              <>
+                <Box sx={twoColumnsSx}>
+                  {fields.map(renderTextRow)}
+                  <PropertyRow label={t('billing.fields.country')} required>
+                    <CountryPicker
+                      label={t('billing.fields.country')}
+                      placeholder={t('billing.placeholders.country')}
+                      value={savedCountry}
+                      onChange={changeCountry}
+                      disabled={disabled}
+                      error={fieldError('country')}
+                    />
+                  </PropertyRow>
+                  {renderTextRow(vatField)}
+                </Box>
+                {missingLine && (
+                  <Box sx={{ ...inlineStatusSx, mt: 1.5, fontSize: 13, color: 'kanap.text.secondary' }}>
+                    <StatusDot color={getDotColor('warning', mode)} />
+                    <span>{missingLine}</span>
+                  </Box>
+                )}
+              </>
+            )}
           </Box>
-        )}
-      </Stack>
+
+          {invoices.length > 0 && (
+            <Box component="section">
+              <Box sx={sectionHeadSx}>
+                <Typography component="h2" sx={sectionTitleSx}>{t('billing.invoices.title')}</Typography>
+              </Box>
+              <InvoicesTable invoices={invoices} locale={locale} t={t} />
+            </Box>
+          )}
+        </Stack>
+      </SettingsPage>
 
       <PlanSelectionDialog
         open={planDialogOpen}
