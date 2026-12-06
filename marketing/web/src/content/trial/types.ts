@@ -42,7 +42,7 @@ export interface TrialCheckEmailCopy extends TrialPageCopy {
 }
 
 export interface TrialActivateCopy extends TrialPageCopy {
-  progressIdle: string;
+  activateLabel: string;
   progressValidating: string;
   progressCreating: string;
   progressRedirecting: string;
