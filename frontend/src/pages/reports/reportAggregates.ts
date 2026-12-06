@@ -31,12 +31,12 @@ export const METRIC_SUFFIX: Record<MetricKey, string> = {
  */
 export type ReportMeasure = 'amount' | 'fte';
 
-/** Unified and OPEX lines use the native title; the CAPEX alias uses description. */
+/** Unified and OPEX lines use the native title; the CAPEX shape uses description. */
 export const NAME_FIELD: Record<BudgetScope, 'product_name' | 'description'> = { all: 'product_name', opex: 'product_name', capex: 'description' };
 
 /**
  * The line's own number, its BL-n reference: `item_number` on all lines; `line_number` on the lines of
- * one nature, since the CAPEX alias's `item_number` is the CPX number. A report groups a line on it
+ * one nature, since the CAPEX shape's `item_number` is the CPX number. A report groups a line on it
  * after its id and name, so its rows link to `/ops/budget/BL-n` (`itemHref`).
  */
 export const LINE_NUMBER_FIELD: Record<BudgetScope, 'item_number' | 'line_number'> = { all: 'item_number', opex: 'line_number', capex: 'line_number' };

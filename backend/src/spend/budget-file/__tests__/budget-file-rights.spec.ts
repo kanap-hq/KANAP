@@ -2,7 +2,6 @@ import * as assert from 'node:assert/strict';
 import { BadRequestException } from '@nestjs/common';
 import { REQUIRE_LEVEL_KEY } from '../../../auth/require-level.decorator';
 import { SpendItemsController } from '../../spend-items.controller';
-import { CapexItemsController } from '../../capex-items.controller';
 import { BudgetLinesController } from '../../budget-lines.controller';
 import { BudgetLineChildrenController } from '../../budget-line-children.controller';
 
@@ -12,12 +11,11 @@ import { BudgetLineChildrenController } from '../../budget-line-children.control
 // the caller and the item service of each nature. No database: the budget file service is a
 // double here; the load of a mixed file is covered by budget-file.spec and the integration spec.
 // The neutral routes (`/budget-lines/budget-file/*`) take the nature of the rows that name none
-// as `nature`, which the routes of each nature gave by their path.
+// as `nature`; `/spend-items` gives OPEX by its path.
 
 function testGuards() {
   for (const [controller, handlers] of [
     [SpendItemsController, ['exportBudgetFile', 'preflightBudgetFile', 'importBudgetFile']],
-    [CapexItemsController, ['exportBudgetFile', 'preflightBudgetFile', 'importBudgetFile']],
     [BudgetLinesController, ['exportBudgetFile']],
     [BudgetLineChildrenController, ['preflightBudgetFile', 'importBudgetFile']],
   ] as Array<[any, string[]]>) {
@@ -36,14 +34,12 @@ async function testControllers() {
   const capexSvc = { nature: 'capex' };
   const audit = { log: async () => undefined };
   const freeze = { assertNotFrozen: async () => undefined };
-  // [nature, label, preflight, load]: the routes of each nature, and the neutral routes given `nature`.
+  // [nature, label, preflight, load]: the `/spend-items` routes, and the neutral routes given `nature`.
   type Load = (budgetFile: unknown, file: unknown, ctx: unknown) => Promise<unknown>;
   const opexItems = (budgetFile: unknown) => new SpendItemsController(opexSvc as any, undefined as any, undefined as any, undefined as any, budgetFile as any, audit as any, freeze as any, capexSvc as any, undefined as any);
-  const capexItems = (budgetFile: unknown) => new CapexItemsController(capexSvc as any, undefined as any, undefined as any, undefined as any, budgetFile as any, audit as any, freeze as any, opexSvc as any, undefined as any);
   const neutral = (budgetFile: unknown) => new BudgetLineChildrenController(opexSvc as any, capexSvc as any, undefined as any, undefined as any, undefined as any, undefined as any, budgetFile as any, audit as any, freeze as any);
   const routes: Array<['opex' | 'capex', string, Load, Load]> = [
     ['opex', '/spend-items', (b, file, ctx) => opexItems(b).preflightBudgetFile(file as any, 'en', '', '', 'false', undefined, ctx as any), (b, file, ctx) => opexItems(b).importBudgetFile(file as any, '{"lines":[]}', 'en', '', '', 'false', undefined, ctx as any, {})],
-    ['capex', '/capex-items', (b, file, ctx) => capexItems(b).preflightBudgetFile(file as any, 'en', '', '', 'false', undefined, ctx as any), (b, file, ctx) => capexItems(b).importBudgetFile(file as any, '{"lines":[]}', 'en', '', '', 'false', undefined, ctx as any, {})],
     ['opex', '/budget-lines?nature=opex', (b, file, ctx) => neutral(b).preflightBudgetFile(file as any, 'opex', 'en', '', '', 'false', undefined, ctx as any), (b, file, ctx) => neutral(b).importBudgetFile(file as any, '{"lines":[]}', 'opex', 'en', '', '', 'false', undefined, ctx as any, {})],
     ['capex', '/budget-lines?nature=capex', (b, file, ctx) => neutral(b).preflightBudgetFile(file as any, 'capex', 'en', '', '', 'false', undefined, ctx as any), (b, file, ctx) => neutral(b).importBudgetFile(file as any, '{"lines":[]}', 'capex', 'en', '', '', 'false', undefined, ctx as any, {})],
   ];

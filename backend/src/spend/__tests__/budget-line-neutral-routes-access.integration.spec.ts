@@ -11,9 +11,6 @@ import { UserPageRole } from '../../permissions/user-page-role.entity';
 import { UsersService } from '../../users/users.service';
 import { User } from '../../users/user.entity';
 import { SpendItem } from '../spend-item.entity';
-import { CapexItemsController } from '../capex-items.controller';
-import { CapexVersionsController } from '../capex-versions.controller';
-import { CapexTasksController } from '../capex-tasks.controller';
 import { CapexItemsDeleteService, SpendItemsDeleteService } from '../spend-items-delete.service';
 import { CapexItemContactsService, SpendItemContactsService } from '../spend-item-contacts.service';
 import { CapexVersionsService, SpendVersionsService } from '../spend-versions.service';
@@ -40,24 +37,19 @@ import { itemService, seedCompany } from './cost-center.fixtures';
 import { assert, captureAudit, amountsService, inRolledBackTransaction, period, runSpecs, setTenant } from './round-inputs.fixtures';
 
 // A task created through a line's route carries a creation token, signed with the JWT secret.
-process.env.JWT_SECRET = process.env.JWT_SECRET || 'capex-alias-foreign-nature-spec-secret';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'budget-line-neutral-routes-access-spec-secret';
 
-// The CAPEX routes (`/capex-items*`, `/capex-versions*`, aliases on the single family since lot
-// Z1 of plan planning/budget-unifie.md) never reach an OPEX line, the mirror of
-// `budget-line-foreign-nature.integration.spec.ts` (a CAPEX line through the OPEX routes):
-// - every CAPEX route addressed by an OPEX line's id, reference (BL-n, OPX-n, bare number) or the
-//   id of one of its children answers 404 (an OPX-n reference 400, as before) to a user with the
-//   budget right (who passes the guard: since lot R one right covers both natures, so the nature
-//   predicate alone keeps the line out); the same call answers once the line is turned CAPEX (the
-//   404 is the nature's);
-// - a bulk delete through the CAPEX routes names nothing and keeps the OPEX line and its children;
-// - a CAPEX line answers through the same routes, by UUID, CPX-n, BL-n and bare number, with its
-//   CPX number in `item_number` and its BL number in `reference`.
-// The neutral routes that take their place (`/budget-lines/*`, and the `:id/budget-lines`
-// segments of applications, assets, projects and requests) serve a line of either nature, on the
-// same services and guards (`testNeutralRoutes`, `testNeutralLinkSegments`): each answers for the
-// OPEX line and for the same line turned CAPEX; a person without the route's right is refused by
-// the guard; a person with limited data access who reads no line gets the 404 of a missing line.
+// The neutral routes of a budget line (`/budget-lines/*`, and the `:id/budget-lines` segments of
+// applications, assets, projects and requests) serve a line of either nature, on the services and
+// guards of its nature:
+// - each answers for an OPEX line and for the same line turned CAPEX; a person without the route's
+//   right is refused by the guard; a person with limited data access who reads no line gets the
+//   404 of a missing line (`testNeutralRoutes`, `testNeutralLinkSegments`);
+// - a list route that names a nature (`nature=capex|opex`) reaches no line of the other nature: an
+//   OPEX line asked with `nature=capex` is 404, as a missing line, and answers once turned CAPEX;
+//   the line is named by that nature's numbers (`testNatureRoutes`);
+// - a write takes `CPX-n` as the old number only, a read the line of BL number n first
+//   (`testWriteReferences`).
 // Everything runs in a transaction rolled back at the end.
 
 const YEAR = 2026;
@@ -80,13 +72,13 @@ type World = {
 const one = async (runner: QueryRunner, sql: string, params: unknown[]) => (await runner.query(sql, params))[0].id as string;
 
 async function seedRole(runner: QueryRunner, tenantId: string, label: string, permissions: Record<string, Level>): Promise<string> {
-  const roleId = await one(runner, `INSERT INTO roles (tenant_id, role_name) VALUES ($1, $2) RETURNING id`, [tenantId, `CAPEX alias ${label}`]);
+  const roleId = await one(runner, `INSERT INTO roles (tenant_id, role_name) VALUES ($1, $2) RETURNING id`, [tenantId, `Neutral routes ${label}`]);
   for (const [resource, level] of Object.entries(permissions)) {
     await runner.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, $3, $4)`, [tenantId, roleId, resource, level]);
   }
   return one(
     runner,
-    `INSERT INTO users (tenant_id, role_id, first_name, last_name, email, status) VALUES ($1, $2, 'Alias', $3, $4, 'enabled') RETURNING id`,
+    `INSERT INTO users (tenant_id, role_id, first_name, last_name, email, status) VALUES ($1, $2, 'Neutral', $3, $4, 'enabled') RETURNING id`,
     [tenantId, roleId, label, `${label}-${randomUUID()}@example.invalid`],
   );
 }
@@ -124,14 +116,14 @@ async function seedWorld(runner: QueryRunner): Promise<World> {
   const tenantId = randomUUID();
   await runner.query(
     `INSERT INTO tenants (id, slug, name, status, metadata, branding, created_at, updated_at)
-     VALUES ($1, $2, 'CAPEX alias', 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now())`,
-    [tenantId, `capex-alias-${tenantId.slice(0, 8)}`],
+     VALUES ($1, $2, 'Neutral routes', 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now())`,
+    [tenantId, `neutral-routes-${tenantId.slice(0, 8)}`],
   );
   await setTenant(runner, tenantId);
-  const { companyId } = await seedCompany(runner, tenantId, 'CAPEX alias company');
-  const contactId = await one(runner, `INSERT INTO contacts (tenant_id, email) VALUES ($1, 'alias@example.invalid') RETURNING id`, [tenantId]);
-  const projectId = await one(runner, `INSERT INTO portfolio_projects (tenant_id, name, item_number) VALUES ($1, 'Alias project', 990201) RETURNING id`, [tenantId]);
-  const applicationId = await one(runner, `INSERT INTO applications (tenant_id, name) VALUES ($1, 'Alias app') RETURNING id`, [tenantId]);
+  const { companyId } = await seedCompany(runner, tenantId, 'Neutral routes company');
+  const contactId = await one(runner, `INSERT INTO contacts (tenant_id, email) VALUES ($1, 'neutral@example.invalid') RETURNING id`, [tenantId]);
+  const projectId = await one(runner, `INSERT INTO portfolio_projects (tenant_id, name, item_number) VALUES ($1, 'Neutral project', 990201) RETURNING id`, [tenantId]);
+  const applicationId = await one(runner, `INSERT INTO applications (tenant_id, name) VALUES ($1, 'Neutral app') RETURNING id`, [tenantId]);
   const budgetUser = await seedRole(runner, tenantId, 'budget-admin', { budget: 'admin', tasks: 'member' });
   const opex = await seedLine(runner, tenantId, companyId, 'opex', OPEX_NUMBER);
   const capex = await seedLine(runner, tenantId, companyId, 'capex', CAPEX_NUMBER);
@@ -163,7 +155,7 @@ let savepoints = 0;
 
 /** `fn` in a savepoint of its own, rolled back and released afterwards (they nest). */
 async function inSavepoint<T>(runner: QueryRunner, fn: () => Promise<T>): Promise<T> {
-  const name = `alias_variant_${++savepoints}`;
+  const name = `neutral_variant_${++savepoints}`;
   await runner.query(`SAVEPOINT ${name}`);
   try {
     return await fn();
@@ -226,48 +218,21 @@ async function statusOf(runner: QueryRunner, call: () => Promise<unknown>): Prom
   });
 }
 
-function controllers(runner: QueryRunner) {
+/** The neutral controllers, on the services of both natures. */
+function neutralControllers(runner: QueryRunner) {
   const none = undefined as any;
   const audit = captureAudit();
-  const svc = itemService('capex', audit);
-  // Storage, task numbering and activities stubbed: every route answers as it would for a CAPEX line.
+  // Storage, task numbering and activities stubbed: every route answers as it would for a line.
   const storage = {
     deleteObject: async () => undefined,
     putObject: async () => undefined,
     getObjectStream: async () => ({ stream: { pipe: () => undefined }, contentType: 'application/pdf', contentLength: 1 }),
   };
-  svc.storage = storage;
-  const items = new CapexItemsController(
-    svc,
-    new CapexItemsDeleteService(runner.manager.getRepository(SpendItem), none, none, none, audit as any, storage as any, new UserTimeAggregateService()),
-    storage as any,
-    new CapexItemContactsService(none, none, none, audit as any),
-    none,
-    audit as any,
-    none,
-    none,
-    none,
-  ) as any;
-  const deps = realSummaryDeps(SUMMARY_SCOPES.capex);
-  const versions = new CapexVersionsController(
-    new CapexVersionsService(none, none, audit as any, { getSettings: async () => ({ reportingCurrency: 'EUR' }) } as any),
-    amountsService('capex', audit) as any,
-    new CapexAllocationsService(none, none, deps.allocationCalculator as any, audit as any),
-  ) as any;
-  const unified = new TasksUnifiedService(
-    none, audit as any, none, none, { getTaskRecipients: async () => [] } as any, new ItemNumberService(),
-    { logChange: async () => undefined } as any, { cleanupOrphanedImages: async () => undefined } as any, none,
-  );
-  const tasks = new CapexTasksController(unified) as any;
-  return { svc, items, versions, tasks, storage, audit, deps };
-}
-
-/** The neutral controllers, on the services of both natures. */
-function neutralControllers(runner: QueryRunner) {
-  const none = undefined as any;
-  const { svc: capexSvc, tasks: aliasTasks, storage, audit, deps } = controllers(runner);
+  const capexSvc = itemService('capex', audit);
+  capexSvc.storage = storage;
   const opexSvc = itemService('opex', audit);
   opexSvc.storage = storage;
+  const deps = realSummaryDeps(SUMMARY_SCOPES.capex);
   const repo = runner.manager.getRepository(SpendItem);
   const deleter = (Deleter: any) => new Deleter(repo, none, none, none, audit as any, storage as any, new UserTimeAggregateService());
   const lines = new BudgetLinesController(
@@ -295,7 +260,11 @@ function neutralControllers(runner: QueryRunner) {
     new SpendAllocationsService(none, none, deps.allocationCalculator as any, audit as any),
     new CapexAllocationsService(none, none, deps.allocationCalculator as any, audit as any),
   ) as any;
-  const tasks = new BudgetLineTasksController((aliasTasks as any).unified) as any;
+  const unified = new TasksUnifiedService(
+    none, audit as any, none, none, { getTaskRecipients: async () => [] } as any, new ItemNumberService(),
+    { logChange: async () => undefined } as any, { cleanupOrphanedImages: async () => undefined } as any, none,
+  );
+  const tasks = new BudgetLineTasksController(unified) as any;
   const contracts = new BudgetLineContractsController(new (ContractsService as any)()) as any;
   return { lines, children, versions, tasks, contracts };
 }
@@ -316,118 +285,38 @@ function asLimited<T>(runner: QueryRunner, userId: string, fn: () => Promise<T>)
   });
 }
 
-async function testRoutes() {
+async function testNatureRoutes() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seedWorld(runner);
-    const { items, versions, tasks } = controllers(runner);
-    // The linked reads the permission guard would set: the routes refuse a module the person does not read.
-    const ctx = { manager: runner.manager, tenantId: w.tenantId, userId: w.budgetUser, permissions: { budget: 'admin', portfolio_projects: 'reader', applications: 'reader', contracts: 'reader' } } as any;
-    const req = { queryRunner: runner, user: { sub: w.budgetUser }, tenant: { id: w.tenantId } };
-    const O = w.opex;
-    const res = { setHeader: () => undefined } as any;
-    const file = { originalname: 'x.txt', mimetype: 'text/plain', buffer: Buffer.from('x'), size: 1 } as any;
+    const { lines } = neutralControllers(runner);
+    const ctx = { manager: runner.manager, tenantId: w.tenantId, userId: w.budgetUser, permissions: { budget: 'admin' } } as any;
+    const neighbours = (ref: string, nature: string) => statusOf(runner, () => lines.summaryNeighbors({ id: ref }, nature, ctx));
+    assert.equal(await guardAllows(runner, w, w.budgetUser, BudgetLinesController, 'summaryNeighbors', 'GET'), true, 'the budget user passes the guard');
 
-    // [controller, handler, method, call]: every route addressed by the OPEX line's id, reference or a child's id.
-    const routes: Array<[any, string, string, () => Promise<unknown>]> = [
-      [CapexItemsController, 'get', 'GET', () => items.get(O.id, ctx)],
-      [CapexItemsController, 'get', 'GET', () => items.get(`BL-${OPEX_NUMBER}`, ctx)],
-      [CapexItemsController, 'get', 'GET', () => items.get(String(OPEX_NUMBER), ctx)],
-      [CapexItemsController, 'meta', 'GET', () => items.meta(O.id, ctx)],
-      [CapexItemsController, 'relationCounts', 'GET', () => items.relationCounts(O.id, ctx)],
-      [CapexItemsController, 'yearlyTotals', 'GET', () => items.yearlyTotals(O.id, '2025', '2027', ctx)],
-      [CapexItemsController, 'share', 'POST', () => items.share(O.id, { recipient_emails: ['someone@example.invalid'] }, ctx)],
-      [CapexItemsController, 'summaryNeighbors', 'GET', () => items.summaryNeighbors({ id: O.id }, ctx)],
-      [CapexItemsController, 'bulkReplaceProjects', 'POST', () => items.bulkReplaceProjects(O.id, { project_ids: [w.projectId] }, ctx)],
-      [CapexItemsController, 'bulkReplaceApplications', 'POST', () => items.bulkReplaceApplications(O.id, { application_ids: [w.applicationId] }, ctx)],
-      [CapexItemsController, 'listLinks', 'GET', () => items.listLinks(O.id, ctx)],
-      [CapexItemsController, 'createLink', 'POST', () => items.createLink(O.id, { url: 'https://example.invalid/new' }, ctx)],
-      [CapexItemsController, 'updateLink', 'PATCH', () => items.updateLink(O.id, O.linkId, { url: 'https://example.invalid/upd' }, ctx)],
-      [CapexItemsController, 'deleteLink', 'DELETE', () => items.deleteLink(O.id, O.linkId, ctx)],
-      [CapexItemsController, 'downloadAttachment', 'GET', () => items.downloadAttachment(O.attachmentId, res, ctx)],
-      [CapexItemsController, 'deleteAttachment', 'PATCH', () => items.deleteAttachment(O.attachmentId, ctx)],
-      [CapexItemsController, 'listAttachments', 'GET', () => items.listAttachments(O.id, ctx)],
-      [CapexItemsController, 'uploadAttachment', 'POST', () => items.uploadAttachment(O.id, file, ctx)],
-      [CapexItemsController, 'listContacts', 'GET', () => items.listContacts(O.id, ctx)],
-      [CapexItemsController, 'attachContact', 'POST', () => items.attachContact(O.id, { contactId: w.contactId, role: 'technical' }, ctx)],
-      [CapexItemsController, 'detachContact', 'DELETE', () => items.detachContact(O.id, O.contactLinkId, ctx)],
-      [CapexItemsController, 'syncContactsFromSupplier', 'POST', () => items.syncContactsFromSupplier(O.id, ctx)],
-      [CapexItemsController, 'update', 'PATCH', () => items.update(O.id, { notes: 'Written through CAPEX' }, ctx)],
-      [CapexItemsController, 'delete', 'DELETE', () => items.delete(O.id, ctx)],
-      [CapexVersionsController, 'listForItem', 'GET', () => versions.listForItem(O.id, req)],
-      [CapexVersionsController, 'createForItem', 'POST', () => versions.createForItem(O.id, { version_name: 'New', budget_year: 2030 }, req)],
-      [CapexVersionsController, 'updateForItem', 'PATCH', () => versions.updateForItem(O.id, { id: O.versionId, notes: 'x' }, req)],
-      [CapexVersionsController, 'upsertAmounts', 'POST', () => versions.upsertAmounts(O.versionId, { kind: 'annual', year: YEAR, totals: { planned: 1 } }, req)],
-      [CapexVersionsController, 'upsertAllocations', 'POST', () => versions.upsertAllocations(O.versionId, { items: [{ company_id: w.companyId, department_id: null, allocation_pct: 100 }] }, req)],
-      [CapexVersionsController, 'putAllocations', 'PUT', () => versions.putAllocations(O.versionId, { method: 'default' }, req)],
-      [CapexVersionsController, 'listAllocations', 'GET', () => versions.listAllocations(O.versionId, req)],
-      [CapexVersionsController, 'listAmounts', 'GET', () => versions.listAmounts(O.versionId, req, String(YEAR))],
-      [CapexVersionsController, 'listAmounts', 'GET', () => versions.listAmounts(O.versionId, req, undefined)],
-      [CapexTasksController, 'list', 'GET', () => tasks.list(O.id, req)],
-      [CapexTasksController, 'create', 'POST', () => tasks.create(O.id, { title: 'Through CAPEX' }, req)],
-      [CapexTasksController, 'update', 'PATCH', () => tasks.update(O.id, { id: O.taskId, title: 'Through CAPEX' }, req)],
-    ];
-    const state = () => runner.query(
-      `SELECT (SELECT row_version FROM spend_items WHERE id = $1) AS rv,
-              (SELECT count(*)::int FROM spend_links WHERE spend_item_id = $1) AS links,
-              (SELECT count(*)::int FROM spend_attachments WHERE spend_item_id = $1) AS attachments,
-              (SELECT count(*)::int FROM spend_item_contacts WHERE spend_item_id = $1) AS contacts,
-              (SELECT count(*)::int FROM spend_versions WHERE spend_item_id = $1) AS versions,
-              (SELECT count(*)::int FROM portfolio_project_opex WHERE opex_id = $1) AS projects,
-              (SELECT count(*)::int FROM application_spend_items WHERE spend_item_id = $1) AS applications`,
-      [O.id],
-    );
-    const before = await state();
-    for (const [controller, handler, method, call] of routes) {
-      const label = `${controller.name}.${handler}`;
-      assert.equal(await guardAllows(runner, w, w.budgetUser, controller, handler, method), true, `${label}: the budget user passes the guard`);
-      const answer = await statusOf(runner, call);
-      assert.equal(answer.status, 404, `${label}: 404 for the OPEX line (${JSON.stringify(answer.body)})`);
-      // The same call on the same line turned CAPEX answers: the 404 is the nature's, nothing else's.
-      const asCapex = await asCapexLine(runner, w, () => statusOf(runner, call));
-      assert.equal(asCapex.status, 200, `${label}: 200 once the line is CAPEX (${JSON.stringify(asCapex.body)?.slice(0, 200)})`);
+    // An OPEX line through `nature=capex`: 404 by its UUID, a CPX reference or a bare number; the
+    // same call answers once the line is turned CAPEX, so the 404 is the nature's.
+    for (const ref of [w.opex.id, `CPX-${OPEX_NUMBER}`, String(OPEX_NUMBER)]) {
+      const answer = await neighbours(ref, 'capex');
+      assert.equal(answer.status, 404, `nature=capex, the OPEX line by ${ref}: 404 (${JSON.stringify(answer.body)})`);
+      const asCapex = await asCapexLine(runner, w, () => neighbours(ref, 'capex'));
+      assert.equal(asCapex.status, 200, `nature=capex, the line turned CAPEX by ${ref}: 200 (${JSON.stringify(asCapex.body)?.slice(0, 200)})`);
     }
+    // The mirror: a CAPEX line through `nature=opex` is 404.
+    const capexAsOpex = await neighbours(w.capex.id, 'opex');
+    assert.equal(capexAsOpex.status, 404, `nature=opex, the CAPEX line: 404 (${JSON.stringify(capexAsOpex.body)})`);
 
-    // The 404 of an OPEX line's UUID reads as the CAPEX routes' "not found" of before, the same as
-    // for a line that does not exist; the contact routes keep their own text of before.
-    const missing = randomUUID();
-    const notFound: Array<[string, () => Promise<unknown>, string]> = [
-      ['the detail of an OPEX line', () => items.get(O.id, ctx), 'CAPEX item not found'],
-      ['the detail of no line', () => items.get(missing, ctx), 'CAPEX item not found'],
-      ['the versions of an OPEX line', () => versions.listForItem(O.id, req), 'CAPEX item not found'],
-      ['a contact attached to no line', () => items.attachContact(missing, { contactId: w.contactId, role: 'technical' }, ctx), 'Capex item not found'],
-      ['the supplier sync of no line', () => items.syncContactsFromSupplier(missing, ctx), 'Capex item not found'],
-    ];
-    for (const [label, call, message] of notFound) {
-      const answer = await statusOf(runner, call);
-      assert.deepEqual([answer.status, (answer.body as any)?.message], [404, message], `${label}: 404 "${message}"`);
+    // The CAPEX line through `nature=capex`, by its UUID, its CPX reference and its bare CPX number.
+    for (const ref of [w.capex.id, `CPX-${CAPEX_CPX}`, String(CAPEX_CPX)]) {
+      const answer = await neighbours(ref, 'capex');
+      assert.equal(answer.status, 200, `nature=capex, the CAPEX line by ${ref}: 200 (${JSON.stringify(answer.body)?.slice(0, 200)})`);
     }
-
-    // An OPX reference is refused by the CAPEX routes as before lot Z1 (400, the reference's form), saying nothing of the line.
-    const opx = await statusOf(runner, () => items.get(`OPX-${OPEX_NUMBER}`, ctx));
-    assert.deepEqual([opx.status, (opx.body as any).message], [400, `Invalid reference for capex: expected CPX-N, got OPX-${OPEX_NUMBER}`], 'OPX-n on a CAPEX route');
-
-    // A bulk delete names nothing: the line is not found, its name stays hidden, it is kept.
-    const bulk = await statusOf(runner, () => items.bulkDelete({ ids: [O.id] }, ctx));
-    assert.equal(bulk.status, 200);
-    assert.deepEqual((bulk.body as any).deleted, [], 'nothing deleted');
-    assert.equal((bulk.body as any).failed[0].name, 'Unknown', "the OPEX line's name is not given");
-    assert.deepEqual(await state(), before, 'the OPEX line and its children are untouched');
-
-    // Control: the CAPEX line answers through the same routes and references, with the CAPEX contract.
-    for (const ref of [w.capex.id, `CPX-${CAPEX_CPX}`, String(CAPEX_CPX), `BL-${CAPEX_NUMBER}`]) {
-      const line = await items.get(ref, ctx);
-      assert.deepEqual(
-        [line.id, line.item_number, line.reference, line.description, 'product_name' in line, 'nature' in line],
-        [w.capex.id, CAPEX_CPX, `BL-${CAPEX_NUMBER}`, `capex line ${CAPEX_NUMBER}`, false, false],
-        `the CAPEX line by ${ref}: CPX number, BL reference, CAPEX fields`,
-      );
-    }
-    const capexVersions = await versions.listForItem(w.capex.id, req);
-    assert.deepEqual(capexVersions.map((version: any) => version.capex_item_id), [w.capex.id], "the CAPEX line's version names its line capex_item_id");
+    // An OPX reference is refused under `nature=capex` by its form (400), saying nothing of the line.
+    const opx = await neighbours(`OPX-${OPEX_NUMBER}`, 'capex');
+    assert.deepEqual([opx.status, (opx.body as any).message], [400, `Invalid reference for capex: expected CPX-N, got OPX-${OPEX_NUMBER}`], 'OPX-n under nature=capex');
   });
 }
 
-/** The routes whose service answers a missing child otherwise than 404, as their aliases do. */
+/** The routes whose service answers a missing child otherwise than 404. */
 const MISSING_CHILD_STATUS: Record<string, number> = { upsertAllocations: 400, listAllocations: 400 };
 
 type NeutralRoute = [controller: any, handler: string, method: string, call: () => Promise<unknown>];
@@ -516,7 +405,7 @@ async function testNeutralRoutes() {
       assert.equal(hidden.status, expected, `${label}: ${expected} for a person who does not read the line, as for a missing one (${JSON.stringify(hidden.body)?.slice(0, 200)})`);
     }
 
-    // The children of a CAPEX line keep the shape of the aliases: its versions name it `capex_item_id`.
+    // The children of a CAPEX line keep their CAPEX shape: its versions name it `capex_item_id`.
     const capexVersions = await versions.listForItem(`BL-${CAPEX_NUMBER}`, ctx);
     assert.deepEqual(capexVersions.map((version: any) => version.capex_item_id), [w.capex.id], 'a CAPEX line\'s versions, through its BL reference');
     const byCpx = await versions.listForItem(`CPX-${CAPEX_CPX}`, ctx);
@@ -646,8 +535,8 @@ async function testWriteReferences() {
   });
 }
 
-runSpecs('capex-alias-foreign-nature.integration.spec', [
-  ['testRoutes', testRoutes],
+runSpecs('budget-line-neutral-routes-access.integration.spec', [
+  ['testNatureRoutes', testNatureRoutes],
   ['testNeutralRoutes', testNeutralRoutes],
   ['testNeutralLinkSegments', testNeutralLinkSegments],
   ['testWriteReferences', testWriteReferences],

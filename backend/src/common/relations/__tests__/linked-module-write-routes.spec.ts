@@ -4,9 +4,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { ApplicationsController } from '../../../applications/applications.controller';
 import { AssetsController } from '../../../assets/assets.controller';
 import { SpendItemsController } from '../../../spend/spend-items.controller';
-import { CapexItemsController } from '../../../spend/capex-items.controller';
 import { SpendItemContractsController } from '../../../contracts/spend-item-contracts.controller';
-import { CapexItemContractsController } from '../../../contracts/capex-item-contracts.controller';
 import { BudgetLineContractsController } from '../../../contracts/budget-line-contracts.controller';
 import { BudgetLineChildrenController } from '../../../spend/budget-line-children.controller';
 import { AiRelationMutationSupportService } from '../../../ai/mutation/ai-relation-mutation-support.service';
@@ -16,9 +14,9 @@ import { AiRelationMutationSupportService } from '../../../ai/mutation/ai-relati
 // LINKED_MODULE_NOT_READABLE (the module's resource), the code of a document's links, before
 // anything is read or written. With the read, or as an
 // administrator, the route writes. Kad's relation writes follow the same rule.
-//   - an application's budget lines (OPEX, CAPEX), contracts and projects;
-//   - an asset's budget lines (OPEX, CAPEX), contracts and projects;
-//   - a budget line's projects, applications and contracts (both natures);
+//   - an application's OPEX lines, contracts and projects;
+//   - an asset's OPEX lines, contracts and projects;
+//   - an OPEX line's projects, applications and contracts (`/spend-items`);
 //   - the neutral routes: an application's and an asset's budget lines (`:id/budget-lines`, one
 //     replacement per nature), a line's projects, applications and contracts under `/budget-lines`.
 
@@ -59,9 +57,7 @@ function routes(calls: string[]): Route[] {
   const apps = build(ApplicationsController, 0, 9, calls);
   const assets = build(AssetsController, 0, 8, calls);
   const opex = build(SpendItemsController, 0, 9, calls);
-  const capex = build(CapexItemsController, 0, 9, calls);
   const opexContracts = build(SpendItemContractsController, 0, 1, calls);
-  const capexContracts = build(CapexItemContractsController, 0, 1, calls);
   const lineSvc = stub(calls);
   const neutral = build(BudgetLineChildrenController, 0, 9, calls);
   neutral.lineTarget = async (id: string) => ({ id, svc: lineSvc });
@@ -72,19 +68,14 @@ function routes(calls: string[]): Route[] {
   const budget = { budget: 'member' };
   return [
     { label: 'application OPEX lines', own: app, linked: 'budget', call: (ctx) => apps.bulkReplaceLinkedSpend(RECORD_ID, { spend_item_ids: [] }, ctx) },
-    { label: 'application CAPEX lines', own: app, linked: 'budget', call: (ctx) => apps.bulkReplaceLinkedCapex(RECORD_ID, { capex_item_ids: [] }, ctx) },
     { label: 'application contracts', own: app, linked: 'contracts', call: (ctx) => apps.bulkReplaceLinkedContracts(RECORD_ID, { contract_ids: [] }, ctx) },
     { label: 'application projects', own: app, linked: 'portfolio_projects', call: (ctx) => apps.bulkReplaceProjects(RECORD_ID, { project_ids: [] }, ctx) },
     { label: 'asset OPEX lines', own: infra, linked: 'budget', call: (ctx) => assets.replaceLinkedSpendItems(RECORD_ID, { spend_item_ids: [] }, ctx) },
-    { label: 'asset CAPEX lines', own: infra, linked: 'budget', call: (ctx) => assets.replaceLinkedCapexItems(RECORD_ID, { capex_item_ids: [] }, ctx) },
     { label: 'asset contracts', own: infra, linked: 'contracts', call: (ctx) => assets.replaceLinkedContracts(RECORD_ID, { contract_ids: [] }, ctx) },
     { label: 'asset projects', own: infra, linked: 'portfolio_projects', call: (ctx) => assets.bulkReplaceProjects(RECORD_ID, { project_ids: [] }, ctx) },
     { label: 'OPEX line projects', own: budget, linked: 'portfolio_projects', call: (ctx) => opex.bulkReplaceProjects(RECORD_ID, { project_ids: [] }, ctx) },
     { label: 'OPEX line applications', own: budget, linked: 'applications', call: (ctx) => opex.bulkReplaceApplications(RECORD_ID, { application_ids: [] }, ctx) },
-    { label: 'CAPEX line projects', own: budget, linked: 'portfolio_projects', call: (ctx) => capex.bulkReplaceProjects(RECORD_ID, { project_ids: [] }, ctx) },
-    { label: 'CAPEX line applications', own: budget, linked: 'applications', call: (ctx) => capex.bulkReplaceApplications(RECORD_ID, { application_ids: [] }, ctx) },
     { label: 'OPEX line contracts', own: budget, linked: 'contracts', call: (ctx) => opexContracts.bulkReplace(RECORD_ID, { contract_ids: [] }, ctx) },
-    { label: 'CAPEX line contracts', own: budget, linked: 'contracts', call: (ctx) => capexContracts.bulkReplace(RECORD_ID, { contract_ids: [] }, ctx) },
     { label: 'application budget lines', own: app, linked: 'budget', writes: 2, call: (ctx) => apps.bulkReplaceLinkedBudgetLines(RECORD_ID, { budget_line_ids: [] }, ctx) },
     { label: 'asset budget lines', own: infra, linked: 'budget', writes: 2, call: (ctx) => assets.replaceLinkedBudgetLines(RECORD_ID, { budget_line_ids: [] }, ctx) },
     { label: 'budget line projects', own: budget, linked: 'portfolio_projects', call: (ctx) => neutral.bulkReplaceProjects(RECORD_ID, { project_ids: [] }, ctx) },

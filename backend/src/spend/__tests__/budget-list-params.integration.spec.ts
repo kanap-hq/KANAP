@@ -10,7 +10,7 @@ import * as engine from '../budget-list/budget-list.service';
 import { realSummaryDeps } from './oracle/oracle-deps';
 import { seedListFixture } from './oracle/budget-list.fixture';
 import { SpendItemsController } from '../spend-items.controller';
-import { CapexItemsController } from '../capex-items.controller';
+import { BudgetLinesController } from '../budget-lines.controller';
 import { CapexItemsService } from '../spend-items.service';
 import { ListContextsService } from '../../common/list-context/list-contexts.service';
 import { applyListContext } from '../../common/list-context/list-context.interceptor';
@@ -21,7 +21,7 @@ import { applyListContext } from '../../common/list-context/list-context.interce
 //   the default answer's; no parameter keeps today's contract (every key);
 // - `shape=grid` with `fte=`: the rows carry only the FTE keys asked for, and
 //   the global pipes let `shape`, `fte`, `amounts` and `ctx` through to the
-//   OPEX and CAPEX summary handlers;
+//   OPEX summary handlers and to the neutral ones (both natures, or one with `nature`);
 // - `ctx=<id>`: a saved "every supplier but one" state (about 30 KB inline)
 //   gives the page, ids, totals, filter values and neighbours of the inline
 //   request; explicit parameters override it;
@@ -49,9 +49,9 @@ async function testPipesLetTheParametersThrough() {
     ['OPEX summary', SpendItemsController.prototype, 'summary'],
     ['OPEX totals', SpendItemsController.prototype, 'summaryTotals'],
     ['OPEX neighbours', SpendItemsController.prototype, 'summaryNeighbors'],
-    ['CAPEX summary', CapexItemsController.prototype, 'summary'],
-    ['CAPEX totals', CapexItemsController.prototype, 'summaryTotals'],
-    ['CAPEX neighbours', CapexItemsController.prototype, 'summaryNeighbors'],
+    ['budget lines summary', BudgetLinesController.prototype, 'summary'],
+    ['budget lines totals', BudgetLinesController.prototype, 'summaryTotals'],
+    ['budget lines neighbours', BudgetLinesController.prototype, 'summaryNeighbors'],
   ] as const) {
     const [metatype] = Reflect.getMetadata('design:paramtypes', proto, method) as unknown[];
     let value: unknown = { ...query };

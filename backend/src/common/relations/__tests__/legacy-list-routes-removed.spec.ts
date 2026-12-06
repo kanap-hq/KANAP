@@ -6,10 +6,10 @@ import { LocationsController } from '../../../locations/locations.controller';
 import { IncidentsController } from '../../../incidents/incidents.controller';
 import { AssetsController } from '../../../assets/assets.controller';
 import { SpendItemsController } from '../../../spend/spend-items.controller';
-import { CapexItemsController } from '../../../spend/capex-items.controller';
 import { BudgetLineChildrenController } from '../../../spend/budget-line-children.controller';
 import { PortfolioProjectsController } from '../../../portfolio/portfolio-projects.controller';
 import { PortfolioRequestsController } from '../../../portfolio/portfolio-requests.controller';
+import { scanRoutes } from '../../../audit/__tests__/controller-routes';
 
 // A location's linked records and an incident's linked assets and applications are read through
 // their Relations tab (`GET /locations/:id/relations`, `GET /incidents/:id/relations`), which
@@ -17,9 +17,11 @@ import { PortfolioRequestsController } from '../../../portfolio/portfolio-reques
 // separate list routes `GET /locations/:id/servers|applications` and `GET
 // /incidents/:id/assets|applications` are not served; the Relations routes and the incident link
 // writes stay. Nor are the older reads of an asset's projects, of a budget line's projects and
-// applications (`/spend-items`, the `/capex-items` alias and the neutral `/budget-lines`), and of a project's or a request's
+// applications (`/spend-items` and the neutral `/budget-lines`), and of a project's or a request's
 // applications and assets, which nothing calls: their Relations tabs read them, and the link
-// replacement routes stay.
+// replacement routes stay. The CAPEX aliases (`/capex-items*`, `/capex-versions*`, and the
+// `:id/capex-items` and `:id/capex/bulk-replace` segments of other records) are not served: the
+// `/budget-lines` routes and segments serve a line of either nature, and an alias address is 404.
 
 type Route = { method: string; path: string };
 
@@ -57,7 +59,6 @@ function run() {
   const older: Array<[string, any, string[], string[]]> = [
     ['assets', AssetsController, [':id/projects'], [':id/projects/bulk-replace']],
     ['spend-items', SpendItemsController, [':id/projects', ':id/applications'], [':id/projects/bulk-replace', ':id/applications/bulk-replace']],
-    ['capex-items', CapexItemsController, [':id/projects', ':id/applications'], [':id/projects/bulk-replace', ':id/applications/bulk-replace']],
     ['budget-lines', BudgetLineChildrenController, [':id/projects', ':id/applications'], [':id/projects/bulk-replace', ':id/applications/bulk-replace']],
     ['portfolio/projects', PortfolioProjectsController, [':id/applications', ':id/assets'], [':id/applications/bulk-replace', ':id/assets/bulk-replace']],
     ['portfolio/requests', PortfolioRequestsController, [':id/applications', ':id/assets'], [':id/applications/bulk-replace', ':id/assets/bulk-replace']],
@@ -67,6 +68,8 @@ function run() {
     for (const path of removed) assert.ok(!has(routes, 'GET', path), `GET /${base}/${path} is not served`);
     for (const path of kept) assert.ok(has(routes, 'POST', path), `POST /${base}/${path} stays`);
   }
+  const aliases = scanRoutes().map((route) => route.route).filter((route) => /\/capex-(items|versions)\b|\/capex\/bulk-replace\b/.test(route));
+  assert.deepEqual(aliases, [], 'no CAPEX alias route is served');
   console.log('legacy-list-routes-removed.spec: ok');
 }
 
