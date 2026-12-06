@@ -137,7 +137,36 @@ async function copyVersusManualSave() {
   });
 }
 
+/** The unique key refuses a second row of a version, company and department, NULL department included. */
+async function uniqueKeyRefusesADuplicate() {
+  await withRace('allocations', async (race) => {
+    await race.seedWith(async (runner) => {
+      const company = (await seedCompany(runner, race.tenantId, 'Company 1', 6001)).companyId;
+      const [department] = await runner.query(
+        `INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, 'Key department') RETURNING id`,
+        [race.tenantId, company],
+      );
+      const versionId = await seedVersion(runner, 'opex', race.tenantId, await seedItem(runner, 'opex', race.tenantId, 1), 2026);
+      const insert = (departmentId: string | null) => runner.query(
+        `INSERT INTO spend_allocations (tenant_id, version_id, company_id, department_id, allocation_pct) VALUES ($1, $2, $3, $4, 50)`,
+        [race.tenantId, versionId, company, departmentId],
+      );
+      for (const departmentId of [null, department.id as string]) {
+        await insert(departmentId);
+        await runner.query('SAVEPOINT duplicate');
+        await assert.rejects(
+          insert(departmentId),
+          (error: any) => error?.code === '23505' && error?.constraint === 'uq_spend_allocations_version_company_department',
+          `a second row for the company and ${departmentId ? 'its department' : 'no department'} is refused`,
+        );
+        await runner.query('ROLLBACK TO SAVEPOINT duplicate');
+      }
+    });
+  });
+}
+
 void runRaceSpecs('Allocation save races', [
   ['Annexe A #11: two manual allocation saves of one version leave one split of 100 % (3E, 3A index)', twoManualSaves],
   ['Annexe A #11: an allocation copy and a manual save of the destination leave one split of 100 % (3A)', copyVersusManualSave],
+  ['the unique key (version, company, department) refuses a duplicate, NULL department included', uniqueKeyRefusesADuplicate],
 ]);

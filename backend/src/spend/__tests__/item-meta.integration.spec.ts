@@ -446,11 +446,21 @@ async function methodStamps(tenantId: string, kind: Kind, s: Setup) {
   console.log(`ok - ${kind}: a method change stamps budget_changed_at`);
 }
 
+/** The stamp fires after the method trigger (name order), so it sees the counter that one set. */
+async function stampFiresLast() {
+  const order = await dataSource.query(
+    `SELECT tgname FROM pg_trigger WHERE tgrelid = 'spend_versions'::regclass AND NOT tgisinternal AND tgname LIKE 'spend_versions_budget_rev%' ORDER BY tgname`,
+  );
+  assert.deepEqual(order.map((row: { tgname: string }) => row.tgname), ['spend_versions_budget_rev', 'spend_versions_budget_rev_stamp']);
+  console.log('ok - the version stamp trigger fires after the method trigger');
+}
+
 async function main() {
   await dataSource.initialize();
   const tenantId = await createRaceTenant('item-meta');
   const otherTenantId = await createRaceTenant('item-meta-other');
   try {
+    await stampFiresLast();
     const lines = {} as Record<Kind, Setup>;
     for (const kind of ['opex', 'capex'] as const) {
       const s = await lineCounters(tenantId, kind);

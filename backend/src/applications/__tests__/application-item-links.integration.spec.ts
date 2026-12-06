@@ -172,6 +172,22 @@ async function testAppSideRefusesForeignRows() {
       assert.deepEqual(await links(runner, table, a.appId), [], `${table}: nothing written`);
     }
     assert.equal(audit.entries.length, 0);
+
+    // In the database too: the composite keys refuse a link to another tenant's line or application.
+    await setTenant(runner, a.tenantId);
+    const insertLink = `INSERT INTO application_spend_items (tenant_id, application_id, spend_item_id) VALUES ($1, $2, $3)`;
+    for (const [params, constraint] of [
+      [[a.tenantId, a.appId, b.spendId], 'application_spend_items_spend_item_fk'],
+      [[a.tenantId, b.appId, a.spendId], 'application_spend_items_application_fk'],
+    ] as const) {
+      await runner.query('SAVEPOINT foreign_link');
+      await assert.rejects(
+        runner.query(insertLink, [...params]),
+        (error: any) => error?.code === '23503' && error?.constraint === constraint,
+        `${constraint} refuses a link to another tenant`,
+      );
+      await runner.query('ROLLBACK TO SAVEPOINT foreign_link');
+    }
   });
 }
 
