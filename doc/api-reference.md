@@ -1095,8 +1095,11 @@ A tenant classifies its budget lines along analytics dimensions (`analytics_axes
   - Permissions: `business_processes:admin`.
 
 ### Applications of a process
-- GET `/business-processes/:id/applications` → `{ items: [{ id, name, reference, criticality, lifecycle, it_owner_names, created_at }] }` (`business_processes:reader`; `items` is `null` without `applications:reader`, a Business Contributor's applications only).
+- GET `/business-processes/:id/applications` → `{ items: [{ id, name, reference, criticality, lifecycle, it_owner_names, created_at, via }] }` (`business_processes:reader`; `items` is `null` without `applications:reader`, a Business Contributor's applications only). The applications of the sub-processes come too, at every level: `via` is `{ id, name, path }` on an application that comes from a sub-process (`path` joins the names from the top with ` › `), `null` on a link of the process itself. An application linked both ways comes out once, direct; the direct rows lead, then the others by name.
 - POST `/business-processes/:id/applications` `{ application_id }` and DELETE `/business-processes/:id/applications/:applicationId` → `{ ok, changed }` (`business_processes:member` and `applications:reader`, 403 otherwise; an application outside a Business Contributor's scope is a 400). Idempotent; the process row is locked first; one audit row on `application_business_processes` per change. The application's side is the `processes` section of `GET /applications/:id/relations`.
+
+### Requests and projects of a process
+- GET `/business-processes/:id/portfolio` → `{ requests: Row[] | null, projects: Row[] | null }`, `Row = { id, item_number, name, status, via }` (`business_processes:reader`; declared before `/:id`, which would take the path). Each side holds the records linked to the process and to its sub-processes, at every level, `via` as above, ordered by business reference. A side is `null` for a caller without the read of that module (`portfolio_requests:reader`, `portfolio_projects:reader`), and a Business Contributor sees only the requests and projects they take part in. Read only: the links are written on the request and the project side, in their Relations tabs.
 
 ### CSV Import/Export
 
