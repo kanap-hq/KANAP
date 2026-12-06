@@ -1,5 +1,4 @@
 import React from 'react';
-import { Stack } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
@@ -83,10 +82,12 @@ export default function BusinessProcessPortfolioSection({ id }: { id: string }) 
 
   if (!data || (data.requests === null && data.projects === null)) return null;
 
+  // No container of its own: the page spaces the sections of the Relations tab from one Stack, so
+  // that every section sits at the same distance from the one above it.
   return (
-    <Stack spacing={1}>
+    <>
       {section('request', data.requests)}
       {section('project', data.projects)}
-    </Stack>
+    </>
   );
 }

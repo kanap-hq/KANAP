@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Box, IconButton, Typography } from '@mui/material';
+import { Alert, Box, IconButton, Stack, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import api from '../../api';
@@ -372,11 +372,13 @@ export default function BusinessProcessWorkspacePage() {
           // Keyed by process: drafts start afresh on the next record.
           <BusinessProcessOverview key={process.id} process={process} disabled={disabled} onPatch={onPatch} />
         )}
-        {process && tab === 'relations' && canReadApplications && (
-          <BusinessProcessApplicationsSection id={process.id} />
-        )}
-        {process && tab === 'relations' && canReadPortfolio && (
-          <BusinessProcessPortfolioSection id={process.id} />
+        {process && tab === 'relations' && canReadRelations && (
+          // One container spaces the sections of the tab, as the Relations tab of a project does:
+          // the same gap between all of them, and no section carrying a margin of its own.
+          <Stack spacing={3}>
+            {canReadApplications && <BusinessProcessApplicationsSection id={process.id} />}
+            {canReadPortfolio && <BusinessProcessPortfolioSection id={process.id} />}
+          </Stack>
         )}
         {process && tab === RECORD_HISTORY_TAB_KEY && (
           <WorkspaceTabBoundary resetKey={tab} onRetry={() => historyTab.retry()}>

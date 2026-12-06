@@ -229,6 +229,20 @@ describe('Business process record', () => {
     expect(screen.getByTestId('portfolio-section')).toBeTruthy();
   });
 
+  // The sections of the tab sit at the same distance from each other, as the Relations tab of a
+  // project does: one container spaces them, and no section carries a margin of its own.
+  it('spaces the sections of the Relations tab from one container', async () => {
+    renderPage(['/master-data/business-processes/bp-1/relations']);
+    const applications = await screen.findByTestId('applications-section');
+    const portfolio = screen.getByTestId('portfolio-section');
+    const container = applications.parentElement;
+    expect(container).toBe(portfolio.parentElement);
+    expect(container?.className).toContain('MuiStack-root');
+    // The gap of `spacing={3}` on the default spacing unit (8px): every section but the first.
+    expect(getComputedStyle(portfolio).marginTop).toBe('24px');
+    expect(getComputedStyle(applications).marginTop).toBe('0px');
+  });
+
   // Each section mounts on its own read: nobody waits for a list the server would send back as
   // null, and no request goes out for a section that cannot show.
   it('shows the Relations tab for whoever reads the applications, the requests or the projects', async () => {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Stack } from '@mui/material';
+import { Alert } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
@@ -106,8 +106,10 @@ export default function BusinessProcessApplicationsSection({ id }: { id: string 
   const title = t('businessProcesses.applications.title');
   const searchLabel = t('businessProcesses.applications.search');
 
+  // No container of its own: the page spaces the sections of the Relations tab from one Stack, so
+  // that every section sits at the same distance from the one above it.
   return (
-    <Stack spacing={1}>
+    <>
       {!!error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
       <RelationsSection
         title={title}
@@ -145,6 +147,6 @@ export default function BusinessProcessApplicationsSection({ id }: { id: string 
           />
         )}
       </RelationsSection>
-    </Stack>
+    </>
   );
 }
