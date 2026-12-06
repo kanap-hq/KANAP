@@ -153,7 +153,7 @@ const TILE_SX = {
 const DENSE_COL_DEF = {
   sortable: false,
   resizable: true,
-  suppressMenu: true,
+  suppressHeaderMenuButton: true,
   wrapHeaderText: true,
   autoHeaderHeight: true,
 } as const;
@@ -1362,7 +1362,7 @@ export default function FlowReport() {
                 wrapperSx={{ width: '100%', height: reportGridHeight(Math.round(flowTableFill / 2), weekRows.length) }}
                 rowData={weekRows}
                 columnDefs={weekColumns}
-                defaultColDef={{ sortable: false, resizable: true, suppressMenu: true }}
+                defaultColDef={{ sortable: false, resizable: true, suppressHeaderMenuButton: true }}
                 suppressCellFocus
                 getRowId={(params) => params.data.periodStart}
               />
@@ -1374,7 +1374,7 @@ export default function FlowReport() {
                 wrapperSx={{ width: '100%' }}
                 rowData={monthRows}
                 columnDefs={monthColumns}
-                defaultColDef={{ sortable: false, resizable: true, suppressMenu: true }}
+                defaultColDef={{ sortable: false, resizable: true, suppressHeaderMenuButton: true }}
                 suppressCellFocus
                 domLayout="autoHeight"
                 getRowId={(params) => params.data.periodStart}
