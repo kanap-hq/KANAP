@@ -191,7 +191,9 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
         // Written from the line: the payload holds the other objects' ids.
         for (const value of linkSetIds(payload)) addFamilyId({ ids }, kind, value);
       }
-      if (entry.auditLabels.includes(label) && isPlainObject(payload) && isPlainObject(payload.analytics_values)) {
+      // A line's values, or a value's linked values (also on its dimension's page, as a child row).
+      const ownOrValue = entry.auditLabels.includes(label) || label === 'analytics_categories';
+      if (ownOrValue && isPlainObject(payload) && isPlainObject(payload.analytics_values)) {
         for (const [axisId, categoryId] of Object.entries(payload.analytics_values)) {
           if (isUuid(axisId)) axes.add(axisId.toLowerCase());
           if (isUuid(categoryId)) categories.add(categoryId.toLowerCase());

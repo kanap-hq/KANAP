@@ -27,8 +27,9 @@ export const analyticsAxesRecord = {
 /**
  * A dimension, as its page shows it. A forced deletion adds the counts of what went with it
  * (`values`, `lines`, `opex_lines`, `capex_lines`): the counts are shown, the marker is not. A
- * change of its linked fields is an update row of their own (`analytics-linked-values.service.ts`):
- * whether it fills Run or build, and the names of the dimensions it fills.
+ * change of its linked fields is an update row of their own, one per field
+ * (`analytics-linked-values.service.ts`): whether it fills Run or build, or the dimension it fills
+ * (`linked_dimensions`, its id on the side that has it), named as a dimension reference.
  */
 const ANALYTICS_AXIS_FIELDS: HistoryFields = {
   code: shown(),
@@ -42,7 +43,7 @@ const ANALYTICS_AXIS_FIELDS: HistoryFields = {
   required: shown(),
   open_values: shown(),
   linked_run_build: shown(),
-  linked_dimensions: shown(),
+  linked_dimensions: shown('analytics_axis'),
   values: shown(),
   opex_lines: shown(),
   capex_lines: shown(),
