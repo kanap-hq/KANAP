@@ -131,7 +131,9 @@ node scripts/release/release.mjs publish 26.10.2 [--dry-run] [--no-sbom] [--no-i
 6. Waits for the newest run of `release-images.yml` for that tag, started by its push or by a
    manual run on the tag (it appears within two minutes, and the wait stops after 45 minutes),
    downloads its `digests.txt`, and checks that an anonymous client can pull each image at
-   `26.10.2` and finds the digest the run published.
+   `26.10.2` and finds the digest the run published. The run also plays the acceptance run of
+   the Kubernetes chart on the new images (install, upgrade from the previous version, rollback:
+   `scripts/onprem/kube-recette.sh`): its failure fails the run.
 7. Creates the GitHub release: the entry's heading gives the title (`Kadratis 26.10.2`, plus
    `· Action required` when the heading has it), the rest of the entry gives the notes. The
    notes end with an `### Images` section: each image with its `ghcr.io/...@sha256:...`
