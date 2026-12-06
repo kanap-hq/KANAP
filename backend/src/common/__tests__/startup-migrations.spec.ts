@@ -212,6 +212,25 @@ async function main(): Promise<void> {
     assert.ok(!lines.log.some((line) => line.startsWith('[entrypoint] Migrations complete')), 'no success line');
   }
 
+  // 2b. PostgreSQL's detail and hint, when the error carries them (QueryFailedError copies them
+  // from the driver error), each on a line of its own after the message; the exit code stays 1.
+  {
+    const failure = Object.assign(new Error('permission denied to create extension "uuid-ossp"'), {
+      detail: 'The role lacks a right.',
+      hint: 'Must have CREATE privilege on current database to create this extension.',
+      query: 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp"',
+    });
+    const { ds } = fakeDataSource(0, async () => { throw failure; });
+    const { lines, exits } = await run(ds);
+    assert.deepEqual(exits, [1], 'exit code 1, once');
+    assert.deepEqual(lines.error.slice(0, 4), [
+      '[entrypoint] A migration failed, not retried: permission denied to create extension "uuid-ossp"',
+      '[entrypoint] Detail: The role lacks a right.',
+      '[entrypoint] Hint: Must have CREATE privilege on current database to create this extension.',
+      '[entrypoint] Failed statement: CREATE EXTENSION IF NOT EXISTS "uuid-ossp"',
+    ]);
+  }
+
   // 3. The database never answers: MIGRATION_MAX_ATTEMPTS tries, then exit 1; no migration runs.
   {
     const { ds, calls } = fakeDataSource(Number.MAX_SAFE_INTEGER, async () => []);

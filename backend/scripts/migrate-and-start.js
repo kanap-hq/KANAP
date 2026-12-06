@@ -352,6 +352,11 @@ async function runMigrationsIfNeeded({
       }
       if (step === 'migrate' && !isConnectionError(err)) {
         error(`[entrypoint] A migration failed, not retried: ${err?.message || err}`);
+        // PostgreSQL often gives the cause beside the message: a managed service that refuses an
+        // extension, for one, says which ones it allows in the hint.
+        for (const [label, value] of [['Detail', err?.detail ?? err?.driverError?.detail], ['Hint', err?.hint ?? err?.driverError?.hint]]) {
+          if (typeof value === 'string' && value.trim()) error(`[entrypoint] ${label}: ${value.trim()}`);
+        }
         const statement = failedStatement(err);
         if (statement) error(`[entrypoint] Failed statement: ${statement}`);
         error('[entrypoint] The pending migrations ran in one transaction and were rolled back: none of them is applied. Fix the cause or deploy the previous version.');
