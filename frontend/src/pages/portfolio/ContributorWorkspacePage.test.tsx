@@ -410,6 +410,24 @@ describe('ContributorWorkspacePage manager and employment type', () => {
     }
   });
 
+  it('says a default company is set, without asking its name, to a person who cannot read the company lookup', async () => {
+    auth.levels = { portfolio_settings: 'reader' };
+    mockGets('missing', { subject: { default_company_id: 'company-1' } });
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByText('admin:auditLogs.history.unnamed.company')).toBeTruthy();
+    // The picker, which reads `/companies/lookup`, is not drawn.
+    expect(screen.queryByTestId('company-select')).toBeNull();
+    expect(vi.mocked(api.get).mock.calls.some(([url]) => String(url).startsWith('/companies'))).toBe(false);
+  });
+
+  it('keeps the company picker for a person who reads the company lookup', async () => {
+    auth.levels = { portfolio_settings: 'reader', tasks: 'reader' };
+    mockGets('missing', { subject: { default_company_id: 'company-1' } });
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByTestId('company-select')).toBeTruthy();
+    expect(screen.queryByText('admin:auditLogs.history.unnamed.company')).toBeNull();
+  });
+
   it('saves the employment type', async () => {
     mockGets();
     renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);

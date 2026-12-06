@@ -34,6 +34,7 @@ import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { hasAnyPortfolioReader } from './portfolioReaderAccess';
+import { canReadCompanyLookup } from '../../components/fields/companyLookupAccess';
 
 interface ContributorConfig {
   id: string | null;
@@ -192,6 +193,7 @@ export default function ContributorWorkspacePage() {
   const canManageTeams = !isSelfRoute && hasLevel('portfolio_settings', 'member');
   const canViewTime = hasLevel('portfolio_settings', 'reader');
   const canListContributors = !isSelfRoute && hasLevel('portfolio_settings', 'reader');
+  const canReadCompanies = canReadCompanyLookup(hasLevel);
 
   // The self route renders before any contributor row exists. The signed-in
   // profile is the authority on one's own `users` columns, so the placeholder
@@ -664,6 +666,7 @@ export default function ContributorWorkspacePage() {
             canManageTeams={canManageTeams}
             canEditJobTitle={canEditJobTitle}
             jobTitleFromEntra={jobTitleFromEntra}
+            canReadCompanies={canReadCompanies}
             onChange={(partial) => patch(partial)}
             onManagerPicked={(id, name) => setPickedManager(id && name ? { id, name } : null)}
           />
