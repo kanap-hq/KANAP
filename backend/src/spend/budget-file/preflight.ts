@@ -89,7 +89,7 @@ const MISSING_LABELS: Record<string, { one: string; many: string; where: string 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** Records an error of the row's `column`: its English sentence, and the code and values the interface translates. */
-type Fail = (column: string | null, message: string, code?: string, params?: Record<string, string | number>) => void;
+type Fail = (column: string | null, message: string, code?: string, params?: BudgetFileSentence['params']) => void;
 
 /** The write the resolvers record beside the report. Discarded when the row fails. */
 interface LineDraft {
@@ -1652,16 +1652,18 @@ function predictLinkedFields(
   }
   if (plan.different.length === 0) return;
   const keys = Array.from(new Set(plan.different.map(linkedTargetKey)));
-  const name = (key: string, local: boolean) => {
-    if (key === 'run_build') return local ? localColumnLabel(input, 'run_build') : columnLabel(input, 'run_build');
+  const name = (key: string) => {
+    if (key === 'run_build') return columnLabel(input, 'run_build');
     const dimension = byAxis.get(key);
     return dimension?.axisName || dimension?.code || key;
   };
   bag.consistency.push({
     line: row.line,
-    message: `Linked fields that keep another value than the one their values expect: ${keys.map((key) => name(key, false)).join(', ')}.`,
+    message: `Linked fields that keep another value than the one their values expect: ${keys.map(name).join(', ')}.`,
     code: 'BUDGET_FILE_LINKED_VALUES_DIFFERENT',
-    params: { fields: keys.map((key) => name(key, true)).join(', ') },
+    // The fields as the file names them (`run_build`, `analytics:<code>`), the keys the screen labels
+    // with its own words, as it does for a changed column: a file column has no label of its own here.
+    params: { fields: keys.map(columnOf) },
   });
 }
 

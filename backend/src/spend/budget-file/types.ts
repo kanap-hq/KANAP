@@ -271,11 +271,12 @@ export interface BudgetFileSnapshotLine {
 /**
  * A sentence of the check the interface translates: `code` is its key (frontend `errors`
  * namespace) and `params` the values it names; `message` is its English text, shown without a code.
+ * A list of names (`fields`) is a list of the keys the interface labels itself.
  */
 export interface BudgetFileSentence {
   message: string;
   code?: string;
-  params?: Record<string, string | number>;
+  params?: Record<string, string | number | string[]>;
 }
 
 export interface CostCenterCompanyWarning {
