@@ -205,9 +205,9 @@ export async function readContributors(services: AiContributorServices, opts: Ai
     const managerRef = item.manager_user_id ? refByUser.get(String(item.manager_user_id)) ?? null : null;
     // The list names a manager who has neither a first nor a last name by their email, as the
     // page's title does for a contributor without one. That is not a name: the assistant names
-    // people by their reference and states no email, so it reads the name beside it.
+    // people by their reference and states no email, so it reads the flag beside it.
     const managerName = nameOrNull(item.manager_name);
-    const manager = managerName && managerName !== nameOrNull(item.manager_email)
+    const manager = managerName && item.manager_has_name === true
       ? managerName
       : managerRef ?? (item.manager_user_id ? PERSON_WITHOUT_NAME : null);
     return {

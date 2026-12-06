@@ -398,6 +398,9 @@ async function testAManagerWithoutANameIsNamedByTheirAddress() {
 
     const { listed, read } = await readBoth();
     assert.equal(listed.manager_user_id, null);
+    assert.equal(listed.manager_has_name, false);
+    assert.equal(read.manager_has_name, false);
+    for (const row of [listed, read]) assert.equal('manager_email' in row, false, 'no manager address leaves in the response');
     assert.ok(!listed.manager_name, 'no manager set, no name to show');
     assert.ok(!read.manager_name, 'no manager set, no name to show');
 
@@ -405,17 +408,21 @@ async function testAManagerWithoutANameIsNamedByTheirAddress() {
     const withoutName = await readBoth();
     assert.equal(withoutName.listed.manager_name, namelessAddress, 'the list names them by their address');
     assert.equal(withoutName.read.manager_name, namelessAddress, 'the read names them by their address');
+    assert.deepEqual([withoutName.listed.manager_has_name, withoutName.read.manager_has_name], [false, false]);
+    for (const row of [withoutName.listed, withoutName.read]) assert.equal('manager_email' in row, false, 'no manager address leaves in the response');
 
     const halfAddress = await seedManager('Grace', null);
     const withFirstOnly = await readBoth();
     assert.equal(withFirstOnly.listed.manager_name, 'Grace', 'a first name alone stays alone');
     assert.equal(withFirstOnly.read.manager_name, 'Grace');
+    assert.deepEqual([withFirstOnly.listed.manager_has_name, withFirstOnly.read.manager_has_name], [true, true]);
     assert.notEqual(halfAddress, 'Grace');
 
     const lastOnlyAddress = await seedManager(null, 'Hopper');
     const withLastOnly = await readBoth();
     assert.equal(withLastOnly.listed.manager_name, 'Hopper', 'a last name alone stays alone');
     assert.equal(withLastOnly.read.manager_name, 'Hopper');
+    assert.deepEqual([withLastOnly.listed.manager_has_name, withLastOnly.read.manager_has_name], [true, true]);
     assert.notEqual(lastOnlyAddress, 'Hopper');
   } finally {
     await runner.rollbackTransaction();
