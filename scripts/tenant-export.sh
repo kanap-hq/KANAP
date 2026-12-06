@@ -256,6 +256,7 @@ TENANT_TABLES=(
   portfolio_phase_template_items
   portfolio_phase_templates
   portfolio_project_attachments
+  portfolio_project_business_processes
   portfolio_project_capex
   portfolio_project_contacts
   portfolio_project_dependencies
