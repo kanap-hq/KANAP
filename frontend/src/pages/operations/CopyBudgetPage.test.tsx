@@ -137,7 +137,7 @@ vi.mock('../../hooks/useBudgetColumns', async (importOriginal) => {
 
 import api from '../../api';
 import { DEFAULT_BUDGET_COLUMNS } from '../../services/budgetColumns';
-import { fakeAggregate } from '../../test/fakeBudgetAggregate';
+import { budgetRoute, fakeAggregate } from '../../test/fakeBudgetAggregate';
 import { walkGridHeader } from '../../test/gridKeyboard';
 import { expectEmptyWhileWaiting, expectStillWhileWaiting, journalFilters, journalSummary, lastDrawing, operationDrawings } from '../../test/operationWait';
 import CopyBudgetPage from './CopyBudgetPage';
@@ -204,7 +204,7 @@ const done = () => {
 const operation = vi.fn();
 const copyCalls = () => operation.mock.calls.filter(([url]) => url === COPY_URL).map(([, body]) => body);
 const lastCopyCall = () => copyCalls()[copyCalls().length - 1];
-const aggregateUrls = () => post.mock.calls.map(([url]) => url as string).filter((url) => url.endsWith('/summary/aggregate'));
+const aggregateUrls = () => post.mock.calls.map(([url, body]) => budgetRoute(url as string, body)).filter((url) => url.includes('/summary/aggregate'));
 
 /** The address the page is on, and how it got there (`REPLACE`: no history entry added). */
 function Address() {
@@ -305,10 +305,11 @@ describe('CopyBudgetPage', () => {
     get.mockReset();
     get.mockResolvedValue({ data: RULE });
     post.mockReset();
-    post.mockImplementation(async (url: string, body: any) => {
+    post.mockImplementation(async (path: string, body: any) => {
+      const url = budgetRoute(path, body);
       if (url === '/budget-lines/summary/aggregate') return { data: fakeAggregate([opexLine, capexLine], body) };
       if (url === '/spend-items/summary/aggregate') return { data: fakeAggregate([opexLine], body) };
-      if (url === '/capex-items/summary/aggregate') return { data: fakeAggregate([capexAliasLine], body) };
+      if (url === '/budget-lines/summary/aggregate?nature=capex') return { data: fakeAggregate([capexAliasLine], body) };
       return operation(url, body);
     });
   });
@@ -846,7 +847,7 @@ describe('CopyBudgetPage', () => {
   it('reads and previews the CAPEX lines alone from the CAPEX tab, without the type column', async () => {
     renderPage();
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
-    await waitFor(() => expect(aggregateUrls()).toContain('/capex-items/summary/aggregate'));
+    await waitFor(() => expect(aggregateUrls()).toContain('/budget-lines/summary/aggregate?nature=capex'));
     expect(await screen.findByRole('link', { name: 'Servers' })).toHaveAttribute('href', '/ops/budget/BL-500001');
     expect(screen.queryByRole('columnheader', { name: 'budget.type' })).toBeNull();
     await waitFor(() => expect(lastCopyCall()).toMatchObject({ scope: 'capex' }));

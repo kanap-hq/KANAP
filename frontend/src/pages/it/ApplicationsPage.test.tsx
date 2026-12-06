@@ -356,7 +356,6 @@ describe('ApplicationsPage', () => {
     const servedGet = get.getMockImplementation();
     get.mockImplementation(async (url: string) => {
       if (url === '/applications/a-1') return { data: { id: 'a-1', name: 'Payroll' } };
-      if (url === '/applications/a-1/spend-items') return { data: { items: [{ id: 'bl-1', product_name: 'Payroll run' }] } };
       // The neutral read lists the lines of both natures.
       if (url === '/applications/a-1/budget-lines') return { data: { items: [
         { id: 'bl-1', product_name: 'Payroll run', item_number: 3, nature: 'opex', reference: 'BL-3' },
@@ -373,6 +372,8 @@ describe('ApplicationsPage', () => {
       // links the other one wrote.
       await waitFor(() => expect(post).toHaveBeenCalledWith('/applications/a-2/budget-lines/bulk-replace', { budget_line_ids: ['bl-1', 'bl-2'] }));
       expect(get).toHaveBeenCalledWith('/applications/a-1/budget-lines');
+      // One read of the lines: the neutral one holds both natures.
+      expect(get.mock.calls.map(([url]) => url)).not.toContain('/applications/a-1/spend-items');
       const posted = post.mock.calls.map(([url]) => url);
       expect(posted).not.toContain('/applications/a-2/spend-items/bulk-replace');
       expect(posted).not.toContain('/applications/a-2/capex-items/bulk-replace');

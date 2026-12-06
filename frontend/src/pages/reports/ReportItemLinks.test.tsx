@@ -64,7 +64,7 @@ vi.mock('../../components/fields/CompanySelect', () => ({
 }));
 
 import api from '../../api';
-import { fakeAggregate } from '../../test/fakeBudgetAggregate';
+import { budgetRoute, fakeAggregate } from '../../test/fakeBudgetAggregate';
 import { setBudgetColumns } from './budgetColumnsTestState';
 import TopOpexReport from './TopOpexReport';
 import OpexDeltaReport from './OpexDeltaReport';
@@ -106,10 +106,11 @@ beforeEach(() => {
   get.mockReset();
   get.mockImplementation(async () => ({ data: { items: [], total: 0 } }));
   post.mockReset();
-  post.mockImplementation(async (url: string, body: any) => {
+  post.mockImplementation(async (path: string, body: any) => {
+    const url = budgetRoute(path, body);
     if (url === '/budget-lines/summary/aggregate') return { data: fakeAggregate([...opexRows.map((row) => ({ ...row, item_number: row.id ? 1 : null })), ...capexRows.map((row) => ({ ...row, product_name: row.description, item_number: 119 }))], body) };
     if (url === '/spend-items/summary/aggregate') return { data: fakeAggregate(opexRows as any[], body) };
-    if (url === '/capex-items/summary/aggregate') return { data: fakeAggregate(capexRows as any[], body) };
+    if (url === '/budget-lines/summary/aggregate?nature=capex') return { data: fakeAggregate(capexRows as any[], body) };
     throw new Error(`unexpected POST ${url}`);
   });
 });
@@ -235,6 +236,6 @@ describe.each([['Top items', TopOpexReport], ['Variation', OpexDeltaReport]])('%
     await waitFor(() => expect(grid.textContent).toContain('Capex growth'));
     expectNewTabLink(grid, 'Opex line', '/ops/budget/BL-1');
     expectNewTabLink(grid, 'Capex growth', '/ops/budget/BL-119');
-    expect(post.mock.calls.every(([url]) => url === '/budget-lines/summary/aggregate')).toBe(true);
+    expect(post.mock.calls.every(([url, body]) => budgetRoute(url as string, body) === '/budget-lines/summary/aggregate')).toBe(true);
   });
 });

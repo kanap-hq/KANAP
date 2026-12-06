@@ -52,7 +52,7 @@ let savedDashboard = { tiles: ALL_TILES };
 let entryToCheck = { opex: 2, capex: 0 };
 beforeEach(() => { savedDashboard = { tiles: ALL_TILES }; entryToCheck = { opex: 2, capex: 0 }; });
 import { setBudgetColumns } from '../reports/budgetColumnsTestState';
-import { fakeAggregate } from '../../test/fakeBudgetAggregate';
+import { budgetRoute, fakeAggregate } from '../../test/fakeBudgetAggregate';
 
 const storage = new Map<string, string>();
 vi.stubGlobal('localStorage', {
@@ -108,7 +108,7 @@ describe('BudgetSection budget snapshot', () => {
     get.mockImplementation(async (url: string) => {
       if (url === '/dashboard/budget-config') return { data: savedDashboard };
       if (url === '/spend-items/summary/totals') return { data: { yBudget: 12000, yMinus1Revision: 3000, yForecast: 7000, yPlus1FollowUp: 9000 } };
-      if (url === '/capex-items/summary/totals') return { data: { yBudget: 4000, yMinus1Revision: 2000, yForecast: 1000, yPlus1FollowUp: 6000 } };
+      if (url === '/budget-lines/summary/totals?nature=capex') return { data: { yBudget: 4000, yMinus1Revision: 2000, yForecast: 1000, yPlus1FollowUp: 6000 } };
       // Deliberately different from the sum: the Total row must use this response directly.
       if (url === '/budget-lines/summary/totals') return { data: { yBudget: 21000, yMinus1Revision: 8000, yForecast: 11000, yPlus1FollowUp: 18000 } };
       return { data: { items: [], total: 0, page: 1, limit: 5 } };
@@ -151,9 +151,9 @@ describe('BudgetSection budget snapshot', () => {
     expect(hovered.textContent).toMatch(/ops:operations\.scope\.capex\s+4k/);
     expect(currentBudget).toHaveAccessibleName('21k');
     expect(currentBudget).toHaveAttribute('aria-describedby', hovered.id);
-    const requests = get.mock.calls.filter(([url, config]) => String(url).endsWith('/summary/totals') && !config?.params);
+    const requests = get.mock.calls.filter(([url, config]) => /\/summary\/totals(\?|$)/.test(String(url)) && !config?.params);
     expect(requests.map(([url]) => url)).toEqual([
-      '/spend-items/summary/totals', '/capex-items/summary/totals', '/budget-lines/summary/totals',
+      '/spend-items/summary/totals', '/budget-lines/summary/totals?nature=capex', '/budget-lines/summary/totals',
     ]);
     // Each request reads every year and column; no narrowed amount or year selection.
     requests.forEach(([, config]) => expect(config).not.toHaveProperty('params'));
@@ -176,7 +176,7 @@ describe('BudgetSection budget snapshot', () => {
     get.mockImplementation(async (url) => {
       if (url === '/dashboard/budget-config') return { data: savedDashboard };
       if (url === '/spend-items/summary/totals') return { data: { yBudget: 4000 } };
-      if (url === '/capex-items/summary/totals') return { data: { yBudget: -4000 } };
+      if (url === '/budget-lines/summary/totals?nature=capex') return { data: { yBudget: -4000 } };
       if (url === '/budget-lines/summary/totals') return { data: { yBudget: 0 } };
       return { data: { items: [], total: 0 } };
     });
@@ -196,7 +196,7 @@ describe('BudgetSection budget snapshot', () => {
     get.mockImplementation(async (url) => {
       if (url === '/dashboard/budget-config') return { data: savedDashboard };
       if (url === '/spend-items/summary/totals') return { data: { yBudget: 4000 } };
-      if (url === '/capex-items/summary/totals') return { data: {} };
+      if (url === '/budget-lines/summary/totals?nature=capex') return { data: {} };
       if (url === '/budget-lines/summary/totals') return { data: { yBudget: 6000 } };
       return { data: { items: [], total: 0 } };
     });
@@ -215,7 +215,7 @@ describe('BudgetSection budget snapshot', () => {
     get.mockImplementation(async (url: string) => {
       if (url === '/dashboard/budget-config') return { data: savedDashboard };
       if (url === '/spend-items/summary/totals') return { data: { yBudget: 4000, fxMissing: [{ currency: 'USD', year: Y, lines: 1 }] } };
-      if (url === '/capex-items/summary/totals') return { data: { yBudget: 0, fxMissing: [] } };
+      if (url === '/budget-lines/summary/totals?nature=capex') return { data: { yBudget: 0, fxMissing: [] } };
       // Y+2 is not on the tile: left out of its notice.
       if (url === '/budget-lines/summary/totals') return { data: { yBudget: 4000, fxMissing: [{ currency: 'USD', year: Y, lines: 1 }, { currency: 'JPY', year: Y + 2, lines: 4 }] } };
       return { data: { items: [], total: 0 } };
@@ -301,7 +301,7 @@ describe('BudgetSection budget snapshot', () => {
     renderPage();
     const tile = await screen.findByRole('region', { name: 'dashboard.budgetSnapshot' });
     await within(tile).findByText('21k');
-    expect(get.mock.calls.filter(([url]) => String(url).endsWith('/summary/totals'))).toHaveLength(3);
+    expect(get.mock.calls.filter(([url]) => /\/summary\/totals(\?|$)/.test(String(url)))).toHaveLength(3);
     expect(post.mock.calls.filter(([url]) => String(url).endsWith('/summary/aggregate'))).toHaveLength(0);
   });
 
@@ -374,8 +374,9 @@ function mockBudgetEndpoints() {
     return { data: { items: [], total: 0, page: 1, limit: 5 } };
   });
   // The server's aggregates: hygiene counts by check, top increases over every line of the type.
-  post.mockImplementation(async (url: string, body: any) => {
-    const scope = url === '/budget-lines/summary/aggregate' ? 'all' : url === '/spend-items/summary/aggregate' ? 'opex' : url === '/capex-items/summary/aggregate' ? 'capex' : null;
+  post.mockImplementation(async (path: string, body: any) => {
+    const url = budgetRoute(path, body);
+    const scope = url === '/budget-lines/summary/aggregate' ? 'all' : url === '/spend-items/summary/aggregate' ? 'opex' : url === '/budget-lines/summary/aggregate?nature=capex' ? 'capex' : null;
     if (!scope) throw new Error(`unexpected POST ${url}`);
     const filters = Object.keys(body.query.filters ?? {});
     // A hygiene count: one filter, no group, no sum.
@@ -406,7 +407,7 @@ function mockBudgetEndpoints() {
   });
 }
 
-const aggregateCalls = (url: string) => post.mock.calls.filter(([called]) => called === url).map(([, body]) => body);
+const aggregateCalls = (url: string) => post.mock.calls.filter(([called, body]) => budgetRoute(called as string, body) === url).map(([, body]) => body);
 
 const summaryCalls = (url: string) => get.mock.calls.filter(([called]) => called === url).map(([, config]) => config?.params ?? {});
 
@@ -723,7 +724,7 @@ describe('BudgetSection budget tiles', () => {
     expect(opexRow).toHaveTextContent('BL-1');
     expect(summaryCalls('/budget-lines/summary').filter((params) => params.sort === 'updated_at:DESC')).toEqual([{ limit: 5, sort: 'updated_at:DESC' }]);
     expect(summaryCalls('/spend-items/summary')).toHaveLength(0);
-    expect(summaryCalls('/capex-items/summary')).toHaveLength(0);
+    expect(summaryCalls('/budget-lines/summary').some((params) => params.nature)).toBe(false);
     expect(capexRow.compareDocumentPosition(opexRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -744,7 +745,7 @@ describe('BudgetSection budget tiles', () => {
     for (const name of ['dashboard.budgetSnapshot', 'dashboard.dataHygiene', TOP_ITEMS, TOP_INCREASES, MY_BUDGET, BY_COST_CENTER, 'dashboard.recentUpdates']) {
       expect(screen.queryByRole('region', { name })).not.toBeInTheDocument();
     }
-    expect([...get.mock.calls, ...post.mock.calls].some(([url]) => /^\/(budget-lines|spend-items|capex-items)\//.test(url as string))).toBe(false);
+    expect([...get.mock.calls, ...post.mock.calls].some(([url]) => /^\/(budget-lines|spend-items)\//.test(url as string))).toBe(false);
   });
 
   it('ranks the top items by the default column and names it in the subtitle', async () => {
@@ -844,7 +845,7 @@ describe('BudgetSection budget tiles', () => {
       filters: { owner_it_name: { filterType: 'set', values: ['Thomas Berger'] }, nature: { filterType: 'set', values: ['capex'] } },
       status: 'enabled',
     });
-    expect(aggregateCalls('/capex-items/summary/aggregate').some((body) => body.spec.measures.length > 0)).toBe(false);
+    expect(aggregateCalls('/budget-lines/summary/aggregate?nature=capex').some((body) => body.spec.measures.length > 0)).toBe(false);
   });
 
   it('ranks this year by cost center, lines without one included, each row opening the list on it', async () => {
@@ -902,7 +903,7 @@ describe('BudgetSection budget tiles', () => {
     const noNextYear = await within(tile).findByLabelText('dashboard.hygiene.noBudgetNextYear (A2), ops:operations.scope.capex: 2');
     expect(noNextYear.getAttribute('href')!.split('?')[0]).toBe('/ops/budget');
     expect(filtersOf(noNextYear)).toEqual({ yPlus1Forecast: { filterType: 'number', type: 'equals', filter: 0 } , nature: { filterType: 'set', values: ['capex'] } });
-    const countQueries = aggregateCalls('/capex-items/summary/aggregate').filter((body) => body.query.filters).map((body) => body.query);
+    const countQueries = aggregateCalls('/budget-lines/summary/aggregate?nature=capex').filter((body) => body.query.filters).map((body) => body.query);
     expect(countQueries).toContainEqual({ filters: { yPlus1Forecast: { filterType: 'number', type: 'equals', filter: 0 } }, status: 'enabled' });
   });
 

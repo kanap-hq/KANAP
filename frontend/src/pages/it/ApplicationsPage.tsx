@@ -1081,10 +1081,9 @@ export default function ApplicationsPage() {
     try {
       if (selectedRows.length !== 1) return;
       const source = selectedRows[0];
-      const [res, suitesRes, spendRes, capexRes, contractsRes, supportContactsRes] = await Promise.all([
+      const [res, suitesRes, budgetLinesRes, contractsRes, supportContactsRes] = await Promise.all([
         api.get(`/applications/${source.id}`),
         api.get(`/applications/${source.id}/suites`).catch(() => ({ data: { items: [] } } as any)),
-        api.get(`/applications/${source.id}/spend-items`).catch(() => ({ data: { items: [] } } as any)),
         api.get(`/applications/${source.id}/budget-lines`).catch(() => ({ data: { items: [] } } as any)),
         api.get(`/applications/${source.id}/contracts`).catch(() => ({ data: { items: [] } } as any)),
         api.get(`/applications/${source.id}/support-contacts`).catch(() => ({ data: [] } as any)),
@@ -1104,16 +1103,9 @@ export default function ApplicationsPage() {
         const companies = ((a?.companies as any[]) || []).map((c: any) => c.company_id).filter((id: any) => typeof id === 'string');
         const departments = ((a?.departments as any[]) || []).map((d: any) => d.department_id).filter((id: any) => typeof id === 'string');
         const suites = (((suitesRes?.data?.items) as any[]) || []).map((s: any) => s.id).filter((id: any) => typeof id === 'string');
-        const spend = (((spendRes?.data?.items) as any[]) || []).map((s: any) => s.id).filter((id: any) => typeof id === 'string');
-        // The neutral read lists the lines of both natures; the OPEX ones come from the read above, so
-        // only the CAPEX rows are taken here.
-        const capex = (((capexRes?.data?.items) as any[]) || [])
-          .filter((row: any) => row?.nature === 'capex')
-          .map((c: any) => c.id)
-          .filter((id: any) => typeof id === 'string');
-        // One replacement of the lines of both natures: it sets each nature's links from the ids it is
-        // given, so the two sets go together (two calls would clear what the other one wrote).
-        const budgetLines = [...spend, ...capex];
+        // The lines of both natures, read and replaced in one call each: the replacement sets each
+        // nature's links from the ids it is given, so the two sets go together.
+        const budgetLines = (((budgetLinesRes?.data?.items) as any[]) || []).map((row: any) => row.id).filter((id: any) => typeof id === 'string');
         const contracts = (((contractsRes?.data?.items) as any[]) || []).map((c: any) => c.id).filter((id: any) => typeof id === 'string');
         const links = ((a?.links as any[]) || []).map((l: any) => ({ description: l.description ?? null, url: String(l.url || '').trim() })).filter((l: any) => !!l.url);
         const residency = ((a?.data_residency as any[]) || []).map((r: any) => String(r.country_iso || '').toUpperCase()).filter((iso: string) => !!iso && iso.length === 2);

@@ -58,23 +58,17 @@ export type BudgetListState = {
 };
 
 /**
- * The export of a nature's budget file. The CAPEX one keeps its own route: the neutral export serves
- * both natures in one file (`scope: 'all'`), which is a different file, not the same one worded
- * differently.
+ * The budget file routes of a scope: the OPEX ones, or the neutral ones, where `nature=capex` names
+ * the CAPEX file (its export, the rows of a file without a nature column at the check and the load)
+ * and no nature exports both natures in one file.
  */
-export function budgetFileBase(scope: BudgetFileScope): string {
-  return scope === 'opex' ? '/spend-items/budget-file' : '/capex-items/budget-file';
-}
-
-/** The check and the load of a nature's budget file: the CAPEX one is the neutral route, `nature` naming its rows. */
-function budgetFileCheckBase(scope: BudgetFileScope): string {
+export function budgetFileBase(scope: BudgetFileExportScope): string {
   return scope === 'opex' ? '/spend-items/budget-file' : '/budget-lines/budget-file';
 }
 
-/** The list whose filters a long export saves as `ctx`. */
+/** The list whose filters a long export saves as `ctx`: the list the export reads, so both share their contexts. */
 export function budgetListEndpoint(scope: BudgetFileExportScope): string {
-  if (scope === 'all') return '/budget-lines/summary';
-  return scope === 'opex' ? '/spend-items/summary' : '/capex-items/summary';
+  return scope === 'opex' ? '/spend-items/summary' : '/budget-lines/summary';
 }
 
 export const FILE_COLUMN_KEYS = ['budget', 'revision', 'forecast', 'actual', 'landing'] as const;
@@ -436,8 +430,9 @@ export async function exportBudgetFile(
   options: ExportOptions,
 ): Promise<AxiosResponse<Blob>> {
   const params = exportParams(list, options);
+  if (scope === 'capex') params.nature = 'capex';
   const sent = options.all ? params : await withListContext(budgetListEndpoint(scope), params);
-  return api.get<Blob>(`${scope === 'all' ? '/budget-lines/budget-file' : budgetFileBase(scope)}/export`, { params: sent, responseType: 'blob' });
+  return api.get<Blob>(`${budgetFileBase(scope)}/export`, { params: sent, responseType: 'blob' });
 }
 
 export type CheckOptions = {
@@ -475,7 +470,7 @@ export function isBudgetFileReport(value: unknown): value is BudgetFileReport {
 
 export async function preflightBudgetFile(scope: BudgetFileScope, file: File, options: CheckOptions): Promise<BudgetFileReport> {
   const body = checkBody(file, options);
-  const response = await api.post(`${budgetFileCheckBase(scope)}/preflight`, body, { params: checkParams(scope, options) });
+  const response = await api.post(`${budgetFileBase(scope)}/preflight`, body, { params: checkParams(scope, options) });
   if (!isBudgetFileReport(response.data)) throw new Error('Unexpected preflight answer.');
   return response.data;
 }
@@ -489,6 +484,6 @@ export async function loadBudgetFile(
 ): Promise<BudgetFileLoad | BudgetFileReport> {
   const body = checkBody(file, options);
   body.append('snapshot', JSON.stringify(snapshot));
-  const response = await api.post(`${budgetFileCheckBase(scope)}/import`, body, { params: checkParams(scope, options) });
+  const response = await api.post(`${budgetFileBase(scope)}/import`, body, { params: checkParams(scope, options) });
   return response.data as BudgetFileLoad | BudgetFileReport;
 }

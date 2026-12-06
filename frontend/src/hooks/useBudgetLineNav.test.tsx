@@ -153,10 +153,10 @@ describe('useBudgetLineNav (neighbours, lot 1C)', () => {
     expect(mocked.post).toHaveBeenCalledTimes(1);
   });
 
-  it('CAPEX: same navigation on the CAPEX neighbours, CPX references', async () => {
+  it('CAPEX: same navigation on the neutral neighbours of the CAPEX list, CPX references', async () => {
     mocked.get.mockImplementation(async (url: string, config?: { params?: Record<string, string> }) => {
       if (url === '/budget-columns') return { data: setting };
-      if (url === '/capex-items/summary/neighbors') {
+      if (url === '/budget-lines/summary/neighbors?nature=capex') {
         const n = neighborsOf(String(config!.params!.id).replace(/^CPX-/, 'OPX-'));
         return { data: n };
       }
@@ -166,21 +166,21 @@ describe('useBudgetLineNav (neighbours, lot 1C)', () => {
     await waitFor(() => expect(result.current.nextId).toBe('CPX-2'));
     expect(result.current).toMatchObject({ index: 0, total: 5, hasPrev: false, hasNext: true });
     await waitFor(() => expect(calls('/budget-lines/CPX-2')).toHaveLength(1));
-    expect(calls('/capex-items/summary/ids')).toHaveLength(0);
+    expect(calls('/budget-lines/summary/ids')).toHaveLength(0);
   });
 
   it('CAPEX: filters too long for a URL go as a saved list context of the CAPEX list', async () => {
     mocked.get.mockImplementation(async (url: string) => {
       if (url === '/budget-columns') return { data: setting };
-      if (url === '/capex-items/summary/neighbors') return { data: { index: 0, total: 1, prev: null, next: null } };
+      if (url === '/budget-lines/summary/neighbors?nature=capex') return { data: { index: 0, total: 1, prev: null, next: null } };
       return { data: {} };
     });
     const values = Array.from({ length: 1500 }, (_, i) => `Supplier ${i}`);
     const filters = JSON.stringify({ supplier_name: { filterType: 'set', values } });
     const { result } = renderHook(() => useBudgetLineNav({ id: 'CPX-1', sort: 'yBudget:DESC', filters, statusScope: 'enabled' }, 'capex'), { wrapper });
     await waitFor(() => expect(result.current.total).toBe(1));
-    expect(mocked.post).toHaveBeenCalledWith('/list-contexts', { list: 'capex-items', state: { filters: { supplier_name: { filterType: 'set', values } } } });
-    const params = calls('/capex-items/summary/neighbors')[0][1].params;
+    expect(mocked.post).toHaveBeenCalledWith('/list-contexts', { list: 'budget-lines', state: { filters: { supplier_name: { filterType: 'set', values } } } });
+    const params = calls('/budget-lines/summary/neighbors?nature=capex')[0][1].params;
     expect(params.ctx).toBe('Ctx_0123456789abcdefghi');
     expect(params.filters).toBeUndefined();
   });
@@ -201,7 +201,7 @@ describe('useBudgetLineNav (neighbours, lot 1C)', () => {
     await waitFor(() => expect(calls('/budget-lines/BL-2')).toHaveLength(1));
     await waitFor(() => expect(calls('/budget-lines/BL-4')).toHaveLength(1));
     expect(calls('/spend-items/summary/neighbors')).toHaveLength(0);
-    expect(calls('/capex-items/summary/neighbors')).toHaveLength(0);
+    expect(calls('/budget-lines/summary/neighbors?nature=capex')).toHaveLength(0);
   });
 
   it('budget context uses the budget-lines key for filters too long for a URL', async () => {

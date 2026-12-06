@@ -1,7 +1,7 @@
 /**
  * The budget reports, the dashboard tiles and the budget operations pages on
  * the server's aggregates (perf plan, lot 2D): what each one asks
- * `POST /spend-items/summary/aggregate` (or `/capex-items/…`) and how it reads
+ * `POST /budget-lines/summary/aggregate` (or `/spend-items/…`) and how it reads
  * the answer. Each page used to download every line (pages of 500 full rows)
  * and compute in the browser; the server now groups and sums, exactly in
  * cents.
