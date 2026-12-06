@@ -38,7 +38,7 @@ import {
 } from '../common/csv-sheet';
 import { sameStoredValues } from '../common/csv-sheet/unchanged';
 import { assertSetFilterModes, compileAgFilterCondition, compileReferenceFilter, createParamNameGenerator, type FilterTargetConfig } from '../common/ag-grid-filtering';
-import { parseReferenceNumber } from '../common/parse-item-number';
+import { parseReferenceNumber, parseReferenceSearch } from '../common/parse-item-number';
 import {
   accentFreeKey,
   findRecordByName,
@@ -97,11 +97,14 @@ function applyContactFilters(qb: SelectQueryBuilder<ExternalContact>, filters: a
   }
 }
 
-/** The quick search: several text columns, or the contact a `CTCT-12` names (digits alone stay text). */
+/**
+ * The quick search: several text columns, or the contacts a `CTCT-12` names and the ones its start
+ * keeps (`CTCT-1` finds CTCT-1 and CTCT-10 to CTCT-19). Digits alone stay text.
+ */
 function applyContactSearch(qb: SelectQueryBuilder<ExternalContact>, q: string | undefined) {
   if (!q) return;
   const like = `%${q}%`;
-  const exact = parseReferenceNumber(q, CONTACT_PREFIX, { prefixRequired: true });
+  const typed = parseReferenceSearch(q, CONTACT_PREFIX);
   qb.andWhere(new Brackets((qb2) => {
     qb2
       .where('c.email ILIKE :like', { like })
@@ -113,7 +116,8 @@ function applyContactSearch(qb: SelectQueryBuilder<ExternalContact>, q: string |
       .orWhere('c.phone ILIKE :like', { like })
       .orWhere('c.mobile ILIKE :like', { like })
       .orWhere('s.name ILIKE :like', { like });
-    if (exact != null) qb2.orWhere('c.item_number = :contactRef', { contactRef: exact });
+    if (typed?.digits != null) qb2.orWhere("c.item_number::text LIKE :contactRef || '%'", { contactRef: typed.digits });
+    else if (typed?.number != null) qb2.orWhere('c.item_number = :contactRef', { contactRef: typed.number });
   }));
 }
 
