@@ -159,8 +159,9 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers off;
 
-    # Browsers refuse plain HTTP for this name for one year (31536000 seconds).
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    # Proposed: uncomment this line and the two proxy_hide_header lines below so that browsers
+    # open this name over HTTPS only, for one year (31536000 seconds).
+    # add_header Strict-Transport-Security "max-age=31536000" always;
 
     # Upload limit: budget file loads up to 72 MB, attachments up to 20 MB
     client_max_body_size 80m;
@@ -171,8 +172,7 @@ server {
     # API: strip /api prefix before proxying
     location ^~ /api/ {
         proxy_pass http://127.0.0.1:8080/;
-        # The API sends its own Strict-Transport-Security: the server line above is kept alone.
-        proxy_hide_header Strict-Transport-Security;
+        # proxy_hide_header Strict-Transport-Security;   # uncomment with the add_header line above
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -202,7 +202,7 @@ server {
     # (no trailing slash on proxy_pass). Other /.well-known addresses stay below.
     location ^~ /.well-known/oauth- {
         proxy_pass http://127.0.0.1:8080;
-        proxy_hide_header Strict-Transport-Security;
+        # proxy_hide_header Strict-Transport-Security;   # uncomment with the add_header line above
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -238,7 +238,7 @@ server {
 }
 ```
 
-**Strict-Transport-Security:** the example sends this header on every answer. Once a browser has received it, it opens this name over HTTPS only for one year after its last visit, and a certificate error can no longer be bypassed: the certificate must stay valid. Shorten `max-age` for a test name. The API sends the same header on its own answers: `proxy_hide_header` keeps one copy.
+**Strict-Transport-Security:** the example proposes this header in a comment. Once uncommented, a browser that has received it opens this name over HTTPS only for one year after its last visit, and a certificate error can no longer be bypassed: the certificate must stay valid. Shorten `max-age` for a test name. The answers of the API already carry this header: uncomment the `proxy_hide_header` lines with the `add_header` line, so that each answer carries it once.
 
 **Compression and HTTP/2:** the example compresses the API's answers and enables HTTP/2. Keep both in your own proxy: a page of the budget list is about 390 KB of JSON uncompressed and 47 KB compressed. If your nginx has the brotli module (`libnginx-mod-http-brotli-filter` on Debian and Ubuntu), `brotli on; brotli_types application/json text/csv text/plain;` in the same `location` compresses a little better; gzip is enough.
 

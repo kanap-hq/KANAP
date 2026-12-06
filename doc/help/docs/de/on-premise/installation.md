@@ -159,8 +159,9 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers off;
 
-    # Browser lehnen für diesen Namen ein Jahr lang einfaches HTTP ab (31536000 Sekunden).
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    # Vorgeschlagen: Entfernen Sie das Kommentarzeichen dieser Zeile und der beiden proxy_hide_header-Zeilen
+    # unten, damit Browser diesen Namen ein Jahr lang (31536000 Sekunden) nur über HTTPS öffnen.
+    # add_header Strict-Transport-Security "max-age=31536000" always;
 
     # Upload-Limit: Laden von Budgetdateien bis 72 MB, Anhänge bis 20 MB
     client_max_body_size 80m;
@@ -171,8 +172,7 @@ server {
     # API: das Präfix /api vor der Weiterleitung entfernen
     location ^~ /api/ {
         proxy_pass http://127.0.0.1:8080/;
-        # Die API sendet ihr eigenes Strict-Transport-Security: Nur die Zeile des Servers oben bleibt.
-        proxy_hide_header Strict-Transport-Security;
+        # proxy_hide_header Strict-Transport-Security;   # zusammen mit der add_header-Zeile oben einkommentieren
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -202,7 +202,7 @@ server {
     # (no trailing slash on proxy_pass). Other /.well-known addresses stay below.
     location ^~ /.well-known/oauth- {
         proxy_pass http://127.0.0.1:8080;
-        proxy_hide_header Strict-Transport-Security;
+        # proxy_hide_header Strict-Transport-Security;   # zusammen mit der add_header-Zeile oben einkommentieren
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -238,7 +238,7 @@ server {
 }
 ```
 
-**Strict-Transport-Security:** Das Beispiel sendet diesen Header mit jeder Antwort. Sobald ein Browser ihn erhalten hat, öffnet er diesen Namen ein Jahr nach seinem letzten Besuch nur noch über HTTPS, und ein Zertifikatsfehler lässt sich nicht mehr übergehen: Das Zertifikat muss gültig bleiben. Verkürzen Sie `max-age` für einen Testnamen. Die API sendet denselben Header mit ihren eigenen Antworten: `proxy_hide_header` behält nur ein Exemplar.
+**Strict-Transport-Security:** Das Beispiel schlägt diesen Header als Kommentar vor. Ist die Zeile einkommentiert, öffnet ein Browser, der ihn erhalten hat, diesen Namen ein Jahr nach seinem letzten Besuch nur noch über HTTPS, und ein Zertifikatsfehler lässt sich nicht mehr übergehen: Das Zertifikat muss gültig bleiben. Verkürzen Sie `max-age` für einen Testnamen. Die Antworten der API tragen diesen Header bereits: Kommentieren Sie die `proxy_hide_header`-Zeilen zusammen mit der `add_header`-Zeile ein, damit jede Antwort ihn nur einmal trägt.
 
 **Komprimierung und HTTP/2:** Das Beispiel komprimiert die Antworten der API und aktiviert HTTP/2. Behalten Sie beides in Ihrem eigenen Proxy bei: Eine Seite der Budgetliste umfasst unkomprimiert etwa 390 KB JSON, komprimiert 47 KB. Hat Ihr nginx das Brotli-Modul (`libnginx-mod-http-brotli-filter` unter Debian und Ubuntu), komprimiert `brotli on; brotli_types application/json text/csv text/plain;` im selben `location` etwas besser; gzip genügt.
 

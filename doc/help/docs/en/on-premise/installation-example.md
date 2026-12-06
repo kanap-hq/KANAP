@@ -498,8 +498,9 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers off;
 
-    # Browsers refuse plain HTTP for this name for one year (31536000 seconds).
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    # Proposed: uncomment this line and the two proxy_hide_header lines below so that browsers
+    # open this name over HTTPS only, for one year (31536000 seconds).
+    # add_header Strict-Transport-Security "max-age=31536000" always;
 
     # Upload limit: budget file loads up to 72 MB, attachments up to 20 MB
     client_max_body_size 80m;
@@ -510,8 +511,7 @@ server {
     # API: strip /api prefix before proxying
     location ^~ /api/ {
         proxy_pass http://127.0.0.1:8080/;
-        # The API sends its own Strict-Transport-Security: the server line above is kept alone.
-        proxy_hide_header Strict-Transport-Security;
+        # proxy_hide_header Strict-Transport-Security;   # uncomment with the add_header line above
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -540,7 +540,7 @@ server {
     # (no trailing slash on proxy_pass). Other /.well-known addresses stay below.
     location ^~ /.well-known/oauth- {
         proxy_pass http://127.0.0.1:8080;
-        proxy_hide_header Strict-Transport-Security;
+        # proxy_hide_header Strict-Transport-Security;   # uncomment with the add_header line above
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
