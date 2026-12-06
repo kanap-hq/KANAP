@@ -237,7 +237,7 @@ Haken Sie im Bereich Eigenschaften der Dimension die Felder unter **Verknüpfte 
 - Eine Dimension, die von einer anderen gefüllt wird, füllt selbst nichts. Ihr Feld **Verknüpfte Felder** ist inaktiv, und das Symbol neben seiner Beschriftung nennt die Dimension, die sie füllt.
 - Eine Auswahl, die diese Regeln verbieten, ist inaktiv, und ihr Tooltip nennt den Grund.
 
-Auf der Seite eines Werts hat jedes verknüpfte Feld der Dimension ein eigenes Feld. Wählen Sie **Run** oder **Build** oder einen aktiven Wert der Dimension, die es füllt: Das ist der **verknüpfte Wert** des Werts für dieses Feld. Wenn Sie das Feld leeren, wird der verknüpfte Wert gelöscht. Ein deaktivierter Wert kann nicht als verknüpfter Wert gewählt werden. Ein verknüpfter Wert, der nach seiner Auswahl deaktiviert wurde, bleibt sichtbar, mit einem Symbol neben der Beschriftung des Felds.
+Auf der Seite eines Werts hat jedes verknüpfte Feld der Dimension ein eigenes Feld. Wählen Sie **Run** oder **Build** oder einen aktiven Wert der Dimension, die es füllt: Das ist der **verknüpfte Wert** des Werts für dieses Feld. Wenn Sie das Feld leeren, wird der verknüpfte Wert gelöscht. Ein deaktivierter Wert kann nicht als verknüpfter Wert gewählt werden. Ein verknüpfter Wert, der nach seiner Auswahl deaktiviert wurde, bleibt sichtbar, mit einem Symbol neben der Beschriftung des Felds. Um die verknüpften Werte vieler Werte auf einmal festzulegen, verwenden Sie die Datei der Werte. Siehe [CSV-Import/Export](#csv-importexport).
 
 Wenn Sie ein Feld unter **Verknüpfte Felder** abwählen, wird es mit seinen verknüpften Werten entfernt. Haben Werte solche, zählt eine Bestätigung sie zuerst, zum Beispiel „3 verknüpfte Werte von Aktivität werden gelöscht. Keine Budgetzeile ändert sich.“ Das Löschen eines Werts oder einer Dimension löscht auch ihre verknüpften Werte: die eigenen und die anderer Werte, die auf sie verweisen. Das Löschen einer Dimension, die eine andere Dimension füllt, entfernt auch dieses verknüpfte Feld. Die Löschbestätigung zählt die verknüpften Werte. Das Löschen verknüpfter Werte ändert keine Budgetzeile.
 
@@ -387,7 +387,9 @@ Die sieben Budgetberichte lassen sich auch auf einen Wert einer Dimension eingre
 - Wenn Kad eine Zeile anlegt, braucht sie einen Wert auf jeder erforderlichen Dimension des Zeilentyps. In einem Arbeitsbereich, der vor den empfohlenen Dimensionen angelegt wurde, braucht eine CAPEX-Zeile **PP&E type**, **Investment type** und **Priority**.
 - Kad weiß, welche Dimensionen erforderlich sind. Eine neue Zeile braucht in jeder von ihnen einen Wert, und Kad kann den Wert einer erforderlichen Dimension nicht löschen. Kad lehnt eine Anfrage ab, die gegen die Regel verstößt, und nennt den Grund, zum Beispiel „Kostenart is required for spend item creation.“
 - Kad kann auch einen Wert in der Dimension anlegen, die Sie nennen. Ohne Angabe einer Dimension kommt der Wert in die Standarddimension.
+- Kad kann die verknüpften Werte eines Werts setzen, ändern oder entfernen, wenn es einen Wert anlegt oder aktualisiert. Fragen Sie zum Beispiel: „Setze die Aktivität von Innenauftrag 4100 auf Projekte.“ Die Vorschau nennt das Feld und den verknüpften Wert. Es gelten dieselben Regeln wie auf der Seite des Werts: nur ein Feld, das die Dimension füllt, und nur ein aktiver Wert.
 - Mit Leserecht auf Analytik liest Kad auch die Einstellungen jeder Dimension, die Zahl ihrer Werte und die Zeilen, die sie verwenden. Fragen Sie zum Beispiel: „Welche Dimensionen sind Pflicht?“
+- Kad und der MCP-Server lesen die verknüpften Felder jeder Dimension und die verknüpften Werte jedes Werts. Fragen Sie zum Beispiel: „Zu welcher Aktivität gehört Innenauftrag 4100?“
 
 ---
 
@@ -399,11 +401,11 @@ Laden oder aktualisieren Sie die Werte aller Dimensionen aus einer Datei. Dimens
 
 Um Werte auf Budgetzeilen aus einer Datei zu setzen, verwenden Sie die Budgetdatei. Darin enthält je eine Spalte `analytics:<code>` jede aktivierte Dimension, die Standarddimension eingeschlossen. Siehe [Ein Budget aus einer Tabellenkalkulation laden](budget-file.md).
 
-**Export**: Klicken Sie auf **Exportieren** und dann auf **Daten exportieren**. Die Datei listet die Werte aller Dimensionen, aktiviert oder deaktiviert, Dimension für Dimension, die Werte jeder Dimension in ihrer Reihenfolge. Die Datei hat keine Spalte für die Reihenfolge. Für eine leere Datei nur mit den Kopfzeilen verwenden Sie **Vorlage herunterladen** im Importdialog.
+**Export**: Klicken Sie auf **Exportieren** und dann auf **Daten exportieren**. Die Datei listet die Werte aller Dimensionen, aktiviert oder deaktiviert, Dimension für Dimension, die Werte jeder Dimension in ihrer Reihenfolge. Die Datei hat keine Spalte für die Reihenfolge. Sie hat außerdem eine Spalte je verknüpftem Feld der Dimensionen, die sie auflistet. Für eine leere Datei nur mit den Kopfzeilen verwenden Sie **Vorlage herunterladen** im Importdialog.
 
 **CSV-Struktur**:
 
-- Kopfzeilen: `axis_code`, `name`, `description`, `status`, `disabled_at`, `applies_to`
+- Kopfzeilen: `axis_code`, `name`, `description`, `status`, `disabled_at`, `applies_to`, dann die Spalten der verknüpften Werte: `run_build`, wenn eine Dimension **Run oder Build** füllt, und `analytics:<code>` für jede Dimension, die eine andere Dimension füllt
 - Der Export schreibt das Trennzeichen der Sprache der Oberfläche. Siehe [CSV- und Excel-Dateien](csv-files.md) für die Kodierung, das Trennzeichen, die Datumsformen und die beiden Importschritte
 
 | Spalte | Inhalt |
@@ -413,7 +415,9 @@ Um Werte auf Budgetzeilen aus einer Datei zu setzen, verwenden Sie die Budgetdat
 | `description` | Freitext |
 | `status` | `enabled` oder `disabled`. Leer bedeutet `enabled` für einen neuen Wert und behält bei einer Aktualisierung den gespeicherten Status |
 | `disabled_at` | Das Ende der Gültigkeit: ein Datum (`2026-12-31`) oder ein vollständiges Datum mit Uhrzeit. Der Export schreibt nur das Datum. Erneut importiert, behält dieses Datum das gespeicherte Gültigkeitsende. Leer, wenn es kein Ende gibt. Bei einer Aktualisierung behalten ein leerer `status` und ein leeres `disabled_at` die gespeicherten Werte. `enabled` mit leerem Datum löscht das Ende der Gültigkeit. `disabled` mit leerem Datum behält ein bereits vergangenes Datum und beendet den Wert sonst heute |
-| `applies_to` | Die Einstellung **Verwendet für**, immer die letzte Spalte. `opex`, `capex` oder leer für **OPEX und CAPEX**. Eine Datei ohne diese Spalte lässt die Einstellungen unverändert. Eine leere Zelle behält die Einstellung eines gespeicherten Werts, und `-` setzt **OPEX und CAPEX**. Ein neuer Wert mit einer leeren Zelle gilt für **OPEX und CAPEX** |
+| `applies_to` | Die Einstellung **Verwendet für**. `opex`, `capex` oder leer für **OPEX und CAPEX**. Eine Datei ohne diese Spalte lässt die Einstellungen unverändert. Eine leere Zelle behält die Einstellung eines gespeicherten Werts, und `-` setzt **OPEX und CAPEX**. Ein neuer Wert mit einer leeren Zelle gilt für **OPEX und CAPEX** |
+| `run_build` | Das verknüpfte **Run oder Build** des Werts: `run` oder `build`. Nur für einen Wert, dessen Dimension **Run oder Build** füllt |
+| `analytics:<code>` | Der verknüpfte Wert des Werts in der Dimension `<code>`, über seinen Namen, ohne Beachtung der Groß- und Kleinschreibung. Nur für einen Wert, dessen Dimension diese Dimension füllt |
 
 Nur `name` ist eine Pflichtspalte. Fehlt die Spalte `description`, `status`, `disabled_at` oder `applies_to`, behalten bestehende Werte, was dafür gespeichert ist, und neue Werte sind aktiviert und ohne Beschreibung. Eine Datei ohne `axis_code` legt jede Zeile in die Standarddimension.
 
@@ -428,6 +432,7 @@ Nur `name` ist eine Pflichtspalte. Fehlt die Spalte `description`, `status`, `di
 
 - **Die gesamte Datei wird geprüft, bevor etwas geschrieben wird.** Eine Datei mit einem Fehler lädt nichts: Korrigieren Sie die Zeilen und führen Sie die Vorabprüfung erneut aus. Jeder Fehler nennt seine Zeile mit der Zeilennummer der Datei, wie ein Texteditor sie anzeigt, einschließlich Leerzeilen und Zellen über mehrere Zeilen.
 - **Zuordnung über Dimension und Name**: Eine Zeile, deren Name in ihrer Dimension existiert, aktualisiert diesen Wert; jede andere Zeile erstellt einen. Bei einem gespeicherten Wert behält eine leere Zelle, was gespeichert ist, und `-` leert `description`, `disabled_at` oder `applies_to`. Ein leerer `axis_code` bezeichnet weiterhin die Standarddimension. `-` kann `axis_code`, `name` oder `status` nicht leeren: Die Zeile wird abgelehnt. Siehe [Leere Zellen und `-`](csv-files.md#empty-cells-and-clearing). Ein Name in anderer Groß- und Kleinschreibung findet den gespeicherten Wert und benennt ihn nicht um. Um einen Wert umzubenennen, benennen Sie ihn auf der Seite um.
+- **Verknüpfte Werte**: Eine leere Zelle behält den verknüpften Wert, `-` entfernt ihn, und jede andere Zelle setzt oder ersetzt ihn. Ein verknüpfter Wert muss ein aktiver Wert seiner Dimension sein, bereits gespeichert oder von einer anderen Zeile der Datei erstellt, auch weiter unten. Ein bereits gehaltener verknüpfter Wert bleibt zulässig, wenn er inzwischen deaktiviert wurde. Die Datei deklariert nie ein verknüpftes Feld: Aktivieren Sie es in den **Verknüpften Feldern** der Dimension. Siehe [Verknüpfte Felder](#linked-fields).
 - **Unveränderte Zeilen**: Eine Zeile, die dem gespeicherten Wert entspricht, ändert nichts. Wenn Sie dieselbe Datei exportieren und importieren, werden alle Zeilen als unverändert gemeldet.
 - **Deaktivierte Dimensionen**: Eine Zeile einer deaktivierten Dimension wird akzeptiert, wenn sie nichts ändert, sodass eine exportierte Datei unverändert importiert wird. Eine Zeile, die dort einen Wert erstellen oder ändern würde, wird abgelehnt.
 - **In der Datei fehlende Werte** bleiben unverändert. Der Import löscht nie.
@@ -443,6 +448,9 @@ Nur `name` ist eine Pflichtspalte. Fehlt die Spalte `description`, `status`, `di
 - **„The ... dimension is for OPEX lines only.“** (oder CAPEX): Die Zeile beschränkt einen Wert auf die Zeilenart, die seine Dimension ausschließt. Korrigieren Sie die Zelle `applies_to` oder ändern Sie **Verwendet für** der Dimension.
 - **„Der Status ist „Aktiviert“, aber das Gültigkeitsende ist überschritten. Schreiben Sie „-“ in das Gültigkeitsende oder „disabled“ in den Status. Stammt die Datei aus einem älteren Export, exportieren Sie die Daten erneut.“**: Die Zeile ist aktiviert, aber ihr Datum ist bereits vorbei. Eine vor diesem Datum exportierte Datei enthält noch `enabled`: Exportieren Sie erneut oder korrigieren Sie die Zelle.
 - **„Der Status ist „Deaktiviert“, aber das Gültigkeitsende liegt noch in der Zukunft. Schreiben Sie „enabled“ in den Status oder ein vergangenes Datum in das Gültigkeitsende.“**: Die Zeile ist deaktiviert, aber ihr Datum liegt noch in der Zukunft. Korrigieren Sie die Zelle `status` oder `disabled_at`.
+- **„Die Dimension ... füllt diese Spalte nicht. Lassen Sie die Zelle leer.“**: Die Zeile füllt eine Spalte eines verknüpften Werts, die ihre Dimension nicht füllt. Leeren Sie die Zelle, oder aktivieren Sie das Feld in den **Verknüpften Feldern** der Dimension.
+- **„„...“ wurde nicht gefunden.“** in einer Spalte eines verknüpften Werts: Die Zelle nennt keinen Wert dieser Dimension. Prüfen Sie den Namen, oder fügen Sie eine Zeile hinzu, die den Wert erstellt.
+- **„„...“ ist deaktiviert.“** in einer Spalte eines verknüpften Werts: Wählen Sie einen aktiven Wert, oder aktivieren Sie ihn.
 - **„Kopfzeile: Fehlende Spalten: ...“** oder **„Kopfzeile: Unbekannte Spalten: ...“**: Laden Sie eine neue Vorlage herunter.
 
 ---
