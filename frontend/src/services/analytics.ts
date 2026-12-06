@@ -271,6 +271,12 @@ export async function removeAnalyticsLinkedField(axisId: string, fieldId: string
   await api.delete(`${ANALYTICS_AXES_ENDPOINT}/${axisId}/linked-fields/${fieldId}`);
 }
 
+/** The linked values a delete of the values would take (`POST /analytics-categories/delete-check`). */
+export async function getAnalyticsValuesLinkedValueCount(ids: string[]): Promise<number> {
+  const res = await api.post<{ linked_values?: number }>(`${ANALYTICS_VALUES_ENDPOINT}/delete-check`, { ids });
+  return Number(res.data?.linked_values ?? 0);
+}
+
 /** Query key of a value's linked values (`getAnalyticsValueLinkedValues`). */
 export function analyticsLinkedValuesKey(valueId: string) {
   return ['analytics-categories', 'linked-values', valueId] as const;

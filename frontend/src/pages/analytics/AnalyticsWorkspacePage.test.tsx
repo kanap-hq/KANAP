@@ -50,6 +50,7 @@ vi.mock('../../services/analytics', async (importOriginal) => ({
   deleteAnalyticsValue: vi.fn(),
   getAnalyticsValueLinkedValues: vi.fn(),
   setAnalyticsValueLinkedValue: vi.fn(),
+  getAnalyticsValuesLinkedValueCount: vi.fn(),
 }));
 vi.mock('../../components/history/RecordHistory', () => ({
   default: ({ table, recordId }: { table: string; recordId: string }) => <div>{`${table}:${recordId}`}</div>,
@@ -90,6 +91,7 @@ const mocked = service as unknown as {
   deleteAnalyticsValue: ReturnType<typeof vi.fn>;
   getAnalyticsValueLinkedValues: ReturnType<typeof vi.fn>;
   setAnalyticsValueLinkedValue: ReturnType<typeof vi.fn>;
+  getAnalyticsValuesLinkedValueCount: ReturnType<typeof vi.fn>;
 };
 
 const AXES = [
@@ -153,7 +155,22 @@ describe('AnalyticsWorkspacePage', () => {
     mocked.getAnalyticsValue.mockResolvedValue(VALUE);
     mocked.updateAnalyticsValue.mockImplementation(async (_id: string, patch: Partial<AnalyticsValueDetail>) => ({ ...VALUE, ...patch }));
     mocked.getAnalyticsValueLinkedValues.mockResolvedValue([]);
+    mocked.getAnalyticsValuesLinkedValueCount.mockResolvedValue(0);
     apiGet.mockRejectedValue(new Error('no API in this test'));
+  });
+
+  it('counts the linked values the delete of the value takes, asked when Delete is clicked', async () => {
+    levels.value = 'admin';
+    mocked.getAnalyticsValuesLinkedValueCount.mockResolvedValue(3);
+    renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    await findTitle();
+    expect(mocked.getAnalyticsValuesLinkedValueCount).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.delete' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(mocked.getAnalyticsValuesLinkedValueCount).toHaveBeenCalledWith(['v-1']);
+    expect(within(dialog).getByTestId('analytics-delete-confirmation')).toHaveTextContent(
+      'analytics.forceDelete.valueUsed:4 analytics.forceDelete.linkedValues:3',
+    );
   });
 
   it('opens the value history from the header, and never in creation', async () => {

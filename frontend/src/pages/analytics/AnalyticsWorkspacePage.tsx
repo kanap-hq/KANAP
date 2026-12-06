@@ -18,6 +18,7 @@ import {
   deleteAnalyticsValue,
   getAnalyticsValue,
   getAnalyticsValueLinkedValues,
+  getAnalyticsValuesLinkedValueCount,
   isAnalyticsActive,
   setAnalyticsValueLinkedValue,
   updateAnalyticsValue,
@@ -107,6 +108,8 @@ export default function AnalyticsWorkspacePage() {
   const [pageError, setPageError] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+  // The linked values the delete takes, asked when Delete is clicked (the detail does not count them).
+  const [linkedValueCount, setLinkedValueCount] = React.useState(0);
   // Autosave never blocks the fields: writes queue one after the other, so a response never
   // overwrites a newer one, and results for a record the user has left are dropped.
   const chainRef = React.useRef<Promise<unknown>>(Promise.resolve());
@@ -308,7 +311,18 @@ export default function AnalyticsWorkspacePage() {
   const dimensionLabel = axis ? axes.label(axis) : analyticsAxisLabel({ name: data?.axis_name ?? null }, t);
   const lineCount = usedLineCount(data?.opex_count, data?.capex_count);
   // Always asked: unused, a plain Delete; used, the dialog says the lines lose it ("Delete anyway"). Disabling stays possible.
-  const confirmation = data ? deleteConfirmation(t, { kind: 'value', name: data.name, lineCount }) : null;
+  const confirmation = data ? deleteConfirmation(t, { kind: 'value', name: data.name, lineCount, linkedValueCount }) : null;
+  const askDelete = async () => {
+    if (!data) return;
+    const recordId = data.id;
+    setDeleting(true);
+    // Without an answer, the dialog says what it knows.
+    const count = await getAnalyticsValuesLinkedValueCount([recordId]).catch(() => 0);
+    setDeleting(false);
+    if (currentIdRef.current !== recordId) return;
+    setLinkedValueCount(count);
+    setConfirmOpen(true);
+  };
   const disabled = !canEdit;
 
   const actions = isCreate || creation.beingCreated ? (
@@ -320,7 +334,7 @@ export default function AnalyticsWorkspacePage() {
       done={!isCreate}
     />
   ) : canDelete && data ? (
-    <DeleteIconButton onClick={() => setConfirmOpen(true)} disabled={deleting} />
+    <DeleteIconButton onClick={() => { void askDelete(); }} disabled={deleting} />
   ) : undefined;
 
   return (

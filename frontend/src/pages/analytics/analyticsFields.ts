@@ -99,22 +99,22 @@ export function deleteConfirmation(
   t: TFunction,
   target:
     | { kind: 'dimension'; name: string; valueCount: number; lineCount: number; linkedValueCount?: number; filledBy?: string | null }
-    | { kind: 'value'; name: string; lineCount: number },
+    | { kind: 'value'; name: string; lineCount: number; linkedValueCount?: number },
 ): DeleteConfirmation {
   const title = t('analytics.forceDelete.title', { name: target.name });
   const anyway = t('analytics.forceDelete.confirmAnyway');
   const plain = { title, body: t('common:delete.cannotUndo'), confirmLabel: t('common:buttons.delete'), force: false };
-  if (target.kind === 'value') {
-    return target.lineCount > 0
-      ? { title, body: t('analytics.forceDelete.valueUsed', { count: target.lineCount }), confirmLabel: anyway, force: true }
-      : plain;
-  }
-  // The linked values its values carry and those of other values that point to them go too, and so
-  // does the linked field of the dimension that fills it.
+  // The linked values the target carries and those of other values that point to it go too, and so
+  // does the linked field of the dimension that fills a dimension.
   const linked = [
     (target.linkedValueCount ?? 0) > 0 ? t('analytics.forceDelete.linkedValues', { count: target.linkedValueCount }) : '',
-    target.filledBy ? t('analytics.forceDelete.filledBy', { dimension: target.filledBy }) : '',
+    target.kind === 'dimension' && target.filledBy ? t('analytics.forceDelete.filledBy', { dimension: target.filledBy }) : '',
   ].filter(Boolean).map((sentence) => ` ${sentence}`).join('');
+  if (target.kind === 'value') {
+    return target.lineCount > 0
+      ? { title, body: `${t('analytics.forceDelete.valueUsed', { count: target.lineCount })}${linked}`, confirmLabel: anyway, force: true }
+      : { ...plain, body: `${plain.body}${linked}` };
+  }
   if (target.valueCount <= 0) return { ...plain, body: `${plain.body}${linked}` };
   if (target.lineCount <= 0) {
     return { title, body: `${t('analytics.forceDelete.dimensionValues', { count: target.valueCount })}${linked}`, confirmLabel: t('common:buttons.delete'), force: true };
