@@ -11,7 +11,7 @@ Les deux types se trouvent dans une seule liste et s'ouvrent dans le même espac
 
 Rendez-vous dans **Budget > Lignes budgétaires** pour voir la liste. Cliquez sur **Nouvelle ligne** pour créer une ligne.
 
-L'espace de travail s'ouvre sur une nouvelle ligne, intitulée **Nouvelle ligne OPEX** ou **Nouvelle ligne CAPEX**. Son **Type** vient en premier dans le panneau **Propriétés**, à côté du titre : le type sur lequel la liste est filtrée dans sa colonne **Type**, sinon **OPEX**. Saisissez le nom de la ligne dans le titre en haut. Les rangées utiles à la création sont ouvertes dans le panneau **Propriétés** : **Type**, **Centre de coûts**, **Société payeuse**, **Compte**, **Devise**, chaque dimension obligatoire pour le type et **Début d'effet**. **Devise** part de la devise de votre espace de travail et **Début d'effet** du 1er janvier de l'année affichée. **Compte** s'ouvre une fois la société payeuse choisie. Les autres rangées restent estompées jusqu'à la création de la ligne.
+L'espace de travail s'ouvre sur une nouvelle ligne, intitulée **Nouvelle ligne OPEX** ou **Nouvelle ligne CAPEX**. Son **Type** vient en premier dans le panneau **Propriétés**, à côté du titre : le type sur lequel la liste est filtrée dans sa colonne **Type**, sinon **OPEX**. Saisissez le nom de la ligne dans le titre en haut. Les rangées utiles à la création sont ouvertes dans le panneau **Propriétés** : **Type**, **Centre de coûts**, **Société payeuse**, **Compte**, **Devise**, chaque dimension obligatoire pour le type et **Début d'effet**. **Devise** part de la devise de votre espace de travail et **Début d'effet** du 1er janvier de l'année affichée. **Compte** s'ouvre une fois la société payeuse choisie. Les autres dimensions et **Run ou build** sont ouverts aussi : une valeur choisie remplit ses [champs liés](#linked-fields) avant la création de la ligne. Les autres rangées restent estompées jusqu'à la création de la ligne.
 
 La ligne est créée dès que son titre et ses champs obligatoires sont renseignés, dans n'importe quel ordre. Rien n'est enregistré avant. Ses onglets s'ouvrent alors, **Budget** compris, et chaque modification est enregistrée aussitôt. Changer de **Type** avant la création change les dimensions obligatoires, et vide un compte ou une valeur de dimension réservés à l'autre type. Une fois la ligne créée, son type se change avec **Changer le type...**.
 
@@ -216,6 +216,8 @@ Une disposition de colonnes que vous avez enregistrée garde son propre choix de
 3. Choisissez la **Nouvelle valeur**. La boîte de dialogue compte les lignes : combien changeront, combien ont déjà cette valeur, et combien sont refusées, avec la raison de chaque refus (par exemple « En lecture seule pour vous » ou « Compte non prévu pour ce type de ligne »). Le comptage reprend à chaque nouvelle valeur
 4. Cliquez sur **Modifier 12 lignes** (avec votre comptage) pour confirmer. Les lignes refusées restent telles quelles et les autres changent. La fenêtre affiche ensuite le résultat : les lignes modifiées, celles qui avaient déjà la valeur, et celles refusées avec leurs raisons. Quand des lignes modifiées figurent dans la colonne **À vérifier**, elle dit aussi combien, par exemple « À vérifier : 3 ». Cliquez sur **Fermer** pour la fermer. La liste derrière elle est déjà à jour
 
+**Champs liés** : Une nouvelle valeur de dimension remplit les [champs liés](#linked-fields) vides de chaque ligne. Quand des lignes y ont une autre valeur, le comptage dit combien pour chacun, par exemple « Champs liés ne correspondant pas à la nouvelle valeur : 3 » ou « Run ou build ne correspondant pas à la nouvelle valeur : 2 ». Cochez **Les mettre à jour** pour remplacer aussi ces valeurs. Sinon, elles restent telles quelles.
+
 **Vider un champ** : Pour un champ facultatif, cliquez sur **Vider le champ** (icône de gomme) à côté de la valeur. La valeur affiche **Vide**, et le champ est vidé sur chaque ligne sélectionnée. Le **Compte** et la **Société payeuse** ne peuvent pas être vidés, ni une dimension obligatoire.
 
 **Bon à savoir** :
@@ -305,6 +307,13 @@ Lorsque la ligne en remplace une autre, ou a été remplacée à partir d'une an
 - Une ligne enregistrée via l'API avec un centre de coûts et sans société payeuse prend la société du centre de coûts. Pour les fichiers importés, voir [Import/export CSV](#importexport-csv)
 
 **Run ou build** : **Run**, **Build** ou **Non défini**. Utilisez-le pour répartir le budget entre le maintien des services et leur évolution.
+
+**Champs liés**{ #linked-fields } : Une valeur de dimension peut remplir d'autres champs de la ligne : **Run ou build**, ou une autre dimension (voir [Champs liés](analytics.md#linked-fields)). La valeur remplit les champs vides et ne change aucun champ qui a déjà une valeur.
+
+- Sur une nouvelle ligne, choisir une valeur remplit aussitôt ses champs liés vides. Vous pouvez encore les changer avant la création de la ligne
+- Sur une ligne, une nouvelle valeur remplit ses champs liés vides à l'enregistrement. Quand certains ont une autre valeur, une fenêtre donne leur nombre, par exemple « 2 champs liés ne correspondent plus à la valeur choisie », et propose **Mettre à jour** ou **Laisser en l'état**. Échap les laisse en l'état
+- Un fichier de budget, une modification en masse et [Kad](ai-assistant.md) remplissent les champs liés vides de la même façon. Changer le type d'une ligne ne remplit rien
+- Chaque champ rempli figure dans l'onglet **Historique** de la ligne
 
 **Dimensions analytiques** :
 

@@ -11,7 +11,7 @@ Both types live in one list and open in the same workspace, with year-by-year bu
 
 Navigate to **Budget > Budget lines** to see the list. Click **New line** to create a line.
 
-The workspace opens on a new line, titled **New OPEX line** or **New CAPEX line**. Its **Type** comes first in the **Properties** panel, beside the title: the type the list is filtered on in its **Type** column, else **OPEX**. Type the line's name in the title at the top. The rows needed to create the line are open in the **Properties** panel: **Type**, **Cost center**, **Paying company**, **Account**, **Currency**, each dimension required for the type, and **Effective start**. **Currency** starts on your workspace currency and **Effective start** on 1 January of the year you are viewing. **Account** opens once the paying company is chosen. The other rows are dimmed until the line is created.
+The workspace opens on a new line, titled **New OPEX line** or **New CAPEX line**. Its **Type** comes first in the **Properties** panel, beside the title: the type the list is filtered on in its **Type** column, else **OPEX**. Type the line's name in the title at the top. The rows needed to create the line are open in the **Properties** panel: **Type**, **Cost center**, **Paying company**, **Account**, **Currency**, each dimension required for the type, and **Effective start**. **Currency** starts on your workspace currency and **Effective start** on 1 January of the year you are viewing. **Account** opens once the paying company is chosen. The other dimensions and **Run or build** are open too: a value you pick fills its [linked fields](#linked-fields) before the line is created. The other rows are dimmed until the line is created.
 
 The line is created once its title and its required fields are given, in any order. Nothing is saved before. Its tabs then open, **Budget** included, and each change saves at once. Changing **Type** before that changes the required dimensions, and clears an account or a dimension value kept for the other type. Once the line is created, its type changes with **Change type...**.
 
@@ -216,6 +216,8 @@ A column layout you saved keeps its own choice of columns. The layout you had sa
 3. Choose the **New value**. The dialog counts the lines: how many will change, how many already have this value, and how many are refused, with the reason for each (for example "Read only for you" or "Account not for this type of line"). The count runs again at each new value
 4. Click **Change 12 rows** (with your count) to confirm. The refused lines stay as they are and the others change. The window then shows the outcome: the lines changed, those that already had the value, and those refused with their reasons. When some of the changed lines show in the **To check** column, it also says how many, for example "To check: 3". Click **Close** to close it. The list behind it is already up to date
 
+**Linked fields**: A new dimension value fills the empty [linked fields](#linked-fields) of each line. When some lines hold another value in them, the count says how many for each, for example "Linked fields not matching the new value: 3" or "Run or build not matching the new value: 2". Tick **Update them** to replace those values too. Otherwise they stay as they are.
+
 **Emptying a field**: For an optional field, click **Empty the field** (eraser icon) beside the value. The value reads **Empty**, and the field is emptied on every selected line. **Account** and **Paying company** cannot be emptied, nor a required dimension.
 
 **Good to know**:
@@ -305,6 +307,13 @@ When the line replaces another one, or was replaced from a later year after a ty
 - A line saved through the API with a cost center and no paying company takes the cost center's company. For imported files, see [CSV import/export](#csv-importexport)
 
 **Run or build**: **Run**, **Build**, or **Not set**. Use it to split the budget between keeping services running and changing them.
+
+**Linked fields**{ #linked-fields }: A dimension value can fill other fields of the line: **Run or build**, or another dimension (see [Linked fields](analytics.md#linked-fields)). The value fills the fields that are empty and changes none that already holds a value.
+
+- On a new line, picking a value fills its empty linked fields at once. You can still change them before the line is created
+- On a line, a new value fills its empty linked fields when it is saved. When some of them hold another value, a dialog gives their number, for example "2 linked fields no longer match the value picked", and offers **Update** or **Leave as is**. Escape leaves them as they are
+- A budget file, a change in bulk and [Kad](ai-assistant.md) fill the empty linked fields the same way. Changing the type of a line fills nothing
+- Each field filled shows in the line's **History** tab
 
 **Analytics dimensions**:
 

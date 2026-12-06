@@ -11,7 +11,7 @@ Beide Typen stehen in einer Liste und öffnen sich im selben Arbeitsbereich, mit
 
 Navigieren Sie zu **Budget > Budgetzeilen**, um die Liste zu sehen. Klicken Sie auf **Neue Zeile**, um eine Zeile zu erstellen.
 
-Der Arbeitsbereich öffnet sich auf einer neuen Zeile mit dem Titel **Neue OPEX-Zeile** oder **Neue CAPEX-Zeile**. Ihr **Typ** steht im Bereich **Eigenschaften** an erster Stelle, neben dem Titel: der Typ, auf den die Liste in ihrer Spalte **Typ** gefiltert ist, sonst **OPEX**. Geben Sie den Namen der Zeile oben im Titel ein. Die Felder, die zum Erstellen nötig sind, sind im Bereich **Eigenschaften** offen: **Typ**, **Kostenstelle**, **Zahlendes Unternehmen**, **Konto**, **Währung**, jede für den Typ erforderliche Dimension und **Beginn der Gültigkeit**. **Währung** startet mit der Währung Ihres Arbeitsbereichs und **Beginn der Gültigkeit** mit dem 1. Januar des angezeigten Jahres. **Konto** öffnet sich, sobald das zahlende Unternehmen gewählt ist. Die übrigen Felder bleiben abgeblendet, bis die Zeile erstellt ist.
+Der Arbeitsbereich öffnet sich auf einer neuen Zeile mit dem Titel **Neue OPEX-Zeile** oder **Neue CAPEX-Zeile**. Ihr **Typ** steht im Bereich **Eigenschaften** an erster Stelle, neben dem Titel: der Typ, auf den die Liste in ihrer Spalte **Typ** gefiltert ist, sonst **OPEX**. Geben Sie den Namen der Zeile oben im Titel ein. Die Felder, die zum Erstellen nötig sind, sind im Bereich **Eigenschaften** offen: **Typ**, **Kostenstelle**, **Zahlendes Unternehmen**, **Konto**, **Währung**, jede für den Typ erforderliche Dimension und **Beginn der Gültigkeit**. **Währung** startet mit der Währung Ihres Arbeitsbereichs und **Beginn der Gültigkeit** mit dem 1. Januar des angezeigten Jahres. **Konto** öffnet sich, sobald das zahlende Unternehmen gewählt ist. Die übrigen Dimensionen und **Run oder Build** sind ebenfalls offen: Ein gewählter Wert füllt seine [verknüpften Felder](#linked-fields), bevor die Zeile erstellt wird. Die übrigen Felder bleiben abgeblendet, bis die Zeile erstellt ist.
 
 Die Zeile wird erstellt, sobald ihr Titel und ihre Pflichtfelder angegeben sind, in beliebiger Reihenfolge. Vorher wird nichts gespeichert. Dann öffnen sich ihre Tabs, **Budget** eingeschlossen, und jede Änderung wird sofort gespeichert. Ein Wechsel des **Typs** vor dem Erstellen ändert die erforderlichen Dimensionen und leert ein Konto oder einen Dimensionswert, der dem anderen Typ vorbehalten ist. Sobald die Zeile erstellt ist, ändert sich ihr Typ mit **Typ ändern…**.
 
@@ -216,6 +216,8 @@ Eine von Ihnen gespeicherte Spaltenanordnung behält ihre eigene Auswahl an Spal
 3. Wählen Sie den **Neuen Wert**. Der Dialog zählt die Zeilen: wie viele geändert werden, wie viele diesen Wert bereits haben und wie viele abgelehnt werden, jeweils mit dem Grund (zum Beispiel „Für Sie nur lesbar“ oder „Konto nicht für diese Zeilenart vorgesehen“). Bei jedem neuen Wert wird erneut gezählt
 4. Klicken Sie zur Bestätigung auf **12 Zeilen ändern** (mit Ihrer Zählung). Die abgelehnten Zeilen bleiben unverändert, die anderen werden geändert. Das Fenster zeigt danach das Ergebnis: die geänderten Zeilen, die Zeilen, die den Wert bereits hatten, und die abgelehnten Zeilen mit ihren Gründen. Wenn geänderte Zeilen in der Spalte **Zu prüfen** erscheinen, nennt es auch ihre Anzahl, zum Beispiel „Zu prüfen: 3“. Klicken Sie auf **Schließen**, um es zu schließen. Die Liste dahinter ist bereits aktuell
 
+**Verknüpfte Felder**: Ein neuer Dimensionswert füllt die leeren [verknüpften Felder](#linked-fields) jeder Zeile. Wenn Zeilen dort einen anderen Wert haben, nennt die Zählung ihre Anzahl je Feldart, zum Beispiel „Verknüpfte Felder passen nicht zum neuen Wert: 3“ oder „Run oder Build passt nicht zum neuen Wert: 2“. Kreuzen Sie **Aktualisieren** an, um auch diese Werte zu ersetzen. Sonst bleiben sie, wie sie sind.
+
 **Ein Feld leeren**: Bei einem optionalen Feld klicken Sie neben dem Wert auf **Feld leeren** (Radiergummi-Symbol). Der Wert zeigt **Leer**, und das Feld wird auf jeder ausgewählten Zeile geleert. **Konto** und **Zahlendes Unternehmen** lassen sich nicht leeren, ebenso wenig eine Pflichtdimension.
 
 **Gut zu wissen**:
@@ -305,6 +307,13 @@ Ersetzt die Zeile eine andere, oder wurde sie nach einer Typänderung ab einem s
 - Eine über die API gespeicherte Zeile mit Kostenstelle und ohne zahlendes Unternehmen erhält das Unternehmen der Kostenstelle. Für importierte Dateien siehe [CSV-Import/Export](#csv-importexport)
 
 **Run oder Build**: **Run**, **Build** oder **Nicht festgelegt**. Damit teilen Sie das Budget auf zwischen dem Betrieb bestehender Services und deren Veränderung.
+
+**Verknüpfte Felder**{ #linked-fields }: Ein Dimensionswert kann andere Felder der Zeile füllen: **Run oder Build** oder eine andere Dimension (siehe [Verknüpfte Felder](analytics.md#linked-fields)). Der Wert füllt die leeren Felder und ändert kein Feld, das bereits einen Wert hat.
+
+- Auf einer neuen Zeile füllt die Wahl eines Werts sofort seine leeren verknüpften Felder. Sie können sie vor dem Erstellen der Zeile noch ändern
+- Auf einer Zeile füllt ein neuer Wert beim Speichern seine leeren verknüpften Felder. Wenn einige einen anderen Wert haben, nennt ein Dialog ihre Anzahl, zum Beispiel „2 verknüpfte Felder passen nicht mehr zum gewählten Wert“, und bietet **Aktualisieren** oder **So lassen** an. Escape lässt sie, wie sie sind
+- Eine Budgetdatei, eine Massenänderung und [Kad](ai-assistant.md) füllen die leeren verknüpften Felder auf dieselbe Weise. Eine Änderung des Typs einer Zeile füllt nichts
+- Jedes gefüllte Feld erscheint im Tab **Verlauf** der Zeile
 
 **Analysedimensionen**:
 

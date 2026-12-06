@@ -11,7 +11,7 @@ Ambos tipos están en una sola lista y se abren en el mismo espacio de trabajo, 
 
 Navegue a **Presupuesto > Líneas presupuestarias** para ver la lista. Haga clic en **Nueva línea** para crear una línea.
 
-El espacio de trabajo se abre en una línea nueva, con el título **Nueva línea OPEX** o **Nueva línea CAPEX**. Su **Tipo** aparece primero en el panel de propiedades, junto al título: el tipo por el que está filtrada la lista en su columna **Tipo** y, si no, **OPEX**. Escriba el nombre de la línea en el título de arriba. Las filas necesarias para crear la línea están abiertas en el panel de propiedades: **Tipo**, **Centro de coste**, **Empresa pagadora**, **Cuenta**, **Moneda**, cada dimensión obligatoria para el tipo e **Inicio de vigencia**. **Moneda** parte de la moneda de su espacio de trabajo e **Inicio de vigencia** del 1 de enero del año que está viendo. **Cuenta** se abre una vez elegida la empresa pagadora. Las demás filas quedan atenuadas hasta que se crea la línea.
+El espacio de trabajo se abre en una línea nueva, con el título **Nueva línea OPEX** o **Nueva línea CAPEX**. Su **Tipo** aparece primero en el panel de propiedades, junto al título: el tipo por el que está filtrada la lista en su columna **Tipo** y, si no, **OPEX**. Escriba el nombre de la línea en el título de arriba. Las filas necesarias para crear la línea están abiertas en el panel de propiedades: **Tipo**, **Centro de coste**, **Empresa pagadora**, **Cuenta**, **Moneda**, cada dimensión obligatoria para el tipo e **Inicio de vigencia**. **Moneda** parte de la moneda de su espacio de trabajo e **Inicio de vigencia** del 1 de enero del año que está viendo. **Cuenta** se abre una vez elegida la empresa pagadora. Las demás dimensiones y **Run o build** también están abiertas: un valor elegido completa sus [campos vinculados](#linked-fields) antes de crear la línea. Las demás filas quedan atenuadas hasta que se crea la línea.
 
 La línea se crea en cuanto su título y sus campos obligatorios están indicados, en cualquier orden. Antes no se guarda nada. Entonces se abren sus pestañas, **Presupuesto** incluida, y cada cambio se guarda al instante. Cambiar el **Tipo** antes de la creación cambia las dimensiones obligatorias y vacía una cuenta o un valor de dimensión reservados al otro tipo. Una vez creada la línea, su tipo se cambia con **Cambiar el tipo…**.
 
@@ -216,6 +216,8 @@ Una disposición de columnas que haya guardado conserva su propia elección de c
 3. Elija el **Nuevo valor**. El diálogo cuenta las líneas: cuántas cambiarán, cuántas ya tienen este valor y cuántas se rechazan, con el motivo de cada rechazo (por ejemplo "Solo lectura para usted" o "Cuenta no prevista para este tipo de línea"). El recuento se repite con cada nuevo valor
 4. Haga clic en **Modificar 12 filas** (con su recuento) para confirmar. Las líneas rechazadas quedan como estaban y las demás cambian. La ventana muestra entonces el resultado: las líneas modificadas, las que ya tenían el valor y las rechazadas con sus motivos. Cuando hay líneas modificadas en la columna **Por verificar**, también indica cuántas, por ejemplo «Por verificar: 3». Haga clic en **Cerrar** para cerrarla. La lista detrás ya está actualizada
 
+**Campos vinculados**: Un valor de dimensión nuevo completa los [campos vinculados](#linked-fields) vacíos de cada línea. Cuando algunas líneas tienen ahí otro valor, el recuento indica cuántas para cada uno, por ejemplo «Campos vinculados que no corresponden al nuevo valor: 3» o «Run o build que no corresponde al nuevo valor: 2». Marque **Actualizarlos** para reemplazar también esos valores. Si no, quedan como están.
+
 **Vaciar un campo**: En un campo opcional, haga clic en **Vaciar el campo** (icono de goma) junto al valor. El valor muestra **Vacío**, y el campo se vacía en cada línea seleccionada. La **Cuenta** y la **Empresa pagadora** no se pueden vaciar, ni una dimensión obligatoria.
 
 **Conviene saber**:
@@ -305,6 +307,13 @@ Cuando la línea sustituye a otra, o fue sustituida a partir de un año posterio
 - Una línea guardada mediante la API con un centro de coste y sin empresa pagadora toma la empresa del centro de coste. Para los archivos importados, consulte [Importación/exportación CSV](#importacionexportacion-csv)
 
 **Run o build**: **Run**, **Build** o **Sin definir**. Úselo para repartir el presupuesto entre mantener los servicios en funcionamiento y modificarlos.
+
+**Campos vinculados**{ #linked-fields }: Un valor de dimensión puede completar otros campos de la línea: **Run o build**, u otra dimensión (vea [Campos vinculados](analytics.md#linked-fields)). El valor completa los campos vacíos y no cambia ninguno que ya tenga un valor.
+
+- En una línea nueva, elegir un valor completa enseguida sus campos vinculados vacíos. Todavía puede cambiarlos antes de crear la línea
+- En una línea, un valor nuevo completa sus campos vinculados vacíos al guardarse. Cuando algunos tienen otro valor, un diálogo indica cuántos, por ejemplo «2 campos vinculados ya no corresponden al valor elegido», y ofrece **Actualizar** o **Dejar como está**. Escape los deja como están
+- Un archivo de presupuesto, un cambio masivo y [Kad](ai-assistant.md) completan los campos vinculados vacíos de la misma forma. Cambiar el tipo de una línea no completa nada
+- Cada campo completado aparece en la pestaña **Historial** de la línea
 
 **Dimensiones analíticas**:
 
