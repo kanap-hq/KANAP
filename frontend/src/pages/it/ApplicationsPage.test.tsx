@@ -350,6 +350,38 @@ describe('ApplicationsPage', () => {
     expect(lastProps().refreshKey).toBe(refreshKey + 1);
   });
 
+  it('copies an application with the lines of both natures in one replacement', async () => {
+    const get = api.get as unknown as ReturnType<typeof vi.fn>;
+    const post = api.post as unknown as ReturnType<typeof vi.fn>;
+    const servedGet = get.getMockImplementation();
+    get.mockImplementation(async (url: string) => {
+      if (url === '/applications/a-1') return { data: { id: 'a-1', name: 'Payroll' } };
+      if (url === '/applications/a-1/spend-items') return { data: { items: [{ id: 'bl-1', product_name: 'Payroll run' }] } };
+      // The neutral read lists the lines of both natures.
+      if (url === '/applications/a-1/budget-lines') return { data: { items: [
+        { id: 'bl-1', product_name: 'Payroll run', item_number: 3, nature: 'opex', reference: 'BL-3' },
+        { id: 'bl-2', product_name: 'Vat licence', item_number: 4, nature: 'capex', reference: 'BL-4' },
+      ] } };
+      return { data: Object.assign([], { items: [] }) };
+    });
+    post.mockImplementation(async (url: string) => (url === '/applications/a-1/copy' ? { data: { id: 'a-2' } } : { data: { ok: true, added: 0, removed: 0 } }));
+    try {
+      renderPage();
+      tick({ id: 'a-1', name: 'Payroll' });
+      fireEvent.click(await screen.findByRole('button', { name: 'pages.applications.copyItem' }));
+      // One replacement of the lines of both natures: each call of one nature alone would clear the
+      // links the other one wrote.
+      await waitFor(() => expect(post).toHaveBeenCalledWith('/applications/a-2/budget-lines/bulk-replace', { budget_line_ids: ['bl-1', 'bl-2'] }));
+      expect(get).toHaveBeenCalledWith('/applications/a-1/budget-lines');
+      const posted = post.mock.calls.map(([url]) => url);
+      expect(posted).not.toContain('/applications/a-2/spend-items/bulk-replace');
+      expect(posted).not.toContain('/applications/a-2/capex-items/bulk-replace');
+    } finally {
+      get.mockImplementation(servedGet);
+      post.mockReset();
+    }
+  });
+
   it('a reader neither sees the selection nor the change', () => {
     auth.write = false;
     renderPage();
