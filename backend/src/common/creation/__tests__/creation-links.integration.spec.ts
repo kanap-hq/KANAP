@@ -240,6 +240,11 @@ function childCases(seeded: Seeded): ChildCase[] {
       child: 'portfolio_request_business_processes',
       write: pair('portfolio_request_business_processes', 'business_process_id', 'request_id', (r) => other(r, 'portfolio_requests')),
     },
+    {
+      family: family('business_processes'),
+      child: 'portfolio_project_business_processes',
+      write: pair('portfolio_project_business_processes', 'business_process_id', 'project_id', (r) => other(r, 'portfolio_projects')),
+    },
     { family: family('contacts'), child: 'application_support_contacts', write: pair('application_support_contacts', 'contact_id', 'application_id', (r) => other(r, 'applications')) },
     { family: family('contacts'), child: 'asset_support_contacts', write: pair('asset_support_contacts', 'contact_id', 'asset_id', (r) => other(r, 'assets')) },
     { family: family('contacts'), child: 'location_contacts', write: pair('location_contacts', 'contact_id', 'location_id', (r) => other(r, 'locations')) },

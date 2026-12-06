@@ -202,9 +202,14 @@ async function seedFamilyAAudits(runner: QueryRunner, data: HistorySeed) {
     before: { application_id: data.application }, after: null,
   });
 
-  // The request side names the request, not the process: no process history may read it.
+  // The request and the project sides name their own record, not the process: no process history
+  // may read either of them.
   await audit(runner, {
     table: 'portfolio_request_business_processes', recordId: data.request, action: 'update', userId: data.owner,
+    before: [], after: [data.businessProcess],
+  });
+  await audit(runner, {
+    table: 'portfolio_project_business_processes', recordId: data.project, action: 'update', userId: data.owner,
     before: [], after: [data.businessProcess],
   });
 
@@ -400,12 +405,15 @@ async function testCalendarAndProcessEntries(seeded: Seeded) {
   assert.deepEqual(findEvent(processOnly, 'application', 'added').after, { hidden: true, kind: 'application' });
   assert.ok(!JSON.stringify(processOnly).includes('Ledger App'), 'the application is not named without its module');
 
-  // The request-side link row names the request; it is not an entry of the process history.
-  assert.equal(
-    process.items.some((item) => item.changes.some((change) => change.field === 'request')),
-    false,
-    'the request link is not read from the process',
-  );
+  // The request-side and the project-side link rows name their own record; neither is an entry of
+  // the process history.
+  for (const field of ['request', 'project']) {
+    assert.equal(
+      process.items.some((item) => item.changes.some((change) => change.field === field)),
+      false,
+      `the ${field} link is not read from the process`,
+    );
+  }
   console.log('  calendar and process own entries, hidden year content, named and hidden application link: OK');
 }
 
