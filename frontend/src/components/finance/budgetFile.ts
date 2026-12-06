@@ -23,7 +23,7 @@ export type { AmountReading, DateReading, ScreenLanguage } from '../csv/readings
 
 /**
  * The budget file of the OPEX and CAPEX lists: export, preflight and load
- * (`/spend-items/budget-file/*`, `/capex-items/budget-file/*`). One file holds
+ * (`/spend-items/budget-file/*`, `/budget-lines/budget-file/*`). One file holds
  * lines of both natures (its `nature` column); the list it is exported from or
  * loaded on gives the nature of a line in a file without that column.
  */
@@ -57,8 +57,18 @@ export type BudgetListState = {
   statusScope: string;
 };
 
+/**
+ * The export of a nature's budget file. The CAPEX one keeps its own route: the neutral export serves
+ * both natures in one file (`scope: 'all'`), which is a different file, not the same one worded
+ * differently.
+ */
 export function budgetFileBase(scope: BudgetFileScope): string {
   return scope === 'opex' ? '/spend-items/budget-file' : '/capex-items/budget-file';
+}
+
+/** The check and the load of a nature's budget file: the CAPEX one is the neutral route, `nature` naming its rows. */
+function budgetFileCheckBase(scope: BudgetFileScope): string {
+  return scope === 'opex' ? '/spend-items/budget-file' : '/budget-lines/budget-file';
 }
 
 /** The list whose filters a long export saves as `ctx`. */
@@ -447,11 +457,13 @@ function checkBody(file: File, options: CheckOptions): FormData {
   return body;
 }
 
-function checkParams(options: CheckOptions): Record<string, string> {
+function checkParams(scope: BudgetFileScope, options: CheckOptions): Record<string, string> {
   const params: Record<string, string> = {
     language: options.language,
     createSuppliers: options.createSuppliers ? 'true' : 'false',
   };
+  // The neutral route reads the rows that name no nature from `nature`; the OPEX route knows its own.
+  if (scope === 'capex') params.nature = 'capex';
   if (options.dateOrder) params.dateOrder = options.dateOrder;
   if (options.decimalMark) params.decimalMark = options.decimalMark;
   return params;
@@ -463,7 +475,7 @@ export function isBudgetFileReport(value: unknown): value is BudgetFileReport {
 
 export async function preflightBudgetFile(scope: BudgetFileScope, file: File, options: CheckOptions): Promise<BudgetFileReport> {
   const body = checkBody(file, options);
-  const response = await api.post(`${budgetFileBase(scope)}/preflight`, body, { params: checkParams(options) });
+  const response = await api.post(`${budgetFileCheckBase(scope)}/preflight`, body, { params: checkParams(scope, options) });
   if (!isBudgetFileReport(response.data)) throw new Error('Unexpected preflight answer.');
   return response.data;
 }
@@ -477,6 +489,6 @@ export async function loadBudgetFile(
 ): Promise<BudgetFileLoad | BudgetFileReport> {
   const body = checkBody(file, options);
   body.append('snapshot', JSON.stringify(snapshot));
-  const response = await api.post(`${budgetFileBase(scope)}/import`, body, { params: checkParams(options) });
+  const response = await api.post(`${budgetFileCheckBase(scope)}/import`, body, { params: checkParams(scope, options) });
   return response.data as BudgetFileLoad | BudgetFileReport;
 }
