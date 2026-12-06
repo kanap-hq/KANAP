@@ -676,7 +676,7 @@ describe('AnalyticsWorkspacePage linked values', () => {
     expect(picker).toBeDisabled();
   });
 
-  it('reads a change of linked values in the value history', () => {
+  it('reads a change of linked values in the value and dimension histories', () => {
     const t = i18n.getFixedT('en', ['admin', 'ops', 'common']) as unknown as Translate;
     const lines = historyLines({
       id: 'h-1',
@@ -684,14 +684,31 @@ describe('AnalyticsWorkspacePage linked values', () => {
       action: 'update',
       actor: { kind: 'user', name: 'Ava Reader' },
       subject: { kind: 'record' },
+      // The server names the linked values of other dimensions as a budget line's (`analytics_values`).
       changes: [
         { field: 'run_build', before: null, after: 'build' },
-        { field: 'linked_values', before: [], after: ['Activity: Build software'] },
+        { field: 'dimension', dimension: 'Activity', before: 'Run support', after: 'Build software' },
       ],
     }, { t, locale: 'en', table: 'analytics_categories' });
     expect(lines).toEqual([
       { label: 'Run or build', before: '—', after: 'Build' },
-      { label: 'Linked values', before: '—', after: 'Activity: Build software' },
+      { label: 'Dimension Activity', before: 'Run support', after: 'Build software' },
+    ]);
+    // The dimension: one entry per linked field, the dimension it fills named as a reference.
+    const fields = historyLines({
+      id: 'h-2',
+      at: '2026-12-06T10:00:00.000Z',
+      action: 'update',
+      actor: { kind: 'user', name: 'Ava Reader' },
+      subject: { kind: 'record' },
+      changes: [
+        { field: 'linked_run_build', before: false, after: true },
+        { field: 'linked_dimensions', before: null, after: { kind: 'analytics_axis', id: '11111111-2222-4333-8444-555555555555', label: 'Activity' } },
+      ],
+    }, { t, locale: 'en', table: 'analytics_axes' });
+    expect(fields).toEqual([
+      { label: 'Fills Run or build', before: 'No', after: 'Yes' },
+      { label: 'Fills the dimension', before: '—', after: 'Activity' },
     ]);
   });
 });
