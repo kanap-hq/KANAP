@@ -169,7 +169,7 @@
       "id": null,
       "is_default": null,
       "lines": null,
-      "linked_dimensions": null,
+      "linked_dimensions": "analytics_axis",
       "linked_run_build": null,
       "name": null,
       "open_values": null,
@@ -182,6 +182,7 @@
       "values": null
     },
     "analytics_categories": {
+      "analytics_values": null,
       "applies_to": null,
       "axis_id": "analytics_axis",
       "capex_lines": null,
@@ -191,7 +192,6 @@
       "forced": null,
       "id": null,
       "lines": null,
-      "linked_values": null,
       "name": null,
       "opex_lines": null,
       "run_build": null,
@@ -1949,7 +1949,8 @@
         "kind": "payload"
       },
       "linked_dimensions": {
-        "kind": "payload"
+        "kind": "payload",
+        "family": "analytics_axis"
       },
       "linked_run_build": {
         "kind": "payload"
@@ -1987,6 +1988,9 @@
       }
     },
     "analytics_categories": {
+      "analytics_values": {
+        "kind": "payload"
+      },
       "applies_to": {
         "kind": "code",
         "values": [
@@ -2017,9 +2021,6 @@
         "kind": "id"
       },
       "lines": {
-        "kind": "payload"
-      },
-      "linked_values": {
         "kind": "payload"
       },
       "name": {
