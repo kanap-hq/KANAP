@@ -528,7 +528,10 @@ function LinkedValueRows({ valueId, disabled, onSaved }: { valueId: string; disa
   );
 }
 
-/** A linked value of a dimension: its enabled values with a search; a value held then disabled stays shown, marked. */
+/**
+ * A linked value of a dimension: its active values with a search. A value held then disabled stays
+ * shown, its state in a hint beside the label.
+ */
 function LinkedDimensionRow({ row, label, disabled, error, onChange }: {
   row: AnalyticsLinkedValue;
   label: string;
@@ -538,15 +541,8 @@ function LinkedDimensionRow({ row, label, disabled, error, onChange }: {
 }) {
   const { t } = useTranslation(['master-data', 'common']);
   const targetId = row.target_category_id;
-  // The linked values route gives the name, not the status: the held value's own read says whether it is disabled.
-  const { data: target } = useQuery({
-    queryKey: ['analytics-categories', 'detail', targetId ?? ''] as const,
-    queryFn: () => getAnalyticsValue(targetId as string),
-    enabled: !!targetId,
-  });
-  const disabledTarget = !!targetId && target?.id === targetId && !isAnalyticsActive(target);
   return (
-    <PropertyRow label={label} helperText={disabledTarget ? t('analytics.disabledMark') : undefined}>
+    <PropertyRow label={label} hint={row.target_category_active === false ? t('errors:ANALYTICS_LINK_VALUE_INACTIVE') : undefined}>
       {row.target_axis_id && (
         <AnalyticsCategorySelect
           axisId={row.target_axis_id}

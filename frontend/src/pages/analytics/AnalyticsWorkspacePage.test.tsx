@@ -551,8 +551,8 @@ describe('AnalyticsWorkspacePage', () => {
 
 describe('AnalyticsWorkspacePage linked values', () => {
   const ACTIVITY_AXIS = { id: 'ax-activity', code: 'activity', name: 'Activity', description: null, sort_order: 3, is_default: false, status: 'enabled', disabled_at: null };
-  const RUN_BUILD_ROW = { field_id: 'lf-rb', field: 'run_build', target_axis_id: null, target_axis_name: null, run_build: null, target_category_id: null, target_category_name: null };
-  const ACTIVITY_ROW = { field_id: 'lf-act', field: 'dimension', target_axis_id: 'ax-activity', target_axis_name: 'Activity', run_build: null, target_category_id: null, target_category_name: null };
+  const RUN_BUILD_ROW = { field_id: 'lf-rb', field: 'run_build', target_axis_id: null, target_axis_name: null, run_build: null, target_category_id: null, target_category_name: null, target_category_active: null };
+  const ACTIVITY_ROW = { field_id: 'lf-act', field: 'dimension', target_axis_id: 'ax-activity', target_axis_name: 'Activity', run_build: null, target_category_id: null, target_category_name: null, target_category_active: null };
   const ACTIVITY_VALUES = [
     { id: 'v-build', axis_id: 'ax-activity', name: 'Build software', description: null, status: 'enabled', disabled_at: null },
     { id: 'v-run', axis_id: 'ax-activity', name: 'Run support', description: null, status: 'enabled', disabled_at: null },
@@ -564,9 +564,7 @@ describe('AnalyticsWorkspacePage linked values', () => {
     vi.clearAllMocks();
     levels.value = 'member';
     axesState.list = [...AXES, ACTIVITY_AXIS];
-    mocked.getAnalyticsValue.mockImplementation(async (id: string) => (id === 'v-old'
-      ? { ...ACTIVITY_VALUES[0], id: 'v-old', name: 'Old activity', status: 'disabled', disabled_at: '2026-01-01T00:00:00.000Z', applies_to: null, sort_order: 3 }
-      : VALUE));
+    mocked.getAnalyticsValue.mockResolvedValue(VALUE);
     mocked.getAnalyticsValueLinkedValues.mockResolvedValue([RUN_BUILD_ROW, ACTIVITY_ROW]);
     mocked.setAnalyticsValueLinkedValue.mockImplementation(async () => [RUN_BUILD_ROW, ACTIVITY_ROW]);
     apiGet.mockImplementation(async (url: string, config?: { params?: Record<string, unknown> }) => {
@@ -601,6 +599,7 @@ describe('AnalyticsWorkspacePage linked values', () => {
         run_build: body?.run_build ?? null,
         target_category_id: body?.target_category_id ?? null,
         target_category_name: name(body?.target_category_id),
+        target_category_active: body?.target_category_id ? true : null,
       }));
       return rows;
     });
@@ -651,14 +650,23 @@ describe('AnalyticsWorkspacePage linked values', () => {
     expect(await screen.findByText(/ANALYTICS_LINK_VALUE_INACTIVE|Build software is disabled/)).toBeInTheDocument();
   });
 
-  it('keeps showing a linked value that was disabled since, marked disabled', async () => {
+  it('keeps showing a linked value that was disabled since, marked by a hint, with no sentence', async () => {
     mocked.getAnalyticsValueLinkedValues.mockResolvedValue([
-      { ...ACTIVITY_ROW, target_category_id: 'v-old', target_category_name: 'Old activity' },
+      { ...ACTIVITY_ROW, target_category_id: 'v-old', target_category_name: 'Old activity', target_category_active: false },
     ]);
-    renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    const { unmount } = renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
     const picker = await activityPicker();
     await waitFor(() => expect(picker).toHaveValue('Old activity'));
-    expect(await screen.findByText('analytics.disabledMark')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'errors:ANALYTICS_LINK_VALUE_INACTIVE' })).toBeInTheDocument();
+    // The state comes with the linked value: the value pointed to is not read again.
+    expect(mocked.getAnalyticsValue).not.toHaveBeenCalledWith('v-old');
+    unmount();
+    mocked.getAnalyticsValueLinkedValues.mockResolvedValue([
+      { ...ACTIVITY_ROW, target_category_id: 'v-build', target_category_name: 'Build software', target_category_active: true },
+    ]);
+    renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    await waitFor(async () => expect(await activityPicker()).toHaveValue('Build software'));
+    expect(screen.queryByRole('img', { name: 'errors:ANALYTICS_LINK_VALUE_INACTIVE' })).toBeNull();
   });
 
   it('shows the linked values read only to a reader', async () => {

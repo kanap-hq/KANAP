@@ -77,6 +77,8 @@ export type AnalyticsLinkedValue = {
   run_build: AnalyticsRunBuild | null;
   target_category_id: string | null;
   target_category_name: string | null;
+  /** The value pointed to is active today (enabled, its end of validity not passed); null without one or for Run or build. */
+  target_category_active: boolean | null;
 };
 
 export type AnalyticsAxisWrite = {
