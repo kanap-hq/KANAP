@@ -6,7 +6,7 @@ import { itemService, refusal, seedCompany } from './cost-center.fixtures';
 import { captureAudit, inRolledBackTransaction, runSpecs, seedTenant } from './round-inputs.fixtures';
 
 // Lot C1a: the PP&E type, investment type and priority of a CAPEX line are the values of the
-// dimensions of those codes. Through the CAPEX service (the `/capex-items` routes): a create
+// dimensions of those codes. Through the CAPEX service (the `/budget-lines` routes of a CAPEX line): a create
 // without one of them is refused naming the dimension; the former keys of a body are not written;
 // the line, its detail, its list row and its audit rows carry the values in `analytics_values`
 // and none of the former fields, even when the database columns still hold a value. Each test in a

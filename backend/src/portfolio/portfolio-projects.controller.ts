@@ -42,6 +42,7 @@ import { resolveBusinessContributorScopeForUser } from '../auth/business-contrib
 import { PermissionLevel } from '../permissions/permissions.service';
 import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-timeouts';
 import { buildRelationsAccess, hasLevel } from '../common/relations/relations-access';
+import { budgetLineIdsByNature, joinReplacements } from '../spend/budget-line-links';
 import { linkedReadsFromContext, removableLinks } from '../common/relations/linked-reads';
 import { assertApplicationsInScope, idsInScope, PortfolioLinkedReads } from './portfolio-linked-reads';
 import { cancelCreation, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
@@ -935,22 +936,24 @@ export class PortfolioProjectsController {
     });
   }
 
-  // ==================== CAPEX ====================
+  // ==================== BUDGET LINES ====================
 
+  /** The lines of both natures in one replacement, the neutral segment: each nature's set is replaced by its ids. */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_projects', 'contributor')
-  @Post(':id/capex/bulk-replace')
-  async bulkReplaceCapex(
+  @Post(':id/budget-lines/bulk-replace')
+  async bulkReplaceBudgetLines(
     @Param('id') idOrRef: string,
-    @Body() body: { capex_ids: string[] },
+    @Body() body: { budget_line_ids: string[] },
     @Tenant() ctx: TenantRequest,
   ) {
     if (!hasLevel(ctx, 'budget', 'reader')) throw moduleRightRequired('budget', 'reader', 'You cannot read budget lines.');
     const { id } = await this.resolveForAccess(idOrRef, ctx, 'contributor');
-    return this.svc.bulkReplaceCapex(id, body?.capex_ids ?? [], {
-      manager: ctx.manager,
-      userId: ctx.userId ?? null,
-    });
+    const ids = await budgetLineIdsByNature(ctx.manager as EntityManager, body?.budget_line_ids);
+    const opts = { manager: ctx.manager, userId: ctx.userId ?? null };
+    const opex = await this.svc.bulkReplaceOpex(id, ids.opex, opts);
+    const capex = await this.svc.bulkReplaceCapex(id, ids.capex, opts);
+    return joinReplacements([opex, capex]);
   }
 
   // ==================== OPEX ====================

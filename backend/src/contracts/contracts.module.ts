@@ -9,7 +9,7 @@ import { ContractsDeleteService } from './contracts-delete.service';
 import { UserTimeAggregateService } from '../portfolio/services/user-time-aggregate.service';
 import { ContractsController } from './contracts.controller';
 import { SpendItemContractsController } from './spend-item-contracts.controller';
-import { CapexItemContractsController } from './capex-item-contracts.controller';
+import { BudgetLineContractsController } from './budget-line-contracts.controller';
 import { AuditModule } from '../audit/audit.module';
 import { PermissionsModule } from '../permissions/permissions.module';
 import { UsersModule } from '../users/users.module';
@@ -32,7 +32,7 @@ import { ContractRenewalController } from './contract-renewal.controller';
 @Module({
   imports: [TypeOrmModule.forFeature([Contract, ContractSpendItem, ContractLink, ContractAttachment, ContractContactLink, ExternalContact, SupplierContactLink, Tenant]), AuditModule, PermissionsModule, forwardRef(() => UsersModule), TasksModule, StorageModule, NotificationsModule, CurrencyModule, ScheduledTasksModule],
   providers: [ContractsService, ContractsDeleteService, UserTimeAggregateService, ContractContactsService, ContractSettingsService, ContractRenewalService],
-  controllers: [ContractsController, ContractRenewalController, ContractSettingsController, SpendItemContractsController, CapexItemContractsController],
+  controllers: [ContractsController, ContractRenewalController, ContractSettingsController, SpendItemContractsController, BudgetLineContractsController],
   exports: [ContractsService],
 })
 export class ContractsModule {}

@@ -10,7 +10,7 @@ import { Label, Seed, seed } from './data-access-line-seed';
 
 /**
  * Data-scoped access: the budget lines of a project or of a request (`POST
- * /portfolio/projects/:id/opex|capex/bulk-replace`, the same routes of the requests, and the
+ * /portfolio/projects/:id/budget-lines/bulk-replace` and `:id/opex/bulk-replace`, the same routes of the requests, and the
  * assistant's relation writes) are replaced under the person's access, as every request of the
  * tenant interceptor (`applyDataAccess`, `common/tenant.interceptor.ts`). On the reference example
  * (`data-access-line-seed.ts`), Rita (INF-FR edit, INF read) modifies L1, reads L3, does not read L5:

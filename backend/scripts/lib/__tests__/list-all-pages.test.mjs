@@ -59,7 +59,7 @@ test('a full last page stops once total is reached', async () => {
     };
   };
 
-  const listed = await listAllPages(apiGet)('/capex-items?status=enabled');
+  const listed = await listAllPages(apiGet)('/budget-lines/summary?nature=capex&includeDisabled=true');
 
   assert.equal(calls, 2);
   assert.equal(listed.length, LIST_PAGE_SIZE * 2);

@@ -51,7 +51,7 @@ vi.mock('../../components/reports/ReportGrid', () => ({
 }));
 
 import api from '../../api';
-import { fakeAggregate, fakeFilterValues } from '../../test/fakeBudgetAggregate';
+import { budgetRoute, fakeAggregate, fakeFilterValues } from '../../test/fakeBudgetAggregate';
 import { setBudgetColumns } from './budgetColumnsTestState';
 import TopOpexReport from './TopOpexReport';
 import OpexDeltaReport from './OpexDeltaReport';
@@ -64,7 +64,7 @@ const get = (api as unknown as { get: ReturnType<typeof vi.fn> }).get;
 const post = (api as unknown as { post: ReturnType<typeof vi.fn> }).post;
 const OPEX_AGGREGATE = '/spend-items/summary/aggregate';
 const ALL_AGGREGATE = '/budget-lines/summary/aggregate';
-const CAPEX_AGGREGATE = '/capex-items/summary/aggregate';
+const CAPEX_AGGREGATE = '/budget-lines/summary/aggregate?nature=capex';
 const Y = new Date().getFullYear();
 
 /** A year slot whose reporting block also carries the currency and rate keys the summary sends. */
@@ -98,21 +98,23 @@ function renderReport(element: React.ReactElement, path = '/report?scope=opex') 
   );
 }
 
-const calledUrls = () => [...get.mock.calls, ...post.mock.calls].map(([url]) => url as string);
+const calledUrls = () => [...get.mock.calls, ...post.mock.calls].map(([url, arg]) => budgetRoute(url as string, arg));
 
 beforeEach(() => {
   setBudgetColumns();
   readable.budget = true;
   get.mockReset();
-  get.mockImplementation(async (url: string, config?: { params?: Record<string, string> }) => {
+  get.mockImplementation(async (path: string, config?: { params?: Record<string, string> }) => {
+    const url = budgetRoute(path, config);
     const fields = String(config?.params?.fields ?? '').split(',');
     if (url === '/budget-lines/summary/filter-values') return { data: fakeFilterValues(allRows, fields) };
     if (url === '/spend-items/summary/filter-values') return { data: fakeFilterValues(opexRows, fields) };
-    if (url === '/capex-items/summary/filter-values') return { data: fakeFilterValues(capexRows, fields) };
+    if (url === '/budget-lines/summary/filter-values?nature=capex') return { data: fakeFilterValues(capexRows, fields) };
     return { data: { items: [], total: 0 } };
   });
   post.mockReset();
-  post.mockImplementation(async (url: string, body: any) => {
+  post.mockImplementation(async (path: string, body: any) => {
+    const url = budgetRoute(path, body);
     if (url === ALL_AGGREGATE) return { data: fakeAggregate(allRows, body) };
     if (url === OPEX_AGGREGATE) return { data: fakeAggregate(opexRows, body) };
     if (url === CAPEX_AGGREGATE) return { data: fakeAggregate(capexRows, body) };

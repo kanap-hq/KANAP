@@ -41,7 +41,7 @@ const PROJECT_MEMBER_WRITES = [
 const PROJECT_CONTRIBUTOR_WRITES = [
   'update',
   'linkRelation', 'unlinkRelation',
-  'bulkReplaceLinkedApplications', 'bulkReplaceLinkedAssets', 'bulkReplaceCapex', 'bulkReplaceOpex',
+  'bulkReplaceLinkedApplications', 'bulkReplaceLinkedAssets', 'bulkReplaceBudgetLines', 'bulkReplaceOpex',
   'replaceUrls', 'uploadAttachment', 'uploadInlineAttachment', 'importInlineAttachment', 'deleteAttachment',
   'updateIntegratedDocument', 'acquireIntegratedDocumentLock',
   'createTimeEntry', 'updateTimeEntry', 'deleteTimeEntry',
@@ -58,7 +58,7 @@ function testRouteLevels() {
   // Every write of the request page is a member's, except its Relations tab and its delete,
   // which the page keeps behind `canAdmin` as its route is.
   const req = PortfolioRequestsController.prototype as any;
-  for (const method of ['bulkReplaceApplications', 'bulkReplaceAssets', 'bulkReplaceCapex', 'bulkReplaceOpex', 'bulkReplaceBusinessProcesses']) {
+  for (const method of ['bulkReplaceApplications', 'bulkReplaceAssets', 'bulkReplaceBudgetLines', 'bulkReplaceOpex', 'bulkReplaceBusinessProcesses']) {
     assert.deepEqual(levelOf(req, method), { resource: 'portfolio_requests', level: 'member' }, method);
   }
   assert.deepEqual(levelOf(req, 'delete'), { resource: 'portfolio_requests', level: 'admin' });
@@ -135,7 +135,7 @@ async function testProjectBulkReplaceNeedsTheLinkedFamily() {
   const routes: Array<[string, string, string, Record<string, unknown>]> = [
     ['bulkReplaceLinkedApplications', 'applications', 'You cannot read applications.', { application_ids: [APP_IN] }],
     ['bulkReplaceLinkedAssets', 'infrastructure', 'You cannot read assets.', { asset_ids: [] }],
-    ['bulkReplaceCapex', 'budget', 'You cannot read budget lines.', { capex_ids: [] }],
+    ['bulkReplaceBudgetLines', 'budget', 'You cannot read budget lines.', { budget_line_ids: [] }],
     ['bulkReplaceOpex', 'budget', 'You cannot read budget lines.', { opex_ids: [] }],
   ];
   for (const [method, family, message, body] of routes) {
@@ -193,7 +193,7 @@ async function testRequestBulkReplaceNeedsTheLinkedFamily() {
   const routes: Array<[string, Perms, string, string, Record<string, unknown>]> = [
     ['bulkReplaceApplications', { applications: 'reader' }, 'applications', 'You cannot read applications.', { application_ids: [] }],
     ['bulkReplaceAssets', { infrastructure: 'reader' }, 'infrastructure', 'You cannot read assets.', { asset_ids: [] }],
-    ['bulkReplaceCapex', { budget: 'reader' }, 'budget', 'You cannot read budget lines.', { capex_ids: [] }],
+    ['bulkReplaceBudgetLines', { budget: 'reader' }, 'budget', 'You cannot read budget lines.', { budget_line_ids: [] }],
     ['bulkReplaceOpex', { budget: 'reader' }, 'budget', 'You cannot read budget lines.', { opex_ids: [] }],
     ['bulkReplaceBusinessProcesses', { business_processes: 'member' }, 'business_processes', 'You cannot read this module.', { business_process_ids: [] }],
   ];

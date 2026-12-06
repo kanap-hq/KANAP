@@ -327,8 +327,7 @@ interface ModuleItemNavResult {
 
 **Module hooks** (one file per module in `hooks/use*Nav.ts`, most of them thin wrappers around `useModuleItemNav`):
 - `useTaskNav` - Tasks (`/tasks/ids`)
-- `useSpendNav` - OPEX items (`/spend-items/summary/ids`; its own query, prev/next returned as `OPX-N` references)
-- `useCapexNav` - CAPEX items (`/capex-items/summary/ids`; its own query, prev/next returned as `CPX-N` references)
+- `useBudgetLineNav` - Budget lines of both natures (`/budget-lines/summary/neighbors`; its own query, prev/next returned as `BL-N` references)
 - `useContractNav` - Contracts (`/contracts/ids`)
 - `useRequestNav` - Portfolio requests (`/portfolio/requests/ids`)
 - `useProjectNav` - Portfolio projects (`/portfolio/projects/ids`)
@@ -784,7 +783,7 @@ Developer notes:
 
 ### CAPEX Workspace Pattern
 - CAPEX list (`frontend/src/pages/CapexPage.tsx`) follows the same navigation scheme. Row clicks route to `/ops/capex/:id/:tab` for overview, budget, and allocations editors implemented under `frontend/src/pages/capex/editors/*`.
-- The shell mirrors OPEX behaviour (explicit save/reset, dirty guards, year switching). Allocation logic aligns with OPEX but targets `/capex-versions/:id/allocations`.
+- The shell mirrors OPEX behaviour (explicit save/reset, dirty guards, year switching). Allocation logic aligns with OPEX and targets `/budget-lines/versions/:id/allocations`.
 
 ### Allocation Editor Behavior
 - Supported methods: `default`, `headcount`, `it_users`, `turnover`, `manual_company`, `manual_department`.

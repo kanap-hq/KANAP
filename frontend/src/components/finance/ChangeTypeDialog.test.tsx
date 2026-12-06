@@ -62,12 +62,12 @@ const DATED: ChangeTypeCheck = {
   carried: { ...BASE.carried, versions: 2, tasks: 0, attachments: 0, links: 0 },
 };
 
-function renderDialog(onChanged = vi.fn(), onClose = vi.fn()) {
+function renderDialog(onChanged = vi.fn(), onClose = vi.fn(), nature: 'opex' | 'capex' = 'opex') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <ChangeTypeDialog open nature="opex" lineId={LINE} lineReference="OPX-12" companyId="company-1" onClose={onClose} onChanged={onChanged} />
+        <ChangeTypeDialog open nature={nature} lineId={LINE} lineReference={nature === 'opex' ? 'OPX-12' : 'CPX-12'} companyId="company-1" onClose={onClose} onChanged={onChanged} />
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -105,6 +105,12 @@ describe('ChangeTypeDialog', () => {
     expect(mocked.post).toHaveBeenCalledWith(`/spend-items/${LINE}/change-type`, {
       row_version: 4, from_year: null, analytics_values: {}, reason: 'Bought outright',
     });
+  });
+
+  it('on a CAPEX line the check and the change go through the neutral routes', async () => {
+    renderDialog(vi.fn(), vi.fn(), 'capex');
+    expect(await screen.findByText('ops:shared.changeType.effects.inPlace')).toBeInTheDocument();
+    expect(mocked.get).toHaveBeenCalledWith(`/budget-lines/${LINE}/change-type/check`, expect.objectContaining({ params: {} }));
   });
 
   const chooseLaterYear = async () => {

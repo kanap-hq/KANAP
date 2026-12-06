@@ -34,7 +34,6 @@ import { LocationsController } from '../../locations/locations.controller';
 import { PortfolioProjectsController } from '../../portfolio/portfolio-projects.controller';
 import { PortfolioRequestsController } from '../../portfolio/portfolio-requests.controller';
 import { BudgetLinesController } from '../../spend/budget-lines.controller';
-import { CapexVersionsController } from '../../spend/capex-versions.controller';
 import { SpendVersionsController } from '../../spend/spend-versions.controller';
 import { TasksController } from '../../spend/tasks.controller';
 import { SuppliersController } from '../../suppliers/suppliers.controller';

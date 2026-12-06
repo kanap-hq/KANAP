@@ -46,8 +46,8 @@ export function useAccountLabelOptions(scope: BudgetScope, wanted: boolean): Opt
   const query = useQuery({
     queryKey: [SUMMARY_QUERY_KEY[scope], 'filter-values', 'account_display'],
     queryFn: async ({ signal }) => {
-      const res = await api.get<Record<string, Array<string | null>>>(scope === 'all' ? '/budget-lines/summary/filter-values' : `/${scope === 'opex' ? 'spend' : 'capex'}-items/summary/filter-values`, {
-        params: { fields: 'account_display' },
+      const res = await api.get<Record<string, Array<string | null>>>(scope === 'opex' ? '/spend-items/summary/filter-values' : '/budget-lines/summary/filter-values', {
+        params: { fields: 'account_display', ...(scope === 'capex' ? { nature: 'capex' } : {}) },
         signal,
       });
       return res.data.account_display ?? [];

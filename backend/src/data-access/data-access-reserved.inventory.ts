@@ -466,51 +466,9 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
     },
   },
   {
-    file: 'spend/capex-items.controller.ts',
-    controller: 'CapexItemsController',
-    reserved: ['bulkDelete', 'clearBudgetColumn', 'copyAllocations', 'copyBudgetColumn', 'delete'],
-    allowed: {
-      attachContact: LINE_WRITE, // POST :id/contacts
-      bulkReplaceApplications: LINE_WRITE, // POST :id/applications/bulk-replace
-      bulkReplaceProjects: LINE_WRITE, // POST :id/projects/bulk-replace
-      bulkReplaceTechnologies: LINE_WRITE, // POST :id/technologies/bulk-replace
-      changeType: LINE_WRITE, // POST :id/change-type
-      changeTypeCheck: READ, // GET :id/change-type/check
-      create: LINE_WRITE, // POST (root)
-      createLink: LINE_WRITE, // POST :id/links
-      deleteAttachment: LINE_WRITE, // PATCH attachments/:attachmentId/delete
-      deleteLink: LINE_WRITE, // DELETE :id/links/:linkId
-      detachContact: LINE_WRITE, // DELETE :id/contacts/:linkId
-      downloadAttachment: READ, // GET attachments/:attachmentId
-      exportBudgetFile: BUDGET_FILE, // GET budget-file/export
-      get: READ, // GET :id
-      importBudgetFile: BUDGET_FILE, // POST budget-file/import
-      list: READ, // GET (root)
-      listAttachments: READ, // GET :id/attachments
-      listContacts: READ, // GET :id/contacts
-      listLinks: READ, // GET :id/links
-      listTechnologies: READ, // GET :id/technologies
-      meta: READ, // GET :id/meta
-      preflightBudgetFile: BUDGET_FILE, // POST budget-file/preflight
-      relationCounts: READ, // GET :id/relation-counts
-      share: SHARE, // POST :id/share
-      summary: READ, // GET summary
-      summaryAggregate: READ, // POST summary/aggregate
-      summaryFilterValues: READ, // GET summary/filter-values
-      summaryIds: READ, // GET summary/ids
-      summaryNeighbors: READ, // GET summary/neighbors
-      summaryTotals: READ, // GET summary/totals
-      syncContactsFromSupplier: LINE_WRITE, // POST :id/contacts/sync-from-supplier
-      update: LINE_WRITE, // PATCH :id
-      updateLink: LINE_WRITE, // PATCH :id/links/:linkId
-      uploadAttachment: LINE_WRITE, // POST :id/attachments
-      yearlyTotals: READ, // GET :id/yearly-totals
-    },
-  },
-  {
     file: 'spend/budget-lines.controller.ts',
     controller: 'BudgetLinesController',
-    reserved: ['bulkDelete', 'clearBudgetColumn', 'copyBudget', 'deleteCheck'],
+    reserved: ['bulkDelete', 'clearBudgetColumn', 'copyBudget', 'delete', 'deleteCheck'],
     allowed: {
       bulkUpdate: `${LINE_WRITE}; each line through the update of one line, the lines of the filters read under the person's access, a line outside it counted not_found; Kad's bulk_update_budget_lines runs the same service in the transaction of its tool call and of its approval, under the same access`, // POST bulk-update
       cancelCreation: 'cancel of a line being created, by its creator with its creation token (that line only): the service checks the token itself, locks the line under the policies, refuses a line another person wrote on or a line continues, then a limited person\'s delete runs in withCreatorCancelAccess, for the person whose access applies only', // DELETE :id/creation
@@ -554,7 +512,6 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
       bulkReplaceApplications: CONTRACT_WRITE, // POST :id/applications/bulk-replace
       bulkReplaceAssets: CONTRACT_WRITE, // POST :id/assets/bulk-replace
       bulkReplaceBudgetLines: CONTRACT_WRITE, // POST :id/budget-lines/bulk-replace
-      bulkReplaceCapex: CONTRACT_WRITE, // POST :id/capex-items/bulk-replace
       bulkReplaceTechnologies: CONTRACT_WRITE, // POST :id/technologies/bulk-replace
       cancelCreation: 'cancel of a contract being created, by its creator with its creation token (that contract only): the service checks the token itself, locks the contract under the policies, refuses a contract another person wrote on, then a limited person\'s delete runs in withCreatorCancelAccess, for the person whose access applies only', // DELETE :id/creation
       compliance: READ, // GET :id/compliance
@@ -578,7 +535,6 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
       listContacts: READ, // GET :id/contacts
       listIds: READ, // GET ids
       listLinked: READ, // GET :id/spend-items
-      listLinkedCapex: READ, // GET :id/capex-items
       listTasks: READ, // GET :id/tasks
       listTechnologies: READ, // GET :id/technologies
       listUrls: READ, // GET :id/links

@@ -22,12 +22,11 @@ import { BudgetLineTypeChangeService } from '../budget-line-type-change.service'
 import { BudgetLinesController } from '../budget-lines.controller';
 import { BudgetLinesService } from '../budget-lines.service';
 import { BudgetFileService } from '../budget-file/budget-file.service';
-import { CapexItemsController } from '../capex-items.controller';
 import { EFFECTIVE_START_MESSAGE } from '../dto/effective-start';
 import { SpendBudgetOperationsService } from '../spend-budget-operations.service';
-import { CapexItemContactsService, SpendItemContactsService } from '../spend-item-contacts.service';
+import { SpendItemContactsService } from '../spend-item-contacts.service';
 import { CapexItemsService, SpendItemsService } from '../spend-items.service';
-import { CapexItemsDeleteService, SpendItemsDeleteService } from '../spend-items-delete.service';
+import { SpendItemsDeleteService } from '../spend-items-delete.service';
 import { SpendItemsController } from '../spend-items.controller';
 import { FreezeService } from '../../freeze/freeze.service';
 import { AuditService } from '../../audit/audit.service';
@@ -78,17 +77,15 @@ async function main() {
     const token = jwt.sign({ sub: userId, tenant_id: tenantId, purpose: 'access' }, JWT_SECRET);
 
     @Module({
-      controllers: [SpendItemsController, CapexItemsController, BudgetLinesController],
+      controllers: [SpendItemsController, BudgetLinesController],
       providers: [
         ListContextsService,
         { provide: SpendItemsService, useValue: opex },
         { provide: CapexItemsService, useValue: capex },
         { provide: BudgetLinesService, useValue: lines },
         { provide: SpendItemsDeleteService, useValue: {} },
-        { provide: CapexItemsDeleteService, useValue: {} },
         { provide: StorageService, useValue: {} },
         { provide: SpendItemContactsService, useValue: {} },
-        { provide: CapexItemContactsService, useValue: {} },
         { provide: BudgetFileService, useValue: {} },
         { provide: AuditService, useValue: {} },
         { provide: FreezeService, useValue: {} },
@@ -131,7 +128,6 @@ async function main() {
 
     const missing = [
       ['/spend-items', { product_name: 'No date', currency: 'EUR' }],
-      ['/capex-items', { description: 'No date', currency: 'EUR' }],
       ['/budget-lines', { nature: 'opex', product_name: 'No date', currency: 'EUR' }],
       ['/budget-lines', { nature: 'capex', product_name: 'No date', currency: 'EUR' }],
     ] as const;
@@ -168,7 +164,6 @@ async function main() {
     // A new line needs an account by every door (lot L3a); `POST /budget-lines` hands a creation token.
     for (const [path, body] of [
       ['/spend-items', { product_name: 'No account', currency: 'EUR', effective_start: '2026-04-01', paying_company_id: companyId }],
-      ['/capex-items', { description: 'No account', currency: 'EUR', effective_start: '2026-04-01', paying_company_id: companyId }],
       ['/budget-lines', { nature: 'opex', product_name: 'No account', currency: 'EUR', effective_start: '2026-04-01', paying_company_id: companyId }],
       ['/budget-lines', { nature: 'capex', product_name: 'No account', currency: 'EUR', effective_start: '2026-04-01', paying_company_id: companyId }],
     ] as const) {

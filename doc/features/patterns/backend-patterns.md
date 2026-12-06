@@ -61,15 +61,14 @@ export class ContactsDeleteService extends BaseDeleteService<Contact> {
 }
 ```
 
-**Migrated Services (13 total):**
+**Migrated Services (12 files):**
 - `contacts-delete.service.ts`
 - `tasks-delete.service.ts`
 - `suppliers-delete.service.ts`
 - `departments-delete.service.ts`
 - `companies-delete.service.ts`
 - `accounts-delete.service.ts`
-- `spend-items-delete.service.ts`
-- `capex-items-delete.service.ts`
+- `spend-items-delete.service.ts` (both natures: `SpendItemsDeleteService`, `CapexItemsDeleteService`)
 - `assets-delete.service.ts`
 - `users-delete.service.ts`
 - `business-processes-delete.service.ts`
@@ -447,7 +446,7 @@ async listIds(query: any, opts?: ServiceOpts): Promise<{ ids: string[] }> {
 |--------|----------|--------------|
 | Tasks | `/tasks/ids` | `assigneeUserId`, `teamId` |
 | OPEX | `/spend-items/summary/ids` | `year` |
-| CAPEX | `/capex-items/summary/ids` | `year` |
+| CAPEX | `/budget-lines/summary/ids?nature=capex` | `year` |
 | Contracts | `/contracts/ids` | - |
 | Requests | `/portfolio/requests/ids` | - |
 | Projects | `/portfolio/projects/ids` | - |

@@ -95,7 +95,7 @@ function BudgetLineRelationsTabView({
   const queryClient = useQueryClient();
   const labels = useRelationLabels();
   const { itemsApi } = BUDGET_NATURE_CONFIG[nature];
-  const contactsItemType = nature === 'opex' ? 'spend-items' : 'capex-items';
+  const contactsItemType = nature === 'opex' ? 'spend-items' : 'budget-lines';
   const canEdit = hasLevel('budget', 'member') && lineEditable;
   const [uploading, setUploading] = React.useState(0);
   const relationsKey = ['budget-line-relations', lineId] as const;
