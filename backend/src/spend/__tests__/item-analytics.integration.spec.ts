@@ -553,8 +553,8 @@ async function testValueDeletedWhileALineTakesIt() {
     const main = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
     const value = await seedValue(runner, tenantId, main, 'Doomed');
     const [line] = await runner.query(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
-       VALUES ($1, 'Race line', 'EUR', '2026-01-01', 1, $2) RETURNING id`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
+       VALUES ('opex', $1, 'Race line', 'EUR', '2026-01-01', 1, $2) RETURNING id`,
       [tenantId, companyId],
     );
     return { tenantId, main, value, line: line.id as string };

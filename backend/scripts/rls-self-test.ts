@@ -15,10 +15,9 @@ type TestResult = { name: string; ok: boolean; info?: string };
 
 const TABLES_TO_CHECK_RLS = Array.from(new Set([
   'users', 'companies', 'departments', 'cost_centers', 'working_day_profiles', 'suppliers', 'accounts',
-  'analytics_axes', 'analytics_categories', 'spend_item_analytics_values', 'capex_item_analytics_values',
+  'analytics_axes', 'analytics_categories', 'spend_item_analytics_values',
   'spend_items', 'spend_versions', 'spend_amounts', 'spend_version_totals', 'spend_allocations', 'spend_round_inputs', 'spend_round_input_lines', 'spend_tasks',
   'contracts', 'contract_tasks', 'contract_spend_items', 'contract_attachments', 'contract_links',
-  'capex_items', 'capex_versions', 'capex_amounts', 'capex_version_totals', 'capex_round_inputs', 'capex_round_input_lines',
   'tasks', 'currency_rate_sets', 'item_sequences', 'list_contexts',
   'document_libraries', 'document_folders', 'document_types', 'documents', 'document_versions',
   'document_edit_locks', 'document_attachments', 'document_activities', 'document_contributors',
@@ -100,13 +99,9 @@ const TABLES_TO_CHECK_POLICY = new Set([
   'analytics_axes',
   'analytics_categories',
   'spend_item_analytics_values',
-  'capex_item_analytics_values',
   'spend_round_inputs',
-  'capex_round_inputs',
   'spend_round_input_lines',
-  'capex_round_input_lines',
   'spend_version_totals',
-  'capex_version_totals',
   'working_day_profiles',
   'list_contexts',
 ]);
@@ -116,7 +111,6 @@ const TABLES_TO_CHECK_FORCE = new Set([
   'spend_items',
   'contracts',
   'roles',
-  'capex_items',
   'document_libraries',
   'documents',
   'item_sequences',
@@ -1827,7 +1821,7 @@ async function main() {
 
     await setTenant(r, tenantOneId);
     const spendRows = await r.query(
-      `INSERT INTO spend_items(product_name, currency, effective_start, status, item_number) VALUES ($1, 'EUR', '2025-01-01', 'enabled', (SELECT COALESCE(MAX(item_number), 0) + 1 FROM spend_items)) RETURNING id`,
+      `INSERT INTO spend_items(nature, product_name, currency, effective_start, status, item_number) VALUES ('opex', $1, 'EUR', '2025-01-01', 'enabled', (SELECT COALESCE(MAX(item_number), 0) + 1 FROM spend_items)) RETURNING id`,
       [`S ${tag}`],
     );
     const spendId = spendRows[0].id as string;
@@ -1860,21 +1854,10 @@ async function main() {
     await setTenant(r, tenantTwoId);
     await expectCrossTenantReadBlocked(r, results, 'roles: cross-tenant read blocked', `SELECT 1 FROM roles WHERE id = $1`, [roleId]);
 
-    await setTenant(r, tenantOneId);
-    const capexRows = await r.query(
-      `INSERT INTO capex_items(description, ppe_type, investment_type, priority, currency, effective_start, status, item_number)
-       VALUES ($1, 'hardware', 'replacement', 'medium', 'EUR', '2025-01-01', 'enabled', (SELECT COALESCE(MAX(item_number), 0) + 1 FROM capex_items))
-       RETURNING id`,
-      [`CAPEX ${tag}`],
-    );
-    const capexId = capexRows[0].id as string;
-    await setTenant(r, tenantTwoId);
-    await expectCrossTenantReadBlocked(r, results, 'capex_items: cross-tenant read blocked', `SELECT 1 FROM capex_items WHERE id = $1`, [capexId]);
-
     // A CAPEX line, as lot Z1 stores every one (plan planning/budget-unifie.md): in spend_items, of
     // nature capex, with its CPX legacy number (its PP&E type, investment type and priority are
     // dimension values since lot C1). The other tenant reads it neither by id nor by its legacy
-    // number. (The dormant capex_items keeps its own check above until lot Z2 drops it.)
+    // number.
     await setTenant(r, tenantOneId);
     const capexLineRows = await r.query(
       `INSERT INTO spend_items(product_name, nature, legacy_number, currency, effective_start, status, item_number)

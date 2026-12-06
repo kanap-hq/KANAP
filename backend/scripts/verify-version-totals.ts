@@ -4,7 +4,7 @@ import { DataSource, QueryRunner } from 'typeorm';
 /**
  * Read-only verification for migration 1853720000000 (budget totals per
  * version, kept by triggers in spend_version_totals, the versions of the OPEX
- * and CAPEX lines alike since lot Z1; the dormant capex_* tables are not read).
+ * and CAPEX lines alike since lot Z1).
  *
  * Per tenant and line nature it recomputes, from the amounts, the sums of the
  * five columns of each version over the months of its own budget year (NULL
@@ -33,7 +33,7 @@ import { DataSource, QueryRunner } from 'typeorm';
  * A mismatch is repaired by recomputing the tenant's totals (the same function
  * the migration and the tenant import use), in a transaction with the tenant
  * set. Its `scope` column predates lot Z1: 'OPEX' is the spend_* family, the
- * lines of both natures; 'CAPEX' the dormant capex_* tables (lot Z2 drops them). The rebuild takes a SHARE lock on both amounts tables: it waits for
+ * lines of both natures. The rebuild takes a SHARE lock on the amounts table: it waits for
  * the budget writes already running, and every budget write that comes after
  * waits behind it. Bound that wait with a lock_timeout, and retry when it
  * expires.

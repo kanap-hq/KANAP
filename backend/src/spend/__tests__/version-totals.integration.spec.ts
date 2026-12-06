@@ -1,7 +1,6 @@
 import 'dotenv/config';
 import { QueryRunner } from 'typeorm';
 import { toCents } from '../../common/amount';
-import { VersionTotals1853720000000 } from '../../migrations/1853720000000-version-totals';
 import { loadVersionTotals, SUMMARY_COLUMNS, SUMMARY_SCOPES } from '../spend-summary.builder';
 import {
   amountsService,
@@ -21,7 +20,6 @@ import {
   setTenant,
   TABLES,
 } from './round-inputs.fixtures';
-import { DORMANT_CAPEX_TABLES, seedDormantCapexItem, seedDormantCapexVersion } from './dormant-capex.fixtures';
 
 // Budget totals per version kept by the amounts triggers (migration
 // 1853720000000), against the database: every way months are written,
@@ -36,16 +34,11 @@ import { DORMANT_CAPEX_TABLES, seedDormantCapexItem, seedDormantCapexVersion } f
 const KINDS: Kind[] = ['opex', 'capex'];
 const YEAR = 2034;
 
-/**
- * The tables a check reads. The OPEX and CAPEX lines share the spend_* tables since lot Z1. The
- * dormant capex_* tables (dropped by lot Z2) keep their triggers, and the rebuild function and the
- * migration still repair them: their test seeds its CAPEX case there (`capex_dormant`).
- */
-type Family = Kind | 'capex_dormant';
+/** The tables a check reads. The OPEX and CAPEX lines share the spend_* tables since lot Z1. */
+type Family = Kind;
 const FAMILY: Record<Family, { versions: string; amounts: string; totals: string }> = {
   opex: { versions: TABLES.opex.versions, amounts: TABLES.opex.amounts, totals: 'spend_version_totals' },
   capex: { versions: TABLES.capex.versions, amounts: TABLES.capex.amounts, totals: 'spend_version_totals' },
-  capex_dormant: { versions: DORMANT_CAPEX_TABLES.versions, amounts: DORMANT_CAPEX_TABLES.amounts, totals: DORMANT_CAPEX_TABLES.totals },
 };
 
 const identityFx = {
@@ -358,134 +351,40 @@ async function testTenantIsolation(kind: Kind) {
 }
 
 /**
- * The families the rebuild function and the migration repair: the spend_* tables (labelled OPEX by
- * both, the lines of both natures since lot Z1) and the dormant capex_* tables (labelled CAPEX).
+ * The rebuild function, under RLS with the tenant set: months loaded while the triggers are off
+ * (data from before the triggers, a tenant import), a wrong value and a non-zero row without
+ * months are repaired. A row of zeros without months is valid and kept. Its scope `OPEX` is the
+ * spend_* family, the lines of both natures.
  */
-const REBUILD_FAMILIES = ['opex', 'capex_dormant'] as const;
-type RebuildFamily = typeof REBUILD_FAMILIES[number];
-
-async function seedFamilyItem(runner: QueryRunner, family: RebuildFamily, tenantId: string) {
-  return family === 'opex' ? seedItem(runner, 'opex', tenantId) : seedDormantCapexItem(runner, tenantId);
-}
-
-async function seedFamilyVersion(runner: QueryRunner, family: RebuildFamily, tenantId: string, itemId: string, year: number) {
-  return family === 'opex' ? seedVersion(runner, 'opex', tenantId, itemId, year) : seedDormantCapexVersion(runner, tenantId, itemId, year);
-}
-
-async function seedFamilyMonths(runner: QueryRunner, family: RebuildFamily, tenantId: string, versionId: string, year: number, values: Partial<Record<Measure, string[]>>) {
-  if (family === 'opex') return seedMonths(runner, 'opex', tenantId, versionId, year, values);
-  for (let month = 1; month <= 12; month++) {
-    const measures = Object.keys(values) as Measure[];
-    await insertMonth(runner, family, tenantId, versionId, period(month, year), Object.fromEntries(measures.map((m) => [m, values[m]![month - 1]])));
-  }
-}
-
-/**
- * The backfill: months loaded while the triggers are off (data from before
- * the migration, a tenant import), a wrong value and a non-zero row without
- * months are repaired by the rebuild function, then by a rerun of the
- * migration itself. A row of zeros without months is valid and kept.
- */
-async function testRebuildAndMigrationRerun() {
+async function testRebuild() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'vt-rebuild');
-    const lines = {} as Record<RebuildFamily, { versionId: string; loaded: string; empty: string }>;
-    for (const kind of REBUILD_FAMILIES) {
-      const itemId = await seedFamilyItem(runner, kind, tenantId);
-      const versionId = await seedFamilyVersion(runner, kind, tenantId, itemId, YEAR);
-      await seedFamilyMonths(runner, kind, tenantId, versionId, YEAR, { planned: repeat('7', 12) });
-      // Months loaded with the triggers off, NULL included.
-      await runner.query(`ALTER TABLE ${FAMILY[kind].amounts} DISABLE TRIGGER USER`);
-      const loaded = await seedFamilyVersion(runner, kind, tenantId, itemId, YEAR + 1);
-      await seedFamilyMonths(runner, kind, tenantId, loaded, YEAR + 1, { forecast: repeat('2', 12), actual: repeat('1', 12) });
-      await runner.query(`UPDATE ${FAMILY[kind].amounts} SET actual = NULL WHERE version_id = $1 AND period = $2`, [loaded, period(1, YEAR + 1)]);
-      await runner.query(`ALTER TABLE ${FAMILY[kind].amounts} ENABLE TRIGGER USER`);
-      // A wrong value, and a row for a version without any month.
-      await runner.query(`UPDATE ${FAMILY[kind].totals} SET planned = planned + 1 WHERE version_id = $1`, [versionId]);
-      const empty = await seedFamilyVersion(runner, kind, tenantId, itemId, YEAR + 2);
-      await runner.query(`INSERT INTO ${FAMILY[kind].totals} (tenant_id, version_id, planned) VALUES ($1, $2, 5)`, [tenantId, empty]);
-      assert.notDeepEqual(sorted(await stored(runner, kind, tenantId)), sorted(await recomputed(runner, kind, tenantId)), `${kind}: damaged`);
-      lines[kind] = { versionId, loaded, empty };
-    }
+    const { amounts, totals } = FAMILY.opex;
+    const itemId = await seedItem(runner, 'opex', tenantId);
+    const versionId = await seedVersion(runner, 'opex', tenantId, itemId, YEAR);
+    await seedMonths(runner, 'opex', tenantId, versionId, YEAR, { planned: repeat('7', 12) });
+    // Months loaded with the triggers off, NULL included.
+    await runner.query(`ALTER TABLE ${amounts} DISABLE TRIGGER USER`);
+    const loaded = await seedVersion(runner, 'opex', tenantId, itemId, YEAR + 1);
+    await seedMonths(runner, 'opex', tenantId, loaded, YEAR + 1, { forecast: repeat('2', 12), actual: repeat('1', 12) });
+    await runner.query(`UPDATE ${amounts} SET actual = NULL WHERE version_id = $1 AND period = $2`, [loaded, period(1, YEAR + 1)]);
+    await runner.query(`ALTER TABLE ${amounts} ENABLE TRIGGER USER`);
+    // A wrong value, and a row for a version without any month.
+    await runner.query(`UPDATE ${totals} SET planned = planned + 1 WHERE version_id = $1`, [versionId]);
+    const empty = await seedVersion(runner, 'opex', tenantId, itemId, YEAR + 2);
+    await runner.query(`INSERT INTO ${totals} (tenant_id, version_id, planned) VALUES ($1, $2, 5)`, [tenantId, empty]);
+    assert.notDeepEqual(sorted(await stored(runner, 'opex', tenantId)), sorted(await recomputed(runner, 'opex', tenantId)), 'damaged');
 
-    // The rebuild function, under RLS with the tenant set.
     const report = await runner.query(
       `SELECT scope, tenant_id::text AS tenant_id, inserted::int, corrected::int FROM budget_version_totals_rebuild($1) ORDER BY scope`,
       [tenantId],
     );
-    assert.deepEqual(report, [
-      { scope: 'CAPEX', tenant_id: tenantId, inserted: 1, corrected: 2 },
-      { scope: 'OPEX', tenant_id: tenantId, inserted: 1, corrected: 2 },
-    ], 'the rebuild reports what it repaired');
-    for (const kind of REBUILD_FAMILIES) {
-      await assertTotalsMatch(runner, kind, tenantId, 'after the rebuild');
-      assert.deepEqual(values(await totalsRow(runner, kind, lines[kind].loaded)), { ...zeros, forecast: '24.00', actual: '11.00' }, `${kind}: the loaded months, NULL as 0`);
-      assert.deepEqual(values(await totalsRow(runner, kind, lines[kind].empty)), zeros, `${kind}: a row without months is set back to zeros, not deleted`);
-    }
+    assert.deepEqual(report, [{ scope: 'OPEX', tenant_id: tenantId, inserted: 1, corrected: 2 }], 'the rebuild reports what it repaired');
+    await assertTotalsMatch(runner, 'opex', tenantId, 'after the rebuild');
+    assert.deepEqual(values(await totalsRow(runner, 'opex', loaded)), { ...zeros, forecast: '24.00', actual: '11.00' }, 'the loaded months, NULL as 0');
+    assert.deepEqual(values(await totalsRow(runner, 'opex', empty)), zeros, 'a row without months is set back to zeros, not deleted');
     assert.deepEqual(await runner.query(`SELECT * FROM budget_version_totals_rebuild($1)`, [tenantId]), [], 'a second rebuild has nothing to do');
-    for (const kind of REBUILD_FAMILIES) {
-      assert.deepEqual(values(await totalsRow(runner, kind, lines[kind].empty)), zeros, `${kind}: the rebuild keeps a row of zeros without months`);
-    }
-
-    // The migration itself, rerun on a migrated database with new damage: it repairs and stays idempotent.
-    for (const kind of REBUILD_FAMILIES) {
-      await runner.query(`UPDATE ${FAMILY[kind].totals} SET forecast = 0 WHERE version_id = $1`, [lines[kind].loaded]);
-      await runner.query(`DELETE FROM ${FAMILY[kind].totals} WHERE version_id = $1`, [lines[kind].versionId]);
-    }
-    // RLS goes back as it was found: a table found without FORCE stays so.
-    await runner.query(`ALTER TABLE capex_versions NO FORCE ROW LEVEL SECURITY`);
-    const logged: string[] = [];
-    const log = console.log;
-    console.log = (...args: unknown[]) => { logged.push(args.join(' ')); };
-    try {
-      await new VersionTotals1853720000000().up(runner);
-    } finally {
-      console.log = log;
-    }
-    await setTenant(runner, tenantId);
-    for (const kind of REBUILD_FAMILIES) await assertTotalsMatch(runner, kind, tenantId, 'after the migration rerun');
-    const [{ slug }] = await runner.query(`SELECT slug FROM tenants WHERE id = $1`, [tenantId]);
-    assert.deepEqual(logged.filter((line) => line.includes(tenantId)), [
-      `[Migration] VersionTotals: tenant ${slug} (${tenantId}) OPEX: 1 row(s) inserted, 1 corrected`,
-      `[Migration] VersionTotals: tenant ${slug} (${tenantId}) CAPEX: 1 row(s) inserted, 1 corrected`,
-    ], 'the migration logs the tenant repairs');
-    assert.deepEqual(await rlsState(runner), {
-      capex_amounts: 'enabled+forced', capex_version_totals: 'enabled+forced', capex_versions: 'enabled',
-      spend_amounts: 'enabled+forced', spend_version_totals: 'enabled+forced', spend_versions: 'enabled+forced',
-    }, 'RLS is back as found after the backfill');
-  });
-}
-
-const BUDGET_TABLES = ['spend_amounts', 'capex_amounts', 'spend_versions', 'capex_versions', 'spend_version_totals', 'capex_version_totals'];
-
-async function rlsState(runner: QueryRunner): Promise<Record<string, string>> {
-  const rows: Array<{ name: string; enabled: boolean; forced: boolean }> = await runner.query(
-    `SELECT relname::text AS name, relrowsecurity AS enabled, relforcerowsecurity AS forced FROM pg_class
-     WHERE relname = ANY($1::text[]) AND relkind = 'r' ORDER BY relname`,
-    [BUDGET_TABLES],
-  );
-  return Object.fromEntries(rows.map((row) => [row.name, `${row.enabled ? 'enabled' : 'disabled'}${row.forced ? '+forced' : ''}`]));
-}
-
-/**
- * A backfill that fails inside the migration transaction surfaces its own
- * error, not the 25P02 of a statement run after it; the rollback puts RLS
- * back. The failure is forced by a check constraint the rebuild violates.
- */
-async function testMigrationFailureKeepsItsError() {
-  await inRolledBackTransaction(async (runner) => {
-    const tenantId = await seedTenant(runner, 'vt-migration-error');
-    const { versionId } = await seedLine(runner, 'opex', tenantId, YEAR, { planned: repeat('100000', 12) });
-    await runner.query(`ALTER TABLE spend_version_totals ADD CONSTRAINT spec_planned_below_million CHECK (planned < 1000000) NOT VALID`);
-    await runner.query(`UPDATE spend_version_totals SET planned = 0 WHERE version_id = $1`, [versionId]);
-    await runner.query('SAVEPOINT vt_migration');
-    await assert.rejects(
-      new VersionTotals1853720000000().up(runner),
-      (error: any) => error?.driverError?.code === '23514' && /spec_planned_below_million/.test(String(error?.message)),
-      'the check violation of the rebuild, not 25P02',
-    );
-    await runner.query('ROLLBACK TO SAVEPOINT vt_migration');
-    assert.deepEqual(Object.values(await rlsState(runner)), Array(6).fill('enabled+forced'), 'RLS is back after the rollback');
+    assert.deepEqual(values(await totalsRow(runner, 'opex', empty)), zeros, 'the rebuild keeps a row of zeros without months');
   });
 }
 
@@ -552,6 +451,5 @@ void runSpecs('version-totals.integration.spec', [
     [`${kind}: truncate`, () => testTruncate(kind)],
     [`${kind}: budget year guard`, () => testBudgetYearGuard(kind)],
   ]),
-  ['rebuild and migration rerun', testRebuildAndMigrationRerun],
-  ['a failed backfill keeps its error', testMigrationFailureKeepsItsError],
+  ['rebuild', testRebuild],
 ]);

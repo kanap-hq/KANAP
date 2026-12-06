@@ -21,8 +21,6 @@ export const UNKEYED_COLUMN_NAMES: Readonly<Record<string, string>> = {
     'tenant table in order (admin/tenants/tenant-purge.inventory.ts) before the tenant goes.',
 };
 
-const DORMANT_CAPEX =
-  'Dormant CAPEX table: no code reads or writes it since lot Z1 (spend/budget-nature.ts); it is dropped in lot Z2.';
 const AI_RECORD =
   'AI activity record: names what the assistant read, targeted or produced at the time, and is kept as written ' +
   'once that row is gone (pruned by the AI retention jobs).';
@@ -116,22 +114,6 @@ export const UNKEYED_REFERENCE_COLUMNS: Readonly<Record<string, string>> = {
   'interfaces.interface_id': NOT_A_REFERENCE,
   'ops_process_metrics.worker_id': NOT_A_REFERENCE,
   'tenants.deletion_token': NOT_A_REFERENCE,
-
-  // Dormant CAPEX tables.
-  'capex_allocations.company_id': DORMANT_CAPEX,
-  'capex_allocations.department_id': DORMANT_CAPEX,
-  'capex_allocations.rule_id': DORMANT_CAPEX,
-  'capex_attachments.capex_item_id': DORMANT_CAPEX,
-  'capex_item_analytics_values.axis_id': DORMANT_CAPEX,
-  'capex_item_analytics_values.category_id': DORMANT_CAPEX,
-  'capex_items.cost_center_id': DORMANT_CAPEX,
-  'capex_items.project_id': DORMANT_CAPEX,
-  'capex_items.supplier_id': DORMANT_CAPEX,
-  'capex_links.capex_item_id': DORMANT_CAPEX,
-  'capex_round_input_lines.working_day_profile_id': DORMANT_CAPEX,
-  'capex_round_inputs.updated_by': DORMANT_CAPEX,
-  'contract_capex_items.capex_item_id': DORMANT_CAPEX,
-  'contract_capex_items.contract_id': DORMANT_CAPEX,
 };
 
 /**

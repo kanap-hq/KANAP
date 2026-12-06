@@ -140,7 +140,7 @@ or subscriptions must work in both modes.
   (even with `RETURNING`). Count with `WITH changed AS (UPDATE ... RETURNING 1) SELECT count(*)`.
 - The JWT carries the user id in `sub`: use `req.user.sub`, not `req.user.id`.
 - `spend_*` holds the budget lines of both natures (`spend_items.nature`): every query on them
-  names the nature (`backend/src/spend/budget-nature.ts`). No code touches the dormant `capex_*` tables.
+  names the nature (`backend/src/spend/budget-nature.ts`).
 - Nest matches routes in declaration order: declare `@Get('export')` before `@Get(':id')`.
 - Fire-and-forget notifications must never reject (an unhandled rejection exits Node). Mark them
   `@NeverRejects()` and never hand them the request's entity manager, which may be released first.

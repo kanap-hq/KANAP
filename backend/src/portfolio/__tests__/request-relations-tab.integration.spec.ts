@@ -220,13 +220,13 @@ async function seedTab(runner: QueryRunner, tag: string): Promise<Seed> {
   const line = async (nature: 'opex' | 'capex', name: string, itemNumber: number, withSupplier: boolean) => {
     const row = nature === 'opex'
       ? await one(
-        `INSERT INTO spend_items (tenant_id, product_name, supplier_id, currency, effective_start, item_number, status)
-         VALUES ($1, $2, $3, 'EUR', '2024-01-01', $4, 'enabled'::status_state) RETURNING id`,
+        `INSERT INTO spend_items (nature, tenant_id, product_name, supplier_id, currency, effective_start, item_number, status)
+         VALUES ('opex', $1, $2, $3, 'EUR', '2024-01-01', $4, 'enabled'::status_state) RETURNING id`,
         [tenantId, name, withSupplier ? supplierId : null, itemNumber],
       )
       : await one(
-        `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number, ppe_type, investment_type, priority, status)
-         VALUES ($1, 'capex', $2, 'EUR', '2024-01-01', $3, $4, 'hardware', 'replacement', 'medium', 'enabled'::status_state) RETURNING id`,
+        `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number, status)
+         VALUES ($1, 'capex', $2, 'EUR', '2024-01-01', $3, $4, 'enabled'::status_state) RETURNING id`,
         [tenantId, name, itemNumber, `CPX-${itemNumber}`],
       );
     return row.id as string;

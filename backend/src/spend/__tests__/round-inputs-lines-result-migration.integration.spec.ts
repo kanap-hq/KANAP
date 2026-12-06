@@ -40,6 +40,9 @@ import {
 //   trigger is off during the run; without a context, FORCE row level
 //   security on the versions hides them from it anyway);
 // - a second run writes nothing.
+// The migration also runs over the former CAPEX round tables, dropped since by 1856470000000:
+// each test creates them empty in its transaction, as an installation upgraded from before
+// lot Z1 has them when this migration runs (the CAPEX lines live in spend_* since then).
 // The assertions read this test's own rows; the log counts the whole table
 // (the database may hold other tenants' rows).
 
@@ -48,7 +51,15 @@ const LOG_PREFIX = '[Migration] RoundInputsLinesResult:';
 const YEAR = 2036;
 const NEXT = YEAR + 1;
 const KINDS: Kind[] = ['opex', 'capex'];
-const RLS_TABLES = ['spend_round_inputs', 'spend_round_input_lines', 'capex_round_inputs', 'capex_round_input_lines', 'working_day_profiles'];
+const RLS_TABLES = ['spend_round_inputs', 'spend_round_input_lines', 'working_day_profiles'];
+
+/** The two former CAPEX round tables, empty, with the columns the migration reads. */
+async function createFormerCapexRoundTables(runner: QueryRunner) {
+  await runner.query(
+    `CREATE TABLE capex_round_inputs (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, period_start date, fte numeric, method text, last_calculation jsonb)`,
+  );
+  await runner.query(`CREATE TABLE capex_round_input_lines (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, round_input_id uuid)`);
+}
 
 /** A consultant 5 days a month and a developer full time January to June, on the calendar; licences without one. */
 function staffLines(calendarId: string, year: number) {
@@ -214,7 +225,7 @@ async function security(runner: QueryRunner) {
   );
   const triggers = await runner.query(
     `SELECT tgname, tgenabled::text AS enabled FROM pg_trigger WHERE tgname = ANY($1::text[]) ORDER BY tgname`,
-    [['spend_round_inputs_budget_rev_update', 'capex_round_inputs_budget_rev_update']],
+    [['spend_round_inputs_budget_rev_update']],
   );
   return { tables, triggers };
 }
@@ -225,6 +236,7 @@ const filledCount = (line: string) => Number(/: (\d+) round\(s\) given the resul
 /** Two tenants, both scopes: filled, untouched, skipped; security restored; a second run writes nothing. */
 async function testBackfill() {
   await inRolledBackTransaction(async (runner) => {
+    await createFormerCapexRoundTables(runner);
     const one = await seedOneTenant(runner, 'lr-mig-a', '20');
     // The second tenant's calendar changes after its writes: the migration reads the days of now.
     const two = await seedOneTenant(runner, 'lr-mig-b', '20', '10');
@@ -307,6 +319,7 @@ async function testBackfill() {
  */
 async function testBudgetRevKeptWithATenantContext() {
   await inRolledBackTransaction(async (runner) => {
+    await createFormerCapexRoundTables(runner);
     const tenantId = await seedTenant(runner, 'lr-mig-ctx');
     const calendarId = await seedCalendar(runner, tenantId, { code: 'C', name: 'Custom', days_by_year: { [YEAR]: repeat('20', 12) } });
     for (const kind of KINDS) {

@@ -234,8 +234,8 @@ async function testLimit() {
   await withWorld(async (runner, w) => {
     const count = USAGE_GROUP_LIMIT + 2;
     await runner.query(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, supplier_id)
-       SELECT $1, 'Bulk ' || n, 'EUR', '2020-01-01', 100 + n, $2 FROM generate_series(1, $3::int) AS n`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, supplier_id)
+       SELECT 'opex', $1, 'Bulk ' || n, 'EUR', '2020-01-01', 100 + n, $2 FROM generate_series(1, $3::int) AS n`,
       [w.tenantA, w.supplier, count],
     );
     const usages = await readSupplierUsages(runner.manager, w.tenantA, w.supplier, ADMIN);

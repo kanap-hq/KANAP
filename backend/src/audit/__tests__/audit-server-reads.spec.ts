@@ -81,6 +81,26 @@ function writtenActions(): string[] {
   return [...actions].sort();
 }
 
+/**
+ * Columns and tables retired by migration 1856470000000, still read in the history: the CAPEX
+ * criteria of `spend_items` with their codes, and the one dropped table without a CAPEX label.
+ */
+const RETIRED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  'spend_items.ppe_type': ['hardware', 'software'],
+  'spend_items.investment_type': ['business_growth', 'capacity', 'conformity', 'other', 'productivity', 'replacement', 'security'],
+  'spend_items.priority': ['high', 'low', 'mandatory', 'medium'],
+};
+const RETIRED_TABLES: Readonly<Record<string, string>> = { capex_version_totals: 'spend_version_totals' };
+/** Two dropped link tables named their line `capex_item_id`, which their twins name `spend_item_id`. */
+const RETIRED_LINE_COLUMN_LABELS = new Set(['application_capex_items', 'asset_capex_items']);
+
+/** The column of its physical table that a field of a label reads (null: none). */
+function columnOf(label: string, field: string): string | null {
+  if (!RETIRED_LINE_COLUMN_LABELS.has(label)) return field;
+  if (field === 'capex_item_id') return 'spend_item_id';
+  return field === 'spend_item_id' ? null : field;
+}
+
 /** An audit label of a table: its own name, and its CAPEX label for a budget table. */
 function labelsOf(table: string): string[] {
   try {
@@ -89,6 +109,12 @@ function labelsOf(table: string): string[] {
   } catch {
     return [table];
   }
+}
+
+/** The labels of the dropped tables that a table stands for: its CAPEX label, and a retired table it replaces. */
+function droppedLabelsOf(table: string): string[] {
+  const retired = Object.keys(RETIRED_TABLES).filter((label) => RETIRED_TABLES[label] === table);
+  return [...labelsOf(table).filter((label) => label !== table), ...retired];
 }
 
 /**
@@ -102,7 +128,8 @@ function decimalFields(columns: Column[]): string[] {
   const numeric = columns.filter((column) => ['numeric', 'double precision', 'real'].includes(column.data_type));
   for (const column of numeric) {
     const holder = column.table === 'spend_round_input_lines' ? 'spend_round_inputs' : column.table;
-    for (const label of labelsOf(holder)) out.add(`${label}.${column.column}`);
+    // A dropped `capex_*` table stored its own columns under its own name.
+    for (const label of new Set([...labelsOf(holder), ...droppedLabelsOf(column.table)])) out.add(`${label}.${column.column}`);
   }
   for (const label of labelsOf('spend_round_inputs')) for (const key of ROUND_INPUT_CALCULATION_DECIMALS) out.add(`${label}.${key}`);
   return [...out].sort();
@@ -197,7 +224,7 @@ async function textCodes(): Promise<Map<string, TextCodes>> {
       }
     }
   }
-  for (const [field, codes] of [...Object.entries(DECLARED_CODES), ...Object.entries(SURVEYED_CODES)]) out.set(field, { values: [...codes] });
+  for (const [field, codes] of [...Object.entries(DECLARED_CODES), ...Object.entries(SURVEYED_CODES), ...Object.entries(RETIRED_COLUMNS)]) out.set(field, { values: [...codes] });
   return out;
 }
 
@@ -220,7 +247,8 @@ function checkedValues(definition: string): { column: string; values: string[] }
 
 /** The physical table of an audit label: its own, or the budget table whose CAPEX label it is. */
 function physicalTable(label: string, tables: Set<string>): string | null {
-  if (!label.startsWith('capex_')) return tables.has(label) ? label : null;
+  if (tables.has(label)) return label;
+  if (RETIRED_TABLES[label]) return RETIRED_TABLES[label];
   for (const table of tables) {
     try {
       if (auditTableOf('capex', table) === label) return table;
@@ -249,10 +277,16 @@ function kindOf(column: Column | undefined, family: string | null, codes: Map<st
 }
 
 async function serverReads() {
-  const columns: Column[] = await dataSource.query(
-    `SELECT table_name AS table, column_name AS column, data_type, udt_name
-       FROM information_schema.columns WHERE table_schema = 'public'`,
-  );
+  const columns: Column[] = [
+    ...await dataSource.query(
+      `SELECT table_name AS table, column_name AS column, data_type, udt_name
+         FROM information_schema.columns WHERE table_schema = 'public'`,
+    ),
+    ...Object.keys(RETIRED_COLUMNS).map((field) => {
+      const [table, column] = field.split('.');
+      return { table, column, data_type: 'text', udt_name: 'text' };
+    }),
+  ];
   const checks: Array<{ table: string; definition: string }> = await dataSource.query(
     `SELECT t.relname AS table, pg_get_constraintdef(c.oid) AS definition
        FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
@@ -278,10 +312,13 @@ async function serverReads() {
   const historyFieldKinds = sorted(Object.entries(HISTORY_FIELDS).map(([label, fields]) => {
     const table = physicalTable(label, tables);
     const tableColumns = table ? byTable.get(table) : undefined;
-    return [label, sorted(Object.entries(fields).map(([field, rule]) => [
-      field,
-      kindOf(tableColumns?.get(field), rule.family ?? null, table ? codes.get(table) : undefined, enums, table ? declared.get(`${table}.${field}`) : undefined),
-    ]))];
+    return [label, sorted(Object.entries(fields).map(([field, rule]) => {
+      const column = columnOf(label, field);
+      return [
+        field,
+        kindOf(column ? tableColumns?.get(column) : undefined, rule.family ?? null, table ? codes.get(table) : undefined, enums, table && column ? declared.get(`${table}.${column}`) : undefined),
+      ];
+    }))];
   }));
   return {
     decimals: decimalFields(columns),
@@ -303,8 +340,9 @@ async function serverReads() {
       writtenTables: writtenTables(),
       writtenActions: writtenActions(),
       capexLabels: capexLabels(tables),
-      // The tables a workspace reset empties: its entry counts the rows of each, by table name.
-      purgedTables: [...new Set<string>(TENANT_PURGE_TABLES)].sort(),
+      // The tables a workspace reset empties: its entry counts the rows of each, by table name (the
+      // entries written before 1856470000000 count the dropped `capex_*` tables too).
+      purgedTables: [...new Set<string>([...TENANT_PURGE_TABLES, ...TENANT_PURGE_TABLES.flatMap(droppedLabelsOf)])].sort(),
     },
     labelsWithoutTable: Object.keys(HISTORY_FIELDS).filter((label) => !physicalTable(label, tables)),
   };

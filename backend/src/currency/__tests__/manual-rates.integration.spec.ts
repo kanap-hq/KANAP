@@ -47,17 +47,14 @@ async function insertLine(
   const capex = fields.nature === 'capex';
   const [item] = await runner.query(
     `INSERT INTO spend_items (
-       tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number
+       tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number
      ) VALUES (
-       $1, $2, $3, $4::ppe_type, $5::capex_investment_type, $6::priority_level, $7, $8, $9, $10
+       $1, $2, $3, $4, $5, $6, $7
      ) RETURNING id`,
     [
       tenantId,
       fields.nature,
       `${fields.currency} line`,
-      capex ? 'hardware' : null,
-      capex ? 'replacement' : null,
-      capex ? 'medium' : null,
       fields.currency,
       `${fields.year}-01-01`,
       fields.itemNumber,

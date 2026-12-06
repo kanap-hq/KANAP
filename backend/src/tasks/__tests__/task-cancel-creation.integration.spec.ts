@@ -226,8 +226,8 @@ async function testLimitedPersonCancelsATaskOfTheirLine() {
       [tenantId, limitedId, companyId],
     );
     const [line] = await runner.query(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
-       VALUES ($1, 'Scoped line', 'EUR', '2020-01-01', 1, $2) RETURNING id`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
+       VALUES ('opex', $1, 'Scoped line', 'EUR', '2020-01-01', 1, $2) RETURNING id`,
       [tenantId, companyId],
     );
     const { spendTasks, tasks } = services(runner);

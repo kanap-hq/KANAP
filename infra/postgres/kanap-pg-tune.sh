@@ -137,7 +137,7 @@ log_parameter_max_length = 0
 log_lock_waits = on
 
 # Autovacuum: server defaults kept. The Kadratis migrations make it start earlier on the
-# monthly amounts tables (ALTER TABLE spend_amounts / capex_amounts SET (...)).
+# monthly amounts tables (ALTER TABLE spend_amounts SET (...)).
 
 # Connections: keep max_connections at 100 or more, and above the API's connections
 # (DB_POOL_MAX per API process) + 15.

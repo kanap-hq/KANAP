@@ -1020,8 +1020,6 @@ async function testCapexCriteriaColumns(runner: { query: Function; manager: Enti
     [tenantId, line.id, ['ppe_type', 'investment_type', 'priority']],
   );
   assert.deepEqual(values.map((row: any) => `${row.code}=${row.name}`), ['ppe_type=Hardware', 'investment_type=Business growth', 'priority=Mandatory']);
-  const [stored] = await runner.query(`SELECT ppe_type, investment_type, priority FROM spend_items WHERE id = $1`, [line.id]);
-  assert.deepEqual({ ...stored }, { ppe_type: null, investment_type: null, priority: null }, 'the former columns are not written');
 
   const exported = await exportBudgetFile(runner.manager, 'capex', tenantId, [line.id]);
   const header = exported.replace(/^\uFEFF/, '').split('\n')[0].split(',');

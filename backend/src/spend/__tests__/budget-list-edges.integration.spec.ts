@@ -117,9 +117,9 @@ async function run() {
     const absurd = uuidFrom(ids);
     const negative = uuidFrom(ids);
     await runner.query(
-      `INSERT INTO spend_items (id, tenant_id, item_number, product_name, currency, effective_start, status, created_at, updated_at)
-       VALUES ($1, $3, 900001, 'Absurd line', 'USD', '2020-01-01', 'enabled', now(), now()),
-              ($2, $3, 900002, 'Absurd credit', 'EUR', '2020-01-01', 'enabled', now(), now())`,
+      `INSERT INTO spend_items (nature, id, tenant_id, item_number, product_name, currency, effective_start, status, created_at, updated_at)
+       VALUES ('opex', $1, $3, 900001, 'Absurd line', 'USD', '2020-01-01', 'enabled', now(), now()),
+              ('opex', $2, $3, 900002, 'Absurd credit', 'EUR', '2020-01-01', 'enabled', now(), now())`,
       [absurd, negative, tenantId],
     );
     const versions: Array<[string, string, number]> = [[uuidFrom(ids), absurd, Y], [uuidFrom(ids), absurd, Y + 1], [uuidFrom(ids), negative, Y]];
@@ -161,8 +161,8 @@ async function run() {
     const capexItem = uuidFrom(ids);
     const capexVersion = uuidFrom(ids);
     await runner.query(
-      `INSERT INTO spend_items (id, tenant_id, nature, item_number, legacy_number, product_name, ppe_type, investment_type, priority, currency, effective_start)
-       VALUES ($1, $2, 'capex', 900003, 'CPX-900003', 'Absurd investment', 'hardware', 'other', 'low', 'EUR', '2020-01-01')`,
+      `INSERT INTO spend_items (id, tenant_id, nature, item_number, legacy_number, product_name, currency, effective_start)
+       VALUES ($1, $2, 'capex', 900003, 'CPX-900003', 'Absurd investment', 'EUR', '2020-01-01')`,
       [capexItem, tenantId],
     );
     await runner.query(

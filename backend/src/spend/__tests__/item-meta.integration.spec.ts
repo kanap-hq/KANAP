@@ -17,7 +17,6 @@ import { UsersService } from '../../users/users.service';
 import { User } from '../../users/user.entity';
 import { CapexAllocationsService } from '../spend-allocations.service';
 import { BudgetLineChildrenController } from '../budget-line-children.controller';
-import { BudgetChangedAt1853840000000 } from '../../migrations/1853840000000-budget-changed-at';
 import { AllocationCalculatorService } from '../allocation-calculator.service';
 import { SpendAllocationsService } from '../spend-allocations.service';
 import { SpendItemsController } from '../spend-items.controller';
@@ -435,31 +434,6 @@ async function permissions(tenantId: string, lines: Record<Kind, Setup>) {
   console.log('ok - permissions: the detail\'s read level per type; a reference resolves, an unknown line is a 404');
 }
 
-/** The migration runs again without harm (in a transaction rolled back). */
-async function migrationIdempotent() {
-  const runner = dataSource.createQueryRunner();
-  await runner.connect();
-  await runner.startTransaction();
-  try {
-    const migration = new BudgetChangedAt1853840000000();
-    await migration.up(runner);
-    await migration.up(runner);
-    const triggers = await runner.query(
-      `SELECT tgrelid::regclass::text AS table, tgname FROM pg_trigger WHERE tgname LIKE '%_budget_rev_stamp' AND NOT tgisinternal ORDER BY 1`,
-    );
-    assert.deepEqual(triggers.map((row: { table: string }) => row.table), ['capex_versions', 'spend_versions']);
-    // The stamp fires after the method trigger (name order), so it sees the counter that one set.
-    const order = await runner.query(
-      `SELECT tgname FROM pg_trigger WHERE tgrelid = 'spend_versions'::regclass AND NOT tgisinternal AND tgname LIKE 'spend_versions_budget_rev%' ORDER BY tgname`,
-    );
-    assert.deepEqual(order.map((row: { tgname: string }) => row.tgname), ['spend_versions_budget_rev', 'spend_versions_budget_rev_stamp']);
-  } finally {
-    await runner.rollbackTransaction();
-    await runner.release();
-  }
-  console.log('ok - the migration is idempotent; the stamp trigger runs after the method trigger');
-}
-
 /** A method change (the version's own trigger) stamps the moment too. */
 async function methodStamps(tenantId: string, kind: Kind, s: Setup) {
   const before = await storedVersion(tenantId, kind, s.versionId);
@@ -472,12 +446,21 @@ async function methodStamps(tenantId: string, kind: Kind, s: Setup) {
   console.log(`ok - ${kind}: a method change stamps budget_changed_at`);
 }
 
+/** The stamp fires after the method trigger (name order), so it sees the counter that one set. */
+async function stampFiresLast() {
+  const order = await dataSource.query(
+    `SELECT tgname FROM pg_trigger WHERE tgrelid = 'spend_versions'::regclass AND NOT tgisinternal AND tgname LIKE 'spend_versions_budget_rev%' ORDER BY tgname`,
+  );
+  assert.deepEqual(order.map((row: { tgname: string }) => row.tgname), ['spend_versions_budget_rev', 'spend_versions_budget_rev_stamp']);
+  console.log('ok - the version stamp trigger fires after the method trigger');
+}
+
 async function main() {
   await dataSource.initialize();
   const tenantId = await createRaceTenant('item-meta');
   const otherTenantId = await createRaceTenant('item-meta-other');
   try {
-    await migrationIdempotent();
+    await stampFiresLast();
     const lines = {} as Record<Kind, Setup>;
     for (const kind of ['opex', 'capex'] as const) {
       const s = await lineCounters(tenantId, kind);

@@ -13,9 +13,7 @@ import { CapexVersionsService } from '../spend-versions.service';
 // already has, also when it was created concurrently, without a failed
 // statement; a name used by another year is a 400.
 // Since lot Z1 the CAPEX lines and their versions are in spend_items / spend_versions (nature
-// 'capex'): the service tests run on a CAPEX line there. The capex_* tables are dormant (dropped by
-// lot Z2); the index test keeps proving migration 1853640000000 on capex_versions, with its own
-// line in capex_items.
+// 'capex'): every test runs on a CAPEX line there, under the index of spend_versions.
 
 const YEAR = 2033;
 const NAME_TAKEN = 'Version name already exists for this item';
@@ -31,11 +29,10 @@ function isNameTaken(err: unknown) {
   return err instanceof BadRequestException && err.message === NAME_TAKEN;
 }
 
-/** A tenant, a CAPEX line (`itemId`, in spend_items) and a line of the dormant capex_items (`dormantItemId`). */
+/** A tenant and a CAPEX line (`itemId`, in spend_items). */
 async function seedTenantAndItem(runner: QueryRunner, tag: string) {
   const tenantId = randomUUID();
   const itemId = randomUUID();
-  const dormantItemId = randomUUID();
   await runner.query(
     `INSERT INTO tenants (id, slug, name, status, metadata, branding, created_at, updated_at)
      VALUES ($1, $2, $3, 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now())`,
@@ -43,16 +40,11 @@ async function seedTenantAndItem(runner: QueryRunner, tag: string) {
   );
   await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
   await runner.query(
-    `INSERT INTO spend_items (id, tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number)
-     VALUES ($1, $2, 'capex', 'Unique year line', 'hardware', 'replacement', 'medium', 'EUR', '${YEAR}-01-01', 1, 'CPX-1')`,
+    `INSERT INTO spend_items (id, tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number)
+     VALUES ($1, $2, 'capex', 'Unique year line', 'EUR', '${YEAR}-01-01', 1, 'CPX-1')`,
     [itemId, tenantId],
   );
-  await runner.query(
-    `INSERT INTO capex_items (id, tenant_id, description, ppe_type, investment_type, priority, currency, effective_start, item_number)
-     VALUES ($1, $2, 'Unique year line', 'hardware', 'replacement', 'medium', 'EUR', '${YEAR}-01-01', 1)`,
-    [dormantItemId, tenantId],
-  );
-  return { tenantId, itemId, dormantItemId };
+  return { tenantId, itemId };
 }
 
 /** A version of the CAPEX line, in spend_versions. */
@@ -64,16 +56,7 @@ async function insertVersion(runner: QueryRunner, tenantId: string, itemId: stri
   );
 }
 
-/** A version of the dormant capex_items line, in capex_versions. */
-async function insertDormantVersion(runner: QueryRunner, tenantId: string, itemId: string, name: string, year: number) {
-  await runner.query(
-    `INSERT INTO capex_versions (tenant_id, capex_item_id, version_name, input_grain, as_of_date, budget_year, allocation_method)
-     VALUES ($1, $2, $3, 'annual', '${year}-01-01', ${year}, 'default')`,
-    [tenantId, itemId, name],
-  );
-}
-
-type Seed = { tenantId: string; itemId: string; dormantItemId: string };
+type Seed = { tenantId: string; itemId: string };
 
 async function inRolledBackTransaction(tag: string, fn: (runner: QueryRunner, seed: Seed) => Promise<void>) {
   const runner = dataSource.createQueryRunner();
@@ -89,16 +72,16 @@ async function inRolledBackTransaction(tag: string, fn: (runner: QueryRunner, se
 
 /** A raw second version for the same line and year is refused by the index; another year is not. */
 async function testIndexRefusesSecondVersion() {
-  await inRolledBackTransaction('raw', async (runner, { tenantId, dormantItemId }) => {
+  await inRolledBackTransaction('raw', async (runner, { tenantId, itemId }) => {
     const [index] = await runner.query(
-      `SELECT indexdef FROM pg_indexes WHERE tablename = 'capex_versions' AND indexname = 'uniq_capex_item_budget_year'`,
+      `SELECT indexdef FROM pg_indexes WHERE tablename = 'spend_versions' AND indexname = 'uniq_spend_item_budget_year'`,
     );
-    assert.match(String(index?.indexdef), /CREATE UNIQUE INDEX .* \(capex_item_id, budget_year\)/, 'the unique index exists');
-    await insertDormantVersion(runner, tenantId, dormantItemId, `Budget ${YEAR}`, YEAR);
-    await insertDormantVersion(runner, tenantId, dormantItemId, `Budget ${YEAR + 1}`, YEAR + 1);
+    assert.match(String(index?.indexdef), /CREATE UNIQUE INDEX .* \(spend_item_id, budget_year\)/, 'the unique index exists');
+    await insertVersion(runner, tenantId, itemId, `Budget ${YEAR}`, YEAR);
+    await insertVersion(runner, tenantId, itemId, `Budget ${YEAR + 1}`, YEAR + 1);
     await assert.rejects(
-      insertDormantVersion(runner, tenantId, dormantItemId, `Second ${YEAR}`, YEAR),
-      (err: any) => err?.code === '23505' && err?.constraint === 'uniq_capex_item_budget_year',
+      insertVersion(runner, tenantId, itemId, `Second ${YEAR}`, YEAR),
+      (err: any) => err?.code === '23505' && err?.constraint === 'uniq_spend_item_budget_year',
     );
   });
 }
@@ -210,7 +193,6 @@ async function testConcurrentCreateReturnsTheWinner() {
       await manager.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
       await manager.query(`DELETE FROM spend_versions WHERE tenant_id = $1`, [tenantId]);
       await manager.query(`DELETE FROM spend_items WHERE tenant_id = $1`, [tenantId]);
-      await manager.query(`DELETE FROM capex_items WHERE tenant_id = $1`, [tenantId]);
     });
     await dataSource.query(`DELETE FROM tenants WHERE id = $1`, [tenantId]);
   }

@@ -5,12 +5,7 @@ import { TENANT_PURGE_ATTACHMENT_TABLES } from '../../admin/tenants/tenant-purge
 // The orphan file cleanup deletes a stored file that no table of ATTACHMENT_TABLES names.
 // Every table whose files the tenant purge deletes holds live files, so it belongs there too,
 // unless it is listed below with the reason it must stay out.
-const KEPT_OUT_OF_ORPHAN_CLEANUP: Record<string, string> = {
-  // Dormant since the budget lines moved into spend_* (migration 1853970000000): its rows were
-  // copied into spend_attachments with the same storage_path, which keeps the files alive.
-  // Reading it would keep a file alive after its spend attachment is deleted.
-  capex_attachments: 'dormant, rows mirrored in spend_attachments',
-};
+const KEPT_OUT_OF_ORPHAN_CLEANUP: Record<string, string> = {};
 
 function testEveryPurgedAttachmentTableIsReadByTheOrphanCleanup() {
   const read = new Set<string>(ATTACHMENT_TABLES);

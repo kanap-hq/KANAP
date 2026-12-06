@@ -377,10 +377,10 @@ async function testBudgetLineRefMatchesAndIsReturned() {
 
     const spendItemId = randomUUID();
     await runner.query(
-      `INSERT INTO spend_items (
+      `INSERT INTO spend_items (nature, 
          id, tenant_id, product_name, description, currency, effective_start, status, item_number, legacy_number, created_at, updated_at
        )
-       VALUES ($1, $2, 'Licence supervision', 'Renouvellement annuel', 'EUR', DATE '2026-01-01', 'enabled', 4205, 'OPX-4205', now(), now())`,
+       VALUES ('opex', $1, $2, 'Licence supervision', 'Renouvellement annuel', 'EUR', DATE '2026-01-01', 'enabled', 4205, 'OPX-4205', now(), now())`,
       [spendItemId, tenantId],
     );
 
@@ -402,9 +402,9 @@ async function testBudgetLineRefMatchesAndIsReturned() {
     // A CAPEX line is a spend line of nature 'capex' since lot Z1: its own BL number, its CPX number kept.
     await runner.query(
       `INSERT INTO spend_items (
-         id, tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number
+         id, tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number
        )
-       VALUES ($1, $2, 'capex', 'Storage refresh', 'hardware', 'replacement', 'medium', 'EUR', DATE '2026-01-01', 504206, 'CPX-4206')`,
+       VALUES ($1, $2, 'capex', 'Storage refresh', 'EUR', DATE '2026-01-01', 504206, 'CPX-4206')`,
       [capexItemId, tenantId],
     );
     const capexSearch = await service.searchAll(context as any, {

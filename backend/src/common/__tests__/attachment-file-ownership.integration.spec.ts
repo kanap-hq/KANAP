@@ -135,7 +135,7 @@ async function seedTenant(runner: QueryRunner, label: string): Promise<TenantSee
       `INSERT INTO contracts (tenant_id, name, company_id, supplier_id, start_date) VALUES ($1, 'Spec contract', $2, $3, '2026-01-01')`,
       [tenantId, company, supplier]),
     budget_lines: await insertId(runner,
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number) VALUES ($1, 'Spec line', 'EUR', '2026-01-01', 1)`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number) VALUES ('opex', $1, 'Spec line', 'EUR', '2026-01-01', 1)`,
       [tenantId]),
     assets: await insertId(runner, `INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'Spec asset', 'server', 'prod')`, [tenantId]),
   };
@@ -375,7 +375,7 @@ async function testLimitedPerson(h: Harness, runner: QueryRunner, s: TenantSeed)
      VALUES ($1, $2, 'limited', 'Tester', $3, 'enabled', 'limited')`, [s.tenantId, `limited-${s.tenantId.slice(0, 8)}@example.test`, roleId]);
   const company = (await runner.query(`SELECT id FROM companies WHERE tenant_id = $1 LIMIT 1`, [s.tenantId]))[0].id;
   const hiddenLine = await insertId(runner,
-    `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id) VALUES ($1, 'Hidden line', 'EUR', '2026-01-01', 2, $2)`,
+    `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id) VALUES ('opex', $1, 'Hidden line', 'EUR', '2026-01-01', 2, $2)`,
     [s.tenantId, company]);
   const hiddenTask = await insertId(runner,
     `INSERT INTO tasks (tenant_id, item_number, title, status, related_object_type, related_object_id, labels, owner_ids, viewer_ids)

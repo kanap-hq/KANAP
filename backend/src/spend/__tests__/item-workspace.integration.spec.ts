@@ -37,14 +37,14 @@ async function seed(runner: QueryRunner, tenantId: string) {
   );
   const nameless = await one(`INSERT INTO users (tenant_id, role_id, email) VALUES ($1, $2, 'nameless@example.invalid') RETURNING id`, [tenantId, role]);
   const opex = await one(
-    `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, supplier_id, paying_company_id, account_id, owner_it_id, owner_business_id)
-     VALUES ($1, 'Workspace line', 'EUR', '2026-01-01', 990001, $2, $3, $4, $5, $6) RETURNING id`,
+    `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, supplier_id, paying_company_id, account_id, owner_it_id, owner_business_id)
+     VALUES ('opex', $1, 'Workspace line', 'EUR', '2026-01-01', 990001, $2, $3, $4, $5, $6) RETURNING id`,
     [tenantId, supplier, company, account, owner, nameless],
   );
   // A CAPEX line lives in spend_items since lot Z1: its own BL number, its CPX number kept as legacy_number.
   const capex = await one(
-    `INSERT INTO spend_items (tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number, supplier_id)
-     VALUES ($1, 'capex', 'Workspace capex', 'software', 'other', 'medium', 'EUR', '2026-01-01', $2, 'CPX-990001', $3) RETURNING id`,
+    `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number, supplier_id)
+     VALUES ($1, 'capex', 'Workspace capex', 'EUR', '2026-01-01', $2, 'CPX-990001', $3) RETURNING id`,
     [tenantId, 990001 + CAPEX_NUMBER_OFFSET, supplier],
   );
   const group = await one(`INSERT INTO cost_centers (tenant_id, code, kind, name) VALUES ($1, 'IWS-G', 'group', 'Group W') RETURNING id`, [tenantId]);

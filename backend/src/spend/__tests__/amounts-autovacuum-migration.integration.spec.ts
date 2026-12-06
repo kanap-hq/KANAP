@@ -52,7 +52,6 @@ async function testUpAndDown() {
       ...(Number(version) >= 130000 ? ['autovacuum_vacuum_insert_scale_factor=0.05'] : []),
     ].sort();
     assert.deepEqual(await options(runner, 'spend_amounts'), expected);
-    assert.deepEqual(await options(runner, 'capex_amounts'), expected);
     await quiet(() => migration.up(runner), lines);
     assert.deepEqual(await options(runner, 'spend_amounts'), expected, 'a second up() changes nothing');
   });
@@ -64,10 +63,9 @@ async function testBusyTableIsSkippedNotBlocking() {
   await holder.startTransaction();
   try {
     // The lock a VACUUM or an ANALYZE holds.
-    await holder.query(`LOCK TABLE capex_amounts IN SHARE UPDATE EXCLUSIVE MODE`);
+    await holder.query(`LOCK TABLE spend_amounts IN SHARE UPDATE EXCLUSIVE MODE`);
     await inRolledBackTransaction(async (runner) => {
       await runner.query(`SET LOCAL lock_timeout = '42s'`);
-      await runner.query(`ALTER TABLE spend_amounts RESET (autovacuum_vacuum_scale_factor)`);
       // The lock timeout in force on the session when each ALTER is sent: PostgreSQL itself ends
       // the wait at that timeout, so this bounds the wait without timing it.
       const lockTimeouts: Record<string, string> = {};
@@ -85,10 +83,9 @@ async function testBusyTableIsSkippedNotBlocking() {
       const started = Date.now();
       await quiet(() => migration.up(watched), lines);
       const elapsed = Date.now() - started;
-      assert.deepEqual(lockTimeouts, { spend_amounts: '5s', capex_amounts: '5s' }, 'each ALTER waits for its lock at most 5 s');
+      assert.deepEqual(lockTimeouts, { spend_amounts: '5s' }, 'the ALTER waits for its lock at most 5 s');
       assert.ok(elapsed >= 4_500, `waited for the busy table until the lock timeout (${elapsed} ms)`);
-      assert.ok(lines.some((l) => /capex_amounts was busy/.test(l)), 'the busy table is named in the log');
-      assert.ok((await options(runner, 'spend_amounts')).includes('autovacuum_vacuum_scale_factor=0.02'), 'the free table is set');
+      assert.ok(lines.some((l) => /spend_amounts was busy/.test(l)), 'the busy table is named in the log');
       const [{ timeout }] = await runner.query(`SELECT current_setting('lock_timeout') AS timeout`);
       assert.equal(timeout, '42s', 'the lock timeout in force before is restored');
       const [{ ok }] = await runner.query(`SELECT 1 AS ok`);

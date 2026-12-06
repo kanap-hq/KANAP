@@ -114,8 +114,8 @@ async function testRoleInherited(admin: PgClient): Promise<void> {
     const updated = await admin.query(`UPDATE spend_items SET description = 'checked' RETURNING id`);
     assert.equal(updated.rows.length, LABELS.length, 'unscoped person: updates every line');
     await admin.query(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number)
-       VALUES (app_current_tenant(), 'Created under inheritance', 'EUR', '2026-01-01', $1)`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number)
+       VALUES ('opex', app_current_tenant(), 'Created under inheritance', 'EUR', '2026-01-01', $1)`,
       [nextItemNumber()],
     );
     assert.equal(await count(), LABELS.length + 1, 'unscoped person: creates a line');

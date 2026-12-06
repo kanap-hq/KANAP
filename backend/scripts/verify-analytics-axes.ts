@@ -5,7 +5,7 @@ import { DataSource, QueryRunner } from 'typeorm';
  * Read-only verification for migration 1853660000000 (analytics axes: a
  * tenant's analytics dimensions, their values, one value per line and
  * dimension in spend_item_analytics_values, the lines of both natures since
- * lot Z1; the dormant capex_* tables are not read).
+ * lot Z1).
  *
  * Per tenant it checks:
  *   1. exactly one default dimension;

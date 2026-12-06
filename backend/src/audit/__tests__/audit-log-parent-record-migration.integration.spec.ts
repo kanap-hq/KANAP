@@ -69,8 +69,8 @@ async function seedLineAndVersion(runner: QueryRunner, tenantId: string): Promis
   const lineId = randomUUID();
   const versionId = randomUUID();
   await runner.query(
-    `INSERT INTO spend_items (id, tenant_id, product_name, currency, effective_start, item_number)
-     VALUES ($1, $2, 'Migration line', 'EUR', '2026-01-01', 1)`,
+    `INSERT INTO spend_items (nature, id, tenant_id, product_name, currency, effective_start, item_number)
+     VALUES ('opex', $1, $2, 'Migration line', 'EUR', '2026-01-01', 1)`,
     [lineId, tenantId],
   );
   await runner.query(
