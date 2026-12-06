@@ -1,11 +1,8 @@
 # Kadratis agent guide
 
-Shared instructions for every coding agent working on this repository (Claude Code, Codex, Grok,
-DeepSeek and others). This file is public: it holds no credentials, hosts or customer data.
-Tool-specific or private notes live in each tool's local files.
-
-Read this file whole. The pages of `doc/agents/` hold the details: each section says when to
-read one.
+Shared instructions for every coding agent (Claude Code, Codex, Grok, DeepSeek and others). This
+file is public: no credentials, hosts or customer data; private notes stay in each tool's local
+files. Read it whole. The pages of `doc/agents/` hold the details: each section says when.
 
 ## How agents work on this repository
 
@@ -26,16 +23,16 @@ read one.
 - **A lot is delivered complete:** the other paths of the rule it changes, its review findings,
   the same defect on the pages it reaches, the checks it owes. An idea or defect outside the lot
   goes to the maintainer's tracker, or into the plan as a new lot.
-- A session ends once its PR is open. Helper agents only for a broad exploration, or the
-  adversarial review of a migration, RLS or concurrency change.
-- If `CLAUDE.local.md` exists at the root, read it at session start (it is gitignored). It points
-  to the single project memory: keep no memory of your own.
+- Helper agents only for a broad exploration, or the adversarial review of a migration, RLS or
+  concurrency change.
+- Read `CLAUDE.local.md` (gitignored) at session start when it exists. It points to the single
+  project memory: keep no memory of your own.
 - When you finish: say what you changed and verified (commands, results) and what you could
   not, then hand back.
 
 ## Core principles
 
-- **Simplicity first.** Make every change as simple as possible and touch as little code as possible.
+- **Simplicity first.** Keep every change as simple and small as possible.
 - **Find root causes.** No temporary fixes, no workarounds.
 - **Verify before done.** Never call a task complete without proof: tests, logs, a check in the running app.
 - **No premature migration.** Before adding a table, column or migration, prove that the existing
@@ -45,13 +42,12 @@ read one.
 
 ## Repository map
 
-- `backend/`: NestJS + TypeORM API (Node 24; source `src/`, build `dist/`).
-- `frontend/`: React + Vite + MUI app.
-- `marketing/`: public marketing site and blog.
-- `infra/`: Docker Compose stacks (dev: `doc/agents/local-stack.md`; servers:
+- `backend/`: NestJS + TypeORM API (Node 24; `src/`, build `dist/`). `frontend/`: React + Vite +
+  MUI. `marketing/`: public site and blog.
+- `infra/`: Docker Compose stacks (dev: `doc/agents/local-stack.md`, servers:
   `compose.qa.yml`, `compose.prod.yml`, `compose.onprem.yml`).
-- `doc/`: architecture, ADRs, on-premise design, API reference, agent pages (`doc/agents/`).
-  `doc/help/docs/{en,fr,de,es}` is the user manual (MkDocs).
+- `doc/`: architecture, ADRs, on-premise design, API reference, `doc/agents/`; the MkDocs manual
+  is `doc/help/docs/{en,fr,de,es}`.
 - `.agents/skills/`: shared agent skills.
 
 ## Workflow with the maintainer
@@ -59,29 +55,30 @@ read one.
 Before you open a PR, when one leaves the queue or when `main` is red: read `doc/agents/merge-queue.md`.
 
 - The maintainer tests every change on the dev stack. **He approves one thing: the move to PR.**
-  The rest is done without asking and reported in one line (dev stack, rebuild, merging
-  `origin/main` into the branch, fixing a test, removing a finished worktree). Ask only for a
+  The rest is done unasked, reported in one line (dev stack, rebuild, merging `origin/main`,
+  fixing a test, removing a finished worktree). Ask only for a
   product decision. A release, a QA or prod deploy, and anything sent or published outside the
   repository need his explicit go.
-- Start every subject from the latest `main`, in its own branch and worktree: `git fetch origin`,
-  then `git switch -c <branch> origin/main` (or `git worktree add -b <branch> <dir> origin/main`).
-  A worktree created from an older local branch is rebased on `origin/main` before its first
-  commit. Never start from another subject's branch unless it needs that work.
+- Each subject starts from the latest `main` in its own branch and worktree: `git fetch origin`,
+  then `git worktree add -b <branch> <dir> origin/main` (or `git switch -c`). A worktree made from
+  an older branch is rebased on `origin/main` before its first commit. Never start from another
+  subject's branch unless it needs that work.
 - Commit on the lot's branch, put it on the dev stack (`CLAUDE.local.md` says how), say what
   to test. Nothing is pushed before the maintainer has validated on dev. Never push to `main`.
 - Once validated ("send the PR"): open the PR as ready (`gh pr create`: problem, changes, testing
-  notes, screenshots for UI); before that go, only as a draft. That is the session's last step.
+  notes, screenshots for UI); before that go, only as a draft. That is the session's last step:
+  do not follow the PR or its CI: the merge queue and its keeper do.
 - One PR per coherent lot, focused diffs, no bundling of validated PRs, no stacked PRs.
-- Commits: imperative mood, scope prefix when useful (`backend: ...`). Attribution footers only
-  when the agent wrote the code.
+- Commits: imperative, scope prefix when useful (`backend: ...`), attribution footers only when
+  the agent wrote the code.
 - Guard every `cd` before git commands (`set -e` or `git -C <dir>`): a failed `cd` once ran a
   checkout and cherry-pick in the wrong tree.
-- Never read a pass/fail status from `$?` after a pipe. Use `cmd >/dev/null 2>&1; echo $?` or
+- Never read a pass/fail status from `$?` after a pipe: use `cmd >/dev/null 2>&1; echo $?` or
   `${PIPESTATUS[0]}`.
 
 ## Leftovers
 
-- Never leave a todo, backlog, progress or follow-up list, in this repository, `planning/` or
+- Never leave a todo, backlog, progress or follow-up list in the repo, `planning/` or
   elsewhere. New subjects go to the maintainer's tracker, each one once (`CLAUDE.local.md` says
   where; external contributors use the PR description).
 - A release leaves the tracker with fewer open entries than it found (counted at its start and
@@ -91,7 +88,7 @@ Before you open a PR, when one leaves the queue or when `main` is red: read `doc
 
 ## Versions and releases
 
-A version is `YY.M.N` (`26.10.1`), tagged `v26.10.1`; `main` is always releasable. Publishing
+A version is `YY.M.N`, tagged `v26.10.1`; `main` is always releasable. Publishing
 is the maintainer's decision, done with `scripts/release/release.mjs` (`prepare`, `publish`):
 read `doc/releasing.md` before either. Only release PRs write `CHANGELOG.md`: every
 other PR fills the `## Release notes` section of its description, or writes `None`.
@@ -162,8 +159,11 @@ or subscriptions must work in both modes.
 - Settings UI uses plain language, never backend words (`cycle`, `ingestion`, raw enums).
 - Agent ticket status changes (close, resolve, pending) are routine work: no stale-closure
   setting, TTL or special triage path.
-- User-facing lists show **names only** (no email sub-lines). Show business references (`T-4`,
-  `PRJ-3`), never raw UUIDs; do not invent references for tables that have no `item_number`.
+- Lists show **names only** (no email sub-lines). Show business references (`T-4`), never raw
+  UUIDs; do not invent one for a table without `item_number`.
+- Every record page has a History tab (or a History button in its header when it has no tabs),
+  served by the common record history route; a new record type declares its table, family and
+  child tables in `backend/src/audit/record-history.inventory.ts`.
 - The assistant and the MCP server follow every feature: a new or changed entity or operation
   ships with its read side in the assistant registry and MCP, and with its write side under
   approval in the assistant when the screen can do it. A PR that adds a screen without its
