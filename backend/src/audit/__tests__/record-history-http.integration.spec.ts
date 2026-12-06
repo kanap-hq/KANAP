@@ -36,7 +36,8 @@ import {
 // access token, the permission guard reading the stored roles) and the request pipeline main.ts
 // installs (tenant transaction, data access, commit). A person who opens the line reads its
 // history; a reader without `budget:reader` gets 403; an unknown table, a malformed id, a missing
-// line and a line outside a limited person's access get 404; cursor pages do not repeat a row.
+// line and a line outside a limited person's access get 404; cursor pages do not repeat a row; a
+// reader of the portfolio reports alone reads their own contributor (200), not another's (403).
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || `record-history-${randomUUID()}`;
@@ -112,7 +113,21 @@ async function run() {
           before: { notes: `before ${index}` }, after: { notes: `after ${index}` },
         });
       }
-      return { data, reader, noBudget, accountReader, costReader, limited };
+      // A person who reads the portfolio reports alone, on their own contributor and on another's.
+      const reportsReader = await seedPerson(runner, tenantId, { first: 'Rita', last: 'Reports' }, { portfolio_reports: 'reader' });
+      const contributor = async (userId: string) => (await runner.query(
+        `INSERT INTO portfolio_team_member_configs (tenant_id, user_id, item_number)
+         SELECT $1, $2, COALESCE(max(item_number), 0) + 1 FROM portfolio_team_member_configs WHERE tenant_id = $1
+         RETURNING id`,
+        [tenantId, userId],
+      ))[0].id as string;
+      const ownContributor = await contributor(reportsReader.id);
+      const otherContributor = await contributor(noBudget.id);
+      await audit(runner, {
+        table: 'portfolio_team_member_configs', recordId: ownContributor, action: 'update', userId: reportsReader.id,
+        before: { project_availability: 5 }, after: { project_availability: 4 },
+      });
+      return { data, reader, noBudget, accountReader, costReader, limited, reportsReader, ownContributor, otherContributor };
     });
 
     app = await NestFactory.create(RecordHistoryProbeModule, { logger: false });
@@ -190,6 +205,15 @@ async function run() {
     assert.equal(costRefused.body?.code, 'MODULE_RIGHT_REQUIRED');
     const accountMissing = await get(`/records/accounts/${randomUUID()}/history`, seeded.accountReader);
     assert.equal(accountMissing.status, 404, accountMissing.text);
+
+    // A contributor: the person reads their own with a right of the portfolio alone (here its
+    // reports), through the route's guard; another person's needs the portfolio settings.
+    const ownContributor = await get(`/records/portfolio_team_member_configs/${seeded.ownContributor}/history`, seeded.reportsReader);
+    assert.equal(ownContributor.status, 200, ownContributor.text);
+    assert.equal(ownContributor.body?.items?.[0]?.action, 'update', 'the own contributor\'s history is served');
+    const otherContributor = await get(`/records/portfolio_team_member_configs/${seeded.otherContributor}/history`, seeded.reportsReader);
+    assert.equal(otherContributor.status, 403, otherContributor.text);
+    assert.equal(otherContributor.body?.code, 'MODULE_RIGHT_REQUIRED');
 
     // The cursor through the real route: two pages of two, then one, with no repeated row.
     const first = await get(linePath(seeded.data.pageLine, '?limit=2'), seeded.reader);

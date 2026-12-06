@@ -43,6 +43,7 @@ const DATE_MOVED = `WHEN ((old.updated_at IS DISTINCT FROM new.updated_at))`;
 function checkCatalog(triggers: Trigger[]): string[] {
   const problems: string[] = [];
   const fix = 'call syncSearchIndexTriggers (common/updated-at-trigger.ts) for this table in your migration';
+  const own = (t: Trigger) => ['', '_update', '_date'].some((suffix) => t.name === `trg_search_index_${t.table}${suffix}`);
   for (const t of triggers) {
     const event = /AFTER (.+?) ON /.exec(t.definition)?.[1] ?? '';
     if (!/\bUPDATE\b/.test(event)) continue;
@@ -55,7 +56,8 @@ function checkCatalog(triggers: Trigger[]): string[] {
     }
     if (columns && !columns.includes('updated_at')) continue; // fires on named columns only, never on the date alone
     if (!t.definition.includes(CHANGED)) {
-      problems.push(`${t.table}: ${t.name} runs the search index sync on an update of the date alone (${t.definition}): ${fix}`);
+      const remedy = own(t) ? fix : 'split it in your migration: insert and delete, and an update WHEN (NOT (SEARCH_INDEX_DATE_ONLY)) (common/updated-at-trigger.ts), as migration 1856460000000 does';
+      problems.push(`${t.table}: ${t.name} runs the search index sync on an update of the date alone (${t.definition}): ${remedy}`);
     }
   }
   // The three triggers of each table, present and enabled: a migration that suspends the sync of
@@ -69,7 +71,9 @@ function checkCatalog(triggers: Trigger[]): string[] {
       }
     }
   }
-  for (const table of new Set(triggers.map((t) => t.table))) {
+  // A table with entries of its own declares their types; one whose triggers only refresh another
+  // record's entry (`trg_search_index_link_<table>`) has none to declare.
+  for (const table of new Set(triggers.filter(own).map((t) => t.table))) {
     if (!UPDATED_AT_SEARCH_ENTITY_TYPES[table]) problems.push(`${table}: has search index triggers but no entry in UPDATED_AT_SEARCH_ENTITY_TYPES (common/updated-at.inventory.ts)`);
   }
   return problems;

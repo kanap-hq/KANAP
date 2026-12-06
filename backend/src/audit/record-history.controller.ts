@@ -9,7 +9,8 @@ import { RecordHistoryService } from './record-history.service';
 /**
  * The history tab of a record (lot 1B). No new right: the route needs the record's module at
  * `reader` (the guard), and the service checks that exact module for the `:table` (the guard's
- * any-level list only lets a caller through to the table they read). The record is then read under
+ * any-level list only lets a caller through to the table they read; it also holds the rights that
+ * open a person's own record, `ownRecord`, which the service limits to that record). The record is then read under
  * the request transaction before any audit row; an out-of-access record is a 404, as its page.
  *
  * Not reserved to unscoped persons: the history of a record follows the record. A person's and a

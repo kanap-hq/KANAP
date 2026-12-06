@@ -7,6 +7,7 @@
 #     frontend=true|false      the frontend build and tests
 #     builds=true|false        the on-premise builds of backend and frontend
 #     images=true|false        the container images
+#     kube=true|false          the acceptance run of the Kubernetes chart (kube-recette.sh)
 #
 # Rules (the first that matches a file wins for that file; the run takes the largest need):
 #   - .github/: everything;
@@ -31,8 +32,9 @@
 #   - anything else (doc/, marketing/, scripts/, root files): no suite; the
 #     script checks of `build (onprem)` always run.
 # The images rule is the former `image files` job, plus the API sources the image check starts
-# (the readiness route, the migration start, the role check: check-api-image.sh). When the files cannot be listed
-# (a fetch or diff error), everything runs.
+# (the readiness route, the migration start, the role check: check-api-image.sh). The Kubernetes
+# run follows the chart (infra/helm/), the run itself (scripts/onprem/kube-recette*) and .github/.
+# When the files cannot be listed (a fetch or diff error), everything runs.
 set -euo pipefail
 
 BASE=${1:?usage: ci-changes.sh <base sha> <head sha>}
@@ -40,14 +42,14 @@ HEAD=${2:?usage: ci-changes.sh <base sha> <head sha>}
 
 all() {
   echo "::warning::Could not list the queued changes: every check runs." >&2
-  printf 'backend=full\nfrontend=true\nbuilds=true\nimages=true\n'
+  printf 'backend=full\nfrontend=true\nbuilds=true\nimages=true\nkube=true\n'
   exit 0
 }
 
 git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --no-tags --quiet --depth=1 origin "$BASE" 2>/dev/null || all
 files=$(git diff --name-only --no-renames "$BASE" "$HEAD" 2>/dev/null) || all
 
-backend=none frontend=false images=false manual=false
+backend=none frontend=false images=false kube=false manual=false
 need_backend() {
   case "$1" in
     full) backend=full ;;
@@ -96,11 +98,15 @@ while IFS= read -r f; do
       backend/src/common/skip-migrations.ts | backend/src/main.ts | backend/src/common/database-role-safety.ts)
       images=true ;;
   esac
+  case "$f" in
+    infra/helm/* | scripts/onprem/kube-recette* | .github/*)
+      kube=true ;;
+  esac
 done <<<"$files"
 
 builds=false
 { [ "$backend" = full ] || [ "$frontend" = true ]; } && builds=true
 [ "$manual" = true ] && frontend=true
 
-echo "Files changed: $(grep -c . <<<"$files" || true). backend=$backend frontend=$frontend builds=$builds images=$images" >&2
-printf 'backend=%s\nfrontend=%s\nbuilds=%s\nimages=%s\n' "$backend" "$frontend" "$builds" "$images"
+echo "Files changed: $(grep -c . <<<"$files" || true). backend=$backend frontend=$frontend builds=$builds images=$images kube=$kube" >&2
+printf 'backend=%s\nfrontend=%s\nbuilds=%s\nimages=%s\nkube=%s\n' "$backend" "$frontend" "$builds" "$images" "$kube"

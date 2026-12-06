@@ -5,7 +5,7 @@ import { Department } from './department.entity';
 import { sameStoredLifecycle, sameStoredValues } from '../common/csv-sheet/unchanged';
 import { parseExportPagination, parsePagination, type Sort } from '../common/pagination';
 import { orderListQuery } from '../common/list-sort';
-import { parseReferenceNumber } from '../common/parse-item-number';
+import { parseReferenceNumber, parseReferenceSearch } from '../common/parse-item-number';
 
 const DEPARTMENT_SORT_COLUMNS = new Set(['id', 'item_number', 'company_id', 'name', 'description', 'status', 'created_at', 'updated_at']);
 const DEPARTMENT_TEXT_SORTS = new Set(['name', 'description']);
@@ -63,14 +63,18 @@ import type { ExportFileFormat } from '../common/xlsx/format';
 type DepartmentLookupItem = { id: string; name: string; company_id: string };
 
 /**
- * The quick search's condition for a typed reference (`DEPT-12`, any case): that department, added
- * to the text search. Digits alone, and `DEPT-013` (a leading zero), stay a text search.
+ * The quick search's condition for a typed reference, added to the text search: every department
+ * whose reference starts with it (`DEPT-1` finds DEPT-1, DEPT-10 to DEPT-19 and DEPT-100), or, when
+ * the text is no start (`DEPT 12`, `DEPT12`), the one department it names. Digits alone, `DEPT`
+ * without its dash, and `DEPT-013` (a leading zero) stay a text search.
  */
 function referenceQuickSearch(q: string | null | undefined, nextParam: () => string): CompiledCondition | null {
-  const number = parseReferenceNumber(q, 'DEPT', { prefixRequired: true });
-  if (number === null) return null;
+  const typed = parseReferenceSearch(q, 'DEPT');
+  if (typed === null) return null;
   const param = nextParam();
-  return { sql: `d.item_number = :${param}`, params: { [param]: number } };
+  return typed.digits !== null
+    ? { sql: `d.item_number::text LIKE :${param} || '%'`, params: { [param]: typed.digits } }
+    : { sql: `d.item_number = :${param}`, params: { [param]: typed.number } };
 }
 
 @Injectable()
@@ -162,7 +166,7 @@ export class DepartmentsService {
           nextParam,
         )
       : [];
-    // `DEPT-12` also finds that department.
+    // `DEPT-12`, and every reference that starts with `DEPT-1`, find their departments.
     const byReference = referenceQuickSearch(q, nextParam);
     if (byReference) quickSearchConditions.push(byReference);
 
@@ -449,7 +453,7 @@ export class DepartmentsService {
           nextParam,
         )
       : [];
-    // `DEPT-12` also finds that department.
+    // `DEPT-12`, and every reference that starts with `DEPT-1`, find their departments.
     const byReference = referenceQuickSearch(q, nextParam);
     if (byReference) quickSearchConditions.push(byReference);
 

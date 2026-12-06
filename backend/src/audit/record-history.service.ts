@@ -153,6 +153,18 @@ async function readAuditPage(
   return manager.query(query.sql, query.params);
 }
 
+/** Whether the record's row names the person in its `ownRecord` column, in the person's tenant. */
+async function isOwnRecord(manager: EntityManager, ctx: RecordHistoryContext, entry: RecordHistoryRecord, id: string): Promise<boolean> {
+  const column = entry.ownRecord?.column;
+  if (!column || !ctx.userId) return false;
+  // The table and the column come from the inventory, never from the request.
+  const rows: Array<{ found: number }> = await manager.query(
+    `SELECT 1 AS found FROM ${entry.table} WHERE tenant_id = $1 AND id = $2::uuid AND ${column} = $3::uuid LIMIT 1`,
+    [ctx.tenantId, id, ctx.userId],
+  );
+  return rows.length > 0;
+}
+
 @Injectable()
 export class RecordHistoryService {
   /**
@@ -193,7 +205,8 @@ export class RecordHistoryService {
   /**
    * The history of one record, newest first. The record is read first under `ctx.manager` (the
    * tenant and the person's access); a table outside the inventory or an id that is not a uuid is a
-   * 404, a module the person does not read a 403, a history reserved to people with access to all
+   * 404, a module the person does not read a 403 (unless the record is their own and the entry
+   * declares `ownRecord`), a history reserved to people with access to all
    * data a 403 `DATA_ACCESS_LIMITED` for a limited person, a missing or out-of-access record a 404.
    */
   async list(
@@ -205,11 +218,16 @@ export class RecordHistoryService {
     const entry = recordHistoryEntry(String(table ?? ''));
     if (!entry) throw new NotFoundException('Record not found');
     if (!isUuid(id)) throw new NotFoundException('Record not found');
-    if (!hasLevel(ctx, entry.module, entry.level)) {
-      throw moduleRightRequired(entry.module, entry.level, `You cannot read this record's history.`);
+    const refused = () => moduleRightRequired(entry.module, entry.level, `You cannot read this record's history.`);
+    // Without the record's module, only the person's own record, with a right that opens their own
+    // page (`ownRecord`): another person's record is refused, whether it exists or not.
+    const ownOnly = !hasLevel(ctx, entry.module, entry.level);
+    if (ownOnly && !entry.ownRecord?.anyOf.some((requirement) => hasLevel(ctx, requirement.resource, requirement.level))) {
+      throw refused();
     }
     const manager = ctx.manager;
     if (!manager) throw new Error('RecordHistoryService.list needs the request transaction (ctx.manager).');
+    if (ownOnly && !(await isOwnRecord(manager, ctx, entry, id.toLowerCase()))) throw refused();
     // A history reserved to people with access to all data (a person, a role): refused to a limited
     // person before the record or a single audit row is read, as the record's own page is.
     if (entry.unscopedOnly && (await dataAccessModeOf({ manager, userId: ctx.userId })) === 'limited') {

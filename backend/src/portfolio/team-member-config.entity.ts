@@ -68,7 +68,8 @@ export class TeamMemberConfig {
   @Column('timestamptz', { default: () => 'now()' })
   created_at!: Date;
 
-  @Column('timestamptz', { default: () => 'now()' })
+  // Kept by the database (trigger `portfolio_team_member_configs_updated_at`, `common/updated-at.inventory.ts`).
+  @Column({ type: 'timestamptz', default: () => 'now()', update: false })
   updated_at!: Date;
 }
 

@@ -109,6 +109,11 @@ async function seed(r: QueryRunner) {
      VALUES ($1, 'Task', 1, $2, jsonb_build_array($3::text), jsonb_build_array($3::text)) RETURNING id`,
     [user, user],
   );
+  // A contributor whose manager is the person deleted below.
+  ids.portfolio_team_member_configs = await one(
+    `INSERT INTO portfolio_team_member_configs (tenant_id, user_id, item_number, manager_user_id) VALUES ($1, $2, 1, $3) RETURNING id`,
+    [other, user],
+  );
   for (const table of Object.keys(ids)) {
     if (['role', 'user', 'other', 'category'].includes(table)) continue;
     await r.query(`UPDATE ${table} SET updated_at = $2 WHERE id = $1`, [ids[table], OLD]);
@@ -190,9 +195,12 @@ async function testDeletingAPersonDatesNothing() {
     assert.deepEqual([task.creator_id, task.owner_ids, task.viewer_ids], [null, [], []], 'the person left the task');
     const [doc] = await r.query(`SELECT created_by, updated_by FROM documents WHERE id = $1`, [ids.documents]);
     assert.deepEqual([doc.created_by, doc.updated_by], [null, null], 'the person left the document');
+    const [member] = await r.query(`SELECT manager_user_id FROM portfolio_team_member_configs WHERE id = $1`, [ids.portfolio_team_member_configs]);
+    assert.equal(member.manager_user_id, null, 'the person is no longer the manager of the contributor');
+    const tables = ['documents', 'incidents', 'portfolio_requests', 'portfolio_team_member_configs', 'tasks'];
     const dates: Record<string, string> = {};
-    for (const table of ['documents', 'incidents', 'portfolio_requests', 'tasks']) dates[table] = await dateOf(r, table, ids[table]);
-    assert.deepEqual(dates, { documents: OLD, incidents: OLD, portfolio_requests: OLD, tasks: OLD }, 'nothing is dated by the delete');
+    for (const table of tables) dates[table] = await dateOf(r, table, ids[table]);
+    assert.deepEqual(dates, Object.fromEntries(tables.map((table) => [table, OLD])), 'nothing is dated by the delete');
   });
 }
 

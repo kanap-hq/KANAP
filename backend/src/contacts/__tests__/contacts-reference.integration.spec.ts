@@ -110,17 +110,49 @@ async function testReferenceColumnFilter() {
   });
 }
 
-/** The quick search: `CTCT-3` finds CTCT-3 exactly, `CTCT-30` nothing, `CTCT-001` the last name of CTCT-5 (text). */
+/**
+ * The quick search: `CTCT-3` finds CTCT-3 (no CTCT-3x exists), `CTCT-1` finds CTCT-1 and CTCT-10 to
+ * CTCT-13 but not CTCT-2, the prefix alone keeps the family, and `CTCT-001` stays the last name of
+ * CTCT-5 (text).
+ */
 async function testQuickSearch() {
   await withTenant('search', async (ctx) => {
     for (const read of [listNumbers, idNumbers]) {
       assert.deepEqual(await read(ctx, { q: 'CTCT-3' }), [3], `${read.name}: CTCT-3`);
       assert.deepEqual(await read(ctx, { q: 'ctct-3' }), [3], `${read.name}: ctct-3`);
+      assert.deepEqual(
+        await read(ctx, { q: 'CTCT-1' }),
+        [1, 10, 11, 12, 13],
+        `${read.name}: CTCT-1 finds CTCT-1 and CTCT-10 to CTCT-13, not CTCT-2`,
+      );
+      assert.deepEqual(
+        await read(ctx, { q: 'CTCT-' }),
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+        `${read.name}: the prefix alone keeps the family`,
+      );
       assert.deepEqual(await read(ctx, { q: 'CTCT-30' }), [], `${read.name}: CTCT-30`);
       assert.deepEqual(await read(ctx, { q: 'CTCT-001' }), [5], `${read.name}: text, never CTCT-1`);
       assert.deepEqual(await read(ctx, { q: 'c07@' }), [7], `${read.name}: the text search stays`);
+      assert.deepEqual(await read(ctx, { q: 'Last 12' }), [12], `${read.name}: the name search stays`);
     }
     assert.deepEqual(await listNumbers(ctx, { q: 'CTCT-3', filters: textFilter('equals', '4') }), []);
+
+    // Another tenant holds CTCT-1 and CTCT-11 too: a search stays in its own tenant.
+    const away = randomUUID();
+    await ctx.runner.query(
+      `INSERT INTO tenants (id, slug, name, status, metadata, branding, created_at, updated_at)
+       VALUES ($1, $2, 'Contact references test away', 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now())`,
+      [away, `contacts-ref-away-${away.slice(0, 8)}`],
+    );
+    await ctx.runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [away]);
+    for (const n of [1, 11]) {
+      await ctx.runner.query(
+        `INSERT INTO contacts (tenant_id, email, first_name, last_name, active) VALUES ($1, $2, 'First away', 'Last away', true)`,
+        [away, `away${n}@example.test`],
+      );
+    }
+    await ctx.runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [ctx.tenantId]);
+    assert.deepEqual(await listNumbers(ctx, { q: 'CTCT-1' }), [1, 10, 11, 12, 13], 'a contact of another tenant numbered the same does not come out');
   });
 }
 

@@ -46,6 +46,8 @@ safety".
   drop or a new type: the trigger's `WHEN` names the columns it compares.
 - Faced with "cannot drop column ... because other objects depend on it", do not follow the
   `CASCADE` hint: it drops the trigger.
+- A migration that places the date trigger of a table new to the inventory goes into `LATER` in
+  `backend/src/common/__tests__/updated-at.migration.integration.spec.ts`, which says so otherwise.
 - The entities never write `updated_at` (`update: false`); a record dated on purpose (a child row
   changed) goes through `touchUpdatedAt`, after the save.
 
