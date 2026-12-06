@@ -3,7 +3,7 @@ import { EntityManager } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { BulkDeleteResult } from '../common/delete.types';
 import { checkIds, type DeleteRefusal } from '../common/record-in-use';
-import { resolveBudgetLine } from '../common/resolve-item-id';
+import { resolveBudgetLine, resolveBudgetLineForWrite } from '../common/resolve-item-id';
 import { FxRateService } from '../currency/fx-rate.service';
 import { AllocationCalculatorService } from './allocation-calculator.service';
 import { SUMMARY_SCOPES, summaryTenantId } from './spend-summary.builder';
@@ -296,9 +296,12 @@ export class BudgetLinesService {
     return { refused: [...opex.refused, ...capex.refused].sort((a, b) => position.get(a.id)! - position.get(b.id)!) };
   }
 
-  /** The delete of one line (`DELETE /budget-lines/:id`), through the delete of its nature (refusals, children, audit). */
+  /**
+   * The delete of one line (`DELETE /budget-lines/:id`), through the delete of its nature (refusals,
+   * children, audit). The reference follows the rule of the writes: `CPX-n` is the old number only.
+   */
   async delete(ref: string, userId: string | null, opts: { manager: EntityManager }) {
-    const line = await resolveBudgetLine(ref, opts.manager);
+    const line = await resolveBudgetLineForWrite(ref, opts.manager);
     const deleter = line.nature === 'capex' ? this.capexDelete : this.opexDelete;
     return deleter.delete(line.id, { manager: opts.manager, userId });
   }

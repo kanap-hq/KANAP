@@ -10,7 +10,7 @@ import { ReadOnlyRoute, RequireLevel } from '../auth/require-level.decorator';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { contentDisposition } from '../common/content-disposition';
 import { canReadResource } from '../common/record-usages';
-import { resolveBudgetLine } from '../common/resolve-item-id';
+import { resolveBudgetLine, resolveBudgetLineForWrite } from '../common/resolve-item-id';
 import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-timeouts';
 import { StorageService } from '../common/storage/storage.service';
 import { attachmentMulterOptions } from '../common/upload';
@@ -41,7 +41,9 @@ import { CapexItemsService, SpendItemsService } from './spend-items.service';
  * line is named by its UUID or a reference (`BL-n`, `OPX-n`, `CPX-n`) and served by the item
  * service of its nature, the one of the `/spend-items` routes and of the `/capex-items` aliases,
  * with the same guards. A line the person cannot read (data access included) is 404 "Budget line
- * not found". The children of a CAPEX line keep the shape the aliases give them (`capex_item_id`).
+ * not found". A read takes the reference by the rule of the reads (`resolveBudgetLine`), a write
+ * by the rule of the writes (`resolveBudgetLineForWrite`: `CPX-n` is the old number only); the
+ * check of a change of type follows the change. The children of a CAPEX line keep the shape the aliases give them (`capex_item_id`).
  * The line itself, its list and the line operations are in `budget-lines.controller.ts`.
  */
 @UseGuards(JwtAuthGuard)
@@ -67,14 +69,19 @@ export class BudgetLineChildrenController {
     return nature === 'capex' ? this.capexContacts : this.opexContacts;
   }
 
-  /** The line `ref` names, of either nature, under the person's access. */
+  /** The line a read names, of either nature, under the person's access (`resolveBudgetLine`). */
   private resolveLine(ref: string, ctx: TenantRequest): Promise<{ id: string; nature: BudgetNature }> {
     return resolveBudgetLine(ref, ctx.manager as EntityManager);
   }
 
-  /** The line `ref` names and the item service of its nature (the shared bodies of `budget-line-routes.ts`). */
+  /** The line a write names, by the rule of the writes: `OPX-n` and `CPX-n` are the old number only (`resolveBudgetLineForWrite`). */
+  private writeLine(ref: string, ctx: TenantRequest): Promise<{ id: string; nature: BudgetNature }> {
+    return resolveBudgetLineForWrite(ref, ctx.manager as EntityManager);
+  }
+
+  /** The line a replacement names and the item service of its nature (the shared bodies of `budget-line-routes.ts`). */
   private async lineTarget(ref: string, ctx: TenantRequest): Promise<LineTarget> {
-    const line = await this.resolveLine(ref, ctx);
+    const line = await this.writeLine(ref, ctx);
     return { id: line.id, svc: this.items(line.nature) };
   }
 
@@ -186,7 +193,7 @@ export class BudgetLineChildrenController {
     @UploadedFile() file: Express.Multer.File,
     @Tenant() ctx: TenantRequest,
   ) {
-    const line = await this.resolveLine(ref, ctx);
+    const line = await this.writeLine(ref, ctx);
     return this.items(line.nature).uploadAttachment(line.id, file, ctx.userId || null, { manager: ctx.manager });
   }
 
@@ -225,7 +232,7 @@ export class BudgetLineChildrenController {
   @RequireLevel('budget', 'reader')
   @Post(':id/share')
   async share(@Param('id') ref: string, @Body() body: ShareItemDto, @Tenant() ctx: TenantRequest) {
-    const line = await this.resolveLine(ref, ctx);
+    const line = await this.writeLine(ref, ctx);
     return this.items(line.nature).share(line.id, body, ctx.tenantId, ctx.userId || '', { manager: ctx.manager });
   }
 
@@ -246,7 +253,7 @@ export class BudgetLineChildrenController {
     @Body() body: { description?: string; url: string },
     @Tenant() ctx: TenantRequest,
   ) {
-    const line = await this.resolveLine(ref, ctx);
+    const line = await this.writeLine(ref, ctx);
     return this.items(line.nature).createLink(line.id, body, ctx.userId || null, { manager: ctx.manager });
   }
 
@@ -259,7 +266,7 @@ export class BudgetLineChildrenController {
     @Body() body: { description?: string; url?: string },
     @Tenant() ctx: TenantRequest,
   ) {
-    const line = await this.resolveLine(ref, ctx);
+    const line = await this.writeLine(ref, ctx);
     return this.items(line.nature).updateLink(line.id, linkId, body, ctx.userId || null, { manager: ctx.manager });
   }
 
@@ -267,7 +274,7 @@ export class BudgetLineChildrenController {
   @RequireLevel('budget', 'member')
   @Delete(':id/links/:linkId')
   async deleteLink(@Param('id') ref: string, @Param('linkId') linkId: string, @Tenant() ctx: TenantRequest) {
-    const line = await this.resolveLine(ref, ctx);
+    const line = await this.writeLine(ref, ctx);
     return this.items(line.nature).deleteLink(line.id, linkId, ctx.userId || null, { manager: ctx.manager });
   }
 
@@ -288,7 +295,7 @@ export class BudgetLineChildrenController {
     @Body() body: { contactId: string; role: SupplierContactRole },
     @Tenant() ctx: TenantRequest,
   ) {
-    const line = await this.resolveLine(ref, ctx);
+    const line = await this.writeLine(ref, ctx);
     return this.contacts(line.nature).attachManual(line.id, body, ctx.userId || null, { manager: ctx.manager, tenantId: ctx.tenantId });
   }
 
@@ -296,7 +303,7 @@ export class BudgetLineChildrenController {
   @RequireLevel('budget', 'member')
   @Delete(':id/contacts/:linkId')
   async detachContact(@Param('id') ref: string, @Param('linkId') linkId: string, @Tenant() ctx: TenantRequest) {
-    const line = await this.resolveLine(ref, ctx);
+    const line = await this.writeLine(ref, ctx);
     return this.contacts(line.nature).detach(line.id, linkId, ctx.userId || null, { manager: ctx.manager, tenantId: ctx.tenantId });
   }
 
@@ -304,7 +311,7 @@ export class BudgetLineChildrenController {
   @RequireLevel('budget', 'member')
   @Post(':id/contacts/sync-from-supplier')
   async syncContactsFromSupplier(@Param('id') ref: string, @Tenant() ctx: TenantRequest) {
-    const line = await this.resolveLine(ref, ctx);
+    const line = await this.writeLine(ref, ctx);
     return this.contacts(line.nature).syncFromSupplierForItem(line.id, ctx.userId || null, { manager: ctx.manager, tenantId: ctx.tenantId });
   }
 
@@ -344,7 +351,7 @@ export class BudgetLineChildrenController {
   @RequireLevel('budget', 'member')
   @Get(':id/change-type/check')
   async changeTypeCheck(@Param('id') ref: string, @Query('from_year') fromYear: string, @Tenant() ctx: TenantRequest) {
-    const line = await this.resolveLine(ref, ctx);
+    const line = await this.writeLine(ref, ctx);
     return this.typeChange.check(line.nature, line.id, { from_year: fromYear }, { manager: ctx.manager as EntityManager, tenantId: ctx.tenantId });
   }
 
@@ -354,7 +361,7 @@ export class BudgetLineChildrenController {
   @Post(':id/change-type')
   @HttpCode(200)
   async changeType(@Param('id') ref: string, @Body() body: unknown, @Tenant() ctx: TenantRequest) {
-    const line = await this.resolveLine(ref, ctx);
+    const line = await this.writeLine(ref, ctx);
     return this.typeChange.change(line.nature, line.id, body, ctx.userId || null, { manager: ctx.manager as EntityManager, tenantId: ctx.tenantId });
   }
 }

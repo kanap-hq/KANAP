@@ -272,3 +272,24 @@ export async function resolveBudgetLine(raw: string, manager: EntityManager): Pr
   if (!line) throw new NotFoundException('Budget line not found');
   return { id: line.id, nature: line.nature, reference: `BL-${line.item_number}` };
 }
+
+/**
+ * The line a write names, of either nature, in the request's tenant, by the rule of the writes
+ * (`budgetLineReferenceNumbers`): a UUID; `BL-n` or a bare number, the line's own number; `OPX-n`
+ * or `CPX-n`, the old number of its nature only (`legacy_number`), so that a client that kept the
+ * old numbers never writes on another line. A name or a malformed reference is a 400.
+ */
+export async function resolveBudgetLineForWrite(raw: string, manager: EntityManager): Promise<{ id: string; nature: 'opex' | 'capex'; reference: string }> {
+  if (UUID_RE.test(raw)) return resolveBudgetLine(raw, manager);
+  const numbers = budgetLineReferenceNumbers(raw);
+  if (numbers.itemNumber == null && numbers.legacyNumber == null) throw new BadRequestException('Malformed budget line reference');
+  const [line] = await manager.query(
+    `SELECT id, nature, item_number FROM spend_items
+     WHERE tenant_id = app_current_tenant() AND nature IN ('opex', 'capex')
+       AND ${numbers.legacyNumber ? 'legacy_number = $1' : 'item_number = $1'}
+     LIMIT 1`,
+    [numbers.legacyNumber ?? numbers.itemNumber],
+  );
+  if (!line) throw new NotFoundException('Budget line not found');
+  return { id: line.id, nature: line.nature, reference: `BL-${line.item_number}` };
+}

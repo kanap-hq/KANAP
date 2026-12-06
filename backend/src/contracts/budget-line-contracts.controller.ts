@@ -3,7 +3,7 @@ import { EntityManager } from 'typeorm';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
-import { resolveBudgetLine } from '../common/resolve-item-id';
+import { resolveBudgetLine, resolveBudgetLineForWrite } from '../common/resolve-item-id';
 import { assertLinkedModuleRead } from '../common/relations/linked-reads';
 import { ContractsService } from './contracts.service';
 
@@ -17,9 +17,10 @@ import { ContractsService } from './contracts.service';
 export class BudgetLineContractsController {
   constructor(private readonly svc: ContractsService) {}
 
-  /** The line `ref` names, of either nature, under the person's access (404 otherwise). */
-  private resolveLine(ref: string, req: any) {
-    return resolveBudgetLine(ref, req?.queryRunner?.manager as EntityManager);
+  /** The line `ref` names, of either nature, under the person's access (404 otherwise); a write by the rule of the writes. */
+  private resolveLine(ref: string, req: any, write = false) {
+    const manager = req?.queryRunner?.manager as EntityManager;
+    return write ? resolveBudgetLineForWrite(ref, manager) : resolveBudgetLine(ref, manager);
   }
 
   @Get()
@@ -39,7 +40,7 @@ export class BudgetLineContractsController {
   async bulkReplace(@Param('id') ref: string, @Body() body: { contract_ids: string[] }, @Req() req: any) {
     assertLinkedModuleRead(req, 'contracts');
     const manager = req?.queryRunner?.manager as EntityManager;
-    const line = await this.resolveLine(ref, req);
+    const line = await this.resolveLine(ref, req, true);
     const ids = body?.contract_ids ?? [];
     return line.nature === 'capex'
       ? this.svc.bulkReplaceContractsForCapexItem(line.id, ids, { manager })

@@ -4,7 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
-import { resolveBudgetLine } from '../common/resolve-item-id';
+import { resolveBudgetLine, resolveBudgetLineForWrite } from '../common/resolve-item-id';
 import { budgetLineNatureOfChild } from './budget-line-links';
 import type { BudgetNature } from './budget-nature';
 import { CapexAllocationsService, SpendAllocationsService } from './spend-allocations.service';
@@ -16,7 +16,8 @@ import { CapexVersionsService, SpendVersionsService } from './spend-versions.ser
  * `/budget-lines`: `:id/versions` by the line (UUID or `BL-n`, `OPX-n`, `CPX-n`), and
  * `versions/:versionId/*` by the version's own id. Each is served by the services of the line's
  * nature, the ones of `/spend-items/:id/versions`, `/spend-versions/*` and their CAPEX aliases,
- * with the same levels. The versions of a CAPEX line keep the shape the aliases give them
+ * with the same levels; a write takes the line's reference by the rule of the writes
+ * (`resolveBudgetLineForWrite`). The versions of a CAPEX line keep the shape the aliases give them
  * (`capex_item_id`).
  */
 @UseGuards(JwtAuthGuard)
@@ -60,7 +61,7 @@ export class BudgetLineVersionsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('budget', 'member')
   async createForItem(@Param('id') ref: string, @Body() body: any, @Tenant() ctx: TenantRequest) {
-    const line = await resolveBudgetLine(ref, ctx.manager as EntityManager);
+    const line = await resolveBudgetLineForWrite(ref, ctx.manager as EntityManager);
     return this.versions(line.nature).createForItem(line.id, body, ctx.userId || null, { manager: ctx.manager });
   }
 
@@ -68,7 +69,7 @@ export class BudgetLineVersionsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('budget', 'member')
   async updateForItem(@Param('id') ref: string, @Body() body: any, @Tenant() ctx: TenantRequest) {
-    const line = await resolveBudgetLine(ref, ctx.manager as EntityManager);
+    const line = await resolveBudgetLineForWrite(ref, ctx.manager as EntityManager);
     return this.versions(line.nature).updateForItem(line.id, body, ctx.userId || null, { manager: ctx.manager });
   }
 

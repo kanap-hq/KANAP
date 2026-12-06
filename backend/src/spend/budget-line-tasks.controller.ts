@@ -4,7 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
 import { creationContextOf, withCreationToken } from '../common/creation/creation-routes';
-import { resolveBudgetLine } from '../common/resolve-item-id';
+import { resolveBudgetLine, resolveBudgetLineForWrite } from '../common/resolve-item-id';
 import { TasksUnifiedService } from '../tasks/tasks-unified.service';
 import type { BudgetNature } from './budget-nature';
 
@@ -21,8 +21,10 @@ const TASK_TARGET: Record<BudgetNature, 'spend_item' | 'capex_item'> = { opex: '
 export class BudgetLineTasksController {
   constructor(private readonly unified: TasksUnifiedService) {}
 
-  private async target(ref: string, req: any): Promise<{ type: 'spend_item' | 'capex_item'; id: string }> {
-    const line = await resolveBudgetLine(ref, req?.queryRunner?.manager as EntityManager);
+  /** `write`: the reference by the rule of the writes (`CPX-n` the old number only), else of the reads. */
+  private async target(ref: string, req: any, write = false): Promise<{ type: 'spend_item' | 'capex_item'; id: string }> {
+    const manager = req?.queryRunner?.manager as EntityManager;
+    const line = write ? await resolveBudgetLineForWrite(ref, manager) : await resolveBudgetLine(ref, manager);
     return { type: TASK_TARGET[line.nature], id: line.id };
   }
 
@@ -39,7 +41,7 @@ export class BudgetLineTasksController {
   @Post()
   async create(@Param('id') ref: string, @Body() body: any, @Req() req: any) {
     const manager = req?.queryRunner?.manager as EntityManager;
-    const created = await this.unified.createForTarget({ ...(await this.target(ref, req)), payload: body }, req.user?.sub ?? null, { manager, tenantId: req?.tenant?.id });
+    const created = await this.unified.createForTarget({ ...(await this.target(ref, req, true)), payload: body }, req.user?.sub ?? null, { manager, tenantId: req?.tenant?.id });
     // The token of "Cancel" of a task being created (`tasks/task-creation.ts`).
     return withCreationToken('tasks', created, creationContextOf(req));
   }
@@ -50,6 +52,6 @@ export class BudgetLineTasksController {
   @Patch()
   async update(@Param('id') ref: string, @Body() body: any, @Req() req: any) {
     const manager = req?.queryRunner?.manager as EntityManager;
-    return this.unified.updateForTarget({ ...(await this.target(ref, req)), payload: body }, req.user?.sub ?? null, { manager, tenantId: req?.tenant?.id ?? '' });
+    return this.unified.updateForTarget({ ...(await this.target(ref, req, true)), payload: body }, req.user?.sub ?? null, { manager, tenantId: req?.tenant?.id ?? '' });
   }
 }
