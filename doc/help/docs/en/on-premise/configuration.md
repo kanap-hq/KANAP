@@ -151,7 +151,7 @@ The number of migrations changes from version to version. On later starts it is 
 | `[entrypoint] DB not ready (attempt N): ... Retrying in 2000ms...` | The API cannot reach the database. It tries 30 times, 2 seconds apart, then stops with `[entrypoint] DB not ready after 30 attempts: ...`. Check `DATABASE_URL`, the PostgreSQL rules and `sslmode` (see [Required: database](#required-database)). |
 | `[entrypoint] DATABASE_URL resolves to ... PostgreSQL role ...`, then `[entrypoint] No migration ran.` | The application role has `SUPERUSER` or `BYPASSRLS` and Kadratis could not remove them. Start-up stopped before the migrations. Follow the message (see the role rules in [Required: database](#required-database)). |
 | `[startup] DATABASE_URL resolves to ... PostgreSQL role "..." with ...`, then the API exits with code `1` | The application role has `SUPERUSER` or `BYPASSRLS` (`\du` in `psql` lists the attributes), and with `SKIP_MIGRATIONS=true` nothing removed them before the API. Have a PostgreSQL superuser run the `ALTER ROLE ... NOSUPERUSER NOBYPASSRLS` command the message gives, or run the migration step, which removes them from a role that has `SUPERUSER`: a role with `BYPASSRLS` alone cannot remove it itself. For `postgres` or another cluster-admin role, use a dedicated application role. |
-| `[entrypoint] A migration failed, not retried: ...` | The next line, `[entrypoint] Failed statement: ...`, shows the SQL statement that failed. The pending migrations were rolled back: none of them is applied. Fix the cause or deploy the previous version. |
+| `[entrypoint] A migration failed, not retried: ...` | The lines after it give PostgreSQL's explanation when it has one (`[entrypoint] Detail: ...`, `[entrypoint] Hint: ...`) and the SQL statement that failed (`[entrypoint] Failed statement: ...`). The pending migrations were rolled back: none of them is applied. Fix the cause or deploy the previous version. |
 | `[ENV] run mode: ...` | Always printed. Shows the mode the API runs in: `development`, `production` or `unspecified`. |
 | `[ENV] APP_ENV is not set: production rules apply to links, browser origins and platform administration. Set APP_ENV=production (or development on a workstation).` | Printed in unspecified mode (the message shows the value when `APP_ENV` is set to something else). Set `APP_ENV=production` if users reach Kadratis over HTTPS. |
 | `[CONFIG] APP_BASE_URL is not set: ...` | Password reset and invitation emails, notification links and sign-in redirects are refused. Set `APP_BASE_URL`. |
@@ -200,7 +200,7 @@ Other visible changes:
 **Database requirements:**
 
 - PostgreSQL 16 or higher (16 and 18 are tested)
-- Extensions: `citext`, `pgcrypto`, `uuid-ossp`, `pg_trgm`, `unaccent`. On PostgreSQL 16 all five are trusted extensions: the owner of the database can create them without being a superuser. A managed PostgreSQL service may list the extensions it allows: allow these five first.
+- Extensions: `citext`, `pgcrypto`, `uuid-ossp`, `pg_trgm`, `unaccent`. On PostgreSQL 16 all five are trusted extensions: the migrations create them when the application role owns the database or has the `CREATE` right on it. Otherwise, create them beforehand with a role that may. A managed PostgreSQL service may list the extensions it allows: allow these five first.
 - User needs CREATE TABLE / ALTER TABLE permissions for migrations
 - Recommended: dedicated database
 - `DATABASE_URL` must use a dedicated application role
@@ -210,19 +210,13 @@ Other visible changes:
 
 ```sql
 -- 1. Create database and dedicated app role
+--    (ALL PRIVILEGES includes CREATE: the migrations create the extensions)
 CREATE DATABASE kanap;
 CREATE USER kanap WITH PASSWORD '<password>' NOSUPERUSER NOBYPASSRLS;
 GRANT ALL PRIVILEGES ON DATABASE kanap TO kanap;
 
--- 2. Connect to kanap database and enable extensions
+-- 2. Connect to kanap database and grant schema permissions (for migrations)
 \c kanap
-CREATE EXTENSION IF NOT EXISTS citext;
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE EXTENSION IF NOT EXISTS unaccent;
-
--- 3. Grant schema permissions (for migrations)
 GRANT ALL ON SCHEMA public TO kanap;
 ```
 
@@ -522,7 +516,7 @@ With `IMPORT_XLSX=false`, the import buttons read **Import CSV**, the import dia
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `RATE_LIMIT_TRUST_PROXY` | How Kadratis finds the client address for its sign-in and request limits. `true`: one reverse proxy sits in front of the API and sends `X-Forwarded-For` (the nginx of this guide). `false`: nothing sits in front, the address of the connection is used. `1` to `3`: that many proxies in a row. | Unset on single-tenant means one trusted proxy, with a `[RATE-LIMIT]` warning at each start. Set it explicitly. |
+| `RATE_LIMIT_TRUST_PROXY` | How Kadratis finds the client address for its sign-in and request limits. `true`: one reverse proxy sits in front of Kadratis and adds the client address to `X-Forwarded-For` (the nginx of this guide). `false`: nothing sits in front, the address of the connection is used. `1` to `3`: that many such proxies in a row. The web container of Kadratis does not count. | Unset on single-tenant means one trusted proxy, with a `[RATE-LIMIT]` warning at each start. Set it explicitly. |
 | `RATE_LIMIT_ENABLED` | App-level rate limiting toggle | `true` |
 | `JWT_ACCESS_TOKEN_TTL` | Access token lifetime: a number followed by `s`, `m`, `h` or `d`. Another format keeps the default (15 minutes), and the API names the value in a `[CONFIG]` warning at start. | `15m` |
 | `JWT_REFRESH_TOKEN_TTL` | Inactivity before sign-out (the refresh token lifetime), same format. It can be set on the [Security](../security.md) page instead; a value here locks it there. Another format, `0` or a negative value is ignored, with a `[CONFIG]` warning at start: the value set on the page or the default (4 hours) applies. | `4h` |
@@ -534,7 +528,7 @@ With `IMPORT_XLSX=false`, the import buttons read **Import CSV**, the import dia
 | `APP_URL` | Multi-tenant (cloud) only. **Not needed on-premise**: `APP_BASE_URL` is used. | *unset* |
 | `EMAIL_OVERRIDE` | Redirect all emails to this address (dev/QA only, **never in production**) | *unset* |
 
-**Client address.** With the documented setup (nginx on the same server, API port bound to `127.0.0.1`), set `RATE_LIMIT_TRUST_PROXY=true`. The proxy must send `X-Forwarded-For`; the nginx example does. Set `false` when nothing sits in front of the API. A wrong value gives every user the same address: the 60 password sign-in requests and the 120 session renewals per minute are then shared by everyone, and 5 failed attempts on one account block that account for everyone for 15 minutes.
+**Client address.** With the documented setup (nginx on the same server, API port bound to `127.0.0.1`), set `RATE_LIMIT_TRUST_PROXY=true`. The proxy must send `X-Forwarded-For`; the nginx example does. Set `false` when nothing sits in front of the API. Count only the proxies that add an address to `X-Forwarded-For`. The web container passes the header on as it received it, so it does not count: a proxy or an ingress in front of the web container counts as one proxy: `true`. Counting one proxy too many, or letting clients reach the web container without a proxy that sets `X-Forwarded-For`, lets a client choose the address under which its requests are counted and logged. A value too low gives every user the same address: the 60 password sign-in requests and the 120 session renewals per minute are then shared by everyone, and 5 failed attempts on one account block that account for everyone for 15 minutes.
 
 ## Optional: capacity and performance
 

@@ -293,16 +293,27 @@ describe('web container nginx configuration', () => {
     for (const line of immutable) expect(line.endsWith(' always')).toBe(false);
   });
 
-  it('passes the browser scheme to the API and forwards client addresses unchanged', () => {
+  it('passes the browser scheme and the client address to the API', () => {
     const text = stripComments(defaultConf);
     expect(text).toMatch(
       /map \$http_x_forwarded_proto \$forwarded_proto \{\s*default \$http_x_forwarded_proto;\s*'' \$scheme;\s*\}/,
+    );
+    expect(text).toMatch(
+      /map \$http_x_forwarded_for \$forwarded_for \{\s*default \$http_x_forwarded_for;\s*'' \$remote_addr;\s*\}/,
     );
     const api = blocks.find((block) => block.head === '/api/');
     expect(api && directives(api.body, 'proxy_set_header')).toEqual(
       expect.arrayContaining(['proxy_set_header X-Forwarded-Proto $forwarded_proto']),
     );
-    // X-Forwarded-For reaches the API as the proxy in front of this container sent it.
-    expect(text).not.toMatch(/X-Forwarded-For/i);
+    // Every location that relays to the API sends the address of the client: the list a proxy in
+    // front of this container sent, as it is, or the address of the connection. Extending the list
+    // here ($proxy_add_x_forwarded_for) would shift by one the entry the API reads
+    // (backend/src/common/client-address.ts) and count every request under the proxy of the site.
+    const proxied = blocks.filter((block) => directives(block.body, 'proxy_pass').length > 0);
+    expect(proxied.length).toBe(3);
+    for (const block of proxied) {
+      expect(directives(block.body, 'proxy_set_header')).toContain('proxy_set_header X-Forwarded-For $forwarded_for');
+    }
+    expect(text).not.toMatch(/\$proxy_add_x_forwarded_for/);
   });
 });

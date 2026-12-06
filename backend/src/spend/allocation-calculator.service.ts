@@ -18,6 +18,7 @@ import {
   TurnoverFxMissingWarning,
   computeCompanySharesWithFx,
   convertTurnovers,
+  inReferenceOrder,
   memoizeTurnoverRates,
   normalizeWeights,
   turnoverFxMissingWarning,
@@ -137,6 +138,10 @@ export class AllocationCalculatorService {
           tenant_id: tenantId,
           disabled_at: Raw((alias) => `${alias} IS NULL OR ${alias} >= :period_start`, { period_start: yearStart(Math.min(...years)) }),
         },
+        // The last company of a split takes the rounding remainder, so the read carries a fixed
+        // order (the reference, then the id): PostgreSQL sorts nothing on its own, and without it
+        // the rest moves to another company from one computation to the next.
+        order: { item_number: 'ASC', id: 'ASC' },
       } as any);
       for (const y of years) {
         const periodStart = yearStart(y).getTime();
@@ -597,9 +602,12 @@ export class AllocationCalculatorService {
       } as any,
     });
 
-    const weights = departmentIds.map((deptId) => {
-      const metric = metrics.find((m) => m.department_id === deptId);
-      return { id: deptId, weight: Number(metric?.headcount ?? 0) };
+    // The check above holds every selected department, so these are weighted in reference order, as
+    // `manualDepartmentDistribution` does on the save: the split does not follow the order of the
+    // version's stored rows, and what is stored is what is computed.
+    const weights = inReferenceOrder(departments).map((department) => {
+      const metric = metrics.find((m) => m.department_id === department.id);
+      return { id: department.id, weight: Number(metric?.headcount ?? 0) };
     });
 
     if (weights.some((entry) => !Number.isFinite(entry.weight) || entry.weight <= 0)) {

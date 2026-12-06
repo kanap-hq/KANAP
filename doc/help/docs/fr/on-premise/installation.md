@@ -134,7 +134,7 @@ Nommez les deux fichiers dans chaque `up` et `run` suivant : avec le fichier pri
 **Exigences pour le reverse proxy :**
 
 1. Terminer TLS sur le port 443
-2. Router `/api/*` directement vers le conteneur API (port 8080 sur `127.0.0.1`), sans le préfixe `/api`. N'envoyez pas `/api/` à travers le conteneur web (port 8081) : sa propre route `/api/` ne transmet pas `X-Forwarded-For`, et Kadratis compterait et journaliserait alors chaque requête sous l'adresse du conteneur web.
+2. Router `/api/*` directement vers le conteneur API (port 8080 sur `127.0.0.1`), sans le préfixe `/api`. Le conteneur web (port 8081) relaie aussi `/api/` vers l'API, pour une installation à un seul point d'entrée, et transmet le `X-Forwarded-For` qu'il reçoit.
 3. Router toutes les autres requêtes vers le conteneur web (port 8081 sur `127.0.0.1`)
 4. Renseigner `X-Forwarded-Proto: https` et conserver `Host`. Kadratis construit chaque lien qu'il envoie à partir de `APP_BASE_URL`. L'exemple envoie aussi `X-Forwarded-Host`, avec la même valeur que `Host`. Lorsque le site utilise un port non standard, ajoutez l'adresse exacte avec son port à `CORS_ORIGINS`.
 5. Envoyer `X-Forwarded-For` avec l'adresse du client (l'exemple le fait) et renseigner `RATE_LIMIT_TRUST_PROXY=true`. Kadratis utilise cette adresse pour ses limites de connexion. Le port de l'API doit rester lié à `127.0.0.1`, comme le fait `compose.onprem.yml`. Si rien n'est placé devant l'API, renseignez `RATE_LIMIT_TRUST_PROXY=false`.
