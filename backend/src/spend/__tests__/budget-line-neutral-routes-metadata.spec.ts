@@ -93,8 +93,18 @@ const route = (controller: any, handler: string, expected: Row, alias?: [any, st
 const C = BudgetLineChildrenController;
 const V = BudgetLineVersionsController;
 
-/** Every route the neutral paths added, with its alias while the aliases are served. */
+/**
+ * Every route the neutral paths added, with its alias while the aliases are served; then the list
+ * routes, which with `nature=capex` answer as their CAPEX alias.
+ */
 const ROUTES: Route[] = [
+  route(BudgetLinesController, 'summary', { method: 'GET', path: '/budget-lines/summary', level: 'budget:reader' }, [CapexItemsController, 'summary']),
+  route(BudgetLinesController, 'summaryFilterValues', { method: 'GET', path: '/budget-lines/summary/filter-values', level: 'budget:reader' }, [CapexItemsController, 'summaryFilterValues']),
+  route(BudgetLinesController, 'summaryIds', { method: 'GET', path: '/budget-lines/summary/ids', level: 'budget:reader' }, [CapexItemsController, 'summaryIds']),
+  route(BudgetLinesController, 'summaryNeighbors', { method: 'GET', path: '/budget-lines/summary/neighbors', level: 'budget:reader' }, [CapexItemsController, 'summaryNeighbors']),
+  route(BudgetLinesController, 'summaryTotals', { method: 'GET', path: '/budget-lines/summary/totals', level: 'budget:reader' }, [CapexItemsController, 'summaryTotals']),
+  route(BudgetLinesController, 'summaryAggregate', { method: 'POST', path: '/budget-lines/summary/aggregate', level: 'budget:reader', readOnly: true, httpCode: 200 }, [CapexItemsController, 'summaryAggregate']),
+  route(BudgetLinesController, 'exportBudgetFile', { method: 'GET', path: '/budget-lines/budget-file/export', level: 'budget:admin', readOnly: true, longRunning: true }, [CapexItemsController, 'exportBudgetFile']),
   route(BudgetLinesController, 'delete', { method: 'DELETE', path: '/budget-lines/:id', level: 'budget:admin', reserved: true }, [CapexItemsController, 'delete']),
   route(C, 'preflightBudgetFile', { method: 'POST', path: '/budget-lines/budget-file/preflight', level: 'budget:admin', readOnly: true, interceptors: BUDGET_FILE, httpCode: 200, longRunning: true }, [CapexItemsController, 'preflightBudgetFile']),
   route(C, 'importBudgetFile', { method: 'POST', path: '/budget-lines/budget-file/import', level: 'budget:admin', interceptors: BUDGET_FILE, httpCode: 200, importRoute: { list: 'budget_lines' }, longRunning: true }, [CapexItemsController, 'importBudgetFile']),

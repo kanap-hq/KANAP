@@ -102,6 +102,14 @@ export function budgetNatureParam(value: unknown): BudgetNature {
 }
 
 /**
+ * The nature a neutral list route may name (`nature=opex|capex`): undefined when it names none (both
+ * natures); any other value, the empty one included, is a 400 and never reads as both natures.
+ */
+export function optionalBudgetNatureParam(value: unknown): BudgetNature | undefined {
+  return value === undefined ? undefined : budgetNatureParam(value);
+}
+
+/**
  * The prefix of a line's reference before the single numbering: OPX-n, CPX-n, kept in
  * `spend_items.legacy_number`. A CAPEX line keeps its CPX number there (lot Z1); the CAPEX API and
  * the old screens show that number, the line's own number is its BL-n reference.

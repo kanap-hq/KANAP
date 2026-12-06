@@ -29,9 +29,7 @@ import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-ti
 import { AuditService } from '../audit/audit.service';
 import { FreezeService } from '../freeze/freeze.service';
 import { BudgetFileService } from './budget-file/budget-file.service';
-import { exportListQuery } from './budget-file/export-file';
-import { budgetFileBody } from './budget-file/send-export';
-import { parseExportFormat } from '../common/xlsx';
+import { sendBudgetFileExport } from './budget-file/send-export';
 import { BudgetFileSizeInterceptor, budgetFileMulterOptions } from './budget-file/upload';
 import { BudgetLineTypeChangeService } from './budget-line-type-change.service';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
@@ -156,21 +154,7 @@ export class SpendItemsController {
     @Res() res: Response,
     @Tenant() ctx: TenantRequest,
   ): Promise<void> {
-    const format = parseExportFormat(query.format);
-    const listQuery = exportListQuery(query, query.all === 'true' || query.all === '1');
-    const { ids } = await this.svc.summaryIds(listQuery, { manager: ctx.manager, access: budgetListAccess(ctx) });
-    const exported = await this.budgetFile.exportFile('opex', ids, {
-      manager: ctx.manager as EntityManager,
-      tenantId: ctx.tenantId,
-      userId: ctx.userId || null,
-    }, {
-      language: query.language,
-      amountYears: query.amountYears,
-      columns: query.columns,
-      detail: query.detail,
-      format,
-    });
-    res.send(await budgetFileBody(res, exported));
+    await sendBudgetFileExport(this.budgetFile, 'opex', (listQuery) => this.svc.summaryIds(listQuery, { manager: ctx.manager, access: budgetListAccess(ctx) }), query, res, ctx);
   }
 
   @ReadOnlyRoute()

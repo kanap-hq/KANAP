@@ -8,7 +8,7 @@ import { ReadOnlyRoute, RequireLevel } from '../auth/require-level.decorator';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { lookupUsersByIds, requiredUuid } from '../common/lookup/reference-lookups';
 import { peopleWithCostCenterAccess, OWNER_SUGGESTIONS_MAX } from '../data-access/data-access-people';
-import { resolveBudgetLine } from '../common/resolve-item-id';
+import { resolveBudgetLine, resolveToUuid } from '../common/resolve-item-id';
 import { canReadResource } from '../common/record-usages';
 import { buildRelationsAccess } from '../common/relations/relations-access';
 import {
@@ -18,9 +18,8 @@ import {
 } from './budget-line-relations';
 import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-timeouts';
 import { BudgetFileService } from './budget-file/budget-file.service';
-import { exportListQuery } from './budget-file/export-file';
-import { budgetFileBody } from './budget-file/send-export';
-import { parseExportFormat } from '../common/xlsx';
+import { sendBudgetFileExport } from './budget-file/send-export';
+import { optionalBudgetNatureParam } from './budget-nature';
 import { budgetListAccess } from './budget-list/budget-list.runtime';
 import { ListSpendQueryInput } from './dto';
 import { BudgetLinesService } from './budget-lines.service';
@@ -31,6 +30,12 @@ import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations
 import { assertCreationToken, withCreationToken } from '../common/creation/creation-routes';
 import { BUDGET_LINE_CREATION } from './budget-line-creation';
 
+/**
+ * The list routes (`summary*`, `budget-file/export`) read both natures, or one when they name it
+ * (`nature=opex|capex`, in the query; in the body for `POST summary/aggregate`, which takes all its
+ * options there). With a nature, a route answers as its alias of that nature (`/spend-items/…`,
+ * `/capex-items/…`), through the same code: the service of the nature.
+ */
 @UseGuards(JwtAuthGuard)
 @Controller('budget-lines')
 export class BudgetLinesController {
@@ -45,9 +50,10 @@ export class BudgetLinesController {
   @Get('summary')
   summary(
     @Query() query: ListSpendQueryInput,
+    @Query('nature') nature: unknown,
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.summary(query, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
+    return this.svc.summary(query, this.listOptions(nature, ctx));
   }
 
   @UseGuards(PermissionGuard)
@@ -55,9 +61,10 @@ export class BudgetLinesController {
   @Get('summary/filter-values')
   summaryFilterValues(
     @Query() query: any,
+    @Query('nature') nature: unknown,
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.summaryFilterValues(query, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
+    return this.svc.summaryFilterValues(query, this.listOptions(nature, ctx));
   }
 
   @UseGuards(PermissionGuard)
@@ -65,9 +72,10 @@ export class BudgetLinesController {
   @Get('summary/ids')
   summaryIds(
     @Query() query: ListSpendQueryInput,
+    @Query('nature') nature: unknown,
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.summaryIds(query, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
+    return this.svc.summaryIds(query, this.listOptions(nature, ctx));
   }
 
   @UseGuards(PermissionGuard)
@@ -75,10 +83,16 @@ export class BudgetLinesController {
   @Get('summary/neighbors')
   async summaryNeighbors(
     @Query() query: ListSpendQueryInput & { id?: string },
+    @Query('nature') nature: unknown,
     @Tenant() ctx: TenantRequest,
   ) {
-    const id = await resolveBudgetLine(String(query?.id ?? ''), ctx.manager as EntityManager);
-    return this.svc.summaryNeighbors(query, id.id, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
+    const opts = this.listOptions(nature, ctx);
+    const ref = String(query?.id ?? '');
+    // With a nature, the line is named as on its alias: `CPX-n` and a bare number are the CPX number of a CAPEX line.
+    const id = opts.nature
+      ? await resolveToUuid(ref, opts.nature === 'opex' ? 'spend' : 'capex', opts.manager)
+      : (await resolveBudgetLine(ref, opts.manager)).id;
+    return this.svc.summaryNeighbors(query, id, opts);
   }
 
   @UseGuards(PermissionGuard)
@@ -86,9 +100,10 @@ export class BudgetLinesController {
   @Get('summary/totals')
   summaryTotals(
     @Query() query: ListSpendQueryInput,
+    @Query('nature') nature: unknown,
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.summaryTotals(query, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
+    return this.svc.summaryTotals(query, this.listOptions(nature, ctx));
   }
 
   /**
@@ -111,7 +126,7 @@ export class BudgetLinesController {
 
   /**
    * The lines of a list state grouped and measured on the server (reports,
-   * dashboard): body `{ query, spec }`, same read level as the list. A read:
+   * dashboard): body `{ query, spec, nature? }`, same read level as the list. A read:
    * a frozen tenant keeps it, like the GET routes.
    */
   @ReadOnlyRoute()
@@ -126,7 +141,10 @@ export class BudgetLinesController {
     return this.svc.summaryAggregateRequest(body, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
   }
 
-  /** The budget file (C2a). A read: a frozen tenant keeps it. `ctx` is merged on GET. */
+  /**
+   * The budget file (C2a). A read: a frozen tenant keeps it. `ctx` is merged on GET. With a nature,
+   * the file of that nature's list, as its alias exports it; without, both natures in one file.
+   */
   @ReadOnlyRoute()
   @UseGuards(PermissionGuard)
   @RequireLevel('budget', 'admin')
@@ -134,24 +152,17 @@ export class BudgetLinesController {
   @Get('budget-file/export')
   async exportBudgetFile(
     @Query() query: Record<string, string>,
+    @Query('nature') nature: unknown,
     @Res() res: Response,
     @Tenant() ctx: TenantRequest,
   ): Promise<void> {
-    const format = parseExportFormat(query.format);
-    const listQuery = exportListQuery(query, query.all === 'true' || query.all === '1');
-    const { ids } = await this.svc.summaryIds(listQuery, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
-    const exported = await this.budgetFile.exportFile('all', ids, {
-      manager: ctx.manager as EntityManager,
-      tenantId: ctx.tenantId,
-      userId: ctx.userId || null,
-    }, {
-      language: query.language,
-      amountYears: query.amountYears,
-      columns: query.columns,
-      detail: query.detail,
-      format,
-    });
-    res.send(await budgetFileBody(res, exported));
+    const opts = this.listOptions(nature, ctx);
+    await sendBudgetFileExport(this.budgetFile, opts.nature ?? 'all', (listQuery) => this.svc.summaryIds(listQuery, opts), query, res, ctx);
+  }
+
+  /** The options of a list route: the nature it names (400 for an unknown one), the manager and the caller's access. */
+  private listOptions(nature: unknown, ctx: TenantRequest) {
+    return { nature: optionalBudgetNatureParam(nature), manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) };
   }
 
   // Which lines a delete would refuse (amounts in a frozen column), asked before the confirmation.
