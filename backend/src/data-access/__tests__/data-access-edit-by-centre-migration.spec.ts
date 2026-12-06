@@ -126,7 +126,7 @@ async function body(client: PgClient, signature: string): Promise<string> {
   return (await client.query(`SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure`, [signature])).rows[0].prosrc;
 }
 
-/** The security mode and search path of each redefined function (spec §6.4, AGENTS.md "SECURITY DEFINER"). */
+/** The security mode and search path of each redefined function (spec §6.4, doc/agents/migrations-rls.md "SECURITY DEFINER"). */
 function assertModes(state: State, label: string): void {
   const f = byName(state);
   const pinned = ['search_path=public, pg_temp'];
