@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 
 vi.mock('react-i18next', () => {
@@ -319,37 +319,82 @@ describe('BudgetPropertiesDrawer linked value marks', () => {
     expect(screen.getByText('Nature')).toBeInTheDocument();
   });
 
-  // jsdom's `:focus-visible` guesses from the event history: the browser's answer is stood in for, true for a keyboard focus.
-  const focusVisibleAs = (keyboard: boolean) => {
+  // A text field answers `:focus-visible` to a click as well as to Tab: the browser's answer is stood in for, always true.
+  // What tells a click from the keyboard is the panel's own memory of the last press.
+  afterEach(() => { vi.restoreAllMocks(); });
+  const focusVisible = () => {
     const matches = Element.prototype.matches;
     return vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
-      return selector === ':focus-visible' ? keyboard && this === document.activeElement : matches.call(this, selector);
+      return selector === ':focus-visible' ? this === document.activeElement : matches.call(this, selector);
     });
   };
-
-  it('opens the sentence while the marked field has the keyboard focus and closes it when the focus leaves', async () => {
-    const spy = focusVisibleAs(true);
+  const markedActivity = () => {
     dimensions.list = [dimension('nature', 'Nature', 1), dimension('activity', 'Activity', 2)];
     renderDrawer({ fieldMarks: { 'dimension:activity': 'Order OI-1 expects Operations' } });
-    const nature = within(screen.getByTestId('analytics-select-nature')).getByRole('button', { name: 'pick nature' });
-    const marked = within(screen.getByTestId('analytics-select-activity')).getByRole('button', { name: 'pick activity' });
+    return {
+      nature: within(screen.getByTestId('analytics-select-nature')).getByRole('button', { name: 'pick nature' }),
+      marked: within(screen.getByTestId('analytics-select-activity')).getByRole('button', { name: 'pick activity' }),
+    };
+  };
+  // The keyboard reaches the marked field: Tab from the field above it.
+  const tabToMarked = async (user: ReturnType<typeof userEvent.setup>, nature: HTMLElement, marked: HTMLElement) => {
+    act(() => nature.focus());
+    await user.tab();
+    await user.tab();
+    expect(marked).toHaveFocus();
+  };
+
+  it('opens the sentence when Tab reaches the marked field and closes it when the next Tab leaves', async () => {
+    focusVisible();
+    const user = userEvent.setup();
+    const { nature, marked } = markedActivity();
     // An unmarked field opens nothing.
-    act(() => nature.focus());
+    await user.tab();
     expect(screen.queryByRole('tooltip')).toBeNull();
-    act(() => marked.focus());
+    await tabToMarked(user, nature, marked);
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Order OI-1 expects Operations');
-    act(() => nature.focus());
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
-    spy.mockRestore();
   });
 
-  it('opens no sentence when the marked field is focused by a click', () => {
-    const spy = focusVisibleAs(false);
-    dimensions.list = [dimension('activity', 'Activity', 2)];
-    renderDrawer({ fieldMarks: { 'dimension:activity': 'Order OI-1 expects Operations' } });
-    act(() => screen.getByRole('button', { name: 'pick activity' }).focus());
+  it('opens no sentence when a click focuses the marked field, nor when the focus comes back by program after it', async () => {
+    focusVisible();
+    const user = userEvent.setup();
+    const { nature, marked } = markedActivity();
+    await user.click(marked);
     expect(screen.queryByRole('tooltip')).toBeNull();
-    spy.mockRestore();
+    await user.click(nature);
+    act(() => marked.focus());
+    expect(marked).toHaveFocus();
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('opens the sentence again for Tab after a click', async () => {
+    focusVisible();
+    const user = userEvent.setup();
+    const { nature, marked } = markedActivity();
+    await user.click(nature);
+    await user.tab();
+    await user.tab();
+    expect(marked).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Order OI-1 expects Operations');
+  });
+
+  it('closes the open sentence on a press of the mouse in the panel, and on Escape', async () => {
+    focusVisible();
+    const user = userEvent.setup();
+    const { nature, marked } = markedActivity();
+    await tabToMarked(user, nature, marked);
+    expect(await screen.findByRole('tooltip')).toBeInTheDocument();
+    await user.pointer({ keys: '[MouseLeft>]', target: screen.getByText('opex.fields.supplier') });
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+    await user.pointer({ keys: '[/MouseLeft]' });
+
+    await tabToMarked(user, nature, marked);
+    expect(await screen.findByRole('tooltip')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
   });
 
   it('marks nothing without a check', () => {
