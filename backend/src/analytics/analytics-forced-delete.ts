@@ -4,6 +4,7 @@ import { lockBudgetLinesOfBothNatures } from '../spend/budget-locks';
 import { auditTableOf, BUDGET_NATURES, type BudgetNature } from '../spend/budget-nature';
 import { itemAnalyticsAuditFields, ItemAnalyticsValue, loadItemAnalyticsValues } from '../spend/item-analytics.util';
 import { AnalyticsContext } from './analytics-context';
+import { valuesLinkedTo, withLinkedValuesAudit } from './analytics-linked-values.service';
 
 /**
  * Forced deletes of analytics values: a dimension with its values, or a value in use. The links
@@ -28,7 +29,9 @@ import { AnalyticsContext } from './analytics-context';
  *
  * Audit: one `update` row per line (its `row_version` and analytics values before and after, the
  * operation that removed them), one `delete` row per value (with its line counts), and the
- * caller's row for the dimension (with the totals).
+ * caller's row for the dimension (with the totals). The linked values of the deleted values go with
+ * them, both those they carry and those of other values that point to them; each of those other
+ * values gets an `update` row (`analytics-linked-values.service.ts`).
  */
 
 const LINKS = 'spend_item_analytics_values';
@@ -133,10 +136,12 @@ export async function deleteValuesAndLinks(
 
   const valueIds = values.map((value) => value.id);
   if (valueIds.length > 0) {
-    await manager.query(
+    // The values' linked values go with them (ON DELETE CASCADE), and so do the linked values of other
+    // values that point to them: each of those values gets its history row.
+    await withLinkedValuesAudit(ctx, audit, await valuesLinkedTo(ctx, valueIds), () => manager.query(
       `DELETE FROM analytics_categories WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
       [tenantId, valueIds],
-    );
+    ));
   }
 
   if (lineIds.length > 0) {

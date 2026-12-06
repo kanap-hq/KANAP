@@ -263,9 +263,13 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
   {
     file: 'analytics/analytics-axes.controller.ts',
     controller: 'AnalyticsAxesController',
-    reserved: ['addRecommended', 'cancelCreation', 'create', 'creationChanges', 'delete', 'reorder', 'update'],
+    reserved: [
+      'addLinkedField', 'addRecommended', 'cancelCreation', 'create', 'creationChanges', 'delete', 'linkedFieldDeleteCheck',
+      'removeLinkedField', 'reorder', 'update',
+    ],
     allowed: {
       get: READ, // GET :id
+      linkedFields: READ, // GET linked-fields
       list: READ, // GET (root)
       recommended: READ, // GET recommended
     },
@@ -273,8 +277,12 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
   {
     file: 'analytics/analytics-categories.controller.ts',
     controller: 'AnalyticsCategoriesController',
-    reserved: ['bulkDelete', 'cancelCreation', 'create', 'creationChanges', 'delete', 'deleteCheck', 'import', 'reorder', 'update'],
+    reserved: [
+      'bulkDelete', 'cancelCreation', 'clearLinkedValue', 'create', 'creationChanges', 'delete', 'deleteCheck', 'import', 'reorder',
+      'setLinkedValue', 'update',
+    ],
     allowed: {
+      linkedValues: READ, // GET :id/linked-values
       // POST from-line
       createFromLine: 'the line picker: values of an open dimension only, for a person who may modify the line (spec §3.5); a closed list answers 403',
       export: EXPORT, // GET export

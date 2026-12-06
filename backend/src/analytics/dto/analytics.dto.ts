@@ -179,3 +179,24 @@ export class AnalyticsRecommendedDimensionsDto {
   @IsIn(SEED_LANGUAGES)
   language!: SeedLanguage;
 }
+
+/** A field the dimension fills: Run or build, or another dimension (`target_axis_id`). The rules are the service's. */
+export class AnalyticsLinkedFieldCreateDto {
+  @IsIn(['run_build', 'dimension'])
+  field!: 'run_build' | 'dimension';
+
+  @IsOptional()
+  @IsUUID()
+  target_axis_id?: string;
+}
+
+/** A value's linked value for one field: `run_build` for Run or build, `target_category_id` for a dimension. */
+export class AnalyticsLinkedValueDto {
+  @IsOptional()
+  @IsIn(['run', 'build'])
+  run_build?: 'run' | 'build';
+
+  @IsOptional()
+  @IsUUID()
+  target_category_id?: string;
+}

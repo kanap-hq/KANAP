@@ -13,6 +13,7 @@ import {
   sameInstant,
 } from './analytics-context';
 import { axisAppliesTo, isAxisActive, isReservedAnalyticsAxisName, resolveDefaultAxisId } from './analytics-axes.util';
+import { dimensionsFilling, withLinkedFieldsAudit } from './analytics-linked-values.service';
 import { AXIS_APPLIES_TO, AxisAppliesTo } from './analytics-axis.entity';
 import {
   deleteValuesAndLinks,
@@ -76,6 +77,8 @@ export type AnalyticsAxisDetail = AnalyticsAxisRow & {
   capex_missing: number;
   /** The line types it applies to on which none of its enabled values can be chosen. */
   unusable_for: AxisAppliesTo[];
+  /** The linked values a delete of the dimension takes: those its values carry and those that point to them. */
+  linked_value_count: number;
 };
 
 export interface AnalyticsAxisInput {
@@ -282,13 +285,15 @@ export class AnalyticsAxesService {
                  WHERE c.tenant_id = $1 AND c.axis_id = a.id
                    AND c.status = 'enabled' AND (c.disabled_at IS NULL OR c.disabled_at > now())
                    AND (c.applies_to IS NULL OR c.applies_to = 'capex')
-              ) AS capex_usable
+              ) AS capex_usable,
+              (SELECT count(*)::int FROM analytics_linked_values lv
+                WHERE lv.tenant_id = $1 AND (lv.axis_id = a.id OR lv.target_axis_id = a.id)) AS linked_value_count
          FROM analytics_axes a
         WHERE a.tenant_id = $1 AND a.id = $2`,
       [ctx.tenantId, id],
     );
     if (!row) throw new NotFoundException('Dimension not found.');
-    const { value_count, opex_count, capex_count, opex_missing, capex_missing, opex_usable, capex_usable, ...stored } = row;
+    const { value_count, opex_count, capex_count, opex_missing, capex_missing, opex_usable, capex_usable, linked_value_count, ...stored } = row;
     const axis = toRow(stored as StoredAnalyticsAxis);
     const usable: Record<AxisAppliesTo, boolean> = { opex: opex_usable === true, capex: capex_usable === true };
     return {
@@ -299,6 +304,7 @@ export class AnalyticsAxesService {
       opex_missing: Number(opex_missing ?? 0),
       capex_missing: Number(capex_missing ?? 0),
       unusable_for: AXIS_APPLIES_TO.filter((scope) => axisAppliesTo(axis, scope) && !usable[scope]),
+      linked_value_count: Number(linked_value_count ?? 0),
     };
   }
 
@@ -461,7 +467,9 @@ export class AnalyticsAxesService {
         `${existing.name || 'This dimension'} still has ${plural(values, 'value', 'values')}. Delete them first.`);
     }
     try {
-      await ctx.manager.query(`DELETE FROM analytics_axes WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]);
+      // Its linked fields go with it, and so does the field of a dimension that fills it (whose history says so).
+      await withLinkedFieldsAudit(ctx, this.audit, await dimensionsFilling(ctx, id), () =>
+        ctx.manager.query(`DELETE FROM analytics_axes WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]));
     } catch (err: any) {
       if (err?.code === '23503') {
         throw new RecordInUseException('RECORD_IN_USE', 'dimension', existing.name || '', [],
@@ -511,7 +519,8 @@ export class AnalyticsAxesService {
       axis_id: id,
       axis_name: existing.name ?? null,
     });
-    await ctx.manager.query(`DELETE FROM analytics_axes WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]);
+    await withLinkedFieldsAudit(ctx, this.audit, await dimensionsFilling(ctx, id), () =>
+      ctx.manager.query(`DELETE FROM analytics_axes WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]));
     await this.audit.log(
       {
         table: 'analytics_axes',

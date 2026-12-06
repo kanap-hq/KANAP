@@ -169,6 +169,8 @@
       "id": null,
       "is_default": null,
       "lines": null,
+      "linked_dimensions": null,
+      "linked_run_build": null,
       "name": null,
       "open_values": null,
       "opex_lines": null,
@@ -189,8 +191,10 @@
       "forced": null,
       "id": null,
       "lines": null,
+      "linked_values": null,
       "name": null,
       "opex_lines": null,
+      "run_build": null,
       "sort_order": null,
       "status": null,
       "tenant_id": null,
@@ -1944,6 +1948,12 @@
       "lines": {
         "kind": "payload"
       },
+      "linked_dimensions": {
+        "kind": "payload"
+      },
+      "linked_run_build": {
+        "kind": "payload"
+      },
       "name": {
         "kind": "text"
       },
@@ -2009,10 +2019,16 @@
       "lines": {
         "kind": "payload"
       },
+      "linked_values": {
+        "kind": "payload"
+      },
       "name": {
         "kind": "text"
       },
       "opex_lines": {
+        "kind": "payload"
+      },
+      "run_build": {
         "kind": "payload"
       },
       "sort_order": {
@@ -9177,6 +9193,8 @@
     "allocation_rules",
     "analytics_axes",
     "analytics_categories",
+    "analytics_linked_fields",
+    "analytics_linked_values",
     "app_asset_assignments",
     "app_instances",
     "application_attachments",
