@@ -70,15 +70,16 @@ export class TasksDeleteService extends BaseDeleteService<Task> {
     if (refusal) throw refusal;
 
     const rows = await manager.query(
-      `SELECT DISTINCT user_id,\n              date_trunc('month', logged_at AT TIME ZONE 'UTC')::date AS year_month\n       FROM task_time_entries\n       WHERE task_id = $1\n         AND user_id IS NOT NULL`,
+      `SELECT DISTINCT user_id,\n              to_char(date_trunc('month', logged_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS year_month\n       FROM task_time_entries\n       WHERE task_id = $1\n         AND user_id IS NOT NULL`,
       [taskId],
     );
 
     await super.delete(taskId, opts);
 
     for (const row of rows) {
-      const yearMonth = new Date(row.year_month as string);
-      await this.userTimeAggregateService.recalculateUserMonth(row.user_id as string, yearMonth, manager);
+      // The month as it leaves the base, in text: a `date` column read as a Date lands on the
+      // day before on a server outside UTC, and the recalculation would write the wrong month.
+      await this.userTimeAggregateService.recalculateUserMonth(row.user_id as string, row.year_month as string, manager);
     }
   }
 

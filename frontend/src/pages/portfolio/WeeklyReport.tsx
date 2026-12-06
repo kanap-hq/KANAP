@@ -386,7 +386,7 @@ function WeeklyReportSubSection<TRow extends { ref: string }>({
           wrapperSx={AUTO_HEIGHT_GRID_SX}
           rowData={rows}
           columnDefs={columns}
-          defaultColDef={{ sortable: true, resizable: true, suppressMenu: true }}
+          defaultColDef={{ sortable: true, resizable: true, suppressHeaderMenuButton: true }}
           animateRows
           suppressCellFocus
           domLayout="autoHeight"

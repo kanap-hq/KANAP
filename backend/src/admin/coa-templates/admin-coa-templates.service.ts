@@ -1,4 +1,5 @@
 import { csvSeparatorOf, readImportText } from '../../common/csv-sheet/read';
+import { escapeLikePattern } from '../../common/ag-grid-filtering';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, ILike, Repository } from 'typeorm';
@@ -166,16 +167,16 @@ export class AdminCoaTemplatesService {
     const direction = (dir || 'DESC').toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
     const q: string | undefined = query.q?.toString();
     const where: any = {};
-    if (q) {
-      // quick search on code/name/country/version
-      Object.assign(where, { template_name: ILike(`%${q}%`) });
-    }
+    // The search reads the typed value as it is: `\`, `%` and `_` are characters of it, escaped
+    // once here for the four columns it searches.
+    const like = q ? ILike(`%${escapeLikePattern(q)}%`) : undefined;
+    if (like) Object.assign(where, { template_name: like });
     const [items, total] = await repo.findAndCount({
-      where: q ? [
-        { template_name: ILike(`%${q}%`) },
-        { template_code: ILike(`%${q}%`) },
-        { country_iso: ILike(`%${q}%`) },
-        { version: ILike(`%${q}%`) },
+      where: like ? [
+        { template_name: like },
+        { template_code: like },
+        { country_iso: like },
+        { version: like },
       ] : where,
       order: { [field]: direction as any },
       skip,
