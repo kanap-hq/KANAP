@@ -7,6 +7,8 @@ import { SpendItemsController } from '../../../spend/spend-items.controller';
 import { CapexItemsController } from '../../../spend/capex-items.controller';
 import { SpendItemContractsController } from '../../../contracts/spend-item-contracts.controller';
 import { CapexItemContractsController } from '../../../contracts/capex-item-contracts.controller';
+import { BudgetLineContractsController } from '../../../contracts/budget-line-contracts.controller';
+import { BudgetLineChildrenController } from '../../../spend/budget-line-children.controller';
 import { AiRelationMutationSupportService } from '../../../ai/mutation/ai-relation-mutation-support.service';
 
 // A write that links records of a module (a replacement of the links, even an empty one) needs a
@@ -16,7 +18,9 @@ import { AiRelationMutationSupportService } from '../../../ai/mutation/ai-relati
 // administrator, the route writes. Kad's relation writes follow the same rule.
 //   - an application's budget lines (OPEX, CAPEX), contracts and projects;
 //   - an asset's budget lines (OPEX, CAPEX), contracts and projects;
-//   - a budget line's projects, applications and contracts (both natures).
+//   - a budget line's projects, applications and contracts (both natures);
+//   - the neutral routes: an application's and an asset's budget lines (`:id/budget-lines`, one
+//     replacement per nature), a line's projects, applications and contracts under `/budget-lines`.
 
 const RECORD_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -27,6 +31,8 @@ type Route = {
   /** The resource read for the linked records. */
   linked: string;
   call: (ctx: any) => Promise<unknown>;
+  /** The service writes one call makes (a neutral replacement of budget lines: one per nature). */
+  writes?: number;
 };
 
 function stub(calls: string[]) {
@@ -56,6 +62,11 @@ function routes(calls: string[]): Route[] {
   const capex = build(CapexItemsController, 0, 9, calls);
   const opexContracts = build(SpendItemContractsController, 0, 1, calls);
   const capexContracts = build(CapexItemContractsController, 0, 1, calls);
+  const lineSvc = stub(calls);
+  const neutral = build(BudgetLineChildrenController, 0, 9, calls);
+  neutral.lineTarget = async (id: string) => ({ id, svc: lineSvc });
+  const neutralContracts = build(BudgetLineContractsController, 0, 1, calls);
+  neutralContracts.resolveLine = async (id: string) => ({ id, nature: 'opex' });
   const app = { applications: 'member' };
   const infra = { infrastructure: 'member' };
   const budget = { budget: 'member' };
@@ -74,6 +85,11 @@ function routes(calls: string[]): Route[] {
     { label: 'CAPEX line applications', own: budget, linked: 'applications', call: (ctx) => capex.bulkReplaceApplications(RECORD_ID, { application_ids: [] }, ctx) },
     { label: 'OPEX line contracts', own: budget, linked: 'contracts', call: (ctx) => opexContracts.bulkReplace(RECORD_ID, { contract_ids: [] }, ctx) },
     { label: 'CAPEX line contracts', own: budget, linked: 'contracts', call: (ctx) => capexContracts.bulkReplace(RECORD_ID, { contract_ids: [] }, ctx) },
+    { label: 'application budget lines', own: app, linked: 'budget', writes: 2, call: (ctx) => apps.bulkReplaceLinkedBudgetLines(RECORD_ID, { budget_line_ids: [] }, ctx) },
+    { label: 'asset budget lines', own: infra, linked: 'budget', writes: 2, call: (ctx) => assets.replaceLinkedBudgetLines(RECORD_ID, { budget_line_ids: [] }, ctx) },
+    { label: 'budget line projects', own: budget, linked: 'portfolio_projects', call: (ctx) => neutral.bulkReplaceProjects(RECORD_ID, { project_ids: [] }, ctx) },
+    { label: 'budget line applications', own: budget, linked: 'applications', call: (ctx) => neutral.bulkReplaceApplications(RECORD_ID, { application_ids: [] }, ctx) },
+    { label: 'budget line contracts', own: budget, linked: 'contracts', call: (ctx) => neutralContracts.bulkReplace(RECORD_ID, { contract_ids: [] }, ctx) },
   ];
 }
 
@@ -95,10 +111,11 @@ async function testRoutes() {
     assert.deepEqual(calls, [], `${route.label}: nothing read, nothing written`);
 
     const writes = () => (calls as string[]).filter((name) => !name.startsWith('list')).length;
+    const each = route.writes ?? 1;
     await call(ctx({ ...route.own, [route.linked]: 'reader' }));
-    assert.equal(writes(), 1, `${route.label}: written with the read`);
+    assert.equal(writes(), each, `${route.label}: written with the read`);
     await call(ctx({}, true));
-    assert.equal(writes(), 2, `${route.label}: written by an administrator`);
+    assert.equal(writes(), 2 * each, `${route.label}: written by an administrator`);
     calls.length = 0;
   }
 }

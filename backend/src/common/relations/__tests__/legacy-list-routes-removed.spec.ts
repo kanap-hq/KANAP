@@ -7,6 +7,7 @@ import { IncidentsController } from '../../../incidents/incidents.controller';
 import { AssetsController } from '../../../assets/assets.controller';
 import { SpendItemsController } from '../../../spend/spend-items.controller';
 import { CapexItemsController } from '../../../spend/capex-items.controller';
+import { BudgetLineChildrenController } from '../../../spend/budget-line-children.controller';
 import { PortfolioProjectsController } from '../../../portfolio/portfolio-projects.controller';
 import { PortfolioRequestsController } from '../../../portfolio/portfolio-requests.controller';
 
@@ -16,7 +17,7 @@ import { PortfolioRequestsController } from '../../../portfolio/portfolio-reques
 // separate list routes `GET /locations/:id/servers|applications` and `GET
 // /incidents/:id/assets|applications` are not served; the Relations routes and the incident link
 // writes stay. Nor are the older reads of an asset's projects, of a budget line's projects and
-// applications (`/spend-items` and the `/capex-items` alias), and of a project's or a request's
+// applications (`/spend-items`, the `/capex-items` alias and the neutral `/budget-lines`), and of a project's or a request's
 // applications and assets, which nothing calls: their Relations tabs read them, and the link
 // replacement routes stay.
 
@@ -57,6 +58,7 @@ function run() {
     ['assets', AssetsController, [':id/projects'], [':id/projects/bulk-replace']],
     ['spend-items', SpendItemsController, [':id/projects', ':id/applications'], [':id/projects/bulk-replace', ':id/applications/bulk-replace']],
     ['capex-items', CapexItemsController, [':id/projects', ':id/applications'], [':id/projects/bulk-replace', ':id/applications/bulk-replace']],
+    ['budget-lines', BudgetLineChildrenController, [':id/projects', ':id/applications'], [':id/projects/bulk-replace', ':id/applications/bulk-replace']],
     ['portfolio/projects', PortfolioProjectsController, [':id/applications', ':id/assets'], [':id/applications/bulk-replace', ':id/assets/bulk-replace']],
     ['portfolio/requests', PortfolioRequestsController, [':id/applications', ':id/assets'], [':id/applications/bulk-replace', ':id/assets/bulk-replace']],
   ];
