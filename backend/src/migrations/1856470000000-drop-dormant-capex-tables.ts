@@ -97,9 +97,10 @@ const REBUILD_FUNCTION = `
  * Drops the dormant CAPEX tables (lot Z2 of the unified budget), with what only they used.
  *
  * 1. Counts the rows of each table, every tenant together, and logs one total per table (no
- *    tenant named). The migration runs without `app.current_tenant` and FORCE applies to the
- *    owner, so row level security is disabled on each table before its count; the table is dropped
- *    in the same transaction, nothing to restore.
+ *    tenant named) as found, before the drops: a later failure rolls everything back. The migration
+ *    runs without `app.current_tenant` and FORCE applies to the owner, so row level security is
+ *    disabled on each table before its count; the table is dropped in the same transaction,
+ *    nothing to restore.
  * 2. Redefines the one live function that names a dropped table, `budget_version_totals_rebuild`.
  *    The others that say `capex` name the labels kept: the task type `capex_item`, the search
  *    entry type `capex_items` (`search_index_refresh_capex_items` reads `spend_items`).
@@ -128,11 +129,11 @@ export class DropDormantCapexTables1856470000000 implements MigrationInterface {
       await queryRunner.query(`ALTER TABLE public.${table} DISABLE ROW LEVEL SECURITY`);
       const [{ n }] = await queryRunner.query(`SELECT count(*)::int AS n FROM public.${table}`);
       total += n;
-      console.log(`${LOG} ${table}: ${n} row(s) deleted`);
+      console.log(`${LOG} ${table}: ${n} row(s) found`);
     }
     console.log(tables.length === 0
       ? `${LOG} no dormant CAPEX table left, nothing to drop`
-      : `${LOG} ${tables.length} table(s) dropped, ${total} row(s) in all`);
+      : `${LOG} ${tables.length} table(s) found, ${total} row(s) in all, to drop`);
 
     await queryRunner.query(REBUILD_FUNCTION);
 

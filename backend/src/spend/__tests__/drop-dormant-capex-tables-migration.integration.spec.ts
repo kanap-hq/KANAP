@@ -137,6 +137,20 @@ async function seedTenant(runner: QueryRunner, tag: string, dormantRows: number)
   return { id, slug, opexLine: opex.id, capexLine: capex.id, version: version.id };
 }
 
+/** Runs a write that the database must refuse with `code` (and `constraint`), inside a savepoint. */
+async function refuses(runner: QueryRunner, write: () => Promise<unknown>, code: string, constraint: string | null, what: string) {
+  await runner.query('SAVEPOINT refused');
+  try {
+    await assert.rejects(write(), (error: any) => {
+      assert.equal(error.code, code, `${what}: ${error.message}`);
+      if (constraint) assert.equal(error.constraint, constraint, what);
+      return true;
+    }, what);
+  } finally {
+    await runner.query('ROLLBACK TO SAVEPOINT refused');
+  }
+}
+
 async function runMigration(runner: QueryRunner): Promise<string[]> {
   const logged: string[] = [];
   const log = console.log;
@@ -184,13 +198,24 @@ async function testDropsTheDormantTablesAndKeepsTheLines() {
 
     const logged = await runMigration(runner);
     for (const table of TABLES) {
-      assert.ok(logged.includes(`[Migration] DropDormantCapexTables: ${table}: 3 row(s) deleted`), `${table} counted, both tenants together`);
+      assert.ok(logged.includes(`[Migration] DropDormantCapexTables: ${table}: 3 row(s) found`), `${table} counted, both tenants together`);
     }
-    assert.ok(logged.includes('[Migration] DropDormantCapexTables: 16 table(s) dropped, 48 row(s) in all'), logged.join('\n'));
+    assert.ok(logged.includes('[Migration] DropDormantCapexTables: 16 table(s) found, 48 row(s) in all, to drop'), logged.join('\n'));
     for (const t of [a, b]) {
       assert.ok(!logged.some((line) => line.includes(t.id) || line.includes(t.slug)), 'no tenant named in the log');
     }
     assert.deepEqual(await schemaState(runner), AFTER, 'tables, functions, enums, columns and default are gone');
+
+    // Without the default, NOT NULL and the check are the only guards of the nature.
+    await setTenant(runner, a.id);
+    const insertLine = (columns: string, values: string) => runner.query(
+      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number${columns})
+       VALUES ($1, 'Refused', 'EUR', '${YEAR}-01-01', 9${values})`,
+      [a.id],
+    );
+    await refuses(runner, () => insertLine('', ''), '23502', null, 'a line without a nature');
+    await refuses(runner, () => insertLine(', nature', ", 'both'"), '23514', 'spend_items_nature_check', 'a nature outside the list');
+    await refuses(runner, () => insertLine(', nature, legacy_number', ", 'capex', 'CPX-1'"), '23505', 'uq_spend_items_tenant_legacy_number', 'a legacy number twice in a tenant');
 
     for (const t of [a, b]) {
       await setTenant(runner, t.id);
