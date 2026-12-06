@@ -377,11 +377,24 @@ describe('ContributorWorkspacePage manager and employment type', () => {
 
   it('reads the default values for a portfolio settings reader, who may not change them', async () => {
     auth.levels = { portfolio_settings: 'reader' };
-    mockGets();
+    mockGets('missing', { subject: { default_source_id: 'source-1', default_category_id: 'category-1', default_stream_id: 'stream-1' } });
+    const base = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => (url === '/portfolio/classification/all'
+      ? { data: {
+        sources: [{ id: 'source-1', name: 'Strategic plan', is_active: true }],
+        categories: [{ id: 'category-1', name: 'Infrastructure', is_active: true }],
+        streams: [{ id: 'stream-1', category_id: 'category-1', name: 'Network', is_active: true }],
+      } }
+      : base(url, config)) as any);
     renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/portfolio/classification/all'));
     expect(api.get).toHaveBeenCalledWith('/portfolio/teams');
     expect(api.get).toHaveBeenCalledWith('/portfolio/employment-types');
+    // The names show, read-only, not only the calls.
+    for (const name of ['Strategic plan', 'Infrastructure', 'Network']) {
+      const field = await screen.findByDisplayValue(name) as HTMLInputElement;
+      expect(field.disabled).toBe(true);
+    }
   });
 
   it('saves the employment type', async () => {
