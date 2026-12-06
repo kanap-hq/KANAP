@@ -19,6 +19,7 @@ import { applyHttpMiddleware, applyTenancyAndPipeline } from '../../http-app';
 import { ApplicationsService } from '../../applications/services';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { RATE_LIMITS } from '../../common/rate-limit';
+import { withoutReceipt } from '../share-events.interceptor';
 
 // The `share` row of a "Send link" (`POST <object>/:id/share`), over HTTP against the database,
 // with the whole application (AppModule with the HTTP wiring of main.ts) and the real routes, as
@@ -31,6 +32,10 @@ import { RATE_LIMITS } from '../../common/rate-limit';
 //
 // No mail leaves the spec: `NotificationsService.notifyShare` is replaced by a counter, so the
 // number the row writes is the one the mail would have gone to.
+//
+// The receipt is the row's: the person gets the answer without `record_id` and `mailed_to` (a count
+// under the list they sent would tell them an account they named gets no mail), and keeps whatever
+// the route answers beside it, `cannot_open` first.
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.S3_ENDPOINT ||= 'http://127.0.0.1:9';
@@ -89,6 +94,14 @@ async function shareRows(tenantId: string): Promise<ShareRow[]> {
 
 const created = (answer: Answer, what: string) =>
   assert.equal(answer.status, 201, `${what}: ${answer.status} ${JSON.stringify(answer.body)}`);
+
+/** The body of an accepted send: no key of the receipt, whatever else the route answers. */
+const noReceipt = (body: unknown, what: string) => {
+  assert.ok(body && typeof body === 'object', `${what}: the answer is an object`);
+  for (const key of ['record_id', 'mailed_to']) {
+    assert.ok(!Object.prototype.hasOwnProperty.call(body, key), `${what}: the answer holds no ${key}`);
+  }
+};
 
 /**
  * One workspace, one administrator sending, and everything a "Send link" needs: an application and
@@ -175,19 +188,24 @@ async function testEachAcceptedSendWritesOneRow() {
 
     // An accepted send: two people of the workspace and one address typed, a message with them.
     const outsider = `outsider-${tag()}@example.test`;
-    created(await send(ownerToken, `/applications/${application.sequential_id}/share`, {
+    const applicationSend = await send(ownerToken, `/applications/${application.sequential_id}/share`, {
       recipient_user_ids: [demo.demoUserIds[0], demo.demoUserIds[1]],
       recipient_emails: [outsider],
       message: 'Have a look at this one.',
-    }), 'the application send');
+    });
+    created(applicationSend, 'the application send');
+    noReceipt(applicationSend.body, 'the application send');
 
     // The same, on a budget line, through its reference: the row names the record, not the address
     // the route was called with. Its body names three people and the mail goes to two of them: the
-    // disabled account is left out of the count.
-    created(await send(ownerToken, `/spend-items/OPX-${line.item_number}/share`, {
+    // disabled account is left out of the count, and the person is not told which one.
+    const lineSend = await send(ownerToken, `/spend-items/OPX-${line.item_number}/share`, {
       recipient_user_ids: [demo.demoUserIds[0], people.quiet],
       recipient_emails: [outsider],
-    }), 'the budget line send');
+    });
+    created(lineSend, 'the budget line send');
+    noReceipt(lineSend.body, 'the budget line send');
+    assert.ok(Array.isArray(lineSend.body?.cannot_open), `the line keeps its warning list: ${JSON.stringify(lineSend.body)}`);
 
     // A send refused by the right: the account has no role that reads the applications.
     const noRight = await send(lockedToken, `/applications/${application.sequential_id}/share`, {
@@ -216,14 +234,17 @@ async function testEachAcceptedSendWritesOneRow() {
     const warn = Logger.prototype.warn;
     applications.shareApplication = async () => ({ ok: true });
     Logger.prototype.warn = function (message: any, ...rest: any[]) { warnings.push(String(message)); return warn.call(this, message, ...rest); };
+    let bare: Answer | undefined;
     try {
-      created(await send(ownerToken, `/applications/${application.sequential_id}/share`, { recipient_emails: [outsider] }), 'a send without a receipt');
+      bare = await send(ownerToken, `/applications/${application.sequential_id}/share`, { recipient_emails: [outsider] });
+      created(bare, 'a send without a receipt');
     } finally {
       applications.shareApplication = shareApplication;
       Logger.prototype.warn = warn;
     }
     assert.equal(warnings.filter((line) => line.includes('/applications/:id/share')).length, 1, `the warning names the route: ${JSON.stringify(warnings)}`);
     assert.ok(!warnings.join(' ').includes(outsider), 'the warning holds no address');
+    assert.deepEqual(bare?.body, { ok: true }, 'the answer of a send with no receipt goes through as it is');
     assert.equal((await shareRows(t.tenantId)).length, 2, 'a send without a receipt writes no row');
 
     // The per-user request limit: the thirtieth send of the hour goes, the next one is refused.
@@ -287,7 +308,21 @@ async function testEachAcceptedSendWritesOneRow() {
   }
 }
 
-runSpecs('share-events-http', [testEachAcceptedSendWritesOneRow]).catch((error) => {
+// The answer the person gets, without a database: the handler's own, less the two keys of the row.
+async function testTheReceiptStopsAtTheInterceptor() {
+  assert.deepEqual(
+    withoutReceipt({ success: true, record_id: 'r-1', mailed_to: 3, cannot_open: [{ id: 'u-1' }] }),
+    { success: true, cannot_open: [{ id: 'u-1' }] },
+    'the receipt is out, everything else stays',
+  );
+  assert.deepEqual(withoutReceipt({ ok: true, cannot_open: [] }), { ok: true, cannot_open: [] }, 'an answer with no receipt keeps its content');
+  for (const value of [null, undefined, 0, '', 'text', 42, ['a'], [{ record_id: 'r-1' }]]) {
+    assert.equal(withoutReceipt(value), value, 'a value that is no object goes through as it is');
+  }
+  console.log('  the receipt stops at the interceptor: OK');
+}
+
+runSpecs('share-events-http', [testTheReceiptStopsAtTheInterceptor, testEachAcceptedSendWritesOneRow]).catch((error) => {
   console.error(error);
   process.exit(1);
 });

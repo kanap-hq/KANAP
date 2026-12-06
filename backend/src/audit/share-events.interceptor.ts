@@ -13,6 +13,11 @@ import { handlerRoutePaths, shareEventEntry, shareRecordTable } from './security
  * row to the tenant's audit log (security-events.ts) once the send has gone out: the record, the
  * person, and how many people the mail went to. No address and no message.
  *
+ * The receipt is the row's, not the person's: the services answer with it and the interceptor stops
+ * it here, so the answer that leaves the route is the handler's own without `record_id` and
+ * `mailed_to` (`withoutReceipt`). A count under the list the person sent would otherwise tell them
+ * that one of the accounts they named gets no mail.
+ *
  * Registered by the decorator, so it runs inside the global pipeline (request-pipeline.ts): the row
  * is written in the request's tenant transaction, after the handler and before TenantInterceptor
  * commits it, and it lets the answer through only once the row is written. The guards run first, so
@@ -28,7 +33,7 @@ export class ShareEventsInterceptor implements NestInterceptor {
     if (!req || typeof req !== 'object') return next.handle();
     const route = shareRouteOf(context);
     if (!route) return next.handle();
-    return next.handle().pipe(mergeMap((value) => from(recordShare(req, route, value)).pipe(map(() => value))));
+    return next.handle().pipe(mergeMap((value) => from(recordShare(req, route, value)).pipe(map(() => withoutReceipt(value)))));
   }
 }
 
@@ -80,6 +85,20 @@ function senderOf(req: any): string | null {
  * whose account cannot be sent a mail is left out of it.
  */
 export type ShareReceipt = { recordId: string; recipients: number };
+
+/**
+ * The answer the person gets: what the handler answered, without the two keys of the receipt
+ * (`record_id`, `mailed_to`), which the audit row reads and the screen does not. Everything else
+ * stays, `cannot_open` included. A value that is no object goes through as it is, and an answer with
+ * no receipt (the case the server log warns of) leaves with its own content untouched.
+ */
+export function withoutReceipt(result: unknown): unknown {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return result;
+  const answer = { ...(result as Record<string, unknown>) };
+  delete answer.record_id;
+  delete answer.mailed_to;
+  return answer;
+}
 
 /**
  * The receipt of a share answer, null when the answer reports no record or no count: the keys every

@@ -33,9 +33,10 @@ import { nextItemNumber, Seed, seed } from './data-access-line-seed';
  * - "Send the link": the task and line shares answer `cannot_open` with the chosen persons who
  *   cannot open the object, by name; the link goes to everyone. A sender asking about an object
  *   out of their own access learns nothing, nor does one sharing a task whose line is hidden to
- *   them (no `cannot_open` at all). The answer also names the record they sent and how many of the
- *   people they chose the mail went to (`record_id`, `mailed_to`, the audit row of the send): both
- *   come from what the sender named, never from the object's scope, so the rule holds with them.
+ *   them (no `cannot_open` at all). A share service answers with the record it sent and the number
+ *   of people its mail went to (`record_id`, `mailed_to`, what the audit row of the send reads):
+ *   those two keys stop at the interceptor (audit/share-events.interceptor.ts) and never reach the
+ *   person, so this spec reads them at the service, which is where they go no further.
  * - Recent items: a limited person gets back only the records they can read (a hidden line and a
  *   hidden task leave the list like deleted ones); Ulla gets every existing record.
  * - Object history: the task history and the line meta answer the same 404 (or null) for a hidden
