@@ -1581,24 +1581,36 @@ A POST that replaces the links to records of another module, even with an empty 
 
 ## Share / Send Link
 
-Fire-and-forget email notifications to share a link to a Task, Project, or Request. Recipients can be existing platform users (by ID) and/or arbitrary email addresses. No access control changes — this is a notification, not a permission grant.
+Sends an email with a link to a record. Recipients can be people of the workspace (by ID) and plain email addresses. Access does not change: the email is a notification and grants no permission.
 
-- POST `/tasks/:id/share` — share a task **[Requires: tasks:reader]**
-- POST `/portfolio/projects/:id/share` — share a project **[Requires: portfolio_projects:reader]**
-- POST `/portfolio/requests/:id/share` — share a request **[Requires: portfolio_requests:reader]**
-- POST `/contracts/:id/share` — share a contract **[Requires: contracts:reader]**; the link opens `/ops/contracts/:id/overview`, recipients are people of the contract's tenant who can sign in, plus plain addresses; a contract of another tenant is a `404`
+Twelve routes, each guarded by the read level of its module:
 
-All three endpoints accept the same body (`ShareItemDto`):
+- POST `/applications/:id/share` **[Requires: applications:reader]**
+- POST `/assets/:id/share` **[Requires: infrastructure:reader]**
+- POST `/connections/:id/share` **[Requires: infrastructure:reader]**
+- POST `/contracts/:id/share` **[Requires: contracts:reader]**; the link opens `/ops/contracts/:id/overview`, recipients are people of the contract's tenant who can sign in, plus plain addresses; a contract of another tenant is a `404`
+- POST `/interfaces/:id/share` **[Requires: applications:reader]**
+- POST `/knowledge/:idOrRef/share` **[Requires: knowledge:reader]**
+- POST `/locations/:id/share` **[Requires: locations:reader]**
+- POST `/portfolio/projects/:id/share` **[Requires: portfolio_projects:reader]**
+- POST `/portfolio/requests/:id/share` **[Requires: portfolio_requests:reader]**
+- POST `/spend-items/:id/share` **[Requires: budget:reader]**
+- POST `/capex-items/:id/share` **[Requires: budget:reader]**
+- POST `/tasks/:id/share` **[Requires: tasks:reader]**
+
+Every route accepts the same body (`ShareItemDto`):
 ```json
 {
-  "recipient_user_ids": ["uuid", ...],   // optional — existing user IDs
-  "recipient_emails": ["a@b.com", ...],  // optional — arbitrary email addresses
-  "message": "Check this out"            // optional — personal message
+  "recipient_user_ids": ["uuid", ...],   // optional: existing user IDs
+  "recipient_emails": ["a@b.com", ...],  // optional: arbitrary email addresses
+  "message": "Check this out"            // optional: personal message
 }
 ```
-At least one of `recipient_user_ids` or `recipient_emails` must be non-empty. User IDs are resolved to emails server-side (only enabled, non-system-role users receive the notification). Raw emails are sent directly without validation against the user table.
+At least one of `recipient_user_ids` or `recipient_emails` must be non-empty (`400` otherwise); each list holds at most 20 entries and the message at most 2,000 characters. User IDs are resolved to emails server-side: only enabled users whose role is not a system role, or is the Administrator role, receive the email. Raw emails are sent directly without validation against the user table. The routes share one rate limit per person, then a budget of recipients per person and, in multi-tenant mode, per tenant (`429`).
 
-Response: `{ success: true }` (202-style fire-and-forget; email failures are silent).
+The service hands the email to the notifications service without waiting for it, and a failed email is not reported. The route then writes one `share` row to the tenant's audit log, in the request's transaction, before it answers (see [Audit Logs](#audit-logs-admin)). A refused request writes no row.
+
+Response: `{ ok: true }` for applications, assets, connections, contracts, interfaces and locations; `{ success: true }` for knowledge, projects, requests, budget lines and tasks. Contracts, budget lines and tasks may add `cannot_open`: the chosen people who cannot open the record. The answer carries no other key.
 
 ## Tasks (Cross-Platform)
 
