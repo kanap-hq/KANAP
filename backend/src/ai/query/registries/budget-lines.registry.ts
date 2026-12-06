@@ -128,7 +128,7 @@ export const budgetLinesRegistry: AiEntityFilterRegistry = {
         + 'with how it is entered today) and `explanation`, the whole cause; its `status` is also `conforms` or `not_expected` for the other lines. '
         + 'For `coa_mismatch` in `account_chart`: the line\'s account and its chart of accounts, the paying company and its chart, and `explanation`. '
         + 'Answer "why is this line to check" from them.',
-      values: ['quantity_price', 'coa_mismatch', null],
+      values: ['quantity_price', 'coa_mismatch', 'run_build', 'linked_values', null],
       discoverable: true,
       sortable: true,
       groupable: true,

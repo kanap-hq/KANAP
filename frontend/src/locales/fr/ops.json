@@ -1225,6 +1225,8 @@
     "toCheck": "À vérifier",
     "quantityPrice": "Quantité et prix",
     "accountOutsideChart": "Compte hors du plan de la société",
+    "runBuild": "Run ou build",
+    "linkedValues": "Valeurs liées",
     "amountColumnHeader": "{{column}} {{slot}} ({{year}})",
     "fteColumnHeader": "ETP {{column}} ({{year}})",
     "fteUnknownLines": "Inconnu pour {{count}} lignes",

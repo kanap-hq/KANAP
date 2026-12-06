@@ -1224,6 +1224,8 @@
     "toCheck": "Zu prüfen",
     "quantityPrice": "Menge und Preis",
     "accountOutsideChart": "Konto nicht im Kontenplan des Unternehmens",
+    "runBuild": "Run oder Build",
+    "linkedValues": "Verknüpfte Werte",
     "amountColumnHeader": "{{column}} {{slot}} ({{year}})",
     "fteColumnHeader": "VZÄ {{column}} ({{year}})",
     "fteUnknownLines": "Unbekannt für {{count}} Zeilen",

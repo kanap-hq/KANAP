@@ -1224,6 +1224,8 @@
     "toCheck": "To check",
     "quantityPrice": "Quantity and price",
     "accountOutsideChart": "Account not in the company's chart",
+    "runBuild": "Run or build",
+    "linkedValues": "Linked values",
     "amountColumnHeader": "{{column}} {{slot}} ({{year}})",
     "fteColumnHeader": "{{column}} FTE ({{year}})",
     "fteUnknownLines": "Unknown for {{count}} lines",

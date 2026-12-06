@@ -452,10 +452,49 @@ export class BudgetListConfig implements ListConfig {
     return { sql: `(${acc}.coa_id IS NOT NULL AND ${pc}.coa_id IS NOT NULL AND ${acc}.coa_id <> ${pc}.coa_id)`, joins: [acc, pc] };
   }
 
+  /**
+   * The `run_build` and `linked_values` checks: a value the line holds carries a linked value of a
+   * field (`analytics_linked_values`) and the line's Run or build, or its value on the target
+   * dimension, is empty or another. The rule of `evaluateLinkedValues` (`analytics/linked-values.ts`),
+   * line by line in one correlated probe: a linked value is read on the value the line holds, also a
+   * disabled one or one of a disabled dimension; a target dimension disabled or not of the line's
+   * type, or a linked value disabled or not of the line's type, expects nothing. Every table is read
+   * on the tenant; under data-scoped access only the lines the person sees are probed.
+   */
+  private linkedValueCheck(stmt: SqlStatement, field: 'run_build' | 'dimension'): { sql: string; joins: string[] } {
+    const t = stmt.tenant;
+    const link = this.scope.analyticsLink.table;
+    const active = (alias: string) => `${alias}.status <> 'disabled' AND (${alias}.disabled_at IS NULL OR ${alias}.disabled_at > now())`;
+    const ofType = (alias: string) => `(${alias}.applies_to IS NULL OR ${alias}.applies_to = i.nature)`;
+    const held = `JOIN ${link} lks ON lks.tenant_id = ${t} AND lks.item_id = i.id AND lks.axis_id = lkf.axis_id
+          JOIN analytics_linked_values lkv ON lkv.tenant_id = ${t} AND lkv.field_id = lkf.id AND lkv.category_id = lks.category_id`;
+    if (field === 'run_build') {
+      return {
+        sql: `EXISTS (SELECT 1 FROM analytics_linked_fields lkf
+          ${held}
+          WHERE lkf.tenant_id = ${t} AND lkf.field = 'run_build' AND i.run_build IS DISTINCT FROM lkv.run_build)`,
+        joins: [],
+      };
+    }
+    return {
+      sql: `EXISTS (SELECT 1 FROM analytics_linked_fields lkf
+          JOIN analytics_axes lka ON lka.tenant_id = ${t} AND lka.id = lkf.target_axis_id
+          ${held}
+          JOIN analytics_categories lkc ON lkc.tenant_id = ${t} AND lkc.id = lkv.target_category_id
+          LEFT JOIN ${link} lkh ON lkh.tenant_id = ${t} AND lkh.item_id = i.id AND lkh.axis_id = lkf.target_axis_id
+          WHERE lkf.tenant_id = ${t} AND lkf.field = 'dimension'
+            AND ${active('lka')} AND ${ofType('lka')} AND ${active('lkc')} AND ${ofType('lkc')}
+            AND lkh.category_id IS DISTINCT FROM lkv.target_category_id)`,
+      joins: [],
+    };
+  }
+
   /** Each check of `budget-line-checks.ts` as a predicate on the line: one entry per check. */
   private readonly checkSql: Record<BudgetLineCheck, (stmt: SqlStatement) => { sql: string; joins: string[] }> = {
     quantity_price: (stmt) => this.quantityPriceCheck(stmt),
     coa_mismatch: (stmt) => this.coaMismatchCheck(stmt),
+    run_build: (stmt) => this.linkedValueCheck(stmt, 'run_build'),
+    linked_values: (stmt) => this.linkedValueCheck(stmt, 'dimension'),
   };
 
   /**
