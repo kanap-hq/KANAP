@@ -376,7 +376,6 @@ export default function GlobalChargebackReport() {
         },
       ],
       legend: { enabled: false },
-      animation: { enabled: true, duration: 700 },
     };
   }, [chartData, formatCurrency, formatNumber, locale, metricLabel, t, totalAmount, year]);
 

@@ -16,7 +16,7 @@ import {
 } from '../effective-connection-assets';
 import { inheritingMembersOf } from '../../app-asset-assignments/cluster-assignment-rules';
 import { parsePagination } from '../../common/pagination';
-import { compileAgFilterCondition, createParamNameGenerator, FilterTargetConfig } from '../../common/ag-grid-filtering';
+import { compileAgFilterCondition, createParamNameGenerator, escapeLikePattern, FilterTargetConfig } from '../../common/ag-grid-filtering';
 import {
   ConnectionsBaseService,
   EFFECTIVE_RISK,
@@ -240,7 +240,8 @@ export class ConnectionsListService extends ConnectionsBaseService {
     }
 
     if (q) {
-      qb.andWhere('(c.connection_reference ILIKE :listQ OR c.name ILIKE :listQ)', { listQ: `%${q}%` });
+      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
+      qb.andWhere('(c.connection_reference ILIKE :listQ OR c.name ILIKE :listQ)', { listQ: `%${escapeLikePattern(q)}%` });
     }
     return qb;
   }
@@ -561,7 +562,8 @@ export class ConnectionsListService extends ConnectionsBaseService {
     const params: any[] = [connectionId];
     let whereExtra = '';
     if (q) {
-      params.push(`%${q}%`);
+      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
+      params.push(`%${escapeLikePattern(q)}%`);
       whereExtra = `AND (
         i.name ILIKE $${params.length}
         OR i.interface_reference ILIKE $${params.length}

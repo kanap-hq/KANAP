@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException, Optional } 
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
 import { applicationDescriptionSql } from '../applications/application-description';
 import { bilingualDocumentTsQuerySql } from '../common/document-search-tsquery';
+import { escapeLikePattern } from '../common/ag-grid-filtering';
 import { isPaddedReferenceNumber, parseItemNumber } from '../common/parse-item-number';
 import { contractLabelSql } from '../contracts/contract-reference';
 import { resolveToUuid } from '../common/resolve-item-id';
@@ -72,6 +73,14 @@ import {
 } from './ai-unread-families';
 
 const ASSET_OS_LABEL = operatingSystemLabelSql('a');
+
+/**
+ * The LIKE pattern of an entity search. The typed value is read as it is: `\`, `%` and `_` are
+ * characters of it, escaped with the escape character LIKE uses by default, so they never act as
+ * wildcards of the pattern. A reference the query names whole or starts with goes through
+ * `parseNumericPrefix`, which yields digits only, and keeps its own pattern.
+ */
+const searchPattern = (value: string) => `%${escapeLikePattern(value)}%`;
 
 /**
  * The most records a bounded context group lists (the technology sections): the group then names
@@ -722,7 +731,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const numericPrefix = this.parseNumericPrefix(query);
     const businessOwnerNamesSql = buildApplicationOwnerNamesSql('a', 'business');
     const itOwnerNamesSql = buildApplicationOwnerNamesSql('a', 'it');
@@ -827,7 +836,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const numericPrefix = this.parseNumericPrefix(query);
     const rows = await context.manager.query<SearchRow[]>(
       `SELECT a.id,
@@ -890,7 +899,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const rows = await context.manager.query<SearchRow[]>(
       `SELECT c.id,
               NULL::int AS item_number,
@@ -943,7 +952,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const rows = await context.manager.query<SearchRow[]>(
       `SELECT c.id,
               NULL::int AS item_number,
@@ -996,7 +1005,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const rows = await context.manager.query<SearchRow[]>(
       `SELECT s.id,
               NULL::int AS item_number,
@@ -1042,7 +1051,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const rows = await context.manager.query<SearchRow[]>(
       `SELECT d.id,
               NULL::int AS item_number,
@@ -1090,7 +1099,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const rows = await context.manager.query<SearchRow[]>(
       `SELECT ranked.id,
               ranked.ref,
@@ -1146,7 +1155,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const ref = this.parseNumericRef(query);
     const numericPrefix = this.parseNumericPrefix(query);
     const summarySql = buildProjectSummarySql('p');
@@ -1237,7 +1246,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const ref = this.parseNumericRef(query);
     const numericPrefix = this.parseNumericPrefix(query);
     const summarySql = buildRequestSummarySql('r');
@@ -1333,7 +1342,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const ref = this.parseNumericRef(query);
     const numericPrefix = this.parseNumericPrefix(query);
     const params: unknown[] = [ref, numericPrefix, like, context.tenantId];
@@ -1432,7 +1441,7 @@ export class AiEntityService {
     limit: number,
   ): Promise<RankedSearchResult> {
     const exact = String(query || '').trim();
-    const like = `%${exact}%`;
+    const like = searchPattern(exact);
     const displayNameSql = buildUserNameSql('u');
     const expertiseSql = `COALESCE((
       SELECT string_agg(DISTINCT area.value, ', ' ORDER BY area.value)
@@ -1522,7 +1531,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const ref = this.parseNumericRef(query);
     const numericPrefix = this.parseNumericPrefix(query);
     const viewer = await resolveIncidentViewer(context.manager, context.userId, context.tenantId);
@@ -1625,7 +1634,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const rows = await context.manager.query<SearchRow[]>(
       `SELECT a.id,
               NULL::int AS item_number,
@@ -1676,7 +1685,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const rows = await context.manager.query<SearchRow[]>(
       `SELECT coa.id,
               NULL::int AS item_number,
@@ -1714,7 +1723,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const rows = await context.manager.query<SearchRow[]>(
       `SELECT ac.id,
               NULL::int AS item_number,
@@ -1747,7 +1756,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const rows = await context.manager.query<SearchRow[]>(
       `SELECT bp.id,
               NULL::int AS item_number,
@@ -1794,7 +1803,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const labelSql = `NULLIF(TRIM(CONCAT_WS(' ', c.first_name, c.last_name)), '')`;
     const rows = await context.manager.query<SearchRow[]>(
       `SELECT c.id,
@@ -1847,7 +1856,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const rows = await context.manager.query<SearchRow[]>(
       `SELECT i.id,
               NULL::int AS item_number,
@@ -1910,7 +1919,7 @@ export class AiEntityService {
     query: string,
     limit: number,
   ): Promise<RankedSearchResult> {
-    const like = `%${query}%`;
+    const like = searchPattern(query);
     const rows = await context.manager.query<SearchRow[]>(
       `SELECT cn.id,
               NULL::int AS item_number,
@@ -2341,7 +2350,7 @@ export class AiEntityService {
     const tenantRef = push(context.tenantId);
     const typesRef = push(indexEntityTypes);
     const qRef = push(q);
-    const likeRef = push(`%${q}%`);
+    const likeRef = push(searchPattern(q));
     const refRef = push(ref);
     const numPrefixRef = push(numericPrefix);
     const refPrefixRef = push(refPrefix);

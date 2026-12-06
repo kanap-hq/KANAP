@@ -14,6 +14,7 @@ import {
 import { AuditService } from '../../audit/audit.service';
 import { ItemNumberService } from '../../common/item-number.service';
 import { IntegratedDocumentsService } from '../../knowledge/integrated-documents.service';
+import { escapeLikePattern } from '../../common/ag-grid-filtering';
 import { parsePagination, Sort } from '../../common/pagination';
 import { parseCreateIncident, parseListIncidentsQuery, parseUpdateIncident, UpdateIncidentDto } from '../dto';
 import { IncidentsBaseService, ServiceOpts, incidentRef, userNameSql } from './incidents-base.service';
@@ -490,17 +491,20 @@ export class IncidentsService extends IncidentsBaseService {
       } else if (model.filterType === 'text' && model.filter) {
         const filterText = String(model.filter);
         const type = model.type || 'contains';
+        // A text search reads the typed value as it is: `\`, `%` and `_` are characters of it.
+        // The exact case compares the value as typed.
+        const literal = escapeLikePattern(filterText);
         if (type === 'contains') {
-          params.push(`%${filterText}%`);
+          params.push(`%${literal}%`);
           where += ` AND ${expression}::text ILIKE $${params.length}`;
         } else if (type === 'equals') {
           params.push(filterText);
           where += ` AND ${expression}::text = $${params.length}`;
         } else if (type === 'startsWith') {
-          params.push(`${filterText}%`);
+          params.push(`${literal}%`);
           where += ` AND ${expression}::text ILIKE $${params.length}`;
         } else if (type === 'endsWith') {
-          params.push(`%${filterText}`);
+          params.push(`%${literal}`);
           where += ` AND ${expression}::text ILIKE $${params.length}`;
         } else if (type === 'blank') {
           where += ` AND (${expression} IS NULL OR ${expression}::text = '')`;
@@ -511,7 +515,8 @@ export class IncidentsService extends IncidentsBaseService {
     }
 
     if (input.q) {
-      params.push(`%${input.q.trim()}%`);
+      // The typed value is read as it is (`escapeLikePattern`).
+      params.push(`%${escapeLikePattern(input.q.trim())}%`);
       const idx = params.length;
       // A Business Contributor searches the applications they take part in only, as the detail.
       const applicationScope = input.applications !== false && input.applicationScope

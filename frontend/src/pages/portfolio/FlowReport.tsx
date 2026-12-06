@@ -153,7 +153,7 @@ const TILE_SX = {
 const DENSE_COL_DEF = {
   sortable: false,
   resizable: true,
-  suppressMenu: true,
+  suppressHeaderMenuButton: true,
   wrapHeaderText: true,
   autoHeaderHeight: true,
 } as const;
@@ -582,7 +582,6 @@ export default function FlowReport() {
           // The first month label is centred under the first band and reaches past it: without
           // room on the left, "Oct 2025" is cut off by the edge of the chart.
           padding: { top: 8, right: 12, bottom: 4, left: 16 },
-          animation: { enabled: false },
           listeners: {
             seriesNodeClick: (event: any) => {
               const row = event?.datum;
@@ -1362,7 +1361,7 @@ export default function FlowReport() {
                 wrapperSx={{ width: '100%', height: reportGridHeight(Math.round(flowTableFill / 2), weekRows.length) }}
                 rowData={weekRows}
                 columnDefs={weekColumns}
-                defaultColDef={{ sortable: false, resizable: true, suppressMenu: true }}
+                defaultColDef={{ sortable: false, resizable: true, suppressHeaderMenuButton: true }}
                 suppressCellFocus
                 getRowId={(params) => params.data.periodStart}
               />
@@ -1374,7 +1373,7 @@ export default function FlowReport() {
                 wrapperSx={{ width: '100%' }}
                 rowData={monthRows}
                 columnDefs={monthColumns}
-                defaultColDef={{ sortable: false, resizable: true, suppressMenu: true }}
+                defaultColDef={{ sortable: false, resizable: true, suppressHeaderMenuButton: true }}
                 suppressCellFocus
                 domLayout="autoHeight"
                 getRowId={(params) => params.data.periodStart}

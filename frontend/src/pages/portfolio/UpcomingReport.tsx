@@ -587,7 +587,7 @@ export default function UpcomingReport() {
       wrapperSx={{ ...GRID_SX, height: reportGridHeight(fillHeight, rows.length, 0) }}
       rowData={rows}
       columnDefs={columnDefs}
-      defaultColDef={{ sortable: true, resizable: true, suppressMenu: true }}
+      defaultColDef={{ sortable: true, resizable: true, suppressHeaderMenuButton: true }}
       suppressCellFocus
       getRowId={(params) => params.data.ref}
     />
