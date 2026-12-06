@@ -2235,7 +2235,8 @@ describe('native contract and Type', () => {
     expect(screen.getByTestId('line-reference')).toHaveTextContent('BL-127');
     expect(screen.getByText('budget.title')).toBeInTheDocument();
     expect(document.title).toBe(`BL-127 · Investment | ${PRODUCT_NAME}`);
-    expect(mocked.get.mock.calls.some(([url]) => url === `${BUDGET_NATURE_CONFIG[nature].itemsApi}/${ref}`)).toBe(false);
+    // Never by a route of one nature's items: the native one alone reads the line.
+    expect(mocked.get.mock.calls.some(([url]) => url === `/spend-items/${ref}` || url === `/capex-items/${ref}`)).toBe(false);
   });
 
   it('saves title, description and notes under their native keys and reloads them', async () => {

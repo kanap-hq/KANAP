@@ -84,9 +84,10 @@ describe.each(['opex', 'capex'] as const)('BudgetLinePage %s real child tabs', (
     fireEvent.change(screen.getByLabelText('linksAndFiles.url'), { target: { value: 'https://example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'buttons.add' }));
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${config.itemsApi}/${ID}/links`, { description: 'Vendor', url: 'https://example.com' }));
-    const other = BUDGET_NATURE_CONFIG[config.otherNature];
     const urls = [...mocked.get.mock.calls, ...mocked.post.mock.calls, ...mocked.patch.mock.calls].map(([url]) => url);
-    expect(urls.some((url) => url.startsWith(other.itemsApi) || url.startsWith(other.versionsApi))).toBe(false);
+    // Nothing of the other nature: its items and its versions stay out, alias or neutral route.
+    const foreign = nature === 'opex' ? ['/capex-items', '/capex-versions'] : ['/spend-items', '/spend-versions'];
+    expect(urls.some((url) => foreign.some((prefix) => url.startsWith(prefix)))).toBe(false);
     expect(urls).not.toContain(`${config.itemsApi}/${ID}`);
     expect(urls).toContain('/budget-lines/BL-127');
   });

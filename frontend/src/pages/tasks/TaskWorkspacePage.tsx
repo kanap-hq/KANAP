@@ -1390,7 +1390,7 @@ export default function TaskWorkspacePage() {
         const routes: Record<string, string> = {
           project: `/portfolio/projects/${createTargetId}/tasks`,
           spend_item: `/spend-items/${createTargetId}/tasks`,
-          capex_item: `/capex-items/${createTargetId}/tasks`,
+          capex_item: `/budget-lines/${createTargetId}/tasks`,
           contract: `/contracts/${createTargetId}/tasks`,
           incident: `/incidents/${createTargetId}/tasks`,
         };
