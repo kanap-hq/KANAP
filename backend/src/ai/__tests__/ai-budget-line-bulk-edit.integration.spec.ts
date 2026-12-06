@@ -467,7 +467,8 @@ async function testLinkedFields(harness: Harness) {
     await ensureConversation(ctx);
     assert.equal((await runner.query(`SELECT data_access_apply($1) AS mode`, [seed.users.limited]))[0].mode, 'limited');
     const preview = await card(harness, ctx, { field: 'dimension', dimension: 'region', value: 'Nord', filters: { supplier: ['Acme'] } });
-    assert.match(preview.changes.budget_line_bulk_edit.to, /5 lines to change, 1 refused: Read only for you \(1\)$/);
+    // BL-2 keeps build where Nord expects run: the list's "Run or build" check flags it once changed.
+    assert.match(preview.changes.budget_line_bulk_edit.to, /5 lines to change, 1 refused: Read only for you \(1\)\n\nTo check: 1$/);
     // The dialog's count, from the same dry run: BL-2 only; the read-only BL-7 is refused, not counted.
     const dialog = await harness.budgetLines.bulkUpdate(
       { all: true, filters: { filters: { supplier_name: { filterType: 'set', values: ['Acme'] } } }, changes: { analytics_values: { [seed.axis.id]: seed.axis.nord } }, dry_run: true },
