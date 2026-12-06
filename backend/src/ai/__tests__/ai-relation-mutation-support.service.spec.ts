@@ -239,7 +239,7 @@ function testEveryRelationLeavesTheScreensTrace() {
     const [entity, list] = entry.split(': ');
     return list.split(', ').map((relation) => `${entity}.${relation}`);
   });
-  assert.equal(relations.length, 36);
+  assert.equal(relations.length, 37);
   for (const key of relations) {
     const [entity, relation] = key.split('.');
     const ways = [!!screenTraceOf(entity, relation), ROW_AUDITED_RELATIONS.has(key), SCREEN_SERVICE_RELATIONS.has(key)];
