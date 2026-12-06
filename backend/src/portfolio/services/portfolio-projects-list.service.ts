@@ -19,7 +19,7 @@ import { projectInvolvesUsersSql } from './portfolio-report-filters';
 import { localTodayYmd } from './portfolio-timesheet.service';
 import { timelineStart } from './portfolio-timeline-start';
 import { orderListQuery } from '../../common/list-sort';
-import { parseItemNumber } from '../../common/parse-item-number';
+import { parseItemNumber, parseReferenceStart } from '../../common/parse-item-number';
 
 type InvolvementScope = { involvedUserId?: string; involvedTeamId?: string };
 
@@ -210,6 +210,13 @@ function applyProjectQuickSearch(
   if (itemNumber != null) {
     const param = nextParam();
     conditions.push({ sql: `p.item_number = :${param}`, params: { [param]: itemNumber } });
+  }
+  // `PRJ-1` keeps every project whose reference starts with it (PRJ-1, PRJ-10 to PRJ-19), beside the
+  // one it names whole; the prefix stays mandatory, so the digits alone stay a text search.
+  const referenceStart = parseReferenceStart(q, 'PRJ');
+  if (referenceStart !== null) {
+    const param = nextParam();
+    conditions.push({ sql: `p.item_number::text LIKE :${param} || '%'`, params: { [param]: referenceStart } });
   }
 
   if (conditions.length === 0) return;
