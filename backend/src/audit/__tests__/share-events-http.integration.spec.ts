@@ -28,7 +28,7 @@ import { withoutReceipt } from '../share-events.interceptor';
 // and the send past the per-user request limit write none. The row holds no address: the number is
 // the one the mail went to, not the one of the body (an account that cannot be sent a mail is left
 // out of it). No record's history shows it. Two families: an application of the IT landscape and a
-// budget line.
+// budget line, the line through each of its two routes.
 //
 // No mail leaves the spec: `NotificationsService.notifyShare` is replaced by a counter, so the
 // number the row writes is the one the mail would have gone to.
@@ -207,6 +207,14 @@ async function testEachAcceptedSendWritesOneRow() {
     noReceipt(lineSend.body, 'the budget line send');
     assert.ok(Array.isArray(lineSend.body?.cannot_open), `the line keeps its warning list: ${JSON.stringify(lineSend.body)}`);
 
+    // The same line again, by the reference of the neutral route of both natures (`/budget-lines/:id`):
+    // the row names the same record, whatever the address the route was called at.
+    const neutralSend = await send(ownerToken, `/budget-lines/BL-${line.item_number}/share`, {
+      recipient_user_ids: [demo.demoUserIds[1]],
+    });
+    created(neutralSend, 'the budget line send on the neutral route');
+    noReceipt(neutralSend.body, 'the budget line send on the neutral route');
+
     // A send refused by the right: the account has no role that reads the applications.
     const noRight = await send(lockedToken, `/applications/${application.sequential_id}/share`, {
       recipient_user_ids: [demo.demoUserIds[0]],
@@ -219,11 +227,11 @@ async function testEachAcceptedSendWritesOneRow() {
     assert.equal(nobody.status, 400, `an empty body: ${nobody.status} ${JSON.stringify(nobody.body)}`);
 
     const before = await shareRows(t.tenantId);
-    assert.equal(before.length, 2, 'the two accepted sends wrote two rows');
+    assert.equal(before.length, 3, 'the three accepted sends wrote three rows');
     assert.deepEqual(
-      Object.fromEntries(before.map((row) => [row.record_id, row.after_json])),
-      { [application.id]: { recipients: 3 }, [line.id]: { recipients: 2 } },
-      'the count of the budget line is the one the mail went to, not the one of its body',
+      before.map((row) => [row.record_id === application.id ? 'application' : 'budget line', (row.after_json as { recipients: number }).recipients]),
+      [['application', 3], ['budget line', 2], ['budget line', 1]],
+      'each row holds the count the mail went to, not the one of its body, and the two routes of a line name the same record',
     );
 
     // A send whose answer carries no receipt: the answer goes through, no row is written, and the
@@ -245,7 +253,7 @@ async function testEachAcceptedSendWritesOneRow() {
     assert.equal(warnings.filter((line) => line.includes('/applications/:id/share')).length, 1, `the warning names the route: ${JSON.stringify(warnings)}`);
     assert.ok(!warnings.join(' ').includes(outsider), 'the warning holds no address');
     assert.deepEqual(bare?.body, { ok: true }, 'the answer of a send with no receipt goes through as it is');
-    assert.equal((await shareRows(t.tenantId)).length, 2, 'a send without a receipt writes no row');
+    assert.equal((await shareRows(t.tenantId)).length, 3, 'a send without a receipt writes no row');
 
     // The per-user request limit: the thirtieth send of the hour goes, the next one is refused.
     const limit = RATE_LIMITS.shareLink.limit;
@@ -257,7 +265,7 @@ async function testEachAcceptedSendWritesOneRow() {
     assert.equal(past.status, 429, `the send past the limit: ${past.status} ${JSON.stringify(past.body)}`);
 
     const rows = await shareRows(t.tenantId);
-    assert.equal(rows.length, 2 + limit, 'every accepted send wrote one row, the refused ones none');
+    assert.equal(rows.length, 3 + limit, 'every accepted send wrote one row, the refused ones none');
     assert.equal(rows.filter((row) => row.user_id === people.second.id).length, limit, 'the refused send wrote no row');
 
     const row = rows.find((candidate) => candidate.record_id === application.id && candidate.user_id === t.ownerId)!;
@@ -273,9 +281,12 @@ async function testEachAcceptedSendWritesOneRow() {
       parent_table: 'applications',
       parent_id: application.id,
     }, 'the row of an accepted send: the person, the record, the number of recipients');
-    const lineRow = rows.find((candidate) => candidate.record_id === line.id)!;
-    assert.equal(lineRow.parent_table, 'spend_items');
-    assert.equal(lineRow.parent_id, line.id);
+    const lineRows = rows.filter((candidate) => candidate.record_id === line.id);
+    assert.equal(lineRows.length, 2, 'each of the two routes of the line wrote its own row');
+    for (const lineRow of lineRows) {
+      assert.equal(lineRow.parent_table, 'spend_items');
+      assert.equal(lineRow.parent_id, line.id);
+    }
 
     // No address, no message, no recipient id: the row says a number and nothing else.
     const held = JSON.stringify(rows);

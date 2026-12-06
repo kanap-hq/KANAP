@@ -421,12 +421,13 @@ export async function writeImportEvent(manager: EntityManager, event: ImportEven
 
 /**
  * The record of each share route, by its resource (`shareResource`): the audit table of the object
- * the row names. `capex-items` and `spend-items` are one record (one table, told apart by
- * `nature`); `knowledge` is a document.
+ * the row names. `spend-items` and `budget-lines` are the two addresses of one record (one table,
+ * told apart by `nature`); `knowledge` is a document.
  */
 const SHARE_RECORD_TABLES: Readonly<Record<string, RecordHistoryTable>> = {
   applications: 'applications',
   assets: 'assets',
+  'budget-lines': 'spend_items',
   connections: 'connections',
   contracts: 'contracts',
   interfaces: 'interfaces',
@@ -435,7 +436,6 @@ const SHARE_RECORD_TABLES: Readonly<Record<string, RecordHistoryTable>> = {
   'portfolio/projects': 'portfolio_projects',
   'portfolio/requests': 'portfolio_requests',
   'spend-items': 'spend_items',
-  'capex-items': 'spend_items',
   tasks: 'tasks',
 };
 

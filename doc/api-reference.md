@@ -1549,6 +1549,7 @@ Twelve routes, each guarded by the read level of its module:
 
 - POST `/applications/:id/share` **[Requires: applications:reader]**
 - POST `/assets/:id/share` **[Requires: infrastructure:reader]**
+- POST `/budget-lines/:id/share` **[Requires: budget:reader]**
 - POST `/connections/:id/share` **[Requires: infrastructure:reader]**
 - POST `/contracts/:id/share` **[Requires: contracts:reader]**; the link opens `/ops/contracts/:id/overview`, recipients are people of the contract's tenant who can sign in, plus plain addresses; a contract of another tenant is a `404`
 - POST `/interfaces/:id/share` **[Requires: applications:reader]**
@@ -1557,7 +1558,6 @@ Twelve routes, each guarded by the read level of its module:
 - POST `/portfolio/projects/:id/share` **[Requires: portfolio_projects:reader]**
 - POST `/portfolio/requests/:id/share` **[Requires: portfolio_requests:reader]**
 - POST `/spend-items/:id/share` **[Requires: budget:reader]**
-- POST `/capex-items/:id/share` **[Requires: budget:reader]**
 - POST `/tasks/:id/share` **[Requires: tasks:reader]**
 
 Every route accepts the same body (`ShareItemDto`):

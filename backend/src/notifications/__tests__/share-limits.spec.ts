@@ -151,7 +151,7 @@ function testEveryShareRouteIsRateLimited() {
       'spend_items',
       'tasks',
     ],
-    'every share route records the table of its record, the two natures of the budget line together',
+    'every share route records the table of its record, the two addresses of a budget line (spend-items, budget-lines) on the one table',
   );
   assert.deepEqual(RATE_LIMITS.shareLink, { limit: 30, ttl: 60 * 60_000 });
   assert.deepEqual(RATE_LIMITS.shareLinkRecipientsPerUser, { limit: 200, ttl: 60 * 60_000 });
