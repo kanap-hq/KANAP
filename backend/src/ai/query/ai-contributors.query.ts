@@ -46,7 +46,7 @@ const SKILL_LEVEL_MAX = 4;
 export const AI_CONTRIBUTOR_NOTE = '`availability_days` is the project availability the contributor declares, in days per month. '
   + '`avg_project_days` is the average of the project days logged per month over the last six months, as the list card shows it; null when nothing was logged. '
   + 'A contributor is a person of the workspace with a portfolio profile: `name` is that person, their MEM-n when the person has no name. '
-  + 'Kadratis keeps no modification date for a contributor (`updated_at` is always null, which says nothing of changes); get_record_history reads its History tab.';
+  + '`updated_at` is the date of the last change of the contributor (a save that changes nothing keeps it); get_record_history reads its History tab.';
 
 /** The key of the stream field's label on the contributor's page, and its words (checked against the locale files by a spec). */
 export const CONTRIBUTOR_STREAM_LABEL_KEY = 'workspace.contributor.fields.stream';
@@ -84,6 +84,7 @@ export type AiContributorRow = {
   default_company: string | null;
   notes: string | null;
   created_at: string | null;
+  updated_at: string | null;
 };
 
 export type AiContributorServices = {
@@ -104,7 +105,7 @@ export type AiContributorOpts = {
 export type AiContributorList = { items: AiContributorRow[]; total: number; page: number; limit: number };
 
 export const CONTRIBUTOR_SORTS = new Set([
-  'name', 'ref', 'team', 'manager', 'employment_type', 'availability_days', 'skill_count', 'avg_project_days', 'created_at',
+  'name', 'ref', 'team', 'manager', 'employment_type', 'availability_days', 'skill_count', 'avg_project_days', 'created_at', 'updated_at',
 ]);
 
 const RANK: Record<PermissionLevel, number> = { reader: 1, contributor: 2, member: 3, admin: 4 };
@@ -221,6 +222,7 @@ export async function readContributors(services: AiContributorServices, opts: Ai
       default_company: opts.readsCompanies && item.default_company_id ? companies.get(item.default_company_id) ?? null : null,
       notes: nameOrNull(item.notes),
       created_at: toIso(item.created_at),
+      updated_at: toIso(item.updated_at),
     };
   });
 }
@@ -257,6 +259,7 @@ function filtered(rows: AiContributorRow[], query: Record<string, any>): AiContr
     && textMatch(row.default_company, filters?.default_company)
     && textMatch(row.notes, filters?.notes)
     && dateMatch(row.created_at, filters?.created_at)
+    && dateMatch(row.updated_at, filters?.updated_at)
     // A reference names one contributor exactly (MEM-1 never keeps MEM-12); a word searches the
     // name, the job title, the team and the skills.
     && (!q || (refNumber != null
@@ -276,6 +279,7 @@ function sortValue(row: AiContributorRow, field: string): string | number | null
     case 'skill_count': return row.skill_count;
     case 'avg_project_days': return row.avg_project_days;
     case 'created_at': return row.created_at;
+    case 'updated_at': return row.updated_at;
     default: return null;
   }
 }

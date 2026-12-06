@@ -30,6 +30,7 @@ export const UPDATED_AT_TABLES: Readonly<Record<string, readonly string[]>> = {
   locations: [],
   portfolio_projects: ['priority_score'],
   portfolio_requests: ['priority_score', 'created_by_id'],
+  portfolio_team_member_configs: ['manager_source'],
   roles: [],
   spend_items: ['status', 'row_version'],
   suppliers: ['status'],
@@ -60,6 +61,7 @@ export const UPDATED_AT_TECHNICAL_REASONS: Readonly<Record<string, string>> = {
   external_synced_at: 'directory synchronization stamp',
   password_hash: 'sign-in secret',
   mfa_secret: 'sign-in secret',
+  manager_source: 'who owns the manager (the directory or a person): the manager field carries the change',
 };
 
 /**
@@ -82,7 +84,7 @@ export const UPDATED_AT_FAMILIES: Readonly<Record<AiQueryEntityType, string | { 
   connections: 'connections',
   contacts: 'contacts',
   contracts: 'contracts',
-  contributors: { none: 'the summaries carry no modification date: portfolio_team_member_configs has no trigger, its service dates every save, a save without a change included' },
+  contributors: 'portfolio_team_member_configs',
   cost_centers: { none: 'the summaries carry no modification date' },
   data_access: { none: 'shows the date of the access settings (users.data_access_updated_at)' },
   departments: 'departments',

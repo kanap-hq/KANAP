@@ -506,8 +506,7 @@ export class TeamMemberConfigService {
       existing.default_company_id = body.default_company_id ?? null;
     }
 
-    existing.updated_at = new Date();
-
+    // The modification date is the database's: a save that changes nothing keeps it.
     const saved = await repo.save(existing);
 
     await this.audit.log({

@@ -219,7 +219,7 @@ async function run() {
     console.log('record history of a contributor');
     await testEntries(seeded);
     await testWhoReads(seeded);
-    // TESTDATE
+    await testDate(seeded);
     console.log('record-history-contributors.integration.spec: ok');
   } finally {
     await dropRaceTenant(tenantId);
