@@ -91,11 +91,8 @@ ingress:
   className: ""
   # Empty: any host name.
   host: ""
-  # For the ingress-nginx controller: uploads of up to 80 MB and requests of up to 300 s, as the
-  # web container allows. Replace them for another controller.
-  annotations:
-    nginx.ingress.kubernetes.io/proxy-body-size: 80m
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+  # Set your controller's annotations for uploads of up to 80 MB and requests of up to 300 s, as
+  # the web container allows: infra/helm/values.example.yaml gives those of ingress-nginx.
+  annotations: {}
   # For example: [{ secretName: kadratis-tls, hosts: [kadratis.example.com] }]
   tls: []
