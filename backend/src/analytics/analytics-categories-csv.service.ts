@@ -30,6 +30,7 @@ import {
 import { csvItemLifecycle, csvLifecycleConflict } from '../spend/item-write.util';
 import { ANALYTICS_NAME_MAX, AnalyticsContext, normalizeAnalyticsDescription, normalizeAnalyticsName } from './analytics-context';
 import {
+  ANALYTICS_CSV_PREFIX,
   ANALYTICS_VALUE_ORDER_SQL,
   AnalyticsAxisInfo,
   analyticsAxisPhrase,
@@ -408,7 +409,7 @@ export class AnalyticsCategoriesCsvService {
       parsedRows.push({ line, existing, axisName, values, disabledAxis, cells, links: [] });
     });
     cleared += await this.checkLinks(ctx, parsedRows, stored, lineByKey, errors);
-    if (errors.length > 0) return failed([...errors].sort((a, b) => a.row - b.row), rows.length);
+    if (errors.length > 0) return failed(namedDimensionColumns([...errors].sort((a, b) => a.row - b.row), axisByCode), rows.length);
 
     let inserted = 0;
     let updated = 0;
@@ -556,6 +557,23 @@ export class AnalyticsCategoriesCsvService {
       decimalMark,
     });
   }
+}
+
+/**
+ * Every error of an `analytics:<code>` column carries that dimension's name (`columnName`): the
+ * report names a column by its key, and a dimension's key is data no interface has an entry for.
+ */
+function namedDimensionColumns(
+  errors: ImportReportError[],
+  axes: ReadonlyMap<string, AnalyticsAxisInfo>,
+): ImportReportError[] {
+  return errors.map((error) => {
+    const code = error.column?.startsWith(ANALYTICS_CSV_PREFIX)
+      ? error.column.slice(ANALYTICS_CSV_PREFIX.length).toLowerCase()
+      : null;
+    const name = code ? axes.get(code)?.name?.trim() : '';
+    return name ? { ...error, columnName: name } : error;
+  });
 }
 
 /**

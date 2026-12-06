@@ -153,13 +153,15 @@ async function testRefusalsNameTheirRowTheSameAtCheckAndLoad() {
     const dry = await csv.importCsv({ file: csvFile(file), dryRun: true, mode: 'enrich' }, ctx);
     const load = await csv.importCsv({ file: csvFile(file), dryRun: false, mode: 'enrich' }, ctx);
     assert.equal(dry.ok, false);
-    assert.deepEqual(dry.errors.map(({ row, column, code, params }) => ({ row, column, code, params })), [
-      { row: 2, column: 'run_build', code: 'CSV_ENUM_INVALID', params: { value: 'maybe', allowed: 'run, build' } },
-      { row: 3, column: 'analytics:activity', code: 'CSV_REFERENCE_NOT_FOUND', params: { value: 'Inconnue' } },
-      { row: 4, column: 'analytics:activity', code: 'CSV_REFERENCE_DISABLED', params: { value: 'Exploitation' } },
-      { row: 5, column: 'analytics:activity', code: 'CSV_REFERENCE_NOT_FOUND', params: { value: 'OI-100' } },
-      { row: 6, column: 'run_build', code: 'CSV_DIMENSION_NO_LINK', params: { name: 'Activité' } },
-      { row: 7, column: 'analytics:activity', code: 'CSV_DIMENSION_NO_LINK', params: { name: 'Autre' } },
+    // A dimension column comes back named by its dimension's name (`columnName`), the Run or build column by its own key.
+    assert.deepEqual(dry.errors.map(({ row, column, columnName, code, params }) => ({ row, column, columnName, code, params })), [
+      { row: 2, column: 'run_build', columnName: undefined, code: 'CSV_ENUM_INVALID', params: { value: 'maybe', allowed: 'run, build' } },
+      { row: 3, column: 'analytics:activity', columnName: 'Activité', code: 'CSV_REFERENCE_NOT_FOUND', params: { value: 'Inconnue' } },
+      { row: 4, column: 'analytics:activity', columnName: 'Activité', code: 'CSV_REFERENCE_DISABLED', params: { value: 'Exploitation' } },
+      { row: 5, column: 'analytics:activity', columnName: 'Activité', code: 'CSV_REFERENCE_NOT_FOUND', params: { value: 'OI-100' } },
+      { row: 6, column: 'run_build', columnName: undefined, code: 'CSV_DIMENSION_NO_LINK', params: { name: 'Activité' } },
+      // The column names the activity dimension, the row's own dimension is the « Autre » one.
+      { row: 7, column: 'analytics:activity', columnName: 'Activité', code: 'CSV_DIMENSION_NO_LINK', params: { name: 'Autre' } },
     ]);
     assert.deepEqual(load.errors, dry.errors, 'the load refuses what the check refuses');
     assert.equal(load.ok, false);

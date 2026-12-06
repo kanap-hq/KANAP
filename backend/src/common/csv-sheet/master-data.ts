@@ -61,6 +61,12 @@ export interface ImportReportError {
   row: number;
   message: string;
   column?: string;
+  /**
+   * The column's name in the tenant's own words, for a column no interface has an entry for (a
+   * dimension column, by its dimension's name): the report names a column by its key, and the key of
+   * one is data. Absent for every other column, which the interface names by its label.
+   */
+  columnName?: string;
   code?: string;
   params?: Record<string, string | number>;
   /** What still uses the record, counted per kind (`{{usages}}` in the sentence of `code`), as a refused delete gives them. */
