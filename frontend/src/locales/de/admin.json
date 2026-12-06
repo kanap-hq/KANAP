@@ -993,7 +993,7 @@
       "default_payment_method_id": "Standardzahlungsmethode",
       "default_payment_method_last4": "Letzte Kartenziffern",
       "default_source_id": "Standardquelle",
-      "default_stream_id": "Standardstrom",
+      "default_stream_id": "Standard-Stream",
       "deleted_at": "Gelöscht am",
       "demo_users_removed": "Entfernte Demo-Benutzer",
       "destinationColumn": "Zielspalte",
@@ -1357,7 +1357,11 @@
         "currentSituationChanged": "Aktuelle Situation geändert",
         "expectedBenefitsChanged": "Erwarteter Nutzen geändert",
         "feasibilityReviewChanged": "Machbarkeitsprüfung geändert",
-        "criteriaValuesChanged": "Kriterienwerte geändert"
+        "criteriaValuesChanged": "Kriterienwerte geändert",
+        "teamChanged": "Team geändert",
+        "contractTypeChanged": "Vertragsart geändert",
+        "skillsChanged": "Kompetenzen geändert",
+        "areasOfExpertiseChanged": "Fachgebiete geändert"
       },
       "actors": {
         "assistant": "{{agent}}",

@@ -1357,7 +1357,11 @@
         "currentSituationChanged": "Current situation changed",
         "expectedBenefitsChanged": "Expected benefits changed",
         "feasibilityReviewChanged": "Feasibility review changed",
-        "criteriaValuesChanged": "Criteria values changed"
+        "criteriaValuesChanged": "Criteria values changed",
+        "teamChanged": "Team changed",
+        "contractTypeChanged": "Contract type changed",
+        "skillsChanged": "Skills changed",
+        "areasOfExpertiseChanged": "Areas of expertise changed"
       },
       "actors": {
         "assistant": "{{agent}}",

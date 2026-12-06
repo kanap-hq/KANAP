@@ -31,6 +31,8 @@ import ContributorPropertiesDrawer, {
 import { orderContributors } from './contributorsOrdering';
 import { buildItemPath, formatItemRef } from '../../utils/item-ref';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
+import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
+import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 
 interface ContributorConfig {
   id: string | null;
@@ -71,11 +73,14 @@ interface TimeStats {
   monthly: Array<{ yearMonth: string; projectDays: number; otherDays: number; totalDays: number }>;
 }
 
-type ContributorTabKey = 'general' | 'skills' | 'time-logged';
+type ContributorTabKey = 'general' | 'skills' | 'time-logged' | typeof RECORD_HISTORY_TAB_KEY;
 const LEGACY_DEFAULTS_TAB = 'defaults';
 
 const isContributorTab = (value: string | undefined): value is ContributorTabKey =>
-  value === 'general' || value === 'skills' || value === 'time-logged';
+  value === 'general' || value === 'skills' || value === 'time-logged' || value === RECORD_HISTORY_TAB_KEY;
+
+const historyTab = retryableLazy(() => import('../../components/history/RecordHistoryTab'));
+const HistoryTab = historyTab.Component;
 
 const DEFAULT_AVAILABILITY = 5;
 
@@ -224,6 +229,7 @@ export default function ContributorWorkspacePage() {
     { key: 'general', label: t('portfolio:workspace.contributor.tabs.general') },
     { key: 'skills', label: t('portfolio:workspace.contributor.tabs.skills') },
     ...(canViewTime ? [{ key: 'time-logged', label: t('portfolio:workspace.contributor.tabs.timeLogged') }] : []),
+    { key: RECORD_HISTORY_TAB_KEY, label: t('portfolio:labels.history') },
   ], [canViewTime, t]);
   const activeTab: ContributorTabKey = (
     isContributorTab(tab) && tabs.some((tabDef) => tabDef.key === tab)
@@ -747,6 +753,14 @@ export default function ContributorWorkspacePage() {
         )}
 
         {activeTab === 'time-logged' && member?.id && <ContributorTimeLog contributorId={member.id} />}
+
+        {activeTab === RECORD_HISTORY_TAB_KEY && member?.id && (
+          <WorkspaceTabBoundary resetKey={activeTab} onRetry={historyTab.retry}>
+            <React.Suspense fallback={null}>
+              <HistoryTab key={member.id} table="portfolio_team_member_configs" recordId={member.id} />
+            </React.Suspense>
+          </WorkspaceTabBoundary>
+        )}
       </PortfolioDetailWorkspaceShell>
       <AddSkillDialog
         open={addSkillOpen}

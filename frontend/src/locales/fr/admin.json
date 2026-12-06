@@ -993,7 +993,7 @@
       "default_payment_method_id": "Moyen de paiement par défaut",
       "default_payment_method_last4": "Derniers chiffres de la carte",
       "default_source_id": "Source par défaut",
-      "default_stream_id": "Flux par défaut",
+      "default_stream_id": "Filière par défaut",
       "deleted_at": "Supprimé le",
       "demo_users_removed": "Utilisateurs de démonstration supprimés",
       "destinationColumn": "Colonne de destination",
@@ -1357,7 +1357,11 @@
         "currentSituationChanged": "Situation actuelle modifiée",
         "expectedBenefitsChanged": "Bénéfices attendus modifiés",
         "feasibilityReviewChanged": "Revue de faisabilité modifiée",
-        "criteriaValuesChanged": "Valeurs des critères modifiées"
+        "criteriaValuesChanged": "Valeurs des critères modifiées",
+        "teamChanged": "Équipe modifiée",
+        "contractTypeChanged": "Type de contrat modifié",
+        "skillsChanged": "Compétences modifiées",
+        "areasOfExpertiseChanged": "Domaines d'expertise modifiés"
       },
       "actors": {
         "assistant": "{{agent}}",

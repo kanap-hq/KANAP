@@ -62,7 +62,9 @@ function testEntries() {
     recordHistoryModules(),
     [
       'accounts', 'analytics', 'applications', 'budget', 'business_processes', 'companies', 'contacts',
-      'contracts', 'cost_centers', 'departments', 'incidents', 'infrastructure', 'knowledge', 'locations', 'portfolio_projects', 'portfolio_requests', 'suppliers',
+      'contracts', 'cost_centers', 'departments', 'incidents', 'infrastructure', 'knowledge', 'locations',
+      // A contributor: the portfolio settings, and every right of the portfolio for the person's own.
+      'portfolio_planning', 'portfolio_projects', 'portfolio_reports', 'portfolio_requests', 'portfolio_settings', 'suppliers',
       'tasks',
       'users',
       'working_day_profiles',

@@ -46,7 +46,7 @@ const SKILL_LEVEL_MAX = 4;
 export const AI_CONTRIBUTOR_NOTE = '`availability_days` is the project availability the contributor declares, in days per month. '
   + '`avg_project_days` is the average of the project days logged per month over the last six months, as the list card shows it; null when nothing was logged. '
   + 'A contributor is a person of the workspace with a portfolio profile: `name` is that person, their MEM-n when the person has no name. '
-  + 'Kadratis keeps no modification date for a contributor (`updated_at` is always null, which says nothing of changes) and a contributor has no History tab.';
+  + 'Kadratis keeps no modification date for a contributor (`updated_at` is always null, which says nothing of changes); get_record_history reads its History tab.';
 
 /** The key of the stream field's label on the contributor's page, and its words (checked against the locale files by a spec). */
 export const CONTRIBUTOR_STREAM_LABEL_KEY = 'workspace.contributor.fields.stream';

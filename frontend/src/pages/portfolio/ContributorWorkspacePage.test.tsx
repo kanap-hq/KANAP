@@ -282,6 +282,22 @@ describe('ContributorWorkspacePage autosave', () => {
     expect(screen.getByTestId('navigation-type').textContent).toBe('REPLACE');
   });
 
+  it('shows the History tab last and opens the contributor\'s history there', async () => {
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}/history`);
+    const tabs = await screen.findAllByRole('tab');
+    expect(tabs[tabs.length - 1].textContent).toBe('portfolio:labels.history');
+    expect(tabs[tabs.length - 1].getAttribute('aria-selected')).toBe('true');
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.some(([url]) => url === `/records/portfolio_team_member_configs/${CONTRIBUTOR_ID}/history`)).toBe(true));
+  });
+
+  it('shows the History tab on the person\'s own page', async () => {
+    auth.levels = { tasks: 'reader' };
+    mockGets(contributor({ user_id: 'user-1' }));
+    renderAt('/portfolio/contributors/me/history');
+    await screen.findByText(CONTRIBUTOR_REF);
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.some(([url]) => url === `/records/portfolio_team_member_configs/${CONTRIBUTOR_ID}/history`)).toBe(true));
+  });
+
   it('adds a skill with the chosen level from the header dialog', async () => {
     vi.mocked(api.patch).mockResolvedValue({ data: { id: CONTRIBUTOR_ID } });
     renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}/skills`);

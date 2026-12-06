@@ -348,20 +348,14 @@ const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, 
   ai_adapter_configs: { site_map: 'location', cluster_map: 'asset' },
   allocation_rules: { company_ids: 'company' },
   portfolio_activities: { author_id: 'user', task_id: 'task', project_id: 'project', request_id: 'request' },
-  portfolio_team_member_configs: {
-    default_source_id: 'portfolio_source',
-    default_category_id: 'portfolio_category',
-    default_stream_id: 'portfolio_stream',
-    default_company_id: 'company',
-  },
   // The former tasks of a budget line and a contract (old entries): the record is the table's own.
   spend_tasks: { owner_ids: 'user', related_object_id: 'budget_line' },
   contract_tasks: { owner_ids: 'user', related_object_id: 'contract' },
 };
 
 /**
- * The fields of labels the record history does not present that hold a setting with no reference
- * family (a contributor's team and employment type): each table is read once, by name, scoped by
+ * The fields that hold a setting with no reference family (a contributor's team and employment
+ * type, which its History tab only says changed): each table is read once, by name, scoped by
  * `tenant_id`, for a reader of the family of the record the label belongs to.
  */
 type SettingName = { table: string; parent: FamilyKey; kind: string; code?: true };

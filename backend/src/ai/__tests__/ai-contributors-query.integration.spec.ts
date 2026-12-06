@@ -8,6 +8,7 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 import { PgClient, seedNodes, seedPerson, seedRole } from '../../data-access/__tests__/data-access-test-helpers';
 import { assertLocaleLabels } from '../../common/report-export/__tests__/locale-labels';
+import { writeAuditLog } from '../../audit/audit.service';
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.JWT_SECRET ||= 'test-jwt-secret';
@@ -36,7 +37,7 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 // - a person without a name is named by their MEM-n, never by their email;
 // - two skills of the same name in two categories stay two skills, named "category / name";
 // - another tenant's contributor never shows, by reference nor by id;
-// - a contributor has no History tab: get_record_history says so.
+// - a contributor's History tab is read by get_record_history.
 //
 // Fixture: Alice (MEM-1: team Platform, manager Bob, skills SAP at 4 and Network at 2, default
 // category Infrastructure and stream Run, default company, 80 project hours this month), Bob
@@ -257,7 +258,7 @@ async function testTheAdministratorReadsThemAsTheScreen(): Promise<void> {
     // No modification date is kept for a contributor: none given, and the note says so.
     assert.ok(all.items.every((item: any) => item.updated_at == null), 'no modification date in the list');
     assert.match(all.contributor_note, /no modification date/);
-    assert.match(all.contributor_note, /no History tab/);
+    assert.match(all.contributor_note, /get_record_history reads its History tab/);
 
     // Filters, the quick search and a sort.
     const platform: any = await query.execute(ctx, { entity_type: 'contributors', filters: { team: 'Platf' } });
@@ -504,11 +505,16 @@ async function testTenantAndHistory(): Promise<void> {
     const byIdRefused = await rejection(() => query.executeDetail(admin, { entity_type: 'contributors', entity_id: s.otherContributor }));
     assert.equal(byIdRefused?.getStatus?.(), 404);
 
-    // A contributor has no History tab.
-    const refused = await rejection(() => withoutSurfaceChecks(() => history.getRecordHistory(admin, { entity_type: 'contributors', entity_id: 'MEM-1', limit: 20 })));
-    assert.match(String(refused?.message), /contributors have no History tab/, String(refused?.message));
+    // A contributor's history is its History tab.
+    await writeAuditLog(runner.manager, {
+      table: 'portfolio_team_member_configs', recordId: s.ids.alice, action: 'update', before: { project_availability: 5 }, after: { project_availability: 4 },
+    });
+    const page: any = await withoutSurfaceChecks(() => history.getRecordHistory(admin, { entity_type: 'contributors', entity_id: 'MEM-1', limit: 20 }));
+    // Newest first: the change, then the creation the seed made through the service.
+    assert.deepEqual(page.items.map((item: any) => item.action), ['update', 'create']);
+    assert.deepEqual(page.items[0].changes.map((change: any) => `${change.field} ${change.before} -> ${change.after}`), ['project_availability 5 -> 4']);
   });
-  console.log('ok - contributors: another tenant invisible, no history');
+  console.log('ok - contributors: another tenant invisible, history read');
 }
 
 async function run(): Promise<void> {
