@@ -5,6 +5,7 @@ import { PRODUCT_NAME } from '../../../config/product';
 import { FindOptionsWhere, In, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { Features } from '../../../config/features';
 import { decodeNumericHtmlEntities } from '../../../common/html-entities';
+import { escapeLikePattern } from '../../../common/ag-grid-filtering';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiPolicyService } from '../../ai-policy.service';
 import {
@@ -3026,7 +3027,9 @@ export class AiAgentControlService {
     const activityReferenceIds = targetRef && typeof context.manager.query === 'function'
       ? (await resolveRecordIdsByReference(context.manager, context.tenantId, targetRef)).map((id) => id.toLowerCase())
       : [];
-    const targetRefLike = targetRef ? `%${targetRef}%` : null;
+    // A reference filter reads the typed value as it is: `\`, `%` and `_` are characters of it,
+    // not wildcards of the pattern below.
+    const targetRefLike = targetRef ? `%${escapeLikePattern(targetRef)}%` : null;
     const targetRefParams = activityReferenceIds.length > 0
       ? { targetRef: targetRefLike, activityReferenceIds }
       : { targetRef: targetRefLike };
@@ -3478,10 +3481,12 @@ export class AiAgentControlService {
 
     if (typeof (context.manager as unknown as { query?: unknown }).query === 'function') {
       // One after the other: the request's single connection runs its queries in turn anyway.
+      // The day leaves the base as text: the driver reads a `date` cast at the server's local
+      // midnight and the day key reads its UTC instant, a day early on a server ahead of UTC.
       const actionRows = await context.manager.query(
           `
             SELECT
-              date_trunc('day', created_at AT TIME ZONE 'UTC')::date AS day,
+              to_char(date_trunc('day', created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
               COUNT(*)::int AS proposals,
               COUNT(*) FILTER (WHERE status IN ('executed', 'rejected'))::int AS decided,
               COUNT(*) FILTER (WHERE status = 'executed')::int AS executed,
@@ -3503,7 +3508,7 @@ export class AiAgentControlService {
       const runRows = await context.manager.query(
           `
             SELECT
-              date_trunc('day', created_at AT TIME ZONE 'UTC')::date AS day,
+              to_char(date_trunc('day', created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
               COALESCE(SUM(COALESCE((usage_json ->> 'estimated_tokens')::numeric, (usage_json ->> 'total_tokens')::numeric, 0)), 0)::float AS tokens,
               COALESCE(SUM(COALESCE((cost_json ->> 'estimated_cost_eur')::numeric, (cost_json ->> 'total_cost_eur')::numeric, (cost_json ->> 'total_cost')::numeric, 0)), 0)::float AS cost_eur
             FROM ai_runs
@@ -3516,7 +3521,8 @@ export class AiAgentControlService {
           [context.tenantId, start, end, agentDefinitionId],
         );
       for (const row of actionRows as Array<Record<string, unknown>>) {
-        const key = row.day instanceof Date ? dateKey(row.day) : String(row.day ?? '').slice(0, 10);
+        // The day as it leaves the base, in text: no Date to key by its UTC instant.
+        const key = String(row.day ?? '').slice(0, 10);
         const target = byDay.get(key);
         if (!target) continue;
         target.proposals = numericMetadata(row.proposals);
@@ -3525,7 +3531,8 @@ export class AiAgentControlService {
         target.dismissed = numericMetadata(row.dismissed);
       }
       for (const row of runRows as Array<Record<string, unknown>>) {
-        const key = row.day instanceof Date ? dateKey(row.day) : String(row.day ?? '').slice(0, 10);
+        // The day as it leaves the base, in text: no Date to key by its UTC instant.
+        const key = String(row.day ?? '').slice(0, 10);
         const target = byDay.get(key);
         if (!target) continue;
         target.tokens = Math.round(numericMetadata(row.tokens));

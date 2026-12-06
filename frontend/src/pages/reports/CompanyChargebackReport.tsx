@@ -426,7 +426,6 @@ export default function CompanyChargebackReport() {
         },
       ],
       legend: { enabled: false },
-      animation: { enabled: true, duration: 700 },
     };
   }, [chartData, data?.company, data?.total, formatCurrency, formatNumber, locale, metricLabel, t]);
 

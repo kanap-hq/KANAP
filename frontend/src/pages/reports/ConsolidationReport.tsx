@@ -130,7 +130,6 @@ export default function ConsolidationReport() {
         footnote: { text: t('reports.consolidation.totalLabel', { metric: metricsCaption, value: formatNumber(measureText.fte && chartData.length === 0 ? null : total) }) },
         data: chartData,
         legend: { enabled: false },
-        animation: { enabled: true, duration: 800 },
       } as const;
       if (chartType === 'bar') {
         return {

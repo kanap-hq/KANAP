@@ -283,7 +283,6 @@ export default function OpexDeltaReport() {
       footnote: { text: selectionFootnote },
       data: chartData,
       legend: { enabled: false },
-      animation: { enabled: true, duration: 800 },
     };
     if (chartType === 'pie' && modes.length === 1) {
       return {
