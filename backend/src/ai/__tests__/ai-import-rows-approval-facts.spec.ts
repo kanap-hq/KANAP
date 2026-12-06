@@ -94,6 +94,9 @@ function testTheUpdatesCarryTheirPage() {
   // A bracket of the name would close the link early: it is escaped.
   assert.match(rowsApprovalFacts(updating('portfolio_projects', { ref: 'PRJ-21', name: 'Cave [pilote]' })),
     /file line 2: PRJ-21 \[Cave \\\[pilote\\\]\]\(\/portfolio\/projects\/PRJ-21\)\)/);
+  // So is a backslash, which would otherwise escape the closing bracket.
+  assert.match(rowsApprovalFacts(updating('portfolio_projects', { ref: 'PRJ-22', name: 'Cave C:\\' })),
+    /file line 2: PRJ-22 \[Cave C:\\\\\]\(\/portfolio\/projects\/PRJ-22\)\)/);
   const costCenter = updating('cost_centers', { ref: null, name: 'CC-01 Finance' });
   assert.deepEqual(costCenter.report.kind === 'rows' && costCenter.report.updates, [{ row: 2, ref: null, name: 'CC-01 Finance' }]);
   assert.equal(rowsApprovalFacts(costCenter), 'On approval: 0 records created, 1 updated (file line 2: CC-01 Finance), 0 unchanged.');
