@@ -422,6 +422,28 @@ describe('BudgetLinePage create', () => {
     });
   });
 
+  it('never fills a linked field the person gave while the proposal was asked', async () => {
+    const axis = (id: string, sortOrder: number) => ({ id, code: id, name: id, description: null, sort_order: sortOrder, is_default: sortOrder === 0, applies_to: null, required: false, status: 'enabled', disabled_at: null });
+    mocked.get.mockImplementation(async (url: string) => (url === '/analytics-axes' ? { data: { items: [axis('axis-default', 0), axis('axis-nature', 1)] } } : { data: {} }));
+    const written = mocked.post.getMockImplementation() as (url: string, body?: unknown) => Promise<unknown>;
+    let answer: () => void = () => undefined;
+    mocked.post.mockImplementation(async (url: string, body?: unknown) => (url === '/budget-lines/linked-values'
+      ? new Promise((resolve) => {
+        answer = () => resolve({ data: { items: [
+          { field: 'dimension', target_axis_id: 'axis-default', source_axis_id: 'axis-nature', expected: 'value-9', state: 'empty' },
+        ] } });
+      })
+      : written(url, body)));
+    renderAt(`/ops/budget/new/overview`);
+    fireEvent.click(within(draft()).getByRole('button', { name: 'pick nature value' }));
+    await waitFor(() => expect(mocked.post.mock.calls.some(([url]) => url === '/budget-lines/linked-values')).toBe(true));
+    // Picked by hand while the proposal is on its way: it stays.
+    fireEvent.click(within(draft()).getByRole('button', { name: 'pick default value' }));
+    await act(async () => { answer(); });
+    await settle();
+    expect(JSON.parse(draft().getAttribute('data-analytics')!)).toEqual({ 'axis-nature': 'value-2', 'axis-default': 'value-1' });
+  });
+
   it('fills the one company a limited access allows', async () => {
     placement.start = { ready: true, companyId: 'company-1', needsChoice: false };
     renderAt(`/ops/budget/new/overview`);

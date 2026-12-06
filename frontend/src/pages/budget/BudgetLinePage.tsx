@@ -1029,9 +1029,16 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     if (!value) return;
     void checkDraft(async () => {
       const items = await evaluateLinkedValues(nature, currentDraft());
-      if (currentDraft().analytics_values[axisId] !== value) return;
+      const now = currentDraft();
+      if (now.analytics_values[axisId] !== value) return;
       const fill = linkedPatch(items, axisId, 'empty');
-      if (fill) editDraft(fill.patch);
+      if (!fill) return;
+      // A field given meanwhile keeps its value: only those still empty are filled.
+      const patch: Partial<BudgetLineForm> = {};
+      if (fill.patch.run_build && !now.run_build) patch.run_build = fill.patch.run_build;
+      const values = Object.entries(fill.patch.analytics_values ?? {}).filter(([target]) => !now.analytics_values[target]);
+      if (values.length > 0) patch.analytics_values = Object.fromEntries(values);
+      if (Object.keys(patch).length > 0) editDraft(patch);
     });
   }, [editDraft, checkDraft, currentDraft, nature]);
 
