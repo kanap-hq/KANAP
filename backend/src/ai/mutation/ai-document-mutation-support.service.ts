@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { codedForbidden } from '../../auth/module-right-required';
 import { parseItemNumber } from '../../common/parse-item-number';
+import { escapeLikePattern } from '../../common/ag-grid-filtering';
 import { LINKED_MODULE_RESOURCES, linkedParticipationScope, loadLinkedReads } from '../../common/relations/linked-reads';
 import { idsInScope } from '../../portfolio/portfolio-linked-reads';
 import { validate as isUuid } from 'uuid';
@@ -398,8 +399,11 @@ export class AiDocumentMutationSupportService {
       return this.searchIncidentRelationCandidates(context, normalized, limit);
     }
     const config = RELATION_QUERY_CONFIG[entityType];
-    const like = `%${normalized}%`;
-    const prefix = `${normalized}%`;
+    // A search reads the typed value as it is: `\`, `%` and `_` are characters of it,
+    // escaped once here for both patterns.
+    const literal = escapeLikePattern(normalized);
+    const like = `%${literal}%`;
+    const prefix = `${literal}%`;
     const itemNumber = this.parseRelationItemNumber(entityType, normalized);
 
     const params: unknown[] = [context.tenantId, like, normalized, prefix];
@@ -493,8 +497,10 @@ export class AiDocumentMutationSupportService {
     query: string,
     limit: number,
   ): Promise<AiRelationResolutionCandidate[]> {
-    const like = `%${query}%`;
-    const prefix = `${query}%`;
+    // A search reads the typed value as it is: `\`, `%` and `_` are characters of it.
+    const literal = escapeLikePattern(query);
+    const like = `%${literal}%`;
+    const prefix = `${literal}%`;
     const itemNumber = this.parseRelationItemNumber('incidents', query);
     const params: unknown[] = [context.tenantId, like, query, prefix];
     let itemNumberSql = '';
@@ -597,8 +603,11 @@ export class AiDocumentMutationSupportService {
   ): Promise<AiDocumentResolutionCandidate[]> {
     const normalized = String(query || '').trim();
     const limit = Math.min(Math.max(Number(opts?.limit) || 5, 1), 10);
-    const like = `%${normalized}%`;
-    const prefix = `${normalized}%`;
+    // A search reads the typed value as it is: `\`, `%` and `_` are characters of it,
+    // escaped once here for both patterns.
+    const literal = escapeLikePattern(normalized);
+    const like = `%${literal}%`;
+    const prefix = `${literal}%`;
     const accessibleLibraries = await this.knowledge.listLibraries({
       manager: context.manager,
       userId: context.userId,

@@ -136,7 +136,6 @@ export default function BudgetTrendChart({
     ],
     legend: { enabled: true, position: 'bottom', listeners: legendListeners },
     padding: { top: 8, right: 12, bottom: 4, left: 4 },
-    animation: { enabled: false },
   }), [dark, series, legendListeners]);
 
   const options = React.useMemo(

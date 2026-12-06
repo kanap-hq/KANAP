@@ -319,7 +319,6 @@ export default function TimeLoggedReport() {
         item: { label: { color: theme.palette.kanap.text.secondary, fontSize: 11 } },
       },
       padding: { top: 8, right: 12, bottom: 4, left: 16 },
-      animation: { enabled: false },
     };
   }, [colors, dark, data, days, monthLabel, t, theme]);
 

@@ -11,7 +11,7 @@ import { Company } from '../companies/company.entity';
 import { Account } from './account.entity';
 import { AccountsService } from './accounts.service';
 import { parseString } from '@fast-csv/parse';
-import { assertSetFilterModes } from '../common/ag-grid-filtering';
+import { assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
 import type { CsvDateOrder, CsvImportMode, CsvLanguage, DecimalMark } from '../common/csv-sheet';
 import { CURRENT_TENANT, lockTenantCharts, resyncFromChart } from './consolidation';
 import type { ExportFileFormat } from '../common/xlsx/format';
@@ -66,13 +66,11 @@ export class ChartOfAccountsService {
     if (filters && Object.keys(filters).length > 0) {
       Object.assign(where, buildWhereFromAgFilters(filters, LIST_FIELDS));
     }
-    if (q) {
-      // quick search on code or name
-      where.code = where.code ?? ILike(`%${q}%`);
-      // If both need to be applied as OR, use array form; otherwise keep simple where
-    }
-    // If q present, use find with OR where array to combine code/name
-    const whereArr = q ? [{ ...where, code: ILike(`%${q}%`) }, { ...where, name: ILike(`%${q}%`) }] : undefined;
+    // The search reads the typed value as it is: `\`, `%` and `_` are characters of it, escaped
+    // once here for both branches (code and name).
+    const like = q ? ILike(`%${escapeLikePattern(q)}%`) : undefined;
+    if (like) where.code = where.code ?? like;
+    const whereArr = like ? [{ ...where, code: like }, { ...where, name: like }] : undefined;
 
     const qb = await sortedFindQuery(repo, 'chart', whereArr ?? where, sort);
     const [baseItems, total] = await qb.offset(skip).limit(limit).getManyAndCount();
@@ -132,7 +130,8 @@ export class ChartOfAccountsService {
     if (filters && Object.keys(filters).length > 0) {
       Object.assign(where, buildWhereFromAgFilters(filters, LIST_FIELDS));
     }
-    const whereArr = q ? [{ ...where, code: ILike(`%${q}%`) }, { ...where, name: ILike(`%${q}%`) }] : undefined;
+    const like = q ? ILike(`%${escapeLikePattern(q)}%`) : undefined;
+    const whereArr = like ? [{ ...where, code: like }, { ...where, name: like }] : undefined;
     const limit = Math.min(Math.max(Number(query?.limit) || 10000, 1), 10000);
     const total = await repo.count({ where: whereArr ?? where });
     const qb = await sortedFindQuery(repo, 'chart', whereArr ?? where, sort);

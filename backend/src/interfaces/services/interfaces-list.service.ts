@@ -10,7 +10,7 @@ import { Application } from '../../applications/application.entity';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { classificationRankSql } from '../../it-ops-settings/classification-catalog';
 import { parsePagination } from '../../common/pagination';
-import { compileAgFilterCondition, createParamNameGenerator, FilterTargetConfig, assertSetFilterModes } from '../../common/ag-grid-filtering';
+import { compileAgFilterCondition, createParamNameGenerator, escapeLikePattern, FilterTargetConfig, assertSetFilterModes } from '../../common/ag-grid-filtering';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import {
   InterfacesBaseService,
@@ -97,10 +97,11 @@ export class InterfacesListService extends InterfacesBaseService {
     qb.where('i.tenant_id = app_current_tenant()');
 
     if (q) {
+      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
       qb.andWhere(
         new Brackets((expr) => {
           expr.where('i.name ILIKE :q OR i.interface_reference ILIKE :q OR i.interface_id ILIKE :q OR i.business_purpose ILIKE :q', {
-            q: `%${q}%`,
+            q: `%${escapeLikePattern(q)}%`,
           });
         }),
       );
