@@ -643,6 +643,16 @@ describe('MultiChoiceField windowed', () => {
     expect(within(screen.getByRole('listbox')).getAllByRole('option').length).toBeLessThan(100);
   });
 
+  it('moves the highlight without drawing every row again', () => {
+    const renderOption = vi.fn((line: Line) => line.label);
+    renderLines({ renderOption });
+    const search = screen.getByRole('combobox', { name: 'Search' });
+    const before = renderOption.mock.calls.length;
+    for (let i = 0; i < 20; i += 1) fireEvent.keyDown(search, { key: 'ArrowDown' });
+    fireEvent.keyDown(search, { key: 'End' });
+    expect(renderOption.mock.calls.length).toBe(before);
+  });
+
   const highlightedIn = (search: HTMLElement) => () => {
     const id = search.getAttribute('aria-activedescendant');
     return id ? document.getElementById(id)?.textContent : null;
