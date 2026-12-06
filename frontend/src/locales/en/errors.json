@@ -96,7 +96,7 @@
   "BUDGET_FILE_LINE_TWICE": "{{ref}} already appears on line {{line}}.",
   "BUDGET_FILE_SAME_LINE_TWICE": "{{ref}} and {{other}} on line {{line}} are the same line, {{item}}.",
   "BUDGET_FILE_CANNOT_BE_CLEARED": "This value cannot be cleared.",
-  "BUDGET_FILE_LINKED_VALUES_DIFFERENT": "Linked fields that keep another value than the one their values expect: {{fields}}.",
+  "BUDGET_FILE_LINKED_VALUES_DIFFERENT": "Linked fields that differ from the expected value: {{fields}}.",
   "BUDGET_FILE_TOKEN_WITHOUT_NUMBER": "kanap_token is set but item_number is empty. Leave the token empty to add a line.",
   "BUDGET_FILE_NUMBER_CANNOT_BE_CLEARED": "item_number cannot be cleared. Leave it empty to add a line.",
   "BUDGET_FILE_NOT_LINE_NUMBER": "\"{{value}}\" is not a line number.",

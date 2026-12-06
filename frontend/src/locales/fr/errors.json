@@ -96,7 +96,7 @@
   "BUDGET_FILE_LINE_TWICE": "{{ref}} figure déjà à la ligne {{line}}.",
   "BUDGET_FILE_SAME_LINE_TWICE": "{{ref}} et {{other}} (ligne {{line}}) désignent la même ligne budgétaire, {{item}}.",
   "BUDGET_FILE_CANNOT_BE_CLEARED": "Cette valeur ne peut pas être vidée.",
-  "BUDGET_FILE_LINKED_VALUES_DIFFERENT": "Champs liés qui gardent une autre valeur que celle attendue par leurs valeurs : {{fields}}.",
+  "BUDGET_FILE_LINKED_VALUES_DIFFERENT": "Champs liés différents de la valeur prévue : {{fields}}.",
   "BUDGET_FILE_TOKEN_WITHOUT_NUMBER": "kanap_token est rempli mais item_number est vide. Videz kanap_token pour ajouter une ligne.",
   "BUDGET_FILE_NUMBER_CANNOT_BE_CLEARED": "item_number ne peut pas être vidé. Laissez la cellule vide pour ajouter une ligne.",
   "BUDGET_FILE_NOT_LINE_NUMBER": "« {{value}} » n'est pas un numéro de ligne.",

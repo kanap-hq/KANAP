@@ -1659,7 +1659,7 @@ function predictLinkedFields(
   };
   bag.consistency.push({
     line: row.line,
-    message: `Linked fields that keep another value than the one their values expect: ${keys.map(name).join(', ')}.`,
+    message: `Linked fields that differ from the expected value: ${keys.map(name).join(', ')}.`,
     code: 'BUDGET_FILE_LINKED_VALUES_DIFFERENT',
     // The fields as the file names them (`run_build`, `analytics:<code>`), the keys the screen labels
     // with its own words, as it does for a changed column: a file column has no label of its own here.

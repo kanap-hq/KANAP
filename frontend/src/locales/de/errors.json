@@ -96,7 +96,7 @@
   "BUDGET_FILE_LINE_TWICE": "{{ref}} steht bereits in Zeile {{line}}.",
   "BUDGET_FILE_SAME_LINE_TWICE": "{{ref}} und {{other}} in Zeile {{line}} sind dieselbe Budgetzeile, {{item}}.",
   "BUDGET_FILE_CANNOT_BE_CLEARED": "Dieser Wert kann nicht geleert werden.",
-  "BUDGET_FILE_LINKED_VALUES_DIFFERENT": "Verknüpfte Felder, die einen anderen Wert behalten als den von ihren Werten erwarteten: {{fields}}.",
+  "BUDGET_FILE_LINKED_VALUES_DIFFERENT": "Abweichende verknüpfte Felder vom erwarteten Wert: {{fields}}.",
   "BUDGET_FILE_TOKEN_WITHOUT_NUMBER": "kanap_token ist gesetzt, aber item_number ist leer. Leeren Sie kanap_token, um eine Zeile hinzuzufügen.",
   "BUDGET_FILE_NUMBER_CANNOT_BE_CLEARED": "item_number kann nicht geleert werden. Lassen Sie die Zelle leer, um eine Zeile hinzuzufügen.",
   "BUDGET_FILE_NOT_LINE_NUMBER": "„{{value}}“ ist keine Zeilennummer.",
