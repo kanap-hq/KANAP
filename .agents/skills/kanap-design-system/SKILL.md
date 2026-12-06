@@ -11,6 +11,8 @@ description: >-
 
 # KANAP Design System
 
+Before writing any JSX, read [references/components.md](references/components.md): the shared components to use before writing a new one.
+
 Use this skill as a mandatory front-end guardrail for KANAP. The source charter is preserved in [references/kanap-design-charter.md](references/kanap-design-charter.md); read it before non-trivial UI work and whenever exact spacing, token, typography, drawer, table, form, or workspace details matter.
 
 ## Operating Workflow
