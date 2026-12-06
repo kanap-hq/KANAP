@@ -203,6 +203,13 @@ export async function readContributors(services: AiContributorServices, opts: Ai
     const average = stats[item.id]?.avgProjectDays;
     const ref = contributorRef(Number(item.item_number));
     const managerRef = item.manager_user_id ? refByUser.get(String(item.manager_user_id)) ?? null : null;
+    // The list names a manager who has neither a first nor a last name by their email, as the
+    // page's title does for a contributor without one. That is not a name: the assistant names
+    // people by their reference and states no email, so it reads the name beside it.
+    const managerName = nameOrNull(item.manager_name);
+    const manager = managerName && managerName !== nameOrNull(item.manager_email)
+      ? managerName
+      : managerRef ?? (item.manager_user_id ? PERSON_WITHOUT_NAME : null);
     return {
       id: String(item.id),
       item_number: Number(item.item_number),
@@ -210,7 +217,7 @@ export async function readContributors(services: AiContributorServices, opts: Ai
       name: nameOrNull(item.user_display_name) ?? ref,
       job_title: nameOrNull(item.job_title),
       team: nameOrNull(item.team_name),
-      manager: nameOrNull(item.manager_name) ?? managerRef ?? (item.manager_user_id ? PERSON_WITHOUT_NAME : null),
+      manager,
       manager_ref: managerRef,
       employment_type: nameOrNull(item.employment_type_name),
       availability_days: Number.isFinite(Number(item.project_availability)) ? Number(item.project_availability) : 5,

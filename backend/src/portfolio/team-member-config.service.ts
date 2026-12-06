@@ -279,7 +279,8 @@ export class TeamMemberConfigService {
         u.status as user_status,
         u.external_auth_provider as external_auth_provider,
         pt.name as team_name,
-        TRIM(COALESCE(mgr.first_name, '') || ' ' || COALESCE(mgr.last_name, '')) as manager_name,
+        COALESCE(NULLIF(TRIM(COALESCE(mgr.first_name, '') || ' ' || COALESCE(mgr.last_name, '')), ''), mgr.email) as manager_name,
+        mgr.email as manager_email,
         et.name as employment_type_name
       FROM portfolio_team_member_configs tmc
       LEFT JOIN users u ON u.id = tmc.user_id
@@ -306,7 +307,8 @@ export class TeamMemberConfigService {
         u.status as user_status,
         u.external_auth_provider as external_auth_provider,
         pt.name as team_name,
-        TRIM(COALESCE(mgr.first_name, '') || ' ' || COALESCE(mgr.last_name, '')) as manager_name,
+        COALESCE(NULLIF(TRIM(COALESCE(mgr.first_name, '') || ' ' || COALESCE(mgr.last_name, '')), ''), mgr.email) as manager_name,
+        mgr.email as manager_email,
         et.name as employment_type_name
       FROM portfolio_team_member_configs tmc
       LEFT JOIN users u ON u.id = tmc.user_id

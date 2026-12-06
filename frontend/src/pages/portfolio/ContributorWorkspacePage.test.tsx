@@ -526,6 +526,17 @@ describe('ContributorWorkspacePage manager and employment type', () => {
     expect(screen.queryByRole('button', { name: /metadata\.manager\s*Grace HOPPER/ })).toBeNull();
   });
 
+  it('shows the address of a manager who has no name, not "no manager"', async () => {
+    // The read names such a manager by their address, as the title of the page does for a
+    // contributor without one: there is a manager, and the page has something to show.
+    mockGets('missing', {
+      subject: { manager_user_id: 'user-3', manager_source: 'manual', manager_name: 'nameless.manager@example.test' },
+    });
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByText('nameless.manager@example.test')).toBeTruthy();
+    expect(screen.queryByText('portfolio:workspace.contributor.metadata.noManager')).toBeNull();
+  });
+
   it('hides both fields on the self-service route', async () => {
     mockGets(contributor());
     renderAt('/portfolio/contributors/me');
