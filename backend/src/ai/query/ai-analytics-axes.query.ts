@@ -3,6 +3,7 @@ import type { AnalyticsAxesService, AnalyticsAxisRow } from '../../analytics/ana
 import { ANALYTICS_CSV_PREFIX, axisRequiredFor, DEFAULT_ANALYTICS_AXIS_LABELS } from '../../analytics/analytics-axes.util';
 import { AXIS_APPLIES_TO, type AxisAppliesTo } from '../../analytics/analytics-axis.entity';
 import { listLinkedFields, type LinkedFieldRow } from '../../analytics/analytics-linked-values.service';
+import { defaultColumnTitle } from '../import/ai-import-titles';
 import { AI_SCREEN_LANGUAGES, type AiScreenLanguage } from '../ai-unread-families';
 import { compareText, dateMatch, numberMatch, paged, setMatch, textMatch } from './ai-support.query';
 
@@ -81,6 +82,15 @@ export function defaultAxisLabel(language: AiScreenLanguage | null): string {
   return DEFAULT_ANALYTICS_AXIS_LABELS[Math.max(AI_SCREEN_LANGUAGES.indexOf(language ?? 'en'), 0)];
 }
 
+/**
+ * The Run or build linked field by its name on screen (`field_name` of a dimension's `linked_fields`
+ * and of a value's `linked_values`): the title the import template and the values screen give that
+ * column, in the person's language, and not an English sentence of its own.
+ */
+export function runBuildFieldName(language: AiScreenLanguage | null): string {
+  return defaultColumnTitle('run_build', language ?? 'en') ?? 'Run or build';
+}
+
 /** The tenant's linked fields, and its dimensions' codes by id, read once for every row. */
 export type AiAxisLinks = { fields: LinkedFieldRow[]; codeById: Map<string, string> };
 
@@ -117,7 +127,7 @@ export function toAiAnalyticsAxisRow(axis: AnalyticsAxisRow, language: AiScreenL
     // budget_lines while enabled only (`withAnalyticsAxisFields`).
     field: axis.is_default ? AI_DEFAULT_ANALYTICS_FIELD : axis.status === 'enabled' ? `${ANALYTICS_CSV_PREFIX}${axis.code}` : null,
     linked_fields: fields.filter((field) => field.axis_id === axis.id).map((field) => (field.field === 'run_build'
-      ? { field: 'run_build', field_name: 'Run or build' }
+      ? { field: 'run_build', field_name: runBuildFieldName(language) }
       : { field: `${ANALYTICS_CSV_PREFIX}${links!.codeById.get(field.target_axis_id ?? '') ?? ''}`, field_name: named(field.target_axis_name) })),
     filled_by: filledBy ? named(filledBy.axis_name) : null,
     created_at: iso(axis.created_at),

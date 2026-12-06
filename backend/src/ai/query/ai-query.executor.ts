@@ -164,7 +164,15 @@ import {
   type AiContributorOpts,
   type AiContributorRow,
 } from './ai-contributors.query';
-import { AI_AXIS_VALUES_NOTE, aiAxisLinks, listAiAnalyticsAxes, toAiAnalyticsAxisRow, type AiAnalyticsAxisRow } from './ai-analytics-axes.query';
+import {
+  AI_AXIS_VALUES_NOTE,
+  aiAxisLinks,
+  listAiAnalyticsAxes,
+  runBuildFieldName,
+  toAiAnalyticsAxisRow,
+  type AiAnalyticsAxisRow,
+} from './ai-analytics-axes.query';
+import { RUN_BUILD_LABELS } from '../import/ai-import-code-labels';
 import { CurrencySettingsService } from '../../currency/currency-settings.service';
 import { ManualRatesService } from '../../currency/manual-rates.service';
 import { readAiExchangeRates, type AiExchangeRateRow } from './ai-exchange-rates.query';
@@ -1065,15 +1073,25 @@ export class AiQueryExecutor {
    * A value with its dimension (the tenant's dimensions by id, read once per call) and its linked
    * values: one per field its dimension fills (`run_build`, or `analytics:<code>` of the dimension
    * filled), with the linked value (null when the value has none) and whether it is active today.
+   * The field's name and the Run or build value are the words of the person's language, as the
+   * linked value of another dimension is the name its own screen shows.
    */
-  private mapAnalyticsCategory(row: any, axisById: Map<string, AnalyticsAxisInfo>, links: LinkedValueRow[] = []): AiEntitySummaryDto {
+  private mapAnalyticsCategory(
+    row: any,
+    axisById: Map<string, AnalyticsAxisInfo>,
+    links: LinkedValueRow[] = [],
+    language: AiScreenLanguage | null = null,
+  ): AiEntitySummaryDto {
     const axis = row.axis_id ? axisById.get(row.axis_id) : undefined;
+    const words = language ?? 'en';
     const linkedValues = links.map((link) => {
       const target = link.target_axis_id ? axisById.get(link.target_axis_id) : undefined;
       return {
         field: link.field === 'run_build' ? 'run_build' : `analytics:${target?.code ?? ''}`,
-        field_name: link.field === 'run_build' ? 'Run or build' : target ? analyticsAxisLabel(target) : null,
-        value: link.field === 'run_build' ? link.run_build : link.target_category_name,
+        field_name: link.field === 'run_build' ? runBuildFieldName(language) : target ? analyticsAxisLabel(target) : null,
+        value: link.field === 'run_build'
+          ? (link.run_build ? RUN_BUILD_LABELS[words][link.run_build] ?? link.run_build : null)
+          : link.target_category_name,
         active: link.target_category_active,
       };
     });
@@ -2672,12 +2690,13 @@ export class AiQueryExecutor {
       const result = await this.analyticsCategories.list(scoped.query, { manager: context.manager });
       const axisById = await this.analyticsAxesById(context);
       const links = await linkedValuesOf(context, (result.items || []).map((row: any) => String(row.id)));
+      const language = await readAiScreenLanguage(context.manager, context.tenantId, context.userId);
       const resultPage = result.page ?? page;
       const resultLimit = result.limit ?? limit;
       const returned = Array.isArray(result.items) ? result.items.length : 0;
       const truncated = (result.total ?? 0) > ((resultPage - 1) * resultLimit + returned);
       return {
-        items: (result.items || []).map((row: any) => this.mapAnalyticsCategory(row, axisById, links.get(String(row.id)))),
+        items: (result.items || []).map((row: any) => this.mapAnalyticsCategory(row, axisById, links.get(String(row.id)), language)),
         total: result.total ?? 0,
         page: resultPage,
         limit: resultLimit,
@@ -4060,7 +4079,8 @@ export class AiQueryExecutor {
     if (entityType === 'analytics_categories') {
       const row = await this.analyticsCategories.get(entityId, { manager: context.manager });
       const links = (await linkedValuesOf(context, [row.id])).get(row.id);
-      return this.toDetailResult(this.mapAnalyticsCategory(row, await this.analyticsAxesById(context), links), row);
+      const language = await readAiScreenLanguage(context.manager, context.tenantId, context.userId);
+      return this.toDetailResult(this.mapAnalyticsCategory(row, await this.analyticsAxesById(context), links, language), row);
     }
 
     if (entityType === 'business_processes') {

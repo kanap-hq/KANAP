@@ -29,7 +29,8 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 //   run or build, a value of another dimension, a disabled value; refused without the right to
 //   modify analytics values;
 // - read by Kad and the MCP server: a value gives its linked values, a dimension its linked fields
-//   and the dimension that fills it; refused in words without the right to read them.
+//   and the dimension that fills it, the Run or build field and value by the words of the person's
+//   language; refused in words without the right to read them.
 
 let app: INestApplicationContext;
 let dataSource: DataSource;
@@ -259,7 +260,7 @@ async function testKadAndMcpRead(): Promise<void> {
       const ctx = context(runner, s, s.admin, surface);
       const listed: any = await query.execute(ctx, { entity_type: 'analytics_categories', filters: { axis_code: ['orders'] } });
       assert.deepEqual(listed.items[0].metadata.linked_values, [
-        { field: 'run_build', field_name: 'Run or build', value: 'run', active: null },
+        { field: 'run_build', field_name: 'Run or build', value: 'Run', active: null },
         { field: 'analytics:activity', field_name: 'Activité', value: 'Projets', active: true },
       ], surface);
       const detail: any = await query.executeDetail(ctx, { entity_type: 'analytics_categories', entity_id: s.order1.id });
@@ -276,6 +277,26 @@ async function testKadAndMcpRead(): Promise<void> {
       assert.equal((byRef.get('activity') as any).filled_by, 'Ordre');
       const axis: any = await query.executeDetail(ctx, { entity_type: 'analytics_axes', entity_id: 'orders' });
       assert.deepEqual(axis.data.linked_fields, (byRef.get('orders') as any).linked_fields);
+    }
+
+    // The same read for a person whose profile is in French: the field is named by the words of the
+    // screen, and its Run or build value by the words of the screen too, never an English sentence.
+    await runner.query(`UPDATE users SET locale = 'fr' WHERE id = $1`, [s.admin]);
+    try {
+      const ctx = context(runner, s, s.admin, 'chat');
+      const value: any = await query.execute(ctx, { entity_type: 'analytics_categories', filters: { axis_code: ['orders'] } });
+      assert.deepEqual(value.items[0].metadata.linked_values, [
+        { field: 'run_build', field_name: 'Run ou build', value: 'Run', active: null },
+        { field: 'analytics:activity', field_name: 'Activité', value: 'Projets', active: true },
+      ]);
+      const dimensions: any = await query.execute(ctx, { entity_type: 'analytics_axes' });
+      const orders = dimensions.items.find((item: any) => item.ref === 'orders') as any;
+      assert.deepEqual(orders.metadata.linked_fields, [
+        { field: 'run_build', field_name: 'Run ou build' },
+        { field: 'analytics:activity', field_name: 'Activité' },
+      ]);
+    } finally {
+      await runner.query(`UPDATE users SET locale = NULL WHERE id = $1`, [s.admin]);
     }
 
     // Refused in words to a person who does not read the analytics values: never an empty answer.
