@@ -115,26 +115,24 @@ Die Aktualisierung stoppt zuerst die API der vorherigen Version. Dann führt der
 
 ## Zurückkehren { #roll-back }
 
-Eine Rückkehr stellt die vorherige Version und die vor der Aktualisierung erstellte Datenbankkopie wieder her. Der Abnahmelauf des Charts spielt diese Schritte in dieser Reihenfolge:
+Eine Rückkehr stellt zuerst die vor der Aktualisierung erstellte Datenbankkopie wieder her, dann die vorherige Version. Die vorherige Version startet nie auf dem neuen Schema. Der Abnahmelauf des Charts spielt diese Schritte in dieser Reihenfolge:
 
-1. Listen Sie die Revisionen des Releases auf und kehren Sie dann zu der vor der Aktualisierung zurück:
-
-    ```bash
-    helm history kadratis -n kadratis
-    helm rollback kadratis <revision> -n kadratis
-    ```
-
-    Die Pods der vorherigen Version starten auf der Datenbank der Aktualisierung. Stoppen Sie die API sofort (nächster Schritt): Die vorherige Version kennt das neue Schema nicht.
-
-2. Stoppen Sie die API und warten Sie, bis ihr Pod verschwunden ist. Der zweite Befehl gibt nichts mehr aus, sobald er verschwunden ist:
+1. Stoppen Sie die API und warten Sie, bis ihr Pod verschwunden ist. Der zweite Befehl gibt nichts mehr aus, sobald er verschwunden ist:
 
     ```bash
     kubectl -n kadratis scale deployment/kadratis-api --replicas 0
     kubectl -n kadratis get pods -l app.kubernetes.io/instance=kadratis,app.kubernetes.io/component=api
     ```
 
-3. Legen Sie die Datenbank neu an und stellen Sie die Kopie wieder her, als PostgreSQL-Administrator (siehe [Wiederherstellen](#restore) unten).
-4. Starten Sie die API wieder und warten Sie, bis sie bereit ist:
+2. Legen Sie die Datenbank neu an und stellen Sie die Kopie wieder her, als PostgreSQL-Administrator (siehe [Wiederherstellen](#restore) unten).
+3. Listen Sie die Revisionen des Releases auf und kehren Sie dann zu der vor der Aktualisierung zurück:
+
+    ```bash
+    helm history kadratis -n kadratis
+    helm rollback kadratis <revision> -n kadratis
+    ```
+
+4. Starten Sie die API wieder und warten Sie, bis sie bereit ist. Helm kann die Zahl der Instanzen nach der Änderung mit `kubectl` in Schritt 1 auf 0 lassen: Der erste Befehl setzt sie wieder auf 1.
 
     ```bash
     kubectl -n kadratis scale deployment/kadratis-api --replicas 1
@@ -155,14 +153,14 @@ Was aufzubewahren ist und die Regeln einer Wiederherstellung sind die aus [Siche
 
 ### Wiederherstellen { #restore }
 
-Bei gestoppter API (Schritt 2 von [Zurückkehren](#roll-back)) legen Sie die Datenbank mit der Anwendungsrolle als Eigentümer neu an und stellen den Dump als PostgreSQL-Administrator wieder her:
+Bei gestoppter API (Schritt 1 von [Zurückkehren](#roll-back)) legen Sie die Datenbank mit der Anwendungsrolle als Eigentümer neu an und stellen den Dump als PostgreSQL-Administrator wieder her:
 
 ```bash
 psql -X -v ON_ERROR_STOP=1 -d postgres -c 'DROP DATABASE IF EXISTS kanap WITH (FORCE)' -c 'CREATE DATABASE kanap OWNER kanap TEMPLATE template0'
 pg_restore -d kanap kadratis.dump
 ```
 
-Führen Sie `pg_restore` ohne `--no-owner` aus und legen Sie zuerst die Rolle `kanap_data_limited` an, wenn Sie den Datenzugriff nach Bereich nutzen: Der Abschnitt [Wiederherstellen](operations.md#wiederherstellen) der Seite Betrieb erklärt beides und nennt die Prüfungen nach der Wiederherstellung. Starten Sie die API dann wieder (Schritt 4 von [Zurückkehren](#roll-back)).
+Führen Sie `pg_restore` ohne `--no-owner` aus und legen Sie zuerst die Rolle `kanap_data_limited` an, wenn Sie den Datenzugriff nach Bereich nutzen: Der Abschnitt [Wiederherstellen](operations.md#wiederherstellen) der Seite Betrieb erklärt beides und nennt die Prüfungen nach der Wiederherstellung. Kehren Sie dann zur vorherigen Version zurück und starten Sie die API (Schritte 3 und 4 von [Zurückkehren](#roll-back)).
 
 ## Proben und Stopps { #probes-and-stops }
 

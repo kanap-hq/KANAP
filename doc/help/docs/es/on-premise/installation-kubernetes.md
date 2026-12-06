@@ -115,26 +115,24 @@ La actualización detiene primero la API de la versión anterior. Después el nu
 
 ## Volver atrás { #roll-back }
 
-Volver atrás repone la versión anterior y la copia de la base de datos tomada antes de la actualización. La prueba de aceptación del chart ejecuta estos pasos en este orden:
+Volver atrás repone primero la copia de la base de datos tomada antes de la actualización y después la versión anterior. La versión anterior nunca arranca sobre el nuevo esquema. La prueba de aceptación del chart ejecuta estos pasos en este orden:
 
-1. Liste las revisiones del release y vuelva a la anterior a la actualización:
-
-    ```bash
-    helm history kadratis -n kadratis
-    helm rollback kadratis <revision> -n kadratis
-    ```
-
-    Los pods de la versión anterior arrancan sobre la base de datos de la actualización. Detenga la API enseguida (paso siguiente): la versión anterior no conoce el nuevo esquema.
-
-2. Detenga la API y espere a que su pod desaparezca. El segundo comando no muestra nada cuando ha desaparecido:
+1. Detenga la API y espere a que su pod desaparezca. El segundo comando no muestra nada cuando ha desaparecido:
 
     ```bash
     kubectl -n kadratis scale deployment/kadratis-api --replicas 0
     kubectl -n kadratis get pods -l app.kubernetes.io/instance=kadratis,app.kubernetes.io/component=api
     ```
 
-3. Vuelva a crear la base de datos y restaure la copia, como administrador de PostgreSQL (consulte [Restauración](#restore) más abajo).
-4. Vuelva a arrancar la API y espere a que esté lista:
+2. Vuelva a crear la base de datos y restaure la copia, como administrador de PostgreSQL (consulte [Restauración](#restore) más abajo).
+3. Liste las revisiones del release y vuelva a la anterior a la actualización:
+
+    ```bash
+    helm history kadratis -n kadratis
+    helm rollback kadratis <revision> -n kadratis
+    ```
+
+4. Vuelva a arrancar la API y espere a que esté lista. Helm puede dejar el número de instancias en 0 tras el cambio hecho con `kubectl` en el paso 1: el primer comando lo vuelve a poner en 1.
 
     ```bash
     kubectl -n kadratis scale deployment/kadratis-api --replicas 1
@@ -155,14 +153,14 @@ Qué conservar y las reglas de una restauración son las de [Copia de seguridad 
 
 ### Restauración { #restore }
 
-Con la API detenida (paso 2 de [Volver atrás](#roll-back)), vuelva a crear la base de datos con el rol de aplicación como propietario y restaure el volcado como administrador de PostgreSQL:
+Con la API detenida (paso 1 de [Volver atrás](#roll-back)), vuelva a crear la base de datos con el rol de aplicación como propietario y restaure el volcado como administrador de PostgreSQL:
 
 ```bash
 psql -X -v ON_ERROR_STOP=1 -d postgres -c 'DROP DATABASE IF EXISTS kanap WITH (FORCE)' -c 'CREATE DATABASE kanap OWNER kanap TEMPLATE template0'
 pg_restore -d kanap kadratis.dump
 ```
 
-Ejecute `pg_restore` sin `--no-owner`, y cree primero el rol `kanap_data_limited` si usa el acceso a los datos por ámbito: la sección [Restauración](operations.md#restauracion) de la página Operaciones explica ambas cosas y da las comprobaciones posteriores a la restauración. Después vuelva a arrancar la API (paso 4 de [Volver atrás](#roll-back)).
+Ejecute `pg_restore` sin `--no-owner`, y cree primero el rol `kanap_data_limited` si usa el acceso a los datos por ámbito: la sección [Restauración](operations.md#restauracion) de la página Operaciones explica ambas cosas y da las comprobaciones posteriores a la restauración. Después vuelva a la versión anterior y arranque la API (pasos 3 y 4 de [Volver atrás](#roll-back)).
 
 ## Sondas y paradas { #probes-and-stops }
 

@@ -115,26 +115,24 @@ La mise à jour arrête d'abord l'API de la version précédente. Le nouveau pod
 
 ## Revenir en arrière { #roll-back }
 
-Un retour arrière remet la version précédente et la copie de la base prise avant la mise à jour. La recette du chart joue ces étapes dans cet ordre :
+Un retour arrière remet la copie de la base prise avant la mise à jour, puis la version précédente. La version précédente ne démarre jamais sur le nouveau schéma. La recette du chart joue ces étapes dans cet ordre :
 
-1. Listez les révisions de la release, puis revenez à celle d'avant la mise à jour :
-
-    ```bash
-    helm history kadratis -n kadratis
-    helm rollback kadratis <revision> -n kadratis
-    ```
-
-    Les pods de la version précédente démarrent sur la base de la mise à jour. Arrêtez l'API tout de suite (étape suivante) : la version précédente ne connaît pas le nouveau schéma.
-
-2. Arrêtez l'API et attendez que son pod ait disparu. La deuxième commande n'affiche plus rien quand il a disparu :
+1. Arrêtez l'API et attendez que son pod ait disparu. La deuxième commande n'affiche plus rien quand il a disparu :
 
     ```bash
     kubectl -n kadratis scale deployment/kadratis-api --replicas 0
     kubectl -n kadratis get pods -l app.kubernetes.io/instance=kadratis,app.kubernetes.io/component=api
     ```
 
-3. Recréez la base et restaurez la copie, en administrateur PostgreSQL (voir [Restauration](#restore) ci-dessous).
-4. Redémarrez l'API et attendez qu'elle soit prête :
+2. Recréez la base et restaurez la copie, en administrateur PostgreSQL (voir [Restauration](#restore) ci-dessous).
+3. Listez les révisions de la release, puis revenez à celle d'avant la mise à jour :
+
+    ```bash
+    helm history kadratis -n kadratis
+    helm rollback kadratis <revision> -n kadratis
+    ```
+
+4. Redémarrez l'API et attendez qu'elle soit prête. Helm peut laisser le nombre d'instances à 0 après le changement fait avec `kubectl` à l'étape 1 : la première commande le remet à 1.
 
     ```bash
     kubectl -n kadratis scale deployment/kadratis-api --replicas 1
@@ -155,14 +153,14 @@ Ce qu'il faut garder et les règles d'une restauration sont ceux de [Sauvegarde 
 
 ### Restauration { #restore }
 
-L'API arrêtée (étape 2 de [Revenir en arrière](#roll-back)), recréez la base au nom du rôle applicatif et restaurez le dump en administrateur PostgreSQL :
+L'API arrêtée (étape 1 de [Revenir en arrière](#roll-back)), recréez la base au nom du rôle applicatif et restaurez le dump en administrateur PostgreSQL :
 
 ```bash
 psql -X -v ON_ERROR_STOP=1 -d postgres -c 'DROP DATABASE IF EXISTS kanap WITH (FORCE)' -c 'CREATE DATABASE kanap OWNER kanap TEMPLATE template0'
 pg_restore -d kanap kadratis.dump
 ```
 
-Lancez `pg_restore` sans `--no-owner`, et créez d'abord le rôle `kanap_data_limited` si vous utilisez l'accès aux données par périmètre : la section [Restauration](operations.md#restauration) de la page Opérations explique les deux et donne les contrôles à faire après la restauration. Redémarrez ensuite l'API (étape 4 de [Revenir en arrière](#roll-back)).
+Lancez `pg_restore` sans `--no-owner`, et créez d'abord le rôle `kanap_data_limited` si vous utilisez l'accès aux données par périmètre : la section [Restauration](operations.md#restauration) de la page Opérations explique les deux et donne les contrôles à faire après la restauration. Revenez ensuite à la version précédente et redémarrez l'API (étapes 3 et 4 de [Revenir en arrière](#roll-back)).
 
 ## Sondes et arrêts { #probes-and-stops }
 

@@ -115,26 +115,24 @@ The upgrade stops the API of the previous version first. Then the new pod runs i
 
 ## Roll back { #roll-back }
 
-A rollback puts back the previous version and the database copy taken before the upgrade. The acceptance run of the chart plays these steps in this order:
+A rollback puts back the database copy taken before the upgrade, then the previous version. The previous version never starts on the new schema. The acceptance run of the chart plays these steps in this order:
 
-1. List the revisions of the release, then go back to the one before the upgrade:
-
-    ```bash
-    helm history kadratis -n kadratis
-    helm rollback kadratis <revision> -n kadratis
-    ```
-
-    The pods of the previous version start on the database of the upgrade. Stop the API at once (next step): the previous version does not know the new schema.
-
-2. Stop the API and wait until its pod is gone. The second command prints nothing once it is gone:
+1. Stop the API and wait until its pod is gone. The second command prints nothing once it is gone:
 
     ```bash
     kubectl -n kadratis scale deployment/kadratis-api --replicas 0
     kubectl -n kadratis get pods -l app.kubernetes.io/instance=kadratis,app.kubernetes.io/component=api
     ```
 
-3. Recreate the database and restore the copy, as a PostgreSQL administrator (see [Restore](#restore) below).
-4. Start the API again and wait until it is ready:
+2. Recreate the database and restore the copy, as a PostgreSQL administrator (see [Restore](#restore) below).
+3. List the revisions of the release, then go back to the one before the upgrade:
+
+    ```bash
+    helm history kadratis -n kadratis
+    helm rollback kadratis <revision> -n kadratis
+    ```
+
+4. Start the API again and wait until it is ready. Helm may leave the number of instances at 0 after the change made with `kubectl` in step 1: the first command sets it back to 1.
 
     ```bash
     kubectl -n kadratis scale deployment/kadratis-api --replicas 1
@@ -155,14 +153,14 @@ What to keep and the rules of a restore are those of [Backup and restore](operat
 
 ### Restore { #restore }
 
-With the API stopped (step 2 of [Roll back](#roll-back)), recreate the database owned by the application role and restore the dump as a PostgreSQL administrator:
+With the API stopped (step 1 of [Roll back](#roll-back)), recreate the database owned by the application role and restore the dump as a PostgreSQL administrator:
 
 ```bash
 psql -X -v ON_ERROR_STOP=1 -d postgres -c 'DROP DATABASE IF EXISTS kanap WITH (FORCE)' -c 'CREATE DATABASE kanap OWNER kanap TEMPLATE template0'
 pg_restore -d kanap kadratis.dump
 ```
 
-Run `pg_restore` without `--no-owner`, and create the role `kanap_data_limited` first when you use data-scoped access: the [Restore](operations.md#restore) section of the Operations page explains both, and gives the checks to run after the restore. Then start the API again (step 4 of [Roll back](#roll-back)).
+Run `pg_restore` without `--no-owner`, and create the role `kanap_data_limited` first when you use data-scoped access: the [Restore](operations.md#restore) section of the Operations page explains both, and gives the checks to run after the restore. Then go back to the previous version and start the API (steps 3 and 4 of [Roll back](#roll-back)).
 
 ## Probes and stops { #probes-and-stops }
 
