@@ -296,6 +296,13 @@ export class BudgetLinesService {
     return { refused: [...opex.refused, ...capex.refused].sort((a, b) => position.get(a.id)! - position.get(b.id)!) };
   }
 
+  /** The delete of one line (`DELETE /budget-lines/:id`), through the delete of its nature (refusals, children, audit). */
+  async delete(ref: string, userId: string | null, opts: { manager: EntityManager }) {
+    const line = await resolveBudgetLine(ref, opts.manager);
+    const deleter = line.nature === 'capex' ? this.capexDelete : this.opexDelete;
+    return deleter.delete(line.id, { manager: opts.manager, userId });
+  }
+
   async bulkDelete(ids: string[], userId: string | null, opts: { manager: EntityManager }): Promise<BulkDeleteResult> {
     if (!ids.length) return { deleted: [], failed: [] };
     const tenantId = await summaryTenantId(opts.manager);

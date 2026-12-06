@@ -37,6 +37,7 @@ import {
   type AssetRelationsContext,
 } from './asset-relations-tab.service';
 import { assertLinkedModuleRead, assertLinkedRecordsReadable, readableLinkedItems, removableLinks } from '../common/relations/linked-reads';
+import { budgetLineIdsByNature, joinLinkedLines } from '../spend/budget-line-links';
 
 @UseGuards(JwtAuthGuard)
 @Controller('assets')
@@ -482,6 +483,32 @@ export class AssetsController {
       manager: req?.queryRunner?.manager,
       tenantId,
     });
+  }
+
+  // Budget lines of both natures, the neutral segment (`spend/budget-line-links.ts`)
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'reader')
+  @Get(':id/budget-lines')
+  async listLinkedBudgetLines(@Param('id') id: string, @Req() req: any) {
+    const opts = { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id };
+    const opex = await this.svc.listLinkedSpendItems(id, opts);
+    const capex = await this.svc.listLinkedCapexItems(id, opts);
+    return canReadResource(req ?? {}, 'budget') ? joinLinkedLines(opex, capex) : { items: [] };
+  }
+
+  /** The lines of both natures in one replacement: each nature's set is replaced by its ids; the answer is the list after. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'member')
+  @Post(':id/budget-lines')
+  async replaceLinkedBudgetLines(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    assertLinkedModuleRead(req, 'budget');
+    const tenantId: string | undefined = req?.tenant?.id;
+    const manager = req?.queryRunner?.manager as EntityManager;
+    const ids = await budgetLineIdsByNature(manager, body?.budget_line_ids);
+    const opts = { manager, tenantId };
+    const opex = await this.svc.bulkReplaceLinkedSpendItems(id, ids.opex, tenantId ?? '', req.user?.sub ?? null, opts);
+    const capex = await this.svc.bulkReplaceLinkedCapexItems(id, ids.capex, tenantId ?? '', req.user?.sub ?? null, opts);
+    return joinLinkedLines(opex, capex);
   }
 
   @UseGuards(PermissionGuard)

@@ -10,7 +10,7 @@ import { requestContextMissing, codedForbidden, moduleRightRequired } from '../a
 import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
@@ -39,6 +39,7 @@ import { REFRESH_TOKEN_COOKIE_NAME, parseCookieValue } from '../auth/auth-cookie
 import { resolveBusinessContributorScope, taskParticipantCondition } from '../auth/business-contributor-scope';
 import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-timeouts';
 import { buildRelationsAccess, hasLevel } from '../common/relations/relations-access';
+import { budgetLineIdsByNature, joinReplacements } from '../spend/budget-line-links';
 import { cancelCreation, creationContextOf, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
 import { countEditedManagedDocuments, withChildCount, type CreationChanges } from '../common/creation/creation-changes';
 import {
@@ -894,6 +895,29 @@ export class PortfolioRequestsController {
       manager: req?.queryRunner?.manager,
       userId: req.user?.sub ?? null,
     });
+  }
+
+  // ==================== BUDGET LINES ====================
+
+  /** The lines of both natures in one replacement, the neutral segment: each nature's set is replaced by its ids. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_requests', 'member')
+  @Post(':id/budget-lines/bulk-replace')
+  async bulkReplaceBudgetLines(
+    @Param('id') idOrRef: string,
+    @Body() body: { budget_line_ids: string[] },
+    @Req() req: any,
+  ) {
+    if (!hasLevel({ isAdmin: req?.isAdmin === true, permissions: req?.permissions }, 'budget', 'reader')) {
+      throw moduleRightRequired('budget', 'reader', 'You cannot read budget lines.');
+    }
+    const { id } = await this.resolveForAccess(idOrRef, req, 'member');
+    const manager = req?.queryRunner?.manager as EntityManager;
+    const ids = await budgetLineIdsByNature(manager, body?.budget_line_ids);
+    const opts = { manager, userId: req.user?.sub ?? null };
+    const opex = await this.svc.bulkReplaceOpex(id, ids.opex, opts);
+    const capex = await this.svc.bulkReplaceCapex(id, ids.capex, opts);
+    return joinReplacements([opex, capex]);
   }
 
   // ==================== OPEX ====================

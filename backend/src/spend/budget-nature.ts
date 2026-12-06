@@ -21,6 +21,7 @@
  * The `/capex-items*` and `/capex-versions*` routes are aliases on the same services, with the
  * CAPEX contract of before (`budget-line-presentation.ts`).
  */
+import { BadRequestException } from '@nestjs/common';
 import { parseItemNumber } from '../common/parse-item-number';
 
 export type BudgetNature = 'opex' | 'capex';
@@ -93,6 +94,12 @@ export function assertScopeNatures<E extends { nature?: BudgetNature; allNatures
 
 /** The two natures, in display order. */
 export const BUDGET_NATURES: readonly BudgetNature[] = ['opex', 'capex'];
+
+/** A nature named by a route parameter (`nature=opex|capex`); 400 otherwise. */
+export function budgetNatureParam(value: unknown): BudgetNature {
+  if (value === 'opex' || value === 'capex') return value;
+  throw new BadRequestException('nature must be opex or capex.');
+}
 
 /**
  * The prefix of a line's reference before the single numbering: OPX-n, CPX-n, kept in

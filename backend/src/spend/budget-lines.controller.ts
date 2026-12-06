@@ -403,6 +403,15 @@ export class BudgetLinesController {
     return this.svc.entryCheck(id, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
   }
 
+  /** The delete of one line of either nature, `:id` a uuid or a line reference. Declared after `DELETE bulk`. */
+  @ReservedToUnscopedDataAccess()
+  @UseGuards(PermissionGuard)
+  @RequireLevel('budget', 'admin')
+  @Delete(':id')
+  delete(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.svc.delete(id, ctx.userId || null, { manager: ctx.manager as EntityManager });
+  }
+
   // Keep the generic detail route after every static GET path.
   @UseGuards(PermissionGuard)
   @RequireLevel('budget', 'reader')

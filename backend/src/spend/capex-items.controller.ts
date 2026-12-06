@@ -1,18 +1,16 @@
 import { ImportRoute } from '../audit/security-events';
-import { recordImport } from '../audit/import-events.interceptor';
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { canReadResource } from '../common/record-usages';
-import { moduleRightRequired } from '../auth/module-right-required';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CapexItemsService, SpendItemsService } from './spend-items.service';
 import { CapexItemsDeleteService } from './spend-items-delete.service';
 import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { attachmentMulterOptions } from '../common/upload';
-import { contentDisposition } from '../common/content-disposition';
 import { PermissionGuard } from '../auth/permission.guard';
 import { ReadOnlyRoute, RequireLevel } from '../auth/require-level.decorator';
 import { StorageService } from '../common/storage/storage.service';
+import { contentDisposition } from '../common/content-disposition';
 import { CapexItemContactsService } from './spend-item-contacts.service';
 import { SupplierContactRole } from '../contacts/supplier-contact.entity';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
@@ -30,17 +28,22 @@ import {
 import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-timeouts';
 import { AuditService } from '../audit/audit.service';
 import { FreezeService } from '../freeze/freeze.service';
-import { analyzeAfterLargeImport } from './budget-import-statistics';
-import { BudgetFileService, canCreateSuppliers, readableLists } from './budget-file/budget-file.service';
+import { BudgetFileService } from './budget-file/budget-file.service';
 import { exportListQuery } from './budget-file/export-file';
 import { budgetFileBody } from './budget-file/send-export';
-import { budgetFileChoices } from './budget-file/upload';
 import { parseExportFormat } from '../common/xlsx';
-import { importAnalyzeTables } from './budget-file/import-file';
 import { BudgetFileSizeInterceptor, budgetFileMulterOptions } from './budget-file/upload';
 import { BudgetLineTypeChangeService } from './budget-line-type-change.service';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
-import { assertLinkedRecordsReadable, readableLinkedItems, removableLinks } from '../common/relations/linked-reads';
+import {
+  importBudgetFileRoute,
+  lineTechnologies,
+  lineYearlyTotals,
+  preflightBudgetFileRoute,
+  replaceLineApplications,
+  replaceLineProjects,
+  replaceLineTechnologies,
+} from './budget-line-routes';
 
 /**
  * The CAPEX routes, kept as aliases until the unified screens (plan planning/budget-unifie.md, lot
@@ -191,20 +194,7 @@ export class CapexItemsController {
     @Body('choices') choices: unknown,
     @Tenant() ctx: TenantRequest,
   ) {
-    if (!file?.buffer) throw new BadRequestException('Choose a file.');
-    return this.budgetFile.preflight('capex', file.buffer, {
-      manager: ctx.manager as EntityManager,
-      tenantId: ctx.tenantId,
-      userId: ctx.userId || null,
-    }, {
-      language,
-      dateOrder,
-      decimalMark,
-      createSuppliers: createSuppliers === 'true' || createSuppliers === '1',
-      canCreateSuppliers: canCreateSuppliers(ctx),
-      ...readableLists(ctx),
-      matching: { choices: budgetFileChoices(choices) },
-    });
+    return preflightBudgetFileRoute(this.budgetFile, 'capex', file, { language, dateOrder, decimalMark, createSuppliers, choices }, ctx);
   }
 
   /** The load (C2b). Not a read. `analyzeAfterLargeImport` is the last call, after the import row. */
@@ -226,24 +216,7 @@ export class CapexItemsController {
     @Tenant() ctx: TenantRequest,
     @Req() req: any,
   ) {
-    if (!file?.buffer) throw new BadRequestException('Choose a file.');
-    const result = await this.budgetFile.importFile('capex', file.buffer, snapshot, {
-      manager: ctx.manager as EntityManager,
-      tenantId: ctx.tenantId,
-      userId: ctx.userId || null,
-    }, {
-      language,
-      dateOrder,
-      decimalMark,
-      createSuppliers: createSuppliers === 'true' || createSuppliers === '1',
-      canCreateSuppliers: canCreateSuppliers(ctx),
-      ...readableLists(ctx),
-      matching: { choices: budgetFileChoices(choices) },
-    }, { items: { opex: this.opexSvc, capex: this.svc }, audit: this.audit, freeze: this.freeze });
-    // Its import row first: above the threshold, the ANALYZE commits the request.
-    await recordImport(req, result);
-    await analyzeAfterLargeImport(req, importAnalyzeTables('capex', result), result);
-    return result;
+    return importBudgetFileRoute(this.budgetFile, 'capex', file, snapshot, { language, dateOrder, decimalMark, createSuppliers, choices }, { opex: this.opexSvc, capex: this.svc, audit: this.audit, freeze: this.freeze }, ctx, req);
   }
 
   @UseGuards(PermissionGuard)
@@ -256,15 +229,7 @@ export class CapexItemsController {
     @Tenant() ctx: TenantRequest,
   ) {
     const id = await this.resolveId(idOrRef, ctx.manager as EntityManager);
-    const Y = new Date().getFullYear();
-    const fromY = Number.parseInt(from, 10);
-    const toY = Number.parseInt(to, 10);
-    return this.svc.yearlyTotals(
-      id,
-      Number.isFinite(fromY) ? fromY : Y - 3,
-      Number.isFinite(toY) ? toY : Y + 1,
-      { manager: ctx.manager },
-    );
+    return lineYearlyTotals(this.svc, id, from, to, ctx);
   }
 
   @ShareRateLimit()
@@ -436,13 +401,7 @@ export class CapexItemsController {
     @Body() body: { project_ids: string[] },
     @Tenant() ctx: TenantRequest,
   ) {
-    await assertLinkedRecordsReadable(ctx, 'projects', body?.project_ids ?? []);
-    const id = await this.resolveId(idOrRef, ctx.manager as EntityManager);
-    // Only the links to projects the person reads may leave; the answer names no other project.
-    const stored = (await this.svc.listProjects(id, { manager: ctx.manager })).items.map((row: { id: string }) => row.id);
-    const removable = await removableLinks(ctx, 'projects', stored);
-    const answer = await this.svc.bulkReplaceProjects(id, body?.project_ids ?? [], { manager: ctx.manager, removable, userId: ctx.userId || null });
-    return { ...answer, items: await readableLinkedItems(ctx, 'projects', answer.items) };
+    return replaceLineProjects(async () => ({ id: await this.resolveId(idOrRef, ctx.manager as EntityManager), svc: this.svc }), body?.project_ids ?? [], ctx);
   }
 
   // Applications
@@ -454,14 +413,7 @@ export class CapexItemsController {
     @Body() body: { application_ids: string[] },
     @Tenant() ctx: TenantRequest,
   ) {
-    // As the line's Relations tab: applications of the person's participation only, and the links
-    // to the applications they do not read stay.
-    await assertLinkedRecordsReadable(ctx, 'applications', body?.application_ids ?? []);
-    const id = await this.resolveId(idOrRef, ctx.manager as EntityManager);
-    const stored = (await this.svc.listApplications(id, { manager: ctx.manager })).items.map((row: { id: string }) => row.id);
-    const removable = await removableLinks(ctx, 'applications', stored);
-    const answer = await this.svc.bulkReplaceApplications(id, body?.application_ids ?? [], ctx.userId || null, { manager: ctx.manager, removable });
-    return { ...answer, items: await readableLinkedItems(ctx, 'applications', answer.items) };
+    return replaceLineApplications(async () => ({ id: await this.resolveId(idOrRef, ctx.manager as EntityManager), svc: this.svc }), body?.application_ids ?? [], ctx);
   }
 
   // Technologies: their section is null without the right to read the infrastructure, and a set the
@@ -474,8 +426,7 @@ export class CapexItemsController {
     @Tenant() ctx: TenantRequest,
   ) {
     const id = await this.resolveId(idOrRef, ctx.manager as EntityManager);
-    const list = await this.svc.listTechnologies(id, { manager: ctx.manager });
-    return canReadResource(ctx, 'infrastructure') ? list : { items: null };
+    return lineTechnologies(this.svc, id, ctx);
   }
 
   @UseGuards(PermissionGuard)
@@ -486,9 +437,7 @@ export class CapexItemsController {
     @Body() body: { technology_ids: string[] },
     @Tenant() ctx: TenantRequest,
   ) {
-    if (!canReadResource(ctx, 'infrastructure')) throw moduleRightRequired('infrastructure', 'reader', 'You cannot read technologies.');
-    const id = await this.resolveId(idOrRef, ctx.manager as EntityManager);
-    return this.svc.bulkReplaceTechnologies(id, body?.technology_ids ?? [], ctx.userId || null, { manager: ctx.manager });
+    return replaceLineTechnologies(async () => ({ id: await this.resolveId(idOrRef, ctx.manager as EntityManager), svc: this.svc }), body?.technology_ids ?? [], ctx);
   }
 
   @UseGuards(PermissionGuard)

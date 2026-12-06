@@ -19,6 +19,9 @@ import { CapexAllocationsService, SpendAllocationsService } from './spend-alloca
 import { SpendTasksService } from './spend-tasks.service';
 import { TasksService } from './tasks.service';
 import { BudgetLinesController } from './budget-lines.controller';
+import { BudgetLineChildrenController } from './budget-line-children.controller';
+import { BudgetLineVersionsController } from './budget-line-versions.controller';
+import { BudgetLineTasksController } from './budget-line-tasks.controller';
 import { BudgetLinesService } from './budget-lines.service';
 import { SpendItemsController } from './spend-items.controller';
 import { SpendVersionsController } from './spend-versions.controller';
@@ -83,6 +86,7 @@ import { BudgetLineTypeChangeService } from './budget-line-type-change.service';
   // are aliases on the same services, for the lines of nature `capex`.
   controllers: [
     BudgetLinesController, SpendItemsController, SpendVersionsController, SpendTasksController, AllocationRulesController, TasksController, ChargebackReportController, BudgetReportExportController, BudgetOperationsExportController,
+    BudgetLineChildrenController, BudgetLineVersionsController, BudgetLineTasksController,
     CapexItemsController, CapexVersionsController, CapexTasksController,
   ],
   providers: [
