@@ -20,8 +20,8 @@ import { BusinessProcessPortfolioController } from './business-process-portfolio
     forwardRef(() => UsersModule),
     TechnologiesModule,
   ],
-  // The two reads of a process first: `:id/portfolio` and `:id/applications` hold two segments, so
-  // the `:id` route of the controller below never takes them.
+  // The order of the controllers decides nothing for the two reads of a process: `:id/portfolio`
+  // and `:id/applications` hold two segments, and no `:id` route takes a path of two segments.
   controllers: [BusinessProcessPortfolioController, BusinessProcessesController, BusinessProcessApplicationsController],
   providers: [BusinessProcessesService, BusinessProcessesDeleteService],
   exports: [BusinessProcessesService],
