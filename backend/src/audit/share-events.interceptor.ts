@@ -43,7 +43,7 @@ function shareRecordTableOf(context: ExecutionContext): RecordHistoryTable | und
 /**
  * Writes the `share` row of the request's send, now, in the request transaction: nothing when the
  * handler did not report the record it sent and the number of people its mail went to
- * (`ShareReceiptReader`), or when the request has no tenant transaction left.
+ * (`shareReceipt`), or when the request has no tenant transaction left.
  */
 async function recordShare(req: any, recordTable: RecordHistoryTable, result: unknown): Promise<void> {
   const receipt = shareReceipt(result);
