@@ -101,9 +101,13 @@ Le panneau Propriétés à droite contient :
 
 ### Relations
 
-La section **Applications** liste les applications qui soutiennent le processus, avec leur référence, leur criticité et leur responsable IT. **Ajouter** ouvre une recherche ; un lien s'enregistre aussitôt. Survolez une ligne et cliquez sur sa croix pour retirer le lien. L'application affiche le même lien dans la section **Processus métier** de son onglet Relations.
+La section **Applications** liste les applications qui soutiennent le processus, avec leur référence, leur criticité et leur responsable IT. Elle liste aussi les applications de ses sous-processus, à tous les niveaux. La colonne **Via** nomme le sous-processus d'où vient une ligne ; survolez-la pour voir son chemin depuis le haut de l'arbre. Un tiret marque une application liée au processus lui-même. Une application liée à la fois au processus et à un sous-processus apparaît une seule fois, comme lien direct.
 
-Il faut `business_processes:member` pour modifier les liens. L'onglet n'apparaît que si vous pouvez lire les applications. Un Business Contributor ne voit et ne lie que les applications de son périmètre.
+**Ajouter** ouvre une recherche ; un lien s'enregistre aussitôt. Survolez une ligne directe et cliquez sur sa croix pour retirer le lien. Une ligne venue d'un sous-processus se retire sur ce sous-processus, ou depuis l'application. L'application affiche le même lien dans la section **Processus métier** de son onglet Relations.
+
+Les sections **Demandes** et **Projets** listent les demandes et les projets liés au processus ou à ses sous-processus, avec leur référence, leur nom, leur statut et la colonne **Via**. Cliquez sur une ligne pour ouvrir la fiche. Les deux sections sont en lecture seule : les liens se font dans l'onglet **Relations** de la demande ou du projet.
+
+Il faut `business_processes:member` pour modifier les liens vers les applications. L'onglet apparaît si vous pouvez lire les applications, les demandes ou les projets, et chaque section seulement si vous pouvez lire son module. Un Business Contributor ne voit et ne lie que les applications de son périmètre, et ne voit que les demandes et les projets auxquels il participe.
 
 ### Historique
 

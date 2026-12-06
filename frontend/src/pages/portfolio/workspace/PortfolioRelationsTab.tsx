@@ -238,6 +238,11 @@ function PortfolioRelationsTabView({
         // The server refuses a technology link without a read of the infrastructure.
         editable: hasLevel('infrastructure', 'reader'),
       },
+      processesSection({
+        t,
+        rows: project ? project.processes : null,
+        editable: hasLevel('business_processes', 'member'),
+      }),
       conversionSection({
         t,
         kind: 'source_requests',

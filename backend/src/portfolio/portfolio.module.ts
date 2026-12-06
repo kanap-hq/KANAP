@@ -28,6 +28,7 @@ import { PortfolioProjectDependency } from './portfolio-project-dependency.entit
 import { PortfolioProjectUrl } from './portfolio-project-url.entity';
 import { PortfolioProjectAttachment } from './portfolio-project-attachment.entity';
 import { PortfolioProjectOpex } from './portfolio-project-opex.entity';
+import { PortfolioProjectBusinessProcess } from './portfolio-project-business-process.entity';
 
 // Phase templates and project phases/milestones
 import { PortfolioPhaseTemplate } from './portfolio-phase-template.entity';
@@ -149,6 +150,7 @@ const entities = [
   PortfolioProjectUrl,
   PortfolioProjectAttachment,
   PortfolioProjectOpex,
+  PortfolioProjectBusinessProcess,
   PortfolioPhaseTemplate,
   PortfolioPhaseTemplateItem,
   PortfolioProjectPhase,

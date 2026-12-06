@@ -10,6 +10,7 @@ import { fxMissingOfLines } from '../../finance/fxMissing';
 import { formatAmount } from '../../../i18n/formatters';
 import { formatShortDate, formatShortInstantDate } from '../../../lib/dateFormat';
 import { isIncidentLocked } from '../../../pages/it/workspace/incidentWorkspace';
+import TextTooltip from '../TextTooltip';
 import { buildItemPath, formatItemRef, itemAddress } from '../../../utils/item-ref';
 import { getDotColor, INCIDENT_SEVERITY_COLORS } from '../../../utils/statusColors';
 import { businessProcessOptionLabel, businessProcessPathTitle } from '../../fields/businessProcessOption';
@@ -558,7 +559,7 @@ export function processesSection({
         header: columnsT(t, 'name'),
         render: (row) => {
           const title = businessProcessPathTitle(row);
-          return title ? <span title={title}>{row.name}</span> : row.name;
+          return title ? <TextTooltip title={title}>{row.name}</TextTooltip> : row.name;
         },
       },
       { key: 'owner', header: columnsT(t, 'owner'), width: 180, hideOrder: 1, render: (row) => row.owner_name || DASH },

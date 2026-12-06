@@ -166,7 +166,7 @@ Wenn Leiter und Mitwirkende falsch sind, ist auch Ihre Aufwandsplanung falsch.
 
 Eine schreibgeschützte Liste der Anfragenaufzeichnungen, die das Projekt erzeugt haben. Klicken Sie auf einen Eintrag, um zum Quell-Anfragen-Arbeitsbereich zu navigieren.
 
-Dieselben Anfragen erscheinen auch im Reiter **Beziehungen**, zusammen mit den Abhängigkeiten, den verknüpften Budgetzeilen, Anwendungen, Assets und Technologien sowie den Links und Dateien des Projekts.
+Dieselben Anfragen erscheinen auch im Reiter **Beziehungen**, zusammen mit den Abhängigkeiten, den verknüpften Budgetzeilen, Anwendungen, Assets, Technologien und Geschäftsprozessen sowie den Links und Dateien des Projekts.
 
 ## Zusammenfassung
 
@@ -341,13 +341,16 @@ Unter den Abhängigkeiten hat jeder Datensatztyp seine eigene Tabelle. Klicken S
 | **Anwendungen** | Referenz (`APP-3`), Name, Lebenszyklus, Geschäftskritikalität |
 | **Assets** | Referenz (`AST-12`), Name, Typ, Umgebung, Status |
 | **Technologien** | Referenz (`TEC-5`), Name, Familie, Hersteller |
+| **Geschäftsprozesse** | Name, Prozessverantwortlicher. Fahren Sie über den Namen eines Unterprozesses, um seinen Pfad von der Spitze des Baums zu sehen |
 | **Quellanfragen** | Referenz (`REQ-2`), Name, Status. Schreibgeschützt: Die Umwandlung einer Anfrage in dieses Projekt schreibt diese Verknüpfung |
 
-Ein Abschnitt fehlt, wenn Sie sein Modul nicht lesen dürfen: Budgetzeilen erfordern das Budget, Anwendungen die Anwendungen, Assets und Technologien die Infrastruktur, Quellanfragen die Anfragen. Ein Fachbereichs-Mitwirkender sieht nur die Anwendungen und Anfragen, an denen er beteiligt ist. Eine deaktivierte Budgetzeile sowie eine deaktivierte oder ausgemusterte Anwendung oder ein solches Asset bleiben mit ausgegrautem Namen aufgeführt.
+Ein Abschnitt fehlt, wenn Sie sein Modul nicht lesen dürfen: Budgetzeilen erfordern das Budget, Anwendungen die Anwendungen, Assets und Technologien die Infrastruktur, Geschäftsprozesse die Geschäftsprozesse, Quellanfragen die Anfragen. Ein Fachbereichs-Mitwirkender sieht nur die Anwendungen und Anfragen, an denen er beteiligt ist. Eine deaktivierte Budgetzeile oder ein deaktivierter Prozess sowie eine deaktivierte oder ausgemusterte Anwendung oder ein solches Asset bleiben mit ausgegrautem Namen aufgeführt.
 
-**Verknüpfungen hinzufügen und entfernen** (`portfolio_projects:contributor`): **Hinzufügen** rechts neben einem Abschnitt öffnet eine Suche unter der Schaltfläche. Geben Sie einen Namen oder eine Referenz ein und wählen Sie ein Ergebnis: Die Verknüpfung wird sofort gespeichert. Um eine Verknüpfung zu entfernen, fahren Sie mit der Maus über die Zeile und klicken Sie auf das Kreuz am Zeilenende. Es gibt keine Bestätigung, und das Entfernen einer Verknüpfung löscht nichts anderes. Das Verknüpfen einer Technologie erfordert zusätzlich Leserechte auf die Infrastruktur. Leser sehen die Tabellen schreibgeschützt.
+**Verknüpfungen hinzufügen und entfernen** (`portfolio_projects:contributor`): **Hinzufügen** rechts neben einem Abschnitt öffnet eine Suche unter der Schaltfläche. Geben Sie einen Namen oder eine Referenz ein und wählen Sie ein Ergebnis: Die Verknüpfung wird sofort gespeichert. Um eine Verknüpfung zu entfernen, fahren Sie mit der Maus über die Zeile und klicken Sie auf das Kreuz am Zeilenende. Es gibt keine Bestätigung, und das Entfernen einer Verknüpfung löscht nichts anderes. Das Verknüpfen einer Technologie erfordert zusätzlich Leserechte auf die Infrastruktur. Das Verknüpfen eines Geschäftsprozesses erfordert zusätzlich `business_processes:member`. Leser sehen die Tabellen schreibgeschützt.
 
-Verknüpfungen mit Budgetzeilen, Anwendungen und Assets werden im Reiter **Verlauf** des Projekts erfasst.
+Die Umwandlung einer Anfrage in ein Projekt kopiert die Geschäftsprozesse der Anfrage auf das Projekt. Danach sind beide Listen unabhängig: Ein vom Projekt entfernter Prozess bleibt bei der Anfrage.
+
+Verknüpfungen mit Budgetzeilen, Anwendungen, Assets und Geschäftsprozessen werden im Reiter **Verlauf** des Projekts erfasst.
 
 ### Links und Dateien
 
