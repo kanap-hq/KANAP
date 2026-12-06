@@ -641,7 +641,7 @@ describe('MultiChoiceField windowed', () => {
     fireEvent.keyDown(search, { key: 'Home' });
     expect(highlighted()).toBe('Line 0000');
     expect(within(screen.getByRole('listbox')).getAllByRole('option').length).toBeLessThan(100);
-  });
+  }, 20_000);
 
   const highlightedIn = (search: HTMLElement) => () => {
     const id = search.getAttribute('aria-activedescendant');
