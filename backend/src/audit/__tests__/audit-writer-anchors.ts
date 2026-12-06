@@ -33,6 +33,9 @@ const WRITE_CALLS = new Set(['writeAuditLog', 'writeAuditLogs']);
 
 const LINE_WINDOW = 6;
 
+/** A text matched as itself inside a regular expression: every special character escaped. */
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 type Source = { file: string; text: string; tree: ts.SourceFile };
 
 function nodeName(node: ts.Node): string | null {
@@ -131,7 +134,7 @@ function enclosingName(node: ts.Node): string | null {
 export function builderWriteSites(file: string, name: string, load: (file: string) => Source | null = readSource, files: readonly string[] = serverFiles()): Array<{ file: string; name: string }> {
   const module = file.replace(/\.ts$/, '');
   const sites = new Map<string, { file: string; name: string }>();
-  const called = new RegExp(`(?<![.\\w$])${name.replace(/[$]/g, '\\$')}\\s*\\(`);
+  const called = new RegExp(`(?<![.\\w$])${escapeRegExp(name)}\\s*\\(`);
   for (const candidate of files) {
     const source = load(candidate);
     if (!source || !source.text.includes(name) || ![...WRITE_CALLS].some((call) => source.text.includes(call))) continue;
@@ -147,7 +150,7 @@ export function builderWriteSites(file: string, name: string, load: (file: strin
         const writes = node.arguments.some((argument) => {
           const text = argument.getText(source.tree);
           if (called.test(text)) return true;
-          return [...text.matchAll(/\b([A-Za-z_$][\w$]*)\b/g)].some((match) => new RegExp(`\\b(?:const|let)\\s+${match[1].replace(/[$]/g, '\\$')}\\s*=\\s*(?:await\\s+)?${name.replace(/[$]/g, '\\$')}\\s*\\(`).test(scope));
+          return [...text.matchAll(/\b([A-Za-z_$][\w$]*)\b/g)].some((match) => new RegExp(`\\b(?:const|let)\\s+${escapeRegExp(match[1])}\\s*=\\s*(?:await\\s+)?${escapeRegExp(name)}\\s*\\(`).test(scope));
         });
         const at = enclosingName(node);
         if (writes && at) sites.set(`${candidate}#${at}`, { file: candidate, name: at });
@@ -188,7 +191,7 @@ function namesTable(source: Source, text: string, table: string, load: (file: st
     const value = alias ? initializer(alias[1]) ?? own : own;
     if (value === undefined) continue;
     const property = match[3];
-    if (property ? literals.some((literal) => new RegExp(`\\b${property}\\s*:\\s*${literal}`).test(value)) : literals.some((literal) => value.includes(literal))) return true;
+    if (property ? literals.some((literal) => new RegExp(`\\b${escapeRegExp(property)}\\s*:\\s*${escapeRegExp(literal)}`).test(value)) : literals.some((literal) => value.includes(literal))) return true;
   }
   return false;
 }
@@ -222,14 +225,13 @@ function piecesOf(source: Source, name: string): Array<{ name: string; text: str
   if (!node) return null;
   const own = node.getText(source.tree);
   const owner = name.includes('.') ? name.slice(0, name.lastIndexOf('.')) : null;
-  const escape = (text: string) => text.replace(/[$]/g, '\\$');
   const pieces = [{ name, text: own }];
   for (const [other, otherNode] of functions) {
     if (other === name) continue;
     const dot = other.lastIndexOf('.');
     const called = dot >= 0
-      ? owner !== null && other.slice(0, dot) === owner && new RegExp(`\\bthis\\.${escape(other.slice(dot + 1))}\\(`).test(own)
-      : new RegExp(`(?<![.\\w$])${escape(other)}\\(`).test(own);
+      ? owner !== null && other.slice(0, dot) === owner && new RegExp(`\\bthis\\.${escapeRegExp(other.slice(dot + 1))}\\(`).test(own)
+      : new RegExp(`(?<![.\\w$])${escapeRegExp(other)}\\(`).test(own);
     if (called) pieces.push({ name: other, text: otherNode.getText(source.tree) });
   }
   return pieces;

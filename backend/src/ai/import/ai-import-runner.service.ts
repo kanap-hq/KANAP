@@ -542,7 +542,7 @@ function rowsUpdateFacts(report: AiImportRunDto['report'] | undefined, updated: 
   const total = Math.max(report?.kind === 'rows' ? report.updatesTotal ?? 0 : 0, updated, updates.length);
   const shown = updates.slice(0, APPROVAL_FACT_UPDATES)
     .map((entry) => {
-      const name = entry.page_url ? `[${entry.name.replace(/[[\]]/g, '\\$&')}](${entry.page_url})` : entry.name;
+      const name = entry.page_url ? `[${entry.name.replace(/[\\[\]]/g, '\\$&')}](${entry.page_url})` : entry.name;
       return `file line ${entry.row}: ${entry.ref ? `${entry.ref} ${name}` : name}`;
     });
   const more = total - shown.length;
