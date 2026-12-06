@@ -76,7 +76,10 @@ export const CREATION_CANCEL_LINKS: Readonly<Record<string, readonly CreationLin
     link('asset_cluster_members', 'asset_id'),
     link('asset_relations', 'related_asset_id'),
   ],
-  business_processes: [link('portfolio_request_business_processes', 'business_process_id')],
+  business_processes: [
+    link('portfolio_request_business_processes', 'business_process_id'),
+    link('portfolio_project_business_processes', 'business_process_id'),
+  ],
   connections: [link('interface_connection_links', 'connection_id'), documentLink('document_connections', 'connection_id')],
   contacts: [
     link('application_support_contacts', 'contact_id'),

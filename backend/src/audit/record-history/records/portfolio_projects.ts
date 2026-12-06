@@ -14,10 +14,11 @@ import { hidden, hiddenChanged, shown } from '../field-rules';
  * (`tasks`, type `project`, shared rule in `audit-parent-rules.ts`).
  *
  * The link sets are written from the project with the project in `record_id`, and read by it:
- * its team by role, its budget lines of both natures, applications, assets, technologies,
- * dependencies, contacts, web links, effort allocations and the edits of its integrated documents
- * (`portfolio_project_documents`, `{ slot }`). The same labels written from the other side (a
- * budget line, an application, an asset) carry that object in `record_id` and stay in its history;
+ * its team by role, its budget lines of both natures, applications, assets, technologies, its
+ * business processes (`setOwnedLink`), dependencies, contacts, web links, effort allocations and
+ * the edits of its integrated documents (`portfolio_project_documents`, `{ slot }`). The same
+ * labels written from the other side (a budget line, an application, an asset) carry that object in
+ * `record_id` and stay in its history;
  * that writer also gives the project its own row, the project in `record_id`, in the project's form
  * (`common/relations/linked-ends.ts`).
  *
@@ -40,6 +41,7 @@ export const portfolioProjectsRecord = {
     tasks: 'task',
     // `record_id` is the project: the sets written from its tabs.
     technology_projects: 'technology',
+    portfolio_project_business_processes: 'business_process',
     portfolio_project_team: 'team',
     portfolio_project_effort_allocations: 'team',
     portfolio_project_opex: 'budget_line',
@@ -53,6 +55,7 @@ export const portfolioProjectsRecord = {
   },
   childReads: {
     technology_projects: 'record',
+    portfolio_project_business_processes: 'record',
     portfolio_project_team: 'record',
     portfolio_project_effort_allocations: 'record',
     portfolio_project_opex: 'record',

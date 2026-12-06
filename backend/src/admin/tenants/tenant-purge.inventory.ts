@@ -28,6 +28,7 @@ export const TENANT_PURGE_TABLES = [
   'portfolio_project_contacts',
   'portfolio_project_effort_allocations',
   'portfolio_project_team',
+  'portfolio_project_business_processes',
   'application_projects',
   'technology_projects',
   'asset_projects',
