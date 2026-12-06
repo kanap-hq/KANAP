@@ -225,6 +225,7 @@ describe('UserDialog tabs', () => {
     await screen.findByRole('textbox', { name: 'userForm.fields.email' });
     const style = window.getComputedStyle(contentPanel());
     expect(style.getPropertyValue('overflow-y')).toBe('auto');
+    expect(style.getPropertyValue('scroll-padding-block')).toBe('8px');
     expect(style.getPropertyValue('height')).toBe(`${Math.min(600, window.innerHeight - 260)}px`);
   });
 

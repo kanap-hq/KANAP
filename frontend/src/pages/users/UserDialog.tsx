@@ -326,7 +326,7 @@ export default function UserDialog({
           nothing. With tabs it keeps one height for all of them, so the dialog does not change
           size from one tab to another; that height already leaves room for the tab row and for
           the dialog's own title and footer. */}
-      <Box sx={showTabs ? { height: 'min(600px, calc(100vh - 260px))', overflowY: 'auto' } : undefined}>
+      <Box sx={showTabs ? { height: 'min(600px, calc(100vh - 260px))', overflowY: 'auto', scrollPaddingBlock: '8px' } : undefined}>
         <Box
           role={showTabs ? 'tabpanel' : undefined}
           id={showTabs ? 'user-tabpanel-identity' : undefined}
