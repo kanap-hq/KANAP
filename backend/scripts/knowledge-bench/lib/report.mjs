@@ -2,7 +2,7 @@
 import { FAMILIES, FAMILY_LABELS } from './dataset.mjs';
 import { formatRate, LOSS_STAGES } from './score.mjs';
 
-const cell = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+const cell = (value) => String(value ?? '').replace(/[\\|]/g, '\\$&').replace(/\n/g, ' ');
 const seconds = (ms) => (ms == null ? 'n/a' : `${(ms / 1000).toFixed(1)} s`);
 const usd = (value) => `$${(value ?? 0).toFixed(4)}`;
 const yesNo = (value) => (value == null ? '' : value ? 'yes' : 'no');
