@@ -78,7 +78,7 @@ kubectl -n kadratis create secret generic kadratis-env \
   --from-literal=AWS_SECRET_ACCESS_KEY='<secret key>'
 ```
 
-`DATABASE_URL` nennt die dedizierte Anwendungsrolle, nie `postgres`: Siehe [Erforderlich: Datenbank](configuration.md#erforderlich-datenbank) für die Rolle und den zu verwendenden `sslmode`.
+`DATABASE_URL` nennt die dedizierte Anwendungsrolle: Siehe [Erforderlich: Datenbank](configuration.md#erforderlich-datenbank) für die Rolle und den zu verwendenden `sslmode`.
 
 ## Installieren
 
