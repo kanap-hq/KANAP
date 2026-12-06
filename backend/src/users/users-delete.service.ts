@@ -90,28 +90,13 @@ export class UsersDeleteService extends BaseDeleteService<User> {
 
     try {
       // The task owner and viewer lists name users without a foreign key: the user leaves them here.
-      // A person leaving is no edit of the task: the second statement writes back the modification
-      // date the first one read, and a statement that writes the date keeps it (migration 1856270000000).
-      const [left]: [Array<{ id: string; updated_at: string }>, number] = await manager.query(
-        `WITH named AS (
-           SELECT id, updated_at::text AS updated_at FROM tasks
-            WHERE tenant_id = $1 AND (owner_ids @> to_jsonb($2::text) OR viewer_ids @> to_jsonb($2::text))
-            FOR UPDATE
-         )
-         UPDATE tasks t SET owner_ids = t.owner_ids - $2::text, viewer_ids = t.viewer_ids - $2::text
-           FROM named
-          WHERE t.tenant_id = $1 AND t.id = named.id
-         RETURNING t.id, named.updated_at`,
-        [user.tenant_id, id],
-      );
-      if (left.length > 0) {
-        await manager.query(
-          `UPDATE tasks t SET updated_at = v.updated_at::timestamptz
-             FROM unnest($2::uuid[], $3::text[]) AS v(id, updated_at)
-            WHERE t.tenant_id = $1 AND t.id = v.id`,
-          [user.tenant_id, left.map((row) => row.id), left.map((row) => row.updated_at)],
-        );
-      }
+      await this.leaveKeepingDates(manager, user.tenant_id, id, 'tasks',
+        'owner_ids = t.owner_ids - $2::text, viewer_ids = t.viewer_ids - $2::text',
+        '(owner_ids @> to_jsonb($2::text) OR viewer_ids @> to_jsonb($2::text))');
+      // The key of a contributor's manager would empty it on the delete (ON DELETE SET NULL), and the
+      // trigger would date the contributors: the person leaves them here first, with their dates.
+      await this.leaveKeepingDates(manager, user.tenant_id, id, 'portfolio_team_member_configs',
+        'manager_user_id = NULL', 'manager_user_id = $2::uuid');
       await repo.delete({ id } as any);
     } catch (error: any) {
       if (error?.code === '23503' || error?.message?.includes('foreign key constraint')) {
@@ -137,6 +122,33 @@ export class UsersDeleteService extends BaseDeleteService<User> {
         userId: actorId ?? null,
       },
       { manager },
+    );
+  }
+
+  /**
+   * Takes the person `userId` out of the rows of `table` that name them (`where`, by `set`). A person
+   * leaving is no edit of these records: the second statement writes back the modification date the
+   * first one read, and a statement that writes the date keeps it (migration 1856270000000).
+   */
+  private async leaveKeepingDates(manager: EntityManager, tenantId: string, userId: string, table: string, set: string, where: string): Promise<void> {
+    const [left]: [Array<{ id: string; updated_at: string }>, number] = await manager.query(
+      `WITH named AS (
+         SELECT id, updated_at::text AS updated_at FROM ${table}
+          WHERE tenant_id = $1 AND ${where}
+          FOR UPDATE
+       )
+       UPDATE ${table} t SET ${set}
+         FROM named
+        WHERE t.tenant_id = $1 AND t.id = named.id
+       RETURNING t.id, named.updated_at`,
+      [tenantId, userId],
+    );
+    if (left.length === 0) return;
+    await manager.query(
+      `UPDATE ${table} t SET updated_at = v.updated_at::timestamptz
+         FROM unnest($2::uuid[], $3::text[]) AS v(id, updated_at)
+        WHERE t.tenant_id = $1 AND t.id = v.id`,
+      [tenantId, left.map((row) => row.id), left.map((row) => row.updated_at)],
     );
   }
 
