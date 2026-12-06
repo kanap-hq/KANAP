@@ -933,8 +933,8 @@
       "percentageTooLow": "Der Prozentsatz muss über -100 % liegen.",
       "disabled": {
         "calendarChanges": "Es wird nichts kopiert, bis „{{option}}“ angehakt ist.",
-        "allocationErrors_one": "Korrigieren Sie die Zuordnung der fehlerhaften Zeile, oder heben Sie „{{option}}“ ab.",
-        "allocationErrors_other": "Korrigieren Sie die Zuordnung der {{count}} fehlerhaften Zeilen, oder heben Sie „{{option}}“ ab.",
+        "allocationErrors_one": "Korrigieren Sie die Zuordnung der fehlerhaften Zeile, oder wählen Sie „{{option}}“ ab.",
+        "allocationErrors_other": "Korrigieren Sie die Zuordnung der {{count}} fehlerhaften Zeilen, oder wählen Sie „{{option}}“ ab.",
         "heldAmounts_one": "Nichts zu kopieren: Eine Zeile hält bereits ihren Betrag, aktivieren Sie daher „{{option}}“.",
         "heldAmounts_other": "Nichts zu kopieren: {{count}} Zeilen halten bereits ihre Beträge, aktivieren Sie daher „{{option}}“."
       }
