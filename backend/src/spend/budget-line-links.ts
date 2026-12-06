@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { findBudgetLineOf, type BudgetLineChild } from './budget-locks';
 import { budgetLineReference, naturesAnd, BUDGET_NATURES, type BudgetNature } from './budget-nature';
@@ -18,24 +19,32 @@ export async function budgetLineNatureOfChild(manager: EntityManager, child: Bud
   return (await findBudgetLineOf(manager, 'opex', child, tenantId, childId))?.nature ?? 'opex';
 }
 
+/** The refusal of an id that names no line the person reads, whatever the reason: it says no more. */
+export const BUDGET_LINES_NOT_FOUND = 'One or more budget lines were not found.';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * The ids of a replacement of the lines linked to a record, by the nature of their line, read under
- * the person's access. An id that names no line they read goes with the OPEX ones, whose
- * replacement refuses it as a missing line (400). Each nature's replacement then keeps the order
- * and form of the ids given.
+ * the person's access. A blank entry is ignored, as the replacements of each nature do. An id that
+ * is not a UUID, names no line, or names a line the person does not read is refused first (400,
+ * `BUDGET_LINES_NOT_FOUND`), before any write and without saying which. Each nature's replacement
+ * then gets its ids in the form given.
  */
 export async function budgetLineIdsByNature(manager: EntityManager, ids: unknown): Promise<Record<BudgetNature, string[]>> {
-  const given = (Array.isArray(ids) ? ids : []).map((id) => String(id ?? ''));
-  const keys = Array.from(new Set(given.map((id) => id.trim().toLowerCase()).filter(Boolean)));
+  const given = (Array.isArray(ids) ? ids : []).map((id) => String(id ?? '').trim()).filter(Boolean);
+  if (given.some((id) => !UUID_RE.test(id))) throw new BadRequestException(BUDGET_LINES_NOT_FOUND);
+  const keys = Array.from(new Set(given.map((id) => id.toLowerCase())));
   const rows: Array<{ id: string; nature: BudgetNature }> = keys.length === 0 ? [] : await manager.query(
     `SELECT id::text AS id, nature FROM spend_items
-      WHERE tenant_id = app_current_tenant()${naturesAnd(null, BUDGET_NATURES)} AND id::text = ANY($1::text[])`,
+      WHERE tenant_id = app_current_tenant()${naturesAnd(null, BUDGET_NATURES)} AND id = ANY($1::uuid[])`,
     [keys],
   );
-  const capex = new Set(rows.filter((row) => row.nature === 'capex').map((row) => row.id));
+  if (rows.length !== keys.length) throw new BadRequestException(BUDGET_LINES_NOT_FOUND);
+  const natureOf = new Map(rows.map((row) => [row.id.toLowerCase(), row.nature]));
   return {
-    opex: given.filter((id) => !capex.has(id.trim().toLowerCase())),
-    capex: given.filter((id) => capex.has(id.trim().toLowerCase())),
+    opex: given.filter((id) => natureOf.get(id.toLowerCase()) === 'opex'),
+    capex: given.filter((id) => natureOf.get(id.toLowerCase()) === 'capex'),
   };
 }
 

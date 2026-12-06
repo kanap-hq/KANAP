@@ -30,6 +30,7 @@ import { ApplicationsController } from '../../applications/applications.controll
 import { AssetsController } from '../../assets/assets.controller';
 import { PortfolioProjectsController } from '../../portfolio/portfolio-projects.controller';
 import { PortfolioRequestsController } from '../../portfolio/portfolio-requests.controller';
+import { BUDGET_LINES_NOT_FOUND } from '../budget-line-links';
 import { SUMMARY_SCOPES } from '../spend-summary.builder';
 import { TasksUnifiedService } from '../../tasks/tasks-unified.service';
 import { UserTimeAggregateService } from '../../portfolio/services/user-time-aggregate.service';
@@ -525,8 +526,9 @@ async function testNeutralRoutes() {
 
 /**
  * The `:id/budget-lines` segments of applications, assets, projects and requests: a replacement
- * gives each nature's service the ids of its lines (an id of no line the person reads goes with
- * the OPEX ones, refused there as missing), a list joins both natures with their BL reference.
+ * gives each nature's service the ids of its lines; an id that is not a UUID, names no line or a
+ * line the person does not read is refused first, with a message that does not say which; a list
+ * joins both natures with their BL reference.
  */
 async function testNeutralLinkSegments() {
   await inRolledBackTransaction(async (runner) => {
@@ -560,23 +562,29 @@ async function testNeutralLinkSegments() {
     const permissions = { budget: 'reader', applications: 'member', infrastructure: 'member', portfolio_projects: 'contributor', portfolio_requests: 'member' };
     const ctx = { manager: runner.manager, tenantId: w.tenantId, userId: w.budgetUser, permissions } as any;
     const req = { queryRunner: runner, user: { sub: w.budgetUser }, tenant: { id: w.tenantId }, permissions };
-    const unknown = randomUUID();
-    const ids = [w.opex.id, w.capex.id, unknown];
-    const writes: Array<[string, any, string, string, () => Promise<any>, string, string]> = [
-      ['application', ApplicationsController, 'bulkReplaceLinkedBudgetLines', 'POST', () => apps.bulkReplaceLinkedBudgetLines('A', { budget_line_ids: ids }, ctx), 'bulkReplaceLinkedSpendItems', 'bulkReplaceLinkedCapexItems'],
-      ['asset', AssetsController, 'replaceLinkedBudgetLines', 'POST', () => assets.replaceLinkedBudgetLines('A', { budget_line_ids: ids }, req), 'bulkReplaceLinkedSpendItems', 'bulkReplaceLinkedCapexItems'],
-      ['project', PortfolioProjectsController, 'bulkReplaceBudgetLines', 'POST', () => projects.bulkReplaceBudgetLines('P', { budget_line_ids: ids }, ctx), 'bulkReplaceOpex', 'bulkReplaceCapex'],
-      ['request', PortfolioRequestsController, 'bulkReplaceBudgetLines', 'POST', () => requests.bulkReplaceBudgetLines('R', { budget_line_ids: ids }, req), 'bulkReplaceOpex', 'bulkReplaceCapex'],
+    const ids = [w.opex.id, w.capex.id];
+    const writes: Array<[string, any, string, string, (list: unknown[]) => Promise<any>, string, string]> = [
+      ['application', ApplicationsController, 'bulkReplaceLinkedBudgetLines', 'POST', (list) => apps.bulkReplaceLinkedBudgetLines('A', { budget_line_ids: list }, ctx), 'bulkReplaceLinkedSpendItems', 'bulkReplaceLinkedCapexItems'],
+      ['asset', AssetsController, 'replaceLinkedBudgetLines', 'POST', (list) => assets.replaceLinkedBudgetLines('A', { budget_line_ids: list }, req), 'bulkReplaceLinkedSpendItems', 'bulkReplaceLinkedCapexItems'],
+      ['project', PortfolioProjectsController, 'bulkReplaceBudgetLines', 'POST', (list) => projects.bulkReplaceBudgetLines('P', { budget_line_ids: list }, ctx), 'bulkReplaceOpex', 'bulkReplaceCapex'],
+      ['request', PortfolioRequestsController, 'bulkReplaceBudgetLines', 'POST', (list) => requests.bulkReplaceBudgetLines('R', { budget_line_ids: list }, req), 'bulkReplaceOpex', 'bulkReplaceCapex'],
     ];
     const noRight = await seedRole(runner, w.tenantId, 'segments-no-right', {});
+    /** The 400 of an id that names no line the person reads, before any write. */
+    const refused = async (what: string, call: () => Promise<unknown>) => {
+      calls.length = 0;
+      const answer = await statusOf(runner, call);
+      assert.deepEqual([answer.status, (answer.body as any)?.message], [400, BUDGET_LINES_NOT_FOUND], `${what}: refused with the neutral message`);
+      assert.deepEqual(calls, [], `${what}: nothing written`);
+    };
     for (const [label, Controller, handler, method, call, opexMember, capexMember] of writes) {
       assert.equal(await guardAllows(runner, w, noRight, Controller, handler, method), false, `${label}: a person without the right is refused`);
       calls.length = 0;
-      await call();
-      assert.deepEqual(calls, [[opexMember, [w.opex.id, unknown]], [capexMember, [w.capex.id]]], `${label}: each nature's service gets the ids of its lines, an unknown id goes with the OPEX ones`);
-      calls.length = 0;
-      await asLimited(runner, limited, call);
-      assert.deepEqual(calls, [[opexMember, ids], [capexMember, []]], `${label}: a line the person does not read is not taken for a CAPEX line`);
+      await call([...ids, '  ']);
+      assert.deepEqual(calls, [[opexMember, [w.opex.id]], [capexMember, [w.capex.id]]], `${label}: each nature's service gets the ids of its lines, a blank entry ignored`);
+      await refused(`${label}, an unknown id`, () => call([w.opex.id, randomUUID()]));
+      await refused(`${label}, an id that is not a UUID`, () => call([w.capex.id, 'CPX-1']));
+      await refused(`${label}, lines the person does not read`, () => asLimited(runner, limited, () => call(ids)));
     }
     for (const [label, Controller, call] of [
       ['application', ApplicationsController, () => apps.listLinkedBudgetLines('A', ctx)],
@@ -591,8 +599,56 @@ async function testNeutralLinkSegments() {
   });
 }
 
+/**
+ * The references on the neutral routes: a write takes `CPX-n` as the old number only, a read the
+ * line of BL number n first. Line A: BL 5, old CPX-12; line B: BL 40, old CPX-5. `CPX-5` writes on
+ * B (delete, link), and reads A.
+ */
+async function testWriteReferences() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seedWorld(runner);
+    const { lines, children, versions, tasks } = neutralControllers(runner);
+    const ctx = { manager: runner.manager, tenantId: w.tenantId, userId: w.budgetUser, permissions: { budget: 'admin', tasks: 'member' } } as any;
+    const req = { queryRunner: runner, user: { sub: w.budgetUser }, tenant: { id: w.tenantId }, permissions: ctx.permissions };
+    const line = (itemNumber: number, legacy: string) => one(
+      runner,
+      `INSERT INTO spend_items (tenant_id, nature, item_number, legacy_number, product_name, currency, effective_start, paying_company_id)
+       VALUES ($1, 'capex', $2, $3, $4, 'EUR', '2020-01-01', $5) RETURNING id`,
+      [w.tenantId, itemNumber, legacy, `line ${itemNumber}`, w.companyId],
+    );
+    const a = await line(5, 'CPX-12');
+    const b = await line(40, 'CPX-5');
+    await runner.query(`INSERT INTO spend_links (tenant_id, spend_item_id, url) VALUES ($1, $2, 'https://example.invalid/a')`, [w.tenantId, a]);
+    const exists = async (id: string) => (await runner.query(`SELECT 1 FROM spend_items WHERE tenant_id = $1 AND id = $2`, [w.tenantId, id])).length === 1;
+
+    await inSavepoint(runner, async () => {
+      await lines.delete('CPX-5', ctx);
+      assert.deepEqual([await exists(a), await exists(b)], [true, false], 'DELETE CPX-5: line B, of old number CPX-5, is deleted; A stays');
+    });
+    await inSavepoint(runner, async () => {
+      await lines.delete('BL-5', ctx);
+      assert.deepEqual([await exists(a), await exists(b)], [false, true], 'DELETE BL-5: line A is deleted');
+    });
+    const writtenOn = async (call: () => Promise<unknown>, sql: string) => inSavepoint(runner, async () => {
+      await call();
+      return (await runner.query(sql, [w.tenantId]))[0]?.line;
+    });
+    assert.equal(await writtenOn(() => children.createLink('CPX-5', { url: 'https://example.invalid/new' }, ctx),
+      `SELECT spend_item_id AS line FROM spend_links WHERE tenant_id = $1 AND url = 'https://example.invalid/new'`), b, 'a link through CPX-5 goes on B');
+    assert.equal(await writtenOn(() => versions.createForItem('CPX-5', { version_name: 'Ref', budget_year: 2031 }, ctx),
+      `SELECT spend_item_id AS line FROM spend_versions WHERE tenant_id = $1 AND version_name = 'Ref'`), b, 'a version through CPX-5 goes on B');
+    assert.equal(await writtenOn(() => tasks.create('CPX-5', { title: 'Ref task' }, req),
+      `SELECT related_object_id AS line FROM tasks WHERE tenant_id = $1 AND title = 'Ref task'`), b, 'a task through CPX-5 goes on B');
+    const read = await children.listLinks('CPX-5', ctx);
+    assert.deepEqual(read.map((link: any) => link.url), ['https://example.invalid/a'], 'a read through CPX-5 reads A, by the rule of the reads');
+    const missing = await statusOf(runner, () => lines.delete('CPX-77', ctx));
+    assert.equal(missing.status, 404, 'DELETE of an old number nobody holds: 404, though a line may have that BL number');
+  });
+}
+
 runSpecs('capex-alias-foreign-nature.integration.spec', [
   ['testRoutes', testRoutes],
   ['testNeutralRoutes', testNeutralRoutes],
   ['testNeutralLinkSegments', testNeutralLinkSegments],
+  ['testWriteReferences', testWriteReferences],
 ]);
