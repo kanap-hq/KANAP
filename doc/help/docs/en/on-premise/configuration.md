@@ -108,7 +108,7 @@ cd /opt/kanap
 docker compose -f infra/compose.onprem.yml logs --no-log-prefix api | grep -E '^\[(entrypoint|VERSION|ENV|CONFIG|SECRETS|RATE-LIMIT|CORS|DB|on-prem|SECURITY|DATA-ACCESS|markdown|cluster|shutdown)\]|WARN|ERROR|successfully started|Email transport'
 ```
 
-The filter keeps the lines below and leaves out the framework details. Without it, `docker compose -f infra/compose.onprem.yml logs api` shows everything.
+The filter keeps the lines below and leaves out the framework details. Without it, `docker compose -f infra/compose.onprem.yml logs api` shows everything. On [Kubernetes](installation-kubernetes.md), the lines of the migrations (`[entrypoint] Migrations complete ...`) are in the log of the `migrate` container (`kubectl -n kadratis logs deployment/kadratis-api -c migrate`), the other lines in the log of the `api` container (`-c api`).
 
 **Order.** The lines that Kadratis writes itself (`[entrypoint]`, `[VERSION]`, `[ENV]`, `[SECRETS]`, `[RATE-LIMIT]`, `[CORS]`, `[DB]`, `[on-prem]`, `[SECURITY]`, `[DATA-ACCESS]`, `[markdown]`) come first. The framework lines (`Starting Nest application...`, email, scheduled jobs, `Nest application successfully started`) follow. The `[DB] pool budget` line comes last. With `API_WORKERS` above 1, `[cluster]` lines name the API processes, and the framework lines appear once per process. At a stop, `[shutdown]` lines tell how the requests in progress ended.
 
@@ -538,7 +538,7 @@ The defaults suit a few dozen users. For more users at once, run several API pro
 |----------|-------------|---------|
 | `API_WORKERS` | Number of API processes in the API container (1 to 16). A value that is not a whole number runs 1 process. A value above 16 runs 16. The API names that value in a `[CONFIG]` warning at start. With more than one, a request that computes no longer makes everyone else wait. | `1` |
 | `DB_POOL_MAX` | Database connections per API process (2 at least: a lower value is raised to 2) | `20` |
-| `SHUTDOWN_DRAIN_TIMEOUT_MS` | On stop or upgrade, how long the API lets requests in progress, the notifications they started, running background jobs and queued emails finish (milliseconds, at most 120000). The container is stopped after 30 s whatever happens. | `20000` |
+| `SHUTDOWN_DRAIN_TIMEOUT_MS` | On stop or upgrade, how long the API lets requests in progress, the notifications they started, running background jobs and queued emails finish (milliseconds, at most 120000). With Docker Compose, the container is stopped after 30 s whatever happens. With the [Kubernetes chart](installation-kubernetes.md#probes-and-stops), the pod has 35 s with the default value, and a longer value lengthens that delay. | `20000` |
 | `OPS_METRICS_TOKEN` | Enables `GET /api/ops/metrics` for your monitoring tool (24 characters or more, for example `openssl rand -hex 32`; a shorter value leaves it disabled and the API says so at start). See [Operations](operations.md#api-metrics-for-a-monitoring-tool). | *unset (disabled)* |
 
 **What each costs.** Every API process uses about 200 MB of memory at start and up to 300 MB under load (measured with 50 users on 5,000 budget lines); with several, a small supervising process adds about 100 MB. Every API process can open up to `DB_POOL_MAX` connections to PostgreSQL. Count:
@@ -560,7 +560,7 @@ Keep `API_WORKERS` at or below the number of CPU cores the server gives Kadratis
 
 ## Running the images yourself
 
-The installation of this guide runs the images with `infra/compose.onprem.yml`, which needs none of this section. Read it when you run the images with an orchestrator of your own, Kubernetes for instance.
+The installation of this guide runs the images with `infra/compose.onprem.yml`, which needs none of this section. The Kubernetes chart applies it already: see [Installation on Kubernetes](installation-kubernetes.md). Read it when you run the images with an orchestrator of your own.
 
 **Migrations as a step of their own.** By default the API container runs the database migrations before the API starts. To run them apart (a Kubernetes Job before each upgrade), start the API image with the command `node scripts/migrate-and-start.js --migrate-only`, and the API with `SKIP_MIGRATIONS=true`.
 

@@ -11,6 +11,8 @@ The `curl` commands on this page use `-k`. They check what Kadratis answers, so 
 
 ## Upgrade procedure
 
+The steps of this section are those of an installation with Docker Compose. On Kubernetes, the upgrade and the rollback go through Helm: see [Installation on Kubernetes](installation-kubernetes.md#upgrade). Step 1 applies to both.
+
 Kadratis publishes a new version about once a month. The `stable` branch always points to the latest published version. Every version has an entry in `CHANGELOG.md` at the root of the repository. An entry that needs something from you (a setting to change, a step to run) has "Action required" in its title.
 
 **1. Read the changelog before you pull.** Fetch the new state of `stable` with the version tags, and show only the entries you do not have yet. Read the entries marked "Action required" first, and do what they say. The same entries are on the GitHub releases page of the repository.
@@ -34,7 +36,8 @@ git pull origin stable
 docker compose -f infra/compose.onprem.yml pull
 docker compose -f infra/compose.onprem.yml up -d
 # The old API container first finishes the requests in progress, the emails it queued and
-# its running background jobs (up to 20 s), then stops. Migrations run when the new one starts.
+# its running background jobs (up to 20 s), then stops within 30 s. Migrations run when the
+# new one starts.
 ```
 
 `infra/compose.onprem.yml` names the images of the version you checked out. `pull` downloads them from `ghcr.io`, and `up -d` recreates the containers on them. If you build the images yourself (see [Build the images yourself](installation.md#build-the-images-yourself)), run the `build` and `up -d` commands of that section instead of `pull` and `up -d`. From this version on, the images are named `kadratis-*`. The usual upgrade downloads them: there is nothing else to do. Earlier versions keep their `kanap-*` images.
@@ -137,7 +140,7 @@ docker image rm $(docker images --format '{{.Repository}}:{{.Tag}}' "ghcr.io/kan
 
 Repeat for each older version. Docker refuses to remove an image that a container uses, so the version in service stays. A rollback to a version whose images you removed downloads them again (step 2 of the rollback below).
 
-**Rollback.** Migrations only go forward, so a rollback puts back the backup taken before the upgrade, under the previous version:
+**Rollback.** Migrations only go forward, so a rollback puts back the backup taken before the upgrade, under the previous version. With Docker Compose (on Kubernetes, see [Roll back](installation-kubernetes.md#roll-back)):
 
 1. Stop Kadratis: `cd /opt/kanap`, then `docker compose -f infra/compose.onprem.yml down`. A rollback often starts in a new terminal, outside `/opt/kanap`.
 2. Check out the previous version and download its images. This needs the outbound access of an upgrade: if you closed it after the upgrade, open it first (see [Firewall rules](configuration.md#outbound-installation-and-upgrades)). Run `git checkout v<previous version>` (for example `git checkout v26.10.9`), then `docker compose -f infra/compose.onprem.yml pull`. A version up to 26.10.7 has no published images: build it as the guide of that version explains.
@@ -157,7 +160,7 @@ After a rollback, stay on the tag of the version you rolled back to. The `git ch
 
 ### Upgrading with a separate migration step
 
-The procedure above needs no change: the API container runs the migrations when it starts. When you run the images with an orchestrator and the migrations as a step of their own (see [Running the images yourself](configuration.md#running-the-images-yourself)), an upgrade goes in this order:
+The procedure above needs no change: the API container runs the migrations when it starts. The Kubernetes chart runs them in a container of the API pod, before the API: its upgrade is in [Installation on Kubernetes](installation-kubernetes.md#upgrade). When you run the images with an orchestrator of your own and the migrations as a step of their own (see [Running the images yourself](configuration.md#running-the-images-yourself)), an upgrade goes in this order:
 
 1. Back up, as in step 2.
 2. Stop the API of the running version: scale its instances to zero. The migrations of a version may remove what the previous version reads (a column, a table), so the previous version must not serve on the new schema. This is the same interruption as the upgrade with compose, where the old API container stops before the new one migrates.
