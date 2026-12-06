@@ -101,6 +101,19 @@ export class TeamMemberConfigService {
     return date.toISOString().slice(0, 10);
   }
 
+  /**
+   * The month key `months` months after `key`, both sides `YYYY-MM-DD`.
+   *
+   * A month never travels between the base and this service as a `Date`: the driver
+   * reads a `date` column at the server's local midnight and sends a `Date` parameter
+   * with the local offset, so either side can land on the day before. Bounds and keys
+   * are therefore text, built by the UTC helpers above.
+   */
+  private addMonthsKey(key: string, months: number): string {
+    const [year, month] = key.split('-').map(Number);
+    return this.toYearMonthKey(this.addMonthsUtc(new Date(Date.UTC(year, month - 1, 1)), months));
+  }
+
   private roundDays(hours: number): number {
     return Math.round((hours / 8) * 10) / 10;
   }
@@ -556,12 +569,12 @@ export class TeamMemberConfigService {
     if (!config) throw new NotFoundException('Team member config not found');
 
     const userId = config.user_id;
-    const currentMonth = this.getCurrentMonthStartUtc();
-    const start12 = this.addMonthsUtc(currentMonth, -11);
-    const start6 = this.addMonthsUtc(currentMonth, -5);
+    const currentMonth = this.toYearMonthKey(this.getCurrentMonthStartUtc());
+    const start12 = this.addMonthsKey(currentMonth, -11);
+    const start6 = this.addMonthsKey(currentMonth, -5);
 
     const rows = await mg.query(
-      `SELECT year_month, project_hours, other_hours, total_hours
+      `SELECT to_char(year_month, 'YYYY-MM-DD') AS year_month, project_hours, other_hours, total_hours
        FROM user_time_monthly_aggregates
        WHERE tenant_id = app_current_tenant()
          AND user_id = $1
@@ -573,7 +586,7 @@ export class TeamMemberConfigService {
 
     const byMonth = new Map<string, { project: number; other: number; total: number }>();
     for (const row of rows) {
-      const key = this.toYearMonthKey(new Date(row.year_month as string));
+      const key = row.year_month as string;
       const project = Number(row.project_hours) || 0;
       const other = Number(row.other_hours) || 0;
       const total = Number(row.total_hours) || 0;
@@ -582,8 +595,7 @@ export class TeamMemberConfigService {
 
     const monthly: Array<{ yearMonth: string; projectDays: number; otherDays: number; totalDays: number }> = [];
     for (let i = 0; i < 12; i += 1) {
-      const month = this.addMonthsUtc(start12, i);
-      const key = this.toYearMonthKey(month);
+      const key = this.addMonthsKey(start12, i);
       const row = byMonth.get(key);
       monthly.push({
         yearMonth: key,
@@ -679,8 +691,8 @@ export class TeamMemberConfigService {
 
   async getAllTimeStats(tenantId: string, opts?: { manager?: EntityManager }) {
     const mg = opts?.manager ?? this.repo.manager;
-    const currentMonth = this.getCurrentMonthStartUtc();
-    const start6 = this.addMonthsUtc(currentMonth, -5);
+    const currentMonth = this.toYearMonthKey(this.getCurrentMonthStartUtc());
+    const start6 = this.addMonthsKey(currentMonth, -5);
 
     const rows = await mg.query(
       `SELECT tmc.id AS config_id,
