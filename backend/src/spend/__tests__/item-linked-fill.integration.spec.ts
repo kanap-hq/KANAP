@@ -279,12 +279,12 @@ async function testBulkQueries() {
 async function testEvaluationRoute() {
   await inRolledBackTransaction(async (runner) => {
     const s = await seed(runner, 'route');
-    const { items } = await budgetService(runner).linkedValues(
+    const { items } = await budgetService(runner).draftLinkedValues(
       { nature: 'opex', run_build: null, analytics_values: { [s.orders.id]: s.order1.id, [s.activity.id]: s.operations.id } },
       { manager: runner.manager },
     );
     assert.deepEqual(items.map((item) => [item.field, item.expected, item.state]), [['run_build', 'run', 'empty'], ['dimension', s.projects.id, 'different']]);
-    assert.match((await refusal(runner, () => budgetService(runner).linkedValues({ nature: 'both' }, { manager: runner.manager }))).message, /nature/);
+    assert.match((await refusal(runner, () => budgetService(runner).draftLinkedValues({ nature: 'both' }, { manager: runner.manager }))).message, /nature/);
   });
 }
 

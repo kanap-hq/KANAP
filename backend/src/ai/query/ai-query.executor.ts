@@ -73,6 +73,8 @@ import { AI_TASK_CONVERTED_REQUEST_WITHHELD, aiLinkedReadNotes, mergeFieldNotes 
 import { aiDataAccessCountsNote, aiDataAccessNote } from './ai-data-access-note.util';
 import { aiBudgetListAccess } from './ai-budget-list-access.util';
 import { readAccountExpectations, readEntryChecks } from '../../spend/budget-line-entry-check';
+import { evaluateLinkedValuesOfLines } from '../../analytics/linked-values';
+import { describeLinkedValuesForAi } from './ai-linked-values-detail';
 import { describeEntryCheckForAi } from './ai-entry-check-detail';
 import { compareNullableText } from '../../common/list-engine/sql-fragments';
 import type { BudgetListAccess } from '../../spend/budget-list/budget-list.runtime';
@@ -3441,6 +3443,8 @@ export class AiQueryExecutor {
     // too, and `quantity_price_entry` says it in words.
     const access = await aiBudgetListAccess(this.policy, context);
     const checks = await readEntryChecks(context.manager, context.tenantId, [lineId], { accounts: access.accounts });
+    // The linked values (`run_build`, `linked_values`): read once, for the row and for `linked_values`.
+    const linked = await evaluateLinkedValuesOfLines(context.manager, context.tenantId, [lineId]);
     const [row] = await this.budgetLines.summaryRowsByIds(
       [lineId],
       {
@@ -3449,6 +3453,7 @@ export class AiQueryExecutor {
         includeLatestTask: true,
         includeNextYearAllocation: true,
         entryChecks: checks,
+        linkedValues: linked,
       },
       { manager: context.manager },
     );
@@ -3524,6 +3529,7 @@ export class AiQueryExecutor {
       attachments: nativeLineChildren(attachments),
       quantity_price_entry: entryCheck,
       account_chart: accountChart,
+      linked_values: await describeLinkedValuesForAi(context.manager, context.tenantId, linked.get(lineId) ?? []),
     };
   }
 

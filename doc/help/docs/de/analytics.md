@@ -239,6 +239,8 @@ Haken Sie im Bereich Eigenschaften der Dimension die Felder unter **Verknüpfte 
 
 Auf der Seite eines Werts hat jedes verknüpfte Feld der Dimension ein eigenes Feld. Wählen Sie **Run** oder **Build** oder einen aktiven Wert der Dimension, die es füllt: Das ist der **verknüpfte Wert** des Werts für dieses Feld. Wenn Sie das Feld leeren, wird der verknüpfte Wert gelöscht. Ein deaktivierter Wert kann nicht als verknüpfter Wert gewählt werden. Ein verknüpfter Wert, der nach seiner Auswahl deaktiviert wurde, bleibt sichtbar, mit einem Symbol neben der Beschriftung des Felds.
 
+Ein verknüpfter Wert ist ein Vorschlag. Eine Budgetzeile, die den Wert ohne seinen verknüpften Wert enthält, wird als zu prüfen markiert, siehe [Verknüpfte Werte](budget-lines.md#linked-values).
+
 Wenn Sie ein Feld unter **Verknüpfte Felder** abwählen, wird es mit seinen verknüpften Werten entfernt. Haben Werte solche, zählt eine Bestätigung sie zuerst, zum Beispiel „3 verknüpfte Werte von Aktivität werden gelöscht. Keine Budgetzeile ändert sich.“ Das Löschen eines Werts oder einer Dimension löscht auch ihre verknüpften Werte: die eigenen und die anderer Werte, die auf sie verweisen. Das Löschen einer Dimension, die eine andere Dimension füllt, entfernt auch dieses verknüpfte Feld. Die Löschbestätigung zählt die verknüpften Werte. Das Löschen verknüpfter Werte ändert keine Budgetzeile.
 
 Diese Änderungen stehen im Verlauf der Dimension und des Werts. Siehe [Verlauf der Datensätze](record-history.md).

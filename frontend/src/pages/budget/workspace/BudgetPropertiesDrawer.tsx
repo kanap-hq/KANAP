@@ -28,6 +28,7 @@ import CreationPreview from '../../../components/workspace/creation/CreationPrev
 import type { LineType } from '../../../constants/lineTypeUsage';
 import { BUDGET_NATURE_CONFIG } from '../natureConfig';
 import { budgetTypeChipSx } from '../budgetTypeChipSx';
+import { EntryCheckDot } from '../../../components/finance/budgetTab/entryCheck';
 
 export type RunBuild = 'run' | 'build';
 
@@ -90,6 +91,11 @@ type Props = {
   missingFields?: ReadonlySet<string>;
   /** A refusal of the server about a field, said under it (same keys as `missingFields`). */
   fieldErrors?: Readonly<Record<string, string>>;
+  /**
+   * A check of the field (`run_build`, `dimension:<id>`: its linked value differs), the sentence of
+   * an orange dot beside its label.
+   */
+  fieldMarks?: Readonly<Record<string, string>>;
 };
 
 /** Marks a field's row of the panel (paying company, account, cost center), for the focus on a missing field. */
@@ -130,6 +136,7 @@ export default function BudgetPropertiesDrawer({
   draft = false,
   missingFields,
   fieldErrors,
+  fieldMarks,
   onSupplierChange,
   onPayingCompanyChange,
   onAccountChange,
@@ -186,6 +193,12 @@ export default function BudgetPropertiesDrawer({
     : lineId ? { lineId } : null;
   const error = (field: string) => fieldErrors?.[field];
   const missing = (field: string) => !!missingFields?.has(field) || !!error(field);
+  // The label of a field a check marks, followed by its orange dot (the sentence in its tooltip).
+  const marked = (label: string, field: string): React.ReactNode => {
+    const text = fieldMarks?.[field];
+    if (!text) return label;
+    return <>{label}<Box component="span" sx={{ ml: '6px' }}><EntryCheckDot text={text} testId={`field-mark-${field}`} /></Box></>;
+  };
   // A held value is replaced, never removed, once the line exists.
   const keepsValue = mode === 'edit' && !draft;
   // On a draft, a row the line is not written with is dimmed and out of reach.
@@ -289,7 +302,7 @@ export default function BudgetPropertiesDrawer({
           return (
             <React.Fragment key={axis.id}>
               {/* The draft carries every dimension and Run or build: a value fills its linked fields before the line is written. */}
-              <PropertyRow label={analyticsAxes.label(axis)} helperText={error(key)} required={required} missing={missing(key)}>
+              <PropertyRow label={marked(analyticsAxes.label(axis), key)} helperText={error(key)} required={required} missing={missing(key)}>
                 {/* Found by the question asked before leaving a line lacking a required value. */}
                 <Box sx={hideInnerLabelSx} data-analytics-axis={axis.id}>
                   <AnalyticsCategorySelect
@@ -310,7 +323,7 @@ export default function BudgetPropertiesDrawer({
             </React.Fragment>
           );
         })}
-        <PropertyRow label={t('opex.fields.runBuild')}>
+        <PropertyRow label={marked(t('opex.fields.runBuild'), 'run_build')}>
           <TextField
             select
             variant="standard"

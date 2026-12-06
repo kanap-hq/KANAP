@@ -120,7 +120,7 @@ The list (at **Budget > Budget lines**) holds the OPEX and CAPEX lines together.
 - **Amount columns**: Every shown budget column for Y-1, Y, Y+1 and Y+2, under the names your organisation chose. The header gives the column, the year relative to today and the calendar year, for example **Revision Y+1 (2027)**. Hidden columns are not offered
 - **FTE columns**: The FTE of every shown budget column for Y-1, Y, Y+1 and Y+2, under the names your organisation chose, right after the amount columns in the column chooser. The header gives the column and the calendar year, for example **Budget FTE (2026)**. A line's FTE is the sum of the FTE of its quantity and price lines in that column. See [FTE](#fte). The cell is empty when the column has no lines
 - **FTE declared**: **Yes** when the line declares FTE in at least one budget column of any year, otherwise empty. These are the lines the **Lines with FTE** filter of the reports keeps
-- **To check**: what is wrong with the line, otherwise empty. **Quantity and price**: the line's account expects quantity and price and a column of the line is entered another way, see [When the account expects quantity and price](#quantity-and-price-expected). **Account not in the company's chart**: the line's account belongs to another chart of accounts than its paying company's. A line can show both
+- **To check**: what is wrong with the line, otherwise empty. **Quantity and price**: the line's account expects quantity and price and a column of the line is entered another way, see [When the account expects quantity and price](#quantity-and-price-expected). **Account not in the company's chart**: the line's account belongs to another chart of accounts than its paying company's. **Run or build**: a value of the line proposes Run or Build, and the line's **Run or build** is empty or different. **Linked values**: a value of the line proposes a value of another dimension, and the line's field for that dimension is empty or different. See [Linked values](#linked-values). A line can show several checks
 - **Enabled**: Line status (enabled or disabled)
 - **Description**: The line's description
 - **Currency**: ISO currency code
@@ -182,7 +182,7 @@ A column layout you saved keeps its own choice of columns. The layout you had sa
 - Clicking any cell opens the workspace on the most relevant tab:
   - **Ref**, **Product name**, **Supplier**, **Paying company**, **Account**, the dimension columns and other general columns: Opens the **Overview** tab
   - **Amount columns** (Budget Y, Expected landing Y, Revision Y+1, etc.) and **FTE columns**: Opens the **Budget** tab pre-set to the column's year
-  - **To check**: **Quantity and price** opens the **Budget** tab, **Account not in the company's chart** opens the **Overview** tab
+  - **To check**: **Quantity and price** opens the **Budget** tab; **Account not in the company's chart**, **Run or build** and **Linked values** open the **Overview** tab
   - **Allocation**: Opens the **Allocations** tab for the current year
   - **Task**: Opens the **Overview** tab, where the Tasks panel sits
   - **Contract**: Opens the linked Contract workspace directly
@@ -325,6 +325,15 @@ When the line replaces another one, or was replaced from a later year after a ty
 - If the dimensions cannot be loaded, one line replaces these fields: "Dimensions could not be loaded."
 
 **Tip**: An account outside the paying company's chart of accounts is refused when you choose it. An existing line whose account is outside its company's chart can still be edited: the chart is checked only when the line is created and when the company or the account changes.
+
+#### Linked values { #linked-values }
+
+A value of a dimension can propose a value for other fields of the line: **Run or build**, or another dimension. For example, the internal order OI-1001 proposes **Build** and the activity **Operations**. These proposals are set on the value's page, see [Linked fields](analytics.md#linked-fields).
+
+- Changing a proposal never changes the lines. When the line's field is empty or holds another value, an orange dot appears beside the field's label. Hover it to read what is expected, for example "Internal order OI-1001 expects Operations."
+- Set the proposed value to clear the dot, or keep yours: the line stays valid
+- The list's **To check** column shows these lines under **Run or build** and **Linked values**. Filter it on one of them to find them all
+- Nothing is proposed by a linked value that is disabled, or by one for the other type of line. Nothing is checked on a dimension that is disabled or used for the other type only. A disabled value that the line still holds keeps its proposals
 
 ---
 

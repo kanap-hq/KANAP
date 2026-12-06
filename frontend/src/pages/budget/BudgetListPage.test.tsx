@@ -805,7 +805,13 @@ describe('BudgetListPage', () => {
     expect(check.suppressColumnsToolPanel).toBeUndefined();
     expect(lastProps()).toMatchObject({ showFilteredColumns: true, filteredColumnsAfter: 'product_name' });
     expect(check.filterParams).toEqual({
-      values: [{ value: 'quantity_price', label: 'shared.quantityPrice' }, { value: 'coa_mismatch', label: 'shared.accountOutsideChart' }, { value: null }],
+      values: [
+        { value: 'quantity_price', label: 'shared.quantityPrice' },
+        { value: 'coa_mismatch', label: 'shared.accountOutsideChart' },
+        { value: 'run_build', label: 'shared.runBuild' },
+        { value: 'linked_values', label: 'shared.linkedValues' },
+        { value: null },
+      ],
       searchable: false,
     });
     expect(check.valueGetter!({ data: { to_check: ['quantity_price', 'coa_mismatch'] } })).toBe('shared.quantityPrice, shared.accountOutsideChart');
@@ -817,10 +823,13 @@ describe('BudgetListPage', () => {
     expect(tooltip({ value: 'shared.quantityPrice, shared.accountOutsideChart' })).toBe('shared.quantityPrice, shared.accountOutsideChart');
     expect(tooltip({ value: '' })).toBe('');
 
-    const row = { id: 'c-1', nature: 'opex', item_number: 7, to_check: ['quantity_price', 'coa_mismatch'] };
+    const row = { id: 'c-1', nature: 'opex', item_number: 7, to_check: ['quantity_price', 'coa_mismatch', 'run_build', 'linked_values'] };
     const { unmount } = render(<MemoryRouter>{check.cellRenderer!({ data: row, value: '', colDef: {} })}</MemoryRouter>);
     expect(screen.getByRole('link', { name: 'shared.quantityPrice' }).getAttribute('href')).toMatch(/^\/ops\/budget\/BL-7\/budget\?/);
     expect(screen.getByRole('link', { name: 'shared.accountOutsideChart' }).getAttribute('href')).toMatch(/^\/ops\/budget\/BL-7\/overview\?/);
+    // The linked values: the Overview, where the field that differs is marked.
+    expect(screen.getByRole('link', { name: 'shared.runBuild' }).getAttribute('href')).toMatch(/^\/ops\/budget\/BL-7\/overview\?/);
+    expect(screen.getByRole('link', { name: 'shared.linkedValues' }).getAttribute('href')).toMatch(/^\/ops\/budget\/BL-7\/overview\?/);
     unmount();
     const empty = render(<MemoryRouter>{check.cellRenderer!({ data: { ...row, to_check: null }, value: '', colDef: {} })}</MemoryRouter>);
     expect(empty.container.textContent).toBe('');

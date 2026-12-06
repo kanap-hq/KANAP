@@ -306,8 +306,10 @@ Controles que le ayudan a detectar líneas incompletas de un vistazo. El mosaico
 - **Sin Presupuesto para el próximo año**: líneas cuya columna por defecto es cero o está vacía para el próximo año. El control nombra su columna por defecto
 - **Cuenta fuera del plan de la empresa**: líneas cuya cuenta no pertenece al plan de cuentas de la empresa pagadora
 - **Cantidad y precio por verificar**: líneas cuya cuenta espera una introducción por cantidad y precio, con una columna introducida de otro modo. Solo aparece cuando cuenta al menos una línea. Consulte [Cuando la cuenta espera una introducción por cantidad y precio](budget-lines.md#quantity-and-price-expected)
+- **Run o build por verificar**: líneas cuyo campo **Run o build** está vacío o difiere de lo que propone uno de sus valores. Solo aparece cuando cuenta al menos una línea. Consulte [Valores vinculados](budget-lines.md#linked-values)
+- **Valores vinculados por verificar**: líneas cuyo valor en una dimensión está vacío o difiere de lo que propone otro de sus valores. Solo aparece cuando cuenta al menos una línea
 
-Un recuento se vuelve naranja (rojo para el control del plan de cuentas) cuando es superior a cero. Haga clic en un recuento para abrir la lista exactamente en las líneas que cuenta. Los dos controles de cuenta la abren con su columna **Por verificar** visible y filtrada solo por ese control.
+Un recuento se vuelve naranja (rojo para el control del plan de cuentas) cuando es superior a cero. Haga clic en un recuento para abrir la lista exactamente en las líneas que cuenta. Los controles de la columna **Por verificar** (los dos controles de cuenta y los dos controles de valores vinculados) la abren con esa columna visible y filtrada solo por ese control.
 
 ### Mi presupuesto
 

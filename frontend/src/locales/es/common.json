@@ -334,7 +334,9 @@
       "noCostCenter": "Sin centro de coste",
       "noBudgetNextYear": "Sin {{column}} para el próximo año",
       "accountOutsideChart": "Cuenta fuera del plan de la empresa",
-      "entryToCheck": "Cantidad y precio por verificar"
+      "entryToCheck": "Cantidad y precio por verificar",
+      "runBuildToCheck": "Run o build por verificar",
+      "linkedValuesToCheck": "Valores vinculados por verificar"
     },
     "topItems": "Top líneas",
     "columnY": "{{column}}, A",

@@ -393,6 +393,9 @@ export const HYGIENE_CHECKS = [
   { key: 'accountOutsideChart', filter: { to_check: { filterType: 'set', values: ['coa_mismatch'] } } },
   // Quantity and price expected (lot B12a): the lines to check.
   { key: 'entryToCheck', filter: { to_check: { filterType: 'set', values: ['quantity_price'] } } },
+  // The linked values (lot B2): Run or build, and the other dimensions.
+  { key: 'runBuildToCheck', filter: { to_check: { filterType: 'set', values: ['run_build'] } } },
+  { key: 'linkedValuesToCheck', filter: { to_check: { filterType: 'set', values: ['linked_values'] } } },
 ] as const;
 
 // ----- budget operations pages -----

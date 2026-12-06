@@ -475,12 +475,13 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
       contractConsistency: READ, // GET :id/contract-consistency
       create: LINE_WRITE, // POST (root)
       creationChanges: 'the preflight of the cancel of a line being created (read), with its creation token', // GET :id/creation
+      draftLinkedValues: 'what the linked fields of a line described in the body expect (read): the linked values of the values it names, no line read', // POST linked-values
       entryCheck: READ, // GET :id/entry-check
       exportBudgetFile: BUDGET_FILE, // GET budget-file/export
       get: READ, // GET :ref
       hiddenByValue: READ, // GET summary/hidden-by-value
+      linkedValues: READ, // GET :id/linked-values
       linkRelation: LINE_WRITE, // POST :id/relations/:kind
-      linkedValues: 'what the linked fields of a line described in the body expect (read): the linked values of the values it names, no line read', // POST linked-values
       ownerSuggestions: LOOKUP, // GET owner-suggestions (a limited person creates lines too)
       relations: READ, // GET :id/relations
       resolve: LOOKUP, // GET resolve/:ref

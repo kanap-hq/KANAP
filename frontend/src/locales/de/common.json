@@ -334,7 +334,9 @@
       "noCostCenter": "Ohne Kostenstelle",
       "noBudgetNextYear": "Ohne {{column}} im nächsten Jahr",
       "accountOutsideChart": "Konto nicht im Kontenplan des Unternehmens",
-      "entryToCheck": "Menge und Preis zu prüfen"
+      "entryToCheck": "Menge und Preis zu prüfen",
+      "runBuildToCheck": "Run oder Build zu prüfen",
+      "linkedValuesToCheck": "Verknüpfte Werte zu prüfen"
     },
     "topItems": "Top-Zeilen",
     "columnY": "{{column}}, J",
