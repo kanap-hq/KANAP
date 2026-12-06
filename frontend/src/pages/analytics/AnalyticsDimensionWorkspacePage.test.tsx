@@ -353,6 +353,9 @@ describe('AnalyticsDimensionWorkspacePage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.delete' }));
     await waitFor(() => expect(mocked.deleteAnalyticsAxis).toHaveBeenCalledWith('ax-nature'));
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/master-data/analytics'));
+    // The page being left does not read the deleted dimension again (a 404).
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(mocked.getAnalyticsAxis).toHaveBeenCalledTimes(1);
   });
 
   it('asks before deleting a dimension whose values no line uses: its values go too', async () => {

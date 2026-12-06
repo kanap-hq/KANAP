@@ -78,10 +78,12 @@ export default function AnalyticsWorkspacePage() {
   const canDelete = hasLevel('analytics', 'admin');
 
   const detailKey = React.useMemo(() => ['analytics-categories', 'detail', id] as const, [id]);
+  // The value just deleted here: the page still renders while it leaves, without reading it again.
+  const [deletedId, setDeletedId] = React.useState<string | null>(null);
   const { data: stored, error: loadError } = useQuery({
     queryKey: detailKey,
     queryFn: () => getAnalyticsValue(id),
-    enabled: !isCreate && !!id,
+    enabled: !isCreate && !!id && id !== deletedId,
   });
   // The new page is the value's own page on a draft: the fields write here, Create sends it.
   const [draft, setDraft] = React.useState<AnalyticsValueDetail>(NEW_VALUE);
@@ -209,7 +211,10 @@ export default function AnalyticsWorkspacePage() {
     try {
       await (force ? deleteAnalyticsValue(recordId, { force: true }) : deleteAnalyticsValue(recordId));
       setConfirmOpen(false);
+      setDeletedId(recordId);
+      // Dropped before the lists read again: neither the value nor its linked values exist now.
       queryClient.removeQueries({ queryKey: ['analytics-categories', 'detail', recordId] });
+      queryClient.removeQueries({ queryKey: analyticsLinkedValuesKey(recordId) });
       afterWrite(recordId);
       // The user may have moved to another value meanwhile: the result is not theirs to see.
       if (currentIdRef.current === recordId) handleClose();

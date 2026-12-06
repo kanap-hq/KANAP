@@ -88,10 +88,12 @@ export default function AnalyticsDimensionWorkspacePage() {
   const canSetOpenValues = canEdit && !isDataAccessLimited(dataAccess);
 
   const detailKey = React.useMemo(() => [...ANALYTICS_AXIS_DETAIL_KEY, id], [id]);
+  // The dimension just deleted here: the page still renders while it leaves, without reading it again.
+  const [deletedId, setDeletedId] = React.useState<string | null>(null);
   const { data: stored, error: loadError } = useQuery({
     queryKey: detailKey,
     queryFn: () => getAnalyticsAxis(id),
-    enabled: !isCreate && !!id,
+    enabled: !isCreate && !!id && id !== deletedId,
     // The admin fills the lines without a value in the list tab: coming back shows the new count.
     refetchOnWindowFocus: true,
   });
@@ -186,6 +188,7 @@ export default function AnalyticsDimensionWorkspacePage() {
     try {
       await (force ? deleteAnalyticsAxis(recordId, { force: true }) : deleteAnalyticsAxis(recordId));
       setConfirmOpen(false);
+      setDeletedId(recordId);
       queryClient.removeQueries({ queryKey: [...ANALYTICS_AXIS_DETAIL_KEY, recordId] });
       void queryClient.invalidateQueries({ queryKey: ANALYTICS_AXES_QUERY_KEY, exact: true });
       // The values and the lines' values on it are gone too.

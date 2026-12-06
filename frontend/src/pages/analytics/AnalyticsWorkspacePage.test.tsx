@@ -349,6 +349,8 @@ describe('AnalyticsWorkspacePage', () => {
 
     mocked.getAnalyticsValue.mockResolvedValue({ ...VALUE, opex_count: 0, capex_count: 0 });
     mocked.deleteAnalyticsValue.mockResolvedValue(undefined);
+    mocked.getAnalyticsValue.mockClear();
+    mocked.getAnalyticsValueLinkedValues.mockClear();
     renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
     await findTitle();
     expect(screen.getByTestId('analytics-value-usage')).toHaveTextContent('analytics.usage.valueUnused');
@@ -361,6 +363,10 @@ describe('AnalyticsWorkspacePage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.delete' }));
     await waitFor(() => expect(mocked.deleteAnalyticsValue).toHaveBeenCalledWith('v-1'));
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/master-data/analytics?axis=ax-nature'));
+    // The page being left reads neither the deleted value nor its linked values again (a 404).
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(mocked.getAnalyticsValue).toHaveBeenCalledTimes(1);
+    expect(mocked.getAnalyticsValueLinkedValues).toHaveBeenCalledTimes(1);
   });
 
   it('asks "Delete anyway" before deleting a value used by lines, with the exact line count', async () => {
