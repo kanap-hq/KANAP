@@ -151,7 +151,7 @@ El número de migraciones cambia de una versión a otra. En los arranques siguie
 | `[entrypoint] DB not ready (attempt N): ... Retrying in 2000ms...` | La API no puede llegar a la base de datos. Lo intenta 30 veces, con 2 segundos de intervalo, y después se detiene con `[entrypoint] DB not ready after 30 attempts: ...`. Compruebe `DATABASE_URL`, las reglas de PostgreSQL y `sslmode` (consulte [Obligatorio: base de datos](#obligatorio-base-de-datos)). |
 | `[entrypoint] DATABASE_URL resolves to ... PostgreSQL role ...`, y después `[entrypoint] No migration ran.` | El rol de la aplicación tiene `SUPERUSER` o `BYPASSRLS` y Kadratis no pudo quitarlos. El arranque se detuvo antes de las migraciones. Siga el mensaje (consulte las reglas del rol en [Obligatorio: base de datos](#obligatorio-base-de-datos)). |
 | `[startup] DATABASE_URL resolves to ... PostgreSQL role "..." with ...`, y después la API termina con el código `1` | El rol de la aplicación tiene `SUPERUSER` o `BYPASSRLS` (`\du` en `psql` muestra los atributos), y con `SKIP_MIGRATIONS=true` nada los quitó antes de la API. Pida a un superusuario de PostgreSQL que ejecute el comando `ALTER ROLE ... NOSUPERUSER NOBYPASSRLS` que da el mensaje, o ejecute el paso de migración, que los quita de un rol que tiene `SUPERUSER`: un rol que solo tiene `BYPASSRLS` no puede quitárselo a sí mismo. Para `postgres` u otro rol de administración del clúster, use un rol de aplicación dedicado. |
-| `[entrypoint] A migration failed, not retried: ...` | La línea siguiente, `[entrypoint] Failed statement: ...`, muestra la instrucción SQL que falló. Las migraciones pendientes se revirtieron: ninguna de ellas está aplicada. Corrija la causa o despliegue la versión anterior. |
+| `[entrypoint] A migration failed, not retried: ...` | Las líneas siguientes dan la explicación de PostgreSQL cuando la hay (`[entrypoint] Detail: ...`, `[entrypoint] Hint: ...`) y la instrucción SQL que falló (`[entrypoint] Failed statement: ...`). Las migraciones pendientes se revirtieron: ninguna de ellas está aplicada. Corrija la causa o despliegue la versión anterior. |
 | `[ENV] run mode: ...` | Se muestra siempre. Indica el modo en que se ejecuta la API: `development`, `production` o `unspecified`. |
 | `[ENV] APP_ENV is not set: production rules apply to links, browser origins and platform administration. Set APP_ENV=production (or development on a workstation).` | Se muestra en modo sin especificar (el mensaje indica el valor cuando `APP_ENV` tiene otro valor). Defina `APP_ENV=production` si los usuarios acceden a Kadratis por HTTPS. |
 | `[CONFIG] APP_BASE_URL is not set: ...` | Se rechazan los correos de restablecimiento de contraseña y de invitación, los enlaces de las notificaciones y las redirecciones de inicio de sesión. Defina `APP_BASE_URL`. |
@@ -200,7 +200,7 @@ Otros cambios visibles:
 **Requisitos de la base de datos:**
 
 - PostgreSQL 16 o superior (se prueban la 16 y la 18)
-- Extensiones: `citext`, `pgcrypto`, `uuid-ossp`, `pg_trgm`, `unaccent`. En PostgreSQL 16, las cinco son extensiones de confianza (trusted): el propietario de la base de datos puede crearlas sin ser superusuario. Un servicio PostgreSQL gestionado puede listar las extensiones que permite: permita primero estas cinco.
+- Extensiones: `citext`, `pgcrypto`, `uuid-ossp`, `pg_trgm`, `unaccent`. En PostgreSQL 16, las cinco son extensiones de confianza (trusted): las migraciones las crean cuando el rol de aplicación es propietario de la base de datos o tiene en ella el derecho `CREATE`. Si no, créelas de antemano con un rol que tenga ese derecho. Un servicio PostgreSQL gestionado puede listar las extensiones que permite: permita primero estas cinco.
 - El usuario necesita permisos CREATE TABLE / ALTER TABLE para las migraciones
 - Recomendado: base de datos dedicada
 - `DATABASE_URL` debe usar un rol de aplicación dedicado
@@ -210,19 +210,13 @@ Otros cambios visibles:
 
 ```sql
 -- 1. Crear la base de datos y el rol de aplicación dedicado
+--    (ALL PRIVILEGES incluye CREATE: las migraciones crean las extensiones)
 CREATE DATABASE kanap;
 CREATE USER kanap WITH PASSWORD '<password>' NOSUPERUSER NOBYPASSRLS;
 GRANT ALL PRIVILEGES ON DATABASE kanap TO kanap;
 
--- 2. Conectarse a la base de datos kanap y activar las extensiones
+-- 2. Conectarse a la base de datos kanap y conceder los permisos sobre el esquema (para las migraciones)
 \c kanap
-CREATE EXTENSION IF NOT EXISTS citext;
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE EXTENSION IF NOT EXISTS unaccent;
-
--- 3. Conceder los permisos sobre el esquema (para las migraciones)
 GRANT ALL ON SCHEMA public TO kanap;
 ```
 
@@ -522,7 +516,7 @@ Con `IMPORT_XLSX=false`, los botones de importación muestran **Importar CSV**, 
 
 | Variable | Descripción | Valor predeterminado |
 |----------|-------------|---------|
-| `RATE_LIMIT_TRUST_PROXY` | Cómo obtiene Kadratis la dirección del cliente para sus límites de inicio de sesión y de solicitudes. `true`: un proxy inverso está delante de la API y envía `X-Forwarded-For` (el nginx de esta guía). `false`: no hay nada delante, se usa la dirección de la conexión. `1` a `3`: ese número de proxies en cadena. | Sin definir en single-tenant equivale a un proxy de confianza, con una advertencia `[RATE-LIMIT]` en cada arranque. Defínalo explícitamente. |
+| `RATE_LIMIT_TRUST_PROXY` | Cómo obtiene Kadratis la dirección del cliente para sus límites de inicio de sesión y de solicitudes. `true`: un proxy inverso está delante de Kadratis y añade la dirección del cliente a `X-Forwarded-For` (el nginx de esta guía). `false`: no hay nada delante, se usa la dirección de la conexión. `1` a `3`: ese número de proxies de este tipo en cadena. El contenedor web de Kadratis no cuenta. | Sin definir en single-tenant equivale a un proxy de confianza, con una advertencia `[RATE-LIMIT]` en cada arranque. Defínalo explícitamente. |
 | `RATE_LIMIT_ENABLED` | Activa o desactiva la limitación de solicitudes de la aplicación | `true` |
 | `JWT_ACCESS_TOKEN_TTL` | Duración del token de acceso: un número seguido de `s`, `m`, `h` o `d`. Cualquier otro formato conserva el valor predeterminado (15 minutos), y la API nombra el valor en una advertencia `[CONFIG]` al arrancar. | `15m` |
 | `JWT_REFRESH_TOKEN_TTL` | Inactividad antes del cierre de sesión (la duración del token de renovación), mismo formato. Puede definirse en la página [Seguridad](../security.md) en su lugar; un valor aquí la bloquea allí. Otro formato, `0` o un valor negativo se ignora, con una advertencia `[CONFIG]` al arrancar: se aplica el valor definido en la página o el predeterminado (4 horas). | `4h` |
@@ -534,7 +528,7 @@ Con `IMPORT_XLSX=false`, los botones de importación muestran **Importar CSV**, 
 | `APP_URL` | Solo multi-tenant (nube). **No se necesita on-premise**: se usa `APP_BASE_URL`. | *sin definir* |
 | `EMAIL_OVERRIDE` | Redirige todos los correos a esta dirección (solo desarrollo/QA, **nunca en producción**) | *sin definir* |
 
-**Dirección del cliente.** Con la configuración documentada (nginx en el mismo servidor, puerto de la API vinculado a `127.0.0.1`), defina `RATE_LIMIT_TRUST_PROXY=true`. El proxy debe enviar `X-Forwarded-For`; el ejemplo de nginx lo hace. Defina `false` cuando no haya nada delante de la API. Un valor incorrecto da a todos los usuarios la misma dirección: las 60 solicitudes de inicio de sesión con contraseña y las 120 renovaciones de sesión por minuto se comparten entre todos, y 5 intentos fallidos en una cuenta la bloquean para todos durante 15 minutos.
+**Dirección del cliente.** Con la configuración documentada (nginx en el mismo servidor, puerto de la API vinculado a `127.0.0.1`), defina `RATE_LIMIT_TRUST_PROXY=true`. El proxy debe enviar `X-Forwarded-For`; el ejemplo de nginx lo hace. Defina `false` cuando no haya nada delante de la API. Cuente solo los proxies que añaden una dirección a `X-Forwarded-For`. El contenedor web transmite la cabecera tal como la recibió, así que no cuenta: un proxy o un ingress delante del contenedor web cuenta como un solo proxy: `true`. Contar un proxy de más, o dejar que los clientes lleguen al contenedor web sin un proxy que ponga `X-Forwarded-For`, permite a un cliente elegir la dirección con la que se cuentan y registran sus solicitudes. Un valor demasiado bajo da a todos los usuarios la misma dirección: las 60 solicitudes de inicio de sesión con contraseña y las 120 renovaciones de sesión por minuto se comparten entre todos, y 5 intentos fallidos en una cuenta la bloquean para todos durante 15 minutos.
 
 ## Opcional: capacidad y rendimiento
 

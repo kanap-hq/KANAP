@@ -71,7 +71,7 @@ true : un reverse proxy devant l'API. false : rien devant elle.
 
 | Variable | Description | Valeur par défaut |
 |---|---|---|
-| `RATE_LIMIT_TRUST_PROXY` | Nombre de reverse proxies placés devant l'API : true pour un, false pour aucun, ou un nombre jusqu'à 3. Les limites de connexion et de requêtes lisent l'adresse du client à travers eux. | un proxy en single-tenant, avec un avertissement au démarrage ; aucun en multi-tenant |
+| `RATE_LIMIT_TRUST_PROXY` | Nombre de reverse proxies placés devant Kadratis qui ajoutent l'adresse du client à X-Forwarded-For, pour les limites de connexion et de requêtes : true pour un, false pour aucun, ou un nombre jusqu'à 3. Le conteneur web de Kadratis ne compte pas. | un proxy en single-tenant, avec un avertissement au démarrage ; aucun en multi-tenant |
 
 ## Base de données
 

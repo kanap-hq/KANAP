@@ -102,7 +102,7 @@ The agent reads the walkthrough, then works through it:
 1. **System packages**: installs Docker and Git.
 2. **Firewall**: allows SSH, HTTP and HTTPS from the network, and PostgreSQL and the storage from the Docker networks only.
 3. **Kadratis files**: clones the repository into `/opt/kanap` and checks out `stable`.
-4. **PostgreSQL**: installs it, creates the database, the application role and the required extensions, and lets the Docker networks connect.
+4. **PostgreSQL**: installs it, creates the database and the application role, and lets the Docker networks connect.
 5. **Object storage**: installs RustFS, creates the bucket, a restricted application user and the encryption key.
 6. **Kadratis**: writes `.env` with the generated secrets, pulls the Kadratis images and starts the containers.
 7. **TLS and nginx**: obtains or creates the certificate, configures the reverse proxy, makes sure the server resolves the name.
