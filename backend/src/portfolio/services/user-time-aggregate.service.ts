@@ -18,10 +18,13 @@ export class UserTimeAggregateService {
     return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
   }
 
-  private getMonthRange(yearMonth: Date): { start: Date; end: Date } {
-    const start = new Date(Date.UTC(yearMonth.getUTCFullYear(), yearMonth.getUTCMonth(), 1));
-    const end = new Date(Date.UTC(yearMonth.getUTCFullYear(), yearMonth.getUTCMonth() + 1, 1));
-    return { start, end };
+  /**
+   * The `YYYY-MM-DD` key of a month, given as that text or as a Date (the first of the month on
+   * its UTC calendar, the way `getYearMonth` builds it).
+   */
+  private monthKey(value: Date | string): string {
+    if (typeof value === 'string') return value.slice(0, 10);
+    return `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, '0')}-01`;
   }
 
   private getKey(entry?: TimeEntryLike | null): { userId: string; yearMonth: Date } | null {
@@ -33,11 +36,22 @@ export class UserTimeAggregateService {
 
   async recalculateUserMonth(
     userId: string,
-    yearMonth: Date,
+    yearMonth: Date | string,
     mg: EntityManager,
   ): Promise<void> {
     if (!userId) return;
-    const { start, end } = this.getMonthRange(yearMonth);
+    // A month never travels between the base and this service as a `Date`: the driver reads a
+    // `date` column at the server's local midnight and writes a `Date` parameter with the local
+    // offset, so on a server outside UTC the month lands on the day before. It comes in as
+    // `YYYY-MM-DD` text (or as a Date instant from a `timestamptz`, keyed here) and leaves as
+    // the same text for the `date` column.
+    const key = this.monthKey(yearMonth);
+    const year = Number(key.slice(0, 4));
+    const month = Number(key.slice(5, 7));
+    // The bounds compare `timestamptz` instants, which the driver preserves: a Date is the right
+    // carrier there. The month itself is the text key above.
+    const start = new Date(Date.UTC(year, month - 1, 1));
+    const end = new Date(Date.UTC(year, month, 1));
 
     const projectEntries = await mg.query(
       `SELECT COALESCE(SUM(hours), 0)::numeric AS project_hours
@@ -86,7 +100,7 @@ export class UserTimeAggregateService {
          WHERE tenant_id = app_current_tenant()
            AND user_id = $1
            AND year_month = $2::date`,
-        [userId, this.getYearMonth(yearMonth)],
+        [userId, key],
       );
       return;
     }
@@ -103,7 +117,7 @@ export class UserTimeAggregateService {
          other_hours = EXCLUDED.other_hours,
          total_hours = EXCLUDED.total_hours,
          updated_at = now()`,
-      [userId, this.getYearMonth(yearMonth), totalProject, otherHours, total],
+      [userId, key, totalProject, otherHours, total],
     );
   }
 
@@ -133,7 +147,7 @@ export class UserTimeAggregateService {
   async recalculateForTask(taskId: string, mg: EntityManager): Promise<void> {
     const rows = await mg.query(
       `SELECT DISTINCT user_id,
-              date_trunc('month', logged_at AT TIME ZONE 'UTC')::date AS year_month
+              to_char(date_trunc('month', logged_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS year_month
        FROM task_time_entries
        WHERE task_id = $1
          AND user_id IS NOT NULL`,
@@ -141,9 +155,9 @@ export class UserTimeAggregateService {
     );
 
     for (const row of rows) {
-      const userId = row.user_id as string;
-      const yearMonth = this.normalizeDate(row.year_month) ?? new Date(row.year_month);
-      await this.recalculateUserMonth(userId, this.getYearMonth(yearMonth), mg);
+      // The month as it leaves the base, in text: a `date` column read as a Date lands on the
+      // day before on a server outside UTC.
+      await this.recalculateUserMonth(row.user_id as string, row.year_month as string, mg);
     }
   }
 }
