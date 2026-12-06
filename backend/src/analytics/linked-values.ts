@@ -1,3 +1,4 @@
+import { isUUID } from 'class-validator';
 import { EntityManager } from 'typeorm';
 import { BUDGET_NATURES, type BudgetNature } from '../spend/budget-nature';
 import { isAxisActive } from './analytics-axes.util';
@@ -213,11 +214,14 @@ function fieldRule(
   };
 }
 
+/** The lines a batch reads at once: a larger batch is read in slices of this size. */
+const LINES_PER_SLICE = 1000;
+
 /**
- * `evaluateLinkedValues` for stored lines of both natures, in three queries whatever the number of
- * lines: the lines with their values, the linked fields, the linked values of the values they hold.
- * Every line asked for that exists in the tenant has an entry (empty when nothing is expected);
- * an unknown id has none.
+ * `evaluateLinkedValues` for stored lines of both natures, in three queries per slice of 1 000 lines
+ * whatever their number: the lines with their values, the linked fields, the linked values of the
+ * values they hold. Every line asked for that exists in the tenant has an entry (empty when nothing
+ * is expected); an unknown id, or one that is not an id, has none.
  */
 export async function evaluateLinkedValuesOfLines(
   manager: EntityManager,
@@ -226,22 +230,24 @@ export async function evaluateLinkedValuesOfLines(
   now: Date = new Date(),
 ): Promise<Map<string, LinkedValueExpectation[]>> {
   const out = new Map<string, LinkedValueExpectation[]>();
-  const ids = Array.from(new Set(lineIds));
-  if (ids.length === 0) return out;
-  const lines: Array<{ id: string; nature: BudgetNature; run_build: LinkedRunBuild | null; held_values: Record<string, string> }> = await manager.query(
-    `SELECT si.id, si.nature, si.run_build,
-            coalesce(jsonb_object_agg(v.axis_id, v.category_id) FILTER (WHERE v.axis_id IS NOT NULL), '{}'::jsonb) AS held_values
-       FROM spend_items si
-       LEFT JOIN spend_item_analytics_values v ON v.tenant_id = si.tenant_id AND v.item_id = si.id
-      WHERE si.tenant_id = $1 AND si.id = ANY($2::uuid[]) AND si.nature = ANY($3::text[])
-      GROUP BY si.id, si.nature, si.run_build`,
-    [tenantId, ids, BUDGET_NATURES],
-  );
-  if (lines.length === 0) return out;
-  const held = Array.from(new Set(lines.flatMap((line) => Object.values(line.held_values ?? {}))));
-  const catalog = await loadLinkedValuesCatalog(manager, tenantId, held, now);
-  for (const line of lines) {
-    out.set(line.id, evaluateLinkedValues(catalog, { nature: line.nature, run_build: line.run_build ?? null, values: line.held_values ?? {} }));
+  const ids = Array.from(new Set(lineIds.map((id) => String(id ?? '').trim().toLowerCase()).filter((id) => isUUID(id))));
+  for (let start = 0; start < ids.length; start += LINES_PER_SLICE) {
+    const slice = ids.slice(start, start + LINES_PER_SLICE);
+    const lines: Array<{ id: string; nature: BudgetNature; run_build: LinkedRunBuild | null; held_values: Record<string, string> }> = await manager.query(
+      `SELECT si.id, si.nature, si.run_build,
+              coalesce(jsonb_object_agg(v.axis_id, v.category_id) FILTER (WHERE v.axis_id IS NOT NULL), '{}'::jsonb) AS held_values
+         FROM spend_items si
+         LEFT JOIN spend_item_analytics_values v ON v.tenant_id = si.tenant_id AND v.item_id = si.id
+        WHERE si.tenant_id = $1 AND si.id = ANY($2::uuid[]) AND si.nature = ANY($3::text[])
+        GROUP BY si.id, si.nature, si.run_build`,
+      [tenantId, slice, BUDGET_NATURES],
+    );
+    if (lines.length === 0) continue;
+    const held = Array.from(new Set(lines.flatMap((line) => Object.values(line.held_values ?? {}))));
+    const catalog = await loadLinkedValuesCatalog(manager, tenantId, held, now);
+    for (const line of lines) {
+      out.set(line.id, evaluateLinkedValues(catalog, { nature: line.nature, run_build: line.run_build ?? null, values: line.held_values ?? {} }));
+    }
   }
   return out;
 }
