@@ -802,7 +802,10 @@
       },
       "clearedHeader": "{{column}} {{year}}, before the clear",
       "previewFailed": "The amounts to clear could not be read.",
-      "offsetTooltip": "Its months offset each other: they will be cleared."
+      "offsetTooltip": "Its months offset each other: they will be cleared.",
+      "disabled": {
+        "noLines": "Nothing to clear: the {{column}} column of {{year}} has no line."
+      }
     },
     "copyBudget": {
       "title": "Copy budget columns",
@@ -930,7 +933,14 @@
         "nothing": "Nothing to copy with these options."
       },
       "sameColumn": "A column cannot be copied onto itself: choose another year or column.",
-      "percentageTooLow": "The percentage must be above -100%."
+      "percentageTooLow": "The percentage must be above -100%.",
+      "disabled": {
+        "calendarChanges": "Nothing is copied until “{{option}}” is ticked.",
+        "allocationErrors_one": "Correct the allocation of the line in error, or untick “{{option}}”.",
+        "allocationErrors_other": "Correct the allocation of the {{count}} lines in error, or untick “{{option}}”.",
+        "heldAmounts_one": "Nothing to copy: one line already holds its amount, so turn on “{{option}}”.",
+        "heldAmounts_other": "Nothing to copy: {{count}} lines already hold their amounts, so turn on “{{option}}”."
+      }
     },
     "currency": {
       "title": "Currencies",
