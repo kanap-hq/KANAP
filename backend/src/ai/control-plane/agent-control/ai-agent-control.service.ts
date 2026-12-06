@@ -5,6 +5,7 @@ import { PRODUCT_NAME } from '../../../config/product';
 import { FindOptionsWhere, In, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { Features } from '../../../config/features';
 import { decodeNumericHtmlEntities } from '../../../common/html-entities';
+import { escapeLikePattern } from '../../../common/ag-grid-filtering';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiPolicyService } from '../../ai-policy.service';
 import {
@@ -3026,7 +3027,9 @@ export class AiAgentControlService {
     const activityReferenceIds = targetRef && typeof context.manager.query === 'function'
       ? (await resolveRecordIdsByReference(context.manager, context.tenantId, targetRef)).map((id) => id.toLowerCase())
       : [];
-    const targetRefLike = targetRef ? `%${targetRef}%` : null;
+    // A reference filter reads the typed value as it is: `\`, `%` and `_` are characters of it,
+    // not wildcards of the pattern below.
+    const targetRefLike = targetRef ? `%${escapeLikePattern(targetRef)}%` : null;
     const targetRefParams = activityReferenceIds.length > 0
       ? { targetRef: targetRefLike, activityReferenceIds }
       : { targetRef: targetRefLike };

@@ -301,7 +301,6 @@ export default function CostPerFteReport() {
         },
       })),
       legend: { enabled: true, position: 'bottom' },
-      animation: { enabled: true, duration: 800 },
     };
   }, [chartCategories, chartTitle, columns, columnLabel, kinds, countKind, costKind, ratioKind, valueHeaders, formats, t]);
   const chartHeight = Math.max(260, Math.min(900, 140 + chartCategories.length * (12 + 14 * columns.length)));
