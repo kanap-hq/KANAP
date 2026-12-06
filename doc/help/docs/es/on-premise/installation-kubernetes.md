@@ -61,7 +61,7 @@ ingress:
       hosts: [kadratis.company.com]
 ```
 
-- **`config`**: los seis ajustes obligatorios que no son secretos. Cada uno debe tener valor: uno vacío detiene `helm install` con `config.<name> is required`. `ADMIN_EMAIL` crea el primer administrador, solo en el primer arranque.
+- **`config`**: las seis variables obligatorias que no son secretas. Cada una debe tener valor: una vacía detiene `helm install` con `config.<name> is required`. `ADMIN_EMAIL` crea el primer administrador, solo en el primer arranque.
 - **Secretos**: `existingSecret` nombra un Secret propio en el namespace. Contiene `ADMIN_PASSWORD`, `JWT_SECRET`, `DATABASE_URL`, `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY`, más cualquier otra variable secreta (`SMTP_PASSWORD`, por ejemplo). Sin `existingSecret`, ponga las mismas cinco claves en `secrets` (y las demás en `secretEnv`): el chart escribe entonces el Secret por sí mismo, y un valor modificado reinicia la API.
 - **`env`**: cualquier otra variable, por su nombre, como texto. `RATE_LIMIT_TRUST_PROXY: "true"` cuenta el controlador de ingress como el único proxy delante de la API. Añada `API_WORKERS` aquí y aumente `api.resources.limits.memory` con él, como explica `values.yaml`.
 - **`ingress`**: la clase, el nombre de host y el Secret TLS de su clúster. Las anotaciones están vacías por defecto. Ponga las de su controlador para que deje pasar cuerpos de 80 MB (una carga de archivo de presupuesto envía hasta 72 MB) y peticiones de 300 segundos (exportaciones e importaciones). Los nombres de estas anotaciones dependen del controlador: consulte su documentación.
@@ -164,7 +164,7 @@ Ejecute `pg_restore` sin `--no-owner`, y cree primero el rol `kanap_data_limited
 
 ## Sondas y paradas { #probes-and-stops }
 
-| Contenedor | Sonda | Ajustes |
+| Contenedor | Sonda | Valores |
 |------------|-------|---------|
 | `migrate` | ninguna | Se ejecuta una vez en cada arranque del pod de la API, dure lo que dure. |
 | `api` | arranque: `GET /health` | Cada 5 segundos, durante dos minutos como máximo: el primer arranque sobre una base de datos nueva crea la organización. |

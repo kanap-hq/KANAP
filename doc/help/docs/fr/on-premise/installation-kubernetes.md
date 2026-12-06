@@ -61,7 +61,7 @@ ingress:
       hosts: [kadratis.company.com]
 ```
 
-- **`config`** : les six réglages requis qui ne sont pas secrets. Chacun doit être renseigné : un réglage vide arrête `helm install` avec `config.<name> is required`. `ADMIN_EMAIL` crée le premier administrateur, au premier démarrage seulement.
+- **`config`** : les six variables requises qui ne sont pas secrètes. Chacune doit être renseignée : une variable vide arrête `helm install` avec `config.<name> is required`. `ADMIN_EMAIL` crée le premier administrateur, au premier démarrage seulement.
 - **Secrets** : `existingSecret` nomme un Secret à vous dans le namespace. Il contient `ADMIN_PASSWORD`, `JWT_SECRET`, `DATABASE_URL`, `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY`, plus toute autre variable secrète (`SMTP_PASSWORD`, par exemple). Sans `existingSecret`, renseignez les cinq mêmes clés sous `secrets` (et les autres sous `secretEnv`) : le chart écrit alors le Secret lui-même, et une valeur modifiée redémarre l'API.
 - **`env`** : toute autre variable, par son nom, en texte. `RATE_LIMIT_TRUST_PROXY: "true"` compte le contrôleur d'entrée comme l'unique proxy devant l'API. Ajoutez `API_WORKERS` ici, et augmentez `api.resources.limits.memory` en conséquence, comme l'explique `values.yaml`.
 - **`ingress`** : la classe, le nom d'hôte et le Secret TLS de votre cluster. Les annotations sont vides par défaut. Renseignez celles de votre contrôleur pour qu'il laisse passer des corps de 80 Mo (un chargement de fichier budgétaire envoie jusqu'à 72 Mo) et des requêtes de 300 secondes (exports et imports). Le nom de ces annotations dépend du contrôleur : voir sa documentation.
@@ -164,7 +164,7 @@ Lancez `pg_restore` sans `--no-owner`, et créez d'abord le rôle `kanap_data_li
 
 ## Sondes et arrêts { #probes-and-stops }
 
-| Conteneur | Sonde | Réglages |
+| Conteneur | Sonde | Valeurs |
 |-----------|-------|----------|
 | `migrate` | aucune | S'exécute une fois à chaque démarrage du pod de l'API, quelle que soit sa durée. |
 | `api` | démarrage : `GET /health` | Toutes les 5 secondes, pendant deux minutes au plus : le premier démarrage sur une base neuve crée l'organisation. |
