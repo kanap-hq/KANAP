@@ -6,7 +6,7 @@ topic: cost
 author: Friedrich
 authorRole: Fondateur, DSI
 draft: false
-updated: 2026-10-10
+updated: 2026-12-07
 series:
   key: opex-budget
   part: 3
@@ -19,7 +19,7 @@ Le budget est construit ; reste à le faire approuver. Kadratis facilite la pré
 
 La section Rapports propose dix rapports préconfigurés, chacun avec tableau récapitulatif, graphique et exports. Rien à construire : vous choisissez, vous exécutez. Une ligne vous intrigue ? Dans les tops, le nom d'une ligne ouvre sa fiche dans un nouvel onglet ; dans les rapports par regroupement, le nom d'un groupe ouvre la liste des lignes qui le composent.
 
-![La page Rapports : les dix rapports budgétaires préconfigurés, de la refacturation globale au coût par ETP.](/screenshots/blog/reporting-landing-2026-10-13.png)
+![La page Rapports : les dix rapports budgétaires préconfigurés, de la refacturation globale au coût par ETP.](/screenshots/blog/reporting-landing-2026-12-06.png)
 
 ## Où atterrit-on, qu'est-ce qui augmente ?
 
@@ -27,7 +27,7 @@ La section Rapports propose dix rapports préconfigurés, chacun avec tableau r�
 
 « Top hausse / baisse » nomme ensuite les lignes qui expliquent l'écart. C'est souvent la diapositive la plus intéressante à présenter !
 
-![Le même rapport un an plus tôt : les 10 plus fortes hausses OPEX entre l'atterrissage prévu 2025 et le budget 2026.](/screenshots/blog/top-increase-2026-10-13.png)
+![Le même rapport un an plus tôt : les 10 plus fortes hausses OPEX entre l'atterrissage prévu 2025 et le budget 2026.](/screenshots/blog/top-increase-2026-12-06.png)
 
 Enfin, « Top lignes » montre en un clin d'œil les plus grosses lignes de votre budget, ceux où le budget, en général, se joue.
 
@@ -39,7 +39,7 @@ En comité, la question des prestataires arrive toujours. Les lignes en quantit�
 
 « Effectifs par mois » montre les ETP mois par mois, regroupés par centre de coûts, par fournisseur, par ligne ou par dimension analytique, avec la moyenne et le pic de l'année. « Coût par ETP » compare jusqu'à quatre colonnes côte à côte, par exemple l'atterrissage 2026 et le budget 2027, et passe en TJM d'un clic. Si l'équipe externe passe de 12 à 9 ETP mais que le TJM moyen monte de 6 %, la phrase se lit directement dans le tableau.
 
-![Le coût OPEX par ETP par fournisseur, avec le budget 2026 et l'atterrissage prévu 2026 côte à côte.](/screenshots/blog/cost-per-fte-2026-10-13.png)
+![Le coût OPEX par ETP par fournisseur, avec le budget 2026 et l'atterrissage prévu 2026 côte à côte.](/screenshots/blog/cost-per-fte-2026-12-06.png)
 
 Les rapports budgétaires ont aussi un sélecteur « Mesure » : Montant ou ETP. Le top des hausses, la comparaison budgétaire ou la comparaison de colonnes se lisent alors en personnes.
 
@@ -61,7 +61,7 @@ La plupart des rapports s'ouvrent sur toutes les lignes, avec des onglets OPEX e
 
 ## Exporter
 
-Chaque rapport s'exporte : tableau en CSV, graphique en PNG, page complète en PDF. Le support de présentation se monte sans capture d'écran, et vous pouvez même adapter les rapports en live pour répondre à des questions ad hoc.
+Chaque rapport s'exporte : tableau en CSV ou en Excel, graphique en PNG, page complète en PDF. Le support de présentation se monte sans capture d'écran, et vous pouvez même adapter les rapports en live pour répondre à des questions ad hoc.
 
 Et pour la question qu'aucun rapport n'avait prévue, Kad, l'agent IA intégré, interroge les mêmes données en langage naturel : « total du budget 2027 par fournisseur », « ETP budgétés par centre de coûts ». La réponse nomme les lignes par leur référence (`BL-12`, `BL-3`), que vous retrouvez aussitôt dans la liste.
 

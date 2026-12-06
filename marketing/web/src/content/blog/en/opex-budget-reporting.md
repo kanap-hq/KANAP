@@ -6,7 +6,7 @@ topic: cost
 author: Friedrich
 authorRole: Founder, CIO
 draft: false
-updated: 2026-10-10
+updated: 2026-12-07
 series:
   key: opex-budget
   part: 3
@@ -19,7 +19,7 @@ The budget is built; it still has to be approved. Kadratis makes the presentatio
 
 The Reporting section offers ten preconfigured reports, each with a summary table, a chart and exports. Nothing to build: you choose, you run. A line puzzles you? In the top reports, a line's name opens it in a new tab; in the grouped reports, a group's name opens the list of the lines behind it.
 
-![The Reporting page: the ten preconfigured budget reports, from Global chargeback to Cost per FTE.](/screenshots/blog/reporting-landing-2026-10-13.png)
+![The Reporting page: the ten preconfigured budget reports, from Global chargeback to Cost per FTE.](/screenshots/blog/reporting-landing-2026-12-06.png)
 
 ## Where do we land, what goes up?
 
@@ -27,7 +27,7 @@ The Reporting section offers ten preconfigured reports, each with a summary tabl
 
 "Top increase / decrease" then names the lines that explain the gap. Often the most interesting slide of the deck.
 
-![The same report a year earlier: the 10 largest OPEX increases between the 2025 expected landing and the 2026 budget.](/screenshots/blog/top-increase-2026-10-13.png)
+![The same report a year earlier: the 10 largest OPEX increases between the 2025 expected landing and the 2026 budget.](/screenshots/blog/top-increase-2026-12-06.png)
 
 Finally, "Top lines" shows at a glance the largest lines of your budget, where the budget is usually decided.
 
@@ -39,7 +39,7 @@ In committee, the question about contractors always comes up. Part 1's quantity 
 
 "Staffing by month" shows FTEs month by month, grouped by cost center, supplier, line or analytics dimension, with the year's average and peak. "Cost per FTE" compares up to four columns side by side, for example the 2026 landing and the 2027 budget, and switches to the daily rate in one click. If the external team goes from 12 to 9 FTE while the average daily rate rises 6%, the sentence reads straight off the table.
 
-![OPEX cost per FTE by supplier, with the 2026 budget and the 2026 expected landing side by side.](/screenshots/blog/cost-per-fte-2026-10-13.png)
+![OPEX cost per FTE by supplier, with the 2026 budget and the 2026 expected landing side by side.](/screenshots/blog/cost-per-fte-2026-12-06.png)
 
 The budget reports also have a "Measure" selector: Amount or FTE. Top increases, budget comparisons and column comparisons then read in people.
 
@@ -61,7 +61,7 @@ Most reports open on All lines, with OPEX and CAPEX tabs, and "Budget comparison
 
 ## Export
 
-Every report exports: table as CSV, chart as PNG, full page as PDF. The deck comes together without screenshots, and you can even adjust a report live to answer ad-hoc questions.
+Every report exports: table as CSV or Excel, chart as PNG, full page as PDF. The deck comes together without screenshots, and you can even adjust a report live to answer ad-hoc questions.
 
 And for the question no report anticipated, Kad, the built-in AI agent, queries the same data in plain language: "2027 budget total by supplier", "budgeted FTE by cost center". The answer names lines by their reference (`BL-12`, `BL-3`), which you find in the list right away.
 

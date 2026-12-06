@@ -2,6 +2,7 @@
 title: "ETC y tarifas diarias: los contratistas externos en el presupuesto de TI"
 description: "Presupueste un servicio como lo compra, en personas, días y precios: Kadratis deduce los ETC, el coste por ETC y la tarifa diaria, listos para el comité."
 date: 2026-10-17
+updated: 2026-12-07
 topic: cost
 author: Friedrich
 authorRole: Fundador, CIO
@@ -29,7 +30,7 @@ Este artículo trata de los recursos externos: refuerzo de personal, asistencia 
 
 ## La introducción de datos: cada línea se lee como una frase
 
-En la pestaña Presupuesto de una línea presupuestaria, cada columna (Presupuesto, Aterrizaje previsto, Revisión…) puede construirse con **Cantidad y precio**. Una línea se lee como una frase: una cantidad, una unidad (personas, días o unidades), un precio, una frecuencia, un periodo y un calendario. Los importes de cada mes son la suma de las líneas. Algunos casos habituales:
+En la pestaña Presupuesto de una línea presupuestaria, cada columna (Presupuesto, Aterrizaje previsto, Revisión…) puede construirse con **Cantidad y precio**. Una línea se lee como una frase: una cantidad, una unidad (personas, días o unidades), un precio, una frecuencia, un periodo y un calendario. Los importes de cada mes son la suma de las líneas. Una cuenta del plan contable puede exigir esta introducción, con sus unidades esperadas: las líneas que se apartan de ella aparecen en la columna **Por verificar** de la lista. Algunos casos habituales:
 
 **Refuerzo a tiempo completo.** Dos desarrolladores SAP a 480 € al día, a tiempo completo todo el año. Cada mes cuenta sus días laborables: con un calendario de 218 días, la línea cuesta 209.280 € y cuenta como 2 ETC.
 
@@ -41,7 +42,7 @@ En la pestaña Presupuesto de una línea presupuestaria, cada columna (Presupues
 
 El resultado aparece mientras escribe: el importe de cada mes y los ETC bajo las líneas. En el ejemplo de abajo, los dos desarrolladores, el jefe de proyecto y la bolsa de días suman 281.280 € y 2,28 ETC, y la tarjeta de la columna lo resume: «Cantidad y precio · 3 líneas · 2,28 ETC». **Usar también para otras columnas** lleva las mismas líneas al aterrizaje o a la revisión, que entonces solo hay que ajustar.
 
-![La pestaña Cantidad y precio de una línea presupuestaria: refuerzo a tiempo completo, un rol a tiempo parcial en días al mes y una bolsa de días, con los ETC bajo las líneas](/screenshots/blog/fte-quantity-price-2026-10-18.png)
+![La pestaña Cantidad y precio de una línea presupuestaria: refuerzo a tiempo completo, un rol a tiempo parcial en días al mes y una bolsa de días, con los ETC bajo las líneas](/screenshots/blog/fte-quantity-price-2026-12-06.png)
 
 ## Calendarios: exactos al día
 
@@ -51,7 +52,7 @@ El calendario estándar de un país se crea con la empresa: días de semana, men
 
 Un calendario propio cubre los casos especiales. Fromage & Co tiene dos. **218 working days** sigue el ritmo de un consultor con contrato por días, con las vacaciones repartidas a lo largo del año. **No leave** cuenta cada día laborable, para un servicio facturado por día realmente trabajado. Y, por supuesto, puede crear sus propios calendarios, colocar en ellos las vacaciones, etc.
 
-![Los calendarios laborales de Fromage & Co: los calendarios estándar de cuatro países y dos calendarios propios](/screenshots/blog/fte-calendars-2026-10-18.png)
+![Los calendarios laborales de Fromage & Co: los calendarios estándar de cuatro países y dos calendarios propios](/screenshots/blog/fte-calendars-2026-12-06.png)
 
 ## El presupuesto en ETC, en la lista
 
@@ -61,7 +62,7 @@ La columna **ETC declarados** aísla las líneas de servicios con un clic. Ve en
 
 Para el año siguiente, la copia de las columnas de presupuesto hace el trabajo: las cantidades se mantienen, los precios suben el porcentaje elegido, los periodos avanzan un año y cada mes se recalcula con los días laborables del nuevo año. Los ETC acompañan (los detalles están en [Construir el presupuesto de TI del próximo año](/es/blog/presupuesto-de-ti-del-proximo-ano)).
 
-![Las líneas presupuestarias de Fromage & Co, filtradas por las líneas con ETC, con las columnas de ETC del presupuesto y del aterrizaje 2026](/screenshots/blog/fte-budget-lines-2026-10-18.png)
+![Las líneas presupuestarias de Fromage & Co, filtradas por las líneas con ETC, con las columnas de ETC del presupuesto y del aterrizaje 2026](/screenshots/blog/fte-budget-lines-2026-12-06.png)
 
 ## Informes: cuántas personas y a qué coste
 
@@ -69,13 +70,13 @@ Todo lo anterior alimenta directamente los informes. Nada que preparar.
 
 **Plantilla por mes** muestra los ETC mes a mes, agrupados por centro de coste, proveedor, línea o dimensión analítica. La tabla da la media del año y el pico. Se lee la subida de carga de un proyecto, el mes en que el equipo externo es más grande y el peso de cada proveedor.
 
-![El informe Plantilla por mes sobre el presupuesto 2026 de Fromage & Co, agrupado por proveedor](/screenshots/blog/fte-staffing-by-month-2026-10-18.png)
+![El informe Plantilla por mes sobre el presupuesto 2026 de Fromage & Co, agrupado por proveedor](/screenshots/blog/fte-staffing-by-month-2026-12-06.png)
 
 En Fromage & Co, el equipo externo tiene una media de 46 ETC en el presupuesto 2026, con un pico de 48 en mayo y junio.
 
 **Coste por ETC** pone hasta cuatro columnas una al lado de otra, por ejemplo el presupuesto y el aterrizaje previsto, o el aterrizaje de este año y el presupuesto del siguiente. Para cada grupo: los ETC, el coste y el coste por ETC. **Mostrar > Tarifa diaria** pasa a la tarifa diaria media con un clic, ponderada por los días comprados. Un proveedor cuya tarifa diaria sube, un equipo que crece mientras el coste por ETC se mantiene: se ve al instante.
 
-![El informe Coste por ETC de Fromage & Co, presupuesto y aterrizaje previsto 2026 uno al lado del otro, por proveedor](/screenshots/blog/fte-cost-per-fte-2026-10-18.png)
+![El informe Coste por ETC de Fromage & Co, presupuesto y aterrizaje previsto 2026 uno al lado del otro, por proveedor](/screenshots/blog/fte-cost-per-fte-2026-12-06.png)
 
 El presupuesto 2026 de Fromage & Co paga así 46,17 ETC de contratistas por 6,68 M€, es decir 144.670 € por ETC, y 145.197 € en el aterrizaje. Las diferencias entre proveedores saltan a la vista: 100.716 € por ETC para el equipo nearshore de Lisboa, cerca de 180.000 € para los expertos en infraestructura de Alpine Data Experts.
 
@@ -83,7 +84,7 @@ Los demás informes de presupuesto tienen un selector **Medida**: Importe o ETC.
 
 Las pestañas **Todo**, **OPEX** y **CAPEX** y los filtros por dimensión también se aplican aquí: el coste por ETC del desarrollo activado, o el de un programa (véase [OPEX y CAPEX: el presupuesto de TI, listo para la revisión con finanzas](/es/blog/opex-y-capex-en-el-presupuesto-de-ti)).
 
-Cada cifra se puede justificar. El nombre de un grupo abre la lista de sus líneas. Un aviso señala cuando el importe de una columna ya no sigue a sus líneas de cantidad y precio. El enlace de la página conserva todos los ajustes, y la tabla se exporta en CSV, el gráfico en PNG y la página en PDF.
+Cada cifra se puede justificar. El nombre de un grupo abre la lista de sus líneas. Un aviso señala cuando el importe de una columna ya no sigue a sus líneas de cantidad y precio. El enlace de la página conserva todos los ajustes, y la tabla se exporta en CSV o Excel, el gráfico en PNG y la página en PDF.
 
 ## ¿Y los equipos internos?
 
@@ -100,6 +101,6 @@ Kadratis no es ni un sistema de información de recursos humanos ni una herramie
 1. **Revise los calendarios**: los calendarios estándar de sus países ya están ahí. Añada un calendario propio cuando un contrato de servicios cuente los días de otra forma.
 2. **Empiece por los servicios más grandes**: refuerzo de personal y asistencia técnica, donde lo que está en juego es más visible. Una línea por perfil, con su cantidad, tarifa diaria y periodo.
 3. **Lleve las líneas al aterrizaje** con Usar también para otras columnas, y ajuste las fechas de alta y baja a lo largo del año.
-4. **Lea Plantilla por mes y después Coste por ETC**, y exporte la tabla en CSV para Excel, la página en PDF o solo los gráficos para preparar su presentación.
+4. **Lea Plantilla por mes y después Coste por ETC**, y exporte la tabla a Excel o en CSV, la página en PDF o solo los gráficos para preparar su presentación.
 
 Para ver todo esto sobre un presupuesto ya introducido, una prueba gratuita de 14 días de nuestra versión alojada da acceso a los datos de ejemplo del grupo ficticio Fromage & Co, cargados en un minuto. Kadratis es totalmente de código abierto: también puede instalarse gratis en sus propios servidores.

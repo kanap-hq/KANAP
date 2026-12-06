@@ -2,6 +2,7 @@
 title: "IT-Vertragsmanagement in Kadratis"
 description: "Berechnete Fristen, dokumentierte Verlängerungsentscheidungen, Verpflichtungen im Abgleich mit dem Budget: IT-Verträge unter Kontrolle in Kadratis."
 date: 2026-10-17
+updated: 2026-12-07
 topic: cost
 author: Friedrich
 authorRole: Gründer, CIO
@@ -27,9 +28,9 @@ Bei Fromage & Co, unserem Beispielunternehmen, kostet die SAP-Wartung 350.000 �
 
 Die Vertragsübersicht sagt es in einem Satz: „Kündigung möglich bis 30. Dez. 2026 · in 74 Tagen“. Eine Zeitleiste zeigt die vergangenen Laufzeiten, die aktuelle Laufzeit und die nächste Frist. Die folgende Laufzeit bleibt gestrichelt, solange sie sich noch vermeiden lässt. Eine Zeile mit Fakten erinnert daran, seit wann sich der Vertrag verlängert.
 
-![Der SAP-Wartungsvertrag von Fromage & Co: die nächste Kündigungsfrist, die Zeitleiste der Laufzeiten und das Entscheidungsfeld](/screenshots/blog/contracts-sap-overview-2026-10-17.png)
+![Der SAP-Wartungsvertrag von Fromage & Co: die nächste Kündigungsfrist, die Zeitleiste der Laufzeiten und das Entscheidungsfeld](/screenshots/blog/contracts-sap-overview-2026-12-06.png)
 
-Ein in einer Tabelle geführtes Register lässt sich als CSV-Datei laden oder exportieren. Die Vorabprüfung validiert die Datei, bevor etwas gespeichert wird.
+Ein in einer Tabelle geführtes Register lässt sich als Excel- oder CSV-Datei laden oder exportieren. Die Vorabprüfung validiert die Datei, bevor etwas gespeichert wird.
 
 ## Die Liste: was als Nächstes kommt, der Reihe nach
 
@@ -47,7 +48,7 @@ Der Schnellfilter **Innerhalb von 90 Tagen zu entscheiden** trennt die Verträge
 
 „Verlängert zum“ zeigt, was schon entschieden ist. Der Microsoft-Vertrag, die VMware-Lizenz und das Orange-Netz haben ihre Kündigungsfrist überschritten: Sie beginnen am 1. Januar eine neue Laufzeit. Besser, man weiß das bei der Budgetvorbereitung.
 
-![Die Vertragsliste von Fromage & Co, gefiltert auf die Verträge, die innerhalb von 90 Tagen zu entscheiden sind](/screenshots/blog/contracts-to-decide-2026-10-17.png)
+![Die Vertragsliste von Fromage & Co, gefiltert auf die Verträge, die innerhalb von 90 Tagen zu entscheiden sind](/screenshots/blog/contracts-to-decide-2026-12-06.png)
 
 ## Die Entscheidung: verlängern, neu verhandeln, kündigen
 
@@ -63,7 +64,7 @@ Auf der Vertragsseite sagt ein Feld, was passiert, wenn niemand handelt: „Ohne
 
 Bevor eine Kündigung bestätigt wird, listet das Feld ihre Folgen auf: die Verpflichtung des laufenden und des nächsten Jahres, die Anwendungen, die diesen Vertrag verlieren, die Assets, die ihren Supportvertrag verlieren. Im SAP-Beispiel sinkt die Verpflichtung 2027 von 350.000 € auf 175.000 €, und die Verpflichtung 2028 fällt auf null.
 
-![Das Feld Kündigen des SAP-Vertrags: das früheste Ende, das die Kündigungsfrist erlaubt, und die Folgen der Kündigung](/screenshots/blog/contracts-cancel-2026-10-17.png)
+![Das Feld Kündigen des SAP-Vertrags: das früheste Ende, das die Kündigungsfrist erlaubt, und die Folgen der Kündigung](/screenshots/blog/contracts-cancel-2026-12-06.png)
 
 Jede Entscheidung wird festgehalten: wer, wann, mit welcher Begründung. Zum Beispiel „Verlängerung am 2. Okt. 2026 von Sophie Laurent bestätigt“. Eine zu schnell getroffene Entscheidung lässt sich zurücknehmen, solange die Frist nicht verstrichen ist. Nach einer Kündigung erinnert Kadratis Sie daran, das Schreiben vor der Frist zu versenden und dem Vertrag beizufügen.
 
@@ -79,7 +80,7 @@ Jeder Vertrag erhält einen Deckungsstand: gedeckt, unterbudgetiert, Budget übe
 
 Im Budget 2026 von Fromage & Co verpflichten die Verträge 3,73 Mio. €. Drei davon sind mit keiner Zeile verknüpft: das Nearshore-Team in Lissabon, das E-Commerce-Team von Fromatech und das Orange-Netz, also 1,58 Mio. € an Verpflichtungen, die mit dem Budget zu verbinden sind. Im erwarteten Endwert sind vier Verträge unterbudgetiert, darunter die SAP-Wartung. Umgekehrt endete der OVHcloud-Vertrag im Mai, und seine Zeile enthält noch Budget.
 
-![Die Vertragsliste von Fromage & Co mit den Spalten Verpflichtet, Budget und Abweichung des Budgets 2026](/screenshots/blog/contracts-budget-coverage-2026-10-17.png)
+![Die Vertragsliste von Fromage & Co mit den Spalten Verpflichtet, Budget und Abweichung des Budgets 2026](/screenshots/blog/contracts-budget-coverage-2026-12-06.png)
 
 Die Verknüpfung funktioniert in beide Richtungen. Der Reiter Budget des Vertrags zeigt seine Zeilen und deren Deckung über drei Jahre. Eine Budgetzeile führt zu ihrem Vertrag. Ein einfacher Weg, Versäumnisse zu vermeiden!
 
@@ -93,7 +94,7 @@ Kadratis entwirft und unterzeichnet keine Verträge und führt keine Verhandlung
 
 ## Wo Sie anfangen
 
-1. **Laden Sie das bestehende Register** aus einer CSV-Datei, nach der Vorabprüfung, oder legen Sie Ihre Verträge von Hand an.
+1. **Laden Sie das bestehende Register** aus einer Excel- oder CSV-Datei, nach der Vorabprüfung, oder legen Sie Ihre Verträge von Hand an.
 2. **Benennen Sie für jeden Vertrag einen Verantwortlichen**: Er erhält die Entscheidungsaufgaben.
 3. **Verknüpfen Sie die Budgetzeilen**, beginnend mit den größten Verträgen. Prüfen Sie dann Ohne Budgetzeile und Unterbudgetiert für das Jahr, das Sie vorbereiten.
 4. **Beginnen Sie die Woche mit Zu entscheiden**: So verstreicht keine Frist ohne Entscheidung.

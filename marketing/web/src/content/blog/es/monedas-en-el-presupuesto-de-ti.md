@@ -2,6 +2,7 @@
 title: "Gestionar las monedas en el presupuesto de TI"
 description: "Cada uno introduce los importes en su moneda, Kadratis los consolida en la del grupo: tipos de cambio automáticos, alineables con sus tipos presupuestarios, y totales siempre correctos."
 date: 2026-10-20
+updated: 2026-12-07
 topic: cost
 author: Friedrich
 authorRole: Fundador, CIO
@@ -24,12 +25,12 @@ En Kadratis, cada uno introduce el presupuesto en la moneda de su factura. Todo 
 Todo ocurre en **Presupuesto › Configuración › Monedas**.
 
 - **La moneda de reporte**: aquella en la que consolida el grupo. Listas, totales e informes se muestran en esa moneda.
-- **Las monedas predeterminadas**, una para OPEX y otra para CAPEX: se proponen al crear una línea, sin limitar la elección.
+- **La moneda predeterminada**: se propone al crear una línea presupuestaria o un contrato, sin limitar la elección.
 - **Las monedas permitidas**, si quiere restringir la lista. Déjela vacía salvo que tenga un motivo concreto: entonces se acepta cualquier código ISO válido.
 
 La moneda de reporte se elige una vez. Puede cambiar más adelante: una ventana explica entonces lo que implica el cambio antes de aplicarlo, y los importes introducidos no se mueven.
 
-![La página Monedas de Fromage & Co: moneda de reporte, monedas predeterminadas y monedas permitidas, y debajo la tabla de tipos por año con su fuente](/screenshots/blog/currency-settings-2026-10-20.png)
+![La página Monedas de Fromage & Co: moneda de reporte, moneda predeterminada y monedas permitidas, y debajo la tabla de tipos por año con su fuente](/screenshots/blog/currency-settings-2026-12-06.png)
 
 ## Cada uno introduce los importes en su moneda
 
@@ -43,7 +44,7 @@ Esto vale para toda la gestión presupuestaria:
 
 Los importes se guardan tal como se introdujeron. Las exportaciones CSV conservan la moneda de cada línea: el archivo se reimporta o se analiza sin conversión que deshacer.
 
-![Las líneas de telecomunicaciones de la sede y de la filial estadounidense de Fromage & Co: líneas introducidas en euros y en dólares, importes y total mostrados en euros](/screenshots/blog/currency-us-lines-2026-10-20.png)
+![Las líneas de telecomunicaciones de la sede y de la filial estadounidense de Fromage & Co: líneas introducidas en euros y en dólares, importes y total mostrados en euros](/screenshots/blog/currency-us-lines-2026-12-06.png)
 
 ## Todo se consolida en la moneda del grupo
 
@@ -70,11 +71,11 @@ La tabla de tipos, debajo de los ajustes, muestra cada tipo y su fuente. Antes d
 
 Muchos grupos fijan sus propios tipos para el ejercicio: los tipos presupuestarios del control de gestión o de tesorería. El presupuesto de TI debe entonces hablar el mismo idioma que el resto del grupo.
 
-**Introducir un tipo a mano.** En la tabla de tipos, un clic en una celda abre la ventana **Tipo de cambio manual**: introduce el tipo de su control de gestión para esa moneda y ese año. Sustituye al tipo automático hasta que usted lo retire, se marca con un asterisco en la tabla, y cada entrada queda registrada en el registro de auditoría.
+**Introducir un tipo a mano.** En la tabla de tipos, un clic en una celda abre la ventana **Tipo de cambio manual**: introduce el tipo de su control de gestión para esa moneda y ese año. Sustituye al tipo automático hasta que usted lo retire, se marca con un asterisco en la tabla, y cada entrada queda registrada en el registro de auditoría y en el **Historial** de la página.
 
 **Congelar los tipos con el presupuesto.** Una vez aprobado el presupuesto, congelar su columna predeterminada congela también los tipos del año. Los importes siguen convertidos con el juego de tipos de la congelación, aunque lleguen tipos más recientes. Un presupuesto validado con un dólar a 0,92 € no cambia en junio porque el dólar se haya movido. Vea [el artículo sobre el reporting](/es/blog/presentar-el-presupuesto-de-ti).
 
-![La ventana Tipo de cambio manual: el tipo en euros por un dólar, con el tipo automático del año vecino como referencia](/screenshots/blog/currency-manual-rate-2026-10-20.png)
+![La ventana Tipo de cambio manual: el tipo en euros por un dólar, con el tipo automático del año vecino como referencia](/screenshots/blog/currency-manual-rate-2026-12-06.png)
 
 ## Los errores y las carencias se señalan
 
@@ -83,8 +84,6 @@ A veces falta un tipo: una moneda poco habitual, o un año pasado que las fuente
 Kadratis nunca hace eso. El importe se excluye de los totales del año, y la pantalla lo dice: «Se excluyen 3 líneas sin tipo de cambio: USD 2026», bajo los totales de la lista, en la vista general, en la parte superior de los informes, en los contratos. En la propia línea, el importe se muestra entonces en su propia moneda, con una marca naranja.
 
 Kadratis busca el tipo en segundo plano, y la siguiente visualización lo usa en cuanto una fuente lo publica. Si ninguna lo publica o su instalación no tiene acceso a Internet, la página Monedas lista los tipos que faltan, y un tipo manual resuelve la cuestión al instante.
-
-![La lista de líneas presupuestarias con una línea sin tipo de cambio: el aviso bajo los totales y la marca naranja en la línea](/screenshots/blog/currency-missing-rate-2026-10-20.png)
 
 ## Por dónde empezar
 

@@ -6,7 +6,7 @@ topic: cost
 author: Friedrich
 authorRole: Fundador, CIO
 draft: false
-updated: 2026-10-10
+updated: 2026-12-07
 translationKey: opex-expected-landing
 series:
   key: opex-budget
@@ -18,7 +18,7 @@ Septiembre. Finanzas pide una primera versión del presupuesto 2027, y el Excel 
 
 Esta serie recorre la preparación de un presupuesto OPEX completo en Kadratis. Parte 1: hacer fiable el aterrizaje del año en curso. Parte 2: trasladar las cifras a 2027. Parte 3: presentar, defender, cerrar. El principio se mantiene de principio a fin: usted solo toca lo que cambia y Kadratis se ocupa del resto, presentación incluida.
 
-¿Sus líneas siguen en Excel? «Importar CSV» las carga de una vez y la revisión empieza el mismo día. Kadratis comprueba el archivo completo antes de escribir nada y después escribe solo las celdas que cambiaron. El ir y venir con la hoja de cálculo sigue abierto durante toda la revisión.
+¿Sus líneas siguen en Excel? El botón **Importar** las carga de una vez, desde un libro de Excel o un archivo CSV, y la revisión empieza el mismo día. Kadratis comprueba el archivo completo antes de escribir nada y después escribe solo las celdas que cambiaron. El ir y venir con la hoja de cálculo sigue abierto durante toda la revisión.
 
 ## El aterrizaje previsto, la columna que importa
 
@@ -30,7 +30,7 @@ También es la base del presupuesto del año siguiente: un aterrizaje cuidado ev
 
 Nadie revisa doscientas líneas de una sola vez. La lista de líneas presupuestarias se maneja como una hoja de cálculo: un filtro rápido arriba y filtros con casillas en cada columna. Tipo, Empresa pagadora, Cuenta, Centro de coste, Asignación, Moneda, Responsable IT, Responsable de negocio, dimensiones analíticas: marque algunas casillas, la lista se reduce y la fila de totales se recalcula sobre la selección.
 
-![La lista de líneas presupuestarias filtrada por dos cuentas de software. La fila Total sigue la selección: 21 líneas.](/screenshots/blog/budget-lines-filters-2026-10-13.png)
+![La lista de líneas presupuestarias filtrada por dos cuentas de software. La fila Total sigue la selección: 21 líneas.](/screenshots/blog/budget-lines-filters-2026-12-06.png)
 
 La revisión se reparte entonces de forma natural: los servicios una mañana, las licencias al día siguiente y después las líneas de una filial. Los filtros se guardan en la URL. Abra una línea, vuelva, y la selección sigue en su sitio.
 
@@ -40,7 +40,7 @@ La revisión se reparte entonces de forma natural: los servicios una mañana, la
 
 Abra la primera línea de la selección, pestaña **Presupuesto**. Las flechas de anterior y siguiente indican «3 de 21» y siguen su lista filtrada, en su orden. Avanza línea a línea y corrige el aterrizaje solo donde la realidad se ha desviado: un contrato renegociado, un proyecto retrasado, un consumo de nube por encima de lo previsto.
 
-![La pestaña Presupuesto de una línea presupuestaria: una tarjeta por columna, el editor de importe y el resultado mensual, con «3 de 21» para recorrer la selección.](/screenshots/blog/budget-tab-2026-10-13.png)
+![La pestaña Presupuesto de una línea presupuestaria: una tarjeta por columna, el editor de importe y el resultado mensual, con «3 de 21» para recorrer la selección.](/screenshots/blog/budget-tab-2026-12-06.png)
 
 Para las líneas que merecen algo más que un importe anual, elija la tarjeta de la columna e indique cómo se construye: **Importe** (año completo, un periodo o en una fecha, lineal o 4-4-5), **Cantidad y precio** o **Por mes**.
 
@@ -50,9 +50,9 @@ Una columna vacía puede **Partir de** otra, ajustada con un porcentaje. ¿Ha ca
 
 ## Servicios por tiempo y materiales: cantidad × precio
 
-Para contratistas, una cuota mensual fija o licencias por unidad, un importe anual dice poco. En la pestaña Presupuesto, «Cantidad y precio» descompone el importe en líneas: una cantidad, una unidad (personas, días o unidades), un precio unitario y un periodo.
+Para contratistas, una cuota mensual fija o licencias por unidad, un importe anual dice poco. En la pestaña Presupuesto, «Cantidad y precio» descompone el importe en líneas: una cantidad, una unidad (personas, días o unidades), un precio unitario y un periodo. Una cuenta del plan contable puede exigir esta introducción: las líneas que se apartan de ella se señalan entonces en la columna **Por verificar** de la lista.
 
-![Una línea de contratista construida con cantidad × precio: 2 personas a tiempo completo a 470 € al día durante 218 días laborables, 2 ETC en el año.](/screenshots/blog/budget-quantity-price-2026-10-13.png)
+![Una línea de contratista construida con cantidad × precio: 2 personas a tiempo completo a 470 € al día durante 218 días laborables, 2 ETC en el año.](/screenshots/blog/budget-quantity-price-2026-12-06.png)
 
 Dos consultores a 650 € al día, a tiempo completo de marzo a diciembre: Kadratis calcula cada mes a partir de los días laborables del calendario del país de la empresa pagadora, sin los festivos. Si la misión termina en octubre o la tarifa diaria se renegoció, cambie la fecha o el precio y el aterrizaje se recalcula. Se acabó rehacer la multiplicación a mano.
 
@@ -70,9 +70,9 @@ Estos importes introducidos a mano están a salvo: la copia automática de la pa
 
 ## Consejo práctico: primero las monedas
 
-Kadratis gestiona presupuestos en varias monedas, pero configúrelas antes. En Presupuesto → Configuración → **Monedas**, defina la moneda de informes, las monedas por defecto de OPEX y CAPEX y la lista de monedas permitidas. Los tipos de cambio se sincronizan automáticamente por ejercicio fiscal y se congelan cuando usted congela la columna de presupuesto por defecto. Cada línea conserva su moneda. Los totales y los informes convierten a la moneda de informes.
+Kadratis gestiona presupuestos en varias monedas, pero configúrelas antes. En Presupuesto → Configuración → **Monedas**, defina la moneda de informes, la moneda por defecto y la lista de monedas permitidas. Los tipos de cambio se sincronizan automáticamente por ejercicio fiscal y se congelan cuando usted congela la columna de presupuesto por defecto. Cada línea conserva su moneda. Los totales y los informes convierten a la moneda de informes.
 
-![Los ajustes de monedas: moneda de informes, monedas por defecto, monedas permitidas y los tipos de cambio de 2025 a 2027.](/screenshots/budget-currency-2026-10-13.png)
+![Los ajustes de monedas: moneda de informes, moneda por defecto, monedas permitidas y los tipos de cambio de 2024 a 2028.](/screenshots/blog/currency-settings-2026-12-06.png)
 
 ## ¿Y el CAPEX?
 

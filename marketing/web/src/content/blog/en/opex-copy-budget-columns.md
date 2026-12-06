@@ -6,7 +6,7 @@ topic: cost
 author: Friedrich
 authorRole: Founder, CIO
 draft: false
-updated: 2026-10-10
+updated: 2026-12-07
 series:
   key: opex-budget
   part: 2
@@ -25,13 +25,13 @@ Second pass: build the 2027 budget. Source: Expected landing 2026. Destination: 
 
 ## Preview first
 
-Your work is precious. So **Copy** stays disabled until a preview has run. The preview lists every line with its source value, its current destination value and the value after the copy. Lines already filled in appear marked "Skipped: the destination has amounts": they will not be modified. The "Overwrite existing data" switch covers the deliberate cases; leave it off unless you mean it.
+Your work is precious. So the preview computes itself as soon as the options are chosen, without writing anything. It lists every line with its source value, its current destination value and the value after the copy. Lines already filled in appear in grey, marked "Has amounts": they will not be modified. The "Overwrite existing data" switch covers the deliberate cases; leave it off unless you mean it.
 
-![The preview of a copy from the 2026 expected landing to the 2027 budget, +3%: source values, values after the copy, a prorated line and lines not valid in 2027.](/screenshots/blog/copy-budget-columns-2026-10-13.png)
+![The preview of a copy from the 2026 expected landing to the 2027 budget, +3%: the sentence that sums up the copy, the filters, the source values and values after the copy, a prorated line and lines not valid.](/screenshots/blog/copy-budget-columns-2026-12-06.png)
 
-A banner sums up the preview, and the totals under the table give the source, the current destination and the total after the copy. A number surprises you? Nothing has been written yet. Adjust, preview again, copy.
+A sentence sums up the preview: how many amounts will be written, how many will replace an existing amount, how many lines are not copied. Buttons filter the grid (**To copy**, **To replace**, **Not copied**, **In error**), and the totals by currency, under the table, give the source, the current destination and the total after the copy. A number surprises you? Nothing has been written yet. Adjust an option: the preview recalculates. Export it if needed to get it validated, then copy.
 
-The copy also follows each line's validity. A line that ends in June 2027 receives only six months, marked "Prorated" in the preview; a line not valid in 2027 is left out ("Not valid in 2027").
+The copy also follows each line's validity. A line that ends in June 2027 receives only six months, marked "Prorated" in the preview; a line not valid in 2027 is left out ("Not valid").
 
 ## Lines in quantity × price
 

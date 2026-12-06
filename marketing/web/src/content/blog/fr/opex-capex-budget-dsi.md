@@ -2,6 +2,7 @@
 title: "OPEX et CAPEX : le budget de la DSI, prêt pour le contrôle de gestion"
 description: "Gérer le budget de la DSI, OPEX et CAPEX au même endroit, et arriver prêt pour la revue avec le contrôle de gestion."
 date: 2026-10-17
+updated: 2026-12-07
 topic: cost
 author: Friedrich
 authorRole: Fondateur, DSI
@@ -27,7 +28,7 @@ Une seconde question vient souvent se mêler à la première : run ou build ? Le
 
 Dans Kadratis, OPEX et CAPEX sont un simple champ de la ligne budgétaire. Les lignes des deux natures partagent les mêmes colonnes budgétaires (scénarii) par année, les mêmes ventilations entre sociétés et départements, les mêmes liens vers les applications, projets, contrats et fournisseurs. Le filtre de la colonne **Type** isole l'une ou l'autre en un clic.
 
-![La liste des lignes budgétaires de Fromage & Co : lignes OPEX et CAPEX ensemble, avec la colonne Type](/screenshots/blog/opex-capex-list-2026-10-17.png)
+![La liste des lignes budgétaires de Fromage & Co : lignes OPEX et CAPEX ensemble, avec la colonne Type](/screenshots/blog/opex-capex-list-2026-12-06.png)
 
 Le type OPEX ou CAPEX pilote certains champs de la fiche :
 
@@ -42,15 +43,15 @@ Les dimensions analytiques classent les lignes pour le reporting, à côté de l
 
 Pas besoin de partir de zéro ! Un nouvel espace Kadratis démarre avec quatre dimensions recommandées et leurs valeurs (Nature de coût, Domaine IT, Motif et Priorité). Chacune se renomme, se complète et se règle ensuite comme vous l'entendez.
 
-**« À quoi sert cet investissement ? »** La dimension **Motif** : remplacement, capacité, productivité, sécurité, conformité, croissance. Réservée aux lignes CAPEX et rendue obligatoire, elle garantit que chaque nouvel investissement arrive classé, qu'il soit créé à l'écran, chargé par fichier, préparé par Kad ou envoyé par l'API. Plus de relance pour compléter une colonne oubliée.
+**« À quoi sert cet investissement ? »** La dimension **Motif** : remplacement, capacité, productivité, sécurité, conformité, croissance. Réservez-la aux lignes CAPEX et rendez-la obligatoire : chaque nouvel investissement arrive alors classé, qu'il soit créé à l'écran, chargé par fichier, préparé par Kad ou envoyé par l'API. Plus de relance pour compléter une colonne oubliée.
 
 **« Qu'est-ce qui est incompressible ? »** La dimension **Priorité** : obligatoire, haute, moyenne, basse. C'est elle qui structure l'arbitrage en comité. Chez Fromage & Co, notre société d'exemple, les investissements obligatoires pèsent 1,13 M€ sur 2,34 M€ en 2026 : la migration S/4HANA, le renouvellement du data center et la segmentation réseau des usines.
 
-**« Que coûte ce programme, tout compris ? »** Une dimension **Programme**, créée en quelques secondes, utilisée par l'OPEX comme par le CAPEX, avec une valeur par programme. Le programme S/4HANA de Fromage & Co réunit ainsi 984 k€ de maintenance, de prestataires et de support en fonctionnement et 757 k€ d'investissement (intégration, développement capitalisé, serveurs HANA) : 1,74 M€ sur l'année, dans un seul rapport. En fin de programme, la valeur se désactive : elle reste sur les lignes et dans les rapports passés, et ne se propose plus.
+**« Que coûte ce programme, tout compris ? »** Une dimension de plus, créée en quelques secondes, utilisée par l'OPEX comme par le CAPEX, avec une valeur par programme. Dans les données d'exemple, elle s'appelle **Référence budgétaire** : le programme S/4HANA de Fromage & Co (`REF-SAP-S4`) y réunit 704 k€ de support et de prestataires en fonctionnement et 757 k€ d'investissement (intégration, développement capitalisé, serveurs HANA), soit 1,46 M€ sur l'année, dans un seul rapport. En fin de programme, la valeur se désactive : elle reste sur les lignes et dans les rapports passés, et ne se propose plus.
 
 **« De quelle nature est la dépense ? »** La **Nature de coût** et le **Domaine IT**, issues du modèle TBM (Technology Business Management), communes aux deux natures. Une valeur peut être réservée à une nature : la main-d'œuvre interne, par exemple, à l'OPEX seulement.
 
-![Le panneau Propriétés d'une ligne CAPEX : compte d'investissement, Motif, Priorité et Programme renseignés](/screenshots/blog/opex-capex-line-properties-2026-10-17.png)
+![Le panneau Propriétés d'une ligne CAPEX : compte d'investissement, Motif, Priorité et Référence budgétaire renseignés](/screenshots/blog/opex-capex-line-properties-2026-12-06.png)
 
 Le lien avec la comptabilité passe par les comptes, réglés par nature, et par les comptes de consolidation du groupe. Les dimensions restent un outil de lecture et d'analyse : elles ne touchent ni aux comptes ni aux ventilations.
 
@@ -60,9 +61,9 @@ La DSI y gagne un classement qui se fait en même temps que la saisie, et le con
 
 Huit rapports s'ouvrent sur trois onglets, **Tous**, **OPEX** et **CAPEX** : top lignes, hausses et baisses, comparaison budgétaire, comparaison de colonnes, comptes de consolidation, dimensions analytiques, effectifs par mois et coût par ETP (le détail est dans [ETP, TJM : les prestataires externes dans le budget de la DSI](/fr/blog/etp-tjm-prestataires-budget-dsi)).
 
-Les filtres se combinent : centre de coûts, run ou build, et une valeur par dimension. Le CAPEX 2026 regroupé par motif, le coût d'un programme sur l'onglet **Tous**, les seuls investissements obligatoires d'une filiale : chaque vue se construit en quelques clics.
+Les filtres se combinent : centre de coûts, run ou build et dimensions, chacun sur une ou plusieurs valeurs. Le CAPEX 2026 regroupé par motif, le coût d'un programme sur l'onglet **Tous**, les seuls investissements obligatoires d'une filiale : chaque vue se construit en quelques clics.
 
-![Le rapport Dimensions analytiques sur le CAPEX 2026 de Fromage & Co, regroupé par Motif](/screenshots/blog/opex-capex-report-purpose-2026-10-17.png)
+![Le rapport Dimensions analytiques sur le CAPEX 2026 de Fromage & Co, regroupé par Motif](/screenshots/blog/opex-capex-report-purpose-2026-12-06.png)
 
 Sur l'exemple, le remplacement représente 59 % de l'investissement 2026, la croissance 35 % et la sécurité 5 %. C'est le genre de chiffre qui apporte une vraie visibilité, d'autant plus quand il peut être comparé d'une année sur l'autre. Et nous l'avons ici sous la main en un clic.
 
@@ -77,7 +78,7 @@ Une prestation s'avère capitalisable, un investissement redevient du fonctionne
 - **À partir de la première année de la ligne**, la ligne elle-même change de nature. Elle garde sa référence, ses budgets, ses ventilations et ses liens.
 - **À partir d'une année ultérieure**, la ligne s'arrête au 31 décembre de l'année précédente et garde son historique. Une nouvelle ligne de l'autre nature prend la suite, avec les liens vers les applications, contrats et projets. Les deux lignes restent reliées : « Remplacée par » d'un côté, « Succède à » de l'autre.
 
-![La fenêtre Changer le type d'une ligne budgétaire : année de départ, compte et motif](/screenshots/blog/opex-capex-change-type-2026-10-17.png)
+![La fenêtre Changer le type d'une ligne budgétaire : année de départ, compte et motif](/screenshots/blog/opex-capex-change-type-2026-12-06.png)
 
 La fenêtre propose un compte adapté à la nouvelle nature, et demande les dimensions obligatoires de cette nature quand il y en a. Le motif du changement va au journal d'audit. Un budget gelé reste intact : le changement est refusé tant qu'une colonne gelée porte des montants sur les années concernées.
 
