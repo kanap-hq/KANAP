@@ -193,12 +193,18 @@ export default function BudgetPropertiesDrawer({
     : lineId ? { lineId } : null;
   const error = (field: string) => fieldErrors?.[field];
   const missing = (field: string) => !!missingFields?.has(field) || !!error(field);
-  // The sentence of a field's dot opens while the field has the keyboard focus (the dot is no tab stop); a click does not open it.
+  // The sentence of a field's dot opens while the field has the keyboard focus (the dot is no tab stop). A text field answers
+  // `:focus-visible` to a click too, and a menu gives the focus back by program after one: the last press of the mouse in the
+  // panel says which it is, until Tab or the focus leaving the panel. A press, Escape or the focus leaving closes the sentence.
   const [focusedField, setFocusedField] = React.useState<string | null>(null);
+  const pressed = React.useRef(false);
   const markFocus = (field: string) => ({
-    onFocus: (e: React.FocusEvent<HTMLElement>) => { if (e.target.matches(':focus-visible')) setFocusedField(field); },
+    onFocus: (e: React.FocusEvent<HTMLElement>) => { if (!pressed.current && e.target.matches(':focus-visible')) setFocusedField(field); },
     onBlur: () => setFocusedField((current) => (current === field ? null : current)),
   });
+  const onPanelFocusOut = (e: React.FocusEvent<HTMLElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) pressed.current = false;
+  };
   // The label of a field a check marks, followed by its orange dot (the sentence in its tooltip).
   const marked = (label: string, field: string): React.ReactNode => {
     const text = fieldMarks?.[field];
@@ -267,7 +273,13 @@ export default function BudgetPropertiesDrawer({
   );
 
   return (
-    <>
+    <Box
+      sx={{ display: 'contents' }}
+      onPointerDownCapture={() => { pressed.current = true; setFocusedField(null); }}
+      onKeyDownCapture={(e) => { if (e.key === 'Tab') pressed.current = false; }}
+      onKeyDown={(e) => { if (e.key === 'Escape') setFocusedField(null); }}
+      onBlur={onPanelFocusOut}
+    >
       <PropertyGroup>
         {typeRow}
         {dimUnlessLive(false, (
@@ -435,6 +447,6 @@ export default function BudgetPropertiesDrawer({
           ))}
         </PropertyGroup>
       )}
-    </>
+    </Box>
   );
 }
