@@ -13,15 +13,21 @@ import LineTypeUsageSelect, { LineTypeUsageConflictNote } from '../../components
 import { ANALYTICS_AXES_QUERY_KEY, analyticsAxisLabel, axisAppliesTo, useAnalyticsAxes } from '../../hooks/useAnalyticsAxes';
 import { useAnalyticsNav } from '../../hooks/useAnalyticsNav';
 import {
+  analyticsLinkedValuesKey,
   createAnalyticsValue,
   deleteAnalyticsValue,
   getAnalyticsValue,
+  getAnalyticsValueLinkedValues,
   isAnalyticsActive,
+  setAnalyticsValueLinkedValue,
   updateAnalyticsValue,
   type AnalyticsAxis,
+  type AnalyticsLinkedValue,
+  type AnalyticsRunBuild,
   type AnalyticsValueDetail,
   type AnalyticsValuePatch,
 } from '../../services/analytics';
+import AnalyticsCategorySelect from '../../components/fields/AnalyticsCategorySelect';
 import { STATUS_DISABLED, deriveStatusFromDisabledAt, normalizeStatus } from '../../constants/status';
 import { lineTypeUsageConflict, parseLineTypeUsage, type LineType } from '../../constants/lineTypeUsage';
 import { axisListColumn, oneOffListLink } from '../reports/reportListLink';
@@ -34,6 +40,7 @@ import {
   ANALYTICS_LIST_PATH,
   analyticsRefusalField,
   deleteConfirmation,
+  linkedFieldLabel,
   usedLineCount,
   type AnalyticsField,
 } from './analyticsFields';
@@ -354,6 +361,7 @@ export default function AnalyticsWorkspacePage() {
         actions={actions}
         history={data && !isCreate ? { table: 'analytics_categories', recordId: data.id } : undefined}
         properties={data ? (
+          <>
           <PropertyGroup>
             {isCreate ? (
               // The dimension is chosen once, at creation.
@@ -415,6 +423,9 @@ export default function AnalyticsWorkspacePage() {
               />
             </Box>
           </PropertyGroup>
+          {/* The linked values are set once the value exists. */}
+          {!isCreate && data.id && <LinkedValueRows valueId={data.id} disabled={disabled} onSaved={() => afterWrite(data.id)} />}
+          </>
         ) : <Box />}
       >
         {data && (
@@ -457,6 +468,99 @@ export default function AnalyticsWorkspacePage() {
         </KanapDialog>
       )}
     </Box>
+  );
+}
+
+/**
+ * The value's linked values, one row per field its dimension fills (none when it fills none): Run
+ * or build, or a value of the dimension filled. Each choice is saved at once; emptying the field
+ * clears the linked value.
+ */
+function LinkedValueRows({ valueId, disabled, onSaved }: { valueId: string; disabled: boolean; onSaved: () => void }) {
+  const { t } = useTranslation(['master-data', 'common']);
+  const queryClient = useQueryClient();
+  const axes = useAnalyticsAxes();
+  const key = analyticsLinkedValuesKey(valueId);
+  const { data: rows = [] } = useQuery({ queryKey: key, queryFn: () => getAnalyticsValueLinkedValues(valueId) });
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+
+  const save = async (row: AnalyticsLinkedValue, next: string | null) => {
+    setErrors((prev) => ({ ...prev, [row.field_id]: '' }));
+    const body = !next ? null : row.field === 'run_build' ? { run_build: next as AnalyticsRunBuild } : { target_category_id: next };
+    try {
+      queryClient.setQueryData(key, await setAnalyticsValueLinkedValue(valueId, row.field_id, body));
+      onSaved();
+    } catch (e) {
+      setErrors((prev) => ({ ...prev, [row.field_id]: getApiErrorMessage(e, t, t('analytics.messages.linkedValueSaveFailed')) }));
+      void queryClient.invalidateQueries({ queryKey: key });
+    }
+  };
+
+  if (rows.length === 0) return null;
+  return (
+    <PropertyGroup>
+      {rows.map((row) => {
+        const label = linkedFieldLabel(t, axes, row);
+        const error = errors[row.field_id] || undefined;
+        return row.field === 'run_build' ? (
+          <PropertyRow key={row.field_id} label={label}>
+            <TextField
+              select
+              variant="standard"
+              value={row.run_build ?? ''}
+              onChange={(e) => void save(row, e.target.value || null)}
+              SelectProps={{ displayEmpty: true, SelectDisplayProps: { 'aria-label': label } as React.HTMLAttributes<HTMLDivElement> }}
+              sx={drawerSelectSx}
+              disabled={disabled}
+              error={!!error}
+              helperText={error}
+            >
+              <MenuItem value="" sx={drawerMenuItemSx}>{t('common:selects.notSet')}</MenuItem>
+              <MenuItem value="run" sx={drawerMenuItemSx}>{t('ops:opex.runBuild.run')}</MenuItem>
+              <MenuItem value="build" sx={drawerMenuItemSx}>{t('ops:opex.runBuild.build')}</MenuItem>
+            </TextField>
+          </PropertyRow>
+        ) : (
+          <LinkedDimensionRow key={row.field_id} row={row} label={label} disabled={disabled} error={error} onChange={(next) => void save(row, next)} />
+        );
+      })}
+    </PropertyGroup>
+  );
+}
+
+/** A linked value of a dimension: its enabled values with a search; a value held then disabled stays shown, marked. */
+function LinkedDimensionRow({ row, label, disabled, error, onChange }: {
+  row: AnalyticsLinkedValue;
+  label: string;
+  disabled: boolean;
+  error?: string;
+  onChange: (next: string | null) => void;
+}) {
+  const { t } = useTranslation(['master-data', 'common']);
+  const targetId = row.target_category_id;
+  // The linked values route gives the name, not the status: the held value's own read says whether it is disabled.
+  const { data: target } = useQuery({
+    queryKey: ['analytics-categories', 'detail', targetId ?? ''] as const,
+    queryFn: () => getAnalyticsValue(targetId as string),
+    enabled: !!targetId,
+  });
+  const disabledTarget = !!targetId && target?.id === targetId && !isAnalyticsActive(target);
+  return (
+    <PropertyRow label={label} helperText={disabledTarget ? t('analytics.disabledMark') : undefined}>
+      {row.target_axis_id && (
+        <AnalyticsCategorySelect
+          axisId={row.target_axis_id}
+          label={label}
+          hideLabel
+          value={targetId}
+          selectedOption={targetId ? { id: targetId, name: row.target_category_name ?? '' } : null}
+          onChange={onChange}
+          disabled={disabled}
+          error={!!error}
+          helperText={error}
+        />
+      )}
+    </PropertyRow>
   );
 }
 
