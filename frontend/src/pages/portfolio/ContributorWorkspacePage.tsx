@@ -33,6 +33,7 @@ import { buildItemPath, formatItemRef } from '../../utils/item-ref';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
+import { hasAnyPortfolioReader } from './portfolioReaderAccess';
 
 interface ContributorConfig {
   id: string | null;
@@ -185,15 +186,8 @@ export default function ContributorWorkspacePage() {
   const basePath = `/portfolio/contributors/${contributorRouteId}`;
   const endpoint = isSelfRoute ? '/portfolio/team-members/me' : `/portfolio/team-members/${contributorId}`;
 
-  const hasAnyPortfolioReader = (
-    hasLevel('tasks', 'reader')
-    || hasLevel('portfolio_requests', 'reader')
-    || hasLevel('portfolio_projects', 'reader')
-    || hasLevel('portfolio_planning', 'reader')
-    || hasLevel('portfolio_reports', 'reader')
-    || hasLevel('portfolio_settings', 'reader')
-  );
-  const canEdit = isSelfRoute ? hasAnyPortfolioReader : hasLevel('portfolio_settings', 'member');
+  const anyPortfolioReader = hasAnyPortfolioReader(hasLevel);
+  const canEdit = isSelfRoute ? anyPortfolioReader : hasLevel('portfolio_settings', 'member');
   const canDelete = !isSelfRoute && hasLevel('portfolio_settings', 'admin');
   const canManageTeams = !isSelfRoute && hasLevel('portfolio_settings', 'member');
   const canViewTime = hasLevel('portfolio_settings', 'reader');
@@ -239,7 +233,7 @@ export default function ContributorWorkspacePage() {
         throw e;
       }
     },
-    enabled: isSelfRoute ? hasAnyPortfolioReader : !!contributorId,
+    enabled: isSelfRoute ? anyPortfolioReader : !!contributorId,
   });
 
   // The History tab once the contributor is stored: one's own page opens before its first save.
@@ -295,7 +289,7 @@ export default function ContributorWorkspacePage() {
   const { data: skillsData } = useQuery({
     queryKey: ['portfolio-skills'],
     queryFn: async () => (await api.get('/portfolio/skills')).data as { items: SkillOption[] },
-    enabled: isSelfRoute ? hasAnyPortfolioReader : hasLevel('portfolio_settings', 'reader'),
+    enabled: isSelfRoute ? anyPortfolioReader : hasLevel('portfolio_settings', 'reader'),
   });
 
   const { data: classificationData } = useQuery({
@@ -306,7 +300,7 @@ export default function ContributorWorkspacePage() {
       streams: ContributorDrawerStream[];
     },
     // Read whenever a portfolio level opens it: the default values show read-only too.
-    enabled: hasAnyPortfolioReader,
+    enabled: anyPortfolioReader,
   });
 
   // ---- Autosave -------------------------------------------------------------
