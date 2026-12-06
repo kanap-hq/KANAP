@@ -1765,6 +1765,158 @@ const PAGES = {
       await sleep(1200);
     },
   },
+  // Release 26.12.1: Copy budget columns, 2025 Budget -> 2026 Budget (+3 %, "Overwrite existing data"), preview filtered on
+  // "To replace", the totals by currency at the foot of the grid. Never "Copy": the page is only read.
+  'budget-copy-preview-2026-12-06': {
+    frame: 1920,
+    path: '/ops/operations/copy-budget',
+    waitFor: 'main',
+    async prepare(page) {
+      await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
+      await sleep(1000);
+      await pickSelect(page, 'Source year', '2025');
+      await pickSelect(page, 'Destination year', '2026');
+      await pickSelect(page, 'Source column', 'Budget');
+      await pickSelect(page, 'Destination column', 'Budget');
+      const [pct] = await page.$$('xpath/.//*[normalize-space(text())="Percentage increase"]/following::input[1]');
+      await pct.click({ clickCount: 3 });
+      await page.keyboard.type('3');
+      await page.click('.MuiSwitch-input'); // Overwrite existing data
+      await page.waitForFunction(() => /replacing an existing amount/.test(document.querySelector('main')?.innerText || ''), { timeout: 60000 });
+      await page.evaluate(() => {
+        const chips = [...document.querySelectorAll('main [role="button"], main button')].filter((e) => /^To replace\s*\d+$/.test(e.textContent.trim()));
+        chips[0]?.click();
+      });
+      await sleep(1500);
+      await hideDevBadge(page);
+      await page.mouse.move(5, 900);
+      await sleep(800);
+    },
+  },
+  // Release 26.12.1: the budget lines list with its "To check" column (hidden by default) shown. The account IT Consulting
+  // (622100) has "Quantity and price entry" ticked (written once on the tenant), so its lines entered as a plain amount
+  // read "Quantity and price"; the list is filtered on it and on IT Staff Augmentation, whose lines are entered by quantity and price.
+  // (Column choice is kept in localStorage: with --frames, shoot one frame per run, or the second run toggles the columns back.)
+  'budget-lines-to-check-2026-12-06': {
+    frame: 1440,
+    path: `/ops/budget?filters=${encodeURIComponent(JSON.stringify({ account_display: { filterType: 'set', values: ['621100 - IT Staff Augmentation', '622100 - IT Consulting'] } }))}&sort=account_display:DESC`,
+    waitFor: 'main',
+    async prepare(page) {
+      await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
+      await page.waitForFunction(() => /Total \(42 lines\)/.test(document.querySelector('.ag-floating-bottom')?.textContent || ''), { timeout: 30000 });
+      await sleep(2500);
+      await clickText(page, 'button', 'Choose columns');
+      await page.waitForSelector('.MuiPopover-paper', { timeout: 10000 });
+      for (const label of ['To check', 'Paying company']) {
+        await clickText(page, '.MuiPopover-paper label', label);
+        await sleep(900);
+      }
+      await page.keyboard.press('Escape');
+      await sleep(1500);
+      await hideDevBadge(page);
+      await page.mouse.move(5, 900);
+      await sleep(800);
+    },
+  },
+  // Release 26.12.1: a budget report (Top lines, OPEX) filtered on two cost centers (FR-BOU-100, FR-BOU-310) and one dimension
+  // value (Cost pool: External labor); the cost center checklist is left open over the result. Read-only.
+  'report-multi-filter-2026-12-06': {
+    frame: 1920,
+    path: '/ops/reports/top-opex?scope=opex',
+    waitFor: 'main',
+    async prepare(page) {
+      await waitForReport(page);
+      await sleep(1500);
+      const open = async (label) => {
+        const [combo] = await page.$$(`xpath/.//*[normalize-space(text())="${label}"]/following::*[@role="combobox"][1]`);
+        await combo.click();
+        await sleep(1200);
+      };
+      await open('Cost pool');
+      await clickText(page, '[role="presentation"] li', 'External labor');
+      await sleep(1200);
+      await page.keyboard.press('Escape');
+      await sleep(800);
+      await open('Cost center');
+      for (const code of ['FR-BOU-100', 'FR-BOU-310']) {
+        const [row] = await page.$$(`xpath/.//li[contains(normalize-space(.), "${code} ·")]`);
+        await row.click();
+        await sleep(1500);
+      }
+      await hideDevBadge(page);
+      await page.mouse.move(1700, 560);
+      await sleep(1500);
+    },
+  },
+  // Release 26.12.1: the budget Currencies settings page with its History panel open (one entry: allowed currencies, before -> after,
+  // who, when; written when the tenant was set up). Read-only.
+  'settings-history-2026-12-06': {
+    frame: 1600,
+    path: '/ops/operations/currency',
+    waitFor: 'main',
+    async prepare(page) {
+      await page.waitForFunction(() => /Exchange rates/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+      await sleep(1000);
+      await page.click('button[aria-label="History"]');
+      await page.waitForFunction(() => /Allowed currencies:/.test(document.body.innerText), { timeout: 20000 });
+      await hideDevBadge(page);
+      await page.mouse.move(5, 900);
+      await sleep(1200);
+    },
+  },
+  // Release 26.12.1: the All settings page (Administration) searched on "API key", a setting name, not a page name: Connected apps
+  // under My account, AI models and Integrations under Administration, each with its menu path in grey. Read-only.
+  'all-settings-search-2026-12-06': {
+    frame: 1280,
+    path: '/admin/all-settings',
+    waitFor: 'main',
+    async prepare(page) {
+      await page.waitForSelector('main input[type="text"]', { timeout: 30000 });
+      await sleep(1000);
+      await page.type('main input[type="text"]', 'API key', { delay: 30 });
+      await page.waitForFunction(() => /Connected apps[\s\S]*Integrations/.test(document.querySelector('main')?.innerText || ''), { timeout: 20000 });
+      await hideDevBadge(page);
+      await page.mouse.move(1500, 900);
+      await sleep(1000);
+    },
+  },
+  // Release 26.12.1: Kad prepares a bulk change on the applications of one category (Analytics, 4 applications): IT owner to
+  // Nadia Lemaire, one row per application (before -> after); one application is unticked, so the card reads "3 kept of 4".
+  // The card is left pending (nothing approved): reject it afterwards.
+  'kad-bulk-card-2026-12-06': {
+    frame: 1600,
+    path: '/ai',
+    waitFor: 'main',
+    async prepare(page) {
+      const title = 'Make Nadia Lemaire the IT owner of the applications in the Analytics category.';
+      if (has('reopen')) {
+        await page.waitForSelector('textarea', { timeout: 30000 });
+        await page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 15000 }, title);
+        const [conversation] = await page.$$(`xpath/.//*[normalize-space(text())="${title}"]`);
+        await conversation.click();
+        await page.waitForFunction(() => [...document.querySelectorAll('main button')].some((b) => b.innerText.trim() === 'Approve'), { timeout: 30000 });
+        // Fold the list of conversations, as after a fresh question.
+        const toggle = await page.$('main button:has(svg[data-testid="MenuIcon"])');
+        if (toggle && (await page.evaluate(() => /New conversation/.test(document.querySelector('main')?.innerText || '')))) {
+          await toggle.click();
+          await sleep(600);
+        }
+      } else {
+        await page.waitForFunction(() => document.querySelector('main textarea') || /I agree/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+        const [consent] = await page.$$('xpath/.//main//label[contains(., "I agree")]//input[@type="checkbox"]');
+        if (consent) await consent.click();
+        await askPlaid(page, title, () => /Approve/i.test(document.querySelector('main')?.innerText || ''));
+      }
+      await sleep(1500);
+      await hideDevBadge(page);
+      // Untick one application (Cave Monitoring Dashboard): the card then reads "3 kept of 4".
+      const [box] = await page.$$('xpath/.//*[contains(normalize-space(.), "APP-43")][.//input[@type="checkbox"]][not(.//*[contains(normalize-space(.), "APP-39")])]//input[@type="checkbox"]');
+      await box.evaluate((e) => e.click());
+      await page.waitForFunction(() => /3 kept of 4/.test(document.querySelector('main')?.innerText || ''), { timeout: 15000 });
+      await page.mouse.move(5, 900);
+      await sleep(800);
+    },
+  },
   // Release 26.11.1: the business process list as a tree with its ISO 9001 type (fromage fixture).
   'business-processes-tree-2026-11-08': {
     frame: 1440,
