@@ -98,7 +98,11 @@ export default function BusinessProcessApplicationsSection({ id }: { id: string 
     {
       key: 'via',
       header: t('businessProcesses.applications.columns.via'),
+      // Wraps inside its 180px, as every other « Via » column of the app does: this table carries
+      // five columns and the unlink one, so the column cannot grow to its content and the ellipsis
+      // would cut a sub-process name.
       width: 180,
+      wrap: true,
       hideOrder: 2,
       render: (row) => <BusinessProcessVia via={row.via} dash={dash} />,
     },

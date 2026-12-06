@@ -136,6 +136,14 @@ describe('BusinessProcessApplicationsSection', () => {
     expect(within(direct).getByText('—')).toBeTruthy();
   });
 
+  // The table carries five columns and the unlink one, so the « Via » column cannot grow to a long
+  // sub-process name: it stays at its declared width and the name breaks on a second line.
+  it('wraps the sub-process name instead of cutting it', async () => {
+    renderSection([AGING]);
+    const table = await screen.findByRole('table', { name: TITLE });
+    expect(getComputedStyle(within(table).getByText('Aging').closest('td')!).whiteSpace).toBe('normal');
+  });
+
   it('unlinks a direct row only, an application of a sub-process being unlinked there', async () => {
     renderSection([ERP, AGING]);
     const table = await screen.findByRole('table', { name: TITLE });

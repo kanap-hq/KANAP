@@ -103,6 +103,14 @@ describe('BusinessProcessPortfolioSection', () => {
     expect(within(rows[1]).getByText('Caves')).toBeTruthy();
   });
 
+  // The « Via » column wraps, the rule of every other one of the app: a sub-process name that does
+  // not fit breaks on a second line instead of being cut by the ellipsis.
+  it('wraps the sub-process name instead of cutting it', async () => {
+    renderSection({ requests: [BELOW_REQUEST], projects: [PROJECT] });
+    const requests = await screen.findByRole('table', { name: REQUESTS });
+    expect(getComputedStyle(within(requests).getByText('Caves').closest('td')!).whiteSpace).toBe('normal');
+  });
+
   it('drops a section the server sends no list for, and nothing when it sends none', async () => {
     renderSection({ requests: null, projects: [PROJECT] });
     await screen.findByRole('table', { name: PROJECTS });

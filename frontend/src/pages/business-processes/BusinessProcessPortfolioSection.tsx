@@ -57,7 +57,9 @@ export default function BusinessProcessPortfolioSection({ id }: { id: string }) 
       hideOrder: 1,
       render: (row) => (row.status ? t(`portfolio:statuses.${kind}.${row.status}`, { defaultValue: row.status }) : DASH),
     },
-    { key: 'via', header: t('businessProcesses.portfolio.columns.via'), width: 180, hideOrder: 2, render: (row) => <BusinessProcessVia via={row.via} dash={DASH} /> },
+    // Wraps inside its 180px, the rule of every other « Via » column of the app: a sub-process name
+    // that does not fit breaks on a second line instead of being cut by the ellipsis.
+    { key: 'via', header: t('businessProcesses.portfolio.columns.via'), width: 180, wrap: true, hideOrder: 2, render: (row) => <BusinessProcessVia via={row.via} dash={DASH} /> },
   ];
 
   const section = (kind: Kind, rows: PortfolioRow[] | null) => {
