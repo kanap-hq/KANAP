@@ -29,6 +29,7 @@ import {
   isExportRoutePath,
   isImportRoutePath,
   SCREEN_IMPORT_LISTS,
+  SHARE_EVENT_ACTION,
   joinRoutePath,
   USER_AGENT_MAX_LENGTH,
 } from '../security-events';
@@ -655,7 +656,7 @@ function testEveryImportRouteIsRecorded() {
 // The audit log page (frontend/src/lib/audit/auditLogLabels.ts, imported here) has a plain label
 // for every action, reason, exported resource and imported list the API writes.
 function testTheAuditLogPageLabelsEveryEvent() {
-  assert.deepEqual([...SCREEN_ACTIONS].sort(), [...AUTH_EVENT_ACTIONS, 'export', IMPORT_EVENT_ACTION].sort(), 'actions');
+  assert.deepEqual([...SCREEN_ACTIONS].sort(), [...AUTH_EVENT_ACTIONS, 'export', IMPORT_EVENT_ACTION, SHARE_EVENT_ACTION].sort(), 'actions');
   assert.deepEqual([...SCREEN_REASONS].sort(), [...AUTH_EVENT_REASONS].sort(), 'reasons');
   const resources = [...new Set(KNOWN_EXPORT_ROUTES.map((route) => exportResource(route.split(' ')[1])))].sort();
   assert.deepEqual(Object.keys(EXPORT_RESOURCE_KEYS).sort(), resources, 'one label per exported resource');
