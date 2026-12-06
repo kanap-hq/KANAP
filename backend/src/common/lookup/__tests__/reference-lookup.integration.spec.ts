@@ -103,7 +103,8 @@ async function testPrefixFirstOrder() {
 }
 
 // A typed `SUP-12` finds that supplier exactly, first, as the list's quick search does (lot R3 of
-// 26.11.9); digits alone, or `SUP-013` (an ERP ID), stay text. The rows carry their number.
+// 26.11.9), and every reference that starts with the text too: `SUP-1` finds SUP-1, ahead of SUP-10
+// to SUP-12. Digits alone, or `SUP-013` (an ERP ID), stay text. The rows carry their number.
 async function testSupplierReference() {
   await withTenant(async (runner, tenantId) => {
     await insertSuppliers(runner, tenantId, ['Acme', 'Beta Corp', 'Gamma']);
@@ -117,8 +118,25 @@ async function testSupplierReference() {
     assert.deepEqual(names(await lookupReference(call, SUPPLIER_LOOKUP, { q: 'SUP-002' })), ['ERP holder'], 'SUP-002 stays text: an ERP ID');
     assert.ok(!names(await lookupReference(call, SUPPLIER_LOOKUP, { q: String(beta) })).includes('Beta Corp'), 'digits alone stay text');
     assert.deepEqual(names(await lookupReference(call, SUPPLIER_LOOKUP, { q: 'SUP-999' })), []);
+
+    // A start of a reference keeps the family, in its own tenant. The eight more suppliers take the
+    // numbers 5 to 12 whatever their name.
+    await insertSuppliers(runner, tenantId, ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen']);
+    const away = await insertTenant(runner, 'b');
+    await useTenant(runner, away);
+    await insertSuppliers(runner, away, ['Away Acme']);
+    await useTenant(runner, tenantId);
+    const numbered = async (q: string) => (await lookupReference(call, SUPPLIER_LOOKUP, { q })).items.map((row: any) => Number(row.item_number));
+    const start = await lookupReference(call, SUPPLIER_LOOKUP, { q: 'SUP-1' });
+    assert.equal(start.items[0].name, 'Acme', 'the supplier the text names stays first');
+    assert.deepEqual(
+      (await numbered('SUP-1')).sort((a, b) => a - b),
+      [1, 10, 11, 12],
+      'SUP-1 finds SUP-1, SUP-10 to SUP-12, and no supplier of another tenant numbered the same',
+    );
+    assert.deepEqual(await numbered('SUP-12'), [12], 'SUP-12 does not find SUP-1');
   });
-  console.log('ok - a typed SUP-n finds its supplier exactly');
+  console.log('ok - a typed SUP-n finds its supplier, and every reference that starts with it');
 }
 
 // Companies, departments and contracts (issue 1851): the rows carry their number, and a typed
