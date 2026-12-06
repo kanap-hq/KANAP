@@ -193,11 +193,17 @@ export default function BudgetPropertiesDrawer({
     : lineId ? { lineId } : null;
   const error = (field: string) => fieldErrors?.[field];
   const missing = (field: string) => !!missingFields?.has(field) || !!error(field);
+  // The sentence of a field's dot opens while the field has the keyboard focus (the dot is no tab stop); a click does not open it.
+  const [focusedField, setFocusedField] = React.useState<string | null>(null);
+  const markFocus = (field: string) => ({
+    onFocus: (e: React.FocusEvent<HTMLElement>) => { if (e.target.matches(':focus-visible')) setFocusedField(field); },
+    onBlur: () => setFocusedField((current) => (current === field ? null : current)),
+  });
   // The label of a field a check marks, followed by its orange dot (the sentence in its tooltip).
   const marked = (label: string, field: string): React.ReactNode => {
     const text = fieldMarks?.[field];
     if (!text) return label;
-    return <>{label}<Box component="span" sx={{ ml: '6px' }}><EntryCheckDot text={text} testId={`field-mark-${field}`} /></Box></>;
+    return <>{label}<Box component="span" sx={{ ml: '6px' }}><EntryCheckDot text={text} testId={`field-mark-${field}`} focused={focusedField === field} /></Box></>;
   };
   // A held value is replaced, never removed, once the line exists.
   const keepsValue = mode === 'edit' && !draft;
@@ -304,7 +310,7 @@ export default function BudgetPropertiesDrawer({
               {dimUnlessLive(required, (
                 <PropertyRow label={marked(analyticsAxes.label(axis), key)} helperText={error(key)} required={required} missing={missing(key)}>
                   {/* Found by the question asked before leaving a line lacking a required value. */}
-                  <Box sx={hideInnerLabelSx} data-analytics-axis={axis.id}>
+                  <Box sx={hideInnerLabelSx} data-analytics-axis={axis.id} {...markFocus(key)}>
                     <AnalyticsCategorySelect
                       axisId={axis.id}
                       label={analyticsAxes.label(axis)}
@@ -326,19 +332,21 @@ export default function BudgetPropertiesDrawer({
         })}
         {dimUnlessLive(false, (
           <PropertyRow label={marked(t('opex.fields.runBuild'), 'run_build')}>
-            <TextField
-              select
-              variant="standard"
-              value={runBuild}
-              onChange={(e) => onRunBuildChange(e.target.value as RunBuild | '')}
-              SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t('opex.fields.runBuild') } }}
-              sx={drawerSelectSx}
-              disabled={outOfReach}
-            >
-              <MenuItem value="" sx={drawerMenuItemSx}>{t('common:selects.notSet')}</MenuItem>
-              <MenuItem value="run" sx={drawerMenuItemSx}>{t('opex.runBuild.run')}</MenuItem>
-              <MenuItem value="build" sx={drawerMenuItemSx}>{t('opex.runBuild.build')}</MenuItem>
-            </TextField>
+            <Box {...markFocus('run_build')}>
+              <TextField
+                select
+                variant="standard"
+                value={runBuild}
+                onChange={(e) => onRunBuildChange(e.target.value as RunBuild | '')}
+                SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t('opex.fields.runBuild') } }}
+                sx={drawerSelectSx}
+                disabled={outOfReach}
+              >
+                <MenuItem value="" sx={drawerMenuItemSx}>{t('common:selects.notSet')}</MenuItem>
+                <MenuItem value="run" sx={drawerMenuItemSx}>{t('opex.runBuild.run')}</MenuItem>
+                <MenuItem value="build" sx={drawerMenuItemSx}>{t('opex.runBuild.build')}</MenuItem>
+              </TextField>
+            </Box>
           </PropertyRow>
         ))}
       </PropertyGroup>

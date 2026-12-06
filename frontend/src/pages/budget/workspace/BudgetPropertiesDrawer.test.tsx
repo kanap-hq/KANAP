@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -317,6 +317,39 @@ describe('BudgetPropertiesDrawer linked value marks', () => {
     expect(labelOf('field-mark-run_build')).toHaveTextContent(/^opex\.fields\.runBuild$/);
     expect(labelOf('field-mark-dimension:activity')).toHaveTextContent(/^Activity$/);
     expect(screen.getByText('Nature')).toBeInTheDocument();
+  });
+
+  // jsdom's `:focus-visible` guesses from the event history: the browser's answer is stood in for, true for a keyboard focus.
+  const focusVisibleAs = (keyboard: boolean) => {
+    const matches = Element.prototype.matches;
+    return vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+      return selector === ':focus-visible' ? keyboard && this === document.activeElement : matches.call(this, selector);
+    });
+  };
+
+  it('opens the sentence while the marked field has the keyboard focus and closes it when the focus leaves', async () => {
+    const spy = focusVisibleAs(true);
+    dimensions.list = [dimension('nature', 'Nature', 1), dimension('activity', 'Activity', 2)];
+    renderDrawer({ fieldMarks: { 'dimension:activity': 'Order OI-1 expects Operations' } });
+    const nature = within(screen.getByTestId('analytics-select-nature')).getByRole('button', { name: 'pick nature' });
+    const marked = within(screen.getByTestId('analytics-select-activity')).getByRole('button', { name: 'pick activity' });
+    // An unmarked field opens nothing.
+    act(() => nature.focus());
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    act(() => marked.focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Order OI-1 expects Operations');
+    act(() => nature.focus());
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+    spy.mockRestore();
+  });
+
+  it('opens no sentence when the marked field is focused by a click', () => {
+    const spy = focusVisibleAs(false);
+    dimensions.list = [dimension('activity', 'Activity', 2)];
+    renderDrawer({ fieldMarks: { 'dimension:activity': 'Order OI-1 expects Operations' } });
+    act(() => screen.getByRole('button', { name: 'pick activity' }).focus());
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    spy.mockRestore();
   });
 
   it('marks nothing without a check', () => {
