@@ -284,7 +284,8 @@ describe('ContributorWorkspacePage autosave', () => {
 
   it('shows the History tab last and opens the contributor\'s history there', async () => {
     renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}/history`);
-    const tabs = await screen.findAllByRole('tab');
+    await screen.findByRole('tab', { name: 'portfolio:labels.history' });
+    const tabs = screen.getAllByRole('tab');
     expect(tabs[tabs.length - 1].textContent).toBe('portfolio:labels.history');
     expect(tabs[tabs.length - 1].getAttribute('aria-selected')).toBe('true');
     await waitFor(() => expect(vi.mocked(api.get).mock.calls.some(([url]) => url === `/records/portfolio_team_member_configs/${CONTRIBUTOR_ID}/history`)).toBe(true));
@@ -296,6 +297,18 @@ describe('ContributorWorkspacePage autosave', () => {
     renderAt('/portfolio/contributors/me/history');
     await screen.findByText(CONTRIBUTOR_REF);
     await waitFor(() => expect(vi.mocked(api.get).mock.calls.some(([url]) => url === `/records/portfolio_team_member_configs/${CONTRIBUTOR_ID}/history`)).toBe(true));
+  });
+
+  it('shows no History tab on the person\'s own page before its first save, and shows it once saved', async () => {
+    vi.mocked(api.patch).mockResolvedValue({ data: { id: 'new-config', item_number: 3 } });
+    renderAt('/portfolio/contributors/me/history');
+    const field = await waitFor(() => notesField());
+    expect(screen.queryByRole('tab', { name: 'portfolio:labels.history' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'portfolio:workspace.contributor.tabs.general' }).getAttribute('aria-selected')).toBe('true');
+    expect(vi.mocked(api.get).mock.calls.some(([url]) => String(url).startsWith('/records/'))).toBe(false);
+    fireEvent.change(field, { target: { value: 'hello' } });
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/portfolio/team-members/me', { notes: 'hello' }), { timeout: 2000 });
+    expect(await screen.findByRole('tab', { name: 'portfolio:labels.history' })).toBeTruthy();
   });
 
   it('adds a skill with the chosen level from the header dialog', async () => {

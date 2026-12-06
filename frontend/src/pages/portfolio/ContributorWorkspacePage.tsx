@@ -225,16 +225,6 @@ export default function ContributorWorkspacePage() {
     if (legacyDefaultsLink) navigate(basePath, { replace: true });
   }, [basePath, legacyDefaultsLink, navigate]);
 
-  const tabs = useMemo<PortfolioDetailWorkspaceTab[]>(() => [
-    { key: 'general', label: t('portfolio:workspace.contributor.tabs.general') },
-    { key: 'skills', label: t('portfolio:workspace.contributor.tabs.skills') },
-    ...(canViewTime ? [{ key: 'time-logged', label: t('portfolio:workspace.contributor.tabs.timeLogged') }] : []),
-    { key: RECORD_HISTORY_TAB_KEY, label: t('portfolio:labels.history') },
-  ], [canViewTime, t]);
-  const activeTab: ContributorTabKey = (
-    isContributorTab(tab) && tabs.some((tabDef) => tabDef.key === tab)
-  ) ? tab : 'general';
-
   // ---- Data -----------------------------------------------------------------
 
   const queryKey = useMemo(() => ['portfolio-contributor', contributorRouteId] as const, [contributorRouteId]);
@@ -251,6 +241,18 @@ export default function ContributorWorkspacePage() {
     },
     enabled: isSelfRoute ? hasAnyPortfolioReader : !!contributorId,
   });
+
+  // The History tab once the contributor is stored: one's own page opens before its first save.
+  const hasRecord = !!member?.id;
+  const tabs = useMemo<PortfolioDetailWorkspaceTab[]>(() => [
+    { key: 'general', label: t('portfolio:workspace.contributor.tabs.general') },
+    { key: 'skills', label: t('portfolio:workspace.contributor.tabs.skills') },
+    ...(canViewTime ? [{ key: 'time-logged', label: t('portfolio:workspace.contributor.tabs.timeLogged') }] : []),
+    ...(hasRecord ? [{ key: RECORD_HISTORY_TAB_KEY, label: t('portfolio:labels.history') }] : []),
+  ], [canViewTime, hasRecord, t]);
+  const activeTab: ContributorTabKey = (
+    isContributorTab(tab) && tabs.some((tabDef) => tabDef.key === tab)
+  ) ? tab : 'general';
 
   const reference = member?.item_number ? formatItemRef('contributor', member.item_number) : null;
   const referencePath = reference ? buildItemPath('contributor', reference) : null;
