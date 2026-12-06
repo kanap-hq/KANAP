@@ -108,6 +108,7 @@
     "portfolio_request_team",
     "portfolio_request_urls",
     "portfolio_requests",
+    "portfolio_team_member_configs",
     "roles",
     "spend_allocations",
     "spend_amounts",
@@ -1400,6 +1401,26 @@
       "target_delivery_date": null,
       "tenant_id": null,
       "updated_at": null
+    },
+    "portfolio_team_member_configs": {
+      "areas_of_expertise": null,
+      "created_at": null,
+      "default_category_id": "portfolio_category",
+      "default_company_id": "company",
+      "default_source_id": "portfolio_source",
+      "default_stream_id": "portfolio_stream",
+      "employment_type_id": "portfolio_employment_type",
+      "id": null,
+      "item_number": null,
+      "manager_source": null,
+      "manager_user_id": "user",
+      "notes": null,
+      "project_availability": null,
+      "skills": null,
+      "team_id": "portfolio_team",
+      "tenant_id": null,
+      "updated_at": null,
+      "user_id": "user"
     },
     "roles": {
       "created_at": null,
@@ -6474,6 +6495,70 @@
         "kind": "date"
       }
     },
+    "portfolio_team_member_configs": {
+      "areas_of_expertise": {
+        "kind": "json"
+      },
+      "created_at": {
+        "kind": "date"
+      },
+      "default_category_id": {
+        "kind": "reference",
+        "family": "portfolio_category"
+      },
+      "default_company_id": {
+        "kind": "reference",
+        "family": "company"
+      },
+      "default_source_id": {
+        "kind": "reference",
+        "family": "portfolio_source"
+      },
+      "default_stream_id": {
+        "kind": "reference",
+        "family": "portfolio_stream"
+      },
+      "employment_type_id": {
+        "kind": "reference",
+        "family": "portfolio_employment_type"
+      },
+      "id": {
+        "kind": "id"
+      },
+      "item_number": {
+        "kind": "integer"
+      },
+      "manager_source": {
+        "kind": "text"
+      },
+      "manager_user_id": {
+        "kind": "reference",
+        "family": "user"
+      },
+      "notes": {
+        "kind": "text"
+      },
+      "project_availability": {
+        "kind": "decimal"
+      },
+      "skills": {
+        "kind": "json"
+      },
+      "team_id": {
+        "kind": "reference",
+        "family": "portfolio_team"
+      },
+      "tenant_id": {
+        "kind": "id"
+      },
+      "updated_at": {
+        "kind": "date"
+      },
+      "user_id": {
+        "kind": "reference",
+        "family": "user"
+      }
+    },
     "roles": {
       "created_at": {
         "kind": "date"
@@ -8059,12 +8144,6 @@
     "portfolio_activities.task_id",
     "portfolio_project_milestones.phase_id",
     "portfolio_streams.category_id",
-    "portfolio_team_member_configs.default_category_id",
-    "portfolio_team_member_configs.default_company_id",
-    "portfolio_team_member_configs.default_source_id",
-    "portfolio_team_member_configs.default_stream_id",
-    "portfolio_team_member_configs.employment_type_id",
-    "portfolio_team_member_configs.team_id",
     "portfolio_teams.parent_id",
     "spend_allocations.version_id",
     "spend_amounts.version_id",
@@ -8459,8 +8538,10 @@
     "interface",
     "location",
     "portfolio_category",
+    "portfolio_employment_type",
     "portfolio_source",
     "portfolio_stream",
+    "portfolio_team",
     "project",
     "request",
     "role",

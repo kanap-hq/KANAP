@@ -8,6 +8,7 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 import { PgClient, seedNodes, seedPerson, seedRole } from '../../data-access/__tests__/data-access-test-helpers';
 import { assertLocaleLabels } from '../../common/report-export/__tests__/locale-labels';
+import { writeAuditLog } from '../../audit/audit.service';
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.JWT_SECRET ||= 'test-jwt-secret';
@@ -31,12 +32,12 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 // - a person in limited access sees every contributor, as the screen (the page is not bounded by
 //   the companies), under the limited role (`applyDataAccess`, as a request);
 // - more than 100 distinct default companies are named (the company lookup takes 100 ids a call);
-// - no modification date is kept for a contributor, said in the note; the stream field quotes the
+// - the modification date is the database's, given and sortable; the stream field quotes the
 //   screen's label, and the time logged says which figure covers six months and which twelve;
 // - a person without a name is named by their MEM-n, never by their email;
 // - two skills of the same name in two categories stay two skills, named "category / name";
 // - another tenant's contributor never shows, by reference nor by id;
-// - a contributor has no History tab: get_record_history says so.
+// - a contributor's History tab is read by get_record_history.
 //
 // Fixture: Alice (MEM-1: team Platform, manager Bob, skills SAP at 4 and Network at 2, default
 // category Infrastructure and stream Run, default company, 80 project hours this month), Bob
@@ -254,10 +255,20 @@ async function testTheAdministratorReadsThemAsTheScreen(): Promise<void> {
       },
     );
     assert.doesNotMatch(JSON.stringify(all.items), /@example\.invalid/, 'a person with a name is named, never by email');
-    // No modification date is kept for a contributor: none given, and the note says so.
-    assert.ok(all.items.every((item: any) => item.updated_at == null), 'no modification date in the list');
-    assert.match(all.contributor_note, /no modification date/);
-    assert.match(all.contributor_note, /no History tab/);
+    // The modification date the database keeps, given and said in the note.
+    assert.ok(all.items.every((item: any) => typeof item.updated_at === 'string'), 'a modification date in the list');
+    assert.match(all.contributor_note, /date of the last change.*job title is kept on the person/);
+    const byDate: any = await query.execute(ctx, {
+      entity_type: 'contributors',
+      sort: { field: 'updated_at', direction: 'desc' },
+      filters: { updated_at: { op: 'after', value: '2000-01-01' } },
+    });
+    assert.equal(byDate.total, all.total, 'filtered by its modification date');
+    const dates = byDate.items.map((item: any) => item.updated_at);
+    assert.deepEqual(dates, [...dates].sort().reverse(), 'sorted by its modification date');
+    const none: any = await query.execute(ctx, { entity_type: 'contributors', filters: { updated_at: { op: 'after', value: '2999-01-01' } } });
+    assert.equal(none.total, 0, 'no contributor changed after the filter date');
+    assert.match(all.contributor_note, /get_record_history reads its History tab/);
 
     // Filters, the quick search and a sort.
     const platform: any = await query.execute(ctx, { entity_type: 'contributors', filters: { team: 'Platf' } });
@@ -287,9 +298,9 @@ async function testTheAdministratorReadsThemAsTheScreen(): Promise<void> {
     assert.deepEqual(detail.data.time_logged.monthly.map((month: any) => month.project_days), screen.monthly.map((month: any) => month.projectDays));
     assert.equal(detail.data.notes, 'Available on Mondays');
     assert.equal(detail.data.id, undefined, 'no uuid in the data');
-    assert.equal(detail.entity.updated_at ?? null, null, 'no modification date in the detail');
-    assert.equal(detail.data.updated_at, undefined);
-    assert.match(detail.data.contributor_note, /no modification date/);
+    assert.equal(typeof detail.entity.updated_at, 'string', 'the modification date in the detail');
+    assert.equal(detail.data.updated_at, detail.entity.updated_at);
+    assert.match(detail.data.contributor_note, /date of the last change/);
     // The average covers six months, the months twelve, as the General tab shows them.
     assert.match(detail.data.time_logged.note, /`average_project_days`[^.;]*last six months/);
     assert.match(detail.data.time_logged.note, /`monthly`[^.;]*last twelve months/);
@@ -504,11 +515,27 @@ async function testTenantAndHistory(): Promise<void> {
     const byIdRefused = await rejection(() => query.executeDetail(admin, { entity_type: 'contributors', entity_id: s.otherContributor }));
     assert.equal(byIdRefused?.getStatus?.(), 404);
 
-    // A contributor has no History tab.
-    const refused = await rejection(() => withoutSurfaceChecks(() => history.getRecordHistory(admin, { entity_type: 'contributors', entity_id: 'MEM-1', limit: 20 })));
-    assert.match(String(refused?.message), /contributors have no History tab/, String(refused?.message));
+    // A contributor's history is its History tab: the team and the contract type by their names.
+    const named = async (sql: string) => (await runner.query(sql, [s.tenantId]))[0].id as string;
+    const platform = await named(`SELECT id FROM portfolio_teams WHERE tenant_id = $1 AND name = 'Platform'`);
+    const data = await named(`INSERT INTO portfolio_teams (tenant_id, name) VALUES ($1, 'Data') RETURNING id`);
+    const employee = await named(`INSERT INTO portfolio_employment_types (tenant_id, name) VALUES ($1, 'Employee') RETURNING id`);
+    const contractor = await named(`INSERT INTO portfolio_employment_types (tenant_id, name) VALUES ($1, 'Contractor') RETURNING id`);
+    await writeAuditLog(runner.manager, {
+      table: 'portfolio_team_member_configs', recordId: s.ids.alice, action: 'update',
+      before: { project_availability: 5, team_id: platform, employment_type_id: employee },
+      after: { project_availability: 4, team_id: data, employment_type_id: contractor },
+    });
+    const page: any = await withoutSurfaceChecks(() => history.getRecordHistory(admin, { entity_type: 'contributors', entity_id: 'MEM-1', limit: 20 }));
+    // Newest first: the change, then the creation the seed made through the service.
+    assert.deepEqual(page.items.map((item: any) => item.action), ['update', 'create']);
+    const side = (value: any) => (value && typeof value === 'object' ? value.label ?? JSON.stringify(value) : String(value));
+    assert.deepEqual(
+      page.items[0].changes.map((change: any) => `${change.field} ${side(change.before)} -> ${side(change.after)}`).sort(),
+      ['employment_type_id Employee -> Contractor', 'project_availability 5 -> 4', 'team_id Platform -> Data'],
+    );
   });
-  console.log('ok - contributors: another tenant invisible, no history');
+  console.log('ok - contributors: another tenant invisible, history read');
 }
 
 async function run(): Promise<void> {

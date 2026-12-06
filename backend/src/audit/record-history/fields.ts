@@ -17,6 +17,7 @@ import { interfacesFields } from './records/interfaces';
 import { locationsFields } from './records/locations';
 import { portfolioProjectsFields } from './records/portfolio_projects';
 import { portfolioRequestsFields } from './records/portfolio_requests';
+import { portfolioTeamMemberConfigsFields } from './records/portfolio_team_member_configs';
 import { rolesFields } from './records/roles';
 import { spendItemsFields } from './records/spend_items';
 import { suppliersFields } from './records/suppliers';
@@ -49,6 +50,7 @@ const FIELD_SETS = [
   locationsFields,
   portfolioProjectsFields,
   portfolioRequestsFields,
+  portfolioTeamMemberConfigsFields,
   rolesFields,
   spendItemsFields,
   suppliersFields,

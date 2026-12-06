@@ -116,7 +116,7 @@ L'organigramme dessine la ligne hiérarchique de vos contributeurs, à partir du
 
 Cliquez sur une ligne de contributeur pour ouvrir son espace de travail. L'en-tête affiche la référence du contributeur (`MEM-1`, `MEM-2`…, cliquez dessus pour la copier), son nom, son équipe, sa disponibilité et le nombre de compétences. C'est aussi cette référence qu'utilise l'adresse de la page. Un lien enregistré sous l'ancienne forme `CTR-1` ouvre toujours le contributeur. Utilisez les flèches à côté du lien de retour (ou les touches fléchées gauche et droite) pour passer au contributeur précédent ou suivant dans l'ordre de la liste. Appuyez sur **Échap** pour revenir à la liste.
 
-L'espace de travail comporte trois onglets, **Général**, **Compétences** et **Temps saisi**, ainsi qu'un panneau **Propriétés** à droite qui regroupe l'intitulé de poste, l'équipe, la disponibilité et les valeurs de classification par défaut. Ouvrez ou fermez le panneau avec l'onglet situé sur son bord, ou appuyez sur **P**.
+L'espace de travail comporte quatre onglets, **Général**, **Compétences**, **Temps saisi** et **Historique**, ainsi qu'un panneau **Propriétés** à droite qui regroupe l'intitulé de poste, l'équipe, la disponibilité et les valeurs de classification par défaut. Ouvrez ou fermez le panneau avec l'onglet situé sur son bord, ou appuyez sur **P**.
 
 Chaque modification est enregistrée automatiquement. Une courte mention « Enregistrement… / Enregistré » apparaît à côté des métadonnées de l'en-tête pendant l'écriture d'une modification.
 
@@ -234,6 +234,17 @@ Cliquez sur l'**icône de suppression** à côté d'une entrée de temps pour la
 
 ---
 
+### Historique
+
+L'onglet **Historique**, le dernier, liste les modifications apportées au contributeur : qui a modifié quoi, et quand. Voir [Historique des fiches](record-history.md).
+
+- Il montre la disponibilité, le responsable, l'équipe, le type de contrat et les valeurs de classification par défaut, avec leurs valeurs avant et après.
+- Un changement des notes, des compétences ou des domaines d'expertise se lit **Notes modifiées**, **Compétences modifiées** ou **Domaines d'expertise modifiés**. Leur contenu reste hors de l'historique.
+- L'intitulé de poste appartient à la personne : ses changements sont dans l'historique de la personne (**Administration > Utilisateurs**).
+- Un lecteur des paramètres du portefeuille peut lire l'onglet. Chaque personne le peut aussi sur son propre profil.
+
+---
+
 ## Actions
 
 Depuis l'en-tête de l'espace de travail :
@@ -253,7 +264,7 @@ Lors de la modification de votre propre profil :
 - Vous ne pouvez pas changer votre propre **affectation d'équipe** (seul un membre des paramètres du portefeuille peut le faire)
 - Vous ne pouvez pas supprimer votre propre profil contributeur
 
-Si vous n'avez pas encore de profil contributeur, ouvrir la page en libre-service en crée un automatiquement.
+Si vous n'avez pas encore de profil contributeur, votre première modification sur la page en libre-service le crée. L'onglet **Historique** apparaît à partir de ce moment.
 
 ---
 

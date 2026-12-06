@@ -31,6 +31,7 @@ import {
   skillsMatrixExportQuery,
 } from './services/skills-matrix-export';
 import { UNASSIGNED_GROUP } from './shared/contributorsOrdering';
+import { PORTFOLIO_READER_REQUIREMENTS } from './portfolio-reader-requirements';
 import { employmentTypeLabel } from '../it-ops-settings/catalog-shipped-labels.data';
 
 const RANK: Record<PermissionLevel, number> = {
@@ -47,15 +48,6 @@ const RANK: Record<PermissionLevel, number> = {
 function actorId(req: any): string | null {
   return req?.user?.id ?? req?.user?.sub ?? null;
 }
-
-const PORTFOLIO_READER_REQUIREMENTS = [
-  { resource: 'tasks', level: 'reader' as const },
-  { resource: 'portfolio_requests', level: 'reader' as const },
-  { resource: 'portfolio_projects', level: 'reader' as const },
-  { resource: 'portfolio_planning', level: 'reader' as const },
-  { resource: 'portfolio_reports', level: 'reader' as const },
-  { resource: 'portfolio_settings', level: 'reader' as const },
-];
 
 @UseGuards(JwtAuthGuard)
 @Controller('portfolio/team-members')
