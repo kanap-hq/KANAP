@@ -851,6 +851,7 @@
       "linkedValues_one": "{{count}} valeur liée est aussi supprimée.",
       "linkedValues_other": "{{count}} valeurs liées sont aussi supprimées.",
       "filledBy": "{{dimension}} renseigne cette dimension : ce champ lié est aussi retiré.",
+      "filledBy_default": "La dimension analytique renseigne cette dimension : ce champ lié est aussi retiré.",
       "valueUsed_one": "Elle est retirée de {{count}} ligne budgétaire. Ces données ne peuvent pas être récupérées.",
       "valueUsed_other": "Elle est retirée de {{count}} lignes budgétaires. Ces données ne peuvent pas être récupérées.",
       "valuesUsed_one": "{{count}} valeur sélectionnée est utilisée : elle est retirée de {{lines}}. Ces données ne peuvent pas être récupérées.",

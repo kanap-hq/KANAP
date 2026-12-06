@@ -851,6 +851,7 @@
       "linkedValues_one": "{{count}} linked value is deleted too.",
       "linkedValues_other": "{{count}} linked values are deleted too.",
       "filledBy": "{{dimension}} fills this dimension: that linked field is removed too.",
+      "filledBy_default": "The analytics dimension fills this dimension: that linked field is removed too.",
       "valueUsed_one": "It is removed from {{count}} budget line. This data cannot be recovered.",
       "valueUsed_other": "It is removed from {{count}} budget lines. This data cannot be recovered.",
       "valuesUsed_one": "{{count}} selected value is used: it is removed from {{lines}}. This data cannot be recovered.",

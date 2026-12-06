@@ -851,6 +851,7 @@
       "linkedValues_one": "{{count}} verknüpfter Wert wird ebenfalls gelöscht.",
       "linkedValues_other": "{{count}} verknüpfte Werte werden ebenfalls gelöscht.",
       "filledBy": "{{dimension}} füllt diese Dimension: Dieses verknüpfte Feld wird ebenfalls entfernt.",
+      "filledBy_default": "Die Analysedimension füllt diese Dimension: Dieses verknüpfte Feld wird ebenfalls entfernt.",
       "valueUsed_one": "Er wird aus {{count}} Budgetzeile entfernt. Diese Daten können nicht wiederhergestellt werden.",
       "valueUsed_other": "Er wird aus {{count}} Budgetzeilen entfernt. Diese Daten können nicht wiederhergestellt werden.",
       "valuesUsed_one": "{{count}} ausgewählter Wert wird verwendet: Er wird aus {{lines}} entfernt. Diese Daten können nicht wiederhergestellt werden.",

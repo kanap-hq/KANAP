@@ -851,6 +851,7 @@
       "linkedValues_one": "También se elimina {{count}} valor vinculado.",
       "linkedValues_other": "También se eliminan {{count}} valores vinculados.",
       "filledBy": "{{dimension}} rellena esta dimensión: ese campo vinculado también se quita.",
+      "filledBy_default": "La dimensión analítica rellena esta dimensión: ese campo vinculado también se quita.",
       "valueUsed_one": "Se quita de {{count}} línea presupuestaria. Estos datos no se pueden recuperar.",
       "valueUsed_other": "Se quita de {{count}} líneas presupuestarias. Estos datos no se pueden recuperar.",
       "valuesUsed_one": "{{count}} valor seleccionado está en uso: se quita de {{lines}}. Estos datos no se pueden recuperar.",

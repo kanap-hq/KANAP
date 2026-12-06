@@ -306,7 +306,8 @@ export default function AnalyticsDimensionWorkspacePage() {
     valueCount,
     lineCount: usedLineCount(data.opex_count, data.capex_count),
     linkedValueCount: data.linked_value_count ?? 0,
-    filledBy: filledBy ? axes.label(axes.byId.get(filledBy.axis_id) ?? { name: filledBy.axis_name }) : null,
+    // Its own name (blank for the unnamed default, which reads as a sentence of its own).
+    filledBy: filledBy ? (axes.byId.get(filledBy.axis_id)?.name || filledBy.axis_name || '') : null,
   }) : null;
 
   // The default dimension is never deleted: no button, its reason sits under the lifecycle.

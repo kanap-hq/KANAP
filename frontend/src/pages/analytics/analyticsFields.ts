@@ -108,7 +108,12 @@ export function deleteConfirmation(
   // does the linked field of the dimension that fills a dimension.
   const linked = [
     (target.linkedValueCount ?? 0) > 0 ? t('analytics.forceDelete.linkedValues', { count: target.linkedValueCount }) : '',
-    target.kind === 'dimension' && target.filledBy ? t('analytics.forceDelete.filledBy', { dimension: target.filledBy }) : '',
+    // The dimension that fills it, by its name; the unnamed default reads "The analytics dimension".
+    target.kind === 'dimension' && target.filledBy != null
+      ? (target.filledBy.trim()
+        ? t('analytics.forceDelete.filledBy', { dimension: target.filledBy.trim() })
+        : t('analytics.forceDelete.filledBy_default'))
+      : '',
   ].filter(Boolean).map((sentence) => ` ${sentence}`).join('');
   if (target.kind === 'value') {
     return target.lineCount > 0

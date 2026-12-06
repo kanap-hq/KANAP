@@ -875,4 +875,18 @@ describe('AnalyticsDimensionWorkspacePage linked fields', () => {
       'common:delete.cannotUndo analytics.forceDelete.filledBy:Activity',
     );
   });
+
+  it('says so in a sentence of its own when the unnamed default dimension fills it', async () => {
+    mocked.getAnalyticsAxis.mockResolvedValue({ ...NATURE, value_count: 0, opex_count: 0, capex_count: 0 });
+    mocked.getAnalyticsLinkedFields.mockResolvedValue([
+      field({ id: 'lf-d', axis_id: 'ax-default', axis_name: null, field: 'dimension', target_axis_id: 'ax-nature', target_axis_name: 'Nature' }),
+    ]);
+    renderAt('/master-data/analytics/dimensions/ax-nature/overview');
+    await screen.findByLabelText('errors:ANALYTICS_LINK_SOURCE_FILLED_default');
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.delete' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('analytics-delete-confirmation')).toHaveTextContent(
+      'common:delete.cannotUndo analytics.forceDelete.filledBy_default',
+    );
+  });
 });
