@@ -27,6 +27,7 @@ type Seed = {
   apps: { alpha: Ref; mid: Ref; owned: Ref };
   assets: { alpha: Ref; mid: Ref; free: Ref };
   techs: { alpha: Ref; free: Ref };
+  processes: { linked: string; free: string };
   requests: { source: { id: string; item_number: number }; other: { id: string; item_number: number } };
   lines: { opex: string; capex: string; spare: string; extra: string };
 };
@@ -36,9 +37,10 @@ const READ = {
   budget: 'reader',
   applications: 'reader',
   infrastructure: 'reader',
+  business_processes: 'reader',
   portfolio_requests: 'reader',
 };
-const WRITE = { ...READ, portfolio_projects: 'contributor' };
+const WRITE = { ...READ, portfolio_projects: 'contributor', business_processes: 'member' };
 
 function fxRates() {
   return {
@@ -141,6 +143,7 @@ async function seedTab(runner: QueryRunner, tag: string): Promise<Seed> {
   ).then((row) => row.id as string);
   const userId = await user(`proj-${tag}-${tenantId.slice(0, 8)}@example.test`, memberRole, 'Ada', 'Martin');
   const contributorId = await user(`proj-${tag}-bc-${tenantId.slice(0, 8)}@example.test`, contributorRole, 'Luc', 'Bernard');
+  const ownerId = await user(`proj-${tag}-owner-${tenantId.slice(0, 8)}@example.test`, memberRole, 'Claire', 'Dubois');
   const supplierId = (await one(
     `INSERT INTO suppliers (tenant_id, name) VALUES ($1, $2) RETURNING id`,
     [tenantId, `Acme ${tag}`],
@@ -199,6 +202,17 @@ async function seedTab(runner: QueryRunner, tag: string): Promise<Seed> {
     [tenantId, techAlpha.id, projectId],
   );
 
+  const process = async (name: string, owner: string | null) => (await one(
+    `INSERT INTO business_processes (tenant_id, name, owner_user_id) VALUES ($1, $2, $3) RETURNING id`,
+    [tenantId, name, owner],
+  )).id as string;
+  const linkedProcess = await process('Order to cash', ownerId);
+  const freeProcess = await process('Procure to pay', null);
+  await runner.query(
+    `INSERT INTO portfolio_project_business_processes (tenant_id, project_id, business_process_id) VALUES ($1, $2, $3)`,
+    [tenantId, projectId, linkedProcess],
+  );
+
   const request = async (name: string, itemNumber: number, requestor: string | null, status: string) => {
     const row = await one(
       `INSERT INTO portfolio_requests (tenant_id, name, item_number, status, requestor_id) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
@@ -249,6 +263,7 @@ async function seedTab(runner: QueryRunner, tag: string): Promise<Seed> {
     apps: { alpha, mid, owned },
     assets: { alpha: assetAlpha, mid: assetMid, free: assetFree },
     techs: { alpha: techAlpha, free: techFree },
+    processes: { linked: linkedProcess, free: freeProcess },
     requests: { source, other },
     lines: { opex, capex, spare, extra },
   };
@@ -280,6 +295,9 @@ async function testPayload() {
     assert.deepEqual(res.technologies, [
       { id: seed.techs.alpha.id, reference: 'TEC-1', name: 'Alpha tech', family: 'database', vendor: 'Oracle' },
     ]);
+    assert.deepEqual(res.processes, [
+      { id: seed.processes.linked, name: 'Order to cash', path: 'Order to cash', status: 'enabled', owner_name: 'Claire Dubois' },
+    ]);
     assert.deepEqual(res.source_requests, [
       { id: seed.requests.source.id, item_number: 4, name: 'From request', status: 'approved' },
       { id: seed.requests.other.id, item_number: 9, name: 'Other request', status: 'candidate' },
@@ -297,6 +315,7 @@ async function testHiddenWithoutRights() {
     assert.equal(res.applications, null);
     assert.equal(res.assets, null);
     assert.equal(res.technologies, null);
+    assert.equal(res.processes, null);
     assert.equal(res.source_requests, null);
   });
 }
@@ -411,6 +430,40 @@ async function testLinksActivityAndAudit() {
       { ok: true, changed: false },
     );
     assert.equal(audit.entries.length, 2);
+
+    // A business process writes no activity, one audit row per gesture (`setOwnedLink`).
+    const processesBefore = await activities(runner, seed.projectId);
+    const both = [seed.processes.linked, seed.processes.free].sort();
+    assert.deepEqual(
+      await http.linkRelation(seed.projectId, 'processes', { id: seed.processes.free }, writer),
+      { ok: true, changed: true },
+    );
+    assert.deepEqual(
+      await http.linkRelation(seed.projectId, 'processes', { id: seed.processes.free }, writer),
+      { ok: true, changed: false },
+    );
+    assert.deepEqual(audit.entries[2], {
+      table: 'portfolio_project_business_processes', recordId: seed.projectId, action: 'update',
+      before: [seed.processes.linked], after: both, userId: seed.userId,
+    });
+    assert.deepEqual(
+      await http.unlinkRelation(seed.projectId, 'processes', seed.processes.linked, writer),
+      { ok: true, changed: true },
+    );
+    assert.deepEqual(audit.entries[3], {
+      table: 'portfolio_project_business_processes', recordId: seed.projectId, action: 'update',
+      before: both, after: [seed.processes.free], userId: seed.userId,
+    });
+    assert.deepEqual(
+      await http.unlinkRelation(seed.projectId, 'processes', seed.processes.linked, writer),
+      { ok: true, changed: false },
+    );
+    assert.equal(audit.entries.length, 4);
+    assert.deepEqual(await activities(runner, seed.projectId), processesBefore);
+    const shown = await http.getRelations(seed.projectId, ctx(runner, seed, READ));
+    assert.deepEqual(shown.processes, [
+      { id: seed.processes.free, name: 'Procure to pay', path: 'Procure to pay', status: 'enabled', owner_name: null },
+    ]);
   });
 }
 
@@ -431,6 +484,13 @@ async function testRefusals() {
     const refused = await rejection(() => http.linkRelation(missing, 'technologies', { id: 'nope' }, noTech));
     assertModuleRight(refused, 'infrastructure', 'reader', 'You cannot read technologies.');
 
+    const noProcess = ctx(runner, seed, { portfolio_projects: 'contributor' });
+    const noProcessRead = await rejection(() => http.linkRelation(missing, 'processes', { id: 'nope' }, noProcess));
+    assertModuleRight(noProcessRead, 'business_processes', 'reader', 'You cannot read this module.');
+    const processReader = ctx(runner, seed, { portfolio_projects: 'contributor', business_processes: 'reader' });
+    const noProcessEdit = await rejection(() => http.unlinkRelation(seed.projectId, 'processes', 'nope', processReader));
+    assertModuleRight(noProcessEdit, 'business_processes', 'member', 'You cannot edit this module.');
+
     const noBudget = ctx(runner, seed, { portfolio_projects: 'contributor', infrastructure: 'reader', applications: 'reader' });
     const noBudgetRead = await rejection(() => http.linkRelation(seed.projectId, 'budget_lines', { id: 'nope' }, noBudget));
     assertModuleRight(noBudgetRead, 'budget', 'reader', 'You cannot read this module.');
@@ -450,6 +510,8 @@ async function testRefusals() {
     assert.equal(missingAsset.message, 'One or more assets were not found');
     const missingTech = await rejection(() => http.linkRelation(seed.projectId, 'technologies', { id: randomUUID() }, writer));
     assert.equal(missingTech.message, 'One or more technologies not found.');
+    const missingProcess = await rejection(() => http.linkRelation(seed.projectId, 'processes', { id: randomUUID() }, writer));
+    assert.equal(missingProcess.message, 'One or more business processes were not found.');
     const missingLine = await rejection(() => http.linkRelation(seed.projectId, 'budget_lines', { id: randomUUID() }, writer));
     assert.equal(missingLine.message, 'Budget line not found.');
 
@@ -458,6 +520,10 @@ async function testRefusals() {
     assert.deepEqual(
       await ids(runner, 'technology_projects', 'technology_id', 'project_id', seed.projectId),
       [seed.techs.alpha.id],
+    );
+    assert.deepEqual(
+      await ids(runner, 'portfolio_project_business_processes', 'business_process_id', 'project_id', seed.projectId),
+      [seed.processes.linked],
     );
   });
 }
@@ -486,16 +552,23 @@ async function testTenantIsolation() {
     assert.equal(foreign.message, 'One or more applications were not found');
     const foreignTech = await rejection(() => http.linkRelation(b.projectId, 'technologies', { id: a.techs.free.id }, writer));
     assert.equal(foreignTech.message, 'One or more technologies not found.');
+    const foreignProcess = await rejection(() => http.linkRelation(b.projectId, 'processes', { id: a.processes.free }, writer));
+    assert.equal(foreignProcess.message, 'One or more business processes were not found.');
     const own = await http.getRelations(b.projectId, reader);
     assert.deepEqual(own.applications?.map((row) => row.name), ['Alpha app', 'Mid app', 'Owned app']);
     assert.deepEqual(
       await ids(runner, 'technology_projects', 'technology_id', 'project_id', b.projectId),
       [b.techs.alpha.id],
     );
+    assert.deepEqual(
+      await ids(runner, 'portfolio_project_business_processes', 'business_process_id', 'project_id', b.projectId),
+      [b.processes.linked],
+    );
 
     await setTenant(runner, a.tenantId);
     const back = await http.getRelations(a.projectId, ctx(runner, a, READ));
     assert.equal(back.technologies?.length, 1);
+    assert.equal(back.processes?.length, 1);
   });
 }
 

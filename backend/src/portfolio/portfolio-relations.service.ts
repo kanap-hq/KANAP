@@ -36,8 +36,9 @@ import { PortfolioProjectsService } from './services/portfolio-projects.service'
  * (`portfolio_activities`). The stored set is read under the project row lock and replaced with
  * that set plus or minus one id, so a link the caller cannot see stays. The line's nature chooses
  * the OPEX or the CAPEX replacement (`project-budget-links.util.ts`).
- * A technology has no such effect: `setOwnedLink` writes one row and one audit entry on
- * `technology_projects`. Source requests are read only: the conversion of a request writes them.
+ * A technology and a business process have no such effect: `setOwnedLink` writes one row and one
+ * audit entry on `technology_projects` and `portfolio_project_business_processes`. Source requests
+ * are read only: the conversion of a request writes them.
  *
  * A request's applications, assets and budget lines keep the same activity, through the request's
  * own replacement, under a lock of the request row. Its business processes have no activity on
@@ -45,7 +46,7 @@ import { PortfolioProjectsService } from './services/portfolio-projects.service'
  * `portfolio_request_business_processes`. Resulting projects are read only.
  */
 
-export const PROJECT_RELATION_KINDS = ['budget_lines', 'applications', 'assets', 'technologies'] as const;
+export const PROJECT_RELATION_KINDS = ['budget_lines', 'applications', 'assets', 'technologies', 'processes'] as const;
 export type ProjectRelationKind = (typeof PROJECT_RELATION_KINDS)[number];
 
 /** The module a section reads. Assets and technologies are the infrastructure. */
@@ -54,6 +55,7 @@ export const PROJECT_RELATION_READS = {
   applications: 'applications',
   assets: 'infrastructure',
   technologies: 'infrastructure',
+  processes: 'business_processes',
   source_requests: 'portfolio_requests',
 } as const;
 
@@ -64,6 +66,8 @@ export type ProjectRelationsContext = {
   tenantId: string;
   userId: string | null;
   access: ProjectRelationsAccess;
+  /** `business_processes:member`. A process link needs it on top of the read. */
+  writes: { processes: boolean };
   /** A Business Contributor's application scope. Absent for everyone else. */
   applicationScope?: ParticipationAccessScope;
   /** A Business Contributor's request scope, for the source requests. */
@@ -84,6 +88,7 @@ export type ProjectRelations = {
   applications: RelatedApplication[] | null;
   assets: RelatedAsset[] | null;
   technologies: RelatedTechnology[] | null;
+  processes: RelatedBusinessProcess[] | null;
   source_requests: RelatedPortfolioItem[] | null;
 };
 
@@ -91,7 +96,11 @@ const PROJECT_LINES = { links: 'portfolio_project_opex', owner: 'project_id', ta
 const PROJECT_APPLICATIONS = { links: 'application_projects', owner: 'project_id', target: 'application_id' };
 const PROJECT_ASSETS = { links: 'asset_projects', owner: 'project_id', target: 'asset_id' };
 const PROJECT_TECHNOLOGIES = { links: 'technology_projects', owner: 'project_id', target: 'technology_id' };
+const PROJECT_PROCESSES = { links: 'portfolio_project_business_processes', owner: 'project_id', target: 'business_process_id' };
 const PROJECT_SOURCE_REQUESTS = { links: 'portfolio_request_projects', owner: 'project_id', target: 'request_id' };
+
+/** The 400 of a business process the project or the request does not hold (`setOwnedLink`). */
+const PROCESSES_NOT_FOUND = 'One or more business processes were not found.';
 
 /** The refusal the project's own bulk replacement already uses. */
 const APPLICATIONS_NOT_FOUND = 'One or more applications were not found';
@@ -104,6 +113,13 @@ const TECHNOLOGY_LINK = {
   ownerColumn: 'project_id',
   targetColumn: 'technology_id',
   notFound: TECHNOLOGY_NOT_FOUND,
+} as const;
+
+const PROJECT_PROCESS_LINK = {
+  table: 'portfolio_project_business_processes',
+  ownerColumn: 'project_id',
+  targetColumn: 'business_process_id',
+  notFound: PROCESSES_NOT_FOUND,
 } as const;
 
 export const REQUEST_RELATION_KINDS = ['budget_lines', 'applications', 'assets', 'processes'] as const;
@@ -153,8 +169,6 @@ const REQUEST_ASSETS = { links: 'portfolio_request_assets', owner: 'request_id',
 const REQUEST_PROCESSES = { links: 'portfolio_request_business_processes', owner: 'request_id', target: 'business_process_id' };
 const REQUEST_PROJECTS = { links: 'portfolio_request_projects', owner: 'request_id', target: 'project_id' };
 
-const PROCESSES_NOT_FOUND = 'One or more business processes were not found.';
-
 const PROCESS_LINK = {
   table: 'portfolio_request_business_processes',
   ownerColumn: 'request_id',
@@ -199,6 +213,9 @@ export class PortfolioRelationsService {
     const technologies = ctx.access.technologies
       ? await listRelatedTechnologies(mg, PROJECT_TECHNOLOGIES, tenantId, project.id)
       : null;
+    const processes = ctx.access.processes
+      ? await listRelatedBusinessProcesses(mg, PROJECT_PROCESSES, tenantId, project.id)
+      : null;
     const sourceRequests = ctx.access.source_requests
       ? await listRelatedPortfolioItems(mg, PROJECT_SOURCE_REQUESTS, 'portfolio_requests', tenantId, project.id, ctx.requestScope)
       : null;
@@ -209,6 +226,7 @@ export class PortfolioRelationsService {
       applications,
       assets,
       technologies,
+      processes,
       source_requests: sourceRequests,
     };
   }
@@ -216,7 +234,8 @@ export class PortfolioRelationsService {
   /**
    * Link or unlink one row. `loadOwner` runs after the target id is checked, so a bad id is 400
    * before a missing project is 404. Linking what is linked, or unlinking what is not, changes
-   * nothing and writes no activity and no audit row.
+   * nothing and writes no activity and no audit row. A business process also needs `writes.processes`
+   * (`business_processes:member`): 403 `You cannot edit this module.` with the read alone.
    */
   async setProjectLink(
     kind: ProjectRelationKind,
@@ -232,7 +251,10 @@ export class PortfolioRelationsService {
         kind === 'technologies' ? 'You cannot read technologies.' : 'You cannot read this module.',
       );
     }
-    if (kind === 'technologies') {
+    if (kind === 'technologies' || kind === 'processes') {
+      if (kind === 'processes' && !ctx.writes.processes) {
+        throw moduleRightRequired('business_processes', 'member', 'You cannot edit this module.');
+      }
       return setOwnedLink({
         manager: ctx.manager,
         userId: ctx.userId,
@@ -243,7 +265,7 @@ export class PortfolioRelationsService {
         loadOwner,
         owner: { table: 'portfolio_projects', idColumn: 'id' },
         ownerNotFound: 'Project not found',
-        link: TECHNOLOGY_LINK,
+        link: kind === 'technologies' ? TECHNOLOGY_LINK : PROJECT_PROCESS_LINK,
         audit: this.audit,
       });
     }

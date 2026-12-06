@@ -480,6 +480,94 @@ async function testProcessAndAssetSides() {
   });
 }
 
+/**
+ * A process shows what its sub-processes carry (lot N3): their applications come out once, `via`
+ * naming the sub-process, a direct link winning, the first sub-process in the tree leading the rest.
+ */
+async function testProcessApplicationsOfSubProcesses() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'tec-process-reach');
+    const { links } = services();
+    const opts = { manager: runner.manager, tenantId };
+    const process = await one(runner, `INSERT INTO business_processes (tenant_id, name) VALUES ($1, 'Production') RETURNING id`, [tenantId]);
+    const aging = await one(runner, `INSERT INTO business_processes (tenant_id, name, parent_id) VALUES ($1, 'Aging', $2) RETURNING id`, [tenantId, process]);
+    const caves = await one(runner, `INSERT INTO business_processes (tenant_id, name, parent_id) VALUES ($1, 'Caves', $2) RETURNING id`, [tenantId, aging]);
+    const application = async (name: string, number: number) => one(
+      runner,
+      `INSERT INTO applications (tenant_id, name, sequential_id) VALUES ($1, $2, $3) RETURNING id`,
+      [tenantId, name, `APP-${number}`],
+    );
+    const link = async (applicationId: string, businessProcessId: string) => {
+      await runner.query(
+        `INSERT INTO application_business_processes (tenant_id, application_id, business_process_id) VALUES ($1, $2, $3)`,
+        [tenantId, applicationId, businessProcessId],
+      );
+    };
+
+    const sap = await application('SAP ERP', 1);
+    const salesforce = await application('Salesforce', 2);
+    const excel = await application('Excel', 3);
+    await link(sap, process);
+    await link(salesforce, caves);
+    await link(excel, caves);
+    await link(excel, aging);
+
+    const items = (await links.applicationsOfProcess(process, opts, {})).items as any[];
+    assert.deepEqual(items.map((row) => [row.name, row.via?.name ?? null]), [
+      ['SAP ERP', null],
+      ['Excel', 'Aging'],
+      ['Salesforce', 'Caves'],
+    ], 'the direct link leads, then the others by name');
+    assert.deepEqual(items[1].via, { id: aging, name: 'Aging', path: 'Production › Aging' }, 'linked to two sub-processes: the first in the tree');
+    assert.equal(items[2].via?.path, 'Production › Aging › Caves');
+
+    // A direct link wins over a sub-process one.
+    await link(salesforce, process);
+    const withDirect = (await links.applicationsOfProcess(process, opts, {})).items as any[];
+    assert.deepEqual(withDirect.map((row) => [row.name, row.via]), [
+      ['Salesforce', null],
+      ['SAP ERP', null],
+      ['Excel', { id: aging, name: 'Aging', path: 'Production › Aging' }],
+    ], 'the two direct links lead, by name');
+
+    // The same rights and the same scope as the direct links.
+    assert.equal((await links.applicationsOfProcess(process, opts, null)).items, null, 'no applications read right: no rows');
+    const scope = { userId: randomUUID() } as any;
+    assert.deepEqual((await links.applicationsOfProcess(process, opts, { scope })).items, [], 'out of the scope: hidden');
+
+    // A sub-process reads what it carries and what is below it: the link on its parent (SAP ERP) stays out.
+    const ofAging = (await links.applicationsOfProcess(aging, opts, {})).items as any[];
+    assert.deepEqual(ofAging.map((row) => [row.name, row.via?.name ?? null]), [['Excel', null], ['Salesforce', 'Caves']]);
+
+    // Nothing of another organisation, which carries an application of its own.
+    const otherTenant = await seedTenant(runner, 'tec-process-reach-other');
+    const otherProcess = await one(runner, `INSERT INTO business_processes (tenant_id, name) VALUES ($1, 'Production') RETURNING id`, [otherTenant]);
+    const otherApp = await one(runner, `INSERT INTO applications (tenant_id, name, sequential_id) VALUES ($1, 'Sage', 'APP-9') RETURNING id`, [otherTenant]);
+    await runner.query(
+      `INSERT INTO application_business_processes (tenant_id, application_id, business_process_id) VALUES ($1, $2, $3)`,
+      [otherTenant, otherApp, otherProcess],
+    );
+    await setTenant(runner, tenantId);
+    const afterOther = (await links.applicationsOfProcess(process, opts, {})).items as any[];
+    assert.deepEqual(afterOther.map((row) => row.name), ['Salesforce', 'SAP ERP', 'Excel'], 'nothing of another organisation');
+
+    // Two branches of the tree, ordered as the tree orders them and not as the joined path reads:
+    // "Sales › Leads" comes before "Sales - EMEA" in the tree, and after it as a text.
+    const sales = await one(runner, `INSERT INTO business_processes (tenant_id, name, parent_id) VALUES ($1, 'Sales', $2) RETURNING id`, [tenantId, process]);
+    const leads = await one(runner, `INSERT INTO business_processes (tenant_id, name, parent_id) VALUES ($1, 'Leads', $2) RETURNING id`, [tenantId, sales]);
+    const emea = await one(runner, `INSERT INTO business_processes (tenant_id, name, parent_id) VALUES ($1, 'Sales - EMEA', $2) RETURNING id`, [tenantId, process]);
+    const crm = await application('HubSpot', 4);
+    await link(crm, leads);
+    await link(crm, emea);
+    const crmRow = ((await links.applicationsOfProcess(process, opts, {})).items as any[]).find((row) => row.id === crm);
+    assert.deepEqual(
+      crmRow.via,
+      { id: leads, name: 'Leads', path: 'Production › Sales › Leads' },
+      'linked to two branches: the first in the tree, not the first in the path',
+    );
+  });
+}
+
 /** The technologies service under another tenant: nothing of tenant A is read or written. */
 async function testServiceTenantIsolation() {
   await inRolledBackTransaction(async (runner) => {
@@ -771,6 +859,7 @@ runSpecs('technologies-service.integration.spec', [
   ['concurrent single links', testConcurrentSingleLinks],
   ['unlink what is not linked', testUnlinkWhatIsNotLinked],
   ['process and asset sides', testProcessAndAssetSides],
+  ['applications of the sub-processes', testProcessApplicationsOfSubProcesses],
   ['service tenant isolation', testServiceTenantIsolation],
   ['inputs and re-adoption', testInputsAndReadoption],
   ['incident links', testIncidentLinks],

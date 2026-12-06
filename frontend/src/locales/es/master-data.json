@@ -805,7 +805,8 @@
       "dimension": "Dimensión",
       "lifecycle": "Ciclo de vida",
       "required": "Obligatoria",
-      "openValues": "Valores abiertos"
+      "openValues": "Valores abiertos",
+      "linkedFields": "Campos vinculados"
     },
     "hints": {
       "nameDefault": "Déjelo vacío para mostrar «{{label}}» en el idioma de cada persona.",
@@ -822,7 +823,8 @@
     "placeholders": {
       "dimensionCode": "p. ej., naturaleza",
       "dimensionDescription": "p. ej., El tipo de gasto",
-      "valueDescription": "p. ej., Suscripciones de software y soporte"
+      "valueDescription": "p. ej., Suscripciones de software y soporte",
+      "linkedFields": "p. ej., Run o build"
     },
     "usage": {
       "values_one": "{{count}} valor",
@@ -846,6 +848,10 @@
       "dimensionUsedValues_one": "Se elimina su valor",
       "dimensionUsedValues_other": "Se eliminan sus {{count}} valores",
       "dimensionUsed": "{{values}}, y se quita de {{lines}}. Estos datos no se pueden recuperar.",
+      "linkedValues_one": "También se elimina {{count}} valor vinculado.",
+      "linkedValues_other": "También se eliminan {{count}} valores vinculados.",
+      "filledBy": "{{dimension}} rellena esta dimensión: ese campo vinculado también se quita.",
+      "filledBy_default": "La dimensión analítica rellena esta dimensión: ese campo vinculado también se quita.",
       "valueUsed_one": "Se quita de {{count}} línea presupuestaria. Estos datos no se pueden recuperar.",
       "valueUsed_other": "Se quita de {{count}} líneas presupuestarias. Estos datos no se pueden recuperar.",
       "valuesUsed_one": "{{count}} valor seleccionado está en uso: se quita de {{lines}}. Estos datos no se pueden recuperar.",
@@ -865,6 +871,11 @@
       "title_other": "Eliminar los {{count}} valores seleccionados",
       "keptDone_one": "{{count}} valor conservado",
       "keptDone_other": "{{count}} valores conservados"
+    },
+    "linkedFields": {
+      "removeTitle": "¿Quitar {{field}}?",
+      "removeBody_one": "Se elimina {{count}} valor vinculado de {{field}}. Ninguna línea presupuestaria cambia.",
+      "removeBody_other": "Se eliminan {{count}} valores vinculados de {{field}}. Ninguna línea presupuestaria cambia."
     },
     "appliesToConflict": {
       "capex_one": "{{count}} línea CAPEX tiene un valor para esta dimensión. Lo conserva, oculto mientras la dimensión sea solo para líneas OPEX.",
@@ -910,7 +921,10 @@
       "dimensionDeleteFailed": "Error al eliminar la dimensión.",
       "nameRequired": "Introduzca un nombre.",
       "codeInvalid": "Use letras minúsculas, dígitos, - o _ (40 como máximo).",
-      "valueAddFailed": "No se pudo añadir el valor."
+      "valueAddFailed": "No se pudo añadir el valor.",
+      "linkedFieldsLoadFailed": "Error al cargar los campos vinculados.",
+      "linkedFieldsSaveFailed": "Error al guardar los campos vinculados.",
+      "linkedValueSaveFailed": "Error al guardar el valor vinculado."
     },
     "recommended": {
       "action": "Dimensiones recomendadas",
@@ -969,7 +983,24 @@
         "ref": "Ref.",
         "name": "Nombre",
         "criticality": "Criticidad",
-        "itOwner": "Responsable de TI"
+        "itOwner": "Responsable de TI",
+        "via": "Vía"
+      }
+    },
+    "portfolio": {
+      "sections": {
+        "requests": "Solicitudes",
+        "projects": "Proyectos"
+      },
+      "empty": {
+        "requests": "Ninguna solicitud vinculada.",
+        "projects": "Ningún proyecto vinculado."
+      },
+      "columns": {
+        "ref": "Ref.",
+        "name": "Nombre",
+        "status": "Estado",
+        "via": "Vía"
       }
     },
     "fields": {

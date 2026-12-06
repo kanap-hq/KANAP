@@ -7,6 +7,13 @@
 # this container when there is one, otherwise the scheme this container was reached with.
 map $http_x_forwarded_proto $forwarded_proto { default $http_x_forwarded_proto; '' $scheme; }
 
+# Address of the client, passed to the API: the list a proxy in front of this container sent, as it
+# is, and the address of the connection when the request carries no list. The list stays as the
+# proxy sent it: the API reads the entry the outermost trusted proxy appended, counted from the
+# right (backend/src/common/client-address.ts), and this container adding its own address would
+# shift that entry by one and count every request under its proxy.
+map $http_x_forwarded_for $forwarded_for { default $http_x_forwarded_for; '' $remote_addr; }
+
 # The consent screen of an MCP connection (/oauth/authorize) is never shown inside a frame, not
 # even by this site: clickjacking of its Allow button. Matched on the request URI, which stays
 # the same once try_files serves index.html. Used by $csp and security-headers.conf.
@@ -55,6 +62,7 @@ server {
     proxy_pass http://__KANAP_API_UPSTREAM__/;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $forwarded_for;
     proxy_set_header X-Forwarded-Proto $forwarded_proto;
     proxy_set_header X-Real-IP $remote_addr;
     # Same wait as the cloud host proxy: 300 s. A bulk write may hold one statement
@@ -74,6 +82,7 @@ server {
     proxy_pass http://__KANAP_API_UPSTREAM__;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $forwarded_for;
     proxy_set_header X-Forwarded-Proto $forwarded_proto;
     proxy_set_header X-Real-IP $remote_addr;
     # Same API wait as location /api/: an import is a bulk write.
@@ -88,6 +97,7 @@ server {
     proxy_pass http://__KANAP_API_UPSTREAM__;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $forwarded_for;
     proxy_set_header X-Forwarded-Proto $forwarded_proto;
     proxy_set_header X-Real-IP $remote_addr;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;

@@ -13,6 +13,7 @@ const navigateMock = vi.hoisted(() => vi.fn());
 const navParams = vi.hoisted(() => ({ last: null as null | Record<string, any> }));
 const axesState = vi.hoisted(() => ({ list: [] as unknown[] }));
 const levels = vi.hoisted(() => ({ value: 'member' as 'reader' | 'member' | 'admin' }));
+const apiGet = vi.hoisted(() => vi.fn());
 
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
@@ -26,6 +27,8 @@ vi.mock('react-i18next', () => ({
     i18n: { language: 'en', resolvedLanguage: 'en' },
   }),
 }));
+// The linked value picker reads its values through the lookup; nothing else reaches the API here.
+vi.mock('../../api', () => ({ default: { get: apiGet, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
   useNavigate: () => navigateMock,
@@ -45,6 +48,9 @@ vi.mock('../../services/analytics', async (importOriginal) => ({
   createAnalyticsValue: vi.fn(),
   updateAnalyticsValue: vi.fn(),
   deleteAnalyticsValue: vi.fn(),
+  getAnalyticsValueLinkedValues: vi.fn(),
+  setAnalyticsValueLinkedValue: vi.fn(),
+  getAnalyticsValuesLinkedValueCount: vi.fn(),
 }));
 vi.mock('../../components/history/RecordHistory', () => ({
   default: ({ table, recordId }: { table: string; recordId: string }) => <div>{`${table}:${recordId}`}</div>,
@@ -67,6 +73,9 @@ vi.mock('../../hooks/useAnalyticsNav', () => ({
   useAnalyticsDimensionNav: () => ({ ids: [], index: 0, total: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null }),
 }));
 
+import i18n from '../../i18n';
+import { historyLines } from '../../components/history/recordHistoryText';
+import type { Translate } from '../../lib/audit/auditLogLabels';
 import { markedLabels } from '../../test/missingMarks';
 import * as service from '../../services/analytics';
 import AnalyticsWorkspacePage from './AnalyticsWorkspacePage';
@@ -80,6 +89,9 @@ const mocked = service as unknown as {
   createAnalyticsValue: ReturnType<typeof vi.fn>;
   updateAnalyticsValue: ReturnType<typeof vi.fn>;
   deleteAnalyticsValue: ReturnType<typeof vi.fn>;
+  getAnalyticsValueLinkedValues: ReturnType<typeof vi.fn>;
+  setAnalyticsValueLinkedValue: ReturnType<typeof vi.fn>;
+  getAnalyticsValuesLinkedValueCount: ReturnType<typeof vi.fn>;
 };
 
 const AXES = [
@@ -142,6 +154,23 @@ describe('AnalyticsWorkspacePage', () => {
     axesState.list = AXES;
     mocked.getAnalyticsValue.mockResolvedValue(VALUE);
     mocked.updateAnalyticsValue.mockImplementation(async (_id: string, patch: Partial<AnalyticsValueDetail>) => ({ ...VALUE, ...patch }));
+    mocked.getAnalyticsValueLinkedValues.mockResolvedValue([]);
+    mocked.getAnalyticsValuesLinkedValueCount.mockResolvedValue(0);
+    apiGet.mockRejectedValue(new Error('no API in this test'));
+  });
+
+  it('counts the linked values the delete of the value takes, asked when Delete is clicked', async () => {
+    levels.value = 'admin';
+    mocked.getAnalyticsValuesLinkedValueCount.mockResolvedValue(3);
+    renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    await findTitle();
+    expect(mocked.getAnalyticsValuesLinkedValueCount).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.delete' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(mocked.getAnalyticsValuesLinkedValueCount).toHaveBeenCalledWith(['v-1']);
+    expect(within(dialog).getByTestId('analytics-delete-confirmation')).toHaveTextContent(
+      'analytics.forceDelete.valueUsed:4 analytics.forceDelete.linkedValues:3',
+    );
   });
 
   it('opens the value history from the header, and never in creation', async () => {
@@ -320,6 +349,8 @@ describe('AnalyticsWorkspacePage', () => {
 
     mocked.getAnalyticsValue.mockResolvedValue({ ...VALUE, opex_count: 0, capex_count: 0 });
     mocked.deleteAnalyticsValue.mockResolvedValue(undefined);
+    mocked.getAnalyticsValue.mockClear();
+    mocked.getAnalyticsValueLinkedValues.mockClear();
     renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
     await findTitle();
     expect(screen.getByTestId('analytics-value-usage')).toHaveTextContent('analytics.usage.valueUnused');
@@ -332,6 +363,10 @@ describe('AnalyticsWorkspacePage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.delete' }));
     await waitFor(() => expect(mocked.deleteAnalyticsValue).toHaveBeenCalledWith('v-1'));
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/master-data/analytics?axis=ax-nature'));
+    // The page being left reads neither the deleted value nor its linked values again (a 404).
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(mocked.getAnalyticsValue).toHaveBeenCalledTimes(1);
+    expect(mocked.getAnalyticsValueLinkedValues).toHaveBeenCalledTimes(1);
   });
 
   it('asks "Delete anyway" before deleting a value used by lines, with the exact line count', async () => {
@@ -534,5 +569,177 @@ describe('AnalyticsWorkspacePage', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByText('Licenses is used by 3 OPEX lines. Disable it instead.')).toBeNull();
     expect(navigateMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('AnalyticsWorkspacePage linked values', () => {
+  const ACTIVITY_AXIS = { id: 'ax-activity', code: 'activity', name: 'Activity', description: null, sort_order: 3, is_default: false, status: 'enabled', disabled_at: null };
+  const RUN_BUILD_ROW = { field_id: 'lf-rb', field: 'run_build', target_axis_id: null, target_axis_name: null, run_build: null, target_category_id: null, target_category_name: null, target_category_active: null };
+  const ACTIVITY_ROW = { field_id: 'lf-act', field: 'dimension', target_axis_id: 'ax-activity', target_axis_name: 'Activity', run_build: null, target_category_id: null, target_category_name: null, target_category_active: null };
+  const ACTIVITY_VALUES = [
+    { id: 'v-build', axis_id: 'ax-activity', name: 'Build software', description: null, status: 'enabled', disabled_at: null },
+    { id: 'v-run', axis_id: 'ax-activity', name: 'Run support', description: null, status: 'enabled', disabled_at: null },
+  ];
+  const runBuildSelect = () => screen.findByRole('combobox', { name: 'ops:opex.fields.runBuild' });
+  const activityPicker = () => screen.findByRole('combobox', { name: 'Activity' });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    levels.value = 'member';
+    axesState.list = [...AXES, ACTIVITY_AXIS];
+    mocked.getAnalyticsValue.mockResolvedValue(VALUE);
+    mocked.getAnalyticsValueLinkedValues.mockResolvedValue([RUN_BUILD_ROW, ACTIVITY_ROW]);
+    mocked.setAnalyticsValueLinkedValue.mockImplementation(async () => [RUN_BUILD_ROW, ACTIVITY_ROW]);
+    apiGet.mockImplementation(async (url: string, config?: { params?: Record<string, unknown> }) => {
+      if (url !== '/analytics-categories/lookup') throw new Error(`unexpected ${url}`);
+      const ids = config?.params?.ids;
+      return { data: { items: ids ? ACTIVITY_VALUES.filter((value) => value.id === ids) : ACTIVITY_VALUES, has_more: false } };
+    });
+  });
+
+  it('shows one row per linked field of the dimension, and none when it has none', async () => {
+    const { unmount } = renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    expect(await runBuildSelect()).toBeInTheDocument();
+    expect(await activityPicker()).toBeInTheDocument();
+    expect(mocked.getAnalyticsValueLinkedValues).toHaveBeenCalledWith('v-1');
+    unmount();
+    mocked.getAnalyticsValueLinkedValues.mockResolvedValue([]);
+    renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    await findTitle();
+    await waitFor(() => expect(mocked.getAnalyticsValueLinkedValues).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('combobox', { name: 'ops:opex.fields.runBuild' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Activity' })).toBeNull();
+  });
+
+  /** The server keeps what it saved: a read after a write returns it. */
+  function storedLinkedValues() {
+    let rows: any[] = [RUN_BUILD_ROW, ACTIVITY_ROW];
+    mocked.getAnalyticsValueLinkedValues.mockImplementation(async () => rows);
+    mocked.setAnalyticsValueLinkedValue.mockImplementation(async (_id: string, fieldId: string, body: Record<string, string> | null) => {
+      const name = (id?: string) => ACTIVITY_VALUES.find((value) => value.id === id)?.name ?? null;
+      rows = rows.map((row) => (row.field_id !== fieldId ? row : {
+        ...row,
+        run_build: body?.run_build ?? null,
+        target_category_id: body?.target_category_id ?? null,
+        target_category_name: name(body?.target_category_id),
+        target_category_active: body?.target_category_id ? true : null,
+      }));
+      return rows;
+    });
+  }
+
+  it('sets, changes and clears Run or build at once', async () => {
+    storedLinkedValues();
+    renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    const pick = async (name: string) => {
+      fireEvent.mouseDown(await runBuildSelect());
+      fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name }));
+    };
+    await pick('ops:opex.runBuild.run');
+    await waitFor(() => expect(mocked.setAnalyticsValueLinkedValue).toHaveBeenLastCalledWith('v-1', 'lf-rb', { run_build: 'run' }));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'ops:opex.fields.runBuild' })).toHaveTextContent('ops:opex.runBuild.run'));
+    await pick('ops:opex.runBuild.build');
+    await waitFor(() => expect(mocked.setAnalyticsValueLinkedValue).toHaveBeenLastCalledWith('v-1', 'lf-rb', { run_build: 'build' }));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'ops:opex.fields.runBuild' })).toHaveTextContent('ops:opex.runBuild.build'));
+    await pick('common:selects.notSet');
+    await waitFor(() => expect(mocked.setAnalyticsValueLinkedValue).toHaveBeenLastCalledWith('v-1', 'lf-rb', null));
+  });
+
+  it('sets, changes and clears a linked value of a dimension, from its values with a search', async () => {
+    storedLinkedValues();
+    renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    const picker = await activityPicker();
+    fireEvent.mouseDown(picker);
+    fireEvent.click(await screen.findByRole('option', { name: 'Build software' }));
+    await waitFor(() => expect(mocked.setAnalyticsValueLinkedValue).toHaveBeenLastCalledWith('v-1', 'lf-act', { target_category_id: 'v-build' }));
+    await waitFor(() => expect(picker).toHaveValue('Build software'));
+    fireEvent.mouseDown(picker);
+    fireEvent.click(await screen.findByRole('option', { name: 'Run support' }));
+    await waitFor(() => expect(mocked.setAnalyticsValueLinkedValue).toHaveBeenLastCalledWith('v-1', 'lf-act', { target_category_id: 'v-run' }));
+    await waitFor(() => expect(picker).toHaveValue('Run support'));
+    fireEvent.click(within(picker.closest('.MuiAutocomplete-root') as HTMLElement).getByTitle('Clear'));
+    await waitFor(() => expect(mocked.setAnalyticsValueLinkedValue).toHaveBeenLastCalledWith('v-1', 'lf-act', null));
+    await waitFor(() => expect(picker).toHaveValue(''));
+  });
+
+  it('shows a refusal of the server under the linked value', async () => {
+    mocked.setAnalyticsValueLinkedValue.mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 400, data: { statusCode: 400, code: 'ANALYTICS_LINK_VALUE_INACTIVE', message: 'Build software is disabled.', field: 'target_category_id' } },
+    });
+    renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    fireEvent.mouseDown(await activityPicker());
+    fireEvent.click(await screen.findByRole('option', { name: 'Build software' }));
+    expect(await screen.findByText(/ANALYTICS_LINK_VALUE_INACTIVE|Build software is disabled/)).toBeInTheDocument();
+  });
+
+  it('keeps showing a linked value that was disabled since, marked by a hint, with no sentence', async () => {
+    mocked.getAnalyticsValueLinkedValues.mockResolvedValue([
+      { ...ACTIVITY_ROW, target_category_id: 'v-old', target_category_name: 'Old activity', target_category_active: false },
+    ]);
+    const { unmount } = renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    const picker = await activityPicker();
+    await waitFor(() => expect(picker).toHaveValue('Old activity'));
+    expect(screen.getByRole('img', { name: 'errors:ANALYTICS_LINK_VALUE_INACTIVE' })).toBeInTheDocument();
+    // The state comes with the linked value: the value pointed to is not read again.
+    expect(mocked.getAnalyticsValue).not.toHaveBeenCalledWith('v-old');
+    unmount();
+    mocked.getAnalyticsValueLinkedValues.mockResolvedValue([
+      { ...ACTIVITY_ROW, target_category_id: 'v-build', target_category_name: 'Build software', target_category_active: true },
+    ]);
+    renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    await waitFor(async () => expect(await activityPicker()).toHaveValue('Build software'));
+    expect(screen.queryByRole('img', { name: 'errors:ANALYTICS_LINK_VALUE_INACTIVE' })).toBeNull();
+  });
+
+  it('shows the linked values read only to a reader', async () => {
+    mocked.getAnalyticsValueLinkedValues.mockResolvedValue([
+      { ...RUN_BUILD_ROW, run_build: 'build' },
+      { ...ACTIVITY_ROW, target_category_id: 'v-build', target_category_name: 'Build software' },
+    ]);
+    levels.value = 'reader';
+    renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    const select = await runBuildSelect();
+    expect(select).toHaveTextContent('ops:opex.runBuild.build');
+    expect(select).toHaveAttribute('aria-disabled', 'true');
+    const picker = await activityPicker();
+    await waitFor(() => expect(picker).toHaveValue('Build software'));
+    expect(picker).toBeDisabled();
+  });
+
+  it('reads a change of linked values in the value and dimension histories', () => {
+    const t = i18n.getFixedT('en', ['admin', 'ops', 'common']) as unknown as Translate;
+    const lines = historyLines({
+      id: 'h-1',
+      at: '2026-12-06T10:00:00.000Z',
+      action: 'update',
+      actor: { kind: 'user', name: 'Ava Reader' },
+      subject: { kind: 'record' },
+      // The server names the linked values of other dimensions as a budget line's (`analytics_values`).
+      changes: [
+        { field: 'run_build', before: null, after: 'build' },
+        { field: 'dimension', dimension: 'Activity', before: 'Run support', after: 'Build software' },
+      ],
+    }, { t, locale: 'en', table: 'analytics_categories' });
+    expect(lines).toEqual([
+      { label: 'Run or build', before: '—', after: 'Build' },
+      { label: 'Dimension Activity', before: 'Run support', after: 'Build software' },
+    ]);
+    // The dimension: one entry per linked field, the dimension it fills named as a reference.
+    const fields = historyLines({
+      id: 'h-2',
+      at: '2026-12-06T10:00:00.000Z',
+      action: 'update',
+      actor: { kind: 'user', name: 'Ava Reader' },
+      subject: { kind: 'record' },
+      changes: [
+        { field: 'linked_run_build', before: false, after: true },
+        { field: 'linked_dimensions', before: null, after: { kind: 'analytics_axis', id: '11111111-2222-4333-8444-555555555555', label: 'Activity' } },
+      ],
+    }, { t, locale: 'en', table: 'analytics_axes' });
+    expect(fields).toEqual([
+      { label: 'Fills Run or build', before: 'No', after: 'Yes' },
+      { label: 'Fills the dimension', before: '—', after: 'Activity' },
+    ]);
   });
 });

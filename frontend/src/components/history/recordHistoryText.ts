@@ -42,7 +42,8 @@ export type RecordHistoryChange = {
   monthlyOnly?: boolean;
   months?: string[];
   wholeYear?: boolean;
-  dimension?: string | null;
+  /** The dimension a value belongs to: its name, or a deleted dimension. */
+  dimension?: string | RecordHistoryHiddenReference | null;
   changed?: boolean;
   /** A fixed word standing for the change of a hidden value (a document body): `contentChanged`. */
   text?: string;
@@ -564,10 +565,16 @@ function documentUpdatedLine(change: RecordHistoryChange, t: Translate): History
 
 function dimensionLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine {
   const name = typeof change.dimension === 'string' ? change.dimension.trim() : '';
+  // A dimension deleted since reads as one ("A deleted analytics dimension"), as its values do.
+  const deleted = isHiddenReference(change.dimension) && change.dimension.deleted
+    ? deletedRecord(change.dimension.kind, context.t)
+    : '';
   return {
     label: name
       ? context.t('auditLogs.history.dimension', { name })
-      : context.t('auditLogs.history.dimensionNoName'),
+      : deleted
+        ? `${deleted.charAt(0).toLocaleUpperCase()}${deleted.slice(1)}`
+        : context.t('auditLogs.history.dimensionNoName'),
     ...(has(change, 'before') ? { before: historyValueText(change.before, 'dimension', context) } : {}),
     ...(has(change, 'after') ? { after: historyValueText(change.after, 'dimension', context) } : {}),
   };

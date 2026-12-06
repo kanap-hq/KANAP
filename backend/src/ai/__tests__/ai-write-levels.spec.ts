@@ -394,7 +394,8 @@ function testRelationTargetsMatchTheRelationsTab() {
       rows += 1;
     }
   }
-  assert.equal(rows, 7);
+  // Four on each family: applications, assets, budget lines and business processes.
+  assert.equal(rows, 8);
   // The relation is read as the relation writes read it; other tools and families need nothing more.
   assert.deepEqual(aiRelationTargetRequirement('update_entity_relations', 'projects', 'Budget Lines'), { resource: 'budget', level: 'reader' });
   assert.equal(aiRelationTargetRequirement('update_entity_relations', 'applications', 'projects'), null);

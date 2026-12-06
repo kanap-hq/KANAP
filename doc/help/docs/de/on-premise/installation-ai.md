@@ -102,7 +102,7 @@ Der Agent liest die Anleitung und arbeitet sie dann ab:
 1. **Systempakete**: installiert Docker und Git.
 2. **Firewall**: erlaubt SSH, HTTP und HTTPS aus dem Netzwerk sowie PostgreSQL und den Speicher nur aus den Docker-Netzwerken.
 3. **Kadratis-Dateien**: klont das Repository nach `/opt/kanap` und checkt `stable` aus.
-4. **PostgreSQL**: installiert es, legt die Datenbank, die Anwendungsrolle und die erforderlichen Erweiterungen an und erlaubt Verbindungen aus den Docker-Netzwerken.
+4. **PostgreSQL**: installiert es, legt die Datenbank und die Anwendungsrolle an und erlaubt Verbindungen aus den Docker-Netzwerken.
 5. **Objektspeicher**: installiert RustFS und legt den Bucket, einen eingeschränkten Anwendungsbenutzer und den Verschlüsselungsschlüssel an.
 6. **Kadratis**: schreibt `.env` mit den erzeugten Geheimnissen, lädt die Kadratis-Images herunter und startet die Container.
 7. **TLS und nginx**: beschafft oder erstellt das Zertifikat, konfiguriert den Reverse Proxy und stellt sicher, dass der Server den Namen auflöst.

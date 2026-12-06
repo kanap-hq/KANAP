@@ -24,6 +24,7 @@ import {
 } from './analytics-axes.util';
 import { normalizeAppliesTo } from './analytics-axes.service';
 import { deleteValuesAndLinks, ForcedDeleteCounts, lockLinesUsing } from './analytics-forced-delete';
+import { countLinkedValuesOfValues, linkedValuesOf, valuesLinkedTo, withLinkedValuesAudit } from './analytics-linked-values.service';
 import { AxisAppliesTo } from './analytics-axis.entity';
 import {
   AnalyticsCallOptions,
@@ -258,18 +259,22 @@ export class AnalyticsCategoriesService {
 
   /**
    * A page of `list` with each value's OPEX and CAPEX line counts (one more query for the page):
-   * the values grid asks for a confirmation before deleting values in use.
+   * the values grid asks for a confirmation before deleting values in use. Each value also carries
+   * its linked values, one per field of its dimension (`linked_values`, one more query).
    */
   async listWithUsage(query: any, opts?: AnalyticsCallOptions) {
     const ctx = await this.context(opts);
     const result = await this.list(query, ctx);
-    const usage = await this.countUsage(ctx, result.items.map((item) => item.id));
+    const ids = result.items.map((item) => item.id);
+    const usage = await this.countUsage(ctx, ids);
+    const links = await linkedValuesOf(ctx, ids);
     return {
       ...result,
       items: result.items.map((item) => ({
         ...item,
         opex_count: usage.get(item.id)?.opex ?? 0,
         capex_count: usage.get(item.id)?.capex ?? 0,
+        linked_values: links.get(item.id) ?? [],
       })),
     };
   }
@@ -401,7 +406,9 @@ export class AnalyticsCategoriesService {
     const refusal = valueDeleteRefusal(existing.name, (await this.countUsage(ctx, [id])).get(id));
     if (refusal) throw refusal;
     try {
-      await ctx.manager.query(`DELETE FROM analytics_categories WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]);
+      // Its linked values go with it, and so do those of other values that point to it (their history says so).
+      await withLinkedValuesAudit(ctx, this.audit, await valuesLinkedTo(ctx, [existing.id]), () =>
+        ctx.manager.query(`DELETE FROM analytics_categories WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]));
     } catch (err: any) {
       if (err?.code === '23503') {
         throw new RecordInUseException('RECORD_IN_USE', 'value', existing.name, [], `${existing.name} is still used. Disable it instead.`);
@@ -441,19 +448,23 @@ export class AnalyticsCategoriesService {
    * The check before a delete (`POST /analytics-categories/delete-check`): no value is refused
    * when forced, so `refused` stays empty; `forced` lists the values budget lines use, with the
    * lines a forced delete takes the value from (the refusal an ordinary delete would give).
-   * In the order asked; unknown ids are left out. Nothing is written.
+   * In the order asked; unknown ids are left out. `linked_values`: the linked values the delete
+   * takes, those the values carry and those of other values that point to them. Nothing is written.
    */
-  async deleteCheck(ids: string[], opts?: AnalyticsCallOptions): Promise<{ refused: DeleteRefusal[]; forced: DeleteRefusal[] }> {
+  async deleteCheck(
+    ids: string[],
+    opts?: AnalyticsCallOptions,
+  ): Promise<{ refused: DeleteRefusal[]; forced: DeleteRefusal[]; linked_values: number }> {
     const ctx = await this.context(opts);
     const wanted = checkIds(ids);
-    if (wanted.length === 0) return { refused: [], forced: [] };
+    if (wanted.length === 0) return { refused: [], forced: [], linked_values: 0 };
     const rows: Array<{ id: string; name: string }> = await ctx.manager.query(
       `SELECT id::text AS id, name FROM analytics_categories WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
       [ctx.tenantId, wanted],
     );
     const usage = await this.countUsage(ctx, wanted);
     const { refused: forced } = await refusalsFrom(wanted, rows, (row) => row.name, async (row) => valueDeleteRefusal(row.name, usage.get(row.id)));
-    return { refused: [], forced };
+    return { refused: [], forced, linked_values: await countLinkedValuesOfValues(ctx, rows.map((row) => row.id)) };
   }
 
   /**

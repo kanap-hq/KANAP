@@ -247,6 +247,39 @@ describe('MultiChoiceField open', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('shows the reason of a choice that cannot be ticked on hover and under the arrows, its label read inactive', async () => {
+    const { onChange } = renderField({
+      getOptionDisabled: (currency) => currency.code === 'JPY',
+      getOptionHint: (currency) => (currency.code === 'JPY' ? 'Not offered in this workspace' : null),
+    });
+    const listbox = open();
+    const inactive = within(listbox).getByRole('option', { name: /JPY/ });
+    expect(inactive).toHaveAttribute('aria-disabled', 'true');
+    expect(getComputedStyle(inactive).pointerEvents).not.toBe('none');
+    expect(getComputedStyle(within(inactive).getByText('JPY Yen')).color).not.toBe(getComputedStyle(within(listbox).getByText('CHF Swiss franc')).color);
+    fireEvent.mouseOver(inactive);
+    expect(await screen.findByRole('tooltip', {}, { timeout: 2000 })).toHaveTextContent('Not offered in this workspace');
+    fireEvent.click(inactive);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('stops the arrows on a choice that cannot be ticked when it has a reason, and shows it at once', async () => {
+    const { onChange } = renderField({
+      getOptionDisabled: (currency) => currency.code === 'JPY',
+      getOptionHint: (currency) => (currency.code === 'JPY' ? 'Not offered in this workspace' : null),
+    });
+    open();
+    const search = screen.getAllByRole('combobox').find((element) => element.tagName === 'INPUT') as HTMLElement;
+    const highlighted = () => document.getElementById(String(search.getAttribute('aria-activedescendant')))?.textContent ?? '';
+    // EUR and USD (chosen), then CHF, GBP, JPY.
+    for (let i = 0; i < 5 && !highlighted().includes('JPY'); i += 1) fireEvent.keyDown(search, { key: 'ArrowDown' });
+    expect(highlighted()).toContain('JPY');
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Not offered in this workspace');
+    fireEvent.keyDown(search, { key: ' ' });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   // jsdom lays nothing out: this reads what the row declares, which keeps the label and its note
   // apart at any width (the note goes under a label that leaves it no room on its line).
   it('lets a row with a note wrap its note under its label rather than draw one over the other', () => {

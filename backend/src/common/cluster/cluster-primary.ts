@@ -1,5 +1,5 @@
 import type { Cluster, Worker } from 'node:cluster';
-import { readDrainTimeoutMs } from '../graceful-shutdown';
+import { readDrainTimeoutMs, releaseStartupStop } from '../graceful-shutdown';
 
 // The typings only declare a default export, but the CommonJS module is the cluster object
 // itself (and this project compiles without esModuleInterop).
@@ -123,6 +123,7 @@ export function runClusterPrimary(options: ClusterPrimaryOptions): ClusterPrimar
   };
 
   if (options.handleSignals !== false) {
+    releaseStartupStop();
     process.on('SIGTERM', () => stop('SIGTERM'));
     process.on('SIGINT', () => stop('SIGINT'));
   }

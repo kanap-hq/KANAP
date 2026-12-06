@@ -4,11 +4,12 @@ import type { EntityManager } from 'typeorm';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
 import { AuditService, type AuditEntry, type AuditSourceOptions } from '../audit/audit.service';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../auth/business-contributor-scope';
-import { businessProcessPathSql } from '../business-processes/business-process-tree';
+import { businessProcessDescendantsSql, businessProcessPathSql } from '../business-processes/business-process-tree';
 import { languageOf, type CsvLanguage } from '../common/csv-sheet';
 import { writeListExport, type ListExportFile } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
 import { MANUAL_PROVENANCE, provenanceParams, type LinkProvenance } from '../common/link-provenance';
+import { textSortKey } from '../common/list-sort';
 import { withSavepoint } from '../common/savepoint.util';
 import { shippedLabelIn } from '../it-ops-settings/catalog-shipped-labels';
 import type { CatalogTranslations } from '../it-ops-settings/catalog-codes';
@@ -691,23 +692,59 @@ export class TechnologyLinksService {
     return { items };
   }
 
-  /** The applications of a business process the caller reads, with their IT owners; `items` null without the right. */
+  /**
+   * The applications of a business process the caller reads, with their IT owners; `items` null
+   * without the right. A process shows what it carries and what its sub-processes carry, at every
+   * level: an application of a sub-process comes out once too, `via` naming that sub-process
+   * (`null` on a link of the process itself). An application linked twice comes out once, as direct
+   * when it is linked to the process, and otherwise by the sub-process that comes first in the tree.
+   * The direct links lead the list, then the others, each by name.
+   */
   async applicationsOfProcess(processId: string, opts: LinkOpts, applications: ApplicationsReach) {
     const { manager: mg, tenantId } = opts;
     const process = await this.readProcessId(mg, tenantId, processId, false);
     if (!applications) return { items: null };
     const params: unknown[] = [tenantId, process];
-    const scopeSql = applications.scope ? (params.push(applications.scope.userId), `AND ${applicationParticipantCondition('a', `$${params.length}`)}`) : '';
-    const rows: Array<{ id: string }> = await mg.query(
-      `SELECT a.id, a.name, a.sequential_id AS reference, a.criticality, a.lifecycle, l.created_at
-         FROM application_business_processes l
-         JOIN applications a ON a.id = l.application_id AND a.tenant_id = l.tenant_id
-        WHERE l.tenant_id = $1 AND l.business_process_id = $2 ${scopeSql}
-        ORDER BY lower(a.name), a.id`,
+    const scopeSql = applications.scope ? applicationParticipantCondition('a', `$${params.push(applications.scope.userId)}`) : '';
+    const textKey = await textSortKey(mg);
+    const rows: Array<{
+      id: string; name: string; reference: string | null; criticality: string | null; lifecycle: string | null;
+      created_at: Date; direct: boolean; via_id: string | null; via_name: string | null; via_path: string | null;
+    }> = await mg.query(
+      `WITH reach AS (
+         SELECT l.application_id, l.created_at, true AS direct,
+                NULL::uuid AS via_id, NULL::text AS via_name, NULL::text AS via_path, NULL::text[] AS via_tree
+           FROM application_business_processes l
+          WHERE l.tenant_id = $1 AND l.business_process_id = $2
+         UNION ALL
+         SELECT l.application_id, l.created_at, false, sub.id, sub.name, sub.path, sub.tree
+           FROM application_business_processes l
+           JOIN ${businessProcessDescendantsSql('$1', '$2', textKey)} sub ON sub.id = l.business_process_id
+          WHERE l.tenant_id = $1
+       )
+       SELECT a.id, a.name, a.sequential_id AS reference, a.criticality, a.lifecycle,
+              r.created_at, r.direct, r.via_id, r.via_name, r.via_path
+         FROM (SELECT DISTINCT ON (application_id) *
+                 FROM reach
+                ORDER BY application_id, direct DESC, via_tree) r
+         JOIN applications a ON a.id = r.application_id AND a.tenant_id = $1
+        WHERE ${scopeSql || 'true'}
+        ORDER BY r.direct DESC, lower(a.name), a.id`,
       params,
     );
     const labels = await this.applicationLabels(mg, tenantId, rows.map((row) => row.id));
-    return { items: rows.map((row) => ({ ...row, it_owner_names: labels.get(row.id)?.it_owner_names ?? [] })) };
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        reference: row.reference,
+        criticality: row.criticality,
+        lifecycle: row.lifecycle,
+        created_at: row.created_at,
+        via: row.direct ? null : { id: row.via_id, name: row.via_name, path: row.via_path },
+        it_owner_names: labels.get(row.id)?.it_owner_names ?? [],
+      })),
+    };
   }
 
   /**

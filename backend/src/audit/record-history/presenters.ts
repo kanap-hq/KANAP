@@ -62,8 +62,8 @@ export type RecordHistoryChange = {
   months?: string[];
   /** The twelve months of the year are covered, or the payload carries yearly totals. */
   wholeYear?: boolean;
-  /** The dimension a value belongs to (a line's analytics values). */
-  dimension?: string | null;
+  /** The dimension a value belongs to (a line's analytics values): its name, or a deleted dimension. */
+  dimension?: string | RecordHistoryHiddenReference | null;
   /** Allocation or costed-line changes whose counts are equal. */
   changed?: boolean;
   /** A fixed word standing for the change of a hidden value (a document body): `contentChanged`. */
@@ -1925,22 +1925,30 @@ function scoringChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] 
 }
 
 /**
- * One change per dimension whose category changed. A removed value shows as `null`.
- * A creation names the value only: there is no before, as a criterion does.
+ * One change per dimension whose category changed. A removed value shows as `null`; a value or a
+ * dimension deleted since reads as a deleted reference (`deleted`, filled by the page context),
+ * never as an empty change. A creation names the value only: there is no before, as a criterion does.
  */
 function dimensionChanges(before: unknown, after: unknown, ctx: PageContext, creating: boolean): RecordHistoryChange[] {
   const b = isPlainObject(before) ? before : {};
   const a = isPlainObject(after) ? after : {};
   const axes = new Set([...Object.keys(b), ...Object.keys(a)]);
   const changes: RecordHistoryChange[] = [];
+  const named = (family: 'analytics_axis' | 'analytics_category', names: Map<string, string>, id: unknown) => {
+    if (!isUuid(id)) return null;
+    const key = id.toLowerCase();
+    const label = names.get(key);
+    if (label !== undefined) return label;
+    return ctx.deleted.get(family)?.has(key) ? { hidden: true as const, kind: family, deleted: true as const } : null;
+  };
   for (const axisId of axes) {
     const beforeCategory = b[axisId];
     const afterCategory = a[axisId];
     if (deepEqual(beforeCategory, afterCategory)) continue;
-    const name = (id: unknown) => (isUuid(id) ? ctx.categories.get(id.toLowerCase()) ?? null : null);
+    const name = (id: unknown) => named('analytics_category', ctx.categories, id);
     changes.push({
       field: 'dimension',
-      dimension: isUuid(axisId) ? ctx.dimensions.get(axisId.toLowerCase()) ?? null : null,
+      dimension: named('analytics_axis', ctx.dimensions, axisId),
       ...(creating ? {} : { before: name(beforeCategory) }),
       after: name(afterCategory),
     });
@@ -2180,7 +2188,7 @@ function recordChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   return changes;
 }
 
-function valueName(row: AuditRow): string | null {
+export function valueName(row: AuditRow): string | null {
   for (const payload of [row.after_json, row.before_json]) {
     if (isPlainObject(payload) && typeof payload.name === 'string' && payload.name.trim()) return payload.name.trim();
   }
@@ -2350,7 +2358,10 @@ function subjectLabel(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: P
     case 'attachment':
       return labelOf(row, ['original_filename']);
     case 'value':
-      return row.action === 'update' ? valueName(row) : null;
+      // A change of its linked values names no value in its payload: the value it belongs to does.
+      return row.action === 'update'
+        ? valueName(row) ?? (isUuid(row.record_id) ? ctx.categories.get(String(row.record_id).toLowerCase()) ?? null : null)
+        : null;
     case 'metrics': {
       for (const payload of [row.after_json, row.before_json]) {
         if (!isPlainObject(payload)) continue;

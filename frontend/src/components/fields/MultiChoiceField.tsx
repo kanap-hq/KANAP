@@ -196,9 +196,33 @@ const flatPaperSx = {
 
 const listboxSx = {
   ...drawerAutocompleteListboxSx,
-  // A locked row reads normally; only its check box is inactive.
-  '& .MuiAutocomplete-option[aria-disabled="true"]': { opacity: 1 },
+  // A locked row reads normally; only its check box is inactive. It still takes the pointer, so its
+  // reason shows on hover; a click on it changes nothing (`isDisabled`).
+  '& .MuiAutocomplete-option[aria-disabled="true"]': { opacity: 1, pointerEvents: 'auto', cursor: 'default' },
 } as const;
+
+/**
+ * A row's hint: a delayed tooltip on hover; on a row that cannot be ticked, also open at once while
+ * the arrows highlight it (they reach it, so its reason can be read).
+ */
+function RowHint({ hint, keyboard, children }: { hint: string; keyboard: boolean; children: React.ReactElement }) {
+  const [hovered, setHovered] = React.useState(false);
+  return (
+    <Tooltip
+      title={hint}
+      placement="left"
+      enterDelay={OPTION_HINT_DELAY_MS}
+      enterNextDelay={OPTION_HINT_DELAY_MS}
+      open={hovered || keyboard}
+      onOpen={() => setHovered(true)}
+      onClose={() => setHovered(false)}
+      describeChild
+      disableInteractive
+    >
+      {children}
+    </Tooltip>
+  );
+}
 
 /** A row of a windowed list: one line of fixed height. */
 const windowedListboxSx = {
@@ -408,6 +432,8 @@ export default function MultiChoiceField<T>({
   // moves a row under the pointer.
   const [pinned, setPinned] = React.useState<T[]>([]);
   const highlightedRef = React.useRef<Row<T> | null>(null);
+  // The row the arrows highlight, for its hint.
+  const [keyboardRow, setKeyboardRow] = React.useState<Row<T> | null>(null);
   const arrowsRef = React.useRef(false);
   const firstOtherRef = React.useRef<Row<T> | null>(null);
   // The first chosen row, when rows listed first come before it: a separator sets them apart.
@@ -547,6 +573,7 @@ export default function MultiChoiceField<T>({
     if (!open) return;
     // The list opens again from its top, not on the row last highlighted.
     highlight.set(null);
+    setKeyboardRow(null);
     refocusRef.current = true;
     setOpen(false);
     resetSearch();
@@ -744,6 +771,7 @@ export default function MultiChoiceField<T>({
             if (windowed) highlight.set(option ? indexRef.current.get(option) ?? null : null);
             if (reason === 'keyboard') arrowsRef.current = true;
             else if (reason === 'mouse') arrowsRef.current = false;
+            setKeyboardRow(reason === 'keyboard' ? option : null);
           }}
           onKeyDown={handleKeyDown}
           filterOptions={filterRows}
@@ -751,6 +779,9 @@ export default function MultiChoiceField<T>({
           getOptionKey={(row) => (typeof row === 'string' ? row : row instanceof CreateRow ? '\u0000create' : row instanceof AllRow ? '\u0000all' : getOptionKey ? getOptionKey(row) : getOptionLabel(row))}
           isOptionEqualToValue={(row, chosen) => isValueRow(row) && isValueRow(chosen) && same(row, chosen)}
           getOptionDisabled={isDisabled}
+          // Where rows carry hints, the arrows reach an inactive row too: its reason is read there,
+          // and nothing ticks it. Elsewhere they skip it (Home lands on the first row that can be ticked).
+          disabledItemsFocusable={!!getOptionHint}
           loading={loading}
           loadingText={loadingText ?? t('selects.loading')}
           // On a load error, an empty list reads the error alone.
@@ -790,6 +821,8 @@ export default function MultiChoiceField<T>({
             const hint = all ? '' : getOptionHint?.(row)?.trim() || '';
             const hintId = hint ? `${listId}-hint-${String(optionProps.id ?? key)}` : undefined;
             const text = all ? row.label : renderOption ? renderOption(row, { selected: state.selected }) : getOptionLabel(row);
+            // A row that cannot be ticked reads inactive; a locked chosen value reads normally.
+            const textSx = locked && !ticked ? { color: 'text.disabled' } : null;
             const fullText = all ? row.label : getOptionLabel(row);
             const line = (
               <li
@@ -814,7 +847,7 @@ export default function MultiChoiceField<T>({
                   // A row with a note: the note on the right of its label when the row holds both, else under
                   // it. The label takes the rest of its line and breaks a word too long for the list.
                   <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '12px', minWidth: 0, flex: '1 1 auto' }}>
-                    <Box component="span" sx={{ minWidth: 0, flex: '1 1 auto', overflowWrap: 'anywhere' }}>{text}</Box>
+                    <Box component="span" sx={{ minWidth: 0, flex: '1 1 auto', overflowWrap: 'anywhere', ...textSx }}>{text}</Box>
                     <Box component="span" sx={{ minWidth: 0, flex: '0 1 auto', fontSize: 12, color: 'kanap.text.tertiary' }}>{note}</Box>
                   </Box>
                 ) : (
@@ -822,8 +855,8 @@ export default function MultiChoiceField<T>({
                     <Box
                       component="span"
                       sx={windowed
-                        ? { minWidth: 0, flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
-                        : { minWidth: 0, flex: '1 1 auto' }}
+                        ? { minWidth: 0, flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', ...textSx }
+                        : { minWidth: 0, flex: '1 1 auto', ...textSx }}
                     >
                       {text}
                     </Box>
@@ -848,11 +881,7 @@ export default function MultiChoiceField<T>({
                       {decor.header}
                     </li>
                   ) : null}
-                  {hint ? (
-                    <Tooltip title={hint} placement="left" enterDelay={OPTION_HINT_DELAY_MS} enterNextDelay={OPTION_HINT_DELAY_MS} describeChild disableInteractive>
-                      {line}
-                    </Tooltip>
-                  ) : line}
+                  {hint ? <RowHint hint={hint} keyboard={locked && keyboardRow === row}>{line}</RowHint> : line}
                   {decor?.after ? <WindowSeparator /> : null}
                 </React.Fragment>
               );
@@ -865,18 +894,7 @@ export default function MultiChoiceField<T>({
                 {row === firstOtherRef.current && !groupBy ? (
                   <Divider component="li" role="presentation" data-multi-choice-separator="" sx={{ my: '4px' }} />
                 ) : null}
-                {hint ? (
-                  <Tooltip
-                    title={hint}
-                    placement="left"
-                    enterDelay={OPTION_HINT_DELAY_MS}
-                    enterNextDelay={OPTION_HINT_DELAY_MS}
-                    describeChild
-                    disableInteractive
-                  >
-                    {line}
-                  </Tooltip>
-                ) : line}
+                {hint ? <RowHint hint={hint} keyboard={locked && keyboardRow === row}>{line}</RowHint> : line}
                 {isValueRow(row) && separatorAfter?.(row) && !leading.some((item) => same(item, row)) ? (
                   <Divider component="li" role="presentation" sx={{ my: '4px' }} />
                 ) : null}

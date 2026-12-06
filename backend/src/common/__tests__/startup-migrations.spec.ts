@@ -72,7 +72,14 @@ type Entrypoint = {
   migrateOnly(options?: MigrateOnlyOptions): Promise<void>;
   isConnectionError(err: unknown): boolean;
   migrationsSkipped(env: Record<string, string | undefined>): boolean;
-  stopOnSignals(options: { on: (signal: string, handler: () => void) => void; exit: (code: number) => void; error: (line: string) => void }): void;
+  STARTUP_STOP_KEY: symbol;
+  stopOnSignals(options: {
+    during?: string;
+    on: (signal: string, handler: () => void) => void;
+    off?: (signal: string, handler: () => void) => void;
+    exit: (code: number) => void;
+    error: (line: string) => void;
+  }): () => void;
 };
 
 // Requiring the entrypoint starts nothing: it runs only as the main module.
@@ -210,6 +217,25 @@ async function main(): Promise<void> {
     assert.equal(lines.error[1], '[entrypoint] Failed statement: DO $$ BEGIN RAISE EXCEPTION ... END $$', 'the statement on one line');
     assert.match(lines.error[2], /rolled back: none of them is applied/);
     assert.ok(!lines.log.some((line) => line.startsWith('[entrypoint] Migrations complete')), 'no success line');
+  }
+
+  // 2b. PostgreSQL's detail and hint, when the error carries them (QueryFailedError copies them
+  // from the driver error), each on a line of its own after the message; the exit code stays 1.
+  {
+    const failure = Object.assign(new Error('permission denied to create extension "uuid-ossp"'), {
+      detail: 'The role lacks a right.',
+      hint: 'Must have CREATE privilege on current database to create this extension.',
+      query: 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp"',
+    });
+    const { ds } = fakeDataSource(0, async () => { throw failure; });
+    const { lines, exits } = await run(ds);
+    assert.deepEqual(exits, [1], 'exit code 1, once');
+    assert.deepEqual(lines.error.slice(0, 4), [
+      '[entrypoint] A migration failed, not retried: permission denied to create extension "uuid-ossp"',
+      '[entrypoint] Detail: The role lacks a right.',
+      '[entrypoint] Hint: Must have CREATE privilege on current database to create this extension.',
+      '[entrypoint] Failed statement: CREATE EXTENSION IF NOT EXISTS "uuid-ossp"',
+    ]);
   }
 
   // 3. The database never answers: MIGRATION_MAX_ATTEMPTS tries, then exit 1; no migration runs.
@@ -594,21 +620,33 @@ async function main(): Promise<void> {
     assert.ok(lines.log.indexOf('[entrypoint] Another instance holds the migration lock, waiting...') < lines.log.indexOf('[entrypoint] DB initialized. Running migrations...'));
   }
 
-  // 9. --migrate-only stops on SIGTERM (143) and SIGINT (130), with one line each.
+  // 9. As PID 1 node ignores SIGTERM and SIGINT without a handler: --migrate-only, and the default
+  // start until the API's drain replaces it, stop at once (143, 130) with one line each.
   {
     const handlers = new Map<string, () => void>();
+    const removed: Array<[string, () => void]> = [];
     const exits: number[] = [];
     const errors: string[] = [];
-    entrypoint.stopOnSignals({ on: (signal, handler) => { handlers.set(signal, handler); }, exit: (code) => { exits.push(code); }, error: (line) => { errors.push(line); } });
+    const release = entrypoint.stopOnSignals({
+      during: 'the start-up',
+      on: (signal, handler) => { handlers.set(signal, handler); },
+      off: (signal, handler) => { removed.push([signal, handler]); },
+      exit: (code) => { exits.push(code); },
+      error: (line) => { errors.push(line); },
+    });
     assert.deepEqual([...handlers.keys()], ['SIGTERM', 'SIGINT']);
     handlers.get('SIGTERM')!();
     handlers.get('SIGINT')!();
     assert.deepEqual(exits, [143, 130]);
     assert.equal(errors.length, 2);
-    assert.match(errors[0], /^\[entrypoint\] SIGTERM received during the migration step: stopping \(exit 143\)/);
+    assert.match(errors[0], /^\[entrypoint\] SIGTERM received during the start-up: stopping \(exit 143\)/);
+    release();
+    assert.deepEqual(removed, [['SIGTERM', handlers.get('SIGTERM')], ['SIGINT', handlers.get('SIGINT')]], 'the release removes both handlers');
     const script = readFileSync(backendPath('scripts', 'migrate-and-start.js'), 'utf8');
     assert.match(script, /if \(argv\.includes\('--migrate-only'\)\) \{\n {4}stopOnSignals\(\);/, 'installed for --migrate-only');
-    assert.equal((script.match(/stopOnSignals\(\);/g) || []).length, 1, 'and for that mode only');
+    assert.match(script, /\n {2}globalThis\[STARTUP_STOP_KEY\] = stopOnSignals\(\{ during: 'the start-up' \}\);\n(?: {2}\/\/.*\n)* {2}await runMigrationsIfNeeded\(\);/,
+      'installed first in the default start, left for the drain to release');
+    assert.equal(entrypoint.STARTUP_STOP_KEY, Symbol.for('kadratis.startupStop'), 'the key graceful-shutdown.ts reads');
   }
 
   // 10. The API started with SKIP_MIGRATIONS (app.module.ts, every process; warnPendingMigrations).
