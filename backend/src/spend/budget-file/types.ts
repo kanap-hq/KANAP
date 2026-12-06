@@ -1,3 +1,4 @@
+import type { LinkedValuesCatalog } from '../../analytics/linked-values';
 import { AmountMeasure, AMOUNT_MEASURES } from '../amounts-write.util';
 import { budgetLineReference, type BudgetNature } from '../budget-nature';
 import type { ImportNameMatch, ImportRefusedProposal } from '../../common/name-matching';
@@ -77,6 +78,8 @@ export interface StoredLine {
   runBuild: 'run' | 'build' | null;
   /** Dimension code to the value name. A missing code means no value. */
   analytics: Record<string, string>;
+  /** Dimension id to the value id, every dimension the line holds a value on (the linked fields' prediction). */
+  analyticsIds?: Record<string, string>;
   ownerItEmail: string | null;
   ownerBusinessEmail: string | null;
   /** The owners' ids: whether a limited person stays responsible after the file's change. */
@@ -181,6 +184,8 @@ export interface CatalogValue {
 
 export interface CatalogDimension {
   code: string;
+  /** The dimension's id (the linked fields' prediction); absent in older fixtures. */
+  axisId?: string;
   name: string;
   /** The lines that may hold a value on it: OPEX only, CAPEX only; null or absent for both. */
   appliesTo?: BudgetNature | null;
@@ -208,6 +213,8 @@ export interface BudgetCatalog {
   users: CatalogUser[];
   projects: CatalogProject[];
   dimensions: CatalogDimension[];
+  /** The workspace's linked fields and values: what the load fills (`spend/item-linked-fill.ts`). Absent: none. */
+  linkedValues?: LinkedValuesCatalog;
   /** Null or empty: the tenant has no allowed list, so any three-letter code is accepted. */
   allowedCurrencies: string[] | null;
   defaultCoaId: string | null;

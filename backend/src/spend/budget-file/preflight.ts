@@ -13,6 +13,7 @@ import { expectedUnitsInWords } from '../../accounts/account-expected-units';
 import { formatCentsFixed } from '../../common/amount';
 import { endOfValidityFromDate, isActiveAt } from '../../common/status';
 import type { BudgetNature } from '../budget-nature';
+import { linkedTargetKey, planLinkedFill } from '../item-linked-fill';
 import { BudgetFileRead, firstAmountYear, interpretBudgetFile, InterpretedRow, FieldCell, ItemNumberCell } from './interpret';
 import { tokenError } from './token';
 import { columnOfMeasure } from './columns';
@@ -759,6 +760,7 @@ function resolveRow(
   if (failed || !creating && !live) return;
   for (const warning of draft.calculationLines.values()) bag.calculationLines.push({ line: row.line, ...warning });
   if (creating || changes.length > 0) {
+    predictLinkedFields(input, nature, row, live, creating, changes, draft, bag);
     bag.plans.push(toPlan(nature, row, live, creating, draft));
     checkConsistency(input, nature, row, live, draft, supplier.id, company.id, bag);
     checkQuantityPrice(input, nature, row, live, draft, bag);
@@ -1595,6 +1597,60 @@ function calculationLinesMessage(item: string, label: string, year: number, coun
 /** Cents as the app writes amounts: whole units, a space between thousands. */
 function wholeUnits(cents: bigint): string {
   return Math.round(Number(formatCentsFixed(cents))).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
+/**
+ * The linked fields of a line the file creates or updates (lot B3 of 26.12.2), as the load's write
+ * gate fills them (`spend/item-linked-fill.ts`): a field the load fills is one of the changes of an
+ * updated line; a field that keeps another value than the one a value of the row expects (given by
+ * the row, or already held by the line) is a warning, one per row, that never blocks it. A value the
+ * load creates holds no linked value yet: it fills nothing.
+ */
+function predictLinkedFields(
+  input: PreflightInput,
+  nature: BudgetNature,
+  row: InterpretedRow,
+  live: StoredLine | null,
+  creating: boolean,
+  changes: string[],
+  draft: LineDraft,
+  bag: Bag,
+): void {
+  const catalog = input.catalog.linkedValues;
+  if (!catalog || catalog.fields.length === 0) return;
+  const byCode = new Map(input.catalog.dimensions.filter((dimension) => dimension.axisId).map((dimension) => [dimension.code, dimension]));
+  const byAxis = new Map(Array.from(byCode.values()).map((dimension) => [dimension.axisId!, dimension]));
+  const written: Record<string, string | null> = {};
+  for (const change of draft.analytics) {
+    const dimension = byCode.get(change.code);
+    if (dimension) written[dimension.axisId!] = change.categoryId ?? (change.createName ? `new:${change.createName}` : null);
+  }
+  const runBuild = draft.body.run_build;
+  const plan = planLinkedFill(catalog, {
+    nature,
+    stored: live ? { run_build: live.runBuild, values: live.analyticsIds ?? {} } : null,
+    written: { values: written, ...(runBuild !== undefined ? { run_build: runBuild as 'run' | 'build' | null } : {}) },
+  });
+  const columnOf = (key: string) => (key === 'run_build' ? 'run_build' : `analytics:${byAxis.get(key)?.code ?? key}`);
+  if (!creating) {
+    for (const entry of plan.filled) {
+      const column = columnOf(linkedTargetKey(entry));
+      if (!changes.includes(column)) changes.push(column);
+    }
+  }
+  if (plan.different.length === 0) return;
+  const keys = Array.from(new Set(plan.different.map(linkedTargetKey)));
+  const name = (key: string, local: boolean) => {
+    if (key === 'run_build') return local ? localColumnLabel(input, 'run_build') : columnLabel(input, 'run_build');
+    const dimension = byAxis.get(key);
+    return dimension?.axisName || dimension?.code || key;
+  };
+  bag.consistency.push({
+    line: row.line,
+    message: `Linked fields that keep another value than the one their values expect: ${keys.map((key) => name(key, false)).join(', ')}.`,
+    code: 'BUDGET_FILE_LINKED_VALUES_DIFFERENT',
+    params: { fields: keys.map((key) => name(key, true)).join(', ') },
+  });
 }
 
 /**
