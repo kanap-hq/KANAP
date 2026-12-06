@@ -115,6 +115,8 @@ const T_CONTACT = '2023-04-04T04:04:04.404040Z';
 const T_B = '2024-07-07T07:07:07.707070Z';
 const T_DAMAGED = '2024-08-08T08:08:08.080808Z';
 const T_CROSS = '2025-08-08T08:08:08.808080Z';
+/** T_OWN and 300 ms: the date the former service took in the application for the save of T_OWN. */
+const T_JITTER = '2024-02-01T09:00:00.954321Z';
 
 type AuditSeed = {
   table: string;
@@ -449,12 +451,19 @@ async function testContributors(run: Contributors) {
     const hidden = await seedContributor(runner, tenantA, role, 'hidden', T_LATER_DATE);
     const future = await seedContributor(runner, tenantA, role, 'future', T0);
     const untouched = await seedContributor(runner, tenantA, role, 'untouched', T0);
+    // Saved by the former service: its date taken in the application, 300 ms after its entry's.
+    const jitter = await seedContributor(runner, tenantA, role, 'jitter', T_JITTER);
+    // Its latest entry is shown as no change, the one before it is a change: read on the next read.
+    const deep = await seedContributor(runner, tenantA, role, 'deep', T_LATER_DATE);
     await audit(runner, tenantA, { table: MEM, recordId: back, action: 'create', after: { notes: null }, at: T0 });
     await audit(runner, tenantA, { table: MEM, recordId: back, action: 'update', before: { notes: 'a' }, after: { notes: 'b' }, at: T_OWN });
     await audit(runner, tenantA, { table: MEM, recordId: forward, action: 'update', before: { project_availability: 5 }, after: { project_availability: 3 }, at: T_CHILD });
     // An update whose only difference is the date the former service wrote shows no change.
     await audit(runner, tenantA, { table: MEM, recordId: hidden, action: 'update', before: { notes: 'a', updated_at: T0 }, after: { notes: 'a', updated_at: T_HIDDEN }, at: T_HIDDEN });
     await audit(runner, tenantA, { table: MEM, recordId: future, action: 'update', before: { notes: 'a' }, after: { notes: 'b' }, at: '2999-01-01T00:00:00Z' });
+    await audit(runner, tenantA, { table: MEM, recordId: jitter, action: 'update', before: { notes: 'a' }, after: { notes: 'b' }, at: T_OWN });
+    await audit(runner, tenantA, { table: MEM, recordId: deep, action: 'update', before: { notes: 'a' }, after: { notes: 'b' }, at: T_CHILD });
+    await audit(runner, tenantA, { table: MEM, recordId: deep, action: 'update', before: { notes: 'b', updated_at: T0 }, after: { notes: 'b', updated_at: T_HIDDEN }, at: T_HIDDEN });
     // A row of tenant A naming tenant B's contributor.
     await audit(runner, tenantA, { table: MEM, recordId: away, action: 'update', before: { notes: 'b' }, after: { notes: 'c' }, at: T_CROSS });
 
@@ -466,10 +475,16 @@ async function testContributors(run: Contributors) {
     assert.equal(await dateOf(runner, MEM, hidden), T0, 'an update shown as no change dates nothing: the creation date');
     assert.equal(await dateOf(runner, MEM, future), now, 'an entry in the future is capped at now()');
     assert.equal(await dateOf(runner, MEM, untouched), T0, 'a contributor without an entry keeps its creation date');
+    assert.equal(await dateOf(runner, MEM, jitter), T_JITTER, 'a date a few milliseconds from its entry\'s is left as it is');
+    assert.equal(await dateOf(runner, MEM, deep), T_CHILD, 'past an entry shown as no change, the change before it dates the contributor');
     await setTenant(runner, tenantB);
     assert.equal(await dateOf(runner, MEM, away), T_B, "its own entry dates a contributor; a tenant's rows never date another tenant's contributor");
 
     assert.ok(first.some((line) => /trigger portfolio_team_member_configs_updated_at: placed/.test(line)), `the trigger is placed: ${first.join(' | ')}`);
+    const [link] = await runner.query(
+      `SELECT tgenabled::text AS enabled FROM pg_trigger WHERE tgrelid = 'public.portfolio_team_member_configs'::regclass AND tgname = 'trg_search_index_link_portfolio_team_member_configs'`,
+    );
+    assert.equal(link?.enabled, 'O', 'the search index link trigger, disabled around the date writes, is enabled again');
     assert.ok(first.some((line) => /portfolio_team_member_configs: \d+ contributor\(s\) dated later, \d+ dated back/.test(line)), `the counts are logged: ${first.join(' | ')}`);
     const second = await up(runner, run);
     assert.ok(second.some((line) => / 0 contributor\(s\) dated later, 0 dated back/.test(line)), `a second run dates nothing: ${second.join(' | ')}`);
@@ -482,6 +497,7 @@ async function testContributors(run: Contributors) {
 function smallContributors(): Contributors {
   const small = new Contributors();
   small.batchSize = 2;
+  small.firstRows = 1;
   small.perRecord = 1;
   return small;
 }
