@@ -12,7 +12,8 @@ spec:
       port: 8080
       targetPort: http
 ---
-# One instance: several are not supported. An upgrade stops it, then starts the new one.
+# One instance: several are not supported. An upgrade stops it, then starts the new one, whose
+# first container runs the migrations: the previous version never serves on the new schema.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -23,6 +24,8 @@ spec:
   replicas: 1
   strategy:
     type: Recreate
+  # A migration of several minutes does not mark the upgrade as failed.
+  progressDeadlineSeconds: 3600
   selector:
     matchLabels:
       {{- include "kadratis.selectorLabels" (list . "api") | nindent 6 }}
@@ -44,6 +47,25 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      # The migration step, at every start of the pod: the pending migrations, then exit. Exit 0
+      # starts the API. Otherwise none of them is applied, the step starts again after a pause,
+      # and its log gives the cause: kubectl logs deployment/<name>-api -c migrate. No probe
+      # runs while it works, however long it takes.
+      initContainers:
+        - name: migrate
+          image: {{ include "kadratis.apiImage" . }}
+          imagePullPolicy: {{ .Values.image.api.pullPolicy }}
+          command: ["node", "./scripts/migrate-and-start.js", "--migrate-only"]
+          envFrom:
+            - secretRef:
+                name: {{ include "kadratis.secretName" . }}
+          env:
+            {{- include "kadratis.env" . | trim | nindent 12 }}
+            - name: SKIP_MIGRATIONS
+              value: "false"
+          resources:
+            {{- toYaml .Values.migrate.resources | nindent 12 }}
+          {{- include "kadratis.containerSecurity" . | nindent 10 }}
       containers:
         - name: api
           image: {{ include "kadratis.apiImage" . }}
@@ -53,7 +75,7 @@ spec:
                 name: {{ include "kadratis.secretName" . }}
           env:
             {{- include "kadratis.env" . | trim | nindent 12 }}
-            # The migration step has run before.
+            # The migrate container has run before.
             - name: SKIP_MIGRATIONS
               value: "true"
           ports:

@@ -68,6 +68,7 @@ api:
     limits:
       memory: 1536Mi
 
+# The migrate container, which runs before the API in the same pod.
 migrate:
   resources:
     requests:
