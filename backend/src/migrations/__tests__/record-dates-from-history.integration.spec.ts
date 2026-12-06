@@ -450,7 +450,8 @@ async function testContributors(run: Contributors) {
     const forward = await seedContributor(runner, tenantA, role, 'forward', T0);
     const hidden = await seedContributor(runner, tenantA, role, 'hidden', T_LATER_DATE);
     const future = await seedContributor(runner, tenantA, role, 'future', T0);
-    const untouched = await seedContributor(runner, tenantA, role, 'untouched', T0);
+    // Saved later with no change and no entry since its creation: it takes its creation date back.
+    const untouched = await seedContributor(runner, tenantA, role, 'untouched', T_LATER_DATE);
     // Saved by the former service: its date taken in the application, 300 ms after its entry's.
     const jitter = await seedContributor(runner, tenantA, role, 'jitter', T_JITTER);
     // Its latest entry is shown as no change, the one before it is a change: read on the next read.
@@ -474,7 +475,7 @@ async function testContributors(run: Contributors) {
     assert.equal(await dateOf(runner, MEM, forward), T_CHILD, 'a date earlier than its latest entry moves to it');
     assert.equal(await dateOf(runner, MEM, hidden), T0, 'an update shown as no change dates nothing: the creation date');
     assert.equal(await dateOf(runner, MEM, future), now, 'an entry in the future is capped at now()');
-    assert.equal(await dateOf(runner, MEM, untouched), T0, 'a contributor without an entry keeps its creation date');
+    assert.equal(await dateOf(runner, MEM, untouched), T0, 'a contributor without an entry takes its creation date');
     assert.equal(await dateOf(runner, MEM, jitter), T_JITTER, 'a date a few milliseconds from its entry\'s is left as it is');
     assert.equal(await dateOf(runner, MEM, deep), T_CHILD, 'past an entry shown as no change, the change before it dates the contributor');
     await setTenant(runner, tenantB);
