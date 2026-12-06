@@ -5,7 +5,7 @@ import { Brackets, EntityManager, In, Repository } from 'typeorm';
 import { buildWhereFromAgFilters, parsePagination } from '../common/pagination';
 import { User } from '../users/user.entity';
 import { AuditLog } from './audit.entity';
-import { assertSetFilterModes, compileAgFilterCondition, createParamNameGenerator, normalizeAgFilterModel, type FilterTargetConfig } from '../common/ag-grid-filtering';
+import { assertSetFilterModes, compileAgFilterCondition, createParamNameGenerator, escapeLikePattern, normalizeAgFilterModel, type FilterTargetConfig } from '../common/ag-grid-filtering';
 import { neutralizeCsvRow } from '../common/csv/csv-export.service';
 import { writeCsvHeader, writeCsvRows } from '../common/csv-sheet/write';
 import { writeListExportStream, type ListExportFile } from '../common/csv/list-export';
@@ -525,7 +525,8 @@ export class AuditLogsService {
     }
 
     if (q) {
-      const like = `%${q}%`;
+      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
+      const like = `%${escapeLikePattern(q)}%`;
       const searchTables = parseSearchTables(query?.q_tables);
       qb.andWhere(
         new Brackets((sub) => {

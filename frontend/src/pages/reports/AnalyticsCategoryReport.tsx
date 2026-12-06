@@ -375,7 +375,6 @@ export default function AnalyticsCategoryReport() {
         ],
         series: [natureSeries('opex', tableLabels.natureOpex), natureSeries('capex', tableLabels.natureCapex)],
         legend: { enabled: true, position: 'bottom' },
-        animation: { enabled: true, duration: 800 },
       };
     }
     if (singleYear) {
@@ -391,7 +390,6 @@ export default function AnalyticsCategoryReport() {
         footnote: { text: t('reports.analyticsCategory.totalLabel', { metric: metricsCaption, value: formatNumber(measureText.fte && chartData.length === 0 ? null : total) }) },
         data: chartData,
         legend: { enabled: false },
-        animation: { enabled: true, duration: 800 },
       } as const;
       if (chartType === 'bar') {
         return {

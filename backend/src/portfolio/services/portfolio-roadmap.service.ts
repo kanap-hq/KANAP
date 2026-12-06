@@ -511,6 +511,10 @@ export class PortfolioRoadmapService {
     options: RoadmapGenerateDto,
     mg: EntityManager,
   ): Promise<PreparedData> {
+    // The planned and actual dates leave SQL as text: the driver reads a `date` column at the
+    // server's local midnight, so a Date read this way lands on the day before on a server
+    // outside UTC and every reservation would slip back a day (a week, once rounded to Monday).
+    // `to_char` of NULL is NULL, so the null checks downstream are unchanged.
     const projectRows: ProjectRow[] = await mg.query(
       `
       SELECT
@@ -530,10 +534,10 @@ export class PortfolioRoadmapService {
         p.business_effort_allocation_mode,
         p.it_lead_id,
         p.business_lead_id,
-        p.planned_start,
-        p.planned_end,
-        p.actual_start,
-        p.actual_end
+        to_char(p.planned_start, 'YYYY-MM-DD') AS planned_start,
+        to_char(p.planned_end, 'YYYY-MM-DD') AS planned_end,
+        to_char(p.actual_start, 'YYYY-MM-DD') AS actual_start,
+        to_char(p.actual_end, 'YYYY-MM-DD') AS actual_end
       FROM portfolio_projects p
       WHERE p.tenant_id = $1
         AND p.status <> 'cancelled'

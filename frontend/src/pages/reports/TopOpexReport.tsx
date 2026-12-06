@@ -126,7 +126,6 @@ export default function TopOpexReport() {
       footnote: { text: `${t('reports.topOpex.totalMetric', { metric: metricLabel })}: ${formatNumber(knownTotal)}` },
       data: chartData,
       legend: { enabled: false },
-      animation: { enabled: true, duration: 800 },
     };
     if (chartType === 'pie') {
       return {
