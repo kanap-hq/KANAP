@@ -47,8 +47,7 @@ import { BulkToCheck, countToCheckWithin } from '../common/bulk-edit/bulk-edit';
  * All or nothing: an error on any line or nature fails the request, and the
  * request transaction rolls everything back.
  *
- * The routes of each nature (`/spend-items/budget-operations/*`,
- * `/capex-items/budget-operations/*`) stay as they are for the API and the AI.
+ * The OPEX routes (`/spend-items/budget-operations/*`) stay as they are for the API and the AI.
  */
 
 /** The lines an operation runs on: all budget lines, or those of one nature. */

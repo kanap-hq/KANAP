@@ -87,8 +87,10 @@ describe('BudgetFileExportDialog', () => {
     expect(screen.getByRole('checkbox', { name: /^A0/ })).toBeChecked();
     fireEvent.click(save);
     await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-    expect(get).toHaveBeenCalledWith('/capex-items/budget-file/export', {
+    // The CAPEX file: the neutral route, `nature` naming it.
+    expect(get).toHaveBeenCalledWith('/budget-lines/budget-file/export', {
       params: {
+        nature: 'capex',
         language: 'de',
         amountYears: `${Y - 1},${Y},${Y + 1}`,
         columns: 'budget,revision,actual',
@@ -118,6 +120,7 @@ describe('BudgetFileExportDialog', () => {
       format: 'csv',
       sort: 'item_number:asc',
       all: 'true',
+      nature: 'capex',
     });
   });
 

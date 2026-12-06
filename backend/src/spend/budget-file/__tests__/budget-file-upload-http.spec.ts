@@ -16,7 +16,7 @@ import {
 } from '../upload';
 
 // The budget file's multipart body, through the interceptors of the preflight and load routes
-// (spend-items and capex-items controllers). The load sends the preflight's snapshot back as a
+// (spend-items and budget-lines controllers). The load sends the preflight's snapshot back as a
 // text field: one entry per existing line of the file. Multer's default field size (1 MB) refused
 // a load of a few thousand lines with 400 "Field value too long - snapshot". Both routes take the
 // person's choices on the check (lot I1 of 26.11.9) as a `choices` text field, never in the address.

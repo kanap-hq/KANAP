@@ -88,6 +88,19 @@ describe('BudgetFileImportDialog', () => {
     expect(screen.queryByText(/^(opex|capex)\.importTitle$/)).not.toBeInTheDocument();
   });
 
+  it('checks and loads a CAPEX file on the neutral routes, which read the nature from the query', async () => {
+    post.mockResolvedValueOnce({ data: report() });
+    renderDialog({ scope: 'capex' });
+    expect(await screen.findByText('operations.budgetFile.ready')).toBeInTheDocument();
+    expect(lastCall()?.[0]).toBe('/budget-lines/budget-file/preflight');
+    expect(lastParams()).toEqual({ language: 'fr', createSuppliers: 'false', nature: 'capex' });
+    post.mockResolvedValueOnce({ data: { ok: true, dryRun: false, inserted: 0, updated: 1 } });
+    fireEvent.click(screen.getByRole('button', { name: 'operations.budgetFile.load' }));
+    await screen.findByText(/operations.budgetFile.loaded/);
+    expect(lastCall()?.[0]).toBe('/budget-lines/budget-file/import');
+    expect(lastParams()).toEqual({ language: 'fr', createSuppliers: 'false', nature: 'capex', decimalMark: 'comma' });
+  });
+
   it('checks the file in the screen language and shows the notices and who changed a line', async () => {
     post.mockResolvedValueOnce({ data: report() });
     renderDialog();

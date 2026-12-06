@@ -209,7 +209,7 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * The report's rows by supplier for Budget Y, read by its own functions on its own requests
- * (`/spend-items/summary/aggregate`, `/capex-items/…`, grouped by supplier id and name), as
+ * (`/budget-lines/summary/aggregate` of each nature, grouped by supplier id and name), as
  * `[name or none, fte, cost, cost per FTE, days, day cost, day rate]`, keyed by name, with the total row
  * and the notices.
  */

@@ -16,7 +16,7 @@ import type { HeldChoices } from './heldChoices';
  * (the user may be typing there). Relations saves each change at once, so it is never pending.
  */
 export type LineOthersChangesOptions = {
-  /** `/spend-items` or `/capex-items`. */
+  /** `/spend-items` or `/budget-lines`. */
   itemsApi: string;
   /** The line shown, null on a create form or while the next line loads (prev/next). */
   lineId: string | null;

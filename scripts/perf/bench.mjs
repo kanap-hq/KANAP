@@ -45,7 +45,8 @@ const LISTS = {
   // The CAPEX page loads no user list; its second sort is the priority dimension's column, in the
   // order of its values (decision Q4; a dimension since lot C1): `analytics_<id>:ASC`, the id read
   // from /analytics-axes at list open (`priorityField`).
-  capex: { base: '/capex-items', ref: 'CPX', textField: 'description', altSort: null },
+  // Its routes are the neutral budget line routes with `nature=capex`.
+  capex: { base: '/budget-lines', nature: 'capex', ref: 'CPX', textField: 'description', altSort: null },
   // The reports read both lists (OPEX mostly); the list actions are not replayed.
   reports: { base: '/spend-items', ref: 'OPX', textField: 'product_name', altSort: 'item_number:ASC' },
 };
@@ -145,21 +146,21 @@ class VirtualUser {
   filtersParam() { return Object.keys(this.list.filters).length ? JSON.stringify(this.list.filters) : undefined; }
   page(n) {
     // Both lists run every page on the SQL list engine (lot 2B): one name per list.
-    return this.get(`GET ${LIST.base}/summary`, `${LIST.base}/summary${qs({ page: n, limit: 50, sort: this.list.sort, shape: GRID_SHAPE, fte: this.list.fte, filters: this.filtersParam(), status: this.list.status, q: this.list.q })}`);
+    return this.get(`GET ${LIST.base}/summary`, `${LIST.base}/summary${qs({ nature: LIST.nature, page: n, limit: 50, sort: this.list.sort, shape: GRID_SHAPE, fte: this.list.fte, filters: this.filtersParam(), status: this.list.status, q: this.list.q })}`);
   }
   totals() {
-    return this.get(`GET ${LIST.base}/summary/totals`, `${LIST.base}/summary/totals${qs({ q: this.list.q, filters: this.filtersParam(), status: this.list.status, amounts: DEFAULT_AMOUNTS, fte: this.list.fte })}`);
+    return this.get(`GET ${LIST.base}/summary/totals`, `${LIST.base}/summary/totals${qs({ nature: LIST.nature, q: this.list.q, filters: this.filtersParam(), status: this.list.status, amounts: DEFAULT_AMOUNTS, fte: this.list.fte })}`);
   }
   filterValues(field) {
     const filters = { ...this.list.filters };
     delete filters[field];
-    return this.get(`GET ${LIST.base}/summary/filter-values [${field}]`, `${LIST.base}/summary/filter-values${qs({ fields: field, q: this.list.q, filters: Object.keys(filters).length ? JSON.stringify(filters) : undefined, status: this.list.status })}`);
+    return this.get(`GET ${LIST.base}/summary/filter-values [${field}]`, `${LIST.base}/summary/filter-values${qs({ nature: LIST.nature, fields: field, q: this.list.q, filters: Object.keys(filters).length ? JSON.stringify(filters) : undefined, status: this.list.status })}`);
   }
   summaryIds() {
-    return this.get(`GET ${LIST.base}/summary/ids`, `${LIST.base}/summary/ids${qs({ sort: this.list.sort, q: this.list.q, filters: this.filtersParam(), status: this.list.status })}`);
+    return this.get(`GET ${LIST.base}/summary/ids`, `${LIST.base}/summary/ids${qs({ nature: LIST.nature, sort: this.list.sort, q: this.list.q, filters: this.filtersParam(), status: this.list.status })}`);
   }
   neighbors(ref) {
-    return this.get(`GET ${LIST.base}/summary/neighbors`, `${LIST.base}/summary/neighbors${qs({ id: ref, sort: this.list.sort, q: this.list.q, filters: this.filtersParam(), status: this.list.status })}`);
+    return this.get(`GET ${LIST.base}/summary/neighbors`, `${LIST.base}/summary/neighbors${qs({ nature: LIST.nature, id: ref, sort: this.list.sort, q: this.list.q, filters: this.filtersParam(), status: this.list.status })}`);
   }
 
   // Grid block load + footer totals after a filter change: the filter change purges the
@@ -294,7 +295,9 @@ class VirtualUser {
 // The request bodies mirror frontend/src/pages/reports/reportAggregates.ts (default columns: Budget
 // and Landing, Y-1 to Y+1, the default topCount 10, no filter picked). Aggregates are cached per key
 // like React Query (30 s), the settings-like reads for 5 minutes; the former full download for 5 minutes.
-const BASES = { opex: '/spend-items', capex: '/capex-items' };
+// CAPEX: the neutral budget line routes with `nature=capex` (in the query, or in an aggregate's body).
+const BASES = { opex: '/spend-items', capex: '/budget-lines' };
+const NATURES = { opex: undefined, capex: 'capex' };
 const NAME_FIELD = { opex: 'product_name', capex: 'description' };
 const WINDOW_Y2 = [Y - 2, Y - 1, Y, Y + 1, Y + 2];
 const yearsQuery = (years) => (years ? { years: years.join(',') } : {});
@@ -362,7 +365,7 @@ function enabledAxisIds(res) {
 
 Object.assign(VirtualUser.prototype, {
   aggregate(name, scope, body) {
-    return this.req(`POST ${BASES[scope]}/summary/aggregate [${name}]`, 'POST', `${BASES[scope]}/summary/aggregate`, { json: body });
+    return this.req(`POST ${BASES[scope]}/summary/aggregate [${name}]`, 'POST', `${BASES[scope]}/summary/aggregate`, { json: NATURES[scope] ? { ...body, nature: NATURES[scope] } : body });
   },
   cachedAggregate(name, scope, body) {
     return cached(this, `agg:${scope}:${JSON.stringify(body)}`, 30_000, () => this.aggregate(name, scope, body));
@@ -417,14 +420,14 @@ Object.assign(VirtualUser.prototype, {
     const download = (years) => cached(this, `all:${scope}:${years ?? ''}`, 300_000, async () => {
       let last;
       for (let page = 1; page <= 50; page += 1) {
-        last = await this.get(`GET ${BASES[scope]}/summary (all lines, page of 500)`, `${BASES[scope]}/summary${qs({ page, limit: 500, sort: 'created_at:DESC', years: years?.join(',') })}`);
+        last = await this.get(`GET ${BASES[scope]}/summary (all lines, page of 500)`, `${BASES[scope]}/summary${qs({ nature: NATURES[scope], page, limit: 500, sort: 'created_at:DESC', years: years?.join(',') })}`);
         if (last.status !== 200 || !last.data?.items?.length || page * 500 >= (last.data?.total ?? 0)) break;
       }
       return last;
     });
     if (report === 'dashboard') {
       await Promise.all([
-        ...['opex', 'capex'].flatMap((s) => HYGIENE_FILTERS.map((filters) => cached(this, `hygiene:${s}:${JSON.stringify(filters)}`, 120_000, () => this.get(`GET ${BASES[s]}/summary?limit=1 (hygiene count)`, `${BASES[s]}/summary${qs({ limit: 1, filters: JSON.stringify(filters) })}`)))),
+        ...['opex', 'capex'].flatMap((s) => HYGIENE_FILTERS.map((filters) => cached(this, `hygiene:${s}:${JSON.stringify(filters)}`, 120_000, () => this.get(`GET ${BASES[s]}/summary?limit=1 (hygiene count)`, `${BASES[s]}/summary${qs({ nature: NATURES[s], limit: 1, filters: JSON.stringify(filters) })}`)))),
         download(undefined),
       ]);
       return;
@@ -707,21 +710,21 @@ async function single() {
       continue;
     }
     if (args.list === 'capex') {
-      const page = (params) => `/capex-items/summary${qs({ page: 1, limit: 50, shape: GRID_SHAPE, status: 'enabled', ...params })}`;
+      const page = (params) => `/budget-lines/summary${qs({ nature: 'capex', page: 1, limit: 50, shape: GRID_SHAPE, status: 'enabled', ...params })}`;
       // The priority is a dimension since lot C1: its column is `analytics_<id>`.
       const priority = priorityField(await vu.get('GET /analytics-axes', '/analytics-axes'));
       if (!priority) throw new Error('capex: the tenant has no enabled dimension coded priority (lot C1)');
       await sample('capex summary default sort (yBudget:DESC)', page({ sort: DEFAULT_SORT }));
-      await sample('capex summary default sort, full shape (AI, reports)', `/capex-items/summary${qs({ page: 1, limit: 50, sort: DEFAULT_SORT, years: YEARS, status: 'enabled' })}`);
+      await sample('capex summary default sort, full shape (AI, reports)', `/budget-lines/summary${qs({ nature: 'capex', page: 1, limit: 50, sort: DEFAULT_SORT, years: YEARS, status: 'enabled' })}`);
       await sample('capex summary sort priority dimension:ASC (Q4)', page({ sort: `${priority}:ASC` }));
       await sample('capex summary sort item_number:ASC', page({ sort: 'item_number:ASC' }));
       await sample('capex summary quick search "Licences"', page({ sort: DEFAULT_SORT, q: 'Licences' }));
       await sample('capex summary, set filter paying company (2 values)', page({ sort: DEFAULT_SORT, filters: JSON.stringify({ paying_company_name: { filterType: 'set', values: ['Perf Groupe SA', 'Perf UK Ltd'] } }) }));
-      await sample('capex summary/totals', `/capex-items/summary/totals${qs({ status: 'enabled', amounts: DEFAULT_AMOUNTS })}`);
-      await sample('capex summary/filter-values paying_company_name', `/capex-items/summary/filter-values${qs({ fields: 'paying_company_name', status: 'enabled' })}`);
-      await sample('capex summary/filter-values priority dimension', `/capex-items/summary/filter-values${qs({ fields: priority, status: 'enabled' })}`);
-      await sample('capex summary/ids default sort', `/capex-items/summary/ids${qs({ sort: DEFAULT_SORT, status: 'enabled' })}`);
-      await sample('capex summary/neighbors CPX-500', `/capex-items/summary/neighbors${qs({ id: 'CPX-500', sort: DEFAULT_SORT, status: 'enabled' })}`);
+      await sample('capex summary/totals', `/budget-lines/summary/totals${qs({ nature: 'capex', status: 'enabled', amounts: DEFAULT_AMOUNTS })}`);
+      await sample('capex summary/filter-values paying_company_name', `/budget-lines/summary/filter-values${qs({ nature: 'capex', fields: 'paying_company_name', status: 'enabled' })}`);
+      await sample('capex summary/filter-values priority dimension', `/budget-lines/summary/filter-values${qs({ nature: 'capex', fields: priority, status: 'enabled' })}`);
+      await sample('capex summary/ids default sort', `/budget-lines/summary/ids${qs({ nature: 'capex', sort: DEFAULT_SORT, status: 'enabled' })}`);
+      await sample('capex summary/neighbors CPX-500', `/budget-lines/summary/neighbors${qs({ nature: 'capex', id: 'CPX-500', sort: DEFAULT_SORT, status: 'enabled' })}`);
       await sample('health (trivial, tenancy query only)', '/health');
       vu.client.close();
       continue;
@@ -734,7 +737,7 @@ async function single() {
     await sample('summary/ids default sort', `/spend-items/summary/ids${qs({ sort: DEFAULT_SORT, status: 'enabled' })}`);
     await sample('summary/ids SQL sort', `/spend-items/summary/ids${qs({ sort: 'item_number:ASC', status: 'enabled' })}`);
     await sample('item detail GET /spend-items/OPX-2500', '/spend-items/OPX-2500');
-    await sample('capex summary default sort', `/capex-items/summary${qs({ page: 1, limit: 50, sort: DEFAULT_SORT, years: YEARS, status: 'enabled' })}`);
+    await sample('capex summary default sort', `/budget-lines/summary${qs({ nature: 'capex', page: 1, limit: 50, sort: DEFAULT_SORT, years: YEARS, status: 'enabled' })}`);
     await sample('suppliers?limit=1000 (select list)', '/suppliers?limit=1000');
     await sample('users?status=enabled&limit=1000', '/users?status=enabled&limit=1000');
     await sample('health (trivial, tenancy query only)', '/health');

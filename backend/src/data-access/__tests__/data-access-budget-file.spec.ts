@@ -25,7 +25,6 @@ import { SUMMARY_SCOPES } from '../../spend/spend-summary.builder';
 import { realSummaryDeps } from '../../spend/__tests__/oracle/oracle-deps';
 import { exportListQuery } from '../../spend/budget-file/export-file';
 import { SpendItemsController } from '../../spend/spend-items.controller';
-import { CapexItemsController } from '../../spend/capex-items.controller';
 import { BudgetLinesController } from '../../spend/budget-lines.controller';
 import { analyzeTables, lineImportTables } from '../../spend/budget-import-statistics';
 import { LIMITED_ROLE, PgClient, roleExists } from './data-access-test-helpers';
@@ -511,7 +510,6 @@ function testReservedOperations() {
   const reserved = (controller: any, method: string) => Reflect.getMetadata(RESERVED_TO_UNSCOPED_DATA_ACCESS_KEY, controller.prototype[method]) === true;
   for (const [controller, methods] of [
     [SpendItemsController, ['copyBudgetColumn', 'clearBudgetColumn']],
-    [CapexItemsController, ['copyBudgetColumn', 'clearBudgetColumn']],
     [BudgetLinesController, ['copyBudget', 'clearBudgetColumn']],
   ] as Array<[any, string[]]>) {
     for (const method of methods) assert.ok(reserved(controller, method), `${controller.name}.${method} is reserved (403 for a limited person)`);

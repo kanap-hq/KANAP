@@ -32,12 +32,11 @@ vi.mock('../../components/design', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../components/design')>()),
   useKanapDialogs: () => dialogs,
 }));
-const nav = vi.hoisted(() => ({ result: null as any, unified: false, calls: [] as Array<{ sort?: string | null; filters?: string | null; enabled?: boolean }> }));
+const nav = vi.hoisted(() => ({ result: null as any, calls: [] as Array<{ sort?: string | null; filters?: string | null; enabled?: boolean }> }));
 // What the header was given for the two owners, one entry per render (a line switch must not pair a name with another line's id).
 const headerOwners = vi.hoisted(() => ({ frames: [] as Array<{ itId: string; itName: string; bizId: string; bizName: string }> }));
 vi.mock('../../hooks/useBudgetLineNav', () => ({
-  useBudgetLineNav: (params: { sort?: string | null; filters?: string | null; enabled?: boolean }, _nature: string, unified = false) => {
-    nav.unified = unified;
+  useBudgetLineNav: (params: { sort?: string | null; filters?: string | null; enabled?: boolean }) => {
     nav.calls.push(params);
     return nav.result ?? { index: 0, total: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null };
   },
@@ -277,7 +276,6 @@ const CHANGES_DAY = new Date('2026-10-02T12:04:00.000Z');
 beforeEach(() => {
   resetSharedPatchBuffers();
   nav.result = null;
-  nav.unified = false;
   headerOwners.frames.length = 0;
   auth.canEdit = true;
   auth.admin = true;
@@ -854,11 +852,10 @@ describe('BudgetLinePage list context', () => {
     });
   });
 
-  it('a unified list context enables mixed navigation and opens a CAPEX neighbour with the list state', async () => {
+  it('a budget list context opens a CAPEX neighbour with the list state', async () => {
     nav.result = { index: 0, total: 2, hasPrev: false, hasNext: true, prevId: null, nextId: 'BL-12', nextPath: `/ops/budget/BL-12` };
     renderAt(`/ops/budget/${ITEM_ID}/overview?list=budget&sort=product_name:ASC`);
     await waitFor(() => expect(nav.calls.some((c) => c.enabled)).toBe(true));
-    expect(nav.unified).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'next budget line' }));
     const page = await screen.findByTestId('capex-page');
     expect(page.getAttribute('data-path')).toBe(`/ops/budget/BL-12/overview`);
@@ -2235,7 +2232,8 @@ describe('native contract and Type', () => {
     expect(screen.getByTestId('line-reference')).toHaveTextContent('BL-127');
     expect(screen.getByText('budget.title')).toBeInTheDocument();
     expect(document.title).toBe(`BL-127 · Investment | ${PRODUCT_NAME}`);
-    expect(mocked.get.mock.calls.some(([url]) => url === `${BUDGET_NATURE_CONFIG[nature].itemsApi}/${ref}`)).toBe(false);
+    // Never by a route of one nature's items: the native one alone reads the line.
+    expect(mocked.get.mock.calls.some(([url]) => url === `/spend-items/${ref}` || url === `/capex-items/${ref}`)).toBe(false);
   });
 
   it('saves title, description and notes under their native keys and reloads them', async () => {

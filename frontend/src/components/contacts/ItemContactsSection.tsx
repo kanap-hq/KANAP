@@ -40,7 +40,7 @@ type ItemContactLink = {
 };
 
 type Props = {
-  itemType: 'spend-items' | 'capex-items' | 'contracts';
+  itemType: 'spend-items' | 'budget-lines' | 'contracts';
   itemId: string;
   canManage: boolean;
   /** Offers to add the supplier's contacts to the item (`POST …/contacts/sync-from-supplier`). */

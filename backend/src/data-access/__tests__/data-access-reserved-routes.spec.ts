@@ -31,7 +31,6 @@ import { MasterDataOperationsController } from '../../master-data/master-data-op
 import { CompanyMetricsController } from '../../companies/company-metrics.controller';
 import { DepartmentMetricsController } from '../../departments/department-metrics.controller';
 import { SpendItemsController } from '../../spend/spend-items.controller';
-import { CapexItemsController } from '../../spend/capex-items.controller';
 import { BudgetLinesController } from '../../spend/budget-lines.controller';
 import { BudgetOperationsExportController } from '../../spend/budget-operations-export/budget-operations-export.controller';
 import { ContractsController } from '../../contracts/contracts.controller';
@@ -145,7 +144,7 @@ class SkipProbeController {
 const REAL_CONTROLLERS = [
   FreezeController, BudgetColumnsController, CurrencyController, AllocationRulesController,
   MasterDataOperationsController, CompanyMetricsController, DepartmentMetricsController,
-  SpendItemsController, CapexItemsController, BudgetLinesController, BudgetOperationsExportController, ContractsController,
+  SpendItemsController, BudgetLinesController, BudgetOperationsExportController, ContractsController,
   UsersController, RolesController, AuditLogsController, AdminBrandingController,
   CompaniesController, CostCentersController, ChartOfAccountsController, AnalyticsAxesController,
   AnalyticsCategoriesController, BusinessProcessesController, SuppliersController, ContactsController,
@@ -262,7 +261,7 @@ const RESERVED_SAMPLES: Array<[string, Method, string, boolean]> = [
   ['department metrics', 'PATCH', `department-metrics/${ID}`, false],
   ['column copy', 'POST', 'spend-items/budget-operations/copy-column', false],
   ['allocation copy', 'POST', 'spend-items/budget-operations/copy-allocations', false],
-  ['column reset', 'POST', 'capex-items/budget-operations/clear-column', false],
+  ['column reset', 'POST', 'budget-lines/budget-operations/clear-column', false],
   ['budget copy', 'POST', 'budget-lines/budget-operations/copy', false],
   ['budget copy preview file', 'GET', 'budget-lines/budget-operations/copy/export', false],
   ['column reset preview file', 'GET', 'budget-lines/budget-operations/clear-column/export', false],

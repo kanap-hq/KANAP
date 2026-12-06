@@ -193,7 +193,6 @@ const KNOWN_EXPORT_ROUTES = [
   'GET /budget-lines/budget-operations/clear-column/export',
   'GET /budget-lines/budget-operations/copy/export',
   'GET /business-processes/export',
-  'GET /capex-items/budget-file/export',
   'GET /chart-of-accounts/:id/accounts/export',
   'GET /companies/export',
   'GET /contacts/export',
@@ -243,7 +242,7 @@ const STORED_FILE_ROUTES = [
   'GET /ai/conversations/:id/attachments/:attachmentId/inline',
   'GET /applications/attachments/:attachmentId',
   'GET /assets/attachments/:attachmentId',
-  'GET /capex-items/attachments/:attachmentId',
+  'GET /budget-lines/attachments/:attachmentId',
   'GET /contracts/attachments/:attachmentId',
   'GET /incidents/attachments/:attachmentId',
   'GET /interfaces/attachments/:attachmentId',
@@ -575,8 +574,8 @@ const KNOWN_IMPORT_ROUTES: Record<string, string> = {
   'POST /analytics-categories/import': 'analytics_categories',
   'POST /applications/import': 'applications',
   'POST /assets/import': 'assets',
+  'POST /budget-lines/budget-file/import': 'budget_lines',
   'POST /business-processes/import': 'business_processes',
-  'POST /capex-items/budget-file/import': 'budget_lines',
   'POST /chart-of-accounts/:id/accounts/import': 'accounts',
   'POST /companies/import': 'companies',
   'POST /contacts/import': 'contacts',
@@ -658,7 +657,10 @@ function testEveryImportRouteIsRecorded() {
 function testTheAuditLogPageLabelsEveryEvent() {
   assert.deepEqual([...SCREEN_ACTIONS].sort(), [...AUTH_EVENT_ACTIONS, 'export', IMPORT_EVENT_ACTION, SHARE_EVENT_ACTION].sort(), 'actions');
   assert.deepEqual([...SCREEN_REASONS].sort(), [...AUTH_EVENT_REASONS].sort(), 'reasons');
-  const resources = [...new Set(KNOWN_EXPORT_ROUTES.map((route) => exportResource(route.split(' ')[1])))].sort();
+  // The export rows of a route since removed stay in the audit log, with their label: the budget
+  // file of the CAPEX alias (`GET /capex-items/budget-file/export`).
+  const formerResources = ['capex-items/budget-file'];
+  const resources = [...new Set([...KNOWN_EXPORT_ROUTES.map((route) => exportResource(route.split(' ')[1])), ...formerResources])].sort();
   assert.deepEqual(Object.keys(EXPORT_RESOURCE_KEYS).sort(), resources, 'one label per exported resource');
   assert.deepEqual(
     Object.keys(IMPORT_LIST_KEYS).sort(),

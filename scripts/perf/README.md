@@ -130,7 +130,7 @@ OPEX list, then loops: think time 2 to 5 s, then one scenario drawn from this mi
 | field save | 11 | `PATCH /spend-items/:id {notes}` then detail refetch |
 | budget cell save | 10 | budget tab (company, versions, freeze state, yearly totals, then amounts of the year), then `POST /spend-versions/:id/amounts/bulk-upsert {kind: monthly, months: [{period, forecast}]}` |
 
-`--list capex` (both modes) replays the CAPEX list on `/capex-items` instead: no `/users` request on
+`--list capex` (both modes) replays the CAPEX list on `/budget-lines` with `nature=capex` instead: no `/users` request on
 open (the CAPEX page asks for none), the text filter on `description`, the sort toggling between the
 amount sort and the priority dimension's column, `analytics_<id>:ASC` in the order of its values (the
 id of the dimension coded `priority`, read from `/analytics-axes` at list open; a dimension since lot

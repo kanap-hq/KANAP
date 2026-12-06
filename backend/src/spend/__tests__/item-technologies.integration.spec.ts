@@ -2,15 +2,16 @@ import 'dotenv/config';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
-import { CapexItemsController } from '../capex-items.controller';
+import { BudgetLineChildrenController } from '../budget-line-children.controller';
 import { CapexItemsService, SpendItemsService } from '../spend-items.service';
 import { SpendItemsController } from '../spend-items.controller';
 import { assert, captureAudit, inRolledBackTransaction, runSpecs, seedItem, seedTenant, setTenant } from './round-inputs.fixtures';
 
 // The technologies of a budget line, from the line's page (`item-technologies.ts`), through the
-// routes of both natures (`/spend-items/:id/technologies`, `/capex-items/:id/technologies`):
+// OPEX route (`/spend-items/:id/technologies`) and the neutral one (`/budget-lines/:id/technologies`,
+// a line of either nature, here the CAPEX lines):
 // - listed by name with their `TEC-n` reference, replaced as a whole, one audit row per change;
-// - a line of the other nature is not found on a nature's route;
+// - a CAPEX line is not found on the OPEX route; the neutral route serves the OPEX line too;
 // - without the right to read the infrastructure the list is null, a replacement is a 403 and
 //   writes nothing, and the tab counts leave the technologies out;
 // - a line of another tenant is a 404, a technology of another tenant or a malformed id a 400.
@@ -35,9 +36,11 @@ async function seed(runner: QueryRunner, tag: string): Promise<Seed> {
 function controllers(audit = captureAudit()) {
   const args: any[] = Array.from({ length: 11 }, () => undefined);
   args[3] = audit;
+  const opexSvc = new (SpendItemsService as any)(...args);
+  const capexSvc = new (CapexItemsService as any)(...args);
   return {
-    opex: new (SpendItemsController as any)(new (SpendItemsService as any)(...args)) as SpendItemsController,
-    capex: new (CapexItemsController as any)(new (CapexItemsService as any)(...args)) as CapexItemsController,
+    opex: new (SpendItemsController as any)(opexSvc) as SpendItemsController,
+    capex: new (BudgetLineChildrenController as any)(opexSvc, capexSvc) as BudgetLineChildrenController,
   };
 }
 
@@ -78,16 +81,16 @@ async function testBothNatures() {
     await opex.bulkReplaceTechnologies(a.opexId, { technology_ids: [a.techA, a.techB] }, c);
     assert.equal(audit.entries.length, 1);
 
-    // The CAPEX line has its own set, through its own route.
+    // The CAPEX line has its own set, through the neutral route.
     await capex.bulkReplaceTechnologies(a.capexId, { technology_ids: [a.techA] }, c);
     assert.deepEqual((await capex.listTechnologies(a.capexId, c)).items?.map((row) => row.id), [a.techA]);
     await opex.bulkReplaceTechnologies(a.opexId, { technology_ids: [a.techB] }, c);
     assert.deepEqual((await opex.listTechnologies(a.opexId, c)).items?.map((row) => row.id), [a.techB]);
     assert.deepEqual((await capex.listTechnologies(a.capexId, c)).items?.map((row) => row.id), [a.techA], 'the other line keeps its set');
 
-    // A line of the other nature is not found on a nature's route.
+    // A CAPEX line is not found on the OPEX route; the neutral route serves the OPEX line too.
     assert.ok((await rejection(() => opex.listTechnologies(a.capexId, c))) instanceof NotFoundException);
-    assert.ok((await rejection(() => capex.bulkReplaceTechnologies(a.opexId, { technology_ids: [] }, c))) instanceof NotFoundException);
+    assert.deepEqual((await capex.listTechnologies(a.opexId, c)).items?.map((row) => row.id), [a.techB], 'the neutral route reads the OPEX line');
 
     // The tab counts take them in.
     const counts = await opex.relationCounts(a.opexId, c);

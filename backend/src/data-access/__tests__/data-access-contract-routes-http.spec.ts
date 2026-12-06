@@ -43,7 +43,6 @@ import { ContractRenewalService } from '../../contracts/contract-renewal.service
 import { ContractsController } from '../../contracts/contracts.controller';
 import { ContractRenewalController } from '../../contracts/contract-renewal.controller';
 import { SpendItemContractsController } from '../../contracts/spend-item-contracts.controller';
-import { CapexItemContractsController } from '../../contracts/capex-item-contracts.controller';
 import { DATA_ACCESS_READ_ONLY_CONTRACT_MESSAGE } from '../contract-write-checks';
 import { DATA_ACCESS_PLACEMENT_MESSAGE, DATA_ACCESS_READ_ONLY_LINE_MESSAGE } from '../line-write-checks';
 import { DATA_ACCESS_RESERVED_MESSAGE } from '../reserved-operations';
@@ -90,7 +89,7 @@ let extra: Extra;
 // ---------------------------------------------------------------------------------------------
 // The real controllers, with the services they do not need for these routes stubbed.
 
-const CONTROLLERS = [ContractsController, ContractRenewalController, SpendItemContractsController, CapexItemContractsController];
+const CONTROLLERS = [ContractsController, ContractRenewalController, SpendItemContractsController];
 
 /** A stand-in for any service: every member is a function resolving to undefined. Not a thenable. */
 function stub(): any {
@@ -693,7 +692,6 @@ async function testLineLinks(app: INestApplication): Promise<void> {
   // The contract-side line routes need the budget reader level, for everyone.
   for (const [path, body] of [
     [`contracts/${extra.ritaContract}/spend-items/bulk-replace`, { spend_item_ids: [] }],
-    [`contracts/${extra.ritaContract}/capex-items/bulk-replace`, { capex_item_ids: [] }],
     [`contracts/${extra.ritaContract}/budget-lines/bulk-replace`, { budget_line_ids: [] }],
   ] as const) {
     const res = await call(app, 'POST', path, p.rita, body, { 'x-da-budget': 'none' });

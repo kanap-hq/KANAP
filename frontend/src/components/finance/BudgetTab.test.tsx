@@ -1289,7 +1289,7 @@ describe('BudgetTab clear column', () => {
     // The same item, under the CAPEX routes.
     const spendGet = mocked.get.getMockImplementation()! as (...args: any[]) => any;
     mocked.get.mockImplementation((url: string, config?: unknown) => spendGet(
-      url.replace('/capex-items/', '/spend-items/').replace('/capex-versions/', '/spend-versions/'), config,
+      url.replace('/budget-lines/versions/', '/spend-versions/').replace('/budget-lines/', '/spend-items/'), config,
     ));
     const { ref } = renderTab(YEAR, {}, CAPEX_FINANCE_CONFIG);
     await waitFor(() => expect(editor()).toHaveAttribute('data-ready', 'true'));
@@ -1301,7 +1301,7 @@ describe('BudgetTab clear column', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'capex.budget.clearColumn' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await flush(ref);
-    const posts = mocked.post.mock.calls.filter(([url]) => url === '/capex-versions/v1/amounts/bulk-upsert');
+    const posts = mocked.post.mock.calls.filter(([url]) => url === '/budget-lines/versions/v1/amounts/bulk-upsert');
     expect(posts).toHaveLength(1);
     expect(posts[0][1]).toMatchObject({ kind: 'monthly', months: Array.from({ length: 12 }, (_, i) => ({ period: period(i + 1), committed: 0 })) });
   });
