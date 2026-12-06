@@ -27,9 +27,6 @@ import { SpendItemsController } from './spend-items.controller';
 import { SpendVersionsController } from './spend-versions.controller';
 import { SpendTasksController } from './spend-tasks.controller';
 import { TasksController } from './tasks.controller';
-import { CapexItemsController } from './capex-items.controller';
-import { CapexVersionsController } from './capex-versions.controller';
-import { CapexTasksController } from './capex-tasks.controller';
 import { AuditModule } from '../audit/audit.module';
 import { AllocationRule } from './allocation-rule.entity';
 import { AllocationRulesService } from './allocation-rules.service';
@@ -82,12 +79,11 @@ import { BudgetLineTypeChangeService } from './budget-line-type-change.service';
     KnowledgeModule,
     BudgetFileModule,
   ],
-  // The CAPEX lines live in the same tables (plan planning/budget-unifie.md, lot Z1): their routes
-  // are aliases on the same services, for the lines of nature `capex`.
+  // The lines of both natures live in the same tables: the `/budget-lines` routes serve a line of
+  // either nature through the services of its nature (`Spend*` for OPEX, `Capex*` for CAPEX).
   controllers: [
     BudgetLinesController, SpendItemsController, SpendVersionsController, SpendTasksController, AllocationRulesController, TasksController, ChargebackReportController, BudgetReportExportController, BudgetOperationsExportController,
     BudgetLineChildrenController, BudgetLineVersionsController, BudgetLineTasksController,
-    CapexItemsController, CapexVersionsController, CapexTasksController,
   ],
   providers: [
     BudgetLinesService,

@@ -918,24 +918,6 @@ export class PortfolioProjectsController {
     });
   }
 
-  // ==================== CAPEX ====================
-
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'contributor')
-  @Post(':id/capex/bulk-replace')
-  async bulkReplaceCapex(
-    @Param('id') idOrRef: string,
-    @Body() body: { capex_ids: string[] },
-    @Tenant() ctx: TenantRequest,
-  ) {
-    if (!hasLevel(ctx, 'budget', 'reader')) throw moduleRightRequired('budget', 'reader', 'You cannot read budget lines.');
-    const { id } = await this.resolveForAccess(idOrRef, ctx, 'contributor');
-    return this.svc.bulkReplaceCapex(id, body?.capex_ids ?? [], {
-      manager: ctx.manager,
-      userId: ctx.userId ?? null,
-    });
-  }
-
   // ==================== BUDGET LINES ====================
 
   /** The lines of both natures in one replacement, the neutral segment: each nature's set is replaced by its ids. */

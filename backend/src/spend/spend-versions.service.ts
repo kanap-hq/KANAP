@@ -150,7 +150,7 @@ export class SpendVersionsService {
   }
 }
 
-/** The versions of the CAPEX lines (`/capex-items/:id/versions`, aliases retained until their removal in Z2). */
+/** The versions of the CAPEX lines (served under `/budget-lines`). */
 @Injectable()
 export class CapexVersionsService extends SpendVersionsService {
   protected override readonly nature: BudgetNature = 'capex';

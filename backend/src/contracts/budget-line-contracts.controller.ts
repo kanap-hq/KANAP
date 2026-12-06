@@ -10,7 +10,7 @@ import { ContractsService } from './contracts.service';
 /**
  * The contracts of a budget line of either nature (`/budget-lines/:id/contracts`), the line named
  * by its UUID or a reference (`BL-n`, `OPX-n`, `CPX-n`): the same service and levels as
- * `/spend-items/:id/contracts` and its CAPEX alias.
+ * `/spend-items/:id/contracts`.
  */
 @UseGuards(JwtAuthGuard)
 @Controller('budget-lines/:id/contracts')

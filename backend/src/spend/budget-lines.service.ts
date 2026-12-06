@@ -33,8 +33,8 @@ type ReadOptions = { manager: EntityManager; access?: BudgetListAccess };
 
 /**
  * A neutral list route's options: `nature` (its `nature` parameter) reads that nature's list
- * through the service of the nature, the very code of its alias route (`/spend-items/summary*`,
- * `/capex-items/summary*`); without it the list holds both natures.
+ * through the service of the nature (for OPEX, the very code of `/spend-items/summary*`); without it
+ * the list holds both natures.
  */
 type ListOptions = ReadOptions & { nature?: BudgetNature };
 

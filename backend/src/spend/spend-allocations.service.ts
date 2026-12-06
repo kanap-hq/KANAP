@@ -134,7 +134,7 @@ export class SpendAllocationsService {
   }
 }
 
-/** The allocations of the CAPEX lines' versions (`/capex-versions/:id/allocations*`, aliases retained until their removal in Z2). */
+/** The allocations of the CAPEX lines' versions (served under `/budget-lines`). */
 @Injectable()
 export class CapexAllocationsService extends SpendAllocationsService {
   protected override readonly nature: BudgetNature = 'capex';

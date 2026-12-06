@@ -237,23 +237,6 @@ export class ContractsController {
     return this.svc.bulkReplaceLinkedSpendItems(id, body?.spend_item_ids ?? [], { manager: req?.queryRunner?.manager });
   }
 
-  // Links to CAPEX
-  @UseGuards(PermissionGuard)
-  @RequireLevel('contracts', 'reader')
-  @Get(':id/capex-items')
-  async listLinkedCapex(@Param('id') id: string, @Req() req: any) {
-    const linked = await this.svc.listLinkedCapexItems(id, { manager: req?.queryRunner?.manager });
-    return canReadContractBudget(req) ? linked : { items: [] };
-  }
-
-  @UseGuards(PermissionGuard)
-  @RequireLevel('contracts', 'member')
-  @Post(':id/capex-items/bulk-replace')
-  bulkReplaceCapex(@Param('id') id: string, @Body() body: { capex_item_ids: string[] }, @Req() req: any) {
-    assertContractBudgetRead(req);
-    return this.svc.bulkReplaceLinkedCapexItems(id, body?.capex_item_ids ?? [], { manager: req?.queryRunner?.manager });
-  }
-
   // Budget lines of both natures, applications and assets, from the contract's side (`contract-relations.ts`)
   @UseGuards(PermissionGuard)
   @RequireLevel('contracts', 'reader')

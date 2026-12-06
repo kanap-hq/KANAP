@@ -18,8 +18,7 @@
  * The scope tables of `spend/` (`opex` / `capex` to table names) point both entries at the
  * `spend_*` tables, each with its `nature`; the unified read scope alone carries `allNatures: true`.
  * `assertScopeNatures` refuses an entry without either.
- * The `/capex-items*` and `/capex-versions*` routes are aliases on the same services, with the
- * CAPEX contract of before (`budget-line-presentation.ts`).
+ * The services of the CAPEX nature keep the CAPEX contract of before (`budget-line-presentation.ts`).
  */
 import { BadRequestException } from '@nestjs/common';
 import { parseItemNumber } from '../common/parse-item-number';

@@ -71,9 +71,8 @@ import { shareRecipientsWhoCannotOpen } from '../data-access/can-read';
 
 /**
  * What differs between the lines of the two natures, the one service apart (plan
- * planning/budget-unifie.md, lot Z1): the OPEX routes (`/spend-items*`) and the CAPEX aliases
- * (`/capex-items*`) keep their own messages, references, notification type, storage folder and
- * small contract differences of before.
+ * planning/budget-unifie.md, lot Z1): the services of each nature keep their own messages,
+ * references, notification type, storage folder and small contract differences of before.
  */
 const NATURE_CONTRACT: Record<BudgetNature, {
   notFound: string;
@@ -122,7 +121,7 @@ function cpxNumberFilter(operator: unknown): FindOperator<any> {
 }
 
 /**
- * The budget lines of one nature: the OPEX routes and the CAPEX aliases on one implementation
+ * The budget lines of one nature: the OPEX routes and the neutral routes on one implementation
  * (`SpendItemsService`, `CapexItemsService`). Every read and write names the nature; a line of
  * the other nature is "not found".
  */
@@ -505,7 +504,7 @@ export class SpendItemsService {
       }, { manager: mg });
       return created;
     }
-    // CAPEX aliases and native writes read the persisted defaults and hidden legacy number.
+    // CAPEX-shaped and native writes read the persisted defaults and hidden legacy number.
     const persisted = (await findBudgetLine(mg, this.nature, tenantId, saved.id, opts?.native)) ?? saved;
     const analyticsValues = analytics.length > 0 ? await this.loadAnalytics(mg, { id: saved.id, tenant_id: tenantId }) : [];
     await this.audit.log({
@@ -928,13 +927,13 @@ export class SpendItemsService {
 }
 
 /**
- * The CAPEX lines (`/capex-items*`, kept as aliases until the unified screens, lot U): the same
- * service, on the lines of nature `capex`, under the CAPEX contract of before.
+ * The CAPEX lines (served under `/budget-lines`): the same service, on the lines of nature
+ * `capex`, under the CAPEX contract of before.
  *
  * Its own constructor, so that Nest injects the dependencies of the CAPEX nature: without one, a
  * subclass inherits the parameter types of its parent, and the line's supplier contacts were
  * synchronized by the OPEX contacts service, which finds no CAPEX line. Every dependency bound to
- * a nature is the CAPEX one here (`capex-alias-injection.integration.spec.ts` checks it through
+ * a nature is the CAPEX one here (`budget-nature-injection.integration.spec.ts` checks it through
  * Nest).
  */
 @Injectable()

@@ -14,8 +14,7 @@ import type { CapexItemsService, SpendItemsService } from './spend-items.service
 
 /**
  * The bodies of the routes of one budget line that more than one family of routes serves: the
- * OPEX routes (`/spend-items`), the CAPEX aliases (`/capex-items`) and the neutral routes
- * (`/budget-lines`), each on the item service of the line's nature. `resolve` gives the line's id
+ * OPEX routes (`/spend-items`) and the neutral routes (`/budget-lines`), each on the item service of the line's nature. `resolve` gives the line's id
  * and the service of its nature, once the checks that come before any read have passed.
  */
 

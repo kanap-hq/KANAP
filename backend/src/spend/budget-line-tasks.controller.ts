@@ -14,7 +14,7 @@ const TASK_TARGET: Record<BudgetNature, 'spend_item' | 'capex_item'> = { opex: '
 /**
  * The tasks of a budget line of either nature (`/budget-lines/:id/tasks`), the line named by its
  * UUID or a reference (`BL-n`, `OPX-n`, `CPX-n`): the same service and levels as
- * `/spend-items/:id/tasks` and its CAPEX alias.
+ * `/spend-items/:id/tasks`.
  */
 @UseGuards(JwtAuthGuard)
 @Controller('budget-lines/:id/tasks')

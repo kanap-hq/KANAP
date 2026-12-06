@@ -39,11 +39,10 @@ import { CapexItemsService, SpendItemsService } from './spend-items.service';
 /**
  * The routes of one budget line's children under `/budget-lines`, for a line of either nature: the
  * line is named by its UUID or a reference (`BL-n`, `OPX-n`, `CPX-n`) and served by the item
- * service of its nature, the one of the `/spend-items` routes and of the `/capex-items` aliases,
- * with the same guards. A line the person cannot read (data access included) is 404 "Budget line
+ * service of its nature, the one of the `/spend-items` routes for an OPEX line, with the same guards. A line the person cannot read (data access included) is 404 "Budget line
  * not found". A read takes the reference by the rule of the reads (`resolveBudgetLine`), a write
  * by the rule of the writes (`resolveBudgetLineForWrite`: `CPX-n` is the old number only); the
- * check of a change of type follows the change. The children of a CAPEX line keep the shape the aliases give them (`capex_item_id`).
+ * check of a change of type follows the change. The children of a CAPEX line keep their CAPEX shape (`capex_item_id`).
  * The line itself, its list and the line operations are in `budget-lines.controller.ts`.
  */
 @UseGuards(JwtAuthGuard)

@@ -1043,30 +1043,6 @@ export class ApplicationsController {
     return this.svc.bulkReplaceLinkedSpendItems(id, body?.spend_item_ids ?? [], ctx.userId || null, { manager: ctx.manager });
   }
 
-  // Relations — CAPEX items
-  @UseGuards(PermissionGuard)
-  @RequireLevel('applications', 'reader')
-  @Get(':id/capex-items')
-  async listLinkedCapex(
-    @Param('id') id: string,
-    @Tenant() ctx: TenantRequest,
-  ): Promise<{ items: Array<{ id: string; description: string }> }> {
-    const linked = await this.svc.listLinkedCapexItems(id, await this.readApplicationOpts(ctx));
-    return this.readsBudget(ctx) ? linked : { items: [] };
-  }
-
-  @UseGuards(PermissionGuard)
-  @RequireLevel('applications', 'member')
-  @Post(':id/capex-items/bulk-replace')
-  bulkReplaceLinkedCapex(
-    @Param('id') id: string,
-    @Body() body: { capex_item_ids: string[] },
-    @Tenant() ctx: TenantRequest,
-  ): Promise<BulkOperationResponse> {
-    assertLinkedModuleRead(ctx, 'budget');
-    return this.svc.bulkReplaceLinkedCapexItems(id, body?.capex_item_ids ?? [], ctx.userId || null, { manager: ctx.manager });
-  }
-
   // Relations — budget lines of both natures, the neutral segment (`spend/budget-line-links.ts`)
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'reader')

@@ -200,7 +200,7 @@ export class SpendItemsDeleteService extends BaseDeleteService<SpendItem> {
   }
 }
 
-/** The delete of the CAPEX lines (`DELETE /capex-items*`, aliases retained until their removal in Z2). */
+/** The delete of the CAPEX lines (served under `/budget-lines`). */
 @Injectable()
 export class CapexItemsDeleteService extends SpendItemsDeleteService {
   protected override readonly logger = new Logger(CapexItemsDeleteService.name);

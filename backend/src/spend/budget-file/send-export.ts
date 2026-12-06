@@ -10,18 +10,19 @@ import { exportListQuery } from './export-file';
 import type { BudgetFileExportScope } from './types';
 
 /**
- * The body of the budget file export routes (`/spend-items`, `/capex-items`, `/budget-lines` with or
- * without `nature`): the ids of the list's state, read by `listIds` (the list of the route's scope,
- * with the caller's access), then the file of `scope` on them.
+ * The file of the budget file export routes (`/spend-items`, `/budget-lines` with or without
+ * `nature`): the ids of the list's state, read by `listIds` (the list of the route's scope,
+ * with the caller's access), then the file of `scope` on them, its headers set on `res` and its
+ * body returned: the route sends it (`res.send(await budgetFileExportBody(...))`).
  */
-export async function sendBudgetFileExport(
+export async function budgetFileExportBody(
   budgetFile: BudgetFileService,
   scope: BudgetFileExportScope,
   listIds: (listQuery: Record<string, unknown>) => Promise<{ ids: string[] }>,
   query: Record<string, string>,
   res: Response,
   ctx: TenantRequest,
-): Promise<void> {
+): Promise<string | Buffer> {
   const format = parseExportFormat(query.format);
   const listQuery = exportListQuery(query, query.all === 'true' || query.all === '1');
   const { ids } = await listIds(listQuery);
@@ -36,7 +37,7 @@ export async function sendBudgetFileExport(
     detail: query.detail,
     format,
   });
-  res.send(await budgetFileBody(res, exported));
+  return budgetFileBody(res, exported);
 }
 
 /**

@@ -18,7 +18,7 @@ import {
 } from './budget-line-relations';
 import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-timeouts';
 import { BudgetFileService } from './budget-file/budget-file.service';
-import { sendBudgetFileExport } from './budget-file/send-export';
+import { budgetFileExportBody } from './budget-file/send-export';
 import { optionalBudgetNatureParam } from './budget-nature';
 import { budgetListAccess } from './budget-list/budget-list.runtime';
 import { ListSpendQueryInput } from './dto';
@@ -33,8 +33,8 @@ import { BUDGET_LINE_CREATION } from './budget-line-creation';
 /**
  * The list routes (`summary*`, `budget-file/export`) read both natures, or one when they name it
  * (`nature=opex|capex`, in the query; in the body for `POST summary/aggregate`, which takes all its
- * options there). With a nature, a route answers as its alias of that nature (`/spend-items/…`,
- * `/capex-items/…`), through the same code: the service of the nature.
+ * options there). With a nature, a route answers through the service of that nature (for OPEX, as
+ * `/spend-items/…`).
  */
 @UseGuards(JwtAuthGuard)
 @Controller('budget-lines')
@@ -88,7 +88,7 @@ export class BudgetLinesController {
   ) {
     const opts = this.listOptions(nature, ctx);
     const ref = String(query?.id ?? '');
-    // With a nature, the line is named as on its alias: `CPX-n` and a bare number are the CPX number of a CAPEX line.
+    // With a nature, the line is named by that nature's numbers: `CPX-n` and a bare number are the CPX number of a CAPEX line.
     const id = opts.nature
       ? await resolveToUuid(ref, opts.nature === 'opex' ? 'spend' : 'capex', opts.manager)
       : (await resolveBudgetLine(ref, opts.manager)).id;
@@ -143,7 +143,7 @@ export class BudgetLinesController {
 
   /**
    * The budget file (C2a). A read: a frozen tenant keeps it. `ctx` is merged on GET. With a nature,
-   * the file of that nature's list, as its alias exports it; without, both natures in one file.
+   * the file of that nature's list; without, both natures in one file.
    */
   @ReadOnlyRoute()
   @UseGuards(PermissionGuard)
@@ -157,7 +157,7 @@ export class BudgetLinesController {
     @Tenant() ctx: TenantRequest,
   ): Promise<void> {
     const opts = this.listOptions(nature, ctx);
-    await sendBudgetFileExport(this.budgetFile, opts.nature ?? 'all', (listQuery) => this.svc.summaryIds(listQuery, opts), query, res, ctx);
+    res.send(await budgetFileExportBody(this.budgetFile, opts.nature ?? 'all', (listQuery) => this.svc.summaryIds(listQuery, opts), query, res, ctx));
   }
 
   /** The options of a list route: the nature it names (400 for an unknown one), the manager and the caller's access. */
@@ -282,8 +282,8 @@ export class BudgetLinesController {
    * A new line, complete (company, account, required dimensions: `item-write.util.ts`): the screen
    * writes its draft here once the title and every starred field are given. Hands its creator a
    * creation token, as the families created from a draft: the page's "Cancel"
-   * (`GET|DELETE :id/creation`) on this line and for this person only. The aliases
-   * `POST /spend-items` and `POST /capex-items` hand none.
+   * (`GET|DELETE :id/creation`) on this line and for this person only. `POST /spend-items`
+   * hands none.
    */
   @UseGuards(PermissionGuard)
   @RequireLevel('budget', 'member')

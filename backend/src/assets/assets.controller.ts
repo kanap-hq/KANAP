@@ -465,26 +465,6 @@ export class AssetsController {
     });
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('infrastructure', 'reader')
-  @Get(':id/capex-items')
-  async listLinkedCapexItems(@Param('id') id: string, @Req() req: any) {
-    const linked = await this.svc.listLinkedCapexItems(id, { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id });
-    return canReadResource(req ?? {}, 'budget') ? linked : { items: [] };
-  }
-
-  @UseGuards(PermissionGuard)
-  @RequireLevel('infrastructure', 'member')
-  @Post(':id/capex-items')
-  replaceLinkedCapexItems(@Param('id') id: string, @Body() body: any, @Req() req: any) {
-    assertLinkedModuleRead(req, 'budget');
-    const tenantId: string | undefined = req?.tenant?.id;
-    return this.svc.bulkReplaceLinkedCapexItems(id, body?.capex_item_ids ?? [], tenantId ?? '', req.user?.sub ?? null, {
-      manager: req?.queryRunner?.manager,
-      tenantId,
-    });
-  }
-
   // Budget lines of both natures, the neutral segment (`spend/budget-line-links.ts`)
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'reader')

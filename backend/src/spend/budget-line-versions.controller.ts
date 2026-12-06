@@ -15,9 +15,9 @@ import { CapexVersionsService, SpendVersionsService } from './spend-versions.ser
  * The budget versions of a line of either nature, their months and their allocation, under
  * `/budget-lines`: `:id/versions` by the line (UUID or `BL-n`, `OPX-n`, `CPX-n`), and
  * `versions/:versionId/*` by the version's own id. Each is served by the services of the line's
- * nature, the ones of `/spend-items/:id/versions`, `/spend-versions/*` and their CAPEX aliases,
+ * nature, the ones of `/spend-items/:id/versions`, `/spend-versions/*` for an OPEX line,
  * with the same levels; a write takes the line's reference by the rule of the writes
- * (`resolveBudgetLineForWrite`). The versions of a CAPEX line keep the shape the aliases give them
+ * (`resolveBudgetLineForWrite`). The versions of a CAPEX line keep their CAPEX shape
  * (`capex_item_id`).
  */
 @UseGuards(JwtAuthGuard)
