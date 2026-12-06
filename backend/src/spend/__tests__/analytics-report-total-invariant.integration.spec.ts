@@ -15,7 +15,7 @@ import * as R from '../../../../frontend/src/pages/reports/reportAggregates';
  * The total of the "Analytics dimensions" report is the total of the lines it counts.
  *
  * The report (`frontend/src/pages/reports/AnalyticsCategoryReport.tsx`) groups the budget lines by
- * their value on one dimension and sums a budget column per year, and a person reads his result by
+ * their value on one dimension and sums a budget column per year, and a person reads their result by
  * activity in it. Four readings of the same amounts, on one seeded space, at the same window and the
  * same filters, compared to the cent:
  * - the `totals` the screen reads (`readAnalytics` on the aggregate grouped by the dimension);
