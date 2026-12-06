@@ -2595,6 +2595,36 @@ describe('BudgetLinePage linked value marks (lot B2)', () => {
     await waitFor(() => expect(marks()).toEqual({}));
     expect(reads()).toBe(2);
   });
+
+  it('drops the mark once Update writes the linked field, with no reload of the page', async () => {
+    // Run or build differs from what the nature value expects; Update writes it, a new version of the line.
+    linked = [{ field: 'run_build', target_axis_id: null, source_axis_id: 'axis-nature', source_category_name: 'Two', expected: 'run', expected_name: null, state: 'different' }];
+    mocked.patch.mockReset();
+    mocked.patch.mockImplementation(async () => {
+      rowVersion += 1;
+      if (mocked.patch.mock.calls.length === 2) linked = [];
+      return { data: { row_version: rowVersion } };
+    });
+    mocked.post.mockReset();
+    mocked.post.mockResolvedValue({ data: { items: [{ field: 'run_build', target_axis_id: null, source_axis_id: 'axis-nature', expected: 'run', state: 'different' }] } });
+    // Once saved, the line holds the value picked.
+    const read = mocked.get.getMockImplementation() as unknown as (url: string) => Promise<unknown>;
+    mocked.get.mockImplementation(async (url: string) => (url === `/budget-lines/${ITEM_ID}` ? {
+      data: {
+        id: ITEM_ID, item_number: 7, product_name: 'Monitoring', currency: 'EUR', effective_start: '2026-01-01', row_version: rowVersion,
+        analytics_values: mocked.patch.mock.calls.length > 0 ? [{ axis_id: 'axis-nature', axis_code: 'nature', axis_name: 'Nature', is_default: false, category_id: 'value-2', category_name: 'Two' }] : [],
+      },
+    } : read(url)));
+    dialogs.confirm.mockClear();
+    dialogs.confirm.mockResolvedValueOnce(true);
+    renderAt(`/ops/budget/${ITEM_ID}/overview`);
+    await waitFor(() => expect(marks()).toEqual({ run_build: expect.any(String) }));
+    fireEvent.click(screen.getByRole('button', { name: 'pick nature value' }));
+    await waitFor(() => expect(dialogs.confirm).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(2));
+    expect(mocked.patch.mock.calls[1][1]).toMatchObject({ run_build: 'run' });
+    await waitFor(() => expect(marks()).toEqual({}));
+  });
 });
 
 describe('BudgetLinePage quantity and price check (lot B12a)', () => {
