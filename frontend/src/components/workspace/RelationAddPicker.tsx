@@ -6,6 +6,7 @@ import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { LOOKUP_DEBOUNCE_MS } from '../../hooks/useLookupPicker';
 import ContractLineMismatchMark, { type ContractLineMismatch } from '../finance/ContractLineMismatchMark';
 import { fieldResetSx } from '../../theme/formSx';
+import TextTooltip from './TextTooltip';
 
 export type RelationOption = {
   id: string;
@@ -148,10 +149,10 @@ export default function RelationAddPicker({ anchorEl, searchKey, search, exclude
                     <Box component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary', flexShrink: 0 }}>{option.ref}</Box>
                   )}
                   {/* A long name is cut: the whole of it shows on hover. */}
-                  <Box component="span" title={option.label} sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <TextTooltip title={option.label} cutOnly sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {option.label}
                     {option.mismatches && option.mismatches.length > 0 ? <ContractLineMismatchMark mismatches={option.mismatches} /> : null}
-                  </Box>
+                  </TextTooltip>
                   {option.hint && <Box component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary', flexShrink: 0 }}>{option.hint}</Box>}
                 </Box>
               </MenuItem>

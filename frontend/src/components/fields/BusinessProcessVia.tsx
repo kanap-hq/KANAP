@@ -1,5 +1,6 @@
 import React from 'react';
 import { businessProcessPathTitle } from './businessProcessOption';
+import TextTooltip from '../workspace/TextTooltip';
 
 /** The sub-process a row comes from: null on a link the process holds itself. */
 export type ViaProcess = { id: string; name: string; path?: string | null };
@@ -12,5 +13,5 @@ export type ViaProcess = { id: string; name: string; path?: string | null };
 export default function BusinessProcessVia({ via, dash }: { via: ViaProcess | null | undefined; dash: string }) {
   if (!via) return <>{dash}</>;
   const title = businessProcessPathTitle(via);
-  return title ? <span title={title}>{via.name}</span> : <>{via.name}</>;
+  return title ? <TextTooltip title={title}>{via.name}</TextTooltip> : <>{via.name}</>;
 }

@@ -76,7 +76,8 @@ describe('BusinessProcessPortfolioSection', () => {
     expect(within(projects).getByText('in_progress')).toBeTruthy();
     // The sub-process a row comes from, its path from the top in a tooltip, a dash on the other.
     const via = within(requests).getByText('Caves');
-    expect(via.getAttribute('title')).toBe('Production › Aging › Caves');
+    fireEvent.mouseOver(via);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Production › Aging › Caves');
     expect(within(requests).getByText('—')).toBeTruthy();
   });
 

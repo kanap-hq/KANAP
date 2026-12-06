@@ -129,8 +129,9 @@ describe('BusinessProcessApplicationsSection', () => {
     const table = await screen.findByRole('table', { name: TITLE });
     expect(within(table).getByRole('columnheader', { name: 'businessProcesses.applications.columns.via' })).toBeTruthy();
     const aging = within(table).getByText('Aging');
-    expect(aging.getAttribute('title')).toBe('Production › Aging');
-    expect(within(table).getByText('Sales').getAttribute('title')).toBeNull();
+    fireEvent.mouseOver(aging);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Production › Aging');
+    expect(within(table).getByText('Sales').closest('[data-own-tooltip]')).toBeNull();
     // A direct row has no sub-process to name.
     const direct = within(table).getByText('SAP ERP').closest('tr')!;
     expect(within(direct).getByText('—')).toBeTruthy();

@@ -46,10 +46,27 @@ describe('RelationAddPicker', () => {
     await waitFor(() => expect(optionTexts()).toEqual(['TECH-1PostgreSQL', 'TECH-2Redis']));
   });
 
-  it('shows the whole name on hover, since a long one is cut', async () => {
-    renderPicker({ search: async () => [{ id: 'p-1', label: 'Cheese Production Management › Quality Control & Certification' }] });
-    const name = await screen.findByText('Cheese Production Management › Quality Control & Certification');
-    expect(name.getAttribute('title')).toBe('Cheese Production Management › Quality Control & Certification');
+  it('shows a name the ellipsis cuts whole on hover, in the app tooltip, and nothing on a name that fits', async () => {
+    const LONG = 'Cheese Production Management › Quality Control & Certification';
+    renderPicker({ search: async () => [{ id: 'p-1', label: LONG }, { id: 'p-2', label: 'Sales' }] });
+    const long = await screen.findByText(LONG);
+    // No browser tooltip: MUI leaves an empty title at most.
+    expect(long.getAttribute('title') ?? '').toBe('');
+    const widths = (element: HTMLElement, scroll: number, client: number) => {
+      Object.defineProperty(element, 'scrollWidth', { configurable: true, value: scroll });
+      Object.defineProperty(element, 'clientWidth', { configurable: true, value: client });
+    };
+    const short = screen.getByText('Sales');
+    widths(short, 40, 300);
+    fireEvent.mouseEnter(short);
+    fireEvent.mouseOver(short);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.mouseLeave(short);
+    widths(long, 520, 300);
+    fireEvent.mouseEnter(long);
+    fireEvent.mouseOver(long);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(LONG);
   });
 
   // Lot A1 of 26.11.9: the contacts of a contract or a budget line end the list with "create".
