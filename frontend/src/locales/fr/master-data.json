@@ -973,6 +973,22 @@
         "via": "Via"
       }
     },
+    "portfolio": {
+      "sections": {
+        "requests": "Demandes",
+        "projects": "Projets"
+      },
+      "empty": {
+        "requests": "Aucune demande liée.",
+        "projects": "Aucun projet lié."
+      },
+      "columns": {
+        "ref": "Réf.",
+        "name": "Nom",
+        "status": "Statut",
+        "via": "Via"
+      }
+    },
     "fields": {
       "descriptionPlaceholder": "ex. De la commande client à l’encaissement",
       "type": "Type",

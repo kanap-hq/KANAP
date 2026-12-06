@@ -8,10 +8,7 @@ import useApplicationClassificationCatalog from '../../hooks/useApplicationClass
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { RelationRef, RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../components/workspace/RelationsTable';
 import RelationAddPicker, { type RelationOption } from '../../components/workspace/RelationAddPicker';
-import { businessProcessPathTitle } from '../../components/fields/businessProcessOption';
-
-/** The sub-process an application comes from, null on a link of the process itself. */
-type ViaProcess = { id: string; name: string; path?: string | null };
+import BusinessProcessVia, { type ViaProcess } from '../../components/fields/BusinessProcessVia';
 
 type ApplicationRow = {
   id: string;
@@ -103,11 +100,7 @@ export default function BusinessProcessApplicationsSection({ id }: { id: string 
       header: t('businessProcesses.applications.columns.via'),
       width: 180,
       hideOrder: 2,
-      render: (row) => {
-        if (!row.via) return dash;
-        const title = businessProcessPathTitle(row.via);
-        return title ? <span title={title}>{row.via.name}</span> : row.via.name;
-      },
+      render: (row) => <BusinessProcessVia via={row.via} dash={dash} />,
     },
   ];
   const title = t('businessProcesses.applications.title');

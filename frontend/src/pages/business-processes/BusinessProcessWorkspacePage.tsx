@@ -19,6 +19,7 @@ import { STATUS_DISABLED, STATUS_ENABLED, normalizeStatus, type StatusValue } fr
 import { getApiErrorMessage, isDuplicateError } from '../../utils/apiErrorMessage';
 import { getDotColor } from '../../utils/statusColors';
 import BusinessProcessApplicationsSection from './BusinessProcessApplicationsSection';
+import BusinessProcessPortfolioSection from './BusinessProcessPortfolioSection';
 import {
   BusinessProcessOverview,
   BusinessProcessProperties,
@@ -57,12 +58,15 @@ export default function BusinessProcessWorkspacePage() {
   const isCreate = id === 'new';
   const canEdit = hasLevel('business_processes', 'member');
   const canDelete = hasLevel('business_processes', 'admin');
-  // The applications of a process show to who reads applications: the Relations tab holds them.
+  // The Relations tab holds the applications of a process and the requests and projects it carries:
+  // it shows to whoever reads one of the three (each section then drops out on its own).
   const canReadApplications = hasLevel('applications', 'reader');
+  const canReadPortfolio = hasLevel('portfolio_requests', 'reader') || hasLevel('portfolio_projects', 'reader');
+  const canReadRelations = canReadApplications || canReadPortfolio;
   const rawTab = (params.tab as TabKey) || 'overview';
   const tab: TabKey = TAB_KEYS.includes(rawTab)
     && !(isCreate && rawTab !== 'overview')
-    && (rawTab !== 'relations' || canReadApplications)
+    && (rawTab !== 'relations' || canReadRelations)
     ? rawTab
     : 'overview';
 
@@ -224,7 +228,7 @@ export default function BusinessProcessWorkspacePage() {
   const disabled = !canEdit;
   const tabs = [
     { key: 'overview', label: t('shared.labels.overview') },
-    ...(canReadApplications ? [{ key: 'relations', label: t('businessProcesses.tabs.relations'), disabled: isCreate }] : []),
+    ...(canReadRelations ? [{ key: 'relations', label: t('businessProcesses.tabs.relations'), disabled: isCreate }] : []),
     { key: RECORD_HISTORY_TAB_KEY, label: t('shared.labels.history'), disabled: isCreate },
   ];
 
@@ -367,8 +371,11 @@ export default function BusinessProcessWorkspacePage() {
           // Keyed by process: drafts start afresh on the next record.
           <BusinessProcessOverview key={process.id} process={process} disabled={disabled} onPatch={onPatch} />
         )}
-        {process && tab === 'relations' && canReadApplications && (
-          <BusinessProcessApplicationsSection id={process.id} />
+        {process && tab === 'relations' && canReadRelations && (
+          <>
+            <BusinessProcessApplicationsSection id={process.id} />
+            <BusinessProcessPortfolioSection id={process.id} />
+          </>
         )}
         {process && tab === RECORD_HISTORY_TAB_KEY && (
           <WorkspaceTabBoundary resetKey={tab} onRetry={() => historyTab.retry()}>

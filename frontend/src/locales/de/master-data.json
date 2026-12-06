@@ -973,6 +973,22 @@
         "via": "Über"
       }
     },
+    "portfolio": {
+      "sections": {
+        "requests": "Anfragen",
+        "projects": "Projekte"
+      },
+      "empty": {
+        "requests": "Keine Anfrage verknüpft.",
+        "projects": "Kein Projekt verknüpft."
+      },
+      "columns": {
+        "ref": "Ref.",
+        "name": "Name",
+        "status": "Status",
+        "via": "Über"
+      }
+    },
     "fields": {
       "descriptionPlaceholder": "z. B. Vom Kundenauftrag bis zum Zahlungseingang",
       "type": "Typ",

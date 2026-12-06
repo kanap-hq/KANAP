@@ -973,6 +973,22 @@
         "via": "Via"
       }
     },
+    "portfolio": {
+      "sections": {
+        "requests": "Requests",
+        "projects": "Projects"
+      },
+      "empty": {
+        "requests": "No request linked.",
+        "projects": "No project linked."
+      },
+      "columns": {
+        "ref": "Ref",
+        "name": "Name",
+        "status": "Status",
+        "via": "Via"
+      }
+    },
     "fields": {
       "descriptionPlaceholder": "e.g., From customer order to payment received",
       "type": "Type",

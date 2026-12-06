@@ -33,13 +33,15 @@ vi.mock('../workspace/hooks/useRecentlyViewed', () => ({
 vi.mock('../../hooks/useBusinessProcessNav', () => ({
   useBusinessProcessNav: () => ({ total: 0, index: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null }),
 }));
-const auth = vi.hoisted(() => ({ level: 'member' as 'reader' | 'member' | 'admin', applications: true }));
+const auth = vi.hoisted(() => ({ level: 'member' as 'reader' | 'member' | 'admin', applications: true, portfolio: true }));
 const RANK = { reader: 1, contributor: 2, member: 3, manager: 3, admin: 4 } as const;
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
-    hasLevel: (resource: string, level: keyof typeof RANK) => (
-      resource === 'applications' ? auth.applications : RANK[auth.level] >= RANK[level]
-    ),
+    hasLevel: (resource: string, level: keyof typeof RANK) => {
+      if (resource === 'applications') return auth.applications;
+      if (resource === 'portfolio_requests' || resource === 'portfolio_projects') return auth.portfolio;
+      return RANK[auth.level] >= RANK[level];
+    },
   }),
 }));
 // The pickers load their own lists: a button stands for each, and picks a value.
@@ -54,6 +56,7 @@ vi.mock('../../components/fields/BusinessProcessParentSelect', () => ({
   ),
 }));
 vi.mock('./BusinessProcessApplicationsSection', () => ({ default: () => <div data-testid="applications-section" /> }));
+vi.mock('./BusinessProcessPortfolioSection', () => ({ default: () => <div data-testid="portfolio-section" /> }));
 vi.mock('../../components/history/RecordHistoryTab', () => ({ default: () => <div data-testid="record-history" /> }));
 
 const mocked = vi.mocked(api);
@@ -131,6 +134,7 @@ beforeEach(() => {
   resetNavigationTracker();
   auth.level = 'member';
   auth.applications = true;
+  auth.portfolio = true;
 });
 
 describe('Business process record', () => {
@@ -219,15 +223,36 @@ describe('Business process record', () => {
     expect(screen.getByRole('button', { name: 'common:buttons.delete' })).toBeTruthy();
   });
 
-  it('holds the applications in the Relations tab, absent for who cannot read applications', async () => {
+  it('holds the applications and the requests and projects in the Relations tab', async () => {
     renderPage(['/master-data/business-processes/bp-1/relations']);
     expect(await screen.findByTestId('applications-section')).toBeTruthy();
+    expect(screen.getByTestId('portfolio-section')).toBeTruthy();
+  });
+
+  // Which section drops out on its own is each section's business (its server sends no list for it);
+  // the page shows the tab as soon as one of the three reads is held.
+  it('shows the Relations tab for whoever reads the applications, the requests or the projects', async () => {
+    auth.portfolio = false;
+    renderPage(['/master-data/business-processes/bp-1/relations']);
+    await openRecord();
+    expect(screen.getByRole('tab', { name: 'businessProcesses.tabs.relations' })).toBeTruthy();
+
     cleanup();
     auth.applications = false;
+    auth.portfolio = true;
+    renderPage(['/master-data/business-processes/bp-1/relations']);
+    await openRecord();
+    expect(screen.getByRole('tab', { name: 'businessProcesses.tabs.relations' })).toBeTruthy();
+
+    // None of the three: no Relations tab, and the overview shows in its place.
+    cleanup();
+    auth.portfolio = false;
     renderPage(['/master-data/business-processes/bp-1/relations']);
     await openRecord();
     expect(screen.queryByRole('tab', { name: 'businessProcesses.tabs.relations' })).toBeNull();
     expect(screen.queryByTestId('applications-section')).toBeNull();
+    expect(screen.queryByTestId('portfolio-section')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'shared.fields.description' })).toBeTruthy();
   });
 });
 
