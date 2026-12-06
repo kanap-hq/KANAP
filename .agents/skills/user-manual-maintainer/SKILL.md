@@ -47,8 +47,9 @@ Use for page-specific manuals such as:
 
 When adding or renaming one of these:
 
-- update `doc/help/mkdocs.yml`
+- update `doc/help/mkdocs.yml` (the nav entry, with its fr, de and es labels)
 - update `frontend/src/utils/docUrls.ts` if the page should open from the header help button
+- add its row to `doc/help/_process/doc-update-map.tsv`
 - update `doc/help/_process/_documentation-inventory.md`
 
 ### Fast Track guides

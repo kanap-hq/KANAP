@@ -134,7 +134,7 @@ Name both files in every later `up` and `run`: with the main file alone, Compose
 **Reverse proxy requirements:**
 
 1. Terminate TLS on port 443
-2. Route `/api/*` directly to the API container (port 8080 on `127.0.0.1`), without the `/api` prefix. Do not send `/api/` through the web container (port 8081): its own `/api/` route does not forward `X-Forwarded-For`, so Kadratis would count and log every request under the address of the web container.
+2. Route `/api/*` directly to the API container (port 8080 on `127.0.0.1`), without the `/api` prefix. The web container (port 8081) also relays `/api/` to the API, for an installation with a single entry point, and passes on the `X-Forwarded-For` it receives.
 3. Route all other requests to the web container (port 8081 on `127.0.0.1`)
 4. Set `X-Forwarded-Proto: https` and preserve `Host`. Kadratis builds every link it sends from `APP_BASE_URL`. The example also sends `X-Forwarded-Host`, with the same value as `Host`. When the site uses a non-standard port, add the exact address with its port to `CORS_ORIGINS`.
 5. Send `X-Forwarded-For` with the client address (the example does) and set `RATE_LIMIT_TRUST_PROXY=true`. Kadratis uses that address for its sign-in limits. The API port must stay bound to `127.0.0.1`, as `compose.onprem.yml` does. With nothing in front of the API, set `RATE_LIMIT_TRUST_PROXY=false`.
