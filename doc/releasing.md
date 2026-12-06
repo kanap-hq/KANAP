@@ -152,6 +152,10 @@ node scripts/release/release.mjs publish 26.10.2 [--dry-run] [--no-sbom] [--no-i
 
 Then deploy the tag to QA, and to production once QA has been tested.
 
+Marketing content (blog articles, site pages under `marketing/`) is the one exception: it may be
+deployed from `main` between two versions. Only the `marketing` container is rebuilt from `main`
+(the `marketing_from_main` run, see "Images"); `api` and `web` stay on the deployed tag.
+
 `--no-images` skips steps 6 and 9: the release gets no `Images` section and the image tags do not
 move. It is only for a version older than the image workflow, and it is refused when the tagged
 commit holds `.github/workflows/release-images.yml`: the `stable` branch would move while the
