@@ -70,7 +70,7 @@ vi.mock('../../components/settings/OperationPanel', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../components/settings/OperationPanel')>();
   const OperationPanel = (props: React.ComponentProps<typeof mod.OperationPanel>) => {
     panelFrames.current.push(props.action?.disabled);
-    journal.entries.push({ kind: 'panel', disabled: props.action?.disabled, summary: journalSummary(props.summary), result: props.result?.message ?? '' });
+    journal.entries.push({ kind: 'panel', disabled: props.action?.disabled, reason: props.action?.disabledReason, summary: journalSummary(props.summary), result: props.result?.message ?? '' });
     return React.createElement(mod.OperationPanel, props);
   };
   return { ...mod, OperationPanel, default: OperationPanel };
@@ -233,6 +233,8 @@ const checkbox = (name: string) => screen.queryByRole('checkbox', { name: `opera
 const result = () => screen.getByRole('status');
 /** The preview has answered by itself: Copy can run. */
 const previewed = () => waitFor(() => expect(button('copy')).toBeEnabled());
+/** Why the page holds the Copy pill off, on its last drawing (`undefined` when it gives none). */
+const copyReason = () => [...journal.entries].reverse().find((entry) => entry.kind === 'panel')?.reason;
 /** The summary of the preview, as the test's `t` writes it. */
 const sentence = (key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key);
 const budgetColumn = 'ops:operations.budgetColumns.budget';
@@ -878,6 +880,67 @@ describe('CopyBudgetPage', () => {
     fireEvent.click(button('copy'));
     await waitFor(() => expect(copyCalls()).toHaveLength(2));
     expect(copyCalls()[1]).toMatchObject({ amounts: { acceptCalendarChanges: true } });
+  });
+
+  it('holds the copy off on calendar changes nobody accepted, and names the box that lets it run', async () => {
+    const withIssue = preview();
+    withIssue.results[0].amounts.calendarIssues = [{ line: 'Consultant', lineNumber: 1, calendar: 'Custom', kind: 'missing' }] as never;
+    operation.mockResolvedValueOnce({ data: withIssue });
+    renderPage();
+    const accept = await screen.findByRole('checkbox', { name: 'operations.copyBudget.acceptCalendarChanges' });
+    expect(button('copy')).toBeDisabled();
+    expect(copyReason()).toBe(sentence('operations.copyBudget.disabled.calendarChanges', { option: 'operations.copyBudget.acceptCalendarChanges' }));
+    fireEvent.click(accept);
+    expect(button('copy')).toBeEnabled();
+    expect(copyReason()).toBeUndefined();
+  });
+
+  it('holds the copy off on allocation errors, and says to correct them or to untick Allocations', async () => {
+    operation.mockImplementationOnce(async () => {
+      const answer = preview();
+      Object.assign(answer.results[0].allocations, { action: 'error', error: 'Rule refused' });
+      return { data: answer };
+    });
+    renderPage();
+    expect(await screen.findByText('operations.copyBudget.summary.errors {"count":1}')).toBeInTheDocument();
+    expect(button('copy')).toBeDisabled();
+    expect(copyReason()).toBe(sentence('operations.copyBudget.disabled.allocationErrors', { count: 1, option: 'operations.copyBudget.allocations' }));
+  });
+
+  it('holds the copy off when nothing is to copy, and says it on the pill', async () => {
+    operation.mockImplementationOnce(async () => {
+      const answer = preview();
+      for (const line of answer.results) {
+        Object.assign(line.amounts, { skipped: true, skip: 'no_source', newValue: 0 });
+        Object.assign(line.allocations, { action: 'skip_no_source_allocations' });
+      }
+      return { data: answer };
+    });
+    renderPage();
+    expect(await screen.findByText('operations.copyBudget.bilan.nothing')).toBeInTheDocument();
+    expect(button('copy')).toBeDisabled();
+    expect(copyReason()).toBe('operations.copyBudget.bilan.nothing');
+  });
+
+  it('holds the copy off on lines that already hold their amount, and names the option that writes over them', async () => {
+    operation.mockImplementationOnce(async () => {
+      const answer = preview();
+      for (const line of answer.results) {
+        Object.assign(line.amounts, { skipped: true, skip: 'destination_filled', newValue: line.amounts.currentDestinationValue });
+        Object.assign(line.allocations, { action: 'skip_destination_has_data' });
+      }
+      return { data: answer };
+    });
+    renderPage();
+    expect(await screen.findByText('operations.copyBudget.bilan.nothing')).toBeInTheDocument();
+    expect(button('copy')).toBeDisabled();
+    expect(copyReason()).toBe(sentence('operations.copyBudget.disabled.heldAmounts', { count: 2, option: 'operations.copyBudget.overwrite' }));
+  });
+
+  it('holds the copy off while no preview is on screen, without a reason', () => {
+    renderPage();
+    expect(button('copy')).toBeDisabled();
+    expect(copyReason()).toBeUndefined();
   });
 
   it('refuses a preview whose allocation rules refuse lines, says so above the summary and filters them', async () => {
