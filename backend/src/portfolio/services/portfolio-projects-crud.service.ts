@@ -1609,6 +1609,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
       });
     }
 
-    return { success: true };
+    // The record and the number of people the mail went to: the route's audit row (share-events.interceptor.ts).
+    return { success: true, record_id: projectId, mailed_to: recipientRows.length + rawEmails.length };
   }
 }

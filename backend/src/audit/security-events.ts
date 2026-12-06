@@ -4,6 +4,7 @@ import { PATH_METADATA } from '@nestjs/common/constants';
 import { clientAddress } from '../common/client-address';
 import type { EntityManager } from 'typeorm';
 import { writeAuditLog, type AuditEntry, type AuditSourceOptions } from './audit.service';
+import type { RecordHistoryTable } from './record-history.inventory';
 
 /**
  * Security events in the tenant's audit log (`audit_log`), next to the data changes:
@@ -29,6 +30,13 @@ import { writeAuditLog, type AuditEntry, type AuditSourceOptions } from './audit
  *   source `user`; for an import Plaid runs from a file attached to the chat, on approval of its
  *   card, with `source = 'ai_chat'` and the approved preview in `source_ref`. The records keep the
  *   rows their import writes.
+ * - link sends: one row per "Send link" that went out (`POST <object>/:id/share`),
+ *   `table_name = 'share'`, `action = 'share'`, the object in `record_id` and named as the parent
+ *   (`shareRecordTable`), the person in `user_id`, and `after_json = { recipients }`: how many
+ *   people the mail really went to, never their addresses and never the message. Written by
+ *   ShareEventsInterceptor (share-events.interceptor.ts), the decorator `ShareRateLimit()` places
+ *   on all twelve share routes. A send refused (right, limit, body) writes nothing, and so does a
+ *   record's own history: `share` is the table of none of them.
  */
 
 export const AUTH_EVENT_TABLE = 'auth';
@@ -36,6 +44,8 @@ export const EXPORT_EVENT_TABLE = 'export';
 export const EXPORT_EVENT_ACTION = 'export';
 export const IMPORT_EVENT_TABLE = 'import';
 export const IMPORT_EVENT_ACTION = 'import';
+export const SHARE_EVENT_TABLE = 'share';
+export const SHARE_EVENT_ACTION = 'share';
 
 /** The user agent is cut to this many characters. */
 export const USER_AGENT_MAX_LENGTH = 200;
@@ -404,4 +414,67 @@ export function importEventEntry(event: ImportEvent): AuditEntry {
 /** Writes the `import` row of a load, on `manager` (the transaction of the load). The one writer of that row. */
 export async function writeImportEvent(manager: EntityManager, event: ImportEvent): Promise<void> {
   await writeAuditLog(manager, importEventEntry(event));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Link sends
+
+/**
+ * The record of each share route, by its resource (`shareResource`): the audit table of the object
+ * the row names. `capex-items` and `spend-items` are one record (one table, told apart by
+ * `nature`); `knowledge` is a document.
+ */
+const SHARE_RECORD_TABLES: Readonly<Record<string, RecordHistoryTable>> = {
+  applications: 'applications',
+  assets: 'assets',
+  connections: 'connections',
+  contracts: 'contracts',
+  interfaces: 'interfaces',
+  knowledge: 'documents',
+  locations: 'locations',
+  'portfolio/projects': 'portfolio_projects',
+  'portfolio/requests': 'portfolio_requests',
+  'spend-items': 'spend_items',
+  'capex-items': 'spend_items',
+  tasks: 'tasks',
+};
+
+/** What a share route names: its segments, parameters and a final `share` left out (`/knowledge/:idOrRef/share` → `knowledge`). */
+export function shareResource(path: string): string {
+  const segments = path.split('/').filter((segment) => segment && !segment.startsWith(':'));
+  if (segments[segments.length - 1] === 'share') segments.pop();
+  return segments.join('/');
+}
+
+/** The audit table of the record a share route names, undefined for one the map does not know. */
+export function shareRecordTable(path: string): RecordHistoryTable | undefined {
+  return SHARE_RECORD_TABLES[shareResource(path)];
+}
+
+export type ShareEvent = {
+  /** The record the link went to (`shareRecordTable` of its route). */
+  recordTable: RecordHistoryTable;
+  recordId: string;
+  /** How many people the mail went to: the persons of the workspace who can be sent one, then every address. */
+  recipients: number;
+  userId: string | null;
+};
+
+/**
+ * The audit row of a link send (the shape above). No address and no message: who sent, to which
+ * record, and how many people the mail went to. The record is named as the parent as well, so the
+ * log's detail shows it by its reference and its name, as it does for a child row.
+ */
+export function shareEventEntry(event: ShareEvent): AuditEntry {
+  return {
+    table: SHARE_EVENT_TABLE,
+    recordId: event.recordId,
+    action: SHARE_EVENT_ACTION,
+    before: null,
+    after: { recipients: event.recipients },
+    userId: event.userId,
+    source: 'user',
+    sourceRef: null,
+    parent: { table: event.recordTable, id: event.recordId },
+  };
 }

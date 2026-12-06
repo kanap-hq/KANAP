@@ -187,7 +187,8 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
       });
     }
 
-    return { ok: true };
+    // The record and the number of people the mail went to: the route's audit row (share-events.interceptor.ts).
+    return { ok: true, record_id: app.id, mailed_to: recipientRows.length + rawEmails.length };
   }
 
   async getClassificationCatalog(opts?: ServiceOpts) {

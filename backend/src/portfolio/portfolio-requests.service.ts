@@ -3073,6 +3073,7 @@ export class PortfolioRequestsService {
       });
     }
 
-    return { success: true };
+    // The record and the number of people the mail went to: the route's audit row (share-events.interceptor.ts).
+    return { success: true, record_id: requestId, mailed_to: recipientRows.length + rawEmails.length };
   }
 }

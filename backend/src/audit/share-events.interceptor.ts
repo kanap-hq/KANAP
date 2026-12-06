@@ -1,0 +1,84 @@
+import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
+import { from, Observable } from 'rxjs';
+import { map, mergeMap } from 'rxjs/operators';
+import type { EntityManager } from 'typeorm';
+import { writeAuditLog } from './audit.service';
+import { isAuditUuid } from './audit-parent-rules';
+import type { RecordHistoryTable } from './record-history.inventory';
+import { handlerRoutePaths, shareEventEntry, shareRecordTable } from './security-events';
+
+/**
+ * The one place every "Send link" (`POST <object>/:id/share`) is recorded: the decorator
+ * `ShareRateLimit()` places this interceptor on all twelve share routes, and it writes one `share`
+ * row to the tenant's audit log (security-events.ts) once the send has gone out: the record, the
+ * person, and how many people the mail went to. No address and no message.
+ *
+ * Registered by the decorator, so it runs inside the global pipeline (request-pipeline.ts): the row
+ * is written in the request's tenant transaction, after the handler and before TenantInterceptor
+ * commits it, and it lets the answer through only once the row is written. The guards run first, so
+ * a send refused on its right or on the recipient budgets writes nothing; a body the route refuses
+ * (no recipient, too many) fails its handler and writes nothing either. A route without a tenant
+ * transaction writes nothing either.
+ */
+@Injectable()
+export class ShareEventsInterceptor implements NestInterceptor {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    if (context.getType() !== 'http') return next.handle();
+    const req: any = context.switchToHttp().getRequest();
+    if (!req || typeof req !== 'object') return next.handle();
+    const recordTable = shareRecordTableOf(context);
+    if (!recordTable) return next.handle();
+    return next.handle().pipe(mergeMap((value) => from(recordShare(req, recordTable, value)).pipe(map(() => value))));
+  }
+}
+
+const logger = new Logger('ShareEventsInterceptor');
+
+/** The audit table of the record the route names, undefined for a share route the map does not know. */
+function shareRecordTableOf(context: ExecutionContext): RecordHistoryTable | undefined {
+  const path = handlerRoutePaths(context.getClass(), context.getHandler())[0];
+  return path ? shareRecordTable(path) : undefined;
+}
+
+/**
+ * Writes the `share` row of the request's send, now, in the request transaction: nothing when the
+ * handler did not report the record it sent and the number of people its mail went to
+ * (`ShareReceiptReader`), or when the request has no tenant transaction left.
+ */
+async function recordShare(req: any, recordTable: RecordHistoryTable, result: unknown): Promise<void> {
+  const receipt = shareReceipt(result);
+  if (!receipt) return;
+  const runner = req.queryRunner;
+  const manager: EntityManager | undefined = runner && !runner.isReleased ? runner.manager : undefined;
+  if (!manager || !req.tenant?.id) {
+    // Committed before the row could be written: say so, a send must not go unrecorded unnoticed.
+    if (req.tenant?.id) logger.warn('a link send was committed before its audit row was written');
+    return;
+  }
+  await writeAuditLog(
+    manager,
+    shareEventEntry({ recordTable, recordId: receipt.recordId, recipients: receipt.recipients, userId: senderOf(req) }),
+  );
+}
+
+function senderOf(req: any): string | null {
+  return typeof req.user?.sub === 'string' && req.user.sub ? req.user.sub : null;
+}
+
+/**
+ * What a share handler reports in its answer: the record it sent the link to and how many people
+ * the mail went to (the persons of the workspace it could reach, then every address it typed). The
+ * count is the one the send reached, not the one of the request body: a person of the workspace
+ * whose account cannot be sent a mail is left out of it.
+ */
+export type ShareReceipt = { recordId: string; recipients: number };
+
+/** The receipt of a share answer, null when the answer reports no record or no count. */
+export function shareReceipt(result: unknown): ShareReceipt | null {
+  if (!result || typeof result !== 'object') return null;
+  const answer = result as Record<string, unknown>;
+  const recipients = answer.recipients;
+  if (!isAuditUuid(answer.recordId)) return null;
+  if (typeof recipients !== 'number' || !Number.isSafeInteger(recipients) || recipients < 0) return null;
+  return { recordId: answer.recordId, recipients };
+}
