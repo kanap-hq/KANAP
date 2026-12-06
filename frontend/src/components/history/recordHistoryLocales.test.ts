@@ -358,7 +358,7 @@ describe('record history locales', () => {
       subject: { kind: 'amounts' },
       changes: [{ field: 'planned', before: '10000.00', after: '12000.00', year: 2026, column: 'planned' }],
     }), frCtx);
-    expect(lineText(frAmount[0], frCtx)).toBe('Montant 2026, Budget\u00a0: 10 000 → 12 000');
+    expect(lineText(frAmount[0], frCtx)).toBe('Montant 2026, Budget\u00a0: 10\u202f000 → 12\u202f000');
 
     const frDimension = historyLines(item({
       changes: [{ field: 'dimension', dimension: 'Référence budget', before: 'REF-12', after: 'REF-13' }],

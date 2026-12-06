@@ -78,7 +78,7 @@ describe('history lines', () => {
     const lines = historyLines(item({ kind: 'amounts' }, [
       { field: 'planned', before: '10000.00', after: '12000.00', year: 2026, column: 'planned' },
     ]), context);
-    expect(lines).toEqual([{ label: 'Amount 2026, Budget', before: '10 000', after: '12 000' }]);
+    expect(lines).toEqual([{ label: 'Amount 2026, Budget', before: '10,000', after: '12,000' }]);
   });
 
   it('names the months a write touched, or the whole year, and a yearly total without a before', () => {
@@ -107,7 +107,7 @@ describe('history lines', () => {
     ]), context);
     expect(yearlyTotal).toEqual([{
       label: 'Amount 2026, Budget',
-      after: '12 000',
+      after: '12,000',
       suffix: ['whole year'],
     }]);
   });
@@ -594,7 +594,7 @@ describe('costed line causes of a budget input (H1)', () => {
       { label: 'Costed line Consultant, calendar', before: 'No calendar', after: 'a working-day calendar' },
       { label: 'Costed line Consultant, quantity', before: '1', after: '2.5' },
       { label: 'Costed line Consultant, unit', before: 'days', after: 'people' },
-      { label: 'Costed line Consultant, unit price', before: '12 000', after: '12 450.5' },
+      { label: 'Costed line Consultant, unit price', before: '12,000', after: '12,450.5' },
       { label: 'Costed line Consultant, price per', before: 'per day', after: 'per month' },
       { label: 'Costed line no. 2, how often', before: 'per month', after: 'once' },
       { label: 'Costed line Consultant, days per month', before: 'Full time', after: '5' },
@@ -602,7 +602,7 @@ describe('costed line causes of a budget input (H1)', () => {
     ]);
     expect(historyLines(input(changes.slice(0, 1).concat(changes.slice(4, 5), changes.slice(7, 9))), frContext)).toEqual([
       { label: 'Ligne chiffrée Consultant, calendrier', before: 'France', after: 'Germany' },
-      { label: 'Ligne chiffrée Consultant, prix unitaire', before: '12 000', after: '12 450,5' },
+      { label: 'Ligne chiffrée Consultant, prix unitaire', before: '12\u202f000', after: '12\u202f450,5' },
       { label: 'Ligne chiffrée Consultant, jours par mois', before: 'Temps plein', after: '5' },
       { label: 'Ligne chiffrée Consultant, période', before: 'du 1 févr. 2026 au 30 oct. 2026', after: '20 mars 2026' },
     ]);

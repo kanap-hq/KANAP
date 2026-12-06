@@ -141,7 +141,7 @@ describe('RecordHistory', () => {
     expect(screen.getByText('Budget 2027 added')).toBeInTheDocument();
     expect(screen.getByText('System')).toBeInTheDocument();
     expect(screen.getByText('Import')).toBeInTheDocument();
-    expect(bodyText()).toContain('Amount 2026, Budget: 10 000 → 12 000');
+    expect(bodyText()).toContain('Amount 2026, Budget: 10,000 → 12,000');
     expect(bodyText()).toContain('Dimension Budget reference: REF-12 → REF-13');
     expect(bodyText()).toContain('Contract: — → a contract');
     expect(bodyText()).toContain('Product name: Former name → New name');

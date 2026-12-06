@@ -452,10 +452,10 @@ function amountScope(change: RecordHistoryChange, context: HistoryTextContext): 
   return null;
 }
 
-function amountText(value: unknown): string {
+function amountText(value: unknown, locale: string): string {
   if (value === null || value === undefined || value === '') return DASH;
   const number = Number(value);
-  return Number.isFinite(number) ? formatAmount(number) : String(value);
+  return Number.isFinite(number) ? formatAmount(number, locale) : String(value);
 }
 
 function has(object: RecordHistoryChange, key: 'before' | 'after'): boolean {
@@ -617,8 +617,8 @@ function amountLine(change: RecordHistoryChange, context: HistoryTextContext): H
   }
   return {
     label,
-    ...(has(change, 'before') ? { before: amountText(change.before) } : {}),
-    ...(has(change, 'after') ? { after: amountText(change.after) } : {}),
+    ...(has(change, 'before') ? { before: amountText(change.before, context.locale) } : {}),
+    ...(has(change, 'after') ? { after: amountText(change.after, context.locale) } : {}),
     ...(suffix.length > 0 ? { suffix } : {}),
   };
 }
@@ -668,7 +668,7 @@ function decimalText(value: unknown, locale: string): string {
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value).trim());
   if (!match) return String(value);
   const mark = new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === 'decimal')?.value ?? '.';
-  return `${match[1]}${formatAmount(Number(match[2]))}${match[3] ? `${mark}${match[3]}` : ''}`;
+  return `${match[1]}${formatAmount(Number(match[2]), locale)}${match[3] ? `${mark}${match[3]}` : ''}`;
 }
 
 /** The line a change names: "Costed line Consultant", or "Costed line no. 2" when it has no description. */
