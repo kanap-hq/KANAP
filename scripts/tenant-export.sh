@@ -126,6 +126,8 @@ TENANT_TABLES=(
   allocation_rules
   analytics_axes
   analytics_categories
+  analytics_linked_fields
+  analytics_linked_values
   app_asset_assignments
   app_instances
   application_attachments
