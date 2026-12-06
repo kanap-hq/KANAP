@@ -296,7 +296,11 @@ function lineCtx(env: Env) {
 }
 
 function projectCtx(env: Env) {
-  return { manager: env.runner.manager, tenantId: env.tenantId, userId: env.writer, access: { budget_lines: true, applications: true, assets: true, technologies: true, source_requests: true } };
+  return {
+    manager: env.runner.manager, tenantId: env.tenantId, userId: env.writer,
+    access: { budget_lines: true, applications: true, assets: true, technologies: true, processes: true, source_requests: true },
+    writes: { processes: true },
+  };
 }
 
 function requestCtx(env: Env) {
@@ -663,6 +667,12 @@ const CASES: Case[] = [
     (env, rec, t, add) => env.services.portfolioRelations.setRequestLink('budget_lines', t.id, add, requestCtx(env), owner(env, rec)),
     'budget',
     (rec, step) => changed(step).map((t) => ({ table: 'spend_items', id: t.id, name: rec.name! }))), activities: 'request_id' },
+  // A business process writes no activity on either family, as its Relations tab does.
+  toggleCase('projects.business_processes', 'projects', 'business_processes',
+    async (env) => ({ kept: await processTarget(env), removed: await processTarget(env), added: await processTarget(env) }),
+    insertLink('portfolio_project_business_processes', 'project_id', 'business_process_id'),
+    (env, rec, t, add) => env.services.portfolioRelations.setProjectLink('processes', t.id, add, projectCtx(env), owner(env, rec)),
+    'business_processes'),
   toggleCase('requests.business_processes', 'requests', 'business_processes',
     async (env) => ({ kept: await processTarget(env), removed: await processTarget(env), added: await processTarget(env) }),
     insertLink('portfolio_request_business_processes', 'request_id', 'business_process_id'),

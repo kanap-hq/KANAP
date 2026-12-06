@@ -19,7 +19,7 @@ import { User } from '../../users/user.entity';
 import { AiFinancialPlanMutationSupportService } from '../../ai/mutation/ai-financial-plan-mutation-support.service';
 import { AllocationCalculatorService } from '../allocation-calculator.service';
 import { CapexAllocationsService, SpendAllocationsService } from '../spend-allocations.service';
-import { CapexVersionsController } from '../capex-versions.controller';
+import { BudgetLineVersionsController } from '../budget-line-versions.controller';
 import { SpendVersionsController } from '../spend-versions.controller';
 import { itemService, lineBody, seedCompany } from './cost-center.fixtures';
 import { Kind, seedVersion } from './round-inputs.fixtures';
@@ -107,14 +107,16 @@ function executionContext(controller: any, handler: string, req: any): Execution
 
 async function allocationNames(tenantId: string, kind: Kind) {
   const s = await setup(tenantId, kind);
-  const controller: any = kind === 'opex' ? SpendVersionsController : CapexVersionsController;
+  // OPEX through `/spend-versions`, CAPEX through the neutral `/budget-lines/versions`.
+  const controller: any = kind === 'opex' ? SpendVersionsController : BudgetLineVersionsController;
   assert.deepEqual(
     Reflect.getMetadata(REQUIRE_LEVEL_KEY, controller.prototype.listAllocations), { resource: 'budget', level: 'reader' },
     `${kind}: the Allocations tab's read asks for the budget only`,
   );
   const guard = buildGuard();
   await seed(tenantId, async (runner) => {
-    const req: any = { method: 'GET', user: { sub: s.reader }, tenant: { id: tenantId }, queryRunner: runner };
+    // The request as `@Req()` and as `@Tenant()` read it.
+    const req: any = { method: 'GET', user: { sub: s.reader }, tenant: { id: tenantId }, queryRunner: runner, manager: runner.manager, tenantId };
     // The lists stay closed to this person.
     const refused = (error: unknown) => { if (error instanceof ForbiddenException) return false; throw error; };
     assert.equal(await guard.canActivate(executionContext(CompaniesController, 'list', req)).catch(refused), false, 'no companies list');
@@ -122,7 +124,8 @@ async function allocationNames(tenantId: string, kind: Kind) {
 
     // The Allocations tab's read, through the real guard and handler.
     assert.equal(await guard.canActivate(executionContext(controller, 'listAllocations', req)), true, `${kind}: a budget reader reads the split`);
-    const handler = Object.assign(Object.create(controller.prototype), { allocations: allocations(kind) });
+    const services = kind === 'opex' ? { allocations: allocations(kind) } : { opexAllocations: allocations('opex'), capexAllocations: allocations('capex') };
+    const handler = Object.assign(Object.create(controller.prototype), services);
     const answer = await controller.prototype.listAllocations.call(handler, s.versionId, req);
     const rows = answer.items.map((item: any) => ({
       company_id: item.company_id, company_name: item.company_name, department_id: item.department_id, department_name: item.department_name, pct: Number(item.allocation_pct),

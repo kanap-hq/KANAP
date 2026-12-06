@@ -16,10 +16,11 @@ export const OPEX_FINANCE_CONFIG: FinanceModuleConfig = {
   queryKeyPrefix: 'spend',
 };
 
+/** The CAPEX line's children live under the neutral routes: `/budget-lines/:id/…` and `/budget-lines/versions/:id/…`. */
 export const CAPEX_FINANCE_CONFIG: FinanceModuleConfig = {
   module: 'capex',
-  itemsApi: '/capex-items',
-  versionsApi: '/capex-versions',
+  itemsApi: '/budget-lines',
+  versionsApi: '/budget-lines/versions',
   freezeScope: 'capex',
   i18nPrefix: 'capex',
   queryKeyPrefix: 'capex',

@@ -260,8 +260,11 @@ function bare(expression: ts.Expression): ts.Expression {
   return expression;
 }
 
-/** How deep a query is followed from its route: route, service, helper, parser and so on. */
-const FOLLOW_DEPTH = 6;
+/**
+ * How deep a query is followed from its route: route, service, helper, parser and so on. Seven: the
+ * neutral budget file export goes through the service of all natures before the one of its nature.
+ */
+const FOLLOW_DEPTH = 7;
 
 /**
  * Global functions a query object is handed to that read no parameter by its name: a copy or a
@@ -655,6 +658,8 @@ const CLOSED_LISTS: Declared = {
   timeZone: null,
   // A list's export: the data or the template, what the list shows or every row, its columns, search, sort and column filters.
   scope: ['data', 'template', 'all', 'opex', 'capex'],
+  // The nature the neutral budget line list and budget file export are given (`/budget-lines…?nature=`).
+  nature: ['opex', 'capex'],
   rows: ['list', 'all'],
   preset: null,
   fields: null,

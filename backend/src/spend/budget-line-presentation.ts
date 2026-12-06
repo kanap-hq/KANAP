@@ -6,8 +6,8 @@ import { SpendItem } from './spend-item.entity';
  * How a line of `spend_items` reads in the API and the audit log of its nature (plan
  * planning/budget-unifie.md, lot Z1, G.1, G.5, G.8).
  *
- * The CAPEX routes (`/capex-items*`, `/capex-versions*`) keep the contract they had on the
- * `capex_*` tables until the unified screens (lot U): a line's title is `description`, its number
+ * The children of a CAPEX line under `/budget-lines` (versions, contacts, links, attachments) and
+ * the services of the CAPEX nature keep the contract the CAPEX lines had on the `capex_*` tables: a line's title is `description`, its number
  * is its CPX number (`legacy_number`), and it has neither `product_name`, `contract_id` nor
  * `nature`; its children name it `capex_item_id`. Since lot C1 its PP&E type, investment type and
  * priority are dimension values (`analytics_values`), like on an OPEX line. Every

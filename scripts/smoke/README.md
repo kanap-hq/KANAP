@@ -41,7 +41,7 @@ token and logs out at the end.
 | Token refresh with the refresh cookie | `POST /api/auth/refresh` |
 | Companies | `GET /api/companies` |
 | OPEX items | `GET /api/spend-items` |
-| CAPEX items | `GET /api/capex-items` |
+| CAPEX items | `GET /api/budget-lines/summary?nature=capex` |
 | Portfolio projects and requests | `GET /api/portfolio/projects`, `GET /api/portfolio/requests` |
 | Knowledge documents | `GET /api/knowledge` |
 | Tasks | `GET /api/tasks` |

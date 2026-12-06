@@ -298,7 +298,9 @@ const SCREEN_TRACES: Readonly<Record<string, ScreenTrace>> = {
   'budget_lines.applications': fromLine('application_spend_items', 'spend_item_id', 'application_id'),
   'budget_lines.projects': fromLine('portfolio_project_opex', 'opex_id', 'project_id'),
   'budget_lines.contracts': fromLine('contract_spend_items', 'spend_item_id', 'contract_id'),
-  // The request's Relations tab (`setRequestLink`, `setOwnedLink`): one row per process toggled.
+  // The project's and the request's Relations tab (`setProjectLink`, `setRequestLink`,
+  // `setOwnedLink`): one row per process toggled.
+  'projects.business_processes': toggles(plainSet('portfolio_project_business_processes', 'project_id', 'business_process_id'), idList, null),
   'requests.business_processes': toggles(plainSet('portfolio_request_business_processes', 'request_id', 'business_process_id'), idList, null),
 };
 
@@ -316,7 +318,7 @@ const SCREEN_TRACES: Readonly<Record<string, ScreenTrace>> = {
  *   (`assertClusterMemberCandidates`), the screen's order;
  * - a contract's Budget tab: the contract `FOR NO KEY UPDATE` (`replaceContractRelations`), after
  *   the check that it may be modified;
- * - a request's business processes (`setOwnedLink`): the request `FOR NO KEY UPDATE`;
+ * - a project's or a request's business processes (`setOwnedLink`): the record `FOR NO KEY UPDATE`;
  * - a project's or a request's applications, assets and lines: the record `FOR NO KEY UPDATE`
  *   (`lockProject`, `lockRequest`), taken again by the screen's own toggle (`SCREEN_SERVICE_RELATIONS`).
  * Taken elsewhere by the approval, the screen's way: a budget line's relations, contacts and links
@@ -354,6 +356,7 @@ const SCREEN_LOCKS: Readonly<Record<string, ScreenLock>> = {
   'projects.applications': rowLock('portfolio_projects'),
   'projects.assets': rowLock('portfolio_projects'),
   'projects.budget_lines': rowLock('portfolio_projects'),
+  'projects.business_processes': rowLock('portfolio_projects'),
   'requests.applications': rowLock('portfolio_requests'),
   'requests.assets': rowLock('portfolio_requests'),
   'requests.budget_lines': rowLock('portfolio_requests'),

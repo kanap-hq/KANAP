@@ -198,7 +198,7 @@ async function itemsInOrder(scope: SummaryReadScopeConfig, manager: EntityManage
     .andWhere('i.id = ANY(:ids)', { ids })
     .orderBy('i.created_at', 'DESC')
     .addOrderBy('i.id', 'DESC');
-  // The all-natures scope presents native fields, without the CAPEX alias mapping.
+  // The all-natures scope presents native fields, without the CAPEX shape.
   const items = await (scope.allNatures ? qb.addSelect('i.legacy_number') : selectLineColumns(qb, 'i', nature)).getMany();
   const byId = new Map(items.map((item) => [item.id, scope.allNatures
     ? presentNativeLine(item)

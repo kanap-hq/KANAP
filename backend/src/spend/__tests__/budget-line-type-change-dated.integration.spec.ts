@@ -3,7 +3,9 @@ import { HttpException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { QueryRunner } from 'typeorm';
 import { SpendItemsController } from '../spend-items.controller';
-import { CapexItemsController } from '../capex-items.controller';
+import { BudgetLineChildrenController } from '../budget-line-children.controller';
+import { BudgetLinesController } from '../budget-lines.controller';
+import { BudgetLinesService } from '../budget-lines.service';
 import { readBudgetLineMeta } from '../item-meta';
 import { requiredDimensionMessage } from '../item-analytics.util';
 import { preflightBudgetFile } from './budget-file.fixtures';
@@ -78,14 +80,15 @@ async function seed(runner: QueryRunner, line: { disabledAt?: string | null; eff
   const opexSvc = itemService('opex', audit);
   const capexSvc = itemService('capex', audit);
   const opex = new SpendItemsController(opexSvc, none, none, none, none, audit as any, none, capexSvc, typeChange) as any;
-  const capex = new CapexItemsController(capexSvc, none, none, none, none, audit as any, none, opexSvc, typeChange) as any;
+  // The neutral routes: a line of either nature (`/budget-lines/:ref`).
+  const lines = new BudgetLinesController(new BudgetLinesService(none, none, none, none, opexSvc, capexSvc, audit as any), none, none) as any;
   const ctx = { manager: runner.manager, tenantId, userId: member };
-  return { w, member, line: seeded, ctx, opex, capex };
+  return { w, member, line: seeded, ctx, opex, lines };
 }
 
 async function testFromYear() {
   await inRolledBackTransaction(async (runner) => {
-    const { w, member, line, ctx, opex, capex } = await seed(runner);
+    const { w, member, line, ctx, opex, lines } = await seed(runner);
     const tenantId = w.tenantId;
     const children = await lineChildren(runner, tenantId, line.id);
     const totals = await versionTotals(runner, tenantId, line.id);
@@ -195,7 +198,7 @@ async function testFromYear() {
     // Each workspace shows the other line.
     const oldDetail = await opex.get(line.id, ctx);
     assert.deepEqual(oldDetail.lineage, { predecessor: null, successor: { id: newId, reference: result.reference, nature: 'capex', from_year: 2026 } });
-    const newDetail = await capex.get(newId, ctx);
+    const newDetail = await lines.get(newId, ctx);
     assert.deepEqual(newDetail.lineage, { predecessor: { id: line.id, reference: `BL-${NUMBER}`, nature: 'opex' }, successor: null });
 
     // One successor per line: the old line offers its first year only.
@@ -276,7 +279,7 @@ async function testLaterEndAndCapexSource() {
     const none = undefined as any;
     const audit = captureAudit();
     const typeChange = typeChangeService(runner);
-    const capex = new CapexItemsController(itemService('capex', audit), none, none, none, none, audit as any, none, itemService('opex', audit), typeChange) as any;
+    const capex = new BudgetLineChildrenController(itemService('opex', audit), itemService('capex', audit), none, none, none, typeChange, none, audit as any, none) as any;
     const ctx = { manager: runner.manager, tenantId, userId: member };
     const check = await capex.changeTypeCheck('CPX-77', '2026', ctx);
     assert.deepEqual([check.from_nature, check.to_nature, check.dimensions, check.account.carried], ['capex', 'opex', [], true], 'nothing to ask; the account for both types is copied');

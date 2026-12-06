@@ -530,7 +530,7 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
   }, [filters, q, searchParamsString, sort, LIST_ENDPOINT]);
 
   // The route's line, not the loaded detail: the position follows a click at once (fast clicks).
-  const nav = useBudgetLineNav({ id: idParam, sort: sort || null, q, filters, statusScope, enabled: listContextReady && !isCreate }, nature, true);
+  const nav = useBudgetLineNav({ id: idParam, sort: sort || null, q, filters, statusScope, enabled: listContextReady && !isCreate }, nature);
   const { index, total, hasPrev, hasNext, prevId, nextId } = isCreate
     ? { index: 0, total: 0, hasPrev: false, hasNext: false, prevId: null as any, nextId: null as any }
     : nav;

@@ -278,3 +278,14 @@ export function fakeFilterValues(rows: Row[], fields: string[]): Record<string, 
     return [field, values.sort(compareText).sort((a, b) => (a == null ? 1 : 0) - (b == null ? 1 : 0))];
   }));
 }
+
+/**
+ * The list a budget call reads, the nature it names written as on a URL: the neutral routes take
+ * `nature` in the query (`config.params`) or, for `summary/aggregate`, in the body, so the CAPEX
+ * list reads `/budget-lines/summary/aggregate?nature=capex`. The URL as it is without a nature.
+ */
+export function budgetRoute(url: string, bodyOrConfig?: unknown): string {
+  const holder = bodyOrConfig as { nature?: unknown; params?: { nature?: unknown } } | null | undefined;
+  const nature = holder?.nature ?? holder?.params?.nature;
+  return typeof nature === 'string' ? `${url}?nature=${nature}` : url;
+}

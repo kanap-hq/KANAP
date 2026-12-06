@@ -759,7 +759,7 @@ export class BudgetListConfig implements ListConfig {
     }
 
     switch (key) {
-      // The line's own number, its BL-n reference, in every scope: the CAPEX alias's `item_number` is
+      // The line's own number, its BL-n reference, in every scope: the CAPEX shape's `item_number` is
       // the CPX number (`lineNumberSql`). The reports link the lines of one nature with it.
       case 'line_number':
         return { kind: 'int', sql: 'i.item_number', joins: [] };

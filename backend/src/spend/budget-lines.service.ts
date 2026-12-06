@@ -3,14 +3,14 @@ import { EntityManager } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { BulkDeleteResult } from '../common/delete.types';
 import { checkIds, type DeleteRefusal } from '../common/record-in-use';
-import { resolveBudgetLine } from '../common/resolve-item-id';
+import { resolveBudgetLine, resolveBudgetLineForWrite } from '../common/resolve-item-id';
 import { FxRateService } from '../currency/fx-rate.service';
 import { AllocationCalculatorService } from './allocation-calculator.service';
 import { SUMMARY_SCOPES, summaryTenantId } from './spend-summary.builder';
 import { BudgetListAccess } from './budget-list/budget-list.runtime';
 import * as budgetList from './budget-list/budget-list.service';
 import { CapexItemsDeleteService, SpendItemsDeleteService } from './spend-items-delete.service';
-import { BUDGET_NATURES, naturesAnd, type BudgetNature } from './budget-nature';
+import { BUDGET_NATURES, naturesAnd, optionalBudgetNatureParam, type BudgetNature } from './budget-nature';
 import {
   readBudgetLineRelations,
   setBudgetLineRelation,
@@ -31,6 +31,13 @@ import { evaluateLinkedValuesOfLines, type LinkedValueExpectation } from '../ana
 import type { BulkEditOptions } from '../common/bulk-edit/bulk-edit';
 
 type ReadOptions = { manager: EntityManager; access?: BudgetListAccess };
+
+/**
+ * A neutral list route's options: `nature` (its `nature` parameter) reads that nature's list
+ * through the service of the nature (for OPEX, the very code of `/spend-items/summary*`); without it
+ * the list holds both natures.
+ */
+type ListOptions = ReadOptions & { nature?: BudgetNature };
 
 /** The source of a write's audit rows, when it is not the person on the screen (Kad: `ai_chat` and its card). */
 export type BudgetLineAuditSource = { source: string; sourceRef: string | null };
@@ -180,29 +187,49 @@ export class BudgetLinesService {
     return { allocationCalculator: this.allocationCalculator, fxRates: this.fxRates, access };
   }
 
-  summary(query: any, opts: ReadOptions) {
+  /** The read options of a nature's list: its service takes the manager and the caller's access only. */
+  private natureRead(opts: ReadOptions) {
+    return { manager: opts.manager, access: opts.access };
+  }
+
+  summary(query: any, opts: ListOptions) {
+    if (opts.nature) return this.items(opts.nature).summary(query, this.natureRead(opts));
     return budgetList.budgetListSummary(SUMMARY_SCOPES.all, this.deps(opts.access), query, opts.manager, {
       includeRecipientDetails: true, includeNextYearAllocation: true,
     });
   }
 
-  summaryTotals(query: any, opts: ReadOptions) {
+  summaryTotals(query: any, opts: ListOptions) {
+    if (opts.nature) return this.items(opts.nature).summaryTotals(query, this.natureRead(opts));
     return budgetList.budgetListTotals(SUMMARY_SCOPES.all, this.deps(opts.access), query, opts.manager);
   }
 
-  summaryFilterValues(query: any, opts: ReadOptions) {
+  summaryFilterValues(query: any, opts: ListOptions) {
+    if (opts.nature) return this.items(opts.nature).summaryFilterValues(query, this.natureRead(opts));
     return budgetList.budgetListFilterValues(SUMMARY_SCOPES.all, this.deps(opts.access), query, opts.manager);
   }
 
-  summaryIds(query: any, opts: ReadOptions) {
+  summaryIds(query: any, opts: ListOptions) {
+    // Each nature's service named (not `this.items(…)`): the budget file export reads its ids here,
+    // and the audit analysis of the export's parameters follows the query into both.
+    if (opts.nature === 'opex') return this.opexItems.summaryIds(query, this.natureRead(opts));
+    if (opts.nature === 'capex') return this.capexItems.summaryIds(query, this.natureRead(opts));
     return budgetList.budgetListIds(SUMMARY_SCOPES.all, this.deps(opts.access), query, opts.manager);
   }
 
-  summaryNeighbors(query: any, id: string, opts: ReadOptions) {
+  summaryNeighbors(query: any, id: string, opts: ListOptions) {
+    if (opts.nature) return this.items(opts.nature).summaryNeighbors(query, id, this.natureRead(opts));
     return budgetList.budgetListNeighbors(SUMMARY_SCOPES.all, this.deps(opts.access), query, id, opts.manager);
   }
 
+  /**
+   * `POST summary/aggregate`: body `{ query, spec, nature? }`. The route takes every option in its
+   * body, so the nature too; without it, both natures.
+   */
   summaryAggregateRequest(body: unknown, opts: ReadOptions) {
+    const named = body && typeof body === 'object' && !Array.isArray(body) ? (body as { nature?: unknown }).nature : undefined;
+    const nature = optionalBudgetNatureParam(named);
+    if (nature) return this.items(nature).summaryAggregateRequest(body, this.natureRead(opts));
     return budgetList.budgetListAggregateRequest(SUMMARY_SCOPES.all, this.deps(opts.access), body, opts.manager);
   }
 
@@ -296,6 +323,16 @@ export class BudgetLinesService {
     const capex = await this.capexDelete.deleteCheck(ids, opts);
     const position = new Map(checkIds(ids).map((id, index) => [id, index]));
     return { refused: [...opex.refused, ...capex.refused].sort((a, b) => position.get(a.id)! - position.get(b.id)!) };
+  }
+
+  /**
+   * The delete of one line (`DELETE /budget-lines/:id`), through the delete of its nature (refusals,
+   * children, audit). The reference follows the rule of the writes: `CPX-n` is the old number only.
+   */
+  async delete(ref: string, userId: string | null, opts: { manager: EntityManager }) {
+    const line = await resolveBudgetLineForWrite(ref, opts.manager);
+    const deleter = line.nature === 'capex' ? this.capexDelete : this.opexDelete;
+    return deleter.delete(line.id, { manager: opts.manager, userId });
   }
 
   async bulkDelete(ids: string[], userId: string | null, opts: { manager: EntityManager }): Promise<BulkDeleteResult> {

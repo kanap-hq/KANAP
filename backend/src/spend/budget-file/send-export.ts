@@ -1,8 +1,42 @@
 import type { Response } from 'express';
+import type { EntityManager } from 'typeorm';
 import { completeExport } from '../../audit/export-events.interceptor';
 import { contentDisposition } from '../../common/content-disposition';
+import type { TenantRequest } from '../../common/decorators/tenant.decorator';
+import { parseExportFormat } from '../../common/xlsx';
 import { DATA_ACCESS_HEADER } from '../../data-access/data-access';
-import type { BudgetFileExport } from './budget-file.service';
+import type { BudgetFileExport, BudgetFileService } from './budget-file.service';
+import type { BudgetFileExportScope } from './types';
+
+/**
+ * The file of the budget file export routes (`/spend-items`, `/budget-lines` with or without
+ * `nature`) on `ids`, the lines the route read from its list (`exportListQuery`, with the caller's
+ * access): the file of `scope`, its headers set on `res` and its body returned, which the route
+ * sends (`res.send(await budgetFileExportBody(...))`). The route reads the ids itself, so the audit
+ * analysis of its parameters follows the query into its list.
+ */
+export async function budgetFileExportBody(
+  budgetFile: BudgetFileService,
+  scope: BudgetFileExportScope,
+  ids: string[],
+  query: Record<string, string>,
+  res: Response,
+  ctx: TenantRequest,
+): Promise<string | Buffer> {
+  const format = parseExportFormat(query.format);
+  const exported = await budgetFile.exportFile(scope, ids, {
+    manager: ctx.manager as EntityManager,
+    tenantId: ctx.tenantId,
+    userId: ctx.userId || null,
+  }, {
+    language: query.language,
+    amountYears: query.amountYears,
+    columns: query.columns,
+    detail: query.detail,
+    format,
+  });
+  return budgetFileBody(res, exported);
+}
 
 /**
  * The headers of the three budget file export routes (`GET …/budget-file/export`), and the body

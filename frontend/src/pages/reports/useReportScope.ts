@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import type { BudgetScope } from '../../services/budgetOperations';
 
-/** The fields of a summary row (`/spend-items/summary`, `/capex-items/summary`) the dashboard lists read. */
+/** The fields of a summary row (`/budget-lines/summary`, with or without `nature`) the dashboard lists read. */
 export type BudgetSummaryRow = {
   id: string;
   /** OPEX lines are named by `product_name`, CAPEX lines by `description`. */
@@ -12,13 +12,6 @@ export type BudgetSummaryRow = {
   item_number?: number | null;
   created_at?: string | null;
   updated_at?: string | null;
-};
-
-/** List endpoint of each item type's summary. */
-export const SUMMARY_ENDPOINT: Record<BudgetScope, string> = {
-  all: '/budget-lines/summary',
-  opex: '/spend-items/summary',
-  capex: '/capex-items/summary',
 };
 
 /** Display name of a line of the given type. */

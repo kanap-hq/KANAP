@@ -76,7 +76,7 @@ server {
   # The budget file's preflight and load, as /api/ with a larger body: a file of up to 48 MB,
   # plus the preflight's snapshot of up to 24 MB on the load (backend/src/spend/budget-file/upload.ts).
   # A regex location: it takes precedence over the /api/ prefix.
-  location ~ ^/api/(spend|capex)-items/budget-file/(preflight|import)$ {
+  location ~ ^/api/(spend-items|budget-lines)/budget-file/(preflight|import)$ {
     client_max_body_size 80m;
     rewrite ^/api/(.*)$ /$1 break;
     proxy_pass http://__KANAP_API_UPSTREAM__;

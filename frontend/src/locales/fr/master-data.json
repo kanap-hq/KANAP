@@ -983,7 +983,24 @@
         "ref": "Réf.",
         "name": "Nom",
         "criticality": "Criticité",
-        "itOwner": "Responsable IT"
+        "itOwner": "Responsable IT",
+        "via": "Via"
+      }
+    },
+    "portfolio": {
+      "sections": {
+        "requests": "Demandes",
+        "projects": "Projets"
+      },
+      "empty": {
+        "requests": "Aucune demande liée.",
+        "projects": "Aucun projet lié."
+      },
+      "columns": {
+        "ref": "Réf.",
+        "name": "Nom",
+        "status": "Statut",
+        "via": "Via"
       }
     },
     "fields": {

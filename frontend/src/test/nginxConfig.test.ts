@@ -175,7 +175,7 @@ describe('web container nginx configuration', () => {
     // 2 minutes and a directory sync may keep the request open for several minutes. The
     // cloud host proxy waits 300 s (infra/nginx/host/prod.conf). OAuth discovery answers
     // at once and is not one of these locations.
-    const heads = ['/api/', '~ ^/api/(spend|capex)-items/budget-file/(preflight|import)$'];
+    const heads = ['/api/', '~ ^/api/(spend-items|budget-lines)/budget-file/(preflight|import)$'];
     for (const head of heads) {
       const block = blocks.find((candidate) => candidate.head === head);
       const read = block ? nginxSeconds(block.body, 'proxy_read_timeout') : null;

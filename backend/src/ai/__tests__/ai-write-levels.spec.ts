@@ -34,7 +34,6 @@ import { LocationsController } from '../../locations/locations.controller';
 import { PortfolioProjectsController } from '../../portfolio/portfolio-projects.controller';
 import { PortfolioRequestsController } from '../../portfolio/portfolio-requests.controller';
 import { BudgetLinesController } from '../../spend/budget-lines.controller';
-import { CapexVersionsController } from '../../spend/capex-versions.controller';
 import { SpendVersionsController } from '../../spend/spend-versions.controller';
 import { TasksController } from '../../spend/tasks.controller';
 import { SuppliersController } from '../../suppliers/suppliers.controller';
@@ -394,7 +393,8 @@ function testRelationTargetsMatchTheRelationsTab() {
       rows += 1;
     }
   }
-  assert.equal(rows, 7);
+  // Four on each family: applications, assets, budget lines and business processes.
+  assert.equal(rows, 8);
   // The relation is read as the relation writes read it; other tools and families need nothing more.
   assert.deepEqual(aiRelationTargetRequirement('update_entity_relations', 'projects', 'Budget Lines'), { resource: 'budget', level: 'reader' });
   assert.equal(aiRelationTargetRequirement('update_entity_relations', 'applications', 'projects'), null);

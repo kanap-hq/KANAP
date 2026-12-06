@@ -1,9 +1,9 @@
 // Budget file helper shared by the fromage fixture and the perf loader.
 //
 // The CSV unification branch removed the three old budget routes
-// (`/spend-items/import`, `/capex-items/import`, `/budget-rows/import`) and
-// replaced them with one budget file per list, loaded in two steps
-// (preflight, then import). The fixture dataset and the perf dataset still
+// (one import per nature, and `/budget-rows/import`) and replaced them with
+// one budget file, loaded in two steps (preflight, then import, on
+// `/budget-lines/budget-file`, the nature of the file's rows as `nature`). The fixture dataset and the perf dataset still
 // carry the old shapes: relative `y_*` amount columns in the item files, and
 // one row per (item, year, measure) with jan..dec in 29-budget-rows.csv.
 //
@@ -293,7 +293,7 @@ function refusal(step, response, bytes, rows) {
  * `{ status, data }` for every answer (a non-2xx answer does not throw) and it
  * sends `bytes` as the multipart field `file`, plus the multipart field
  * `snapshot` (a string) when one is given. Both routes are called with
- * `language=en&createSuppliers=true`.
+ * `nature=<scope>&language=en&createSuppliers=true`.
  *
  * Resolves to `{ preflightMs, importMs, created, updated, unchanged, rows }`,
  * the counts coming from the preflight's `changes`. Throws with the first five
@@ -306,8 +306,8 @@ export async function loadBudgetFile({ request, scope, csvText, filename }) {
   const bytes = Buffer.from(String(csvText ?? ''), 'utf8');
   const rows = countRows(String(csvText ?? ''));
   const name = filename || 'budget.csv';
-  const base = scope === 'opex' ? '/spend-items/budget-file' : '/capex-items/budget-file';
-  const query = '?language=en&createSuppliers=true';
+  const base = '/budget-lines/budget-file';
+  const query = `?nature=${scope}&language=en&createSuppliers=true`;
 
   const startedPreflight = Date.now();
   const preflight = await request('POST', `${base}/preflight${query}`, { bytes, filename: name });

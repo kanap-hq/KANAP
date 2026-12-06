@@ -99,6 +99,7 @@ function projectRelations(overrides: Partial<ProjectRelationsData> = {}): Projec
     applications: APPLICATIONS,
     assets: ASSETS,
     technologies: TECHNOLOGIES,
+    processes: PROCESSES,
     source_requests: SOURCE,
     ...overrides,
   };
@@ -221,6 +222,12 @@ describe('PortfolioRelationsTab', () => {
     expect(within(technologies).getByText('technologyFamily:database')).toBeTruthy();
     expect(within(technologies).getByText('pages.technologies.columns.editor')).toBeTruthy();
 
+    // The processes come after the technologies and before the source requests.
+    const processes = screen.getByRole('region', { name: 'workspace.application.relations.sections.processes' });
+    expect(within(processes).getByText('Order to cash')).toBeTruthy();
+    expect(within(processes).getByText('Ada Lovelace')).toBeTruthy();
+    expect(within(processes).getByText('Retired process')).toBeTruthy();
+    expect(within(processes).queryByText('workspace.application.relations.columns.owner')).toBeTruthy();
     const source = screen.getByRole('region', { name: 'portfolio:workspace.project.sections.sourceRequests' });
     expect(within(source).getByText('REQ-3')).toBeTruthy();
     expect(within(source).getByText('Replace the ledger')).toBeTruthy();
@@ -228,7 +235,16 @@ describe('PortfolioRelationsTab', () => {
     expect(within(source).queryByText('workspace.application.relations.add')).toBeNull();
     expect(within(source).queryByRole('button', { name: /relations\.remove/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'workspace.application.relations.sections.related' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'workspace.application.relations.sections.processes' })).toBeNull();
+
+    fireEvent.click(within(processes).getByText('Order to cash'));
+    expect(screen.getByTestId('location')).toHaveTextContent('/master-data/business-processes/bp-1/overview');
+
+    // The processes sit after the technologies and before the source requests.
+    const titles = Array.from(document.querySelectorAll('section[aria-label]')).map((node) => node.getAttribute('aria-label'));
+    expect(titles.indexOf('workspace.application.relations.sections.processes'))
+      .toBeGreaterThan(titles.indexOf('workspace.application.relations.sections.technologies'));
+    expect(titles.indexOf('portfolio:workspace.project.sections.sourceRequests'))
+      .toBeGreaterThan(titles.indexOf('workspace.application.relations.sections.processes'));
 
     fireEvent.click(within(budget).getByText('Licences'));
     expect(screen.getByTestId('location')).toHaveTextContent('/ops/budget/BL-4');
@@ -299,6 +315,20 @@ describe('PortfolioRelationsTab', () => {
     }));
   });
 
+  it('adds and removes a project business process by the project routes', async () => {
+    const onRelationsChange = renderTab('project', projectRelations());
+    const processes = await screen.findByRole('region', { name: 'workspace.application.relations.sections.processes' });
+    fireEvent.click(within(processes).getByText('workspace.application.relations.add'));
+    expect(await screen.findByRole('option', { name: 'Hire to retire' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Order to cash' })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'Hire to retire' }));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/portfolio/projects/p-1/relations/processes', { id: 'bp-9' }));
+    await waitFor(() => expect(onRelationsChange).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.application.relations.remove(name=Order to cash)' }));
+    await waitFor(() => expect(mocked.delete).toHaveBeenCalledWith('/portfolio/projects/p-1/relations/processes/bp-1'));
+  });
+
   it('unlinks a row at once and restores it when the server refuses', async () => {
     const onRelationsChange = renderTab('project', projectRelations());
     let reject: (error: unknown) => void = () => undefined;
@@ -331,14 +361,27 @@ describe('PortfolioRelationsTab', () => {
     expect(screen.queryByRole('region', { name: 'portfolio:workspace.request.sections.resultingProjects' })).toBeNull();
   });
 
+  it('leaves a null project process section out', async () => {
+    renderTab('project', projectRelations({ processes: null }));
+    await screen.findByRole('region', { name: 'workspace.application.relations.sections.technologies' });
+    expect(screen.queryByRole('region', { name: 'workspace.application.relations.sections.processes' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'portfolio:workspace.project.sections.sourceRequests' })).toBeTruthy();
+  });
+
   it('lets a contributor write, and keeps Add off when the other module refuses it', async () => {
     rights.infrastructure = '';
+    rights.business_processes = 'reader';
     renderTab('project', projectRelations());
     const technologies = await screen.findByRole('region', { name: 'workspace.application.relations.sections.technologies' });
     expect(within(technologies).queryByText('workspace.application.relations.add')).toBeNull();
     expect(within(technologies).queryByRole('button', { name: /relations\.remove/ })).toBeNull();
     const applications = screen.getByRole('region', { name: 'workspace.application.relations.sections.applications' });
     expect(within(applications).getByText('workspace.application.relations.add')).toBeTruthy();
+    // The section stays, its rows listed, and nothing is written without the right to manage processes.
+    const processes = screen.getByRole('region', { name: 'workspace.application.relations.sections.processes' });
+    expect(within(processes).getByText('Order to cash')).toBeTruthy();
+    expect(within(processes).queryByText('workspace.application.relations.add')).toBeNull();
+    expect(within(processes).queryByRole('button', { name: /relations\.remove/ })).toBeNull();
   });
 
   it('shows processes to a contributor who cannot manage them, without Add', async () => {
@@ -481,15 +524,16 @@ describe('PortfolioRelationsTab', () => {
     const project = projectRelations();
     const links = LINKS;
     expect(portfolioRelationsCount('project', undefined, links, 3)).toBeUndefined();
-    // Budget lines 2, one application, one asset, one technology, one source request.
-    expect(portfolioRelationsCount('project', project, undefined, 3)).toBe(6 + 3);
-    expect(portfolioRelationsCount('project', project, links, 3)).toBe(6 + 3 + 2);
-    expect(portfolioRelationsCount('project', projectRelations({ technologies: null, source_requests: null }), links, 0)).toBe(4 + 2);
+    // Budget lines 2, one application, one asset, one technology, two processes, one source request.
+    expect(portfolioRelationsCount('project', project, undefined, 3)).toBe(8 + 3);
+    expect(portfolioRelationsCount('project', project, links, 3)).toBe(8 + 3 + 2);
+    expect(portfolioRelationsCount('project', projectRelations({ technologies: null, source_requests: null }), links, 0)).toBe(6 + 2);
+    expect(portfolioRelationsCount('project', projectRelations({ processes: null }), undefined, 0)).toBe(6);
     // Budget lines 2, one application, one asset, two processes, one resulting project.
     expect(portfolioRelationsCount('request', requestRelations(), links, 1)).toBe(7 + 1 + 2);
     expect(portfolioRelationsCount('request', requestRelations({ processes: null }), undefined, 0)).toBe(5);
     // The budget lines the section counts without listing them: outside the data access, or all without the budget right.
-    expect(portfolioRelationsCount('project', projectRelations({ budget_lines_hidden: 3 }), undefined, 0)).toBe(6 + 3);
+    expect(portfolioRelationsCount('project', projectRelations({ budget_lines_hidden: 3 }), undefined, 0)).toBe(8 + 3);
     expect(portfolioRelationsCount('request', requestRelations({ budget_lines: null, budget_lines_hidden: 4 }), undefined, 0)).toBe(5 + 4);
   });
 
@@ -512,7 +556,7 @@ describe('PortfolioRelationsTab', () => {
         </ThemeProvider>
       </QueryClientProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId('badge')).toHaveTextContent('11'));
+    await waitFor(() => expect(screen.getByTestId('badge')).toHaveTextContent('13'));
     const relationsGets = mocked.get.mock.calls.filter((call) => call[0] === '/portfolio/projects/p-1/relations');
     const linkGets = mocked.get.mock.calls.filter((call) => call[0] === '/portfolio/projects/p-1');
     expect(relationsGets).toHaveLength(1);

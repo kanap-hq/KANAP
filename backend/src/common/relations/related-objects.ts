@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { businessProcessPathSql } from '../../business-processes/business-process-tree';
+import { businessProcessDescendantsSql, businessProcessPathSql } from '../../business-processes/business-process-tree';
 import {
   ParticipationAccessScope,
   applicationParticipantCondition,
@@ -14,6 +14,7 @@ import { readDecisionWindowDays } from '../../contracts/contract-settings.servic
 import type { FxRateService } from '../../currency/fx-rate.service';
 import { incidentRelatedTitleSql, incidentVisibilitySql, type IncidentViewer } from '../../incidents/incident-visibility';
 import { hiddenLineCount, type HiddenLineOwner } from '../../data-access/hidden-links';
+import { textSortKey } from '../list-sort';
 
 /**
  * The linked objects a Relations tab lists (lot R1, `applications-relations.service.ts`), shared by
@@ -394,5 +395,57 @@ export async function listRelatedPortfolioItems(
     item_number: row.item_number == null ? null : Number(row.item_number),
     name: row.name,
     status: row.status ?? null,
+  }));
+}
+
+/** A request or a project a business process carries, and the sub-process it comes from. */
+export type RelatedProcessPortfolioItem = RelatedPortfolioItem & {
+  /** The sub-process the row comes from, `null` on a link of the process itself. */
+  via: { id: string; name: string; path: string } | null;
+};
+
+/**
+ * The requests or the projects a business process carries (`t` is `portfolio_request_business_processes`
+ * or `portfolio_project_business_processes`): those linked to the process and to its sub-processes,
+ * at every level. A row linked twice comes out once, `via` null when the process holds the link
+ * itself, and otherwise the sub-process that comes first in the tree. Ordered by business reference.
+ */
+export async function listProcessPortfolioItems(
+  mg: EntityManager,
+  t: RelationLinkTable & { target: string },
+  peer: keyof typeof PORTFOLIO_PEERS,
+  tenantId: string,
+  processId: string,
+  scope?: ParticipationAccessScope,
+): Promise<RelatedProcessPortfolioItem[]> {
+  const params: unknown[] = [tenantId, processId];
+  const bind = binder(params);
+  const scopeSql = scope ? PORTFOLIO_PEERS[peer]('p', bind(scope.userId)) : 'true';
+  const textKey = await textSortKey(mg);
+  const rows: Array<RelatedPortfolioItem & { direct: boolean; via_id: string | null; via_name: string | null; via_path: string | null }> = await mg.query(
+    `WITH reach AS (
+       SELECT l.${t.owner} AS owner_id, true AS direct,
+              NULL::uuid AS via_id, NULL::text AS via_name, NULL::text AS via_path, NULL::text[] AS via_tree
+         FROM ${t.links} l
+        WHERE l.tenant_id = $1 AND l.${t.target} = $2
+       UNION ALL
+       SELECT l.${t.owner}, false, sub.id, sub.name, sub.path, sub.tree
+         FROM ${t.links} l
+         JOIN ${businessProcessDescendantsSql('$1', '$2', textKey)} sub ON sub.id = l.${t.target}
+        WHERE l.tenant_id = $1
+     )
+     SELECT p.id, p.item_number, p.name, p.status, r.direct, r.via_id, r.via_name, r.via_path
+       FROM (SELECT DISTINCT ON (owner_id) * FROM reach ORDER BY owner_id, direct DESC, via_tree) r
+       JOIN ${peer} p ON p.id = r.owner_id AND p.tenant_id = $1
+      WHERE ${scopeSql}
+      ORDER BY p.item_number ASC NULLS LAST, lower(p.name), p.id`,
+    params,
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    item_number: row.item_number == null ? null : Number(row.item_number),
+    name: row.name,
+    status: row.status ?? null,
+    via: row.direct ? null : { id: row.via_id!, name: row.via_name!, path: row.via_path! },
   }));
 }
