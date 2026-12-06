@@ -3,8 +3,8 @@ import type { EntityManager } from 'typeorm';
 /**
  * What KANAP holds and the assistant tools do not read (Plaid and the MCP server). The tools say
  * so (search_all, describe_entity_filters, their descriptions), so that an answer never turns a
- * missing read into "it does not exist" (AGENTS.md, "When the assistant cannot read a family or a
- * field, its tools say so"). `screen` is the KANAP screen that shows it, as its menu names it in
+ * missing read into "it does not exist" (AGENTS.md, "Product rules": when the assistant cannot read
+ * a family or a field, its tools say so). `screen` is the KANAP screen that shows it, as its menu names it in
  * the person's language.
  */
 

@@ -71,7 +71,7 @@ true: one reverse proxy in front of the API. false: nothing in front of it.
 
 | Variable | Description | Default |
 |---|---|---|
-| `RATE_LIMIT_TRUST_PROXY` | How many reverse proxies sit in front of the API: true for one, false for none, or a number up to 3. Sign-in and request limits read the client address through them. | one proxy on single-tenant, with a start-up warning; none on multi-tenant |
+| `RATE_LIMIT_TRUST_PROXY` | How many reverse proxies in front of Kadratis add the client address to X-Forwarded-For, for the sign-in and request limits: true for one, false for none, or a number up to 3. The web container of Kadratis does not count. | one proxy on single-tenant, with a start-up warning; none on multi-tenant |
 
 ## Database
 

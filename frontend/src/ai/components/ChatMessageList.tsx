@@ -17,9 +17,7 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import { useTranslation } from 'react-i18next';
 import { MarkdownContent } from '../../components/MarkdownContent';
-import KanapDialog from '../../components/design/KanapDialog';
 import { AiMutationPreview, ChatMessage } from '../aiTypes';
-import { isApprovable, isRejectable } from '../previewApproval';
 import { getPreviewLabel } from '../utils/previewClassification';
 import { getPreviewStatusColorKey, getPreviewStatusDisplay, PreviewStatusDisplay } from '../utils/previewStatus';
 import { getDotColor } from '../../utils/statusColors';
@@ -439,7 +437,6 @@ function UserMessage({
   );
 }
 
-const PREVIEW_BATCH_BULK_MIN = 2;
 const PREVIEW_STATUS_ORDER: PreviewStatusDisplay[] = [
   'pending',
   'approved',
@@ -498,8 +495,6 @@ function PreviewBatch({
   disabled,
   onApprove,
   onReject,
-  onApproveMany,
-  onRejectMany,
   onOpenArtifact,
   selectedArtifactId,
   onReplacePreview,
@@ -508,9 +503,6 @@ function PreviewBatch({
   disabled?: boolean;
   onApprove: (previewId: string) => void;
   onReject: (previewId: string) => void;
-  onApproveMany: (previewIds: string[]) => void;
-  /** Reject all: every pending card at once, with no confirmation (nothing is written). */
-  onRejectMany: (previewIds: string[]) => void;
   onOpenArtifact?: (previewId: string) => void;
   selectedArtifactId?: string | null;
   onReplacePreview?: (previous: AiMutationPreview, next: AiMutationPreview) => void;
@@ -522,8 +514,7 @@ function PreviewBatch({
     const first = previews.find((preview) => preview.status === 'pending') || previews[0];
     return first ? previewChainId(first) : null;
   });
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const { onBusy, anyBusy } = usePreviewBusy();
+  const { onBusy } = usePreviewBusy();
 
   useEffect(() => {
     const current = previews.find((preview) => previewChainId(preview) === selectedId);
@@ -536,18 +527,6 @@ function PreviewBatch({
   }, [previews, selectedId]);
 
   const selected = previews.find((preview) => previewChainId(preview) === selectedId) || previews[0];
-  const approvablePreviews = previews.filter(isApprovable);
-  // A card whose choices are being counted is about to be replaced: "Approve all" waits for it.
-  const counting = anyBusy(approvablePreviews);
-  const rejectablePreviews = previews.filter(isRejectable);
-  const showBulkAction = approvablePreviews.length >= PREVIEW_BATCH_BULK_MIN && !onOpenArtifact;
-  const visibleConfirmPreviews = approvablePreviews.slice(0, 6);
-  const remainingConfirmCount = Math.max(0, approvablePreviews.length - visibleConfirmPreviews.length);
-
-  const handleApproveAll = useCallback(() => {
-    setConfirmOpen(false);
-    onApproveMany(approvablePreviews.map((preview) => preview.preview_id));
-  }, [onApproveMany, approvablePreviews]);
 
   if (!selected) return null;
 
@@ -568,30 +547,6 @@ function PreviewBatch({
             </Typography>
             <PreviewStatusSummary previews={previews} />
           </Stack>
-          {showBulkAction && (
-            <Button
-              size="small"
-              variant="outlined"
-              color="inherit"
-              disabled={disabled || counting}
-              onClick={() => setConfirmOpen(true)}
-              sx={{ textTransform: 'none', fontSize: 12, flexShrink: 0 }}
-            >
-              {t('previewBatch.approveAll')}
-            </Button>
-          )}
-          {showBulkAction && (
-            <Button
-              size="small"
-              variant="outlined"
-              color="inherit"
-              disabled={disabled}
-              onClick={() => onRejectMany(rejectablePreviews.map((preview) => preview.preview_id))}
-              sx={{ textTransform: 'none', fontSize: 12, flexShrink: 0 }}
-            >
-              {t('previewBatch.rejectAll')}
-            </Button>
-          )}
         </Stack>
 
         <Stack
@@ -681,43 +636,6 @@ function PreviewBatch({
           />
         )}
       </Stack>
-
-      <KanapDialog
-        open={confirmOpen}
-        title={t('previewBatch.confirmTitle', { count: approvablePreviews.length })}
-        onClose={() => setConfirmOpen(false)}
-        onSave={handleApproveAll}
-        saveLabel={t('previewBatch.approveAll')}
-        saveDisabled={disabled || counting || approvablePreviews.length === 0}
-        cancelLabel={t('messageList.cancel')}
-      >
-        <Stack spacing={1}>
-          <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary', lineHeight: 1.5 }}>
-            {t('previewBatch.confirmBody', { count: approvablePreviews.length })}
-          </Typography>
-          <Stack spacing={0.5}>
-            {visibleConfirmPreviews.map((preview) => (
-              <Typography
-                key={preview.preview_id}
-                sx={{
-                  fontSize: 12,
-                  color: 'kanap.text.secondary',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {getPreviewLabel(preview)}
-              </Typography>
-            ))}
-            {remainingConfirmCount > 0 && (
-              <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>
-                {t('previewBatch.more', { count: remainingConfirmCount })}
-              </Typography>
-            )}
-          </Stack>
-        </Stack>
-      </KanapDialog>
     </Box>
   );
 }
@@ -768,17 +686,6 @@ function AssistantMessage({
     onSend(`[REJECT:${previewId}]`);
   }, [onSend]);
 
-  const handleApproveMany = useCallback((previewIds: string[]) => {
-    if (previewIds.length === 0) return;
-    onSend(`[APPROVE_SELECTED:${previewIds.join(',')}]`);
-  }, [onSend]);
-
-  // One message for every card, rejected as by its own Reject button (the server's reject path takes a list).
-  const handleRejectMany = useCallback((previewIds: string[]) => {
-    if (previewIds.length === 0) return;
-    onSend(`[REJECT_SELECTED:${previewIds.join(',')}]`);
-  }, [onSend]);
-
   return (
     <MessageRow role="assistant" copyText={message.content} onRegenerate={onRegenerate}>
       <Stack spacing={0.5}>
@@ -806,8 +713,6 @@ function AssistantMessage({
             disabled={disabled}
             onApprove={handleApprove}
             onReject={handleReject}
-            onApproveMany={handleApproveMany}
-            onRejectMany={handleRejectMany}
             onOpenArtifact={onOpenArtifact}
             selectedArtifactId={selectedArtifactId}
             onReplacePreview={onReplacePreview}

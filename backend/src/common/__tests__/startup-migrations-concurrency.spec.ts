@@ -19,9 +19,9 @@ import { runDataAccessBeforeMigrations } from '../../data-access/data-access-ava
  * finds nothing pending. No migration runs twice, no name appears twice in `migrations`.
  *
  * Scratch databases, created and dropped here (CI runs this spec alone, as an exclusive
- * database spec): an empty one (the whole chain), and one a single migration behind. The admin
- * connection is postgres/postgres on the host of DATABASE_URL unless MIGRATION_TEST_ADMIN_URL
- * names another. DATABASE_URL gives the application role and must name a throwaway database.
+ * database spec), with no extension created by hand: an empty one (the whole chain), and one a
+ * single migration behind. The admin connection is postgres/postgres on the host of DATABASE_URL
+ * unless MIGRATION_TEST_ADMIN_URL names another. DATABASE_URL gives the application role and must name a throwaway database.
  */
 
 const SPEC = 'startup-migrations-concurrency.spec';
@@ -85,15 +85,14 @@ async function dropDatabase(name: string): Promise<void> {
   });
 }
 
-/** A new database owned by the application role, with the extensions an installation provides. */
+/**
+ * A new database owned by the application role, with no extension: the migrations create the
+ * ones they use (all five are trusted, so the owner of the database may), as on a database an
+ * operator hands over empty.
+ */
 async function createDatabase(name: string): Promise<void> {
   await dropDatabase(name);
   await withClient(ADMIN_URL, (client) => client.query(`CREATE DATABASE ${name} OWNER ${appRole()}`));
-  await withClient(urlWith(ADMIN_URL, { database: name }), async (client) => {
-    for (const extension of ['citext', 'pgcrypto', '"uuid-ossp"', 'pg_trgm', 'unaccent']) {
-      await client.query(`CREATE EXTENSION IF NOT EXISTS ${extension}`);
-    }
-  });
 }
 
 function dataSource(database: string, migrations: MigrationClass[]): DataSource {

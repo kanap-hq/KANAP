@@ -102,7 +102,7 @@ El agente lee el recorrido y después lo sigue:
 1. **Paquetes del sistema**: instala Docker y Git.
 2. **Cortafuegos**: permite SSH, HTTP y HTTPS desde la red, y PostgreSQL y el almacenamiento solo desde las redes Docker.
 3. **Archivos de Kadratis**: clona el repositorio en `/opt/kanap` y cambia a `stable`.
-4. **PostgreSQL**: lo instala, crea la base de datos, el rol de aplicación y las extensiones necesarias, y permite la conexión de las redes Docker.
+4. **PostgreSQL**: lo instala, crea la base de datos y el rol de aplicación, y permite la conexión de las redes Docker.
 5. **Almacenamiento de objetos**: instala RustFS, crea el bucket, un usuario de aplicación restringido y la clave de cifrado.
 6. **Kadratis**: escribe `.env` con los secretos generados, descarga las imágenes de Kadratis y arranca los contenedores.
 7. **TLS y nginx**: obtiene o crea el certificado, configura el proxy inverso y se asegura de que el servidor resuelve el nombre.
