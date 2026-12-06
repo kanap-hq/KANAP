@@ -147,7 +147,8 @@ export default function RelationAddPicker({ anchorEl, searchKey, search, exclude
                   {option.ref && (
                     <Box component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary', flexShrink: 0 }}>{option.ref}</Box>
                   )}
-                  <Box component="span" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {/* A long name is cut: the whole of it shows on hover. */}
+                  <Box component="span" title={option.label} sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {option.label}
                     {option.mismatches && option.mismatches.length > 0 ? <ContractLineMismatchMark mismatches={option.mismatches} /> : null}
                   </Box>

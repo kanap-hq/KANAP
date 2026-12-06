@@ -46,6 +46,12 @@ describe('RelationAddPicker', () => {
     await waitFor(() => expect(optionTexts()).toEqual(['TECH-1PostgreSQL', 'TECH-2Redis']));
   });
 
+  it('shows the whole name on hover, since a long one is cut', async () => {
+    renderPicker({ search: async () => [{ id: 'p-1', label: 'Cheese Production Management › Quality Control & Certification' }] });
+    const name = await screen.findByText('Cheese Production Management › Quality Control & Certification');
+    expect(name.getAttribute('title')).toBe('Cheese Production Management › Quality Control & Certification');
+  });
+
   // Lot A1 of 26.11.9: the contacts of a contract or a budget line end the list with "create".
   it('ends the list with the action row, also when the search finds nothing, and hands it the text typed', async () => {
     const onChoose = vi.fn();
