@@ -82,6 +82,11 @@ const SHARE_GUARDS = ['JwtAuthGuard', 'PermissionGuard', 'ShareRateLimitGuard'];
 const SHARE_LIMIT = ['THROTTLER:KEY_GENERATORdefault=fn:shareLinkRateLimitKey', 'THROTTLER:LIMITdefault=30', 'THROTTLER:TTLdefault=3600000'];
 const BUDGET_FILE = ['BudgetFileSizeInterceptor', 'file:file:FILE_SIZE'];
 const ATTACHMENT = ['file:file:FILE_SIZE'];
+/**
+ * The one interceptor of a share route: `ShareRateLimit()` places it, and it writes the `share` row
+ * of the audit log (`audit/share-events.interceptor.ts`). Every other route here expects none.
+ */
+const SHARE_INTERCEPTOR = ['ShareEventsInterceptor'];
 
 type Row = Partial<Snapshot> & Pick<Snapshot, 'method' | 'path' | 'level'>;
 type Route = { controller: any; handler: string; expected: Row };
@@ -109,7 +114,7 @@ const ROUTES: Route[] = [
   route(C, 'yearlyTotals', { method: 'GET', path: '/budget-lines/:id/yearly-totals', level: 'budget:reader' }),
   route(C, 'meta', { method: 'GET', path: '/budget-lines/:id/meta', level: 'budget:reader' }),
   route(C, 'relationCounts', { method: 'GET', path: '/budget-lines/:id/relation-counts', level: 'budget:reader' }),
-  route(C, 'share', { method: 'POST', path: '/budget-lines/:id/share', level: 'budget:reader', guards: SHARE_GUARDS, rateLimit: SHARE_LIMIT }),
+  route(C, 'share', { method: 'POST', path: '/budget-lines/:id/share', level: 'budget:reader', guards: SHARE_GUARDS, rateLimit: SHARE_LIMIT, interceptors: SHARE_INTERCEPTOR }),
   route(C, 'listLinks', { method: 'GET', path: '/budget-lines/:id/links', level: 'budget:reader' }),
   route(C, 'createLink', { method: 'POST', path: '/budget-lines/:id/links', level: 'budget:member' }),
   route(C, 'updateLink', { method: 'PATCH', path: '/budget-lines/:id/links/:linkId', level: 'budget:member' }),
