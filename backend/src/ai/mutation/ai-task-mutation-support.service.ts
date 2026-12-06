@@ -16,6 +16,7 @@ import {
   taskIncidentVisibilitySql,
 } from '../../incidents/incident-visibility';
 import { parseItemNumber } from '../../common/parse-item-number';
+import { escapeLikePattern } from '../../common/ag-grid-filtering';
 import { budgetLineReferenceNumbers } from '../../common/resolve-item-id';
 import { BUDGET_LINE_PREFIX } from '../../spend/budget-nature';
 
@@ -461,8 +462,11 @@ export class AiTaskMutationSupportService {
   ): Promise<AiTaskCreateTargetCandidate[]> {
     const config = TARGET_QUERY_CONFIG[mode];
     const normalized = String(query || '').trim();
-    const like = `%${normalized}%`;
-    const prefix = `${normalized}%`;
+    // A search reads the typed value as it is: `\`, `%` and `_` are characters of it,
+    // escaped once here for both patterns.
+    const literal = escapeLikePattern(normalized);
+    const like = `%${literal}%`;
+    const prefix = `${literal}%`;
     const params: unknown[] = [context.tenantId, like, normalized, prefix];
     let itemNumberSql = '';
     const accessScope = mode === 'project'
@@ -524,8 +528,11 @@ export class AiTaskMutationSupportService {
   ): Promise<AiTaskUserCandidate[]> {
     const normalized = String(query || '').trim();
     const exact = normalized;
-    const like = `%${normalized}%`;
-    const prefix = `${normalized}%`;
+    // A search reads the typed value as it is: `\`, `%` and `_` are characters of it,
+    // escaped once here for both patterns.
+    const literal = escapeLikePattern(normalized);
+    const like = `%${literal}%`;
+    const prefix = `${literal}%`;
 
     const rows = await context.manager.query(
       `
@@ -932,8 +939,10 @@ export class AiTaskMutationSupportService {
         [context.tenantId, normalized],
       );
     } else {
-      const like = `%${normalized}%`;
-      const prefix = `${normalized}%`;
+      // A search reads the typed value as it is: `\`, `%` and `_` are characters of it.
+      const literal = escapeLikePattern(normalized);
+      const like = `%${literal}%`;
+      const prefix = `${literal}%`;
       rows = await context.manager.query(
         `
         SELECT id, name, updated_at
@@ -1009,8 +1018,10 @@ export class AiTaskMutationSupportService {
         [context.tenantId, projectId, normalized],
       );
     } else {
-      const like = `%${normalized}%`;
-      const prefix = `${normalized}%`;
+      // A search reads the typed value as it is: `\`, `%` and `_` are characters of it.
+      const literal = escapeLikePattern(normalized);
+      const like = `%${literal}%`;
+      const prefix = `${literal}%`;
       rows = await context.manager.query(
         `
         SELECT id, name

@@ -9,7 +9,7 @@ import { parsePagination, Sort } from '../../common/pagination';
 import { operatingSystemLabelSql } from '../../technologies/operating-system-codes';
 import { AssetsBaseService, ServiceOpts } from './assets-base.service';
 import { clusterMembershipsOf, clusterNamesText, realClusterMembershipSql } from '../asset-rules';
-import { assertSetFilterModes, bindPositional, compileAgFilterCondition, createParamNameGenerator } from '../../common/ag-grid-filtering';
+import { assertSetFilterModes, bindPositional, compileAgFilterCondition, createParamNameGenerator, escapeLikePattern } from '../../common/ag-grid-filtering';
 import { assetCountsForTenantSql, assetVulnerabilityCounts, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
 import { effectiveAssignmentsSql, ViaCluster } from '../../app-asset-assignments/effective-assignments';
 import {
@@ -664,17 +664,20 @@ export class AssetsListService extends AssetsBaseService {
       } else if (model && model.filterType === 'text' && model.filter) {
         const filterText = String(model.filter);
         const type = model.type || 'contains';
+        // A text search reads the typed value as it is: `\`, `%` and `_` are characters of it.
+        // The exact case compares the value as typed.
+        const literal = escapeLikePattern(filterText);
         if (type === 'contains') {
-          params.push(`%${filterText}%`);
+          params.push(`%${literal}%`);
           whereConditions += ` AND ${expression} ILIKE $${params.length}`;
         } else if (type === 'equals') {
           params.push(filterText);
           whereConditions += ` AND ${expression} = $${params.length}`;
         } else if (type === 'startsWith') {
-          params.push(`${filterText}%`);
+          params.push(`${literal}%`);
           whereConditions += ` AND ${expression} ILIKE $${params.length}`;
         } else if (type === 'endsWith') {
-          params.push(`%${filterText}`);
+          params.push(`%${literal}`);
           whereConditions += ` AND ${expression} ILIKE $${params.length}`;
         } else if (type === 'blank') {
           whereConditions += ` AND (${expression} IS NULL OR ${expression} = '')`;
@@ -684,9 +687,9 @@ export class AssetsListService extends AssetsBaseService {
       }
     }
 
-    // Apply search filter
+    // Apply search filter. The typed value is read as it is (`escapeLikePattern`).
     if (q) {
-      params.push(`%${q}%`);
+      params.push(`%${escapeLikePattern(q)}%`);
       const qIdx = params.length;
       whereConditions += ` AND (
         a.name ILIKE $${qIdx}

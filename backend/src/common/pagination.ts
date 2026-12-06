@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { EntityMetadata, ILike, In, Not, Raw } from 'typeorm';
-import { compileAgFilterCondition, normalizeAgFilterModel, setFilterMode } from './ag-grid-filtering';
+import { compileAgFilterCondition, escapeLikePattern, normalizeAgFilterModel, setFilterMode } from './ag-grid-filtering';
 import { StatusState } from './status';
 
 export type Sort = { field: string; direction: 'ASC' | 'DESC' };
@@ -143,6 +143,11 @@ export function buildWhereFromAgFilters(filters: any, allowedFields?: string[]):
     const requiresValue = !(type === 'blank' || type === 'notBlank');
     if (requiresValue && (valRaw == null || valRaw === '')) continue;
     const val = valRaw != null ? String(valRaw) : '';
+    // A text search reads the typed value as it is: `\`, `%` and `_` are characters of the value,
+    // escaped with `\`, the escape character LIKE uses by default. Left as they are, they keep
+    // their meaning of wildcard: a "starts with 50%" filter would answer every row that starts
+    // with "50". The exact cases below compare the value, so they need no escape.
+    const literal = escapeLikePattern(val);
     switch (type) {
       case 'equals':
         where[field] = val;
@@ -151,13 +156,13 @@ export function buildWhereFromAgFilters(filters: any, allowedFields?: string[]):
         where[field] = Not(val);
         break;
       case 'startsWith':
-        where[field] = ILike(`${val}%`);
+        where[field] = ILike(`${literal}%`);
         break;
       case 'endsWith':
-        where[field] = ILike(`%${val}`);
+        where[field] = ILike(`%${literal}`);
         break;
       case 'notContains':
-        where[field] = Not(ILike(`%${val}%`));
+        where[field] = Not(ILike(`%${literal}%`));
         break;
       case 'blank': {
         // Optimize for id-like fields to keep indexes usable; otherwise use a safe text cast.
@@ -172,7 +177,7 @@ export function buildWhereFromAgFilters(filters: any, allowedFields?: string[]):
       }
       case 'contains':
       default:
-        where[field] = ILike(`%${val}%`);
+        where[field] = ILike(`%${literal}%`);
         break;
     }
   }

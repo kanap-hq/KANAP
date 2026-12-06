@@ -10,7 +10,7 @@ import { AuditService, AuditSourceOptions } from '../audit/audit.service';
 import { deriveStatusFromDisabledAt, resolveLifecycleState, StatusState } from '../common/status';
 import { extractStatusFilterFromAgModel } from '../common/status-filter';
 import { SupplierUpsertDto } from './dto/supplier.dto';
-import { assertSetFilterModes, compileReferenceFilter, createParamNameGenerator } from '../common/ag-grid-filtering';
+import { assertSetFilterModes, compileReferenceFilter, createParamNameGenerator, escapeLikePattern } from '../common/ag-grid-filtering';
 import { parseReferenceNumber, parseReferenceSearch, type ReferenceSearch } from '../common/parse-item-number';
 import { sortedFindQuery } from '../common/list-sort';
 import {
@@ -159,8 +159,10 @@ export class SuppliersService {
     }
     if (!q) return where;
 
-    // OR conditions for the quick search across several text fields, combined with any base filters
-    const like = ILike(`%${q}%`);
+    // OR conditions for the quick search across several text fields, combined with any base filters.
+    // The typed value is read as it is: `\`, `%` and `_` are characters of it. The reference branch
+    // below compares digits, which hold no wildcard.
+    const like = ILike(`%${escapeLikePattern(q)}%`);
     const whereArr: any[] = [
       { ...where, name: like },
       { ...where, erp_supplier_id: like },

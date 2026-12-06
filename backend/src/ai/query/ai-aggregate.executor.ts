@@ -57,7 +57,7 @@ import {
   readsCompanyLookup,
 } from './ai-contributors.query';
 import { aiBudgetListAccess } from './ai-budget-list-access.util';
-import { normalizeAgFilterModel, assertSetFilterModes } from '../../common/ag-grid-filtering';
+import { normalizeAgFilterModel, assertSetFilterModes, escapeLikePattern } from '../../common/ag-grid-filtering';
 import { applicationParticipantCondition, projectParticipantCondition } from '../../auth/business-contributor-scope';
 import { bilingualDocumentTsQuerySql } from '../../common/document-search-tsquery';
 import { AccountsService } from '../../accounts/accounts.service';
@@ -290,7 +290,8 @@ function buildDocumentSearchSql(
 ): { clause: string; params: Record<string, string | number> } {
   const params: Record<string, string | number> = {
     searchTerm: search.term,
-    searchLike: `%${search.term}%`,
+    // The LIKE pattern reads the typed term as it is: `\`, `%` and `_` are characters of it.
+    searchLike: `%${escapeLikePattern(search.term)}%`,
   };
   const clauses = [
     `${alias}.search_vector @@ ${bilingualDocumentTsQuerySql(':searchTerm')}`,
@@ -425,6 +426,9 @@ function compileDocumentLinkedEntityFilterCondition(
   let value = filterText;
   let predicateKind: 'equals' | 'contains' = 'contains';
   let negate = false;
+  // A search reads the typed value as it is: `\`, `%` and `_` are characters of it. The two exact
+  // cases compare the value as typed and keep `value` as it is.
+  const literal = escapeLikePattern(filterText);
 
   switch (type) {
     case 'equals':
@@ -435,18 +439,18 @@ function compileDocumentLinkedEntityFilterCondition(
       negate = true;
       break;
     case 'startsWith':
-      value = `${filterText}%`;
+      value = `${literal}%`;
       break;
     case 'endsWith':
-      value = `%${filterText}`;
+      value = `%${literal}`;
       break;
     case 'notContains':
-      value = `%${filterText}%`;
+      value = `%${literal}%`;
       negate = true;
       break;
     case 'contains':
     default:
-      value = `%${filterText}%`;
+      value = `%${literal}%`;
       break;
   }
 

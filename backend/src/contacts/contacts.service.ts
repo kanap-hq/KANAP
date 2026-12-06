@@ -37,7 +37,7 @@ import {
   type ImportUpdate,
 } from '../common/csv-sheet';
 import { sameStoredValues } from '../common/csv-sheet/unchanged';
-import { assertSetFilterModes, compileAgFilterCondition, compileReferenceFilter, createParamNameGenerator, type FilterTargetConfig } from '../common/ag-grid-filtering';
+import { assertSetFilterModes, compileAgFilterCondition, compileReferenceFilter, createParamNameGenerator, escapeLikePattern, type FilterTargetConfig } from '../common/ag-grid-filtering';
 import { parseReferenceNumber, parseReferenceSearch } from '../common/parse-item-number';
 import {
   accentFreeKey,
@@ -103,7 +103,9 @@ function applyContactFilters(qb: SelectQueryBuilder<ExternalContact>, filters: a
  */
 function applyContactSearch(qb: SelectQueryBuilder<ExternalContact>, q: string | undefined) {
   if (!q) return;
-  const like = `%${q}%`;
+  // The typed value is read as it is: `\`, `%` and `_` are characters of it. The reference branch
+  // below compares digits, which hold no wildcard.
+  const like = `%${escapeLikePattern(q)}%`;
   const typed = parseReferenceSearch(q, CONTACT_PREFIX);
   qb.andWhere(new Brackets((qb2) => {
     qb2

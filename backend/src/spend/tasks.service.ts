@@ -15,7 +15,7 @@ import { parseItemNumber, parseReferenceStart } from '../common/parse-item-numbe
 import { contractLabelSql } from '../contracts/contract-reference';
 import { resolveRecordCreators } from '../audit/record-creator.util';
 import type { LinkedModule, LinkedReads } from '../common/relations/linked-reads';
-import { assertSetFilterModes, bindPositional, compileAgFilterCondition, compileReferenceFilter, createParamNameGenerator, type CompiledCondition } from '../common/ag-grid-filtering';
+import { assertSetFilterModes, bindPositional, compileAgFilterCondition, compileReferenceFilter, createParamNameGenerator, escapeLikePattern, type CompiledCondition } from '../common/ag-grid-filtering';
 import { TASK_SHOWN_STREAM_SQL } from '../tasks/task-shown-classification';
 
 export interface TaskListItem {
@@ -175,6 +175,15 @@ function buildWhereConditions(
 
   const shouldSkip = (field: string) => field === skipField;
 
+  /**
+   * The LIKE pattern of a text filter. The typed value is read as it is: `\`, `%` and `_` are
+   * characters of the value, so they never act as wildcards. An exact case pushes the value
+   * as typed and does not come through here.
+   */
+  const pushLike = (value: unknown) => {
+    params.push(`%${escapeLikePattern(String(value))}%`);
+  };
+
   if (accessScope?.userId) {
     params.push(accessScope.userId);
     whereConditions += ` AND ${taskParticipantCondition('t', `$${params.length}`)}`;
@@ -329,7 +338,7 @@ function buildWhereConditions(
       return true;
     }
     if (model?.filter) {
-      params.push(`%${model.filter}%`);
+      pushLike(model.filter);
       whereConditions += ` AND EXISTS (
         SELECT 1
         FROM ${table} rel
@@ -383,23 +392,23 @@ function buildWhereConditions(
         params.push(filters.status.filter);
         whereConditions += ` AND t.status != $${params.length}`;
       } else if (filterType === 'notContains') {
-        params.push(`%${filters.status.filter}%`);
+        pushLike(filters.status.filter);
         whereConditions += ` AND t.status NOT ILIKE $${params.length}`;
       } else {
         // contains (default)
-        params.push(`%${filters.status.filter}%`);
+        pushLike(filters.status.filter);
         whereConditions += ` AND t.status ILIKE $${params.length}`;
       }
     }
   }
 
   if (!shouldSkip('title') && filters.title?.filter) {
-    params.push(`%${filters.title.filter}%`);
+    pushLike(filters.title.filter);
     whereConditions += ` AND t.title ILIKE $${params.length}`;
   }
 
   if (!shouldSkip('related_object_name') && filters.related_object_name?.filter) {
-    params.push(`%${filters.related_object_name.filter}%`);
+    pushLike(filters.related_object_name.filter);
     const p = `$${params.length}`;
     const clauses = [
       // Both natures: the line join is `si` for an OPEX line and `ci` for a CAPEX line.
@@ -422,10 +431,10 @@ function buildWhereConditions(
         params.push(filters.task_type_name.filter);
         whereConditions += ` AND tt.name != $${params.length}`;
       } else if (filterType === 'notContains') {
-        params.push(`%${filters.task_type_name.filter}%`);
+        pushLike(filters.task_type_name.filter);
         whereConditions += ` AND tt.name NOT ILIKE $${params.length}`;
       } else {
-        params.push(`%${filters.task_type_name.filter}%`);
+        pushLike(filters.task_type_name.filter);
         whereConditions += ` AND tt.name ILIKE $${params.length}`;
       }
     }
@@ -441,10 +450,10 @@ function buildWhereConditions(
         params.push(filters.related_object_type.filter);
         whereConditions += ` AND t.related_object_type != $${params.length}`;
       } else if (filterType === 'notContains') {
-        params.push(`%${filters.related_object_type.filter}%`);
+        pushLike(filters.related_object_type.filter);
         whereConditions += ` AND t.related_object_type NOT ILIKE $${params.length}`;
       } else {
-        params.push(`%${filters.related_object_type.filter}%`);
+        pushLike(filters.related_object_type.filter);
         whereConditions += ` AND t.related_object_type ILIKE $${params.length}`;
       }
     }
@@ -455,14 +464,14 @@ function buildWhereConditions(
     const phaseName = () => projectField('phase.name');
     if (!applySetFilter(filters.phase_name, phaseName) && filters.phase_name?.filter) {
       const expression = phaseName();
-      params.push(`%${filters.phase_name.filter}%`);
+      pushLike(filters.phase_name.filter);
       whereConditions += ` AND ${expression} ILIKE $${params.length}`;
     }
   }
 
   if (!shouldSkip('source_name') && filters.source_name) {
     if (!applySetFilter(filters.source_name, 'ps.name') && filters.source_name?.filter) {
-      params.push(`%${filters.source_name.filter}%`);
+      pushLike(filters.source_name.filter);
       whereConditions += ` AND ps.name ILIKE $${params.length}`;
     }
   }
@@ -513,7 +522,7 @@ function buildWhereConditions(
   }
 
   if (!shouldSkip('labels') && filters.labels?.filter) {
-    params.push(`%${filters.labels.filter}%`);
+    pushLike(filters.labels.filter);
     whereConditions += ` AND EXISTS (
       SELECT 1
       FROM jsonb_array_elements_text(t.labels) AS lbl(value)
@@ -523,21 +532,21 @@ function buildWhereConditions(
 
   if (!shouldSkip('category_name') && filters.category_name) {
     if (!applySetFilter(filters.category_name, 'pc.name') && filters.category_name?.filter) {
-      params.push(`%${filters.category_name.filter}%`);
+      pushLike(filters.category_name.filter);
       whereConditions += ` AND pc.name ILIKE $${params.length}`;
     }
   }
 
   if (!shouldSkip('stream_name') && filters.stream_name) {
     if (!applySetFilter(filters.stream_name, 'pst.name') && filters.stream_name?.filter) {
-      params.push(`%${filters.stream_name.filter}%`);
+      pushLike(filters.stream_name.filter);
       whereConditions += ` AND pst.name ILIKE $${params.length}`;
     }
   }
 
   if (!shouldSkip('company_name') && filters.company_name) {
     if (!applySetFilter(filters.company_name, 'comp.name') && filters.company_name?.filter) {
-      params.push(`%${filters.company_name.filter}%`);
+      pushLike(filters.company_name.filter);
       whereConditions += ` AND comp.name ILIKE $${params.length}`;
     }
   }
@@ -549,7 +558,7 @@ function buildWhereConditions(
         params.push(filters.priority_level.filter);
         whereConditions += ` AND t.priority_level = $${params.length}`;
       } else {
-        params.push(`%${filters.priority_level.filter}%`);
+        pushLike(filters.priority_level.filter);
         whereConditions += ` AND t.priority_level ILIKE $${params.length}`;
       }
     }
@@ -557,21 +566,21 @@ function buildWhereConditions(
 
   if (!shouldSkip('assignee_name') && filters.assignee_name) {
     if (!applySetFilter(filters.assignee_name, `COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.email)`) && filters.assignee_name?.filter) {
-      params.push(`%${filters.assignee_name.filter}%`);
+      pushLike(filters.assignee_name.filter);
       whereConditions += ` AND (u.first_name ILIKE $${params.length} OR u.last_name ILIKE $${params.length} OR u.email ILIKE $${params.length})`;
     }
   }
 
   if (!shouldSkip('creator_name') && filters.creator_name) {
     if (!applySetFilter(filters.creator_name, `COALESCE(NULLIF(TRIM(CONCAT(uc.first_name, ' ', uc.last_name)), ''), uc.email)`) && filters.creator_name?.filter) {
-      params.push(`%${filters.creator_name.filter}%`);
+      pushLike(filters.creator_name.filter);
       whereConditions += ` AND (uc.first_name ILIKE $${params.length} OR uc.last_name ILIKE $${params.length} OR uc.email ILIKE $${params.length})`;
     }
   }
 
   if (!shouldSkip('project_name') && filters.project_name?.filter && readsModule('projects')) {
     const projectName = projectField('pp.name');
-    params.push(`%${filters.project_name.filter}%`);
+    pushLike(filters.project_name.filter);
     whereConditions += ` AND ${projectName} ILIKE $${params.length}`;
   }
 
@@ -579,7 +588,7 @@ function buildWhereConditions(
     const projectStream = () => projectField('project_pst.name');
     if (!applySetFilter(filters.project_stream_name, projectStream) && filters.project_stream_name?.filter) {
       const expression = projectStream();
-      params.push(`%${filters.project_stream_name.filter}%`);
+      pushLike(filters.project_stream_name.filter);
       whereConditions += ` AND ${expression} ILIKE $${params.length}`;
     }
   }
@@ -588,7 +597,7 @@ function buildWhereConditions(
     const projectCategory = () => projectField('project_pc.name');
     if (!applySetFilter(filters.project_category_name, projectCategory) && filters.project_category_name?.filter) {
       const expression = projectCategory();
-      params.push(`%${filters.project_category_name.filter}%`);
+      pushLike(filters.project_category_name.filter);
       whereConditions += ` AND ${expression} ILIKE $${params.length}`;
     }
   }
@@ -611,7 +620,7 @@ function buildWhereConditions(
   }
 
   if (!shouldSkip('description') && filters.description?.filter) {
-    params.push(`%${filters.description.filter}%`);
+    pushLike(filters.description.filter);
     whereConditions += ` AND t.description ILIKE $${params.length}`;
   }
 
@@ -639,7 +648,7 @@ function buildWhereConditions(
     }
     if (itemNumber != null) {
       params.push(itemNumber);
-      params.push(`%${q}%`);
+      pushLike(q);
       whereConditions += ` AND (
         t.item_number = $${params.length - 1} OR
         ${startsWithReference}
@@ -654,7 +663,7 @@ function buildWhereConditions(
         uc.email ILIKE $${params.length}
       )`;
     } else {
-      params.push(`%${q}%`);
+      pushLike(q);
       whereConditions += ` AND (
         ${startsWithReference}
         t.title ILIKE $${params.length} OR
