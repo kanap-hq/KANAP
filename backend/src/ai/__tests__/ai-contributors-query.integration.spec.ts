@@ -257,7 +257,7 @@ async function testTheAdministratorReadsThemAsTheScreen(): Promise<void> {
     assert.doesNotMatch(JSON.stringify(all.items), /@example\.invalid/, 'a person with a name is named, never by email');
     // The modification date the database keeps, given and said in the note.
     assert.ok(all.items.every((item: any) => typeof item.updated_at === 'string'), 'a modification date in the list');
-    assert.match(all.contributor_note, /date of the last change/);
+    assert.match(all.contributor_note, /date of the last change.*job title is kept on the person/);
     const byDate: any = await query.execute(ctx, {
       entity_type: 'contributors',
       sort: { field: 'updated_at', direction: 'desc' },

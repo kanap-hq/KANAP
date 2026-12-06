@@ -46,7 +46,8 @@ const SKILL_LEVEL_MAX = 4;
 export const AI_CONTRIBUTOR_NOTE = '`availability_days` is the project availability the contributor declares, in days per month. '
   + '`avg_project_days` is the average of the project days logged per month over the last six months, as the list card shows it; null when nothing was logged. '
   + 'A contributor is a person of the workspace with a portfolio profile: `name` is that person, their MEM-n when the person has no name. '
-  + '`updated_at` is the date of the last change of the contributor (a save that changes nothing keeps it); get_record_history reads its History tab.';
+  + '`updated_at` is the date of the last change of the contributor\'s portfolio profile (a save that changes nothing keeps it); '
+  + 'the job title is kept on the person, and a change of it leaves that date. get_record_history reads its History tab.';
 
 /** The key of the stream field's label on the contributor's page, and its words (checked against the locale files by a spec). */
 export const CONTRIBUTOR_STREAM_LABEL_KEY = 'workspace.contributor.fields.stream';
