@@ -239,6 +239,8 @@ En el panel de propiedades de la dimensión, marque los campos en **Campos vincu
 
 En la página de un valor, cada campo vinculado de la dimensión tiene su propio campo. Elija **Run** o **Build**, o un valor activo de la dimensión que rellena: es el **valor vinculado** del valor para ese campo. Vaciar el campo elimina el valor vinculado. Un valor desactivado no se puede elegir como valor vinculado. Un valor vinculado desactivado después de elegirlo sigue visible, con un icono junto a la etiqueta del campo.
 
+Un valor vinculado es una propuesta. Una línea presupuestaria que contiene el valor sin su valor vinculado se marca por verificar, consulte [Valores vinculados](budget-lines.md#linked-values).
+
 Desmarcar un campo en **Campos vinculados** lo quita junto con sus valores vinculados. Cuando hay valores que los tienen, una confirmación los cuenta antes, por ejemplo «Se eliminan 3 valores vinculados de Actividad. Ninguna línea presupuestaria cambia.» Eliminar un valor o una dimensión elimina también sus valores vinculados: los que tiene y los de otros valores que apuntan a ella. Eliminar una dimensión que otra dimensión rellena quita también ese campo vinculado. La confirmación de eliminación cuenta los valores vinculados. Eliminar valores vinculados no cambia ninguna línea presupuestaria.
 
 Estos cambios se ven en el historial de la dimensión y del valor. Vea [Historial de los registros](record-history.md).

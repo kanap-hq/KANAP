@@ -239,6 +239,8 @@ Dans le panneau Propriétés de la dimension, cochez les champs dans **Champs li
 
 Sur la page d'une valeur, chaque champ lié de la dimension a son propre champ. Choisissez **Run** ou **Build**, ou une valeur active de la dimension qu'il renseigne : c'est la **valeur liée** de la valeur pour ce champ. Vider le champ efface la valeur liée. Une valeur désactivée ne peut pas être choisie comme valeur liée. Une valeur liée désactivée après avoir été choisie reste affichée, avec une icône à côté du libellé du champ.
 
+Une valeur liée est une proposition. Une ligne budgétaire qui contient la valeur sans sa valeur liée est signalée à vérifier, voir [Valeurs liées](budget-lines.md#linked-values).
+
 Décocher un champ dans **Champs liés** le retire avec ses valeurs liées. Quand des valeurs en portent, une confirmation les compte d'abord, par exemple « 3 valeurs liées de Activité sont supprimées. Aucune ligne budgétaire ne change. » Supprimer une valeur ou une dimension supprime aussi ses valeurs liées : celles qu'elle porte, et celles d'autres valeurs qui pointent vers elle. Supprimer une dimension qu'une autre dimension renseigne retire aussi ce champ lié. La confirmation de suppression compte les valeurs liées. Supprimer des valeurs liées ne change aucune ligne budgétaire.
 
 Ces changements se lisent dans l'historique de la dimension et de la valeur. Voir [Historique des fiches](record-history.md).
