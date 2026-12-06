@@ -49,6 +49,31 @@ export function businessProcessParentNameSql(alias: string): string {
   return `(SELECT par.name FROM business_processes par WHERE par.id = ${alias}.parent_id AND par.tenant_id = ${alias}.tenant_id)`;
 }
 
+/**
+ * The sub-processes of one process, at every level, with their name and their path from the top of
+ * the tree: the process itself is not among them. `tenant` and `process` are SQL expressions naming
+ * the tenant and the process (`$n` placeholders), so the walk is not tied to a row of the caller.
+ *
+ * Bounded to the tenant and to 100 levels, as the walk up is, and a process the branch already
+ * holds, the starting process itself included, is not taken again: a cycle in the stored data ends
+ * the walk instead of looping it, and the process never comes out as its own sub-process.
+ * A process reached by two branches comes out once.
+ */
+export function businessProcessDescendantsSql(tenant: string, process: string): string {
+  return `(SELECT bp.id, bp.name, ${businessProcessPathSql('bp')} AS path
+      FROM (WITH RECURSIVE down AS (
+              SELECT r.id AS id, ARRAY[${process}::uuid, r.id] AS seen, 1 AS hop
+                FROM business_processes r
+               WHERE r.parent_id = ${process} AND r.tenant_id = ${tenant}
+              UNION ALL
+              SELECT ch.id, down.seen || ch.id, down.hop + 1
+                FROM business_processes ch JOIN down ON ch.parent_id = down.id
+               WHERE ch.tenant_id = ${tenant} AND down.hop < 100 AND NOT ch.id = ANY(down.seen)
+            )
+            SELECT DISTINCT down.id FROM down) d
+      JOIN business_processes bp ON bp.id = d.id AND bp.tenant_id = ${tenant})`;
+}
+
 /** One stored process, as the tree needs it. */
 export interface BusinessProcessTreeRow {
   id: string;
