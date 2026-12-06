@@ -73,12 +73,15 @@ function senderOf(req: any): string | null {
  */
 export type ShareReceipt = { recordId: string; recipients: number };
 
-/** The receipt of a share answer, null when the answer reports no record or no count. */
+/**
+ * The receipt of a share answer, null when the answer reports no record or no count: the keys every
+ * share handler answers with (`record_id`, `mailed_to`).
+ */
 export function shareReceipt(result: unknown): ShareReceipt | null {
   if (!result || typeof result !== 'object') return null;
   const answer = result as Record<string, unknown>;
-  const recipients = answer.recipients;
-  if (!isAuditUuid(answer.recordId)) return null;
+  const recipients = answer.mailed_to;
+  if (!isAuditUuid(answer.record_id)) return null;
   if (typeof recipients !== 'number' || !Number.isSafeInteger(recipients) || recipients < 0) return null;
-  return { recordId: answer.recordId, recipients };
+  return { recordId: answer.record_id as string, recipients };
 }
