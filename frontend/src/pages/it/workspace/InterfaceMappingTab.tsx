@@ -1801,7 +1801,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
     sortable: true,
     resizable: true,
     filter: true,
-    suppressMenu: false,
+    suppressHeaderMenuButton: false,
   }), []);
 
   return (
