@@ -873,8 +873,8 @@
     },
     "linkedFields": {
       "removeTitle": "Retirer {{field}} ?",
-      "removeBody_one": "{{count}} valeur liée de {{field}} est supprimée. Aucune ligne budgétaire ne change.",
-      "removeBody_other": "{{count}} valeurs liées de {{field}} sont supprimées. Aucune ligne budgétaire ne change."
+      "removeBody_one": "{{count}} valeur liée du champ « {{field}} » est supprimée. Aucune ligne budgétaire ne change.",
+      "removeBody_other": "{{count}} valeurs liées du champ « {{field}} » sont supprimées. Aucune ligne budgétaire ne change."
     },
     "appliesToConflict": {
       "capex_one": "{{count}} ligne CAPEX a une valeur pour cette dimension. Elle la garde, masquée tant que la dimension est réservée aux lignes OPEX.",
