@@ -230,7 +230,7 @@ function testRoutesAskForAWriteLevel() {
     ['../../interfaces/interfaces.controller', 'InterfacesController', 'deleteAttachment', ['member']],
     ['../../contracts/contracts.controller', 'ContractsController', 'deleteAttachment', ['member']],
     ['../../spend/spend-items.controller', 'SpendItemsController', 'deleteAttachment', ['member']],
-    ['../../spend/capex-items.controller', 'CapexItemsController', 'deleteAttachment', ['member']],
+    ['../../spend/budget-line-children.controller', 'BudgetLineChildrenController', 'deleteAttachment', ['member']],
     ['../../assets/assets.controller', 'AssetsController', 'deleteAttachment', ['member']],
     ['../../incidents/incidents.controller', 'IncidentsController', 'deleteAttachment', ['contributor']],
   ];

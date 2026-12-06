@@ -197,7 +197,7 @@ describe('Relations tab badge', () => {
     expect(await fetchBudgetRelationsCount({ itemsApi: '/spend-items' }, 'item-1')).toBe(7);
     expect(apiGet).toHaveBeenCalledTimes(1);
     expect(apiGet).toHaveBeenCalledWith('/spend-items/item-1/relation-counts', expect.anything());
-    expect(await fetchBudgetRelationsCount({ itemsApi: '/capex-items' }, 'item-2')).toBe(7);
-    expect(apiGet).toHaveBeenLastCalledWith('/capex-items/item-2/relation-counts', expect.anything());
+    expect(await fetchBudgetRelationsCount({ itemsApi: '/budget-lines' }, 'item-2')).toBe(7);
+    expect(apiGet).toHaveBeenLastCalledWith('/budget-lines/item-2/relation-counts', expect.anything());
   });
 });

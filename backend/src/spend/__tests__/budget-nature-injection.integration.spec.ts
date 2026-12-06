@@ -19,21 +19,23 @@ import { CapexItemContactsService, SpendItemContactsService } from '../spend-ite
 import { CapexItemsDeleteService, SpendItemsDeleteService } from '../spend-items-delete.service';
 import { SpendItemsController } from '../spend-items.controller';
 import { SpendVersionsController } from '../spend-versions.controller';
-import { CapexItemsController } from '../capex-items.controller';
-import { CapexVersionsController } from '../capex-versions.controller';
+import { BudgetLinesController } from '../budget-lines.controller';
+import { BudgetLineChildrenController } from '../budget-line-children.controller';
+import { BudgetLineVersionsController } from '../budget-line-versions.controller';
 import { syncSupplierContactsWithinUpdate } from '../../contacts/contact-link-attach.util';
 import { assert, runSpecs } from './round-inputs.fixtures';
 import { seedCompany } from './cost-center.fixtures';
 
-// The CAPEX aliases as the application wires them: the whole AppModule built by Nest's own
-// injection, no stub. A CAPEX alias is its OPEX twin with `nature = 'capex'`; a subclass without
-// a constructor of its own inherits its parent's parameter types, so Nest would hand it the OPEX
-// dependencies. Checked here:
+// The services of the CAPEX nature as the application wires them: the whole AppModule built by
+// Nest's own injection, no stub. A CAPEX service is its OPEX twin with `nature = 'capex'`; a
+// subclass without a constructor of its own inherits its parent's parameter types, so Nest would
+// hand it the OPEX dependencies. Checked here:
 // - every provider and controller of the application that carries a nature gets dependencies of
-//   that nature only (each dependency that carries a `nature`); the CAPEX aliases are among them,
-//   and the CAPEX items service has its contacts service (the check is not vacuous);
-// - `PATCH /capex-items/:id` with another supplier, through the controller Nest built, replaces the
-//   line's supplier contacts and audits them as `capex_item_contacts`;
+//   that nature only (each dependency that carries a `nature`); the CAPEX services are among them,
+//   and the CAPEX items service has its contacts service (the check is not vacuous); the neutral
+//   controllers get the service of each nature under its name;
+// - `PATCH /budget-lines/:id` of a CAPEX line with another supplier, through the controller Nest
+//   built, replaces the line's supplier contacts and audits them as `capex_item_contacts`;
 // - a failed supplier contact sync keeps the update and is logged through the Nest logger with the
 //   record it was about.
 // @database-spec: boots the application context on the database.
@@ -68,12 +70,12 @@ async function testNestInjectsTheNature() {
       [SpendItemContactsService, CapexItemContactsService],
       [SpendItemsDeleteService, CapexItemsDeleteService],
     ];
-    for (const [twin, alias] of pairs) {
+    for (const [twin, capexClass] of pairs) {
       const opex = app.get(twin, { strict: false }) as { nature?: Nature };
-      const capex = app.get(alias, { strict: false }) as { nature?: Nature };
-      assert.equal(capex.constructor, alias, `${alias.name}: Nest builds the alias itself`);
-      assert.deepEqual([opex.nature, capex.nature], ['opex', 'capex'], `${twin.name} / ${alias.name}: their nature`);
-      for (const [key, nature] of natureDependencies(capex)) assert.equal(nature, 'capex', `${alias.name}.${key}: a CAPEX dependency`);
+      const capex = app.get(capexClass, { strict: false }) as { nature?: Nature };
+      assert.equal(capex.constructor, capexClass, `${capexClass.name}: Nest builds the CAPEX class itself`);
+      assert.deepEqual([opex.nature, capex.nature], ['opex', 'capex'], `${twin.name} / ${capexClass.name}: their nature`);
+      for (const [key, nature] of natureDependencies(capex)) assert.equal(nature, 'capex', `${capexClass.name}.${key}: a CAPEX dependency`);
       for (const [key, nature] of natureDependencies(opex)) assert.equal(nature, 'opex', `${twin.name}.${key}: an OPEX dependency`);
     }
     assert.deepEqual(
@@ -83,12 +85,13 @@ async function testNestInjectsTheNature() {
     );
 
     // A controller's services are of its nature, but for the line service of the other nature that
-    // the budget file writes a line of that nature with (lot C1b: one file for both natures).
+    // the budget file writes a line of that nature with (lot C1b: one file for both natures); a
+    // neutral controller holds the service of each nature under that nature's name.
     const controllers: Array<[new (...args: any[]) => object, Nature, string[], Record<string, Nature>]> = [
       [SpendItemsController, 'opex', ['svc', 'deleteSvc', 'contactsSvc'], { capexSvc: 'capex' }],
       [SpendVersionsController, 'opex', ['versions', 'amounts', 'allocations'], {}],
-      [CapexItemsController, 'capex', ['svc', 'deleteSvc', 'contactsSvc'], { opexSvc: 'opex' }],
-      [CapexVersionsController, 'capex', ['versions', 'amounts', 'allocations'], {}],
+      [BudgetLineChildrenController, 'opex', ['opex', 'opexContacts'], { capex: 'capex', capexContacts: 'capex' }],
+      [BudgetLineVersionsController, 'opex', ['opexVersions', 'opexAmounts', 'opexAllocations'], { capexVersions: 'capex', capexAmounts: 'capex', capexAllocations: 'capex' }],
     ];
     for (const [controller, expected, keys, other] of controllers) {
       const deps = natureDependencies(app.get(controller, { strict: false }));
@@ -131,7 +134,7 @@ async function testPatchSupplierSyncsCapexContacts() {
       const tenantId = randomUUID();
       await runner.query(
         `INSERT INTO tenants (id, slug, name, status, metadata, branding, created_at, updated_at)
-         VALUES ($1, $2, 'CAPEX alias injection', 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now())`,
+         VALUES ($1, $2, 'Budget nature injection', 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now())`,
         [tenantId, `capex-di-${tenantId.slice(0, 8)}`],
       );
       await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
@@ -156,10 +159,10 @@ async function testPatchSupplierSyncsCapexContacts() {
         [tenantId, lineId, contactOne],
       );
 
-      const controller = app.get(CapexItemsController, { strict: false }) as CapexItemsController;
+      const controller = app.get(BudgetLinesController, { strict: false }) as BudgetLinesController;
       const ctx = { manager: runner.manager, tenantId, userId: '', userRoles: [] } as any;
-      const answer: any = await controller.update(lineId, { supplier_id: supplierTwo } as any, ctx);
-      assert.deepEqual([answer.supplier_id, answer.item_number, answer.description], [supplierTwo, 1, 'Injected CAPEX line'], 'the CAPEX answer');
+      const answer: any = await controller.update(lineId, { supplier_id: supplierTwo }, ctx);
+      assert.deepEqual([answer.supplier_id, answer.nature, answer.product_name], [supplierTwo, 'capex', 'Injected CAPEX line'], 'the CAPEX line, updated');
 
       const contacts = await runner.query(
         `SELECT contact_id, role::text AS role FROM spend_item_contacts WHERE tenant_id = $1 AND spend_item_id = $2 AND origin = 'supplier'`,
@@ -201,7 +204,7 @@ async function testFailedSyncIsLogged() {
   }
 }
 
-void runSpecs('capex-alias-injection.integration.spec', [
+void runSpecs('budget-nature-injection.integration.spec', [
   ['testNestInjectsTheNature', testNestInjectsTheNature],
   ['testPatchSupplierSyncsCapexContacts', testPatchSupplierSyncsCapexContacts],
   ['testFailedSyncIsLogged', testFailedSyncIsLogged],

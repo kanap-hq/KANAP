@@ -459,7 +459,7 @@ async function spendIdByName(name) {
 }
 
 async function capexIdByDescription(description) {
-  return idByName('/capex-items?limit=500&includeDisabled=true', description, 'description');
+  return idByName('/budget-lines/summary?nature=capex&limit=500&includeDisabled=true', description, 'description');
 }
 
 async function contractIdByName(name) {
@@ -802,9 +802,9 @@ async function ensureAnalyticsAxes(language) {
 const listAllPages = paginatedList(apiGet);
 
 async function budgetItemIndex() {
-  // Items whose end of validity has passed list as disabled: fetch both.
+  // Items whose end of validity has passed list as disabled: fetch both statuses.
   const spend = [...(await listAllPages('/spend-items?status=enabled')), ...(await listAllPages('/spend-items?status=disabled'))];
-  const capex = [...(await listAllPages('/capex-items?status=enabled')), ...(await listAllPages('/capex-items?status=disabled'))];
+  const capex = await listAllPages('/budget-lines/summary?nature=capex&includeDisabled=true');
   return {
     opex: new Map(spend.map((item) => [item.product_name, item])),
     capex: new Map(capex.map((item) => [item.description, item])),
@@ -825,12 +825,10 @@ async function ensureCostedLines(index) {
   for (const group of groups.values()) {
     const item = index[group.item_type]?.get(group.item_name);
     if (!item) { warn(`Costed lines: ${group.item_type} '${group.item_name}' not found`); continue; }
-    const itemBase = group.item_type === 'opex' ? '/spend-items' : '/capex-items';
-    const versionBase = group.item_type === 'opex' ? '/spend-versions' : '/capex-versions';
     const year = Number(group.year);
-    const versions = items(await apiGet(`${itemBase}/${item.id}/versions`));
+    const versions = items(await apiGet(`/budget-lines/${item.id}/versions`));
     let version = versions.find((v) => Number(v.budget_year) === year);
-    if (!version) version = await apiPost(`${itemBase}/${item.id}/versions`, { budget_year: year });
+    if (!version) version = await apiPost(`/budget-lines/${item.id}/versions`, { budget_year: year });
     const lines = group.lines.map((line) => {
       const calendar = line.calendar_code ? calendarId(line.calendar_code) : null;
       if (line.calendar_code && !calendar) throw new Error(`Costed lines: calendar '${line.calendar_code}' not found`);
@@ -847,7 +845,7 @@ async function ensureCostedLines(index) {
         working_day_profile_id: calendar,
       };
     });
-    await apiPost(`${versionBase}/${version.id}/amounts/bulk-upsert`, { kind: 'lines', year, measure: group.measure, lines });
+    await apiPost(`/budget-lines/versions/${version.id}/amounts/bulk-upsert`, { kind: 'lines', year, measure: group.measure, lines });
     written += 1;
   }
   ok(`Costed lines written on ${written} item columns`);
@@ -2095,21 +2093,19 @@ async function ensureCompanyAllocations() {
     }
     if (!companyIds.length) continue;
 
-    const itemBase = kind === 'spend' ? '/spend-items' : '/capex-items';
-    const versionBase = kind === 'spend' ? '/spend-versions' : '/capex-versions';
-    const versions = items(await apiGet(`${itemBase}/${itemId}/versions`));
+    const versions = items(await apiGet(`/budget-lines/${itemId}/versions`));
     if (!versions.length) {
       warn(`No versions found for [${kind}] ${name}`);
       continue;
     }
     for (const version of versions) {
       try {
-        await apiPatch(`${itemBase}/${itemId}/versions`, {
+        await apiPatch(`/budget-lines/${itemId}/versions`, {
           id: version.id,
           allocation_method: 'manual_company',
           allocation_driver: 'headcount',
         });
-        await apiPost(`${versionBase}/${version.id}/allocations/bulk-upsert`, {
+        await apiPost(`/budget-lines/versions/${version.id}/allocations/bulk-upsert`, {
           items: companyIds.map((company_id) => ({ company_id, department_id: null })),
         });
       } catch (error) {

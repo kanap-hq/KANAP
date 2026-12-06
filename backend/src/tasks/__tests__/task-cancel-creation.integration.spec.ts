@@ -20,7 +20,7 @@ import {
   type CreationSeed,
 } from '../../common/creation/__tests__/creation-cancel.fixtures';
 import { applyDataAccess } from '../../data-access/data-access';
-import { CapexTasksController } from '../../spend/capex-tasks.controller';
+import { BudgetLineTasksController } from '../../spend/budget-line-tasks.controller';
 import { ContractsController } from '../../contracts/contracts.controller';
 import { IncidentsTasksController } from '../../incidents/incidents-tasks.controller';
 import { PortfolioProjectTasksController } from '../../portfolio/portfolio-project-tasks.controller';
@@ -108,14 +108,16 @@ async function testEveryCreateRouteHandsAToken() {
 
   const contracts = Object.create(ContractsController.prototype) as ContractsController;
   Object.assign(contracts, { svc: { createTask: async () => created() } });
-  const capex = Object.create(CapexTasksController.prototype) as CapexTasksController;
-  Object.assign(capex, { unified: { createForTarget: async () => created() } });
+  const lines = Object.create(BudgetLineTasksController.prototype) as BudgetLineTasksController;
+  Object.assign(lines, { unified: { createForTarget: async () => created() } });
+  // The neutral route reads the line named by its id: a CAPEX line here.
+  const lineManager = { query: async () => [{ id: randomUUID(), nature: 'capex', item_number: 1 }] } as any;
   const incidents = Object.create(IncidentsTasksController.prototype) as IncidentsTasksController;
   Object.assign(incidents, { unified: { createForTarget: async () => created() }, incidents: { ensureEditable: async () => undefined } });
   const id = randomUUID();
   const results: Array<[string, any]> = [
     ['contracts', await contracts.createTask(id, { title: 'T' }, request)],
-    ['capex', await capex.create(id, { title: 'T' }, request)],
+    ['budget lines', await lines.create(id, { title: 'T' }, { ...request, queryRunner: { manager: lineManager } })],
     ['incidents', await incidents.create(id, { title: 'T' }, { tenantId, userId, manager } as any)],
   ];
   for (const [route, result] of results) {

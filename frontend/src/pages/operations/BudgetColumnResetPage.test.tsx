@@ -104,7 +104,7 @@ const offset = vi.hoisted(() => ({ ids: new Set<string>(), extra: [] as any[], f
 vi.mock('../../services/budgetOperations', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../services/budgetOperations')>();
   const reports = await import('../reports/reportAggregates');
-  const { AGGREGATE_ENDPOINT } = await import('../reports/useBudgetAggregate');
+  const { AGGREGATE_ENDPOINT, aggregateBody } = await import('../reports/useBudgetAggregate');
   const { linesCurrency, withLineCurrency } = await import('./currencyTotals');
   const { default: client } = await import('../../api');
   return {
@@ -112,7 +112,7 @@ vi.mock('../../services/budgetOperations', async (importOriginal) => {
     previewClearBudgetColumn: async (scope: 'all' | 'opex' | 'capex', operation: { year: number; column: string }) => {
       const request = withLineCurrency(reports.operationLinesRequest(scope, [operation.year], [{ id: 'current', year: operation.year, metric: operation.column as never }]));
       if (offset.fail) throw new Error('Network Error');
-      const { data } = await client.post(AGGREGATE_ENDPOINT[scope], request);
+      const { data } = await client.post(AGGREGATE_ENDPOINT[scope], aggregateBody(scope, request));
       const currencyOf = linesCurrency(data);
       const results = [...reports.readOperationLines(data, scope).map((line) => ({
         itemId: line.id,
@@ -155,7 +155,7 @@ vi.mock('../../hooks/useBudgetColumns', async (importOriginal) => {
 });
 
 import api from '../../api';
-import { fakeAggregate } from '../../test/fakeBudgetAggregate';
+import { budgetRoute, fakeAggregate } from '../../test/fakeBudgetAggregate';
 import { walkGridHeader } from '../../test/gridKeyboard';
 import { expectEmptyWhileWaiting, expectStillWhileWaiting, journalFilters, journalSummary, lastDrawing, operationDrawings } from '../../test/operationWait';
 import BudgetColumnResetPage from './BudgetColumnResetPage';
@@ -219,8 +219,9 @@ describe('BudgetColumnResetPage', () => {
     journal.entries = [];
     post.mockReset();
     operation.mockReset();
-    post.mockImplementation(async (url: string, body: any) => {
-      if (url === '/capex-items/summary/aggregate') return { data: fakeAggregate(capexRows.current as any[], body) };
+    post.mockImplementation(async (path: string, body: any) => {
+      const url = budgetRoute(path, body);
+      if (url === '/budget-lines/summary/aggregate?nature=capex') return { data: fakeAggregate(capexRows.current as any[], body) };
       if (url === '/budget-lines/summary/aggregate') return { data: fakeAggregate(unifiedRows as any[], body) };
       if (url === '/spend-items/summary/aggregate') return { data: fakeAggregate([], body) };
       return operation(url, body);
@@ -683,7 +684,7 @@ describe('BudgetColumnResetPage', () => {
     const next = String(new Date().getFullYear() + 1);
     const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
     post.mockImplementation(async (url: string, body: any) => {
-      if (url === '/capex-items/summary/aggregate' && JSON.stringify(body).includes(next)) throw new Error('Network Error');
+      if (budgetRoute(url, body) === '/budget-lines/summary/aggregate?nature=capex' && JSON.stringify(body).includes(next)) throw new Error('Network Error');
       return read(url, body);
     });
     fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
@@ -754,7 +755,7 @@ describe('BudgetColumnResetPage', () => {
     const next = String(new Date().getFullYear() + 1);
     const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
     post.mockImplementation(async (url: string, body: any) => {
-      if (url === '/capex-items/summary/aggregate' && JSON.stringify(body).includes(next)) throw new Error('Network Error');
+      if (budgetRoute(url, body) === '/budget-lines/summary/aggregate?nature=capex' && JSON.stringify(body).includes(next)) throw new Error('Network Error');
       return read(url, body);
     });
     fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
@@ -781,9 +782,10 @@ describe('BudgetColumnResetPage on all lines', () => {
     columnsSetting.current = DEFAULT_BUDGET_COLUMNS;
     post.mockReset();
     operation.mockReset();
-    post.mockImplementation(async (url: string, body: any) => {
+    post.mockImplementation(async (path: string, body: any) => {
+      const url = budgetRoute(path, body);
       if (url === '/budget-lines/summary/aggregate') return { data: fakeAggregate(unifiedRows as any[], body) };
-      if (url === '/capex-items/summary/aggregate') return { data: fakeAggregate([serversRow] as any[], body) };
+      if (url === '/budget-lines/summary/aggregate?nature=capex') return { data: fakeAggregate([serversRow] as any[], body) };
       if (url === '/spend-items/summary/aggregate') return { data: fakeAggregate([], body) };
       return operation(url, body);
     });

@@ -83,7 +83,7 @@ const FIELD_COLUMNS: Record<ItemWriteScope, Readonly<Record<string, string>>> = 
 };
 
 /**
- * How a body names its fields: `api`, the names of the nature's routes (the CAPEX alias's
+ * How a body names its fields: `api`, the names of the nature's shape (the CAPEX shape's
  * `description` is the title); `columns`, the columns of `spend_items` (`product_name` the title,
  * `description` the description), what the budget file writes since lot C1b: those of an OPEX
  * line. CAPEX keeps the contract column read-only.
@@ -326,7 +326,7 @@ export async function resolveItemWrite(
     const id = column in values ? (values[column] as string | null) : null;
     if (id && !found.has(`${ref.table}:${id}`)) throw new BadRequestException(`${ref.label} not found.`);
   }
-  // A new line has an account, whatever the door (API, aliases, Kad, the budget file, a dated change
+  // A new line has an account, whatever the door (API, Kad, the budget file, a dated change
   // of type); an update leaves a line stored without one as it is. Checked after the data-access
   // placement and the ids, so a limited person out of place, or an id naming nothing, is told first.
   if (!existing && !accountId) throw new BadRequestException(ACCOUNT_REQUIRED);

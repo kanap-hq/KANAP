@@ -92,7 +92,7 @@ export function importAnalyzeTables(
 /**
  * The item service of one nature (`SpendItemsService`, `CapexItemsService`). The load names the
  * fields of a body as the columns of `spend_items` (`fields: 'columns'`: `product_name`,
- * `description`), never through the CAPEX alias's names.
+ * `description`), never through the names of the CAPEX shape.
  */
 export interface BudgetFileItems {
   create(

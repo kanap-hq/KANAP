@@ -4,7 +4,7 @@ import { budgetLineReference, type BudgetNature } from '../budget-nature';
 import type { ImportNameMatch, ImportRefusedProposal } from '../../common/name-matching';
 
 /**
- * The list a file is exported from or loaded on (`/spend-items/budget-file/*` or the CAPEX alias):
+ * The list a file is exported from or loaded on (`/spend-items/budget-file/*` or `/budget-lines/budget-file/*`):
  * the lines an export holds, and the nature of a line in a file without a `nature` column (a file
  * of before lot C1b). One file holds lines of both natures since lot C1b; every check of a line
  * follows the line's own nature.

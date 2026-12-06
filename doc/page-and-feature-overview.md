@@ -133,7 +133,7 @@ The Task Management system (frontend `TasksPage` + workspace and backend `TasksS
   - Activity comment editing: `PATCH /tasks/:id/activities/:activityId` and `PATCH /portfolio/projects/:projectId/tasks/:taskId/activities/:activityId`.
   - Time entries: `GET/POST/PATCH/DELETE` task time-entry routes exist for both standalone and project-task paths.
   - Bulk delete: `DELETE /tasks/bulk` (admin) returns `{ deleted: string[]; failed: { id, name, reason }[] }`.
-  - Object-scoped create/update: `POST/PATCH /spend-items/:id/tasks`, `/contracts/:id/tasks`, and `/capex-items/:id/tasks` (`tasks:member`) remain available.
+  - Object-scoped create/update: `POST/PATCH /spend-items/:id/tasks`, `/contracts/:id/tasks`, and `/budget-lines/:id/tasks` (`tasks:member`) remain available.
 - Permissions: `tasks:reader` shows all tasks in the tenant (auto-granted when any operations resource has access). `tasks:member` allows create/edit/move for non-project contexts. Project-target saves require `portfolio_projects:contributor`. `tasks:admin` is required for bulk delete.
 - Multi-tenant model: The unified `tasks` table includes `tenant_id` with enforced RLS.
 - Schema: `tasks` fields include id, tenant_id, title (NOT NULL), description (nullable HTML), status, priority_level, start_date, due_date, assignee_user_id, creator_id, related_object_type (`'project'|'spend_item'|'contract'|'capex_item'`), related_object_id, phase_id (project tasks only), source_id, category_id, stream_id, company_id (classification — editable for standalone and project tasks; for project tasks defaults from parent project at creation, can be overridden independently), labels (JSONB), viewer_ids (JSONB), created_at, updated_at.
