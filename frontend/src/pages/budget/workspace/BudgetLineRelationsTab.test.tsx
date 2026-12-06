@@ -193,7 +193,7 @@ const COL = (name: string) => `workspace.application.relations.columns.${name}`;
 const SECTION = (name: string) => `workspace.application.relations.sections.${name}`;
 
 describe.each(['opex', 'capex'] as const)('BudgetLineRelationsTab %s', (nature) => {
-  const contactsType = nature === 'opex' ? 'spend-items' : 'capex-items';
+  const contactsType = nature === 'opex' ? 'spend-items' : 'budget-lines';
 
   beforeEach(() => {
     grantMember();

@@ -1480,6 +1480,20 @@ const SHOWN_SCALES: Readonly<Record<string, number>> = {
   'ai_model_configs.llm_timeout_ms': 1000,
 };
 
+/** The numbers a screen shows with their unit (`<table>.<field>`): the key that writes the figure with it, as `count`. */
+const SHOWN_UNITS: Readonly<Record<string, string>> = {
+  // A contributor's project availability, in days per month ("7.5 d/mo").
+  'portfolio_team_member_configs.project_availability': 'portfolio:workspace.contributor.values.daysPerMonthShort',
+};
+
+/** A figure with the unit its screen shows it with, when it has one. */
+function withShownUnit(text: string, field: string, context: Pick<AuditValueContext, 't' | 'table'>): string {
+  const key = own(SHOWN_UNITS, `${context.table ? auditReadTable(context.table) : ''}.${field}`);
+  if (!key) return text;
+  const shown = context.t(key, { count: text, defaultValue: '' });
+  return typeof shown === 'string' && shown.trim() && shown !== key ? shown : text;
+}
+
 /** The durations stored in seconds that a screen shows in its largest whole unit: 7200 is "2 hours". */
 const SHOWN_DURATIONS = new Set(['session_idle_seconds', 'password_reset_link_seconds', 'invitation_link_seconds'].map((field) => `installation_security_settings.${field}`));
 const DURATION_UNIT_SECONDS = [['days', 86_400], ['hours', 3600], ['minutes', 60], ['seconds', 1]] as const;
@@ -1812,6 +1826,7 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   q: 'auditLogs.exportParams.q',
   runBuild: 'ops:reports.filters.runBuild',
   scope: 'auditLogs.exportParams.scope',
+  nature: 'ops:operations.scope.label',
   sort: 'auditLogs.exportParams.sort',
   startYear: 'ops:reports.filters.startYear',
   table: 'auditLogs.exportParams.table',
@@ -1923,6 +1938,10 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
     amount: 'ops:reports.measure.amount',
     amounts: 'ops:reports.measure.amount',
     fte: 'ops:reports.measure.fte',
+  },
+  nature: {
+    opex: 'ops:operations.scope.opex',
+    capex: 'ops:operations.scope.capex',
   },
   scope: {
     all: 'ops:operations.scope.all',
@@ -2671,7 +2690,7 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
     return {
       text: isYearField(field) || NUMBER_IDENTIFIER_FIELDS.has(field)
         ? String(value)
-        : value.toLocaleString(context.locale),
+        : withShownUnit(value.toLocaleString(context.locale), field, context),
     };
   }
   if (typeof value === 'string') {
@@ -2699,7 +2718,7 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
     const label = enumerationLabel(field, text, context);
     if (label) return { text: label };
     const decimal = decimalText(field, text, context);
-    if (decimal) return { text: decimal };
+    if (decimal) return { text: withShownUnit(decimal, field, context) };
     return { text: value };
   }
   if (Array.isArray(value)) {

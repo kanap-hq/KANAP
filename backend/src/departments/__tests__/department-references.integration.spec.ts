@@ -14,6 +14,7 @@ import {
   inRolledBackTransaction,
   runSpecs,
   seedTenant,
+  setTenant,
   underSavepoint,
 } from '../../spend/__tests__/round-inputs.fixtures';
 
@@ -73,11 +74,42 @@ async function testReferenceColumnFilter() {
 
 async function testQuickSearch() {
   await withDepartments('dref-search', async (seeded) => {
-    assert.deepEqual(await sameEverywhere(seeded, { q: 'DEPT-3' }), [3]);
-    assert.deepEqual(await sameEverywhere(seeded, { q: 'dept-3' }), [3]);
+    assert.deepEqual(await sameEverywhere(seeded, { q: 'DEPT-3' }), [3, 30, 31], 'DEPT-3 keeps the references that start with it');
+    assert.deepEqual(await sameEverywhere(seeded, { q: 'dept-3' }), [3, 30, 31]);
+    assert.deepEqual(
+      await sameEverywhere(seeded, { q: 'DEPT-1' }),
+      [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+      'DEPT-1 finds DEPT-1 and DEPT-10 to DEPT-19, not DEPT-2',
+    );
+    assert.deepEqual(
+      await sameEverywhere(seeded, { q: 'DEPT-' }),
+      Array.from({ length: 31 }, (_, index) => index + 1),
+      'the prefix alone keeps the family: every department carries a reference',
+    );
     assert.deepEqual(await sameEverywhere(seeded, { q: 'DEPT-30' }), [30], 'DEPT-30 does not find DEPT-3');
     assert.deepEqual(await sameEverywhere(seeded, { q: 'DEPT-013' }), [], 'a leading zero is no reference');
     assert.deepEqual(await sameEverywhere(seeded, { q: '3' }), [3, 13, 23, 30, 31], 'digits alone stay the text search');
+    assert.deepEqual(await sameEverywhere(seeded, { q: 'Dept' }), Array.from({ length: 31 }, (_, index) => index + 1), 'DEPT without its dash stays the text search');
+    assert.deepEqual(await sameEverywhere(seeded, { q: 'Dept 12' }), [12], 'the name search stays');
+
+    // Another tenant holds DEPT-1 and DEPT-11 too: a search stays in its own tenant.
+    const away = await seedTenant(seeded.runner, 'dref-search-away');
+    const awayCompany = (await seeded.runner.query(
+      `INSERT INTO companies (tenant_id, name, country_iso, city, base_currency) VALUES ($1, 'Away', 'FR', 'Lyon', 'EUR') RETURNING id`,
+      [away],
+    ))[0].id as string;
+    for (const n of [1, 11]) {
+      await seeded.runner.query(
+        `INSERT INTO departments (tenant_id, company_id, name, item_number) VALUES ($1, $2, $3, $4)`,
+        [away, awayCompany, `Away ${n}`, n],
+      );
+    }
+    await setTenant(seeded.runner, seeded.tenantId);
+    assert.deepEqual(
+      await sameEverywhere(seeded, { q: 'DEPT-1' }),
+      [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+      'a department of another tenant numbered the same does not come out',
+    );
   });
 }
 
@@ -135,6 +167,41 @@ async function stored(seeded: Seeded, n: number): Promise<{ name: string; compan
   return (await seeded.runner.query(
     `SELECT name, company_id, description FROM departments WHERE tenant_id = $1 AND item_number = $2`, [seeded.tenantId, n],
   ))[0];
+}
+
+/**
+ * The file's reference is an exact resolution, not a quick search: in a workspace holding DEPT-10
+ * only, `DEPT-1` names nothing, so its row is refused and the file writes nothing.
+ */
+async function testImportRefusesAPartialReference() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'dref-import-partial');
+    const company = (await runner.query(
+      `INSERT INTO companies (tenant_id, name, country_iso, city, base_currency) VALUES ($1, 'Alpha', 'FR', 'Lyon', 'EUR') RETURNING id`,
+      [tenantId],
+    ))[0].id as string;
+    await runner.query(
+      `INSERT INTO departments (tenant_id, company_id, name, item_number) VALUES ($1, $2, 'Dept 10', 10)`,
+      [tenantId, company],
+    );
+    const seeded: Seeded = {
+      runner,
+      tenantId,
+      svc: new DepartmentsService(runner.manager.getRepository(Department), runner.manager.getRepository(Company), captureAudit() as any),
+      idOf: () => '',
+      alpha: company,
+      beta: company,
+    };
+    const report = await importer(seeded)(['reference', ...BASE], [
+      { reference: 'DEPT-1', company_name: 'Alpha', name: 'Ghost' },
+      { reference: 'DEPT-10', company_name: 'Alpha', name: 'Renamed ten' },
+    ]);
+    assert.equal(report.ok, false);
+    assert.deepEqual(report.errors.map((e) => [e.row, e.column, e.code, e.params?.value]), [
+      [2, 'reference', 'CSV_RECORD_REFERENCE_NOT_FOUND', 'DEPT-1'],
+    ]);
+    assert.equal((await stored(seeded, 10)).name, 'Dept 10', 'a refused file writes nothing');
+  });
 }
 
 async function testImportByReference() {
@@ -362,10 +429,11 @@ async function testImportFindsTheCompanyWhateverItsCase() {
 void runSpecs('department references', [
   ['a created department comes back with its reference', testCreateReturnsReference],
   ['the reference column filters the list and the ids alike', testReferenceColumnFilter],
-  ['the quick search finds a typed reference exactly', testQuickSearch],
+  ['the quick search finds a typed reference and every reference that starts with it', testQuickSearch],
   ['the ids carry the references, and the list sorts by reference', testIdsAndSort],
   ['Kad filters and sorts by reference through the list service', testAssistantField],
   ['the file updates by reference, refuses an unknown one and still reads an older file', testImportByReference],
+  ['the file refuses a reference that only starts another department reference', testImportRefusesAPartialReference],
   ['the file refuses a second row of the same department', testImportRefusesSecondRowOfADepartment],
   ['the file refuses a rename or a move onto the name of another row', testImportRefusesARenameOntoAnotherRowsName],
   ['the file finds the company whatever the case of its name', testImportFindsTheCompanyWhateverItsCase],

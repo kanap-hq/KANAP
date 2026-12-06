@@ -5,6 +5,7 @@ import { QueryRunner } from 'typeorm';
 import { RecordDatesFromHistory1856277000000 as Migration } from '../1856277000000-record-dates-from-history';
 import { RecordDatesRequestLinks1856290000000 } from '../1856290000000-record-dates-request-links';
 import { RecordDatesPeopleAndRoles1856360000000 as PeopleAndRoles } from '../1856360000000-record-dates-people-and-roles';
+import { ContributorUpdatedAt1856460000000 as Contributors } from '../1856460000000-contributor-updated-at';
 import { historyShowsRow, recordsToDate } from '../../audit/record-dating';
 import { RECORD_HISTORY, type RecordHistoryRecord } from '../../audit/record-history.inventory';
 import { UPDATED_AT_TABLES } from '../../common/updated-at.inventory';
@@ -24,7 +25,11 @@ import { assert, inRolledBackTransaction, runSpecs, seedItem, seedTenant, setTen
 // - the search entry of a dated record carries the new date, and nothing else of the index moves;
 // - a second run changes nothing;
 // - 1856360000000 on a dirty database of two tenants: a person's roles and data access date the
-//   person, a role's own change dates the role, with the same rules (cap, no move back, no entry).
+//   person, a role's own change dates the role, with the same rules (cap, no move back, no entry);
+// - 1856460000000 on a dirty database of two tenants: a contributor takes the date of its latest
+//   entry, back as well as forward (its former date was the time of its last save), its creation
+//   date without one, capped at now(); the search index does not move; the counts are logged and
+//   a second run changes nothing.
 
 const migration = new Migration();
 
@@ -78,7 +83,9 @@ const BORN_EMPTY_AFTER_THE_COPIES: Record<string, string[]> = {
  */
 function migrationDating(): Record<string, Dating> {
   const out: Record<string, Dating> = {};
-  const latest = { ...migration.dating, ...new RecordDatesRequestLinks1856290000000().dating, ...new PeopleAndRoles().dating };
+  const latest = {
+    ...migration.dating, ...new RecordDatesRequestLinks1856290000000().dating, ...new PeopleAndRoles().dating, ...new Contributors().dating,
+  };
   for (const [table, dating] of Object.entries(latest)) {
     const copy: Dating = { own: [...dating.own].sort() };
     const born = BORN_EMPTY_AFTER_THE_COPIES[table] ?? [];
@@ -104,7 +111,7 @@ async function testCorrespondenceIsTheCode() {
   assert.deepEqual(
     problems,
     [],
-    'audit/record-dating.ts and migrations 1856277000000 / 1856290000000 / 1856360000000 no longer date the same records. Do not edit them: they '
+    'audit/record-dating.ts and migrations 1856277000000 / 1856290000000 / 1856360000000 / 1856460000000 no longer date the same records. Do not edit them: they '
       + 'have run on installed databases. When the change of the dating is deliberate, decide whether the records that '
       + 'already exist must take the dates of the rows the new correspondence reads; if so, write a new migration that '
       + 'does it with its own frozen copy, as 1856277000000 does, and point this comparison at that migration for its families.',
@@ -121,6 +128,8 @@ const T_CONTACT = '2023-04-04T04:04:04.404040Z';
 const T_B = '2024-07-07T07:07:07.707070Z';
 const T_DAMAGED = '2024-08-08T08:08:08.080808Z';
 const T_CROSS = '2025-08-08T08:08:08.808080Z';
+/** T_OWN and 300 ms: the date the former service took in the application for the save of T_OWN. */
+const T_JITTER = '2024-02-01T09:00:00.954321Z';
 
 type AuditSeed = {
   table: string;
@@ -424,6 +433,87 @@ function smallPeopleAndRoles(): PeopleAndRoles {
   return small;
 }
 
+/** A contributor of `tenantId` for a new person, created at T0 and dated `at`. */
+async function seedContributor(runner: QueryRunner, tenantId: string, roleId: string, tag: string, at: string): Promise<string> {
+  const person = await insertId(runner, `INSERT INTO users (tenant_id, email, role_id) VALUES ($1, $2, $3)`, [tenantId, `mem-${tag}-${tenantId.slice(0, 8)}@example.test`, roleId]);
+  const id = await insertId(
+    runner,
+    `INSERT INTO portfolio_team_member_configs (tenant_id, user_id, item_number, created_at)
+     SELECT $1, $2, COALESCE(max(item_number), 0) + 1, $3::timestamptz FROM portfolio_team_member_configs WHERE tenant_id = $1`,
+    [tenantId, person, T0],
+  );
+  await setDate(runner, 'portfolio_team_member_configs', id, at);
+  return id;
+}
+
+const MEM = 'portfolio_team_member_configs';
+
+/** The contributors (1856460000000), in two tenants: tenant A's rows also name tenant B's contributor. */
+async function testContributors(run: Contributors) {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantB = await seedTenant(runner, 'mem-b');
+    const roleB = await seedRole(runner, tenantB, 'Role B', T0);
+    const away = await seedContributor(runner, tenantB, roleB, 'away', T_LATER_DATE);
+    await audit(runner, tenantB, { table: MEM, recordId: away, action: 'update', before: { notes: 'a' }, after: { notes: 'b' }, at: T_B });
+
+    const tenantA = await seedTenant(runner, 'mem-a');
+    const role = await seedRole(runner, tenantA, 'Role', T0);
+    // Saved again later with no change: the former service moved its date to that save.
+    const back = await seedContributor(runner, tenantA, role, 'back', T_LATER_DATE);
+    const forward = await seedContributor(runner, tenantA, role, 'forward', T0);
+    const hidden = await seedContributor(runner, tenantA, role, 'hidden', T_LATER_DATE);
+    const future = await seedContributor(runner, tenantA, role, 'future', T0);
+    // Saved later with no change and no entry since its creation: it takes its creation date back.
+    const untouched = await seedContributor(runner, tenantA, role, 'untouched', T_LATER_DATE);
+    // Saved by the former service: its date taken in the application, 300 ms after its entry's.
+    const jitter = await seedContributor(runner, tenantA, role, 'jitter', T_JITTER);
+    // Its latest entry is shown as no change, the one before it is a change: read on the next read.
+    const deep = await seedContributor(runner, tenantA, role, 'deep', T_LATER_DATE);
+    await audit(runner, tenantA, { table: MEM, recordId: back, action: 'create', after: { notes: null }, at: T0 });
+    await audit(runner, tenantA, { table: MEM, recordId: back, action: 'update', before: { notes: 'a' }, after: { notes: 'b' }, at: T_OWN });
+    await audit(runner, tenantA, { table: MEM, recordId: forward, action: 'update', before: { project_availability: 5 }, after: { project_availability: 3 }, at: T_CHILD });
+    // An update whose only difference is the date the former service wrote shows no change.
+    await audit(runner, tenantA, { table: MEM, recordId: hidden, action: 'update', before: { notes: 'a', updated_at: T0 }, after: { notes: 'a', updated_at: T_HIDDEN }, at: T_HIDDEN });
+    await audit(runner, tenantA, { table: MEM, recordId: future, action: 'update', before: { notes: 'a' }, after: { notes: 'b' }, at: '2999-01-01T00:00:00Z' });
+    await audit(runner, tenantA, { table: MEM, recordId: jitter, action: 'update', before: { notes: 'a' }, after: { notes: 'b' }, at: T_OWN });
+    await audit(runner, tenantA, { table: MEM, recordId: deep, action: 'update', before: { notes: 'a' }, after: { notes: 'b' }, at: T_CHILD });
+    await audit(runner, tenantA, { table: MEM, recordId: deep, action: 'update', before: { notes: 'b', updated_at: T0 }, after: { notes: 'b', updated_at: T_HIDDEN }, at: T_HIDDEN });
+    // A row of tenant A naming tenant B's contributor.
+    await audit(runner, tenantA, { table: MEM, recordId: away, action: 'update', before: { notes: 'b' }, after: { notes: 'c' }, at: T_CROSS });
+
+    const indexBefore = await searchIndex(runner, [tenantA, tenantB]);
+    const first = await up(runner, run);
+    const now = await nowText(runner);
+    assert.deepEqual(await searchIndex(runner, [tenantA, tenantB]), indexBefore, "the date writes leave the search index as it was, the people's entries included");
+    await setTenant(runner, tenantA);
+    assert.equal(await dateOf(runner, MEM, back), T_OWN, 'a date later than its latest entry moves back to it');
+    assert.equal(await dateOf(runner, MEM, forward), T_CHILD, 'a date earlier than its latest entry moves to it');
+    assert.equal(await dateOf(runner, MEM, hidden), T0, 'an update shown as no change dates nothing: the creation date');
+    assert.equal(await dateOf(runner, MEM, future), now, 'an entry in the future is capped at now()');
+    assert.equal(await dateOf(runner, MEM, untouched), T0, 'a contributor without an entry takes its creation date');
+    assert.equal(await dateOf(runner, MEM, jitter), T_JITTER, 'a date a few milliseconds from its entry\'s is left as it is');
+    assert.equal(await dateOf(runner, MEM, deep), T_CHILD, 'past an entry shown as no change, the change before it dates the contributor');
+    await setTenant(runner, tenantB);
+    assert.equal(await dateOf(runner, MEM, away), T_B, "its own entry dates a contributor; a tenant's rows never date another tenant's contributor");
+
+    assert.ok(first.some((line) => /trigger portfolio_team_member_configs_updated_at: placed/.test(line)), `the trigger is placed: ${first.join(' | ')}`);
+    assert.ok(first.some((line) => /portfolio_team_member_configs: \d+ contributor\(s\) dated later, \d+ dated back/.test(line)), `the counts are logged: ${first.join(' | ')}`);
+    const second = await up(runner, run);
+    assert.ok(second.some((line) => / 0 contributor\(s\) dated later, 0 dated back/.test(line)), `a second run dates nothing: ${second.join(' | ')}`);
+    await setTenant(runner, tenantA);
+    assert.equal(await dateOf(runner, MEM, back), T_OWN, 'a second run leaves the dates');
+  });
+}
+
+/** The contributors migration with tiny bounds. */
+function smallContributors(): Contributors {
+  const small = new Contributors();
+  small.batchSize = 2;
+  small.firstRows = 1;
+  small.perRecord = 1;
+  return small;
+}
+
 /** An update where only the case of a uuid changed shows no change, so it dates nothing. */
 async function testUuidCase() {
   const id = randomUUID();
@@ -468,6 +558,8 @@ runSpecs('record-dates-from-history migration', [
   ['the same, by batches of 2 records and 2 rows per record', () => testDirtyDatabase(smallBounds())],
   ['people and roles on a dirty database of two tenants', () => testPeopleAndRoles(new PeopleAndRoles())],
   ['people and roles, by batches of 2 records and 2 rows per record', () => testPeopleAndRoles(smallPeopleAndRoles())],
+  ['contributors on a dirty database of two tenants', () => testContributors(new Contributors())],
+  ['contributors, by batches of 2 records and 1 row per record', () => testContributors(smallContributors())],
   ['an update where only the case of a uuid changed dates nothing', testUuidCase],
   ['a failure in the middle of the loop raises its own cause', testFailureMidLoop],
   ['down() leaves the dates', testDownDoesNothing],

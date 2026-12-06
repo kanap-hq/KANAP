@@ -37,8 +37,8 @@ import { CapexItemsService, SpendItemsService } from './spend-items.service';
 /**
  * "Change the type" of a budget line, OPEX to CAPEX or back (plan planning/budget-unifie.md,
  * decision U4, lot M; brief planning/budget-unifie/lot-m-brief.md). The routes
- * `GET|POST /spend-items/:id/change-type…` and `/capex-items/:id/change-type…` start from a line of
- * their own nature; `budget:member`, like the creation and the update of a line.
+ * `GET|POST /spend-items/:id/change-type…` (an OPEX line) and `/budget-lines/:id/change-type…`
+ * (a line of either nature) start from the line's nature; `budget:member`, like the creation and the update of a line.
  *
  * Two forms, chosen by the year the change starts from (`from_year`):
  * - the line's first year (the smallest budget year of its versions), or none: the change is made

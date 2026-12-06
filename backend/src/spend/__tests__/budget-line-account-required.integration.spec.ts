@@ -10,7 +10,6 @@ import { verifyCreationToken } from '../../common/creation/creation-token';
 import { BUDGET_LINE_CREATION } from '../budget-line-creation';
 import { BudgetLinesController } from '../budget-lines.controller';
 import { BudgetLinesService } from '../budget-lines.service';
-import { CapexItemsController } from '../capex-items.controller';
 import { SpendItemsController } from '../spend-items.controller';
 import { deps } from './budget-lines.fixtures';
 import { itemService, refusal, seedCompany, seedUser } from './cost-center.fixtures';
@@ -18,9 +17,9 @@ import { inRolledBackTransaction, runSpecs, seedTenant } from './round-inputs.fi
 
 // A new budget line has an account, whatever the door (lot L3a, decisions D36 and D37): the write
 // gate (`resolveItemWrite`) refuses a create without one, 400 `Account is required.`, on
-// `POST /budget-lines` and on the legacy aliases `POST /spend-items` and `POST /capex-items`, for
-// both types. With an account, `POST /budget-lines` hands its creator a creation token, as the
-// families created from a draft; the aliases do not. No door is exempted: the screen creates a line
+// `POST /budget-lines`, for both types, and on the OPEX route `POST /spend-items`. With an account,
+// `POST /budget-lines` hands its creator a creation token, as the families created from a draft;
+// `POST /spend-items` does not. No door is exempted: the screen creates a line
 // from its draft through `POST /budget-lines` (pass B), and the creation at the title is gone. A line
 // already stored without an account (inserted before this rule) still takes updates without being
 // given one.
@@ -46,8 +45,7 @@ function doors(runner: QueryRunner) {
   const svc = new BudgetLinesService(deps.allocationCalculator as any, deps.fxRates as any, undefined as any, undefined as any, opex, capex, audit as any);
   const lines = Object.assign(Object.create(BudgetLinesController.prototype), { svc }) as BudgetLinesController;
   const spendItems = Object.assign(Object.create(SpendItemsController.prototype), { svc: opex }) as SpendItemsController;
-  const capexItems = Object.assign(Object.create(CapexItemsController.prototype), { svc: capex }) as CapexItemsController;
-  return { svc, lines, spendItems, capexItems };
+  return { svc, lines, spendItems };
 }
 
 function ctx(s: Seed, runner: QueryRunner) {
@@ -85,20 +83,16 @@ async function testBudgetLinesNeedAnAccountAndHandAToken() {
   });
 }
 
-async function testAliasesNeedAnAccountWithoutToken() {
+async function testSpendItemsNeedAnAccountWithoutToken() {
   await inRolledBackTransaction(async (runner) => {
     const s = await seed(runner);
-    const { spendItems, capexItems } = doors(runner);
-    const opexBody = { product_name: 'Alias OPEX', currency: 'EUR', effective_start: TODAY, paying_company_id: s.companyId };
-    const capexBody = { description: 'Alias CAPEX', currency: 'EUR', effective_start: TODAY, paying_company_id: s.companyId };
+    const { spendItems } = doors(runner);
+    const opexBody = { product_name: 'OPEX route line', currency: 'EUR', effective_start: TODAY, paying_company_id: s.companyId };
     await assertAccountRequired(runner, 'POST /spend-items without account', () => spendItems.create(opexBody as any, ctx(s, runner)));
-    await assertAccountRequired(runner, 'POST /capex-items without account', () => capexItems.create(capexBody as any, ctx(s, runner)));
 
     const opex: any = await spendItems.create({ ...opexBody, account_id: s.accountId } as any, ctx(s, runner));
-    const capex: any = await capexItems.create({ ...capexBody, account_id: s.accountId } as any, ctx(s, runner));
-    assert.deepEqual([opex.account_id, capex.account_id], [s.accountId, s.accountId], 'the aliases create a line with its account');
+    assert.equal(opex.account_id, s.accountId, 'POST /spend-items creates a line with its account');
     assert.equal('creation_token' in opex, false, 'POST /spend-items hands no token');
-    assert.equal('creation_token' in capex, false, 'POST /capex-items hands no token');
   });
 }
 
@@ -133,7 +127,7 @@ async function testStoredLineWithoutAccountStillUpdates() {
 
 runSpecs('budget-line-account-required', [
   ['POST /budget-lines needs an account, OPEX and CAPEX, and hands a creation token', testBudgetLinesNeedAnAccountAndHandAToken],
-  ['the legacy aliases need an account and hand no token', testAliasesNeedAnAccountWithoutToken],
+  ['POST /spend-items needs an account and hands no token', testSpendItemsNeedAnAccountWithoutToken],
   ['no door creates a line without account', testNoDoorIsExempted],
   ['a stored line without account still takes updates', testStoredLineWithoutAccountStillUpdates],
 ]);

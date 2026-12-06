@@ -130,6 +130,21 @@ describe('ShareDialog budget links', () => {
     expect(screen.getByText(`${window.location.origin}/ops/budget/BL-127`)).toBeInTheDocument();
     expect(screen.getByText('BL-127')).toBeInTheDocument();
   });
+
+  it('sends a CAPEX line through the neutral route', async () => {
+    const apiPost = (api as unknown as { post: ReturnType<typeof vi.fn> }).post;
+    apiPost.mockResolvedValue({ data: { ok: true } });
+    const client = new QueryClient();
+    render(<QueryClientProvider client={client}><ThemeProvider theme={createAppTheme('light')}>
+      <ShareDialog open onClose={() => undefined} itemType="capex" itemId="line-1" itemName="Servers" itemNumber={127} />
+    </ThemeProvider></QueryClientProvider>);
+    const input = openRecipients();
+    fireEvent.change(input, { target: { value: 'buyer@example.com' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await closeRecipients(input);
+    fireEvent.click(await screen.findByRole('button', { name: 'share.sendEmail' }));
+    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/budget-lines/line-1/share', expect.objectContaining({ recipient_emails: ['buyer@example.com'] })));
+  });
 });
 
 describe('ShareDialog contracts', () => {

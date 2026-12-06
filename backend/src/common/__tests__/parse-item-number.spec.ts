@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { ITEM_NUMBER_MAX, parseItemNumber, parseReferenceNumber } from '../parse-item-number';
+import { ITEM_NUMBER_MAX, parseItemNumber, parseReferenceNumber, parseReferenceSearch, parseReferenceStart } from '../parse-item-number';
 import { budgetLineReferenceNumbers, parseItemRef } from '../resolve-item-id';
 
 function testBounds() {
@@ -89,12 +89,41 @@ function testLongValueReadsQuickly() {
   const elapsed = Date.now() - started;
   assert.ok(elapsed < 200, `60 000 digits then a letter read in ${elapsed} ms`);
   assert.throws(() => parseItemRef('SUP-013', 'supplier'), BadRequestException, 'a leading zero stays refused');
+  const long = `${'C'.repeat(60_000)}-`;
+  const startedStart = Date.now();
+  assert.equal(parseReferenceStart(long, 'COMP'), null);
+  assert.ok(Date.now() - startedStart < 200, `60 000 letters then a dash read in ${Date.now() - startedStart} ms`);
+}
+
+/**
+ * The quick search of a list or of a picker: the digits every reference starting with the text
+ * shares, else the one reference the text names. A resolution keeps `parseReferenceNumber` alone.
+ */
+function testParseReferenceSearch() {
+  assert.deepEqual(parseReferenceSearch('COMP-', 'COMP'), { digits: '', number: null }, 'the prefix alone starts every reference');
+  assert.deepEqual(parseReferenceSearch(' comp-1 ', 'COMP'), { digits: '1', number: null }, 'a start of number, any case');
+  assert.deepEqual(parseReferenceSearch('COMP-12', 'COMP'), { digits: '12', number: null }, 'a whole reference is a start too');
+  assert.equal(parseReferenceSearch('COMP-013', 'COMP'), null, 'a leading zero is no reference of the family');
+  assert.equal(parseReferenceSearch('12', 'COMP'), null, 'the digits alone stay a text search');
+  assert.equal(parseReferenceSearch('COMP', 'COMP'), null, 'the prefix without its dash stays a text search');
+  assert.equal(parseReferenceSearch('DEPT-1', 'COMP'), null, 'another family');
+  assert.equal(parseReferenceSearch('COMP-1x', 'COMP'), null, 'a letter after the dash is text');
+  assert.equal(parseReferenceSearch('Acme', 'COMP'), null);
+  assert.equal(parseReferenceSearch('', 'COMP'), null);
+  assert.equal(parseReferenceSearch(null, 'COMP'), null);
+  assert.equal(parseReferenceSearch(undefined, 'COMP'), null);
+  assert.deepEqual(parseReferenceSearch('COMP 3', 'COMP'), { digits: null, number: 3 }, 'a space names the reference alone');
+  assert.deepEqual(parseReferenceSearch('comp3', 'COMP'), { digits: null, number: 3 }, 'no separator names it alone');
+  assert.deepEqual(parseReferenceSearch('SUP-', 'SUP'), { digits: '', number: null }, 'every family keeps its own prefix');
+  assert.equal(parseReferenceStart('SUP-1', 'COMP'), null);
+  assert.equal(parseReferenceStart('SUP-013', 'SUP'), null);
 }
 
 function main() {
   testBounds();
   testLongValueReadsQuickly();
   testParseReferenceNumber();
+  testParseReferenceSearch();
   testReferences();
   testBudgetLineReferences();
   console.log('parse-item-number.spec: ok');

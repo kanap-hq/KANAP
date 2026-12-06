@@ -17,8 +17,6 @@ export const BUDGET_NATURE_CONFIG = {
     legacyPrefix: 'OPX',
     legacyListKey: 'spend-items',
     legacyTitleAlias: false,
-    navEndpoint: '/spend-items/summary/neighbors',
-    navQueryKey: 'spend-items-summary-neighbors',
   },
   capex: {
     finance: CAPEX_FINANCE_CONFIG,
@@ -32,10 +30,9 @@ export const BUDGET_NATURE_CONFIG = {
     typeLabel: 'budget.typeCapex',
     otherNature: 'opex',
     legacyPrefix: 'CPX',
+    // The list key of the contexts the former CAPEX list saved (`/capex-items/summary`): old links keep their filters.
     legacyListKey: 'capex-items',
     legacyTitleAlias: true,
-    navEndpoint: '/capex-items/summary/neighbors',
-    navQueryKey: 'capex-items-summary-neighbors',
   },
 } as const;
 

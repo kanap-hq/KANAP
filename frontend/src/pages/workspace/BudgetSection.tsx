@@ -68,7 +68,7 @@ function useBudgetSnapshot(enabled: boolean) {
     queryFn: async ({ signal }) => {
       const endpoints = [
         ['opex', '/spend-items/summary/totals'],
-        ['capex', '/capex-items/summary/totals'],
+        ['capex', '/budget-lines/summary/totals?nature=capex'],
         ['all', '/budget-lines/summary/totals'],
       ] as const;
       const totals = await Promise.all(endpoints.map(async ([scope, endpoint]) => {

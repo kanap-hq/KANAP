@@ -4,7 +4,7 @@ import { EditConflictAuthor, displayName } from './edit-conflicts';
  * What a workspace polls to learn that the record it shows changed elsewhere
  * (plan planning/perf-scale, lot 3G). Shared by every entity that adopts it;
  * the OPEX and CAPEX lines are the first (`GET /spend-items/:id/meta`,
- * `GET /capex-items/:id/meta`, `spend/item-meta.ts`). Presence (lot 3H, "Marie
+ * `GET /budget-lines/:id/meta`, `spend/item-meta.ts`). Presence (lot 3H, "Marie
  * is viewing this line") will be one more key of the same answer.
  *
  * Contract:

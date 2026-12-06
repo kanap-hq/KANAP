@@ -1,0 +1,102 @@
+# What the operator provides, for the test cluster of kube-recette.sh only: PostgreSQL 16 with a
+# dedicated role, and RustFS as S3 storage. No persistent volume: everything goes with the cluster.
+# The Secret `dependencies` (POSTGRES_PASSWORD, KANAP_DB_PASSWORD, RUSTFS_ACCESS_KEY,
+# RUSTFS_SECRET_KEY) is created by the script.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: kube-recette
+data:
+  # As the on-premise configuration page of the manual sets the database up.
+  init.sh: |
+    set -e
+    psql -v ON_ERROR_STOP=1 -U postgres -c "CREATE ROLE kanap LOGIN PASSWORD '$KANAP_DB_PASSWORD' NOSUPERUSER NOBYPASSRLS" \
+      -c "CREATE DATABASE kanap OWNER kanap"
+    for e in citext pgcrypto '"uuid-ossp"' pg_trgm unaccent; do
+      psql -v ON_ERROR_STOP=1 -U postgres -d kanap -c "CREATE EXTENSION IF NOT EXISTS $e"
+    done
+    psql -v ON_ERROR_STOP=1 -U postgres -d kanap -c "GRANT ALL ON SCHEMA public TO kanap"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: kube-recette
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          imagePullPolicy: IfNotPresent
+          envFrom: [{ secretRef: { name: dependencies } }]
+          ports: [{ containerPort: 5432 }]
+          # TCP answers once the init script has run and the server listens for real.
+          readinessProbe:
+            exec: { command: [pg_isready, -U, postgres, -h, 127.0.0.1] }
+            periodSeconds: 2
+          resources: { limits: { memory: 1Gi } }
+          volumeMounts:
+            - { name: init, mountPath: /docker-entrypoint-initdb.d }
+            - { name: data, mountPath: /var/lib/postgresql/data }
+      volumes:
+        - { name: init, configMap: { name: postgres-init } }
+        - { name: data, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: kube-recette
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432, targetPort: 5432 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rustfs
+  namespace: kube-recette
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: rustfs }
+  template:
+    metadata:
+      labels: { app: rustfs }
+    spec:
+      containers:
+        - name: rustfs
+          image: rustfs/rustfs:1.0.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: RUSTFS_ACCESS_KEY, valueFrom: { secretKeyRef: { name: dependencies, key: RUSTFS_ACCESS_KEY } } }
+            - { name: RUSTFS_SECRET_KEY, valueFrom: { secretKeyRef: { name: dependencies, key: RUSTFS_SECRET_KEY } } }
+            - { name: RUSTFS_ADDRESS, value: "0.0.0.0:9000" }
+            - { name: RUSTFS_CONSOLE_ENABLE, value: "false" }
+          ports: [{ containerPort: 9000 }]
+          readinessProbe:
+            tcpSocket: { port: 9000 }
+            periodSeconds: 2
+          resources: { limits: { memory: 512Mi } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: logs, mountPath: /logs }
+      volumes:
+        - { name: data, emptyDir: {} }
+        - { name: logs, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rustfs
+  namespace: kube-recette
+spec:
+  selector: { app: rustfs }
+  ports: [{ port: 9000, targetPort: 9000 }]

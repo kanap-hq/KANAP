@@ -116,7 +116,7 @@ Das Organigramm zeichnet die Berichtslinie Ihrer Mitwirkenden, aufgebaut aus dem
 
 Klicken Sie auf eine Mitwirkenden-Zeile, um ihren Arbeitsbereich zu öffnen. Die Kopfzeile zeigt die Referenz des Mitwirkenden (`MEM-1`, `MEM-2`…, zum Kopieren anklicken), seinen Namen, sein Team, seine Verfügbarkeit und die Anzahl der Fähigkeiten. Diese Referenz steht auch in der Seitenadresse. Ein Link, der in der früheren Form `CTR-1` gespeichert wurde, öffnet den Mitwirkenden weiterhin. Verwenden Sie die Pfeile neben dem Zurück-Link (oder die Pfeiltasten links und rechts), um in Listenreihenfolge zum vorherigen oder nächsten Mitwirkenden zu wechseln. Drücken Sie **Esc**, um zur Liste zurückzukehren.
 
-Der Arbeitsbereich hat drei Reiter, **Allgemein**, **Fähigkeiten** und **Erfasste Zeit**, sowie ein **Eigenschaften**-Panel auf der rechten Seite, das Position, Team, Verfügbarkeit und Klassifizierungsstandards enthält. Öffnen oder schließen Sie das Panel über die Lasche an seinem Rand oder drücken Sie **P**.
+Der Arbeitsbereich hat vier Reiter, **Allgemein**, **Fähigkeiten**, **Erfasste Zeit** und **Verlauf**, sowie ein **Eigenschaften**-Panel auf der rechten Seite, das Position, Team, Verfügbarkeit und Klassifizierungsstandards enthält. Öffnen oder schließen Sie das Panel über die Lasche an seinem Rand oder drücken Sie **P**.
 
 Jede Änderung wird automatisch gespeichert. Ein kurzer Hinweis „Speichern… / Gespeichert“ erscheint neben den Metadaten der Kopfzeile, während eine Änderung geschrieben wird.
 
@@ -234,6 +234,17 @@ Klicken Sie auf das **Löschsymbol** neben einem Zeiteintrag, um ihn zu entferne
 
 ---
 
+### Verlauf
+
+Der Reiter **Verlauf**, der letzte, listet die Änderungen am Mitwirkenden auf: wer was wann geändert hat. Siehe [Verlauf der Datensätze](record-history.md).
+
+- Er zeigt die Verfügbarkeit, den Vorgesetzten, das Team, die Vertragsart und die Klassifizierungsstandards, mit ihren Werten vorher und nachher.
+- Eine Änderung der Notizen, der Fähigkeiten oder der Fachgebiete lautet **Notizen geändert**, **Kompetenzen geändert** oder **Fachgebiete geändert**. Ihr Inhalt bleibt außerhalb des Verlaufs.
+- Die Position gehört zur Person: Ihre Änderungen stehen im Verlauf der Person (**Administration > Benutzer**).
+- Wer die Portfolio-Einstellungen lesen darf, kann den Reiter lesen. Jede Person kann es auch in ihrem eigenen Profil.
+
+---
+
 ## Aktionen
 
 Aus der Arbeitsbereich-Kopfzeile:
@@ -253,7 +264,7 @@ Beim Bearbeiten Ihres eigenen Profils:
 - Können Sie nicht Ihre eigene **Teamzuweisung** ändern (das kann nur ein Portfolio-Settings-Mitglied)
 - Können Sie nicht Ihren eigenen Mitwirkenden-Datensatz löschen
 
-Wenn Sie noch keinen Mitwirkenden-Datensatz haben, wird beim Öffnen der Self-Service-Seite automatisch einer erstellt.
+Wenn Sie noch keinen Mitwirkenden-Datensatz haben, erstellt ihn Ihre erste Änderung auf der Self-Service-Seite. Ab dann erscheint der Reiter **Verlauf**.
 
 ---
 

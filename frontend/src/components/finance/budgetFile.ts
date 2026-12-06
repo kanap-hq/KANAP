@@ -23,7 +23,7 @@ export type { AmountReading, DateReading, ScreenLanguage } from '../csv/readings
 
 /**
  * The budget file of the OPEX and CAPEX lists: export, preflight and load
- * (`/spend-items/budget-file/*`, `/capex-items/budget-file/*`). One file holds
+ * (`/spend-items/budget-file/*`, `/budget-lines/budget-file/*`). One file holds
  * lines of both natures (its `nature` column); the list it is exported from or
  * loaded on gives the nature of a line in a file without that column.
  */
@@ -57,14 +57,18 @@ export type BudgetListState = {
   statusScope: string;
 };
 
-export function budgetFileBase(scope: BudgetFileScope): string {
-  return scope === 'opex' ? '/spend-items/budget-file' : '/capex-items/budget-file';
+/**
+ * The budget file routes of a scope: the OPEX ones, or the neutral ones, where `nature=capex` names
+ * the CAPEX file (its export, the rows of a file without a nature column at the check and the load)
+ * and no nature exports both natures in one file.
+ */
+export function budgetFileBase(scope: BudgetFileExportScope): string {
+  return scope === 'opex' ? '/spend-items/budget-file' : '/budget-lines/budget-file';
 }
 
-/** The list whose filters a long export saves as `ctx`. */
+/** The list whose filters a long export saves as `ctx`: the list the export reads, so both share their contexts. */
 export function budgetListEndpoint(scope: BudgetFileExportScope): string {
-  if (scope === 'all') return '/budget-lines/summary';
-  return scope === 'opex' ? '/spend-items/summary' : '/capex-items/summary';
+  return scope === 'opex' ? '/spend-items/summary' : '/budget-lines/summary';
 }
 
 export const FILE_COLUMN_KEYS = ['budget', 'revision', 'forecast', 'actual', 'landing'] as const;
@@ -426,8 +430,9 @@ export async function exportBudgetFile(
   options: ExportOptions,
 ): Promise<AxiosResponse<Blob>> {
   const params = exportParams(list, options);
+  if (scope === 'capex') params.nature = 'capex';
   const sent = options.all ? params : await withListContext(budgetListEndpoint(scope), params);
-  return api.get<Blob>(`${scope === 'all' ? '/budget-lines/budget-file' : budgetFileBase(scope)}/export`, { params: sent, responseType: 'blob' });
+  return api.get<Blob>(`${budgetFileBase(scope)}/export`, { params: sent, responseType: 'blob' });
 }
 
 export type CheckOptions = {
@@ -447,11 +452,13 @@ function checkBody(file: File, options: CheckOptions): FormData {
   return body;
 }
 
-function checkParams(options: CheckOptions): Record<string, string> {
+function checkParams(scope: BudgetFileScope, options: CheckOptions): Record<string, string> {
   const params: Record<string, string> = {
     language: options.language,
     createSuppliers: options.createSuppliers ? 'true' : 'false',
   };
+  // The neutral route reads the rows that name no nature from `nature`; the OPEX route knows its own.
+  if (scope === 'capex') params.nature = 'capex';
   if (options.dateOrder) params.dateOrder = options.dateOrder;
   if (options.decimalMark) params.decimalMark = options.decimalMark;
   return params;
@@ -463,7 +470,7 @@ export function isBudgetFileReport(value: unknown): value is BudgetFileReport {
 
 export async function preflightBudgetFile(scope: BudgetFileScope, file: File, options: CheckOptions): Promise<BudgetFileReport> {
   const body = checkBody(file, options);
-  const response = await api.post(`${budgetFileBase(scope)}/preflight`, body, { params: checkParams(options) });
+  const response = await api.post(`${budgetFileBase(scope)}/preflight`, body, { params: checkParams(scope, options) });
   if (!isBudgetFileReport(response.data)) throw new Error('Unexpected preflight answer.');
   return response.data;
 }
@@ -477,6 +484,6 @@ export async function loadBudgetFile(
 ): Promise<BudgetFileLoad | BudgetFileReport> {
   const body = checkBody(file, options);
   body.append('snapshot', JSON.stringify(snapshot));
-  const response = await api.post(`${budgetFileBase(scope)}/import`, body, { params: checkParams(options) });
+  const response = await api.post(`${budgetFileBase(scope)}/import`, body, { params: checkParams(scope, options) });
   return response.data as BudgetFileLoad | BudgetFileReport;
 }

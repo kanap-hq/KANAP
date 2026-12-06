@@ -24,10 +24,20 @@ import { budgetFileService } from './budget-file.fixtures';
 import { assert, captureAudit, inRolledBackTransaction, realFreeze, runSpecs, seedLine, freezeColumn } from './round-inputs.fixtures';
 import { budgetService, seedBudgetLines, YEAR } from './budget-lines.fixtures';
 import { seedListFixture } from './oracle/budget-list.fixture';
+import { getOptionsToken, getStorageToken } from '@nestjs/throttler';
+import { StorageService } from '../../common/storage/storage.service';
+import { AuditService } from '../../audit/audit.service';
+import { FreezeService } from '../../freeze/freeze.service';
+import { SpendItemsController } from '../spend-items.controller';
+import { CapexItemsService, SpendItemsService } from '../spend-items.service';
+import { SpendItemsDeleteService } from '../spend-items-delete.service';
+import { SpendItemContactsService } from '../spend-item-contacts.service';
+import { BudgetLineTypeChangeService } from '../budget-line-type-change.service';
+import { seedCompany } from './cost-center.fixtures';
 
 // Real HTTP routing, JWT authentication, @Tenant(), PermissionGuard and database services.
 // The request manager is the rolled-back fixture runner; billing configuration is a test double.
-runSpecs('budget-lines-routes.integration.spec', [['eleven HTTP routes, permissions, isolation, mixed deletion and export', async () => {
+runSpecs('budget-lines-routes.integration.spec', [['eleven HTTP routes, permissions, isolation, nature, mixed deletion and export', async () => {
   await inRolledBackTransaction(async (runner) => {
     const world = await seedBudgetLines(runner);
     const { tenantId, lines, foreign } = world;
@@ -47,8 +57,15 @@ runSpecs('budget-lines-routes.integration.spec', [['eleven HTTP routes, permissi
     const file = budgetFileService();
     const calculator = new AllocationCalculatorService(undefined as any, undefined as any, undefined as any, undefined as any);
     const budgetOps = new SpendBudgetOperationsService(undefined as any, undefined as any, undefined as any, undefined as any, captureAudit() as any, realFreeze(), calculator);
-    @Module({ controllers: [BudgetLinesController], providers: [
-      { provide: BudgetLinesService, useValue: budgetService(runner) }, { provide: BudgetFileService, useValue: file },
+    // The OPEX routes (`/spend-items`) on the same item service as the neutral routes.
+    const lineService = budgetService(runner);
+    const unused = [SpendItemsDeleteService, StorageService, SpendItemContactsService, AuditService, FreezeService, BudgetLineTypeChangeService];
+    @Module({ controllers: [BudgetLinesController, SpendItemsController], providers: [
+      { provide: BudgetLinesService, useValue: lineService }, { provide: BudgetFileService, useValue: file },
+      { provide: SpendItemsService, useValue: (lineService as any).opexItems }, { provide: CapexItemsService, useValue: (lineService as any).capexItems },
+      ...unused.map((provide) => ({ provide, useValue: {} })),
+      { provide: getOptionsToken(), useValue: [{ name: 'default', ttl: 60_000, limit: 100 }] },
+      { provide: getStorageToken(), useValue: { increment: async () => ({ totalHits: 1, timeToExpire: 60, isBlocked: false, timeToBlockExpire: 0 }) } },
       { provide: SpendBudgetOperationsService, useValue: budgetOps },
       { provide: UsersService, useValue: usersService }, { provide: PermissionsService, useValue: permissions },
       { provide: DataSource, useValue: dataSource }, { provide: StripeConfigService, useValue: { isConfigured: () => false } },
@@ -59,11 +76,12 @@ runSpecs('budget-lines-routes.integration.spec', [['eleven HTTP routes, permissi
     app.use((req: any, _res: any, next: () => void) => { req.queryRunner = runner; req.tenant = { id: tenantId }; next(); });
     await app.listen(0, '127.0.0.1');
     const address = await app.getUrl();
-    const request = async (path: string, user: string, method = 'GET', body?: unknown) => {
-      const response = await fetch(`${address}/budget-lines/${path}`, { method, headers: { Authorization: `Bearer ${jwt.sign({ sub: user, tenant_id: tenantId, purpose: 'access' }, process.env.JWT_SECRET!, { expiresIn: '5m' })}`, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const requestAt = async (prefix: string, path: string, user: string, method = 'GET', body?: unknown) => {
+      const response = await fetch(`${address}/${prefix}/${path}`, { method, headers: { Authorization: `Bearer ${jwt.sign({ sub: user, tenant_id: tenantId, purpose: 'access' }, process.env.JWT_SECRET!, { expiresIn: '5m' })}`, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
       const text = await response.text();
       return { status: response.status, headers: response.headers, text, body: response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : undefined };
     };
+    const request = (path: string, user: string, method = 'GET', body?: unknown) => requestAt('budget-lines', path, user, method, body);
     const aggregate = { query: {}, spec: { groupBy: ['nature'], measures: [{ id: 'budget', fn: 'sum', field: 'yBudget' }] } };
     try {
       const routes = [
@@ -110,6 +128,128 @@ runSpecs('budget-lines-routes.integration.spec', [['eleven HTTP routes, permissi
       const selected = await request(`budget-file/export?language=en&filters=${encodeURIComponent(JSON.stringify({ nature: { filterType: 'set', values: ['capex'] } }))}`, users.admin);
       assert.ok(selected.text.includes('BL-7102') && !selected.text.includes('BL-7101'));
       console.log('ok - eleven HTTP routes, rights, isolation and filtered mixed budget.csv');
+
+      // The list routes with `nature`, for an unscoped person and for a limited one: with `opex`, the
+      // answer of `/spend-items`, body for body; with `capex`, the CAPEX lines of the person's scope
+      // only, in the columns of the CAPEX list. Without `nature`, both natures; an unknown nature is a 400.
+      await runner.query('SAVEPOINT nature_lists');
+      try {
+        const { companyId } = await seedCompany(runner, tenantId, 'Nature lists company');
+        const extra = await seedLine(runner, 'capex', tenantId, YEAR, { planned: Array(12).fill(5) }, 7104);
+        await runner.query(`UPDATE spend_items SET paying_company_id = $2 WHERE tenant_id = $1 AND id = ANY($3::uuid[])`, [tenantId, companyId, [extra.itemId, lines[0].itemId]]);
+        const limited = await identity('budget-limited', 'admin');
+        await runner.query(`UPDATE users SET data_access_mode = 'limited' WHERE tenant_id = $1 AND id = $2`, [tenantId, limited]);
+        await runner.query(
+          `INSERT INTO user_data_access_nodes (tenant_id, user_id, node_type, company_id, access) VALUES ($1, $2, 'company', $3, 'read')`,
+          [tenantId, limited, companyId],
+        );
+        const asLimited = async <T>(fn: () => Promise<T>): Promise<T> => {
+          await runner.query('SAVEPOINT nature_limited');
+          try {
+            const [{ mode }] = await runner.query(`SELECT data_access_apply($1) AS mode`, [limited]);
+            assert.equal(mode, 'limited');
+            return await fn();
+          } finally {
+            await runner.query('ROLLBACK TO SAVEPOINT nature_limited');
+            await runner.query('RELEASE SAVEPOINT nature_limited');
+          }
+        };
+        const capexLine = lines.find((line) => line.nature === 'capex')!;
+        const sum = { groupBy: [], measures: [{ id: 'budget', fn: 'sum', field: 'yBudget' }] };
+        const sameAnswer = (a: { status: number; text: string; headers: Headers }, b: { status: number; text: string; headers: Headers }, label: string) => {
+          assert.equal(a.status, 200, `${label}: ${a.text}`);
+          assert.equal(a.status, b.status, label);
+          assert.equal(a.text, b.text, `${label}: same body`);
+          for (const header of ['content-type', 'content-disposition']) assert.equal(a.headers.get(header), b.headers.get(header), `${label}: ${header}`);
+        };
+        const opexIds = lines.filter((line) => line.nature === 'opex').map((line) => line.itemId);
+        for (const [who, user] of [['unscoped', users.admin], ['limited', limited]] as const) {
+          const run = <T>(fn: () => Promise<T>) => (who === 'limited' ? asLimited(fn) : fn());
+          // OPEX: the answer of `/spend-items`, the line named by its UUID (a line the limited person reads).
+          const gets = ['summary', 'summary/filter-values?fields=currency', 'summary/ids', `summary/neighbors?id=${lines[0].itemId}`, 'summary/totals', 'budget-file/export?language=en'];
+          for (const path of gets) {
+            const join = path.includes('?') ? '&' : '?';
+            const [neutral, opex] = await run(async () => [await request(`${path}${join}nature=opex`, user), await requestAt('spend-items', path, user)]);
+            sameAnswer(neutral, opex, `${who} opex ${path}`);
+          }
+          const [neutral, opex] = await run(async () => [
+            await request('summary/aggregate', user, 'POST', { query: {}, spec: sum, nature: 'opex' }),
+            await requestAt('spend-items', 'summary/aggregate', user, 'POST', { query: {}, spec: sum }),
+          ]);
+          sameAnswer(neutral, opex, `${who} opex summary/aggregate`);
+
+          // CAPEX: the CAPEX lines the person reads and no OPEX line, on every list route; the CAPEX line
+          // named by its CPX number (the limited person by the line they read).
+          const capexIds = who === 'limited' ? [extra.itemId] : [capexLine.itemId, extra.itemId];
+          const capex = await run(async () => ({
+            summary: await request('summary?nature=capex', user),
+            ids: await request('summary/ids?nature=capex', user),
+            totals: await request('summary/totals?nature=capex', user),
+            values: await request('summary/filter-values?fields=currency&nature=capex', user),
+            neighbours: await request(`summary/neighbors?id=${who === 'limited' ? extra.itemId : capexLine.legacy}&nature=capex`, user),
+            aggregate: await request('summary/aggregate', user, 'POST', { query: {}, spec: sum, nature: 'capex' }),
+            exported: await request('budget-file/export?language=en&nature=capex', user),
+          }));
+          for (const [route, answer] of Object.entries(capex)) {
+            assert.equal(answer.status, 200, `${who} capex ${route}: ${answer.text}`);
+            for (const id of opexIds) assert.ok(!answer.text.includes(id), `${who} capex ${route}: no OPEX line`);
+          }
+          const rows: any[] = capex.summary.body.items;
+          assert.deepEqual(rows.map((row) => row.id).sort(), [...capexIds].sort(), `${who} capex summary: the CAPEX lines of the scope`);
+          assert.deepEqual([...capex.ids.body.ids].sort(), [...capexIds].sort(), `${who} capex ids: the CAPEX lines of the scope`);
+          assert.equal(capex.aggregate.body.total.count, capexIds.length, `${who} capex aggregate: the CAPEX lines of the scope`);
+          // The columns of the CAPEX list: the title in `description`, the CPX number in `item_number`, the BL reference.
+          for (const row of rows) assert.equal('product_name' in row, false, `${who} capex summary: the title in description, no product_name`);
+          if (who === 'unscoped') {
+            const row = rows.find((candidate) => candidate.id === capexLine.itemId);
+            assert.deepEqual(
+              [row.description, row.item_number, row.reference],
+              [`UniqueTitle${capexLine.number}`, Number(capexLine.legacy.slice('CPX-'.length)), `BL-${capexLine.number}`],
+              'the CAPEX line in the CAPEX columns',
+            );
+          }
+          assert.notEqual(capex.neighbours.body.index, null, `${who} capex neighbours: the line is found`);
+          for (const neighbour of [capex.neighbours.body.prev, capex.neighbours.body.next]) {
+            if (neighbour) assert.ok(capexIds.includes(neighbour.id), `${who} capex neighbours: a CAPEX line of the scope`);
+          }
+          assert.equal(capex.exported.text.includes(`UniqueTitle${capexLine.number}`), who === 'unscoped', `${who} capex export: the CAPEX line of the scope`);
+          for (const line of lines.filter((candidate) => candidate.nature === 'opex')) {
+            assert.ok(!capex.exported.text.includes(`UniqueTitle${line.number}`), `${who} capex export: no OPEX line`);
+          }
+        }
+        for (const nature of ['opex', 'capex'] as const) {
+          const at = nature === 'capex' ? capexLine.legacy : lines[0].itemId;
+          // The person's scope: the line on the company they read, of this nature only.
+          const scoped = await asLimited(() => request(`summary/ids?nature=${nature}`, limited));
+          assert.deepEqual(scoped.body.ids, [nature === 'capex' ? extra.itemId : lines[0].itemId], `limited ${nature}: their line only`);
+          for (const path of ['summary', 'summary/ids', 'summary/totals', 'summary/filter-values?fields=currency', 'summary/neighbors?id=' + at]) {
+            const join = path.includes('?') ? '&' : '?';
+            assert.equal((await request(`${path}${join}nature=${nature}`, users.none)).status, 403, `${path} ${nature}: no budget right`);
+          }
+          assert.equal((await request('summary/aggregate', users.none, 'POST', { query: {}, spec: sum, nature })).status, 403);
+          for (const user of [users.none, users.reader, users.member]) {
+            assert.equal((await request(`budget-file/export?language=en&nature=${nature}`, user)).status, 403, `export ${nature}: below admin`);
+          }
+        }
+        const both = await request('summary/ids', users.reader);
+        assert.deepEqual([...both.body.ids].sort(), [...lines.map((line) => line.itemId), extra.itemId].sort(), 'without nature: both natures');
+        const capexIds = await request('summary/ids?nature=capex', users.reader);
+        assert.deepEqual([...capexIds.body.ids].sort(), [capexLine.itemId, extra.itemId].sort(), 'nature=capex: the CAPEX lines');
+        for (const value of ['all', '', 'OPEX']) {
+          for (const path of ['summary', 'summary/ids', 'summary/totals', 'summary/filter-values?fields=currency', `summary/neighbors?id=${lines[0].itemId}`]) {
+            const join = path.includes('?') ? '&' : '?';
+            assert.equal((await request(`${path}${join}nature=${encodeURIComponent(value)}`, users.reader)).status, 400, `${path} nature=${value}`);
+          }
+          assert.equal((await request(`budget-file/export?language=en&nature=${encodeURIComponent(value)}`, users.admin)).status, 400, `export nature=${value}`);
+          assert.equal((await request('summary/aggregate', users.reader, 'POST', { query: {}, spec: sum, nature: value })).status, 400, `aggregate nature=${value}`);
+        }
+        assert.equal((await request('summary/ids?nature=opex&nature=capex', users.reader)).status, 400, 'two natures');
+        assert.equal((await request('summary/aggregate', users.reader, 'POST', { query: {}, spec: sum, nature: null })).status, 400, 'aggregate nature null');
+        console.log('ok - the list routes with a nature: OPEX as /spend-items, the CAPEX lines alone, scoped and refused alike; an unknown nature is a 400');
+      } finally {
+        await runner.query('ROLLBACK TO SAVEPOINT nature_lists');
+        await runner.query('RELEASE SAVEPOINT nature_lists');
+      }
 
       // Same mixed ids passed to each legacy export still select that route's nature only.
       const caller = { manager: runner.manager, tenantId, userId: null };

@@ -5,7 +5,7 @@ import type { TasksDeleteService } from './tasks-delete.service';
 /**
  * "Cancel" of a task being created (lot V4 of the creation frame). Every create route of a task
  * (`POST /tasks/standalone`, `/portfolio/projects/:id/tasks`, `/spend-items/:id/tasks`,
- * `/capex-items/:id/tasks`, `/contracts/:id/tasks`, `/incidents/:id/tasks`) hands its creator a
+ * `/budget-lines/:id/tasks`, `/contracts/:id/tasks`, `/incidents/:id/tasks`) hands its creator a
  * token of the one family `tasks` (`withCreationToken('tasks', ...)`). `GET /tasks/:id/creation`
  * and `DELETE /tasks/:id/creation`, and for a project task the same pair under its project's
  * route, read and use it.

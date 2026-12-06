@@ -175,7 +175,7 @@ describe('the address of a task opened from its record', () => {
     ['project', 'project-uuid', 'PRJ-3', '/portfolio/projects/PRJ-3/tasks', '/portfolio/projects/:id/:tab', '/portfolio/projects/project-uuid/tasks', 'projectId=PRJ-3&projectTab=tasks'],
     ['incident', 'incident-uuid', 'INC-3', '/it/incidents/INC-3/relations', '/it/incidents/:id/:tab', '/incidents/incident-uuid/tasks', 'incidentId=INC-3&originTab=relations'],
     ['spend_item', 'line-uuid', 'BL-8', '/ops/budget/BL-8/overview', '/ops/budget/:ref/:tab', '/spend-items/line-uuid/tasks', 'spendItemId=BL-8&originTab=overview'],
-    ['capex_item', 'line-uuid', 'BL-8', '/ops/budget/BL-8/overview', '/ops/budget/:ref/:tab', '/capex-items/line-uuid/tasks', 'capexItemId=BL-8&originTab=overview'],
+    ['capex_item', 'line-uuid', 'BL-8', '/ops/budget/BL-8/overview', '/ops/budget/:ref/:tab', '/budget-lines/line-uuid/tasks', 'capexItemId=BL-8&originTab=overview'],
   ] as const)('names the %s by its reference, and reads its tasks by its uuid', async (type, id, reference, path, route, endpoint, query) => {
     renderAt(path, route, <EntityTasksPanel entityType={type} entityId={id} entityAddress={reference} />);
     fireEvent.click(await screen.findByText('Relire le contrat'));

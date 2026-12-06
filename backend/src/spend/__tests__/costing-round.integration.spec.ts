@@ -5,7 +5,7 @@ import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { REQUIRE_LEVEL_KEY } from '../../auth/require-level.decorator';
 import { SpendVersionsController } from '../spend-versions.controller';
-import { CapexVersionsController } from '../capex-versions.controller';
+import { BudgetLineVersionsController } from '../budget-line-versions.controller';
 import { DISABLED_CALENDAR_WARNING } from '../round-inputs.util';
 import {
   AUDIT_LABELS,
@@ -818,8 +818,8 @@ async function testLinesWriteLocksItsCalendar() {
 /** The lines go through bulk-upsert (member); no preview route is left. */
 async function testRoutes() {
   assert.deepEqual(Reflect.getMetadata(REQUIRE_LEVEL_KEY, SpendVersionsController.prototype.upsertAmounts), { resource: 'budget', level: 'member' });
-  assert.deepEqual(Reflect.getMetadata(REQUIRE_LEVEL_KEY, CapexVersionsController.prototype.upsertAmounts), { resource: 'budget', level: 'member' });
-  for (const controller of [SpendVersionsController, CapexVersionsController]) {
+  assert.deepEqual(Reflect.getMetadata(REQUIRE_LEVEL_KEY, BudgetLineVersionsController.prototype.upsertAmounts), { resource: 'budget', level: 'member' });
+  for (const controller of [SpendVersionsController, BudgetLineVersionsController]) {
     const paths = Object.getOwnPropertyNames(controller.prototype).map((name) => Reflect.getMetadata('path', (controller.prototype as any)[name]));
     assert.equal(paths.some((path) => typeof path === 'string' && path.includes('preview')), false, `${controller.name}: no preview route`);
   }

@@ -1611,9 +1611,7 @@ export class AiQueryExecutor {
       status: null,
       summary: row.notes,
       created_at: row.created_at,
-      // No modification date: the table keeps none of its own (common/updated-at.inventory.ts). The
-      // summary type requires the key; AI_CONTRIBUTOR_NOTE tells the model it is always null.
-      updated_at: null,
+      updated_at: row.updated_at,
       metadata: {
         name: row.name,
         job_title: row.job_title,
@@ -3555,7 +3553,7 @@ export class AiQueryExecutor {
       linked_applications: linkedApplications,
       projects: linkedProjects,
       linked_contracts: linkedContracts,
-      // The native child names: both natures carry `spend_item_id`, never the CAPEX alias.
+      // The native child names: both natures carry `spend_item_id`, never `capex_item_id`.
       links: nativeLineChildren(links),
       attachments: nativeLineChildren(attachments),
       quantity_price_entry: entryCheck,

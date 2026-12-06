@@ -13,10 +13,12 @@ import { User } from '../../users/user.entity';
 import { ItemNumberService } from '../../common/item-number.service';
 import { TasksUnifiedService } from '../../tasks/tasks-unified.service';
 import { SpendItemsController } from '../spend-items.controller';
-import { CapexItemsController } from '../capex-items.controller';
+import { BudgetLineChildrenController } from '../budget-line-children.controller';
+import { BudgetLinesController } from '../budget-lines.controller';
+import { BudgetLinesService } from '../budget-lines.service';
+import { BudgetLineTasksController } from '../budget-line-tasks.controller';
 import { SpendTasksController } from '../spend-tasks.controller';
 import { SpendTasksService } from '../spend-tasks.service';
-import { CapexTasksController } from '../capex-tasks.controller';
 import { ChargebackReportService, ChargebackScope } from '../chargeback-report.service';
 import { SUMMARY_SCOPES } from '../spend-summary.builder';
 import { readBudgetLineMeta } from '../item-meta';
@@ -77,14 +79,19 @@ function controllers(runner: QueryRunner) {
   const opexSvc = itemService('opex', audit);
   const capexSvc = itemService('capex', audit);
   const opex = new SpendItemsController(opexSvc, none, none, none, none, audit as any, none, capexSvc, typeChange) as any;
-  const capex = new CapexItemsController(capexSvc, none, none, none, none, audit as any, none, opexSvc, typeChange) as any;
+  // The neutral routes: a line of either nature (`/budget-lines/:ref`, its change of type, its tasks).
+  const deps = realSummaryDeps(SUMMARY_SCOPES.capex);
+  const lines = new BudgetLinesController(
+    new BudgetLinesService(deps.allocationCalculator as any, deps.fxRates as any, none, none, opexSvc, capexSvc, audit as any), none, none,
+  ) as any;
+  const children = new BudgetLineChildrenController(opexSvc, capexSvc, none, none, none, typeChange, none, audit as any, none) as any;
   const unified = new TasksUnifiedService(
     none, audit as any, none, none, { getTaskRecipients: async () => [] } as any, new ItemNumberService(),
     { logChange: async () => undefined } as any, { cleanupOrphanedImages: async () => undefined } as any, none,
   );
   const opexTasks = new SpendTasksController(new SpendTasksService(unified)) as any;
-  const capexTasks = new CapexTasksController(unified) as any;
-  return { opex, capex, opexSvc, capexSvc, opexTasks, capexTasks, typeChange };
+  const lineTasks = new BudgetLineTasksController(unified) as any;
+  return { opex, lines, children, opexSvc, capexSvc, opexTasks, lineTasks, typeChange };
 }
 
 /** The status a call answers: 200 and its body, or the HttpException's status and body (in a savepoint undone on error). */
@@ -223,21 +230,27 @@ async function testRoundTrip() {
 
     // The routes and lists of each nature.
     assert.equal((await statusOf(runner, () => c.opex.get(line.id, ctx))).status, 404, 'the OPEX route no longer finds it');
-    const presented = await c.capex.get(line.id, ctx);
-    assert.deepEqual([presented.item_number, presented.reference, presented.description], [cpx, `BL-${NUMBER}`, `Line ${NUMBER}`], 'the CAPEX contract');
-    for (const ref of [`CPX-${presented.item_number}`, `BL-${NUMBER}`, String(cpx)]) {
-      assert.equal((await c.capex.get(ref, ctx)).id, line.id, `the CAPEX route finds it by ${ref}`);
+    const presented = await c.lines.get(line.id, ctx);
+    assert.deepEqual(
+      [presented.nature, presented.item_number, presented.reference, presented.legacy_number, presented.product_name],
+      ['capex', NUMBER, `BL-${NUMBER}`, `CPX-${cpx}`, `Line ${NUMBER}`],
+      'the budget line route reads a CAPEX line, its CPX number kept',
+    );
+    const detail = await c.capexSvc.getDetail(line.id, { manager: runner.manager });
+    assert.deepEqual([detail.item_number, detail.description], [cpx, `Line ${NUMBER}`], 'the CAPEX contract: its CPX number, its title in description');
+    for (const ref of [`CPX-${cpx}`, `BL-${NUMBER}`]) {
+      assert.equal((await c.lines.get(ref, ctx)).id, line.id, `the budget line route finds it by ${ref}`);
     }
     assert.deepEqual((await c.opexSvc.list({ includeDisabled: 'true' }, { manager: runner.manager })).items.map((i: any) => i.id), [], 'not in the OPEX list');
     assert.deepEqual((await c.capexSvc.list({ includeDisabled: 'true' }, { manager: runner.manager })).items.map((i: any) => i.id), [line.id], 'in the CAPEX list');
-    const capexTasks = await c.capexTasks.list(line.id, { queryRunner: runner });
+    const capexTasks = await c.lineTasks.list(line.id, { queryRunner: runner });
     assert.deepEqual(capexTasks.map((t: any) => t.id), [line.taskId], 'the task shows on the CAPEX line');
     assert.equal(await chargebackTotal(runner, tenantId, 2026), 0, 'the CAPEX line leaves the OPEX chargeback');
     assert.equal(await chargebackTotal(runner, tenantId, 2026, 'capex'), 1200, 'it is charged back on CAPEX');
     assert.equal(await chargebackTotal(runner, tenantId, 2026, 'all'), 1200, 'and stays in the chargeback of both natures');
 
     // Back to OPEX: the CPX number stays (old files and links), no number taken.
-    const back = await c.capex.changeType(`CPX-${cpx}`, { row_version: changed.row_version }, ctx);
+    const back = await c.children.changeType(`CPX-${cpx}`, { row_version: changed.row_version }, ctx);
     assert.deepEqual(back, { id: line.id, reference: `BL-${NUMBER}`, nature: 'opex' });
     const opexAgain = (await storedLine(runner, tenantId, line.id))!;
     assert.deepEqual([opexAgain.nature, opexAgain.legacy_number], ['opex', `CPX-${cpx}`], 'OPEX again, its CPX number kept');
@@ -263,7 +276,7 @@ async function testRules() {
     const rv = async () => Number((await storedLine(runner, tenantId, line.id))!.row_version);
 
     // The level: a budget member, as a line's creation and update; a reader is refused.
-    for (const [controller, handler, method] of [[SpendItemsController, 'changeType', 'POST'], [CapexItemsController, 'changeType', 'POST'], [SpendItemsController, 'changeTypeCheck', 'GET']] as const) {
+    for (const [controller, handler, method] of [[SpendItemsController, 'changeType', 'POST'], [BudgetLineChildrenController, 'changeType', 'POST'], [SpendItemsController, 'changeTypeCheck', 'GET'], [BudgetLineChildrenController, 'changeTypeCheck', 'GET']] as const) {
       assert.equal(await guardAllows(runner, tenantId, member, controller, handler, method), true, `${controller.name}.${handler}: a member passes`);
       assert.equal(await guardAllows(runner, tenantId, reader, controller, handler, method), false, `${controller.name}.${handler}: a reader is refused`);
     }
@@ -324,7 +337,7 @@ async function testRules() {
     assert.equal(row.after_json.account_id, w.accounts.capex, 'the audit row shows the account change');
 
     // Back to OPEX with a value of the required CAPEX dimension given: refused, it does not apply to OPEX lines.
-    const capexDimension = await statusOf(runner, async () => c.capex.changeType(line.id, { row_version: await rv(), analytics_values: { [w.requiredAxis.id]: w.requiredAxis.first } }, ctx));
+    const capexDimension = await statusOf(runner, async () => c.children.changeType(line.id, { row_version: await rv(), analytics_values: { [w.requiredAxis.id]: w.requiredAxis.first } }, ctx));
     assert.deepEqual([capexDimension.status, capexDimension.body.message], [400, notApplicableDimensionMessage({ name: 'Investment kind', applies_to: 'capex' })]);
 
     // A line of the other nature is not found on a route.

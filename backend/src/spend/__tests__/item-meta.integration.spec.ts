@@ -16,7 +16,7 @@ import { UserPageRole } from '../../permissions/user-page-role.entity';
 import { UsersService } from '../../users/users.service';
 import { User } from '../../users/user.entity';
 import { CapexAllocationsService } from '../spend-allocations.service';
-import { CapexItemsController } from '../capex-items.controller';
+import { BudgetLineChildrenController } from '../budget-line-children.controller';
 import { BudgetChangedAt1853840000000 } from '../../migrations/1853840000000-budget-changed-at';
 import { AllocationCalculatorService } from '../allocation-calculator.service';
 import { SpendAllocationsService } from '../spend-allocations.service';
@@ -339,7 +339,7 @@ async function tenantIsolation(tenantId: string, otherTenantId: string, kind: Ki
 
 /* ---- Permissions: the real guard, then the real handler with its @Tenant() argument ---- */
 
-type Route = { name: string; controller: any; svc: any };
+type Route = { name: string; controller: any; services: Record<string, unknown> };
 
 function buildGuard(): PermissionGuard {
   return new PermissionGuard(
@@ -377,7 +377,7 @@ async function call(guard: PermissionGuard, runner: QueryRunner, tenantId: strin
     const args = Reflect.getMetadata(ROUTE_ARGS_METADATA, route.controller, 'meta') as Record<string, { factory?: Function; data?: unknown }>;
     const custom = Object.values(args).find((arg) => typeof arg.factory === 'function');
     const ctx = custom!.factory!(custom!.data, context);
-    const controller = Object.assign(Object.create(route.controller.prototype), { svc: route.svc });
+    const controller = Object.assign(Object.create(route.controller.prototype), route.services);
     const body = await route.controller.prototype.meta.call(controller, id, ctx);
     await runner.query('RELEASE SAVEPOINT meta_call');
     return { status: 200, body };
@@ -394,9 +394,9 @@ async function permissions(tenantId: string, lines: Record<Kind, Setup>) {
     outsider: await seedPerson(runner, tenantId, 'Paul', 'Outsider', { tasks: 'reader' }),
     admin: await seedPerson(runner, tenantId, 'Ada', 'Admin', 'Administrator'),
   }));
-  const opex: Route = { name: 'GET /spend-items/:id/meta', controller: SpendItemsController, svc: itemService('opex') };
-  const capex: Route = { name: 'GET /capex-items/:id/meta', controller: CapexItemsController, svc: itemService('capex') };
-  for (const route of [opex, capex]) {
+  const opex: Route = { name: 'GET /spend-items/:id/meta', controller: SpendItemsController, services: { svc: itemService('opex') } };
+  const neutral: Route = { name: 'GET /budget-lines/:id/meta', controller: BudgetLineChildrenController, services: { opex: itemService('opex'), capex: itemService('capex') } };
+  for (const route of [opex, neutral]) {
     assert.deepEqual(Reflect.getMetadata(REQUIRE_LEVEL_KEY, route.controller.prototype.meta), { resource: 'budget', level: 'reader' }, `${route.name}: the detail's read level`);
   }
   const guard = buildGuard();
@@ -406,11 +406,13 @@ async function permissions(tenantId: string, lines: Record<Kind, Setup>) {
   try {
     await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
     const cases: Array<[string, string, Route, Kind, number]> = [
-      // One right for both natures (lot R): a list reads its own lines; a line of the other nature is not found.
-      ['budget reader', people.budgetReader, opex, 'opex', 200], ['budget reader', people.budgetReader, capex, 'capex', 200],
-      ['budget reader, other nature', people.budgetReader, opex, 'capex', 404], ['budget reader, other nature', people.budgetReader, capex, 'opex', 404],
-      ['no budget access', people.outsider, opex, 'opex', 403], ['no budget access', people.outsider, capex, 'capex', 403],
-      ['administrator', people.admin, opex, 'opex', 200], ['administrator', people.admin, capex, 'capex', 200],
+      // One right for both natures (lot R): the OPEX route reads its own lines, a CAPEX line is not
+      // found there; the neutral route reads a line of either nature.
+      ['budget reader', people.budgetReader, opex, 'opex', 200],
+      ['budget reader', people.budgetReader, neutral, 'opex', 200], ['budget reader', people.budgetReader, neutral, 'capex', 200],
+      ['budget reader, other nature', people.budgetReader, opex, 'capex', 404],
+      ['no budget access', people.outsider, opex, 'opex', 403], ['no budget access', people.outsider, neutral, 'capex', 403],
+      ['administrator', people.admin, opex, 'opex', 200], ['administrator', people.admin, neutral, 'capex', 200],
     ];
     for (const [who, userId, route, kind, status] of cases) {
       const answer = await call(guard, runner, tenantId, userId, route, lines[kind].itemId);

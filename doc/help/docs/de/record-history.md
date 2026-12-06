@@ -4,7 +4,7 @@ Der Verlauf eines Datensatzes listet die Änderungen daran auf: wer was wann ge�
 
 ## Wo Sie ihn finden
 
-- **Tab Verlauf**, der letzte Tab des Datensatzes: Budgetzeilen (siehe [Budgetzeilen](budget-lines.md#verlauf)), Verträge, Unternehmen, Abteilungen, Lieferanten, Standorte, Verbindungen, Schnittstellen, Anwendungen, Assets, Technologien, Vorfälle, Projekte, Anfragen und Aufgaben.
+- **Tab Verlauf**, der letzte Tab des Datensatzes: Budgetzeilen (siehe [Budgetzeilen](budget-lines.md#verlauf)), Verträge, Unternehmen, Abteilungen, Lieferanten, Standorte, Verbindungen, Schnittstellen, Anwendungen, Assets, Technologien, Vorfälle, Projekte, Anfragen, Aufgaben und Mitwirkende.
 - **Schaltfläche Verlauf** in der Kopfzeile, die den Verlauf in einem Seitenbereich öffnet: Konten, Kostenstellen, Arbeitstagekalender, Geschäftsprozesse, Analysedimensionen und ihre Werte sowie Kontakte.
 - **Tab Verlauf** im rechten Bereich eines Dokuments der Wissensdatenbank.
 - **Tab Verlauf** im Fenster einer Person, nach **Identität** und **Datenzugriff** (**Administration > Benutzer**), und **Schaltfläche Verlauf** in der Karte einer Rolle (**Administration > Rollen**).

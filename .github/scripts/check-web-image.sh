@@ -150,7 +150,7 @@ fetch() {
   docker exec "$api" wget -Y off -q -O - "$@" "http://$web$path" 2>&1 || true
 }
 list='203.0.113.7, 198.51.100.2'
-for path in /api/check /api/spend-items/budget-file/preflight /api/capex-items/budget-file/import /.well-known/oauth-authorization-server; do
+for path in /api/check /api/spend-items/budget-file/preflight /api/budget-lines/budget-file/import /.well-known/oauth-authorization-server; do
   upstream_path=${path#/api}
   got=$(fetch "$path")
   [ "$got" = "$upstream_path xff=[$client]" ] || fail "$path without X-Forwarded-For: the API got '$got', expected '$upstream_path xff=[$client]'" "$web"

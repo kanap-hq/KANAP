@@ -4,8 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 
-// Lot K2a of 26.12.1 (leftovers, item 3): `PATCH /spend-items/:id/versions` and
-// `PATCH /capex-items/:id/versions` change a version's allocation method or driver as the
+// Lot K2a of 26.12.1 (leftovers, item 3): `PATCH /spend-items/:id/versions` and, for a CAPEX line,
+// `PATCH /budget-lines/:id/versions` change a version's allocation method or driver as the
 // Allocations tab does (`PUT …/versions/:id/allocations`): an automatic method removes the stored
 // manual split with its audit row, a new driver computes the split again. For each gesture and
 // nature, the route's audit rows and the version's allocation are compared with the tab's.
@@ -91,7 +91,8 @@ async function line(h: Harness, runner: QueryRunner, s: Seed, nature: Nature, st
   return { itemId, versionId: String(versionId) };
 }
 
-const request = (runner: QueryRunner) => ({ queryRunner: { manager: runner.manager }, user: { sub: null } });
+// The request as `@Req()` (`/spend-items`) and as `@Tenant()` (`/budget-lines`) read it.
+const request = (runner: QueryRunner) => ({ queryRunner: { manager: runner.manager }, user: { sub: null }, manager: runner.manager, userId: null });
 
 /** The audit rows `write` adds, attribution and ids set aside. */
 async function rowsWrittenBy(runner: QueryRunner, s: Seed, write: () => Promise<unknown>) {
@@ -148,14 +149,14 @@ async function run() {
   const { AppModule } = require('../../app.module');
   const { BudgetLinesService } = require('../budget-lines.service');
   const { SpendVersionsController } = require('../spend-versions.controller');
-  const { CapexVersionsController } = require('../capex-versions.controller');
+  const { BudgetLineVersionsController } = require('../budget-line-versions.controller');
   const { SpendAllocationsService, CapexAllocationsService } = require('../spend-allocations.service');
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   const h: Harness = {
     app,
     dataSource: app.get(DataSource),
     lines: app.get(BudgetLinesService, { strict: false }),
-    routes: { opex: app.get(SpendVersionsController, { strict: false }), capex: app.get(CapexVersionsController, { strict: false }) },
+    routes: { opex: app.get(SpendVersionsController, { strict: false }), capex: app.get(BudgetLineVersionsController, { strict: false }) },
     tab: { opex: app.get(SpendAllocationsService, { strict: false }), capex: app.get(CapexAllocationsService, { strict: false }) },
   };
   try {

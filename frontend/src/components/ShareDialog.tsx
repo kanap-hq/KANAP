@@ -81,7 +81,7 @@ function buildApiEndpoint(itemType: ShareItemType, itemId: string): string {
     case 'opex':
       return `/spend-items/${itemId}/share`;
     case 'capex':
-      return `/capex-items/${itemId}/share`;
+      return `/budget-lines/${itemId}/share`;
     case 'asset':
       return `/assets/${itemId}/share`;
     case 'application':

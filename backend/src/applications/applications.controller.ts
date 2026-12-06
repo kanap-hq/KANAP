@@ -56,6 +56,7 @@ import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-ti
 import { cancelCreation, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
 import type { CreationChanges } from '../common/creation/creation-changes';
 import { assertLinkedModuleRead, assertLinkedRecordsReadable } from '../common/relations/linked-reads';
+import { budgetLineIdsByNature, joinLinkedLines, joinReplacements, type LinkedBudgetLine } from '../spend/budget-line-links';
 
 @UseGuards(JwtAuthGuard)
 @Controller('applications')
@@ -1042,28 +1043,35 @@ export class ApplicationsController {
     return this.svc.bulkReplaceLinkedSpendItems(id, body?.spend_item_ids ?? [], ctx.userId || null, { manager: ctx.manager });
   }
 
-  // Relations — CAPEX items
+  // Relations — budget lines of both natures, the neutral segment (`spend/budget-line-links.ts`)
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'reader')
-  @Get(':id/capex-items')
-  async listLinkedCapex(
+  @Get(':id/budget-lines')
+  async listLinkedBudgetLines(
     @Param('id') id: string,
     @Tenant() ctx: TenantRequest,
-  ): Promise<{ items: Array<{ id: string; description: string }> }> {
-    const linked = await this.svc.listLinkedCapexItems(id, await this.readApplicationOpts(ctx));
-    return this.readsBudget(ctx) ? linked : { items: [] };
+  ): Promise<{ items: LinkedBudgetLine[] }> {
+    const opts = await this.readApplicationOpts(ctx);
+    const opex = await this.svc.listLinkedSpendItems(id, opts);
+    const capex = await this.svc.listLinkedCapexItems(id, opts);
+    // The names of the lines go to the readers of the budget only (spec §5.4).
+    return this.readsBudget(ctx) ? joinLinkedLines(opex, capex) : { items: [] };
   }
 
+  /** The lines of both natures in one replacement: each nature's set is replaced by its ids. */
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
-  @Post(':id/capex-items/bulk-replace')
-  bulkReplaceLinkedCapex(
+  @Post(':id/budget-lines/bulk-replace')
+  async bulkReplaceLinkedBudgetLines(
     @Param('id') id: string,
-    @Body() body: { capex_item_ids: string[] },
+    @Body() body: { budget_line_ids: string[] },
     @Tenant() ctx: TenantRequest,
   ): Promise<BulkOperationResponse> {
     assertLinkedModuleRead(ctx, 'budget');
-    return this.svc.bulkReplaceLinkedCapexItems(id, body?.capex_item_ids ?? [], ctx.userId || null, { manager: ctx.manager });
+    const ids = await budgetLineIdsByNature(ctx.manager as EntityManager, body?.budget_line_ids);
+    const opex = await this.svc.bulkReplaceLinkedSpendItems(id, ids.opex, ctx.userId || null, { manager: ctx.manager });
+    const capex = await this.svc.bulkReplaceLinkedCapexItems(id, ids.capex, ctx.userId || null, { manager: ctx.manager });
+    return joinReplacements([opex, capex]);
   }
 
   // Relations — Contracts

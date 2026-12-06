@@ -4,12 +4,17 @@ import api from '../../api';
 import type { AggregateRequest, AggregateResult, BudgetScope } from './reportAggregates';
 import { mergeFxMissing, type FxMissing } from '../../components/finance/fxMissing';
 
-/** The aggregate route of each item type. */
+/** The aggregate route of each item type: CAPEX on the neutral route, its body naming the nature (`aggregateBody`). */
 export const AGGREGATE_ENDPOINT: Record<BudgetScope, string> = {
   all: '/budget-lines/summary/aggregate',
   opex: '/spend-items/summary/aggregate',
-  capex: '/capex-items/summary/aggregate',
+  capex: '/budget-lines/summary/aggregate',
 };
+
+/** The body of an aggregate: `nature` goes in it on the neutral route, with the route's other options. */
+export function aggregateBody(scope: BudgetScope, request: AggregateRequest): AggregateRequest & { nature?: 'capex' } {
+  return scope === 'capex' ? { ...request, nature: 'capex' } : request;
+}
 
 /**
  * Query key prefix of each type's summary data: an import, a delete or a budget operation that
@@ -26,7 +31,7 @@ export function aggregateQueryKey(scope: BudgetScope, request: AggregateRequest 
 }
 
 async function fetchAggregate(scope: BudgetScope, request: AggregateRequest, signal?: AbortSignal): Promise<AggregateResult> {
-  const res = await api.post<AggregateResult>(AGGREGATE_ENDPOINT[scope], request, { signal });
+  const res = await api.post<AggregateResult>(AGGREGATE_ENDPOINT[scope], aggregateBody(scope, request), { signal });
   return res.data;
 }
 

@@ -125,7 +125,8 @@ import { applicationParticipantCondition, type ParticipationAccessScope } from '
 import { amountCell, dayCell, ListExportCell, ListExportFile, numberCell, writeListExport } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
 import { CONTRACT_CSV_COLUMNS, CONTRACT_CSV_HEADERS, CONTRACT_CSV_KEYS } from './contract-csv-headers';
-import { contractReference, contractReferenceFilter, contractReferenceNumber } from './contract-reference';
+import { parseReferenceStart } from '../common/parse-item-number';
+import { CONTRACT_REFERENCE_PREFIX, contractReference, contractReferenceFilter, contractReferenceNumber } from './contract-reference';
 
 /**
  * The session tenant as a find condition: `app_current_tenant()`, the tenant RLS checks too,
@@ -224,7 +225,6 @@ const CONTRACT_TEXT_SORTS = new Set(['name', 'company_name', 'supplier_name', 'c
 
 /** A contract link `l` to an OPEX line (`spend/budget-nature.ts`): the OPEX side lists, counts and replaces those only. */
 const OPEX_LINK = linkedLineOf('l.tenant_id', 'l.spend_item_id', 'opex');
-const CAPEX_LINK = linkedLineOf('l.tenant_id', 'l.spend_item_id', 'capex');
 /** A contract link `l` to a budget line of either nature: the list counts both. */
 const ANY_LINE_LINK = ` AND EXISTS (SELECT 1 FROM ${BUDGET_LINE_TABLE} nl WHERE nl.tenant_id = l.tenant_id AND nl.id = l.spend_item_id${naturesAnd('nl', BUDGET_NATURES)})`;
 
@@ -454,6 +454,13 @@ export class ContractsService {
     if (searchedNumber !== null) {
       const param = nextParam();
       quickSearchConditions.push({ sql: `c.item_number = :${param}`, params: { [param]: searchedNumber } });
+    }
+    // `CTR-1` keeps every contract whose reference starts with it (CTR-1, CTR-10 to CTR-19), beside
+    // the one it names whole; the prefix stays mandatory, so the digits alone stay a text search.
+    const searchedStart = q ? parseReferenceStart(q, CONTRACT_REFERENCE_PREFIX) : null;
+    if (searchedStart !== null) {
+      const param = nextParam();
+      quickSearchConditions.push({ sql: `c.item_number::text LIKE :${param} || '%'`, params: { [param]: searchedStart } });
     }
     const includeDisabled =
       String(query.includeDisabled ?? '').toLowerCase() === '1' ||
@@ -1098,21 +1105,19 @@ export class ContractsService {
   }
 
   /**
-   * The lines *added* to a contract link: the ids the person reads, of the expected nature; a
-   * limited person gets the 404 of a missing line for a hidden one, and 403 for a read-only line.
-   * A line that stays linked is not checked again: replacing the set never rewrites it.
+   * The OPEX lines *added* to a contract link: the ids the person reads; a limited person gets the
+   * 404 of a missing line for a hidden one, and 403 for a read-only line. A line that stays linked
+   * is not checked again: replacing the set never rewrites it.
    */
-  private async assertLinableItems(mg: EntityManager, nature: 'opex' | 'capex', tenantId: string, ids: string[]): Promise<void> {
+  private async assertLinableItems(mg: EntityManager, tenantId: string, ids: string[]): Promise<void> {
     if (ids.length === 0) return;
     const rows: Array<{ id: string }> = await mg.query(
-      `SELECT id FROM spend_items WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND nature = $3`,
-      [tenantId, ids, nature],
+      `SELECT id FROM spend_items WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND nature = 'opex'`,
+      [tenantId, ids],
     );
     if (rows.length !== ids.length) {
-      if (await isLimitedTransaction(mg)) {
-        throw new NotFoundException(nature === 'opex' ? 'Spend item not found.' : 'CAPEX item not found.');
-      }
-      throw new BadRequestException(nature === 'opex' ? 'One or more spend items not found.' : 'One or more CAPEX items not found.');
+      if (await isLimitedTransaction(mg)) throw new NotFoundException('Spend item not found.');
+      throw new BadRequestException('One or more spend items not found.');
     }
     await assertLinesEditable(mg, ids);
   }
@@ -1133,7 +1138,7 @@ export class ContractsService {
     const added = uniqueIds.filter(id => !existingSet.has(id));
     const removedLinks = existing.filter((e) => !uniqueIds.includes(e.spend_item_id)).map((e) => e.spend_item_id);
     // Only the lines added need a readable, modifiable line: one that stays linked is not rewritten.
-    await this.assertLinableItems(mg, 'opex', tenantId, added);
+    await this.assertLinableItems(mg, tenantId, added);
     // Deleting a link is a write on its line too: a read-only line refuses it (the link trigger).
     await assertLinesEditable(mg, removedLinks);
     const toInsert = added.map(id => repo.create({ tenant_id: tenantId, contract_id: contract.id, spend_item_id: id }));
@@ -1905,42 +1910,6 @@ export class ContractsService {
       [contractId],
     );
     return { items };
-  }
-
-  async bulkReplaceLinkedCapexItems(contractId: string, capexItemIds: string[], opts?: { manager?: EntityManager }) {
-    const mg = opts?.manager ?? this.repo.manager;
-    const repo = mg.getRepository(ContractSpendItem);
-    const contract = await this.findContract(contractId, mg);
-    await assertContractsEditable(mg, [contract.id]);
-    const tenantId = contract.tenant_id;
-    const uniqueIds = Array.from(new Set((capexItemIds || []).filter(Boolean)));
-    // The contract's links to CAPEX lines only: a link to an OPEX line is kept as it is.
-    const existing: Array<{ id: string; spend_item_id: string }> = await mg.query(
-      `SELECT l.id, l.spend_item_id FROM contract_spend_items l WHERE l.tenant_id = $1 AND l.contract_id = $2${CAPEX_LINK}`,
-      [tenantId, contract.id],
-    );
-    const existingSet = new Set(existing.map((e) => e.spend_item_id));
-    const added = uniqueIds.filter((id) => !existingSet.has(id));
-    const removedLinks = existing.filter((e) => !uniqueIds.includes(e.spend_item_id)).map((e) => e.spend_item_id);
-    // Only the lines added need a readable, modifiable line: one that stays linked is not rewritten.
-    await this.assertLinableItems(mg, 'capex', tenantId, added);
-    // Deleting a link is a write on its line too: a read-only line refuses it (the link trigger).
-    await assertLinesEditable(mg, removedLinks);
-    const toInsert = added.map((id) => repo.create({ tenant_id: tenantId, contract_id: contract.id, spend_item_id: id }));
-    // Only the links to the lines the person reads are deleted (the join is filtered by the line policy).
-    const [removed]: Array<{ n: number }> = await mg.query(
-      `WITH removed AS (
-         DELETE FROM contract_spend_items l
-          USING spend_items i
-          WHERE l.tenant_id = $1 AND l.contract_id = $2
-            AND i.tenant_id = l.tenant_id AND i.id = l.spend_item_id AND i.nature = 'capex'
-            AND NOT (l.spend_item_id = ANY($3::uuid[]))
-          RETURNING 1
-       ) SELECT count(*)::int AS n FROM removed`,
-      [tenantId, contract.id, uniqueIds],
-    );
-    if (toInsert.length > 0) await repo.save(toInsert);
-    return { ok: true, added: toInsert.length, removed: Number(removed?.n ?? 0) };
   }
 
   // Relations from the contract's side (`contract-relations.ts`): budget lines of both natures,

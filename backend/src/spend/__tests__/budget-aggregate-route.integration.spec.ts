@@ -18,13 +18,14 @@ import { ListContextsService } from '../../common/list-context/list-contexts.ser
 import { AGGREGATE_LIMITS } from '../../common/list-engine/list-aggregate';
 import { SpendItemsController } from '../spend-items.controller';
 import { SpendItemsService } from '../spend-items.service';
-import { CapexItemsController } from '../capex-items.controller';
 import { CapexItemsService } from '../spend-items.service';
+import { BudgetLinesController } from '../budget-lines.controller';
+import { BudgetLinesService } from '../budget-lines.service';
 import { SUMMARY_SCOPES, SummaryScopeConfig } from '../spend-summary.builder';
 import { realSummaryDeps } from './oracle/oracle-deps';
 import { seedListFixture } from './oracle/budget-list.fixture';
 
-// `POST /spend-items/summary/aggregate` and `POST /capex-items/summary/aggregate`
+// `POST /spend-items/summary/aggregate` and `POST /budget-lines/summary/aggregate` with `nature: 'capex'`
 // (lot 2D, PR E): the reports' and the dashboard's server aggregates. The real
 // PermissionGuard runs against roles stored in the database, then the real
 // handler with its @Tenant() argument:
@@ -40,7 +41,7 @@ import { seedListFixture } from './oracle/budget-list.fixture';
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file in its serial database lane.
 
 type Level = 'reader' | 'contributor' | 'member' | 'admin';
-type Route = { name: string; controller: any; handler: string; svc: any; method: 'POST' | 'GET' };
+type Route = { name: string; controller: any; handler: string; svc: any; method: 'POST' | 'GET'; nature?: 'capex' };
 type Answer = { status: number; body?: any };
 
 function itemService(scope: SummaryScopeConfig): any {
@@ -93,7 +94,8 @@ async function call(guard: PermissionGuard, runner: QueryRunner, tenantId: strin
       await runner.query('RELEASE SAVEPOINT route_call');
       return { status: 403 };
     }
-    const result = await route.controller.prototype[route.handler].call({ svc: route.svc }, body, tenantArgument(route, context));
+    const named = route.nature && body && typeof body === 'object' ? { ...body, nature: route.nature } : body;
+    const result = await route.controller.prototype[route.handler].call({ svc: route.svc }, named, tenantArgument(route, context));
     await runner.query('RELEASE SAVEPOINT route_call');
     return { status: 200, body: result };
   } catch (error) {
@@ -130,7 +132,10 @@ async function main() {
     const admin = await identity('admin', {}, 'Administrator');
 
     const opex: Route = { name: 'POST /spend-items/summary/aggregate', controller: SpendItemsController, handler: 'summaryAggregate', svc: itemService(SUMMARY_SCOPES.opex), method: 'POST' };
-    const capex: Route = { name: 'POST /capex-items/summary/aggregate', controller: CapexItemsController, handler: 'summaryAggregate', svc: itemService(SUMMARY_SCOPES.capex), method: 'POST' };
+    const capexItems = itemService(SUMMARY_SCOPES.capex);
+    const deps = realSummaryDeps(SUMMARY_SCOPES.capex);
+    const lines = new BudgetLinesService(deps.allocationCalculator as any, deps.fxRates as any, undefined as any, undefined as any, opex.svc, capexItems, undefined as any);
+    const capex: Route = { name: "POST /budget-lines/summary/aggregate, nature 'capex'", controller: BudgetLinesController, handler: 'summaryAggregate', svc: lines, method: 'POST', nature: 'capex' };
     const guard = buildGuard(false);
     const m = runner.manager;
 
@@ -143,7 +148,7 @@ async function main() {
     // Permissions: the list's read level, as the GET summary.
     const pageTotal = {
       opex: (await opex.svc.summary({ limit: 1 }, { manager: m })).total as number,
-      capex: (await capex.svc.summary({ limit: 1 }, { manager: m })).total as number,
+      capex: (await capexItems.summary({ limit: 1 }, { manager: m })).total as number,
     };
     assert.ok(pageTotal.opex > 0 && pageTotal.capex > 0);
     const cases: Array<[string, string, Route, number]> = [

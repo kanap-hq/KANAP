@@ -190,7 +190,7 @@ export class SpendItemContactsService {
   }
 }
 
-/** The contacts of the CAPEX lines (`/capex-items/:id/contacts*`, aliases retained until their removal in Z2). */
+/** The contacts of the CAPEX lines (served under `/budget-lines`). */
 @Injectable()
 export class CapexItemContactsService extends SpendItemContactsService {
   protected override readonly nature: BudgetNature = 'capex';
