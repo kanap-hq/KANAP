@@ -930,7 +930,14 @@
         "nothing": "Rien à copier avec ces options."
       },
       "sameColumn": "Une colonne ne peut pas être copiée sur elle-même : choisissez une autre année ou une autre colonne.",
-      "percentageTooLow": "Le pourcentage doit être supérieur à -100 %."
+      "percentageTooLow": "Le pourcentage doit être supérieur à -100 %.",
+      "disabled": {
+        "calendarChanges": "Rien n'est copié tant que « {{option}} » n'est pas coché.",
+        "allocationErrors_one": "Corrigez la répartition de la ligne en erreur, ou décochez « {{option}} ».",
+        "allocationErrors_other": "Corrigez la répartition des {{count}} lignes en erreur, ou décochez « {{option}} ».",
+        "heldAmounts_one": "Rien à copier : une ligne a déjà son montant, activez donc « {{option}} ».",
+        "heldAmounts_other": "Rien à copier : {{count}} lignes ont déjà leur montant, activez donc « {{option}} »."
+      }
     },
     "currency": {
       "title": "Devises",
