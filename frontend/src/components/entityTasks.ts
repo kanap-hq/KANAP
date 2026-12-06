@@ -22,10 +22,11 @@ export type EntityTask = {
 
 export type EntityType = 'project' | 'spend_item' | 'capex_item' | 'contract' | 'incident';
 
-// API endpoint for fetching tasks by entity type
+// API endpoint for fetching tasks by entity type. A budget line of either nature is read on the
+// neutral route: the OPEX-only route answers 404 for a line that has just become CAPEX.
 const ENDPOINTS: Record<EntityType, (id: string) => string> = {
   project: (id) => `/portfolio/projects/${id}/tasks`,
-  spend_item: (id) => `/spend-items/${id}/tasks`,
+  spend_item: (id) => `/budget-lines/${id}/tasks`,
   capex_item: (id) => `/budget-lines/${id}/tasks`,
   contract: (id) => `/contracts/${id}/tasks`,
   incident: (id) => `/incidents/${id}/tasks`,
