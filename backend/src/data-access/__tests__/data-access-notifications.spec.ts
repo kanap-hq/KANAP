@@ -33,7 +33,9 @@ import { nextItemNumber, Seed, seed } from './data-access-line-seed';
  * - "Send the link": the task and line shares answer `cannot_open` with the chosen persons who
  *   cannot open the object, by name; the link goes to everyone. A sender asking about an object
  *   out of their own access learns nothing, nor does one sharing a task whose line is hidden to
- *   them (no `cannot_open` at all).
+ *   them (no `cannot_open` at all). The answer also names the record they sent and how many of the
+ *   people they chose the mail went to (`record_id`, `mailed_to`, the audit row of the send): both
+ *   come from what the sender named, never from the object's scope, so the rule holds with them.
  * - Recent items: a limited person gets back only the records they can read (a hidden line and a
  *   hidden task leave the list like deleted ones); Ulla gets every existing record.
  * - Object history: the task history and the line meta answer the same 404 (or null) for a hidden
@@ -165,7 +167,7 @@ async function testShare(runner: QueryRunner, s: Seed, t: Tasks): Promise<void> 
   const out = await as(runner, marta, (m) => unified.share(
     t.l4ByMarta, { recipient_user_ids: [nina, paul, ulla], recipient_emails: ['buyer@example.invalid'] } as any, s.tenantId, marta, { manager: m },
   ));
-  assert.deepEqual(out, { success: true, cannot_open: [] }, 'the L4 task: everyone chosen can open it');
+  assert.deepEqual(out, { success: true, record_id: t.l4ByMarta, mailed_to: 4, cannot_open: [] }, 'the L4 task: everyone chosen can open it');
   assert.equal(shares.length, 1);
   assert.deepEqual(sorted(shares[0].recipients.map((r: any) => r.userId)), sorted([nina, paul, ulla]), 'sent to all');
 
@@ -173,7 +175,7 @@ async function testShare(runner: QueryRunner, s: Seed, t: Tasks): Promise<void> 
   const paulShare = await as(runner, paul, (m) => unified.share(
     t.l1ByMarta, { recipient_user_ids: [marta, ulla] } as any, s.tenantId, paul, { manager: m },
   ));
-  assert.deepEqual(paulShare, { success: true, cannot_open: [{ id: marta, name: nameOf(marta) }] }, 'Marta cannot open the L1 task');
+  assert.deepEqual(paulShare, { success: true, record_id: t.l1ByMarta, mailed_to: 2, cannot_open: [{ id: marta, name: nameOf(marta) }] }, 'Marta cannot open the L1 task');
   assert.deepEqual(sorted(shares[1].recipients.map((r: any) => r.userId)), sorted([marta, ulla]), 'never blocked');
 
   // Marta takes part in a task of L1, a line she cannot read: sharing it says nothing of who can
@@ -186,7 +188,8 @@ async function testShare(runner: QueryRunner, s: Seed, t: Tasks): Promise<void> 
   const hiddenLine = await as(runner, marta, (m) => unified.share(
     l1ForMarta, { recipient_user_ids: [nina, paul] } as any, s.tenantId, marta, { manager: m },
   ));
-  assert.deepEqual(hiddenLine, { success: true }, 'a task of a line hidden to the sender: no cannot_open list');
+  // The record and the count say nothing of the line: the sender named the task and its recipients.
+  assert.deepEqual(hiddenLine, { success: true, record_id: l1ForMarta, mailed_to: 2 }, 'a task of a line hidden to the sender: no cannot_open list');
   assert.deepEqual(sorted(shares[2].recipients.map((r: any) => r.userId)), sorted([nina, paul]), 'sent to all');
 
   // A line, through its share route: Paul shares L4 with Nina (no access) and Marta; sent to both.
@@ -194,7 +197,7 @@ async function testShare(runner: QueryRunner, s: Seed, t: Tasks): Promise<void> 
     runner.manager.getRepository(SpendItem), none, none, none, none, none, none, none, none, { notifyShare: (p: any) => { shares.push(p); } } as any, none,
   );
   const line = await as(runner, paul, (m) => lines.share(s.lines.L4, { recipient_user_ids: [nina, marta] } as any, s.tenantId, paul, { manager: m }));
-  assert.deepEqual(line, { success: true, cannot_open: [{ id: nina, name: 'Nina Noel' }] }, 'L4: Nina cannot open it, named by her name');
+  assert.deepEqual(line, { success: true, record_id: s.lines.L4, mailed_to: 2, cannot_open: [{ id: nina, name: 'Nina Noel' }] }, 'L4: Nina cannot open it, named by her name');
   assert.deepEqual(sorted(shares[shares.length - 1].recipients.map((r: any) => r.userId)), sorted([nina, marta]), 'the line: sent to both');
   // Ulla (unscoped sender) shares L1 with Marta.
   const unscoped = await as(runner, ulla, (m) => shareRecipientsWhoCannotOpen(m, 'spend_item', s.lines.L1, [row(marta), row(paul)]));
