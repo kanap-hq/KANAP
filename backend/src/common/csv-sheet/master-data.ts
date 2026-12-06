@@ -186,17 +186,27 @@ function headerProblem(
   read: { headerErrors: string[]; headerErrorCodes?: Array<CsvHeaderErrorCode | null>; columns: Array<{ id: string }>; ignoredColumns: string[] },
 ): ImportReportError | null {
   if (read.headerErrors.length > 0) {
-    // Errors of one code are one sentence the interface words (the doubled columns listed by key, which
-    // the screen names by their labels); any other mix keeps the reader's English sentences.
+    // Errors of one code are one sentence the interface words (the columns they name listed by key,
+    // which the screen names by their labels); any other mix keeps the reader's English sentences.
     const codes = read.headerErrorCodes ?? [];
     const first = codes[0];
     if (first && codes.length === read.headerErrors.length && codes.every((entry) => entry?.code === first.code)) {
-      const columns = codes.flatMap((entry) => (entry && 'params' in entry ? [entry.params.columns] : []));
+      // One value per key but `columns`, which every doubled column adds to the list.
+      const params: Record<string, string> = {};
+      const columns = new Set<string>();
+      for (const entry of codes) {
+        if (!entry || !('params' in entry)) continue;
+        for (const [key, value] of Object.entries(entry.params)) {
+          if (key === 'columns') columns.add(value);
+          else params[key] ??= value;
+        }
+      }
+      const named = columns.size > 0 ? { ...params, columns: [...columns].join(', ') } : params;
       return {
         row: 0,
         message: read.headerErrors.join(' '),
         code: first.code,
-        ...(columns.length > 0 ? { params: { columns: [...new Set(columns)].join(', ') } } : {}),
+        ...(Object.keys(named).length > 0 ? { params: named } : {}),
       };
     }
     return { row: 0, message: read.headerErrors.join(' ') };
