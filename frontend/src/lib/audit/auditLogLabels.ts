@@ -14,8 +14,10 @@ export const AUTH_EVENT_TABLE = 'auth';
 export const EXPORT_EVENT_TABLE = 'export';
 /** `table_name` of the imports Plaid runs from a file attached to the chat. */
 export const IMPORT_EVENT_TABLE = 'import';
+/** `table_name` of a "Send link" (`POST <object>/:id/share`). */
+export const SHARE_EVENT_TABLE = 'share';
 
-/** The actions of sign-in, session, export and import rows (`auditLogs.actions.<action>`). */
+/** The actions of sign-in, session, export, import and link send rows (`auditLogs.actions.<action>`). */
 export const AUDIT_EVENT_ACTIONS = [
   'login',
   'login_failed',
@@ -31,6 +33,7 @@ export const AUDIT_EVENT_ACTIONS = [
   'mcp_connection_refused',
   'export',
   'import',
+  'share',
 ] as const;
 
 /** Why a sign-in or session request was refused, or how a sign-in was made (`source_ref` of `auth` rows). */

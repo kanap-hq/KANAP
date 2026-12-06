@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DeepPartial, EntityManager, Equal, ILike, IsNull, Raw, Repository } from 'typeorm';
+import { DeepPartial, EntityManager, ILike, IsNull, Raw, Repository } from 'typeorm';
 import { Account, ACCOUNT_EXPECTED_UNITS, ACCOUNT_NATURES, AccountNature, expectedSetting, expectedUnitsSetting } from './account.entity';
 import { formatExpectedUnitsCell, parseExpectedUnitsCell } from './account-expected-units';
 import { Company } from '../companies/company.entity';
@@ -84,6 +84,18 @@ function accountNumberQuery(q: string): number | null {
 }
 
 /**
+ * A quick search on a number column: the number's text starting with the typed digits, so "62"
+ * finds 62, 621100 and 622100. The columns are bigint, so their text is compared, and the pattern
+ * is bound as a parameter. The digits come from `accountNumberQuery`, a number: the pattern holds
+ * no LIKE wildcard, and the leading zeros the text was typed with are already dropped by it.
+ * `CAST` and not `::text`: TypeORM rewrites the column name of a Raw only where a space or a
+ * parenthesis follows it (see `accountNumberWhere` above).
+ */
+function accountNumberStartsWith(value: number, paramName: string) {
+  return Raw((alias) => `CAST(${alias} AS text) LIKE :${paramName}`, { [paramName]: `${value}%` });
+}
+
+/**
  * A CSV cell read as an account number (`readAccountNumber`): `tooLong` is the row error of a
  * number above 15 digits, `leadingZeros` the row warning of zeros the stored number drops.
  */
@@ -144,8 +156,9 @@ function applyConsolidationStatus(where: any, status: ConsolidationStatus | unde
 }
 
 /** The quick search on a consolidation number, keeping the conditions already on that column. */
-function consolidationNumberEquals(where: any, value: number) {
-  return where.consolidation_account_number === undefined ? value : andCondition(where.consolidation_account_number, Equal(value));
+function consolidationNumberStartsWith(where: any, value: number) {
+  const startsWith = accountNumberStartsWith(value, 'consolidation_number_prefix');
+  return where.consolidation_account_number === undefined ? startsWith : andCondition(where.consolidation_account_number, startsWith);
 }
 
 /** A set filter's values on `field`, each mapped by `map`; the filters unchanged without one. */
@@ -426,9 +439,11 @@ export class AccountsService {
         { ...where, consolidation_account_description: like },
       ];
       if (numQ !== null) {
-        whereArr.push({ ...where, account_number: String(numQ) });
-        // Also allow numeric match on consolidation_account_number (with its status filter, if any)
-        whereArr.push({ ...where, consolidation_account_number: consolidationNumberEquals(where, numQ) });
+        // A number is searched by its start, as a chart of accounts reads it: "62" finds 62 and every
+        // account whose number opens on those digits.
+        whereArr.push({ ...where, account_number: accountNumberStartsWith(numQ, 'account_number_prefix') });
+        // Same on consolidation_account_number (with its status filter, if any)
+        whereArr.push({ ...where, consolidation_account_number: consolidationNumberStartsWith(where, numQ) });
       }
     }
 
@@ -593,8 +608,9 @@ export class AccountsService {
         { ...where, consolidation_account_description: like },
       ];
       if (numQ !== null) {
-        whereArr.push({ ...where, account_number: String(numQ) });
-        whereArr.push({ ...where, consolidation_account_number: consolidationNumberEquals(where, numQ) });
+        // A number is searched by its start, as a chart of accounts reads it (see `list`).
+        whereArr.push({ ...where, account_number: accountNumberStartsWith(numQ, 'account_number_prefix') });
+        whereArr.push({ ...where, consolidation_account_number: consolidationNumberStartsWith(where, numQ) });
       }
     }
 

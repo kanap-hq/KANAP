@@ -847,10 +847,16 @@ export class ContractsService {
     const attachments = await attachRepo.find({ where: { tenant_id: tenantId, contract_id: id } });
     const latestTaskRows: Array<{ id: string; title: string | null; description: string | null; status: string; created_at: Date; due_date?: string | null; assignee_user_id?: string | null }>
       = await mg.query(
-        `SELECT id, title, description, status, created_at, due_date, assignee_user_id FROM tasks
+        `SELECT id, title, description, status, created_at, to_char(due_date, 'YYYY-MM-DD') AS due_date, assignee_user_id FROM tasks
          WHERE tenant_id = $1 AND related_object_type = 'contract' AND related_object_id = $2
          ORDER BY created_at DESC LIMIT 1`, [tenantId, id]);
-    const latest_task = latestTaskRows?.[0] ?? null;
+    // The due date leaves SQL as text: the driver reads a `date` column at the server's local
+    // midnight, a day early on a server outside UTC. It goes back out as the Date the response
+    // has always carried on a UTC server: midnight UTC of that day, the day itself on the wire.
+    const firstLatestTask = latestTaskRows?.[0] ?? null;
+    const latest_task = firstLatestTask
+      ? { ...firstLatestTask, due_date: firstLatestTask.due_date ? new Date(`${firstLatestTask.due_date}T00:00:00.000Z`) : null }
+      : null;
     // The names the page's header shows, read with the contract (no request per picker).
     const [names]: Array<{
       supplier_name: string | null; company_name: string | null; cost_center_name: string | null; owner_name: string | null;
@@ -2132,6 +2138,8 @@ export class ContractsService {
     // list at all when the contract carries lines the sender does not see: it would tell where they
     // sit, so the answer is the same as when everyone can open it.
     const cannotOpen = await shareRecipientsWhoCannotOpen(mg, 'contract', contract.id, recipients);
-    return cannotOpen ? { ok: true, cannot_open: cannotOpen } : { ok: true };
+    // The record and the number of people the mail went to: the route's audit row (share-events.interceptor.ts).
+    const receipt = { record_id: contract.id, mailed_to: recipients.length + rawEmails.length };
+    return cannotOpen ? { ok: true, ...receipt, cannot_open: cannotOpen } : { ok: true, ...receipt };
   }
 }

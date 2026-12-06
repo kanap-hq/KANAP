@@ -151,6 +151,7 @@
   "refresh_tokens",
   "roles",
   "scheduled_tasks",
+  "share",
   "spend_allocations",
   "spend_amounts",
   "spend_attachments",
