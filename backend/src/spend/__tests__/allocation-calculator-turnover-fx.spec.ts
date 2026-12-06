@@ -6,6 +6,8 @@ import { AllocationRule } from '../allocation-rule.entity';
 import { SpendAllocation } from '../spend-allocation.entity';
 import { Company } from '../../companies/company.entity';
 import { CompanyMetric } from '../../companies/company-metric.entity';
+import { Department } from '../../departments/department.entity';
+import { DepartmentMetric } from '../../departments/department-metric.entity';
 
 /**
  * The turnover driver weighs each company's turnover in the reporting currency, at the rates of
@@ -22,12 +24,37 @@ function byIds(list: any[], where: any, key: string) {
   return Array.isArray(ids) ? list.filter((row) => ids.includes(row[key])) : list;
 }
 
-function fakeManager(rows: { companies: any[]; metrics: any[]; allocations?: any[]; rules?: any[] }) {
+/** The rows in the `order` of the find, the way PostgreSQL sorts them (each column in turn). */
+function ordered(rows: any[], order?: Record<string, 'ASC' | 'DESC'>): any[] {
+  if (!order) return rows;
+  const keys = Object.keys(order);
+  return [...rows].sort((a, b) => {
+    for (const key of keys) {
+      const left = a[key] ?? null;
+      const right = b[key] ?? null;
+      if (left === right) continue;
+      const cmp = left == null ? 1 : right == null ? -1 : left < right ? -1 : 1;
+      return order[key] === 'DESC' ? -cmp : cmp;
+    }
+    return 0;
+  });
+}
+
+function fakeManager(rows: {
+  companies: any[];
+  metrics: any[];
+  allocations?: any[];
+  rules?: any[];
+  departments?: any[];
+  departmentMetrics?: any[];
+}) {
   return {
     getRepository: (entity: unknown) => ({
-      find: async (opts?: { where?: any }) => {
-        if (entity === Company) return byIds(rows.companies, opts?.where, 'id');
+      find: async (opts?: { where?: any; order?: Record<string, 'ASC' | 'DESC'> }) => {
+        if (entity === Company) return ordered(byIds(rows.companies, opts?.where, 'id'), opts?.order);
         if (entity === CompanyMetric) return byIds(rows.metrics, opts?.where, 'company_id');
+        if (entity === Department) return ordered(byIds(rows.departments ?? [], opts?.where, 'id'), opts?.order);
+        if (entity === DepartmentMetric) return byIds(rows.departmentMetrics ?? [], opts?.where, 'department_id');
         if (entity === SpendAllocation) return rows.allocations ?? [];
         if (entity === AllocationRule) return rows.rules ?? [];
         throw new Error(`unexpected repository ${String((entity as any)?.name)}`);
@@ -218,7 +245,75 @@ async function testRatesAreReadOncePerRateSetAndYear() {
   assert.deepEqual(fx.calls[0].lookups.map((l: any) => l.sourceCurrency).sort(), ['EUR', 'JPY', 'USD']);
 }
 
+/**
+ * The last company of the split takes the rounding remainder, so the companies must be read in a
+ * fixed order (their reference, then their id): the same companies, given in two orders, split the
+ * same way company by company, and their percentages add up to 100.
+ */
+async function testTheSplitDoesNotFollowTheOrderOfTheRead() {
+  const fx = fakeFx('EUR', {});
+  // One headcount each: 100/3 rounds to 33.3333, so one company keeps the 0.0001 left.
+  const three = [
+    { id: 'cambrage', item_number: 3 },
+    { id: 'anvers', item_number: 1 },
+    { id: 'bruxelles', item_number: 2 },
+  ].map((company) => ({ ...company, name: company.id, tenant_id: TENANT, base_currency: 'EUR', disabled_at: null }));
+  const split = async (companies: any[]) => pct((await calculator(fx).computeForVersions(
+    [version('v', { allocation_method: 'headcount' })],
+    { manager: fakeManager({ companies, metrics: companies.map((c) => ({ company_id: c.id, fiscal_year: 2026, headcount: 10, it_users: 10, turnover: '1' })) }), tenantId: TENANT },
+  )).get('v')!.shares);
+
+  const forward = await split(three);
+  const reversed = await split([...three].reverse());
+  // Read in reference order: Anvers (1), Bruxelles (2), Cambrage (3), the last taking the rest.
+  assert.deepEqual(forward, { anvers: 33.3333, bruxelles: 33.3333, cambrage: 33.3334 });
+  assert.deepEqual(reversed, forward);
+  const sum = Object.values(forward).reduce((acc, value) => acc + value, 0);
+  assert.equal(Math.round(sum * 10000) / 10000, 100);
+}
+
+/**
+ * The same for the departments of a manual split, whose weights followed the order of the
+ * version's stored rows: the split is weighted in the order of the departments the read returns.
+ */
+async function testTheDepartmentSplitDoesNotFollowTheOrderOfTheRows() {
+  const fx = fakeFx('EUR', {});
+  const departments = [
+    { id: 'douane', item_number: 3, company_id: 'paris' },
+    { id: 'achat', item_number: 1, company_id: 'paris' },
+    { id: 'qualite', item_number: 2, company_id: 'paris' },
+  ];
+  const split = async (order: string[]) => {
+    const rows = order.map((departmentId, i) => ({
+      id: `row-${i}`, tenant_id: TENANT, version_id: 'manual', company_id: 'paris',
+      department_id: departmentId, allocation_pct: '33.3333', is_system_generated: false,
+    }));
+    const shares = (await calculator(fx).computeForVersions(
+      [version('manual', { allocation_method: 'manual_department' })],
+      {
+        manager: fakeManager({
+          companies: [companies[0]],
+          metrics: [],
+          departments,
+          departmentMetrics: order.map((departmentId) => ({ department_id: departmentId, fiscal_year: 2026, headcount: 10 })),
+          allocations: rows,
+        }),
+        tenantId: TENANT,
+      },
+    )).get('manual')!.shares;
+    return Object.fromEntries(shares.map((share) => [share.department_id, share.allocation_pct]));
+  };
+
+  const forward = await split(['douane', 'achat', 'qualite']);
+  // Douane holds reference 3, so it is last in the read and takes the rest, whichever order the
+  // version's rows come in.
+  assert.deepEqual(forward, { achat: 33.3333, qualite: 33.3333, douane: 33.3334 });
+  assert.deepEqual(await split(['qualite', 'douane', 'achat']), forward);
+}
+
 Promise.resolve()
+  .then(testTheSplitDoesNotFollowTheOrderOfTheRead)
+  .then(testTheDepartmentSplitDoesNotFollowTheOrderOfTheRows)
   .then(testRatesAreReadOncePerRateSetAndYear)
   .then(testTurnoverSharesUseTheReportingCurrency)
   .then(testManualCompanySelectionConvertsToo)

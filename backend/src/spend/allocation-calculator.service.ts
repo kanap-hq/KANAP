@@ -137,6 +137,10 @@ export class AllocationCalculatorService {
           tenant_id: tenantId,
           disabled_at: Raw((alias) => `${alias} IS NULL OR ${alias} >= :period_start`, { period_start: yearStart(Math.min(...years)) }),
         },
+        // The last company of a split takes the rounding remainder, so the read carries a fixed
+        // order (the reference, then the id): PostgreSQL sorts nothing on its own, and without it
+        // the rest moves to another company from one computation to the next.
+        order: { item_number: 'ASC', id: 'ASC' },
       } as any);
       for (const y of years) {
         const periodStart = yearStart(y).getTime();
@@ -583,8 +587,12 @@ export class AllocationCalculatorService {
         tenant_id: tenantId,
         id: In(departmentIds) as any,
         disabled_at: Raw((alias) => `${alias} IS NULL OR ${alias} >= :period_start`, { period_start: periodStart }),
-      } as any,
-    });
+      },
+      // The last department of the split takes the rounding remainder (`normalizeWeights`), so the
+      // read carries a fixed order (the reference, then the id) and the weights below follow it:
+      // without it the rest moves with the order of the version's stored rows.
+      order: { item_number: 'ASC', id: 'ASC' },
+    } as any);
     if (departments.length !== departmentIds.length) {
       throw new BadRequestException('Some departments could not be found for manual allocation.');
     }
@@ -597,9 +605,11 @@ export class AllocationCalculatorService {
       } as any,
     });
 
-    const weights = departmentIds.map((deptId) => {
-      const metric = metrics.find((m) => m.department_id === deptId);
-      return { id: deptId, weight: Number(metric?.headcount ?? 0) };
+    // The check above holds every selected department, so this read covers `departmentIds` exactly,
+    // in the order the split is weighted in.
+    const weights = departments.map((department) => {
+      const metric = metrics.find((m) => m.department_id === department.id);
+      return { id: department.id, weight: Number(metric?.headcount ?? 0) };
     });
 
     if (weights.some((entry) => !Number.isFinite(entry.weight) || entry.weight <= 0)) {
