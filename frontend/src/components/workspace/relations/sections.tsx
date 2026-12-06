@@ -79,6 +79,7 @@ export function budgetLinesSection({
   year,
   columnLabel,
   currency,
+  lang,
   hidden = 0,
 }: {
   t: TFunction;
@@ -86,6 +87,7 @@ export function budgetLinesSection({
   year: number;
   columnLabel: string;
   currency: string | null;
+  lang: string;
   /**
    * The linked lines `rows` leaves out (`budget_lines_hidden`): outside the caller's data access,
    * or all of them when the caller cannot read the budget (`rows` null). Counted, never named.
@@ -114,7 +116,7 @@ export function budgetLinesSection({
         width: 130,
         header: currency ? `${columnLabel} ${year} (${currency})` : `${columnLabel} ${year}`,
         render: (row) => (row.amount != null
-          ? formatAmount(row.amount)
+          ? formatAmount(row.amount, lang)
           : row.fx_missing ? <FxMissingLocalAmount amount={row.fx_missing.amount} currency={row.fx_missing.currency} year={year} /> : DASH),
       },
     ],
@@ -142,7 +144,7 @@ export function budgetLinesSection({
       const total = {
         key: 'total',
         label: t('workspace.application.relations.total'),
-        cells: { amount: formatAmount(amounts.reduce((sum, value) => sum + value, 0)) },
+        cells: { amount: formatAmount(amounts.reduce((sum, value) => sum + value, 0), lang) },
       };
       if (disabled === 0) return [total];
       return [total, {
@@ -217,7 +219,7 @@ export function contractsSection({
         align: 'right',
         width: 130,
         header: columnsT(t, 'yearlyAmount'),
-        render: (row) => (row.yearly_amount == null ? DASH : `${formatAmount(row.yearly_amount)}${row.currency ? ` ${row.currency}` : ''}`),
+        render: (row) => (row.yearly_amount == null ? DASH : `${formatAmount(row.yearly_amount, lang)}${row.currency ? ` ${row.currency}` : ''}`),
       },
       {
         key: 'renewal',
@@ -256,7 +258,7 @@ export function contractsSection({
         .map(([rowCurrency, sum]) => ({
           key: rowCurrency || 'none',
           label: t('workspace.application.relations.total'),
-          cells: { amount: `${formatAmount(sum)}${rowCurrency ? ` ${rowCurrency}` : ''}` },
+          cells: { amount: `${formatAmount(sum, lang)}${rowCurrency ? ` ${rowCurrency}` : ''}` },
         }));
     },
   };

@@ -66,17 +66,17 @@ const totalsRowSx = {
 } as const;
 
 /** An amount, a zero in tertiary (nothing budgeted there). */
-function Amount({ value }: { value: number | null | undefined }) {
+function Amount({ value, locale }: { value: number | null | undefined; locale: string }) {
   if (value == null) return null;
-  return value === 0 ? <Box component="span" sx={tertiarySx}>0</Box> : <>{formatAmount(value)}</>;
+  return value === 0 ? <Box component="span" sx={tertiarySx}>0</Box> : <>{formatAmount(value, locale)}</>;
 }
 
 /** A linked line's amount; without a rate that year, its amount in its own currency with the mark. */
-function LineAmount({ line, year }: { line: ContractBudgetLineAmount | undefined; year: number }) {
+function LineAmount({ line, year, locale }: { line: ContractBudgetLineAmount | undefined; year: number; locale: string }) {
   if (line?.amount == null && line?.fx_missing) {
     return <FxMissingLocalAmount amount={line.fx_missing.amount} currency={line.fx_missing.currency} year={year} />;
   }
-  return <Amount value={line?.amount} />;
+  return <Amount value={line?.amount} locale={locale} />;
 }
 
 /**
@@ -235,7 +235,7 @@ export default function ContractBudgetTab({ contractId, readOnly, onChanged, ter
                       </Box>
                       <td><Chip size="small" label={t(`budget.${line.nature}`)} sx={budgetTypeChipSx} /></td>
                       <td>{line.company_name ?? ''}</td>
-                      {showAmounts && <Box component="td" sx={amountCellSx}><LineAmount line={amountOf?.get(line.id)} year={choice.year} /></Box>}
+                      {showAmounts && <Box component="td" sx={amountCellSx}><LineAmount line={amountOf?.get(line.id)} year={choice.year} locale={locale} /></Box>}
                     </tr>
                   );
                 })}
@@ -244,7 +244,7 @@ export default function ContractBudgetTab({ contractId, readOnly, onChanged, ter
                 <tfoot>
                   <tr>
                     <td colSpan={4}>{t('contracts.budget.total', { count: shown.length })}</td>
-                    <Box component="td" sx={amountCellSx}>{total == null ? null : formatAmount(total)}</Box>
+                    <Box component="td" sx={amountCellSx}>{total == null ? null : formatAmount(total, locale)}</Box>
                   </tr>
                 </tfoot>
               )}
@@ -306,10 +306,10 @@ export default function ContractBudgetTab({ contractId, readOnly, onChanged, ter
                       <Box component="td" sx={amountCellSx}>
                         {row.committed == null
                           ? <Box component="span" sx={tertiarySx}>{t('contracts.budget.noRate', { currency: figures.currency })}</Box>
-                          : <Amount value={row.committed} />}
+                          : <Amount value={row.committed} locale={locale} />}
                       </Box>
-                      <Box component="td" sx={amountCellSx}><Amount value={row.linked} /></Box>
-                      <Box component="td" sx={amountCellSx}>{row.gap == null ? null : formatSignedAmount(row.gap)}</Box>
+                      <Box component="td" sx={amountCellSx}><Amount value={row.linked} locale={locale} /></Box>
+                      <Box component="td" sx={amountCellSx}>{row.gap == null ? null : formatSignedAmount(row.gap, locale)}</Box>
                       <td>
                         {row.linked_fx_missing && row.committed != null && row.state == null
                           ? <Box component="span" sx={[tertiarySx, { fontSize: 13 }]}>{t('contracts.budget.unknownFx')}</Box>

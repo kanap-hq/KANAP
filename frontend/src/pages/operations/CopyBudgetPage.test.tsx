@@ -604,12 +604,12 @@ describe('CopyBudgetPage', () => {
     await act(async () => { answer({ data: preview() }); });
     await previewed();
     expect(totals()).toEqual([
-      ['operations.footerTotal {"currency":"EUR"}', '1 204,80', '0', '1 200'],
-      ['operations.footerTotal {"currency":"USD"}', '9 000', '300', '300'],
+      ['operations.footerTotal {"currency":"EUR"}', '1\u202f204,80', '0', '1\u202f200'],
+      ['operations.footerTotal {"currency":"USD"}', '9\u202f000', '300', '300'],
     ]);
     // The totals of the lines the filter keeps.
     fireEvent.click(filter('operations.copyBudget.effects.skip 1'));
-    expect(totals()).toEqual([['operations.footerTotal {"currency":"USD"}', '9 000', '300', '300']]);
+    expect(totals()).toEqual([['operations.footerTotal {"currency":"USD"}', '9\u202f000', '300', '300']]);
     // A total is no line: no status, no method, no grey.
     const foot = screen.getByTestId('grid').querySelector('tfoot tr')!;
     expect(cell(foot as HTMLElement, 'amountsStatus')).toBe('');
@@ -630,7 +630,7 @@ describe('CopyBudgetPage', () => {
     const changed = preview();
     changed.results[0].amounts.newValue = 4242;
     await act(async () => { late({ data: changed }); });
-    expect(cell(screen.getByTestId('row-o-1'), 'afterValue')).toBe('1 200');
+    expect(cell(screen.getByTestId('row-o-1'), 'afterValue')).toBe('1\u202f200');
 
     // Typed in French, one character at a time: one preview, once the typing pauses.
     const input = screen.getByRole('textbox', { name: 'operations.copyBudget.percentageIncrease' }) as HTMLInputElement;
@@ -690,7 +690,7 @@ describe('CopyBudgetPage', () => {
     expect(screen.queryByText(BILAN)).toBeNull();
     const after = screen.getByTestId('row-o-1');
     expect(cell(after, 'amountsStatus')).toBe('operations.copyBudget.gridStatus.copied');
-    expect(cell(after, 'afterValue')).toBe('1 260');
+    expect(cell(after, 'afterValue')).toBe('1,260');
     expect(cell(after, 'allocationsStatus')).toBe('operations.copyBudget.gridStatus.copied');
     expect(filter('operations.copyBudget.effects.copyDone 1')).toBeInTheDocument();
     expect(button('copy')).toBeDisabled();
@@ -1214,7 +1214,7 @@ describe('CopyBudgetPage', () => {
     expect(cell(screen.getByTestId('row-o-1'), 'amountsStatus')).toBe('operations.copyBudget.gridStatus.replaces');
     // Before and after as the server answers them: 0, then the amount written.
     expect(grid.props.rowData[0]).toMatchObject({ destinationValue: 0 });
-    expect(cell(screen.getByTestId('row-o-1'), 'afterValue')).toBe('1 200');
+    expect(cell(screen.getByTestId('row-o-1'), 'afterValue')).toBe('1,200');
     expect(screen.queryByRole('button', { name: /operations\.copyBudget\.effects\.copy / })).toBeNull();
   });
 

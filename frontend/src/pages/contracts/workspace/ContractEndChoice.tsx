@@ -104,8 +104,8 @@ export default function ContractEndChoice({
           {impact?.commitments.map((row) => (
             <span key={row.year}>
               {row.after === 0
-                ? t('contracts.renewal.consequenceNoCommitment', { year: row.year, before: formatAmount(row.before), currency: impact.currency })
-                : t('contracts.renewal.consequenceCommitment', { year: row.year, before: formatAmount(row.before), after: formatAmount(row.after), currency: impact.currency })}
+                ? t('contracts.renewal.consequenceNoCommitment', { year: row.year, before: formatAmount(row.before, locale), currency: impact.currency })
+                : t('contracts.renewal.consequenceCommitment', { year: row.year, before: formatAmount(row.before, locale), after: formatAmount(row.after, locale), currency: impact.currency })}
             </span>
           ))}
           {impact && impact.applications.length > 0 && (

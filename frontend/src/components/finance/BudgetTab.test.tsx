@@ -30,8 +30,11 @@ vi.mock('../../api', () => ({
   default: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
 }));
 
+// The language the amounts are written in. Every test reads them in English; the ones that check
+// another language set this and the `beforeEach` below puts it back.
+const localeState = vi.hoisted(() => ({ value: 'en' }));
 vi.mock('../../i18n/useLocale', () => ({
-  useLocale: () => 'en',
+  useLocale: () => localeState.value,
 }));
 
 vi.mock('./BudgetTrendChart', () => ({
@@ -91,6 +94,7 @@ const ALL_SHOWN: BudgetColumnsSettings = {
 };
 beforeEach(() => {
   columnsSetting.current = ALL_SHOWN;
+  localeState.value = 'en';
   calendarsState.list = [];
   calendarsState.failed = false;
   permissions.calendarsMember = true;
@@ -448,15 +452,28 @@ describe('BudgetTab columns and cards', () => {
 
     expect(COLUMNS.filter((c) => screen.queryByTestId(`budget-column-${c}`))).toEqual(['planned', 'committed', 'actual', 'expected_landing']);
     expect(within(card('actual')).getByText('Révision 9+3')).toBeInTheDocument();
-    expect(card('planned')).toHaveTextContent('12 000');
+    expect(card('planned')).toHaveTextContent('12,000');
     const heads = Array.from(container.querySelectorAll('thead th')).slice(1).map((th) => th.textContent);
     expect(heads).toEqual(['Budget', 'Révision 6+6', 'Révision 9+3', 'Expected landing']);
     // The quarter and year totals follow the same columns.
     expect(container.querySelectorAll('tfoot tr:first-child td')).toHaveLength(1 + 4);
-    expect(screen.getByTestId('total-committed')).toHaveTextContent('10 800');
+    expect(screen.getByTestId('total-committed')).toHaveTextContent('10,800');
     // A hidden column is drawn nowhere.
     expect(screen.queryByTestId('budget-column-forecast')).toBeNull();
     expect(screen.queryByTestId('cell-forecast-1')).toBeNull();
+  });
+
+  it('writes the amounts of the cards in the language of the person reading them', async () => {
+    localeState.value = 'fr';
+    setupApi();
+    renderTab();
+    await waitForAmounts();
+
+    // `toHaveTextContent` reads the text with its spaces collapsed; the characters
+    // themselves, checked under it, are the narrow no-break space of French.
+    expect(card('planned').textContent).toContain('12 000');
+    expect(card('committed').textContent).toContain('10 800');
+    expect(card('forecast').textContent).toContain('7 200');
   });
 
   it("opens on the tenant's default column when it is not frozen", async () => {
@@ -903,6 +920,7 @@ describe('BudgetTab amount', () => {
     await waitForAmounts();
 
     expect(modeTab('Amount')).toHaveAttribute('aria-selected', 'true');
+    // The reference total comes from `formatMoney`, which separates thousands with a space whatever the language.
     expect(screen.getByTestId('lines-reference')).toHaveTextContent('1 line kept as a reference (60 000). Use the lines again.');
     fireEvent.click(within(screen.getByTestId('lines-reference')).getByRole('button', { name: 'Use the lines again.' }));
     await waitFor(() => expect(bulkCalls()).toHaveLength(1));
@@ -951,7 +969,7 @@ describe('BudgetTab modes', () => {
     expect(modeTab('Amount')).toHaveAttribute('aria-selected', 'true');
 
     fireEvent.click(modeTab('Quantity and price'));
-    expect(screen.getByTestId('mode-switch')).toHaveTextContent('Switch to quantity and price? The total will come from the lines. The current amount (12 000) will be replaced.');
+    expect(screen.getByTestId('mode-switch')).toHaveTextContent('Switch to quantity and price? The total will come from the lines. The current amount (12,000) will be replaced.');
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.cancel' }));
     await settle();
     expect(bulkCalls()).toHaveLength(0);
@@ -987,7 +1005,7 @@ describe('BudgetTab modes', () => {
     expect(bulkCalls()).toHaveLength(1);
 
     fireEvent.click(modeTab('Amount'));
-    expect(screen.getByTestId('mode-switch')).toHaveTextContent('Switch to an amount? The current total (12 500) becomes the amount, spread flat from March to December (10 months). The lines stay as a reference.');
+    expect(screen.getByTestId('mode-switch')).toHaveTextContent('Switch to an amount? The current total (12,500) becomes the amount, spread flat from March to December (10 months). The lines stay as a reference.');
     fireEvent.click(switchButton());
     await waitFor(() => expect(bulkCalls()).toHaveLength(2));
     expect(written(bulkCalls()[1][1])).toEqual({
@@ -1004,7 +1022,7 @@ describe('BudgetTab modes', () => {
     pick('actual');
     expect(modeTab('By month')).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(modeTab('Amount'));
-    expect(screen.getByTestId('mode-switch')).toHaveTextContent('Switch to an amount? The current total (9 600) becomes the amount, spread flat from April to December (9 months).');
+    expect(screen.getByTestId('mode-switch')).toHaveTextContent('Switch to an amount? The current total (9,600) becomes the amount, spread flat from April to December (9 months).');
     fireEvent.click(switchButton());
     await waitFor(() => expect(bulkCalls()).toHaveLength(1));
     expect(written(bulkCalls()[0][1])).toEqual({
@@ -1080,7 +1098,7 @@ describe('BudgetTab modes', () => {
 
     expect(modeTab('Quantity and price')).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(modeTab('Amount'));
-    expect(screen.getByTestId('mode-switch')).toHaveTextContent('Switch to an amount? The current total (12 000) becomes the amount, spread flat from March to December (10 months). The lines stay as a reference.');
+    expect(screen.getByTestId('mode-switch')).toHaveTextContent('Switch to an amount? The current total (12,000) becomes the amount, spread flat from March to December (10 months). The lines stay as a reference.');
     expect(screen.queryByPlaceholderText('opex.budget.spreadPlaceholder')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.cancel' }));
     await settle();
@@ -1110,8 +1128,9 @@ describe('BudgetTab monthly result', () => {
     const { container } = renderTab();
     await waitForAmounts();
     expect(cellValue('forecast', 1)).toBe('333.33');
+    // A month cell comes from `formatMoney`, which separates thousands with a space whatever the language.
     expect(cellValue('planned', 12)).toBe('1 000');
-    expect(screen.getByTestId('total-planned')).toHaveTextContent('12 000');
+    expect(screen.getByTestId('total-planned')).toHaveTextContent('12,000');
     expect(Array.from(container.querySelectorAll('tbody tr td:first-child')).map((td) => td.textContent).filter((text) => /^Q/.test(text ?? ''))).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
     // No field in the table until a column is typed by month.
     expect(screen.getByTestId('monthly-result').querySelectorAll('input')).toHaveLength(0);
@@ -1351,7 +1370,7 @@ describe('BudgetTab frozen columns', () => {
     expect(ed).toHaveAttribute('data-frozen', 'true');
     expect(ed).toHaveTextContent('The Budget 2026 column is frozen');
     expect(ed).toHaveTextContent('Read only. An administrator can unfreeze it in Settings › Freeze / unfreeze data.');
-    expect(ed).toHaveTextContent('12 000');
+    expect(ed).toHaveTextContent('12,000');
     expect(ed).toHaveTextContent('Spread flat');
     // No field at all: no amount, no mode, no date, no distribution, no clear.
     expect(within(ed).queryAllByRole('textbox')).toHaveLength(0);
@@ -1653,6 +1672,7 @@ describe('BudgetTab quantity and price', () => {
     expect(modeTab('Quantity and price')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByLabelText('Description')).toHaveValue('US Managed IT Services');
     expect(screen.getByLabelText('Quantity')).toHaveValue('100');
+    // The stored line's amount comes from `formatMoney`, which separates thousands with a space whatever the language.
     expect(screen.getByTestId('line-amount')).toHaveTextContent('60 000');
     expect(screen.getByTestId('line-frequency')).toHaveTextContent('over the period');
     expect(screen.getByTestId('lines-fte')).toHaveTextContent('FTE over the period 0.48 · Full-year average 0.40');
@@ -2236,8 +2256,8 @@ describe('BudgetTab edit conflicts (lot 3D)', () => {
     });
     const banner = await screen.findByRole('region');
     // Their column (the year and its lines) against the user's.
-    expect(within(banner).getByText(/^78 000 for the year, 1 line$/)).toBeInTheDocument();
-    expect(within(banner).getByText(/^72 000 for the year, 1 line$/)).toBeInTheDocument();
+    expect(within(banner).getByText(/^78,000 for the year, 1 line$/)).toBeInTheDocument();
+    expect(within(banner).getByText(/^72,000 for the year, 1 line$/)).toBeInTheDocument();
     // The panel keeps the user's line, read only, and says why.
     expect(screen.getByLabelText('Description')).toHaveValue('My services');
     expect(screen.getByLabelText('Description')).toBeDisabled();
@@ -2265,7 +2285,7 @@ describe('BudgetTab edit conflicts (lot 3D)', () => {
 
     typeAmount('24000');
     const banner = await screen.findByRole('region');
-    expect(within(banner).getAllByText(/^13 200 for the year$/).length).toBeGreaterThan(0);
+    expect(within(banner).getAllByText(/^13,200 for the year$/).length).toBeGreaterThan(0);
     expect(amountField()).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Distribution' })).toHaveAttribute('aria-disabled', 'true');
     for (const radio of screen.getAllByRole('radio')) expect(radio).toBeDisabled();
@@ -2595,7 +2615,7 @@ describe("BudgetTab others' changes (lot 3G)", () => {
     await act(async () => { await ref.current?.reloadFromServer(); });
     await settle();
     expect(amountField()).toHaveValue('9 000');
-    expect(card('planned')).toHaveTextContent('14 400');
+    expect(card('planned')).toHaveTextContent('14,400');
   });
 });
 
@@ -2613,7 +2633,7 @@ describe('BudgetTab on the query cache', () => {
     // First render: the cached year, no blank editor and no disabled fields while it refreshes.
     expect(amountField()).toHaveValue('12 000');
     expect(amountField()).not.toBeDisabled();
-    expect(card('planned')).toHaveTextContent('12 000');
+    expect(card('planned')).toHaveTextContent('12,000');
     await waitFor(() => expect(amountLoads()).toBe(loads + 1));
   });
 
@@ -2636,10 +2656,10 @@ describe('BudgetTab on the query cache', () => {
     });
     renderTab(YEAR, {}, OPEX_FINANCE_CONFIG, first.queryClient);
     // The pre-save year is not shown meanwhile.
-    expect(screen.queryByText('12 000')).toBeNull();
+    expect(screen.queryByText('12,000')).toBeNull();
     await waitFor(() => expect(amountLoads()).toBeGreaterThan(2));
     await act(async () => { answer(); });
-    await waitFor(() => expect(card('planned')).toHaveTextContent('13 000'));
+    await waitFor(() => expect(card('planned')).toHaveTextContent('13,000'));
   });
 
   it("a monthly save forgets the line's cached Allocations year, which shows the year's totals", async () => {
@@ -2726,8 +2746,8 @@ describe('BudgetTab start from another column', () => {
     expect(within(start).getByRole('textbox', { name: 'Adjustment in percent' })).toHaveValue('0');
     fireEvent.mouseDown(within(start).getByRole('combobox', { name: 'Column to start from' }));
     const options = screen.getAllByRole('option').map((o) => o.textContent);
-    expect(options).toEqual(['Budget (12 000)', 'Revision (10 800)', 'Actuals (9 600)', 'Expected landing (8 400)']);
-    fireEvent.click(screen.getByRole('option', { name: 'Revision (10 800)' }));
+    expect(options).toEqual(['Budget (12,000)', 'Revision (10,800)', 'Actuals (9,600)', 'Expected landing (8,400)']);
+    fireEvent.click(screen.getByRole('option', { name: 'Revision (10,800)' }));
     fireEvent.change(within(start).getByRole('textbox', { name: 'Adjustment in percent' }), { target: { value: '-10' } });
     fireEvent.click(within(start).getByRole('button', { name: 'Copy' }));
 
@@ -2736,7 +2756,7 @@ describe('BudgetTab start from another column', () => {
       kind: 'copy', year: YEAR, source: 'committed', measure: 'forecast', percentage: -10,
       base: { columns: { forecast: { months: twelve('0.00'), lines: [] } } },
     });
-    await waitFor(() => expect(card('forecast')).toHaveTextContent('10 800'));
+    await waitFor(() => expect(card('forecast')).toHaveTextContent('10,800'));
     expect(screen.queryByTestId('start-from')).toBeNull();
     expect(screen.getByTestId('start-note')).toHaveTextContent("Months of the Revision column outside the line's dates were not copied.");
   });
@@ -2836,7 +2856,7 @@ describe('BudgetTab back to the opening values', () => {
 
     // Taken once: the reload after a write does not take it again.
     typeAmount('24000');
-    await waitFor(() => expect(card('planned')).toHaveTextContent('24 000'));
+    await waitFor(() => expect(card('planned')).toHaveTextContent('24,000'));
     expect(openings.current!.years.get(YEAR)).toBe(opening);
     expect(openingChanges()).toHaveTextContent(/^1 column changed since \d{2}:\d{2}\D*$/);
 
@@ -2861,7 +2881,7 @@ describe('BudgetTab back to the opening values', () => {
     });
     // A normal reload: the columns are back, nothing changed any more; the opening values stay.
     await waitFor(() => expect(openingChanges()).toBeNull());
-    expect(card('planned')).toHaveTextContent('12 000');
+    expect(card('planned')).toHaveTextContent('12,000');
     expect(openings.current!.years.get(YEAR)).toBe(opening);
     expect(await flush(ref)).toBe(true);
     fireEvent.click(within(screen.getByTestId('restore-notice')).getByRole('button', { name: 'common:buttons.close' }));
@@ -2897,7 +2917,7 @@ describe('BudgetTab back to the opening values', () => {
     await waitFor(() => expect(freezeLoads()).toBeGreaterThan(before));
     const banner = screen.getByRole('region');
     expect(card('committed')).toHaveAttribute('data-waiting', 'true');
-    expect(card('committed')).toHaveTextContent('24 000');
+    expect(card('committed')).toHaveTextContent('24,000');
 
     // Overwrite: the restore goes again over their column.
     serveRestores(state);
@@ -2922,7 +2942,7 @@ describe('BudgetTab back to the opening values', () => {
     const banner = await screen.findByRole('region');
     fireEvent.click(within(banner).getByRole('button', { name: /editConflict\.column\.keepTheirs/ }));
     await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
-    expect(card('planned')).toHaveTextContent('25 200');
+    expect(card('planned')).toHaveTextContent('25,200');
     await settle();
     expect(bulkBodies('restore')).toHaveLength(1);
   });
@@ -2967,7 +2987,7 @@ describe('BudgetTab back to the opening values', () => {
     const changedAt = new Date(Date.now() + 60_000).toISOString();
     state.roundInputs = [wholeYearFlat('planned'), wholeYearFlat('committed'), { ...wholeYearFlat('actual'), spread_profile_name: '4-4-5', updated_at: changedAt }];
     await act(async () => { await ref.current!.reloadFromServer(); });
-    await waitFor(() => expect(card('committed')).toHaveTextContent('11 400'));
+    await waitFor(() => expect(card('committed')).toHaveTextContent('11,400'));
     // Counted: the column this screen wrote only.
     expect(openingChanges()).toHaveTextContent(/^1 column changed/);
 
@@ -2978,7 +2998,7 @@ describe('BudgetTab back to the opening values', () => {
     expect(notice).toHaveTextContent(/Actuals: changed by someone else at \d{2}:\d{2}[^,]*, not restored\./);
     expect(bulkBodies('restore').map((b) => b.measure)).toEqual(['planned']);
     expect(screen.queryByRole('region')).toBeNull();
-    expect(card('committed')).toHaveTextContent('11 400');
+    expect(card('committed')).toHaveTextContent('11,400');
   });
 
   it("this screen's write then someone else's, already reloaded: the base is the screen's write, and the 409 reaches the banner", async () => {
@@ -2990,7 +3010,7 @@ describe('BudgetTab back to the opening values', () => {
     await settle();
     state.items.forEach((row) => { row.planned = '2100'; });
     await act(async () => { await ref.current!.reloadFromServer(); });
-    await waitFor(() => expect(card('planned')).toHaveTextContent('25 200'));
+    await waitFor(() => expect(card('planned')).toHaveTextContent('25,200'));
 
     serveRestores(state, (body) => (body.kind === 'restore' ? columnConflict('planned', twelve('2100.00'), { current_lines: [] }) : null));
     fireEvent.click(restoreButton());
@@ -3197,7 +3217,7 @@ describe('BudgetTab back to the opening values, what the screen wrote (fix round
     const written = openings.current!.years.get(YEAR)!.written;
     expect(written.actual?.months).toEqual(Array.from({ length: 12 }, () => 80000));
     expect(written.committed).toBeUndefined();
-    await waitFor(() => expect(card('committed')).toHaveTextContent('11 400'));
+    await waitFor(() => expect(card('committed')).toHaveTextContent('11,400'));
 
     fireEvent.click(restoreButton());
     const notice = await screen.findByTestId('restore-notice');
@@ -3306,7 +3326,7 @@ describe('BudgetTab column empty with a record of zeros (fix round 2)', () => {
       kind: 'copy', year: YEAR, source: 'planned', measure: 'committed', percentage: 0,
       base: { columns: { committed: { months: twelve('0.00'), lines: [] } } },
     });
-    await waitFor(() => expect(card('committed')).toHaveTextContent('12 000'));
+    await waitFor(() => expect(card('committed')).toHaveTextContent('12,000'));
     expect(screen.queryByTestId('start-from')).toBeNull();
   });
 
@@ -3328,17 +3348,28 @@ describe('BudgetTab difference with a column', () => {
     openDetail();
     expect(screen.getByTestId('difference-row')).toHaveTextContent('Difference with Budget');
     expect(screen.getByTestId('difference-planned')).toHaveTextContent('—');
-    expect(screen.getByTestId('difference-committed')).toHaveTextContent('-1 200 (-10%)');
-    expect(screen.getByTestId('difference-forecast')).toHaveTextContent('-4 800 (-40%)');
+    expect(screen.getByTestId('difference-committed')).toHaveTextContent('-1,200 (-10%)');
+    expect(screen.getByTestId('difference-forecast')).toHaveTextContent('-4,800 (-40%)');
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Difference with' }));
     fireEvent.click(screen.getByRole('option', { name: 'Forecast' }));
     expect(screen.getByTestId('difference-row')).toHaveTextContent('Difference with Forecast');
-    expect(screen.getByTestId('difference-planned')).toHaveTextContent('+4 800 (+66.7%)');
+    expect(screen.getByTestId('difference-planned')).toHaveTextContent('+4,800 (+66.7%)');
     expect(screen.getByTestId('difference-forecast')).toHaveTextContent('—');
     // A choice for the visit only: nothing written, nothing in the browser.
     await settle();
     expect(bulkCalls()).toHaveLength(0);
+  });
+
+  it('writes the difference in the language of the person reading it', async () => {
+    localeState.value = 'fr';
+    setupApi();
+    renderTab();
+    await waitForAmounts();
+    openDetail();
+
+    expect(screen.getByTestId('difference-committed').textContent).toBe('-1 200 (-10 %)');
+    expect(screen.getByTestId('difference-forecast').textContent).toBe('-4 800 (-40 %)');
   });
 
   it("starts from the tenant's default column; against an empty column, the amount only", async () => {
@@ -3348,7 +3379,7 @@ describe('BudgetTab difference with a column', () => {
     await waitForAmounts();
     openDetail();
     expect(screen.getByTestId('difference-row')).toHaveTextContent('Difference with Forecast');
-    expect(screen.getByTestId('difference-planned')).toHaveTextContent(/^\+12 000$/);
+    expect(screen.getByTestId('difference-planned')).toHaveTextContent(/^\+12,000$/);
   });
 });
 

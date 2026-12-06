@@ -763,7 +763,7 @@ export default forwardRef<AllocationsTabHandle, Props>(function AllocationsTab({
         )}
         <Box sx={{ ml: 'auto', textAlign: 'right' }}>
           <Typography sx={{ fontSize: 11, color: 'kanap.text.tertiary' }}>{t(`${config.i18nPrefix}.allocations.yearTotal`, { column: defaultColumn.label })}{currency ? ` · ${currency.toUpperCase()}` : ''}</Typography>
-          <Typography sx={{ fontSize: 15, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{formatAmount(budgetTotal)}</Typography>
+          <Typography sx={{ fontSize: 15, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{formatAmount(budgetTotal, locale)}</Typography>
         </Box>
       </Box>
 
@@ -837,7 +837,7 @@ export default forwardRef<AllocationsTabHandle, Props>(function AllocationsTab({
                     />
                   ) : `${round2(pct)}%`}
                 </Box>
-                <Box component="td" sx={numCellSx}>{formatAmount((pct / 100) * budgetTotal)}</Box>
+                <Box component="td" sx={numCellSx}>{formatAmount((pct / 100) * budgetTotal, locale)}</Box>
                 {!isAuto && !readOnly && (
                   <Box component="td" sx={{ textAlign: 'center' }}>
                     <IconButton
@@ -861,7 +861,7 @@ export default forwardRef<AllocationsTabHandle, Props>(function AllocationsTab({
             <Box component="td" sx={{ fontSize: 12, fontWeight: 500, px: 1, py: 0.75 }}>{t(`${config.i18nPrefix}.allocations.total`)}</Box>
             {!isManualPct && <Box component="td" />}
             <Box component="td" sx={{ ...numCellSx, fontWeight: 500, color: totalValid ? 'kanap.text.primary' : 'warning.main' }}>{round2(totalPct)}%</Box>
-            <Box component="td" sx={{ ...numCellSx, fontWeight: 500 }}>{formatAmount((totalPct / 100) * budgetTotal)}</Box>
+            <Box component="td" sx={{ ...numCellSx, fontWeight: 500 }}>{formatAmount((totalPct / 100) * budgetTotal, locale)}</Box>
             {!isAuto && !readOnly && <Box component="td" />}
           </Box>
         </Box>

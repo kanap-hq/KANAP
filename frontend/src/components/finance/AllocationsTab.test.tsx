@@ -214,7 +214,7 @@ describe('AllocationsTab on the query cache', () => {
     forgetAllocationsYear(client, OPEX_FINANCE_CONFIG.itemsApi, 'item-1', YEAR);
     renderTab('item-1', client);
     expect(screen.queryByText('600')).toBeNull();
-    expect(await screen.findByText('1 200')).toBeInTheDocument();
+    expect(await screen.findByText('1,200')).toBeInTheDocument();
     expect(screen.queryByText('600')).toBeNull();
   });
 
@@ -557,14 +557,14 @@ describe('AllocationsTab others\' changes (lot 3G)', () => {
     await act(async () => { await ref.current?.flush(); });
     expect(onBudgetRev).toHaveBeenLastCalledWith(YEAR, 9);
     // 60 % of the 3 000 stored now, not of the 1 000 the tab had read.
-    expect(await screen.findByText('1 800')).toBeInTheDocument();
+    expect(await screen.findByText('1,800')).toBeInTheDocument();
     expect(screen.queryByText('600')).toBeNull();
   });
 
   it('the totals and the counter come from the allocation answer: no other read of the amounts', async () => {
     stored = { ...stored, totals: { planned: 2500 } } as Stored;
     renderWith();
-    expect(await screen.findByText('1 500')).toBeInTheDocument();
+    expect(await screen.findByText('1,500')).toBeInTheDocument();
     expect(reads(/^\/spend-versions\/v-item-1\/amounts$/)).toBe(0);
   });
 
@@ -620,7 +620,7 @@ describe('AllocationsTab others\' changes (lot 3G)', () => {
     stored = { ...stored, items: [{ company_id: 'c-1', department_id: null, allocation_pct: 30 }, { company_id: 'c-2', department_id: null, allocation_pct: 70 }], base_signature: 'sig-5' };
     await reload(ref);
     // The user's split (60 / 40) of the year's new total; their new row is still there.
-    expect(await screen.findByText('1 200')).toBeInTheDocument();
+    expect(await screen.findByText('1,200')).toBeInTheDocument();
     expect(screen.queryByText('600')).toBeNull();
     expect(screen.queryByText('300')).toBeNull();
     expect(ref.current?.hasPending()).toBe(true);

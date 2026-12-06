@@ -120,11 +120,11 @@ describe('ApplicationRelationsTab', () => {
     expect(within(lines).getByText('BL-12')).toBeTruthy();
     expect(within(lines).getByText('Licences Talend')).toBeTruthy();
     expect(within(lines).getByText('ops:budget.opex')).toBeTruthy();
-    expect(within(lines).getByText('48 000')).toBeTruthy();
+    expect(within(lines).getByText('48,000')).toBeTruthy();
     expect(within(lines).getByText('column:planned 2026 (EUR)')).toBeTruthy();
 
     const contracts = screen.getByRole('table', { name: 'workspace.application.relations.sections.contracts' });
-    expect(within(contracts).getByText('36 000 EUR')).toBeTruthy();
+    expect(within(contracts).getByText('36,000 EUR')).toBeTruthy();
     expect(within(contracts).getByText('workspace.application.relations.renewal.tacit')).toBeTruthy();
 
     expect(screen.getByText('PRJ-7')).toBeTruthy();
@@ -279,13 +279,13 @@ describe('ApplicationRelationsTab', () => {
     const lines = await screen.findByRole('table', { name: 'workspace.application.relations.sections.budgetLines' });
     const lineTotals = lines.querySelectorAll('tfoot tr');
     expect(lineTotals).toHaveLength(1);
-    expect(lineTotals[0].textContent).toMatch(/^workspace\.application\.relations\.total84\s000$/);
+    expect(lineTotals[0].textContent).toMatch(/^workspace\.application\.relations\.total84,000$/);
 
     const contracts = screen.getByRole('table', { name: 'workspace.application.relations.sections.contracts' });
     const contractTotals = [...contracts.querySelectorAll('tfoot tr')].map((row) => row.textContent);
     expect(contractTotals).toHaveLength(2);
-    expect(contractTotals[0]).toMatch(/84\s000 EUR$/);
-    expect(contractTotals[1]).toMatch(/10\s000 USD$/);
+    expect(contractTotals[0]).toMatch(/84,000 EUR$/);
+    expect(contractTotals[1]).toMatch(/10,000 USD$/);
   });
 
   it('shows no total line under a single row', async () => {
@@ -308,9 +308,9 @@ describe('ApplicationRelationsTab', () => {
     }));
     const lines = await screen.findByRole('table', { name: 'workspace.application.relations.sections.budgetLines' });
     const row = within(lines).getByText('BL-50').closest('tr') as HTMLElement;
-    expect(row.textContent).toMatch(/shared\.fxMissing\.localAmount\(amount=20\s000,currency=GBP\)/);
+    expect(row.textContent).toMatch(/shared\.fxMissing\.localAmount\(amount=20,000,currency=GBP\)/);
     expect(within(row).getByRole('img', { name: 'shared.fxMissing.lineTooltip(currency=GBP,year=2026)' })).toBeInTheDocument();
-    expect(lines.querySelector('tfoot tr')?.textContent).toMatch(/^workspace\.application\.relations\.total48\s000$/);
+    expect(lines.querySelector('tfoot tr')?.textContent).toMatch(/^workspace\.application\.relations\.total48,000$/);
     const notice = screen.getByRole('status');
     expect(notice.textContent).toContain('ops:shared.fxMissing.excluding(count=1,pairs=ops:shared.fxMissing.pair(currency=GBP,year=2026))');
     expect(lines.closest('section')).toContainElement(notice);
@@ -318,8 +318,8 @@ describe('ApplicationRelationsTab', () => {
     // The contracts keep one total per currency.
     const contractTotals = [...screen.getByRole('table', { name: 'workspace.application.relations.sections.contracts' }).querySelectorAll('tfoot tr')].map((tr) => tr.textContent);
     expect(contractTotals).toHaveLength(2);
-    expect(contractTotals[0]).toMatch(/36\s000 EUR$/);
-    expect(contractTotals[1]).toMatch(/10\s000 GBP$/);
+    expect(contractTotals[0]).toMatch(/36,000 EUR$/);
+    expect(contractTotals[1]).toMatch(/10,000 GBP$/);
   });
 
   it('gives the year of a contract end, even in the current year', async () => {

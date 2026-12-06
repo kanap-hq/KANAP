@@ -208,7 +208,7 @@ describe('Top items with a cost center group', () => {
   it('keeps every line when nothing is picked', async () => {
     renderReport(<TopOpexReport />, '/report');
     await waitFor(() => expect(gridRows()).toHaveLength(5));
-    expect(chart.options.footnote.text).toMatch(/: 8 123$/);
+    expect(chart.options.footnote.text).toMatch(/: 8,123$/);
   });
 });
 
@@ -305,7 +305,7 @@ describe('Reports with a dimension value picked', () => {
       ['Line a', 100],
     ]));
     // The total the shares are taken on is the kept lines', 1 000 + 100.
-    expect(chart.options.footnote.text).toMatch(/: 1 100$/);
+    expect(chart.options.footnote.text).toMatch(/: 1,100$/);
     expect(gridRows()[0].pct_of_total).toBe(1000 / 1100);
   });
 

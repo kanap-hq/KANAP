@@ -17,6 +17,7 @@ import { statusColumnProps } from '../components/grid/statusColumn';
 import { StatusDot } from '../components/design';
 import { getWithListContext } from '../lib/listContext';
 import { formatShortDate } from '../lib/dateFormat';
+import { formatAmount } from '../i18n/formatters';
 import { useLocale } from '../i18n/useLocale';
 import { statusScopeParams } from '../utils/statusScopeParams';
 import { CONTRACT_TERM_STATE_COLORS, getDotColor } from '../utils/statusColors';
@@ -128,13 +129,6 @@ const TO_DECIDE_FILTER = { filterType: 'set', values: ['to_decide'] };
 const BUDGET_QUICK_FILTERS = ['no_line', 'under'] as const;
 type BudgetQuickFilter = (typeof BUDGET_QUICK_FILTERS)[number];
 
-function formatNumber(v: any) {
-  const n = Number(v ?? 0);
-  if (!isFinite(n)) return '';
-  const i = Math.round(n);
-  return i.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-}
-
 const isPinned = (params: { node?: { rowPinned?: unknown } | null }) => Boolean(params.node?.rowPinned);
 
 /** Calendar days from today (UTC, as the API dates terms) to `ymd`. */
@@ -228,10 +222,11 @@ function TermStateCell({ data }: { data?: ContractRow }) {
 
 /** Yearly amount, right aligned, its currency in tertiary. */
 function AmountCell({ data }: { data?: ContractRow }) {
+  const locale = useLocale();
   if (!data) return null;
   return (
     <Box component="span" sx={{ width: '100%', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-      {formatNumber(data.yearly_amount_at_signature)}
+      {formatAmount(data.yearly_amount_at_signature, locale)}
       <Box component="span" sx={tertiarySx}>{` ${data.currency ?? ''}`}</Box>
     </Box>
   );
@@ -243,24 +238,26 @@ const warningSx = { color: 'kanap.orange' } as const;
 /** A budget amount of the list; a contract whose currency has no rate that year shows it in tertiary. */
 function BudgetCommittedCell({ data }: { data?: ContractRow }) {
   const { t } = useTranslation('ops');
+  const locale = useLocale();
   if (!data) return null;
   if (data.budget_committed == null) {
     return data.budget_linked === undefined ? null : (
       <Box component="span" sx={[amountSx, tertiarySx]}>{t('contracts.budget.noRate', { currency: data.currency })}</Box>
     );
   }
-  return <Box component="span" sx={amountSx}>{formatNumber(data.budget_committed)}</Box>;
+  return <Box component="span" sx={amountSx}>{formatAmount(data.budget_committed, locale)}</Box>;
 }
 
 /** The linked lines' sum; a line left out for lack of a rate puts the mark beside it. */
 function BudgetLinkedCell({ data, year }: { data?: ContractRow; year?: number }) {
   const { t } = useTranslation('ops');
+  const locale = useLocale();
   if (!data || data.budget_linked === undefined) return null;
   const amountSxs = [amountSx, data.budget_linked === 0 ? tertiarySx : {}];
-  if (!data.budget_linked_fx_missing) return <Box component="span" sx={amountSxs}>{formatNumber(data.budget_linked)}</Box>;
+  if (!data.budget_linked_fx_missing) return <Box component="span" sx={amountSxs}>{formatAmount(data.budget_linked, locale)}</Box>;
   return (
     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px', width: '100%' }}>
-      <Box component="span" sx={[...amountSxs, { width: 'auto' }]}>{formatNumber(data.budget_linked)}</Box>
+      <Box component="span" sx={[...amountSxs, { width: 'auto' }]}>{formatAmount(data.budget_linked, locale)}</Box>
       <FxMissingMark label={t('contracts.budget.linkedFxMissing', { year })} />
     </Box>
   );
@@ -269,6 +266,7 @@ function BudgetLinkedCell({ data, year }: { data?: ContractRow; year?: number })
 /** The gap with its sign, a shortfall in orange; "no line" or "contract expired" when that is the point. */
 function BudgetGapCell({ data }: { data?: ContractRow }) {
   const { t } = useTranslation('ops');
+  const locale = useLocale();
   if (!data) return null;
   if (data.budget_state === 'no_line') return <Box component="span" sx={[amountSx, warningSx]}>{t('contracts.list.gapNoLine')}</Box>;
   if (data.term_state === 'expired' && (data.budget_linked ?? 0) > 0) {
@@ -276,7 +274,7 @@ function BudgetGapCell({ data }: { data?: ContractRow }) {
   }
   // Nothing committed and nothing budgeted: nothing to compare.
   if (data.budget_gap == null || data.budget_state === 'no_commitment') return null;
-  return <Box component="span" sx={[amountSx, data.budget_gap < 0 ? warningSx : {}]}>{formatSignedAmount(data.budget_gap)}</Box>;
+  return <Box component="span" sx={[amountSx, data.budget_gap < 0 ? warningSx : {}]}>{formatSignedAmount(data.budget_gap, locale)}</Box>;
 }
 
 function BudgetStateCell({ data }: { data?: ContractRow }) {
@@ -314,8 +312,8 @@ export function isWithoutCostCenterOnly(model: any): boolean {
  * filtered on the server; the coverage state stays in the column chooser and carries the budget
  * quick filters.
  */
-function budgetColumns(t: TFunction, year: number): EnhancedColDef<ContractRow>[] {
-  const amount = (p: { value?: unknown }) => (p.value == null ? '' : formatNumber(p.value));
+function budgetColumns(t: TFunction, year: number, locale: string): EnhancedColDef<ContractRow>[] {
+  const amount = (p: { value?: unknown }) => (p.value == null ? '' : formatAmount(Number(p.value), locale));
   return [
     {
       field: 'budget_committed',
@@ -342,7 +340,7 @@ function budgetColumns(t: TFunction, year: number): EnhancedColDef<ContractRow>[
       width: 130,
       type: 'rightAligned',
       filter: 'agNumberColumnFilter',
-      valueFormatter: (p) => (p.value == null ? '' : isPinned(p) ? formatSignedAmount(Number(p.value)) : String(p.value)),
+      valueFormatter: (p) => (p.value == null ? '' : isPinned(p) ? formatSignedAmount(Number(p.value), locale) : String(p.value)),
       cellRenderer: BudgetGapCell,
     },
     {
@@ -510,11 +508,11 @@ export default function ContractsPage() {
       width: 170,
       type: 'rightAligned',
       // The totals row: the sum in the reporting currency (default renderer).
-      valueFormatter: (p) => (isPinned(p) ? `${formatNumber(p.value)} ${p.data?.currency ?? ''}`.trim() : formatNumber(p.value)),
+      valueFormatter: (p) => (isPinned(p) ? `${formatAmount(Number(p.value), locale)} ${p.data?.currency ?? ''}`.trim() : formatAmount(Number(p.value), locale)),
       cellRenderer: AmountCell,
     },
     { field: 'currency', headerName: t('contracts.columns.currency'), width: 90, defaultHidden: true, valueFormatter: (p) => (isPinned(p) ? '' : p.value ?? '') },
-    ...(canReadBudget ? budgetColumns(t, budgetChoice.year) : []),
+    ...(canReadBudget ? budgetColumns(t, budgetChoice.year, locale) : []),
     {
       // Sorted and filtered on the server (`compliance_state`): missing, to check, complete, none.
       colId: 'compliance_state',
