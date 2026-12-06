@@ -4,6 +4,7 @@ import { codedForbidden } from '../../auth/module-right-required';
 import { AccountsService } from '../../accounts/accounts.service';
 import { ChartOfAccountsService } from '../../accounts/chart-of-accounts.service';
 import { AnalyticsCategoriesService } from '../../analytics/analytics-categories.service';
+import { linkedValuesOf, type LinkedValueRow } from '../../analytics/analytics-linked-values.service';
 import { ApplicationsService } from '../../applications/services';
 import { addOfferedClassification, AI_PORTFOLIO_CLASSIFIED_TYPES, withClassificationNames } from './ai-portfolio-classification';
 import { AssetsService } from '../../assets/services';
@@ -165,7 +166,15 @@ import {
   type AiContributorOpts,
   type AiContributorRow,
 } from './ai-contributors.query';
-import { AI_AXIS_VALUES_NOTE, listAiAnalyticsAxes, toAiAnalyticsAxisRow, type AiAnalyticsAxisRow } from './ai-analytics-axes.query';
+import {
+  AI_AXIS_VALUES_NOTE,
+  aiAxisLinks,
+  listAiAnalyticsAxes,
+  runBuildFieldName,
+  toAiAnalyticsAxisRow,
+  type AiAnalyticsAxisRow,
+} from './ai-analytics-axes.query';
+import { RUN_BUILD_LABELS } from '../import/ai-import-code-labels';
 import { CurrencySettingsService } from '../../currency/currency-settings.service';
 import { ManualRatesService } from '../../currency/manual-rates.service';
 import { readAiExchangeRates, type AiExchangeRateRow } from './ai-exchange-rates.query';
@@ -1062,9 +1071,32 @@ export class AiQueryExecutor {
     });
   }
 
-  /** A value with its dimension (the tenant's dimensions by id, read once per call). */
-  private mapAnalyticsCategory(row: any, axisById: Map<string, AnalyticsAxisInfo>): AiEntitySummaryDto {
+  /**
+   * A value with its dimension (the tenant's dimensions by id, read once per call) and its linked
+   * values: one per field its dimension fills (`run_build`, or `analytics:<code>` of the dimension
+   * filled), with the linked value (null when the value has none) and whether it is active today.
+   * The field's name and the Run or build value are the words of the person's language, as the
+   * linked value of another dimension is the name its own screen shows.
+   */
+  private mapAnalyticsCategory(
+    row: any,
+    axisById: Map<string, AnalyticsAxisInfo>,
+    links: LinkedValueRow[] = [],
+    language: AiScreenLanguage | null = null,
+  ): AiEntitySummaryDto {
     const axis = row.axis_id ? axisById.get(row.axis_id) : undefined;
+    const words = language ?? 'en';
+    const linkedValues = links.map((link) => {
+      const target = link.target_axis_id ? axisById.get(link.target_axis_id) : undefined;
+      return {
+        field: link.field === 'run_build' ? 'run_build' : `analytics:${target?.code ?? ''}`,
+        field_name: link.field === 'run_build' ? runBuildFieldName(language) : target ? analyticsAxisLabel(target) : null,
+        value: link.field === 'run_build'
+          ? (link.run_build ? RUN_BUILD_LABELS[words][link.run_build] ?? link.run_build : null)
+          : link.target_category_name,
+        active: link.target_category_active,
+      };
+    });
     return toEntitySummary('analytics_categories', {
       id: row.id,
       label: row.name || 'Untitled analytics category',
@@ -1078,6 +1110,7 @@ export class AiQueryExecutor {
         applies_to: scalar(row.applies_to),
         // The value's position in its dimension (the manual order).
         sort_order: numericScalar(row.sort_order),
+        ...(linkedValues.length > 0 ? { linked_values: linkedValues } : {}),
       },
     });
   }
@@ -1581,6 +1614,8 @@ export class AiQueryExecutor {
         disabled_at: row.disabled_at,
         sort_order: row.sort_order,
         field: row.field,
+        ...(row.linked_fields.length > 0 ? { linked_fields: row.linked_fields } : {}),
+        ...(row.filled_by ? { filled_by: row.filled_by } : {}),
       },
     });
   }
@@ -2656,12 +2691,14 @@ export class AiQueryExecutor {
     if (input.entity_type === 'analytics_categories') {
       const result = await this.analyticsCategories.list(scoped.query, { manager: context.manager });
       const axisById = await this.analyticsAxesById(context);
+      const links = await linkedValuesOf(context, (result.items || []).map((row: any) => String(row.id)));
+      const language = await readAiScreenLanguage(context.manager, context.tenantId, context.userId);
       const resultPage = result.page ?? page;
       const resultLimit = result.limit ?? limit;
       const returned = Array.isArray(result.items) ? result.items.length : 0;
       const truncated = (result.total ?? 0) > ((resultPage - 1) * resultLimit + returned);
       return {
-        items: (result.items || []).map((row: any) => this.mapAnalyticsCategory(row, axisById)),
+        items: (result.items || []).map((row: any) => this.mapAnalyticsCategory(row, axisById, links.get(String(row.id)), language)),
         total: result.total ?? 0,
         page: resultPage,
         limit: resultLimit,
@@ -4083,7 +4120,9 @@ export class AiQueryExecutor {
 
     if (entityType === 'analytics_categories') {
       const row = await this.analyticsCategories.get(entityId, { manager: context.manager });
-      return this.toDetailResult(this.mapAnalyticsCategory(row, await this.analyticsAxesById(context)), row);
+      const links = (await linkedValuesOf(context, [row.id])).get(row.id);
+      const language = await readAiScreenLanguage(context.manager, context.tenantId, context.userId);
+      return this.toDetailResult(this.mapAnalyticsCategory(row, await this.analyticsAxesById(context), links, language), row);
     }
 
     if (entityType === 'business_processes') {
@@ -4420,7 +4459,7 @@ export class AiQueryExecutor {
   private async analyticsAxisDetail(context: AiExecutionContextWithManager, id: string): Promise<AiEntityDetailDto> {
     const { services, opts } = await this.analyticsAxesServices(context);
     const axis = await services.axes.get(id, { manager: context.manager, tenantId: context.tenantId, userId: context.userId });
-    const row = toAiAnalyticsAxisRow(axis, opts.language);
+    const row = toAiAnalyticsAxisRow(axis, opts.language, await aiAxisLinks(opts));
     return {
       ...this.toDetailResult(this.mapAnalyticsAxis(row), {
         ...row,

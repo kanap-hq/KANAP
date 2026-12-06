@@ -24,12 +24,16 @@ import {
   rowProblemErrors,
   textCellError,
   listedUpdates,
+  readImportCell,
   type ImportUpdate,
 } from '../common/csv-sheet';
 import { csvItemLifecycle, csvLifecycleConflict } from '../spend/item-write.util';
 import { ANALYTICS_NAME_MAX, AnalyticsContext, normalizeAnalyticsDescription, normalizeAnalyticsName } from './analytics-context';
 import {
+  ANALYTICS_CSV_PREFIX,
   ANALYTICS_VALUE_ORDER_SQL,
+  AnalyticsAxisInfo,
+  analyticsAxisPhrase,
   analyticsAxisSubject,
   isAxisActive,
   loadAnalyticsAxes,
@@ -43,11 +47,89 @@ import {
   valueAppliesToConflict,
 } from './analytics-categories.service';
 import { AXIS_APPLIES_TO, AxisAppliesTo } from './analytics-axis.entity';
+import {
+  AnalyticsLinkedValuesService,
+  LinkedFieldRow,
+  LinkedRunBuild,
+  LinkedValueRow,
+  linkedTargetProblem,
+  linkedValuesOf,
+  listLinkedFields,
+  parseLinkedRunBuild,
+} from './analytics-linked-values.service';
 import { uploadedBytes } from '../common/upload';
 import { endOfValidityDay, ListExportCell, ListExportFile, writeListExport } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
 
 export const ANALYTICS_VALUE_CSV_HEADERS = ['axis_code', 'name', 'description', 'status', 'disabled_at', 'applies_to'] as const;
+/** The Run or build column of the values file, named as the budget file names it. */
+export const ANALYTICS_VALUE_RUN_BUILD_COLUMN = 'run_build';
+
+/**
+ * A linked-value column of the values file: `run_build`, or `analytics:<code>` of the dimension a
+ * field fills, as the budget file names its dimension columns. A cell holds the value's linked value
+ * (`run` or `build`, or a value of that dimension by its name).
+ */
+export interface LinkedValueColumn {
+  column: string;
+  field: LinkedFieldRow;
+}
+
+/**
+ * The linked-value columns of the fields declared by the dimensions `axisIds` (every dimension when
+ * absent), in the order of the fields: Run or build first, then the dimensions filled in their order.
+ */
+export function linkedValueColumns(
+  fields: readonly LinkedFieldRow[],
+  axes: readonly Pick<AnalyticsAxisInfo, 'id' | 'code'>[],
+  axisIds?: ReadonlySet<string>,
+): LinkedValueColumn[] {
+  const codeById = new Map(axes.map((axis) => [axis.id, axis.code]));
+  return fields
+    .filter((field) => !axisIds || axisIds.has(field.axis_id))
+    .flatMap((field) => {
+      if (field.field === 'run_build') return [{ column: ANALYTICS_VALUE_RUN_BUILD_COLUMN, field }];
+      const code = field.target_axis_id ? codeById.get(field.target_axis_id) : undefined;
+      return code ? [{ column: `analytics:${code}`, field }] : [];
+    });
+}
+
+/** Every linked-value column of the tenant's file, for its template and for Kad's import. */
+export async function tenantLinkedValueColumns(ctx: Pick<AnalyticsContext, 'manager' | 'tenantId'>): Promise<LinkedValueColumn[]> {
+  const fields = await listLinkedFields(ctx);
+  return fields.length > 0 ? linkedValueColumns(fields, await loadAnalyticsAxes(ctx.manager, ctx.tenantId)) : [];
+}
+
+/** A value's cell for a linked-value column: its Run or build, or its linked value's name; blank without one. */
+function linkedValueCell(links: readonly LinkedValueRow[] | undefined, column: LinkedValueColumn): string {
+  const link = links?.find((row) => row.field_id === column.field.id);
+  if (!link) return '';
+  return (column.field.field === 'run_build' ? link.run_build : link.target_category_name) ?? '';
+}
+
+/** A linked-value cell as the row writes it: `-` removes the linked value, a text sets it; null keeps it. */
+type LinkCell = { kind: 'clear' } | { kind: 'value'; text: string };
+
+function linkCellOf(row: Parameters<typeof cellOf>[0], column: string, mode: CsvImportMode): LinkCell | null {
+  if (mode === 'replace') {
+    const text = cellOf(row, column);
+    return text ? { kind: 'value', text } : { kind: 'clear' };
+  }
+  const cell = readImportCell(row.cells[column]);
+  return cell.kind === 'blank' ? null : cell;
+}
+
+/** A value of the file or of the workspace, as a linked value names it. */
+interface LinkTarget {
+  stored: StoredAnalyticsCategory | null;
+  row: ParsedRow | null;
+}
+
+/** A linked value the row writes: removed, Run or build, or a value of the dimension the field fills. */
+type LinkChange =
+  | { field: LinkedFieldRow; clear: true }
+  | { field: LinkedFieldRow; runBuild: LinkedRunBuild }
+  | { field: LinkedFieldRow; target: LinkTarget };
 /** Only the name is required; an absent column keeps what is stored (a new value gets the default). */
 /** A row finds its value by its name, in the dimension of `axis_code` (blank or absent: the default one). */
 const KEY_HEADERS = [['name']] as const;
@@ -69,17 +151,31 @@ interface ParsedRow {
   existing: StoredAnalyticsCategory | null;
   axisName: string | null;
   values: AnalyticsCategoryValues;
+  /** The dimension when it is disabled: the row may change nothing. */
+  disabledAxis: { name: string | null } | null;
+  /** The row's filled linked-value cells, then what they change (checked once every row is read). */
+  cells: Array<{ column: string; cell: LinkCell }>;
+  links: LinkChange[];
 }
 
 /**
  * The values (analytics categories) of every dimension in one file:
- * `axis_code;name;description;status;disabled_at;applies_to`. A blank `axis_code` is the
- * default dimension. Rows match on (dimension, name) case-insensitively.
- * Dimensions themselves are created on the page (no dimensions file).
+ * `axis_code;name;description;status;disabled_at;applies_to`, then the linked-value columns of the
+ * fields the dimensions declare (`linkedValueColumns`). A blank `axis_code` is the default
+ * dimension. Rows match on (dimension, name) case-insensitively. Dimensions themselves, and the
+ * fields they fill, are declared on the page (no dimensions file).
+ *
+ * A linked value is written in two steps in the import's transaction: every value first, then the
+ * linked values, so a row may name a value created further down. Each is written by the linked
+ * values service (`setValueLink`, `clearValueLink`), its rules and its history; the check before
+ * the load applies the same rules (`parseLinkedRunBuild`, `linkedTargetProblem`) to every row.
  */
 @Injectable()
 export class AnalyticsCategoriesCsvService {
-  constructor(private readonly categories: AnalyticsCategoriesService) {}
+  constructor(
+    private readonly categories: AnalyticsCategoriesService,
+    private readonly linked: AnalyticsLinkedValuesService,
+  ) {}
 
   async exportCsv<F extends ExportFileFormat = 'csv'>(
     scope: 'data' | 'template',
@@ -88,10 +184,12 @@ export class AnalyticsCategoriesCsvService {
     listQuery?: Record<string, unknown>,
     format: F = 'csv' as F,
   ): Promise<ListExportFile<F>> {
-    const headers = [...ANALYTICS_VALUE_CSV_HEADERS];
+    const headers: string[] = [...ANALYTICS_VALUE_CSV_HEADERS];
     const rows: ListExportCell[][] = [];
+    const axes = await loadAnalyticsAxes(ctx.manager, ctx.tenantId);
+    const fields = await listLinkedFields(ctx);
+    if (scope === 'template') headers.push(...linkedValueColumns(fields, axes).map((column) => column.column));
     if (scope === 'data') {
-      const axes = await loadAnalyticsAxes(ctx.manager, ctx.tenantId);
       const order = new Map(axes.map((axis, index) => [axis.id, index]));
       const codeById = new Map(axes.map((axis) => [axis.id, axis.code]));
       // The dimensions in their order, each dimension's values in theirs (a stable sort keeps the latter).
@@ -107,6 +205,10 @@ export class AnalyticsCategoriesCsvService {
       } else {
         values.sort((a, b) => (order.get(a.axis_id) ?? 0) - (order.get(b.axis_id) ?? 0));
       }
+      // The linked-value columns of the dimensions exported; a value whose dimension does not fill one leaves it blank.
+      const columns = linkedValueColumns(fields, axes, new Set(values.map((value) => value.axis_id)));
+      headers.push(...columns.map((column) => column.column));
+      const links = columns.length > 0 ? await linkedValuesOf(ctx, values.map((value) => value.id)) : new Map<string, LinkedValueRow[]>();
       for (const value of values) {
         rows.push([
           codeById.get(value.axis_id) ?? '',
@@ -115,6 +217,7 @@ export class AnalyticsCategoriesCsvService {
           isAxisActive(value) ? StatusState.ENABLED : StatusState.DISABLED,
           endOfValidityDay(value.disabled_at),
           value.applies_to ?? '',
+          ...columns.map((column) => linkedValueCell(links.get(value.id), column)),
         ]);
       }
     }
@@ -155,7 +258,9 @@ export class AnalyticsCategoriesCsvService {
     },
     ctx: AnalyticsContext,
   ): Promise<AnalyticsValueImportResult> {
-    const read = await this.parseFile(file, language ?? 'en', dateOrder, decimalMark);
+    // Every dimension's `analytics:<code>` column is read: a filled cell of a field the row's dimension does not fill is a row error.
+    const headerAxes = await loadAnalyticsAxes(ctx.manager, ctx.tenantId);
+    const read = await this.parseFile(file, language ?? 'en', dateOrder, decimalMark, headerAxes.map((axis) => axis.code));
     const failed = (errors: AnalyticsValueImportResult['errors'], total = 0): AnalyticsValueImportResult => ({
       ok: false, dryRun, total, inserted: 0, updated: 0, unchanged: 0, errors,
       ignoredColumns: read.ignoredColumns, notices: read.notices,
@@ -164,6 +269,7 @@ export class AnalyticsCategoriesCsvService {
     const { rows } = read;
     // An absent column is not a blank cell: it keeps what is stored, as it always has.
     const has = (header: string) => read.present.includes(header);
+    const linkColumns = read.present.filter((column) => column === ANALYTICS_VALUE_RUN_BUILD_COLUMN || column.startsWith('analytics:'));
 
     // Blank dimension codes need the default; a file with none leaves a tenant without dimensions untouched.
     const needsDefault = !has('axis_code') || rows.some((row) => cellOf(row, 'axis_code') === '');
@@ -287,7 +393,8 @@ export class AnalyticsCategoriesCsvService {
         status: lifecycle.status,
         disabled_at: lifecycle.disabled_at,
       };
-      // In a disabled dimension only a row that changes nothing is accepted: no new value, no edit.
+      // In a disabled dimension only a row that changes nothing is accepted: no new value, no edit
+      // (its linked values included, `checkLinks`).
       if (disabledAxis && !(existing && categoryValuesEqual(existing, values))) {
         errors.push(dimensionError(line, 'axis_code', 'DISABLED', `${analyticsAxisSubject(disabledAxis)} is disabled. Enable it or leave it out.`, disabledAxis));
         return;
@@ -295,9 +402,14 @@ export class AnalyticsCategoriesCsvService {
       const matched = existing && name ? nameMatchedWarning(line, 'name', name, existing.name) : null;
       if (matched) warnings.push(matched);
       cleared += clearedValueCount(existing, raw, mode, ['description', 'applies_to', 'disabled_at']);
-      parsedRows.push({ line, existing, axisName, values });
+      const cells = linkColumns.flatMap((column) => {
+        const cell = linkCellOf(raw, column, mode);
+        return cell ? [{ column, cell }] : [];
+      });
+      parsedRows.push({ line, existing, axisName, values, disabledAxis, cells, links: [] });
     });
-    if (errors.length > 0) return failed([...errors].sort((a, b) => a.row - b.row), rows.length);
+    cleared += await this.checkLinks(ctx, parsedRows, stored, lineByKey, errors);
+    if (errors.length > 0) return failed(namedDimensionColumns([...errors].sort((a, b) => a.row - b.row), axisByCode), rows.length);
 
     let inserted = 0;
     let updated = 0;
@@ -306,7 +418,7 @@ export class AnalyticsCategoriesCsvService {
     const toWrite: ParsedRow[] = [];
     for (const row of parsedRows) {
       if (!row.existing) inserted += 1;
-      else if (categoryValuesEqual(row.existing, row.values)) {
+      else if (categoryValuesEqual(row.existing, row.values) && row.links.length === 0) {
         unchanged += 1;
         continue;
       } else {
@@ -321,30 +433,123 @@ export class AnalyticsCategoriesCsvService {
       await this.categories.lockValues(ctx, toWrite.flatMap((row) => (row.existing ? [row.existing.id] : [])));
       // Then every dimension `persist` will lock, in id order: a reorder of the dimensions locks
       // them all in that order, so an import spanning several dimensions never deadlocks with it.
-      const axisIds = [...new Set(toWrite.filter((row) => !row.existing || row.values.applies_to !== null).map((row) => row.values.axis_id))];
+      // A linked value write locks its value's dimension too (`setValueLink`).
+      const axisIds = [...new Set(toWrite
+        .filter((row) => !row.existing || row.values.applies_to !== null || row.links.length > 0)
+        .map((row) => row.values.axis_id))];
       if (axisIds.length > 1) {
         await ctx.manager.query(
           `SELECT id FROM analytics_axes WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR SHARE`,
           [ctx.tenantId, axisIds],
         );
       }
+      // The values first, then their linked values: a row may name a value created further down.
+      const ids = new Map<ParsedRow, string>(parsedRows.flatMap((row) => (row.existing ? [[row, row.existing.id] as const] : [])));
       for (const row of toWrite) {
-        await this.categories.persist(ctx, row.existing, row.values, { name: row.axisName });
+        if (row.existing && categoryValuesEqual(row.existing, row.values)) continue;
+        ids.set(row, (await this.categories.persist(ctx, row.existing, row.values, { name: row.axisName })).id);
+      }
+      for (const row of toWrite) {
+        const valueId = ids.get(row)!;
+        for (const link of row.links) {
+          if ('clear' in link) await this.linked.clearValueLink(valueId, link.field.id, ctx);
+          else if ('runBuild' in link) await this.linked.setValueLink(valueId, link.field.id, { run_build: link.runBuild }, ctx);
+          else {
+            const targetId = link.target.row ? ids.get(link.target.row) : link.target.stored?.id;
+            await this.linked.setValueLink(valueId, link.field.id, { target_category_id: targetId }, ctx);
+          }
+        }
       }
     }
     return { ok: true, dryRun, total: rows.length, inserted, updated, unchanged, cleared, errors: [], warnings, ...listedUpdates(updates), ignoredColumns: read.ignoredColumns, notices: read.notices };
   }
 
+  /**
+   * What each row's linked-value cells change, checked once every row is read (a row may name a
+   * value created further down), with the rules of a linked value write: the row's dimension fills
+   * the field, Run or build is `run` or `build`, the linked value is a value of the dimension filled
+   * (stored or in the file) and active once the file is loaded. A cell that changes nothing passes,
+   * a disabled linked value already held included, as an export imported back. Refusals go to
+   * `errors`, named by row and column; answers how many stored linked values `-` removes.
+   */
+  private async checkLinks(
+    ctx: AnalyticsContext,
+    rows: ParsedRow[],
+    stored: readonly StoredAnalyticsCategory[],
+    lineByKey: ReadonlyMap<string, number>,
+    errors: ImportReportError[],
+  ): Promise<number> {
+    const filled = rows.filter((row) => row.cells.length > 0);
+    if (filled.length === 0) return 0;
+    const fields = await listLinkedFields(ctx);
+    const axes = await loadAnalyticsAxes(ctx.manager, ctx.tenantId);
+    const columns = linkedValueColumns(fields, axes);
+    const current = await linkedValuesOf(ctx, filled.flatMap((row) => (row.existing ? [row.existing.id] : [])));
+    // The values a cell may name, by dimension and name: the stored ones, as the file leaves them.
+    const targets = new Map<string, LinkTarget>(stored.map((value) => [`${value.axis_id}|${value.name.toLowerCase()}`, { stored: value, row: null }]));
+    for (const row of rows) {
+      targets.set(`${row.values.axis_id}|${row.values.name.toLowerCase()}`, { stored: row.existing, row });
+    }
+    let cleared = 0;
+    for (const row of filled) {
+      const held = row.existing ? current.get(row.existing.id) ?? [] : [];
+      for (const { column, cell } of row.cells) {
+        const field = columns.find((entry) => entry.column === column && entry.field.axis_id === row.values.axis_id)?.field;
+        if (!field) {
+          if (cell.kind === 'value') {
+            errors.push(dimensionError(row.line, column, 'NO_LINK',
+              `${analyticsAxisSubject({ name: row.axisName })} does not fill this column. Leave the cell empty.`, { name: row.axisName }));
+          }
+          continue;
+        }
+        const link = held.find((entry) => entry.field_id === field.id);
+        if (cell.kind === 'clear') {
+          if (link?.run_build || link?.target_category_id) {
+            row.links.push({ field, clear: true });
+            cleared += 1;
+          }
+          continue;
+        }
+        if (field.field === 'run_build') {
+          const runBuild = parseLinkedRunBuild(cell.text);
+          if (!runBuild) {
+            errors.push(rowError(row.line, column, 'CSV_ENUM_INVALID', `Invalid run_build '${cell.text}'. Use 'run' or 'build'.`, { value: cell.text, allowed: 'run, build' }));
+          } else if (link?.run_build !== runBuild) row.links.push({ field, runBuild });
+          continue;
+        }
+        const key = `${field.target_axis_id}|${cell.text.toLowerCase()}`;
+        const target = targets.get(key);
+        // A value of the file refused on its own row is not refused again here.
+        if (!target && lineByKey.has(key)) continue;
+        if (target?.stored && target.stored.id === link?.target_category_id) continue;
+        const problem = linkedTargetProblem(field, target ? target.row?.values ?? target.stored : null);
+        if (problem === 'other_dimension') {
+          errors.push(rowError(row.line, column, 'CSV_REFERENCE_NOT_FOUND',
+            `'${cell.text}' is not a value of ${analyticsAxisPhrase({ name: field.target_axis_name })}.`, { value: cell.text }));
+        } else if (problem === 'inactive') {
+          const name = target!.row?.values.name ?? target!.stored!.name;
+          errors.push(rowError(row.line, column, 'CSV_REFERENCE_DISABLED', `${name} is disabled. Choose an active value.`, { value: name }));
+        } else row.links.push({ field, target: target! });
+      }
+      if (row.links.length > 0 && row.disabledAxis) {
+        errors.push(dimensionError(row.line, 'axis_code', 'DISABLED', `${analyticsAxisSubject(row.disabledAxis)} is disabled. Enable it or leave it out.`, row.disabledAxis));
+      }
+    }
+    return cleared;
+  }
+
   private parseFile(
     file: Express.Multer.File,
     language: CsvLanguage,
-    dateOrder?: CsvDateOrder,
-    decimalMark?: DecimalMark,
+    dateOrder: CsvDateOrder | undefined,
+    decimalMark: DecimalMark | undefined,
+    dimensionCodes: readonly string[],
   ): Promise<MasterDataFileRead> {
     const buf = uploadedBytes(file);
     return readMasterDataFile({
       file: buf as Buffer,
-      fields: ANALYTICS_VALUE_CSV_HEADERS,
+      fields: [...ANALYTICS_VALUE_CSV_HEADERS, ANALYTICS_VALUE_RUN_BUILD_COLUMN],
+      dimensions: dimensionCodes,
       dateFields: ['disabled_at'],
       keys: KEY_HEADERS,
       language,
@@ -355,13 +560,30 @@ export class AnalyticsCategoriesCsvService {
 }
 
 /**
+ * Every error of an `analytics:<code>` column carries that dimension's name (`columnName`): the
+ * report names a column by its key, and a dimension's key is data no interface has an entry for.
+ */
+function namedDimensionColumns(
+  errors: ImportReportError[],
+  axes: ReadonlyMap<string, AnalyticsAxisInfo>,
+): ImportReportError[] {
+  return errors.map((error) => {
+    const code = error.column?.startsWith(ANALYTICS_CSV_PREFIX)
+      ? error.column.slice(ANALYTICS_CSV_PREFIX.length).toLowerCase()
+      : null;
+    const name = code ? axes.get(code)?.name?.trim() : '';
+    return name ? { ...error, columnName: name } : error;
+  });
+}
+
+/**
  * A row error about the dimension itself: `CSV_DIMENSION_<suffix>` names it, the default
  * dimension without a name takes `CSV_DEFAULT_DIMENSION_<suffix>` (its label is the interface's).
  */
 function dimensionError(
   line: number,
   column: string,
-  suffix: 'APPLIES_TO' | 'DISABLED',
+  suffix: 'APPLIES_TO' | 'DISABLED' | 'NO_LINK',
   message: string,
   axis: { name: string | null },
   params: Record<string, string> = {},

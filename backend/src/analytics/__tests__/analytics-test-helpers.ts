@@ -75,11 +75,12 @@ export async function linkValue(
 export function services(manager: EntityManager) {
   const audit = new AuditService(manager.getRepository(AuditLog));
   const values = new AnalyticsCategoriesService(manager.getRepository(AnalyticsCategory), audit);
+  const linked = new AnalyticsLinkedValuesService(audit);
   return {
     axes: new AnalyticsAxesService(audit),
     values,
-    csv: new AnalyticsCategoriesCsvService(values),
-    linked: new AnalyticsLinkedValuesService(audit),
+    csv: new AnalyticsCategoriesCsvService(values, linked),
+    linked,
   };
 }
 

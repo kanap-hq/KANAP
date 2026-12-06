@@ -50,7 +50,8 @@ function rowErrorText(err: RowError, t: TFunction, entity: string): string {
   const label = (key: string) => csvFieldLabel(t, entity, { csvColumn: key, label: key });
   const message = csvMessageText(withCatalogValueName(err, t), t, label);
   if (err.row === 0) return t('csv.headerError', { message });
-  const column = err.column ? label(err.column) : err.column;
+  // A dimension column has no entry of its own: the server names it by its dimension's name.
+  const column = err.column ? err.columnName?.trim() || label(err.column) : err.column;
   return err.code && column
     ? t('csv.rowColumnError', { row: err.row, column, message })
     : t('csv.rowError', { row: err.row, message });

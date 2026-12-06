@@ -160,7 +160,10 @@ export class AiImportMappingService {
     const target = aiImportTarget(key);
     await this.assertImportRights(context, target);
     const { specs, columns } = await this.templateColumns(context, target, language);
-    const dimensionValues = target.key === 'budget_lines' ? await enabledDimensionValues(context) : new Map<string, string[]>();
+    // The values of each dimension column (`analytics:<code>`): a budget line's values, or a dimension value's linked values.
+    const dimensionValues = target.key === 'budget_lines' || target.key === 'analytics_categories'
+      ? await enabledDimensionValues(context)
+      : new Map<string, string[]>();
     return {
       import: target.key,
       name: target.names[language],

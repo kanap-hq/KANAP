@@ -237,7 +237,7 @@ Dans le panneau Propriétés de la dimension, cochez les champs dans **Champs li
 - Une dimension renseignée par une autre ne renseigne rien à son tour. Son champ **Champs liés** est inactif, et l'icône à côté de son libellé nomme la dimension qui la renseigne.
 - Un choix que ces règles interdisent est inactif, et son infobulle dit pourquoi.
 
-Sur la page d'une valeur, chaque champ lié de la dimension a son propre champ. Choisissez **Run** ou **Build**, ou une valeur active de la dimension qu'il renseigne : c'est la **valeur liée** de la valeur pour ce champ. Vider le champ efface la valeur liée. Une valeur désactivée ne peut pas être choisie comme valeur liée. Une valeur liée désactivée après avoir été choisie reste affichée, avec une icône à côté du libellé du champ.
+Sur la page d'une valeur, chaque champ lié de la dimension a son propre champ. Choisissez **Run** ou **Build**, ou une valeur active de la dimension qu'il renseigne : c'est la **valeur liée** de la valeur pour ce champ. Vider le champ efface la valeur liée. Une valeur désactivée ne peut pas être choisie comme valeur liée. Une valeur liée désactivée après avoir été choisie reste affichée, avec une icône à côté du libellé du champ. Pour définir les valeurs liées de nombreuses valeurs à la fois, utilisez le fichier des valeurs. Voir [Import/export CSV](#importexport-csv).
 
 Une valeur liée est une proposition. Une ligne budgétaire qui contient la valeur sans sa valeur liée est signalée à vérifier, voir [Valeurs liées](budget-lines.md#linked-values).
 
@@ -389,7 +389,9 @@ Les sept rapports budgétaires peuvent aussi être restreints à une valeur d'un
 - Quand Kad crée une ligne, il lui faut une valeur sur chaque dimension obligatoire du type de la ligne. Dans un espace de travail créé avant les dimensions recommandées, une ligne CAPEX demande **PP&E type**, **Investment type** et **Priority**.
 - Kad sait quelles dimensions sont obligatoires. Une nouvelle ligne doit avoir une valeur sur chacune d'elles, et Kad ne peut pas effacer la valeur d'une dimension obligatoire. Kad refuse une demande qui enfreint la règle et en donne la raison, par exemple « Nature de coût is required for spend item creation. »
 - Kad peut aussi créer une valeur dans la dimension que vous nommez. Sans dimension, la valeur est créée dans la dimension par défaut.
+- Kad peut définir, modifier ou retirer les valeurs liées d'une valeur, sur une valeur qu'il crée ou met à jour. Demandez par exemple : « Mets l'Activité de l'ordre d'imputation 4100 sur Projets ». L'aperçu nomme le champ et la valeur liée. Les règles de la page de la valeur s'appliquent : seulement un champ que la dimension renseigne, et seulement une valeur active.
 - Avec le droit de lecture sur l'analytique, Kad lit aussi les paramètres de chaque dimension, son nombre de valeurs et les lignes qui l'utilisent. Demandez par exemple : « Quelles dimensions sont obligatoires ? »
+- Kad et le serveur MCP lisent les champs liés de chaque dimension et les valeurs liées de chaque valeur. Demandez par exemple : « À quelle activité appartient l'ordre d'imputation 4100 ? »
 
 ---
 
@@ -401,11 +403,11 @@ Chargez ou mettez à jour les valeurs de toutes les dimensions depuis un seul fi
 
 Pour renseigner des valeurs sur les lignes budgétaires depuis un fichier, utilisez le fichier budgétaire. Une colonne `analytics:<code>` y porte chaque dimension activée, dimension par défaut incluse. Voir [Charger un budget depuis un tableur](budget-file.md).
 
-**Export** : cliquez sur **Exporter**, puis sur **Exporter les données**. Le fichier liste les valeurs de toutes les dimensions, activées ou désactivées, dimension par dimension, les valeurs de chaque dimension dans son ordre. Le fichier n'a pas de colonne d'ordre. Pour un fichier vide avec les seuls en-têtes, utilisez **Télécharger le modèle** dans la boîte de dialogue d'import.
+**Export** : cliquez sur **Exporter**, puis sur **Exporter les données**. Le fichier liste les valeurs de toutes les dimensions, activées ou désactivées, dimension par dimension, les valeurs de chaque dimension dans son ordre. Le fichier n'a pas de colonne d'ordre. Il a aussi une colonne par champ lié des dimensions qu'il liste. Pour un fichier vide avec les seuls en-têtes, utilisez **Télécharger le modèle** dans la boîte de dialogue d'import.
 
 **Structure du CSV** :
 
-- En-têtes : `axis_code`, `name`, `description`, `status`, `disabled_at`, `applies_to`
+- En-têtes : `axis_code`, `name`, `description`, `status`, `disabled_at`, `applies_to`, puis les colonnes des valeurs liées : `run_build` quand une dimension renseigne **Run ou build**, et `analytics:<code>` pour chaque dimension qu'une autre dimension renseigne
 - L'export écrit le séparateur de la langue de l'écran. Voir [Fichiers CSV et Excel](csv-files.md) pour l'encodage, le séparateur, les formes de dates et les deux étapes d'import
 
 | Colonne | Contenu |
@@ -415,7 +417,9 @@ Pour renseigner des valeurs sur les lignes budgétaires depuis un fichier, utili
 | `description` | Texte libre |
 | `status` | `enabled` ou `disabled`. Vide signifie `enabled` pour une nouvelle valeur et conserve le statut enregistré lors d'une mise à jour |
 | `disabled_at` | La fin de validité : une date (`2026-12-31`) ou une date et une heure complètes. L'export écrit la date seule. Réimportée, cette date conserve la fin de validité enregistrée. Vide s'il n'y a pas de fin. Lors d'une mise à jour, un `status` vide et un `disabled_at` vide conservent les valeurs enregistrées. `enabled` avec une date vide efface la fin de validité. `disabled` avec une date vide conserve une date déjà passée, et sinon termine la valeur aujourd'hui |
-| `applies_to` | Le réglage **Utilisé pour**, toujours la dernière colonne. `opex`, `capex`, ou vide pour **OPEX et CAPEX**. Un fichier sans cette colonne laisse les paramètres tels quels. Une cellule vide garde le réglage d'une valeur enregistrée, et `-` règle sur **OPEX et CAPEX**. Une nouvelle valeur avec une cellule vide est pour **OPEX et CAPEX** |
+| `applies_to` | Le réglage **Utilisé pour**. `opex`, `capex`, ou vide pour **OPEX et CAPEX**. Un fichier sans cette colonne laisse les paramètres tels quels. Une cellule vide garde le réglage d'une valeur enregistrée, et `-` règle sur **OPEX et CAPEX**. Une nouvelle valeur avec une cellule vide est pour **OPEX et CAPEX** |
+| `run_build` | Le **Run ou build** lié de la valeur : `run` ou `build`. Seulement pour une valeur dont la dimension renseigne **Run ou build** |
+| `analytics:<code>` | La valeur liée de la valeur dans la dimension `<code>`, par son nom, sans tenir compte de la casse. Seulement pour une valeur dont la dimension renseigne cette dimension |
 
 Seule la colonne `name` est obligatoire. Lorsque la colonne `description`, `status`, `disabled_at` ou `applies_to` manque, les valeurs existantes conservent ce qui est enregistré, et les nouvelles valeurs sont activées, sans description. Un fichier sans `axis_code` place toutes les lignes dans la dimension par défaut.
 
@@ -430,6 +434,7 @@ Seule la colonne `name` est obligatoire. Lorsque la colonne `description`, `stat
 
 - **Le fichier entier est vérifié avant toute écriture.** Un fichier comportant une erreur ne charge rien : corrigez les lignes et relancez la vérification préalable. Chaque erreur désigne sa ligne par le numéro de ligne du fichier tel qu'un éditeur de texte l'affiche, lignes vides et cellules sur plusieurs lignes comprises.
 - **Rapprochement par dimension et par nom** : une ligne dont le nom existe dans sa dimension met à jour cette valeur ; toute autre ligne en crée une. Sur une valeur enregistrée, une cellule vide garde ce qui est enregistré, et `-` efface `description`, `disabled_at` ou `applies_to`. Un `axis_code` vide désigne toujours la dimension par défaut. `-` ne peut pas effacer `axis_code`, `name` ni `status` : la ligne est refusée. Voir [Cellules vides et `-`](csv-files.md#empty-cells-and-clearing). Un nom écrit avec une autre casse trouve la valeur enregistrée et ne la renomme pas. Pour renommer une valeur, renommez-la sur la page.
+- **Valeurs liées** : une cellule vide garde la valeur liée, `-` la retire, et toute autre cellule la définit ou la remplace. Une valeur liée doit être une valeur active de sa dimension, déjà enregistrée ou créée par une autre ligne du fichier, même plus bas. Une valeur liée déjà portée reste acceptée lorsqu'elle a été désactivée depuis. Le fichier ne déclare jamais un champ lié : cochez-le dans les **Champs liés** de la dimension. Voir [Champs liés](#linked-fields).
 - **Lignes inchangées** : une ligne identique à la valeur enregistrée ne change rien. Exporter puis importer le même fichier signale toutes les lignes comme inchangées.
 - **Dimensions désactivées** : une ligne d'une dimension désactivée est acceptée si elle ne change rien. Un fichier exporté s'importe donc tel quel. Une ligne qui créerait ou modifierait une valeur dans cette dimension est refusée.
 - **Les valeurs absentes du fichier** restent telles quelles. L'import ne supprime jamais rien.
@@ -445,6 +450,9 @@ Seule la colonne `name` est obligatoire. Lorsque la colonne `description`, `stat
 - **« The ... dimension is for OPEX lines only. »** (ou CAPEX) : la ligne réserve une valeur au type de ligne que sa dimension exclut. Corrigez la cellule `applies_to`, ou changez le réglage **Utilisé pour** de la dimension.
 - **« Le statut est « Activé », mais la fin de validité est passée. Écrivez « - » dans la fin de validité, ou « disabled » dans le statut. Si le fichier vient d'un ancien export, exportez à nouveau les données. »** : la ligne est activée avec une date déjà passée. Un fichier exporté avant cette date indique encore `enabled` : exportez à nouveau, ou corrigez la cellule.
 - **« Le statut est « Désactivé », mais la fin de validité est encore à venir. Écrivez « enabled » dans le statut, ou une date passée dans la fin de validité. »** : la ligne est désactivée avec une date encore à venir. Corrigez la cellule `status` ou `disabled_at`.
+- **« La dimension ... ne renseigne pas cette colonne. Laissez la cellule vide. »** : la ligne remplit une colonne de valeur liée que sa dimension ne renseigne pas. Videz la cellule, ou cochez le champ dans les **Champs liés** de la dimension.
+- **« « ... » est introuvable. »** dans une colonne de valeur liée : la cellule ne nomme aucune valeur de cette dimension. Vérifiez le nom, ou ajoutez une ligne qui crée la valeur.
+- **« « ... » est désactivé. »** dans une colonne de valeur liée : choisissez une valeur active, ou activez-la.
 - **« En-tête : Colonnes manquantes : ... »** ou **« En-tête : Colonnes inconnues : ... »** : téléchargez un nouveau modèle.
 
 ---

@@ -237,7 +237,7 @@ En el panel de propiedades de la dimensión, marque los campos en **Campos vincu
 - Una dimensión rellenada por otra no rellena nada a su vez. Su campo **Campos vinculados** está inactivo, y el icono junto a su etiqueta nombra la dimensión que la rellena.
 - Una opción que estas reglas impiden está inactiva, y su información sobre herramientas indica el motivo.
 
-En la página de un valor, cada campo vinculado de la dimensión tiene su propio campo. Elija **Run** o **Build**, o un valor activo de la dimensión que rellena: es el **valor vinculado** del valor para ese campo. Vaciar el campo elimina el valor vinculado. Un valor desactivado no se puede elegir como valor vinculado. Un valor vinculado desactivado después de elegirlo sigue visible, con un icono junto a la etiqueta del campo.
+En la página de un valor, cada campo vinculado de la dimensión tiene su propio campo. Elija **Run** o **Build**, o un valor activo de la dimensión que rellena: es el **valor vinculado** del valor para ese campo. Vaciar el campo elimina el valor vinculado. Un valor desactivado no se puede elegir como valor vinculado. Un valor vinculado desactivado después de elegirlo sigue visible, con un icono junto a la etiqueta del campo. Para definir los valores vinculados de muchos valores a la vez, use el archivo de valores. Consulte [Importación/exportación CSV](#importacionexportacion-csv).
 
 Un valor vinculado es una propuesta. Una línea presupuestaria que contiene el valor sin su valor vinculado se marca por verificar, consulte [Valores vinculados](budget-lines.md#linked-values).
 
@@ -389,7 +389,9 @@ Los siete informes presupuestarios también se pueden limitar a un valor de una 
 - Cuando Kad crea una línea, necesita un valor en cada dimensión obligatoria del tipo de la línea. En un espacio de trabajo creado antes de las dimensiones recomendadas, una línea CAPEX necesita **PP&E type**, **Investment type** y **Priority**.
 - Kad sabe qué dimensiones son obligatorias. Una línea nueva necesita un valor en cada una de ellas, y Kad no puede borrar el valor de una dimensión obligatoria. Kad rechaza una petición que no cumple la regla e indica el motivo, por ejemplo "Tipo de coste is required for spend item creation."
 - Kad también puede crear un valor en la dimensión que usted indique. Sin dimensión, el valor se crea en la dimensión por defecto.
+- Kad puede definir, cambiar o quitar los valores vinculados de un valor, en un valor que crea o actualiza. Pida por ejemplo: «Pon la Actividad de la orden interna 4100 en Proyectos». La vista previa nombra el campo y el valor vinculado. Se aplican las mismas reglas que en la página del valor: solo un campo que la dimensión rellena, y solo un valor activo.
 - Con derecho de lectura sobre la analítica, Kad también lee la configuración de cada dimensión, su número de valores y las líneas que la usan. Pregunte, por ejemplo: «¿Qué dimensiones son obligatorias?»
+- Kad y el servidor MCP leen los campos vinculados de cada dimensión y los valores vinculados de cada valor. Pregunte, por ejemplo: «¿A qué actividad pertenece la orden interna 4100?»
 
 ---
 
@@ -401,11 +403,11 @@ Cargue o actualice los valores de todas las dimensiones desde un solo archivo. L
 
 Para definir valores en las líneas de presupuesto desde un archivo, use el archivo de presupuesto. En él, una columna `analytics:<code>` contiene cada dimensión activada, la dimensión por defecto incluida. Consulte [Cargar un presupuesto desde una hoja de cálculo](budget-file.md).
 
-**Exportar**: haga clic en **Exportar** y después en **Exportar datos**. El archivo lista los valores de todas las dimensiones, activados o desactivados, dimensión por dimensión, los valores de cada dimensión en su orden. El archivo no tiene columna de orden. Para un archivo vacío solo con los encabezados, use **Descargar plantilla** en el diálogo de importación.
+**Exportar**: haga clic en **Exportar** y después en **Exportar datos**. El archivo lista los valores de todas las dimensiones, activados o desactivados, dimensión por dimensión, los valores de cada dimensión en su orden. El archivo no tiene columna de orden. También tiene una columna por campo vinculado de las dimensiones que lista. Para un archivo vacío solo con los encabezados, use **Descargar plantilla** en el diálogo de importación.
 
 **Estructura CSV**:
 
-- Encabezados: `axis_code`, `name`, `description`, `status`, `disabled_at`, `applies_to`
+- Encabezados: `axis_code`, `name`, `description`, `status`, `disabled_at`, `applies_to`, y después las columnas de los valores vinculados: `run_build` cuando una dimensión rellena **Run o build**, y `analytics:<code>` para cada dimensión que otra dimensión rellena
 - La exportación escribe el separador del idioma de la pantalla. Consulte [Archivos CSV y Excel](csv-files.md) para la codificación, el separador, los formatos de fecha y los dos pasos de importación
 
 | Columna | Contenido |
@@ -415,7 +417,9 @@ Para definir valores en las líneas de presupuesto desde un archivo, use el arch
 | `description` | Texto libre |
 | `status` | `enabled` o `disabled`. Vacía significa `enabled` para un valor nuevo y conserva el estado guardado en una actualización |
 | `disabled_at` | El fin de validez: una fecha (`2026-12-31`) o una fecha y hora completas. La exportación escribe solo la fecha. Importada de nuevo, esa fecha conserva el fin de validez guardado. Vacía si no hay fin. En una actualización, un `status` vacío y un `disabled_at` vacío conservan los valores guardados. `enabled` con una fecha vacía borra el fin de validez. `disabled` con una fecha vacía conserva una fecha ya pasada y, si no, termina el valor hoy |
-| `applies_to` | El ajuste **Usada para**, siempre la última columna. `opex`, `capex`, o vacía para **OPEX y CAPEX**. Un archivo sin esta columna deja la configuración como está. Una celda vacía conserva el ajuste de un valor guardado, y `-` establece **OPEX y CAPEX**. Un valor nuevo con una celda vacía es para **OPEX y CAPEX** |
+| `applies_to` | El ajuste **Usada para**. `opex`, `capex`, o vacía para **OPEX y CAPEX**. Un archivo sin esta columna deja la configuración como está. Una celda vacía conserva el ajuste de un valor guardado, y `-` establece **OPEX y CAPEX**. Un valor nuevo con una celda vacía es para **OPEX y CAPEX** |
+| `run_build` | El **Run o build** vinculado del valor: `run` o `build`. Solo para un valor cuya dimensión rellena **Run o build** |
+| `analytics:<code>` | El valor vinculado del valor en la dimensión `<code>`, por su nombre, sin distinguir mayúsculas. Solo para un valor cuya dimensión rellena esa dimensión |
 
 Solo `name` es una columna obligatoria. Cuando falta la columna `description`, `status`, `disabled_at` o `applies_to`, los valores existentes conservan lo que tienen almacenado para ella, y los valores nuevos quedan activados y sin descripción. Un archivo sin `axis_code` coloca todas las filas en la dimensión por defecto.
 
@@ -430,6 +434,7 @@ Solo `name` es una columna obligatoria. Cuando falta la columna `description`, `
 
 - **Todo el archivo se comprueba antes de escribir nada.** Un archivo con cualquier error no carga nada: corrija las filas y vuelva a ejecutar la verificación previa. Cada error indica su fila con el número de línea del archivo tal como lo muestra un editor de texto, incluidas las líneas vacías y las celdas que ocupan varias líneas.
 - **Emparejamiento por dimensión y nombre**: una fila cuyo nombre existe en su dimensión actualiza ese valor; cualquier otra fila crea uno. En un valor almacenado, una celda vacía conserva lo almacenado, y `-` borra `description`, `disabled_at` o `applies_to`. Un `axis_code` vacío sigue designando la dimensión por defecto. `-` no puede borrar `axis_code`, `name` ni `status`: la fila se rechaza. Vea [Celdas vacías y `-`](csv-files.md#empty-cells-and-clearing). Un nombre escrito con otras mayúsculas encuentra el valor almacenado y no le cambia el nombre. Para cambiar el nombre de un valor, hágalo en la página.
+- **Valores vinculados**: una celda vacía conserva el valor vinculado, `-` lo quita, y cualquier otra celda lo define o lo sustituye. Un valor vinculado debe ser un valor activo de su dimensión, ya almacenado o creado por otra fila del archivo, incluso más abajo. Un valor vinculado que ya se tiene sigue aceptado aunque se haya desactivado después. El archivo nunca declara un campo vinculado: márquelo en los **Campos vinculados** de la dimensión. Consulte [Campos vinculados](#linked-fields).
 - **Filas sin cambios**: una fila idéntica al valor almacenado no cambia nada. Exportar e importar el mismo archivo indica todas las filas como sin cambios.
 - **Dimensiones desactivadas**: una fila de una dimensión desactivada se acepta cuando no cambia nada, de modo que un archivo exportado se importa tal cual. Una fila que crearía o cambiaría un valor en ella se rechaza.
 - **Los valores que faltan en el archivo** se dejan como están. La importación nunca elimina.
@@ -445,6 +450,9 @@ Solo `name` es una columna obligatoria. Cuando falta la columna `description`, `
 - **"The ... dimension is for OPEX lines only."** (o CAPEX): la fila limita un valor al tipo de línea que su dimensión excluye. Corrija la celda `applies_to` o cambie el ajuste **Usada para** de la dimensión.
 - **"El estado es «Activado», pero el fin de validez ya pasó. Escriba «-» en el fin de validez o «disabled» en el estado. Si el archivo viene de una exportación anterior, exporte los datos de nuevo."**: la fila está activada con una fecha ya pasada. Un archivo exportado antes de esa fecha todavía indica `enabled`: vuelva a exportar o corrija la celda.
 - **"El estado es «Desactivado», pero el fin de validez aún no ha llegado. Escriba «enabled» en el estado o una fecha pasada en el fin de validez."**: la fila está desactivada con una fecha aún por llegar. Corrija la celda `status` o `disabled_at`.
+- **"La dimensión ... no rellena esta columna. Deje la celda vacía."**: la fila rellena una columna de valor vinculado que su dimensión no rellena. Vacíe la celda, o marque el campo en los **Campos vinculados** de la dimensión.
+- **"No se encontró «...»."** en una columna de valor vinculado: la celda no nombra ningún valor de esa dimensión. Compruebe el nombre, o añada una fila que cree el valor.
+- **"«...» está desactivado."** en una columna de valor vinculado: elija un valor activo, o actívelo.
 - **"Encabezado: Columnas que faltan: ..."** o **"Encabezado: Columnas desconocidas: ..."**: descargue una plantilla nueva.
 
 ---
