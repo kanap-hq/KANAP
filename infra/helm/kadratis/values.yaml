@@ -1,0 +1,98 @@
+# Settings of the Kadratis chart. The variables are those of the on-premise configuration page of
+# the user manual (backend/src/config/env-registry.ts): one entry per required variable below,
+# every other variable in `env` or `secretEnv`.
+
+image:
+  api:
+    repository: ghcr.io/kanap-hq/kadratis-api
+    # Empty: the chart's appVersion, the version this chart was released with.
+    tag: ""
+    pullPolicy: IfNotPresent
+  web:
+    repository: ghcr.io/kanap-hq/kadratis-web
+    tag: ""
+    pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Required settings that are not secret. Each one must be set.
+config:
+  DEPLOYMENT_MODE: single-tenant
+  # The first administrator, created at the first start. Changes nothing once an active
+  # administrator exists.
+  ADMIN_EMAIL: ""
+  # The address users open, for example https://kadratis.example.com (the ingress host below).
+  APP_BASE_URL: ""
+  CORS_ORIGINS: ""
+  S3_ENDPOINT: ""
+  S3_BUCKET: ""
+
+# Required secrets. The chart writes them into a Secret it creates, unless `existingSecret` names
+# a Secret of your own in the release namespace: it then holds these five keys, plus any other
+# secret variable, and the values below are not read.
+existingSecret: ""
+secrets:
+  ADMIN_PASSWORD: ""
+  # openssl rand -hex 32
+  JWT_SECRET: ""
+  # A dedicated role, not postgres: postgres://kanap:<password>@<host>:5432/kanap?sslmode=require
+  DATABASE_URL: ""
+  AWS_ACCESS_KEY_ID: ""
+  AWS_SECRET_ACCESS_KEY: ""
+
+# Any other variable, by name. Values are passed as text.
+env:
+  # One trusted proxy, the ingress controller: it sets X-Forwarded-For and the web container
+  # passes it on as received, without counting as a proxy of its own.
+  RATE_LIMIT_TRUST_PROXY: "true"
+  # API processes (1 to 16). Count about 0.4 GB of memory each in api.resources.
+  # API_WORKERS: "1"
+  # S3_FORCE_PATH_STYLE: "true"
+  # APP_ENV: production
+
+# Any other secret variable (SMTP_PASSWORD, RESEND_API_KEY, ...), added to the Secret the chart
+# creates. With `existingSecret`, put them in that Secret instead.
+secretEnv: {}
+
+# On stop, the API and web containers wait this long before they get the signal, so that the
+# service stops sending them new connections first. The API then finishes its requests
+# (SHUTDOWN_DRAIN_TIMEOUT_MS in env, 20 s when unset): its stop delay is this wait, plus that
+# drain, plus 10 s. The web container gets this wait plus 30 s.
+preStopSeconds: 5
+
+api:
+  # API processes share this memory: raise the limit with API_WORKERS.
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1536Mi
+
+# The migrate container, which runs before the API in the same pod.
+migrate:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+web:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+# The single entry point: everything goes to the web service, which passes /api to the API.
+ingress:
+  # Empty: the cluster's default ingress class.
+  className: ""
+  # Empty: any host name.
+  host: ""
+  # Set your controller's annotations for uploads of up to 80 MB and requests of up to 300 s, as
+  # the web container allows: infra/helm/values.example.yaml gives those of ingress-nginx.
+  annotations: {}
+  # For example: [{ secretName: kadratis-tls, hosts: [kadratis.example.com] }]
+  tls: []
