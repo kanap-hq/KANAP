@@ -18,9 +18,9 @@
  * The scope tables of `spend/` (`opex` / `capex` to table names) point both entries at the
  * `spend_*` tables, each with its `nature`; the unified read scope alone carries `allNatures: true`.
  * `assertScopeNatures` refuses an entry without either.
- * The `/capex-items*` and `/capex-versions*` routes are aliases on the same services, with the
- * CAPEX contract of before (`budget-line-presentation.ts`).
+ * The services of the CAPEX nature keep the CAPEX contract of before (`budget-line-presentation.ts`).
  */
+import { BadRequestException } from '@nestjs/common';
 import { parseItemNumber } from '../common/parse-item-number';
 
 export type BudgetNature = 'opex' | 'capex';
@@ -93,6 +93,20 @@ export function assertScopeNatures<E extends { nature?: BudgetNature; allNatures
 
 /** The two natures, in display order. */
 export const BUDGET_NATURES: readonly BudgetNature[] = ['opex', 'capex'];
+
+/** A nature named by a route parameter (`nature=opex|capex`); 400 otherwise. */
+export function budgetNatureParam(value: unknown): BudgetNature {
+  if (value === 'opex' || value === 'capex') return value;
+  throw new BadRequestException('nature must be opex or capex.');
+}
+
+/**
+ * The nature a neutral list route may name (`nature=opex|capex`): undefined when it names none (both
+ * natures); any other value, the empty one included, is a 400 and never reads as both natures.
+ */
+export function optionalBudgetNatureParam(value: unknown): BudgetNature | undefined {
+  return value === undefined ? undefined : budgetNatureParam(value);
+}
 
 /**
  * The prefix of a line's reference before the single numbering: OPX-n, CPX-n, kept in

@@ -181,7 +181,7 @@ async function testTotalsFilterValuesAndAggregates(kind: Kind) {
 }
 
 /**
- * The item pickers (`GET /spend-items`, `/capex-items`) keep "not ended as of now". What has ended
+ * The item pickers (`GET /spend-items`, `/budget-lines/summary?nature=capex`) keep "not ended as of now". What has ended
  * depends on the time of the run (31 December afternoon, the first hours of the year in another
  * time zone), so the expectation reads the clock the picker reads: the transaction's `now()`.
  */

@@ -263,7 +263,7 @@ async function readChecks() {
 
   await listCheck('Companies', '/companies');
   await listCheck('OPEX items', '/spend-items');
-  await listCheck('CAPEX items', '/capex-items');
+  await listCheck('CAPEX items', '/budget-lines/summary?nature=capex');
   await listCheck('Portfolio projects', '/portfolio/projects');
   await listCheck('Portfolio requests', '/portfolio/requests');
 

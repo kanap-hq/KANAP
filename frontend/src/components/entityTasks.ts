@@ -26,7 +26,7 @@ export type EntityType = 'project' | 'spend_item' | 'capex_item' | 'contract' | 
 const ENDPOINTS: Record<EntityType, (id: string) => string> = {
   project: (id) => `/portfolio/projects/${id}/tasks`,
   spend_item: (id) => `/spend-items/${id}/tasks`,
-  capex_item: (id) => `/capex-items/${id}/tasks`,
+  capex_item: (id) => `/budget-lines/${id}/tasks`,
   contract: (id) => `/contracts/${id}/tasks`,
   incident: (id) => `/incidents/${id}/tasks`,
 };

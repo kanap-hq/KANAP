@@ -41,7 +41,7 @@ export type ChangeTypeCheck = {
 
 export type ChangeTypeResult = { id: string; reference: string | null; nature: LineType; predecessor_id?: string };
 
-const ITEMS_API: Record<LineType, string> = { opex: '/spend-items', capex: '/capex-items' };
+const ITEMS_API: Record<LineType, string> = { opex: '/spend-items', capex: '/budget-lines' };
 
 type Props = {
   open: boolean;
