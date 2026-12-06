@@ -236,12 +236,19 @@ async function testOneLinkedValuePerField() {
     const page = (table: string, id: string) => new RecordHistoryService().list(
       { tenantId, userId: randomUUID(), isAdmin: true, permissions: {}, manager: runner.manager } as any, table, id);
     for (const [table, id] of [['analytics_categories', order1.id], ['analytics_axes', orders.id]]) {
-      const changes = (await page(table, id)).items.flatMap((item: any) => item.changes);
-      const change = changes.find((entry: any) => entry.field === 'dimension' && entry.after === 'Projets');
-      assert.ok(change, `${table}: the linked value is named`);
+      const items = (await page(table, id)).items;
+      const item: any = items.find((entry: any) => entry.changes.some((change: any) => change.field === 'dimension' && change.after === 'Projets'));
+      assert.ok(item, `${table}: the linked value is named`);
+      const change = item.changes.find((entry: any) => entry.field === 'dimension');
       assert.equal(change.dimension, 'Activité');
       assert.equal(change.before, 'Exploitation');
+      // On the dimension's page, the row is a child row named by the value that carries it.
+      if (table === 'analytics_axes') assert.deepEqual(item.subject, { kind: 'value', label: 'OI-100' });
     }
+    // Its Run or build linked value too.
+    const runBuildItem = (await page('analytics_axes', orders.id)).items.find((entry: any) =>
+      entry.changes.some((change: any) => change.field === 'run_build'));
+    assert.deepEqual(runBuildItem?.subject, { kind: 'value', label: 'OI-100' });
   });
 }
 
@@ -364,6 +371,17 @@ async function testDeletesTakeLinkedValuesOnBothSides() {
     assert.deepEqual((await linked.valueLinks(order1.id, ctx)).items.map((item) => item.run_build ?? item.target_category_id), ['run', null]);
     const history = (await auditRows(runner, tenantId, 'analytics_categories', order1.id)).filter((row: any) => row.action === 'update');
     assert.deepEqual(history[history.length - 1].after_json.analytics_values, {});
+    // On the history page, the deleted value reads as one, never as an empty change.
+    const page = async (table: string, id: string) => (await new RecordHistoryService().list(
+      { tenantId, userId: randomUUID(), isAdmin: true, permissions: {}, manager: runner.manager } as any, table, id,
+    )).items.flatMap((item: any) => item.changes).filter((change: any) => change.field === 'dimension');
+    const deletedValue = { hidden: true, kind: 'analytics_category', deleted: true };
+    const lost = await page('analytics_categories', order1.id);
+    assert.deepEqual(lost.map((change: any) => [change.dimension, change.before ?? null, change.after ?? null]), [
+      // Newest first: its removal, then its setting.
+      ['Activité', deletedValue, null],
+      ['Activité', null, deletedValue],
+    ]);
 
     // A carrying value in use, forced: its linked values go with it.
     await values.delete(order1.id, null, ctx, { force: true });
@@ -376,6 +394,12 @@ async function testDeletesTakeLinkedValuesOnBothSides() {
     const dimension = (await auditRows(runner, tenantId, 'analytics_axes', orders.id)).filter((row: any) => row.action === 'update');
     assert.deepEqual(dimension[dimension.length - 1].before_json, { linked_dimensions: activity.id });
     assert.equal(dimension.filter((row: any) => row.before_json?.linked_dimensions === activity.id).length, 1, 'written once');
+    // The deleted target dimension and its values read as deleted references.
+    const deletedDimension = { hidden: true, kind: 'analytics_axis', deleted: true };
+    assert.deepEqual((await page('analytics_categories', order2.id)).map((change: any) => [change.dimension, change.before ?? null, change.after ?? null]), [
+      [deletedDimension, deletedValue, null],
+      [deletedDimension, null, deletedValue],
+    ]);
 
     // The filling dimension, not forced once it has no value: its fields go with it.
     await values.delete(order2.id, null, ctx);

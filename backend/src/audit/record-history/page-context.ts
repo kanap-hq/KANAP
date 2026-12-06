@@ -12,7 +12,7 @@ import {
   type ReferenceRow,
 } from './families';
 import { historyFields } from './fields';
-import { linkReference, type AuditRow, type PageContext } from './presenters';
+import { linkReference, valueName, type AuditRow, type PageContext } from './presenters';
 import { taskRelatedFamily } from './records/tasks';
 import { requestAuditPayload } from './records/portfolio_requests';
 import { contactIds, isPlainObject, isUuid, linkSetIds, setStates } from './values';
@@ -221,6 +221,10 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
         for (const applicationId of payload.middleware_application_ids) addFamilyId({ ids }, 'application', applicationId);
       }
     }
+    // A value's linked values change (a child row of its dimension) names no value: its row does.
+    if (kind === 'value' && row.action === 'update' && !valueName(row) && isUuid(row.record_id)) {
+      categories.add(String(row.record_id).toLowerCase());
+    }
     if (kind === 'set') collectSetIds({ ids }, label, row);
     if ((kind === 'amounts' || kind === 'allocations') && row.record_id) addVersionId({ versions }, row.record_id);
     if (kind === 'round_input' && isPlainObject(row.after_json ?? row.before_json)) {
@@ -257,6 +261,26 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
     collect(row.table_name, isRecord ? null : recordHistoryChildKind(entry, row.table_name), row);
   }
   return { ids, versions, axes, categories, instances, criteria, criterionOptions };
+}
+
+/**
+ * The dimensions or values a line's or a value's payload names that are no longer in the tenant: a
+ * record deleted since (analytics is not data-scoped, so absent means deleted). They join the deleted
+ * references, read as "a deleted analytics value" as any deleted reference is.
+ */
+function markDeleted(
+  deleted: Map<FamilyKey, Set<string>>,
+  family: FamilyKey,
+  named: ReadonlySet<string>,
+  found: ReadonlyArray<{ id: string }>,
+) {
+  const present = new Set(found.map((row) => row.id.toLowerCase()));
+  for (const id of named) {
+    if (present.has(id)) continue;
+    let ids = deleted.get(family);
+    if (!ids) deleted.set(family, (ids = new Set()));
+    ids.add(id);
+  }
 }
 
 /**
@@ -313,6 +337,7 @@ export async function loadPageContext(
       [tenantId, Array.from(collected.axes)],
     );
     for (const row of rows) if (row.name) dimensions.set(row.id.toLowerCase(), row.name);
+    markDeleted(deleted, 'analytics_axis', collected.axes, rows);
   }
   if (collected.categories.size > 0) {
     const rows: Array<{ id: string; name: string | null }> = await reader.manager.query(
@@ -320,6 +345,7 @@ export async function loadPageContext(
       [tenantId, Array.from(collected.categories)],
     );
     for (const row of rows) if (row.name) categories.set(row.id.toLowerCase(), row.name);
+    markDeleted(deleted, 'analytics_category', collected.categories, rows);
   }
 
   // A connection's endpoints and a segment's equipment store an entity code; the connection page
