@@ -255,7 +255,9 @@ async function testController(): Promise<void> {
 
   // The stop of this process (common/graceful-shutdown.ts marks it at the signal): the readiness
   // route answers 503 without a query, and the liveness route keeps its 200: the process is alive
-  // until it exits, and only its readiness answer changes.
+  // until it exits, and only its readiness answer changes. The mark is global and one way: this
+  // block stays the last of the spec, and testController the last test main runs. A test placed
+  // after it would see a process that is stopping.
   markProcessStopping();
   const stopping = new HealthController(unreachable);
   assert.deepEqual(Object.keys(stopping.get()), ['status', 'text_processing']);
@@ -268,7 +270,7 @@ async function main(): Promise<void> {
   await testCheck();
   await testPing();
   testPoolSaturation();
-  await testController();
+  await testController(); // Last: it marks the process as stopping (markProcessStopping).
   console.log('health-readiness.spec: ok');
 }
 
