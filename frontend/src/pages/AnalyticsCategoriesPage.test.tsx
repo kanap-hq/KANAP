@@ -361,3 +361,54 @@ describe('AnalyticsCategoriesPage', () => {
     expect(screen.queryByTestId('grid')).toBeNull();
   });
 });
+
+describe('AnalyticsCategoriesPage linked value columns', () => {
+  const FIELDS = [
+    { id: 'lf-rb', axis_id: 'ax-nature', axis_name: 'Nature', field: 'run_build', target_axis_id: null, target_axis_name: null, linked_value_count: 1 },
+    { id: 'lf-o', axis_id: 'ax-nature', axis_name: 'Nature', field: 'dimension', target_axis_id: 'ax-order', target_axis_name: 'Internal order', linked_value_count: 1 },
+    { id: 'lf-d', axis_id: 'ax-default', axis_name: null, field: 'dimension', target_axis_id: 'ax-activity', target_axis_name: 'Activity', linked_value_count: 0 },
+  ];
+  const ROW = {
+    id: 'v-1',
+    name: 'Licenses',
+    linked_values: [
+      { field_id: 'lf-rb', field: 'run_build', target_axis_id: null, target_axis_name: null, run_build: 'build', target_category_id: null, target_category_name: null },
+      { field_id: 'lf-o', field: 'dimension', target_axis_id: 'ax-order', target_axis_name: 'Internal order', run_build: null, target_category_id: null, target_category_name: null },
+    ],
+  };
+  const fields = () => (grid.props?.columns ?? []).map((column: any) => column.field ?? column.colId);
+
+  beforeEach(() => {
+    axesState.list = [DEFAULT, NATURE, ORDER];
+    levels.value = 'admin';
+    grid.props = null;
+    apiGet.mockReset();
+    apiGet.mockImplementation(async (url: string) => (url === '/analytics-axes/linked-fields'
+      ? { data: { items: FIELDS } }
+      : { data: { items: [], total: 0 } }));
+  });
+
+  it('adds one column per field the dimension fills, after the description, showing each linked value by name', async () => {
+    renderPage('/master-data/analytics?axis=ax-nature');
+    await waitFor(() => expect(fields()).toEqual(['sort_order', 'name', 'description', 'linked_lf-rb', 'linked_lf-o', 'status', 'applies_to', 'updated_at']));
+    const [runBuild, order] = grid.props!.columns.slice(3, 5);
+    expect(runBuild.headerName).toBe('ops:opex.fields.runBuild');
+    expect(order.headerName).toBe('Internal order');
+    expect([runBuild.sortable, runBuild.filter, order.sortable, order.filter]).toEqual([false, false, false, false]);
+    expect(runBuild.valueGetter({ data: ROW })).toBe('ops:opex.runBuild.build');
+    expect(order.valueGetter({ data: { ...ROW, linked_values: [{ ...ROW.linked_values[1], target_category_id: 'v-9', target_category_name: 'Build' }] } })).toBe('Build');
+    // No linked value: the grey dash of empty cells.
+    const empty = order.valueGetter({ data: ROW });
+    expect(empty).toBe('');
+    render(<MemoryRouter>{order.cellRenderer({ value: empty, data: ROW, colDef: order })}</MemoryRouter>);
+    expect(screen.getByText('—')).toBeInTheDocument();
+  });
+
+  it('adds no column for a dimension that fills no field', async () => {
+    axesState.list = [DEFAULT, NATURE, { ...ORDER, status: 'enabled', disabled_at: null }];
+    renderPage('/master-data/analytics?axis=ax-order');
+    await waitFor(() => expect(apiGet).toHaveBeenCalledWith('/analytics-axes/linked-fields'));
+    await waitFor(() => expect(grid.props).not.toBeNull());
+    expect(fields()).toEqual(['sort_order', 'name', 'description', 'status', 'applies_to', 'updated_at']);
+  });
+});
