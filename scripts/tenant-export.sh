@@ -132,7 +132,6 @@ TENANT_TABLES=(
   app_instances
   application_attachments
   application_business_processes
-  application_capex_items
   application_companies
   application_contracts
   application_data_residency
@@ -146,7 +145,6 @@ TENANT_TABLES=(
   application_technologies
   applications
   asset_attachments
-  asset_capex_items
   asset_cluster_members
   asset_contracts
   asset_external_links
@@ -161,20 +159,6 @@ TENANT_TABLES=(
   assets
   audit_log
   business_processes
-  # The capex_* tables (and application_capex_items, asset_capex_items, contract_capex_items,
-  # portfolio_project_capex, portfolio_request_capex) are dormant since lot Z1: the CAPEX lines are in
-  # spend_* with nature = 'capex'. They are still exported, for the down() of migration
-  # 1853970000000, until lot Z2 drops them; their rows are the lines as they were at the move.
-  capex_allocations
-  capex_amounts
-  capex_attachments
-  capex_item_analytics_values
-  capex_item_contacts
-  capex_items
-  capex_links
-  capex_round_input_lines
-  capex_round_inputs
-  capex_versions
   chart_of_accounts
   companies
   company_metrics
@@ -184,7 +168,6 @@ TENANT_TABLES=(
   connections
   contacts
   contract_attachments
-  contract_capex_items
   contract_compliance_items
   contract_contacts
   contract_links
@@ -259,7 +242,6 @@ TENANT_TABLES=(
   portfolio_phase_templates
   portfolio_project_attachments
   portfolio_project_business_processes
-  portfolio_project_capex
   portfolio_project_contacts
   portfolio_project_dependencies
   portfolio_project_effort_allocations
@@ -274,7 +256,6 @@ TENANT_TABLES=(
   portfolio_request_assets
   portfolio_request_attachments
   portfolio_request_business_processes
-  portfolio_request_capex
   portfolio_request_contacts
   portfolio_request_dependencies
   portfolio_request_opex
@@ -338,7 +319,6 @@ declare -A EXCLUDED_TABLES=(
   [password_reset_tokens]="Pending password links expire within hours and point to the source installation."
   [search_index]="Derived from the business tables: tenant-import.sh rebuilds it (search_index_refresh_* functions)."
   [spend_version_totals]="Sums of the spend amounts: tenant-import.sh rebuilds them (budget_version_totals_rebuild)."
-  [capex_version_totals]="Sums of the CAPEX amounts: tenant-import.sh rebuilds them (budget_version_totals_rebuild)."
   [list_contexts]="Short-lived list states behind list links, purged after 90 days without use."
   [notification_dedupe]="One-day window that stops a notification from being sent twice, rebuilt as notifications go out."
 )
@@ -351,8 +331,6 @@ ATTACHMENT_TABLES=(
   portfolio_request_attachments
   task_attachments
   contract_attachments
-  # Dormant since lot Z1 (see TENANT_TABLES): a path may name a file deleted since the move.
-  capex_attachments
   spend_attachments
   application_attachments
   technology_attachments

@@ -432,7 +432,7 @@ to the on-prem URL. Configure `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, and
 | `refresh_tokens` | Session tokens are not portable. Users must log in again. |
 | `password_reset_tokens` | Pending password links expire within hours and point to the cloud address. |
 | `search_index` | Derived from the business tables: rebuilt by the import. |
-| `spend_version_totals`, `capex_version_totals` | Sums of the budget amounts: rebuilt by the import. |
+| `spend_version_totals` | Sums of the budget amounts: rebuilt by the import. |
 | `list_contexts` | Short-lived list states behind list links (purged after 90 days without use). An old list link opens the default list. |
 | `notification_dedupe` | One-day window that stops a notification from being sent twice. |
 | `audit_log` | Excluded by default (use `--include-audit` on export to include). |
