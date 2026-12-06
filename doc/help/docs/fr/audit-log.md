@@ -1,6 +1,6 @@
 # Journal d'audit
 
-La page Journal d'audit conserve l'historique des modifications de données et des événements de sécurité de votre espace de travail. Elle vous permet de voir qui a changé quoi et quand, qui s'est connecté et qui a exporté des données.
+La page Journal d'audit conserve l'historique des modifications de données et des événements de sécurité de votre espace de travail. Elle vous permet de voir qui a changé quoi et quand, qui s'est connecté, qui a exporté des données et qui a envoyé le lien d'une fiche.
 
 ## Où la trouver
 
@@ -35,13 +35,15 @@ La page Journal d'audit conserve l'historique des modifications de données et d
 
 **Imports** (table **Import**) : chaque fichier chargé par un import : les listes, le fichier budgétaire, les utilisateurs et l'accès aux données. La ligne indique quelle liste a été importée et par qui : la personne, ou Kad pour cette personne quand l'import a été approuvé dans le chat IA. Ses détails donnent le nom du fichier et le nombre de lignes créées, mises à jour et inchangées. Vérifier un fichier sans le charger n'écrit aucune ligne.
 
+**Envois de lien** (table **Envoi de lien**) : chaque lien envoyé depuis une fiche avec **Envoyer le lien**. La ligne, avec l'action **Lien envoyé**, nomme la fiche et la personne qui a envoyé le lien. Ses détails donnent **Destinataires** : le nombre de personnes à qui l'e-mail est parti. Les adresses et le message ne sont pas écrits dans le journal. Un envoi refusé n'écrit aucune ligne.
+
 Les lignes de connexion, de session et d'export conservent aussi l'**adresse IP** d'où venait la demande et le **navigateur** utilisé. Ouvrez la ligne pour les lire dans les lignes **Adresse IP** et **Navigateur** de son tableau. Derrière un reverse proxy, c'est l'adresse IP de la personne elle-même, tant que le proxy la transmet (on-premise : voir l'[exemple de reverse proxy](on-premise/installation.md#reverse-proxy-example-nginx)).
 
 Les mots de passe, les liens de connexion et les jetons ne sont jamais écrits dans le journal. Quand quelqu'un tente de se connecter avec une adresse e-mail sans compte, la ligne affiche **Compte inconnu** et ne conserve pas l'adresse saisie.
 
 ## Durée de conservation
 
-Les événements de connexion et de session sont supprimés après **365 jours** par défaut ; l'installation règle cette conservation sur sa page [Sécurité](security.md). Les modifications de données, les modifications de rôles et les exports sont conservés sans limite de durée.
+Les événements de connexion et de session sont supprimés après **365 jours** par défaut ; l'installation règle cette conservation sur sa page [Sécurité](security.md). Les modifications de données, les modifications de rôles, les exports, les imports et les envois de lien sont conservés sans limite de durée.
 
 ## Ce que vous pouvez faire
 
@@ -66,7 +68,7 @@ Les événements de connexion et de session sont supprimés après **365 jours**
 **Colonnes par défaut** :
 - **Date** : Quand la modification ou l'événement a eu lieu
 - **Table** : Le type d'enregistrement concerné, sous son nom dans l'application (par exemple **Fournisseurs** ou **Liens de contrat**). Le filtre et le détail affichent les mêmes noms. Les événements de connexion et de session affichent **Connexion et session**, et un export affiche ce qui a été exporté (par exemple **Fournisseurs**)
-- **Action** : Le type de modification ou d'événement (créer, mettre à jour, supprimer, désactiver, restaurer, connexion, export, etc.). **Restaurer** marque une colonne budgétaire ramenée à ses valeurs d'ouverture depuis l'onglet Budget d'une ligne
+- **Action** : Le type de modification ou d'événement (créer, mettre à jour, supprimer, désactiver, restaurer, connexion, export, lien envoyé, etc.). **Restaurer** marque une colonne budgétaire ramenée à ses valeurs d'ouverture depuis l'onglet Budget d'une ligne
 - **Source** : Qui ou quoi a déclenché la modification (utilisateur, système, webhook)
 - **Utilisateur** : Nom de l'utilisateur qui a fait la modification, ou son adresse e-mail s'il n'a pas de nom. Affiche « Système » ou « Webhook » pour les sources non-utilisateur, et « Compte inconnu » pour une tentative de connexion sur une adresse inconnue.
 
