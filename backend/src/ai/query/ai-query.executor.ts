@@ -3181,6 +3181,16 @@ export class AiQueryExecutor {
     const resolved = await resolveAiEntityReference(context.manager, context.tenantId, entityType, value);
     if (resolved) return resolved;
 
+    if (entityType === 'accounts') {
+      // An account's label is "number - name", so a number typed alone never matches one exactly,
+      // and the accounts search reads a number by its start: "606" comes back with 6061 and 6063.
+      const digits = value.replace(/^0+(?=\d)/, '');
+      if (/^\d+$/.test(digits)) {
+        const named = await this.accountNamedByNumber(context, digits);
+        if (named) return named;
+      }
+    }
+
     const result = await this.execute(context, {
       entity_type: entityType,
       q: value,
@@ -3198,6 +3208,32 @@ export class AiQueryExecutor {
     // Not a uuid and nothing matched: the services would cast it to uuid and
     // fail in Postgres, so answer with a plain "not found" instead.
     throw entityNotFound(entityType, value);
+  }
+
+  /**
+   * The one account a whole number is: the accounts the quick search compared that number to by
+   * equality, before it read a number by its start. Read through the accounts list, as the search
+   * reads it, so the person's right on the accounts and the tenant decide what is in reach. A page
+   * of two per column is enough: one account named by the number and by its consolidation number
+   * is still one account, and two different ones name none.
+   */
+  private async accountNamedByNumber(
+    context: AiExecutionContextWithManager,
+    digits: string,
+  ): Promise<string | null> {
+    const names = async (column: 'account_number' | 'consolidation_account_number') => {
+      const page = await this.accounts.list(
+        {
+          page: 1,
+          limit: 2,
+          filters: JSON.stringify({ [column]: { filterType: 'text', type: 'equals', filter: digits } }),
+        },
+        { manager: context.manager },
+      );
+      return (page.items || []).map((item: any) => String(item.id));
+    };
+    const named = new Set([...(await names('account_number')), ...(await names('consolidation_account_number'))]);
+    return named.size === 1 ? [...named][0] : null;
   }
 
   /** The person reads the budget: a project's or request's budget lines are named, else counted. */
