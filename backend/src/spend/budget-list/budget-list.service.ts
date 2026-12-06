@@ -82,6 +82,8 @@ export type BudgetListRowsByIdsQuery = BudgetListRowOptions & {
   includeLatestTask?: boolean;
   /** The quantity and price rule, already read for these lines (`BuildRowsOptions.entryChecks`). */
   entryChecks?: BuildRowsOptions['entryChecks'];
+  /** What the values of these lines propose, already read (`BuildRowsOptions.linkedValues`). */
+  linkedValues?: BuildRowsOptions['linkedValues'];
 };
 
 interface BudgetRequest {
@@ -798,6 +800,7 @@ export async function budgetListRowsByIds(
     includeRecipientDetails: query.includeRecipientDetails ?? false,
     includeNextYearAllocation: query.includeNextYearAllocation ?? false,
     ...(query.entryChecks ? { entryChecks: query.entryChecks } : {}),
+    ...(query.linkedValues ? { linkedValues: query.linkedValues } : {}),
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
   return requested.map((id) => byId.get(id)).filter((row): row is BudgetSummaryRow => !!row);

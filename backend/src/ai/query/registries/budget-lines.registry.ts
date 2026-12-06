@@ -121,12 +121,17 @@ export const budgetLinesRegistry: AiEntityFilterRegistry = {
         + 'a group gives `key_name`, the filter values give `value_names`. Always name a check by that name, never by its code: the codes are for filters only. '
         + '`quantity_price` (on screen "Quantity and price"): the line\'s account, or else its consolidation account, expects the amounts to be built as quantity × price and at least '
         + 'one of the line\'s columns is not (a column shown in the budget settings, not frozen, with a non-zero total for a year the line has a version). '
-        + '`coa_mismatch` (on screen "Account not in the company\'s chart"): the line\'s account belongs to another chart of accounts than its paying company\'s. A line may fail both. '
+        + '`coa_mismatch` (on screen "Account not in the company\'s chart"): the line\'s account belongs to another chart of accounts than its paying company\'s. '
+        + '`run_build` (on screen "Run or build"): a value the line holds on a dimension proposes a Run or build (its linked value) and the line\'s Run or build is empty or another. '
+        + '`linked_values` (on screen "Linked values"): a value the line holds proposes a value of another dimension and the line holds none or another there. '
+        + 'A linked value is proposed, never imposed: such a line is to check, not wrong. A line may fail several checks. '
         + 'Filter on one code to get the lines that fail that check (the same lines as that control of the Budget home tile\'s data hygiene); null keeps the lines that fail none. '
         + 'A line\'s get_entity_detail says why: for `quantity_price` in `quantity_price_entry`: `expected_by` (the account that expects it), '
         + '`columns_to_check` (each column by its name on screen and year, in four languages when the profile sets none: use the one of the conversation; '
         + 'with how it is entered today) and `explanation`, the whole cause; its `status` is also `conforms` or `not_expected` for the other lines. '
         + 'For `coa_mismatch` in `account_chart`: the line\'s account and its chart of accounts, the paying company and its chart, and `explanation`. '
+        + 'For `run_build` and `linked_values` in `linked_values`: each field a value of the line fills, by name (`field`), the dimension and value that propose it (`proposed_by`), '
+        + 'the value `expected`, the line\'s own (`line_value`, null when empty), the `state` (`match`, `empty`, `different`) and `explanation`; its `status` is also `conforms` or `not_expected`. '
         + 'Answer "why is this line to check" from them.',
       values: ['quantity_price', 'coa_mismatch', 'run_build', 'linked_values', null],
       discoverable: true,

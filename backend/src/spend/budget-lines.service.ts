@@ -257,6 +257,7 @@ export class BudgetLinesService {
       includeLatestTask?: boolean;
       includeNextYearAllocation?: boolean;
       entryChecks?: ReadonlyMap<string, LineEntryCheck>;
+      linkedValues?: ReadonlyMap<string, readonly LinkedValueExpectation[]>;
     } = {},
     opts: { manager: EntityManager },
   ) {

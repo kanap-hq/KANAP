@@ -18,6 +18,9 @@ import { evaluateLinkedValuesOfLines } from '../../analytics/linked-values';
 //   linked value removed): the four agree again, and no line was written;
 // - the route `GET /budget-lines/:id/linked-values`: each field a value of the line fills, with the
 //   value that fills it, the value expected, the line's own and the state;
+// - Kad and the MCP server: the two codes filter, count as the tile, list the same lines with their
+//   names; a line's detail names each field, the value that proposes it, the value expected and the
+//   line's own, for a reader of budget only too;
 // - a person limited to one company reads, counts and lists the lines of that company only, and the
 //   route answers 404 on a line of another company.
 // @database-spec: boots the application context, so run-ci-tests.js runs this file in a database lane.
@@ -366,6 +369,46 @@ async function testRoute(h: Harness, runner: QueryRunner, s: Seed) {
   console.log('ok - the route: each field filled, the value that fills it, the value expected, the line\'s own and the state');
 }
 
+function aiContext(runner: QueryRunner, s: Seed, userId: string) {
+  return { tenantId: s.tenantId, userId, isPlatformHost: false, surface: 'mcp' as const, authMethod: 'api_key' as const, manager: runner.manager };
+}
+
+async function testKad(h: Harness, runner: QueryRunner, s: Seed) {
+  const expected = truth();
+  for (const [who, userId] of [['an administrator', s.users.admin], ['a reader of budget only', s.users.budgetOnly]] as const) {
+    const ctx = aiContext(runner, s, userId);
+    for (const check of ['run_build', 'linked_values'] as const) {
+      const counted = await h.aggregates.execute(ctx, { entity_type: 'budget_lines', group_by: 'nature', filters: { to_check: [check] } });
+      assert.equal(counted.total, await tileCount(h, runner, check), `${who}: aggregate_entities counts ${check} as the tile`);
+      const listed = await h.queries.execute(ctx, { entity_type: 'budget_lines', filters: { to_check: [check] }, limit: 50 });
+      assert.deepEqual(sorted(listed.items.map((item: any) => item.label.replace(/^Line /, ''))), failing(expected, check), `${who}: query_entities lists the lines of ${check}`);
+    }
+    const named = await h.queries.execute(ctx, { entity_type: 'budget_lines', filters: { to_check: ['linked_values'] }, limit: 50 });
+    const both = named.items.find((item: any) => item.label === 'Line both') as any;
+    assert.deepEqual([both.metadata.to_check, both.metadata.to_check_names], [['run_build', 'linked_values'], ['en: Run or build; fr: Run ou build; de: Run oder Build; es: Run o build',
+      'en: Linked values; fr: Valeurs liées; de: Verknüpfte Werte; es: Valores vinculados']], `${who}: a row, the codes and their names`);
+  }
+  await runner.query(`UPDATE users SET locale = 'fr' WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.users.budgetOnly]);
+  const ctx = aiContext(runner, s, s.users.budgetOnly);
+  const detail = await h.queries.executeDetail(ctx, { entity_type: 'budget_lines', entity_id: s.lines.both.ref });
+  const linked = detail.data.linked_values;
+  if (process.env.SHOW_KAD) console.log(JSON.stringify(linked, null, 2));
+  assert.deepEqual(detail.data.to_check, ['run_build', 'linked_values'], 'the detail\'s row');
+  assert.equal(linked.status, 'to_check');
+  assert.deepEqual(linked.fields, [
+    { check: 'run_build', field: 'Run or build', proposed_by: { dimension: 'Internal order', value: 'oi1' }, expected: 'build', line_value: 'run', state: 'different' },
+    { check: 'linked_values', field: 'Activity', proposed_by: { dimension: 'Internal order', value: 'oi1' }, expected: 'ops', line_value: 'dev', state: 'different' },
+  ], 'each field by name, what proposes it, what is expected and what the line holds');
+  assert.match(linked.explanation, /Activity: Internal order oi1 proposes ops, the line holds dev/);
+  assert.doesNotMatch(JSON.stringify(linked), /[0-9a-f]{8}-[0-9a-f]{4}-/, 'no id');
+  const empty = (await h.queries.executeDetail(ctx, { entity_type: 'budget_lines', entity_id: s.lines.twoEmpty.ref })).data.linked_values;
+  assert.deepEqual(empty.fields.filter((field: any) => field.state !== 'match').map((field: any) => [field.field, field.proposed_by.dimension, field.expected, field.line_value, field.state]),
+    [['Priority', 'Domain', 'pri1', null, 'empty']], 'an empty field of a second dimension');
+  assert.equal((await h.queries.executeDetail(ctx, { entity_type: 'budget_lines', entity_id: s.lines.conforms.ref })).data.linked_values.status, 'conforms');
+  assert.equal((await h.queries.executeDetail(ctx, { entity_type: 'budget_lines', entity_id: s.lines.noCarrier.ref })).data.linked_values.status, 'not_expected');
+  console.log('ok - Kad and the MCP server: the codes filter and count as the tile, a line\'s detail says what is proposed and what the line holds');
+}
+
 async function testLimitedPerson(h: Harness, runner: QueryRunner, s: Seed) {
   if (!(await runner.query(`SELECT to_regrole('kanap_data_limited') IS NOT NULL AS present`))[0].present) {
     if (process.env.CI) assert.fail('CI installs kanap_data_limited before the migrations');
@@ -388,6 +431,8 @@ async function testLimitedPerson(h: Harness, runner: QueryRunner, s: Seed) {
   const reader = { manager: runner.manager, isAdmin: false, permissions: { budget: 'reader' } };
   assert.equal((await h.controller.linkedValues(s.lines.dimDifferent.ref, reader)).linked_values.length, 2, 'the route on a line of company A');
   await assert.rejects(h.controller.linkedValues(s.lines.dimEmpty.ref, reader), (error: any) => error?.status === 404, 'a line of company B is 404, as a missing one');
+  const counted = await h.aggregates.execute(aiContext(runner, s, s.users.limited), { entity_type: 'budget_lines', group_by: 'nature', filters: { to_check: ['linked_values'] } });
+  assert.equal(counted.total, failing(ofA, 'linked_values').length, 'Kad counts their lines only');
   console.log('ok - a person limited to one company reads, counts and lists the lines of that company only');
 }
 
@@ -410,6 +455,7 @@ async function run() {
       await testParity(h, runner, s);
       await testChanges(h, runner, s);
       await testRoute(h, runner, s);
+      await testKad(h, runner, s);
     });
     // `data_access_apply` limits the rest of its transaction: a transaction of its own.
     await inTransaction(h, (runner, s) => testLimitedPerson(h, runner, s));
