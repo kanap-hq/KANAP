@@ -503,8 +503,9 @@ export class BudgetListConfig implements ListConfig {
    * (`RuntimeNeeds.checks`): a filter on one check alone evaluates that one, as a plain text value
    * (the check's name or null), which filters as each check's own field did. Several checks are a
    * `multi` field; their names are computed once per line in a lateral (`OFFSET 0`) when a check
-   * probes line by line, so a filter that reads them as text and as names does not probe the columns
-   * twice under data-scoped access. Without a probe, the lateral would cost more than it saves.
+   * probes line by line (the linked value checks always do, `quantity_price` under data-scoped
+   * access), so a statement that reads them as text and as names (the filter values) probes once.
+   * Without a probe, the lateral would cost more than it saves.
    */
   private toCheck(stmt: SqlStatement): FieldSql {
     const checks = this.rt.checks ?? BUDGET_LINE_CHECKS;
@@ -514,7 +515,9 @@ export class BudgetListConfig implements ListConfig {
     const names = parts.length
       ? `array_remove(ARRAY[${parts.map((part) => `CASE WHEN ${part.sql} THEN ${sqlLiteral(part.check)} END`).join(', ')}]::text[], NULL)`
       : 'ARRAY[]::text[]';
-    if (!checks.includes('quantity_price') || !this.rt.entryCheck?.lineByLine) {
+    const probes = checks.includes('run_build') || checks.includes('linked_values')
+      || (checks.includes('quantity_price') && !!this.rt.entryCheck?.lineByLine);
+    if (!probes) {
       return { kind: 'multi', sql: `NULLIF(array_to_string(${names}, ', '), '')`, names, joins };
     }
     this.join(stmt, 'tck', `LEFT JOIN LATERAL (SELECT ${names} AS names OFFSET 0) tck ON true`, joins);
