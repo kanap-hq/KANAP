@@ -887,9 +887,9 @@ function PreviewDialog({ open, preview, applying, onClose, onApply, onPreviewRes
                 each, between the counters and the equipment rows. */}
             {preview.sub_locations ? <SubLocationsSection view={preview.sub_locations} /> : null}
 
-            {/* A first import lists hundreds of rows: scroll the body so the Apply
-                button in the shared dialog footer stays within reach. */}
-            <Stack spacing={2} sx={{ maxHeight: '56vh', overflowY: 'auto', pr: 1 }}>
+            {/* A first import lists hundreds of rows: the body of the shared dialog scrolls them,
+                with the counters above it, so the Apply button in its footer stays within reach. */}
+            <Stack spacing={2}>
               <PreviewSection
                 title={t('pages.netbox.preview.sections.created', { n: sectionCount(created.length, preview.counts.create) })}
                 hint={t('pages.netbox.preview.hints.created')}
