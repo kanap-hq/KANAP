@@ -7,19 +7,26 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../auth/AuthContext';
 import { isDataAccessLimited } from '../../auth/dataAccess';
 import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetailWorkspaceShell';
-import { KanapDialog, PropertyGroup, PropertyRow } from '../../components/design';
+import { KanapDialog, PropertyGroup, PropertyRow, useKanapDialogs } from '../../components/design';
 import InfoHint from '../../components/workspace/InfoHint';
 import StatusLifecycleField from '../../components/fields/StatusLifecycleField';
-import { ANALYTICS_AXES_QUERY_KEY, useAnalyticsAxes } from '../../hooks/useAnalyticsAxes';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
+import { ANALYTICS_AXES_QUERY_KEY, useAnalyticsAxes, type AnalyticsAxes } from '../../hooks/useAnalyticsAxes';
 import { useAnalyticsDimensionNav } from '../../hooks/useAnalyticsNav';
 import {
+  ANALYTICS_LINKED_FIELDS_KEY,
+  addAnalyticsLinkedField,
   createAnalyticsAxis,
   deleteAnalyticsAxis,
   getAnalyticsAxis,
+  getAnalyticsLinkedFieldDeleteCheck,
+  getAnalyticsLinkedFields,
   isAnalyticsActive,
+  removeAnalyticsLinkedField,
   updateAnalyticsAxis,
   type AnalyticsAxisDetail,
   type AnalyticsAxisPatch,
+  type AnalyticsLinkedField,
 } from '../../services/analytics';
 import { STATUS_DISABLED, deriveStatusFromDisabledAt, normalizeStatus } from '../../constants/status';
 import { drawerFieldValueSx } from '../../theme/formSx';
@@ -31,6 +38,7 @@ import {
   DIMENSION_CODE_PATTERN,
   analyticsRefusalField,
   deleteConfirmation,
+  linkedFieldLabel,
   proposeDimensionCode,
   requiredMissingLine,
   requiredUnusableLine,
@@ -290,6 +298,7 @@ export default function AnalyticsDimensionWorkspacePage() {
     name: axes.label(data),
     valueCount,
     lineCount: usedLineCount(data.opex_count, data.capex_count),
+    linkedValueCount: data.linked_value_count ?? 0,
   }) : null;
 
   // The default dimension is never deleted: no button, its reason sits under the lifecycle.
@@ -355,6 +364,8 @@ export default function AnalyticsDimensionWorkspacePage() {
             onCodeCommit={(code) => void patch({ code }, 'code')}
             onAppliesToChange={(appliesTo) => void patch({ applies_to: appliesTo }, 'applies_to')}
             onRequiredChange={(required) => void patch({ required }, 'required')}
+            // The linked fields are declared once the dimension exists.
+            linkedFields={!isCreate && data.id ? <LinkedFieldsRow axis={data} axes={axes} readOnly={!canSetOpenValues} /> : null}
             canSetOpenValues={canSetOpenValues}
             onOpenValuesChange={(openValues) => void patch({ open_values: openValues }, 'open_values')}
             onDisabledAtChange={(disabledAt) => {
@@ -428,6 +439,7 @@ function DimensionProperties({
   onCodeCommit,
   onAppliesToChange,
   onRequiredChange,
+  linkedFields,
   canSetOpenValues,
   onOpenValuesChange,
   onDisabledAtChange,
@@ -444,6 +456,8 @@ function DimensionProperties({
   onCodeCommit: (code: string) => void;
   onAppliesToChange: (appliesTo: LineType | null) => void;
   onRequiredChange: (required: boolean) => void;
+  /** The linked fields row, after "Used for" (none in creation). */
+  linkedFields: React.ReactNode;
   /** The open values switch shows (people who administer dimensions with access to all data). */
   canSetOpenValues: boolean;
   onOpenValuesChange: (openValues: boolean) => void;
@@ -562,6 +576,7 @@ function DimensionProperties({
             </LineTypeUsageConflictNote>
           )}
         </PropertyRow>
+        {linkedFields}
         <PropertyRow label={t('analytics.fields.required')}>
           <SettingSwitch
             label={t('analytics.fields.required')}
@@ -611,6 +626,110 @@ function DimensionProperties({
         </Box>
       </PropertyGroup>
     </>
+  );
+}
+
+/** The choice of Run or build among the linked fields; the other choices are dimension ids. */
+const RUN_BUILD_CHOICE = 'run_build';
+
+const linkedChoiceOf = (field: AnalyticsLinkedField) => (field.field === 'run_build' ? RUN_BUILD_CHOICE : field.target_axis_id ?? '');
+
+/**
+ * "Linked fields": the fields this dimension fills, Run or build and other dimensions. A tick
+ * declares the field, an untick removes it, after a confirmation when values carry a linked value
+ * for it. A choice the server would refuse is inactive with its reason; a dimension filled by another
+ * fills nothing, and the row says by which.
+ */
+function LinkedFieldsRow({ axis, axes, readOnly }: { axis: AnalyticsAxisDetail; axes: AnalyticsAxes; readOnly: boolean }) {
+  const { t } = useTranslation(['master-data', 'common']);
+  const queryClient = useQueryClient();
+  const dialogs = useKanapDialogs();
+  const { data: fields = [], isError } = useQuery({ queryKey: ANALYTICS_LINKED_FIELDS_KEY, queryFn: getAnalyticsLinkedFields });
+  const [error, setError] = React.useState<string | null>(null);
+  // Ticks are written one after the other, each against the fields as they were read.
+  const chainRef = React.useRef<Promise<unknown>>(Promise.resolve());
+
+  const own = fields.filter((field) => field.axis_id === axis.id);
+  const chosen = own.map(linkedChoiceOf);
+  const axisName = (id: string | null, fallback: string | null) => axes.label((id && axes.byId.get(id)) || { name: fallback });
+  const filledBy = fields.find((field) => field.target_axis_id === axis.id);
+  // Run or build, then the other dimensions: the enabled ones, and any it already fills.
+  const options = [
+    RUN_BUILD_CHOICE,
+    ...axes.axes.filter((other) => other.id !== axis.id && (isAnalyticsActive(other) || chosen.includes(other.id))).map((other) => other.id),
+  ];
+  const labelOf = (choice: string) => (choice === RUN_BUILD_CHOICE ? t('ops:opex.fields.runBuild') : axisName(choice, null));
+  /** Why a choice cannot be ticked (the server's own refusal), or null. */
+  const reasonOf = (choice: string): string | null => {
+    if (chosen.includes(choice)) return null;
+    const holder = fields.find((field) => (choice === RUN_BUILD_CHOICE ? field.field === 'run_build' : field.target_axis_id === choice));
+    if (holder) return t('errors:ANALYTICS_LINK_FIELD_TAKEN', { dimension: axisName(holder.axis_id, holder.axis_name) });
+    if (choice !== RUN_BUILD_CHOICE && fields.some((field) => field.axis_id === choice)) {
+      return t('errors:ANALYTICS_LINK_TARGET_FILLS', { dimension: axisName(choice, null) });
+    }
+    return null;
+  };
+
+  const write = async (next: string[]) => {
+    const added = next.find((choice) => !chosen.includes(choice));
+    const removed = own.find((field) => !next.includes(linkedChoiceOf(field)));
+    setError(null);
+    try {
+      if (added) {
+        await addAnalyticsLinkedField(axis.id, added === RUN_BUILD_CHOICE ? null : added);
+      } else if (removed) {
+        // Asked only when values carry a linked value for the field.
+        const count = await getAnalyticsLinkedFieldDeleteCheck(axis.id, removed.id);
+        if (count > 0) {
+          const field = linkedFieldLabel(t, axes, removed);
+          const confirmed = await dialogs.confirm({
+            title: t('analytics.linkedFields.removeTitle', { field }),
+            message: t('analytics.linkedFields.removeBody', { count, field }),
+            confirmLabel: t('common:buttons.remove'),
+            intent: 'danger',
+          });
+          if (!confirmed) return;
+        }
+        await removeAnalyticsLinkedField(axis.id, removed.id);
+        // The values list shows the linked values that went.
+        void queryClient.invalidateQueries({ queryKey: ['analytics-categories'] });
+      }
+    } catch (e) {
+      setError(getApiErrorMessage(e, t, t('analytics.messages.linkedFieldsSaveFailed')));
+    }
+    // The fields, and the dimension's count of linked values its delete takes.
+    await queryClient.invalidateQueries({ queryKey: ANALYTICS_AXES_QUERY_KEY });
+  };
+
+  const onChange = (next: string[]) => {
+    const run = () => write(next);
+    const result = chainRef.current.then(run, run);
+    chainRef.current = result.catch(() => undefined);
+  };
+
+  const label = t('analytics.fields.linkedFields');
+  const inactive = readOnly || !!filledBy;
+  return (
+    <PropertyRow
+      label={label}
+      hint={filledBy ? t('errors:ANALYTICS_LINK_SOURCE_FILLED', { dimension: axisName(filledBy.axis_id, filledBy.axis_name) }) : undefined}
+    >
+      <MultiChoiceField<string>
+        options={options}
+        value={chosen}
+        onChange={onChange}
+        getOptionLabel={labelOf}
+        getOptionDisabled={(choice) => !!reasonOf(choice)}
+        getOptionHint={reasonOf}
+        ariaLabel={label}
+        placeholder={inactive ? t('common:selects.notSet') : t('analytics.placeholders.linkedFields')}
+        readOnly={readOnly}
+        disabled={!readOnly && !!filledBy}
+        loadError={isError ? t('analytics.messages.linkedFieldsLoadFailed') : undefined}
+        error={!!error}
+        helperText={error ?? undefined}
+      />
+    </PropertyRow>
   );
 }
 

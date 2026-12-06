@@ -47,6 +47,36 @@ export type AnalyticsAxisDetail = AnalyticsAxis & {
   capex_missing?: number;
   /** The types the dimension applies to for which none of its enabled values may be used. */
   unusable_for?: LineType[];
+  /** The linked values a delete of the dimension takes: those its values carry and those that point to them. */
+  linked_value_count?: number;
+};
+
+/** A field a dimension fills on a budget line: Run or build, or another dimension. */
+export type AnalyticsLinkedFieldKind = 'run_build' | 'dimension';
+export type AnalyticsRunBuild = 'run' | 'build';
+
+/** `GET /analytics-axes/linked-fields`: a field a dimension (`axis_id`) fills. */
+export type AnalyticsLinkedField = {
+  id: string;
+  axis_id: string;
+  axis_name: string | null;
+  field: AnalyticsLinkedFieldKind;
+  /** The dimension filled, for a `dimension` field. */
+  target_axis_id: string | null;
+  target_axis_name: string | null;
+  /** The values of `axis_id` that hold a linked value for this field. */
+  linked_value_count: number;
+};
+
+/** A value's linked value for one field of its dimension; both null when it holds none. */
+export type AnalyticsLinkedValue = {
+  field_id: string;
+  field: AnalyticsLinkedFieldKind;
+  target_axis_id: string | null;
+  target_axis_name: string | null;
+  run_build: AnalyticsRunBuild | null;
+  target_category_id: string | null;
+  target_category_name: string | null;
 };
 
 export type AnalyticsAxisWrite = {
@@ -85,6 +115,8 @@ export type AnalyticsValue = {
   /** The OPEX and CAPEX lines holding it: the list (`GET /analytics-categories`) and the detail give them. */
   opex_count?: number;
   capex_count?: number;
+  /** The list only: the value's linked value for each field of its dimension, in the fields' order. */
+  linked_values?: AnalyticsLinkedValue[];
 };
 
 /** `GET /analytics-categories/:id`, and the create and update responses. */
@@ -209,6 +241,58 @@ export async function updateAnalyticsValue(id: string, patch: AnalyticsValuePatc
 /** Deletes a value. Without `force` the server refuses one in use; with it the budget lines lose it. */
 export async function deleteAnalyticsValue(id: string, opts?: { force?: boolean }): Promise<void> {
   await api.delete(`${ANALYTICS_VALUES_ENDPOINT}/${id}`, opts?.force ? { params: { force: 'true' } } : undefined);
+}
+
+/** Query key of every linked field of the tenant, under the dimensions' key so their invalidation reaches it. */
+export const ANALYTICS_LINKED_FIELDS_KEY = ['analytics-axes', 'linked-fields'] as const;
+
+export async function getAnalyticsLinkedFields(): Promise<AnalyticsLinkedField[]> {
+  const res = await api.get<{ items: AnalyticsLinkedField[] }>(`${ANALYTICS_AXES_ENDPOINT}/linked-fields`);
+  return Array.isArray(res.data?.items) ? res.data.items : [];
+}
+
+/** The dimension fills Run or build, or the dimension `targetAxisId`. */
+export async function addAnalyticsLinkedField(axisId: string, targetAxisId: string | null): Promise<AnalyticsLinkedField> {
+  const body = targetAxisId ? { field: 'dimension', target_axis_id: targetAxisId } : { field: 'run_build' };
+  const res = await api.post<AnalyticsLinkedField>(`${ANALYTICS_AXES_ENDPOINT}/${axisId}/linked-fields`, body);
+  return res.data;
+}
+
+/** The linked values a removal of the field would delete. */
+export async function getAnalyticsLinkedFieldDeleteCheck(axisId: string, fieldId: string): Promise<number> {
+  const res = await api.get<{ linked_values: number }>(`${ANALYTICS_AXES_ENDPOINT}/${axisId}/linked-fields/${fieldId}/delete-check`);
+  return Number(res.data?.linked_values ?? 0);
+}
+
+/** Removes the field and its linked values; no budget line changes. */
+export async function removeAnalyticsLinkedField(axisId: string, fieldId: string): Promise<void> {
+  await api.delete(`${ANALYTICS_AXES_ENDPOINT}/${axisId}/linked-fields/${fieldId}`);
+}
+
+/** Query key of a value's linked values (`getAnalyticsValueLinkedValues`). */
+export function analyticsLinkedValuesKey(valueId: string) {
+  return ['analytics-categories', 'linked-values', valueId] as const;
+}
+
+export async function getAnalyticsValueLinkedValues(valueId: string): Promise<AnalyticsLinkedValue[]> {
+  const res = await api.get<{ items: AnalyticsLinkedValue[] }>(`${ANALYTICS_VALUES_ENDPOINT}/${valueId}/linked-values`);
+  return Array.isArray(res.data?.items) ? res.data.items : [];
+}
+
+/**
+ * Sets the value's linked value for one field (`run_build`, or `target_category_id` for a dimension
+ * field), or clears it with null. Answers the value's linked values.
+ */
+export async function setAnalyticsValueLinkedValue(
+  valueId: string,
+  fieldId: string,
+  body: { run_build: AnalyticsRunBuild } | { target_category_id: string } | null,
+): Promise<AnalyticsLinkedValue[]> {
+  const path = `${ANALYTICS_VALUES_ENDPOINT}/${valueId}/linked-values/${fieldId}`;
+  const res = body
+    ? await api.put<{ items: AnalyticsLinkedValue[] }>(path, body)
+    : await api.delete<{ items: AnalyticsLinkedValue[] }>(path);
+  return Array.isArray(res.data?.items) ? res.data.items : [];
 }
 
 /** Query key of every value of a dimension in its order (`getAnalyticsValuesInOrder`). */

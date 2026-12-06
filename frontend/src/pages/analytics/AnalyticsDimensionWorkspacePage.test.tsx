@@ -21,6 +21,8 @@ vi.mock('react-i18next', () => ({
       if (opts && 'code' in opts) return `${key}:${opts.code}`;
       // A delete confirmation shows what it carries: the name, the counts, the nested phrases.
       if (key.startsWith('analytics.forceDelete.') && opts) return `${key}:${Object.values(opts).join('|')}`;
+      // The linked fields' reasons and confirmation show the names and counts they carry.
+      if ((key.startsWith('analytics.linkedFields.') || key.startsWith('errors:')) && opts) return `${key}:${Object.values(opts).join('|')}`;
       // The usage line's count shows after its key, so a test sees the number of lines.
       return key.startsWith('analytics.usage.') && opts && 'count' in opts ? `${key}:${opts.count}` : key;
     },
@@ -46,6 +48,10 @@ vi.mock('../../services/analytics', async (importOriginal) => ({
   createAnalyticsAxis: vi.fn(),
   updateAnalyticsAxis: vi.fn(),
   deleteAnalyticsAxis: vi.fn(),
+  getAnalyticsLinkedFields: vi.fn(),
+  addAnalyticsLinkedField: vi.fn(),
+  getAnalyticsLinkedFieldDeleteCheck: vi.fn(),
+  removeAnalyticsLinkedField: vi.fn(),
 }));
 vi.mock('../../components/history/RecordHistory', () => ({
   default: ({ table, recordId }: { table: string; recordId: string }) => <div>{`${table}:${recordId}`}</div>,
@@ -72,6 +78,10 @@ const mocked = service as unknown as {
   createAnalyticsAxis: ReturnType<typeof vi.fn>;
   updateAnalyticsAxis: ReturnType<typeof vi.fn>;
   deleteAnalyticsAxis: ReturnType<typeof vi.fn>;
+  getAnalyticsLinkedFields: ReturnType<typeof vi.fn>;
+  addAnalyticsLinkedField: ReturnType<typeof vi.fn>;
+  getAnalyticsLinkedFieldDeleteCheck: ReturnType<typeof vi.fn>;
+  removeAnalyticsLinkedField: ReturnType<typeof vi.fn>;
 };
 
 const DEFAULT: AnalyticsAxisDetail = {
@@ -146,6 +156,7 @@ describe('AnalyticsDimensionWorkspacePage', () => {
       stored[id] = { ...stored[id], ...patch };
       return stored[id];
     });
+    mocked.getAnalyticsLinkedFields.mockResolvedValue([]);
   });
 
   it('opens the dimension history from the header, and never in creation', async () => {
@@ -688,5 +699,157 @@ describe('AnalyticsDimensionWorkspacePage', () => {
     renderAt('/master-data/analytics/dimensions/ax-nature/overview');
     expect(await screen.findByLabelText('analytics.fields.code')).toBeDisabled();
     expect(screen.queryByRole('checkbox', { name: 'analytics.fields.openValues' })).toBeNull();
+  });
+});
+
+describe('AnalyticsDimensionWorkspacePage linked fields', () => {
+  const ACTIVITY: AnalyticsAxisDetail = { ...NATURE, id: 'ax-activity', code: 'activity', name: 'Activity', sort_order: 2 };
+  const PRIORITY: AnalyticsAxisDetail = { ...NATURE, id: 'ax-priority', code: 'priority', name: 'Priority', sort_order: 3 };
+  const field = (over: Record<string, unknown>) => ({
+    id: 'lf-1', axis_id: 'ax-nature', axis_name: 'Nature', field: 'run_build', target_axis_id: null, target_axis_name: null, linked_value_count: 0, ...over,
+  });
+  const linkedField = () => screen.findByRole('combobox', { name: 'analytics.fields.linkedFields' });
+  async function openLinkedFields() {
+    fireEvent.mouseDown(await linkedField());
+    return screen.findByRole('listbox');
+  }
+  /** The reason a choice gives, read from its accessible description. */
+  const reasonOf = (option: HTMLElement) => document.getElementById(String(option.getAttribute('aria-describedby')))?.textContent;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    levels.value = 'admin';
+    dataAccessState.limited = false;
+    axesState.list = [DEFAULT, NATURE, ACTIVITY, PRIORITY];
+    const stored: Record<string, AnalyticsAxisDetail> = { 'ax-nature': NATURE };
+    mocked.getAnalyticsAxis.mockImplementation(async (id: string) => stored[id]);
+    mocked.getAnalyticsLinkedFields.mockResolvedValue([]);
+    mocked.addAnalyticsLinkedField.mockResolvedValue(field({}));
+    mocked.removeAnalyticsLinkedField.mockResolvedValue(undefined);
+  });
+
+  it('declares Run or build and a dimension at once, and shows no row in creation', async () => {
+    const { unmount } = renderAt('/master-data/analytics/dimensions/ax-nature/overview');
+    let listbox = await openLinkedFields();
+    // Run or build first, then the other dimensions, the dimension itself left out.
+    expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'ops:opex.fields.runBuild', 'Analytics dimension', 'Activity', 'Priority',
+    ]);
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Activity' }));
+    await waitFor(() => expect(mocked.addAnalyticsLinkedField).toHaveBeenCalledWith('ax-nature', 'ax-activity'));
+    listbox = await screen.findByRole('listbox');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'ops:opex.fields.runBuild' }));
+    await waitFor(() => expect(mocked.addAnalyticsLinkedField).toHaveBeenCalledWith('ax-nature', null));
+    expect(mocked.removeAnalyticsLinkedField).not.toHaveBeenCalled();
+    unmount();
+    renderAt('/master-data/analytics/dimensions/new/overview');
+    expect(await screen.findByLabelText('analytics.fields.code')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'analytics.fields.linkedFields' })).toBeNull();
+  });
+
+  it('shows a choice the server would refuse inactive, with its reason', async () => {
+    mocked.getAnalyticsLinkedFields.mockResolvedValue([
+      // Activity fills Run or build and Priority: Run or build is taken, Activity fills, Priority is filled.
+      field({ id: 'lf-a', axis_id: 'ax-activity', axis_name: 'Activity' }),
+      field({ id: 'lf-b', axis_id: 'ax-activity', axis_name: 'Activity', field: 'dimension', target_axis_id: 'ax-priority', target_axis_name: 'Priority' }),
+    ]);
+    renderAt('/master-data/analytics/dimensions/ax-nature/overview');
+    await waitFor(() => expect(mocked.getAnalyticsLinkedFields).toHaveBeenCalled());
+    const listbox = await openLinkedFields();
+    const runBuild = await within(listbox).findByRole('option', { name: 'ops:opex.fields.runBuild' });
+    await waitFor(() => expect(runBuild).toHaveAttribute('aria-disabled', 'true'));
+    expect(reasonOf(runBuild)).toBe('errors:ANALYTICS_LINK_FIELD_TAKEN:Activity');
+    const activity = within(listbox).getByRole('option', { name: 'Activity' });
+    expect(activity).toHaveAttribute('aria-disabled', 'true');
+    expect(reasonOf(activity)).toBe('errors:ANALYTICS_LINK_TARGET_FILLS:Activity');
+    const priority = within(listbox).getByRole('option', { name: 'Priority' });
+    expect(reasonOf(priority)).toBe('errors:ANALYTICS_LINK_FIELD_TAKEN:Activity');
+    expect(within(listbox).getByRole('option', { name: 'Analytics dimension' })).not.toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(runBuild);
+    fireEvent.click(activity);
+    expect(mocked.addAnalyticsLinkedField).not.toHaveBeenCalled();
+  });
+
+  it('is inactive when another dimension fills it, and says which', async () => {
+    mocked.getAnalyticsLinkedFields.mockResolvedValue([
+      field({ id: 'lf-a', axis_id: 'ax-activity', axis_name: 'Activity', field: 'dimension', target_axis_id: 'ax-nature', target_axis_name: 'Nature' }),
+    ]);
+    renderAt('/master-data/analytics/dimensions/ax-nature/overview');
+    expect(await screen.findByLabelText('errors:ANALYTICS_LINK_SOURCE_FILLED:Activity')).toBeInTheDocument();
+    expect(await linkedField()).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('removes a field no value fills without asking', async () => {
+    mocked.getAnalyticsLinkedFields.mockResolvedValue([field({})]);
+    mocked.getAnalyticsLinkedFieldDeleteCheck.mockResolvedValue(0);
+    renderAt('/master-data/analytics/dimensions/ax-nature/overview');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'analytics.fields.linkedFields' })).toHaveTextContent('ops:opex.fields.runBuild'));
+    const listbox = await openLinkedFields();
+    fireEvent.click(within(listbox).getByRole('option', { name: 'ops:opex.fields.runBuild' }));
+    await waitFor(() => expect(mocked.removeAnalyticsLinkedField).toHaveBeenCalledWith('ax-nature', 'lf-1'));
+    expect(mocked.getAnalyticsLinkedFieldDeleteCheck).toHaveBeenCalledWith('ax-nature', 'lf-1');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('asks before removing a field values fill, with its name and their count; Cancel keeps it', async () => {
+    mocked.getAnalyticsLinkedFields.mockResolvedValue([
+      field({ id: 'lf-2', field: 'dimension', target_axis_id: 'ax-activity', target_axis_name: 'Activity', linked_value_count: 4 }),
+    ]);
+    mocked.getAnalyticsLinkedFieldDeleteCheck.mockResolvedValue(4);
+    renderAt('/master-data/analytics/dimensions/ax-nature/overview');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'analytics.fields.linkedFields' })).toHaveTextContent('Activity'));
+    let listbox = await openLinkedFields();
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Activity' }));
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('analytics.linkedFields.removeTitle:Activity')).toBeInTheDocument();
+    expect(within(dialog).getByText('analytics.linkedFields.removeBody:4|Activity')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'buttons.cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mocked.removeAnalyticsLinkedField).not.toHaveBeenCalled();
+
+    listbox = await screen.findByRole('listbox');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Activity' }));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.remove' }));
+    await waitFor(() => expect(mocked.removeAnalyticsLinkedField).toHaveBeenCalledWith('ax-nature', 'lf-2'));
+  });
+
+  it('shows a refusal of the server under the field', async () => {
+    mocked.addAnalyticsLinkedField.mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 400, data: { statusCode: 400, code: 'ANALYTICS_LINK_FIELD_TAKEN', message: 'This field is already filled by Activity.', params: { dimension: 'Activity' }, field: 'linked_fields' } },
+    });
+    renderAt('/master-data/analytics/dimensions/ax-nature/overview');
+    const listbox = await openLinkedFields();
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Priority' }));
+    expect(await screen.findByText(/ANALYTICS_LINK_FIELD_TAKEN|already filled by Activity/)).toBeInTheDocument();
+  });
+
+  it('reads the linked fields without changing them for a reader or a limited person', async () => {
+    mocked.getAnalyticsLinkedFields.mockResolvedValue([field({})]);
+    levels.value = 'reader';
+    const { unmount } = renderAt('/master-data/analytics/dimensions/ax-nature/overview');
+    let select = await linkedField();
+    await waitFor(() => expect(select).toHaveTextContent('ops:opex.fields.runBuild'));
+    expect(select).toHaveAttribute('aria-readonly', 'true');
+    fireEvent.mouseDown(select);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    unmount();
+    levels.value = 'admin';
+    dataAccessState.limited = true;
+    renderAt('/master-data/analytics/dimensions/ax-nature/overview');
+    select = await linkedField();
+    expect(select).toHaveAttribute('aria-readonly', 'true');
+  });
+
+  it('adds the linked values to what the delete of the dimension takes', async () => {
+    mocked.getAnalyticsAxis.mockResolvedValue({ ...NATURE, opex_count: 0, capex_count: 0, linked_value_count: 5 });
+    renderAt('/master-data/analytics/dimensions/ax-nature/overview');
+    await screen.findByTestId('analytics-dimension-usage');
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.delete' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('analytics-delete-confirmation')).toHaveTextContent(
+      'analytics.forceDelete.dimensionValues:3 analytics.forceDelete.linkedValues:5',
+    );
   });
 });
