@@ -6,7 +6,7 @@ import { formatExpectedUnitsCell, parseExpectedUnitsCell } from './account-expec
 import { Company } from '../companies/company.entity';
 import { assertEntityFilterFields, buildWhereFromAgFilters, parseExportPagination, parsePagination } from '../common/pagination';
 import { sortedFindQuery } from '../common/list-sort';
-import { compileAgFilterCondition, createParamNameGenerator, assertSetFilterModes } from '../common/ag-grid-filtering';
+import { compileAgFilterCondition, createParamNameGenerator, assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
 import { AuditService, AuditSourceOptions } from '../audit/audit.service';
 import { resolveLifecycleState, StatusState } from '../common/status';
 import { extractStatusFilterFromAgModel } from '../common/status-filter';
@@ -327,6 +327,9 @@ export class AccountsService {
 
         if (valRaw != null && valRaw !== '') {
           const val = String(valRaw);
+          // The typed value is read as it is: `\`, `%` and `_` are characters of it, escaped so
+          // they never act as wildcards of the code pattern below.
+          const literal = escapeLikePattern(val);
           let pattern: string;
 
           switch (type) {
@@ -334,14 +337,14 @@ export class AccountsService {
               pattern = val;
               break;
             case 'startsWith':
-              pattern = `${val}%`;
+              pattern = `${literal}%`;
               break;
             case 'endsWith':
-              pattern = `%${val}`;
+              pattern = `%${literal}`;
               break;
             case 'contains':
             default:
-              pattern = `%${val}%`;
+              pattern = `%${literal}%`;
               break;
           }
 
@@ -413,7 +416,8 @@ export class AccountsService {
 
     // Quick search across multiple fields; combine with filters via OR array
     if (q) {
-      const like = ILike(`%${q}%`);
+      // The quick search reads the typed value as it is (`escapeLikePattern`).
+      const like = ILike(`%${escapeLikePattern(q)}%`);
       const numQ = accountNumberQuery(q);
       whereArr = [
         { ...where, account_name: like },
@@ -492,6 +496,9 @@ export class AccountsService {
 
         if (valRaw != null && valRaw !== '') {
           const val = String(valRaw);
+          // The typed value is read as it is: `\`, `%` and `_` are characters of it, escaped so
+          // they never act as wildcards of the code pattern below.
+          const literal = escapeLikePattern(val);
           let pattern: string;
 
           switch (type) {
@@ -499,14 +506,14 @@ export class AccountsService {
               pattern = val;
               break;
             case 'startsWith':
-              pattern = `${val}%`;
+              pattern = `${literal}%`;
               break;
             case 'endsWith':
-              pattern = `%${val}`;
+              pattern = `%${literal}`;
               break;
             case 'contains':
             default:
-              pattern = `%${val}%`;
+              pattern = `%${literal}%`;
               break;
           }
 
@@ -576,7 +583,8 @@ export class AccountsService {
 
     let whereArr: any[] | undefined;
     if (q) {
-      const like = ILike(`%${q}%`);
+      // The quick search reads the typed value as it is (`escapeLikePattern`).
+      const like = ILike(`%${escapeLikePattern(q)}%`);
       const numQ = accountNumberQuery(q);
       whereArr = [
         { ...where, account_name: like },

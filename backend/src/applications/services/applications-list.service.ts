@@ -19,6 +19,7 @@ import {
   CompiledCondition,
   normalizeAgFilterModel,
   assertSetFilterModes,
+  escapeLikePattern,
 } from '../../common/ag-grid-filtering';
 import { ApplicationsBaseService, ServiceOpts } from './applications-base.service';
 import { buildDerivedUsersByApp, derivedTotalUsersSql } from './derived-users';
@@ -282,6 +283,9 @@ const compileLinkedProjectTextFilter = (model: any, nextParam: ParamNameFactory)
   const param = nextParam();
   const refExpr = `('PRJ-' || p_link.item_number::text)`;
   let predicate = '';
+  // A text search reads the typed value as it is: `\`, `%` and `_` are characters of it. The
+  // exact case compares the value as typed, so it keeps `filterText`.
+  const literal = escapeLikePattern(filterText);
   let value = filterText;
 
   switch (type) {
@@ -289,16 +293,16 @@ const compileLinkedProjectTextFilter = (model: any, nextParam: ParamNameFactory)
       predicate = `(p_link.name = :${param} OR ${refExpr} = :${param})`;
       break;
     case 'startsWith':
-      value = `${filterText}%`;
+      value = `${literal}%`;
       predicate = `(p_link.name ILIKE :${param} OR ${refExpr} ILIKE :${param})`;
       break;
     case 'endsWith':
-      value = `%${filterText}`;
+      value = `%${literal}`;
       predicate = `(p_link.name ILIKE :${param} OR ${refExpr} ILIKE :${param})`;
       break;
     case 'contains':
     default:
-      value = `%${filterText}%`;
+      value = `%${literal}%`;
       predicate = `(p_link.name ILIKE :${param} OR ${refExpr} ILIKE :${param})`;
       break;
   }
@@ -352,6 +356,9 @@ const compileOwnerNameFilter = (
   const param = nextParam();
   const type = String(normalized.type || 'contains');
   let predicate = '';
+  // A text search reads the typed value as it is: `\`, `%` and `_` are characters of it. The
+  // exact case compares the value as typed, so it keeps `filterText`.
+  const literal = escapeLikePattern(filterText);
   let value = filterText;
 
   switch (type) {
@@ -359,20 +366,20 @@ const compileOwnerNameFilter = (
       predicate = `${displayExpr} = :${param}`;
       break;
     case 'startsWith':
-      value = `${filterText}%`;
+      value = `${literal}%`;
       predicate = `${displayExpr} ILIKE :${param}`;
       break;
     case 'endsWith':
-      value = `%${filterText}`;
+      value = `%${literal}`;
       predicate = `${displayExpr} ILIKE :${param}`;
       break;
     case 'notContains':
-      value = `%${filterText}%`;
+      value = `%${literal}%`;
       predicate = `${displayExpr} NOT ILIKE :${param}`;
       break;
     case 'contains':
     default:
-      value = `%${filterText}%`;
+      value = `%${literal}%`;
       predicate = `${displayExpr} ILIKE :${param}`;
       break;
   }

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { brandingLogoPaths, Tenant, TenantBranding, TenantStatus } from '../../tenants/tenant.entity';
+import { escapeLikePattern } from '../../common/ag-grid-filtering';
 import { parsePagination } from '../../common/pagination';
 import { queryValues } from '../../common/query-values';
 import { TenantStatsService } from './tenant-stats.service';
@@ -48,7 +49,8 @@ export class AdminTenantsService {
       qb.andWhere('tenant.status = ANY(:statuses)', { statuses });
     }
     if (q) {
-      qb.andWhere('(tenant.slug ILIKE :term OR tenant.name ILIKE :term)', { term: `%${q}%` });
+      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
+      qb.andWhere('(tenant.slug ILIKE :term OR tenant.name ILIKE :term)', { term: `%${escapeLikePattern(q)}%` });
     }
     const sortable = new Set(['created_at', 'updated_at', 'slug', 'name', 'status']);
     const orderField = sortable.has(sort.field) ? sort.field : 'created_at';

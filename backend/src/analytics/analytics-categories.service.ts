@@ -5,7 +5,7 @@ import { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
 import { assertLinePlacement, assertLinesEditable, isLimitedTransaction } from '../data-access/line-write-checks';
 import { DataAccessReservedException, isReservedDimensionValueWrite } from '../data-access/reserved-operations';
 import { AuditService } from '../audit/audit.service';
-import { compileAgFilterCondition, createParamNameGenerator } from '../common/ag-grid-filtering';
+import { compileAgFilterCondition, createParamNameGenerator, escapeLikePattern } from '../common/ag-grid-filtering';
 import { BulkDeleteResult } from '../common/delete.types';
 import { checkIds, lineUsages, RecordInUseException, refusalDetails, refusalsFrom, type DeleteRefusal } from '../common/record-in-use';
 import { parseExportPagination, parsePagination } from '../common/pagination';
@@ -801,7 +801,8 @@ export class AnalyticsCategoriesService {
     if (effectiveStatus) applyStatusFilter(qb, { alias: 'cat', explicitStatus: effectiveStatus as StatusState, includeDisabled, matchNone });
     else applyStatusFilter(qb, { alias: 'cat', includeDisabled, matchNone });
     if (q) {
-      qb.andWhere('(cat.name ILIKE :term OR cat.description ILIKE :term)', { term: `%${q}%` });
+      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
+      qb.andWhere('(cat.name ILIKE :term OR cat.description ILIKE :term)', { term: `%${escapeLikePattern(q)}%` });
     }
     const nextParam = createParamNameGenerator('analytics_filter_');
     const models = sanitizedFilters && typeof sanitizedFilters === 'object' ? sanitizedFilters : {};
