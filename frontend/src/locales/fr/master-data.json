@@ -805,7 +805,8 @@
       "dimension": "Dimension",
       "lifecycle": "Cycle de vie",
       "required": "Obligatoire",
-      "openValues": "Valeurs ouvertes"
+      "openValues": "Valeurs ouvertes",
+      "linkedFields": "Champs liés"
     },
     "hints": {
       "nameDefault": "Laissez vide pour afficher « {{label}} » dans la langue de chaque personne.",
@@ -822,7 +823,8 @@
     "placeholders": {
       "dimensionCode": "ex. nature",
       "dimensionDescription": "ex. Le type de dépense",
-      "valueDescription": "ex. Abonnements logiciels et support"
+      "valueDescription": "ex. Abonnements logiciels et support",
+      "linkedFields": "ex. Run ou build"
     },
     "usage": {
       "values_one": "{{count}} valeur",
@@ -846,6 +848,9 @@
       "dimensionUsedValues_one": "Sa valeur est supprimée",
       "dimensionUsedValues_other": "Ses {{count}} valeurs sont supprimées",
       "dimensionUsed": "{{values}}, et elle est retirée de {{lines}}. Ces données ne peuvent pas être récupérées.",
+      "linkedValues_one": "{{count}} valeur liée est aussi supprimée.",
+      "linkedValues_other": "{{count}} valeurs liées sont aussi supprimées.",
+      "filledBy": "{{dimension}} renseigne cette dimension : ce champ lié est aussi retiré.",
       "valueUsed_one": "Elle est retirée de {{count}} ligne budgétaire. Ces données ne peuvent pas être récupérées.",
       "valueUsed_other": "Elle est retirée de {{count}} lignes budgétaires. Ces données ne peuvent pas être récupérées.",
       "valuesUsed_one": "{{count}} valeur sélectionnée est utilisée : elle est retirée de {{lines}}. Ces données ne peuvent pas être récupérées.",
@@ -865,6 +870,11 @@
       "title_other": "Supprimer les {{count}} valeurs sélectionnées",
       "keptDone_one": "{{count}} valeur conservée",
       "keptDone_other": "{{count}} valeurs conservées"
+    },
+    "linkedFields": {
+      "removeTitle": "Retirer {{field}} ?",
+      "removeBody_one": "{{count}} valeur liée de {{field}} est supprimée. Aucune ligne budgétaire ne change.",
+      "removeBody_other": "{{count}} valeurs liées de {{field}} sont supprimées. Aucune ligne budgétaire ne change."
     },
     "appliesToConflict": {
       "capex_one": "{{count}} ligne CAPEX a une valeur pour cette dimension. Elle la garde, masquée tant que la dimension est réservée aux lignes OPEX.",
@@ -910,7 +920,10 @@
       "dimensionDeleteFailed": "Échec de la suppression de la dimension.",
       "nameRequired": "Saisissez un nom.",
       "codeInvalid": "Utilisez des lettres minuscules, des chiffres, - ou _ (40 au maximum).",
-      "valueAddFailed": "La valeur n'a pas pu être ajoutée."
+      "valueAddFailed": "La valeur n'a pas pu être ajoutée.",
+      "linkedFieldsLoadFailed": "Échec du chargement des champs liés.",
+      "linkedFieldsSaveFailed": "Échec de l'enregistrement des champs liés.",
+      "linkedValueSaveFailed": "Échec de l'enregistrement de la valeur liée."
     },
     "recommended": {
       "action": "Dimensions recommandées",

@@ -746,7 +746,7 @@
       "required": "Obligatoria",
       "open_values": "Valores abiertos",
       "linked_run_build": "Rellena Run o build",
-      "linked_dimensions": "Rellena dimensiones",
+      "linked_dimensions": "Rellena la dimensión",
       "values": "Valores eliminados",
       "opex_lines": "Líneas OPEX actualizadas",
       "capex_lines": "Líneas CAPEX actualizadas",
