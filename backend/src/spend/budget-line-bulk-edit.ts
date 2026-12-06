@@ -25,6 +25,8 @@ import {
   requiredDimensionMessage,
 } from './item-analytics.util';
 import { ACCOUNT_CHART_REFUSAL, accountNatureRefusal, RUN_BUILD_VALUES } from './item-write.util';
+import { loadLinkedValuesCatalog, type LinkedValuesCatalog } from '../analytics/linked-values';
+import { planLinkedFill, type LinkedFillOptions } from './item-linked-fill';
 
 /**
  * "Change the selection" of the budget lines list (lot F1 of 26.11.8): one change on many lines of
@@ -41,6 +43,12 @@ import { ACCOUNT_CHART_REFUSAL, accountNatureRefusal, RUN_BUILD_VALUES } from '.
  * business owner, run or build, dimension values. No amount. The paying company and the account
  * cannot be emptied (the line's screen requires both); the others can. A dimension may be emptied
  * in the body; a line holding a value on a dimension required for its type refuses it.
+ *
+ * Linked fields (lot B3 of 26.12.2): a dimension value set on a line fills its empty linked fields, as
+ * the update of one line does (`item-linked-fill.ts`); the answer counts, per check (`run_build`, the
+ * linked dimension values), the lines changed whose linked fields hold another value than the one the
+ * new value expects (`linked_values`). With `update_linked_values: true` the write replaces those
+ * values too. The linked values of the change's values are read once for all the lines.
  *
  * A refused line is counted under a stable code (`BUDGET_LINE_BULK_REFUSALS`) and left as it is.
  * A chosen line the person cannot read and a line that is gone are both `not_found`: the count says
@@ -92,8 +100,8 @@ export type BudgetLineBulkDeps = {
   manager: EntityManager;
   /** The ids of the list's filters, with the person's access (`BudgetLinesService.summaryIds`). */
   listIds: (filters: Record<string, unknown>) => Promise<{ ids: string[] }>;
-  /** The update of one line (the PATCH's), on the request's manager. */
-  updateLine: (line: { id: string; nature: BudgetNature }, body: Record<string, unknown>) => Promise<void>;
+  /** The update of one line (the PATCH's), on the request's manager; `linked`, how it fills the linked fields. */
+  updateLine: (line: { id: string; nature: BudgetNature }, body: Record<string, unknown>, linked: LinkedFillOptions) => Promise<void>;
   /** Options of the common contract (Kad's card asks the ids of the lines that would change). */
   options?: BulkEditOptions;
   /**
@@ -103,16 +111,26 @@ export type BudgetLineBulkDeps = {
   lineChecks?: (ids: string[]) => Promise<Map<string, readonly string[]>>;
 };
 
+/** The lines changed whose linked fields hold another value than the change's values expect, per check. */
+export type BudgetLineLinkedCounts = { run_build: number; linked_values: number };
+
 /**
  * The body of `POST /budget-lines/bulk-update`: the selection (`ids`, or `all` with `filters` and
- * `exclude_ids`), `changes`, and `dry_run`, or the `as_of` and `expected_rows` of the dry run.
+ * `exclude_ids`), `changes`, `update_linked_values`, and `dry_run`, or the `as_of` and
+ * `expected_rows` of the dry run.
  */
-export async function bulkUpdateBudgetLines(body: unknown, deps: BudgetLineBulkDeps): Promise<BulkEditResult<BudgetLineBulkRow>> {
+export async function bulkUpdateBudgetLines(
+  body: unknown,
+  deps: BudgetLineBulkDeps,
+): Promise<BulkEditResult<BudgetLineBulkRow> & { linked_values?: BudgetLineLinkedCounts }> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new BadRequestException('A body is required.');
   const input = body as Record<string, unknown>;
   const selection = parseBulkSelection(input);
   const changes = parseBulkChanges(input.changes, BUDGET_LINE_BULK_FIELDS);
   const confirmation = parseBulkConfirmation(input, selection.all);
+  if (input.update_linked_values !== undefined && input.update_linked_values !== null && typeof input.update_linked_values !== 'boolean') {
+    throw new BadRequestException('update_linked_values must be true or false.');
+  }
   const { manager } = deps;
   const tenantId = await summaryTenantId(manager);
   // Before any line is locked (the lock order of `budget-locks.ts`): the count plays the writes too.
@@ -121,6 +139,16 @@ export async function bulkUpdateBudgetLines(body: unknown, deps: BudgetLineBulkD
   const dimensions = (changes.analytics_values ?? {}) as Record<string, string | null>;
   const axisIds = Object.keys(dimensions);
   const refusals = await refusalMessages(manager, tenantId, dimensions);
+  // The linked values of the values the change sets, read once: the only ones that fill.
+  const setValues = Object.values(dimensions).filter((id): id is string => !!id);
+  const catalog: LinkedValuesCatalog | null = setValues.length > 0 ? await loadLinkedValuesCatalog(manager, tenantId, setValues) : null;
+  const linked: LinkedFillOptions = { catalog: catalog ?? { fields: [], values: [] }, mode: input.update_linked_values === true ? 'replace' : 'fill' };
+  // The dimensions the change's dimensions fill: their values are read with the lines.
+  const readAxisIds = Array.from(new Set([
+    ...axisIds,
+    ...(catalog?.fields ?? []).filter((field) => axisIds.includes(field.axis_id) && field.target_axis_id).map((field) => field.target_axis_id!),
+  ]));
+  const linkedCounts: BudgetLineLinkedCounts = { run_build: 0, linked_values: 0 };
 
   const list: BulkEditList<BudgetLineBulkRow> = {
     async reach(chosen, asOf) {
@@ -149,12 +177,12 @@ export async function bulkUpdateBudgetLines(body: unknown, deps: BudgetLineBulkD
         params,
       );
       const held = new Map<string, Map<string, string>>();
-      if (axisIds.length > 0 && rows.length > 0) {
+      if (readAxisIds.length > 0 && rows.length > 0) {
         const values: Array<{ item_id: string; axis_id: string; category_id: string }> = await manager.query(
           `SELECT item_id::text AS item_id, axis_id::text AS axis_id, category_id::text AS category_id
              FROM spend_item_analytics_values
             WHERE tenant_id = $1 AND item_id = ANY($2::uuid[]) AND axis_id = ANY($3::uuid[])`,
-          [tenantId, rows.map((row) => row.id), axisIds],
+          [tenantId, rows.map((row) => row.id), readAxisIds],
         );
         for (const value of values) {
           const line = held.get(value.item_id) ?? new Map<string, string>();
@@ -177,7 +205,19 @@ export async function bulkUpdateBudgetLines(body: unknown, deps: BudgetLineBulkD
       const update: Record<string, unknown> = {};
       for (const column of columns) update[column] = changes[column];
       if (axisIds.length > 0) update.analytics_values = dimensions;
-      await deps.updateLine(line, update);
+      // What the line's linked fields will hold against the change's values, whatever the mode: the
+      // count is the same in the dry run and in the write that replaces them.
+      const plan = catalog
+        ? planLinkedFill(catalog, {
+          nature: line.nature,
+          stored: { run_build: (line.values.run_build as 'run' | 'build' | null) ?? null, values: Object.fromEntries(line.dimensions) },
+          written: { values: dimensions, ...(columns.includes('run_build') ? { run_build: changes.run_build as 'run' | 'build' | null } : {}) },
+        })
+        : null;
+      await deps.updateLine(line, update, linked);
+      const kept = (plan?.different ?? []).filter((entry) => !entry.given);
+      if (kept.some((entry) => entry.field === 'run_build')) linkedCounts.run_build += 1;
+      if (kept.some((entry) => entry.field === 'dimension')) linkedCounts.linked_values += 1;
       return 'changed';
     },
 
@@ -203,7 +243,8 @@ export async function bulkUpdateBudgetLines(body: unknown, deps: BudgetLineBulkD
     // price) and those the lines already failed.
     ...(deps.lineChecks ? { toCheck: (ids: string[]) => countLinesToCheck(ids, deps.lineChecks!) } : {}),
   };
-  return runBulkEdit(manager, list, selection, confirmation, changes, deps.options);
+  const result = await runBulkEdit(manager, list, selection, confirmation, changes, deps.options);
+  return linkedCounts.run_build + linkedCounts.linked_values > 0 ? { ...result, linked_values: linkedCounts } : result;
 }
 
 /** How many of `ids` fail a check, and how many fail each one. */

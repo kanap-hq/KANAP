@@ -522,6 +522,7 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
       get: READ, // GET :ref
       hiddenByValue: READ, // GET summary/hidden-by-value
       linkRelation: LINE_WRITE, // POST :id/relations/:kind
+      linkedValues: 'what the linked fields of a line described in the body expect (read): the linked values of the values it names, no line read', // POST linked-values
       ownerSuggestions: LOOKUP, // GET owner-suggestions (a limited person creates lines too)
       relations: READ, // GET :id/relations
       resolve: LOOKUP, // GET resolve/:ref

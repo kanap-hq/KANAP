@@ -4,6 +4,7 @@ import { validate as isUuid } from 'uuid';
 import { deriveStatusFromDisabledAt, isActiveAt, StatusState } from '../common/status';
 import { assertEffectiveStart } from './dto/effective-start';
 import { ItemAnalyticsChange, resolveItemAnalyticsChanges } from './item-analytics.util';
+import { fillLinkedFields, type LinkedFillOptions } from './item-linked-fill';
 import {
   assertLineContractReadable,
   DATA_ACCESS_LEAVES_ACCESS_MESSAGE,
@@ -46,6 +47,10 @@ import {
  *   of the screen) keeps taking edits that leave it empty.
  * - a new line needs an account (`ACCOUNT_REQUIRED`), whatever the door. Updates are not checked: a
  *   line stored without one (created before this rule) keeps taking edits.
+ * - last, the linked fields the write leaves empty are filled from the values it sets
+ *   (`item-linked-fill.ts`), into `values.run_build` and `analytics`, so the line's audit row shows
+ *   them like any other change; `linked` says how (a change of type fills nothing, a batch passes
+ *   the catalog it read once).
  */
 
 export type ItemWriteScope = 'opex' | 'capex';
@@ -219,6 +224,7 @@ export async function resolveItemWrite(
   body: unknown,
   existing: ExistingItem | null,
   fields: ItemWriteFields = 'api',
+  linked: LinkedFillOptions = {},
 ): Promise<ItemWrite> {
   const tenantId = await currentTenantId(manager);
   // The line was read under RLS; a mismatch would mean a caller passed a row of another tenant.
@@ -338,6 +344,9 @@ export async function resolveItemWrite(
   }
 
   const analytics = await resolveItemAnalyticsChanges(manager, scope, tenantId, input, (existing?.id as string | undefined) ?? null);
+  // In the write's transaction, on the values it writes and, for an update, the line's values read
+  // under its lock: a concurrent write of the line waits.
+  await fillLinkedFields(manager, scope, tenantId, existing, values, analytics, linked);
 
   return { values, lifecycle, analytics };
 }
