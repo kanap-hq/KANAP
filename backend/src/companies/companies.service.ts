@@ -10,7 +10,7 @@ import { sameStoredLifecycle, sameStoredValues } from '../common/csv-sheet/uncha
 import { ChartOfAccounts } from '../accounts/chart-of-accounts.entity';
 import { parseExportPagination, parsePagination, type Sort } from '../common/pagination';
 import { orderListQuery } from '../common/list-sort';
-import { parseReferenceNumber } from '../common/parse-item-number';
+import { parseReferenceNumber, parseReferenceSearch } from '../common/parse-item-number';
 
 const COMPANY_SORT_COLUMNS = new Set(['id', 'item_number', 'name', 'country_iso', 'city', 'postal_code', 'address1', 'address2', 'state', 'notes', 'reg_number', 'vat_number', 'base_currency', 'status', 'created_at', 'updated_at']);
 const COMPANY_TEXT_SORTS = new Set(['name', 'country_iso', 'city', 'postal_code', 'address1', 'address2', 'state', 'notes', 'reg_number', 'vat_number', 'base_currency']);
@@ -80,14 +80,18 @@ type CompanyFilterTarget = FilterTargetConfig & { requiresMetrics?: boolean };
 type CompanyLookupItem = { id: string; name: string };
 
 /**
- * The quick search's condition for a typed reference (`COMP-12`, any case): that company, added
- * to the text search. Digits alone, and `COMP-013` (a leading zero), stay a text search.
+ * The quick search's condition for a typed reference, added to the text search: every company whose
+ * reference starts with it (`COMP-1` finds COMP-1, COMP-10 to COMP-19 and COMP-100), or, when the
+ * text is no start (`COMP 12`, `COMP12`), the one company it names. Digits alone, `COMP` without its
+ * dash, and `COMP-013` (a leading zero) stay a text search.
  */
 function referenceQuickSearch(q: string | null | undefined, nextParam: () => string): CompiledCondition | null {
-  const number = parseReferenceNumber(q, 'COMP', { prefixRequired: true });
-  if (number === null) return null;
+  const typed = parseReferenceSearch(q, 'COMP');
+  if (typed === null) return null;
   const param = nextParam();
-  return { sql: `c.item_number = :${param}`, params: { [param]: number } };
+  return typed.digits !== null
+    ? { sql: `c.item_number::text LIKE :${param} || '%'`, params: { [param]: typed.digits } }
+    : { sql: `c.item_number = :${param}`, params: { [param]: typed.number } };
 }
 
 /** The NOT NULL values of a company besides its name, with the refusal of a blank one. */
@@ -245,7 +249,7 @@ export class CompaniesService {
           nextParam,
         )
       : [];
-    // `COMP-12` also finds that company.
+    // `COMP-12`, and every reference that starts with `COMP-1`, find their companies.
     const byReference = referenceQuickSearch(q, nextParam);
     if (byReference) quickSearchConditions.push(byReference);
 
@@ -461,7 +465,7 @@ export class CompaniesService {
           nextParam,
         )
       : [];
-    // `COMP-12` also finds that company.
+    // `COMP-12`, and every reference that starts with `COMP-1`, find their companies.
     const byReference = referenceQuickSearch(q, nextParam);
     if (byReference) quickSearchConditions.push(byReference);
 
@@ -674,7 +678,7 @@ export class CompaniesService {
           nextParam,
         )
       : [];
-    // `COMP-12` also finds that company.
+    // `COMP-12`, and every reference that starts with `COMP-1`, find their companies.
     const byReference = referenceQuickSearch(q, nextParam);
     if (byReference) quickSearchConditions.push(byReference);
 

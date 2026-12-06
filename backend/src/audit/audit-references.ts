@@ -348,28 +348,18 @@ const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, 
   ai_adapter_configs: { site_map: 'location', cluster_map: 'asset' },
   allocation_rules: { company_ids: 'company' },
   portfolio_activities: { author_id: 'user', task_id: 'task', project_id: 'project', request_id: 'request' },
-  portfolio_team_member_configs: {
-    default_source_id: 'portfolio_source',
-    default_category_id: 'portfolio_category',
-    default_stream_id: 'portfolio_stream',
-    default_company_id: 'company',
-  },
   // The former tasks of a budget line and a contract (old entries): the record is the table's own.
   spend_tasks: { owner_ids: 'user', related_object_id: 'budget_line' },
   contract_tasks: { owner_ids: 'user', related_object_id: 'contract' },
 };
 
 /**
- * The fields of labels the record history does not present that hold a setting with no reference
- * family (a contributor's team and employment type): each table is read once, by name, scoped by
- * `tenant_id`, for a reader of the family of the record the label belongs to.
+ * The fields of labels outside the history that hold a setting (a team's parent team, a task's
+ * type): each table is read once, by name, scoped by `tenant_id`, for a reader of the family of
+ * the record the label belongs to.
  */
 type SettingName = { table: string; parent: FamilyKey; kind: string; code?: true };
 const SETTING_NAMES: Readonly<Record<string, Readonly<Record<string, SettingName>>>> = {
-  portfolio_team_member_configs: {
-    team_id: { table: 'portfolio_teams', parent: 'contributor', kind: 'team' },
-    employment_type_id: { table: 'portfolio_employment_types', parent: 'contributor', kind: 'record' },
-  },
   portfolio_teams: {
     parent_id: { table: 'portfolio_teams', parent: 'contributor', kind: 'team' },
   },

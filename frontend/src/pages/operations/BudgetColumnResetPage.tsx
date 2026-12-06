@@ -297,6 +297,13 @@ export default function BudgetColumnResetPage() {
     if (linesFailed) void linesQuery.refetch();
     if (previewFailed) void preview.refetch();
   };
+  // Why Clear column is off when the column holds no line at all: the pill says it, and the summary says the
+  // same in place of the sentence about amounts, which reads wrong with no line to hold one. The other off
+  // states are said by the page: the column to choose, the read, the wait, a failure with its retry, the
+  // banner of a frozen column, or the result of the clear that ran.
+  const clearDisabledReason = !failure && column && !waiting && !clearedNow && !columnFrozen && stats.totalItems === 0
+    ? t('operations.columnReset.disabled.noLines', { column: columnLabel, year })
+    : undefined;
   if (failure) {
     summary = (
       <>
@@ -313,7 +320,8 @@ export default function BudgetColumnResetPage() {
   else if (waiting) summary = t('operations.calculating');
   // Once cleared, the result beside the pill says what the clear did; a frozen column, the banner above.
   else if (clearedNow || columnFrozen) summary = '';
-  else if (stats.itemsWithData === 0) summary = t('operations.columnReset.noDataInfo', { column: columnLabel, year });
+  // A column with no line at all has nothing to clear: the summary says what the pill says.
+  else if (stats.itemsWithData === 0) summary = clearDisabledReason ?? t('operations.columnReset.noDataInfo', { column: columnLabel, year });
   else summary = t('operations.columnReset.clearWarning', { column: columnLabel, year, count: stats.itemsWithData });
 
   // The column names or the freeze of the year not read: a column could be cleared under a name
@@ -396,6 +404,7 @@ export default function BudgetColumnResetPage() {
           busy: isProcessing,
           // A column without amounts can still hold spread periods: the server clears them and skips the rest.
           disabled: !column || waiting || linesFailed || previewFailed || done || stats.totalItems === 0 || freezeLoading || columnFrozen,
+          disabledReason: clearDisabledReason,
           confirm: {
             title: t('operations.columnReset.confirmMessage', { column: columnLabel, year }),
             message: (

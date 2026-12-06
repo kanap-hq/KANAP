@@ -159,6 +159,18 @@ const copyButton = () => screen.getByRole('button', { name: 'admin.copy.copyData
 const exportButton = () => screen.getByRole('button', { name: 'reports.shared.exportTable' });
 const BILAN = 'admin.copy.bilan.writeReplacing:5/2 admin.copy.bilan.notCopied:2 admin.copy.bilan.undo';
 
+/**
+ * The reason of an off pill, as the keyboard reads it: a disabled button takes neither the pointer nor
+ * the focus, so the wrapper the panel puts around it does (`OperationPanel`).
+ */
+async function offPillReason(pill: HTMLElement) {
+  const wrapper = pill.parentElement!;
+  expect(wrapper).toHaveAttribute('tabindex', '0');
+  fireEvent.keyDown(document.body, { key: 'Tab' });
+  act(() => { wrapper.focus(); });
+  return screen.findByRole('tooltip');
+}
+
 describe('MasterDataCopyPage preview and copy', () => {
   beforeEach(() => vi.mocked(copyMasterData).mockReset());
 
@@ -379,6 +391,31 @@ describe('MasterDataCopyPage preview and copy', () => {
     renderPage();
     expect(await screen.findByText('admin.copy.nothingToCopy')).toBeInTheDocument();
     expect(copyButton()).toBeDisabled();
+  });
+
+  it('holds the copy off when no line of the preview has a value to write, and says it on the pill', async () => {
+    vi.mocked(copyMasterData).mockResolvedValue({
+      ...PREVIEW,
+      summary: { totalItems: 7, processed: 0, skipped: 7, errors: 0 },
+      results: PREVIEW.results.map((line) => ({ ...line, skipped: true, sourceValue: null, newValue: null, destinationValue: null, reason: 'no_data_for_source_year' })),
+    } as never);
+    renderPage();
+    expect(await screen.findByText('admin.copy.bilan.notCopied:7')).toBeInTheDocument();
+    expect(copyButton()).toBeDisabled();
+    expect(await offPillReason(copyButton())).toHaveTextContent('admin.copy.disabled.nothingToWrite');
+  });
+
+  it('keeps the off pill bare when the sentence above it says why the copy cannot run', async () => {
+    const thisYear = new Date().getFullYear();
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
+    await screen.findByText(BILAN);
+    await pickYear('admin.copy.destinationYear', thisYear - 1);
+    expect(await screen.findByText('admin.copy.sameYear')).toBeInTheDocument();
+    expect(copyButton()).toBeDisabled();
+    // The sentence names the choice to change: no wrapper, no tooltip of its own.
+    expect(copyButton().parentElement).not.toHaveAttribute('tabindex');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
   it('does not count a value the copy leaves as it is among the values it replaces', async () => {

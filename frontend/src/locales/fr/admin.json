@@ -323,6 +323,7 @@
       "password_reset_requested": "Réinitialisation du mot de passe demandée",
       "refresh_denied": "Renouvellement de session refusé",
       "restored": "Restaurer",
+      "share": "Lien envoyé",
       "sso_login": "Connexion avec Microsoft",
       "sso_login_failed": "Échec de connexion avec Microsoft",
       "sso_link_requested": "Confirmation de liaison Microsoft demandée",
@@ -635,6 +636,7 @@
       "project_id": "Projet",
       "purpose": "Objectif",
       "query": "Paramètres",
+      "recipients": "Destinataires",
       "recovery_wave": "Vague de reprise",
       "reporter_user_id": "Déclarant",
       "resolved_at": "Résolu le",
@@ -995,7 +997,7 @@
       "default_payment_method_id": "Moyen de paiement par défaut",
       "default_payment_method_last4": "Derniers chiffres de la carte",
       "default_source_id": "Source par défaut",
-      "default_stream_id": "Flux par défaut",
+      "default_stream_id": "Filière par défaut",
       "deleted_at": "Supprimé le",
       "demo_users_removed": "Utilisateurs de démonstration supprimés",
       "destinationColumn": "Colonne de destination",
@@ -1359,7 +1361,9 @@
         "currentSituationChanged": "Situation actuelle modifiée",
         "expectedBenefitsChanged": "Bénéfices attendus modifiés",
         "feasibilityReviewChanged": "Revue de faisabilité modifiée",
-        "criteriaValuesChanged": "Valeurs des critères modifiées"
+        "criteriaValuesChanged": "Valeurs des critères modifiées",
+        "skillsChanged": "Compétences modifiées",
+        "areasOfExpertiseChanged": "Domaines d'expertise modifiés"
       },
       "actors": {
         "assistant": "{{agent}}",
@@ -1622,6 +1626,8 @@
         "portfolio_source": "une source",
         "portfolio_category": "une catégorie",
         "portfolio_stream": "une filière",
+        "portfolio_team": "une équipe",
+        "portfolio_employment_type": "un type de contrat",
         "role": "un rôle",
         "task_type": "un type de tâche"
       },
@@ -1684,7 +1690,9 @@
         "team": "une équipe supprimée",
         "dependency": "une dépendance supprimée",
         "criterion_value": "une option supprimée",
-        "role": "un rôle supprimé"
+        "role": "un rôle supprimé",
+        "portfolio_team": "une équipe supprimée",
+        "portfolio_employment_type": "un type de contrat supprimé"
       },
       "title": "Historique",
       "metricsYear": "Indicateurs {{year}}",
@@ -1995,6 +2003,7 @@
       "roles": "Rôles",
       "scheduled_tasks": "Tâches planifiées",
       "search_index": "Index de recherche",
+      "share": "Envoi de lien",
       "spend_allocations": "Ventilations de ligne OPEX",
       "spend_amounts": "Montants de ligne OPEX",
       "spend_attachments": "Pièces jointes de ligne OPEX",

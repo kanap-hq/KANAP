@@ -1327,6 +1327,8 @@ export class TasksUnifiedService {
     // The chosen persons who cannot open the task: the screen warns the sender (spec §5.6). No list
     // when the task's line is hidden to the sender.
     const cannotOpen = await shareRecipientsWhoCannotOpen(manager, 'task', taskId, recipientRows);
-    return cannotOpen ? { success: true, cannot_open: cannotOpen } : { success: true };
+    // The record and the number of people the mail went to: the route's audit row (share-events.interceptor.ts).
+    const receipt = { record_id: task.id, mailed_to: recipientRows.length + rawEmails.length };
+    return cannotOpen ? { success: true, ...receipt, cannot_open: cannotOpen } : { success: true, ...receipt };
   }
 }

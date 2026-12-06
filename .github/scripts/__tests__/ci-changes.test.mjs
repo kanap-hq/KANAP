@@ -31,32 +31,32 @@ function needs(t, files) {
   return Object.fromEntries(out.trim().split('\n').map((line) => line.split('=')));
 }
 
-const all = { backend: 'full', frontend: 'true', builds: 'true', images: 'true' };
+const all = { backend: 'full', frontend: 'true', builds: 'true', images: 'true', kube: 'true' };
 
 test('docs, marketing, release scripts and root files need no suite', (t) => {
   assert.deepEqual(needs(t, ['doc/architecture.md', 'marketing/web/src/content/blog/en/a.md',
     'scripts/release/release.mjs', 'scripts/docs/translation-status.mjs', 'AGENTS.md', 'CHANGELOG.md']),
-  { backend: 'none', frontend: 'false', builds: 'false', images: 'false' });
+  { backend: 'none', frontend: 'false', builds: 'false', images: 'false', kube: 'false' });
 });
 
 test('the user manual needs the specs and the frontend tests that read it, not the builds', (t) => {
   assert.deepEqual(needs(t, ['doc/help/docs/en/suppliers.md', 'doc/help/docs/fr/suppliers.md']),
-    { backend: 'docs', frontend: 'true', builds: 'false', images: 'false' });
+    { backend: 'docs', frontend: 'true', builds: 'false', images: 'false', kube: 'false' });
   // The block generated from the variable registry: the env-registry spec reads it.
   assert.deepEqual(needs(t, ['doc/help/docs/fr/on-premise/configuration.md']),
-    { backend: 'docs', frontend: 'true', builds: 'false', images: 'false' });
+    { backend: 'docs', frontend: 'true', builds: 'false', images: 'false', kube: 'false' });
 });
 
 test('the frontend alone needs the frontend suite and the builds', (t) => {
   assert.deepEqual(needs(t, ['frontend/src/pages/suppliers/SuppliersPage.tsx', 'doc/help/docs/en/suppliers.md']),
-    { backend: 'docs', frontend: 'true', builds: 'true', images: 'false' });
+    { backend: 'docs', frontend: 'true', builds: 'true', images: 'false', kube: 'false' });
   assert.deepEqual(needs(t, ['frontend/src/locales/fr/ai.json']),
-    { backend: 'none', frontend: 'true', builds: 'true', images: 'false' });
+    { backend: 'none', frontend: 'true', builds: 'true', images: 'false', kube: 'false' });
 });
 
 test('the backend alone needs every backend spec and the builds, not the frontend', (t) => {
   assert.deepEqual(needs(t, ['backend/src/suppliers/suppliers.service.ts']),
-    { backend: 'full', frontend: 'false', builds: 'true', images: 'false' });
+    { backend: 'full', frontend: 'false', builds: 'true', images: 'false', kube: 'false' });
 });
 
 test('files read across the two trees bring the other suite', (t) => {
@@ -118,6 +118,16 @@ test('the images follow the files that reach them', (t) => {
   }
   assert.equal(needs(t, ['backend/src/health/__tests__/health-readiness.spec.ts']).images, 'true', 'a spec of the folder too');
   assert.equal(needs(t, ['backend/src/common/env.ts']).images, 'false');
+});
+
+test('the Kubernetes run follows the chart and the run itself', (t) => {
+  for (const file of ['infra/helm/kadratis/values.yaml', 'infra/helm/values.example.yaml',
+    'scripts/onprem/kube-recette.sh', 'scripts/onprem/kube-recette/witness.mjs', 'scripts/onprem/kube-recette-tools.sh']) {
+    assert.equal(needs(t, [file]).kube, 'true', file);
+  }
+  for (const file of ['infra/compose.onprem.yml', 'scripts/onprem/install.sh', 'backend/src/main.ts']) {
+    assert.equal(needs(t, [file]).kube, 'false', file);
+  }
 });
 
 test('when the files cannot be listed, everything runs', (t) => {

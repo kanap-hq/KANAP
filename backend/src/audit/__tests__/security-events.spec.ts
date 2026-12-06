@@ -29,6 +29,7 @@ import {
   isExportRoutePath,
   isImportRoutePath,
   SCREEN_IMPORT_LISTS,
+  SHARE_EVENT_ACTION,
   joinRoutePath,
   USER_AGENT_MAX_LENGTH,
 } from '../security-events';
@@ -654,7 +655,7 @@ function testEveryImportRouteIsRecorded() {
 // The audit log page (frontend/src/lib/audit/auditLogLabels.ts, imported here) has a plain label
 // for every action, reason, exported resource and imported list the API writes.
 function testTheAuditLogPageLabelsEveryEvent() {
-  assert.deepEqual([...SCREEN_ACTIONS].sort(), [...AUTH_EVENT_ACTIONS, 'export', IMPORT_EVENT_ACTION].sort(), 'actions');
+  assert.deepEqual([...SCREEN_ACTIONS].sort(), [...AUTH_EVENT_ACTIONS, 'export', IMPORT_EVENT_ACTION, SHARE_EVENT_ACTION].sort(), 'actions');
   assert.deepEqual([...SCREEN_REASONS].sort(), [...AUTH_EVENT_REASONS].sort(), 'reasons');
   // The export rows of a route since removed stay in the audit log, with their label: the budget
   // file of the CAPEX alias (`GET /capex-items/budget-file/export`).

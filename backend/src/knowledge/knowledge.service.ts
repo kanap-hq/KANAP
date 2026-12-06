@@ -98,7 +98,7 @@ import { DocumentType } from './document-type.entity';
 import { DocumentVersion } from './document-version.entity';
 import { Document } from './document.entity';
 import { userNameSharedSql } from '../common/lookup/reference-lookups';
-import { parseItemNumber } from '../common/parse-item-number';
+import { parseItemNumber, parseReferenceStart } from '../common/parse-item-number';
 import { trailingDigits } from '../common/text-scan';
 import { checkIds, RecordInUseException, refusalDetails, refusalsFrom, type DeleteRefusal } from '../common/record-in-use';
 import { textSortKey } from '../common/list-sort';
@@ -2007,12 +2007,20 @@ export class KnowledgeService {
     return value;
   }
 
-  private getDocumentSearchState(input: unknown): { term: string; itemNumber: number | null } | null {
+  /**
+   * What a typed `q` asks of the documents: its text, the one document it names whole (`DOC-12`, and
+   * the digits ending any text, as `parseItemNumberQuery` reads them) and the digits every reference
+   * starting with it shares (`DOC-1`: DOC-1, DOC-10 to DOC-19). The prefix stays mandatory, so the
+   * digits alone stay a text search.
+   */
+  private getDocumentSearchState(input: unknown): { term: string; itemNumber: number | null; referenceStart: string | null } | null {
     const term = String(input || '').trim();
     if (!term) return null;
     return {
       term,
       itemNumber: this.parseItemNumberQuery(term),
+      // `DOC-12` is the document's reference (`record-history/families.ts`, `knowledge-list-filters.ts`).
+      referenceStart: parseReferenceStart(term, 'DOC'),
     };
   }
 
@@ -2066,7 +2074,7 @@ export class KnowledgeService {
   private buildDocumentSearchSql(
     alias: string,
     paramOffset: number,
-    search: { term: string; itemNumber: number | null },
+    search: { term: string; itemNumber: number | null; referenceStart: string | null },
   ): { clause: string; params: Array<string | number> } {
     const params: Array<string | number> = [search.term, `%${search.term}%`];
     const searchTermIndex = paramOffset + 1;
@@ -2078,6 +2086,10 @@ export class KnowledgeService {
       `COALESCE(${alias}.content_plain, '') ILIKE $${searchLikeIndex}`,
       `COALESCE(${alias}.content_markdown, '') ILIKE $${searchLikeIndex}`,
     ];
+    if (search.referenceStart !== null) {
+      params.push(search.referenceStart);
+      clauses.unshift(`${alias}.item_number::text LIKE $${paramOffset + params.length} || '%'`);
+    }
     if (search.itemNumber != null) {
       params.push(search.itemNumber);
       clauses.unshift(`${alias}.item_number = $${paramOffset + params.length}`);
@@ -3360,6 +3372,10 @@ export class KnowledgeService {
         `COALESCE(d.content_plain, '') ILIKE :searchLike`,
         `COALESCE(d.content_markdown, '') ILIKE :searchLike`,
       ];
+      if (search.referenceStart !== null) {
+        params.searchReferenceStart = search.referenceStart;
+        searchClauses.unshift(`d.item_number::text LIKE :searchReferenceStart || '%'`);
+      }
       if (search.itemNumber != null) {
         params.searchItemNumber = search.itemNumber;
         searchClauses.unshift('d.item_number = :searchItemNumber');
@@ -4386,7 +4402,8 @@ export class KnowledgeService {
         itemRef: `DOC-${document.item_number}`,
       });
     }
-    return { success: true };
+    // The record and the number of people the mail went to: the route's audit row (share-events.interceptor.ts).
+    return { success: true, record_id: document.id, mailed_to: recipientRows.length + rawEmails.length };
   }
 
   async create(
@@ -6365,6 +6382,10 @@ export class KnowledgeService {
       `COALESCE(d.summary, '') ILIKE $2`,
       `COALESCE(d.content_plain, '') ILIKE $2`,
     ];
+    if (search.referenceStart !== null) {
+      params.push(search.referenceStart);
+      searchClauses.unshift(`d.item_number::text LIKE $${params.length} || '%'`);
+    }
     if (search.itemNumber != null) {
       params.push(search.itemNumber);
       searchClauses.unshift(`d.item_number = $${params.length}`);

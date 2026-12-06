@@ -1,6 +1,6 @@
 # Registro de auditoría
 
-La página de Registro de auditoría conserva el historial de los cambios de datos y de los eventos de seguridad de su espacio de trabajo. Le permite ver quién cambió qué y cuándo, quién inició sesión y quién exportó datos.
+La página de Registro de auditoría conserva el historial de los cambios de datos y de los eventos de seguridad de su espacio de trabajo. Le permite ver quién cambió qué y cuándo, quién inició sesión, quién exportó datos y quién envió el enlace de un registro.
 
 ## Dónde encontrarla
 
@@ -35,13 +35,15 @@ La página de Registro de auditoría conserva el historial de los cambios de dat
 
 **Importaciones** (tabla **Importación**): cada archivo cargado mediante una importación: las listas, el archivo de presupuesto, los usuarios y el acceso a los datos. La fila indica qué lista se importó y quién lo hizo: la persona, o Kad para esa persona cuando la importación se aprobó en el chat de IA. Sus detalles dan el nombre del archivo y el número de filas creadas, actualizadas y sin cambios. Comprobar un archivo sin cargarlo no escribe ninguna fila.
 
-Las filas de acceso, de sesión y de exportación guardan además la **dirección IP** desde la que llegó la solicitud y el **navegador** utilizado. Abra la fila para leerlos en las filas **Dirección IP** y **Navegador** de su tabla. Detrás de un proxy inverso, es la dirección IP de la propia persona, siempre que el proxy la transmita (on-premise: consulte el [ejemplo de proxy inverso](on-premise/installation.md#reverse-proxy-example-nginx)).
+**Envíos de enlace** (tabla **Envío de enlace**): cada enlace enviado desde un registro con **Enviar enlace**. La fila, con la acción **Enlace enviado**, nombra el registro y la persona que envió el enlace. Sus detalles dan **Destinatarios**: el número de personas a las que se envió el correo. Las direcciones de los destinatarios y el mensaje no se escriben en el registro de auditoría. Un envío rechazado no escribe ninguna fila.
+
+Las filas de acceso, de sesión, de exportación y de envío de enlace guardan además la **dirección IP** desde la que llegó la solicitud y el **navegador** utilizado. Abra la fila para leerlos en las filas **Dirección IP** y **Navegador** de su tabla. Detrás de un proxy inverso, es la dirección IP de la propia persona, siempre que el proxy la transmita (on-premise: consulte el [ejemplo de proxy inverso](on-premise/installation.md#reverse-proxy-example-nginx)).
 
 Las contraseñas, los enlaces de acceso y los tokens nunca se escriben en el registro. Cuando alguien intenta iniciar sesión con una dirección de correo electrónico que no tiene cuenta, la fila muestra **Cuenta desconocida** y no conserva la dirección escrita.
 
 ## Cuánto tiempo se conservan las entradas
 
-Los eventos de acceso y de sesión se eliminan después de **365 días** por defecto; la instalación define esta conservación en su página [Seguridad](security.md). Los cambios de datos, los cambios de roles y las exportaciones se conservan sin límite de tiempo.
+Los eventos de acceso y de sesión se eliminan después de **365 días** por defecto; la instalación define esta conservación en su página [Seguridad](security.md). Los cambios de datos, los cambios de roles, las exportaciones, las importaciones y los envíos de enlace se conservan sin límite de tiempo.
 
 ## Qué puede hacer
 
@@ -66,7 +68,7 @@ Los eventos de acceso y de sesión se eliminan después de **365 días** por def
 **Columnas predeterminadas**:
 - **Fecha**: Cuándo ocurrió el cambio o el evento
 - **Tabla**: El tipo de registro afectado, con su nombre en la aplicación (por ejemplo **Proveedores** o **Enlaces de contrato**). El filtro y el detalle muestran los mismos nombres. Los eventos de acceso y de sesión muestran **Acceso y sesiones**, y una exportación muestra qué se exportó (por ejemplo **Proveedores**)
-- **Acción**: El tipo de cambio o de evento (crear, actualizar, eliminar, desactivar, restaurar, inicio de sesión, exportación, etc.). **Restaurar** marca una columna presupuestaria devuelta a sus valores de apertura desde la pestaña Presupuesto de una línea
+- **Acción**: El tipo de cambio o de evento (crear, actualizar, eliminar, desactivar, restaurar, inicio de sesión, exportación, enlace enviado, etc.). **Restaurar** marca una columna presupuestaria devuelta a sus valores de apertura desde la pestaña Presupuesto de una línea
 - **Origen**: Quién o qué desencadenó el cambio (usuario, sistema, webhook)
 - **Usuario**: Nombre del usuario que realizó el cambio, o su correo si no tiene nombre. Muestra "Sistema" o "Webhook" para orígenes no humanos, y "Cuenta desconocida" para un intento de acceso con una dirección desconocida.
 

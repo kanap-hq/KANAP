@@ -323,6 +323,7 @@
       "password_reset_requested": "Restablecimiento de contraseña solicitado",
       "refresh_denied": "Renovación de sesión rechazada",
       "restored": "Restaurar",
+      "share": "Enlace enviado",
       "sso_login": "Inicio de sesión con Microsoft",
       "sso_login_failed": "Inicio de sesión con Microsoft fallido",
       "sso_link_requested": "Confirmación de vinculación con Microsoft solicitada",
@@ -635,6 +636,7 @@
       "project_id": "Proyecto",
       "purpose": "Objetivo",
       "query": "Parámetros",
+      "recipients": "Destinatarios",
       "recovery_wave": "Ola de recuperación",
       "reporter_user_id": "Notificante",
       "resolved_at": "Resuelto el",
@@ -995,7 +997,7 @@
       "default_payment_method_id": "Método de pago por defecto",
       "default_payment_method_last4": "Últimos dígitos de la tarjeta",
       "default_source_id": "Origen por defecto",
-      "default_stream_id": "Flujo por defecto",
+      "default_stream_id": "Línea por defecto",
       "deleted_at": "Eliminado el",
       "demo_users_removed": "Usuarios de demostración eliminados",
       "destinationColumn": "Columna de destino",
@@ -1359,7 +1361,9 @@
         "currentSituationChanged": "Situación actual modificada",
         "expectedBenefitsChanged": "Beneficios esperados modificados",
         "feasibilityReviewChanged": "Revisión de viabilidad modificada",
-        "criteriaValuesChanged": "Valores de los criterios modificados"
+        "criteriaValuesChanged": "Valores de los criterios modificados",
+        "skillsChanged": "Competencias modificadas",
+        "areasOfExpertiseChanged": "Áreas de especialización modificadas"
       },
       "actors": {
         "assistant": "{{agent}}",
@@ -1622,6 +1626,8 @@
         "portfolio_source": "un origen",
         "portfolio_category": "una categoría",
         "portfolio_stream": "una línea",
+        "portfolio_team": "un equipo",
+        "portfolio_employment_type": "un tipo de contrato",
         "role": "un rol",
         "task_type": "un tipo de tarea"
       },
@@ -1684,7 +1690,9 @@
         "team": "un equipo eliminado",
         "dependency": "una dependencia eliminada",
         "criterion_value": "una opción eliminada",
-        "role": "un rol eliminado"
+        "role": "un rol eliminado",
+        "portfolio_team": "un equipo eliminado",
+        "portfolio_employment_type": "un tipo de contrato eliminado"
       },
       "title": "Historial",
       "metricsYear": "Indicadores {{year}}",
@@ -1995,6 +2003,7 @@
       "roles": "Roles",
       "scheduled_tasks": "Tareas programadas",
       "search_index": "Índice de búsqueda",
+      "share": "Envío de enlace",
       "spend_allocations": "Asignaciones de línea OPEX",
       "spend_amounts": "Importes de línea OPEX",
       "spend_attachments": "Adjuntos de línea OPEX",

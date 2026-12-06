@@ -26,6 +26,8 @@ export type RecordHistoryReference = {
   id: string;
   label: string | null;
   reference?: string | null;
+  /** The code of a value KANAP ships, while the tenant keeps its name (a contract type). */
+  code?: string;
 };
 export type RecordHistoryHiddenReference = { hidden: true; kind: string; /** The row no longer exists (not merely withheld). */ deleted?: boolean };
 export type RecordHistoryChange = {
@@ -175,6 +177,20 @@ export function deletedRecord(kind: string | null | undefined, t: Translate): st
   return t('auditLogs.history.deleted.record');
 }
 
+/** The words of the values KANAP ships, by the kind of the reference that names them by code, as their screens name them. */
+const SHIPPED_VALUE_KEYS: Readonly<Record<string, string>> = {
+  portfolio_employment_type: 'common:employmentTypes',
+};
+
+/** A shipped value's name in the reader's language, while the tenant keeps it; else its stored name. */
+function shippedLabel(reference: RecordHistoryReference, t: Translate): string | null {
+  const keys = reference.code ? SHIPPED_VALUE_KEYS[reference.kind] : undefined;
+  if (!keys) return reference.label;
+  const key = `${keys}.${reference.code}`;
+  const value = t(key, { defaultValue: '' });
+  return value && value !== key ? value : reference.label;
+}
+
 function referenceText(reference: RecordHistoryReference, t: Translate, table?: string): string {
   // A connection's path segment is a hop on its screen ("Hop 2"); an interface's is a leg.
   if (reference.kind === 'leg' && reference.label) {
@@ -182,8 +198,9 @@ function referenceText(reference: RecordHistoryReference, t: Translate, table?: 
       ? t('auditLogs.history.hop', { index: reference.label })
       : t('auditLogs.history.segment', { index: reference.label });
   }
-  if (reference.label && reference.reference) return `${reference.label} (${reference.reference})`;
-  if (reference.label) return reference.label;
+  const label = shippedLabel(reference, t);
+  if (label && reference.reference) return `${label} (${reference.reference})`;
+  if (label) return label;
   if (reference.reference) return reference.reference;
   return unnamedRecord(reference.kind, t);
 }

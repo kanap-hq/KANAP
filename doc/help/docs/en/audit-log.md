@@ -1,6 +1,6 @@
 # Audit log
 
-The Audit Log page keeps the history of data changes and of security events in your workspace. Use it to see who changed what and when, who signed in, and who exported data.
+The Audit Log page keeps the history of data changes and of security events in your workspace. Use it to see who changed what and when, who signed in, who exported data, and who sent a link to a record.
 
 ## Where to find it
 
@@ -35,13 +35,15 @@ The Audit Log page keeps the history of data changes and of security events in y
 
 **Imports** (table **Import**): every file loaded through an import: the lists, the budget file, users and data access. The row says which list was imported and by whom: the person, or Kad for that person when the import was approved in the AI chat. Its details give the file name and the number of rows created, updated and unchanged. Checking a file without loading it writes no row.
 
-Sign-in, session and export rows also keep the **IP address** the request came from and the **browser** it used. Open the row to read them in the **IP address** and **Browser** rows of its table. Behind a reverse proxy, this is the person's own IP address, as long as the proxy passes it on (on-premise: see the [reverse proxy example](on-premise/installation.md#reverse-proxy-example-nginx)).
+**Link sends** (table **Link send**): every link sent from a record with **Send link**. The row, with the action **Link sent**, names the record and the person who sent the link. Its details give **Recipients**: the number of people the email went to. The recipients' addresses and the message are not written to the log. A send that is refused writes no row.
+
+Sign-in, session, export and link send rows also keep the **IP address** the request came from and the **browser** it used. Open the row to read them in the **IP address** and **Browser** rows of its table. Behind a reverse proxy, this is the person's own IP address, as long as the proxy passes it on (on-premise: see the [reverse proxy example](on-premise/installation.md#reverse-proxy-example-nginx)).
 
 Passwords, sign-in links and tokens are never written to the log. When someone tries to sign in with an email address that has no account, the row shows **Unknown account** and does not keep the address they typed.
 
 ## How long entries are kept
 
-Sign-in and session events are deleted after **365 days** by default; the installation sets this retention on its [Security](security.md) page. Data changes, role changes and exports are kept with no time limit.
+Sign-in and session events are deleted after **365 days** by default; the installation sets this retention on its [Security](security.md) page. Data changes, role changes, exports, imports and link sends are kept with no time limit.
 
 ## What You Can Do
 
@@ -66,7 +68,7 @@ Sign-in and session events are deleted after **365 days** by default; the instal
 **Default columns**:
 - **Date**: When the change or event occurred
 - **Table**: Which kind of record was affected, by its name in the app (for example **Suppliers** or **Contract links**). The same names appear in the filter and in the details. Sign-in and session events show **Sign-in and session**, and an export shows what was exported (for example **Suppliers**)
-- **Action**: The type of change or event (create, update, delete, disable, restore, sign-in, export and so on). **Restore** marks a budget column put back to its opening values from the Budget tab of a line
+- **Action**: The type of change or event (create, update, delete, disable, restore, sign-in, export, link sent and so on). **Restore** marks a budget column put back to its opening values from the Budget tab of a line
 - **Source**: Who or what triggered the change (user, system, webhook)
 - **User**: Name of the user who made the change, or their email address when they have no name. Shows "System" or "Webhook" for non-user sources, and "Unknown account" for a sign-in attempt on an unknown address.
 

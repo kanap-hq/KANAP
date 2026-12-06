@@ -323,6 +323,7 @@
       "password_reset_requested": "Zurücksetzen des Passworts angefordert",
       "refresh_denied": "Sitzungsverlängerung abgelehnt",
       "restored": "Wiederherstellen",
+      "share": "Link gesendet",
       "sso_login": "Anmeldung mit Microsoft",
       "sso_login_failed": "Fehlgeschlagene Anmeldung mit Microsoft",
       "sso_link_requested": "Bestätigung der Microsoft-Verknüpfung angefordert",
@@ -635,6 +636,7 @@
       "project_id": "Projekt",
       "purpose": "Zweck",
       "query": "Parameter",
+      "recipients": "Empfänger",
       "recovery_wave": "Wiederanlaufwelle",
       "reporter_user_id": "Melder",
       "resolved_at": "Behoben am",
@@ -995,7 +997,7 @@
       "default_payment_method_id": "Standardzahlungsmethode",
       "default_payment_method_last4": "Letzte Kartenziffern",
       "default_source_id": "Standardquelle",
-      "default_stream_id": "Standardstrom",
+      "default_stream_id": "Standard-Stream",
       "deleted_at": "Gelöscht am",
       "demo_users_removed": "Entfernte Demo-Benutzer",
       "destinationColumn": "Zielspalte",
@@ -1359,7 +1361,9 @@
         "currentSituationChanged": "Aktuelle Situation geändert",
         "expectedBenefitsChanged": "Erwarteter Nutzen geändert",
         "feasibilityReviewChanged": "Machbarkeitsprüfung geändert",
-        "criteriaValuesChanged": "Kriterienwerte geändert"
+        "criteriaValuesChanged": "Kriterienwerte geändert",
+        "skillsChanged": "Kompetenzen geändert",
+        "areasOfExpertiseChanged": "Fachgebiete geändert"
       },
       "actors": {
         "assistant": "{{agent}}",
@@ -1622,6 +1626,8 @@
         "portfolio_source": "eine Quelle",
         "portfolio_category": "eine Kategorie",
         "portfolio_stream": "ein Stream",
+        "portfolio_team": "ein Team",
+        "portfolio_employment_type": "eine Vertragsart",
         "role": "eine Rolle",
         "task_type": "ein Aufgabentyp"
       },
@@ -1684,7 +1690,9 @@
         "team": "ein gelöschtes Team",
         "dependency": "eine gelöschte Abhängigkeit",
         "criterion_value": "eine gelöschte Option",
-        "role": "eine gelöschte Rolle"
+        "role": "eine gelöschte Rolle",
+        "portfolio_team": "ein gelöschtes Team",
+        "portfolio_employment_type": "eine gelöschte Vertragsart"
       },
       "title": "Verlauf",
       "metricsYear": "Kennzahlen {{year}}",
@@ -1995,6 +2003,7 @@
       "roles": "Rollen",
       "scheduled_tasks": "Geplante Aufgaben",
       "search_index": "Suchindex",
+      "share": "Linkversand",
       "spend_allocations": "Zuordnungen von OPEX-Zeilen",
       "spend_amounts": "Beträge von OPEX-Zeilen",
       "spend_attachments": "Anhänge von OPEX-Zeilen",

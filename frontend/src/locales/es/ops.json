@@ -802,7 +802,10 @@
       },
       "clearedHeader": "{{column}} {{year}}, antes de vaciar",
       "previewFailed": "No se han podido leer los importes por vaciar.",
-      "offsetTooltip": "Sus meses se compensan: se vaciarán."
+      "offsetTooltip": "Sus meses se compensan: se vaciarán.",
+      "disabled": {
+        "noLines": "No hay nada que vaciar: la columna {{column}} de {{year}} no tiene ninguna línea."
+      }
     },
     "copyBudget": {
       "title": "Copiar columnas presupuestarias",
@@ -930,7 +933,14 @@
         "nothing": "No hay nada que copiar con estas opciones."
       },
       "sameColumn": "Una columna no se puede copiar sobre sí misma: elija otro año u otra columna.",
-      "percentageTooLow": "El porcentaje debe ser superior a -100 %."
+      "percentageTooLow": "El porcentaje debe ser superior a -100 %.",
+      "disabled": {
+        "calendarChanges": "No se copia nada hasta marcar «{{option}}».",
+        "allocationErrors_one": "Corrija la asignación de la línea con error, o desmarque «{{option}}».",
+        "allocationErrors_other": "Corrija la asignación de las {{count}} líneas con error, o desmarque «{{option}}».",
+        "heldAmounts_one": "No hay nada que copiar: una línea ya tiene su importe, así que active «{{option}}».",
+        "heldAmounts_other": "No hay nada que copiar: {{count}} líneas ya tienen su importe, así que active «{{option}}»."
+      }
     },
     "currency": {
       "title": "Monedas",

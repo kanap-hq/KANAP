@@ -50,6 +50,8 @@ type Props = {
   canEditJobTitle: boolean;
   /** The directory owns the job title and rewrites it at every sync. */
   jobTitleFromEntra: boolean;
+  /** The person reads the company lookup: without it, the default company shows as "a company", never asked for. */
+  canReadCompanies: boolean;
   onChange: (patch: Partial<ContributorDrawerValues>) => void;
   /** Carries the picked name so the metadata bar does not wait for a refetch. */
   onManagerPicked?: (userId: string | null, name: string | null) => void;
@@ -123,10 +125,11 @@ export default function ContributorPropertiesDrawer({
   canManageTeams,
   canEditJobTitle,
   jobTitleFromEntra,
+  canReadCompanies,
   onChange,
   onManagerPicked,
 }: Props) {
-  const { t } = useTranslation(['portfolio', 'common']);
+  const { t } = useTranslation(['portfolio', 'common', 'admin']);
   const locale = useLocale();
   // Local slider position while dragging; the save fires once on release.
   const [draftAvailability, setDraftAvailability] = React.useState<number | null>(null);
@@ -328,14 +331,28 @@ export default function ContributorPropertiesDrawer({
           />
         </PropertyRow>
         <PropertyRow label={t('portfolio:workspace.contributor.fields.company')}>
-          <CompanySelect
-            value={values.default_company_id}
-            onChange={(value) => onChange({ default_company_id: value })}
-            disabled={!canEdit}
-            hideLabel
-            label={t('portfolio:workspace.contributor.fields.company')}
-            textFieldSx={drawerFieldValueSx}
-          />
+          {canReadCompanies ? (
+            <CompanySelect
+              value={values.default_company_id}
+              onChange={(value) => onChange({ default_company_id: value })}
+              disabled={!canEdit}
+              hideLabel
+              label={t('portfolio:workspace.contributor.fields.company')}
+              textFieldSx={drawerFieldValueSx}
+            />
+          ) : (
+            // Without the company lookup the name cannot be read: the value is said, as the History says it.
+            <Box
+              sx={(theme) => ({
+                fontSize: 13,
+                lineHeight: 1.4,
+                color: values.default_company_id ? theme.palette.kanap.text.primary : theme.palette.kanap.text.tertiary,
+                '&::first-letter': { textTransform: 'uppercase' },
+              })}
+            >
+              {values.default_company_id ? t('admin:auditLogs.history.unnamed.company') : t('common:selects.notSet')}
+            </Box>
+          )}
         </PropertyRow>
       </PropertyGroup>
     </>

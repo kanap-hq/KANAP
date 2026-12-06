@@ -48,6 +48,7 @@ const BUILDER_WRITE_SITES: Readonly<Record<string, readonly string[]>> = {
   'audit/security-events.ts#authEventEntry': ['audit/security-events.service.ts#SecurityEventsService.recordAuthEvent'],
   'audit/security-events.ts#exportEventEntry': ['audit/export-events.interceptor.ts#ExportEventsInterceptor.intercept'],
   'audit/security-events.ts#importEventEntry': ['audit/security-events.ts#writeImportEvent'],
+  'audit/security-events.ts#shareEventEntry': ['audit/share-events.interceptor.ts#recordShare'],
 };
 
 /**
