@@ -9,7 +9,7 @@ import { EDIT_CONFLICT_CODE, EditConflictAuthor, authorAt, userNames } from '../
 import { Department } from '../departments/department.entity';
 import { DepartmentMetric } from '../departments/department-metric.entity';
 import { AmountScope } from './amounts-write.util';
-import { AllocationDriver, TurnoverFxRates, computeCompanyShares, normalizeWeights } from './allocation-distribution';
+import { AllocationDriver, TurnoverFxRates, computeCompanyShares, inReferenceOrder, normalizeWeights } from './allocation-distribution';
 import { sameAllocationRows, storedAllocationPct } from './budget-allocation-operations';
 import { lockVersionWithLine } from './budget-locks';
 import { auditTableOf } from './budget-nature';
@@ -277,9 +277,12 @@ async function manualDepartmentDistribution(
   const metrics = await manager.getRepository(DepartmentMetric).find({
     where: { tenant_id: tenantId, fiscal_year: fiscalYear, department_id: In(uniqueDeptIds) as any } as any,
   });
-  const weights = uniqueDeptIds.map((deptId) => {
-    const metric = metrics.find((m) => m.department_id === deptId);
-    return { id: deptId, weight: Number(metric?.headcount ?? 0) };
+  // The departments read cover the selection (the check above), so they weight it in reference
+  // order, as `computeManualDepartmentShares` does on the read: the rest lands on the same
+  // department whatever order the request's rows came in.
+  const weights = inReferenceOrder(departments).map((department) => {
+    const metric = metrics.find((m) => m.department_id === department.id);
+    return { id: department.id, weight: Number(metric?.headcount ?? 0) };
   });
   if (weights.some((entry) => !Number.isFinite(entry.weight) || entry.weight <= 0)) {
     throw new BadRequestException('Provide headcount values for the selected departments.');

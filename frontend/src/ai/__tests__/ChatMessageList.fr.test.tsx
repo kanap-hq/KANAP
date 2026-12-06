@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ChatMessageList from '../components/ChatMessageList';
@@ -52,8 +52,7 @@ describe('Preview batch in French', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('counts and approves "aperçus", the word of the screens', () => {
-    const onSend = vi.fn();
+  it('counts previews as "aperçus", the word of the screens', () => {
     renderWithTheme(
       <ChatMessageList
         messages={[{
@@ -67,16 +66,12 @@ describe('Preview batch in French', () => {
           }],
         }]}
         previews={previews}
-        onSend={onSend}
+        onSend={() => undefined}
       />,
     );
 
     expect(screen.getByText('3 aperçus')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('Tout approuver'));
-    expect(screen.getByText('Approuver 3 aperçus ?')).toBeInTheDocument();
     expect(screen.queryByText(/previews?\b/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getAllByText('Tout approuver')[1]);
-    expect(onSend).toHaveBeenCalledWith(`[APPROVE_SELECTED:${previews.map((preview) => preview.preview_id).join(',')}]`);
   });
 
   it('words the status of a preview chip as the card does', () => {

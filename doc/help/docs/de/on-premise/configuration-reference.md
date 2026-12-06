@@ -71,7 +71,7 @@ true: ein Reverse Proxy vor der API. false: nichts davor.
 
 | Variable | Beschreibung | Standardwert |
 |---|---|---|
-| `RATE_LIMIT_TRUST_PROXY` | Wie viele Reverse Proxys vor der API stehen: true für einen, false für keinen oder eine Zahl bis 3. Die Anmelde- und Anfragelimits lesen die Client-Adresse durch sie hindurch. | ein Proxy bei single-tenant, mit einer Warnung beim Start; keiner bei multi-tenant |
+| `RATE_LIMIT_TRUST_PROXY` | Wie viele Reverse Proxys vor Kadratis die Client-Adresse zu X-Forwarded-For hinzufügen, für die Anmelde- und Anfragelimits: true für einen, false für keinen oder eine Zahl bis 3. Der Web-Container von Kadratis zählt nicht mit. | ein Proxy bei single-tenant, mit einer Warnung beim Start; keiner bei multi-tenant |
 
 ## Datenbank
 

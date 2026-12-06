@@ -41,6 +41,19 @@ export function normalizeWeights(weights: WeightedEntry[]): Array<{ id: string; 
 }
 
 /**
+ * The rows of a split in the order it is weighted in: the business reference of the family
+ * (`item_number`), then the id.
+ *
+ * The last row of a split takes the rounding remainder (`normalizeWeights`), and a read returns its
+ * rows in no fixed order, so the split is put in this order before it is weighted: the rest then
+ * lands on the same company or department whatever order the caller's selection, the version's
+ * stored rows or the database came in. Save and read run the same rule.
+ */
+export function inReferenceOrder<T extends { id: string; item_number?: number | null }>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => (a.item_number ?? 0) - (b.item_number ?? 0) || a.id.localeCompare(b.id));
+}
+
+/**
  * Builds the weighting of a manual company selection from the driver value of each
  * selected company.
  *
@@ -433,7 +446,11 @@ export async function computeCompanySharesWithFx(args: CompanySelectionArgs & {
   }
   let distribution: Array<{ id: string; pct: number }>;
   try {
-    distribution = normalizeWeights(buildCompanyWeights(weightedIds, driverValueByCompany, driver));
+    // Weighted in reference order, not in the order the selection was sent in: `readCompanySelection`
+    // holds every selected company, so the split starts from these, in this order.
+    const weighted = new Set(weightedIds);
+    const orderedIds = inReferenceOrder(companies).map((company) => company.id).filter((id) => weighted.has(id));
+    distribution = normalizeWeights(buildCompanyWeights(orderedIds, driverValueByCompany, driver));
   } catch (err) {
     if (warning && err instanceof BadRequestException) throw new AllocationSplitError(err.message, warning);
     throw err;
