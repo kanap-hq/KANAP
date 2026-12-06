@@ -145,7 +145,7 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 
 ### Déploiement et opérations
 
-- [Déploiement on-premise](on-premise/index.md): Installation, configuration, exploitation, configuration des e-mails SMTP/Resend et SSO Microsoft Entra pour les déploiements single-tenant
+- [Déploiement on-premise](on-premise/index.md): Installation avec Docker Compose ou Kubernetes, configuration, exploitation, configuration des e-mails SMTP/Resend et SSO Microsoft Entra pour les déploiements single-tenant
 
 ---
 

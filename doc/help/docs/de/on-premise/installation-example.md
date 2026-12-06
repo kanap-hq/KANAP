@@ -498,6 +498,9 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers off;
 
+    # Browser lehnen für diesen Namen ein Jahr lang einfaches HTTP ab (31536000 Sekunden).
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
     # Upload-Limit: Laden von Budgetdateien bis 72 MB, Anhänge bis 20 MB
     client_max_body_size 80m;
 
@@ -507,6 +510,8 @@ server {
     # API: das Präfix /api vor der Weiterleitung entfernen
     location ^~ /api/ {
         proxy_pass http://127.0.0.1:8080/;
+        # Die API sendet ihr eigenes Strict-Transport-Security: Nur die Zeile des Servers oben bleibt.
+        proxy_hide_header Strict-Transport-Security;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -535,6 +540,7 @@ server {
     # (no trailing slash on proxy_pass). Other /.well-known addresses stay below.
     location ^~ /.well-known/oauth- {
         proxy_pass http://127.0.0.1:8080;
+        proxy_hide_header Strict-Transport-Security;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;

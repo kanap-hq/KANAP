@@ -94,7 +94,7 @@ Open the address of `APP_BASE_URL` and sign in with `ADMIN_EMAIL` and `ADMIN_PAS
 
 **Data-scoped access (optional).** Run the script of [Data-scoped access](installation.md#optional-data-scoped-access) against your PostgreSQL, then restart the API with `kubectl -n kadratis rollout restart deployment/kadratis-api`.
 
-## Upgrade
+## Upgrade { #upgrade }
 
 1. Read the changelog entries of the new version, as in step 1 of the [upgrade procedure](operations.md#upgrade-procedure). Do what the entries marked "Action required" say.
 2. Back up the database and the bucket (see [Backup and restore](#backup-and-restore) below). Migrations only go forward: this copy is the way back.
@@ -113,7 +113,7 @@ The upgrade stops the API of the previous version first. Then the new pod runs i
 
 **A failed migration** applies none of the migrations of its run. The `migrate` container then starts again after a pause, and its log gives the cause. Fix the cause and the next attempt goes through, or roll back.
 
-## Roll back
+## Roll back { #roll-back }
 
 A rollback puts back the previous version and the database copy taken before the upgrade. The acceptance run of the chart plays these steps in this order:
 
@@ -143,7 +143,7 @@ A rollback puts back the previous version and the database copy taken before the
 
 The `migrate` container finds no pending migration on the restored database. If files were added or deleted since the backup, restore the bucket copy too.
 
-## Backup and restore
+## Backup and restore { #backup-and-restore }
 
 What to keep and the rules of a restore are those of [Backup and restore](operations.md#backup-and-restore). On Kubernetes:
 
@@ -153,7 +153,7 @@ What to keep and the rules of a restore are those of [Backup and restore](operat
 
 `helm uninstall kadratis -n kadratis` removes every object of the release. The database and the bucket stay as they are.
 
-### Restore
+### Restore { #restore }
 
 With the API stopped (step 2 of [Roll back](#roll-back)), recreate the database owned by the application role and restore the dump as a PostgreSQL administrator:
 
@@ -164,7 +164,7 @@ pg_restore -d kanap kadratis.dump
 
 Run `pg_restore` without `--no-owner`, and create the role `kanap_data_limited` first when you use data-scoped access: the [Restore](operations.md#restore) section of the Operations page explains both, and gives the checks to run after the restore. Then start the API again (step 4 of [Roll back](#roll-back)).
 
-## Probes and stops
+## Probes and stops { #probes-and-stops }
 
 | Container | Probe | Settings |
 |-----------|-------|----------|

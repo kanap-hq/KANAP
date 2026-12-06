@@ -159,6 +159,9 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers off;
 
+    # Les navigateurs refusent le HTTP simple pour ce nom pendant un an (31536000 secondes).
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
     # Limite d'envoi : chargements de fichiers de budget jusqu'à 72 Mo, pièces jointes jusqu'à 20 Mo
     client_max_body_size 80m;
 
@@ -168,6 +171,8 @@ server {
     # API : retirer le préfixe /api avant de relayer
     location ^~ /api/ {
         proxy_pass http://127.0.0.1:8080/;
+        # L'API envoie son propre Strict-Transport-Security : seule la ligne du serveur ci-dessus reste.
+        proxy_hide_header Strict-Transport-Security;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -197,6 +202,7 @@ server {
     # (no trailing slash on proxy_pass). Other /.well-known addresses stay below.
     location ^~ /.well-known/oauth- {
         proxy_pass http://127.0.0.1:8080;
+        proxy_hide_header Strict-Transport-Security;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -232,6 +238,8 @@ server {
 }
 ```
 
+**Strict-Transport-Security :** l'exemple envoie cet en-tête sur chaque réponse. Dès qu'un navigateur l'a reçu, il n'ouvre plus ce nom qu'en HTTPS pendant un an après sa dernière visite, et une erreur de certificat ne peut plus être contournée : le certificat doit rester valide. Raccourcissez `max-age` pour un nom de test. L'API envoie le même en-tête sur ses propres réponses : `proxy_hide_header` n'en garde qu'un exemplaire.
+
 **Compression et HTTP/2 :** l'exemple compresse les réponses de l'API et active HTTP/2. Gardez les deux dans votre propre proxy : une page de la liste des budgets pèse environ 390 Ko de JSON non compressé et 47 Ko compressé. Si votre nginx dispose du module brotli (`libnginx-mod-http-brotli-filter` sur Debian et Ubuntu), `brotli on; brotli_types application/json text/csv text/plain;` dans le même bloc `location` compresse un peu mieux ; gzip suffit.
 
 **`host.docker.internal` :** lorsque PostgreSQL ou le stockage S3 s'exécute sur l'hôte Docker (hors conteneur), utilisez `host.docker.internal` comme nom d'hôte dans `DATABASE_URL` et `S3_ENDPOINT`. Le fichier `compose.onprem.yml` contient le mappage `extra_hosts` qui rend cela possible. Il pointe vers l'adresse du bridge Docker du serveur (`172.17.0.1` par défaut) : les services de l'hôte doivent donc accepter les connexions depuis ce réseau (voir l'[exemple d'installation](installation-example.md)).
@@ -262,7 +270,7 @@ server {
                     └─────────────────────────────────────────────────────┘
 ```
 
-**Modèle de déploiement :** un conteneur API et un conteneur web. L'exécution de plusieurs conteneurs API ou web n'est pas prise en charge. Pour davantage d'utilisateurs simultanés, exécutez plusieurs processus API dans le conteneur API avec `API_WORKERS` (voir [Configuration](configuration.md#facultatif-capacite-et-performance)). Pour la haute disponibilité, appuyez-vous sur les politiques de redémarrage de Docker et sur la redondance de l'infrastructure (haute disponibilité de la base de données, durabilité S3).
+**Modèle de déploiement :** un conteneur API et un conteneur web. Kadratis est conçu pour une seule instance de l'API, avec Docker Compose comme sur [Kubernetes](installation-kubernetes.md). Pour davantage d'utilisateurs simultanés, augmentez le nombre de processus API dans cette instance avec `API_WORKERS` (voir [Configuration](configuration.md#facultatif-capacite-et-performance)). Pour la haute disponibilité, appuyez-vous sur les politiques de redémarrage de Docker et sur la redondance de l'infrastructure (haute disponibilité de la base de données, durabilité S3).
 
 ## Première connexion
 

@@ -145,7 +145,7 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 
 ### Bereitstellung & Betrieb
 
-- [On-Premise-Bereitstellung](on-premise/index.md): Installation, Konfiguration, Betrieb, E-Mail-Einrichtung mit SMTP/Resend und Microsoft Entra SSO für Single-Tenant-Bereitstellungen
+- [On-Premise-Bereitstellung](on-premise/index.md): Installation mit Docker Compose oder Kubernetes, Konfiguration, Betrieb, E-Mail-Einrichtung mit SMTP/Resend und Microsoft Entra SSO für Single-Tenant-Bereitstellungen
 
 ---
 
