@@ -35,9 +35,9 @@ The Audit Log page keeps the history of data changes and of security events in y
 
 **Imports** (table **Import**): every file loaded through an import: the lists, the budget file, users and data access. The row says which list was imported and by whom: the person, or Kad for that person when the import was approved in the AI chat. Its details give the file name and the number of rows created, updated and unchanged. Checking a file without loading it writes no row.
 
-**Link sends** (table **Link send**): every link sent from a record with **Send link**. The row, with the action **Link sent**, names the record and the person who sent the link. Its details give **Recipients**: the number of people the email went to. The addresses and the message are not written to the log. A send that is refused writes no row.
+**Link sends** (table **Link send**): every link sent from a record with **Send link**. The row, with the action **Link sent**, names the record and the person who sent the link. Its details give **Recipients**: the number of people the email went to. The recipients' addresses and the message are not written to the log. A send that is refused writes no row.
 
-Sign-in, session and export rows also keep the **IP address** the request came from and the **browser** it used. Open the row to read them in the **IP address** and **Browser** rows of its table. Behind a reverse proxy, this is the person's own IP address, as long as the proxy passes it on (on-premise: see the [reverse proxy example](on-premise/installation.md#reverse-proxy-example-nginx)).
+Sign-in, session, export and link send rows also keep the **IP address** the request came from and the **browser** it used. Open the row to read them in the **IP address** and **Browser** rows of its table. Behind a reverse proxy, this is the person's own IP address, as long as the proxy passes it on (on-premise: see the [reverse proxy example](on-premise/installation.md#reverse-proxy-example-nginx)).
 
 Passwords, sign-in links and tokens are never written to the log. When someone tries to sign in with an email address that has no account, the row shows **Unknown account** and does not keep the address they typed.
 

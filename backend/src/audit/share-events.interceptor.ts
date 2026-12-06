@@ -11,7 +11,8 @@ import { handlerRoutePaths, shareEventEntry, shareRecordTable } from './security
  * The one place every "Send link" (`POST <object>/:id/share`) is recorded: the decorator
  * `ShareRateLimit()` places this interceptor on all twelve share routes, and it writes one `share`
  * row to the tenant's audit log (security-events.ts) once the send has gone out: the record, the
- * person, and how many people the mail went to. No address and no message.
+ * person, how many people the mail went to, and the address and the browser the send came from. No
+ * recipient address and no message.
  *
  * The receipt is the row's, not the person's: the services answer with it and the interceptor stops
  * it here, so the answer that leaves the route is the handler's own without `record_id` and
@@ -70,7 +71,7 @@ async function recordShare(req: any, { path, recordTable }: ShareRoute, result: 
   }
   await writeAuditLog(
     manager,
-    shareEventEntry({ recordTable, recordId: receipt.recordId, recipients: receipt.recipients, userId: senderOf(req) }),
+    shareEventEntry({ recordTable, recordId: receipt.recordId, recipients: receipt.recipients, userId: senderOf(req) }, req),
   );
 }
 

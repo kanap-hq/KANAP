@@ -32,11 +32,12 @@ import type { RecordHistoryTable } from './record-history.inventory';
  *   rows their import writes.
  * - link sends: one row per "Send link" that went out (`POST <object>/:id/share`),
  *   `table_name = 'share'`, `action = 'share'`, the object in `record_id` and named as the parent
- *   (`shareRecordTable`), the person in `user_id`, and `after_json = { recipients }`: how many
- *   people the mail really went to, never their addresses and never the message. Written by
- *   ShareEventsInterceptor (share-events.interceptor.ts), the decorator `ShareRateLimit()` places
- *   on all twelve share routes. A send refused (right, limit, body) writes nothing, and so does a
- *   record's own history: `share` is the table of none of them.
+ *   (`shareRecordTable`), the person in `user_id`, and `after_json = { recipients, ip, user_agent }`:
+ *   how many people the mail really went to, and the address and the browser the send came from
+ *   (authEventDetails), as an export and a sign-in event carry them. Never the recipients' addresses
+ *   and never the message. Written by ShareEventsInterceptor (share-events.interceptor.ts), the
+ *   decorator `ShareRateLimit()` places on all twelve share routes. A send refused (right, limit,
+ *   body) writes nothing, and so does a record's own history: `share` is the table of none of them.
  */
 
 export const AUTH_EVENT_TABLE = 'auth';
@@ -461,17 +462,19 @@ export type ShareEvent = {
 };
 
 /**
- * The audit row of a link send (the shape above). No address and no message: who sent, to which
- * record, and how many people the mail went to. The record is named as the parent as well, so the
- * log's detail shows it by its reference and its name, as it does for a child row.
+ * The audit row of a link send (the shape above): who sent, to which record, how many people the
+ * mail went to, and the address and the browser the send came from (authEventDetails), as the rows
+ * of an export and of a sign-in event carry them. No recipient address and no message. The record is
+ * named as the parent as well, so the log's detail shows it by its reference and its name, as it does
+ * for a child row.
  */
-export function shareEventEntry(event: ShareEvent): AuditEntry {
+export function shareEventEntry(event: ShareEvent, req: RequestLike): AuditEntry {
   return {
     table: SHARE_EVENT_TABLE,
     recordId: event.recordId,
     action: SHARE_EVENT_ACTION,
     before: null,
-    after: { recipients: event.recipients },
+    after: { recipients: event.recipients, ...authEventDetails(req) },
     userId: event.userId,
     source: 'user',
     sourceRef: null,

@@ -24,11 +24,12 @@ import { withoutReceipt } from '../share-events.interceptor';
 // The `share` row of a "Send link" (`POST <object>/:id/share`), over HTTP against the database,
 // with the whole application (AppModule with the HTTP wiring of main.ts) and the real routes, as
 // the administrator of a workspace: one row per accepted send (who, the record, how many people the
-// mail went to), committed with the request. A send refused by the right, a body the route refuses
-// and the send past the per-user request limit write none. The row holds no address: the number is
-// the one the mail went to, not the one of the body (an account that cannot be sent a mail is left
-// out of it). No record's history shows it. Two families: an application of the IT landscape and a
-// budget line, the line through each of its two routes.
+// mail went to, where the send came from), committed with the request. A send refused by the right,
+// a body the route refuses and the send past the per-user request limit write none. The row holds no
+// recipient address: the number is the one the mail went to, not the one of the body (an account that
+// cannot be sent a mail is left out of it). It carries the address and the browser of the sender, as
+// the rows of an export and of a sign-in event do. No record's history shows it. Two families: an
+// application of the IT landscape and a budget line, the line through each of its two routes.
 //
 // No mail leaves the spec: `NotificationsService.notifyShare` is replaced by a counter, so the
 // number the row writes is the one the mail would have gone to.
@@ -59,10 +60,14 @@ type ShareRow = {
 
 const tag = () => randomUUID().slice(0, 8);
 
+/** The browser every request of the spec says it is, and the address it comes from (127.0.0.1, the server's own). */
+const UA = 'Share events spec/1.0';
+const CLIENT_IP = '127.0.0.1';
+
 /** One request to the workspace (the tenant comes from the Host header, as on the dev stack). */
 function call(port: number, host: string, token: string, method: string, path: string, body?: unknown): Promise<Answer> {
   const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), 'utf8');
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Host: host };
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Host: host, 'User-Agent': UA };
   if (payload) {
     headers['Content-Type'] = 'application/json';
     headers['Content-Length'] = String(payload.length);
@@ -277,10 +282,10 @@ async function testEachAcceptedSendWritesOneRow() {
       source: 'user',
       source_ref: null,
       before_json: null,
-      after_json: { recipients: 3 },
+      after_json: { recipients: 3, ip: CLIENT_IP, user_agent: UA },
       parent_table: 'applications',
       parent_id: application.id,
-    }, 'the row of an accepted send: the person, the record, the number of recipients');
+    }, 'the row of an accepted send: the person, the record, the number of recipients, where it came from');
     const lineRows = rows.filter((candidate) => candidate.record_id === line.id);
     assert.equal(lineRows.length, 2, 'each of the two routes of the line wrote its own row');
     for (const lineRow of lineRows) {
@@ -288,9 +293,16 @@ async function testEachAcceptedSendWritesOneRow() {
       assert.equal(lineRow.parent_id, line.id);
     }
 
-    // No address, no message, no recipient id: the row says a number and nothing else.
+    // Every row says where its send came from, as the rows of an export and of a sign-in event do.
+    for (const shareRow of rows) {
+      const after = shareRow.after_json as { recipients: number; ip: string | null; user_agent: string | null };
+      assert.equal(after.ip, CLIENT_IP, 'the row names the address of the sender');
+      assert.equal(after.user_agent, UA, 'the row names the browser of the sender');
+    }
+
+    // No recipient address, no message, no recipient id: the row says a number and where it came from.
     const held = JSON.stringify(rows);
-    assert.ok(!held.includes('@'), 'no address in the rows');
+    assert.ok(!held.includes('@'), 'no recipient address in the rows');
     for (const address of [outsider, ...bulk]) assert.ok(!held.includes(address), `the row holds no ${address}`);
     for (const id of [demo.demoUserIds[0], demo.demoUserIds[1], people.quiet]) {
       assert.ok(!held.includes(id), 'the row holds no recipient');

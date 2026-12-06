@@ -2576,7 +2576,9 @@
     {
       "action": "share",
       "after": {
-        "recipients": 3
+        "ip": "192.0.2.10",
+        "recipients": 3,
+        "user_agent": "Mozilla/5.0"
       },
       "before": null,
       "writer": "audit/security-events.ts#shareEventEntry"
