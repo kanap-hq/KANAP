@@ -3,8 +3,8 @@ import { RECORD_HISTORY_TABLES } from './recordHistoryTables';
 
 // The record tables whose page has a history: the budget line, the account and the cost center,
 // the Knowledge document, the master data records, the asset and the technology, the supplier and
-// the contact, the site, the connection and the interface, the application, the person and the role
-// of the administration pages.
+// the contact, the site, the connection and the interface, the application, the contributor, the
+// person and the role of the administration pages.
 describe('record history tables', () => {
   it('declares the budget line and the record pages of the families, unique and readable', () => {
     expect(RECORD_HISTORY_TABLES).toEqual([
@@ -27,6 +27,7 @@ describe('record history tables', () => {
       'locations',
       'portfolio_projects',
       'portfolio_requests',
+      'portfolio_team_member_configs',
       'roles',
       'suppliers',
       'tasks',

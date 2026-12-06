@@ -2572,6 +2572,18 @@
       "writer": "audit/security-events.ts#importEventEntry"
     }
   ],
+  "share": [
+    {
+      "action": "share",
+      "after": {
+        "ip": "192.0.2.10",
+        "recipients": 3,
+        "user_agent": "Mozilla/5.0"
+      },
+      "before": null,
+      "writer": "audit/security-events.ts#shareEventEntry"
+    }
+  ],
   "installation_ai_settings": [
     {
       "action": "update",

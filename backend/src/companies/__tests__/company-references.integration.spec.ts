@@ -17,6 +17,7 @@ import {
   realFreeze,
   runSpecs,
   seedTenant,
+  setTenant,
   underSavepoint,
 } from '../../spend/__tests__/round-inputs.fixtures';
 
@@ -100,12 +101,41 @@ async function testReferenceColumnFilter() {
 
 async function testQuickSearch() {
   await withCompanies('ref-search', async (seeded) => {
-    assert.deepEqual(await sameEverywhere(seeded, { q: 'COMP-3' }), [3]);
-    assert.deepEqual(await sameEverywhere(seeded, { q: 'comp-3' }), [3]);
+    assert.deepEqual(await sameEverywhere(seeded, { q: 'COMP-3' }), [3, 30, 31], 'COMP-3 keeps the references that start with it');
+    assert.deepEqual(await sameEverywhere(seeded, { q: 'comp-3' }), [3, 30, 31]);
+    assert.deepEqual(
+      await sameEverywhere(seeded, { q: 'COMP-1' }),
+      [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+      'COMP-1 finds COMP-1 and COMP-10 to COMP-19, not COMP-2',
+    );
+    assert.deepEqual(
+      await sameEverywhere(seeded, { q: 'COMP-' }),
+      Array.from({ length: 31 }, (_, index) => index + 1),
+      'the prefix alone keeps the family: every company carries a reference',
+    );
     assert.deepEqual(await sameEverywhere(seeded, { q: 'COMP-30' }), [30], 'COMP-30 does not find COMP-3');
     assert.deepEqual(await sameEverywhere(seeded, { q: 'COMP-013' }), [], 'a leading zero is no reference');
     // Digits alone stay the text search (the names hold them).
     assert.deepEqual(await sameEverywhere(seeded, { q: '3' }), [3, 13, 23, 30, 31]);
+    assert.deepEqual(await sameEverywhere(seeded, { q: 'COMP' }), Array.from({ length: 31 }, (_, index) => index + 1), 'COMP without its dash stays the text search');
+    assert.deepEqual(await sameEverywhere(seeded, { q: 'Company 12' }), [12], 'the name search stays');
+    // A whole reference written another way still names its company alone.
+    assert.deepEqual(await sameEverywhere(seeded, { q: 'COMP 3' }), [3]);
+
+    // Another tenant holds COMP-1 and COMP-11 too: a search stays in its own tenant.
+    const away = await seedTenant(seeded.runner, 'ref-search-away');
+    for (const n of [1, 11]) {
+      await seeded.runner.query(
+        `INSERT INTO companies (tenant_id, name, country_iso, city, base_currency, item_number) VALUES ($1, $2, 'FR', 'Lyon', 'EUR', $3)`,
+        [away, `Away ${n}`, n],
+      );
+    }
+    await setTenant(seeded.runner, seeded.tenantId);
+    assert.deepEqual(
+      await sameEverywhere(seeded, { q: 'COMP-1' }),
+      [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+      'a company of another tenant numbered the same does not come out',
+    );
   });
 }
 
@@ -215,6 +245,32 @@ async function testImportByReference() {
     const older = await run(BASE, [row({ name: 'Company 10', notes: 'older file' })]);
     assert.equal(older.ok, true, JSON.stringify(older.errors));
     assert.deepEqual([older.inserted, older.updated], [0, 1]);
+  });
+}
+
+/**
+ * The file's reference is an exact resolution, not a quick search: in a workspace holding COMP-10
+ * and COMP-11 only, `COMP-1` names nothing, so its row is refused and the file writes nothing.
+ */
+async function testImportRefusesAPartialReference() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'ref-import-partial');
+    for (const n of [10, 11]) {
+      await runner.query(
+        `INSERT INTO companies (tenant_id, name, country_iso, city, base_currency, item_number) VALUES ($1, $2, 'FR', 'Lyon', 'EUR', $3)`,
+        [tenantId, `Company ${n}`, n],
+      );
+    }
+    const seeded: Seeded = { runner, tenantId, svc: service(runner), idOf: () => '' };
+    const report = await importer(seeded)(['reference', ...BASE], [
+      row({ reference: 'COMP-1', name: 'Ghost' }),
+      row({ reference: 'COMP-10', name: 'Renamed ten' }),
+    ]);
+    assert.equal(report.ok, false);
+    assert.deepEqual(report.errors.map((e) => [e.row, e.column, e.code, e.params?.value]), [
+      [2, 'reference', 'CSV_RECORD_REFERENCE_NOT_FOUND', 'COMP-1'],
+    ]);
+    assert.equal((await namesOf(seeded)).get(10), 'Company 10', 'a refused file writes nothing');
   });
 }
 
@@ -363,10 +419,11 @@ async function testUsagesNameDepartmentsByReference() {
 void runSpecs('company references', [
   ['a created company comes back with its reference', testCreateReturnsReference],
   ['the reference column filters the list, the ids and the totals alike', testReferenceColumnFilter],
-  ['the quick search finds a typed reference exactly', testQuickSearch],
+  ['the quick search finds a typed reference and every reference that starts with it', testQuickSearch],
   ['the ids carry the references, and the list sorts by reference', testIdsAndSort],
   ['Kad filters and sorts by reference through the list service', testAssistantField],
   ['the file updates by reference, refuses an unknown one and still reads an older file', testImportByReference],
+  ['the file refuses a reference that only starts another company reference', testImportRefusesAPartialReference],
   ['the file refuses a second row of the same company', testImportRefusesSecondRowOfACompany],
   ['the file refuses a rename onto the name of another row', testImportRefusesARenameOntoAnotherRowsName],
   ['a rename by reference is announced, without blocking the check or the load', testRenameWarning],

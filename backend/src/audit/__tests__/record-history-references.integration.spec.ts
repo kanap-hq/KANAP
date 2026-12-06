@@ -60,8 +60,8 @@ type Seeded = {
   foreignRole: string;
 };
 
-/** A source, a category and a stream of the portfolio classification. */
-type Classification = { source: string; category: string; stream: string };
+/** A source, a category and a stream of the portfolio classification, a team and a contract type. */
+type Classification = { source: string; category: string; stream: string; team: string; employmentType: string };
 
 /** The tenant's portfolio classification: names every reader of a project or a request sees. */
 async function seedClassification(runner: QueryRunner, tenantId: string): Promise<Classification> {
@@ -77,7 +77,12 @@ async function seedClassification(runner: QueryRunner, tenantId: string): Promis
     `INSERT INTO portfolio_streams (tenant_id, category_id, name) VALUES ($1, $2, 'Spec stream') RETURNING id`,
     [tenantId, category.id],
   );
-  return { source: source.id, category: category.id, stream: stream.id };
+  const [team] = await runner.query(`INSERT INTO portfolio_teams (tenant_id, name) VALUES ($1, 'Spec team') RETURNING id`, [tenantId]);
+  const [employmentType] = await runner.query(
+    `INSERT INTO portfolio_employment_types (tenant_id, name) VALUES ($1, 'Spec contract type') RETURNING id`,
+    [tenantId],
+  );
+  return { source: source.id, category: category.id, stream: stream.id, team: team.id, employmentType: employmentType.id };
 }
 
 /** A tenant-wide Knowledge document type: the one document family whose rule is plain SQL. */
@@ -203,6 +208,13 @@ function familyCases(seeded: Seeded): FamilyCase[] {
     { family: 'portfolio_source', home: seeded.classification.source, away: seeded.foreignClassification.source, label: 'portfolio source' },
     { family: 'portfolio_category', home: seeded.classification.category, away: seeded.foreignClassification.category, label: 'portfolio category' },
     { family: 'portfolio_stream', home: seeded.classification.stream, away: seeded.foreignClassification.stream, label: 'portfolio stream' },
+    { family: 'portfolio_team', home: seeded.classification.team, away: seeded.foreignClassification.team, label: 'portfolio team' },
+    {
+      family: 'portfolio_employment_type',
+      home: seeded.classification.employmentType,
+      away: seeded.foreignClassification.employmentType,
+      label: 'portfolio contract type',
+    },
   ];
 }
 

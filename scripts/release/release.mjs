@@ -6,7 +6,8 @@
 //
 // prepare: in a worktree outside the repository (../kanap-release/v<version>, branch
 // release/v<version> from origin/main), sets both package.json files to the version and the
-// default of ${KANAP_VERSION:-...} in the three server compose files (infra/compose.*.yml), inserts an
+// default of ${KANAP_VERSION:-...} in the three server compose files (infra/compose.*.yml) and the
+// version and appVersion of the Kubernetes chart (infra/helm/kadratis/Chart.yaml), inserts an
 // empty CHANGELOG.md entry and writes a draft (../kanap-release/v<version>-release-notes.md) with
 // the "Release notes" section of every pull request merged since the previous version. --since
 // gives the starting point of the first release, when no version tag exists yet. Once the entry
@@ -16,8 +17,8 @@
 // old prints a warning. A base image pin behind the digest its tag resolves to now prints one too;
 // nothing is printed when Docker or the network is unavailable. A warning never stops the command.
 //
-// publish: once the release pull request has merged, checks that the package.json files and the
-// compose files of its merge commit carry the version, tags that commit v<version>, waits
+// publish: once the release pull request has merged, checks that the package.json files, the
+// compose files and the chart of its merge commit carry the version, tags that commit v<version>, waits
 // for the CI to publish the images of the tag (.github/workflows/release-images.yml) and checks
 // that anyone can pull them, creates the GitHub release from the CHANGELOG.md entry plus the
 // image digests, attaches the component inventory (scripts/sbom/generate.mjs), points the
@@ -56,10 +57,14 @@ const PACKAGE_FOLDERS = ['backend', 'frontend'];
 // default of ${KANAP_VERSION:-<version>} (the marketing image nests it in KANAP_MARKETING_VERSION).
 const COMPOSE_FILES = ['infra/compose.onprem.yml', 'infra/compose.qa.yml', 'infra/compose.prod.yml'];
 const COMPOSE_DEFAULT = /\$\{KANAP_VERSION:-([^}]*)\}/g;
+// The Kubernetes chart: its version and appVersion are the product version, the images' tag.
+const CHART_FILE = 'infra/helm/kadratis/Chart.yaml';
+const CHART_VERSION = /^(version|appVersion): *"?([^"\s]*)"? *$/gm;
 const RELEASE_FILES = [
   'backend/package.json', 'backend/package-lock.json',
   'frontend/package.json', 'frontend/package-lock.json',
   ...COMPOSE_FILES,
+  CHART_FILE,
   'CHANGELOG.md',
 ];
 const USAGE = [
@@ -508,6 +513,21 @@ function notesDraft(version, base, prs) {
   return { text: `${lines.join('\n').trimEnd()}\n`, withNotes: withNotes.length, without: without.length };
 }
 
+// The version and appVersion a chart names, in the order of the file.
+export function chartVersions(text) {
+  return [...text.matchAll(CHART_VERSION)].map((match) => `${match[1]} ${match[2]}`);
+}
+
+// The text of the chart with its version and appVersion set to the version. A file missing either
+// fails, as a compose file without its default does.
+export function setChartVersion(text, version, file = CHART_FILE) {
+  const keys = chartVersions(text).map((found) => found.split(' ')[0]).sort();
+  if (keys.join() !== 'appVersion,version') {
+    throw new InputError(`${file} must name its version and its appVersion once each to set them to ${version}`);
+  }
+  return text.replace(CHART_VERSION, (_, key) => (key === 'version' ? `version: ${version}` : `appVersion: "${version}"`));
+}
+
 function packageVersions(dir, folder) {
   const pkg = JSON.parse(readFileSync(path.join(dir, folder, 'package.json'), 'utf8'));
   const lock = JSON.parse(readFileSync(path.join(dir, folder, 'package-lock.json'), 'utf8'));
@@ -578,6 +598,14 @@ function prepare(root, options) {
         const composeFile = path.join(dir, file);
         writeText(composeFile, setComposeVersion(readFileSync(composeFile, 'utf8'), version, file));
       }
+    }
+    if (dryRun) {
+      const text = readFileSync(path.join(root, CHART_FILE), 'utf8');
+      setChartVersion(text, version);
+      console.log(`  would set ${chartVersions(text).join(' and ')} of ${CHART_FILE} to ${version}`);
+    } else {
+      const chartFile = path.join(dir, CHART_FILE);
+      writeText(chartFile, setChartVersion(readFileSync(chartFile, 'utf8'), version));
     }
     const migrations = read('git', ['diff', '--name-only', '--diff-filter=A', `${base}..origin/main`, '--', 'backend/src/migrations'], root)
       .split('\n').filter((file) => file.endsWith('.ts')).map((file) => path.basename(file, '.ts'));
@@ -859,6 +887,9 @@ function publish(root, options) {
       if (!found.length) throw new InputError(`${file} has no \${KANAP_VERSION:-<version>} default in ${sha}`);
       if (found.length !== 1 || found[0] !== version) throw new InputError(`${file} is at ${found.join(' / ')} in ${sha}, not ${version}`);
     }
+    const chart = chartVersions(showFile(root, sha, CHART_FILE));
+    const expected = [`appVersion ${version}`, `version ${version}`];
+    if ([...chart].sort().join() !== expected.join()) throw new InputError(`${CHART_FILE} names ${chart.join(' and ') || 'no version'} in ${sha}, not ${version}`);
   }
   const entry = extractEntry(showFile(root, sha, 'CHANGELOG.md'), version);
   if (!entry) throw new InputError(`CHANGELOG.md has no ${version} entry in ${sha}`);

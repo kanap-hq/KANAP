@@ -59,6 +59,7 @@ const CASES: Record<string, Case> = {
   locations: { edit: 'additional_info' },
   portfolio_projects: { edit: 'purpose', technical: { priority_score: '42' } },
   portfolio_requests: { edit: 'purpose', technical: { priority_score: '42', created_by_id: PERSON('portfolio_requests') } },
+  portfolio_team_member_configs: { edit: 'notes', technical: { manager_source: `'directory'` } },
   roles: { edit: 'role_description' },
   spend_items: { edit: 'description', technical: { status: STATUS_FLIP, row_version: 'row_version + 1' } },
   suppliers: { edit: 'notes', technical: { status: STATUS_FLIP } },
@@ -124,6 +125,7 @@ async function seedRows(runner: QueryRunner, tenantId: string): Promise<Record<s
   );
   ids.users = await one(`INSERT INTO users (tenant_id, email, role_id) VALUES ($1, 'person@example.test', $2) RETURNING id`, [ids.roles]);
   ids.working_day_profiles = await one(`INSERT INTO working_day_profiles (tenant_id, code, name) VALUES ($1, 'UPD', 'Calendar') RETURNING id`);
+  ids.portfolio_team_member_configs = await one(`INSERT INTO portfolio_team_member_configs (tenant_id, user_id, item_number) VALUES ($1, $2, 1) RETURNING id`, [ids.users]);
   return ids;
 }
 

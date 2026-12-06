@@ -1,0 +1,35 @@
+# Example settings for the Kadratis chart: copy this file, replace every value, then
+#   helm install kadratis infra/helm/kadratis -n kadratis --create-namespace -f <your copy> --timeout 15m
+# Every setting is described in infra/helm/kadratis/values.yaml.
+
+config:
+  DEPLOYMENT_MODE: single-tenant
+  ADMIN_EMAIL: admin@company.com
+  APP_BASE_URL: https://kadratis.company.com
+  CORS_ORIGINS: https://kadratis.company.com
+  S3_ENDPOINT: https://s3.company.com
+  S3_BUCKET: kanap-files
+
+secrets:
+  ADMIN_PASSWORD: ChangeThisPassword123!
+  JWT_SECRET: replace-with-the-output-of-openssl-rand-hex-32
+  DATABASE_URL: postgres://kanap:password@postgres.company.com:5432/kanap?sslmode=require
+  AWS_ACCESS_KEY_ID: replace-me
+  AWS_SECRET_ACCESS_KEY: replace-me
+
+env:
+  RATE_LIMIT_TRUST_PROXY: "true"
+  APP_ENV: production
+  S3_FORCE_PATH_STYLE: "true"
+
+ingress:
+  className: nginx
+  host: kadratis.company.com
+  # Uploads of up to 80 MB and requests of up to 300 s. With the ingress-nginx controller:
+  # annotations:
+  #   nginx.ingress.kubernetes.io/proxy-body-size: 80m
+  #   nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+  #   nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+  tls:
+    - secretName: kadratis-tls
+      hosts: [kadratis.company.com]

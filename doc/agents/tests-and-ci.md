@@ -70,6 +70,12 @@ needs the whole server. Advisory locks are safe on a copy: PostgreSQL keys them 
   passes. The script checks of `build (onprem)` (licenses, lockfiles, release, queue scripts,
   docs translation status) always run. A new spec that reads files outside its own tree must be
   added to the rules of `ci-changes.sh`.
+- `build (onprem)` also runs `helm lint`, `helm template` and the values spec of the Kubernetes
+  chart (`infra/helm/kadratis`) on every queue run. The acceptance run of the chart on a kind
+  cluster (`scripts/onprem/kube-recette.sh`: install, upgrade from the last version tag,
+  rollback) runs in the `kubernetes chart` job when `infra/helm/`, `scripts/onprem/kube-recette*`
+  or `.github/` change, and `build (onprem)` fails when it was needed and did not pass. Each
+  release runs it again on the published images (`release-images.yml`).
 - The node tests of the sample data fixture (`backend/fixtures/fromage-co/__tests__/*.test.mjs`)
   and of `backend/scripts/lib` (`backend/scripts/lib/__tests__/*.test.mjs`) run in `build (onprem)`.
 - The backend check runs as three `backend tests (i/3)` shards in parallel, each with its own

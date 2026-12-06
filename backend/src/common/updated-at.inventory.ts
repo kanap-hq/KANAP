@@ -30,6 +30,7 @@ export const UPDATED_AT_TABLES: Readonly<Record<string, readonly string[]>> = {
   locations: [],
   portfolio_projects: ['priority_score'],
   portfolio_requests: ['priority_score', 'created_by_id'],
+  portfolio_team_member_configs: ['manager_source'],
   roles: [],
   spend_items: ['status', 'row_version'],
   suppliers: ['status'],
@@ -60,6 +61,7 @@ export const UPDATED_AT_TECHNICAL_REASONS: Readonly<Record<string, string>> = {
   external_synced_at: 'directory synchronization stamp',
   password_hash: 'sign-in secret',
   mfa_secret: 'sign-in secret',
+  manager_source: 'who owns the manager (the directory or a person): the manager field carries the change',
 };
 
 /**
@@ -82,7 +84,7 @@ export const UPDATED_AT_FAMILIES: Readonly<Record<AiQueryEntityType, string | { 
   connections: 'connections',
   contacts: 'contacts',
   contracts: 'contracts',
-  contributors: { none: 'the summaries carry no modification date: portfolio_team_member_configs has no trigger, its service dates every save, a save without a change included' },
+  contributors: 'portfolio_team_member_configs',
   cost_centers: { none: 'the summaries carry no modification date' },
   data_access: { none: 'shows the date of the access settings (users.data_access_updated_at)' },
   departments: 'departments',
@@ -111,6 +113,11 @@ export const UPDATED_AT_FAMILIES: Readonly<Record<AiQueryEntityType, string | { 
  * on the triggers `trg_search_index_<table>*`), with the `search_index.entity_type` of their
  * entries. An update of the date alone does not run the sync: the date trigger copies it to
  * `source_updated_at` (`syncSearchIndexTriggers`, `updated-at-trigger.ts`).
+ *
+ * A dated table without entries of its own, whose triggers refresh another record's entry
+ * (`trg_search_index_link_<table>`: a contributor refreshes its person's), is not here: its trigger
+ * on an update carries `NOT (SEARCH_INDEX_DATE_ONLY)` (migration 1856460000000), so that the date
+ * alone computes nothing.
  */
 export const UPDATED_AT_SEARCH_ENTITY_TYPES: Readonly<Record<string, readonly string[]>> = {
   accounts: ['accounts'],

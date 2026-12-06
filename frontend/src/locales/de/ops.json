@@ -802,7 +802,10 @@
       },
       "clearedHeader": "{{column}} {{year}}, vor dem Leeren",
       "previewFailed": "Die zu leerenden Beträge konnten nicht gelesen werden.",
-      "offsetTooltip": "Seine Monate gleichen sich aus und werden geleert."
+      "offsetTooltip": "Seine Monate gleichen sich aus und werden geleert.",
+      "disabled": {
+        "noLines": "Nichts zu leeren: Die Spalte {{column}} von {{year}} enthält keine Zeile."
+      }
     },
     "copyBudget": {
       "title": "Budgetspalten kopieren",
@@ -930,7 +933,14 @@
         "nothing": "Mit diesen Optionen gibt es nichts zu kopieren."
       },
       "sameColumn": "Eine Spalte kann nicht auf sich selbst kopiert werden: Wählen Sie ein anderes Jahr oder eine andere Spalte.",
-      "percentageTooLow": "Der Prozentsatz muss über -100 % liegen."
+      "percentageTooLow": "Der Prozentsatz muss über -100 % liegen.",
+      "disabled": {
+        "calendarChanges": "Es wird nichts kopiert, bis „{{option}}“ angehakt ist.",
+        "allocationErrors_one": "Korrigieren Sie die Zuordnung der fehlerhaften Zeile, oder wählen Sie „{{option}}“ ab.",
+        "allocationErrors_other": "Korrigieren Sie die Zuordnung der {{count}} fehlerhaften Zeilen, oder wählen Sie „{{option}}“ ab.",
+        "heldAmounts_one": "Nichts zu kopieren: Eine Zeile hält bereits ihren Betrag, aktivieren Sie daher „{{option}}“.",
+        "heldAmounts_other": "Nichts zu kopieren: {{count}} Zeilen halten bereits ihre Beträge, aktivieren Sie daher „{{option}}“."
+      }
     },
     "currency": {
       "title": "Währungen",

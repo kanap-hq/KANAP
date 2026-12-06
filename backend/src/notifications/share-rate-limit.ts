@@ -1,6 +1,7 @@
-import { applyDecorators, ExecutionContext, HttpException, HttpStatus, Injectable, UseGuards } from '@nestjs/common';
+import { applyDecorators, ExecutionContext, HttpException, HttpStatus, Injectable, UseGuards, UseInterceptors } from '@nestjs/common';
 import { Throttle, ThrottlerException } from '@nestjs/throttler';
 import { createHash } from 'crypto';
+import { ShareEventsInterceptor } from '../audit/share-events.interceptor';
 import { Features } from '../config/features';
 import { RATE_LIMITS } from '../common/rate-limit';
 import { RateLimitBudget, RateLimitTake, takeRateLimit, UserRateLimitGuard } from '../common/rate-limit.guard';
@@ -61,10 +62,14 @@ export class ShareRateLimitGuard extends UserRateLimitGuard {
  * Rate limit of the share routes (`POST <object>/:id/share`), per signed-in user and per tenant
  * (`ShareRateLimitGuard`). Place it above the route's `@UseGuards(PermissionGuard)`: the
  * permission check runs first and a refused request is not counted.
+ *
+ * It records the send too (`ShareEventsInterceptor`): one `share` row to the audit log once the
+ * mail went out, so a route that is limited is recorded and a route that is not, is neither.
  */
 export function ShareRateLimit() {
   return applyDecorators(
     UseGuards(ShareRateLimitGuard),
     Throttle({ default: { ...RATE_LIMITS.shareLink, generateKey: shareLinkRateLimitKey } }),
+    UseInterceptors(ShareEventsInterceptor),
   );
 }

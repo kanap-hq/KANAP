@@ -11,6 +11,7 @@ import { chatAwaitsIncludedModelConfirmation, chatTurnedOffByAdmin } from '../ai
 import PendingAccessPage from '../pages/PendingAccessPage';
 import { canUseAnyOperation, canUseOperation } from '../pages/operations/operationAccess';
 import { createRouteRequirement } from './createRouteRequirements';
+import { hasAnyPortfolioReader } from '../pages/portfolio/portfolioReaderAccess';
 import { isInstallationOperator, isInstallationPath, isPlatformAdministrator, isPlatformPath, routerPath } from '../pages/admin/adminMenu';
 
 /** Router state of a /403 redirect: where the refusal comes from, and the missing module right when known. */
@@ -384,6 +385,14 @@ export default function ProtectedRoute() {
     } else if (path.startsWith('/master-data/')) {
       const seg = path.split('/')[2] || null;
       requirement = seg ? { resource: masterDataAliases[seg] || seg, level: 'reader' } : null;
+    } else if (path === '/portfolio/contributors/me' || path.startsWith('/portfolio/contributors/me/')) {
+      // One's own contributor page and its tabs open with any right of the portfolio, as the
+      // server serves them (`GET /portfolio/team-members/me`); another person's page asks for the
+      // portfolio settings (the alias below).
+      if (!hasAnyPortfolioReader(hasLevel)) {
+        return refuse();
+      }
+      requirement = null;
     } else if (path.startsWith('/portfolio/')) {
       const seg = path.split('/')[2] || null;
       requirement = seg ? { resource: portfolioAliases[seg] || seg, level: 'reader' } : null;

@@ -335,15 +335,16 @@ jobs:
           echo "::error::Frontend build or tests did not pass (build=$BUILD, tests=$TESTS)."
           exit 1
 
-  # The script checks always run; the two builds run when the changes reach the backend or the
-  # frontend (see `changes`).
+  # The script checks and the checks of the Kubernetes chart always run; the two builds run when
+  # the changes reach the backend or the frontend (see `changes`). It also fails when the
+  # acceptance run of the chart (`kubernetes chart`) was needed and did not pass.
   onprem:
     name: build (onprem)
-    needs: changes
+    needs: [ changes, kube-recette ]
     # Runs even when `changes` failed: with no answer from it, both builds run.
     if: ${{ !cancelled() && github.event_name == 'merge_group' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
     env:
@@ -384,14 +385,106 @@ jobs:
           node --test backend/scripts/lib/__tests__/*.test.mjs
           bash -n infra/backup/kadratis-backup
           node --test infra/backup/__tests__/*.test.mjs
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      # helm at a pinned version, checked against its SHA-256. The spec compares the values of the
+      # chart with the registry of environment variables.
+      - name: Check the Kubernetes chart (helm lint, helm template, values spec)
+        run: |
+          bash scripts/onprem/kube-recette-tools.sh "$RUNNER_TEMP/kube-tools" helm
+          "$RUNNER_TEMP/kube-tools/helm" lint infra/helm/kadratis -f infra/helm/values.example.yaml
+          "$RUNNER_TEMP/kube-tools/helm" template kadratis infra/helm/kadratis -f infra/helm/values.example.yaml >/dev/null
+          (cd backend && npx ts-node src/config/__tests__/helm-chart-values.spec.ts)
       - name: Build backend (onprem)
         if: ${{ needs.changes.outputs.builds != 'false' }}
         working-directory: backend
-        run: npm ci && npm run build
+        run: npm run build
       - name: Build frontend (onprem)
         if: ${{ needs.changes.outputs.builds != 'false' }}
         working-directory: frontend
         run: npm ci && npm run build
+      # Passes when the acceptance run passed, or when `changes` says the queued changes do not
+      # reach the chart and the run was skipped.
+      - name: Check the acceptance run of the Kubernetes chart
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          NEEDED: ${{ needs.changes.outputs.kube }}
+          RUN: ${{ needs.kube-recette.result }}
+        run: |
+          echo "changed files=$CHANGES kube=$NEEDED run=$RUN"
+          if [ "$RUN" = success ]; then
+            echo "The acceptance run of the Kubernetes chart passed."
+            exit 0
+          fi
+          if [ "$CHANGES" = success ] && [ "$NEEDED" != true ] && [ "$RUN" = skipped ]; then
+            echo "The queued changes do not reach the Kubernetes chart: run skipped."
+            exit 0
+          fi
+          echo "::error::The acceptance run of the Kubernetes chart did not pass (changed files=$CHANGES, kube=$NEEDED, run=$RUN): see the kubernetes chart job."
+          exit 1
+
+  # The acceptance run of the Kubernetes chart on a throwaway kind cluster
+  # (scripts/onprem/kube-recette.sh): install, upgrade from the last published version, rollback.
+  # It runs when the chart or the run change, or when `changes` gave no answer; `build (onprem)`
+  # carries its result. The images are built from the queued changes with the cache of main
+  # (read only, as in `images`); kind, kubectl and helm are pinned and checked against their SHA-256.
+  kube-recette:
+    name: kubernetes chart
+    needs: changes
+    if: >-
+      ${{ !cancelled() && github.event_name == 'merge_group' &&
+        (needs.changes.result != 'success' || needs.changes.outputs.kube == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The version tags: the run upgrades from the last one (git describe).
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Build the API image (runtime stage)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: backend
+          build-contexts: help-docs=doc/help/docs
+          target: runtime
+          tags: kadratis-api:kube-recette
+          load: true
+          cache-from: type=gha,scope=api-runtime
+      - name: Build the web image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: frontend
+          tags: kadratis-web:kube-recette
+          load: true
+          cache-from: type=gha,scope=web
+      - name: Install kind, kubectl and helm
+        run: |
+          bash scripts/onprem/kube-recette-tools.sh "$RUNNER_TEMP/kube-tools" kind kubectl helm
+          echo "$RUNNER_TEMP/kube-tools" >>"$GITHUB_PATH"
+      - name: Run the acceptance run of the chart
+        env:
+          KADRATIS_API_IMAGE: kadratis-api:kube-recette
+          KADRATIS_WEB_IMAGE: kadratis-web:kube-recette
+          KUBE_RECETTE_LOG_DIR: ${{ runner.temp }}/kube-recette
+        run: bash scripts/onprem/kube-recette.sh
+      - name: Show the diagnostics of a failed run
+        if: ${{ failure() }}
+        env:
+          LOG_DIR: ${{ runner.temp }}/kube-recette
+        run: |
+          for file in "$LOG_DIR"/failure-* "$LOG_DIR"/helm-*.log; do
+            [ -f "$file" ] || continue
+            echo "::group::$(basename "$file")"
+            tail -n 200 "$file"
+            echo "::endgroup::"
+          done
 
   # Decides, in the merge queue, which checks the queued changes need, from the files they touch
   # (base of the queue group to its head). When the files cannot be listed, everything runs.
@@ -405,8 +498,10 @@ jobs:
   #   images:   true  a Dockerfile or .dockerignore, infra/, frontend/nginx/,
   #                   marketing/web/nginx.conf, a package.json or lockfile, the API tsconfig
   #                   files, start-up script and script helpers, or .github/.
+  #   kube:     true  infra/helm/, scripts/onprem/kube-recette*, or .github/ (the acceptance
+  #                   run of the Kubernetes chart).
   # A test job that is not needed is skipped; the required check that gathers it
-  # (`backend (cloud)`, `frontend (cloud)`) still runs and passes.
+  # (`backend (cloud)`, `frontend (cloud)`, `build (onprem)`) still runs and passes.
   changes:
     name: changed files
     if: ${{ github.event_name == 'merge_group' }}
@@ -419,6 +514,7 @@ jobs:
       frontend: ${{ steps.decide.outputs.frontend }}
       builds: ${{ steps.decide.outputs.builds }}
       images: ${{ steps.decide.outputs.images }}
+      kube: ${{ steps.decide.outputs.kube }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

@@ -282,6 +282,35 @@ describe('ContributorWorkspacePage autosave', () => {
     expect(screen.getByTestId('navigation-type').textContent).toBe('REPLACE');
   });
 
+  it('shows the History tab last and opens the contributor\'s history there', async () => {
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}/history`);
+    await screen.findByRole('tab', { name: 'portfolio:labels.history' });
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs[tabs.length - 1].textContent).toBe('portfolio:labels.history');
+    expect(tabs[tabs.length - 1].getAttribute('aria-selected')).toBe('true');
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.some(([url]) => url === `/records/portfolio_team_member_configs/${CONTRIBUTOR_ID}/history`)).toBe(true));
+  });
+
+  it('shows the History tab on the person\'s own page', async () => {
+    auth.levels = { tasks: 'reader' };
+    mockGets(contributor({ user_id: 'user-1' }));
+    renderAt('/portfolio/contributors/me/history');
+    await screen.findByText(CONTRIBUTOR_REF);
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.some(([url]) => url === `/records/portfolio_team_member_configs/${CONTRIBUTOR_ID}/history`)).toBe(true));
+  });
+
+  it('shows no History tab on the person\'s own page before its first save, and shows it once saved', async () => {
+    vi.mocked(api.patch).mockResolvedValue({ data: { id: 'new-config', item_number: 3 } });
+    renderAt('/portfolio/contributors/me/history');
+    const field = await waitFor(() => notesField());
+    expect(screen.queryByRole('tab', { name: 'portfolio:labels.history' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'portfolio:workspace.contributor.tabs.general' }).getAttribute('aria-selected')).toBe('true');
+    expect(vi.mocked(api.get).mock.calls.some(([url]) => String(url).startsWith('/records/'))).toBe(false);
+    fireEvent.change(field, { target: { value: 'hello' } });
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/portfolio/team-members/me', { notes: 'hello' }), { timeout: 2000 });
+    expect(await screen.findByRole('tab', { name: 'portfolio:labels.history' })).toBeTruthy();
+  });
+
   it('adds a skill with the chosen level from the header dialog', async () => {
     vi.mocked(api.patch).mockResolvedValue({ data: { id: CONTRIBUTOR_ID } });
     renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}/skills`);
@@ -361,11 +390,42 @@ describe('ContributorWorkspacePage manager and employment type', () => {
 
   it('reads the default values for a portfolio settings reader, who may not change them', async () => {
     auth.levels = { portfolio_settings: 'reader' };
-    mockGets();
+    mockGets('missing', { subject: { default_source_id: 'source-1', default_category_id: 'category-1', default_stream_id: 'stream-1' } });
+    const base = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => (url === '/portfolio/classification/all'
+      ? { data: {
+        sources: [{ id: 'source-1', name: 'Strategic plan', is_active: true }],
+        categories: [{ id: 'category-1', name: 'Infrastructure', is_active: true }],
+        streams: [{ id: 'stream-1', category_id: 'category-1', name: 'Network', is_active: true }],
+      } }
+      : base(url, config)) as any);
     renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/portfolio/classification/all'));
     expect(api.get).toHaveBeenCalledWith('/portfolio/teams');
     expect(api.get).toHaveBeenCalledWith('/portfolio/employment-types');
+    // The names show, read-only, not only the calls.
+    for (const name of ['Strategic plan', 'Infrastructure', 'Network']) {
+      const field = await screen.findByDisplayValue(name) as HTMLInputElement;
+      expect(field.disabled).toBe(true);
+    }
+  });
+
+  it('says a default company is set, without asking its name, to a person who cannot read the company lookup', async () => {
+    auth.levels = { portfolio_settings: 'reader' };
+    mockGets('missing', { subject: { default_company_id: 'company-1' } });
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByText('admin:auditLogs.history.unnamed.company')).toBeTruthy();
+    // The picker, which reads `/companies/lookup`, is not drawn.
+    expect(screen.queryByTestId('company-select')).toBeNull();
+    expect(vi.mocked(api.get).mock.calls.some(([url]) => String(url).startsWith('/companies'))).toBe(false);
+  });
+
+  it('keeps the company picker for a person who reads the company lookup', async () => {
+    auth.levels = { portfolio_settings: 'reader', tasks: 'reader' };
+    mockGets('missing', { subject: { default_company_id: 'company-1' } });
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByTestId('company-select')).toBeTruthy();
+    expect(screen.queryByText('admin:auditLogs.history.unnamed.company')).toBeNull();
   });
 
   it('saves the employment type', async () => {
@@ -482,6 +542,17 @@ describe('ContributorWorkspacePage manager and employment type', () => {
     renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
     await screen.findAllByText('Grace HOPPER');
     expect(screen.queryByRole('button', { name: /metadata\.manager\s*Grace HOPPER/ })).toBeNull();
+  });
+
+  it('shows the address of a manager who has no name, not "no manager"', async () => {
+    // The read names such a manager by their address, as the title of the page does for a
+    // contributor without one: there is a manager, and the page has something to show.
+    mockGets('missing', {
+      subject: { manager_user_id: 'user-3', manager_source: 'manual', manager_name: 'nameless.manager@example.test' },
+    });
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByText('nameless.manager@example.test')).toBeTruthy();
+    expect(screen.queryByText('portfolio:workspace.contributor.metadata.noManager')).toBeNull();
   });
 
   it('hides both fields on the self-service route', async () => {

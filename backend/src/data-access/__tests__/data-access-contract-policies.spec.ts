@@ -192,6 +192,14 @@ async function testContractTable(s: ContractSeed, person: LimitedPerson): Promis
   const canEdit = set(modifiable[person]);
   const seen = sortedIds((await q(`SELECT id::text AS id FROM contracts`)).map((r) => r.id));
   assert.deepEqual(seen, sortedIds([...canRead].map((label) => s.contracts[label])), `${person}: readable contracts`);
+  // The list's quick search adds its conditions, the reference search included, inside the tenant
+  // predicate: a `q` whose text and whose reference start match every contract reads no contract the
+  // policies keep from the person (`item_number::text LIKE '' || '%'` is what `CTR-` gives).
+  const searched = sortedIds((await q(
+    `SELECT id::text AS id FROM contracts
+     WHERE (name ILIKE '%contract%' OR item_number::text LIKE '' || '%')`,
+  )).map((r) => r.id));
+  assert.deepEqual(searched, seen, `${person}: the quick search reads no contract outside the policies`);
   assert.equal(await affected(`UPDATE contracts SET name = name`), canEdit.size, `${person}: modifiable contracts`);
   assert.equal(await affected(`DELETE FROM contracts`), 0, `${person}: deleting a contract is refused, even inside its nodes`);
 

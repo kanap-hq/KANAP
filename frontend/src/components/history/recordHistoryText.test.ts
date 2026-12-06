@@ -38,6 +38,22 @@ describe('history values', () => {
       .toBe('Beta Contract');
   });
 
+  it('names a shipped contract type in the reader\'s language while it keeps its name, as the contributor\'s page does', () => {
+    const fr: HistoryTextContext = { t: i18n.getFixedT('fr', ['admin', 'ops', 'common']) as unknown as Translate, locale: 'fr' };
+    expect(historyValueText({ kind: 'portfolio_employment_type', id: ID, label: 'Internal', code: 'internal' }, 'employment_type_id', fr))
+      .toBe('Interne');
+    // Renamed, or a type of the workspace: the server sends no code, the name shows as stored.
+    expect(historyValueText({ kind: 'portfolio_team', id: ID, label: 'Data' }, 'team_id', fr)).toBe('Data');
+    expect(historyValueText({ kind: 'portfolio_employment_type', id: ID, label: 'External' }, 'employment_type_id', fr))
+      .toBe('External');
+  });
+
+  it('writes a contributor\'s project availability with the unit of the page', () => {
+    const fr: HistoryTextContext = { t: i18n.getFixedT('fr', ['admin', 'ops', 'common']) as unknown as Translate, locale: 'fr', table: 'portfolio_team_member_configs' };
+    expect(historyValueText('7.5', 'project_availability', fr)).toBe('7,5 j/mois');
+    expect(historyValueText(10, 'project_availability', { ...context, table: 'portfolio_team_member_configs' })).toBe('10 d/mo');
+  });
+
   it('reads a hidden or nameless record as its kind, and never shows an identifier', () => {
     expect(historyValueText({ hidden: true, kind: 'contract' }, 'contract_id', context)).toBe('a contract');
     expect(historyLines(item({ kind: 'contract' }, [

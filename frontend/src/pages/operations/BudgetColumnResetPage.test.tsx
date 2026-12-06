@@ -185,6 +185,18 @@ async function clickWhenEnabled(name: string) {
   fireEvent.click(screen.getByRole('button', { name }));
 }
 
+/**
+ * The reason of an off pill, as the keyboard reads it: a disabled button takes neither the pointer nor the
+ * focus, so the wrapper the panel puts around it does (`OperationPanel`).
+ */
+async function offPillReason(pill: HTMLElement) {
+  const wrapper = pill.parentElement!;
+  expect(wrapper).toHaveAttribute('tabindex', '0');
+  fireEvent.keyDown(document.body, { key: 'Tab' });
+  act(() => { wrapper.focus(); });
+  return screen.findByRole('tooltip');
+}
+
 async function chooseColumn(name: string) {
   fireEvent.mouseDown(screen.getAllByRole('combobox')[1]);
   fireEvent.click(await screen.findByRole('option', { name }));
@@ -425,6 +437,40 @@ describe('BudgetColumnResetPage', () => {
     // No amount in the column: one sentence; one effect, so no filter.
     expect(screen.getByText('operations.columnReset.noDataInfo')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /operations\.effects\.all/ })).toBeNull();
+  });
+
+  it('holds Clear off when the column chosen holds no line at all, and says it on the pill', async () => {
+    // OPEX reads the lines the stack of this file answers with none.
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.opex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    // The summary says what the pill says, in place of the sentence about amounts and spread periods.
+    expect(await screen.findByText('operations.columnReset.disabled.noLines')).toBeInTheDocument();
+    expect(screen.queryByText('operations.columnReset.noDataInfo')).not.toBeInTheDocument();
+    const clear = screen.getByRole('button', { name: 'operations.columnReset.clearColumn' });
+    expect(clear).toBeDisabled();
+    expect(await offPillReason(clear)).toHaveTextContent('operations.columnReset.disabled.noLines');
+  });
+
+  it('keeps the sentence about amounts when the column chosen holds lines without an amount', async () => {
+    capexRows.current = [{ id: 'c-2', description: 'Storage', versions: {} }];
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    expect(await screen.findByText('operations.columnReset.noDataInfo')).toBeInTheDocument();
+    expect(screen.queryByText('operations.columnReset.disabled.noLines')).not.toBeInTheDocument();
+    // Its spread periods can still be cleared: the pill is not off, so it says nothing.
+    expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeEnabled();
+  });
+
+  it('keeps the off pill bare while no column is chosen', async () => {
+    renderPage();
+    // The summary says what to choose: no wrapper, no tooltip of its own.
+    expect(screen.getByText('operations.columnReset.chooseColumnFirst')).toBeInTheDocument();
+    const clear = screen.getByRole('button', { name: 'operations.columnReset.clearColumn' });
+    expect(clear).toBeDisabled();
+    expect(clear.parentElement).not.toHaveAttribute('tabindex');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
   it('draws the lines of a chosen column in the real grid sorted by amount from their first drawing, and after another year', async () => {

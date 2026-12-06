@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button, Stack, Typography } from '@mui/material';
+import { Box, Button, Stack, Tooltip, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useKanapDialogs, type KanapConfirmOptions } from '../design';
 
@@ -34,6 +34,11 @@ export type OperationAction = {
   intent?: 'danger' | 'primary';
   /** Nothing to do, or a refusal shown above: the pill is off. */
   disabled?: boolean;
+  /**
+   * Why the pill is off, in one sentence. Given with `disabled`, it shows in a tooltip on the pill,
+   * at the mouse and at the keyboard; without it, the off pill shows nothing.
+   */
+  disabledReason?: string;
   busy?: boolean;
   /**
    * The question asked first (`useKanapDialogs().confirm`): its title asks with the verb, its message
@@ -112,7 +117,7 @@ export function OperationPanel({
     await action.onRun();
   };
 
-  const pill = (
+  const pillButton = (
     <Button
       variant={intent === 'danger' ? 'action-danger' : 'action-primary'}
       onClick={() => void run()}
@@ -121,6 +126,18 @@ export function OperationPanel({
       {action.busy && action.busyLabel ? action.busyLabel : action.label}
     </Button>
   );
+  // A disabled button fires no events and takes no focus: a wrapper carries the tooltip, as
+  // `DeleteSelectedButton` does, and takes the keyboard's focus while the button takes none, as
+  // `InfoHint` does. The reason is read at the mouse and at the keyboard alike, and only while the
+  // pill is off and the page gives one.
+  const reason = action.disabled ? action.disabledReason : undefined;
+  const pill = reason ? (
+    <Tooltip title={reason} placement="top">
+      <Box component="span" tabIndex={0} sx={{ display: 'inline-flex', flexShrink: 0 }}>
+        {pillButton}
+      </Box>
+    </Tooltip>
+  ) : pillButton;
   // Always there, so a screen reader announces the result when it is written.
   const resultLine = (
     <Typography role="status" aria-live="polite" sx={{ fontSize: 13, color: result && !result.ok ? 'kanap.danger' : 'kanap.text.secondary' }}>

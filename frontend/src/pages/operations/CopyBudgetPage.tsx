@@ -388,6 +388,9 @@ export default function CopyBudgetPage() {
       allocationErrors: answered.filter((row) => row.allocations?.action === 'error').length,
       // Lines the copy writes whose lines change calendar or cannot be recalculated.
       calendarChanges: answered.filter((row) => row.amounts && !row.amounts.skipped && needsCalendarConfirmation(row.amounts.calendarIssues)).length,
+      // Lines left as they are because the destination already holds their amount: the option that
+      // writes over them is "Overwrite existing data".
+      heldAmounts: answered.filter((row) => row.amounts?.skip === 'destination_filled').length,
     };
   }, [rows, context]);
 
@@ -710,6 +713,22 @@ export default function CopyBudgetPage() {
   const leftOut = stats.totalLines - stats.answeredLines;
   const ready = counts.copy + counts.replace;
 
+  // Why Copy is off, in the order the cases are read on screen: the calendar changes nobody accepted,
+  // then the allocation errors, then nothing left to copy. A case names the option or the box it needs by
+  // its own label. With no preview on screen there is no reason to give: the page says what it waits for.
+  const copyDisabledReason = !previewShown ? undefined
+    : stats.calendarChanges > 0 && !acceptCalendarChanges
+      ? t('operations.copyBudget.disabled.calendarChanges', { option: t('operations.copyBudget.acceptCalendarChanges') })
+      : stats.allocationErrors > 0
+        ? t('operations.copyBudget.disabled.allocationErrors', {
+          count: stats.allocationErrors, option: t('operations.copyBudget.allocations'),
+        })
+        : ready === 0
+          ? (stats.heldAmounts > 0
+            ? t('operations.copyBudget.disabled.heldAmounts', { count: stats.heldAmounts, option: t('operations.copyBudget.overwrite') })
+            : t('operations.copyBudget.bilan.nothing'))
+          : undefined;
+
   // What the copy will do, in one sentence: the amounts and allocations written, those they replace, the lines left aside.
   const bilan = [
     copyAmounts && stats.amountsToCopy > 0
@@ -941,6 +960,7 @@ export default function CopyBudgetPage() {
           // The copy writes on the whole budget and cannot be undone: danger, as clearing a column.
           intent: 'danger',
           disabled: !previewShown || stats.allocationErrors > 0 || ready === 0 || (stats.calendarChanges > 0 && !acceptCalendarChanges),
+          disabledReason: copyDisabledReason,
           confirm: { title: confirmTitle, message: confirmMessage, cancelLabel: t('common:buttons.cancel') },
           onRun: handleCopy,
         }}

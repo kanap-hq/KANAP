@@ -571,7 +571,8 @@ export class LocationsService {
       });
     }
 
-    return { ok: true };
+    // The record and the number of people the mail went to: the route's audit row (share-events.interceptor.ts).
+    return { ok: true, record_id: location.id, mailed_to: recipientRows.length + rawEmails.length };
   }
 
   /**
