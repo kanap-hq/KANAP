@@ -34,6 +34,8 @@ export type RecordHistoryReference = {
   id: string;
   label: string | null;
   reference?: string | null;
+  /** The code of a value KANAP ships, while the tenant keeps its name: the page names it in the reader's language. */
+  code?: string;
 };
 
 /** A reference the person may not read, or a record deleted or outside their access. */
@@ -2557,6 +2559,7 @@ export function referenceValue(
     id,
     label: row.label ?? null,
     ...(row.reference ? { reference: row.reference } : {}),
+    ...(row.code ? { code: row.code } : {}),
   };
 }
 

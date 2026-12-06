@@ -2,6 +2,7 @@ import type { EntityManager } from 'typeorm';
 import { withFullDataAccess } from '../../data-access/full-data-access';
 import type { TenantRequest } from '../../common/decorators/tenant.decorator';
 import { hasLevel } from '../../common/relations/relations-access';
+import { SHIPPED_EMPLOYMENT_TYPE_LABELS } from '../../it-ops-settings/catalog-shipped-labels.data';
 import {
   applicationParticipantCondition,
   projectParticipantCondition,
@@ -104,12 +105,26 @@ type ReferenceFamily = {
   label: string;
   /** The business reference expression, when the family has one. */
   reference?: string;
+  /**
+   * The code of a value KANAP ships while the tenant keeps its shipped name, else null: the screens
+   * then name it in the reader's language (a contract type), and so does the history.
+   */
+  code?: string;
   /** The screen's own visibility rule; empty for the families RLS and data access decide alone. */
   visibility: FamilyVisibility;
 };
 
-/** One readable row of a family: its label and, when it has one, its business reference. */
-export type ReferenceRow = { id: string; label: string | null; reference?: string | null };
+/** One readable row of a family: its label and, when it has them, its business reference and its shipped code. */
+export type ReferenceRow = { id: string; label: string | null; reference?: string | null; code?: string | null };
+
+/**
+ * The key of a contract type KANAP ships (`internal`), while the type is still built in and keeps its
+ * shipped English name: the screens name it in each person's language (`employmentTypeLabel`). Built
+ * from the shipped labels, never from a request.
+ */
+const SHIPPED_EMPLOYMENT_TYPE_CODE = `CASE WHEN r.is_system THEN CASE r.name ${
+  Object.entries(SHIPPED_EMPLOYMENT_TYPE_LABELS).map(([key, labels]) => `WHEN '${labels.source}' THEN '${key}'`).join(' ')
+} END END`;
 
 /**
  * The families a history value may name, and how one row of each reads: the label shown instead of
@@ -308,7 +323,13 @@ export const REFERENCE_FAMILIES: Readonly<Record<FamilyKey, ReferenceFamily>> = 
   // A contributor's team and contract type: tenant settings whose names every reader of the
   // contributor's page sees on it, open like the classification.
   portfolio_team: { module: null, table: 'portfolio_teams', label: 'r.name', visibility: {} },
-  portfolio_employment_type: { module: null, table: 'portfolio_employment_types', label: 'r.name', visibility: {} },
+  portfolio_employment_type: {
+    module: null,
+    table: 'portfolio_employment_types',
+    label: 'r.name',
+    code: SHIPPED_EMPLOYMENT_TYPE_CODE,
+    visibility: {},
+  },
 };
 
 export const FAMILY_KEYS = Object.keys(REFERENCE_FAMILIES) as FamilyKey[];
@@ -506,8 +527,9 @@ export async function resolveReferences(
         visibilitySql = await familyVisibilitySql(reader, family, scopes, params);
       }
       const reference = spec.reference ? `, ${spec.reference} AS reference` : '';
+      const code = spec.code ? `, ${spec.code} AS code` : '';
       return reader.manager.query(
-        `SELECT r.id::text AS id, ${spec.label} AS label${reference}
+        `SELECT r.id::text AS id, ${spec.label} AS label${reference}${code}
            FROM ${spec.table} r
           WHERE r.tenant_id = $1 AND r.id = ANY($2::uuid[])${visibilitySql}`,
         params,

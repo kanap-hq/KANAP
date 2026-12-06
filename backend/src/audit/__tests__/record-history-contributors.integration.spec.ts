@@ -21,6 +21,9 @@ import { audit, seedPerson, type Person } from './record-history.fixtures';
 // settings for any contributor, and the person on their own page (`/portfolio/contributors/me`)
 // with any right of the portfolio; a reader of the portfolio without its settings is refused on
 // another person's contributor, a person without any portfolio right on their own.
+// A contract type KANAP ships comes with its code while it is built in and keeps its shipped name,
+// so the page names it in the reader's language as the contributor's page does; a renamed built-in
+// type or a type of the workspace comes by its name alone.
 // The modification date: a save through the service that changes nothing keeps it, a change
 // takes the transaction's time (the trigger, the service no longer writes it).
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
@@ -151,6 +154,20 @@ async function testWhoReads(seeded: Seeded) {
   console.log('  settings reader, own page, portfolio reader 403, no portfolio right 403, other workspace 404: OK');
 }
 
+/** The contract types of one entry: a shipped one with its code, the others by their name alone. */
+async function testShippedNames(seeded: Seeded) {
+  const page = await readPage(seeded.settingsReader, seeded.tenantId, seeded.own, SETTINGS_READER);
+  const change = page.items.flatMap((item) => item.changes).filter((entry) => entry.field === 'employment_type_id');
+  assert.deepEqual(change.map((entry) => [entry.before, entry.after].map((side) => {
+    const { label, code } = side as { label: string; code?: string };
+    return code ? `${label} (${code})` : label;
+  }).join(' -> ')).sort(), [
+    'Internal (internal) -> Salaried',
+    'Salaried -> External',
+  ]);
+  console.log('  a shipped contract type with its code, a renamed or own one by its name alone: OK');
+}
+
 /** The date through the service: a save without a change keeps it, a change takes now(). */
 async function testDate(seeded: Seeded) {
   const service = new TeamMemberConfigService(null as any, new AuditService(null as any), null as any, null as any);
@@ -194,6 +211,10 @@ async function run() {
       const teamId = await one(runner, `INSERT INTO portfolio_teams (tenant_id, name) VALUES ($1, 'Data') RETURNING id`, [tenantId]);
       const employeeId = await one(runner, `INSERT INTO portfolio_employment_types (tenant_id, name) VALUES ($1, 'Employee') RETURNING id`, [tenantId]);
       const contractorId = await one(runner, `INSERT INTO portfolio_employment_types (tenant_id, name) VALUES ($1, 'Contractor') RETURNING id`, [tenantId]);
+      // A shipped type kept as shipped, a shipped type renamed, and a type of the workspace named as a shipped one.
+      const internalId = await one(runner, `INSERT INTO portfolio_employment_types (tenant_id, name, is_system) VALUES ($1, 'Internal', true) RETURNING id`, [tenantId]);
+      const salariedId = await one(runner, `INSERT INTO portfolio_employment_types (tenant_id, name, is_system) VALUES ($1, 'Salaried', true) RETURNING id`, [tenantId]);
+      const externalId = await one(runner, `INSERT INTO portfolio_employment_types (tenant_id, name, is_system) VALUES ($1, 'External', false) RETURNING id`, [tenantId]);
       const other = await seedContributor(runner, tenantId, portfolioReader.id, 1);
       const own = await seedContributor(runner, tenantId, owner.id, 2);
       const outsider = await seedContributor(runner, tenantId, nobody.id, 3);
@@ -224,11 +245,22 @@ async function run() {
           updated_at: '2026-01-01T00:00:00.000Z',
         }, other, portfolioReader.id),
       });
+      await audit(runner, {
+        table: 'portfolio_team_member_configs', recordId: own, action: 'update',
+        before: row({ employment_type_id: internalId }, own, owner.id),
+        after: row({ employment_type_id: salariedId }, own, owner.id),
+      });
+      await audit(runner, {
+        table: 'portfolio_team_member_configs', recordId: own, action: 'update',
+        before: row({ employment_type_id: salariedId }, own, owner.id),
+        after: row({ employment_type_id: externalId }, own, owner.id),
+      });
       return { tenantId, other, own, outsider, foreign, settingsReader, portfolioReader, owner, nobody };
     });
     console.log('record history of a contributor');
     await testEntries(seeded);
     await testWhoReads(seeded);
+    await testShippedNames(seeded);
     await testDate(seeded);
     console.log('record-history-contributors.integration.spec: ok');
   } finally {
