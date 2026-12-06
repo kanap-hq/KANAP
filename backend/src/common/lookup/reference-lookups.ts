@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { businessProcessPathSql } from '../../business-processes/business-process-tree';
+import { businessProcessPathSql, businessProcessTreeSortSql } from '../../business-processes/business-process-tree';
 import { ICU_COLLATION } from '../list-engine/sql-fragments';
 import { ACTIVE_BY_DISABLED_AT, Bind, LookupRequest, LookupSpec, parseLookupRequest, runLookup } from './reference-lookup';
 
@@ -144,6 +144,12 @@ export const ANALYTICS_VALUE_LOOKUP: LookupSpec = {
 /** Names from the top of the tree ("Production › Aging"). Searched, so a parent's name finds the child. */
 const BUSINESS_PROCESS_PATH = businessProcessPathSql('t');
 
+/**
+ * The order of the tree: a process, then its sub-processes under it, one branch after the other.
+ * The picker shows the path, so a name alone would put a child above its own parent.
+ */
+const BUSINESS_PROCESS_TREE = businessProcessTreeSortSql('t', (expr) => `${expr} COLLATE ${ICU_COLLATION}`);
+
 export const BUSINESS_PROCESS_LOOKUP: LookupSpec = {
   table: 'business_processes',
   columns: { id: 't.id', name: 't.name', path: BUSINESS_PROCESS_PATH, status: 't.status' },
@@ -151,6 +157,8 @@ export const BUSINESS_PROCESS_LOOKUP: LookupSpec = {
   // A path that starts with the text ranks with the names that start with it.
   prefixes: [BUSINESS_PROCESS_PATH],
   search: [BUSINESS_PROCESS_PATH],
+  // The tree order, and the tie-break of a typed text: the rank of a prefix stays first.
+  sort: [BUSINESS_PROCESS_TREE],
   offered: ACTIVE_BY_DISABLED_AT,
 };
 
