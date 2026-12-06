@@ -1111,7 +1111,10 @@
         "replaceDone": "Sustituidas"
       },
       "sameYear": "Elija dos años distintos.",
-      "previewFailed": "No se han podido leer los indicadores por copiar."
+      "previewFailed": "No se han podido leer los indicadores por copiar.",
+      "disabled": {
+        "nothingToWrite": "No hay nada que copiar: no se escribirá ningún valor en {{year}}."
+      }
     },
     "freeze": {
       "title": "Congelar datos maestros",
