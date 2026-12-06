@@ -1404,7 +1404,7 @@
       "default_company_id": "company",
       "default_source_id": "portfolio_source",
       "default_stream_id": "portfolio_stream",
-      "employment_type_id": null,
+      "employment_type_id": "portfolio_employment_type",
       "id": null,
       "item_number": null,
       "manager_source": null,
@@ -1412,7 +1412,7 @@
       "notes": null,
       "project_availability": null,
       "skills": null,
-      "team_id": null,
+      "team_id": "portfolio_team",
       "tenant_id": null,
       "updated_at": null,
       "user_id": "user"
@@ -6501,7 +6501,8 @@
         "family": "portfolio_stream"
       },
       "employment_type_id": {
-        "kind": "id"
+        "kind": "reference",
+        "family": "portfolio_employment_type"
       },
       "id": {
         "kind": "id"
@@ -6526,7 +6527,8 @@
         "kind": "json"
       },
       "team_id": {
-        "kind": "id"
+        "kind": "reference",
+        "family": "portfolio_team"
       },
       "tenant_id": {
         "kind": "id"
@@ -8124,8 +8126,6 @@
     "portfolio_activities.task_id",
     "portfolio_project_milestones.phase_id",
     "portfolio_streams.category_id",
-    "portfolio_team_member_configs.employment_type_id",
-    "portfolio_team_member_configs.team_id",
     "portfolio_teams.parent_id",
     "spend_allocations.version_id",
     "spend_amounts.version_id",
@@ -8516,8 +8516,10 @@
     "interface",
     "location",
     "portfolio_category",
+    "portfolio_employment_type",
     "portfolio_source",
     "portfolio_stream",
+    "portfolio_team",
     "project",
     "request",
     "role",

@@ -1358,8 +1358,6 @@
         "expectedBenefitsChanged": "Bénéfices attendus modifiés",
         "feasibilityReviewChanged": "Revue de faisabilité modifiée",
         "criteriaValuesChanged": "Valeurs des critères modifiées",
-        "teamChanged": "Équipe modifiée",
-        "contractTypeChanged": "Type de contrat modifié",
         "skillsChanged": "Compétences modifiées",
         "areasOfExpertiseChanged": "Domaines d'expertise modifiés"
       },
@@ -1624,6 +1622,8 @@
         "portfolio_source": "une source",
         "portfolio_category": "une catégorie",
         "portfolio_stream": "une filière",
+        "portfolio_team": "une équipe",
+        "portfolio_employment_type": "un type de contrat",
         "role": "un rôle",
         "task_type": "un type de tâche"
       },
@@ -1686,7 +1686,9 @@
         "team": "une équipe supprimée",
         "dependency": "une dépendance supprimée",
         "criterion_value": "une option supprimée",
-        "role": "un rôle supprimé"
+        "role": "un rôle supprimé",
+        "portfolio_team": "une équipe supprimée",
+        "portfolio_employment_type": "un type de contrat supprimé"
       },
       "title": "Historique",
       "metricsYear": "Indicateurs {{year}}",

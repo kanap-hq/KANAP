@@ -16,8 +16,8 @@ import {
 import { audit, seedPerson, type Person } from './record-history.fixtures';
 
 // A contributor's history (Portfolio › Contributors, its History tab): its creation and its
-// changes as the page names them, the team, the contract type, the notes and the skills said
-// changed without their content. Who reads it: whoever reads the page, a reader of the portfolio
+// changes as the page names them, the team and the contract type by their names (a deleted one
+// said deleted), the notes and the skills said changed without their content. Who reads it: whoever reads the page, a reader of the portfolio
 // settings for any contributor, and the person on their own page (`/portfolio/contributors/me`)
 // with any right of the portfolio; a reader of the portfolio without its settings is refused on
 // another person's contributor, a person without any portfolio right on their own.
@@ -41,6 +41,7 @@ const SETTINGS_READER = { portfolio_settings: 'reader' } as const;
 const TASKS_READER = { tasks: 'reader' } as const;
 const BUDGET_READER = { budget: 'reader' } as const;
 const OLD = '2020-01-02T03:04:05.000Z';
+const DELETED_TEAM = '2f4f0e2c-1f8e-4c0c-9a37-2f8a8f3e6b21';
 
 async function one(runner: QueryRunner, sql: string, params: unknown[]): Promise<string> {
   const [row] = await runner.query(sql, params);
@@ -80,7 +81,12 @@ async function refusal(work: Promise<unknown>): Promise<{ status: number; code?:
 function lines(item: RecordHistoryItem): string[] {
   return item.changes.map((change) => {
     if (change.text) return `${change.field} ${change.text}`;
-    const side = (value: unknown) => (value && typeof value === 'object' ? (value as { label?: string }).label ?? JSON.stringify(value) : String(value));
+    const side = (value: unknown) => {
+      if (!value || typeof value !== 'object') return String(value);
+      const reference = value as { label?: string; deleted?: boolean; kind?: string };
+      if (reference.deleted) return `deleted ${reference.kind}`;
+      return reference.label ?? JSON.stringify(value);
+    };
     const parts = [change.field];
     if ('before' in change && 'after' in change) parts.push(`${side(change.before)} -> ${side(change.after)}`);
     else if ('after' in change) parts.push(side(change.after));
@@ -106,12 +112,12 @@ async function testEntries(seeded: Seeded) {
       lines: [
         'areas_of_expertise areasOfExpertiseChanged',
         'default_source_id null -> Strategic plan',
-        'employment_type_id contractTypeChanged',
+        'employment_type_id Employee -> Contractor',
         'manager_user_id null -> Grace Hopper',
         'notes notesChanged',
         'project_availability 5 -> 3',
         'skills skillsChanged',
-        'team_id teamChanged',
+        'team_id deleted portfolio_team -> Data',
       ],
     },
     { action: 'create', lines: ['project_availability 5'] },
@@ -120,7 +126,7 @@ async function testEntries(seeded: Seeded) {
   for (const raw of ['manual', 'Confidential note', 'Networks']) {
     assert.ok(!text.includes(raw), `${raw}: never shown`);
   }
-  console.log('  creation and changes in the page\'s words, notes, skills, team and contract type said changed: OK');
+  console.log('  creation and changes in the page\'s words, team and contract type by name, notes and skills said changed: OK');
 }
 
 async function testWhoReads(seeded: Seeded) {
@@ -185,6 +191,9 @@ async function run() {
       const nobody = await seedPerson(runner, tenantId, { first: 'Nils', last: 'Nobody' }, BUDGET_READER);
       const manager = await seedPerson(runner, tenantId, { first: 'Grace', last: 'Hopper' }, TASKS_READER);
       const sourceId = await one(runner, `INSERT INTO portfolio_sources (tenant_id, name) VALUES ($1, 'Strategic plan') RETURNING id`, [tenantId]);
+      const teamId = await one(runner, `INSERT INTO portfolio_teams (tenant_id, name) VALUES ($1, 'Data') RETURNING id`, [tenantId]);
+      const employeeId = await one(runner, `INSERT INTO portfolio_employment_types (tenant_id, name) VALUES ($1, 'Employee') RETURNING id`, [tenantId]);
+      const contractorId = await one(runner, `INSERT INTO portfolio_employment_types (tenant_id, name) VALUES ($1, 'Contractor') RETURNING id`, [tenantId]);
       const other = await seedContributor(runner, tenantId, portfolioReader.id, 1);
       const own = await seedContributor(runner, tenantId, owner.id, 2);
       const outsider = await seedContributor(runner, tenantId, nobody.id, 3);
@@ -200,16 +209,17 @@ async function run() {
       }
       await audit(runner, {
         table: 'portfolio_team_member_configs', recordId: other, action: 'update',
-        before: row({}, other, portfolioReader.id),
+        // The team before was deleted since: the entry says so.
+        before: row({ team_id: DELETED_TEAM, employment_type_id: employeeId }, other, portfolioReader.id),
         after: row({
           areas_of_expertise: ['Networks'],
           skills: [{ skill_id: '6a0c7a8e-0f53-4a51-9d1c-0d4b4b0e1a11', proficiency: 3 }],
           project_availability: 3,
           notes: 'Confidential note',
-          team_id: '2f4f0e2c-1f8e-4c0c-9a37-2f8a8f3e6b21',
+          team_id: teamId,
           manager_user_id: manager.id,
           manager_source: 'manual',
-          employment_type_id: '7b1d2c3e-4f50-4a61-8b72-9c83d4e5f601',
+          employment_type_id: contractorId,
           default_source_id: sourceId,
           updated_at: '2026-01-01T00:00:00.000Z',
         }, other, portfolioReader.id),

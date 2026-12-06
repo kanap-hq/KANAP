@@ -65,7 +65,9 @@ export type FamilyKey =
   | 'document_type'
   | 'portfolio_source'
   | 'portfolio_category'
-  | 'portfolio_stream';
+  | 'portfolio_stream'
+  | 'portfolio_team'
+  | 'portfolio_employment_type';
 
 type ParticipationResource = 'applications' | 'portfolio_projects' | 'portfolio_requests' | 'tasks';
 
@@ -303,6 +305,10 @@ export const REFERENCE_FAMILIES: Readonly<Record<FamilyKey, ReferenceFamily>> = 
   portfolio_source: { module: null, table: 'portfolio_sources', label: 'r.name', visibility: {} },
   portfolio_category: { module: null, table: 'portfolio_categories', label: 'r.name', visibility: {} },
   portfolio_stream: { module: null, table: 'portfolio_streams', label: 'r.name', visibility: {} },
+  // A contributor's team and contract type: tenant settings whose names every reader of the
+  // contributor's page sees on it, open like the classification.
+  portfolio_team: { module: null, table: 'portfolio_teams', label: 'r.name', visibility: {} },
+  portfolio_employment_type: { module: null, table: 'portfolio_employment_types', label: 'r.name', visibility: {} },
 };
 
 export const FAMILY_KEYS = Object.keys(REFERENCE_FAMILIES) as FamilyKey[];

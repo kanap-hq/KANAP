@@ -515,14 +515,25 @@ async function testTenantAndHistory(): Promise<void> {
     const byIdRefused = await rejection(() => query.executeDetail(admin, { entity_type: 'contributors', entity_id: s.otherContributor }));
     assert.equal(byIdRefused?.getStatus?.(), 404);
 
-    // A contributor's history is its History tab.
+    // A contributor's history is its History tab: the team and the contract type by their names.
+    const named = async (sql: string) => (await runner.query(sql, [s.tenantId]))[0].id as string;
+    const platform = await named(`SELECT id FROM portfolio_teams WHERE tenant_id = $1 AND name = 'Platform'`);
+    const data = await named(`INSERT INTO portfolio_teams (tenant_id, name) VALUES ($1, 'Data') RETURNING id`);
+    const employee = await named(`INSERT INTO portfolio_employment_types (tenant_id, name) VALUES ($1, 'Employee') RETURNING id`);
+    const contractor = await named(`INSERT INTO portfolio_employment_types (tenant_id, name) VALUES ($1, 'Contractor') RETURNING id`);
     await writeAuditLog(runner.manager, {
-      table: 'portfolio_team_member_configs', recordId: s.ids.alice, action: 'update', before: { project_availability: 5 }, after: { project_availability: 4 },
+      table: 'portfolio_team_member_configs', recordId: s.ids.alice, action: 'update',
+      before: { project_availability: 5, team_id: platform, employment_type_id: employee },
+      after: { project_availability: 4, team_id: data, employment_type_id: contractor },
     });
     const page: any = await withoutSurfaceChecks(() => history.getRecordHistory(admin, { entity_type: 'contributors', entity_id: 'MEM-1', limit: 20 }));
     // Newest first: the change, then the creation the seed made through the service.
     assert.deepEqual(page.items.map((item: any) => item.action), ['update', 'create']);
-    assert.deepEqual(page.items[0].changes.map((change: any) => `${change.field} ${change.before} -> ${change.after}`), ['project_availability 5 -> 4']);
+    const side = (value: any) => (value && typeof value === 'object' ? value.label ?? JSON.stringify(value) : String(value));
+    assert.deepEqual(
+      page.items[0].changes.map((change: any) => `${change.field} ${side(change.before)} -> ${side(change.after)}`).sort(),
+      ['employment_type_id Employee -> Contractor', 'project_availability 5 -> 4', 'team_id Platform -> Data'],
+    );
   });
   console.log('ok - contributors: another tenant invisible, history read');
 }

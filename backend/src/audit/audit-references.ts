@@ -354,16 +354,12 @@ const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, 
 };
 
 /**
- * The fields that hold a setting with no reference family (a contributor's team and employment
- * type, which its History tab only says changed): each table is read once, by name, scoped by
- * `tenant_id`, for a reader of the family of the record the label belongs to.
+ * The fields of labels outside the history that hold a setting (a team's parent team, a task's
+ * type): each table is read once, by name, scoped by `tenant_id`, for a reader of the family of
+ * the record the label belongs to.
  */
 type SettingName = { table: string; parent: FamilyKey; kind: string; code?: true };
 const SETTING_NAMES: Readonly<Record<string, Readonly<Record<string, SettingName>>>> = {
-  portfolio_team_member_configs: {
-    team_id: { table: 'portfolio_teams', parent: 'contributor', kind: 'team' },
-    employment_type_id: { table: 'portfolio_employment_types', parent: 'contributor', kind: 'record' },
-  },
   portfolio_teams: {
     parent_id: { table: 'portfolio_teams', parent: 'contributor', kind: 'team' },
   },

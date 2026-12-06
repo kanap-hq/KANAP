@@ -1358,8 +1358,6 @@
         "expectedBenefitsChanged": "Expected benefits changed",
         "feasibilityReviewChanged": "Feasibility review changed",
         "criteriaValuesChanged": "Criteria values changed",
-        "teamChanged": "Team changed",
-        "contractTypeChanged": "Contract type changed",
         "skillsChanged": "Skills changed",
         "areasOfExpertiseChanged": "Areas of expertise changed"
       },
@@ -1624,6 +1622,8 @@
         "portfolio_source": "a source",
         "portfolio_category": "a category",
         "portfolio_stream": "a stream",
+        "portfolio_team": "a team",
+        "portfolio_employment_type": "a contract type",
         "role": "a role",
         "task_type": "a task type"
       },
@@ -1686,7 +1686,9 @@
         "team": "a deleted team",
         "dependency": "a deleted dependency",
         "criterion_value": "a deleted option",
-        "role": "a deleted role"
+        "role": "a deleted role",
+        "portfolio_team": "a deleted team",
+        "portfolio_employment_type": "a deleted contract type"
       },
       "title": "History",
       "metricsYear": "Metrics {{year}}",

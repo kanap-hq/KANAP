@@ -31,10 +31,9 @@ const CONTRIBUTOR_FIELDS: HistoryFields = {
   default_category_id: shown('portfolio_category'),
   default_stream_id: shown('portfolio_stream'),
   default_company_id: shown('company'),
-  // The team and the contract type are portfolio settings with no reference family: the entry says
-  // that they changed, and the audit log detail names them (`SETTING_NAMES`, audit-references.ts).
-  team_id: hiddenChanged('portfolio team setting: no reference family', 'teamChanged'),
-  employment_type_id: hiddenChanged('contract type setting: no reference family', 'contractTypeChanged'),
+  // The team and the contract type, by their names as the page shows them.
+  team_id: shown('portfolio_team'),
+  employment_type_id: shown('portfolio_employment_type'),
   // Free text and lists of ids: the entry says that they changed, never their content.
   notes: hiddenChanged('contributor notes: free text', 'notesChanged'),
   skills: hiddenChanged('skill ids with their levels, read on the Skills tab', 'skillsChanged'),
