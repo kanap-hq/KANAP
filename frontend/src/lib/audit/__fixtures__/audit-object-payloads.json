@@ -2572,6 +2572,16 @@
       "writer": "audit/security-events.ts#importEventEntry"
     }
   ],
+  "share": [
+    {
+      "action": "share",
+      "after": {
+        "recipients": 3
+      },
+      "before": null,
+      "writer": "audit/security-events.ts#shareEventEntry"
+    }
+  ],
   "installation_ai_settings": [
     {
       "action": "update",

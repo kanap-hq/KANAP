@@ -978,7 +978,7 @@ describe('AuditLogsPage', () => {
       ...AUTH_EVENT_REASONS.map((reason) => `reasons.${reason}`),
       ...Object.values(EXPORT_RESOURCE_KEYS).map((key) => `exportResources.${key}`),
       ...Object.values(IMPORT_LIST_KEYS).map((key) => `exportResources.${key}`),
-      'values.unknownAccount', 'tableNames.auth', 'tableNames.export', 'tableNames.import',
+      'values.unknownAccount', 'tableNames.auth', 'tableNames.export', 'tableNames.import', 'tableNames.share',
       'export.failed', 'export.tooMany', 'export.truncated',
       'details.reason', 'details.exported',
     ];
