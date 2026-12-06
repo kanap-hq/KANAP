@@ -17,8 +17,8 @@ import { ReadinessCheck, dataSourceReadiness } from './readiness';
  * still answers 200.
  *
  * Readiness (`/health/ready`, readiness.ts): whether the process may receive traffic, from the
- * database and the migrations, and 503 once the process has begun to stop. Skipped by the tenancy
- * middleware and public, like the liveness route.
+ * database and the migrations. Skipped by the tenancy middleware and public, like the liveness
+ * route.
  */
 @Controller('health')
 export class HealthController {

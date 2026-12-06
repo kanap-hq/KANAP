@@ -1,14 +1,13 @@
 import * as assert from 'node:assert/strict';
 import { createServer, request, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
-import { installGracefulShutdown, isProcessStopping, readDrainTimeoutMs } from '../graceful-shutdown';
+import { installGracefulShutdown, readDrainTimeoutMs } from '../graceful-shutdown';
 
 /**
  * Stop of an API process (graceful-shutdown.ts): the server stops accepting at once, the
  * requests in flight finish and get their answer, keep-alive connections do not hold the stop,
  * then the app closes and the process exits 0. A request still running past the drain time is
- * cut: exit 1. The process is marked as stopping the moment `shutdown` is entered, which is what
- * the readiness probe reads to answer 503 while it drains.
+ * cut: exit 1.
  */
 
 function startServer(handlerDelayMs: number): Promise<Server> {
@@ -172,27 +171,8 @@ function testDrainTimeoutSetting() {
   assert.equal(readDrainTimeoutMs({ SHUTDOWN_DRAIN_TIMEOUT_MS: '999999' } as NodeJS.ProcessEnv), 120_000);
 }
 
-/**
- * The process is marked as stopping the moment `shutdown` is entered, before the first connection
- * is closed: the readiness probe (`health/readiness.ts`) answers 503 from then on, while the
- * requests in flight finish. Read first: the flag is one-way and the other tests stop a server.
- */
-async function testMarkedStoppingAsSoonAsShutdownIsEntered() {
-  assert.equal(isProcessStopping(), false, 'the process serves before its stop');
-  const server = await startServer(0);
-  const { shutdown } = installGracefulShutdown({
-    server, signals: [], drainTimeoutMs: 5_000, log: () => undefined,
-    exit: () => undefined, close: async () => undefined,
-  });
-  const stopping = shutdown('SIGTERM');
-  assert.equal(isProcessStopping(), true, 'stopping as soon as shutdown is entered');
-  await stopping;
-  assert.equal(isProcessStopping(), true, 'and stays stopping until the process exits');
-}
-
 async function run() {
   testDrainTimeoutSetting();
-  await testMarkedStoppingAsSoonAsShutdownIsEntered();
   await testInFlightRequestFinishesThenExit0();
   await testLargeResponseIsNotCut();
   await testGraceAfterLastResponseThenDeadline();

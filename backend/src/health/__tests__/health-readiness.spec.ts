@@ -4,17 +4,15 @@ import { PATH_METADATA } from '@nestjs/common/constants';
 import type { DataSource } from 'typeorm';
 import { IS_PUBLIC_KEY } from '../../auth/public.decorator';
 import { METRICS_SKIPPED_ROUTES } from '../../admin/ops/request-metrics.middleware';
-import { markProcessStopping } from '../../common/graceful-shutdown';
 import { HealthController } from '../health.controller';
 import { ReadinessCheck, ReadinessDeps, dataSourceReadiness } from '../readiness';
 
 /**
  * The readiness route (`GET /health/ready`, readiness.ts): 200 when the database answers and no
  * migration is pending; 503 without detail on any error of the check, a pending migration, no
- * answer within 2 s, a saturated pool before the process was ever ready, or the stop of the process
- * (common/graceful-shutdown.ts); 200 `busy` when the pool is saturated once the process has been
- * ready. One check at a time. The liveness route (`GET /health`) keeps its body, reads no database
- * and keeps answering once the stop has begun.
+ * answer within 2 s, or a saturated pool before the process was ever ready; 200 `busy` when the
+ * pool is saturated once the process has been ready. One check at a time. The liveness route
+ * (`GET /health`) keeps its body and reads no database.
  */
 
 type Fake = ReadinessDeps & { pings: number; pendingReads: number };
@@ -153,28 +151,6 @@ async function testCheck(): Promise<void> {
     fail();
     await new Promise((resolve) => setImmediate(resolve));
   }
-
-  // The stop of this process has begun (graceful-shutdown.ts, at the signal): 503 at once, before
-  // any query, whatever the database answers. The process leaves the service while the requests it
-  // already has finish.
-  {
-    let stopping = false;
-    const deps = fake();
-    const check = new ReadinessCheck(deps, undefined, () => stopping);
-    assert.deepEqual(await check.check(), READY, 'ready before the stop');
-    stopping = true;
-    assert.deepEqual(await check.check(), UNAVAILABLE, 'not ready once the stop has begun');
-    assert.deepEqual(await check.check(), UNAVAILABLE);
-    assert.equal(deps.pings, 1, 'the database is checked only before the stop');
-    assert.equal(deps.pendingReads, 1);
-  }
-
-  // A saturated pool once the stop has begun is 503 as well, and still no query.
-  {
-    const deps = fake({ poolSaturated: () => true });
-    assert.deepEqual(await new ReadinessCheck(deps, undefined, () => true).check(), UNAVAILABLE);
-    assert.deepEqual([deps.pings, deps.pendingReads], [0, 0]);
-  }
 }
 
 /**
@@ -252,16 +228,6 @@ async function testController(): Promise<void> {
   for (const route of ['/health', '/api/health', '/health/ready', '/api/health/ready']) {
     assert.ok(METRICS_SKIPPED_ROUTES.has(route), `${route} is left out of the request metrics`);
   }
-
-  // The stop of this process (common/graceful-shutdown.ts marks it at the signal): the readiness
-  // route answers 503 without a query, and the liveness route keeps its 200: the process is alive
-  // until it exits, and only its readiness answer changes.
-  markProcessStopping();
-  const stopping = new HealthController(unreachable);
-  assert.deepEqual(Object.keys(stopping.get()), ['status', 'text_processing']);
-  assert.equal(stopping.get().status, 'ok', '/health answers 200 once the stop has begun');
-  assert.deepEqual(await stopping.ready(res as never), { status: 'unavailable' });
-  assert.equal(queries, 1, 'the readiness route sends no query once the stop has begun');
 }
 
 async function main(): Promise<void> {

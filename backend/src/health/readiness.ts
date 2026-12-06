@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { isProcessStopping } from '../common/graceful-shutdown';
 import { pendingMigrationCount } from '../common/startup-migrations';
 
 /**
@@ -7,10 +6,6 @@ import { pendingMigrationCount } from '../common/startup-migrations';
  * takes the process out of its service while the answer is 503 and puts it back on 200; it never
  * restarts it for that (the liveness route, `/health`, says whether the process is alive).
  *
- * - 503 `{ status: 'unavailable' }`: the stop of this process has begun (SIGTERM received,
- *   `common/graceful-shutdown.ts` marks it), whatever the database answers and before any query.
- *   A process that drains receives no more traffic: an orchestrator moves on to another instance
- *   while the requests it already has finish.
  * - 200 `{ status: 'ok' }`: `SELECT 1` answered within 2 s, and no migration of this build is
  *   pending. Once that is true the process is ready, and that is remembered: the build's
  *   migrations never change while the process runs, so the table is no longer read.
@@ -65,16 +60,9 @@ export class ReadinessCheck {
   /** The check in flight, shared by the probes that arrive meanwhile. */
   private running: Promise<void> | null = null;
 
-  constructor(
-    private readonly deps: ReadinessDeps,
-    private readonly timeoutMs = READINESS_TIMEOUT_MS,
-    /** Whether this process has begun to stop (graceful-shutdown.ts); false when never given. */
-    private readonly stopping: () => boolean = isProcessStopping,
-  ) {}
+  constructor(private readonly deps: ReadinessDeps, private readonly timeoutMs = READINESS_TIMEOUT_MS) {}
 
   async check(): Promise<ReadinessResult> {
-    // The stop has begun: the process leaves the service at once, whatever the database answers.
-    if (this.stopping()) return UNAVAILABLE;
     if (!this.running) {
       if (this.deps.poolSaturated()) return this.migrationsUpToDate ? BUSY : UNAVAILABLE;
       const probe = this.probe();
