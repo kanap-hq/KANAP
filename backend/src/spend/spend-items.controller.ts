@@ -29,6 +29,7 @@ import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-ti
 import { AuditService } from '../audit/audit.service';
 import { FreezeService } from '../freeze/freeze.service';
 import { BudgetFileService } from './budget-file/budget-file.service';
+import { exportListQuery } from './budget-file/export-file';
 import { budgetFileExportBody } from './budget-file/send-export';
 import { BudgetFileSizeInterceptor, budgetFileMulterOptions } from './budget-file/upload';
 import { BudgetLineTypeChangeService } from './budget-line-type-change.service';
@@ -154,7 +155,9 @@ export class SpendItemsController {
     @Res() res: Response,
     @Tenant() ctx: TenantRequest,
   ): Promise<void> {
-    res.send(await budgetFileExportBody(this.budgetFile, 'opex', (listQuery) => this.svc.summaryIds(listQuery, { manager: ctx.manager, access: budgetListAccess(ctx) }), query, res, ctx));
+    const listQuery = exportListQuery(query, query.all === 'true' || query.all === '1');
+    const { ids } = await this.svc.summaryIds(listQuery, { manager: ctx.manager, access: budgetListAccess(ctx) });
+    res.send(await budgetFileExportBody(this.budgetFile, 'opex', ids, query, res, ctx));
   }
 
   @ReadOnlyRoute()

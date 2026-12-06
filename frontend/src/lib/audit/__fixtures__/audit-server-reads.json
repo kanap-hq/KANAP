@@ -8289,6 +8289,10 @@
       "landing"
     ],
     "months": null,
+    "nature": [
+      "opex",
+      "capex"
+    ],
     "offset": null,
     "orientation": [
       "contributors",

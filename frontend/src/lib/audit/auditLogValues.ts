@@ -1812,6 +1812,7 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   q: 'auditLogs.exportParams.q',
   runBuild: 'ops:reports.filters.runBuild',
   scope: 'auditLogs.exportParams.scope',
+  nature: 'ops:operations.scope.label',
   sort: 'auditLogs.exportParams.sort',
   startYear: 'ops:reports.filters.startYear',
   table: 'auditLogs.exportParams.table',
@@ -1923,6 +1924,10 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
     amount: 'ops:reports.measure.amount',
     amounts: 'ops:reports.measure.amount',
     fte: 'ops:reports.measure.fte',
+  },
+  nature: {
+    opex: 'ops:operations.scope.opex',
+    capex: 'ops:operations.scope.capex',
   },
   scope: {
     all: 'ops:operations.scope.all',

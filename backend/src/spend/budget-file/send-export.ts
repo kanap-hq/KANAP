@@ -6,26 +6,24 @@ import type { TenantRequest } from '../../common/decorators/tenant.decorator';
 import { parseExportFormat } from '../../common/xlsx';
 import { DATA_ACCESS_HEADER } from '../../data-access/data-access';
 import type { BudgetFileExport, BudgetFileService } from './budget-file.service';
-import { exportListQuery } from './export-file';
 import type { BudgetFileExportScope } from './types';
 
 /**
  * The file of the budget file export routes (`/spend-items`, `/budget-lines` with or without
- * `nature`): the ids of the list's state, read by `listIds` (the list of the route's scope,
- * with the caller's access), then the file of `scope` on them, its headers set on `res` and its
- * body returned: the route sends it (`res.send(await budgetFileExportBody(...))`).
+ * `nature`) on `ids`, the lines the route read from its list (`exportListQuery`, with the caller's
+ * access): the file of `scope`, its headers set on `res` and its body returned, which the route
+ * sends (`res.send(await budgetFileExportBody(...))`). The route reads the ids itself, so the audit
+ * analysis of its parameters follows the query into its list.
  */
 export async function budgetFileExportBody(
   budgetFile: BudgetFileService,
   scope: BudgetFileExportScope,
-  listIds: (listQuery: Record<string, unknown>) => Promise<{ ids: string[] }>,
+  ids: string[],
   query: Record<string, string>,
   res: Response,
   ctx: TenantRequest,
 ): Promise<string | Buffer> {
   const format = parseExportFormat(query.format);
-  const listQuery = exportListQuery(query, query.all === 'true' || query.all === '1');
-  const { ids } = await listIds(listQuery);
   const exported = await budgetFile.exportFile(scope, ids, {
     manager: ctx.manager as EntityManager,
     tenantId: ctx.tenantId,

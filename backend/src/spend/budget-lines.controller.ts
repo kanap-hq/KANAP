@@ -18,6 +18,7 @@ import {
 } from './budget-line-relations';
 import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-timeouts';
 import { BudgetFileService } from './budget-file/budget-file.service';
+import { exportListQuery } from './budget-file/export-file';
 import { budgetFileExportBody } from './budget-file/send-export';
 import { optionalBudgetNatureParam } from './budget-nature';
 import { budgetListAccess } from './budget-list/budget-list.runtime';
@@ -157,7 +158,9 @@ export class BudgetLinesController {
     @Tenant() ctx: TenantRequest,
   ): Promise<void> {
     const opts = this.listOptions(nature, ctx);
-    res.send(await budgetFileExportBody(this.budgetFile, opts.nature ?? 'all', (listQuery) => this.svc.summaryIds(listQuery, opts), query, res, ctx));
+    const listQuery = exportListQuery(query, query.all === 'true' || query.all === '1');
+    const { ids } = await this.svc.summaryIds(listQuery, opts);
+    res.send(await budgetFileExportBody(this.budgetFile, opts.nature ?? 'all', ids, query, res, ctx));
   }
 
   /** The options of a list route: the nature it names (400 for an unknown one), the manager and the caller's access. */

@@ -209,7 +209,10 @@ export class BudgetLinesService {
   }
 
   summaryIds(query: any, opts: ListOptions) {
-    if (opts.nature) return this.items(opts.nature).summaryIds(query, this.natureRead(opts));
+    // Each nature's service named (not `this.items(…)`): the budget file export reads its ids here,
+    // and the audit analysis of the export's parameters follows the query into both.
+    if (opts.nature === 'opex') return this.opexItems.summaryIds(query, this.natureRead(opts));
+    if (opts.nature === 'capex') return this.capexItems.summaryIds(query, this.natureRead(opts));
     return budgetList.budgetListIds(SUMMARY_SCOPES.all, this.deps(opts.access), query, opts.manager);
   }
 
