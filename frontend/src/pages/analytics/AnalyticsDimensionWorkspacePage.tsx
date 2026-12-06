@@ -292,6 +292,13 @@ export default function AnalyticsDimensionWorkspacePage() {
   const isDefault = !!data?.is_default;
   const disabled = !canEdit;
   const valueCount = data?.value_count ?? 0;
+  // The dimension that fills this one loses that linked field with it: its delete says so.
+  const { data: linkedFields } = useQuery({
+    queryKey: ANALYTICS_LINKED_FIELDS_KEY,
+    queryFn: getAnalyticsLinkedFields,
+    enabled: !isCreate && canDelete && !!data?.id,
+  });
+  const filledBy = data?.id ? linkedFields?.find((field) => field.target_axis_id === data.id) : undefined;
   // Always asked: without values a plain Delete; with values the dialog says what goes with it (from the detail's counts).
   const confirmation = data ? deleteConfirmation(t, {
     kind: 'dimension',
@@ -299,6 +306,7 @@ export default function AnalyticsDimensionWorkspacePage() {
     valueCount,
     lineCount: usedLineCount(data.opex_count, data.capex_count),
     linkedValueCount: data.linked_value_count ?? 0,
+    filledBy: filledBy ? axes.label(axes.byId.get(filledBy.axis_id) ?? { name: filledBy.axis_name }) : null,
   }) : null;
 
   // The default dimension is never deleted: no button, its reason sits under the lifecycle.

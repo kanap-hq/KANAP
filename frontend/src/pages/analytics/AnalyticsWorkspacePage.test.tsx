@@ -640,6 +640,17 @@ describe('AnalyticsWorkspacePage linked values', () => {
     await waitFor(() => expect(picker).toHaveValue(''));
   });
 
+  it('shows a refusal of the server under the linked value', async () => {
+    mocked.setAnalyticsValueLinkedValue.mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 400, data: { statusCode: 400, code: 'ANALYTICS_LINK_VALUE_INACTIVE', message: 'Build software is disabled.', field: 'target_category_id' } },
+    });
+    renderAt('/master-data/analytics/v-1/overview?axis=ax-nature');
+    fireEvent.mouseDown(await activityPicker());
+    fireEvent.click(await screen.findByRole('option', { name: 'Build software' }));
+    expect(await screen.findByText(/ANALYTICS_LINK_VALUE_INACTIVE|Build software is disabled/)).toBeInTheDocument();
+  });
+
   it('keeps showing a linked value that was disabled since, marked disabled', async () => {
     mocked.getAnalyticsValueLinkedValues.mockResolvedValue([
       { ...ACTIVITY_ROW, target_category_id: 'v-old', target_category_name: 'Old activity' },

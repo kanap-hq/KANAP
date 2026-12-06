@@ -852,4 +852,18 @@ describe('AnalyticsDimensionWorkspacePage linked fields', () => {
       'analytics.forceDelete.dimensionValues:3 analytics.forceDelete.linkedValues:5',
     );
   });
+
+  it('says the delete removes the linked field of the dimension that fills it', async () => {
+    mocked.getAnalyticsAxis.mockResolvedValue({ ...NATURE, value_count: 0, opex_count: 0, capex_count: 0 });
+    mocked.getAnalyticsLinkedFields.mockResolvedValue([
+      field({ id: 'lf-a', axis_id: 'ax-activity', axis_name: 'Activity', field: 'dimension', target_axis_id: 'ax-nature', target_axis_name: 'Nature' }),
+    ]);
+    renderAt('/master-data/analytics/dimensions/ax-nature/overview');
+    await screen.findByLabelText('errors:ANALYTICS_LINK_SOURCE_FILLED:Activity');
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.delete' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('analytics-delete-confirmation')).toHaveTextContent(
+      'common:delete.cannotUndo analytics.forceDelete.filledBy:Activity',
+    );
+  });
 });
