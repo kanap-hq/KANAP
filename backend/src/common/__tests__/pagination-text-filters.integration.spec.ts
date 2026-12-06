@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import * as assert from 'node:assert/strict';
 import dataSource from '../../data-source';
+import { AccountsService } from '../../accounts/accounts.service';
 import { SuppliersService } from '../../suppliers/suppliers.service';
 import { seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 
@@ -65,6 +66,36 @@ async function run() {
     assert.deepEqual(await names('equals', '50% off'), ['50% off'], 'equals "50% off"');
     assert.deepEqual(await names('equals', 'a_b'), ['a_b'], 'equals "a_b"');
     assert.deepEqual(await names('notEqual', '50% off'), ['50x off', 'a\\b', 'a_b', 'axb'], 'not equal "50% off"');
+
+    // The chart code filter of the accounts list: "equals" is a comparison without case, so `_`
+    // and `%` in the value are characters of the code, not wildcards.
+    const accountsTenantId = await seedTenant(runner, 'literal-text-accounts');
+    await setCurrentTenant(runner, accountsTenantId);
+    const codes = ['FR_PCG', 'FR-PCG'];
+    for (const [index, code] of codes.entries()) {
+      const [chart] = await runner.query(
+        `INSERT INTO chart_of_accounts (tenant_id, code, name, scope) VALUES ($1, $2, $2, 'GLOBAL') RETURNING id`,
+        [accountsTenantId, code],
+      );
+      await runner.query(
+        `INSERT INTO accounts (tenant_id, coa_id, account_number, account_name) VALUES ($1, $2, $3, $4)`,
+        [accountsTenantId, chart.id, 6100 + index, `Account of ${code}`],
+      );
+    }
+    const accounts = new AccountsService(undefined as any, { log: async () => undefined } as any);
+    const accountNames = async (type: string, filter: string) => {
+      const list = await accounts.list(
+        { filters: JSON.stringify({ coa_code: { filterType: 'text', type, filter } }), limit: 100 },
+        opts,
+      );
+      assert.equal(list.total, list.items.length, `one page holds the whole list (coa_code ${type} "${filter}")`);
+      return list.items.map((item: any) => item.account_name).sort();
+    };
+    assert.deepEqual(await accountNames('equals', 'FR_PCG'), ['Account of FR_PCG'], 'chart code equals "FR_PCG"');
+    assert.deepEqual(await accountNames('equals', 'fr_pcg'), ['Account of FR_PCG'], 'chart code equals "fr_pcg" (no case)');
+    assert.deepEqual(await accountNames('equals', 'FR-PCG'), ['Account of FR-PCG'], 'chart code equals "FR-PCG"');
+    assert.deepEqual(await accountNames('equals', 'FR%'), [], 'chart code equals "FR%"');
+    assert.deepEqual(await accountNames('contains', 'R_P'), ['Account of FR_PCG'], 'chart code contains "R_P"');
   } finally {
     await runner.rollbackTransaction();
     await runner.release();

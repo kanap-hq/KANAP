@@ -341,13 +341,14 @@ export class AccountsService {
         if (valRaw != null && valRaw !== '') {
           const val = String(valRaw);
           // The typed value is read as it is: `\`, `%` and `_` are characters of it, escaped so
-          // they never act as wildcards of the code pattern below.
+          // they never act as wildcards of the code pattern below. Every case, "equals" included,
+          // is an ILIKE (no case), so the value is escaped in each of them.
           const literal = escapeLikePattern(val);
           let pattern: string;
 
           switch (type) {
             case 'equals':
-              pattern = val;
+              pattern = literal;
               break;
             case 'startsWith':
               pattern = `${literal}%`;
@@ -512,13 +513,14 @@ export class AccountsService {
         if (valRaw != null && valRaw !== '') {
           const val = String(valRaw);
           // The typed value is read as it is: `\`, `%` and `_` are characters of it, escaped so
-          // they never act as wildcards of the code pattern below.
+          // they never act as wildcards of the code pattern below. Every case, "equals" included,
+          // is an ILIKE (no case), so the value is escaped in each of them.
           const literal = escapeLikePattern(val);
           let pattern: string;
 
           switch (type) {
             case 'equals':
-              pattern = val;
+              pattern = literal;
               break;
             case 'startsWith':
               pattern = `${literal}%`;
