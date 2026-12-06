@@ -6,7 +6,7 @@
   "type": "commonjs",
   "scripts": {
     "prebuild": "rm -rf dist",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node --max-old-space-size=6144 node_modules/typescript/bin/tsc -p tsconfig.build.json",
     "postbuild": "mkdir -p dist/email/assets && cp -R src/email/assets/. dist/email/assets/",
     "start": "node dist/main.js",
     "start:migrate": "node ./scripts/migrate-and-start.js",
@@ -19,7 +19,7 @@
     "integrated-docs:verify": "node dist/knowledge/scripts/verify-integrated-docs.js",
     "start:dev": "ts-node-dev --respawn --transpile-only src/main.ts",
     "typeorm": "typeorm-ts-node-commonjs -d src/data-source.ts",
-    "typecheck:ci": "tsc -p tsconfig.ci.json --noEmit",
+    "typecheck:ci": "node --max-old-space-size=6144 node_modules/typescript/bin/tsc -p tsconfig.ci.json --noEmit",
     "build:ci": "node scripts/run-ci-tests.js --compile-only",
     "test:ci": "node scripts/run-ci-tests.js",
     "env:generate": "ts-node scripts/generate-env-reference.ts",

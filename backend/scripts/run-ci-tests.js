@@ -178,7 +178,10 @@ function compiledPath(file) {
 function compile() {
   const started = Date.now();
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
-  const tsc = spawnSync(path.join(root, 'node_modules', '.bin', 'tsc'), ['-p', 'tsconfig.ci.json'], { cwd: root, stdio: 'inherit' });
+  // tsc needs about 3 GB of heap here. Node sizes its default heap from the memory it may use,
+  // and under an 8 GB cgroup (a capped test unit) that default is 2 GB: name the size.
+  const tscBin = path.join(root, 'node_modules', 'typescript', 'bin', 'tsc');
+  const tsc = spawnSync(process.execPath, ['--max-old-space-size=6144', tscBin, '-p', 'tsconfig.ci.json'], { cwd: root, stdio: 'inherit' });
   if (tsc.status !== 0) {
     console.log(`tsc -p tsconfig.ci.json failed (exit ${tsc.status ?? tsc.signal}): no spec was run.`);
     process.exit(tsc.status || 1);

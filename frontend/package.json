@@ -5,8 +5,8 @@
   "license": "AGPL-3.0-only",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
-    "typecheck": "tsc -b --noEmit --pretty",
+    "build": "node --max-old-space-size=6144 node_modules/typescript/bin/tsc -b && vite build",
+    "typecheck": "node --max-old-space-size=6144 node_modules/typescript/bin/tsc -b --noEmit --pretty",
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview --host"
