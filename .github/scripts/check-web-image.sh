@@ -165,7 +165,13 @@ case $pid1 in "nginx: master process"*) ;; *) fail "process 1 is '$pid1', not th
 signal=$(docker image inspect -f '{{.Config.StopSignal}}' "$image")
 [ "$signal" = SIGQUIT ] || fail "the image's stop signal is '$signal', not SIGQUIT"
 docker exec -d "$api" sh -c "wget -Y off -q -O /tmp/slow.out http://$web/api/slow; echo \$? >/tmp/slow.code"
-sleep 1
+# The signal goes once the request has reached the stand-in: a connection of the image to port
+# 8080 (1F90), established (01), in its /proc/net/tcp. The earlier requests left none open.
+upstream_open() {
+  docker exec "$web" awk '$3 ~ /:1F90$/ && $4 == "01" { found = 1 } END { exit !found }' /proc/net/tcp /proc/net/tcp6 2>/dev/null
+}
+for _ in $(seq 1 40); do upstream_open && break; sleep 0.25; done
+upstream_open || fail 'the slow request did not reach the API stand-in' "$web"
 began=$(date +%s%N)
 docker stop -t 10 "$web" >/dev/null
 elapsed=$(( ($(date +%s%N) - began) / 1000000 ))
