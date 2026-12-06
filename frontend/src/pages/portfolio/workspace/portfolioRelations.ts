@@ -20,6 +20,7 @@ export type ProjectRelationsData = {
   applications: ApplicationRelationRow[] | null;
   assets: AssetRelationRow[] | null;
   technologies: TechnologyRelationRow[] | null;
+  processes: BusinessProcessRow[] | null;
   source_requests: ConversionRow[] | null;
 };
 
@@ -46,7 +47,7 @@ export type PortfolioLinksData = {
   attachments: PortfolioFileRow[];
 };
 
-const PROJECT_SECTIONS = ['budget_lines', 'applications', 'assets', 'technologies', 'source_requests'] as const;
+const PROJECT_SECTIONS = ['budget_lines', 'applications', 'assets', 'technologies', 'processes', 'source_requests'] as const;
 const REQUEST_SECTIONS = ['budget_lines', 'applications', 'assets', 'processes', 'resulting_projects'] as const;
 
 export const portfolioRelationsKey = (entity: PortfolioEntity, id: string) => ['portfolio-relations', entity, id] as const;

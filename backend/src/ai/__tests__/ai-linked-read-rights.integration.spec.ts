@@ -16,6 +16,8 @@ import { DataSource, QueryRunner } from 'typeorm';
 // - query_entities, aggregate_entities and describe_entity_filters on applications: budget_lines_count
 //   and contracts_count are null and neither filter, sort nor aggregate without the right.
 // - get_entity_context on an application or an asset: no section of a family the caller does not read.
+// - get_entity_context on a project and on a request: the business processes section only for a
+//   caller who reads business processes, the same on both (MCP and the assistant read it here).
 // A caller with every right gets all of it. The AI surface checks are not under test: stubbed open.
 
 process.env.STRIPE_SECRET_KEY = '';
@@ -28,7 +30,7 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
 type Harness = { app: any; dataSource: DataSource; executor: any; aggregates: any; entities: any; tools: any };
 
-type UserKey = 'landscape' | 'full' | 'budgetOnly' | 'contractsOnly';
+type UserKey = 'landscape' | 'full' | 'budgetOnly' | 'contractsOnly' | 'processes' | 'noProcesses';
 
 type Seed = {
   tenantId: string;
@@ -38,10 +40,16 @@ type Seed = {
   opex: string;
   capex: string;
   contract: string;
+  project: string;
+  request: string;
+  businessProcess: string;
 };
 
+/** The process linked to the project and to the request of the seed. */
+const PROCESS_NAME = 'Secret process';
+
 /** Names that must never reach a caller without the right. */
-const LINKED_NAMES = ['Secret OPEX line', 'Secret CAPEX line', 'Secret contract', 'Secret project'];
+const LINKED_NAMES = ['Secret OPEX line', 'Secret CAPEX line', 'Secret contract', 'Secret project', PROCESS_NAME];
 
 async function createHarness(): Promise<Harness> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for ai-linked-read-rights.integration.spec.ts.');
@@ -94,6 +102,8 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     full: await user('Full', await role('Everything', ['applications', 'infrastructure', 'budget', 'contracts', 'portfolio_projects'])),
     budgetOnly: await user('Budget', await role('Budget only', ['budget'])),
     contractsOnly: await user('Contracts', await role('Contracts only', ['contracts'])),
+    processes: await user('Processes', await role('Processes', ['portfolio_projects', 'portfolio_requests', 'business_processes'])),
+    noProcesses: await user('NoProcesses', await role('No processes', ['portfolio_projects', 'portfolio_requests'])),
   };
 
   const company = await insertId(runner, `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Company', 'FR', 'Paris')`, [tenantId]);
@@ -109,6 +119,10 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     [tenantId, company, supplier]);
   const project = await insertId(runner,
     `INSERT INTO portfolio_projects (tenant_id, name, item_number) VALUES ($1, 'Secret project', 1)`, [tenantId]);
+  const request = await insertId(runner,
+    `INSERT INTO portfolio_requests (tenant_id, name, item_number, status) VALUES ($1, 'Secret request', 2, 'approved')`, [tenantId]);
+  const businessProcess = await insertId(runner,
+    `INSERT INTO business_processes (tenant_id, name) VALUES ($1, $2)`, [tenantId, PROCESS_NAME]);
   const application = await insertId(runner,
     `INSERT INTO applications (tenant_id, name, sequential_id, status) VALUES ($1, 'Billing', 'APP-1', 'enabled')`, [tenantId]);
   const asset = await insertId(runner,
@@ -123,8 +137,14 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   await runner.query(`INSERT INTO asset_contracts (tenant_id, asset_id, contract_id) VALUES ($1, $2, $3)`, [tenantId, asset, contract]);
   await runner.query(`INSERT INTO application_projects (tenant_id, application_id, project_id) VALUES ($1, $2, $3)`, [tenantId, application, project]);
   await runner.query(`INSERT INTO asset_projects (tenant_id, asset_id, project_id) VALUES ($1, $2, $3)`, [tenantId, asset, project]);
+  await runner.query(
+    `INSERT INTO portfolio_project_business_processes (tenant_id, project_id, business_process_id) VALUES ($1, $2, $3)`,
+    [tenantId, project, businessProcess]);
+  await runner.query(
+    `INSERT INTO portfolio_request_business_processes (tenant_id, request_id, business_process_id) VALUES ($1, $2, $3)`,
+    [tenantId, request, businessProcess]);
 
-  return { tenantId, users, application, asset, opex, capex, contract };
+  return { tenantId, users, application, asset, opex, capex, contract, project, request, businessProcess };
 }
 
 function ctx(runner: QueryRunner, s: Seed, user: UserKey) {
@@ -267,6 +287,24 @@ async function testContexts(h: Harness, runner: QueryRunner, s: Seed) {
   assert.ok(relations(shownAsset).includes('linked_projects'), 'full reader: the project section on the asset');
 }
 
+/** The `business_processes` section of a project's and a request's context, named or left out. */
+async function testProcessContexts(h: Harness, runner: QueryRunner, s: Seed) {
+  const section = (result: any) => (result.related ?? []).find((group: any) => group.relation === 'business_processes');
+  for (const entity of [
+    ['projects', s.project],
+    ['requests', s.request],
+  ] as const) {
+    const shown = await h.entities.getEntityContext(ctx(runner, s, 'processes'), { entity_type: entity[0], entity_id: entity[1] });
+    assert.equal(section(shown)?.items?.length, 1, `${entity[0]}: the process reader sees the section`);
+    assert.equal(section(shown)?.items?.[0]?.label, PROCESS_NAME, `${entity[0]}: the process is named`);
+
+    const hidden = await h.entities.getEntityContext(ctx(runner, s, 'noProcesses'), { entity_type: entity[0], entity_id: entity[1] });
+    assert.equal(section(hidden), undefined, `${entity[0]}: no section without the business processes read`);
+    // The record itself is named in its own context; only the process must be absent.
+    assert.ok(!JSON.stringify(hidden).includes(PROCESS_NAME), `${entity[0]}: the process is not named`);
+  }
+}
+
 async function run() {
   const harness = await createHarness();
   try {
@@ -280,6 +318,7 @@ async function run() {
       await testBudgetAndContractDetails(harness, runner, s);
       await testApplicationList(harness, runner, s);
       await testContexts(harness, runner, s);
+      await testProcessContexts(harness, runner, s);
     } finally {
       await runner.rollbackTransaction();
       await runner.release();

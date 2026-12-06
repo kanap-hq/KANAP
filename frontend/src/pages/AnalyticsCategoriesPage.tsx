@@ -16,10 +16,18 @@ import { LinkCellRenderer } from '../components/grid/renderers';
 import { useLocale } from '../i18n/useLocale';
 import { formatShortDateTime } from '../lib/dateFormat';
 import { ANALYTICS_AXES_QUERY_KEY, useAnalyticsAxes } from '../hooks/useAnalyticsAxes';
-import { ANALYTICS_VALUE_ORDER_SORT, ANALYTICS_VALUES_ENDPOINT, isAnalyticsActive, type AnalyticsValue, type RecommendedDimensionResult } from '../services/analytics';
+import {
+  ANALYTICS_LINKED_FIELDS_KEY,
+  ANALYTICS_VALUE_ORDER_SORT,
+  ANALYTICS_VALUES_ENDPOINT,
+  getAnalyticsLinkedFields,
+  isAnalyticsActive,
+  type AnalyticsValue,
+  type RecommendedDimensionResult,
+} from '../services/analytics';
 import AnalyticsDimensionChipBar from './analytics/AnalyticsDimensionChipBar';
 import AnalyticsValueOrderDialog from './analytics/AnalyticsValueOrderDialog';
-import { ANALYTICS_DIMENSIONS_PATH, ANALYTICS_LIST_PATH, valuesInUseMessage } from './analytics/analyticsFields';
+import { ANALYTICS_DIMENSIONS_PATH, ANALYTICS_LIST_PATH, linkedFieldLabel, linkedValueText, valuesInUseMessage } from './analytics/analyticsFields';
 import ForbiddenPage from './ForbiddenPage';
 import { statusColumnProps } from '../components/grid/statusColumn';
 import { lineTypeUsageColumnProps } from '../components/grid/lineTypeUsageColumn';
@@ -28,6 +36,8 @@ import { ImportLabel } from '../components/csv/importFiles';
 // The dimension's own order (position, then name), as pickers and filters offer the values.
 const DEFAULT_SORT = ANALYTICS_VALUE_ORDER_SORT;
 const DEFAULT_SORT_SPEC = { field: 'sort_order', direction: 'ASC' } as const;
+/** An empty linked value cell: the grey dash of the lists. */
+const EMPTY_CELL = '—';
 
 
 /**
@@ -36,15 +46,19 @@ const DEFAULT_SORT_SPEC = { field: 'sort_order', direction: 'ASC' } as const;
  */
 async function valuesDeleteCheck(t: TFunction, ids: string[]): Promise<DeleteCheck> {
   type Forced = { usages?: Array<{ type: string; total: number }> };
-  const res = await api.post<{ refused?: DeleteCheck['refused']; forced?: Forced[] }>(`${ANALYTICS_VALUES_ENDPOINT}/delete-check`, { ids });
+  const res = await api.post<{ refused?: DeleteCheck['refused']; forced?: Forced[]; linked_values?: number }>(`${ANALYTICS_VALUES_ENDPOINT}/delete-check`, { ids });
   const total = (value: Forced, type: string) => value.usages?.find((usage) => usage.type === type)?.total ?? 0;
   const message = valuesInUseMessage(t, (res.data?.forced ?? []).map((value) => ({
     opex_count: total(value, 'opex_lines'),
     capex_count: total(value, 'capex_lines'),
   })));
+  // The linked values the values carry, and those of other values that point to them, go too.
+  const linked = Number(res.data?.linked_values ?? 0);
+  const linkedText = linked > 0 ? t('analytics.forceDelete.linkedValues', { count: linked }) : null;
   return {
     refused: res.data?.refused ?? [],
     ...(message ? { warning: message, confirmLabel: t('analytics.forceDelete.confirmAnyway'), forceKey: 'force' } : {}),
+    ...(linkedText ? { warning: [message ?? t('common:delete.cannotUndo'), linkedText].join(' ') } : {}),
   };
 }
 
@@ -147,6 +161,17 @@ function AnalyticsValuesList() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
+  // The fields the dimension fills: one column each, after the description (display only).
+  const { data: linkedFields = [], isFetched: linkedFieldsFetched } = useQuery({
+    queryKey: ANALYTICS_LINKED_FIELDS_KEY,
+    queryFn: getAnalyticsLinkedFields,
+    enabled: !!selectedAxisId,
+  });
+  const dimensionFields = useMemo(
+    () => linkedFields.filter((field) => field.axis_id === selectedAxisId),
+    [linkedFields, selectedAxisId],
+  );
+
   const columns = useMemo<EnhancedColDef<AnalyticsValue>[]>(() => {
     const link = (params: any) => (
       <LinkCellRenderer
@@ -156,6 +181,15 @@ function AnalyticsValuesList() {
         onNavigate={(href) => navigate(href)}
       />
     );
+    const linkedColumns: EnhancedColDef<AnalyticsValue>[] = dimensionFields.map((field) => ({
+      colId: `linked_${field.id}`,
+      headerName: linkedFieldLabel(t, axes, field),
+      width: 180,
+      sortable: false,
+      filter: false,
+      valueGetter: (p: any) => linkedValueText(t, (p.data as AnalyticsValue | undefined)?.linked_values?.find((value) => value.field_id === field.id)),
+      cellRenderer: (params: any) => link({ ...params, emptyText: EMPTY_CELL }),
+    }));
     return [
       {
         // The value's position in its dimension.
@@ -179,6 +213,7 @@ function AnalyticsValuesList() {
         flex: 1,
         cellRenderer: link,
       },
+      ...linkedColumns,
       {
         field: 'status',
         headerName: t('shared.columns.status'),
@@ -203,7 +238,7 @@ function AnalyticsValuesList() {
         cellRenderer: link,
       },
     ];
-  }, [getWorkspaceHref, locale, navigate, t]);
+  }, [axes, dimensionFields, getWorkspaceHref, locale, navigate, t]);
 
   // A disabled dimension takes no new value; the button says why instead of opening a form on another one.
   const selectedDisabled = !!selectedAxis && !isAnalyticsActive(selectedAxis);
@@ -299,8 +334,11 @@ function AnalyticsValuesList() {
       {(contextTitle || actions) && (
         <ChipToggleContextLine testId="analytics-context" title={contextTitle} actions={actions} sx={{ mb: 2 }} />
       )}
-      {gridReady && (
+      {gridReady && (linkedFieldsFetched || !selectedAxisId) && (
         <ServerDataGrid<AnalyticsValue>
+          // The grid keeps its column order when its columns change: columns added later would go
+          // last, after the date. It opens with the dimension's fields, and again when they change.
+          key={dimensionFields.map((field) => field.id).join(' ')}
           emptyState={(
             <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="center" data-testid="analytics-values-empty">
               <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('analytics.empty')}</Typography>

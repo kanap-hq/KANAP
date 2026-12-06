@@ -571,6 +571,22 @@ describe('getApiErrorMessage', () => {
     expect(getApiErrorMessage(unavailable('onprem'), i18n.getFixedT('fr'), 'fallback')).toMatch(/^Les textes mis en forme ne peuvent pas être enregistrés sur ce serveur/);
   });
 
+  it('words the refusals of linked fields, the unnamed default dimension by its label, and an inactive linked value', () => {
+    const refusal = (code: string, extra: Record<string, unknown> = {}) => ({
+      response: { status: 400, data: { statusCode: 400, code, message: 'raw', field: 'linked_fields', ...extra } },
+    });
+    expect(getApiErrorMessage(refusal('ANALYTICS_LINK_FIELD_TAKEN', { params: { dimension: 'Activity' } }), t, 'fallback'))
+      .toBe('This field is already filled by Activity. A field is filled by one dimension only.');
+    expect(getApiErrorMessage(refusal('ANALYTICS_LINK_FIELD_TAKEN', { variant: 'default' }), t, 'fallback'))
+      .toBe('This field is already filled by the analytics dimension. A field is filled by one dimension only.');
+    expect(getApiErrorMessage(refusal('ANALYTICS_LINK_SOURCE_FILLED', { variant: 'default' }), t, 'fallback'))
+      .toBe('This dimension is filled by the analytics dimension, so it cannot fill another field.');
+    expect(getApiErrorMessage(refusal('ANALYTICS_LINK_TARGET_FILLS', { variant: 'default' }), t, 'fallback'))
+      .toBe('The analytics dimension fills other fields, so it cannot be filled by another dimension.');
+    expect(getApiErrorMessage(refusal('ANALYTICS_LINK_VALUE_INACTIVE', { field: 'target_category_id' }), t, 'fallback'))
+      .toBe('This value is disabled. Choose an active value.');
+  });
+
   it('words a refused delete with its counts, in the language of the interface', () => {
     const refused = {
       response: {

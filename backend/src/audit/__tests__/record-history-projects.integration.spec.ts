@@ -20,8 +20,9 @@ import { audit, seedHistoryData, seedPerson, type HistorySeed, type Level, type 
 // created from), every child read by parent through the real writer (phases, milestones,
 // attachments, time entries, the project's task), and the sets written from the project read by
 // `record_id`: team, effort allocations, OPEX and CAPEX lines, applications, assets, technologies,
-// dependencies, contacts, web links and document edits. A budget line is named only for a budget
-// reader, counted otherwise, and counted for a limited person when it lies outside their scope.
+// business processes, dependencies, contacts, web links and document edits. A budget line is named
+// only for a budget reader, counted otherwise, and counted for a limited person when it lies
+// outside their scope.
 // Access: 403 without the projects module, 404 for an unknown or foreign project, and for a
 // Business Contributor outside the project's team.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
@@ -29,7 +30,7 @@ import { audit, seedHistoryData, seedPerson, type HistorySeed, type Level, type 
 const PROJECT_ONLY: Record<string, Level> = { portfolio_projects: 'reader' };
 const ALL_MODULES: Record<string, Level> = {
   portfolio_projects: 'reader', portfolio_requests: 'reader', budget: 'reader', applications: 'reader',
-  infrastructure: 'reader', contacts: 'reader', tasks: 'reader', companies: 'reader',
+  infrastructure: 'reader', contacts: 'reader', tasks: 'reader', companies: 'reader', business_processes: 'reader',
 };
 const LIMITED_MODULES: Record<string, Level> = { portfolio_projects: 'reader', budget: 'reader' };
 
@@ -160,6 +161,8 @@ async function seedAudits(runner: QueryRunner, data: HistorySeed): Promise<Seede
   for (const [label, id] of [['application_projects', data.application], ['asset_projects', data.asset], ['technology_projects', data.technology]] as const) {
     await audit(runner, { table: label, recordId: project, action: 'update', before: { ids: [] }, after: { ids: [id] }, ...by });
   }
+  // The business processes are written as a set of ids (`setOwnedLink`), not as an ids object.
+  await audit(runner, { table: 'portfolio_project_business_processes', recordId: project, action: 'update', before: [], after: [data.businessProcess], ...by });
   await audit(runner, { table: 'portfolio_project_dependencies', recordId: project, action: 'update', before: { ids: [] }, after: { ids: [project2] }, ...by });
   await audit(runner, { table: 'portfolio_project_contacts', recordId: project, action: 'update', before: { ids: [] }, after: { ids: [data.contact] }, ...by });
   await audit(runner, {
@@ -267,11 +270,12 @@ async function testChildEntries(seeded: Seeded) {
   for (const [name, label] of [['application', 'Ledger App'], ['asset', 'Server One'], ['technology', 'Postgres']] as const) {
     assert.equal(labelOf(one(page, name, 'added').change.after), label, `${name} added and named`);
   }
+  assert.equal(labelOf(one(page, 'business_process', 'added').change.after), 'Order to cash', 'the business process is named');
   assert.equal(labelOf(one(page, 'dependency', 'added').change.after), 'Project Beta', 'the dependency names the project');
   assert.equal(labelOf(one(page, 'contact', 'added').change.after), 'Cora Contact', 'the contact is named');
   assert.equal(one(page, 'link', 'added').change.after, 'Design board', 'the web link reads by its label');
   assert.deepEqual(one(page, 'document_updated').change, { field: 'document_updated', after: 'purpose' }, 'the document slot, never its content');
-  console.log('  phases, milestone, attachment, time entry, task, team, effort, lines, links, dependency, contact, document: OK');
+  console.log('  phases, milestone, attachment, time entry, task, team, effort, lines, links, process, dependency, contact, document: OK');
 }
 
 async function testWebLinkPairs(seeded: Seeded) {
@@ -298,6 +302,7 @@ async function testReferencesWithoutModules(seeded: Seeded) {
   assert.deepEqual(one(page, 'application', 'added').change.after, { hidden: true, kind: 'application' });
   assert.deepEqual(one(page, 'asset', 'added').change.after, { hidden: true, kind: 'asset' });
   assert.deepEqual(one(page, 'technology', 'added').change.after, { hidden: true, kind: 'technology' });
+  assert.deepEqual(one(page, 'business_process', 'added').change.after, { hidden: true, kind: 'business_process' });
   assert.deepEqual((one(page, 'contact', 'added').change.after as any)?.hidden, true, 'the contact is hidden');
   assert.deepEqual(one(page, 'task', 'added').change.after, { hidden: true, kind: 'task' }, 'the task is hidden without tasks');
   assert.deepEqual(one(page, 'source_request_id').change.after, { hidden: true, kind: 'request' }, 'the request is hidden without requests');
@@ -305,7 +310,7 @@ async function testReferencesWithoutModules(seeded: Seeded) {
   const outside = changes(page, 'budget_lines_outside', 'added').map(({ change }) => change.after);
   assert.deepEqual(outside, [1, 1], 'the OPEX and the CAPEX line are counted');
   const serialized = JSON.stringify(page);
-  for (const name of ['Ledger App', 'Server One', 'Postgres', 'Cora', 'Main line', 'BL-', 'T-31', 'Prepare the kick-off', 'Request Alpha', 'REQ-11']) {
+  for (const name of ['Ledger App', 'Server One', 'Postgres', 'Order to cash', 'Cora', 'Main line', 'BL-', 'T-31', 'Prepare the kick-off', 'Request Alpha', 'REQ-11']) {
     assert.ok(!serialized.includes(name), `not named without its module: ${name}`);
   }
   console.log('  a projects-only reader sees the other modules unnamed and the lines counted: OK');

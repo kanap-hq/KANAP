@@ -61,7 +61,8 @@ describe('MonitoringIntegrationCard', () => {
     expect(within(failed).getByText(/PRTG rejected the API key\./)).toBeInTheDocument();
     expect(screen.getByLabelText('Server address')).toHaveValue('https://prtg.example.com');
     expect(screen.getByLabelText('API key')).toBeDisabled();
-    expect(screen.getByLabelText('Server time zone')).toHaveValue('Europe/Paris');
+    // The time zone field shows its value one render after the form: MUI's Autocomplete copies it in an effect.
+    await waitFor(() => expect(screen.getByLabelText('Server time zone')).toHaveValue('Europe/Paris'));
     // The default applies when the timeout is empty, and shows as its placeholder.
     expect(screen.getByLabelText('Request timeout (seconds)')).toHaveAttribute('placeholder', '30');
     for (const name of [/browser, for example https:\/\/prtg/, /under “Setup \| Account Settings \| API Keys”\./, /PRTG core server/, /^5 to 120 seconds/]) {

@@ -110,6 +110,7 @@ const RELATION_TARGET_REQUIREMENTS: Readonly<Record<string, Readonly<Record<stri
     applications: { resource: 'applications', level: 'reader' },
     assets: { resource: 'infrastructure', level: 'reader' },
     budget_lines: { resource: 'budget', level: 'reader' },
+    business_processes: { resource: 'business_processes', level: 'member' },
   },
   requests: {
     applications: { resource: 'applications', level: 'reader' },
@@ -154,7 +155,7 @@ export function aiRelationTargetRequirement(
 /** The modules a contributor may change through Plaid, in plain words, for the refusals. */
 export const CONTRIBUTOR_PLAIN_SCOPES: Readonly<Record<string, string>> = {
   incidents: 'incidents (their fields, their status up to closure, setting the confidentiality, the journal and the links)',
-  portfolio_projects: 'projects (their purpose and their links to applications, assets and budget lines)',
+  portfolio_projects: 'projects (their purpose and their links to applications, assets, budget lines and business processes)',
   portfolio_requests: 'requests (their links to applications, assets, budget lines and business processes)',
 };
 

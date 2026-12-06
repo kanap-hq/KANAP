@@ -166,7 +166,7 @@ Si les responsables et contributeurs sont incorrects, votre planification de cha
 
 Une liste en lecture seule des enregistrements de demande qui ont produit le projet. Cliquez sur une entrée pour naviguer vers l'espace de travail de la demande source.
 
-Les mêmes demandes figurent aussi dans l'onglet **Relations**, avec les dépendances, les lignes budgétaires, applications, actifs et technologies liés, et les liens et fichiers du projet.
+Les mêmes demandes figurent aussi dans l'onglet **Relations**, avec les dépendances, les lignes budgétaires, applications, actifs, technologies et processus métier liés, et les liens et fichiers du projet.
 
 ## Synthèse
 
@@ -341,13 +341,16 @@ Sous les dépendances, chaque type d'enregistrement a son propre tableau. Clique
 | **Applications** | Référence (`APP-3`), nom, cycle de vie, criticité business |
 | **Actifs** | Référence (`AST-12`), nom, type, environnement, statut |
 | **Technologies** | Référence (`TEC-5`), nom, famille, éditeur |
+| **Processus métier** | Nom, responsable du processus. Survolez le nom d'un sous-processus pour voir son chemin depuis le haut de l'arbre |
 | **Demandes sources** | Référence (`REQ-2`), nom, statut. Lecture seule : la conversion d'une demande en ce projet écrit ce lien |
 
-Une section est absente si vous ne pouvez pas lire son module : les lignes budgétaires demandent le budget, les applications les applications, les actifs et les technologies l'infrastructure, les demandes sources les demandes. Un Contributeur métier ne voit que les applications et les demandes auxquelles il participe. Une ligne budgétaire désactivée, ou une application ou un actif désactivé ou retiré, reste affiché avec son nom grisé.
+Une section est absente si vous ne pouvez pas lire son module : les lignes budgétaires demandent le budget, les applications les applications, les actifs et les technologies l'infrastructure, les processus métier les processus métier, les demandes sources les demandes. Un Contributeur métier ne voit que les applications et les demandes auxquelles il participe. Une ligne budgétaire ou un processus désactivé, ou une application ou un actif désactivé ou retiré, reste affiché avec son nom grisé.
 
-**Ajouter et retirer des liens** (`portfolio_projects:contributor`) : **Ajouter**, à droite d'une section, ouvre une recherche sous le bouton. Tapez un nom ou une référence et choisissez un résultat : le lien est enregistré aussitôt. Pour retirer un lien, survolez la ligne et cliquez sur la croix en fin de ligne. Il n'y a pas de confirmation, et retirer un lien ne supprime rien d'autre. Lier une technologie demande aussi de pouvoir lire l'infrastructure. Les lecteurs voient les tableaux en lecture seule.
+**Ajouter et retirer des liens** (`portfolio_projects:contributor`) : **Ajouter**, à droite d'une section, ouvre une recherche sous le bouton. Tapez un nom ou une référence et choisissez un résultat : le lien est enregistré aussitôt. Pour retirer un lien, survolez la ligne et cliquez sur la croix en fin de ligne. Il n'y a pas de confirmation, et retirer un lien ne supprime rien d'autre. Lier une technologie demande aussi de pouvoir lire l'infrastructure. Lier un processus métier demande aussi `business_processes:member`. Les lecteurs voient les tableaux en lecture seule.
 
-Les liens vers les lignes budgétaires, les applications et les actifs sont notés dans l'onglet **Historique** du projet.
+Convertir une demande en projet copie les processus métier de la demande sur le projet. Les deux listes sont ensuite indépendantes : retirer un processus du projet le laisse sur la demande.
+
+Les liens vers les lignes budgétaires, les applications, les actifs et les processus métier sont notés dans l'onglet **Historique** du projet.
 
 ### Liens et fichiers
 

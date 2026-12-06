@@ -101,9 +101,13 @@ Der Eigenschaftenbereich rechts enthält:
 
 ### Beziehungen
 
-Der Abschnitt **Anwendungen** listet die Anwendungen, die den Prozess unterstützen, mit Referenz, Kritikalität und IT-Verantwortlichem. **Hinzufügen** öffnet eine Suche; eine Verknüpfung wird sofort gespeichert. Fahren Sie über eine Zeile und klicken Sie auf ihr Kreuz, um die Verknüpfung zu lösen. Die Anwendung zeigt dieselbe Verknüpfung im Abschnitt **Geschäftsprozesse** ihres Reiters Beziehungen.
+Der Abschnitt **Anwendungen** listet die Anwendungen, die den Prozess unterstützen, mit Referenz, Kritikalität und IT-Verantwortlichem. Er listet auch die Anwendungen seiner Unterprozesse, auf allen Ebenen. Die Spalte **Über** nennt den Unterprozess, aus dem eine Zeile stammt; fahren Sie darüber, um seinen Pfad von der Spitze des Baums zu sehen. Ein Strich kennzeichnet eine Anwendung, die mit dem Prozess selbst verknüpft ist. Eine Anwendung, die sowohl mit dem Prozess als auch mit einem Unterprozess verknüpft ist, erscheint einmal, als direkte Verknüpfung.
 
-Zum Ändern der Verknüpfungen benötigen Sie `business_processes:member`. Der Reiter erscheint nur, wenn Sie Anwendungen lesen dürfen. Ein Business Contributor sieht und verknüpft nur die Anwendungen in seinem Bereich.
+**Hinzufügen** öffnet eine Suche; eine Verknüpfung wird sofort gespeichert. Fahren Sie über eine direkte Zeile und klicken Sie auf ihr Kreuz, um die Verknüpfung zu lösen. Eine Zeile aus einem Unterprozess wird bei diesem Unterprozess gelöst oder bei der Anwendung. Die Anwendung zeigt dieselbe Verknüpfung im Abschnitt **Geschäftsprozesse** ihres Reiters Beziehungen.
+
+Die Abschnitte **Anfragen** und **Projekte** listen die Anfragen und Projekte, die mit dem Prozess oder seinen Unterprozessen verknüpft sind, mit Referenz, Name, Status und der Spalte **Über**. Klicken Sie auf eine Zeile, um den Datensatz zu öffnen. Beide Abschnitte sind schreibgeschützt: Die Verknüpfungen werden im Reiter **Beziehungen** der Anfrage oder des Projekts gesetzt.
+
+Zum Ändern der Verknüpfungen mit Anwendungen benötigen Sie `business_processes:member`. Der Reiter erscheint, wenn Sie Anwendungen, Anfragen oder Projekte lesen dürfen, und jeder Abschnitt nur, wenn Sie sein Modul lesen dürfen. Ein Business Contributor sieht und verknüpft nur die Anwendungen in seinem Bereich und sieht nur die Anfragen und Projekte, an denen er beteiligt ist.
 
 ### Verlauf
 

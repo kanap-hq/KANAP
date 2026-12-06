@@ -298,6 +298,7 @@ async function testRefusalCodesAndCheck() {
     assert.deepEqual(await values.deleteCheck([spare.id, dessert.id, 'nope'], ctx), {
       refused: [],
       forced: [{ id: dessert.id, name: 'Zabaglione', code: 'ANALYTICS_VALUE_IN_USE', usages: lines }],
+      linked_values: 0,
     });
     assert.equal(await linkCount(runner, tenantId, 'category_id', dessert.id), 2);
   });
