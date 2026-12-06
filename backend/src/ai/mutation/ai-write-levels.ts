@@ -110,6 +110,7 @@ const RELATION_TARGET_REQUIREMENTS: Readonly<Record<string, Readonly<Record<stri
     applications: { resource: 'applications', level: 'reader' },
     assets: { resource: 'infrastructure', level: 'reader' },
     budget_lines: { resource: 'budget', level: 'reader' },
+    business_processes: { resource: 'business_processes', level: 'member' },
   },
   requests: {
     applications: { resource: 'applications', level: 'reader' },

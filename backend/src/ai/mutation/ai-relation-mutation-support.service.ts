@@ -195,6 +195,7 @@ const SIMPLE_RELATIONS: SimpleRelationConfig[] = [
   { sourceEntity: 'projects', relation: 'applications', label: 'Applications', table: 'application_projects', sourceColumn: 'project_id', targetColumn: 'application_id', target: 'applications', businessResource: 'portfolio_projects', kind: 'simple' },
   { sourceEntity: 'projects', relation: 'assets', label: 'Assets', table: 'asset_projects', sourceColumn: 'project_id', targetColumn: 'asset_id', target: 'assets', businessResource: 'portfolio_projects', kind: 'simple' },
   { sourceEntity: 'projects', relation: 'budget_lines', label: 'Budget Lines', table: 'portfolio_project_opex', sourceColumn: 'project_id', targetColumn: 'opex_id', target: 'budget_lines', businessResource: 'portfolio_projects', kind: 'simple' },
+  { sourceEntity: 'projects', relation: 'business_processes', label: 'Business Processes', table: 'portfolio_project_business_processes', sourceColumn: 'project_id', targetColumn: 'business_process_id', target: 'business_processes', businessResource: 'portfolio_projects', kind: 'simple' },
 
   { sourceEntity: 'requests', relation: 'applications', label: 'Applications', table: 'portfolio_request_applications', sourceColumn: 'request_id', targetColumn: 'application_id', target: 'applications', businessResource: 'portfolio_requests', kind: 'simple' },
   { sourceEntity: 'requests', relation: 'assets', label: 'Assets', table: 'portfolio_request_assets', sourceColumn: 'request_id', targetColumn: 'asset_id', target: 'assets', businessResource: 'portfolio_requests', kind: 'simple' },
