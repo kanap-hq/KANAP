@@ -4,9 +4,17 @@
 # may impose), it serves the app on port 80 with its security headers, proxies /api to
 # KANAP_API_UPSTREAM, listens on KANAP_WEB_PORT when set, and refuses to start on an invalid
 # value. Started as root with the capabilities of the compose files (an older setting), it still
-# runs its workers as nginx. The containers have no network: every request is made from inside
+# runs its workers as nginx. These containers have no network: every request is made from inside
 # with the image's own wget, and the API address is 127.0.0.1:9, where nothing listens (502).
-# Each container is removed at the end.
+#
+# Then the proxy to the API, on a network of its own with no way out: an API stand-in (the image's
+# own nginx, answering with the path and the X-Forwarded-For it received) behind the image. The
+# rendered configuration passes `nginx -t`; in the three blocks that reach the API (/api/, the
+# budget file, /.well-known/oauth-), a request without X-Forwarded-For reaches the API with the
+# address of the connection, and one with a list reaches it with that list, unchanged. Last, the
+# stop: nginx is process 1, the image's stop signal is SIGQUIT (nginx finishes the requests in
+# progress, where SIGTERM cuts them), and `docker stop` during a slow API answer returns once that
+# answer is delivered, with exit 0. Each container and the network are removed at the end.
 #
 #   check-web-image.sh <image>    for example kadratis-web:ci
 #
@@ -19,8 +27,11 @@ restricted=(--network none --user 12345:0 --read-only --tmpfs /tmp --cap-drop AL
 no_api=(-e KANAP_API_UPSTREAM=127.0.0.1:9)
 started=()
 
+network="$prefix-net"
+
 cleanup() {
   for name in "${started[@]}"; do docker rm -f "$name" >/dev/null 2>&1 || true; done
+  docker network rm "$network" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -106,5 +117,64 @@ for setting in KANAP_WEB_PORT=http KANAP_WEB_PORT=70000 'KANAP_API_UPSTREAM=api:
   docker rm -f "$name" >/dev/null
 done
 echo 'Invalid values: the container refuses to start and names the variable.'
+
+# 5. The proxy to the API. The stand-in answers "<path> xff=[<X-Forwarded-For received>]", and
+# /slow in about three seconds (limit_rate); it also serves as the client, so that the address of
+# the connection is its own address on the network.
+docker network create --internal "$network" >/dev/null
+api="$prefix-api"
+started+=("$api")
+docker run -d --name "$api" --network "$network" --user 12345:0 --read-only --tmpfs /tmp --cap-drop ALL \
+  --security-opt no-new-privileges --entrypoint sh "$image" -c '
+printf "%s\n" "pid /tmp/api.pid;" "error_log /dev/stderr;" "events {}" "http {" \
+  "  access_log off; client_body_temp_path /tmp/c; proxy_temp_path /tmp/p; fastcgi_temp_path /tmp/f; uwsgi_temp_path /tmp/u; scgi_temp_path /tmp/s;" \
+  "  server { listen 8080; default_type text/plain;" \
+  "    location = /slow { limit_rate 40; return 200 \"slow answer\\n\"; }" \
+  "    location / { return 200 \"\$request_uri xff=[\$http_x_forwarded_for]\\n\"; } } }" >/tmp/api.conf
+exec nginx -c /tmp/api.conf -g "daemon off;"' >/dev/null
+for _ in $(seq 1 40); do
+  docker exec "$api" wget -Y off -q -O /dev/null http://127.0.0.1:8080/ 2>/dev/null && break
+  sleep 0.25
+done
+client=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$api")
+[ -n "$client" ] || fail 'API stand-in: no address' "$api"
+start proxy 80 --network "$network" --user 12345:0 --read-only --tmpfs /tmp --cap-drop ALL \
+  --security-opt no-new-privileges -e "KANAP_API_UPSTREAM=$api:8080"
+web="$prefix-proxy"
+out=$(docker exec "$web" nginx -t 2>&1) || fail "nginx -t fails on the rendered configuration: $out" "$web"
+echo "nginx -t on the rendered configuration: $(tail -1 <<<"$out")"
+# fetch <path> [wget options...]: the stand-in's answer to a request sent through the image.
+fetch() {
+  local path=$1
+  shift
+  docker exec "$api" wget -Y off -q -O - "$@" "http://$web$path" 2>&1 || true
+}
+list='203.0.113.7, 198.51.100.2'
+for path in /api/check /api/spend-items/budget-file/preflight /api/capex-items/budget-file/import /.well-known/oauth-authorization-server; do
+  upstream_path=${path#/api}
+  got=$(fetch "$path")
+  [ "$got" = "$upstream_path xff=[$client]" ] || fail "$path without X-Forwarded-For: the API got '$got', expected '$upstream_path xff=[$client]'" "$web"
+  got=$(fetch "$path" --header "X-Forwarded-For: $list")
+  [ "$got" = "$upstream_path xff=[$list]" ] || fail "$path with X-Forwarded-For: the API got '$got', expected '$upstream_path xff=[$list]'" "$web"
+done
+echo "X-Forwarded-For, in the three blocks that reach the API: the address of the connection ($client) when absent, the list unchanged when present."
+
+# 6. The stop, during a slow API answer.
+pid1=$(docker exec "$web" sh -c 'tr "\0" " " </proc/1/cmdline')
+case $pid1 in "nginx: master process"*) ;; *) fail "process 1 is '$pid1', not the nginx master" "$web" ;; esac
+signal=$(docker image inspect -f '{{.Config.StopSignal}}' "$image")
+[ "$signal" = SIGQUIT ] || fail "the image's stop signal is '$signal', not SIGQUIT"
+docker exec -d "$api" sh -c "wget -Y off -q -O /tmp/slow.out http://$web/api/slow; echo \$? >/tmp/slow.code"
+sleep 1
+began=$(date +%s%N)
+docker stop -t 10 "$web" >/dev/null
+elapsed=$(( ($(date +%s%N) - began) / 1000000 ))
+code=$(docker inspect -f '{{.State.ExitCode}}' "$web")
+[ "$code" = 0 ] || fail "docker stop: exit $code after $elapsed ms, expected 0" "$web"
+[ "$elapsed" -lt 8000 ] || fail "docker stop took $elapsed ms" "$web"
+for _ in $(seq 1 20); do docker exec "$api" test -f /tmp/slow.code && break; sleep 0.25; done
+got=$(docker exec "$api" sh -c 'echo "$(cat /tmp/slow.code) $(cat /tmp/slow.out)"' 2>&1 || true)
+[ "$got" = '0 slow answer' ] || fail "the request in progress at the stop got '$got', expected '0 slow answer'" "$web"
+echo "Stop: nginx is process 1, SIGQUIT; docker stop returned in $elapsed ms with exit 0, after the answer in progress was delivered."
 
 docker image ls "$image"
