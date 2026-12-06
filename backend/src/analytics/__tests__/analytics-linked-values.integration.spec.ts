@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import * as assert from 'node:assert/strict';
 import { QueryRunner } from 'typeorm';
+import { evaluateLinkedValuesOfLines } from '../linked-values';
 import {
   context,
   linkValue,
@@ -20,6 +21,8 @@ import {
 //   before; no write of the setting or of a linked value changes a budget line;
 // - deleting a value or a dimension takes its linked values on both sides, counted before, and the
 //   history names the changes;
+// - the batch reader reads stored lines in a constant number of queries and keeps a disabled value's
+//   linked values;
 // - another tenant sees and reaches nothing of the two tables.
 // @database-spec (the data source opens in analytics-test-helpers).
 
@@ -248,6 +251,46 @@ async function testDeletesTakeLinkedValuesOnBothSides() {
   });
 }
 
+async function testBatchReader() {
+  await withRollback(async (runner) => {
+    const { tenantId, ctx, values, linked, orders, activity, run, order1, order2, runBuildField, activityField } = await seedOrders(runner, 'link-batch');
+    await linked.setValueLink(order1.id, runBuildField.id, { run_build: 'build' }, ctx);
+    await linked.setValueLink(order1.id, activityField.id, { target_category_id: run.id }, ctx);
+    await linked.setValueLink(order2.id, runBuildField.id, { run_build: 'run' }, ctx);
+    // OI-100 is disabled: lines that hold it keep its linked values.
+    await values.update(order1.id, { status: 'disabled' }, null, ctx);
+
+    const lines: string[] = [];
+    for (const kind of ['opex', 'capex', 'opex'] as const) lines.push(await seedLine(runner, kind, tenantId));
+    await linkValue(runner, 'opex', tenantId, lines[0], orders.id, order1.id);
+    await linkValue(runner, 'opex', tenantId, lines[0], activity.id, run.id);
+    await runner.query(`UPDATE spend_items SET run_build = 'run' WHERE tenant_id = $1 AND id = $2 AND nature = 'opex'`, [tenantId, lines[0]]);
+    await linkValue(runner, 'capex', tenantId, lines[1], orders.id, order2.id);
+
+    // A constant number of queries, whatever the number of lines.
+    const counted = (count: { n: number }) => new Proxy(runner.manager, {
+      get(target, key, receiver) {
+        if (key === 'query') return (...args: any[]) => { count.n += 1; return (target.query as any)(...args); };
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const one = { n: 0 };
+    await evaluateLinkedValuesOfLines(counted(one), tenantId, [lines[0]]);
+    const three = { n: 0 };
+    const result = await evaluateLinkedValuesOfLines(counted(three), tenantId, lines);
+    assert.equal(three.n, one.n, 'the same queries for one line and for three');
+
+    assert.deepEqual(result.get(lines[0])!.map((entry) => [entry.field, entry.source_category_name, entry.expected_name ?? entry.expected, entry.state]), [
+      ['run_build', 'OI-100', 'build', 'different'],
+      ['dimension', 'OI-100', 'Exploitation', 'match'],
+    ]);
+    assert.deepEqual(result.get(lines[1])!.map((entry) => [entry.field, entry.expected, entry.actual, entry.state]), [
+      ['run_build', 'run', null, 'empty'],
+    ]);
+    assert.deepEqual(result.get(lines[2]), [], 'a line with no value expects nothing');
+  });
+}
+
 async function testTenantIsolation() {
   await withRollback(async (runner) => {
     const a = await seedOrders(runner, 'link-iso-a');
@@ -290,6 +333,7 @@ runSpecs('analytics-linked-values.integration.spec', [
   testRemovingAFieldDeletesItsLinkedValues,
   testSettingWritesNeverChangeALine,
   testDeletesTakeLinkedValuesOnBothSides,
+  testBatchReader,
   testTenantIsolation,
 ]).catch((error) => {
   console.error(error);
