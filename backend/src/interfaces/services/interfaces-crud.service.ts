@@ -240,7 +240,8 @@ export class InterfacesCrudService extends InterfacesBaseService {
       });
     }
 
-    return { ok: true };
+    // The record and the number of people the mail went to: the route's audit row (share-events.interceptor.ts).
+    return { ok: true, record_id: intf.id, mailed_to: recipientRows.length + rawEmails.length };
   }
 
   /**

@@ -826,6 +826,30 @@ describe('AuditLogsPage', () => {
     for (const word of ['password_change_failed', 'bad_password', 'Before', 'After', 'Identifier']) expect(text).not.toContain(word);
   });
 
+  // A link send, as its writer stores it (`audit/share-events.interceptor.ts`): the record, how many
+  // people the mail went to, and the address and the browser of the sender, as an export and a
+  // sign-in row carry them. No recipient address.
+  it('reads a link send with the address and the browser of its sender', async () => {
+    const entry = auditRow({
+      id: 'share-1',
+      table_name: 'share',
+      action: 'share',
+      record_id: '77777777-7777-7777-7777-777777777777',
+      before_json: null,
+      after_json: { recipients: 3, ip: '203.0.113.7', user_agent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' },
+    });
+    const dialog = await openDetail(entry);
+    const text = dialog.textContent ?? '';
+    expect(text).toContain('Link sent');
+    expect(text).toContain('Recipients');
+    expect(text).toContain('IP address');
+    expect(text).toContain('203.0.113.7');
+    expect(text).toContain('Browser');
+    expect(text).toContain('Mozilla/5.0');
+    for (const word of ['recipients', 'user_agent', 'record_id']) expect(text).not.toContain(word);
+    cleanup();
+  });
+
   it('names a budget file export and folds the route under the raw data', async () => {
     const entry = exportEntry(
       'budget-lines/budget-file',
@@ -978,7 +1002,7 @@ describe('AuditLogsPage', () => {
       ...AUTH_EVENT_REASONS.map((reason) => `reasons.${reason}`),
       ...Object.values(EXPORT_RESOURCE_KEYS).map((key) => `exportResources.${key}`),
       ...Object.values(IMPORT_LIST_KEYS).map((key) => `exportResources.${key}`),
-      'values.unknownAccount', 'tableNames.auth', 'tableNames.export', 'tableNames.import',
+      'values.unknownAccount', 'tableNames.auth', 'tableNames.export', 'tableNames.import', 'tableNames.share',
       'export.failed', 'export.tooMany', 'export.truncated',
       'details.reason', 'details.exported',
     ];

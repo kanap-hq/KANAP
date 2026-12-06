@@ -1,6 +1,6 @@
 # Audit-Protokoll
 
-Die Seite Audit-Protokoll bewahrt die Historie der Datenänderungen und der Sicherheitsereignisse Ihres Arbeitsbereichs auf. Sie sehen hier, wer was wann geändert hat, wer sich angemeldet hat und wer Daten exportiert hat.
+Die Seite Audit-Protokoll bewahrt die Historie der Datenänderungen und der Sicherheitsereignisse Ihres Arbeitsbereichs auf. Sie sehen hier, wer was wann geändert hat, wer sich angemeldet hat, wer Daten exportiert hat und wer den Link zu einem Datensatz gesendet hat.
 
 ## Wo Sie es finden
 
@@ -35,13 +35,15 @@ Die Seite Audit-Protokoll bewahrt die Historie der Datenänderungen und der Sich
 
 **Importe** (Tabelle **Import**): jede Datei, die über einen Import geladen wird: die Listen, die Budgetdatei, Benutzer und Datenzugriff. Die Zeile zeigt, welche Liste importiert wurde und von wem: von der Person selbst oder von Kad für diese Person, wenn der Import im KI-Chat genehmigt wurde. Ihre Details nennen den Dateinamen und die Zahl der erstellten, aktualisierten und unveränderten Zeilen. Eine Datei nur zu prüfen, ohne sie zu laden, schreibt keine Zeile.
 
-Anmelde-, Sitzungs- und Export-Zeilen halten außerdem die **IP-Adresse** fest, von der die Anfrage kam, sowie den verwendeten **Browser**. Öffnen Sie die Zeile, um beides in den Zeilen **IP-Adresse** und **Browser** ihrer Tabelle zu lesen. Hinter einem Reverse Proxy ist es die IP-Adresse der Person selbst, sofern der Proxy sie weitergibt (On-Premise: siehe das [Reverse-Proxy-Beispiel](on-premise/installation.md#reverse-proxy-example-nginx)).
+**Linkversand** (Tabelle **Linkversand**): jeder Link, der mit **Link senden** aus einem Datensatz gesendet wird. Die Zeile mit der Aktion **Link gesendet** nennt den Datensatz und die Person, die den Link gesendet hat. Ihre Details nennen **Empfänger**: die Zahl der Personen, an die die E-Mail ging. Die Adressen der Empfänger und die Nachricht werden nicht ins Protokoll geschrieben. Ein abgelehnter Versand schreibt keine Zeile.
+
+Anmelde-, Sitzungs-, Export- und Linkversand-Zeilen halten außerdem die **IP-Adresse** fest, von der die Anfrage kam, sowie den verwendeten **Browser**. Öffnen Sie die Zeile, um beides in den Zeilen **IP-Adresse** und **Browser** ihrer Tabelle zu lesen. Hinter einem Reverse Proxy ist es die IP-Adresse der Person selbst, sofern der Proxy sie weitergibt (On-Premise: siehe das [Reverse-Proxy-Beispiel](on-premise/installation.md#reverse-proxy-example-nginx)).
 
 Passwörter, Anmelde-Links und Tokens werden nie ins Protokoll geschrieben. Versucht sich jemand mit einer E-Mail-Adresse anzumelden, zu der es kein Konto gibt, zeigt die Zeile **Unbekanntes Konto** und speichert die eingegebene Adresse nicht.
 
 ## Wie lange Einträge aufbewahrt werden
 
-Anmelde- und Sitzungsereignisse werden standardmäßig nach **365 Tagen** gelöscht; die Installation legt diese Aufbewahrung auf ihrer Seite [Sicherheit](security.md) fest. Datenänderungen, Rollenänderungen und Exporte werden ohne zeitliche Begrenzung aufbewahrt.
+Anmelde- und Sitzungsereignisse werden standardmäßig nach **365 Tagen** gelöscht; die Installation legt diese Aufbewahrung auf ihrer Seite [Sicherheit](security.md) fest. Datenänderungen, Rollenänderungen, Exporte, Importe und Linkversand werden ohne zeitliche Begrenzung aufbewahrt.
 
 ## Was Sie tun können
 
@@ -66,7 +68,7 @@ Anmelde- und Sitzungsereignisse werden standardmäßig nach **365 Tagen** gelös
 **Standardspalten**:
 - **Datum**: Wann die Änderung oder das Ereignis stattfand
 - **Tabelle**: Die Art des betroffenen Datensatzes, unter ihrem Namen in der Anwendung (zum Beispiel **Lieferanten** oder **Vertragslinks**). Filter und Details zeigen dieselben Namen. Anmelde- und Sitzungsereignisse zeigen **Anmeldung und Sitzung**, ein Export zeigt, was exportiert wurde (zum Beispiel **Lieferanten**)
-- **Aktion**: Art der Änderung oder des Ereignisses (Erstellen, Aktualisieren, Löschen, Deaktivieren, Wiederherstellen, Anmeldung, Export usw.). **Wiederherstellen** kennzeichnet eine Budgetspalte, die im Budget-Tab einer Zeile auf ihre Werte beim Öffnen zurückgesetzt wurde
+- **Aktion**: Art der Änderung oder des Ereignisses (Erstellen, Aktualisieren, Löschen, Deaktivieren, Wiederherstellen, Anmeldung, Export, Link gesendet usw.). **Wiederherstellen** kennzeichnet eine Budgetspalte, die im Budget-Tab einer Zeile auf ihre Werte beim Öffnen zurückgesetzt wurde
 - **Quelle**: Wer oder was die Änderung ausgelöst hat (Benutzer, System, Webhook)
 - **Benutzer**: Name des Benutzers, der die Änderung vorgenommen hat, oder seine E-Mail-Adresse, wenn er keinen Namen hat. Zeigt „System" oder „Webhook" für Nicht-Benutzer-Quellen und „Unbekanntes Konto" für einen Anmeldeversuch mit unbekannter Adresse.
 

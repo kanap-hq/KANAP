@@ -1111,7 +1111,10 @@
         "replaceDone": "Remplacées"
       },
       "sameYear": "Choisissez deux années différentes.",
-      "previewFailed": "Les indicateurs à copier n'ont pas pu être lus."
+      "previewFailed": "Les indicateurs à copier n'ont pas pu être lus.",
+      "disabled": {
+        "nothingToWrite": "Rien à copier : aucune valeur ne sera écrite dans {{year}}."
+      }
     },
     "freeze": {
       "title": "Geler le référentiel",
