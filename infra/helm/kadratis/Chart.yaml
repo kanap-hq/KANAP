@@ -1,0 +1,11 @@
+apiVersion: v2
+name: kadratis
+description: Kadratis on a Kubernetes cluster you run. You provide PostgreSQL, S3-compatible storage and, if you use them, the directory and the mail relay.
+type: application
+# Both follow the product version: scripts/release/release.mjs sets them with the package.json files.
+version: 26.12.1
+appVersion: "26.12.1"
+kubeVersion: ">=1.29.0-0"
+home: https://github.com/kanap-hq/KANAP
+sources:
+  - https://github.com/kanap-hq/KANAP

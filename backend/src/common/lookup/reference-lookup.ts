@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { fold, ICU_COLLATION } from '../list-engine/sql-fragments';
-import { parseReferenceNumber } from '../parse-item-number';
+import { parseReferenceNumber, parseReferenceStart } from '../parse-item-number';
 
 /**
  * Reference lookups: the search behind every picker that offers rows of a
@@ -32,7 +32,8 @@ export interface LookupSpec {
   label: string;
   /**
    * The table's business reference (`SUP-12` on `t.item_number`): a typed reference finds that row
-   * exactly, first, as the list's quick search does. Digits alone stay text.
+   * exactly, first, as the list's quick search does, and every row whose reference starts with the
+   * text (`SUP-1` finds SUP-1 and SUP-10 to SUP-19) matches too. Digits alone stay text.
    */
   reference?: { prefix: string; column: string };
   /** Further expressions whose start ranks first (e.g. a last name besides "first last"). */
@@ -138,6 +139,12 @@ export async function runLookup<T = Record<string, unknown>>(
     const referenced = spec.reference ? parseReferenceNumber(text, spec.reference.prefix, { prefixRequired: true }) : null;
     const exact = referenced != null && spec.reference ? `${spec.reference.column} = ${bind(referenced, 'int')}` : null;
     if (exact) matches.push(exact);
+    // The rows whose reference starts with the text match too (`COMP-1` finds COMP-1 and COMP-10 to
+    // COMP-19). The row a whole reference names keeps its first rank below.
+    const referenceStart = spec.reference ? parseReferenceStart(text, spec.reference.prefix) : null;
+    if (referenceStart !== null && spec.reference) {
+      matches.push(`${spec.reference.column}::text LIKE ${bind(referenceStart, 'text')} || '%'`);
+    }
     where.push(`(${matches.join(' OR ')})`);
     const starts = [spec.label, ...(spec.prefixes ?? [])]
       .map((expr) => `starts_with(${fold(`coalesce(${expr}, '')`)}, ${needle})`)

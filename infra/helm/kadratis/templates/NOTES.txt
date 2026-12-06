@@ -1,0 +1,9 @@
+Kadratis {{ .Chart.AppVersion }} is installed in namespace {{ .Release.Namespace }}.
+
+Open {{ .Values.config.APP_BASE_URL }} and sign in as {{ .Values.config.ADMIN_EMAIL }}.
+
+The API is ready when:      kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "kadratis.fullname" . }}-api
+Log of the migrations:      kubectl -n {{ .Release.Namespace }} logs deployment/{{ include "kadratis.fullname" . }}-api -c migrate
+
+A failed migration applies nothing and starts again after a pause: its log gives the cause. Fix
+it and the next attempt goes through, or go back with helm rollback.
