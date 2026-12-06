@@ -10,8 +10,8 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  baseImagePins, composeVersions, curatedStaleWarning, githubRepoOf, hasImagesSection, imagePinWarnings, imagesSection, imagesToPromote, isImageTag,
-  parseDigests, pickPromotionRun, runIdFromDispatch, setComposeVersion,
+  baseImagePins, chartVersions, composeVersions, curatedStaleWarning, githubRepoOf, hasImagesSection, imagePinWarnings, imagesSection, imagesToPromote, isImageTag,
+  parseDigests, pickPromotionRun, runIdFromDispatch, setChartVersion, setComposeVersion,
 } from '../release.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -107,7 +107,12 @@ const composeText = (version, marketing = true) => [
   '',
 ].join('\n');
 
+const CHART_FILE = 'infra/helm/kadratis/Chart.yaml';
+const chartText = (version) => `apiVersion: v2\nname: kadratis\n# version: 1.0.0 in a comment stays\nversion: ${version}\nappVersion: "${version}"\n`;
+
 function setVersion(dir, version) {
+  mkdirSync(path.dirname(path.join(dir, CHART_FILE)), { recursive: true });
+  writeFileSync(path.join(dir, CHART_FILE), chartText(version));
   for (const file of COMPOSE_FILES) {
     mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     writeFileSync(path.join(dir, file), composeText(version));
@@ -224,6 +229,20 @@ describe('compose versions', () => {
   it('fails on a file without any default, naming it', () => {
     assert.throws(() => setComposeVersion('image: ghcr.io/kanap-hq/kadratis-api:26.10.7\n', '26.11.1', 'infra/compose.prod.yml'),
       /infra\/compose\.prod\.yml has no \$\{KANAP_VERSION:-<version>\} default to set to 26\.11\.1/);
+  });
+});
+
+describe('chart version', () => {
+  it('sets the version and the appVersion, and nothing else', () => {
+    assert.deepEqual(chartVersions(chartText('26.10.7')), ['version 26.10.7', 'appVersion 26.10.7']);
+    const after = setChartVersion(chartText('26.10.7'), '26.11.1');
+    assert.equal(after, chartText('26.11.1'));
+    assert.equal(setChartVersion(after, '26.11.1'), after, 'a second run changes nothing');
+  });
+
+  it('fails on a chart without its appVersion, naming it', () => {
+    assert.throws(() => setChartVersion('name: kadratis\nversion: 26.10.7\n', '26.11.1'),
+      /infra\/helm\/kadratis\/Chart\.yaml must name its version and its appVersion once each to set them to 26\.11\.1/);
   });
 });
 
@@ -399,6 +418,17 @@ describe('publish', () => {
     assert.match(output, /infra\/compose\.qa\.yml is at 26\.10\.0 in [0-9a-f]+, not 26\.10\.1/);
   });
 
+  it('refuses a release commit whose chart has another version', () => {
+    const repo = fixture();
+    const seed = path.join(repo.base, 'seed');
+    const stale = commit(seed, 'Chart left at the old version (#4)', { [CHART_FILE]: chartText('26.10.0') });
+    git(seed, 'push', '-q', repo.bare, 'main');
+    repo.answer({ merged: [{ number: 4, title: 'Release 26.10.1', mergeCommit: { oid: stale } }] });
+    const { status, output } = repo.run('publish', '26.10.1', '--dry-run');
+    assert.equal(status, 2, output);
+    assert.match(output, /infra\/helm\/kadratis\/Chart\.yaml names version 26\.10\.0 and appVersion 26\.10\.0 in [0-9a-f]+, not 26\.10\.1/);
+  });
+
   it('never moves a tag that points at another commit', () => {
     const repo = fixture({ tags: { 'v26.10.1': 'second' } });
     const { status, output } = repo.run('publish', '26.10.1', '--dry-run');
@@ -447,6 +477,7 @@ describe('prepare', () => {
     for (const file of COMPOSE_FILES) {
       assert.match(output, new RegExp(`would set the KANAP_VERSION default of ${file.replaceAll('.', '\\.')} \\(3 occurrence\\(s\\), now 26\\.10\\.1\\) to 26\\.10\\.2`));
     }
+    assert.match(output, /would set version 26\.10\.1 and appVersion 26\.10\.1 of infra\/helm\/kadratis\/Chart\.yaml to 26\.10\.2/);
     assert.match(output, /- Migrations: run automatically at start \(2000-lists\)\./);
     assert.match(output, /### #2 Faster lists\n\n- Budget lists open faster\.\n/);
     assert.match(output, /## Without a release notes section\n\n### #3 Release 26\.10\.1\n\n_No release notes section\._/);
@@ -489,6 +520,7 @@ describe('prepare', () => {
     for (const file of COMPOSE_FILES) {
       assert.deepEqual(composeVersions(git(repo.bare, 'show', `release/v26.10.2:${file}`)), ['26.10.2', '26.10.2', '26.10.2'], file);
     }
+    assert.equal(git(repo.bare, 'show', `release/v26.10.2:${CHART_FILE}`), chartText('26.10.2').trimEnd());
     assert.match(repo.calls(), /^pr create --repo kanap-hq\/KANAP --base main --head release\/v26\.10\.2 --title Release 26\.10\.2 --body-file \S+$/m);
     assert.equal(repo.queued(), 'queue-stack 9\n');
     assert.match(done.output, /Release pull request: https:\/\/github\.com\/kanap-hq\/KANAP\/pull\/9/);

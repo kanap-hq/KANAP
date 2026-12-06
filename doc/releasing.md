@@ -62,8 +62,10 @@ The first version has no previous tag to start from: give the starting commit wi
 `--since <ref>`. Once a version tag exists, `--since` is ignored.
 
 Besides both `package.json` files, `prepare` sets the version default (`${KANAP_VERSION:-26.10.2}`) in
-`infra/compose.onprem.yml`, `compose.qa.yml` and `compose.prod.yml`, the images they pull. It stops
-when one of them holds no such default; `--dry-run` lists the replacements.
+`infra/compose.onprem.yml`, `compose.qa.yml` and `compose.prod.yml`, the images they pull, and the
+`version` and `appVersion` of the Kubernetes chart (`infra/helm/kadratis/Chart.yaml`), the tag of
+its images. It stops when one of them holds no such default or version; `--dry-run` lists the
+replacements.
 
 Refresh the KANAP-maintained catalog before preparing a version. Its files are
 `backend/src/technologies/catalog/curated/*.json`. The `technology-catalog-curation` skill reads
@@ -118,9 +120,9 @@ node scripts/release/release.mjs publish 26.10.2 [--dry-run] [--no-sbom] [--no-i
 2. Finds the merged pull request titled exactly `Release 26.10.2` and takes its merge commit. The
    tag goes on that commit: the queue squashes, and other pull requests may have merged since.
    The commit must be on `origin/main`.
-3. Reads that commit: both `package.json` and the three compose files (their `KANAP_VERSION`
-   default) must be at the version and `CHANGELOG.md` must hold its entry. `--no-images` skips the
-   compose files.
+3. Reads that commit: both `package.json`, the three compose files (their `KANAP_VERSION`
+   default) and the chart (its `version` and `appVersion`) must be at the version and
+   `CHANGELOG.md` must hold its entry. `--no-images` skips the compose files and the chart.
 4. Lists, as a warning, the pull requests merged between the previous tag and the release commit
    that the entry does not cite. They merged while the release pull request was waiting. The
    warning does not stop the command.
@@ -129,7 +131,9 @@ node scripts/release/release.mjs publish 26.10.2 [--dry-run] [--no-sbom] [--no-i
 6. Waits for the newest run of `release-images.yml` for that tag, started by its push or by a
    manual run on the tag (it appears within two minutes, and the wait stops after 45 minutes),
    downloads its `digests.txt`, and checks that an anonymous client can pull each image at
-   `26.10.2` and finds the digest the run published.
+   `26.10.2` and finds the digest the run published. The run also plays the acceptance run of
+   the Kubernetes chart on the new images (install, upgrade from the previous version, rollback:
+   `scripts/onprem/kube-recette.sh`): its failure fails the run.
 7. Creates the GitHub release: the entry's heading gives the title (`Kadratis 26.10.2`, plus
    `· Action required` when the heading has it), the rest of the entry gives the notes. The
    notes end with an `### Images` section: each image with its `ghcr.io/...@sha256:...`

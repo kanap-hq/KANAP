@@ -5,7 +5,8 @@ name: Release images
 # its own name). Nothing is pushed from a workstation: release.mjs publish waits for these runs.
 #
 #   push of a tag vYY.M.N   `publish`: builds the four images from the tag and pushes the tag
-#                           <version> only, then `attest` attests them. A published tag is never
+#                           <version> only, then `attest` attests them and `kubernetes chart`
+#                           runs the acceptance run of the chart on them. A published tag is never
 #                           rewritten: an image whose <version> tag a run of the same commit
 #                           already pushed is reused (not built again), a tag from another commit is
 #                           refused. A rerun of a failed or successful run is therefore safe.
@@ -434,6 +435,59 @@ jobs:
           subject-name: ${{ needs.publish.outputs.prefix }}/${{ matrix.image }}
           subject-digest: ${{ fromJSON(needs.publish.outputs.digests)[matrix.image] }}
           push-to-registry: true
+
+  # The acceptance run of the Kubernetes chart (scripts/onprem/kube-recette.sh) on the images this
+  # run published: install, upgrade from the previous version tag, rollback, on a throwaway kind
+  # cluster. release.mjs publish waits for the whole run: a failure here stops the publication.
+  # kind, kubectl and helm are pinned and checked against their SHA-256.
+  kubernetes:
+    name: kubernetes chart
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The version tags: the upgrade starts from the tag before this one.
+          fetch-depth: 0
+          persist-credentials: false
+      # The images of a fork may still be private.
+      - name: Log in to the GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install kind, kubectl and helm
+        run: |
+          bash scripts/onprem/kube-recette-tools.sh "$RUNNER_TEMP/kube-tools" kind kubectl helm
+          echo "$RUNNER_TEMP/kube-tools" >>"$GITHUB_PATH"
+      - name: Run the acceptance run of the chart
+        env:
+          PREFIX: ${{ needs.publish.outputs.prefix }}
+          TAG: ${{ github.ref_name }}
+          KUBE_RECETTE_LOG_DIR: ${{ runner.temp }}/kube-recette
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'v*' HEAD^)
+          echo "Images $PREFIX/kadratis-*:${TAG#v}, upgrade from ${previous#v}."
+          KADRATIS_API_IMAGE="$PREFIX/kadratis-api:${TAG#v}" KADRATIS_WEB_IMAGE="$PREFIX/kadratis-web:${TAG#v}" \
+            KADRATIS_FROM_API_IMAGE="$PREFIX/kadratis-api:${previous#v}" KADRATIS_FROM_WEB_IMAGE="$PREFIX/kadratis-web:${previous#v}" \
+            bash scripts/onprem/kube-recette.sh
+      - name: Show the diagnostics of a failed run
+        if: ${{ failure() }}
+        env:
+          LOG_DIR: ${{ runner.temp }}/kube-recette
+        run: |
+          for file in "$LOG_DIR"/failure-* "$LOG_DIR"/helm-*.log; do
+            [ -f "$file" ] || continue
+            echo "::group::$(basename "$file")"
+            tail -n 200 "$file"
+            echo "::endgroup::"
+          done
 
   # Points stable and YY.M at the digests of <version>: no build, no new image. stable never
   # moves back, so <version> must be the latest version tag.

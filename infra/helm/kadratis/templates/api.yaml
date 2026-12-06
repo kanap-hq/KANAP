@@ -1,0 +1,111 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "kadratis.fullname" . }}-api
+  labels:
+    {{- include "kadratis.labels" (list . "api") | nindent 4 }}
+spec:
+  selector:
+    {{- include "kadratis.selectorLabels" (list . "api") | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# One instance: several are not supported. An upgrade stops it, then starts the new one, whose
+# first container runs the migrations: the previous version never serves on the new schema.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kadratis.fullname" . }}-api
+  labels:
+    {{- include "kadratis.labels" (list . "api") | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  # A migration of several minutes does not mark the upgrade as failed.
+  progressDeadlineSeconds: 3600
+  selector:
+    matchLabels:
+      {{- include "kadratis.selectorLabels" (list . "api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kadratis.selectorLabels" (list . "api") | nindent 8 }}
+      {{- if not .Values.existingSecret }}
+      annotations:
+        # A changed secret starts the API again.
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+      {{- end }}
+    spec:
+      {{- include "kadratis.podSecurity" 1000 | nindent 6 }}
+      # The wait before the signal, the drain of the API (SHUTDOWN_DRAIN_TIMEOUT_MS), 10 s of margin.
+      {{- $drain := div (int (.Values.env.SHUTDOWN_DRAIN_TIMEOUT_MS | default 20000)) 1000 }}
+      terminationGracePeriodSeconds: {{ add (int .Values.preStopSeconds) $drain 10 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The migration step, at every start of the pod: the pending migrations, then exit. Exit 0
+      # starts the API. Otherwise none of them is applied, the step starts again after a pause,
+      # and its log gives the cause: kubectl logs deployment/<name>-api -c migrate. No probe
+      # runs while it works, however long it takes.
+      initContainers:
+        - name: migrate
+          image: {{ include "kadratis.apiImage" . }}
+          imagePullPolicy: {{ .Values.image.api.pullPolicy }}
+          command: ["node", "./scripts/migrate-and-start.js", "--migrate-only"]
+          envFrom:
+            - secretRef:
+                name: {{ include "kadratis.secretName" . }}
+          env:
+            {{- include "kadratis.env" . | trim | nindent 12 }}
+            - name: SKIP_MIGRATIONS
+              value: "false"
+          resources:
+            {{- toYaml .Values.migrate.resources | nindent 12 }}
+          {{- include "kadratis.containerSecurity" . | nindent 10 }}
+      containers:
+        - name: api
+          image: {{ include "kadratis.apiImage" . }}
+          imagePullPolicy: {{ .Values.image.api.pullPolicy }}
+          envFrom:
+            - secretRef:
+                name: {{ include "kadratis.secretName" . }}
+          env:
+            {{- include "kadratis.env" . | trim | nindent 12 }}
+            # The migrate container has run before.
+            - name: SKIP_MIGRATIONS
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 8080
+          # The API closes its port on SIGTERM: wait until the service no longer sends it anything.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "{{ int .Values.preStopSeconds }}"]
+          # The first start on a new database creates the organisation: two minutes.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          # Takes up to 2 s: the default timeout of 1 s is too short.
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          {{- include "kadratis.containerSecurity" . | nindent 10 }}
+      {{- include "kadratis.tmpVolume" . | nindent 6 }}
