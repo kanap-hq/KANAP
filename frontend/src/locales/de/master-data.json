@@ -969,7 +969,8 @@
         "ref": "Ref.",
         "name": "Name",
         "criticality": "Kritikalität",
-        "itOwner": "IT-Verantwortlicher"
+        "itOwner": "IT-Verantwortlicher",
+        "via": "Über"
       }
     },
     "fields": {

@@ -25,8 +25,20 @@ vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () 
 const mocked = vi.mocked(api);
 const TITLE = 'businessProcesses.applications.title';
 
-type Row = { id: string; name: string; reference: string | null; criticality: string | null; lifecycle: string | null; it_owner_names: string[] };
+type Row = {
+  id: string;
+  name: string;
+  reference: string | null;
+  criticality: string | null;
+  lifecycle: string | null;
+  it_owner_names: string[];
+  via?: { id: string; name: string; path?: string | null } | null;
+};
 const ERP: Row = { id: 'app-1', name: 'SAP ERP', reference: 'APP-12', criticality: 'business_critical', lifecycle: 'active', it_owner_names: ['Marc Petit', 'Claire Dubois'] };
+/** An application of a sub-process: it comes from Aging, two levels under the process. */
+const AGING: Row = { id: 'app-2', name: 'Salesforce', reference: 'APP-3', criticality: null, lifecycle: null, it_owner_names: [], via: { id: 'bp-2', name: 'Aging', path: 'Production › Aging' } };
+/** A sub-process at the top of its branch: its name says all it has to. */
+const SALES: Row = { id: 'app-3', name: 'Excel', reference: 'APP-4', criticality: null, lifecycle: null, it_owner_names: [], via: { id: 'bp-3', name: 'Sales' } };
 
 function Location() {
   return <div data-testid="location">{useLocation().pathname}</div>;
@@ -98,6 +110,26 @@ describe('BusinessProcessApplicationsSection', () => {
     renderSection([]);
     expect(await screen.findByText('businessProcesses.applications.empty')).toBeTruthy();
     expect(screen.queryByText('businessProcesses.applications.add')).toBeNull();
+  });
+
+  it('names the sub-process an application comes from, and its path in a tooltip', async () => {
+    renderSection([ERP, AGING, SALES]);
+    const table = await screen.findByRole('table', { name: TITLE });
+    expect(within(table).getByRole('columnheader', { name: 'businessProcesses.applications.columns.via' })).toBeTruthy();
+    const aging = within(table).getByText('Aging');
+    expect(aging.getAttribute('title')).toBe('Production › Aging');
+    expect(within(table).getByText('Sales').getAttribute('title')).toBeNull();
+    // A direct row has no sub-process to name.
+    const direct = within(table).getByText('SAP ERP').closest('tr')!;
+    expect(within(direct).getByText('—')).toBeTruthy();
+  });
+
+  it('unlinks a direct row only, an application of a sub-process being unlinked there', async () => {
+    renderSection([ERP, AGING]);
+    const table = await screen.findByRole('table', { name: TITLE });
+    const rows = within(table).getAllByRole('row');
+    expect(within(rows[1]).getByRole('button', { name: 'businessProcesses.applications.remove(name=SAP ERP)' })).toBeTruthy();
+    expect(within(rows[2]).queryByRole('button')).toBeNull();
   });
 
   it('is absent for a user who cannot read applications', async () => {

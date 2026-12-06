@@ -8,6 +8,10 @@ import useApplicationClassificationCatalog from '../../hooks/useApplicationClass
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { RelationRef, RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../components/workspace/RelationsTable';
 import RelationAddPicker, { type RelationOption } from '../../components/workspace/RelationAddPicker';
+import { businessProcessPathTitle } from '../../components/fields/businessProcessOption';
+
+/** The sub-process an application comes from, null on a link of the process itself. */
+type ViaProcess = { id: string; name: string; path?: string | null };
 
 type ApplicationRow = {
   id: string;
@@ -16,6 +20,7 @@ type ApplicationRow = {
   criticality: string | null;
   lifecycle: string | null;
   it_owner_names: string[];
+  via?: ViaProcess | null;
 };
 
 const PAGE = 30;
@@ -26,6 +31,10 @@ export const businessProcessApplicationsKey = (id: string) => ['business-process
  * The applications of a business process (lot T2a), as a Relations section of lot R1: a dense
  * table that opens the application, an "Add" search and an unlink on hover, each saved at once.
  * Absent when the user cannot read applications (`items: null`).
+ *
+ * A process shows what it carries and what its sub-processes carry, at every level: the « Via »
+ * column names the sub-process an application comes from, its path from the top in a tooltip.
+ * An application of a sub-process is unlinked on that sub-process, never here (lot N3).
  */
 export default function BusinessProcessApplicationsSection({ id }: { id: string }) {
   const { t } = useTranslation(['master-data', 'common']);
@@ -89,6 +98,17 @@ export default function BusinessProcessApplicationsSection({ id }: { id: string 
     { key: 'name', header: t('businessProcesses.applications.columns.name'), render: (row) => row.name },
     { key: 'criticality', header: t('businessProcesses.applications.columns.criticality'), width: 140, render: (row) => criticalityLabel(row.criticality) },
     { key: 'itOwner', header: t('businessProcesses.applications.columns.itOwner'), width: 180, hideOrder: 1, render: (row) => (row.it_owner_names.length ? row.it_owner_names.join(', ') : dash) },
+    {
+      key: 'via',
+      header: t('businessProcesses.applications.columns.via'),
+      width: 180,
+      hideOrder: 2,
+      render: (row) => {
+        if (!row.via) return dash;
+        const title = businessProcessPathTitle(row.via);
+        return title ? <span title={title}>{row.via.name}</span> : row.via.name;
+      },
+    },
   ];
   const title = t('businessProcesses.applications.title');
   const searchLabel = t('businessProcesses.applications.search');
@@ -126,6 +146,7 @@ export default function BusinessProcessApplicationsSection({ id }: { id: string 
             rowHref={(row) => `/it/applications/${row.reference || row.id}/overview`}
             onRemove={canEdit ? (row) => { void unlink(row.id); } : undefined}
             removeLabel={(row) => t('businessProcesses.applications.remove', { name: row.name })}
+            canRemove={(row) => !row.via}
           />
         )}
       </RelationsSection>
