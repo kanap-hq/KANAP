@@ -1983,6 +1983,9 @@
     "doneChanged_applications_other": "{{count}} applications changed",
     "applied": "{{field}}: {{value}}",
     "toCheck": "To check: {{count}}",
+    "linkedRunBuild": "Run or build not matching the new value: {{count}}",
+    "linkedFields": "Linked fields not matching the new value: {{count}}",
+    "updateLinked": "Update them",
     "willCheck": "Including {{count}} to check"
   },
   "operationPanel": {

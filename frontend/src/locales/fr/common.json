@@ -1983,6 +1983,9 @@
     "doneChanged_applications_other": "{{count}} applications modifiées",
     "applied": "{{field}} : {{value}}",
     "toCheck": "À vérifier : {{count}}",
+    "linkedRunBuild": "Run ou build ne correspondant pas à la nouvelle valeur : {{count}}",
+    "linkedFields": "Champs liés ne correspondant pas à la nouvelle valeur : {{count}}",
+    "updateLinked": "Les mettre à jour",
     "willCheck": "Dont {{count}} à vérifier"
   },
   "operationPanel": {

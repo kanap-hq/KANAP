@@ -1983,6 +1983,9 @@
     "doneChanged_applications_other": "{{count}} aplicaciones modificadas",
     "applied": "{{field}}: {{value}}",
     "toCheck": "Por verificar: {{count}}",
+    "linkedRunBuild": "Run o build que no corresponde al nuevo valor: {{count}}",
+    "linkedFields": "Campos vinculados que no corresponden al nuevo valor: {{count}}",
+    "updateLinked": "Actualizarlos",
     "willCheck": "De ellas, {{count}} por verificar"
   },
   "operationPanel": {
