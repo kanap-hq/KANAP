@@ -281,6 +281,39 @@ const askPlaid = async (page, question, done) => {
   await sleep(600);
 };
 
+// Article "moving off Excel" (2026-12-06): Kad imports a French home-made application inventory
+// (scripts/fixtures/inventaire-applicatif.xlsx). The preview is left pending (nothing approved): reject the card afterwards.
+// --reopen opens the conversation again instead of asking (nothing written).
+const INVENTORY_IMPORT_TITLE = 'Import these applications.';
+const openInventoryImport = async (page) => {
+  const title = INVENTORY_IMPORT_TITLE;
+  if (has('reopen')) {
+    await page.waitForSelector('textarea', { timeout: 30000 });
+    await page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 15000 }, title);
+    const [conversation] = await page.$$(`xpath/.//*[normalize-space(text())="${title}"]`);
+    await conversation.click();
+    await page.waitForFunction(() => [...document.querySelectorAll('main button')].some((b) => b.innerText.trim() === 'Approve'), { timeout: 30000 });
+    const toggle = await page.$('main button:has(svg[data-testid="MenuIcon"])');
+    if (toggle && (await page.evaluate(() => /New conversation/.test(document.querySelector('main')?.innerText || '')))) {
+      await toggle.click();
+      await sleep(600);
+    }
+  } else {
+    await page.waitForFunction(() => document.querySelector('main textarea') || /I agree/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+    const [consent] = await page.$$('xpath/.//main//label[contains(., "I agree")]//input[@type="checkbox"]');
+    if (consent) await consent.click();
+    await page.waitForSelector('textarea', { timeout: 30000 });
+    const input = await page.$('input[type="file"]');
+    await input.uploadFile(resolve('scripts/fixtures/inventaire-applicatif.xlsx'));
+    await page.waitForFunction(() => /inventaire-applicatif/.test(document.querySelector('main')?.innerText || ''), { timeout: 20000 });
+    const t0 = Date.now();
+    await askPlaid(page, title, () => /Approve/i.test(document.querySelector('main')?.innerText || ''));
+    console.log(`Kad answered in ${Math.round((Date.now() - t0) / 1000)} s`);
+  }
+  await sleep(1500);
+  await hideDevBadge(page);
+};
+
 // Kad feature page, read-only variant: open a conversation that already exists on the tenant (found by its
 // title in the conversation search; --conversation N picks the Nth one of the list, 0 = the most recent) instead
 // of asking again, so nothing is written. Same final view as askPlaid: list folded, the question at the top.
@@ -1915,6 +1948,84 @@ const PAGES = {
       await page.waitForFunction(() => /3 kept of 4/.test(document.querySelector('main')?.innerText || ''), { timeout: 15000 });
       await page.mouse.move(5, 900);
       await sleep(800);
+    },
+  },
+  'kad-import-inventory-2026-12-06': {
+    frame: 1600,
+    path: '/ai',
+    waitFor: 'main',
+    async prepare(page) {
+      await openInventoryImport(page);
+      // The question and its attachment at the top of the conversation, Kad's answer below.
+      await page.evaluate(() => {
+        const you = [...document.querySelectorAll('main *')].find((n) => !n.children.length && n.textContent?.trim() === 'You');
+        you?.scrollIntoView({ block: 'start' });
+      });
+      await page.mouse.move(5, 900);
+      await sleep(800);
+    },
+  },
+  // Same card, lower part: the import check with its matched values unfolded, the two rows that look like an
+  // existing application, and the three buttons. Run with --reopen after kad-import-inventory.
+  'kad-import-lookalikes-2026-12-06': {
+    frame: 1600,
+    path: '/ai',
+    waitFor: 'main',
+    async prepare(page) {
+      await openInventoryImport(page);
+      // --link (once, writes a message): tells Kad which suppliers two short names stand for; its new preview marks them "Proposed by Kad".
+      if (has('link')) {
+        await askPlaid(page, 'Dell is Dell Technologies and Generix is Generix Group. Link them.', () => /Dell Technologies/.test(document.querySelector('main')?.innerText || ''));
+        await sleep(1500);
+      } else {
+        await page.evaluate(() => {
+          const you = [...document.querySelectorAll('main *')].filter((n) => !n.children.length && n.textContent?.trim() === 'You').pop();
+          you?.scrollIntoView({ block: 'start' });
+        });
+      }
+      const matched = (await page.$$('xpath/.//*[contains(normalize-space(text()),"values matched")]')).pop();
+      await matched.click();
+      await sleep(800);
+      const [check] = await page.$$('xpath/.//*[normalize-space(text())="Import check"]');
+      await check.evaluate((el) => {
+        let e = el;
+        while (e && !(e.scrollHeight > e.clientHeight + 20 && getComputedStyle(e).overflowY === 'auto')) e = e.parentElement;
+        e.scrollBy(0, el.getBoundingClientRect().top - e.getBoundingClientRect().top - 12);
+      });
+      await page.mouse.move(5, 900);
+      await sleep(800);
+      if (has('dump')) {
+        const text = await page.evaluate(() => document.querySelector('main').innerText);
+        console.log(text.slice(text.lastIndexOf('Import check')));
+      }
+    },
+  },
+  // The budget file check of the list's own Import button (scripts/fixtures/budget-2027.xlsx, OPEX and CAPEX rows
+  // in Kadratis columns). Nothing is loaded: the shot stops at the check.
+  'budget-file-check-2026-12-06': {
+    frame: 1600,
+    path: '/ops/budget',
+    waitFor: 'main',
+    async prepare(page) {
+      await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
+      await clickText(page, 'button', 'Import');
+      await page.waitForSelector('.MuiDialog-paper', { timeout: 15000 });
+      const input = await page.waitForSelector('.MuiDialog-paper input[type="file"]', { timeout: 15000 });
+      await input.uploadFile(resolve('scripts/fixtures/budget-2027.xlsx'));
+      await page.waitForFunction(() => /Changes|Errors|Warnings/.test(document.querySelector('.MuiDialog-paper')?.innerText || ''), { timeout: 60000 });
+      await sleep(2000);
+      if (has('tick')) {
+        const [box] = await page.$$('xpath/.//*[contains(@class,"MuiDialog-paper")]//label[contains(., "Create missing suppliers")]//input');
+        if (box) await box.evaluate((e) => e.click());
+        await sleep(3000);
+      }
+      const matched = (await page.$$('xpath/.//*[contains(@class,"MuiDialog-paper")]//*[contains(normalize-space(text()),"matched")]')).pop();
+      if (matched) await matched.click();
+      await sleep(800);
+      await hideDevBadge(page);
+      await page.mouse.move(5, 900);
+      await sleep(800);
+      if (has('dump')) console.log(await page.evaluate(() => document.querySelector('.MuiDialog-paper').innerText));
     },
   },
   // Release 26.11.1: the business process list as a tree with its ISO 9001 type (fromage fixture).
