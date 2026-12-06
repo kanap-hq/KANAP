@@ -16,11 +16,13 @@ import { RATE_LIMITS } from '../../common/rate-limit';
 import { giveBackRateLimit, takeRateLimit, UserRateLimitGuard } from '../../common/rate-limit.guard';
 import { PermissionGuard } from '../../auth/permission.guard';
 import { Features } from '../../config/features';
+import { handlerRoutePaths, shareRecordTable } from '../../audit/security-events';
 
 /**
  * "Send link" (every object's `POST .../:id/share`): bounded recipient lists and message, one
  * total recipient limit in the service, a per-user request limit declared on every share route,
- * and recipient budgets per user (both modes) and per tenant (multi-tenant mode).
+ * and recipient budgets per user (both modes) and per tenant (multi-tenant mode). Every one of
+ * those routes names a record the audit row of the send can name.
  */
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -90,6 +92,7 @@ function controllerFiles(dir: string): string[] {
 function testEveryShareRouteIsRateLimited() {
   const srcRoot = path.resolve(__dirname, '..', '..');
   const routes: string[] = [];
+  const recorded: string[] = [];
   for (const file of controllerFiles(srcRoot)) {
     const exported = require(file) as Record<string, unknown>;
     for (const value of Object.values(exported)) {
@@ -121,10 +124,35 @@ function testEveryShareRouteIsRateLimited() {
           shareLinkRateLimitKey,
           `${label} shares the one "Send link" budget`,
         );
+        // The route is one the audit row of the send can name (share-events.interceptor.ts).
+        const paths = handlerRoutePaths(value, handler);
+        const tables = paths.map((routePath) => shareRecordTable(routePath));
+        assert.ok(
+          tables.some((table) => table !== undefined),
+          `${label} names a record the audit log knows (${paths.join(' | ')})`,
+        );
+        recorded.push(...tables.map((table) => table ?? `none (${paths.join(' | ')})`));
       }
     }
   }
   assert.ok(routes.length >= 12, `expected the 12 share routes at least, found ${routes.length}: ${routes.join('; ')}`);
+  assert.deepEqual(
+    [...new Set(recorded)].sort(),
+    [
+      'applications',
+      'assets',
+      'connections',
+      'contracts',
+      'documents',
+      'interfaces',
+      'locations',
+      'portfolio_projects',
+      'portfolio_requests',
+      'spend_items',
+      'tasks',
+    ],
+    'every share route records the table of its record, the two addresses of a budget line (spend-items, budget-lines) on the one table',
+  );
   assert.deepEqual(RATE_LIMITS.shareLink, { limit: 30, ttl: 60 * 60_000 });
   assert.deepEqual(RATE_LIMITS.shareLinkRecipientsPerUser, { limit: 200, ttl: 60 * 60_000 });
   assert.deepEqual(RATE_LIMITS.shareLinkRecipientsPerTenant, { limit: 1000, ttl: 60 * 60_000 });

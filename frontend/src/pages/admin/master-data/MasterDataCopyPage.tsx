@@ -374,6 +374,14 @@ export default function MasterDataCopyPage() {
 
   const disableActions = copying || !canPreview;
 
+  // Why Copy data is off once the preview of the options on screen is there: the grid names every line
+  // left aside, and the summary counts them, but nothing beside the pill says the copy has nothing to
+  // write. Every other off state is said by the page: what to choose, the freeze, the wait, the failure
+  // of the preview, or the copy that ran.
+  const copyDisabledReason = fresh && !done && !previewError && ready === 0
+    ? t('admin.copy.disabled.nothingToWrite', { year: destinationYear })
+    : undefined;
+
   return (
     <SettingsPage
       title={t('admin.copy.title')}
@@ -497,6 +505,7 @@ export default function MasterDataCopyPage() {
           intent: 'danger',
           busy: copying,
           disabled: disableActions || !fresh || done || !!previewError || ready === 0,
+          disabledReason: copyDisabledReason,
           confirm: {
             title: t('admin.copy.confirmTitle', { source: sourceYear, destination: destinationYear }),
             message: bilan,

@@ -57,7 +57,7 @@ import { syncSupplierContactsWithinUpdate } from '../contacts/contact-link-attac
 import { insertProjectBudgetLinks, lockBudgetLine } from '../portfolio/project-budget-links.util';
 import { dateRecordMarkedMeanwhile, markLinkedEnds } from '../common/relations/linked-ends';
 import { appliedLinks, wroteLinks } from '../portfolio/portfolio-link-writes.util';
-import { assertSetFilterModes } from '../common/ag-grid-filtering';
+import { assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
 import { countItemRelations, loadItemReferences } from './item-workspace.util';
 import { readBudgetLineMeta } from './item-meta';
 import { readLineLineage } from './budget-line-lineage';
@@ -197,7 +197,8 @@ export class SpendItemsService {
     const lifecycleStatus = status ?? statusFromAg ?? StatusState.ENABLED;
     const scope: LifecycleScope = matchNone ? 'none' : includeDisabled ? null : lifecycleStatus === StatusState.DISABLED ? 'inactive' : 'active';
     applyDisabledAtWhere(where, scope, filtersToApply);
-    if (q) where.product_name = ILike(`%${q}%`);
+    // The quick search reads the typed value as it is: `\`, `%` and `_` are characters of it.
+    if (q) where.product_name = ILike(`%${escapeLikePattern(q)}%`);
     // Not a filterable field, so no grid filter can replace it.
     const tenantId = await this.resolveTenantId(mg);
     where.tenant_id = tenantId;
@@ -423,7 +424,13 @@ export class SpendItemsService {
       });
     }
     // The chosen persons who cannot open the line: the screen warns the sender (spec §5.6).
-    return { success: true, cannot_open: await shareRecipientsWhoCannotOpen(mg, 'spend_item', item.id, recipientRows) };
+    // The record and the number of people the mail went to: the route's audit row (share-events.interceptor.ts).
+    return {
+      success: true,
+      record_id: item.id,
+      mailed_to: recipientRows.length + rawEmails.length,
+      cannot_open: await shareRecipientsWhoCannotOpen(mg, 'spend_item', item.id, recipientRows),
+    };
   }
 
   /** Applications linked to the line; see `item-applications.ts`. */

@@ -1111,7 +1111,10 @@
         "replaceDone": "Ersetzt"
       },
       "sameYear": "Wählen Sie zwei verschiedene Jahre.",
-      "previewFailed": "Die zu kopierenden Kennzahlen konnten nicht gelesen werden."
+      "previewFailed": "Die zu kopierenden Kennzahlen konnten nicht gelesen werden.",
+      "disabled": {
+        "nothingToWrite": "Nichts zu kopieren: Es wird kein Wert in {{year}} geschrieben."
+      }
     },
     "freeze": {
       "title": "Stammdaten einfrieren",

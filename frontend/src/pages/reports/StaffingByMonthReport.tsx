@@ -141,7 +141,6 @@ export default function StaffingByMonthReport() {
         { type: 'number', position: 'left', title: { text: t('reports.measure.fte') }, label: { formatter: ({ value }: { value: number }) => fte(value) } },
       ],
       legend: { enabled: true, position: 'bottom' },
-      animation: { enabled: true, duration: 800 },
     };
   }, [staffing.rows, monthNames, scopeLabel, groupInSentence, columnLabel, year, fte, t]);
 

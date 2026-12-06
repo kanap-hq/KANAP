@@ -55,7 +55,9 @@ async function testShareContract() {
     // A person of the tenant and a plain address; a person of another tenant is dropped.
     assert.deepEqual(
       await svc.shareContract(b.contractId, { recipient_user_ids: [b.userId, a.userId], recipient_emails: ['buyer@example.com'], message: 'Renewal due' }, b.userId, opts),
-      { ok: true, cannot_open: [] },
+      // The record the route was called with, and the two of the three named the mail went to: the
+      // person of the other tenant is out of the count (the audit row of the send reads both).
+      { ok: true, record_id: b.contractId, cannot_open: [], mailed_to: 2 },
     );
     assert.equal(shares.length, 1);
     assert.equal(shares[0].itemType, 'contract');

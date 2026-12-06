@@ -6,7 +6,7 @@ import { BusinessProcess } from './business-process.entity';
 import { parseExportPagination, parsePagination, MAX_EXPORT_LIMIT } from '../common/pagination';
 import { orderListQuery, textSortKey } from '../common/list-sort';
 import { applyStatusFilter, extractStatusFilterFromAgModel } from '../common/status-filter';
-import { compileAgFilterCondition, createParamNameGenerator, type FilterTargetConfig } from '../common/ag-grid-filtering';
+import { compileAgFilterCondition, createParamNameGenerator, escapeLikePattern, type FilterTargetConfig } from '../common/ag-grid-filtering';
 import { AuditService, AuditSourceOptions } from '../audit/audit.service';
 import { BusinessProcessUpsertDto } from './dto/business-process.dto';
 import { StatusState, deriveStatusFromDisabledAt, resolveLifecycleState } from '../common/status';
@@ -142,9 +142,10 @@ export class BusinessProcessesService {
     }
 
     if (q) {
+      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
       qb.andWhere(
         '(bp.name ILIKE :term OR bp.description ILIKE :term OR bp.notes ILIKE :term)',
-        { term: `%${q}%` },
+        { term: `%${escapeLikePattern(q)}%` },
       );
     }
 
@@ -200,7 +201,8 @@ export class BusinessProcessesService {
     if (nameFilter && typeof nameFilter === 'object') {
       const value = nameFilter.filter ?? nameFilter.value ?? nameFilter;
       if (typeof value === 'string' && value.trim()) {
-        qb.andWhere('bp.name ILIKE :filterName', { filterName: `%${value.trim()}%` });
+        // The typed value is read as it is: `\`, `%` and `_` are characters of it.
+        qb.andWhere('bp.name ILIKE :filterName', { filterName: `%${escapeLikePattern(value.trim())}%` });
       }
     }
     const under = filters.under;
@@ -246,9 +248,10 @@ export class BusinessProcessesService {
     }
 
     if (q) {
+      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
       qb.andWhere(
         '(bp.name ILIKE :term OR bp.description ILIKE :term OR bp.notes ILIKE :term)',
-        { term: `%${q}%` },
+        { term: `%${escapeLikePattern(q)}%` },
       );
     }
 

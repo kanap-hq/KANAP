@@ -45,7 +45,7 @@ import { ImportExecutionOptions, readUploadedFileBuffer } from '../common/import
 import { fixMulterFilename, uploadedBytes } from '../common/upload';
 import { validateUploadedFile } from '../common/upload-validation';
 import { parsePagination } from '../common/pagination';
-import { normalizeAgFilterModel, assertSetFilterModes } from '../common/ag-grid-filtering';
+import { normalizeAgFilterModel, assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
 import { resolveToUuid } from '../common/resolve-item-id';
 import { resolveInlineTenantSlug } from '../common/resolve-inline-tenant-slug';
 import { StorageService } from '../common/storage/storage.service';
@@ -318,11 +318,6 @@ function documentBodyLead(body: string): string[] {
   return [`${(lastSpace > DOCUMENT_BODY_LEAD_CHARS / 2 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`];
 }
 
-/** `%`, `_` and `\` are LIKE metacharacters: escaped so the fragment matches literally. */
-function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&');
-}
-
 const LOCK_TTL_SECONDS = 5 * 60;
 const DEFAULT_DOCUMENT_TYPE_NAME = 'Document';
 const TEMPLATE_LIBRARY_SLUG = 'templates';
@@ -567,6 +562,9 @@ function compileDocumentLinkedEntityFilterCondition(
   let value = filterText;
   let predicateKind: 'equals' | 'contains' = 'contains';
   let negate = false;
+  // A text search reads the typed value as it is: `\`, `%` and `_` are characters of it. The two
+  // exact cases compare the value as typed and keep `value` as it is.
+  const literal = escapeLikePattern(filterText);
 
   switch (type) {
     case 'equals':
@@ -577,18 +575,18 @@ function compileDocumentLinkedEntityFilterCondition(
       negate = true;
       break;
     case 'startsWith':
-      value = `${filterText}%`;
+      value = `${literal}%`;
       break;
     case 'endsWith':
-      value = `%${filterText}`;
+      value = `%${literal}`;
       break;
     case 'notContains':
-      value = `%${filterText}%`;
+      value = `%${literal}%`;
       negate = true;
       break;
     case 'contains':
     default:
-      value = `%${filterText}%`;
+      value = `%${literal}%`;
       break;
   }
 
@@ -2076,7 +2074,8 @@ export class KnowledgeService {
     paramOffset: number,
     search: { term: string; itemNumber: number | null; referenceStart: string | null },
   ): { clause: string; params: Array<string | number> } {
-    const params: Array<string | number> = [search.term, `%${search.term}%`];
+    // The LIKE pattern reads the typed term as it is: `\`, `%` and `_` are characters of it.
+    const params: Array<string | number> = [search.term, `%${escapeLikePattern(search.term)}%`];
     const searchTermIndex = paramOffset + 1;
     const searchLikeIndex = paramOffset + 2;
     const clauses = [
@@ -3363,7 +3362,8 @@ export class KnowledgeService {
     if (search) {
       const params: Record<string, string | number> = {
         searchTerm: search.term,
-        searchLike: `%${search.term}%`,
+        // The LIKE pattern reads the typed term as it is (`escapeLikePattern`).
+        searchLike: `%${escapeLikePattern(search.term)}%`,
       };
       const searchClauses = [
         `d.search_vector @@ ${bilingualDocumentTsQuerySql(':searchTerm')}`,
@@ -3843,6 +3843,8 @@ export class KnowledgeService {
     const q = String(query?.q || '').trim();
     const limit = Math.min(Math.max(Number(query?.limit) || 25, 1), 50);
     const itemNumber = this.parseItemNumberQuery(q);
+    // Every family below searches `q` with a LIKE pattern that reads the typed value as it is:
+    // `\`, `%` and `_` are characters of it (`escapeLikePattern`).
     // A selector offers only what the document shows the person (`get`): nothing for a family whose
     // module they do not read, and a Business Contributor's records inside their participation.
     const reads = await loadLinkedReads(manager, opts?.userId ?? null, opts?.tenantId ?? null);
@@ -3869,7 +3871,7 @@ export class KnowledgeService {
         let where = `tenant_id = app_current_tenant()`;
         where += participationSql('applications', params);
         if (q) {
-          params.push(`%${q}%`);
+          params.push(`%${escapeLikePattern(q)}%`);
           where += ` AND name ILIKE $${params.length}`;
         }
         params.push(limit);
@@ -3887,7 +3889,7 @@ export class KnowledgeService {
         const params: any[] = [];
         let where = `tenant_id = app_current_tenant()`;
         if (q) {
-          params.push(`%${q}%`);
+          params.push(`%${escapeLikePattern(q)}%`);
           where += ` AND name ILIKE $${params.length}`;
         }
         params.push(limit);
@@ -3906,7 +3908,7 @@ export class KnowledgeService {
         let where = `tenant_id = app_current_tenant()`;
         where += participationSql('portfolio_projects', params);
         if (q) {
-          params.push(`%${q}%`);
+          params.push(`%${escapeLikePattern(q)}%`);
           const textPos = params.length;
           if (itemNumber != null) {
             params.push(itemNumber);
@@ -3936,7 +3938,7 @@ export class KnowledgeService {
         let where = `tenant_id = app_current_tenant()`;
         where += participationSql('portfolio_requests', params);
         if (q) {
-          params.push(`%${q}%`);
+          params.push(`%${escapeLikePattern(q)}%`);
           const textPos = params.length;
           if (itemNumber != null) {
             params.push(itemNumber);
@@ -3966,7 +3968,7 @@ export class KnowledgeService {
         let where = `t.tenant_id = app_current_tenant()`;
         where += participationSql('t', params);
         if (q) {
-          params.push(`%${q}%`);
+          params.push(`%${escapeLikePattern(q)}%`);
           const textPos = params.length;
           if (itemNumber != null) {
             params.push(itemNumber);
@@ -4000,7 +4002,7 @@ export class KnowledgeService {
         const params: any[] = [];
         let where = `tenant_id = app_current_tenant()`;
         if (q) {
-          params.push(`%${q}%`);
+          params.push(`%${escapeLikePattern(q)}%`);
           where += ` AND (name ILIKE $${params.length} OR interface_reference ILIKE $${params.length} OR COALESCE(interface_id, '') ILIKE $${params.length})`;
         }
         params.push(limit);
@@ -4031,7 +4033,7 @@ export class KnowledgeService {
         let where = `i.tenant_id = app_current_tenant()`;
         where += incidentVisibilitySql('i', viewer, params);
         if (q) {
-          params.push(`%${q}%`);
+          params.push(`%${escapeLikePattern(q)}%`);
           const textPos = params.length;
           if (itemNumber != null) {
             params.push(itemNumber);
@@ -4402,7 +4404,8 @@ export class KnowledgeService {
         itemRef: `DOC-${document.item_number}`,
       });
     }
-    return { success: true };
+    // The record and the number of people the mail went to: the route's audit row (share-events.interceptor.ts).
+    return { success: true, record_id: document.id, mailed_to: recipientRows.length + rawEmails.length };
   }
 
   async create(
@@ -6366,7 +6369,8 @@ export class KnowledgeService {
 
     const matchMode = query?.matchMode === 'any' ? 'any' : 'and';
     const tsQueryTerm = matchMode === 'any' ? normalizeDocumentAnyTermQuery(search.term) : search.term;
-    const params: Array<string | number | string[]> = [tsQueryTerm, `%${search.term}%`];
+    // The LIKE pattern reads the typed term as it is: `\`, `%` and `_` are characters of it.
+    const params: Array<string | number | string[]> = [tsQueryTerm, `%${escapeLikePattern(search.term)}%`];
     const tsQuerySql = matchMode === 'any'
       ? bilingualDocumentTsQueryAnyTermSql('$1')
       : bilingualDocumentTsQuerySql('$1');
@@ -6633,7 +6637,8 @@ export class KnowledgeService {
         prefixIndex = params.length;
         searchClauses.push(`d.item_number::text LIKE $${prefixIndex} || '%'`);
       }
-      params.push(`%${rawSearch}%`);
+      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
+      params.push(`%${escapeLikePattern(rawSearch)}%`);
       likeIndex = params.length;
       searchClauses.push(
         `d.title ILIKE $${likeIndex}`,
@@ -6732,7 +6737,8 @@ export class KnowledgeService {
     )`);
 
     if (rawSearch) {
-      params.push(`%${rawSearch}%`);
+      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
+      params.push(`%${escapeLikePattern(rawSearch)}%`);
       const likeIndex = params.length;
       const searchClauses = [
         `d.title ILIKE $${likeIndex}`,

@@ -7,7 +7,7 @@ import { LocationContactLink } from './location-contact.entity';
 import { LocationLink } from './location-link.entity';
 import { LocationSubItem } from './location-sub-item.entity';
 import { buildWhereFromAgFilters, parsePagination } from '../common/pagination';
-import { compileAgFilterCondition, createParamNameGenerator, assertSetFilterModes } from '../common/ag-grid-filtering';
+import { compileAgFilterCondition, createParamNameGenerator, assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
 import { AuditService, AuditSourceOptions, writeAuditLogs } from '../audit/audit.service';
 import { ItOpsSettings, ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
@@ -231,7 +231,8 @@ export class LocationsService {
     }
     let whereArr: any[] | undefined;
     if (q) {
-      const like = ILike(`%${q}%`);
+      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
+      const like = ILike(`%${escapeLikePattern(q)}%`);
       whereArr = [
         { ...where, location_reference: like },
         { ...where, name: like },
@@ -302,7 +303,8 @@ export class LocationsService {
 
     let whereArr: any[] | undefined;
     if (q) {
-      const like = ILike(`%${q}%`);
+      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
+      const like = ILike(`%${escapeLikePattern(q)}%`);
       whereArr = [
         { ...where, location_reference: like },
         { ...where, name: like },
@@ -571,7 +573,8 @@ export class LocationsService {
       });
     }
 
-    return { ok: true };
+    // The record and the number of people the mail went to: the route's audit row (share-events.interceptor.ts).
+    return { ok: true, record_id: location.id, mailed_to: recipientRows.length + rawEmails.length };
   }
 
   /**
