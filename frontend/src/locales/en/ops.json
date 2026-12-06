@@ -1957,6 +1957,13 @@
     "creation": {
       "record": "The budget line"
     },
+    "linkedValues": {
+      "title": "Linked fields",
+      "message_one": "{{count}} linked field no longer matches the value picked.",
+      "message_other": "{{count}} linked fields no longer match the value picked.",
+      "update": "Update",
+      "keep": "Leave as is"
+    },
     "bulkEdit": {
       "chartOf": "Chart of accounts of",
       "dimension": "Dimension",

@@ -288,46 +288,43 @@ export default function BudgetPropertiesDrawer({
           const key = `dimension:${axis.id}`;
           return (
             <React.Fragment key={axis.id}>
-              {dimUnlessLive(required, (
-                <PropertyRow label={analyticsAxes.label(axis)} helperText={error(key)} required={required} missing={missing(key)}>
-                  {/* Found by the question asked before leaving a line lacking a required value. */}
-                  <Box sx={hideInnerLabelSx} data-analytics-axis={axis.id}>
-                    <AnalyticsCategorySelect
-                      axisId={axis.id}
-                      label={analyticsAxes.label(axis)}
-                      hideLabel
-                      lineType={nature}
-                      value={analyticsValues[axis.id] ?? null}
-                      onChange={(v) => onAnalyticsValueChange(axis.id, v)}
-                      disabled={disabled || (draft && !required)}
-                      // A held value on a required dimension can be replaced, not removed. A line without one stays editable.
-                      disableClearable={keepsValue && required && !!analyticsValues[axis.id]}
-                      selectedOption={matching(analyticsOptions?.[axis.id], analyticsValues[axis.id])}
-                      newValueFor={newValueFor}
-                    />
-                  </Box>
-                </PropertyRow>
-              ))}
+              {/* The draft carries every dimension and Run or build: a value fills its linked fields before the line is written. */}
+              <PropertyRow label={analyticsAxes.label(axis)} helperText={error(key)} required={required} missing={missing(key)}>
+                {/* Found by the question asked before leaving a line lacking a required value. */}
+                <Box sx={hideInnerLabelSx} data-analytics-axis={axis.id}>
+                  <AnalyticsCategorySelect
+                    axisId={axis.id}
+                    label={analyticsAxes.label(axis)}
+                    hideLabel
+                    lineType={nature}
+                    value={analyticsValues[axis.id] ?? null}
+                    onChange={(v) => onAnalyticsValueChange(axis.id, v)}
+                    disabled={disabled}
+                    // A held value on a required dimension can be replaced, not removed. A line without one stays editable.
+                    disableClearable={keepsValue && required && !!analyticsValues[axis.id]}
+                    selectedOption={matching(analyticsOptions?.[axis.id], analyticsValues[axis.id])}
+                    newValueFor={newValueFor}
+                  />
+                </Box>
+              </PropertyRow>
             </React.Fragment>
           );
         })}
-        {dimUnlessLive(false, (
-          <PropertyRow label={t('opex.fields.runBuild')}>
-            <TextField
-              select
-              variant="standard"
-              value={runBuild}
-              onChange={(e) => onRunBuildChange(e.target.value as RunBuild | '')}
-              SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t('opex.fields.runBuild') } }}
-              sx={drawerSelectSx}
-              disabled={outOfReach}
-            >
-              <MenuItem value="" sx={drawerMenuItemSx}>{t('common:selects.notSet')}</MenuItem>
-              <MenuItem value="run" sx={drawerMenuItemSx}>{t('opex.runBuild.run')}</MenuItem>
-              <MenuItem value="build" sx={drawerMenuItemSx}>{t('opex.runBuild.build')}</MenuItem>
-            </TextField>
-          </PropertyRow>
-        ))}
+        <PropertyRow label={t('opex.fields.runBuild')}>
+          <TextField
+            select
+            variant="standard"
+            value={runBuild}
+            onChange={(e) => onRunBuildChange(e.target.value as RunBuild | '')}
+            SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t('opex.fields.runBuild') } }}
+            sx={drawerSelectSx}
+            disabled={disabled}
+          >
+            <MenuItem value="" sx={drawerMenuItemSx}>{t('common:selects.notSet')}</MenuItem>
+            <MenuItem value="run" sx={drawerMenuItemSx}>{t('opex.runBuild.run')}</MenuItem>
+            <MenuItem value="build" sx={drawerMenuItemSx}>{t('opex.runBuild.build')}</MenuItem>
+          </TextField>
+        </PropertyRow>
       </PropertyGroup>
 
       <PropertyGroup>
