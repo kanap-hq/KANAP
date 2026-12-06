@@ -443,11 +443,23 @@ describe('BudgetColumnResetPage', () => {
     renderPage();
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.opex' }));
     await chooseColumn('ops:operations.budgetColumns.budget');
-    // The summary above speaks of amounts; nothing else says there is no line to clear.
-    expect(await screen.findByText('operations.columnReset.noDataInfo')).toBeInTheDocument();
+    // The summary says what the pill says, in place of the sentence about amounts and spread periods.
+    expect(await screen.findByText('operations.columnReset.disabled.noLines')).toBeInTheDocument();
+    expect(screen.queryByText('operations.columnReset.noDataInfo')).not.toBeInTheDocument();
     const clear = screen.getByRole('button', { name: 'operations.columnReset.clearColumn' });
     expect(clear).toBeDisabled();
     expect(await offPillReason(clear)).toHaveTextContent('operations.columnReset.disabled.noLines');
+  });
+
+  it('keeps the sentence about amounts when the column chosen holds lines without an amount', async () => {
+    capexRows.current = [{ id: 'c-2', description: 'Storage', versions: {} }];
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    expect(await screen.findByText('operations.columnReset.noDataInfo')).toBeInTheDocument();
+    expect(screen.queryByText('operations.columnReset.disabled.noLines')).not.toBeInTheDocument();
+    // Its spread periods can still be cleared: the pill is not off, so it says nothing.
+    expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeEnabled();
   });
 
   it('keeps the off pill bare while no column is chosen', async () => {
