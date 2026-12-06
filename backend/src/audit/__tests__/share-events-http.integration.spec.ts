@@ -3,7 +3,7 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import * as http from 'node:http';
 import { AddressInfo } from 'node:net';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DataSource } from 'typeorm';
 import {
@@ -16,6 +16,7 @@ import {
   runSpecs,
 } from '../../admin/tenants/__tests__/tenant-reset-test-helpers';
 import { applyHttpMiddleware, applyTenancyAndPipeline } from '../../http-app';
+import { ApplicationsService } from '../../applications/services';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { RATE_LIMITS } from '../../common/rate-limit';
 
@@ -206,6 +207,24 @@ async function testEachAcceptedSendWritesOneRow() {
       { [application.id]: { recipients: 3 }, [line.id]: { recipients: 2 } },
       'the count of the budget line is the one the mail went to, not the one of its body',
     );
+
+    // A send whose answer carries no receipt: the answer goes through, no row is written, and the
+    // server log says which route it was.
+    const applications = app.get(ApplicationsService) as any;
+    const shareApplication = applications.shareApplication;
+    const warnings: string[] = [];
+    const warn = Logger.prototype.warn;
+    applications.shareApplication = async () => ({ ok: true });
+    Logger.prototype.warn = function (message: any, ...rest: any[]) { warnings.push(String(message)); return warn.call(this, message, ...rest); };
+    try {
+      created(await send(ownerToken, `/applications/${application.sequential_id}/share`, { recipient_emails: [outsider] }), 'a send without a receipt');
+    } finally {
+      applications.shareApplication = shareApplication;
+      Logger.prototype.warn = warn;
+    }
+    assert.equal(warnings.filter((line) => line.includes('/applications/:id/share')).length, 1, `the warning names the route: ${JSON.stringify(warnings)}`);
+    assert.ok(!warnings.join(' ').includes(outsider), 'the warning holds no address');
+    assert.equal((await shareRows(t.tenantId)).length, 2, 'a send without a receipt writes no row');
 
     // The per-user request limit: the thirtieth send of the hour goes, the next one is refused.
     const limit = RATE_LIMITS.shareLink.limit;

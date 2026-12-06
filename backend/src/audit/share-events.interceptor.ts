@@ -26,28 +26,36 @@ export class ShareEventsInterceptor implements NestInterceptor {
     if (context.getType() !== 'http') return next.handle();
     const req: any = context.switchToHttp().getRequest();
     if (!req || typeof req !== 'object') return next.handle();
-    const recordTable = shareRecordTableOf(context);
-    if (!recordTable) return next.handle();
-    return next.handle().pipe(mergeMap((value) => from(recordShare(req, recordTable, value)).pipe(map(() => value))));
+    const route = shareRouteOf(context);
+    if (!route) return next.handle();
+    return next.handle().pipe(mergeMap((value) => from(recordShare(req, route, value)).pipe(map(() => value))));
   }
 }
 
 const logger = new Logger('ShareEventsInterceptor');
 
-/** The audit table of the record the route names, undefined for a share route the map does not know. */
-function shareRecordTableOf(context: ExecutionContext): RecordHistoryTable | undefined {
+type ShareRoute = { path: string; recordTable: RecordHistoryTable };
+
+/** The route and the audit table of the record it names, undefined for a share route the map does not know. */
+function shareRouteOf(context: ExecutionContext): ShareRoute | undefined {
   const path = handlerRoutePaths(context.getClass(), context.getHandler())[0];
-  return path ? shareRecordTable(path) : undefined;
+  const recordTable = path ? shareRecordTable(path) : undefined;
+  return path && recordTable ? { path, recordTable } : undefined;
 }
 
 /**
  * Writes the `share` row of the request's send, now, in the request transaction: nothing when the
  * handler did not report the record it sent and the number of people its mail went to
- * (`shareReceipt`), or when the request has no tenant transaction left.
+ * (`shareReceipt`; the server log says so, the answer goes through), or when the request has no
+ * tenant transaction left.
  */
-async function recordShare(req: any, recordTable: RecordHistoryTable, result: unknown): Promise<void> {
+async function recordShare(req: any, { path, recordTable }: ShareRoute, result: unknown): Promise<void> {
   const receipt = shareReceipt(result);
-  if (!receipt) return;
+  if (!receipt) {
+    // A share service added without the receipt keys would never be recorded: make it audible.
+    logger.warn(`the answer of ${path} carries no receipt (record_id, mailed_to): the send was not written to the audit log`);
+    return;
+  }
   const runner = req.queryRunner;
   const manager: EntityManager | undefined = runner && !runner.isReleased ? runner.manager : undefined;
   if (!manager || !req.tenant?.id) {
