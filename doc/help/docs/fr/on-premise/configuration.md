@@ -77,9 +77,9 @@ Kadratis accepte aussi, sans aucune entrée dans `CORS_ORIGINS` :
 
 Une requête venant de toute autre adresse reçoit une réponse 403, et l'API journalise une ligne `[CORS] Rejected origin` par adresse et par minute. Les requêtes de rafraîchissement de session et de déconnexion suivent la même règle : un rafraîchissement ou une déconnexion envoyé depuis une adresse non autorisée est refusé avec un 403.
 
-Un motif tel que `https://*.company.com` fonctionne encore sur une installation single-tenant. L'API affiche un avertissement au démarrage, et une version ultérieure n'acceptera que des adresses exactes. Remplacez dès maintenant les motifs par l'adresse exacte.
+Un motif tel que `https://*.company.com` fonctionne sur une installation single-tenant et autorise toute adresse qui lui correspond. L'API affiche un avertissement au démarrage : remplacez le motif par l'adresse exacte.
 
-Si `CORS_ORIGINS` et l'adresse de l'application (`APP_BASE_URL`) manquent tous les deux et que `APP_ENV` n'est pas défini, toutes les origines restent autorisées dans cette version, et l'API affiche un avertissement au démarrage. Une version ultérieure les exigera.
+Si `CORS_ORIGINS` et l'adresse de l'application (`APP_BASE_URL`) manquent tous les deux et que `APP_ENV` n'est pas défini, toutes les origines sont autorisées, et l'API affiche un avertissement au démarrage. Renseignez les deux : `APP_ENV=production` les rend obligatoires.
 
 ## Facultatif : mode d'exécution (`APP_ENV`)
 
@@ -108,7 +108,7 @@ cd /opt/kanap
 docker compose -f infra/compose.onprem.yml logs --no-log-prefix api | grep -E '^\[(entrypoint|VERSION|ENV|CONFIG|SECRETS|RATE-LIMIT|CORS|DB|on-prem|SECURITY|DATA-ACCESS|markdown|cluster|shutdown)\]|WARN|ERROR|successfully started|Email transport'
 ```
 
-Le filtre garde les lignes ci-dessous et laisse de côté les détails du framework. Sans lui, `docker compose -f infra/compose.onprem.yml logs api` affiche tout.
+Le filtre garde les lignes ci-dessous et laisse de côté les détails du framework. Sans lui, `docker compose -f infra/compose.onprem.yml logs api` affiche tout. Sur [Kubernetes](installation-kubernetes.md), les lignes des migrations (`[entrypoint] Migrations complete ...`) sont dans le journal du conteneur `migrate` (`kubectl -n kadratis logs deployment/kadratis-api -c migrate`), les autres lignes dans le journal du conteneur `api` (`-c api`).
 
 **Ordre.** Les lignes que Kadratis écrit lui-même (`[entrypoint]`, `[VERSION]`, `[ENV]`, `[SECRETS]`, `[RATE-LIMIT]`, `[CORS]`, `[DB]`, `[on-prem]`, `[SECURITY]`, `[DATA-ACCESS]`, `[markdown]`) viennent en premier. Les lignes du framework (`Starting Nest application...`, e-mail, tâches planifiées, `Nest application successfully started`) suivent. La ligne `[DB] pool budget` vient en dernier. Avec `API_WORKERS` au-dessus de 1, des lignes `[cluster]` nomment les processus de l'API, et les lignes du framework apparaissent une fois par processus. À l'arrêt, des lignes `[shutdown]` disent comment les requêtes en cours se sont terminées.
 
@@ -161,8 +161,8 @@ Le nombre de migrations change d'une version à l'autre. Aux démarrages suivant
 | `[RATE-LIMIT] Client address: ... (RATE_LIMIT_TRUST_PROXY not set, single-tenant default; ...)` | Un avertissement. `RATE_LIMIT_TRUST_PROXY` n'est pas défini. Définissez-le (voir [Facultatif : avancé](#facultatif-avance)). |
 | `[CORS] Configured N origin pattern(s)` | Informative. N est le nombre d'entrées de `CORS_ORIGINS`. |
 | `[CORS] CORS_ORIGINS is not set: browsers are allowed only from APP_BASE_URL and from the address of each request. ...` | Renseignez `CORS_ORIGINS` avec l'adresse exacte ouverte par les utilisateurs. |
-| `[CORS] CORS_ORIGINS and APP_BASE_URL are not set: browsers are still allowed from every origin in this version; ...` | Renseignez les deux. Une version ultérieure n'autorisera que les adresses configurées. |
-| `[CORS] CORS_ORIGINS entry ... is a pattern: it is still accepted in this version. ...` | Remplacez le motif par l'adresse exacte. |
+| `[CORS] CORS_ORIGINS and APP_BASE_URL are not set: browsers are allowed from every origin. ...` | Renseignez les deux. Seules les adresses configurées sont alors autorisées. |
+| `[CORS] CORS_ORIGINS entry ... is a pattern: it allows every address that matches it. ...` | Remplacez le motif par l'adresse exacte. |
 | `[DB] Connected as PostgreSQL role "kanap" with native RLS enforcement` | Informative. L'API utilise le rôle applicatif. |
 | `[on-prem] Default chart of accounts created`, `[on-prem] Created tenant '...'`, `[on-prem] Created administrator account ...`, `[on-prem] Created default subscription (On-Prem)` | Premier démarrage uniquement. |
 | `[on-prem] Administrator account ... left unchanged: the workspace has an active administrator` | Démarrages suivants. Rien à faire. |
@@ -187,7 +187,7 @@ La première version officielle, 26.10.1, change la façon dont Kadratis constru
 Autres changements visibles :
 
 - Si `APP_BASE_URL` commence par `app.`, la connexion Microsoft Entra et les liens de la base de connaissances utilisent l'adresse exactement telle que configurée.
-- Sans `CORS_ORIGINS` ni adresse de l'application, et avec `APP_ENV` non défini, rien ne change encore : toutes les origines restent autorisées et l'API affiche un avertissement.
+- Sans `CORS_ORIGINS` ni adresse de l'application, et avec `APP_ENV` non défini, rien ne change : toutes les origines restent autorisées et l'API affiche un avertissement.
 - Sans `CORS_ORIGINS` mais avec une adresse de l'application, hors développement, seules l'adresse de l'application et l'adresse de la requête sont autorisées (auparavant : toutes les origines).
 - L'e-mail de test de la revue hebdomadaire renvoie une erreur quand aucune adresse de l'application n'est configurée.
 
@@ -538,7 +538,7 @@ Les valeurs par défaut conviennent à quelques dizaines d'utilisateurs. Pour da
 |----------|-------------|---------|
 | `API_WORKERS` | Nombre de processus API dans le conteneur API (1 à 16). Une valeur qui n'est pas un nombre entier lance 1 processus. Une valeur supérieure à 16 en lance 16. L'API nomme cette valeur dans un avertissement `[CONFIG]` au démarrage. Avec plus d'un processus, une requête qui calcule ne fait plus attendre tous les autres. | `1` |
 | `DB_POOL_MAX` | Connexions à la base de données par processus API (2 au minimum : une valeur plus basse est portée à 2) | `20` |
-| `SHUTDOWN_DRAIN_TIMEOUT_MS` | À l'arrêt ou lors d'une mise à jour, le temps que l'API laisse aux requêtes en cours, aux notifications qu'elles ont lancées, aux tâches de fond en cours et aux e-mails en file pour se terminer (en millisecondes, 120000 au maximum). Le conteneur est arrêté au bout de 30 s quoi qu'il arrive. | `20000` |
+| `SHUTDOWN_DRAIN_TIMEOUT_MS` | À l'arrêt ou lors d'une mise à jour, le temps que l'API laisse aux requêtes en cours, aux notifications qu'elles ont lancées, aux tâches de fond en cours et aux e-mails en file pour se terminer (en millisecondes, 120000 au maximum). Avec Docker Compose, le conteneur est arrêté au bout de 30 s quoi qu'il arrive. Avec le [chart Kubernetes](installation-kubernetes.md#probes-and-stops), le pod dispose de 35 s avec la valeur par défaut, et une valeur plus longue allonge ce délai. | `20000` |
 | `OPS_METRICS_TOKEN` | Active `GET /api/ops/metrics` pour votre outil de supervision (24 caractères ou plus, par exemple `openssl rand -hex 32` ; une valeur plus courte le laisse désactivé et l'API le signale au démarrage). Voir [Opérations](operations.md#metriques-de-lapi-pour-un-outil-de-supervision). | *non défini (désactivé)* |
 
 **Ce que chacun coûte.** Chaque processus API utilise environ 200 Mo de mémoire au démarrage et jusqu'à 300 Mo sous charge (mesuré avec 50 utilisateurs sur 5 000 lignes de budget) ; avec plusieurs processus, un petit processus de supervision ajoute environ 100 Mo. Chaque processus API peut ouvrir jusqu'à `DB_POOL_MAX` connexions vers PostgreSQL. Comptez :
@@ -560,7 +560,7 @@ Gardez `API_WORKERS` inférieur ou égal au nombre de cœurs CPU que le serveur 
 
 ## Exécuter les images vous-même { #running-the-images-yourself }
 
-L'installation de ce guide exécute les images avec `infra/compose.onprem.yml`, qui n'a besoin de rien de cette section. Lisez-la quand vous exécutez les images avec votre propre orchestrateur, Kubernetes par exemple.
+L'installation de ce guide exécute les images avec `infra/compose.onprem.yml`, qui n'a besoin de rien de cette section. Le chart Kubernetes l'applique déjà : voir [Installation sur Kubernetes](installation-kubernetes.md). Lisez-la quand vous exécutez les images avec votre propre orchestrateur.
 
 **Les migrations comme étape à part.** Par défaut, le conteneur API exécute les migrations de la base de données avant le démarrage de l'API. Pour les exécuter à part (un Job Kubernetes avant chaque mise à jour), démarrez l'image API avec la commande `node scripts/migrate-and-start.js --migrate-only`, et l'API avec `SKIP_MIGRATIONS=true`.
 

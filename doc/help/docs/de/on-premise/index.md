@@ -1,11 +1,12 @@
 # On-Premise-Bereitstellung
 
-Kadratis lässt sich On-Premise im **Single-Tenant-Modus** betreiben. Sie stellen PostgreSQL, einen S3-kompatiblen Speicher und einen TLS-Reverse-Proxy bereit. Um den Rest kümmert sich Kadratis: Die Migrationen laufen automatisch, Mandant und Admin-Benutzer werden beim ersten Start angelegt. Es gibt keine Begrenzung der Benutzerzahl.
+Kadratis lässt sich On-Premise im **Single-Tenant-Modus** betreiben, mit Docker Compose auf einem Server oder mit Helm auf einem Kubernetes-Cluster. Sie stellen PostgreSQL, einen S3-kompatiblen Speicher und einen TLS-Reverse-Proxy bereit. Um den Rest kümmert sich Kadratis: Die Migrationen laufen automatisch, Mandant und Admin-Benutzer werden beim ersten Start angelegt. Es gibt keine Begrenzung der Benutzerzahl.
 
 ## Leitfäden
 
 - **[Installation](installation.md):** Voraussetzungen, Name und Zertifikat, Klonen, Konfigurieren, Images herunterladen und Starten
 - **[Installationsbeispiel](installation-example.md):** Schritt-für-Schritt-Anleitung unter Ubuntu 26.04 mit PostgreSQL, RustFS, einer Firewall und nginx
+- **[Installation auf Kubernetes](installation-kubernetes.md):** Das Helm-Chart: Werte, Installation, Aktualisierung, Rückkehr, Sicherung, Proben
 - **[KI-gestützte Installation](installation-ai.md):** Installation mit einem einzigen Prompt durch einen KI-Coding-Agenten
 - **[Konfiguration](configuration.md):** Referenz der Umgebungsvariablen, Startzeilen im Protokoll, Hintergrundjobs, Firewall-Regeln
 - **[Konfigurationsdatei](configuration-file.md):** Die Werte, die Kadratis beim Start gelesen hat, und ihre Herkunft, in der Anwendung

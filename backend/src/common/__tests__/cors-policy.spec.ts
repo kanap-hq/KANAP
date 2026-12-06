@@ -196,7 +196,7 @@ async function testEmptyListOutsideDevelopment() {
 
 function testNothingToCompareKeepsEveryOrigin() {
   const startupBase = { DATABASE_URL: 'postgres://example.test/db', JWT_SECRET: 'cors-policy-spec-secret' };
-  const openWarning = (line: string) => line.startsWith('[CORS]') && line.includes('allowed from every origin') && line.includes('Set CORS_ORIGINS and APP_BASE_URL');
+  const openWarning = (line: string) => line.startsWith('[CORS]') && line.includes('browsers are allowed from every origin. Set CORS_ORIGINS and APP_BASE_URL');
   const cases: Array<{ label: string; env: Record<string, string | undefined>; singleTenant: boolean; open: boolean }> = [
     { label: 'single-tenant, nothing configured', env: {}, singleTenant: true, open: true },
     { label: 'single-tenant, APP_ENV=qa, nothing configured', env: { APP_ENV: 'qa' }, singleTenant: true, open: true },
