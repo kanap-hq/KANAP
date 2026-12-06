@@ -2,6 +2,7 @@ import type { EntityManager } from 'typeorm';
 import type { AnalyticsAxesService, AnalyticsAxisRow } from '../../analytics/analytics-axes.service';
 import { ANALYTICS_CSV_PREFIX, axisRequiredFor, DEFAULT_ANALYTICS_AXIS_LABELS } from '../../analytics/analytics-axes.util';
 import { AXIS_APPLIES_TO, type AxisAppliesTo } from '../../analytics/analytics-axis.entity';
+import { listLinkedFields, type LinkedFieldRow } from '../../analytics/analytics-linked-values.service';
 import { AI_SCREEN_LANGUAGES, type AiScreenLanguage } from '../ai-unread-families';
 import { compareText, dateMatch, numberMatch, paged, setMatch, textMatch } from './ai-support.query';
 
@@ -24,7 +25,9 @@ export const AI_AXIS_BOOLEANS = ['true', 'false'] as const;
 export const AI_DEFAULT_ANALYTICS_FIELD = 'analytics_category';
 
 export const AI_AXIS_VALUES_NOTE = 'The values of a dimension are the family analytics_categories, filtered on axis_code (the dimension\'s code). '
-  + 'A budget line\'s value on a dimension is the budget_lines field named by `field`.';
+  + 'A budget line\'s value on a dimension is the budget_lines field named by `field`. '
+  + '`linked_fields` are the fields the dimension fills (run_build, or analytics:<code> of another dimension): each of its values '
+  + 'gives its expected value for each in `linked_values` (null when it has none), proposed to the budget lines that hold that value.';
 
 export type AiAnalyticsAxisRow = {
   id: string;
@@ -45,6 +48,13 @@ export type AiAnalyticsAxisRow = {
   sort_order: number;
   /** The budget_lines field of the dimension; null for a disabled dimension, which budget_lines does not offer. */
   field: string | null;
+  /**
+   * The fields the dimension fills (its linked fields): `run_build`, or `analytics:<code>` of the
+   * dimension filled, with its name. Each of its values holds at most one linked value per field.
+   */
+  linked_fields: Array<{ field: string; field_name: string }>;
+  /** The dimension that fills this one, by name; null when none does. */
+  filled_by: string | null;
   created_at: string | null;
   updated_at: string | null;
 };
@@ -71,9 +81,25 @@ export function defaultAxisLabel(language: AiScreenLanguage | null): string {
   return DEFAULT_ANALYTICS_AXIS_LABELS[Math.max(AI_SCREEN_LANGUAGES.indexOf(language ?? 'en'), 0)];
 }
 
+/** The tenant's linked fields, and its dimensions' codes by id, read once for every row. */
+export type AiAxisLinks = { fields: LinkedFieldRow[]; codeById: Map<string, string> };
+
+export async function aiAxisLinks(opts: Pick<AiAnalyticsAxesOpts, 'manager' | 'tenantId'>): Promise<AiAxisLinks> {
+  const fields = await listLinkedFields(opts);
+  if (fields.length === 0) return { fields, codeById: new Map() };
+  const rows: Array<{ id: string; code: string }> = await opts.manager.query(
+    `SELECT id::text AS id, code FROM analytics_axes WHERE tenant_id = $1`,
+    [opts.tenantId],
+  );
+  return { fields, codeById: new Map(rows.map((row) => [row.id, row.code])) };
+}
+
 /** A dimension of the screen's service as the family's row. */
-export function toAiAnalyticsAxisRow(axis: AnalyticsAxisRow, language: AiScreenLanguage | null): AiAnalyticsAxisRow {
+export function toAiAnalyticsAxisRow(axis: AnalyticsAxisRow, language: AiScreenLanguage | null, links?: AiAxisLinks): AiAnalyticsAxisRow {
   const name = axis.name && axis.name.trim() ? axis.name : null;
+  const named = (value: string | null) => (value && value.trim() ? value : defaultAxisLabel(language));
+  const fields = links?.fields ?? [];
+  const filledBy = fields.find((field) => field.target_axis_id === axis.id);
   return {
     id: axis.id,
     code: axis.code,
@@ -90,6 +116,10 @@ export function toAiAnalyticsAxisRow(axis: AnalyticsAxisRow, language: AiScreenL
     // The default keeps `analytics_category` whatever its state; another dimension is a field of
     // budget_lines while enabled only (`withAnalyticsAxisFields`).
     field: axis.is_default ? AI_DEFAULT_ANALYTICS_FIELD : axis.status === 'enabled' ? `${ANALYTICS_CSV_PREFIX}${axis.code}` : null,
+    linked_fields: fields.filter((field) => field.axis_id === axis.id).map((field) => (field.field === 'run_build'
+      ? { field: 'run_build', field_name: 'Run or build' }
+      : { field: `${ANALYTICS_CSV_PREFIX}${links!.codeById.get(field.target_axis_id ?? '') ?? ''}`, field_name: named(field.target_axis_name) })),
+    filled_by: filledBy ? named(filledBy.axis_name) : null,
     created_at: iso(axis.created_at),
     updated_at: iso(axis.updated_at),
   };
@@ -160,7 +190,8 @@ export async function listAiAnalyticsAxes(
   readAll = false,
 ): Promise<{ items: AiAnalyticsAxisRow[]; total: number; page: number; limit: number }> {
   const { items } = await services.axes.list({ manager: opts.manager, tenantId: opts.tenantId, userId: opts.userId ?? null });
-  const rows = items.map((axis) => toAiAnalyticsAxisRow(axis, opts.language));
+  const links = await aiAxisLinks(opts);
+  const rows = items.map((axis) => toAiAnalyticsAxisRow(axis, opts.language, links));
   return paged(sortRows(filtered(rows, query), query.sort), query, readAll);
 }
 

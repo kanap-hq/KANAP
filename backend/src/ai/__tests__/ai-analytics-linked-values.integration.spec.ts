@@ -28,7 +28,8 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 // - refused at the preview: a field the value's dimension does not fill, a Run or build that is not
 //   run or build, a value of another dimension, a disabled value; refused without the right to
 //   modify analytics values;
-// - Kad's import of values reads the linked-value columns of the values file.
+// - read by Kad and the MCP server: a value gives its linked values, a dimension its linked fields
+//   and the dimension that fills it; refused in words without the right to read them.
 
 let app: INestApplicationContext;
 let dataSource: DataSource;
@@ -243,6 +244,55 @@ async function testKadWritesUnderApproval(): Promise<void> {
   console.log('ok - Kad sets, replaces, removes and undoes a linked value under approval, with the service\'s refusals');
 }
 
+async function testKadAndMcpRead(): Promise<void> {
+  await inTransaction(async (runner) => {
+    const s = await seed(runner);
+    await s.linked.setValueLink(s.order1.id, s.runBuildField.id, { run_build: 'run' }, s.ctx);
+    await s.linked.setValueLink(s.order1.id, s.activityField.id, { target_category_id: s.projects.id }, s.ctx);
+    // Through the read tools of Kad and the MCP server, which check the right first.
+    const tools = service('../ai-tool.registry', 'AiToolRegistry');
+    const query = {
+      execute: (ctx: any, input: Record<string, unknown>) => tools.execute(ctx, 'query_entities', input),
+      executeDetail: (ctx: any, input: Record<string, unknown>) => tools.execute(ctx, 'get_entity_detail', input),
+    };
+    for (const surface of ['chat', 'mcp'] as const) {
+      const ctx = context(runner, s, s.admin, surface);
+      const listed: any = await query.execute(ctx, { entity_type: 'analytics_categories', filters: { axis_code: ['orders'] } });
+      assert.deepEqual(listed.items[0].metadata.linked_values, [
+        { field: 'run_build', field_name: 'Run or build', value: 'run', active: null },
+        { field: 'analytics:activity', field_name: 'Activité', value: 'Projets', active: true },
+      ], surface);
+      const detail: any = await query.executeDetail(ctx, { entity_type: 'analytics_categories', entity_id: s.order1.id });
+      assert.deepEqual(detail.entity.metadata.linked_values, listed.items[0].metadata.linked_values);
+      const target: any = await query.executeDetail(ctx, { entity_type: 'analytics_categories', entity_id: s.projects.id });
+      assert.equal(target.entity.metadata.linked_values, undefined, 'a dimension that fills nothing gives none');
+
+      const dimensions: any = await query.execute(ctx, { entity_type: 'analytics_axes' });
+      const byRef = new Map(dimensions.items.map((item: any) => [item.ref, item.metadata]));
+      assert.deepEqual((byRef.get('orders') as any).linked_fields, [
+        { field: 'run_build', field_name: 'Run or build' },
+        { field: 'analytics:activity', field_name: 'Activité' },
+      ]);
+      assert.equal((byRef.get('activity') as any).filled_by, 'Ordre');
+      const axis: any = await query.executeDetail(ctx, { entity_type: 'analytics_axes', entity_id: 'orders' });
+      assert.deepEqual(axis.data.linked_fields, (byRef.get('orders') as any).linked_fields);
+    }
+
+    // Refused in words to a person who does not read the analytics values: never an empty answer.
+    const ctx = context(runner, s, s.noRight, 'mcp');
+    for (const run of [
+      () => query.execute(ctx, { entity_type: 'analytics_categories' }),
+      () => query.executeDetail(ctx, { entity_type: 'analytics_categories', entity_id: s.order1.id }),
+      () => query.execute(ctx, { entity_type: 'analytics_axes' }),
+    ]) {
+      const refused = await rejection(run);
+      assert.equal(refused?.getStatus?.(), 403, String(refused?.message));
+      assert.match(String(refused?.message), /right to read/i);
+    }
+  });
+  console.log('ok - Kad and MCP read a value\'s linked values and a dimension\'s linked fields, refused in words without the right');
+}
+
 async function run(): Promise<void> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for ai-analytics-linked-values.integration.spec.ts.');
   const { AppModule } = require('../../app.module');
@@ -252,6 +302,7 @@ async function run(): Promise<void> {
   try {
     for (const [name, test] of [
       ['Kad writes under approval', testKadWritesUnderApproval],
+      ['Kad and MCP read', testKadAndMcpRead],
     ] as Array<[string, () => Promise<void>]>) {
       try {
         await test();
