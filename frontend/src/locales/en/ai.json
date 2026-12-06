@@ -204,6 +204,8 @@
       "business_purpose": "Business purpose",
       "classification_review_state": "Classification review",
       "access_warning": "Access",
+      "linked_values_filled": "Linked fields filled",
+      "linked_values_different": "Linked fields that differ",
       "cancel_warning": "Cancellation",
       "catalog_adoption": "{{product}} catalog",
       "closure_warning": "Closure",

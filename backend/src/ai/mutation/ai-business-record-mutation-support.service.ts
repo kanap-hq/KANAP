@@ -83,6 +83,9 @@ import {
   technologyAdoptionCardText,
   writeActionText,
 } from '../ai-write-texts';
+import { BUDGET_LINE_BULK_FIELD_LABELS, BUDGET_LINE_VALUE_WORDS } from '../ai-bulk-edit-texts';
+import { loadLinkedValuesCatalog } from '../../analytics/linked-values';
+import { planLinkedFill } from '../../spend/item-linked-fill';
 
 export const AI_BUSINESS_RECORD_ENTITY_TYPES = [
   'applications',
@@ -583,6 +586,20 @@ export function getAiBusinessRecordBusinessResource(entityType: unknown): string
     throw new BadRequestException('Unsupported business record entity type.');
   }
   return ENTITY_CONFIG[normalized].businessResource;
+}
+
+/** A linked field of a budget line on Kad's card: `name`, the dimension filled (null for run or build). */
+type LinkedValuesCardEntry = { field: 'run_build' | 'dimension'; name: string | null; value: string; source: string; actual?: string };
+
+/** The field of a linked value on the card, in the person's language for run or build. */
+function linkedFieldWord(language: AiWriteLanguage, entry: LinkedValuesCardEntry): string {
+  return entry.field === 'run_build' ? BUDGET_LINE_BULK_FIELD_LABELS[language].run_build : entry.name ?? '';
+}
+
+/** A value of a linked field on the card: run or build in the person's language, a dimension value by its name. */
+function linkedValueWord(language: AiWriteLanguage, field: LinkedValuesCardEntry['field'], value: string | null): string {
+  if (value === null) return '-';
+  return field === 'run_build' ? BUDGET_LINE_VALUE_WORDS[language].run_build[value] ?? value : value;
 }
 
 /** The field of a line's default analytics dimension (`analytics_category` for the model). */
@@ -1848,6 +1865,9 @@ export class AiBusinessRecordMutationSupportService {
       : null;
     const title = this.titleForPendingCreate(entityType, normalized.fields);
     const warnings = await this.incidentWriteWarnings(context, entityType, null, normalized.fields);
+    const linkedValues = isBudgetLineEntity(entityType)
+      ? await this.budgetLineLinkedValues(context, normalized.fields, normalized.displayValues, null)
+      : null;
     return {
       targetEntityType: entityType,
       targetEntityId: null,
@@ -1859,6 +1879,7 @@ export class AiBusinessRecordMutationSupportService {
         field_labels: normalized.fieldLabels,
         ...(classification ? { classification } : {}),
         ...(warnings ? { warnings } : {}),
+        ...(linkedValues ? { linked_values: linkedValues } : {}),
       },
       currentValues: {
         target_ref: null,
@@ -2135,6 +2156,9 @@ export class AiBusinessRecordMutationSupportService {
       ? this.applicationClassificationPreviewState(nextFields, target.row)
       : null;
     const warnings = await this.incidentWriteWarnings(context, entityType, target.row, nextFields);
+    const linkedValues = isBudgetLineEntity(entityType)
+      ? await this.budgetLineLinkedValues(context, nextFields, nextDisplayValues, target.row)
+      : null;
 
     return {
       targetEntityType: entityType,
@@ -2148,6 +2172,7 @@ export class AiBusinessRecordMutationSupportService {
         source_preview_id: opts.sourcePreviewId,
         ...(classification ? { classification } : {}),
         ...(warnings ? { warnings } : {}),
+        ...(linkedValues ? { linked_values: linkedValues } : {}),
       },
       currentValues: {
         target_ref: target.ref,
@@ -2156,6 +2181,54 @@ export class AiBusinessRecordMutationSupportService {
         display_values: await this.previousDisplayValues(context, entityType, previousValues),
       },
     };
+  }
+
+  /**
+   * The linked fields a budget line write fills, and those that keep another value than the one a
+   * value of the write expects (lot B3 of 26.12.2), as the write gate will decide them
+   * (`spend/item-linked-fill.ts`): the card shows both, the execution leaves the filling to the gate.
+   * `existing`: the line (an update), with its values. Null when the write sets no value that fills.
+   */
+  private async budgetLineLinkedValues(
+    context: AiExecutionContextWithManager,
+    fields: Record<string, unknown>,
+    displayValues: Record<string, unknown>,
+    existing: Record<string, unknown> | null,
+  ): Promise<{ filled: LinkedValuesCardEntry[]; different: LinkedValuesCardEntry[] } | null> {
+    const nature = existing ? lineNatureOf(existing) : lineNatureOf(fields);
+    if (!nature) return null;
+    const axes = await loadAnalyticsAxes(context.manager, context.tenantId);
+    const defaultAxisId = axes.find((axis) => axis.is_default)?.id ?? null;
+    const written: Record<string, string | null> = {};
+    const names = new Map<string, string>();
+    for (const [fieldName, value] of Object.entries(fields)) {
+      const axisId = fieldName === DEFAULT_ANALYTICS_FIELD ? defaultAxisId : analyticsAxisIdOfField(fieldName);
+      if (!axisId) continue;
+      written[axisId] = value == null || value === '' ? null : String(value);
+      if (written[axisId] && displayValues[fieldName] != null) names.set(written[axisId]!, String(displayValues[fieldName]));
+    }
+    const setIds = Object.values(written).filter((id): id is string => !!id);
+    if (setIds.length === 0) return null;
+    const catalog = await loadLinkedValuesCatalog(context.manager, context.tenantId, setIds);
+    if (catalog.fields.length === 0) return null;
+    const held = existing && Array.isArray(existing.analytics_values) ? existing.analytics_values as ItemAnalyticsValue[] : [];
+    for (const value of held) names.set(value.category_id, value.category_name);
+    const runBuildOf = (value: unknown) => (value === 'run' || value === 'build' ? value : null);
+    const plan = planLinkedFill(catalog, {
+      nature,
+      stored: existing ? { run_build: runBuildOf(existing.run_build), values: Object.fromEntries(held.map((value) => [value.axis_id, value.category_id])) } : null,
+      written: { values: written, ...(Object.prototype.hasOwnProperty.call(fields, 'run_build') ? { run_build: runBuildOf(fields.run_build) } : {}) },
+    });
+    if (plan.filled.length === 0 && plan.different.length === 0) return null;
+    const axisName = new Map(axes.map((axis) => [axis.id, analyticsAxisLabel(axis)]));
+    const card = (entry: (typeof plan.filled)[number]): LinkedValuesCardEntry => ({
+      field: entry.field,
+      name: entry.target_axis_id ? axisName.get(entry.target_axis_id) ?? null : null,
+      value: entry.field === 'run_build' ? entry.expected : entry.expected_name ?? entry.expected,
+      source: entry.source_category_name,
+      ...(entry.actual ? { actual: entry.field === 'run_build' ? entry.actual : names.get(entry.actual) ?? entry.actual } : {}),
+    });
+    return { filled: plan.filled.map(card), different: plan.different.map(card) };
   }
 
   private applicationClassificationPreviewState(
@@ -2313,6 +2386,23 @@ export class AiBusinessRecordMutationSupportService {
     }
     if (warnings?.lose_access) {
       changes.access_warning = { label: 'Access', from: null, to: incidentAccessWarning(language), format: 'text' };
+    }
+    // A budget line's linked fields: those the write fills, and those that keep another value.
+    const linked = mutation.linked_values && typeof mutation.linked_values === 'object'
+      ? mutation.linked_values as { filled?: LinkedValuesCardEntry[]; different?: LinkedValuesCardEntry[] }
+      : null;
+    if (linked?.filled?.length) {
+      changes.linked_values_filled = {
+        label: 'Filled from linked values', from: null, format: 'text',
+        to: linked.filled.map((entry) => `${linkedFieldWord(language, entry)}: ${linkedValueWord(language, entry.field, entry.value)}`).join(', '),
+      };
+    }
+    if (linked?.different?.length) {
+      changes.linked_values_different = {
+        label: 'Linked values not followed', from: null, format: 'text',
+        to: linked.different.map((entry) => `${linkedFieldWord(language, entry)}: ${linkedValueWord(language, entry.field, entry.actual ?? null)}`
+          + ` (${entry.source} → ${linkedValueWord(language, entry.field, entry.value)})`).join(', '),
+      };
     }
 
     return {
