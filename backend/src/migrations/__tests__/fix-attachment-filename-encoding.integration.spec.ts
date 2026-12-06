@@ -65,6 +65,9 @@ function fixedLines(lines: string[]): string[] {
 /** No attachment is silent. One garbled name is counted as 1 and repaired; a sound name stays. */
 async function testCountAndRepair() {
   await withRollback(async (runner) => {
+    // capex_attachments was dropped by 1856470000000; an installation upgraded from before still
+    // has it when this migration runs: created empty, with the one column the migration reads.
+    await runner.query(`CREATE TABLE capex_attachments (original_filename text)`);
     const emptyId = await seedTenant(runner, 'empty');
     const fileId = await seedTenant(runner, 'file');
     await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [fileId]);
