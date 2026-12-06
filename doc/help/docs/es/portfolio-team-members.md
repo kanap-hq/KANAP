@@ -116,7 +116,7 @@ El organigrama dibuja la línea jerárquica de sus colaboradores, construida a p
 
 Haga clic en una fila de colaborador para abrir su espacio de trabajo. El encabezado muestra la referencia del colaborador (`MEM-1`, `MEM-2`…, haga clic para copiarla), su nombre, su equipo, su disponibilidad y el número de competencias. La dirección de la página también usa esta referencia. Un enlace guardado con la forma anterior `CTR-1` sigue abriendo el colaborador. Use las flechas junto al enlace de retorno (o las teclas de flecha izquierda y derecha) para pasar al colaborador anterior o siguiente en el orden de la lista. Pulse **Esc** para volver a la lista.
 
-El espacio de trabajo tiene tres pestañas, **General**, **Competencias** y **Tiempo registrado**, además de un panel de propiedades a la derecha que reúne el puesto, el equipo, la disponibilidad y los valores predeterminados de clasificación. Abra o cierre el panel con la pestaña situada en su borde, o pulse **P**.
+El espacio de trabajo tiene cuatro pestañas, **General**, **Competencias**, **Tiempo registrado** e **Historial**, además de un panel de propiedades a la derecha que reúne el puesto, el equipo, la disponibilidad y los valores predeterminados de clasificación. Abra o cierre el panel con la pestaña situada en su borde, o pulse **P**.
 
 Cada cambio se guarda automáticamente. Una breve nota «Guardando… / Guardado» aparece junto a los metadatos del encabezado mientras se escribe un cambio.
 
@@ -234,6 +234,17 @@ Haga clic en el **icono de eliminar** junto a una entrada de tiempo para quitarl
 
 ---
 
+### Historial
+
+La pestaña **Historial**, la última, lista los cambios hechos en el colaborador: quién cambió qué, y cuándo. Vea [Historial de los registros](record-history.md).
+
+- Muestra la disponibilidad, el responsable, el equipo, el tipo de contrato y los valores predeterminados de clasificación, con sus valores antes y después.
+- Un cambio de las notas, de las competencias o de las áreas de especialización se lee **Notas modificadas**, **Competencias modificadas** o **Áreas de especialización modificadas**. Su contenido queda fuera del historial.
+- El puesto pertenece a la persona: sus cambios están en el historial de la persona (**Administración > Usuarios**).
+- Un lector de la configuración del portafolio puede leer la pestaña. También cada persona en su propio perfil.
+
+---
+
 ## Acciones
 
 Desde el encabezado del espacio de trabajo:
@@ -253,7 +264,7 @@ Al editar su propio perfil:
 - No puede cambiar su propia **asignación de equipo** (solo un miembro de configuración del portafolio puede hacerlo)
 - No puede eliminar su propio registro de colaborador
 
-Si no tiene un registro de colaborador todavía, abrir la página de autoservicio crea uno automáticamente.
+Si no tiene un registro de colaborador todavía, su primer cambio en la página de autoservicio lo crea. La pestaña **Historial** aparece a partir de entonces.
 
 ---
 

@@ -31,6 +31,10 @@ import ContributorPropertiesDrawer, {
 import { orderContributors } from './contributorsOrdering';
 import { buildItemPath, formatItemRef } from '../../utils/item-ref';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
+import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
+import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
+import { hasAnyPortfolioReader } from './portfolioReaderAccess';
+import { canReadCompanyLookup } from '../../components/fields/companyLookupAccess';
 
 interface ContributorConfig {
   id: string | null;
@@ -71,11 +75,14 @@ interface TimeStats {
   monthly: Array<{ yearMonth: string; projectDays: number; otherDays: number; totalDays: number }>;
 }
 
-type ContributorTabKey = 'general' | 'skills' | 'time-logged';
+type ContributorTabKey = 'general' | 'skills' | 'time-logged' | typeof RECORD_HISTORY_TAB_KEY;
 const LEGACY_DEFAULTS_TAB = 'defaults';
 
 const isContributorTab = (value: string | undefined): value is ContributorTabKey =>
-  value === 'general' || value === 'skills' || value === 'time-logged';
+  value === 'general' || value === 'skills' || value === 'time-logged' || value === RECORD_HISTORY_TAB_KEY;
+
+const historyTab = retryableLazy(() => import('../../components/history/RecordHistoryTab'));
+const HistoryTab = historyTab.Component;
 
 const DEFAULT_AVAILABILITY = 5;
 
@@ -180,19 +187,13 @@ export default function ContributorWorkspacePage() {
   const basePath = `/portfolio/contributors/${contributorRouteId}`;
   const endpoint = isSelfRoute ? '/portfolio/team-members/me' : `/portfolio/team-members/${contributorId}`;
 
-  const hasAnyPortfolioReader = (
-    hasLevel('tasks', 'reader')
-    || hasLevel('portfolio_requests', 'reader')
-    || hasLevel('portfolio_projects', 'reader')
-    || hasLevel('portfolio_planning', 'reader')
-    || hasLevel('portfolio_reports', 'reader')
-    || hasLevel('portfolio_settings', 'reader')
-  );
-  const canEdit = isSelfRoute ? hasAnyPortfolioReader : hasLevel('portfolio_settings', 'member');
+  const anyPortfolioReader = hasAnyPortfolioReader(hasLevel);
+  const canEdit = isSelfRoute ? anyPortfolioReader : hasLevel('portfolio_settings', 'member');
   const canDelete = !isSelfRoute && hasLevel('portfolio_settings', 'admin');
   const canManageTeams = !isSelfRoute && hasLevel('portfolio_settings', 'member');
   const canViewTime = hasLevel('portfolio_settings', 'reader');
   const canListContributors = !isSelfRoute && hasLevel('portfolio_settings', 'reader');
+  const canReadCompanies = canReadCompanyLookup(hasLevel);
 
   // The self route renders before any contributor row exists. The signed-in
   // profile is the authority on one's own `users` columns, so the placeholder
@@ -220,15 +221,6 @@ export default function ContributorWorkspacePage() {
     if (legacyDefaultsLink) navigate(basePath, { replace: true });
   }, [basePath, legacyDefaultsLink, navigate]);
 
-  const tabs = useMemo<PortfolioDetailWorkspaceTab[]>(() => [
-    { key: 'general', label: t('portfolio:workspace.contributor.tabs.general') },
-    { key: 'skills', label: t('portfolio:workspace.contributor.tabs.skills') },
-    ...(canViewTime ? [{ key: 'time-logged', label: t('portfolio:workspace.contributor.tabs.timeLogged') }] : []),
-  ], [canViewTime, t]);
-  const activeTab: ContributorTabKey = (
-    isContributorTab(tab) && tabs.some((tabDef) => tabDef.key === tab)
-  ) ? tab : 'general';
-
   // ---- Data -----------------------------------------------------------------
 
   const queryKey = useMemo(() => ['portfolio-contributor', contributorRouteId] as const, [contributorRouteId]);
@@ -243,8 +235,20 @@ export default function ContributorWorkspacePage() {
         throw e;
       }
     },
-    enabled: isSelfRoute ? hasAnyPortfolioReader : !!contributorId,
+    enabled: isSelfRoute ? anyPortfolioReader : !!contributorId,
   });
+
+  // The History tab once the contributor is stored: one's own page opens before its first save.
+  const hasRecord = !!member?.id;
+  const tabs = useMemo<PortfolioDetailWorkspaceTab[]>(() => [
+    { key: 'general', label: t('portfolio:workspace.contributor.tabs.general') },
+    { key: 'skills', label: t('portfolio:workspace.contributor.tabs.skills') },
+    ...(canViewTime ? [{ key: 'time-logged', label: t('portfolio:workspace.contributor.tabs.timeLogged') }] : []),
+    ...(hasRecord ? [{ key: RECORD_HISTORY_TAB_KEY, label: t('portfolio:labels.history') }] : []),
+  ], [canViewTime, hasRecord, t]);
+  const activeTab: ContributorTabKey = (
+    isContributorTab(tab) && tabs.some((tabDef) => tabDef.key === tab)
+  ) ? tab : 'general';
 
   const reference = member?.item_number ? formatItemRef('contributor', member.item_number) : null;
   const referencePath = reference ? buildItemPath('contributor', reference) : null;
@@ -287,7 +291,7 @@ export default function ContributorWorkspacePage() {
   const { data: skillsData } = useQuery({
     queryKey: ['portfolio-skills'],
     queryFn: async () => (await api.get('/portfolio/skills')).data as { items: SkillOption[] },
-    enabled: isSelfRoute ? hasAnyPortfolioReader : hasLevel('portfolio_settings', 'reader'),
+    enabled: isSelfRoute ? anyPortfolioReader : hasLevel('portfolio_settings', 'reader'),
   });
 
   const { data: classificationData } = useQuery({
@@ -298,7 +302,7 @@ export default function ContributorWorkspacePage() {
       streams: ContributorDrawerStream[];
     },
     // Read whenever a portfolio level opens it: the default values show read-only too.
-    enabled: hasAnyPortfolioReader,
+    enabled: anyPortfolioReader,
   });
 
   // ---- Autosave -------------------------------------------------------------
@@ -662,6 +666,7 @@ export default function ContributorWorkspacePage() {
             canManageTeams={canManageTeams}
             canEditJobTitle={canEditJobTitle}
             jobTitleFromEntra={jobTitleFromEntra}
+            canReadCompanies={canReadCompanies}
             onChange={(partial) => patch(partial)}
             onManagerPicked={(id, name) => setPickedManager(id && name ? { id, name } : null)}
           />
@@ -747,6 +752,14 @@ export default function ContributorWorkspacePage() {
         )}
 
         {activeTab === 'time-logged' && member?.id && <ContributorTimeLog contributorId={member.id} />}
+
+        {activeTab === RECORD_HISTORY_TAB_KEY && member?.id && (
+          <WorkspaceTabBoundary resetKey={activeTab} onRetry={historyTab.retry}>
+            <React.Suspense fallback={null}>
+              <HistoryTab key={member.id} table="portfolio_team_member_configs" recordId={member.id} />
+            </React.Suspense>
+          </WorkspaceTabBoundary>
+        )}
       </PortfolioDetailWorkspaceShell>
       <AddSkillDialog
         open={addSkillOpen}

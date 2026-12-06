@@ -34,7 +34,7 @@ import {
  * The families with a history are the AI families whose table is in the history inventory
  * (`audit/record-history.inventory.ts`): a budget line is `spend_items` (both natures), a project
  * `portfolio_projects`, a request `portfolio_requests`, a working-day calendar `working_day_profiles`,
- * every other family carries its table's name. Every table of the inventory has its AI family (the
+ * a contributor `portfolio_team_member_configs`, every other family carries its table's name. Every table of the inventory has its AI family (the
  * cost centers, analytics dimensions and working-day calendars since Plaid L9). A table that joins
  * the inventory with the name of an AI family becomes readable here with no change; one that no AI
  * family reads would stay out.
@@ -45,6 +45,7 @@ function aiFamilyOfHistoryTable(table: string): AiDetailEntityType | null {
   if (table === 'portfolio_projects') return 'projects';
   if (table === 'portfolio_requests') return 'requests';
   if (table === 'working_day_profiles') return 'working_day_calendars';
+  if (table === 'portfolio_team_member_configs') return 'contributors';
   return (AI_DETAIL_ENTITY_TYPES as readonly string[]).includes(table) ? table as AiDetailEntityType : null;
 }
 

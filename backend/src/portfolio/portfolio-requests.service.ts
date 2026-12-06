@@ -37,7 +37,7 @@ import { IncidentViewer, taskIncidentVisibilitySql } from '../incidents/incident
 import { ItemNumberService } from '../common/item-number.service';
 import { replacedLinks } from '../common/relations/linked-reads';
 import { appliedLinks, OwnerLinkTable, writeOwnerLinks, wroteLinks } from './portfolio-link-writes.util';
-import { parseItemNumber } from '../common/parse-item-number';
+import { parseItemNumber, parseReferenceStart } from '../common/parse-item-number';
 import { StorageService } from '../common/storage/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
@@ -283,6 +283,13 @@ function applyRequestQuickSearch(
   if (itemNumber != null) {
     const param = nextParam();
     conditions.push({ sql: `r.item_number = :${param}`, params: { [param]: itemNumber } });
+  }
+  // `REQ-1` keeps every request whose reference starts with it (REQ-1, REQ-10 to REQ-19), beside the
+  // one it names whole; the prefix stays mandatory, so the digits alone stay a text search.
+  const referenceStart = parseReferenceStart(q, 'REQ');
+  if (referenceStart !== null) {
+    const param = nextParam();
+    conditions.push({ sql: `r.item_number::text LIKE :${param} || '%'`, params: { [param]: referenceStart } });
   }
 
   if (conditions.length === 0) return;

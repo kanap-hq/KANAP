@@ -10,7 +10,7 @@ import { adaptFilters } from '../../ai/query/ai-filter.adapter';
 import { resolveAiQuerySort } from '../../ai/query/ai-query.executor';
 import { contractsRegistry } from '../../ai/query/registries/contracts.registry';
 import { seedCompany } from '../../spend/__tests__/cost-center.fixtures';
-import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
+import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 
 /**
  * The contract reference `CTR-n` outside the contract's page (lot R4 of 26.11.9), against a real
@@ -48,7 +48,7 @@ async function seed(runner: QueryRunner) {
     );
     ids[n] = row.id;
   }
-  return { tenantId, ids, svc: service(runner), opts: { manager: runner.manager } };
+  return { tenantId, ids, companyId, supplierId: supplier.id, svc: service(runner), opts: { manager: runner.manager } };
 }
 
 const columnFilter = (type: string, filter: string) => JSON.stringify({ item_number: { filterType: 'text', type, filter } });
@@ -88,9 +88,11 @@ async function testQuickSearch() {
     const { ids, svc, opts } = await seed(runner);
     const numberOf = new Map(Object.entries(ids).map(([n, id]) => [id, Number(n)]));
     const cases: Array<[string, number[]]> = [
-      ['CTR-3', [3]],
-      ['ctr-3', [3]],
+      // `CTR-3` keeps the contracts whose reference starts with it: CTR-3 and CTR-30, never CTR-13.
+      ['CTR-3', [3, 30]],
+      ['ctr-3', [3, 30]],
       ['CTR-30', [30]],
+      ['CTR-1', [13, 1013]],
       // Digits alone and a leading zero stay a text search: no name holds them.
       ['13', []],
       ['CTR-013', []],
@@ -104,6 +106,47 @@ async function testQuickSearch() {
       assert.deepEqual(listed.ids.map((id) => numberOf.get(id)), expected, `ids q=${q}`);
       assert.equal((await svc.totals({ q }, opts)).count, expected.length, `totals q=${q}`);
     }
+  });
+}
+
+// The quick search keeps the contracts whose reference starts with the typed text, beside the one it
+// names whole: `CTR-1` finds CTR-1, CTR-10 and CTR-13, never CTR-2. Another tenant holds CTR-10 too,
+// and no list of the first tenant shows it.
+async function testQuickSearchKeepsTheReferencesThatStartWithTheText() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, ids, companyId, supplierId, svc, opts } = await seed(runner);
+    const numbers = [1, 2, 10];
+    for (const n of numbers) {
+      const [row] = await runner.query(
+        `INSERT INTO contracts (tenant_id, name, company_id, supplier_id, start_date, item_number, yearly_amount_at_signature, currency)
+         VALUES ($1, $2, $3, $4, '2026-01-01', $5, 100, 'EUR') RETURNING id`,
+        [tenantId, `Start contract ${n}`, companyId, supplierId, n],
+      );
+      ids[n] = row.id;
+    }
+    // Another tenant, holding CTR-10 as well: its contract is written under its own tenant.
+    const awayTenantId = await seedTenant(runner, 'contract-refs-away');
+    const { companyId: awayCompanyId } = await seedCompany(runner, awayTenantId, 'Away Co');
+    const awaySupplier = (await runner.query(`INSERT INTO suppliers (tenant_id, name) VALUES ($1, 'Away') RETURNING id`, [awayTenantId]))[0];
+    await runner.query(
+      `INSERT INTO contracts (tenant_id, name, company_id, supplier_id, start_date, item_number, yearly_amount_at_signature, currency)
+       VALUES ($1, 'Away contract ten', $2, $3, '2026-01-01', 10, 100, 'EUR')`,
+      [awayTenantId, awayCompanyId, awaySupplier.id],
+    );
+    await setTenant(runner, tenantId);
+
+    const numberOf = new Map(Object.entries(ids).map(([n, id]) => [id, Number(n)]));
+    const listed = (listedIds: string[]) => listedIds.map((id) => numberOf.get(id));
+    const page = await svc.list({ q: 'CTR-1', sort: 'item_number:ASC' }, opts);
+    assert.deepEqual(listed((page.items as any[]).map((row) => row.id)), [1, 10, 13, 1013], 'q=CTR-1');
+    assert.equal(page.total, 4, 'the total counts them');
+    const idsListed = await svc.listIds({ q: 'CTR-1', sort: 'item_number:ASC' }, opts);
+    assert.deepEqual(listed(idsListed.ids), [1, 10, 13, 1013], 'ids q=CTR-1');
+    assert.equal((await svc.totals({ q: 'CTR-1' }, opts)).count, 4, 'totals q=CTR-1');
+    const two = await svc.list({ q: 'CTR-2', sort: 'item_number:ASC' }, opts);
+    assert.deepEqual(listed((two.items as any[]).map((row) => row.id)), [2], 'q=CTR-2 keeps CTR-2 alone');
+    const byName = await svc.list({ q: 'thirt', sort: 'item_number:ASC' }, opts);
+    assert.deepEqual(listed((byName.items as any[]).map((row) => row.id)), [13, 30, 1013], 'the name search still works');
   });
 }
 
@@ -334,6 +377,7 @@ async function testImportRefusesSecondRowOfAContract() {
 void runSpecs('contract references outside the page (R4)', [
   ['reference column filter on the list, the ids and the totals; numeric sort', testReferenceColumnFilter],
   ['quick search: CTR-n exactly, digits stay text', testQuickSearch],
+  ['quick search: CTR-1 keeps CTR-1, CTR-10 and CTR-13, not CTR-2, and no other tenant', testQuickSearchKeepsTheReferencesThatStartWithTheText],
   ['the ids carry the references', testIdsCarryReferences],
   ['the creation answers the reference', testCreateAnswersTheReference],
   ['the detail gives the supplier as the picker shows it', testDetailCarriesSupplierOption],

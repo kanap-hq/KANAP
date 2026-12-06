@@ -52,3 +52,40 @@ export function parseReferenceNumber(
   if (isPaddedReferenceNumber(prefix, match[2])) return null;
   return parseItemNumber(match[2]);
 }
+
+/**
+ * The digits a text starts the references of a `prefix` family with: `COMP-1` gives `1`, `COMP-`
+ * gives the empty string (every reference of the family starts with it), `COMP-12` gives `12`. Null
+ * when the text starts no reference of that family: `COMP` without its dash, the digits alone (a
+ * text search), `COMP-013` (a leading zero, which no reference of these families is written as) and
+ * anything else. The family's records all carry a reference, so the empty digits match all of them.
+ */
+export function parseReferenceStart(text: string | null | undefined, prefix: string): string | null {
+  const match = String(text ?? '').trim().match(/^([A-Z]+)-(\d*)$/i);
+  if (!match || match[1].toUpperCase() !== prefix.toUpperCase()) return null;
+  return isPaddedReferenceNumber(prefix, match[2]) ? null : match[2];
+}
+
+/**
+ * What the quick search of a list or of a picker does with a typed text of a reference family, where
+ * a resolution (a file, a link, an import) keeps the whole reference alone (`parseReferenceNumber`).
+ * At most one of the two is set: `COMP-1` gives `{ digits: '1' }`, the records whose reference
+ * starts with it (COMP-1, COMP-10 to COMP-19, COMP-100); `COMP 12` and `COMP12`, which no reference
+ * is written as but name one, give `{ number: 12 }`. Null when the text is neither.
+ *
+ * The digits hold nothing but 0 to 9, so a search comparing them against the number's text
+ * (`item_number::text LIKE :digits || '%'`) takes no LIKE wildcard from the request.
+ */
+export interface ReferenceSearch {
+  /** The digits every reference starting with the text shares (`COMP-1` → `1`, `COMP-` → ``). */
+  digits: string | null;
+  /** The one reference the text names whole (`COMP 12`, `COMP12`). */
+  number: number | null;
+}
+
+export function parseReferenceSearch(text: string | null | undefined, prefix: string): ReferenceSearch | null {
+  const digits = parseReferenceStart(text, prefix);
+  if (digits !== null) return { digits, number: null };
+  const number = parseReferenceNumber(text, prefix, { prefixRequired: true });
+  return number === null ? null : { digits: null, number };
+}

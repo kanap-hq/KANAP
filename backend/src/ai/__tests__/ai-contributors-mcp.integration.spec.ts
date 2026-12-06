@@ -232,7 +232,8 @@ async function testAReaderOfThePortfolioSettings(): Promise<void> {
       assert.equal(list.isError, false, list.text);
       assert.deepEqual(list.json.items.map((item: any) => [item.ref, item.label]), [['MEM-1', 'Alice Martin'], ['MEM-2', 'Bob Durand'], ['MEM-3', 'MEM-3']]);
       assert.deepEqual([list.json.items[0].metadata.manager, list.json.items[0].metadata.manager_ref], ['MEM-3', 'MEM-3']);
-      assert.ok(list.json.items.every((item: any) => item.updated_at === null && item.metadata.default_company === null));
+      assert.ok(list.json.items.every((item: any) => typeof item.updated_at === 'string' && !Number.isNaN(Date.parse(item.updated_at))), 'every contributor gives its modification date');
+      assert.ok(list.json.items.every((item: any) => item.metadata.default_company === null), 'the default company is withheld');
       assert.deepEqual(list.json.fields_withheld.map((entry: any) => entry.field), ['default_company']);
       assert.doesNotMatch(list.text, /@|REDACTED/, 'no email address');
 
@@ -240,7 +241,8 @@ async function testAReaderOfThePortfolioSettings(): Promise<void> {
       assert.equal(detail.isError, false, detail.text);
       assert.equal(detail.json.entity.ref, 'MEM-1');
       assert.deepEqual(detail.json.data.skills, [{ skill: 'SAP', category: 'ERP', level: 4, level_name: 'Expert' }]);
-      assert.match(detail.json.data.contributor_note, /no modification date/);
+      assert.equal(typeof detail.json.entity.updated_at, 'string', 'the modification date in the detail');
+      assert.match(detail.json.data.contributor_note, /date of the last change.*job title is kept on the person/);
 
       const byRef = await server.call('search_all', { query: 'MEM-3' });
       assert.deepEqual(byRef.json.items.filter((item: any) => item.type === 'contributors').map((item: any) => [item.ref, item.label]), [['MEM-3', 'MEM-3']]);

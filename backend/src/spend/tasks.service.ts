@@ -11,7 +11,7 @@ import {
 import { idsInScope } from '../portfolio/portfolio-linked-reads';
 import { IncidentViewer, incidentRelatedLabelSql, taskIncidentVisibilitySql } from '../incidents/incident-visibility';
 import { textSortKey } from '../common/list-sort';
-import { parseItemNumber } from '../common/parse-item-number';
+import { parseItemNumber, parseReferenceStart } from '../common/parse-item-number';
 import { contractLabelSql } from '../contracts/contract-reference';
 import { resolveRecordCreators } from '../audit/record-creator.util';
 import type { LinkedModule, LinkedReads } from '../common/relations/linked-reads';
@@ -628,11 +628,21 @@ function buildWhereConditions(
     // Check if query matches item ref pattern (T-123 or plain number)
     const refMatch = q.match(/^(?:T-)?(\d+)$/i);
     const itemNumber = refMatch ? parseItemNumber(refMatch[1]) : null;
+    // `T-1` keeps every task whose reference starts with it (T-1, T-10 to T-19), beside the one it
+    // names whole and the plain number keeps naming; the prefix stays mandatory, so the digits alone
+    // stay a text search.
+    const referenceStart = parseReferenceStart(q, 'T');
+    let startsWithReference = '';
+    if (referenceStart !== null) {
+      params.push(referenceStart);
+      startsWithReference = `t.item_number::text LIKE $${params.length} || '%' OR `;
+    }
     if (itemNumber != null) {
       params.push(itemNumber);
       params.push(`%${q}%`);
       whereConditions += ` AND (
         t.item_number = $${params.length - 1} OR
+        ${startsWithReference}
         t.title ILIKE $${params.length} OR
         t.description ILIKE $${params.length} OR
         ${linkedNameSearch(`$${params.length}`)}
@@ -646,6 +656,7 @@ function buildWhereConditions(
     } else {
       params.push(`%${q}%`);
       whereConditions += ` AND (
+        ${startsWithReference}
         t.title ILIKE $${params.length} OR
         t.description ILIKE $${params.length} OR
         ${linkedNameSearch(`$${params.length}`)}

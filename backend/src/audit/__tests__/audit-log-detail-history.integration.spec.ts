@@ -338,8 +338,8 @@ function nameOf(read: { referenced_records?: Record<string, unknown> }, id: stri
 
 /**
  * The ids the field table showed as "Identifier": a field the History tab hides but whose family is
- * known, a classification stream's category, and a contributor's team and employment type, each
- * named under the right that reads it.
+ * known and a classification stream's category, each named under the right that reads it, and a
+ * contributor's team and employment type, named for every reader.
  */
 async function testNamedIdentifiers(tenantId: string, data: HistorySeed) {
   await withRunner(tenantId, async (runner) => {
@@ -378,19 +378,17 @@ async function testNamedIdentifiers(tenantId: string, data: HistorySeed) {
     // Without the module that reads them, nothing is named.
     assert.equal(nameOf(await detail(runner, tenantId, contact, ORGANIZATION_ONLY), data.supplier), null);
     assert.equal(nameOf(await detail(runner, tenantId, line, ORGANIZATION_ONLY), data.categoryA), null);
-    const memberHidden = await detail(runner, tenantId, member, ORGANIZATION_ONLY);
-    assert.deepEqual([nameOf(memberHidden, team.id), nameOf(memberHidden, employment.id)], [null, null], 'no team without the portfolio settings');
+    // A contributor's team and contract type name for every reader, as the classification: their
+    // families carry no module, and the contributor's History tab names them so.
+    const memberOrganization = await detail(runner, tenantId, member, ORGANIZATION_ONLY);
+    assert.deepEqual([nameOf(memberOrganization, team.id), nameOf(memberOrganization, employment.id)], ['Data team', 'Contractor'], 'a team and a type for every reader');
     // The person who logged the time is named for a reader of the organization alone.
     const taskTime = await write('task_time_entries', { logged_by_id: null, hours: 1 }, { logged_by_id: data.owner, hours: 2 });
     for (const entry of [time, taskTime]) {
       assert.ok(nameOf(await detail(runner, tenantId, entry, ORGANIZATION_ONLY), data.owner), 'the person who logged the time, organization only');
     }
-    // No read of the portfolio settings (a contributor's team and type) without their right; a
-    // reader who has it reads them. A classification category names for every reader, as its family
-    // carries no module and the History tab of a project names it so.
-    const settingsRead = (statements: string[]) => statements.some((sql) => /\bFROM\s+portfolio_(teams|employment_types)\b/i.test(sql));
-    assert.equal(settingsRead((await presentWithStatements(runner, tenantId, member, ORGANIZATION_ONLY)).statements), false, 'no portfolio settings read without the right');
-    assert.equal(settingsRead((await presentWithStatements(runner, tenantId, member, everything)).statements), true, 'a reader of the portfolio settings reads them');
+    // A classification category names for every reader, as its family carries no module and the
+    // History tab of a project names it so.
     const movedOrganization = await detail(runner, tenantId, moved, ORGANIZATION_ONLY);
     assert.deepEqual(
       [nameOf(movedOrganization, otherCategory.id), nameOf(movedOrganization, category.id)], ['Run', 'Growth'],
@@ -401,7 +399,7 @@ async function testNamedIdentifiers(tenantId: string, data: HistorySeed) {
     const { statements } = await presentWithStatements(runner, tenantId, member, everything);
     for (const sql of statements.filter((query) => /\bFROM\b/i.test(query))) assert.match(sql, /tenant_id/, `a read without its tenant: ${sql}`);
   });
-  console.log('  hidden fields of a known family, a stream\'s category, a contributor\'s team and type are named under their right: OK');
+  console.log('  hidden fields of a known family and a stream\'s category named under their right, a contributor\'s team and type for every reader: OK');
 }
 
 

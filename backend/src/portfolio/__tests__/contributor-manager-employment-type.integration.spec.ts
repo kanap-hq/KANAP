@@ -355,6 +355,81 @@ async function testContributorReadsCarryTheAccountStatus() {
   }
 }
 
+// ----------------------------------------------------------- manager name ----
+
+/**
+ * The page shows the manager by the name the read gives. A manager with neither a
+ * first nor a last name would leave that name empty and the page would say there
+ * is no manager at all, while `manager_user_id` is set: the read falls back to
+ * their address, as the title of the page does for a contributor without a name.
+ * A first name or a last name alone stays alone.
+ */
+async function testAManagerWithoutANameIsNamedByTheirAddress() {
+  const runner = dataSource.createQueryRunner();
+  await runner.connect();
+  await runner.startTransaction();
+  try {
+    const tenantId = randomUUID();
+    const roleId = await seedTenant(runner, tenantId, 'manager-name');
+    await setCurrentTenant(runner, tenantId);
+
+    const contributorUser = await seedUser(runner, tenantId, roleId, 'Nora');
+    const configId = await seedContributor(runner, tenantId, contributorUser);
+
+    const seedManager = async (firstName: string | null, lastName: string | null) => {
+      const managerId = randomUUID();
+      await runner.query(
+        `INSERT INTO users (id, tenant_id, first_name, last_name, email, role_id, status, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, 'enabled', now(), now())`,
+        [managerId, tenantId, firstName, lastName, `manager.${managerId.slice(0, 8)}@example.test`, roleId],
+      );
+      await runner.query(
+        `UPDATE portfolio_team_member_configs SET manager_user_id = $2 WHERE id = $1`,
+        [configId, managerId],
+      );
+      return `manager.${managerId.slice(0, 8)}@example.test`;
+    };
+
+    const contributors = contributorService(runner);
+    const readBoth = async () => ({
+      listed: (await contributors.list(tenantId)).items.find((row: any) => row.user_id === contributorUser),
+      read: await contributors.get(configId),
+    });
+
+    const { listed, read } = await readBoth();
+    assert.equal(listed.manager_user_id, null);
+    assert.equal(listed.manager_has_name, false);
+    assert.equal(read.manager_has_name, false);
+    for (const row of [listed, read]) assert.equal('manager_email' in row, false, 'no manager address leaves in the response');
+    assert.ok(!listed.manager_name, 'no manager set, no name to show');
+    assert.ok(!read.manager_name, 'no manager set, no name to show');
+
+    const namelessAddress = await seedManager(null, null);
+    const withoutName = await readBoth();
+    assert.equal(withoutName.listed.manager_name, namelessAddress, 'the list names them by their address');
+    assert.equal(withoutName.read.manager_name, namelessAddress, 'the read names them by their address');
+    assert.deepEqual([withoutName.listed.manager_has_name, withoutName.read.manager_has_name], [false, false]);
+    for (const row of [withoutName.listed, withoutName.read]) assert.equal('manager_email' in row, false, 'no manager address leaves in the response');
+
+    const halfAddress = await seedManager('Grace', null);
+    const withFirstOnly = await readBoth();
+    assert.equal(withFirstOnly.listed.manager_name, 'Grace', 'a first name alone stays alone');
+    assert.equal(withFirstOnly.read.manager_name, 'Grace');
+    assert.deepEqual([withFirstOnly.listed.manager_has_name, withFirstOnly.read.manager_has_name], [true, true]);
+    assert.notEqual(halfAddress, 'Grace');
+
+    const lastOnlyAddress = await seedManager(null, 'Hopper');
+    const withLastOnly = await readBoth();
+    assert.equal(withLastOnly.listed.manager_name, 'Hopper', 'a last name alone stays alone');
+    assert.equal(withLastOnly.read.manager_name, 'Hopper');
+    assert.deepEqual([withLastOnly.listed.manager_has_name, withLastOnly.read.manager_has_name], [true, true]);
+    assert.notEqual(lastOnlyAddress, 'Hopper');
+  } finally {
+    await runner.rollbackTransaction();
+    await runner.release();
+  }
+}
+
 // -------------------------------------------------------------- job title ----
 
 /**
@@ -573,6 +648,7 @@ async function run() {
     await testEntraManagerLockAndOrphanException();
     await testEmploymentTypeLifecycle();
     await testContributorReadsCarryTheAccountStatus();
+    await testAManagerWithoutANameIsNamedByTheirAddress();
     await testJobTitleWritesThroughTheUsersService();
     await testConcurrentManagerWritesCannotCloseACycle();
   } finally {

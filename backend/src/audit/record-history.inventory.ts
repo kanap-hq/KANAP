@@ -1,4 +1,4 @@
-import type { PermissionLevel } from '../auth/require-level.decorator';
+import type { PermissionLevel, RequireAnyLevelMeta } from '../auth/require-level.decorator';
 import type { FamilyKey } from './record-history/families';
 import { accountsRecord } from './record-history/records/accounts';
 import { analyticsAxesRecord } from './record-history/records/analytics_axes';
@@ -18,6 +18,7 @@ import { interfacesRecord } from './record-history/records/interfaces';
 import { locationsRecord } from './record-history/records/locations';
 import { portfolioProjectsRecord } from './record-history/records/portfolio_projects';
 import { portfolioRequestsRecord } from './record-history/records/portfolio_requests';
+import { portfolioTeamMemberConfigsRecord } from './record-history/records/portfolio_team_member_configs';
 import { rolesRecord } from './record-history/records/roles';
 import { spendItemsRecord } from './record-history/records/spend_items';
 import { suppliersRecord } from './record-history/records/suppliers';
@@ -137,6 +138,12 @@ export type RecordHistoryRecord = {
    * and a role).
    */
   unscopedOnly?: true;
+  /**
+   * The person also reads the history of their own record with any of these rights, as their own
+   * page opens with them (a contributor's page on `/portfolio/contributors/me`): `column` names the
+   * person on the record's row. Another person's record still asks for `module` at `level`.
+   */
+  ownRecord?: { column: string; anyOf: RequireAnyLevelMeta };
   /** The audit labels of the record's own rows, both natures where the family has two (`budget-nature.ts`). */
   auditLabels: readonly string[];
   /**
@@ -183,6 +190,7 @@ const RECORD_HISTORY_DEFINITION = [
   locationsRecord,
   portfolioProjectsRecord,
   portfolioRequestsRecord,
+  portfolioTeamMemberConfigsRecord,
   rolesRecord,
   spendItemsRecord,
   suppliersRecord,
@@ -207,9 +215,17 @@ export function recordHistoryEntry(table: string): RecordHistoryRecord | undefin
     : undefined;
 }
 
-/** The route keys of the inventory, sorted: the permission modules of `GET /records/:table/:id/history`. */
+/**
+ * The permission modules that open `GET /records/:table/:id/history`, sorted: the module of each
+ * record, and the rights that open a person's own record (`ownRecord`). The service then checks the
+ * exact right of the `:table`.
+ */
 export function recordHistoryModules(): string[] {
-  return Array.from(new Set(Object.values(RECORD_HISTORY).map((entry) => entry.module))).sort();
+  const entries = Object.values(RECORD_HISTORY) as RecordHistoryRecord[];
+  return Array.from(new Set(entries.flatMap((entry) => [
+    entry.module,
+    ...(entry.ownRecord?.anyOf ?? []).map((requirement) => requirement.resource),
+  ]))).sort();
 }
 
 /** The child kind of an audit label of this record, or null for its own labels and unknown labels. */

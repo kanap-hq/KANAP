@@ -14,6 +14,7 @@ import {
   type SettingsAutosave,
 } from '../../components/settings';
 import { useFieldDraft } from '../../hooks/useFieldDraft';
+import { hasAnyPortfolioReader } from '../portfolio/portfolioReaderAccess';
 import { isTransientSaveFailure } from '../../hooks/useAutosave';
 import { SUPPORTED_LANGUAGES } from '../../i18n';
 import { selectKeepsFocus } from '../../theme/formSx';
@@ -125,14 +126,8 @@ export default function ProfileTab() {
     setLocale(storedLocale);
   }, [storedLocale]);
 
-  const hasAnyPortfolioReader = (
-    hasLevel('tasks', 'reader') ||
-    hasLevel('portfolio_requests', 'reader') ||
-    hasLevel('portfolio_projects', 'reader') ||
-    hasLevel('portfolio_planning', 'reader') ||
-    hasLevel('portfolio_reports', 'reader') ||
-    hasLevel('portfolio_settings', 'reader')
-  );
+  // The rule that opens the page the link leads to (`ProtectedRoute`).
+  const canOpenOwnContributorPage = hasAnyPortfolioReader(hasLevel);
 
   if (isAuthenticating || !profile) {
     return <Typography>{t('common:status.loading')}</Typography>;
@@ -232,7 +227,7 @@ export default function ProfileTab() {
         </SettingField>
       </SettingsSection>
 
-      {hasAnyPortfolioReader && (
+      {canOpenOwnContributorPage && (
         <SettingsSection variant="flat" title={t('settings:profile.sections.portfolioContributor')}>
           <Link
             component={RouterLink}

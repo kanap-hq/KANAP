@@ -11,7 +11,7 @@ import { deriveStatusFromDisabledAt, resolveLifecycleState, StatusState } from '
 import { extractStatusFilterFromAgModel } from '../common/status-filter';
 import { SupplierUpsertDto } from './dto/supplier.dto';
 import { assertSetFilterModes, compileReferenceFilter, createParamNameGenerator } from '../common/ag-grid-filtering';
-import { parseReferenceNumber } from '../common/parse-item-number';
+import { parseReferenceNumber, parseReferenceSearch, type ReferenceSearch } from '../common/parse-item-number';
 import { sortedFindQuery } from '../common/list-sort';
 import {
   cellOf,
@@ -74,18 +74,30 @@ const supplierReference = (itemNumber: number) => `${SUPPLIER_PREFIX}-${itemNumb
 
 /**
  * The condition on `item_number` of the reference column's filter (`SUP-12`, `12`:
- * `compileReferenceFilter`) and of the quick search's exact reference (`exact`), or undefined when
- * neither filters anything.
+ * `compileReferenceFilter`) and of the quick search's typed reference (`search`: the references that
+ * start with it, or the one it names whole), or undefined when neither filters anything.
  */
-function referenceWhere(model: unknown, exact: number | null): FindOperator<number> | undefined {
+function referenceWhere(model: unknown, search: ReferenceSearch | null): FindOperator<number> | undefined {
   const compile = (alias: string) => (model === undefined
     ? null
     : compileReferenceFilter(model, alias, SUPPLIER_PREFIX, createParamNameGenerator('supplier_ref_')));
   const filter = compile('item_number');
-  if (!filter && exact == null) return undefined;
+  const start = search?.digits ?? null;
+  const exact = search?.number ?? null;
+  if (!filter && start === null && exact === null) return undefined;
+  // The number's text is read inside parentheses: TypeORM quotes the alias it hands over only as a
+  // whole expression, so `alias::text` would leave it unquoted. The column filter reads it so too.
   return Raw(
-    (alias) => [...(exact != null ? [`${alias} = :supplier_ref_exact`] : []), ...(filter ? [`(${compile(alias)!.sql})`] : [])].join(' AND '),
-    { ...(filter?.params ?? {}), ...(exact != null ? { supplier_ref_exact: exact } : {}) },
+    (alias) => [
+      ...(start !== null ? [`(${alias})::text LIKE :supplier_ref_start || '%'`] : []),
+      ...(exact !== null ? [`${alias} = :supplier_ref_exact`] : []),
+      ...(filter ? [`(${compile(alias)!.sql})`] : []),
+    ].join(' AND '),
+    {
+      ...(filter?.params ?? {}),
+      ...(start !== null ? { supplier_ref_start: start } : {}),
+      ...(exact !== null ? { supplier_ref_exact: exact } : {}),
+    },
   );
 }
 
@@ -113,8 +125,9 @@ export class SuppliersService {
 
   /**
    * The list's conditions: its column filters, the reference column's on the number, its status
-   * scope, and the quick search (several text columns, or the supplier a `SUP-12` names), one
-   * TypeORM `where` (an array for the search's alternatives). Shared by the list and its id list.
+   * scope, and the quick search (several text columns, or the suppliers a `SUP-12` names and the
+   * ones its start keeps), one TypeORM `where` (an array for the search's alternatives). Shared by
+   * the list and its id list.
    */
   private listWhere(repo: Repository<Supplier>, query: any, parsed: { status?: any; q?: string; filters?: any }) {
     const { status, q, filters } = parsed;
@@ -153,9 +166,10 @@ export class SuppliersService {
       { ...where, erp_supplier_id: like },
       { ...where, notes: like },
     ];
-    // `SUP-12` also finds that supplier. Digits alone, or `SUP-013`, stay text (an ERP ID may read so).
-    const exact = parseReferenceNumber(q, SUPPLIER_PREFIX, { prefixRequired: true });
-    if (exact != null) whereArr.push({ ...where, item_number: referenceWhere(referenceModel, exact) });
+    // `SUP-12`, and every reference that starts with `SUP-1`, find their suppliers. Digits alone, or
+    // `SUP-013`, stay text (an ERP ID may read so).
+    const typed = parseReferenceSearch(q, SUPPLIER_PREFIX);
+    if (typed != null) whereArr.push({ ...where, item_number: referenceWhere(referenceModel, typed) });
     return whereArr;
   }
 
