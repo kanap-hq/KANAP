@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
@@ -128,5 +128,46 @@ describe('OperationPanel', () => {
     renderPanel();
     expect(screen.getByText('Lines with an amount')).toBeInTheDocument();
     expect(screen.getByText('Clearing removes the amounts. This cannot be undone.')).toBeInTheDocument();
+  });
+
+  const offPill = (props: Partial<OperationPanelProps> = {}) => {
+    renderPanel({ action: { label: 'Clear column', disabled: true, disabledReason: 'Tick the box above first.', onRun: vi.fn() }, ...props });
+    const pill = screen.getByRole('button', { name: 'Clear column' });
+    expect(pill).toBeDisabled();
+    // A disabled button takes neither the pointer nor the focus: the wrapper around it does.
+    return pill.parentElement!;
+  };
+
+  it('shows the reason of an off pill under the mouse', async () => {
+    const wrapper = offPill();
+    expect(wrapper).toHaveAttribute('aria-label', 'Tick the box above first.');
+    fireEvent.mouseEnter(wrapper);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Tick the box above first.');
+  });
+
+  it('shows the reason of an off pill to the keyboard, which reaches the wrapper the button cannot take', async () => {
+    const wrapper = offPill();
+    expect(wrapper).toHaveAttribute('tabindex', '0');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    // Reached with Tab: the tooltip opens on a keyboard focus, as on `InfoHint`.
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    act(() => { wrapper.focus(); });
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Tick the box above first.');
+  });
+
+  it('keeps the off pill without a reason exactly as it was', () => {
+    renderPanel({ action: { label: 'Clear column', disabled: true, onRun: vi.fn() } });
+    const pill = screen.getByRole('button', { name: 'Clear column' });
+    expect(pill).toBeDisabled();
+    expect(pill.parentElement).not.toHaveAttribute('tabindex');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('leaves an over pill without a wrapper and without a tooltip', () => {
+    renderPanel({ action: { label: 'Clear column', disabled: false, disabledReason: 'Tick the box above first.', onRun: vi.fn() } });
+    const pill = screen.getByRole('button', { name: 'Clear column' });
+    expect(pill).toBeEnabled();
+    expect(pill.parentElement).not.toHaveAttribute('tabindex');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 });
