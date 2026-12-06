@@ -218,6 +218,8 @@ on-premise/installation-example.md	infra/compose.onprem.yml
 on-premise/installation-example.md	infra/compose.onprem.build.yml
 on-premise/operations.md	infra/compose.onprem.yml
 on-premise/operations.md	infra/compose.onprem.build.yml
+on-premise/installation-kubernetes.md	infra/helm/**
+on-premise/installation-kubernetes.md	scripts/onprem/kube-recette.sh
 csv-files.md	backend/src/common/xlsx/*.ts
 csv-files.md	backend/src/common/csv/list-export.ts
 reports.md	frontend/src/components/reports/ReportExportButton.tsx

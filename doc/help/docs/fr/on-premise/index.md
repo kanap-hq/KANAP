@@ -1,11 +1,12 @@
 # Déploiement on-premise
 
-Kadratis peut être déployé on-premise en **mode single-tenant**. Vous fournissez votre propre PostgreSQL, un stockage compatible S3 et un reverse proxy TLS. Kadratis s'occupe du reste : les migrations s'exécutent automatiquement, le tenant et l'utilisateur administrateur sont créés au premier démarrage. Le nombre d'utilisateurs n'est pas limité.
+Kadratis peut être déployé on-premise en **mode single-tenant**, avec Docker Compose sur un serveur ou avec Helm sur un cluster Kubernetes. Vous fournissez votre propre PostgreSQL, un stockage compatible S3 et un reverse proxy TLS. Kadratis s'occupe du reste : les migrations s'exécutent automatiquement, le tenant et l'utilisateur administrateur sont créés au premier démarrage. Le nombre d'utilisateurs n'est pas limité.
 
 ## Guides
 
 - **[Installation](installation.md) :** prérequis, nom et certificat, clonage, configuration, téléchargement des images et démarrage
 - **[Exemple d'installation](installation-example.md) :** procédure pas à pas sur Ubuntu 26.04 avec PostgreSQL, RustFS, un pare-feu et nginx
+- **[Installation sur Kubernetes](installation-kubernetes.md) :** le chart Helm : valeurs, installation, mise à jour, retour arrière, sauvegarde, sondes
 - **[Installation assistée par IA](installation-ai.md) :** installation en un seul prompt avec un agent IA de programmation
 - **[Configuration](configuration.md) :** référence des variables d'environnement, lignes du journal au démarrage, tâches de fond, règles de pare-feu
 - **[Fichier de configuration](configuration-file.md) :** les valeurs lues par Kadratis au démarrage et l'origine de chacune, dans l'application

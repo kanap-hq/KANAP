@@ -771,7 +771,10 @@ export default function MultiChoiceField<T>({
             if (windowed) highlight.set(option ? indexRef.current.get(option) ?? null : null);
             if (reason === 'keyboard') arrowsRef.current = true;
             else if (reason === 'mouse') arrowsRef.current = false;
-            setKeyboardRow(reason === 'keyboard' ? option : null);
+            // Only a locked row with a hint reads it under the arrows: any other row keeps the
+            // state as it is, so an arrow key does not render the field and its thousands of rows.
+            const hinted = reason === 'keyboard' && option && isValueRow(option) && isDisabled(option) && !!getOptionHint?.(option)?.trim();
+            setKeyboardRow(hinted ? option : null);
           }}
           onKeyDown={handleKeyDown}
           filterOptions={filterRows}

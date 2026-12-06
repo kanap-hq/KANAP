@@ -13,9 +13,10 @@
 #      by hand (existingSecret), gets a witness (a task with a 5 MB attachment), then helm upgrade
 #      to the images under test: the migrations run once, no request is served between the start
 #      and the end of the migrations, the API is ready and the witness reads back the same;
-#   7. rollback, as the manual says: helm rollback to the previous images (what the previous
-#      version does on the newer schema is shown, not judged), then the database copy taken
-#      before the upgrade is restored with the API stopped, and the witness reads back the same.
+#   7. rollback, as the manual says: the API is stopped, the database copy taken before the
+#      upgrade is restored (no API pod runs from the stop to the end of the restore), helm rollback
+#      to the previous images, the API is started again: its migrate container runs no migration,
+#      the API serves the previous version and the witness reads back the same.
 # The cluster is deleted at the end, on success or failure.
 #
 # Needs docker, kind, kubectl, helm, node, openssl, curl and git. Settings (environment variables):
@@ -55,6 +56,7 @@ STARTED=$SECONDS
 CREATED=""
 SAMPLER=""
 POLLER=""
+WATCHER=""
 
 say() { printf '[kube-recette %3ss] %s\n' "$((SECONDS - STARTED))" "$*"; }
 
@@ -73,7 +75,7 @@ fail() {
 
 cleanup() {
   local status=$?
-  for pid in "$SAMPLER" "$POLLER"; do [[ -n "$pid" ]] && kill "$pid" 2> /dev/null || true; done
+  for pid in "$SAMPLER" "$POLLER" "$WATCHER"; do [[ -n "$pid" ]] && kill "$pid" 2> /dev/null || true; done
   rm -f "$LOG_DIR/images.tar"
   if [[ -n "$CREATED" ]]; then
     say "Deleting the cluster."
@@ -402,6 +404,8 @@ upgrade() {
   values_file "$LOG_DIR/values-previous.yaml" "$FROM_API_IMAGE" "$FROM_WEB_IMAGE" kadratis-own
   helm_release install-previous install kadratis "$CHART" -n "$NS" -f "$LOG_DIR/values-previous.yaml" --wait --timeout 15m
   witness write
+  PREVIOUS_VERSION="$(served_version)"
+  [[ -n "$PREVIOUS_VERSION" ]] || fail "upgrade: no version in /api/config/public of the previous release"
   say "Copying the database before the upgrade (pg_dump in the PostgreSQL pod)."
   pg pg_dump -U postgres -Fc -f /tmp/before-upgrade.dump kanap
 
@@ -418,31 +422,56 @@ upgrade() {
   witness read
 }
 
-rollback() {
-  say "Rollback: helm rollback to the previous images, on the database of the upgrade."
-  helm_release rollback rollback kadratis 1 -n "$NS"
-  local ready=no
-  if "$KUBECTL" -n "$NS" rollout status deployment/kadratis-api --timeout 300s > /dev/null 2>&1; then ready=yes; fi
-  "$KUBECTL" -n "$NS" logs deployment/kadratis-api -c migrate > "$LOG_DIR/rollback-migrate.log" 2>&1 || true
-  "$KUBECTL" -n "$NS" logs deployment/kadratis-api -c api > "$LOG_DIR/rollback-api.log" 2>&1 || true
-  say "Previous version on the upgraded schema: ready $ready, $(grep -o 'Migrations complete.*' "$LOG_DIR/rollback-migrate.log" || echo 'migrate container not complete'), $(grep -cE 'WARN|ERROR' "$LOG_DIR/rollback-api.log" || true) WARN or ERROR lines in its log (rollback-*.log)."
+# The version the API reports through the ingress (/api/config/public).
+served_version() {
+  curl -fsS "$BASE_URL/api/config/public" \
+    | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => console.log(JSON.parse(s).version || ""))'
+}
 
-  # As the manual says: migrations only go forward, a rollback puts back the copy taken before the upgrade.
-  say "Restoring the copy taken before the upgrade, API stopped."
+# Every second, the API pods of the release, into <name>: started by start_api_watch, read after
+# stop_api_watch.
+start_api_watch() {
+  : > "$1"
+  (trap - ERR; set +e
+    while :; do "$KUBECTL" -n "$NS" get pods -l "$API_PODS" -o name >> "$1" 2> /dev/null; sleep 1; done) &
+  WATCHER=$!
+}
+
+stop_api_watch() {
+  kill "$WATCHER" 2> /dev/null || true
+  wait "$WATCHER" 2> /dev/null || true
+  WATCHER=""
+}
+
+# As the manual says: migrations only go forward, so a rollback puts back the copy taken before the
+# upgrade, with the API stopped from before the restore until the previous images are in place.
+rollback() {
+  say "Rollback: stopping the API."
   "$KUBECTL" -n "$NS" scale deployment/kadratis-api --replicas 0 > /dev/null
   no_pods_left "$API_PODS"
+  start_api_watch "$LOG_DIR/rollback-api-pods.log"
+  say "Rollback: restoring the copy taken before the upgrade."
   new_database
   pg pg_restore -U postgres -d kanap --exit-on-error /tmp/before-upgrade.dump > "$LOG_DIR/pg-restore.log" 2>&1 \
     || fail "pg_restore (see $LOG_DIR/pg-restore.log)"
+  stop_api_watch
+  [[ ! -s "$LOG_DIR/rollback-api-pods.log" ]] \
+    || fail "rollback: an API pod ran between the stop and the end of the restore (see $LOG_DIR/rollback-api-pods.log)"
+  say "Rollback: no API pod ran during the restore. helm rollback to the previous images."
+  helm_release rollback rollback kadratis 1 -n "$NS"
+  # Helm may leave the replicas at 0 after the change made by kubectl.
   "$KUBECTL" -n "$NS" scale deployment/kadratis-api --replicas 1 > /dev/null
   rolled_out "$NS" kadratis-api
   rolled_out "$NS" kadratis-web
-  local image
+  local image served
   image="$("$KUBECTL" -n "$NS" get deployment kadratis-api -o jsonpath='{.spec.template.spec.containers[0].image}')"
   [[ "$image" == "$FROM_API_IMAGE" ]] || fail "rollback: the API runs $image, not $FROM_API_IMAGE"
   migration_of restore
+  [[ "$MIGRATIONS" == 0 ]] || fail "rollback: the migrate container ran $MIGRATIONS migrations on the restored database (see $LOG_DIR/restore-migrate.log)"
   curl -fsS -o /dev/null "$BASE_URL/api/health/ready" || fail "rollback: the API is not ready through the ingress"
-  say "Rollback: $image ready on the restored database ($MIGRATIONS migrations)."
+  served="$(served_version)"
+  [[ "$served" == "$PREVIOUS_VERSION" ]] || fail "rollback: the API serves version $served, not $PREVIOUS_VERSION"
+  say "Rollback: $image ready on the restored database, no migration run, version $served served."
   witness read
 }
 
