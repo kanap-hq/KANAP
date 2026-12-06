@@ -9,9 +9,11 @@
 # The image names its user by number (an orchestrator that refuses root images checks a number).
 #
 # Then the start on a throwaway PostgreSQL 16 (pinned by digest, on a network of its own with no
-# way out, removed at the end). Its database is owned by a role that is not a superuser and holds
-# no extension: the migrations create the ones they use, as on a database an operator hands over
-# empty. Then what a Kubernetes cluster may impose: an arbitrary user,
+# way out, removed at the end). Its database holds no extension created beforehand and is owned by
+# a role that is not a superuser: such a database, as an operator hands it over, migrates. (TypeORM
+# creates uuid-ossp and citext when it connects with the entities loaded, so this check would pass
+# without the migrations' own CREATE EXTENSION: startup-migrations-concurrency.spec.ts, which runs
+# the migrations with no entity, proves those.) Then what a Kubernetes cluster may impose: an arbitrary user,
 # no capabilities, a read-only root file system with a tmpfs on /tmp. The migration step
 # (--migrate-only) exits 0 and migrates, then 0 with nothing to migrate; it exits 2 with
 # SKIP_MIGRATIONS on, 1 with a protected database role, and 143 at once on `docker stop`. An API
