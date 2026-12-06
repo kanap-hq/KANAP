@@ -17,7 +17,19 @@
 const DELETE_REFUSES = 'the delete refuses';
 const OWN_PAGE = (what: string) => `written from the record's own page (${what}), audited on the record: the history reads it`;
 
+const LINKED_ELSEWHERE = 'a linked field or value of another dimension, written on its page and audited there; it goes with this record as with its forced delete';
+
 export const CREATION_CANCEL_KEPT: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  analytics_axes: {
+    'analytics_linked_fields.axis_id': OWN_PAGE('its linked fields'),
+    'analytics_linked_fields.axis_id>analytics_linked_values.field_id': 'the linked values ride in the audit row of their value',
+    'analytics_linked_fields.target_axis_id': LINKED_ELSEWHERE,
+    'analytics_linked_fields.target_axis_id>analytics_linked_values.field_id': LINKED_ELSEWHERE,
+  },
+  analytics_categories: {
+    'analytics_linked_values.axis_id': OWN_PAGE('its linked values'),
+    'analytics_linked_values.target_axis_id': LINKED_ELSEWHERE,
+  },
   applications: {
     'interfaces.source_application_id': `${DELETE_REFUSES} an application an interface comes from (APPLICATION_HAS_INTERFACES)`,
     'interfaces.target_application_id': `${DELETE_REFUSES} an application an interface goes to (APPLICATION_HAS_INTERFACES)`,

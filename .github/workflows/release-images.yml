@@ -517,8 +517,8 @@ jobs:
             echo "| \`$image\` | \`$digest\` |" >>"$GITHUB_STEP_SUMMARY"
           done
 
-  # The public website may be deployed from main between two versions (AGENTS.md, "Versions and
-  # releases"): builds kadratis-marketing alone, tagged main-<short sha>. Touches no other image
+  # The public website may be deployed from main between two versions (doc/releasing.md,
+  # "Publish a version"): builds kadratis-marketing alone, tagged main-<short sha>. Touches no other image
   # and no stable tag. Like `publish`, it reuses a tag this commit already pushed.
   marketing:
     name: marketing from main

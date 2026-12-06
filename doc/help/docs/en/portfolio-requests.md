@@ -352,6 +352,7 @@ After conversion:
 
 - the request becomes a durable intake and decision record
 - the resulting project appears in the request's **Resulting Projects** group
+- the project starts with the request's business processes; a process removed from one of them stays on the other
 - scoring is frozen on the request
 - the request can still be opened for audit, context, and knowledge tracing
 

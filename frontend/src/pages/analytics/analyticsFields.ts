@@ -1,5 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { LineType } from '../../constants/lineTypeUsage';
+import type { AnalyticsAxes } from '../../hooks/useAnalyticsAxes';
+import type { AnalyticsLinkedValue } from '../../services/analytics';
 
 export const ANALYTICS_LIST_PATH = '/master-data/analytics';
 export const ANALYTICS_DIMENSIONS_PATH = `${ANALYTICS_LIST_PATH}/dimensions`;
@@ -30,6 +32,22 @@ export function proposeDimensionCode(name: string): string {
     .replace(/^[_-]+/, '')
     .slice(0, 40)
     .replace(/[_-]+$/, '');
+}
+
+/** The name of a linked field as the screens show it: "Run or build", or the dimension it fills. */
+export function linkedFieldLabel(
+  t: TFunction,
+  axes: Pick<AnalyticsAxes, 'byId' | 'label'>,
+  field: Pick<AnalyticsLinkedValue, 'field' | 'target_axis_id' | 'target_axis_name'>,
+): string {
+  if (field.field === 'run_build') return t('ops:opex.fields.runBuild');
+  return axes.label((field.target_axis_id && axes.byId.get(field.target_axis_id)) || { name: field.target_axis_name });
+}
+
+/** A linked value in words: Run, Build or the name of the value it points to; empty when there is none. */
+export function linkedValueText(t: TFunction, value: AnalyticsLinkedValue | null | undefined): string {
+  if (value?.run_build) return t(`ops:opex.runBuild.${value.run_build}`);
+  return value?.target_category_name ?? '';
 }
 
 /** Fields a refusal can be attached to, so the error shows under the field that caused it. */
@@ -79,26 +97,39 @@ export type DeleteConfirmation = { title: string; body: string; confirmLabel: st
  */
 export function deleteConfirmation(
   t: TFunction,
-  target: { kind: 'dimension'; name: string; valueCount: number; lineCount: number } | { kind: 'value'; name: string; lineCount: number },
+  target:
+    | { kind: 'dimension'; name: string; valueCount: number; lineCount: number; linkedValueCount?: number; filledBy?: string | null }
+    | { kind: 'value'; name: string; lineCount: number; linkedValueCount?: number },
 ): DeleteConfirmation {
   const title = t('analytics.forceDelete.title', { name: target.name });
   const anyway = t('analytics.forceDelete.confirmAnyway');
   const plain = { title, body: t('common:delete.cannotUndo'), confirmLabel: t('common:buttons.delete'), force: false };
+  // The linked values the target carries and those of other values that point to it go too, and so
+  // does the linked field of the dimension that fills a dimension.
+  const linked = [
+    (target.linkedValueCount ?? 0) > 0 ? t('analytics.forceDelete.linkedValues', { count: target.linkedValueCount }) : '',
+    // The dimension that fills it, by its name; the unnamed default reads "The analytics dimension".
+    target.kind === 'dimension' && target.filledBy != null
+      ? (target.filledBy.trim()
+        ? t('analytics.forceDelete.filledBy', { dimension: target.filledBy.trim() })
+        : t('analytics.forceDelete.filledBy_default'))
+      : '',
+  ].filter(Boolean).map((sentence) => ` ${sentence}`).join('');
   if (target.kind === 'value') {
     return target.lineCount > 0
-      ? { title, body: t('analytics.forceDelete.valueUsed', { count: target.lineCount }), confirmLabel: anyway, force: true }
-      : plain;
+      ? { title, body: `${t('analytics.forceDelete.valueUsed', { count: target.lineCount })}${linked}`, confirmLabel: anyway, force: true }
+      : { ...plain, body: `${plain.body}${linked}` };
   }
-  if (target.valueCount <= 0) return plain;
+  if (target.valueCount <= 0) return { ...plain, body: `${plain.body}${linked}` };
   if (target.lineCount <= 0) {
-    return { title, body: t('analytics.forceDelete.dimensionValues', { count: target.valueCount }), confirmLabel: t('common:buttons.delete'), force: true };
+    return { title, body: `${t('analytics.forceDelete.dimensionValues', { count: target.valueCount })}${linked}`, confirmLabel: t('common:buttons.delete'), force: true };
   }
   return {
     title,
-    body: t('analytics.forceDelete.dimensionUsed', {
+    body: `${t('analytics.forceDelete.dimensionUsed', {
       values: t('analytics.forceDelete.dimensionUsedValues', { count: target.valueCount }),
       lines: t('analytics.forceDelete.budgetLines', { count: target.lineCount }),
-    }),
+    })}${linked}`,
     confirmLabel: anyway,
     force: true,
   };

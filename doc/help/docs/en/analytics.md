@@ -100,6 +100,7 @@ The list shows the values of the selected dimension, in the dimension's order. S
 | **Order** | The position of the value in its dimension. Disabled values have a position too, so the numbers can skip when the list hides them |
 | **Name** | The name of the value |
 | **Description** | What the value covers |
+| Each linked field, such as **Run or build** | One column per field the dimension fills, named after it, with each value's linked value. See [Linked fields](#linked-fields) |
 | **Status** | **Enabled** or **Disabled** |
 | **Used for** | **OPEX and CAPEX**, **OPEX only** or **CAPEX only**. See [OPEX or CAPEX values](#opex-or-capex-values) |
 | **Updated** | Date and time of the last change |
@@ -144,7 +145,7 @@ Open it with **Edit** (**Open** if you can only read) in the selector bar, with 
 
 - **Header**: the name of the dimension. Click it to rename the dimension. **Prev** / **Next** move through the dimensions in order, and the close button returns to the page on this dimension
 - **Main area**: a usage line, then the **Description**. The usage line gives the number of values and of budget lines that hold one of them, OPEX and CAPEX together, for example "12 values · Used by 29 lines". **Used by 29 lines** is a link: it opens those lines in the budget lines list, in a new tab, enabled and disabled lines included. A dimension no line uses reads "Not used yet", and one with no values "No values yet." While the dimension is disabled, the count shows without a link
-- **Properties panel** on the right: **Name**, **Code**, **Used for**, **Required**, **Open values** and **Lifecycle**
+- **Properties panel** on the right: **Name**, **Code**, **Used for**, **Linked fields**, **Required**, **Open values** and **Lifecycle**
 
 **Autosave**: Every change saves on its own. There is no Save button. Text fields save when you leave them (in **Name** and **Code**, press Enter to save at once); the **Required** switch and the lifecycle save as soon as you change them. When a change is refused, the reason shows under the field that caused it, for example a duplicate code under **Code**. A name refused in the header shows at the top of the page.
 
@@ -156,6 +157,7 @@ Open it with **Edit** (**Open** if you can only read) in the selector bar, with 
 | **Code** | 1 to 40 characters: lowercase letters, digits, `-` or `_`, starting with a letter or a digit. Each code is unique. The code names the dimension's column in the OPEX and CAPEX files, so changing it changes that column name. Budget lines keep their values when the code changes |
 | **Description** | What the dimension is for, so teammates classify lines the same way |
 | **Used for** | **OPEX and CAPEX**, **OPEX only** or **CAPEX only**. Says which budget lines can have a value on this dimension. See [OPEX or CAPEX dimensions](#opex-or-capex-dimensions). Locked on the default dimension, with one line under it: "The default dimension applies to OPEX and CAPEX lines." |
+| **Linked fields** | What the values of the dimension fill on a budget line: **Run or build**, or another dimension. See [Linked fields](#linked-fields) |
 | **Required** | A switch. When it is on, every new line of the kinds the dimension is used for needs a value on it, and a line that holds a value cannot lose it. See [Required dimensions](#required-dimensions). The default dimension can be required too |
 | **Open values** | A switch, off by default. When it is on, anyone who can edit a line can add a value, from the line or the budget file. See [Open values](#open-values) |
 | **Lifecycle** | The status switch, labelled with the current state (**Enabled** or **Disabled**), and the **End of validity** date. See [Status and lifecycle](#status-and-lifecycle). Locked on the default dimension, with one line under it: "This dimension cannot be disabled or deleted: older files and AI questions use it." |
@@ -225,6 +227,22 @@ A dimension with **Open values** on takes new values from the lines themselves: 
 
 On a dimension with the switch off, values are created on this page, and the budget file creates unknown values only for people with access to all data. The switch is shown to people who can edit dimensions and have access to all data.
 
+### Linked fields
+
+The **Linked fields** of a dimension say what its values fill on a budget line: **Run or build**, or another dimension. For example, the **Internal order** dimension fills **Run or build** and the **Activity** dimension. Each internal order then says whether it is Run or Build, and which activity it belongs to.
+
+In the dimension's properties panel, tick the fields in **Linked fields**. The list offers **Run or build** and the other enabled dimensions. Each change saves at once.
+
+- A field is filled by one dimension only.
+- A dimension filled by another fills nothing in turn. Its **Linked fields** field is inactive, and the icon beside its label names the dimension that fills it.
+- A choice these rules forbid is inactive, and its tooltip says why.
+
+On the page of a value, each linked field of the dimension has its own field. Choose **Run** or **Build**, or an enabled value of the dimension it fills: this is the value's **linked value** for that field. Clearing the field deletes the linked value. A disabled value cannot be chosen as a linked value. A linked value disabled after it was chosen stays shown, with an icon beside the field's label.
+
+Unticking a field in **Linked fields** removes it with its linked values. When values hold some, a confirmation counts them first, for example "3 linked values of Activity are deleted. No budget line changes." Deleting a value or a dimension also deletes its linked values: those it holds, and those of other values that point to it. Deleting a dimension that another dimension fills also removes that linked field. The delete confirmation counts the linked values. Deleting linked values changes no budget line.
+
+These changes show in the history of the dimension and of the value. See [Record history](record-history.md).
+
 ### Deleting a dimension
 
 The **Delete** button (trash icon) in the header deletes the dimension with its values (requires `analytics:admin`):
@@ -251,7 +269,7 @@ While the value is being created, the header shows **Create** and **Cancel** unt
 
 - **Header**: the name of the value. Click it to rename the value. **Prev** / **Next** move through the values of the same dimension, in the list's current order and filters. The close button returns to the list
 - **Main area**: a usage line, then the **Description**. The usage line counts the budget lines that hold the value, OPEX and CAPEX together, for example "Used by 4 lines". It is a link that opens those lines in the budget lines list, in a new tab. A value no line uses reads "Not used yet". While the dimension is disabled, the count shows without a link
-- **Properties panel** on the right: **Dimension** (read only), **Used for** and **Lifecycle**
+- **Properties panel** on the right: **Dimension** (read only), **Used for** and **Lifecycle**, then one field per linked field of the dimension. See [Linked fields](#linked-fields)
 
 The **History** button in the header opens the value's history in a side panel. See [Record history](record-history.md).
 

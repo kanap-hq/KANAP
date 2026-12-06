@@ -270,10 +270,10 @@ function useElementWidth(element: HTMLElement | null) {
   return width;
 }
 
-/** On hover, a cell whose text is cut by the ellipsis shows it whole (unless its content has its own). */
+/** On hover, a cell whose text is cut by the ellipsis shows it whole (unless its content has its own, `TextTooltip`). */
 function titleCutCell(event: React.MouseEvent) {
   const cell = (event.target as HTMLElement).closest?.('td, th') as HTMLElement | null;
-  if (!cell || cell.querySelector('[title]')) return;
+  if (!cell || cell.querySelector('[title], [data-own-tooltip]')) return;
   const text = cell.textContent?.trim() ?? '';
   if (text && cell.scrollWidth > cell.clientWidth) {
     cell.title = text;

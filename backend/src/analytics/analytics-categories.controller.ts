@@ -11,6 +11,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Res,
   UploadedFile,
@@ -36,7 +37,9 @@ import {
   AnalyticsCategoryFromLineDto,
   AnalyticsCategoryReorderDto,
   AnalyticsCategoryUpdateDto,
+  AnalyticsLinkedValueDto,
 } from './dto/analytics.dto';
+import { AnalyticsLinkedValuesService } from './analytics-linked-values.service';
 import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-timeouts';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
 import { csvExportFormat } from '../common/csv/csv-export.service';
@@ -61,6 +64,7 @@ export class AnalyticsCategoriesController {
   constructor(
     private readonly svc: AnalyticsCategoriesService,
     private readonly csv: AnalyticsCategoriesCsvService,
+    private readonly linked: AnalyticsLinkedValuesService,
   ) {}
 
   @RequireAnyLevel(ANALYTICS_READERS)
@@ -126,6 +130,38 @@ export class AnalyticsCategoriesController {
   @Get(':id')
   get(@Param('id', new ParseUUIDPipe()) id: string, @Tenant() ctx: TenantRequest) {
     return this.svc.get(id, analyticsContext(ctx));
+  }
+
+  // The value's linked value for each field of its dimension.
+  @RequireAnyLevel(ANALYTICS_READERS)
+  @Get(':id/linked-values')
+  linkedValues(@Param('id', new ParseUUIDPipe()) id: string, @Tenant() ctx: TenantRequest) {
+    return this.linked.valueLinks(id, analyticsContext(ctx));
+  }
+
+  // Sets the value's linked value for one field (same permission as PATCH :id); no budget line changes.
+  @ReservedToUnscopedDataAccess()
+  @RequireLevel('analytics', 'member')
+  @Put(':id/linked-values/:fieldId')
+  setLinkedValue(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('fieldId', new ParseUUIDPipe()) fieldId: string,
+    @Body() body: AnalyticsLinkedValueDto,
+    @Tenant() ctx: TenantRequest,
+  ) {
+    return this.linked.setValueLink(id, fieldId, body, analyticsContext(ctx));
+  }
+
+  // The value holds no linked value for the field any more; no budget line changes.
+  @ReservedToUnscopedDataAccess()
+  @RequireLevel('analytics', 'member')
+  @Delete(':id/linked-values/:fieldId')
+  clearLinkedValue(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('fieldId', new ParseUUIDPipe()) fieldId: string,
+    @Tenant() ctx: TenantRequest,
+  ) {
+    return this.linked.clearValueLink(id, fieldId, analyticsContext(ctx));
   }
 
   @ReservedToUnscopedDataAccess()

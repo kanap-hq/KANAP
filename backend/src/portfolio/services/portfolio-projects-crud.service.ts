@@ -555,6 +555,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     await this.copyCapexFromRequest(requestId, savedProject.id, tenantId, mg, userId);
     await this.copyOpexFromRequest(requestId, savedProject.id, tenantId, mg, userId);
     await this.copyDependenciesFromRequest(requestId, savedProject.id, tenantId, mg);
+    await this.copyBusinessProcessesFromRequest(requestId, savedProject.id, tenantId, mg);
 
     // The new project's activity starts with a single entry: where it came from. Its History also
     // lists the budget lines copied, and each line's History the project (`auditBudgetLines`).
@@ -1558,6 +1559,26 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
         }
       }
     }
+  }
+
+  /**
+   * The request's business processes, copied in one insert. The two links live apart from here on:
+   * nothing resynchronises them. No entry of its own on the project's History, as for its team and
+   * its contacts: the project's creation entry is enough.
+   */
+  private async copyBusinessProcessesFromRequest(
+    requestId: string,
+    projectId: string,
+    tenantId: string,
+    mg: EntityManager,
+  ) {
+    await mg.query(
+      `INSERT INTO portfolio_project_business_processes (tenant_id, project_id, business_process_id)
+       SELECT $1, $2, business_process_id FROM portfolio_request_business_processes
+       WHERE tenant_id = $1 AND request_id = $3
+       ON CONFLICT DO NOTHING`,
+      [tenantId, projectId, requestId],
+    );
   }
 
   async shareProject(

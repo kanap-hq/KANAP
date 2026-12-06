@@ -805,7 +805,8 @@
       "dimension": "Dimension",
       "lifecycle": "Lebenszyklus",
       "required": "Erforderlich",
-      "openValues": "Offene Werte"
+      "openValues": "Offene Werte",
+      "linkedFields": "Verknüpfte Felder"
     },
     "hints": {
       "nameDefault": "Leer lassen, um „{{label}}“ in der Sprache jeder Person anzuzeigen.",
@@ -822,7 +823,8 @@
     "placeholders": {
       "dimensionCode": "z. B. kostenart",
       "dimensionDescription": "z. B. Die Art der Ausgabe",
-      "valueDescription": "z. B. Softwareabonnements und Support"
+      "valueDescription": "z. B. Softwareabonnements und Support",
+      "linkedFields": "z. B. Run oder Build"
     },
     "usage": {
       "values_one": "{{count}} Wert",
@@ -846,6 +848,10 @@
       "dimensionUsedValues_one": "Ihr Wert wird gelöscht",
       "dimensionUsedValues_other": "Ihre {{count}} Werte werden gelöscht",
       "dimensionUsed": "{{values}}, und sie wird aus {{lines}} entfernt. Diese Daten können nicht wiederhergestellt werden.",
+      "linkedValues_one": "{{count}} verknüpfter Wert wird ebenfalls gelöscht.",
+      "linkedValues_other": "{{count}} verknüpfte Werte werden ebenfalls gelöscht.",
+      "filledBy": "{{dimension}} füllt diese Dimension: Dieses verknüpfte Feld wird ebenfalls entfernt.",
+      "filledBy_default": "Die Analysedimension füllt diese Dimension: Dieses verknüpfte Feld wird ebenfalls entfernt.",
       "valueUsed_one": "Er wird aus {{count}} Budgetzeile entfernt. Diese Daten können nicht wiederhergestellt werden.",
       "valueUsed_other": "Er wird aus {{count}} Budgetzeilen entfernt. Diese Daten können nicht wiederhergestellt werden.",
       "valuesUsed_one": "{{count}} ausgewählter Wert wird verwendet: Er wird aus {{lines}} entfernt. Diese Daten können nicht wiederhergestellt werden.",
@@ -865,6 +871,11 @@
       "title_other": "{{count}} ausgewählte Werte löschen",
       "keptDone_one": "{{count}} Wert behalten",
       "keptDone_other": "{{count}} Werte behalten"
+    },
+    "linkedFields": {
+      "removeTitle": "{{field}} entfernen?",
+      "removeBody_one": "{{count}} verknüpfter Wert von {{field}} wird gelöscht. Keine Budgetzeile ändert sich.",
+      "removeBody_other": "{{count}} verknüpfte Werte von {{field}} werden gelöscht. Keine Budgetzeile ändert sich."
     },
     "appliesToConflict": {
       "capex_one": "{{count}} CAPEX-Zeile hat einen Wert für diese Dimension. Sie behält ihn, ausgeblendet, solange die Dimension nur für OPEX-Zeilen gilt.",
@@ -910,7 +921,10 @@
       "dimensionDeleteFailed": "Die Dimension konnte nicht gelöscht werden.",
       "nameRequired": "Geben Sie einen Namen ein.",
       "codeInvalid": "Verwenden Sie Kleinbuchstaben, Ziffern, - oder _ (höchstens 40).",
-      "valueAddFailed": "Der Wert konnte nicht hinzugefügt werden."
+      "valueAddFailed": "Der Wert konnte nicht hinzugefügt werden.",
+      "linkedFieldsLoadFailed": "Die verknüpften Felder konnten nicht geladen werden.",
+      "linkedFieldsSaveFailed": "Die verknüpften Felder konnten nicht gespeichert werden.",
+      "linkedValueSaveFailed": "Der verknüpfte Wert konnte nicht gespeichert werden."
     },
     "recommended": {
       "action": "Empfohlene Dimensionen",
@@ -969,7 +983,24 @@
         "ref": "Ref.",
         "name": "Name",
         "criticality": "Kritikalität",
-        "itOwner": "IT-Verantwortlicher"
+        "itOwner": "IT-Verantwortlicher",
+        "via": "Über"
+      }
+    },
+    "portfolio": {
+      "sections": {
+        "requests": "Anfragen",
+        "projects": "Projekte"
+      },
+      "empty": {
+        "requests": "Keine Anfrage verknüpft.",
+        "projects": "Kein Projekt verknüpft."
+      },
+      "columns": {
+        "ref": "Ref.",
+        "name": "Name",
+        "status": "Status",
+        "via": "Über"
       }
     },
     "fields": {
