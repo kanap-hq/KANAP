@@ -306,8 +306,10 @@ Checks that help you spot incomplete lines at a glance. The tile is off by defau
 - **No Budget for next year**: lines whose default column is zero or empty for next year. The check names your default column
 - **Account not in the company's chart**: lines whose account does not belong to the paying company's chart of accounts
 - **Quantity and price to check**: lines whose account expects quantity and price, with a column entered another way. It shows only when it counts at least one line. See [When the account expects quantity and price](budget-lines.md#quantity-and-price-expected)
+- **Run or build to check**: lines whose **Run or build** is empty or differs from what one of their values proposes. It shows only when it counts at least one line. See [Linked values](budget-lines.md#linked-values)
+- **Linked values to check**: lines whose value on a dimension is empty or differs from what another of their values proposes. It shows only when it counts at least one line
 
-A count turns orange (red for the chart check) when it is above zero. Click a count to open the list on exactly the lines it counts. The two account checks open it with its **To check** column shown and filtered on that check alone.
+A count turns orange (red for the chart check) when it is above zero. Click a count to open the list on exactly the lines it counts. The checks of the **To check** column (the two account checks and the two linked value checks) open it with that column shown and filtered on that check alone.
 
 ### My budget
 

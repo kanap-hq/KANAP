@@ -120,7 +120,7 @@ La liste (dans **Budget > Lignes budgétaires**) contient les lignes OPEX et CAP
 - **Colonnes de montants** : Chaque colonne budgétaire affichée pour A-1, A, A+1 et A+2, sous les noms choisis par votre organisation. L'en-tête indique la colonne, l'année par rapport à aujourd'hui et l'année civile, par exemple **Révision A+1 (2027)**. Les colonnes masquées ne sont pas proposées
 - **Colonnes ETP** : L'ETP de chaque colonne budgétaire affichée pour A-1, A, A+1 et A+2, sous les noms choisis par votre organisation, juste après les colonnes de montants dans le sélecteur de colonnes. L'en-tête indique la colonne et l'année civile, par exemple **ETP Budget (2026)**. L'ETP d'une ligne est la somme des ETP de ses lignes de quantité et prix dans cette colonne. Voir [ETP](#etp). La cellule est vide lorsque la colonne n'a aucune ligne
 - **ETP déclarés** : **Oui** lorsque la ligne déclare des ETP dans au moins une colonne budgétaire, toutes années confondues, sinon vide. Ce sont les lignes que garde le filtre **Lignes avec ETP** des rapports
-- **À vérifier** : ce qui ne va pas sur la ligne, sinon vide. **Quantité et prix** : le compte de la ligne attend une saisie en quantité et prix et une colonne de la ligne est saisie autrement, voir [Quand le compte attend une saisie en quantité et prix](#quantity-and-price-expected). **Compte hors du plan de la société** : le compte de la ligne appartient à un autre plan comptable que celui de sa société payeuse. Une ligne peut afficher les deux
+- **À vérifier** : ce qui ne va pas sur la ligne, sinon vide. **Quantité et prix** : le compte de la ligne attend une saisie en quantité et prix et une colonne de la ligne est saisie autrement, voir [Quand le compte attend une saisie en quantité et prix](#quantity-and-price-expected). **Compte hors du plan de la société** : le compte de la ligne appartient à un autre plan comptable que celui de sa société payeuse. **Run ou build** : une valeur de la ligne propose Run ou Build, et le champ **Run ou build** de la ligne est vide ou différent. **Valeurs liées** : une valeur de la ligne propose une valeur d'une autre dimension, et le champ de la ligne pour cette dimension est vide ou différent. Voir [Valeurs liées](#linked-values). Une ligne peut afficher plusieurs contrôles
 - **Activé** : Statut de la ligne (activée ou désactivée)
 - **Description** : La description de la ligne
 - **Devise** : Code devise ISO
@@ -182,7 +182,7 @@ Une disposition de colonnes que vous avez enregistrée garde son propre choix de
 - Cliquer sur n'importe quelle cellule ouvre l'espace de travail sur l'onglet le plus pertinent :
     - **Réf**, **Nom du produit**, **Fournisseur**, **Société payeuse**, **Compte**, les colonnes de dimensions et les autres colonnes générales : Ouvre l'onglet **Vue d'ensemble**
     - **Colonnes de montants** (Budget A, Atterrissage prévu A, Révision A+1, etc.) et **Colonnes ETP** : Ouvre l'onglet **Budget** pré-positionné sur l'année de la colonne
-    - **À vérifier** : **Quantité et prix** ouvre l'onglet **Budget**, **Compte hors du plan de la société** ouvre l'onglet **Vue d'ensemble**
+    - **À vérifier** : **Quantité et prix** ouvre l'onglet **Budget** ; **Compte hors du plan de la société**, **Run ou build** et **Valeurs liées** ouvrent l'onglet **Vue d'ensemble**
     - **Ventilation** : Ouvre l'onglet **Ventilations** pour l'année en cours
     - **Tâche** : Ouvre l'onglet **Vue d'ensemble**, où se trouve le panneau des tâches
     - **Contrat** : Ouvre directement l'espace de travail du Contrat lié
@@ -316,6 +316,15 @@ Lorsque la ligne en remplace une autre, ou a été remplacée à partir d'une an
 - Si les dimensions ne peuvent pas être chargées, une ligne remplace ces champs : « Les dimensions n'ont pas pu être chargées. »
 
 **Conseil** : Un compte hors du plan comptable de la société payeuse est refusé lorsque vous le choisissez. Une ligne existante dont le compte est hors du plan comptable de sa société reste modifiable : le plan comptable n'est vérifié qu'à la création de la ligne et lorsque la société ou le compte change.
+
+#### Valeurs liées { #linked-values }
+
+Une valeur d'une dimension peut proposer une valeur pour d'autres champs de la ligne : **Run ou build**, ou une autre dimension. Par exemple, l'ordre d'imputation OI-1001 propose **Build** et l'activité **Exploitation**. Ces propositions se définissent sur la page de la valeur, voir [Champs liés](analytics.md#linked-fields).
+
+- Modifier une proposition ne modifie jamais les lignes. Lorsque le champ de la ligne est vide ou contient une autre valeur, un point orange apparaît à côté du libellé du champ. Survolez-le pour lire ce qui est attendu, par exemple « Ordre d'imputation OI-1001 prévoit Exploitation. »
+- Choisissez la valeur proposée pour faire disparaître le point, ou gardez la vôtre : la ligne reste valide
+- La colonne **À vérifier** de la liste affiche ces lignes sous **Run ou build** et **Valeurs liées**. Filtrez-la sur l'un d'eux pour les retrouver toutes
+- Une valeur liée désactivée, ou prévue pour l'autre type de ligne, ne propose rien. Rien n'est contrôlé sur une dimension désactivée ou utilisée pour l'autre type seulement. Une valeur désactivée que la ligne contient encore garde ses propositions
 
 ---
 

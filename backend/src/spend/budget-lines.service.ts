@@ -27,6 +27,7 @@ import { BUDGET_LINE_CREATION, hasSuccessorLine } from './budget-line-creation';
 import { lockBudgetLine } from './budget-locks';
 import { bulkUpdateBudgetLines, countLinesToCheck } from './budget-line-bulk-edit';
 import { readEntryChecks, type LineEntryCheck } from './budget-line-entry-check';
+import { evaluateLinkedValuesOfLines, type LinkedValueExpectation } from '../analytics/linked-values';
 import type { BulkEditOptions } from '../common/bulk-edit/bulk-edit';
 
 type ReadOptions = { manager: EntityManager; access?: BudgetListAccess };
@@ -283,6 +284,7 @@ export class BudgetLinesService {
       includeLatestTask?: boolean;
       includeNextYearAllocation?: boolean;
       entryChecks?: ReadonlyMap<string, LineEntryCheck>;
+      linkedValues?: ReadonlyMap<string, readonly LinkedValueExpectation[]>;
     } = {},
     opts: { manager: EntityManager },
   ) {
@@ -372,6 +374,19 @@ export class BudgetLinesService {
     const tenantId = await summaryTenantId(opts.manager);
     const checks = await readEntryChecks(opts.manager, tenantId, [line.id], { accounts: opts.access?.accounts === true });
     return { id: line.id, reference: line.reference, ...checks.get(line.id)! };
+  }
+
+  /**
+   * What the values of one line propose for its linked fields (`evaluateLinkedValues`): for each
+   * field a value of the line fills, the value expected, the line's own and the state, the source of
+   * the `run_build` and `linked_values` checks. Read under the request's tenant and data access: a
+   * line the caller cannot read is 404, as a missing one. Reads only.
+   */
+  async linkedValues(ref: string, opts: { manager: EntityManager }): Promise<{ id: string; reference: string; linked_values: LinkedValueExpectation[] }> {
+    const line = await resolveBudgetLine(ref, opts.manager);
+    const tenantId = await summaryTenantId(opts.manager);
+    const evaluated = await evaluateLinkedValuesOfLines(opts.manager, tenantId, [line.id]);
+    return { id: line.id, reference: line.reference, linked_values: evaluated.get(line.id) ?? [] };
   }
 
   contractConsistency(ref: string, rawIds: unknown, opts: { manager: EntityManager; contractsAccess: boolean }) {

@@ -22,6 +22,7 @@ import { isLimitedTransaction } from '../data-access/line-write-checks';
 // A type only: the module itself is imported where it is read (`buildBudgetSummaryRows`).
 import type { LineEntryCheck } from './budget-line-entry-check';
 import { BUDGET_LINE_CHECKS, type BudgetLineCheck } from './budget-line-checks';
+import { evaluateLinkedValuesOfLines, type LinkedValueExpectation } from '../analytics/linked-values';
 
 /**
  * The summary rows of the OPEX and CAPEX lists, built once for both item types.
@@ -310,7 +311,9 @@ export type BudgetSummaryRow = Record<string, any> & {
   /**
    * The checks the line fails (`budget-line-checks.ts`), in that table's order, null when none:
    * `quantity_price` (its account, or its consolidation account, expects quantity and price and one
-   * of its columns is not built so, `budget-line-entry-check.ts`), `coa_mismatch` (`account_warning`).
+   * of its columns is not built so, `budget-line-entry-check.ts`), `coa_mismatch` (`account_warning`),
+   * `run_build` and `linked_values` (a value of the line proposes a Run or build, or a value of another
+   * dimension, that the line does not hold: `analytics/linked-values.ts`).
    */
   to_check: BudgetLineCheck[] | null;
   latest_contract_id: string | null;
@@ -340,6 +343,8 @@ export type SpendSummaryRow = BudgetSummaryRow;
 export interface BuildRowsOptions {
   /** The quantity and price rule, already read for these lines (Kad's detail): not read again. */
   entryChecks?: ReadonlyMap<string, LineEntryCheck>;
+  /** What the values of these lines propose (`evaluateLinkedValuesOfLines`), already read (Kad's detail): not read again. */
+  linkedValues?: ReadonlyMap<string, readonly LinkedValueExpectation[]>;
   /** Every year to read; each gets a `y<year>` slot next to the fixed ones. */
   years: number[];
   currentYear: number;
@@ -949,6 +954,9 @@ export async function buildBudgetSummaryRows(
   // loads (`BUDGET_COLUMN_ORDER`), so a static import would load it half-built.
   const { readEntryChecks } = await import('./budget-line-entry-check');
   const entryChecks = options.entryChecks ?? await readEntryChecks(manager, tenantId, itemIds);
+  // `run_build` and `linked_values` of `to_check`: what the values of the lines propose, the rule the
+  // list statement applies in SQL, read for the page in a constant number of queries.
+  const linkedValues = options.linkedValues ?? await evaluateLinkedValuesOfLines(manager, tenantId, itemIds);
 
   // Projects linked in the Relations panel, plus the legacy item field when set and not already linked.
   const projectRows: Array<{ item_id: string; name: string; stream_name: string | null; category_name: string | null }> = await manager.query(
@@ -1101,7 +1109,12 @@ export async function buildBudgetSummaryRows(
       budget_holder_name: costCenter?.owner_user_id ? costCenter.owner_name || null : null,
       run_build: item.run_build ?? null,
       has_fte: staffItems.has(item.id) ? 'yes' : null,
-      to_check: lineChecks({ quantity_price: !!entryChecks.get(item.id)?.to_check, coa_mismatch: accountWarning != null }),
+      to_check: lineChecks({
+        quantity_price: !!entryChecks.get(item.id)?.to_check,
+        coa_mismatch: accountWarning != null,
+        run_build: (linkedValues.get(item.id) ?? []).some((entry) => entry.field === 'run_build' && entry.state !== 'match'),
+        linked_values: (linkedValues.get(item.id) ?? []).some((entry) => entry.field === 'dimension' && entry.state !== 'match'),
+      }),
       latest_contract_id: linkedContractIsHidden ? null : contract?.contract_id ?? null,
       // The contract's number: the list opens its page by its reference (`CTR-3`).
       latest_contract_item_number: linkedContractIsHidden ? null : contract?.contract_item_number ?? null,

@@ -239,6 +239,8 @@ In the dimension's properties panel, tick the fields in **Linked fields**. The l
 
 On the page of a value, each linked field of the dimension has its own field. Choose **Run** or **Build**, or an enabled value of the dimension it fills: this is the value's **linked value** for that field. Clearing the field deletes the linked value. A disabled value cannot be chosen as a linked value. A linked value disabled after it was chosen stays shown, with an icon beside the field's label.
 
+A linked value is a proposal. A budget line that holds the value without its linked value is marked to check, see [Linked values](budget-lines.md#linked-values).
+
 Unticking a field in **Linked fields** removes it with its linked values. When values hold some, a confirmation counts them first, for example "3 linked values of Activity are deleted. No budget line changes." Deleting a value or a dimension also deletes its linked values: those it holds, and those of other values that point to it. Deleting a dimension that another dimension fills also removes that linked field. The delete confirmation counts the linked values. Deleting linked values changes no budget line.
 
 These changes show in the history of the dimension and of the value. See [Record history](record-history.md).

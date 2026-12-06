@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import type { EntityManager } from 'typeorm';
 import { loadBudgetRuntime, mergeNeeds } from '../budget-list.runtime';
 import { budgetRuntimeNeeds } from '../budget-list.config';
-import { checksNamedByFilter } from '../../budget-line-checks';
+import { BUDGET_LINE_CHECKS, checksNamedByFilter } from '../../budget-line-checks';
 
 /**
  * `loadBudgetRuntime` reads on the request's transaction manager, one connection: no two of its
@@ -54,11 +54,11 @@ async function testChecksNeeded() {
   }
   const filters = { to_check: set(['coa_mismatch']) };
   assert.deepEqual(budgetRuntimeNeeds(2026, ['product_name', 'to_check'], false, filters).checks, ['coa_mismatch'], 'the filter alone: its check');
-  assert.deepEqual(budgetRuntimeNeeds(2026, ['to_check', 'to_check'], false, filters).checks, ['quantity_price', 'coa_mismatch'], 'sorted on it too: every check');
-  assert.deepEqual(budgetRuntimeNeeds(2026, ['to_check'], false).checks, ['quantity_price', 'coa_mismatch'], 'no filter on it: every check');
+  assert.deepEqual(budgetRuntimeNeeds(2026, ['to_check', 'to_check'], false, filters).checks, [...BUDGET_LINE_CHECKS], 'sorted on it too: every check');
+  assert.deepEqual(budgetRuntimeNeeds(2026, ['to_check'], false).checks, [...BUDGET_LINE_CHECKS], 'no filter on it: every check');
   assert.equal(budgetRuntimeNeeds(2026, ['product_name'], false, filters).checks, undefined, 'the field not read: nothing');
   assert.deepEqual(mergeNeeds(budgetRuntimeNeeds(2026, ['to_check'], false, filters), budgetRuntimeNeeds(2026, ['to_check'], false)).checks,
-    ['quantity_price', 'coa_mismatch'], 'merged with the filter values of the field: every check');
+    [...BUDGET_LINE_CHECKS], 'merged with the filter values of the field: every check');
 
   const fxRates = {} as any;
   const coaOnly = managerStub();
