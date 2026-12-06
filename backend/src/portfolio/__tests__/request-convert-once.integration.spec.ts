@@ -6,6 +6,11 @@ import { QueryRunner } from 'typeorm';
 import { ItemNumberService } from '../../common/item-number.service';
 import { PortfolioProject } from '../portfolio-project.entity';
 import { PortfolioRequest } from '../portfolio-request.entity';
+import {
+  PortfolioRelationsService,
+  type ProjectRelationsAccess,
+  type ProjectRelationsContext,
+} from '../portfolio-relations.service';
 import { PortfolioProjectsCrudService } from '../services/portfolio-projects-crud.service';
 import {
   assert,
@@ -17,6 +22,8 @@ import {
 
 // An approved request converts once. Converting it again is a 400 and writes no project.
 // A second project for the same need is created from the portfolio and linked to the request.
+// The request's business processes travel with the conversion, then live apart: unlinking one on
+// the project side leaves the request with both.
 
 const ALREADY_CONVERTED = 'This request has already been converted to a project.';
 
@@ -41,11 +48,11 @@ async function seed(runner: QueryRunner) {
   return { tenantId, userId, requestId };
 }
 
-function crudFor(runner: QueryRunner) {
+function crudFor(runner: QueryRunner, audit = captureAudit()) {
   return new PortfolioProjectsCrudService(
     runner.manager.getRepository(PortfolioProject),
     runner.manager.getRepository(PortfolioRequest),
-    captureAudit() as any,
+    audit as any,
     { calculateEffortFromCriteria: async () => ({ estimated_effort_it: 0, estimated_effort_business: 0 }) } as any,
     { notifyTeamAdded: () => undefined, notifyItLeadOfTeamChange: () => undefined } as any,
     new ItemNumberService(),
@@ -59,6 +66,50 @@ async function projectCount(runner: QueryRunner, tenantId: string): Promise<numb
     [tenantId],
   );
   return row.n as number;
+}
+
+/** The business processes a request or a project holds, sorted here so the order never depends
+ * on the database collation. */
+async function processIdsOf(runner: QueryRunner, table: string, ownerColumn: string, ownerId: string): Promise<string[]> {
+  const rows: Array<{ id: string }> = await runner.query(
+    `SELECT business_process_id::text AS id FROM ${table} WHERE ${ownerColumn} = $1`,
+    [ownerId],
+  );
+  return rows.map((row) => row.id).sort();
+}
+
+/** The processes of the seeded request, linked to it. */
+async function seedRequestProcesses(runner: QueryRunner, tenantId: string, requestId: string): Promise<[string, string]> {
+  const first = await one(
+    runner,
+    `INSERT INTO business_processes (tenant_id, name) VALUES ($1, 'Order to cash') RETURNING id`,
+    [tenantId],
+  );
+  const second = await one(
+    runner,
+    `INSERT INTO business_processes (tenant_id, name) VALUES ($1, 'Procure to pay') RETURNING id`,
+    [tenantId],
+  );
+  await runner.query(
+    `INSERT INTO portfolio_request_business_processes (tenant_id, request_id, business_process_id)
+     VALUES ($1, $2, $3), ($1, $2, $4)`,
+    [tenantId, requestId, first, second],
+  );
+  return [first, second];
+}
+
+/** The relations context of a person who reads and writes every section of the tab. */
+function relationsContext(runner: QueryRunner, data: { tenantId: string; userId: string }): ProjectRelationsContext {
+  const access: ProjectRelationsAccess = {
+    budget_lines: true, applications: true, assets: true, technologies: true, processes: true, source_requests: true,
+  };
+  return {
+    manager: runner.manager,
+    tenantId: data.tenantId,
+    userId: data.userId,
+    access,
+    writes: { processes: true },
+  };
 }
 
 function messageOf(err: unknown): string {
@@ -99,6 +150,53 @@ async function testApprovedConvertsOnce() {
   });
 }
 
+// The conversion copies the request's business processes in one insert, writes no entry of its own
+// for them, and the two links never meet again.
+async function testProcessesTravelWithTheConversion() {
+  await inRolledBackTransaction(async (runner) => {
+    const data = await seed(runner);
+    const [first, second] = await seedRequestProcesses(runner, data.tenantId, data.requestId);
+    const audit = captureAudit();
+    const crud = crudFor(runner, audit);
+    const opts = { manager: runner.manager, userId: data.userId };
+
+    const project = await crud.convertFromRequest(data.requestId, {}, data.tenantId, data.userId, opts);
+    assert.ok(project.id, 'the request converts');
+    assert.deepEqual(
+      await processIdsOf(runner, 'portfolio_project_business_processes', 'project_id', project.id),
+      [first, second].sort(),
+      'the project holds the request\'s business processes',
+    );
+    assert.equal(
+      audit.entries.filter((entry) => entry.table === 'portfolio_project_business_processes').length,
+      0,
+      'the copy writes no entry of its own on the project',
+    );
+
+    // One link removed on the project side leaves the request untouched.
+    const relations = new PortfolioRelationsService({} as any, {} as any, {} as any, captureAudit() as any);
+    const removed = await relations.setProjectLink(
+      'processes',
+      first,
+      false,
+      relationsContext(runner, data),
+      async () => ({ id: project.id, tenantId: data.tenantId }),
+    );
+    assert.deepEqual(removed, { ok: true, changed: true });
+    assert.deepEqual(
+      await processIdsOf(runner, 'portfolio_project_business_processes', 'project_id', project.id),
+      [second],
+      'the project lost the process it unlinked',
+    );
+    assert.deepEqual(
+      await processIdsOf(runner, 'portfolio_request_business_processes', 'request_id', data.requestId),
+      [first, second].sort(),
+      'the request keeps both',
+    );
+  });
+}
+
 void runSpecs('request-convert-once.integration.spec', [
   ['an approved request converts once; a second conversion is a 400', testApprovedConvertsOnce],
+  ['the conversion copies the business processes, then the links live apart', testProcessesTravelWithTheConversion],
 ]);

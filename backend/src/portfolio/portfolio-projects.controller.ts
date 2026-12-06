@@ -135,7 +135,10 @@ export class PortfolioProjectsController {
   private async projectRelationsContext(ctx: TenantRequest) {
     const manager = this.requireManager(ctx);
     const who = { manager, userId: ctx.userId, tenantId: ctx.tenantId };
-    const { access } = buildRelationsAccess(ctx, { read: PROJECT_RELATION_READS });
+    const { access, writes } = buildRelationsAccess(ctx, {
+      read: PROJECT_RELATION_READS,
+      write: { processes: 'business_processes' },
+    });
     const applicationScope = await resolveBusinessContributorScopeForUser(who, 'applications', 'reader');
     const requestScope = await resolveBusinessContributorScopeForUser(who, 'portfolio_requests', 'reader');
     return {
@@ -143,6 +146,7 @@ export class PortfolioProjectsController {
       tenantId: ctx.tenantId,
       userId: ctx.userId ?? null,
       access,
+      writes: { processes: writes.processes },
       applicationScope,
       requestScope,
     };
@@ -825,7 +829,7 @@ export class PortfolioProjectsController {
 
   // ==================== RELATIONS ====================
 
-  /** Budget lines, applications, assets, technologies and source requests, in one round trip. */
+  /** Budget lines, applications, assets, technologies, processes and source requests, in one round trip. */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_projects', 'reader')
   @Get(':id/relations')
@@ -834,7 +838,7 @@ export class PortfolioProjectsController {
     return this.relations.getProjectRelations(id, await this.projectRelationsContext(ctx));
   }
 
-  /** Link one budget line, application, asset or technology (`{ id }`). */
+  /** Link one budget line, application, asset, technology or business process (`{ id }`). */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_projects', 'contributor')
   @Post(':id/relations/:kind')
@@ -859,18 +863,32 @@ export class PortfolioProjectsController {
     return this.writeRelation(kind, idOrRef, targetId, false, ctx);
   }
 
-  /** `technologies` also needs a read of the infrastructure, before the service runs. */
+  /**
+   * `technologies` also needs a read of the infrastructure, before the service runs; `processes`
+   * the right to manage business processes (`PortfolioRequestsController.assertProcessWrite`).
+   */
   private writeRelation(kind: string, idOrRef: string, targetId: string, add: boolean, ctx: TenantRequest) {
     const relation = projectRelationKindOrThrow(kind);
     if (relation === 'technologies' && !hasLevel(ctx, 'infrastructure', 'reader')) {
       throw moduleRightRequired('infrastructure', 'reader', 'You cannot read technologies.');
     }
+    if (relation === 'processes') this.assertProcessWrite(ctx);
     return this.projectRelationsContext(ctx).then((relCtx) =>
       this.relations.setProjectLink(relation, targetId, add, relCtx, async () => {
         const { id } = await this.resolveForAccess(idOrRef, ctx, 'contributor');
         return { id, tenantId: ctx.tenantId };
       }),
     );
+  }
+
+  /** A process link needs a read of business processes, then the right to manage them. */
+  private assertProcessWrite(ctx: TenantRequest): void {
+    if (!hasLevel(ctx, 'business_processes', 'reader')) {
+      throw moduleRightRequired('business_processes', 'reader', 'You cannot read this module.');
+    }
+    if (!hasLevel(ctx, 'business_processes', 'member')) {
+      throw moduleRightRequired('business_processes', 'member', 'You cannot edit this module.');
+    }
   }
 
   // ==================== LINKED APPLICATIONS ====================

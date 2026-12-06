@@ -352,6 +352,7 @@ Après conversion :
 
 - la demande devient un enregistrement durable d'intake et de décision
 - le projet résultant apparaît dans le groupe **Projets résultants** de la demande
+- le projet reprend les processus métier de la demande ; un processus retiré de l'un reste sur l'autre
 - l'évaluation est gelée sur la demande
 - la demande peut toujours être ouverte pour audit, contexte et traçabilité des connaissances
 

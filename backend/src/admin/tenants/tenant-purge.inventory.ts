@@ -28,6 +28,7 @@ export const TENANT_PURGE_TABLES = [
   'portfolio_project_contacts',
   'portfolio_project_effort_allocations',
   'portfolio_project_team',
+  'portfolio_project_business_processes',
   'application_projects',
   'technology_projects',
   'asset_projects',
@@ -236,6 +237,9 @@ export const TENANT_PURGE_TABLES = [
   'capex_items',
   'capex_item_analytics_values',
   'business_processes',
+  // Before the values and the dimensions they reference (a linked value references its field and two values)
+  'analytics_linked_values',
+  'analytics_linked_fields',
   // After the line values (a line value references a value by (tenant, value, dimension) ON DELETE RESTRICT)
   'analytics_categories',
   // After the values (a value references its dimension ON DELETE RESTRICT)

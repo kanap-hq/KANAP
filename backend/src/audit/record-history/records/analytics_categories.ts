@@ -21,7 +21,10 @@ export const analyticsCategoriesRecord = {
 
 /**
  * A value, as its page shows it. The dimension it belongs to is named for an analytics reader; a
- * forced deletion adds the line counts, shown, and its marker, hidden.
+ * forced deletion adds the line counts, shown, and its marker, hidden. A change of its linked values
+ * is an update row of their own (`analytics-linked-values.service.ts`): its Run or build linked
+ * value (`run_build`), and its linked values of other dimensions (`analytics_values`, dimension id to
+ * value id, as a budget line's row holds them), named per dimension as the line's history does.
  */
 const ANALYTICS_CATEGORY_FIELDS: HistoryFields = {
   name: shown(),
@@ -31,6 +34,8 @@ const ANALYTICS_CATEGORY_FIELDS: HistoryFields = {
   axis_id: shown('analytics_axis'),
   applies_to: shown(),
   sort_order: shown(),
+  run_build: shown(),
+  analytics_values: shown(),
   opex_lines: shown(),
   capex_lines: shown(),
   lines: hidden('the OPEX and CAPEX counts carry the total'),

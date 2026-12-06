@@ -1,10 +1,13 @@
 import 'dotenv/config';
+import type { EntityManager } from 'typeorm';
 import dataSource from '../../data-source';
+import { textSortKey } from '../../common/list-sort';
 import { AuditService } from '../../audit/audit.service';
 import { BusinessProcess } from '../business-process.entity';
 import { BusinessProcessesService } from '../business-processes.service';
 import { BusinessProcessesDeleteService } from '../business-processes-delete.service';
-import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
+import { businessProcessDescendantsSql } from '../business-process-tree';
+import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 
 // The process tree, against a real database, each test in a transaction that is rolled back: a
 // process takes a parent and a type; a process under itself, under an unknown parent or under
@@ -179,10 +182,80 @@ async function testDeleteSelectionWithChildren() {
   });
 }
 
+/** The sub-processes of one process, as `businessProcessDescendantsSql` renders them. */
+async function descendants(
+  runner: {
+    manager: EntityManager;
+    query: (sql: string, params?: unknown[]) => Promise<Array<{ id: string; name: string; path: string }>>;
+  },
+  tenantId: string,
+  processId: string,
+): Promise<Array<{ name: string; path: string }>> {
+  const textKey = await textSortKey(runner.manager);
+  const rows = await runner.query(
+    `SELECT d.name, d.path FROM ${businessProcessDescendantsSql('$1::uuid', '$2::uuid', textKey)} d ORDER BY d.name`,
+    [tenantId, processId],
+  );
+  return rows.map((row) => ({ name: row.name, path: row.path }));
+}
+
+async function testDescendants() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'bp-descendants');
+    const svc = service();
+    const opts = { manager: runner.manager };
+    const production: any = await svc.create({ name: 'Production' } as any, null, opts);
+    const aging: any = await svc.create({ name: 'Aging', parent_id: production.id } as any, null, opts);
+    const caves: any = await svc.create({ name: 'Caves', parent_id: aging.id } as any, null, opts);
+    const sales: any = await svc.create({ name: 'Sales' } as any, null, opts);
+    await svc.create({ name: 'Sales - EMEA', parent_id: sales.id } as any, null, opts);
+
+    // Three levels down, each with its path from the top; the process itself is left out.
+    assert.deepEqual(await descendants(runner, tenantId, production.id), [
+      { name: 'Aging', path: 'Production › Aging' },
+      { name: 'Caves', path: 'Production › Aging › Caves' },
+    ]);
+    assert.deepEqual(await descendants(runner, tenantId, aging.id), [
+      { name: 'Caves', path: 'Production › Aging › Caves' },
+    ]);
+    assert.deepEqual(await descendants(runner, tenantId, caves.id), [], 'a leaf holds nothing');
+    assert.deepEqual(await descendants(runner, tenantId, sales.id), [{ name: 'Sales - EMEA', path: 'Sales › Sales - EMEA' }]);
+
+    // Nothing of another organisation, which names a process of the same name under its own root.
+    const otherTenant = await seedTenant(runner, 'bp-descendants-other');
+    const otherProduction: any = await svc.create({ name: 'Production' } as any, null, opts);
+    const otherAging: any = await svc.create({ name: 'Aging', parent_id: otherProduction.id } as any, null, opts);
+    assert.notEqual(otherTenant, tenantId);
+    assert.notEqual(otherAging.id, caves.id);
+    await setTenant(runner, tenantId);
+    assert.deepEqual(await descendants(runner, tenantId, production.id), [
+      { name: 'Aging', path: 'Production › Aging' },
+      { name: 'Caves', path: 'Production › Aging › Caves' },
+    ], 'the other organisation sub-processes are not here');
+    assert.deepEqual(await descendants(runner, tenantId, aging.id), [
+      { name: 'Caves', path: 'Production › Aging › Caves' },
+    ]);
+    await setTenant(runner, otherTenant);
+    assert.deepEqual(await descendants(runner, otherTenant, otherProduction.id), [
+      { name: 'Aging', path: 'Production › Aging' },
+    ], 'and its own are still there');
+    await setTenant(runner, tenantId);
+
+    // A cycle forced in SQL (Production put back under Caves, so Production › Aging › Caves ›
+    // Production) ends the walk instead of looping it: the process itself does not come out as its
+    // own sub-process, and each sub-process comes out once. Under a cycle the path from the top has
+    // no meaning, so only the names are read here.
+    await runner.query(`UPDATE business_processes SET parent_id = $1 WHERE id = $2`, [caves.id, production.id]);
+    const cycled = await descendants(runner, tenantId, production.id);
+    assert.deepEqual(cycled.map((row) => row.name), ['Aging', 'Caves'], 'the walk stops at the process it started from');
+  });
+}
+
 void runSpecs('business-process-tree.integration.spec', [
   ['testParentRules', testParentRules],
   ['testTreeListAndDelete', testTreeListAndDelete],
   ['testDeleteSelectionWithChildren', testDeleteSelectionWithChildren],
+  ['testDescendants', testDescendants],
 ]);
 
 // `dataSource` is imported so the CI runner schedules this spec on the database lane.

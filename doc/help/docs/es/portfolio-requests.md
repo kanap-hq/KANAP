@@ -352,6 +352,7 @@ Después de la conversión:
 
 - la solicitud se convierte en un registro duradero de recepción y decisión
 - el proyecto resultante aparece en el grupo **Proyectos resultantes** de la solicitud
+- el proyecto parte de los procesos de negocio de la solicitud; un proceso quitado de uno de los dos sigue en el otro
 - la evaluación se congela en la solicitud
 - la solicitud aún puede abrirse para auditoría, contexto y rastreo de conocimiento
 
