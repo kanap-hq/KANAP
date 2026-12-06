@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-// Two properties the installed editions no longer act on, which fill the browser console at open
-// time and bury the real messages. Both keep the tree free of them.
+// Two properties that fill the browser console every time one of these screens opens, and bury the
+// real messages during a recipe pass. Both stay out of the tree.
 //
 // AG Grid renamed the column property: `suppressMenu` is deprecated in favour of
 // `suppressHeaderMenuButton` (ag-grid-community 32.3.9, dist/package/main.cjs.js, the
 // COLUMN_DEFINITION_DEPRECATIONS table: "Use `suppressHeaderMenuButton` instead."). The two behave
 // the same, `isColumnMenuInHeaderEnabled()` reads `suppressHeaderMenuButton ?? suppressMenu`.
 //
-// AG Charts 9 community never reads an `animation` option: the option key has no read in
-// dist/package/main.esm.mjs, and its module types are `root`, `legend` and `series` only
-// (dist/types/src/module/coreModules.d.ts). An `enabled: true` there asks for an edition that is
-// not installed. `animation: { enabled: false }` stays: it is the value a chart wants.
+// AG Charts 9 community holds `animation` among the options it refuses: `EXPECTED_ENTERPRISE_MODULES`
+// lists `{ type: 'root', optionsKey: 'animation' }` (dist/package/main.esm.mjs:909) and
+// `removeUsedEnterpriseOptions()` (:1071) reads the key whatever its value, warns "unable to use
+// these enterprise features as 'ag-charts-enterprise' has not been loaded" (:1134) and deletes it
+// (:1090). Only a null value passes (:1086), so neither `enabled: true` nor `enabled: false` may
+// appear in chart options: the key is dropped either way and nothing animates.
 const sources = import.meta.glob<string>(
   ['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.test.tsx'],
   { query: '?raw', import: 'default', eager: true },
@@ -20,7 +22,9 @@ const sources = import.meta.glob<string>(
 // The property, not its replacement: `suppressHeaderMenuButton` does not hold the word together,
 // and `suppressMenuHide` is another grid option that this rule leaves alone.
 const OLD_COLUMN_MENU = /suppressMenu\s*:/;
-const ANIMATION_ON = /animation:\s*\{\s*enabled:\s*true/;
+// The object form marks a chart option. A CSS animation is a string, which is what MUI `sx` holds
+// (`components/Layout.tsx`), and this rule is not about it.
+const CHART_ANIMATION = /animation:\s*\{/;
 
 const filesUsing = (pattern: RegExp) =>
   Object.entries(sources)
@@ -33,7 +37,7 @@ describe('deprecated AG Grid and AG Charts properties', () => {
     expect(filesUsing(OLD_COLUMN_MENU)).toEqual([]);
   });
 
-  it('does not ask a community chart for an animation', () => {
-    expect(filesUsing(ANIMATION_ON)).toEqual([]);
+  it('leaves the chart animation key to the enterprise edition', () => {
+    expect(filesUsing(CHART_ANIMATION)).toEqual([]);
   });
 });
