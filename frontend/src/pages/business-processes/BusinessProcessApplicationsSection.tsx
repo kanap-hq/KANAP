@@ -121,7 +121,9 @@ export default function BusinessProcessApplicationsSection({ id }: { id: string 
             anchorEl={anchor}
             searchKey={`business-process-applications-${id}`}
             search={search}
-            excludeIds={new Set(rows.map((row) => row.id))}
+            // Only the direct links: an application a sub-process carries may still be linked to
+            // the process itself, the server takes the pair as another one.
+            excludeIds={new Set(rows.filter((row) => !row.via).map((row) => row.id))}
             placeholder={searchLabel}
             ariaLabel={searchLabel}
             onPick={(option) => { setAnchor(null); void link(option.id); }}

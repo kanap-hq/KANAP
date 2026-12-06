@@ -93,6 +93,18 @@ describe('BusinessProcessApplicationsSection', () => {
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/business-processes/bp-1/applications', { application_id: 'app-2' }));
   });
 
+  it('offers an application a sub-process carries, so it can be linked to the process too', async () => {
+    mocked.post.mockResolvedValue({ data: { ok: true, changed: true } } as never);
+    // Salesforce is listed through Aging: the link of the process itself is another pair.
+    renderSection([ERP, AGING]);
+    await screen.findByRole('table', { name: TITLE });
+    fireEvent.click(screen.getByText('businessProcesses.applications.add'));
+    const option = await screen.findByRole('option', { name: /Salesforce/ });
+    expect(screen.queryByRole('option', { name: /SAP ERP/ })).toBeNull();
+    fireEvent.click(option);
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/business-processes/bp-1/applications', { application_id: 'app-2' }));
+  });
+
   it('removes an application at once and brings it back when the server refuses', async () => {
     let reject: (e: unknown) => void = () => undefined;
     mocked.delete.mockReturnValue(new Promise((_, r) => { reject = r; }) as never);
