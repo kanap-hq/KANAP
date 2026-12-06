@@ -1931,7 +1931,8 @@ export class AiRelationMutationSupportService {
       const result = config.sourceEntity === 'projects'
         ? await this.portfolioRelations.setProjectLink(kind, step.id, step.add, {
           ...base,
-          access: { budget_lines: false, applications: false, assets: false, technologies: false, source_requests: false, [kind]: true } as ProjectRelationsAccess,
+          access: { budget_lines: false, applications: false, assets: false, technologies: false, processes: false, source_requests: false, [kind]: true } as ProjectRelationsAccess,
+          writes: { processes: false },
         }, owner)
         : await this.portfolioRelations.setRequestLink(kind, step.id, step.add, {
           ...base,
