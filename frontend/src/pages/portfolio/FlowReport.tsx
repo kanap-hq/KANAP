@@ -582,7 +582,6 @@ export default function FlowReport() {
           // The first month label is centred under the first band and reaches past it: without
           // room on the left, "Oct 2025" is cut off by the edge of the chart.
           padding: { top: 8, right: 12, bottom: 4, left: 16 },
-          animation: { enabled: false },
           listeners: {
             seriesNodeClick: (event: any) => {
               const row = event?.datum;
