@@ -1,0 +1,43 @@
+# The migration step, before the API, at install and at each upgrade. Helm waits for it to end:
+# exit 0 lets the release go on, any other code stops it and its log gives the cause. The last
+# run stays in place for its log (kubectl logs job/<name>) until the next one replaces it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "kadratis.fullname" . }}-migrate
+  labels:
+    {{- include "kadratis.labels" (list . "migrate") | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  # A failed migration applies nothing: running it again would fail the same way.
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        {{- include "kadratis.selectorLabels" (list . "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- include "kadratis.podSecurity" 1000 | nindent 6 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: migrate
+          image: {{ include "kadratis.apiImage" . }}
+          imagePullPolicy: {{ .Values.image.api.pullPolicy }}
+          command: ["node", "./scripts/migrate-and-start.js", "--migrate-only"]
+          envFrom:
+            - secretRef:
+                name: {{ include "kadratis.secretName" . }}
+          env:
+            {{- include "kadratis.env" . | trim | nindent 12 }}
+            - name: SKIP_MIGRATIONS
+              value: "false"
+          resources:
+            {{- toYaml .Values.migrate.resources | nindent 12 }}
+          {{- include "kadratis.containerSecurity" . | nindent 10 }}
+      {{- include "kadratis.tmpVolume" . | nindent 6 }}
