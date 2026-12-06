@@ -100,6 +100,7 @@ Die Liste zeigt die Werte der ausgewählten Dimension in der Reihenfolge der Dim
 | **Reihenfolge** | Die Position des Werts in seiner Dimension. Auch deaktivierte Werte haben eine Position, daher können Nummern fehlen, wenn die Liste sie ausblendet |
 | **Name** | Der Name des Werts |
 | **Beschreibung** | Was der Wert abdeckt |
+| Jedes verknüpfte Feld, etwa **Run oder Build** | Eine Spalte je Feld, das die Dimension füllt, mit dessen Namen und dem verknüpften Wert jedes Werts. Siehe [Verknüpfte Felder](#linked-fields) |
 | **Status** | **Aktiviert** oder **Deaktiviert** |
 | **Verwendet für** | **OPEX und CAPEX**, **Nur OPEX** oder **Nur CAPEX**. Siehe [OPEX- oder CAPEX-Werte](#opex-oder-capex-werte) |
 | **Aktualisiert** | Datum und Uhrzeit der letzten Änderung |
@@ -144,7 +145,7 @@ Eine neue Dimension kommt in der Reihenfolge der Dimensionen an die letzte Stell
 
 - **Kopfzeile**: der Name der Dimension. Klicken Sie darauf, um die Dimension umzubenennen. **Zurück** / **Weiter** bewegen sich durch die Dimensionen in ihrer Reihenfolge, und die Schließen-Schaltfläche führt zur Seite mit dieser Dimension zurück
 - **Hauptbereich**: eine Nutzungszeile, dann die **Beschreibung**. Die Nutzungszeile nennt die Anzahl der Werte und der Budgetzeilen, die einen davon tragen, OPEX und CAPEX zusammen, zum Beispiel „12 Werte · Verwendet von 29 Zeilen“. **Verwendet von 29 Zeilen** ist ein Link: Er öffnet diese Zeilen in der Liste der Budgetzeilen, in einem neuen Tab, aktivierte und deaktivierte Zeilen eingeschlossen. Eine Dimension, die keine Zeile verwendet, zeigt „Noch nicht verwendet“, eine ohne Werte „Noch keine Werte.“ Solange die Dimension deaktiviert ist, erscheint die Anzahl ohne Link
-- **Bereich Eigenschaften** rechts: **Name**, **Code**, **Verwendet für**, **Erforderlich**, **Offene Werte** und **Lebenszyklus**
+- **Bereich Eigenschaften** rechts: **Name**, **Code**, **Verwendet für**, **Verknüpfte Felder**, **Erforderlich**, **Offene Werte** und **Lebenszyklus**
 
 **Automatisches Speichern**: Jede Änderung wird von selbst gespeichert. Es gibt keine Schaltfläche zum Speichern. Textfelder werden gespeichert, wenn Sie sie verlassen (drücken Sie in **Name** und **Code** Enter, um sofort zu speichern); der Schalter **Erforderlich** und der Lebenszyklus werden gespeichert, sobald Sie sie ändern. Wird eine Änderung abgelehnt, erscheint der Grund unter dem Feld, das sie verursacht hat, zum Beispiel ein doppelter Code unter **Code**. Ein in der Kopfzeile abgelehnter Name wird oben auf der Seite angezeigt.
 
@@ -156,6 +157,7 @@ Eine neue Dimension kommt in der Reihenfolge der Dimensionen an die letzte Stell
 | **Code** | 1 bis 40 Zeichen: Kleinbuchstaben, Ziffern, `-` oder `_`, beginnend mit einem Buchstaben oder einer Ziffer. Jeder Code ist eindeutig. Der Code benennt die Spalte der Dimension in den OPEX- und CAPEX-Dateien, sodass eine Änderung des Codes diesen Spaltennamen ändert. Budgetzeilen behalten ihre Werte, wenn sich der Code ändert |
 | **Beschreibung** | Wofür die Dimension da ist, damit Teammitglieder Zeilen einheitlich klassifizieren |
 | **Verwendet für** | **OPEX und CAPEX**, **Nur OPEX** oder **Nur CAPEX**. Legt fest, welche Budgetzeilen einen Wert in dieser Dimension haben können. Siehe [OPEX- oder CAPEX-Dimensionen](#opex-oder-capex-dimensionen). Bei der Standarddimension gesperrt, mit einer Zeile darunter: „Die Standarddimension gilt für OPEX- und CAPEX-Zeilen.“ |
+| **Verknüpfte Felder** | Was die Werte der Dimension in einer Budgetzeile füllen: **Run oder Build** oder eine andere Dimension. Siehe [Verknüpfte Felder](#linked-fields) |
 | **Erforderlich** | Ein Schalter. Ist er eingeschaltet, braucht jede neue Zeile der Arten, für die die Dimension verwendet wird, einen Wert in ihr, und eine Zeile mit einem Wert kann ihn nicht mehr verlieren. Siehe [Erforderliche Dimensionen](#erforderliche-dimensionen). Auch die Standarddimension kann erforderlich sein |
 | **Offene Werte** | Ein Schalter, standardmäßig aus. Ist er eingeschaltet, kann jede Person, die eine Zeile bearbeiten kann, einen Wert hinzufügen, über die Zeile oder die Budgetdatei. Siehe [Offene Werte](#open-values) |
 | **Lebenszyklus** | Der Statusschalter, dessen Beschriftung den aktuellen Zustand zeigt (**Aktiviert** oder **Deaktiviert**), und das Datum **Ende der Gültigkeit**. Siehe [Status und Lebenszyklus](#status-und-lebenszyklus). Bei der Standarddimension gesperrt, mit einer Zeile darunter: „Diese Dimension kann weder deaktiviert noch gelöscht werden: Ältere Dateien und Fragen an die KI verwenden sie.“ |
@@ -225,6 +227,22 @@ Eine Dimension mit eingeschaltetem **Offene Werte** erhält neue Werte aus den Z
 
 Bei einer Dimension mit ausgeschaltetem Schalter werden Werte auf dieser Seite angelegt, und die Budgetdatei legt unbekannte Werte nur für Personen mit Zugriff auf alle Daten an. Der Schalter ist für Personen sichtbar, die Dimensionen bearbeiten können und Zugriff auf alle Daten haben.
 
+### Verknüpfte Felder { #linked-fields }
+
+Die **Verknüpften Felder** einer Dimension geben an, was ihre Werte in einer Budgetzeile füllen: **Run oder Build** oder eine andere Dimension. Beispiel: Die Dimension **Innenauftrag** füllt **Run oder Build** und die Dimension **Aktivität**. Jeder Innenauftrag gibt dann an, ob er Run oder Build ist und zu welcher Aktivität er gehört.
+
+Haken Sie im Bereich Eigenschaften der Dimension die Felder unter **Verknüpfte Felder** an. Die Liste bietet **Run oder Build** und die anderen aktiven Dimensionen an. Jede Änderung wird sofort gespeichert.
+
+- Ein Feld wird nur von einer Dimension gefüllt.
+- Eine Dimension, die von einer anderen gefüllt wird, füllt selbst nichts. Ihr Feld **Verknüpfte Felder** ist inaktiv, und das Symbol neben seiner Beschriftung nennt die Dimension, die sie füllt.
+- Eine Auswahl, die diese Regeln verbieten, ist inaktiv, und ihr Tooltip nennt den Grund.
+
+Auf der Seite eines Werts hat jedes verknüpfte Feld der Dimension ein eigenes Feld. Wählen Sie **Run** oder **Build** oder einen aktiven Wert der Dimension, die es füllt: Das ist der **verknüpfte Wert** des Werts für dieses Feld. Wenn Sie das Feld leeren, wird der verknüpfte Wert gelöscht. Ein deaktivierter Wert kann nicht als verknüpfter Wert gewählt werden. Ein verknüpfter Wert, der nach seiner Auswahl deaktiviert wurde, bleibt sichtbar, mit einem Symbol neben der Beschriftung des Felds.
+
+Wenn Sie ein Feld unter **Verknüpfte Felder** abwählen, wird es mit seinen verknüpften Werten entfernt. Haben Werte solche, zählt eine Bestätigung sie zuerst, zum Beispiel „3 verknüpfte Werte von Aktivität werden gelöscht. Keine Budgetzeile ändert sich.“ Das Löschen eines Werts oder einer Dimension löscht auch ihre verknüpften Werte: die eigenen und die anderer Werte, die auf sie verweisen. Das Löschen einer Dimension, die eine andere Dimension füllt, entfernt auch dieses verknüpfte Feld. Die Löschbestätigung zählt die verknüpften Werte. Das Löschen verknüpfter Werte ändert keine Budgetzeile.
+
+Diese Änderungen stehen im Verlauf der Dimension und des Werts. Siehe [Verlauf der Datensätze](record-history.md).
+
 ### Eine Dimension löschen
 
 Die Schaltfläche **Löschen** (Papierkorbsymbol) in der Kopfzeile löscht die Dimension mit ihren Werten (erfordert `analytics:admin`):
@@ -251,7 +269,7 @@ Solange der Wert erstellt wird, zeigt die Kopfzeile **Erstellen** und **Abbreche
 
 - **Kopfzeile**: der Name des Werts. Klicken Sie darauf, um den Wert umzubenennen. **Zurück** / **Weiter** bewegen sich durch die Werte derselben Dimension, in der aktuellen Reihenfolge und mit den aktuellen Filtern der Liste. Die Schließen-Schaltfläche führt zur Liste zurück
 - **Hauptbereich**: eine Nutzungszeile, dann die **Beschreibung**. Die Nutzungszeile zählt die Budgetzeilen, die den Wert tragen, OPEX und CAPEX zusammen, zum Beispiel „Verwendet von 4 Zeilen“. Sie ist ein Link, der diese Zeilen in der Liste der Budgetzeilen in einem neuen Tab öffnet. Ein Wert, den keine Zeile verwendet, zeigt „Noch nicht verwendet“. Solange die Dimension deaktiviert ist, erscheint die Anzahl ohne Link
-- **Bereich Eigenschaften** rechts: **Dimension** (schreibgeschützt), **Verwendet für** und **Lebenszyklus**
+- **Bereich Eigenschaften** rechts: **Dimension** (schreibgeschützt), **Verwendet für** und **Lebenszyklus**, danach ein Feld je verknüpftem Feld der Dimension. Siehe [Verknüpfte Felder](#linked-fields)
 
 Die Schaltfläche **Verlauf** in der Kopfzeile öffnet den Verlauf des Werts in einem Seitenbereich. Siehe [Verlauf der Datensätze](record-history.md).
 

@@ -805,7 +805,8 @@
       "dimension": "Dimension",
       "lifecycle": "Lifecycle",
       "required": "Required",
-      "openValues": "Open values"
+      "openValues": "Open values",
+      "linkedFields": "Linked fields"
     },
     "hints": {
       "nameDefault": "Leave empty to show \"{{label}}\" in each person's language.",
@@ -822,7 +823,8 @@
     "placeholders": {
       "dimensionCode": "e.g., nature",
       "dimensionDescription": "e.g., The kind of expense",
-      "valueDescription": "e.g., Software subscriptions and support"
+      "valueDescription": "e.g., Software subscriptions and support",
+      "linkedFields": "e.g., Run or build"
     },
     "usage": {
       "values_one": "{{count}} value",
@@ -846,6 +848,10 @@
       "dimensionUsedValues_one": "Its value is deleted",
       "dimensionUsedValues_other": "Its {{count}} values are deleted",
       "dimensionUsed": "{{values}}, and it is removed from {{lines}}. This data cannot be recovered.",
+      "linkedValues_one": "{{count}} linked value is deleted too.",
+      "linkedValues_other": "{{count}} linked values are deleted too.",
+      "filledBy": "{{dimension}} fills this dimension: that linked field is removed too.",
+      "filledBy_default": "The analytics dimension fills this dimension: that linked field is removed too.",
       "valueUsed_one": "It is removed from {{count}} budget line. This data cannot be recovered.",
       "valueUsed_other": "It is removed from {{count}} budget lines. This data cannot be recovered.",
       "valuesUsed_one": "{{count}} selected value is used: it is removed from {{lines}}. This data cannot be recovered.",
@@ -865,6 +871,11 @@
       "title_other": "Delete the {{count}} selected values",
       "keptDone_one": "{{count}} value kept",
       "keptDone_other": "{{count}} values kept"
+    },
+    "linkedFields": {
+      "removeTitle": "Remove {{field}}?",
+      "removeBody_one": "{{count}} linked value of {{field}} is deleted. No budget line changes.",
+      "removeBody_other": "{{count}} linked values of {{field}} are deleted. No budget line changes."
     },
     "appliesToConflict": {
       "capex_one": "{{count}} CAPEX line has a value for this dimension. It keeps it, hidden while the dimension is for OPEX lines only.",
@@ -910,7 +921,10 @@
       "dimensionDeleteFailed": "Failed to delete the dimension.",
       "nameRequired": "Enter a name.",
       "codeInvalid": "Use lowercase letters, digits, - or _ (40 at most).",
-      "valueAddFailed": "The value could not be added."
+      "valueAddFailed": "The value could not be added.",
+      "linkedFieldsLoadFailed": "Failed to load the linked fields.",
+      "linkedFieldsSaveFailed": "Failed to save the linked fields.",
+      "linkedValueSaveFailed": "Failed to save the linked value."
     },
     "recommended": {
       "action": "Recommended dimensions",
