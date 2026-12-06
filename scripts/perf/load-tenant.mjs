@@ -347,8 +347,7 @@ async function collectItems() {
   // and LIMIT/OFFSET over ties returns some rows twice and skips others (seen: 4,288 of 5,000).
   const opex = await getAllPages('/spend-items?status=enabled&sort=item_number:ASC');
   opex.push(...await getAllPages('/spend-items?status=disabled&sort=item_number:ASC'));
-  const capex = await getAllPages('/capex-items?status=enabled&sort=item_number:ASC');
-  capex.push(...await getAllPages('/capex-items?status=disabled&sort=item_number:ASC'));
+  const capex = await getAllPages('/budget-lines/summary?nature=capex&includeDisabled=true&sort=item_number:ASC');
   return { opex: new Map(opex.map((i) => [i.product_name, i])), capex: new Map(capex.map((i) => [i.description, i])) };
 }
 
@@ -368,8 +367,7 @@ const versionCache = new Map();
 async function versionsOf(kind, item) {
   const key = `${kind}:${item.id}`;
   if (!versionCache.has(key)) {
-    const base = kind === 'opex' ? '/spend-items' : '/capex-items';
-    versionCache.set(key, listItems(await api('GET', `${base}/${item.id}/versions`)));
+    versionCache.set(key, listItems(await api('GET', `/budget-lines/${item.id}/versions`)));
   }
   return versionCache.get(key);
 }
@@ -377,8 +375,7 @@ async function versionFor(kind, item, year) {
   const list = await versionsOf(kind, item);
   let version = list.find((v) => Number(v.budget_year) === Number(year));
   if (!version) {
-    const base = kind === 'opex' ? '/spend-items' : '/capex-items';
-    version = await api('POST', `${base}/${item.id}/versions`, { budget_year: Number(year) });
+    version = await api('POST', `/budget-lines/${item.id}/versions`, { budget_year: Number(year) });
     list.push(version);
   }
   return version;
@@ -397,13 +394,12 @@ async function costedLines(index) {
     const item = index[group.item_type].get(group.item_name);
     if (!item) return null;
     const version = await versionFor(group.item_type, item, group.year);
-    const base = group.item_type === 'opex' ? '/spend-versions' : '/capex-versions';
     const lines = group.lines.map((l) => ({
       label: l.label, quantity_unit: l.quantity_unit, quantity: l.quantity, unit_price: l.unit_price, price_basis: l.price_basis,
       frequency: l.frequency, days_per_month: l.days_per_month || null, period_start: l.period_start, period_end: l.period_end,
       working_day_profile_id: l.calendar_code ? calendarId(l.calendar_code) : null,
     }));
-    const res = await client.request('POST', `${base}/${version.id}/amounts/bulk-upsert`, { token, json: { kind: 'lines', year: Number(group.year), measure: group.measure, lines } });
+    const res = await client.request('POST', `/budget-lines/versions/${version.id}/amounts/bulk-upsert`, { token, json: { kind: 'lines', year: Number(group.year), measure: group.measure, lines } });
     if (res.status >= 300) throw new Error(`costed lines ${group.item_name} → ${res.status} ${JSON.stringify(res.data).slice(0, 300)}`);
     return res.ms;
   });
@@ -419,14 +415,12 @@ async function allocationsStep(index) {
     const item = index[row.item_type].get(row.item_name);
     if (!item) return null;
     const version = await versionFor(row.item_type, item, row.year);
-    const itemBase = row.item_type === 'opex' ? '/spend-items' : '/capex-items';
-    const versionBase = row.item_type === 'opex' ? '/spend-versions' : '/capex-versions';
     const t0 = Date.now();
-    await api('PATCH', `${itemBase}/${item.id}/versions`, { id: version.id, allocation_method: row.method, allocation_driver: 'headcount' });
+    await api('PATCH', `/budget-lines/${item.id}/versions`, { id: version.id, allocation_method: row.method, allocation_driver: 'headcount' });
     const names = row.companies.split('|');
     const pcts = row.pcts ? row.pcts.split('|').map(Number) : [];
     const items = names.map((name, i) => ({ company_id: companyId(name), department_id: null, ...(row.method === 'manual_pct' ? { allocation_pct: pcts[i] } : {}) }));
-    await api('POST', `${versionBase}/${version.id}/allocations/bulk-upsert`, { items });
+    await api('POST', `/budget-lines/versions/${version.id}/allocations/bulk-upsert`, { items });
     return Date.now() - t0;
   });
   const done = ms.filter((v) => v != null);
