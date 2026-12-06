@@ -403,6 +403,19 @@ export class BudgetLinesController {
     return this.svc.entryCheck(id, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
   }
 
+  /**
+   * What the line's values propose for its linked fields, and the state of each (`run_build` and
+   * `linked_values` of `to_check`): the marks of the line's Overview. Same right and data access as
+   * the line's read: a line the caller cannot read is 404. `:id` is a uuid or a line reference.
+   * Declared before the generic detail route.
+   */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('budget', 'reader')
+  @Get(':id/linked-values')
+  linkedValues(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.svc.linkedValues(id, { manager: ctx.manager as EntityManager });
+  }
+
   // Keep the generic detail route after every static GET path.
   @UseGuards(PermissionGuard)
   @RequireLevel('budget', 'reader')

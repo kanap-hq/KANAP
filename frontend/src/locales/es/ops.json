@@ -1226,6 +1226,7 @@
     "accountOutsideChart": "Cuenta fuera del plan de la empresa",
     "runBuild": "Run o build",
     "linkedValues": "Valores vinculados",
+    "linkedValueExpected": "{{dimension}} {{value}} prevé {{expected}}.",
     "amountColumnHeader": "{{column}} {{slot}} ({{year}})",
     "fteColumnHeader": "ETC {{column}} ({{year}})",
     "fteUnknownLines": "Desconocido para {{count}} líneas",

@@ -1227,6 +1227,7 @@
     "accountOutsideChart": "Compte hors du plan de la société",
     "runBuild": "Run ou build",
     "linkedValues": "Valeurs liées",
+    "linkedValueExpected": "{{dimension}} {{value}} prévoit {{expected}}.",
     "amountColumnHeader": "{{column}} {{slot}} ({{year}})",
     "fteColumnHeader": "ETP {{column}} ({{year}})",
     "fteUnknownLines": "Inconnu pour {{count}} lignes",

@@ -53,6 +53,18 @@ import { CreationActions, CreationPreview, saveEditsSince, useCreationReturn, us
 import { lineRefusalField, refusedValueName } from '../../components/finance/lineFieldRefusal';
 import type { BudgetTabHandle } from '../../components/finance/BudgetTab';
 import { entryCheckKey, type BudgetLineEntryCheck } from '../../components/finance/budgetTab/entryCheck';
+
+/** One linked field of the line, as `GET /budget-lines/:id/linked-values` answers it. */
+type LinkedValueExpectation = {
+  field: 'run_build' | 'dimension';
+  target_axis_id: string | null;
+  source_axis_id: string;
+  source_category_name: string;
+  /** `run` or `build`, else the id of a value of the target dimension. */
+  expected: string;
+  expected_name: string | null;
+  state: 'match' | 'empty' | 'different';
+};
 import type { AllocationsTabHandle } from '../../components/finance/AllocationsTab';
 import { namesInSentence, useHeldChoices } from '../../components/finance/heldChoices';
 import EntityTasksPanel from '../../components/EntityTasksPanel';
@@ -814,6 +826,28 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     enabled: routeTab === 'budget' && !isCreate && !stale && !deleted && !!uuid,
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === uuid ? previous : undefined),
   });
+  // What the line's values propose for its linked fields (`GET /budget-lines/:id/linked-values`): a
+  // field that holds none or another value is marked in the properties panel, with what is expected. Read again
+  // with each new version of the line (its counter), so a saved change shows at once.
+  const linkedValuesQuery = useQuery({
+    queryKey: ['budget-line-linked-values', uuid, data?.row_version ?? null],
+    queryFn: async ({ signal }) => (await api.get<{ linked_values: LinkedValueExpectation[] }>(`/budget-lines/${uuid}/linked-values`, { signal })).data,
+    enabled: !isCreate && !stale && !deleted && !!uuid,
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === uuid ? previous : undefined),
+  });
+  const linkedMarks = React.useMemo(() => {
+    const marks: Record<string, string> = {};
+    for (const entry of linkedValuesQuery.data?.linked_values ?? []) {
+      if (entry.state === 'match') continue;
+      const key = entry.field === 'run_build' ? 'run_build' : `dimension:${entry.target_axis_id}`;
+      marks[key] = t('shared.linkedValueExpected', {
+        dimension: analyticsAxes.label(analyticsAxes.byId.get(entry.source_axis_id) ?? { name: null }),
+        value: entry.source_category_name,
+        expected: entry.field === 'run_build' ? t(`opex.runBuild.${entry.expected}`) : entry.expected_name ?? '',
+      });
+    }
+    return marks;
+  }, [linkedValuesQuery.data, analyticsAxes, t]);
   const entryExpectedRef = React.useRef(false);
   entryExpectedRef.current = !!entryCheckQuery.data?.expected;
   // The budget counter of each year as last noted: a new one means the year's budget changed.
@@ -1539,6 +1573,7 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
             updatedAt={isCreate ? null : form.updated_at}
             missingFields={markedFields}
             fieldErrors={isCreate ? fieldErrors : undefined}
+            fieldMarks={isCreate ? undefined : linkedMarks}
             onSupplierChange={isCreate ? ignoreDraftChange : (v) => void patchNow({ supplier_id: v })}
             onPayingCompanyChange={isCreate ? pickDraftCompany : (v) => void changePayingCompany(v)}
             onAccountChange={isCreate ? (v) => editDraft({ account_id: v }) : (v) => void patchNow({ account_id: v })}

@@ -521,6 +521,7 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
       exportBudgetFile: BUDGET_FILE, // GET budget-file/export
       get: READ, // GET :ref
       hiddenByValue: READ, // GET summary/hidden-by-value
+      linkedValues: READ, // GET :id/linked-values
       linkRelation: LINE_WRITE, // POST :id/relations/:kind
       ownerSuggestions: LOOKUP, // GET owner-suggestions (a limited person creates lines too)
       relations: READ, // GET :id/relations

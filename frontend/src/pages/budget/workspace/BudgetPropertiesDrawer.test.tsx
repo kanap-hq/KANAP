@@ -305,6 +305,24 @@ describe('BudgetPropertiesDrawer created and updated', () => {
   });
 });
 
+describe('BudgetPropertiesDrawer linked value marks', () => {
+  it('puts an orange dot beside the label of a field a check marks, its sentence in the name and tooltip', () => {
+    dimensions.list = [dimension('nature', 'Nature', 1), dimension('activity', 'Activity', 2)];
+    renderDrawer({ fieldMarks: { run_build: 'Order OI-1 expects build', 'dimension:activity': 'Order OI-1 expects Operations' } });
+    expect(screen.getByRole('img', { name: 'Order OI-1 expects build' })).toHaveAttribute('data-testid', 'field-mark-run_build');
+    expect(screen.getByRole('img', { name: 'Order OI-1 expects Operations' })).toHaveAttribute('data-testid', 'field-mark-dimension:activity');
+    expect(screen.queryByTestId('field-mark-dimension:nature')).toBeNull();
+    // Beside the label: the label's text stays whole.
+    expect(screen.getByText('Activity')).toBeInTheDocument();
+  });
+
+  it('marks nothing without a check', () => {
+    dimensions.list = [dimension('activity', 'Activity', 2)];
+    renderDrawer({});
+    expect(document.querySelector('[data-testid^="field-mark-"]')).toBeNull();
+  });
+});
+
 describe('BudgetPropertiesDrawer cost center and run or build', () => {
   it.each(['create', 'edit'] as const)('shows both rows in %s mode, the cost center picking cost centers only', (mode) => {
     renderDrawer({ mode, costCenterId: 'cc-1', payingCompanyId: 'company-1' });

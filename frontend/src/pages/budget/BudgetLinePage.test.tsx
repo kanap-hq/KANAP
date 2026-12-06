@@ -100,6 +100,7 @@ vi.mock('./workspace/BudgetPropertiesDrawer', async () => {
       data-analytics={JSON.stringify(props.analyticsValues)}
       data-references={JSON.stringify(props.references ?? null)}
       data-analytics-options={JSON.stringify(props.analyticsOptions ?? null)}
+      data-field-marks={JSON.stringify((props as { fieldMarks?: unknown }).fieldMarks ?? null)}
     >
       {props.onNatureChange ? (
         <select aria-label="budget.type" value={props.nature} onChange={(e) => props.onNatureChange?.(e.target.value)}>
@@ -2472,6 +2473,43 @@ describe('BudgetLinePage load failure', () => {
     const before = reads();
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.retry' }));
     await waitFor(() => expect(reads()).toBe(before + 1));
+  });
+});
+
+describe('BudgetLinePage linked value marks (lot B2)', () => {
+  const ROUTE = `/budget-lines/${ITEM_ID}/linked-values`;
+  let rowVersion = 1;
+  let linked: unknown[] = [];
+  beforeEach(() => {
+    auth.canEdit = true;
+    rowVersion = 1;
+    linked = [
+      { field: 'run_build', target_axis_id: null, source_axis_id: 'axis-order', source_category_name: 'OI-1001', expected: 'build', expected_name: null, state: 'different' },
+      { field: 'dimension', target_axis_id: 'axis-activity', source_axis_id: 'axis-order', source_category_name: 'OI-1001', expected: 'value-ops', expected_name: 'Operations', state: 'empty' },
+      { field: 'dimension', target_axis_id: 'axis-site', source_axis_id: 'axis-order', source_category_name: 'OI-1001', expected: 'value-brest', expected_name: 'Brest', state: 'match' },
+    ];
+    mocked.get.mockReset();
+    mocked.get.mockImplementation(async (url: string) => {
+      if (url === `/budget-lines/${ITEM_ID}`) {
+        return { data: { id: ITEM_ID, item_number: 7, product_name: 'Monitoring', currency: 'EUR', effective_start: '2026-01-01', row_version: rowVersion } };
+      }
+      if (url === ROUTE) return { data: { id: ITEM_ID, reference: 'BL-7', linked_values: linked } };
+      return { data: {} };
+    });
+  });
+  const marks = () => JSON.parse(document.querySelector('[data-mode="edit"]')!.getAttribute('data-field-marks')!);
+  const reads = () => mocked.get.mock.calls.filter(([url]) => url === ROUTE).length;
+
+  it('marks each field whose linked value is empty or different, never one that matches, and reads again with each new version of the line', async () => {
+    const { queryClient } = renderAt(`/ops/budget/${ITEM_ID}/overview`);
+    await waitFor(() => expect(marks()).toEqual({ run_build: 'shared.linkedValueExpected', 'dimension:axis-activity': 'shared.linkedValueExpected' }));
+    expect(reads()).toBe(1);
+    // Saved elsewhere: a new version of the line, a new reading.
+    linked = [];
+    rowVersion = 2;
+    await queryClient.invalidateQueries({ queryKey: ['budget-line'] });
+    await waitFor(() => expect(marks()).toEqual({}));
+    expect(reads()).toBe(2);
   });
 });
 

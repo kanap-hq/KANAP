@@ -16,7 +16,10 @@ import { evaluateLinkedValuesOfLines } from '../../analytics/linked-values';
 //   each fill a field;
 // - changes of the settings (a target dimension, a carrying dimension or a linked value disabled, a
 //   linked value removed): the four agree again, and no line was written;
-// - a person limited to one company reads, counts and lists the lines of that company only.
+// - the route `GET /budget-lines/:id/linked-values`: each field a value of the line fills, with the
+//   value that fills it, the value expected, the line's own and the state;
+// - a person limited to one company reads, counts and lists the lines of that company only, and the
+//   route answers 404 on a line of another company.
 // @database-spec: boots the application context, so run-ci-tests.js runs this file in a database lane.
 
 process.env.STRIPE_SECRET_KEY = '';
@@ -347,6 +350,22 @@ async function testChanges(h: Harness, runner: QueryRunner, s: Seed) {
   console.log('ok - a change of the settings: the four agree again, and no line is written');
 }
 
+async function testRoute(h: Harness, runner: QueryRunner, s: Seed) {
+  const reader = { manager: runner.manager, isAdmin: false, permissions: { budget: 'reader' } };
+  const both = await h.controller.linkedValues(s.lines.both.ref, reader);
+  assert.deepEqual([both.id, both.reference], [s.lines.both.id, s.lines.both.ref], 'the line, by its reference');
+  assert.deepEqual(both.linked_values.map((entry: any) => [entry.field, entry.target_axis_id, entry.source_category_name, entry.expected_name ?? entry.expected, entry.state]), [
+    ['run_build', null, 'oi1', 'build', 'different'],
+    ['dimension', s.axes.act, 'oi1', 'ops', 'different'],
+  ], 'Run or build first, then the dimensions filled; the disabled dimension and the CAPEX-only one left out on an OPEX line');
+  assert.equal(both.linked_values[1].actual, s.values.dev, 'what the line holds');
+  const empty = await h.controller.linkedValues(s.lines.twoEmpty.ref, reader);
+  assert.deepEqual(empty.linked_values.filter((entry: any) => entry.state !== 'match').map((entry: any) => [entry.target_axis_id, entry.expected_name, entry.actual, entry.state]),
+    [[s.axes.pri, 'pri1', null, 'empty']], 'a second dimension, empty');
+  assert.deepEqual((await h.controller.linkedValues(s.lines.noCarrier.ref, reader)).linked_values, [], 'no value that carries one: nothing');
+  console.log('ok - the route: each field filled, the value that fills it, the value expected, the line\'s own and the state');
+}
+
 async function testLimitedPerson(h: Harness, runner: QueryRunner, s: Seed) {
   if (!(await runner.query(`SELECT to_regrole('kanap_data_limited') IS NOT NULL AS present`))[0].present) {
     if (process.env.CI) assert.fail('CI installs kanap_data_limited before the migrations');
@@ -366,6 +385,9 @@ async function testLimitedPerson(h: Harness, runner: QueryRunner, s: Seed) {
     assert.deepEqual(await filtered(h, runner, s, check), failing(ofA, check), `the filter on ${check}`);
     assert.equal(await tileCount(h, runner, check), failing(ofA, check).length, `the tile's count of ${check}`);
   }
+  const reader = { manager: runner.manager, isAdmin: false, permissions: { budget: 'reader' } };
+  assert.equal((await h.controller.linkedValues(s.lines.dimDifferent.ref, reader)).linked_values.length, 2, 'the route on a line of company A');
+  await assert.rejects(h.controller.linkedValues(s.lines.dimEmpty.ref, reader), (error: any) => error?.status === 404, 'a line of company B is 404, as a missing one');
   console.log('ok - a person limited to one company reads, counts and lists the lines of that company only');
 }
 
@@ -387,6 +409,7 @@ async function run() {
     await inTransaction(h, async (runner, s) => {
       await testParity(h, runner, s);
       await testChanges(h, runner, s);
+      await testRoute(h, runner, s);
     });
     // `data_access_apply` limits the rest of its transaction: a transaction of its own.
     await inTransaction(h, (runner, s) => testLimitedPerson(h, runner, s));
