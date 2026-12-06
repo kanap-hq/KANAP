@@ -9,7 +9,9 @@
 # The image names its user by number (an orchestrator that refuses root images checks a number).
 #
 # Then the start on a throwaway PostgreSQL 16 (pinned by digest, on a network of its own with no
-# way out, removed at the end), with what a Kubernetes cluster may impose: an arbitrary user,
+# way out, removed at the end). Its database is owned by a role that is not a superuser and holds
+# no extension: the migrations create the ones they use, as on a database an operator hands over
+# empty. Then what a Kubernetes cluster may impose: an arbitrary user,
 # no capabilities, a read-only root file system with a tmpfs on /tmp. The migration step
 # (--migrate-only) exits 0 and migrates, then 0 with nothing to migrate; it exits 2 with
 # SKIP_MIGRATIONS on, 1 with a protected database role, and 143 at once on `docker stop`. An API
@@ -63,7 +65,6 @@ done
 docker exec "$db" pg_isready -q -U postgres -h 127.0.0.1 || fail 'PostgreSQL does not start' "$db"
 psql() { docker exec "$db" psql -q -v ON_ERROR_STOP=1 -U postgres "$@"; }
 psql -c "CREATE ROLE kanap LOGIN PASSWORD 'check-only'" -c 'CREATE DATABASE kanap OWNER kanap'
-for extension in citext pgcrypto '"uuid-ossp"' pg_trgm unaccent; do psql -d kanap -c "CREATE EXTENSION $extension"; done
 app_url="postgres://kanap:check-only@$db:5432/kanap"
 
 # migrate <expected exit code> <docker run options...>: runs the migration step, prints its log.

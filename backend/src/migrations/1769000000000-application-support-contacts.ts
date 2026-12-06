@@ -4,6 +4,11 @@ export class ApplicationSupportContacts1769000000000 implements MigrationInterfa
   name = 'ApplicationSupportContacts1769000000000'
 
   public async up(queryRunner: QueryRunner): Promise<void> {
+    // The first migration that calls uuid_generate_v4() creates its extension, as the other
+    // extensions are created where first needed: an empty database needs nothing created by hand.
+    // TypeORM also tries at connection (the entities have generated uuid columns), but it says
+    // nothing when refused; a role without the right then stops here, on PostgreSQL's own message.
+    await queryRunner.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
     await queryRunner.query(`ALTER TABLE applications ADD COLUMN IF NOT EXISTS support_notes text NULL`);
 
     await queryRunner.query(`
