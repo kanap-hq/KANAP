@@ -312,8 +312,11 @@ describe('BudgetPropertiesDrawer linked value marks', () => {
     expect(screen.getByRole('img', { name: 'Order OI-1 expects build' })).toHaveAttribute('data-testid', 'field-mark-run_build');
     expect(screen.getByRole('img', { name: 'Order OI-1 expects Operations' })).toHaveAttribute('data-testid', 'field-mark-dimension:activity');
     expect(screen.queryByTestId('field-mark-dimension:nature')).toBeNull();
-    // Beside the label: the label's text stays whole.
-    expect(screen.getByText('Activity')).toBeInTheDocument();
+    // Beside the label of its own field: the label holds the field's name and the dot, nothing else.
+    const labelOf = (testId: string) => screen.getByTestId(testId).parentElement!.parentElement!;
+    expect(labelOf('field-mark-run_build')).toHaveTextContent(/^opex\.fields\.runBuild$/);
+    expect(labelOf('field-mark-dimension:activity')).toHaveTextContent(/^Activity$/);
+    expect(screen.getByText('Nature')).toBeInTheDocument();
   });
 
   it('marks nothing without a check', () => {

@@ -18,9 +18,13 @@ import { evaluateLinkedValuesOfLines } from '../../analytics/linked-values';
 //   linked value removed): the four agree again, and no line was written;
 // - the route `GET /budget-lines/:id/linked-values`: each field a value of the line fills, with the
 //   value that fills it, the value expected, the line's own and the state;
-// - Kad and the MCP server: the two codes filter, count as the tile, list the same lines with their
-//   names; a line's detail names each field, the value that proposes it, the value expected and the
-//   line's own, for a reader of budget only too;
+// - Kad and the MCP server: through the tool (`get_entity_detail`), a person without the right on
+//   the budget is refused and a reader of budget only reads the line's linked values; then, on the
+//   executors under the tool, the two codes filter, count as the tile, list the same lines with their
+//   names, and a line's detail names each field, the value that proposes it (the unnamed default
+//   dimension too), the value expected and the line's own; neither the route nor Kad writes a line;
+// - each way a dimension or a value stops being active (status and date, status alone, a past end of
+//   validity alone) and a scheduled one, which is still active;
 // - a person limited to one company reads, counts and lists the lines of that company only, and the
 //   route answers 404 on a line of another company.
 // @database-spec: boots the application context, so run-ci-tests.js runs this file in a database lane.
@@ -33,7 +37,7 @@ process.env.S3_BUCKET ||= 'budget-line-linked-checks-spec';
 process.env.AWS_ACCESS_KEY_ID ||= 'test';
 process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
-type Harness = { app: any; dataSource: DataSource; aggregates: any; queries: any; budgetLines: any; controller: any };
+type Harness = { app: any; dataSource: DataSource; aggregates: any; queries: any; budgetLines: any; controller: any; tools: any };
 
 async function createHarness(): Promise<Harness> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for budget-line-linked-checks.integration.spec.ts.');
@@ -42,6 +46,7 @@ async function createHarness(): Promise<Harness> {
   const { AiAggregateExecutor } = require('../../ai/query/ai-aggregate.executor');
   const { BudgetLinesService } = require('../budget-lines.service');
   const { BudgetLinesController } = require('../budget-lines.controller');
+  const { AiToolRegistry } = require('../../ai/ai-tool.registry');
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   return {
     app,
@@ -50,13 +55,14 @@ async function createHarness(): Promise<Harness> {
     queries: app.get(AiQueryExecutor),
     budgetLines: app.get(BudgetLinesService),
     controller: app.get(BudgetLinesController),
+    tools: app.get(AiToolRegistry),
   };
 }
 
 // ----- the seeded tenant -----
 
 type Check = 'run_build' | 'linked_values';
-type Axis = 'oi' | 'act' | 'off' | 'cx' | 'dom' | 'pri';
+type Axis = 'oi' | 'act' | 'off' | 'cx' | 'dom' | 'pri' | 'def' | 'pool';
 type LineDef = {
   label: string;
   nature: 'opex' | 'capex';
@@ -71,13 +77,16 @@ type LineDef = {
  * dimension (`off`) and a CAPEX-only one (`cx`); the domain (`dom`) fills the priority (`pri`).
  * Values by key; `disabled` and `capex` say a value's state and type.
  */
-const AXES: Record<Axis, { name: string; disabled?: boolean; capex?: boolean; values: Record<string, { disabled?: boolean; capex?: boolean }> }> = {
+const AXES: Record<Axis, { name: string | null; isDefault?: boolean; disabled?: boolean; capex?: boolean; values: Record<string, { disabled?: boolean; capex?: boolean }> }> = {
   oi: { name: 'Internal order', values: { oi1: {}, oi2: {}, oi3: { disabled: true }, oi4: {}, oi5: {} } },
   act: { name: 'Activity', values: { ops: {}, dev: {}, gone: { disabled: true }, invest: { capex: true } } },
   off: { name: 'Old activity', disabled: true, values: { off1: {}, off2: {} } },
   cx: { name: 'Asset class', capex: true, values: { cx1: {}, cx2: {} } },
   dom: { name: 'Domain', values: { dom1: {} } },
   pri: { name: 'Priority', values: { pri1: {}, pri2: {} } },
+  // The default dimension, unnamed, carries linked values too.
+  def: { name: null, isDefault: true, values: { def1: {} } },
+  pool: { name: 'Cost pool', values: { pool1: {}, pool2: {} } },
 };
 
 /** Each carrying value's linked values: Run or build, and the value proposed on each dimension it fills. */
@@ -87,6 +96,7 @@ const LINKED: Record<string, { runBuild?: 'run' | 'build'; values?: Partial<Reco
   oi3: { runBuild: 'run', values: { act: 'ops' } },
   oi5: { values: { act: 'invest' } },
   dom1: { values: { pri: 'pri1' } },
+  def1: { values: { pool: 'pool1' } },
 };
 
 const LINES: LineDef[] = [
@@ -115,11 +125,14 @@ const LINES: LineDef[] = [
   { label: 'twoSecond', nature: 'opex', company: 'a', runBuild: 'build', values: { oi: 'oi1', act: 'ops', dom: 'dom1', pri: 'pri2' }, expect: ['linked_values'] },
   { label: 'twoFirst', nature: 'opex', company: 'b', runBuild: 'build', values: { oi: 'oi1', act: 'dev', dom: 'dom1', pri: 'pri1' }, expect: ['linked_values'] },
   { label: 'twoEmpty', nature: 'opex', company: 'a', runBuild: 'build', values: { oi: 'oi1', act: 'ops', dom: 'dom1' }, expect: ['linked_values'] },
+  // The default dimension as the carrier.
+  { label: 'defaultConforms', nature: 'opex', company: 'b', runBuild: null, values: { def: 'def1', pool: 'pool1' }, expect: [] },
+  { label: 'defaultDifferent', nature: 'capex', company: 'a', runBuild: null, values: { def: 'def1', pool: 'pool2' }, expect: ['linked_values'] },
 ];
 
 type Seed = {
   tenantId: string;
-  users: { admin: string; budgetOnly: string; limited: string };
+  users: { admin: string; budgetOnly: string; limited: string; noBudget: string };
   axes: Record<Axis, string>;
   values: Record<string, string>;
   fields: Record<string, string>;
@@ -168,6 +181,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     admin: await seedUser(runner, tenantId, await seedRole(runner, tenantId, 'Administrator', [])),
     budgetOnly: await seedUser(runner, tenantId, budgetRole),
     limited: await seedUser(runner, tenantId, budgetRole, 'limited'),
+    noBudget: await seedUser(runner, tenantId, await seedRole(runner, tenantId, 'Applications only', ['applications'])),
   };
   await runner.query(
     `INSERT INTO user_data_access_nodes (tenant_id, user_id, node_type, company_id, access) VALUES ($1, $2, 'company', $3, 'read')`,
@@ -178,8 +192,8 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   const values: Record<string, string> = {};
   for (const [order, [key, axis]] of Object.entries(AXES).entries()) {
     axes[key as Axis] = await insertId(runner,
-      `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, status, disabled_at, applies_to) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [tenantId, key, axis.name, order, axis.disabled ? 'disabled' : 'enabled', axis.disabled ? new Date(Date.now() - 86_400_000) : null, axis.capex ? 'capex' : null]);
+      `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, status, disabled_at, applies_to, is_default) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [tenantId, key, axis.name, order, axis.disabled ? 'disabled' : 'enabled', axis.disabled ? new Date(Date.now() - 86_400_000) : null, axis.capex ? 'capex' : null, !!axis.isDefault]);
     for (const [name, value] of Object.entries(axis.values)) {
       values[name] = await insertId(runner,
         `INSERT INTO analytics_categories (tenant_id, axis_id, name, status, disabled_at, applies_to) VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -193,6 +207,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   fields['oi:run_build'] = await field('oi', null);
   for (const target of ['act', 'off', 'cx'] as const) fields[`oi:${target}`] = await field('oi', target);
   fields['dom:pri'] = await field('dom', 'pri');
+  fields['def:pool'] = await field('def', 'pool');
   const carrierAxis = (value: string): Axis => (Object.entries(AXES).find(([, axis]) => value in axis.values)![0] as Axis);
   for (const [carrier, linked] of Object.entries(LINKED)) {
     const axis = carrierAxis(carrier);
@@ -323,20 +338,37 @@ async function testParity(h: Harness, runner: QueryRunner, s: Seed) {
 }
 
 async function testChanges(h: Harness, runner: QueryRunner, s: Seed) {
-  const disable = (table: string, id: string) => runner.query(
-    `UPDATE ${table} SET status = 'disabled', disabled_at = now() - interval '1 day' WHERE tenant_id = $1 AND id = $2`, [s.tenantId, id]);
+  // Disabled by its status and a past date (what the screens write), by its status alone, by a past
+  // end of validity alone; scheduled (a future end of validity): still active.
+  type Mode = 'both' | 'status' | 'date' | 'scheduled';
+  const SET: Record<Mode, string> = {
+    both: `status = 'disabled', disabled_at = now() - interval '1 day'`,
+    status: `status = 'disabled', disabled_at = NULL`,
+    date: `status = 'enabled', disabled_at = now() - interval '1 day'`,
+    scheduled: `status = 'enabled', disabled_at = now() + interval '30 days'`,
+  };
+  const disable = (table: string, id: string, mode: Mode = 'both') => runner.query(
+    `UPDATE ${table} SET ${SET[mode]} WHERE tenant_id = $1 AND id = $2`, [s.tenantId, id]);
+  const activityOff = { dimDifferent: [], dimEmpty: [], both: ['run_build'], valueOtherTypeCapex: [], carrierDisabled: ['run_build'], twoFirst: [] } as Partial<Record<string, Check[]>>;
+  const opsOff = { dimEmpty: [], dimDifferent: [], both: ['run_build'], carrierDisabled: ['run_build'], twoFirst: [] } as Partial<Record<string, Check[]>>;
   const before = await linesState(runner, s);
   const changes: Array<[string, () => Promise<unknown>, Partial<Record<string, Check[]>>]> = [
     // The activity disabled: no line is checked on it; the priority and Run or build still are.
-    ['the activity disabled', () => disable('analytics_axes', s.axes.act), {
-      dimDifferent: [], dimEmpty: [], both: ['run_build'], valueOtherTypeCapex: [], carrierDisabled: ['run_build'], twoFirst: [],
-    }],
+    ['the activity disabled', () => disable('analytics_axes', s.axes.act), activityOff],
+    ['the activity disabled by its status alone', () => disable('analytics_axes', s.axes.act, 'status'), activityOff],
+    ['the activity past its end of validity alone', () => disable('analytics_axes', s.axes.act, 'date'), activityOff],
+    ['the activity disabled in 30 days: still checked', () => disable('analytics_axes', s.axes.act, 'scheduled'), {}],
     // The domain disabled: its value, still held, keeps its linked value.
     ['the domain disabled', () => disable('analytics_axes', s.axes.dom), {}],
     // The linked value `ops` disabled: oi1 and oi3 expect nothing on the activity any more.
-    ['the linked value ops disabled', () => disable('analytics_categories', s.values.ops), {
-      dimEmpty: [], dimDifferent: [], both: ['run_build'], carrierDisabled: ['run_build'], twoFirst: [],
-    }],
+    ['the linked value ops disabled', () => disable('analytics_categories', s.values.ops), opsOff],
+    ['the linked value ops disabled by its status alone', () => disable('analytics_categories', s.values.ops, 'status'), opsOff],
+    ['the linked value ops past its end of validity alone', () => disable('analytics_categories', s.values.ops, 'date'), opsOff],
+    ['the linked value ops disabled in 30 days: still proposed', () => disable('analytics_categories', s.values.ops, 'scheduled'), {}],
+    // The carrying value disabled by its status alone, or past its date alone: it still proposes.
+    ['the carrying value oi1 disabled by its status alone', () => disable('analytics_categories', s.values.oi1, 'status'), {}],
+    // The default dimension is never disabled (`analytics_axes_default_enabled_check`): its value is.
+    ['the default dimension\'s value def1 past its end of validity alone', () => disable('analytics_categories', s.values.def1, 'date'), {}],
     // oi1's Run or build removed.
     ['a Run or build removed', () => runner.query(
       `DELETE FROM analytics_linked_values WHERE tenant_id = $1 AND field_id = $2 AND category_id = $3`, [s.tenantId, s.fields['oi:run_build'], s.values.oi1]), {
@@ -374,6 +406,23 @@ function aiContext(runner: QueryRunner, s: Seed, userId: string) {
 }
 
 async function testKad(h: Harness, runner: QueryRunner, s: Seed) {
+  // The real tool (`ai-tool.registry.ts`, `get_entity_detail`): the family's read right
+  // (`assertEntityTypeReadRight`), then the executor. Only the surface check (AI settings,
+  // subscription, the MCP right), which this tenant does not set up, is stubbed here.
+  const policy = (h.tools as any).policy;
+  const surface = policy.assertSurfaceAccess;
+  policy.assertSurfaceAccess = async () => undefined;
+  try {
+    const detailTool = h.tools.definitions.get('get_entity_detail');
+    const input = { entity_type: 'budget_lines', entity_id: s.lines.both.ref };
+    await assert.rejects(savepoint(runner, async () => { await detailTool.execute(aiContext(runner, s, s.users.noBudget), input); }),
+      (error: any) => error?.status === 403 && /budget/i.test(String(error?.message)), 'a person without the right on the budget is refused by the tool');
+    const throughTool = await detailTool.execute(aiContext(runner, s, s.users.budgetOnly), input);
+    assert.deepEqual([throughTool.data.linked_values.status, throughTool.data.linked_values.fields.map((field: any) => field.check)],
+      ['to_check', ['run_build', 'linked_values']], 'a reader of budget only reads the linked values through the tool');
+  } finally {
+    policy.assertSurfaceAccess = surface;
+  }
   const expected = truth();
   for (const [who, userId] of [['an administrator', s.users.admin], ['a reader of budget only', s.users.budgetOnly]] as const) {
     const ctx = aiContext(runner, s, userId);
@@ -405,6 +454,9 @@ async function testKad(h: Harness, runner: QueryRunner, s: Seed) {
   assert.deepEqual(empty.fields.filter((field: any) => field.state !== 'match').map((field: any) => [field.field, field.proposed_by.dimension, field.expected, field.line_value, field.state]),
     [['Priority', 'Domain', 'pri1', null, 'empty']], 'an empty field of a second dimension');
   assert.equal((await h.queries.executeDetail(ctx, { entity_type: 'budget_lines', entity_id: s.lines.conforms.ref })).data.linked_values.status, 'conforms');
+  const byDefault = (await h.queries.executeDetail(ctx, { entity_type: 'budget_lines', entity_id: s.lines.defaultDifferent.ref })).data.linked_values;
+  assert.deepEqual(byDefault.fields.map((field: any) => [field.field, field.proposed_by, field.expected, field.line_value, field.state]),
+    [['Cost pool', { dimension: 'the analytics dimension', value: 'def1' }, 'pool1', 'pool2', 'different']], 'the unnamed default dimension as the carrier');
   assert.equal((await h.queries.executeDetail(ctx, { entity_type: 'budget_lines', entity_id: s.lines.noCarrier.ref })).data.linked_values.status, 'not_expected');
   console.log('ok - Kad and the MCP server: the codes filter and count as the tile, a line\'s detail says what is proposed and what the line holds');
 }
@@ -454,8 +506,11 @@ async function run() {
     await inTransaction(h, async (runner, s) => {
       await testParity(h, runner, s);
       await testChanges(h, runner, s);
+      const before = await linesState(runner, s);
       await testRoute(h, runner, s);
+      assert.deepEqual(await linesState(runner, s), before, 'the route writes no line');
       await testKad(h, runner, s);
+      assert.deepEqual(await linesState(runner, s), before, 'Kad writes no line');
     });
     // `data_access_apply` limits the rest of its transaction: a transaction of its own.
     await inTransaction(h, (runner, s) => testLimitedPerson(h, runner, s));
