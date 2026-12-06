@@ -28,7 +28,8 @@ import { assert, inRolledBackTransaction, runSpecs, seedItem, seedTenant, setTen
 //   person, a role's own change dates the role, with the same rules (cap, no move back, no entry);
 // - 1856460000000 on a dirty database of two tenants: a contributor takes the date of its latest
 //   entry, back as well as forward (its former date was the time of its last save), its creation
-//   date without one, capped at now(); the counts are logged and a second run changes nothing.
+//   date without one, capped at now(); the search index does not move; the counts are logged and
+//   a second run changes nothing.
 
 const migration = new Migration();
 
@@ -468,8 +469,10 @@ async function testContributors(run: Contributors) {
     // A row of tenant A naming tenant B's contributor.
     await audit(runner, tenantA, { table: MEM, recordId: away, action: 'update', before: { notes: 'b' }, after: { notes: 'c' }, at: T_CROSS });
 
+    const indexBefore = await searchIndex(runner, [tenantA, tenantB]);
     const first = await up(runner, run);
     const now = await nowText(runner);
+    assert.deepEqual(await searchIndex(runner, [tenantA, tenantB]), indexBefore, "the date writes leave the search index as it was, the people's entries included");
     await setTenant(runner, tenantA);
     assert.equal(await dateOf(runner, MEM, back), T_OWN, 'a date later than its latest entry moves back to it');
     assert.equal(await dateOf(runner, MEM, forward), T_CHILD, 'a date earlier than its latest entry moves to it');
@@ -482,10 +485,6 @@ async function testContributors(run: Contributors) {
     assert.equal(await dateOf(runner, MEM, away), T_B, "its own entry dates a contributor; a tenant's rows never date another tenant's contributor");
 
     assert.ok(first.some((line) => /trigger portfolio_team_member_configs_updated_at: placed/.test(line)), `the trigger is placed: ${first.join(' | ')}`);
-    const [link] = await runner.query(
-      `SELECT tgenabled::text AS enabled FROM pg_trigger WHERE tgrelid = 'public.portfolio_team_member_configs'::regclass AND tgname = 'trg_search_index_link_portfolio_team_member_configs'`,
-    );
-    assert.equal(link?.enabled, 'O', 'the search index link trigger, disabled around the date writes, is enabled again');
     assert.ok(first.some((line) => /portfolio_team_member_configs: \d+ contributor\(s\) dated later, \d+ dated back/.test(line)), `the counts are logged: ${first.join(' | ')}`);
     const second = await up(runner, run);
     assert.ok(second.some((line) => / 0 contributor\(s\) dated later, 0 dated back/.test(line)), `a second run dates nothing: ${second.join(' | ')}`);

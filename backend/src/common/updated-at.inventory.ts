@@ -113,6 +113,11 @@ export const UPDATED_AT_FAMILIES: Readonly<Record<AiQueryEntityType, string | { 
  * on the triggers `trg_search_index_<table>*`), with the `search_index.entity_type` of their
  * entries. An update of the date alone does not run the sync: the date trigger copies it to
  * `source_updated_at` (`syncSearchIndexTriggers`, `updated-at-trigger.ts`).
+ *
+ * A dated table without entries of its own, whose triggers refresh another record's entry
+ * (`trg_search_index_link_<table>`: a contributor refreshes its person's), is not here: its trigger
+ * on an update carries `NOT (SEARCH_INDEX_DATE_ONLY)` (migration 1856460000000), so that the date
+ * alone computes nothing.
  */
 export const UPDATED_AT_SEARCH_ENTITY_TYPES: Readonly<Record<string, readonly string[]>> = {
   accounts: ['accounts'],

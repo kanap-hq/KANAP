@@ -2,18 +2,38 @@
 import 'dotenv/config';
 import { QueryRunner } from 'typeorm';
 import { RecordUpdatedAt1856270000000 as Migration } from '../../migrations/1856270000000-record-updated-at';
+import { ContributorUpdatedAt1856460000000 } from '../../migrations/1856460000000-contributor-updated-at';
 import { UPDATED_AT_TABLES } from '../updated-at.inventory';
 import { syncUpdatedAtTrigger, withUpdatedAtTriggersDisabled } from '../updated-at-trigger';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 
 // Migration 1856270000000 (the modification date the database keeps), against a real database,
 // in transactions rolled back at the end:
-// - down() then up(), twice: the triggers present are those of the inventory, each with its WHEN
-//   clause, a second up() changes nothing, and down() leaves neither a trigger nor the function;
+// - down() then up(), twice: the triggers present are those of the inventory (less the tables of
+//   later migrations, `LATER`), each with its WHEN clause, a second up() changes nothing, and
+//   down() leaves neither a trigger nor the function;
 // - imperfect database: a table of the list without its `updated_at` column gets no trigger
 //   (a column is never added in silence) and the others get theirs.
 
 const migration = new Migration();
+
+/**
+ * The later migrations that place the date trigger of a table of their own, with that table: their
+ * trigger stands on `stamp_updated_at()`, so they are undone first (newest first), as a revert
+ * would, and this migration's up() does not place it. A migration that adds a table to the
+ * inventory comes here.
+ */
+const LATER: ReadonlyArray<{ migration: Pick<Migration, 'down'>; table: string }> = [
+  { migration: new ContributorUpdatedAt1856460000000(), table: 'portfolio_team_member_configs' },
+];
+/** The tables this migration places. */
+const OWN_TABLES = Object.keys(UPDATED_AT_TABLES).filter((table) => !LATER.some((later) => later.table === table));
+
+/** The database of this migration's time: the later migrations undone, then this one. */
+async function down(runner: QueryRunner) {
+  for (const later of LATER) await later.migration.down(runner);
+  await migration.down(runner);
+}
 
 async function triggers(runner: QueryRunner): Promise<Record<string, string>> {
   const rows: Array<{ table: string; definition: string }> = await runner.query(
@@ -45,14 +65,14 @@ function assertPlaced(definitions: Record<string, string>, tables: string[], lab
 async function testDownThenUpTwice() {
   await inRolledBackTransaction(async (runner) => {
     for (const round of [1, 2]) {
-      await migration.down(runner);
+      await down(runner);
       assert.deepEqual(await triggers(runner), {}, `round ${round}: down() leaves no trigger`);
       assert.equal(await hasFunction(runner), false, `round ${round}: down() drops the function`);
       await migration.down(runner);
       assert.deepEqual(await triggers(runner), {}, `round ${round}: a second down() changes nothing`);
       await migration.up(runner);
       const placed = await triggers(runner);
-      assertPlaced(placed, Object.keys(UPDATED_AT_TABLES), `round ${round}: up()`);
+      assertPlaced(placed, OWN_TABLES, `round ${round}: up()`);
       await migration.up(runner);
       assert.deepEqual(await triggers(runner), placed, `round ${round}: a second up() changes nothing`);
     }
@@ -61,7 +81,7 @@ async function testDownThenUpTwice() {
 
 async function testMissingColumnIsNamedNotAdded() {
   await inRolledBackTransaction(async (runner) => {
-    await migration.down(runner);
+    await down(runner);
     await runner.query(`ALTER TABLE roles DROP COLUMN updated_at`);
     const warnings: string[] = [];
     const warn = console.warn;
@@ -76,7 +96,7 @@ async function testMissingColumnIsNamedNotAdded() {
       `SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'roles' AND column_name = 'updated_at'`,
     );
     assert.equal(column.n, 0, 'the column is not added');
-    assertPlaced(await triggers(runner), Object.keys(UPDATED_AT_TABLES).filter((table) => table !== 'roles'), 'the other tables get their trigger');
+    assertPlaced(await triggers(runner), OWN_TABLES.filter((table) => table !== 'roles'), 'the other tables get their trigger');
   });
 }
 

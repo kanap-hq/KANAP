@@ -1,5 +1,5 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { syncUpdatedAtTrigger } from '../common/updated-at-trigger';
+import { SEARCH_INDEX_DATE_ONLY, syncUpdatedAtTrigger } from '../common/updated-at-trigger';
 // The live presenter on purpose: an update dates its record when the History tab shows it as a
 // change, and the date follows what the page shows on the day of the installation. Only which rows
 // a record reads is frozen below.
@@ -7,8 +7,9 @@ import { historyShowsRow } from '../audit/record-dating';
 
 const LOG = '[migration 1856460000000 contributor-updated-at]';
 const TABLE = 'portfolio_team_member_configs';
-/** The search index link trigger of the table: it refreshes the person's search entry, which carries no contributor date. */
+/** The search index link trigger of the table and its function: they refresh the person's search entry, which carries no contributor date. */
 const SEARCH_LINK_TRIGGER = 'trg_search_index_link_portfolio_team_member_configs';
+const SEARCH_LINK_SYNC = 'search_index_sync_link_portfolio_team_member_configs';
 
 /**
  * Which audit rows date a contributor, as `audit/record-dating.ts` read them when this migration
@@ -74,11 +75,15 @@ const CANDIDATES_SQL = `
  *
  * A date is rewritten only when it moves by `toleranceMs` or more: the service took its date in
  * the application (`new Date()`) and the audit row takes the transaction's, a few milliseconds
- * apart for the same save; that gap is no change of date. Each row rewritten would fire the search
- * index link trigger of the table (`trg_search_index_link_portfolio_team_member_configs`), which
- * computes the person's search entry again; that entry carries no contributor date (its date is the
- * person's), so the trigger is disabled around the date writes and enabled again after them, in
- * this transaction. It cost about five milliseconds per contributor rewritten.
+ * apart for the same save; that gap is no change of date.
+ *
+ * The search index link trigger of the table (`trg_search_index_link_portfolio_team_member_configs`)
+ * computes the person's search entry again on every update, an update of the date alone included
+ * (the dating of a history entry, `touchUpdatedAtMany`, and the date writes below); that entry
+ * carries no contributor date (its date is the person's). It is split as migration 1856275000000
+ * split the triggers of the dated tables: insert and delete as before; an update that changed more
+ * than `updated_at` (`SEARCH_INDEX_DATE_ONLY`), `_update`, same function. It is placed before the
+ * date writes, which then compute nothing (about five milliseconds per contributor rewritten).
  *
  * The same procedure as 1856360000000, copied rather than imported (a migration is frozen): tenant
  * by tenant with `app.current_tenant` set (transaction-local), RLS left ENABLE + FORCE; batches of
@@ -113,15 +118,27 @@ export class ContributorUpdatedAt1856460000000 implements MigrationInterface {
       return;
     }
 
+    const [{ has_sync }]: Array<{ has_sync: boolean }> = await queryRunner.query(
+      `SELECT to_regprocedure($1) IS NOT NULL AS has_sync`,
+      [`public.${SEARCH_LINK_SYNC}()`],
+    );
+    if (has_sync) {
+      await queryRunner.query(
+        `CREATE OR REPLACE TRIGGER ${SEARCH_LINK_TRIGGER} AFTER INSERT OR DELETE ON public.${TABLE}
+           FOR EACH ROW EXECUTE FUNCTION public.${SEARCH_LINK_SYNC}()`,
+      );
+      await queryRunner.query(
+        `CREATE OR REPLACE TRIGGER ${SEARCH_LINK_TRIGGER}_update AFTER UPDATE ON public.${TABLE}
+           FOR EACH ROW WHEN (NOT (${SEARCH_INDEX_DATE_ONLY})) EXECUTE FUNCTION public.${SEARCH_LINK_SYNC}()`,
+      );
+    } else {
+      console.warn(`${LOG} ${TABLE}: no ${SEARCH_LINK_SYNC}(), search index triggers left as they are`);
+    }
+
     const [{ found }]: Array<{ found: string | null }> = await queryRunner.query(
       `SELECT current_setting('app.current_tenant', true) AS found`,
     );
     const tenants: Array<{ id: string }> = await queryRunner.query(`SELECT id FROM tenants ORDER BY created_at ASC, id ASC`);
-    const [link] = await queryRunner.query(
-      `SELECT 1 AS found FROM pg_trigger WHERE tgrelid = 'public.${TABLE}'::regclass AND tgname = $1 AND tgenabled <> 'D'`,
-      [SEARCH_LINK_TRIGGER],
-    );
-    if (link) await queryRunner.query(`ALTER TABLE public.${TABLE} DISABLE TRIGGER ${SEARCH_LINK_TRIGGER}`);
     let later = 0;
     let earlier = 0;
     // No `finally`: after a failed statement the transaction is aborted, a reset would fail in turn
@@ -161,7 +178,6 @@ export class ContributorUpdatedAt1856460000000 implements MigrationInterface {
       }
     }
     await queryRunner.query(`SELECT set_config('app.current_tenant', $1, true)`, [found ?? '']);
-    if (link) await queryRunner.query(`ALTER TABLE public.${TABLE} ENABLE TRIGGER ${SEARCH_LINK_TRIGGER}`);
 
     console.log(`${LOG} ${TABLE}: ${later} contributor(s) dated later, ${earlier} dated back, in ${tenants.length} tenant(s), ${Date.now() - started} ms`);
   }
@@ -196,7 +212,20 @@ export class ContributorUpdatedAt1856460000000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    // The trigger goes; the dates stay: the date each row had before is not kept anywhere.
+    // The date trigger goes; the dates stay: the date each row had before is not kept anywhere.
+    // The link trigger runs on every update again, as before.
+    const [found] = await queryRunner.query(
+      `SELECT to_regclass($1) IS NOT NULL AS has_table, to_regprocedure($2) IS NOT NULL AS has_sync`,
+      [`public.${TABLE}`, `public.${SEARCH_LINK_SYNC}()`],
+    );
+    if (!found?.has_table) return;
     await queryRunner.query(`DROP TRIGGER IF EXISTS ${TABLE}_updated_at ON public.${TABLE}`);
+    await queryRunner.query(`DROP TRIGGER IF EXISTS ${SEARCH_LINK_TRIGGER}_update ON public.${TABLE}`);
+    if (found.has_sync) {
+      await queryRunner.query(
+        `CREATE OR REPLACE TRIGGER ${SEARCH_LINK_TRIGGER} AFTER INSERT OR DELETE OR UPDATE ON public.${TABLE}
+           FOR EACH ROW EXECUTE FUNCTION public.${SEARCH_LINK_SYNC}()`,
+      );
+    }
   }
 }
