@@ -80,11 +80,11 @@ export class BudgetLinesService {
   }
 
   /** `audit`: the source of the line's audit row (Kad's card), the POST's being the person's. */
-  async create(body: unknown, userId: string | undefined, opts: { manager: EntityManager; audit?: BudgetLineAuditSource }) {
+  async create(body: unknown, userId: string | undefined, opts: { manager: EntityManager; audit?: BudgetLineAuditSource; linked?: LinkedFillOptions }) {
     const nature = (body as any)?.nature;
     if (nature !== 'opex' && nature !== 'capex') throw new BadRequestException('nature must be opex or capex.');
     const input = this.nativeBody(body, nature, false);
-    const created = await this.items(nature).create(input, userId, { manager: opts.manager, audit: opts.audit, fields: 'columns', native: true });
+    const created = await this.items(nature).create(input, userId, { manager: opts.manager, audit: opts.audit, fields: 'columns', native: true, linked: opts.linked });
     return this.get(created.id, { manager: opts.manager });
   }
 
@@ -137,7 +137,7 @@ export class BudgetLinesService {
   }
 
   /** `audit`: the source of the line's audit rows (Kad's card), the PATCH's being the person's. */
-  async update(ref: string, body: unknown, userId: string | undefined, opts: { manager: EntityManager; audit?: BudgetLineAuditSource }) {
+  async update(ref: string, body: unknown, userId: string | undefined, opts: { manager: EntityManager; audit?: BudgetLineAuditSource; linked?: LinkedFillOptions }) {
     const line = await resolveBudgetLine(ref, opts.manager);
     await this.updateLine(line, body, userId, opts);
     return this.get(line.id, opts);

@@ -85,7 +85,10 @@ import {
 } from '../ai-write-texts';
 import { BUDGET_LINE_BULK_FIELD_LABELS, BUDGET_LINE_VALUE_WORDS } from '../ai-bulk-edit-texts';
 import { loadLinkedValuesCatalog } from '../../analytics/linked-values';
-import { planLinkedFill } from '../../spend/item-linked-fill';
+import { linkedTargetKey, planLinkedFill, type LinkedFillOptions } from '../../spend/item-linked-fill';
+
+/** Kad's approval writes the linked fields its card announced as given fields: the gate fills nothing more. */
+const NO_LINKED_FILL: LinkedFillOptions = { mode: 'none' };
 
 export const AI_BUSINESS_RECORD_ENTITY_TYPES = [
   'applications',
@@ -1220,9 +1223,11 @@ export class AiBusinessRecordMutationSupportService {
       if (scope) {
         // A new line needs a value on each dimension required for its type (the write gate checks again).
         const lineAxes = await tenantAxes();
+        // A dimension the line's linked fields fill counts, as the write gate fills it before its checks.
+        const filled = (await this.budgetLineLinkedValues(context, fields, displayValues, null))?.fill.values ?? {};
         const values = new Map(lineAxes.map((axis) => [
           axis.id,
-          (fields[axis.is_default ? DEFAULT_ANALYTICS_FIELD : analyticsAxisFieldKey(axis.id)] as string | null | undefined) ?? null,
+          (fields[axis.is_default ? DEFAULT_ANALYTICS_FIELD : analyticsAxisFieldKey(axis.id)] as string | null | undefined) ?? filled[axis.id] ?? null,
         ]));
         const [missing] = missingRequiredDimensions(lineAxes, values, scope);
         if (missing) {
@@ -1879,7 +1884,7 @@ export class AiBusinessRecordMutationSupportService {
         field_labels: normalized.fieldLabels,
         ...(classification ? { classification } : {}),
         ...(warnings ? { warnings } : {}),
-        ...(linkedValues ? { linked_values: linkedValues } : {}),
+        ...(linkedValues ? { linked_values: linkedValues.card, linked_plan: linkedValues.plan } : {}),
       },
       currentValues: {
         target_ref: null,
@@ -2172,7 +2177,7 @@ export class AiBusinessRecordMutationSupportService {
         source_preview_id: opts.sourcePreviewId,
         ...(classification ? { classification } : {}),
         ...(warnings ? { warnings } : {}),
-        ...(linkedValues ? { linked_values: linkedValues } : {}),
+        ...(linkedValues ? { linked_values: linkedValues.card, linked_plan: linkedValues.plan } : {}),
       },
       currentValues: {
         target_ref: target.ref,
@@ -2185,8 +2190,11 @@ export class AiBusinessRecordMutationSupportService {
 
   /**
    * The linked fields a budget line write fills, and those that keep another value than the one a
-   * value of the write expects (lot B3 of 26.12.2), as the write gate will decide them
-   * (`spend/item-linked-fill.ts`): the card shows both, the execution leaves the filling to the gate.
+   * value of the write expects (lot B3 of 26.12.2), by the write gate's rule (`spend/item-linked-fill.ts`):
+   * - `card`: both, in words, for the card;
+   * - `plan`: the same in ids, which the approval computes again on the locked line and compares
+   *   (another plan is a drift, 409);
+   * - `fill`: the values filled, which the approval writes as given fields, so that it writes what the card says.
    * `existing`: the line (an update), with its values. Null when the write sets no value that fills.
    */
   private async budgetLineLinkedValues(
@@ -2194,7 +2202,11 @@ export class AiBusinessRecordMutationSupportService {
     fields: Record<string, unknown>,
     displayValues: Record<string, unknown>,
     existing: Record<string, unknown> | null,
-  ): Promise<{ filled: LinkedValuesCardEntry[]; different: LinkedValuesCardEntry[] } | null> {
+  ): Promise<{
+    card: { filled: LinkedValuesCardEntry[]; different: LinkedValuesCardEntry[] };
+    plan: string[];
+    fill: { run_build?: string; values: Record<string, string> };
+  } | null> {
     const nature = existing ? lineNatureOf(existing) : lineNatureOf(fields);
     if (!nature) return null;
     const axes = await loadAnalyticsAxes(context.manager, context.tenantId);
@@ -2210,7 +2222,7 @@ export class AiBusinessRecordMutationSupportService {
     const setIds = Object.values(written).filter((id): id is string => !!id);
     if (setIds.length === 0) return null;
     const catalog = await loadLinkedValuesCatalog(context.manager, context.tenantId, setIds);
-    if (catalog.fields.length === 0) return null;
+    if (!catalog.values.some((value) => setIds.includes(value.category_id))) return null;
     const held = existing && Array.isArray(existing.analytics_values) ? existing.analytics_values as ItemAnalyticsValue[] : [];
     for (const value of held) names.set(value.category_id, value.category_name);
     const runBuildOf = (value: unknown) => (value === 'run' || value === 'build' ? value : null);
@@ -2228,7 +2240,47 @@ export class AiBusinessRecordMutationSupportService {
       source: entry.source_category_name,
       ...(entry.actual ? { actual: entry.field === 'run_build' ? entry.actual : names.get(entry.actual) ?? entry.actual } : {}),
     });
-    return { filled: plan.filled.map(card), different: plan.different.map(card) };
+    const fill: { run_build?: string; values: Record<string, string> } = { values: {} };
+    for (const entry of plan.filled) {
+      if (entry.field === 'run_build') fill.run_build = entry.expected;
+      else fill.values[entry.target_axis_id!] = entry.expected;
+    }
+    return {
+      card: { filled: plan.filled.map(card), different: plan.different.map(card) },
+      plan: [
+        ...plan.filled.map((entry) => `fill:${linkedTargetKey(entry)}=${entry.expected}`),
+        ...plan.different.map((entry) => `keep:${linkedTargetKey(entry)}=${entry.expected}/${entry.actual ?? ''}`),
+      ].sort(),
+      fill,
+    };
+  }
+
+  /**
+   * At approval, a budget line write's linked fields as the card said them (lot B3 of 26.12.2): the
+   * plan computed again on the line as it is now (locked for an update) must be the card's, else the
+   * approval is refused as a drift (409); the fields filled are then written as given fields, with the
+   * gate's filling off, so the write is the card's.
+   */
+  private async linkedExecution(
+    context: AiExecutionContextWithManager,
+    mutation: Record<string, unknown>,
+    fields: Record<string, unknown>,
+    executionFields: Record<string, unknown>,
+    existing: Record<string, unknown> | null,
+  ): Promise<Record<string, unknown>> {
+    const now = await this.budgetLineLinkedValues(context, fields, {}, existing);
+    const announced = Array.isArray(mutation.linked_plan) ? (mutation.linked_plan as unknown[]).map(String).sort() : [];
+    if (JSON.stringify(now?.plan ?? []) !== JSON.stringify(announced)) {
+      throw new ConflictException('Linked fields changed after the preview was created.');
+    }
+    if (!now || (now.fill.run_build === undefined && Object.keys(now.fill.values).length === 0)) return executionFields;
+    return {
+      ...executionFields,
+      ...(now.fill.run_build !== undefined ? { run_build: now.fill.run_build } : {}),
+      ...(Object.keys(now.fill.values).length > 0
+        ? { analytics_values: { ...((executionFields.analytics_values as Record<string, string | null> | undefined) ?? {}), ...now.fill.values } }
+        : {}),
+    };
   }
 
   private applicationClassificationPreviewState(
@@ -2496,7 +2548,10 @@ export class AiBusinessRecordMutationSupportService {
           );
         }
       }
-      const saved = await this.createRecord(context, entityType, executionFields, audit).catch((error) => {
+      const linkedFields = entityType === 'budget_lines'
+        ? await this.linkedExecution(context, mutation, fields, executionFields, null)
+        : executionFields;
+      const saved = await this.createRecord(context, entityType, linkedFields, audit, NO_LINKED_FILL).catch((error) => {
         if (entityType === 'technologies' && (error as { getStatus?: () => number })?.getStatus?.() === 409) {
           throw new ConflictException(
             `A technology with this name appeared after the preview was created: ${String(executionFields.name ?? '')}.`,
@@ -2539,8 +2594,11 @@ export class AiBusinessRecordMutationSupportService {
         throw new ConflictException(`${label} changed after the preview was created.`);
       }
     }
+    const linkedFields = entityType === 'budget_lines'
+      ? await this.linkedExecution(context, mutation, fields, executionFields, live)
+      : executionFields;
     try {
-      await this.updateRecord(context, entityType, preview.target_entity_id, executionFields, audit);
+      await this.updateRecord(context, entityType, preview.target_entity_id, linkedFields, audit, NO_LINKED_FILL);
     } catch (error) {
       if (entityType === 'incidents' && (error as { getStatus?: () => number })?.getStatus?.() === 423) {
         throw new BadRequestException(PREVIEW_INCIDENT_REVIEW_LOCKED_MESSAGE);
@@ -2620,6 +2678,7 @@ export class AiBusinessRecordMutationSupportService {
     entityType: AiBusinessRecordEntityType,
     fields: Record<string, unknown>,
     audit?: ReturnType<typeof buildAiMutationAudit>,
+    linked?: LinkedFillOptions,
   ): Promise<unknown> {
     switch (entityType) {
       case 'applications':
@@ -2637,7 +2696,7 @@ export class AiBusinessRecordMutationSupportService {
       case 'connections':
         return this.connections.create(fields as any, context.tenantId, context.userId, { manager: context.manager, audit });
       case 'budget_lines':
-        return this.budgetLines.create(fields, context.userId, { manager: context.manager, ...(audit ? { audit } : {}) });
+        return this.budgetLines.create(fields, context.userId, { manager: context.manager, ...(audit ? { audit } : {}), ...(linked ? { linked } : {}) });
       case 'incidents':
         return this.incidents.create(fields, context.userId, await this.incidentWriteOptions(context, audit));
       case 'technologies':
@@ -2656,6 +2715,7 @@ export class AiBusinessRecordMutationSupportService {
     id: string,
     fields: Record<string, unknown>,
     audit?: ReturnType<typeof buildAiMutationAudit>,
+    linked?: LinkedFillOptions,
   ): Promise<unknown> {
     switch (entityType) {
       case 'applications':
@@ -2673,7 +2733,7 @@ export class AiBusinessRecordMutationSupportService {
       case 'connections':
         return this.connections.update(id, fields as any, context.tenantId, context.userId, { manager: context.manager, audit });
       case 'budget_lines':
-        return this.budgetLines.update(id, fields, context.userId, { manager: context.manager, ...(audit ? { audit } : {}) });
+        return this.budgetLines.update(id, fields, context.userId, { manager: context.manager, ...(audit ? { audit } : {}), ...(linked ? { linked } : {}) });
       case 'incidents':
         return this.incidents.update(id, fields, context.userId, await this.incidentWriteOptions(context, audit));
       case 'technologies':
