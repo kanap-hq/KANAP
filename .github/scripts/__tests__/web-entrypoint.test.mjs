@@ -57,6 +57,19 @@ function start(t, env, { uid = 101, ipv6 = false } = {}) {
 
 const lines = (conf, directive) => (conf ?? '').split('\n').filter((line) => new RegExp(`^\\s*${directive} `).test(line)).map((line) => line.trim());
 
+/** The locations of the server block: the head line and the body lines, as text (none nested). */
+function locationBlocks(conf) {
+  const blocks = [];
+  let current = null;
+  for (const line of (conf ?? '').split('\n')) {
+    if (/^ {2}location\b/.test(line)) { current = [line]; blocks.push(current); continue; }
+    if (current === null) continue;
+    if (line === '  }') current = null;
+    else current.push(line);
+  }
+  return blocks;
+}
+
 test('starts nginx on port 80 with the API at api:8080 by default', (t) => {
   for (const env of [{}, { KANAP_WEB_PORT: '', KANAP_API_UPSTREAM: '' }]) {
     const outcome = start(t, env);
@@ -69,6 +82,23 @@ test('starts nginx on port 80 with the API at api:8080 by default', (t) => {
       'proxy_pass http://api:8080;',
       'proxy_pass http://api:8080;',
     ]);
+  }
+});
+
+test('sends the address of the client to the API, the list a proxy sent unchanged', (t) => {
+  // Without it every request would be counted and logged under the address of the web container
+  // (backend/src/common/client-address.ts).
+  const conf = start(t, {}).conf;
+  assert.ok(
+    conf.includes("map $http_x_forwarded_for $forwarded_for { default $http_x_forwarded_for; '' $remote_addr; }"),
+    'the map keeps the list a proxy sent, and the address of the connection when there is none',
+  );
+  const proxied = locationBlocks(conf).filter((block) => block.some((line) => line.trimStart().startsWith('proxy_pass ')));
+  assert.equal(proxied.length, 3, 'the three locations that relay to the API');
+  for (const block of proxied) {
+    assert.ok(block.includes('    proxy_set_header X-Forwarded-For $forwarded_for;'), `${block[0]} sends the address`);
+    // Adding this container's address would shift by one the entry the API reads.
+    assert.ok(!block.some((line) => line.includes('$proxy_add_x_forwarded_for')), `${block[0]} leaves the list as it came`);
   }
 });
 
