@@ -352,6 +352,7 @@ Nach der Konvertierung:
 
 - wird die Anfrage zu einem dauerhaften Erfassungs- und Entscheidungsdatensatz
 - erscheint das resultierende Projekt in der Gruppe **Resultierende Projekte** der Anfrage
+- übernimmt das Projekt die Geschäftsprozesse der Anfrage; ein Prozess, der von einem der beiden entfernt wird, bleibt beim anderen
 - wird die Bewertung an der Anfrage eingefroren
 - kann die Anfrage weiterhin für Audit, Kontext und Wissens-Nachverfolgung geöffnet werden
 

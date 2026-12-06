@@ -101,9 +101,13 @@ The properties panel on the right holds:
 
 ### Relations
 
-The **Applications** section lists the applications that support the process, with their reference, criticality and IT owner. **Add** opens a search; a link saves at once. Hover a row and click its cross to unlink it. The application shows the same link in the **Business processes** section of its Relations tab.
+The **Applications** section lists the applications that support the process, with their reference, criticality and IT owner. It also lists the applications of its sub-processes, at every level. The **Via** column names the sub-process a row comes from; hover it to see its path from the top of the tree. A dash marks an application linked to the process itself. An application linked both to the process and to a sub-process shows once, as a direct link.
 
-You need `business_processes:member` to change the links. The tab appears only if you can read applications. A Business Contributor sees and links only the applications in their scope.
+**Add** opens a search; a link saves at once. Hover a direct row and click its cross to unlink it. A row that comes from a sub-process is unlinked on that sub-process, or from the application. The application shows the same link in the **Business processes** section of its Relations tab.
+
+The **Requests** and **Projects** sections list the requests and projects linked to the process or to its sub-processes, with their reference, name, status and **Via** column. Click a row to open the record. Both sections are read only: the links are made on the **Relations** tab of the request or the project.
+
+You need `business_processes:member` to change the application links. The tab appears if you can read applications, requests or projects, and each section only if you can read its module. A Business Contributor sees and links only the applications in their scope, and sees only the requests and projects they take part in.
 
 ### History
 

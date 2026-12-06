@@ -3102,6 +3102,31 @@ export class AiEntityService {
   }
 
   /**
+   * The business processes a project or a request is linked to, through its own link table. Empty
+   * for a person who does not read the business processes: the assistant shows a linked record only
+   * when they read its module, as the record's Relations tab shows no section they cannot read.
+   */
+  private async linkedBusinessProcesses(
+    context: AiExecutionContextWithManager,
+    manager: AiExecutionContextWithManager['manager'],
+    links: 'portfolio_project_business_processes' | 'portfolio_request_business_processes',
+    ownerColumn: 'project_id' | 'request_id',
+    ownerId: string,
+    tenantId: string,
+  ): Promise<SearchRow[]> {
+    if (!(await this.canReadType(context, 'business_processes'))) return [];
+    return manager.query<SearchRow[]>(
+      `SELECT bp.id, bp.name AS label, COALESCE(NULLIF(bp.description, ''), NULLIF(bp.notes, '')) AS summary, bp.status, bp.updated_at
+       FROM ${links} l
+       JOIN business_processes bp ON bp.id = l.business_process_id AND bp.tenant_id = l.tenant_id
+       WHERE l.${ownerColumn} = $1
+         AND l.tenant_id = $2
+       ORDER BY bp.updated_at DESC`,
+      [ownerId, tenantId],
+    );
+  }
+
+  /**
    * Whether the caller reads the object a task belongs to: a project, a budget line, a contract or
    * an incident, each on its module. A task without one reads as true.
    */
@@ -3668,6 +3693,9 @@ export class AiEntityService {
          ORDER BY a.updated_at DESC`,
         [requestId, tenantId],
       );
+    const processRows = await this.linkedBusinessProcesses(
+      context, manager, 'portfolio_request_business_processes', 'request_id', requestId, tenantId,
+    );
     const contributorRows = await manager.query<any[]>(
         `SELECT rt.user_id, u.email, u.first_name, u.last_name
          FROM portfolio_request_team rt
@@ -3731,6 +3759,7 @@ export class AiEntityService {
         { relation: 'dependencies', label: 'Dependencies', items: this.dedupe(dependencyItems.filter((item) => item.type !== 'projects' || readsProjects)) },
         { relation: 'linked_applications', label: 'Linked Applications', items: applicationRows.map((row) => toSummary('applications', row)) },
         { relation: 'linked_assets', label: 'Linked Assets', items: assetRows.map((row) => toSummary('assets', row)) },
+        { relation: 'business_processes', label: 'Business Processes', items: processRows.map((row) => toSummary('business_processes', row)) },
       ].filter((group) => group.items.length > 0)),
       knowledge: await this.getKnowledgeContext(context, 'requests', requestId, manager),
     };
@@ -3827,6 +3856,9 @@ export class AiEntityService {
          ORDER BY a.updated_at DESC`,
         [projectId, tenantId],
       );
+    const processRows = await this.linkedBusinessProcesses(
+      context, manager, 'portfolio_project_business_processes', 'project_id', projectId, tenantId,
+    );
     const contributorRows = await manager.query<any[]>(
         `SELECT pt.user_id, u.email, u.first_name, u.last_name
          FROM portfolio_project_team pt
@@ -3914,6 +3946,7 @@ export class AiEntityService {
         { relation: 'dependencies', label: 'Dependencies', items: dependencyRows.map((row) => toSummary('projects', row)) },
         { relation: 'linked_applications', label: 'Linked Applications', items: applicationRows.map((row) => toSummary('applications', row)) },
         { relation: 'linked_assets', label: 'Linked Assets', items: assetRows.map((row) => toSummary('assets', row)) },
+        { relation: 'business_processes', label: 'Business Processes', items: processRows.map((row) => toSummary('business_processes', row)) },
         { relation: 'project_tasks', label: 'Project Tasks', items: projectTaskRows.map((row) => toProjectTaskSummary(row)) },
         { relation: 'integrated_documents', label: 'Integrated Documents', items: integratedDocumentRows },
       ].filter((group) => group.items.length > 0)),
