@@ -18,6 +18,7 @@ import {
   TurnoverFxMissingWarning,
   computeCompanySharesWithFx,
   convertTurnovers,
+  inReferenceOrder,
   memoizeTurnoverRates,
   normalizeWeights,
   turnoverFxMissingWarning,
@@ -587,12 +588,8 @@ export class AllocationCalculatorService {
         tenant_id: tenantId,
         id: In(departmentIds) as any,
         disabled_at: Raw((alias) => `${alias} IS NULL OR ${alias} >= :period_start`, { period_start: periodStart }),
-      },
-      // The last department of the split takes the rounding remainder (`normalizeWeights`), so the
-      // read carries a fixed order (the reference, then the id) and the weights below follow it:
-      // without it the rest moves with the order of the version's stored rows.
-      order: { item_number: 'ASC', id: 'ASC' },
-    } as any);
+      } as any,
+    });
     if (departments.length !== departmentIds.length) {
       throw new BadRequestException('Some departments could not be found for manual allocation.');
     }
@@ -605,9 +602,10 @@ export class AllocationCalculatorService {
       } as any,
     });
 
-    // The check above holds every selected department, so this read covers `departmentIds` exactly,
-    // in the order the split is weighted in.
-    const weights = departments.map((department) => {
+    // The check above holds every selected department, so these are weighted in reference order, as
+    // `manualDepartmentDistribution` does on the save: the split does not follow the order of the
+    // version's stored rows, and what is stored is what is computed.
+    const weights = inReferenceOrder(departments).map((department) => {
       const metric = metrics.find((m) => m.department_id === department.id);
       return { id: department.id, weight: Number(metric?.headcount ?? 0) };
     });

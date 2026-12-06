@@ -53,7 +53,7 @@ function fakeManager(rows: {
       find: async (opts?: { where?: any; order?: Record<string, 'ASC' | 'DESC'> }) => {
         if (entity === Company) return ordered(byIds(rows.companies, opts?.where, 'id'), opts?.order);
         if (entity === CompanyMetric) return byIds(rows.metrics, opts?.where, 'company_id');
-        if (entity === Department) return ordered(byIds(rows.departments ?? [], opts?.where, 'id'), opts?.order);
+        if (entity === Department) return byIds(rows.departments ?? [], opts?.where, 'id');
         if (entity === DepartmentMetric) return byIds(rows.departmentMetrics ?? [], opts?.where, 'department_id');
         if (entity === SpendAllocation) return rows.allocations ?? [];
         if (entity === AllocationRule) return rows.rules ?? [];
