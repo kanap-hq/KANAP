@@ -20,6 +20,7 @@ import { BUDGET_NATURES, naturesAnd, type BudgetNature } from './budget-nature';
 import { lockBudgetLinesOfBothNatures, lockTenantBudgetOperations } from './budget-locks';
 import { summaryTenantId } from './spend-summary.builder';
 import {
+  ANALYTICS_VALUE_NOT_FOUND,
   notApplicableDimensionMessage,
   notApplicableValueMessage,
   requiredDimensionMessage,
@@ -83,6 +84,7 @@ export const BUDGET_LINE_BULK_REFUSALS = [
   'dimension_required',
   'dimension_not_applicable',
   'value_not_applicable',
+  'value_not_found',
 ] as const;
 export type BudgetLineBulkRefusal = (typeof BUDGET_LINE_BULK_REFUSALS)[number];
 
@@ -235,6 +237,8 @@ export async function bulkUpdateBudgetLines(
       if (refusals.required.has(message)) return 'dimension_required';
       if (refusals.dimensionNotApplicable.has(message)) return 'dimension_not_applicable';
       if (refusals.valueNotApplicable.has(message)) return 'value_not_applicable';
+      // A value deleted since the count: the change's own, or one its linked fields fill (lot B3).
+      if (message === ANALYTICS_VALUE_NOT_FOUND) return 'value_not_found';
       return null;
     },
 

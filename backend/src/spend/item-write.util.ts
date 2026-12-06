@@ -4,7 +4,7 @@ import { validate as isUuid } from 'uuid';
 import { deriveStatusFromDisabledAt, isActiveAt, StatusState } from '../common/status';
 import { assertEffectiveStart } from './dto/effective-start';
 import { ItemAnalyticsChange, resolveItemAnalyticsChanges } from './item-analytics.util';
-import { fillLinkedFields, type LinkedFillOptions } from './item-linked-fill';
+import { proposeLinkedFields, type LinkedFillOptions } from './item-linked-fill';
 import {
   assertLineContractReadable,
   DATA_ACCESS_LEAVES_ACCESS_MESSAGE,
@@ -343,10 +343,13 @@ export async function resolveItemWrite(
     if (nature && nature !== scope) throw new BadRequestException(accountNatureRefusal(scope));
   }
 
-  const analytics = await resolveItemAnalyticsChanges(manager, scope, tenantId, input, (existing?.id as string | undefined) ?? null);
-  // In the write's transaction, on the values it writes and, for an update, the line's values read
-  // under its lock: a concurrent write of the line waits.
-  await fillLinkedFields(manager, scope, tenantId, existing, values, analytics, linked);
+  // The linked fields the write fills are proposed before the dimensions' checks, which then take
+  // them as values written by hand (required dimensions, values locked); in the write's transaction,
+  // on the values it writes and, for an update, the line's values read under its lock.
+  const analytics = await resolveItemAnalyticsChanges(
+    manager, scope, tenantId, input, (existing?.id as string | undefined) ?? null,
+    (written) => proposeLinkedFields(manager, scope, tenantId, existing, values, written, linked),
+  );
 
   return { values, lifecycle, analytics };
 }

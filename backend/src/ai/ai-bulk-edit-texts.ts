@@ -25,6 +25,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     dimension_required: 'Required dimension',
     dimension_not_applicable: 'Dimension not for this type of line',
     value_not_applicable: 'Value not for this type of line',
+    value_not_found: 'Value deleted since',
     other: 'Other reason',
   },
   fr: {
@@ -37,6 +38,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     dimension_required: 'Dimension obligatoire',
     dimension_not_applicable: 'Dimension non prévue pour ce type de ligne',
     value_not_applicable: 'Valeur non prévue pour ce type de ligne',
+    value_not_found: 'Valeur supprimée depuis',
     other: 'Autre raison',
   },
   de: {
@@ -49,6 +51,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     dimension_required: 'Pflichtdimension',
     dimension_not_applicable: 'Dimension nicht für diese Zeilenart vorgesehen',
     value_not_applicable: 'Wert nicht für diese Zeilenart vorgesehen',
+    value_not_found: 'Wert inzwischen gelöscht',
     other: 'Anderer Grund',
   },
   es: {
@@ -61,6 +64,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     dimension_required: 'Dimensión obligatoria',
     dimension_not_applicable: 'Dimensión no prevista para este tipo de línea',
     value_not_applicable: 'Valor no previsto para este tipo de línea',
+    value_not_found: 'Valor eliminado desde entonces',
     other: 'Otro motivo',
   },
 };

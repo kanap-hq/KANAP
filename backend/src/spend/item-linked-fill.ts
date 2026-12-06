@@ -7,7 +7,6 @@ import {
   type LinkedValuesCatalog,
 } from '../analytics/linked-values';
 import type { BudgetNature } from './budget-nature';
-import type { ItemAnalyticsChange } from './item-analytics.util';
 
 /**
  * The linked fields a budget line write fills (lot B3 of 26.12.2). A linked value is a proposal: it
@@ -21,8 +20,8 @@ import type { ItemAnalyticsChange } from './item-analytics.util';
  *   linked field of the workspace's order wins.
  * The evaluator (`analytics/linked-values.ts`) leaves out a disabled linked value and a target
  * dimension that is disabled or does not apply to the line's type, so nothing filled is a value the
- * write gate would refuse. Pure: the gate (`item-write.util.ts`), the budget file's check and Kad's
- * preview call it on the same inputs.
+ * write gate would refuse; the gate checks and locks what is filled as values written by hand. Pure:
+ * the gate (`item-write.util.ts`), the budget file's check and Kad's preview call it on the same inputs.
  */
 
 /** `fill`: empty fields only (the rule); `replace`: also the fields that hold another value (the bulk change's "Update them"); `none`: nothing (a change of type, P8). */
@@ -32,6 +31,8 @@ export type LinkedFillMode = 'fill' | 'replace' | 'none';
 export interface LinkedFillOptions {
   mode?: LinkedFillMode;
   catalog?: LinkedValuesCatalog;
+  /** The line's values (dimension id → value id) its locked update already read (`updateItemUnderLock`). */
+  stored?: Readonly<Record<string, string>>;
 }
 
 /** A line's run or build and its value per dimension id. */
@@ -104,43 +105,51 @@ export function planLinkedFill(catalog: LinkedValuesCatalog, input: LinkedFillIn
 }
 
 /**
- * The write gate's part (`resolveItemWrite`): fills `values.run_build` and adds the dimension values
- * to `analytics`, in place, by `planLinkedFill`. Reads nothing when the write sets no dimension value
- * (no value can fill), else the linked values of the values it sets (or the batch's `catalog`) and,
- * for an update, the line's values, read under the line's lock by the caller.
+ * The write gate's part (`resolveItemAnalyticsChanges`, before its checks): the dimension values the
+ * write's linked values fill, by `planLinkedFill`, which the gate then checks and locks as values
+ * written by hand (the required dimensions, a value deleted meanwhile); `values.run_build` is set in
+ * place. `written`: the dimensions the request names (null clears one), before their checks. Reads
+ * nothing when no value the write sets carries a linked value; the line's stored values come from the
+ * caller (`options.stored`, read under the line's lock), else from one read.
  */
-export async function fillLinkedFields(
+export async function proposeLinkedFields(
   manager: EntityManager,
   nature: BudgetNature,
   tenantId: string,
   existing: Record<string, any> | null,
   values: Record<string, unknown>,
-  analytics: ItemAnalyticsChange[],
+  written: ReadonlyMap<string, string | null>,
   options: LinkedFillOptions = {},
-): Promise<LinkedFillPlan> {
+): Promise<Record<string, string>> {
   const mode = options.mode ?? 'fill';
-  const sets = analytics.filter((change) => !!change.category_id);
-  if (mode === 'none' || sets.length === 0) return EMPTY_PLAN;
-  const catalog = options.catalog ?? await loadLinkedValuesCatalog(manager, tenantId, sets.map((change) => change.category_id!));
-  if (catalog.fields.length === 0) return EMPTY_PLAN;
+  const sets = Array.from(new Set(Array.from(written.values()).filter((id): id is string => !!id)));
+  if (mode === 'none' || sets.length === 0) return {};
+  const catalog = options.catalog ?? await loadLinkedValuesCatalog(manager, tenantId, sets);
+  // No value the write sets carries a linked value: nothing to fill, nothing more to read.
+  const carried = new Set(sets);
+  if (!catalog.values.some((value) => carried.has(value.category_id))) return {};
   let stored: LinkedFillState | null = null;
   if (existing) {
-    const rows: Array<{ axis_id: string; category_id: string }> = await manager.query(
+    const held = options.stored ?? Object.fromEntries((await manager.query(
       `SELECT axis_id::text AS axis_id, category_id::text AS category_id
          FROM spend_item_analytics_values WHERE tenant_id = $1 AND item_id = $2`,
       [tenantId, String(existing.id)],
-    );
+    ) as Array<{ axis_id: string; category_id: string }>).map((row) => [row.axis_id, row.category_id]));
     const runBuild = existing.run_build === 'run' || existing.run_build === 'build' ? existing.run_build : null;
-    stored = { run_build: runBuild, values: Object.fromEntries(rows.map((row) => [row.axis_id, row.category_id])) };
+    stored = { run_build: runBuild, values: held };
   }
-  const written: LinkedFillInput['written'] = {
-    values: Object.fromEntries(analytics.map((change) => [change.axis_id, change.category_id])),
-    ...('run_build' in values ? { run_build: values.run_build as LinkedRunBuild | null } : {}),
-  };
-  const plan = planLinkedFill(catalog, { nature, stored, written }, mode);
+  const plan = planLinkedFill(catalog, {
+    nature,
+    stored,
+    written: {
+      values: Object.fromEntries(written),
+      ...('run_build' in values ? { run_build: values.run_build as LinkedRunBuild | null } : {}),
+    },
+  }, mode);
+  const filled: Record<string, string> = {};
   for (const entry of plan.filled) {
     if (entry.field === 'run_build') values.run_build = entry.expected;
-    else analytics.push({ axis_id: entry.target_axis_id!, category_id: entry.expected });
+    else filled[entry.target_axis_id!] = entry.expected;
   }
-  return plan;
+  return filled;
 }

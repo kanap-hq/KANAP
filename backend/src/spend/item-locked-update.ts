@@ -86,7 +86,11 @@ export async function updateItemUnderLock(
   // `base` (lot 3C) is not a column: compared below, never written.
   const { changes, base } = splitEditBase(body);
   // Writable columns only, every id resolved in this tenant, checked against the locked row; see `item-write.util.ts`.
-  const { values, lifecycle: input, analytics } = await resolveItemWrite(manager, scope, changes, before, fields, linked);
+  const { values, lifecycle: input, analytics } = await resolveItemWrite(manager, scope, changes, before, fields, {
+    ...linked,
+    // The line's values just read: the linked fields need no second read.
+    stored: Object.fromEntries(analyticsBefore.map((value) => [value.axis_id, value.category_id])),
+  });
   let disabledAt: ReturnType<typeof resolveEndOfValidityAlias>;
   try {
     // `disabled_at`, or the deprecated `effective_end` when no end of validity is given (bare date at 12:00 UTC).

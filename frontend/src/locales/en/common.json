@@ -1961,6 +1961,7 @@
       "dimension_required": "Required dimension",
       "dimension_not_applicable": "Dimension not for this type of line",
       "value_not_applicable": "Value not for this type of line",
+      "value_not_found": "Value deleted since",
       "other": "Other reason"
     },
     "tooMany": "More than 5,000 rows: narrow the filters, or select fewer rows.",

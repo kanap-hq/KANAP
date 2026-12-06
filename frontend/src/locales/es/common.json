@@ -1961,6 +1961,7 @@
       "dimension_required": "Dimensión obligatoria",
       "dimension_not_applicable": "Dimensión no prevista para este tipo de línea",
       "value_not_applicable": "Valor no previsto para este tipo de línea",
+      "value_not_found": "Valor eliminado desde entonces",
       "other": "Otro motivo"
     },
     "tooMany": "Más de 5000 filas: acote los filtros o seleccione menos filas.",

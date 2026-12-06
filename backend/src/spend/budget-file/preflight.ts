@@ -1461,13 +1461,19 @@ function resolveAnalytics(
   }
   // Required dimensions of the row's nature, the ones whose column the file leaves out included.
   // The catalog holds the enabled dimensions of both natures. A new line needs a value (one the
-  // load creates counts); an existing line may not clear one it holds, and is left alone otherwise.
+  // load creates counts, and one its linked fields fill, as the write gate fills it before its
+  // checks); an existing line may not clear one it holds, and is left alone otherwise.
+  const filled = creating
+    ? new Set((rowLinkedPlan(input, nature, live, draft)?.filled ?? []).map(linkedTargetKey))
+    : new Set<string>();
   for (const dimension of input.catalog.dimensions) {
     if (!dimension.required || (dimension.appliesTo && dimension.appliesTo !== nature)) continue;
     const column = `analytics:${dimension.code}`;
     if (blocked(column)) continue;
     const cell = row.analytics[dimension.code] ?? { kind: 'absent' as const };
-    const refused = creating ? cell.kind !== 'value' : cell.kind === 'clear' && !!live?.analytics[dimension.code];
+    const refused = creating
+      ? cell.kind !== 'value' && !(dimension.axisId && filled.has(dimension.axisId))
+      : cell.kind === 'clear' && !!live?.analytics[dimension.code];
     if (refused) {
       fail(column, requiredDimensionMessage({ name: dimension.axisName }), 'BUDGET_FILE_DIMENSION_REQUIRED', { name: dimension.axisName || dimension.code });
     }
@@ -1599,6 +1605,24 @@ function wholeUnits(cents: bigint): string {
   return Math.round(Number(formatCentsFixed(cents))).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
+/** The write gate's linked fields plan for a row (`planLinkedFill`); null when the workspace has none. A value the load creates fills nothing. */
+function rowLinkedPlan(input: PreflightInput, nature: BudgetNature, live: StoredLine | null, draft: LineDraft) {
+  const catalog = input.catalog.linkedValues;
+  if (!catalog || catalog.fields.length === 0) return null;
+  const byCode = new Map(input.catalog.dimensions.filter((dimension) => dimension.axisId).map((dimension) => [dimension.code, dimension]));
+  const written: Record<string, string | null> = {};
+  for (const change of draft.analytics) {
+    const dimension = byCode.get(change.code);
+    if (dimension) written[dimension.axisId!] = change.categoryId ?? (change.createName ? `new:${change.createName}` : null);
+  }
+  const runBuild = draft.body.run_build;
+  return planLinkedFill(catalog, {
+    nature,
+    stored: live ? { run_build: live.runBuild, values: live.analyticsIds ?? {} } : null,
+    written: { values: written, ...(runBuild !== undefined ? { run_build: runBuild as 'run' | 'build' | null } : {}) },
+  });
+}
+
 /**
  * The linked fields of a line the file creates or updates (lot B3 of 26.12.2), as the load's write
  * gate fills them (`spend/item-linked-fill.ts`): a field the load fills is one of the changes of an
@@ -1616,21 +1640,9 @@ function predictLinkedFields(
   draft: LineDraft,
   bag: Bag,
 ): void {
-  const catalog = input.catalog.linkedValues;
-  if (!catalog || catalog.fields.length === 0) return;
-  const byCode = new Map(input.catalog.dimensions.filter((dimension) => dimension.axisId).map((dimension) => [dimension.code, dimension]));
-  const byAxis = new Map(Array.from(byCode.values()).map((dimension) => [dimension.axisId!, dimension]));
-  const written: Record<string, string | null> = {};
-  for (const change of draft.analytics) {
-    const dimension = byCode.get(change.code);
-    if (dimension) written[dimension.axisId!] = change.categoryId ?? (change.createName ? `new:${change.createName}` : null);
-  }
-  const runBuild = draft.body.run_build;
-  const plan = planLinkedFill(catalog, {
-    nature,
-    stored: live ? { run_build: live.runBuild, values: live.analyticsIds ?? {} } : null,
-    written: { values: written, ...(runBuild !== undefined ? { run_build: runBuild as 'run' | 'build' | null } : {}) },
-  });
+  const plan = rowLinkedPlan(input, nature, live, draft);
+  if (!plan) return;
+  const byAxis = new Map(input.catalog.dimensions.filter((dimension) => dimension.axisId).map((dimension) => [dimension.axisId!, dimension]));
   const columnOf = (key: string) => (key === 'run_build' ? 'run_build' : `analytics:${byAxis.get(key)?.code ?? key}`);
   if (!creating) {
     for (const entry of plan.filled) {
