@@ -100,6 +100,7 @@ La liste affiche les valeurs de la dimension sélectionnée, dans l'ordre de la 
 | **Ordre** | La position de la valeur dans sa dimension. Les valeurs désactivées ont aussi une position : les numéros peuvent donc sauter quand la liste les masque |
 | **Nom** | Le nom de la valeur |
 | **Description** | Ce que couvre la valeur |
+| Chaque champ lié, par exemple **Run ou build** | Une colonne par champ que la dimension renseigne, à son nom, avec la valeur liée de chaque valeur. Voir [Champs liés](#linked-fields) |
 | **Statut** | **Activé** ou **Désactivé** |
 | **Utilisé pour** | **OPEX et CAPEX**, **OPEX uniquement** ou **CAPEX uniquement**. Voir [Valeurs OPEX ou CAPEX](#valeurs-opex-ou-capex) |
 | **Mis à jour** | Date et heure de la dernière modification |
@@ -144,7 +145,7 @@ Ouvrez-le avec **Modifier** (**Ouvrir** si vous pouvez seulement consulter) dans
 
 - **En-tête** : le nom de la dimension. Cliquez dessus pour renommer la dimension. **Précédent** / **Suivant** parcourent les dimensions dans leur ordre, et le bouton de fermeture ramène à la page sur cette dimension
 - **Zone principale** : une ligne d'utilisation, puis la **Description**. La ligne d'utilisation donne le nombre de valeurs et de lignes budgétaires qui portent l'une d'elles, OPEX et CAPEX ensemble, par exemple « 12 valeurs · Utilisée par 29 lignes ». **Utilisée par 29 lignes** est un lien : il ouvre ces lignes dans la liste des lignes budgétaires, dans un nouvel onglet, lignes activées et désactivées comprises. Une dimension qu'aucune ligne n'utilise indique « Pas encore utilisée », et une dimension sans valeur « Aucune valeur pour le moment. » Tant que la dimension est désactivée, le compte s'affiche sans lien
-- **Panneau Propriétés** à droite : **Nom**, **Code**, **Utilisé pour**, **Obligatoire**, **Valeurs ouvertes** et **Cycle de vie**
+- **Panneau Propriétés** à droite : **Nom**, **Code**, **Utilisé pour**, **Champs liés**, **Obligatoire**, **Valeurs ouvertes** et **Cycle de vie**
 
 **Enregistrement automatique** : chaque modification s'enregistre d'elle-même. Il n'y a pas de bouton Enregistrer. Les champs texte s'enregistrent quand vous les quittez (dans **Nom** et **Code**, appuyez sur Entrée pour enregistrer aussitôt) ; l'interrupteur **Obligatoire** et le cycle de vie s'enregistrent dès que vous les modifiez. Lorsqu'une modification est refusée, la raison s'affiche sous le champ concerné, par exemple un code en double sous **Code**. Un nom refusé dans l'en-tête s'affiche en haut de la page.
 
@@ -156,6 +157,7 @@ Ouvrez-le avec **Modifier** (**Ouvrir** si vous pouvez seulement consulter) dans
 | **Code** | De 1 à 40 caractères : lettres minuscules, chiffres, `-` ou `_`, en commençant par une lettre ou un chiffre. Chaque code est unique. Le code nomme la colonne de la dimension dans les fichiers OPEX et CAPEX : le modifier change donc le nom de cette colonne. Les lignes budgétaires conservent leurs valeurs quand le code change |
 | **Description** | À quoi sert la dimension, pour que vos collègues classent les lignes de la même façon |
 | **Utilisé pour** | **OPEX et CAPEX**, **OPEX uniquement** ou **CAPEX uniquement**. Indique quelles lignes budgétaires peuvent avoir une valeur sur cette dimension. Voir [Dimensions OPEX ou CAPEX](#dimensions-opex-ou-capex). Verrouillé sur la dimension par défaut, avec une ligne en dessous : « La dimension par défaut s'applique aux lignes OPEX et CAPEX. » |
+| **Champs liés** | Ce que les valeurs de la dimension renseignent sur une ligne budgétaire : **Run ou build**, ou une autre dimension. Voir [Champs liés](#linked-fields) |
 | **Obligatoire** | Un interrupteur. Activé, il impose une valeur sur cette dimension à chaque nouvelle ligne des types pour lesquels la dimension est utilisée, et une ligne qui porte une valeur ne peut plus la perdre. Voir [Dimensions obligatoires](#dimensions-obligatoires). La dimension par défaut peut aussi être obligatoire |
 | **Valeurs ouvertes** | Un interrupteur, éteint par défaut. Allumé, il permet à toute personne qui peut modifier une ligne d'ajouter une valeur, depuis la ligne ou le fichier budget. Voir [Valeurs ouvertes](#open-values) |
 | **Cycle de vie** | L'interrupteur de statut, dont le libellé indique l'état actuel (**Activé** ou **Désactivé**), et la date de **Fin de validité**. Voir [Statut et cycle de vie](#statut-et-cycle-de-vie). Verrouillé sur la dimension par défaut, avec une ligne en dessous : « Cette dimension ne peut être ni désactivée ni supprimée : les anciens fichiers et les questions posées à l'IA l'utilisent. » |
@@ -225,6 +227,22 @@ Une dimension dont l'interrupteur **Valeurs ouvertes** est allumé reçoit de no
 
 Sur une dimension dont l'interrupteur est éteint, les valeurs se créent sur cette page, et le fichier budget ne crée les valeurs inconnues que pour les personnes qui ont accès à toutes les données. L'interrupteur est affiché aux personnes qui peuvent modifier les dimensions et qui ont accès à toutes les données.
 
+### Champs liés { #linked-fields }
+
+Les **Champs liés** d'une dimension disent ce que ses valeurs renseignent sur une ligne budgétaire : **Run ou build**, ou une autre dimension. Par exemple, la dimension **Ordre d'imputation** renseigne **Run ou build** et la dimension **Activité**. Chaque ordre d'imputation dit alors s'il est Run ou Build, et à quelle activité il appartient.
+
+Dans le panneau Propriétés de la dimension, cochez les champs dans **Champs liés**. La liste propose **Run ou build** et les autres dimensions actives. Chaque changement s'enregistre aussitôt.
+
+- Un champ n'est renseigné que par une seule dimension.
+- Une dimension renseignée par une autre ne renseigne rien à son tour. Son champ **Champs liés** est inactif, et l'icône à côté de son libellé nomme la dimension qui la renseigne.
+- Un choix que ces règles interdisent est inactif, et son infobulle dit pourquoi.
+
+Sur la page d'une valeur, chaque champ lié de la dimension a son propre champ. Choisissez **Run** ou **Build**, ou une valeur active de la dimension qu'il renseigne : c'est la **valeur liée** de la valeur pour ce champ. Vider le champ efface la valeur liée. Une valeur désactivée ne peut pas être choisie comme valeur liée. Une valeur liée désactivée après avoir été choisie reste affichée, avec une icône à côté du libellé du champ.
+
+Décocher un champ dans **Champs liés** le retire avec ses valeurs liées. Quand des valeurs en portent, une confirmation les compte d'abord, par exemple « 3 valeurs liées de Activité sont supprimées. Aucune ligne budgétaire ne change. » Supprimer une valeur ou une dimension supprime aussi ses valeurs liées : celles qu'elle porte, et celles d'autres valeurs qui pointent vers elle. Supprimer une dimension qu'une autre dimension renseigne retire aussi ce champ lié. La confirmation de suppression compte les valeurs liées. Supprimer des valeurs liées ne change aucune ligne budgétaire.
+
+Ces changements se lisent dans l'historique de la dimension et de la valeur. Voir [Historique des fiches](record-history.md).
+
 ### Supprimer une dimension
 
 Le bouton **Supprimer** (icône corbeille) de l'en-tête supprime la dimension avec ses valeurs (nécessite `analytics:admin`) :
@@ -251,7 +269,7 @@ Tant que la valeur est en cours de création, l'en-tête affiche **Créer** et *
 
 - **En-tête** : le nom de la valeur. Cliquez dessus pour renommer la valeur. **Précédent** / **Suivant** parcourent les valeurs de la même dimension, dans l'ordre et avec les filtres actuels de la liste. Le bouton de fermeture ramène à la liste
 - **Zone principale** : une ligne d'utilisation, puis la **Description**. La ligne d'utilisation compte les lignes budgétaires qui portent la valeur, OPEX et CAPEX ensemble, par exemple « Utilisée par 4 lignes ». C'est un lien qui ouvre ces lignes dans la liste des lignes budgétaires, dans un nouvel onglet. Une valeur qu'aucune ligne n'utilise indique « Pas encore utilisée ». Tant que la dimension est désactivée, le compte s'affiche sans lien
-- **Panneau Propriétés** à droite : **Dimension** (en lecture seule), **Utilisé pour** et **Cycle de vie**
+- **Panneau Propriétés** à droite : **Dimension** (en lecture seule), **Utilisé pour** et **Cycle de vie**, puis un champ par champ lié de la dimension. Voir [Champs liés](#linked-fields)
 
 Le bouton **Historique** de l'en-tête ouvre l'historique de la valeur dans un panneau latéral. Voir [Historique des fiches](record-history.md).
 

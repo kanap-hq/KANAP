@@ -100,6 +100,7 @@ La lista muestra los valores de la dimensión seleccionada, en el orden de la di
 | **Orden** | La posición del valor en su dimensión. Los valores desactivados también tienen una posición, por lo que los números pueden saltar cuando la lista los oculta |
 | **Nombre** | El nombre del valor |
 | **Descripción** | Lo que abarca el valor |
+| Cada campo vinculado, por ejemplo **Run o build** | Una columna por campo que rellena la dimensión, con su nombre y el valor vinculado de cada valor. Consulte [Campos vinculados](#linked-fields) |
 | **Estado** | **Activado** o **Desactivado** |
 | **Usada para** | **OPEX y CAPEX**, **Solo OPEX** o **Solo CAPEX**. Consulte [Valores OPEX o CAPEX](#valores-opex-o-capex) |
 | **Actualizado** | Fecha y hora del último cambio |
@@ -144,7 +145,7 @@ Una dimensión nueva se coloca la última en el orden de las dimensiones. Despu�
 
 - **Encabezado**: el nombre de la dimensión. Haga clic en él para cambiar el nombre de la dimensión. **Ant.** / **Sig.** recorren las dimensiones en orden, y el botón de cierre vuelve a la página en esta dimensión
 - **Zona principal**: una línea de uso, y después la **Descripción**. La línea de uso da el número de valores y de líneas de presupuesto que tienen uno de ellos, OPEX y CAPEX juntas, por ejemplo «12 valores · Usada por 29 líneas». **Usada por 29 líneas** es un enlace: abre esas líneas en la lista de líneas presupuestarias, en una pestaña nueva, incluidas las líneas activadas y desactivadas. Una dimensión que ninguna línea usa indica «Aún sin usar», y una sin valores «Todavía no hay valores.» Mientras la dimensión esté desactivada, el recuento se muestra sin enlace
-- **Panel de propiedades** a la derecha: **Nombre**, **Código**, **Usada para**, **Obligatoria**, **Valores abiertos** y **Ciclo de vida**
+- **Panel de propiedades** a la derecha: **Nombre**, **Código**, **Usada para**, **Campos vinculados**, **Obligatoria**, **Valores abiertos** y **Ciclo de vida**
 
 **Guardado automático**: Cada cambio se guarda por sí solo. No hay botón Guardar. Los campos de texto se guardan al salir de ellos (en **Nombre** y **Código**, pulse Intro para guardar de inmediato); el interruptor **Obligatoria** y el ciclo de vida se guardan en cuanto los cambia. Cuando se rechaza un cambio, el motivo aparece bajo el campo que lo causó, por ejemplo un código duplicado bajo **Código**. Un nombre rechazado en el encabezado se muestra en la parte superior de la página.
 
@@ -156,6 +157,7 @@ Una dimensión nueva se coloca la última en el orden de las dimensiones. Despu�
 | **Código** | De 1 a 40 caracteres: letras minúsculas, dígitos, `-` o `_`, empezando por una letra o un dígito. Cada código es único. El código da nombre a la columna de la dimensión en los archivos de OPEX y CAPEX, de modo que cambiarlo cambia el nombre de esa columna. Las líneas de presupuesto conservan sus valores cuando cambia el código |
 | **Descripción** | Para qué sirve la dimensión, de modo que sus compañeros clasifiquen las líneas de la misma manera |
 | **Usada para** | **OPEX y CAPEX**, **Solo OPEX** o **Solo CAPEX**. Indica qué líneas de presupuesto pueden tener un valor en esta dimensión. Consulte [Dimensiones OPEX o CAPEX](#dimensiones-opex-o-capex). Bloqueado en la dimensión por defecto, con una línea debajo: "La dimensión predeterminada se aplica a las líneas OPEX y CAPEX." |
+| **Campos vinculados** | Lo que los valores de la dimensión rellenan en una línea presupuestaria: **Run o build**, u otra dimensión. Consulte [Campos vinculados](#linked-fields) |
 | **Obligatoria** | Un interruptor. Cuando está activado, cada línea nueva de los tipos para los que se usa la dimensión necesita un valor en ella, y una línea que tiene un valor no puede perderlo. Consulte [Dimensiones obligatorias](#dimensiones-obligatorias). La dimensión por defecto también puede ser obligatoria |
 | **Valores abiertos** | Un interruptor, desactivado por defecto. Cuando está activado, cualquier persona que pueda editar una línea puede añadir un valor, desde la línea o el archivo de presupuesto. Vea [Valores abiertos](#open-values) |
 | **Ciclo de vida** | El interruptor de estado, cuya etiqueta muestra el estado actual (**Activado** o **Desactivado**), y la fecha de **Fin de validez**. Consulte [Estado y ciclo de vida](#estado-y-ciclo-de-vida). Bloqueado en la dimensión por defecto, con una línea debajo: "Esta dimensión no se puede desactivar ni eliminar: los archivos antiguos y las preguntas a la IA la usan." |
@@ -225,6 +227,22 @@ Una dimensión con **Valores abiertos** activado recibe valores nuevos desde las
 
 En una dimensión con el interruptor desactivado, los valores se crean en esta página, y el archivo de presupuesto solo crea valores desconocidos para las personas con acceso a todos los datos. El interruptor se muestra a las personas que pueden editar las dimensiones y tienen acceso a todos los datos.
 
+### Campos vinculados { #linked-fields }
+
+Los **Campos vinculados** de una dimensión indican lo que sus valores rellenan en una línea presupuestaria: **Run o build**, u otra dimensión. Por ejemplo, la dimensión **Orden interna** rellena **Run o build** y la dimensión **Actividad**. Cada orden interna indica entonces si es Run o Build, y a qué actividad pertenece.
+
+En el panel de propiedades de la dimensión, marque los campos en **Campos vinculados**. La lista ofrece **Run o build** y las demás dimensiones activas. Cada cambio se guarda al instante.
+
+- Un campo solo lo rellena una dimensión.
+- Una dimensión rellenada por otra no rellena nada a su vez. Su campo **Campos vinculados** está inactivo, y el icono junto a su etiqueta nombra la dimensión que la rellena.
+- Una opción que estas reglas impiden está inactiva, y su información sobre herramientas indica el motivo.
+
+En la página de un valor, cada campo vinculado de la dimensión tiene su propio campo. Elija **Run** o **Build**, o un valor activo de la dimensión que rellena: es el **valor vinculado** del valor para ese campo. Vaciar el campo elimina el valor vinculado. Un valor desactivado no se puede elegir como valor vinculado. Un valor vinculado desactivado después de elegirlo sigue visible, con un icono junto a la etiqueta del campo.
+
+Desmarcar un campo en **Campos vinculados** lo quita junto con sus valores vinculados. Cuando hay valores que los tienen, una confirmación los cuenta antes, por ejemplo «Se eliminan 3 valores vinculados de Actividad. Ninguna línea presupuestaria cambia.» Eliminar un valor o una dimensión elimina también sus valores vinculados: los que tiene y los de otros valores que apuntan a ella. Eliminar una dimensión que otra dimensión rellena quita también ese campo vinculado. La confirmación de eliminación cuenta los valores vinculados. Eliminar valores vinculados no cambia ninguna línea presupuestaria.
+
+Estos cambios se ven en el historial de la dimensión y del valor. Vea [Historial de los registros](record-history.md).
+
 ### Eliminar una dimensión
 
 El botón **Eliminar** (icono de papelera) del encabezado elimina la dimensión con sus valores (requiere `analytics:admin`):
@@ -251,7 +269,7 @@ Mientras el valor se está creando, el encabezado muestra **Crear** y **Cancelar
 
 - **Encabezado**: el nombre del valor. Haga clic en él para cambiar el nombre del valor. **Ant.** / **Sig.** recorren los valores de la misma dimensión, en el orden y con los filtros actuales de la lista. El botón de cierre vuelve a la lista
 - **Zona principal**: una línea de uso, y después la **Descripción**. La línea de uso cuenta las líneas de presupuesto que tienen el valor, OPEX y CAPEX juntas, por ejemplo «Usado por 4 líneas». Es un enlace que abre esas líneas en la lista de líneas presupuestarias, en una pestaña nueva. Un valor que ninguna línea usa indica «Aún sin usar». Mientras la dimensión esté desactivada, el recuento se muestra sin enlace
-- **Panel de propiedades** a la derecha: **Dimensión** (solo lectura), **Usada para** y **Ciclo de vida**
+- **Panel de propiedades** a la derecha: **Dimensión** (solo lectura), **Usada para** y **Ciclo de vida**, y después un campo por cada campo vinculado de la dimensión. Consulte [Campos vinculados](#linked-fields)
 
 El botón **Historial** de la cabecera abre el historial del valor en un panel lateral. Vea [Historial de los registros](record-history.md).
 
