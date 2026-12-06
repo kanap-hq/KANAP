@@ -3,7 +3,8 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 /**
  * Stop of an API process (SIGTERM from `docker stop` or from the cluster primary, SIGINT from a
  * terminal), within the drain time (`SHUTDOWN_DRAIN_TIMEOUT_MS`, default 20 s):
- * 1. no new connection; the requests in flight finish;
+ * 1. the process leaves the service (`isProcessStopping`, read by the readiness probe) and takes
+ *    no new connection; the requests in flight finish;
  * 2. a short grace (1.5 s after the last response): work a request started without awaiting it
  *    (a notification chain) gets going;
  * 3. `close(deadlineAt)` (main.ts): the work after the responses (tracked notification chains,
@@ -31,6 +32,27 @@ const KEEP_ALIVE_WHILE_DRAINING_MS = 500;
 export const AFTER_RESPONSE_GRACE_MS = 1_500;
 /** Kept at the end of the drain time for closing the application (pool, hooks). */
 const CLOSE_RESERVE_MS = 2_000;
+
+/**
+ * Whether this process has begun to stop. `shutdown` sets it the moment it is entered, before the
+ * first connection is closed; the readiness probe (`health/readiness.ts`) reads it and answers 503
+ * from then on, so an orchestrator sends no more traffic to a process that is draining, while the
+ * liveness route (`/health`) keeps answering as long as the process serves.
+ *
+ * Of this process only: a single process, or one worker of `API_WORKERS` (`common/cluster/`), each
+ * with its own copy of this module.
+ */
+let stopping = false;
+
+/** Marks this process as stopping: the readiness probe answers 503 from now on. */
+export function markProcessStopping(): void {
+  stopping = true;
+}
+
+/** Whether this process has begun to stop (see above). */
+export function isProcessStopping(): boolean {
+  return stopping;
+}
 
 export function readDrainTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
   const raw = Number(env.SHUTDOWN_DRAIN_TIMEOUT_MS);
@@ -83,6 +105,9 @@ export function installGracefulShutdown(options: GracefulShutdownOptions): { shu
 
   const shutdown = (reason: string): Promise<void> => {
     if (started) return started;
+    // The process leaves the service here, before the first connection is closed: the readiness
+    // probe answers 503 while the requests in flight finish.
+    markProcessStopping();
     started = (async () => {
       const t0 = Date.now();
       log(`[shutdown] ${label}${reason}: no new connections, ${responses.size} request(s) in flight, up to ${Math.round(drainTimeoutMs / 1000)} s to finish`);
