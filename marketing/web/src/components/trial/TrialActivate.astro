@@ -20,8 +20,9 @@ const failedHref = localePath(locale, '/trial/failed');
 
   <Section tone="default">
     <div class="mk-activate mk-header-column">
-      <div class="mk-activate__spinner" aria-hidden="true"></div>
-      <p class="mk-activate__status" data-activate-status>{c.progressIdle}</p>
+      <button type="button" class="mk-btn mk-btn--primary" data-activate-start>{c.activateLabel}</button>
+      <div class="mk-activate__spinner" aria-hidden="true" data-activate-spinner hidden></div>
+      <p class="mk-activate__status" data-activate-status role="status" hidden></p>
       <p class="mk-activate__note mk-small" data-activate-note hidden>{c.redirectNote}</p>
       <a
         href="#"
@@ -41,6 +42,8 @@ const failedHref = localePath(locale, '/trial/failed');
   expiredHref,
   failedHref,
 }}>
+  const startEl = document.querySelector('[data-activate-start]');
+  const spinnerEl = document.querySelector('[data-activate-spinner]');
   const statusEl = document.querySelector('[data-activate-status]');
   const noteEl = document.querySelector('[data-activate-note]');
   const linkEl = document.querySelector('[data-activate-link]');
@@ -63,15 +66,16 @@ const failedHref = localePath(locale, '/trial/failed');
     setTimeout(() => window.location.assign(url.toString()), 400);
   }
 
-  async function activate() {
+  function readToken() {
     const hash = window.location.hash.replace(/^#/, '');
     const params = new URLSearchParams(hash.includes('=') ? hash : ('token=' + hash));
-    const token = params.get('token');
-    if (!token) {
-      window.location.assign(failedHref);
-      return;
-    }
+    return params.get('token');
+  }
 
+  async function activate(token) {
+    if (startEl) startEl.hidden = true;
+    if (spinnerEl) spinnerEl.hidden = false;
+    if (statusEl) statusEl.hidden = false;
     setStatus(progressValidating);
     try {
       const res = await fetch('/api/public/activate-trial', {
@@ -93,7 +97,14 @@ const failedHref = localePath(locale, '/trial/failed');
     }
   }
 
-  activate();
+  // The workspace is created on the person's click only. Mail security services open the links of
+  // a message, scripts included, before the recipient does: an activation on load spent the link.
+  const token = readToken();
+  if (!token) {
+    window.location.assign(failedHref);
+  } else if (startEl) {
+    startEl.addEventListener('click', () => activate(token), { once: true });
+  }
 </script>
 
 <style>
@@ -106,6 +117,10 @@ const failedHref = localePath(locale, '/trial/failed');
 
   .mk-activate > * {
     max-width: 520px;
+  }
+
+  .mk-activate [hidden] {
+    display: none;
   }
 
   .mk-activate__spinner {
