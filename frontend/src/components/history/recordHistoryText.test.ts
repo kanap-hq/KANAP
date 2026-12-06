@@ -48,6 +48,12 @@ describe('history values', () => {
       .toBe('External');
   });
 
+  it('writes a contributor\'s project availability with the unit of the page', () => {
+    const fr: HistoryTextContext = { t: i18n.getFixedT('fr', ['admin', 'ops', 'common']) as unknown as Translate, locale: 'fr', table: 'portfolio_team_member_configs' };
+    expect(historyValueText('7.5', 'project_availability', fr)).toBe('7,5 j/mois');
+    expect(historyValueText(10, 'project_availability', { ...context, table: 'portfolio_team_member_configs' })).toBe('10 d/mo');
+  });
+
   it('reads a hidden or nameless record as its kind, and never shows an identifier', () => {
     expect(historyValueText({ hidden: true, kind: 'contract' }, 'contract_id', context)).toBe('a contract');
     expect(historyLines(item({ kind: 'contract' }, [
