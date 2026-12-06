@@ -50,17 +50,24 @@ export function businessProcessParentNameSql(alias: string): string {
 }
 
 /**
- * The sub-processes of one process, at every level, with their name and their path from the top of
- * the tree: the process itself is not among them. `tenant` and `process` are SQL expressions naming
- * the tenant and the process (`$n` placeholders), so the walk is not tied to a row of the caller.
+ * The sub-processes of one process, at every level, with their name, their path from the top of the
+ * tree (`path`, for display) and their tree sort key (`tree`, an array of names: order two branches
+ * as the tree orders them, which the joined path does not: "Sales › Leads" comes before
+ * "Sales - EMEA" as an array, and after it as a text): the process itself is not among them.
+ * `tenant` and `process` are SQL expressions naming the tenant and the process (`$n` placeholders),
+ * so the walk is not tied to a row of the caller, and `textKey` sorts the names as the lists do.
  *
  * Bounded to the tenant and to 100 levels, as the walk up is, and a process the branch already
  * holds, the starting process itself included, is not taken again: a cycle in the stored data ends
  * the walk instead of looping it, and the process never comes out as its own sub-process.
  * A process reached by two branches comes out once.
  */
-export function businessProcessDescendantsSql(tenant: string, process: string): string {
-  return `(SELECT bp.id, bp.name, ${businessProcessPathSql('bp')} AS path
+export function businessProcessDescendantsSql(
+  tenant: string,
+  process: string,
+  textKey: (expr: string) => string,
+): string {
+  return `(SELECT bp.id, bp.name, ${businessProcessPathSql('bp')} AS path, ${businessProcessTreeSortSql('bp', textKey)} AS tree
       FROM (WITH RECURSIVE down AS (
               SELECT r.id AS id, ARRAY[${process}::uuid, r.id] AS seen, 1 AS hop
                 FROM business_processes r

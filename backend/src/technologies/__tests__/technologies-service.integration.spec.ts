@@ -550,6 +550,21 @@ async function testProcessApplicationsOfSubProcesses() {
     await setTenant(runner, tenantId);
     const afterOther = (await links.applicationsOfProcess(process, opts, {})).items as any[];
     assert.deepEqual(afterOther.map((row) => row.name), ['Salesforce', 'SAP ERP', 'Excel'], 'nothing of another organisation');
+
+    // Two branches of the tree, ordered as the tree orders them and not as the joined path reads:
+    // "Sales › Leads" comes before "Sales - EMEA" in the tree, and after it as a text.
+    const sales = await one(runner, `INSERT INTO business_processes (tenant_id, name, parent_id) VALUES ($1, 'Sales', $2) RETURNING id`, [tenantId, process]);
+    const leads = await one(runner, `INSERT INTO business_processes (tenant_id, name, parent_id) VALUES ($1, 'Leads', $2) RETURNING id`, [tenantId, sales]);
+    const emea = await one(runner, `INSERT INTO business_processes (tenant_id, name, parent_id) VALUES ($1, 'Sales - EMEA', $2) RETURNING id`, [tenantId, process]);
+    const crm = await application('HubSpot', 4);
+    await link(crm, leads);
+    await link(crm, emea);
+    const crmRow = ((await links.applicationsOfProcess(process, opts, {})).items as any[]).find((row) => row.id === crm);
+    assert.deepEqual(
+      crmRow.via,
+      { id: leads, name: 'Leads', path: 'Production › Sales › Leads' },
+      'linked to two branches: the first in the tree, not the first in the path',
+    );
   });
 }
 

@@ -713,20 +713,20 @@ export class TechnologyLinksService {
     }> = await mg.query(
       `WITH reach AS (
          SELECT l.application_id, l.created_at, true AS direct,
-                NULL::uuid AS via_id, NULL::text AS via_name, NULL::text AS via_path
+                NULL::uuid AS via_id, NULL::text AS via_name, NULL::text AS via_path, NULL::text[] AS via_tree
            FROM application_business_processes l
           WHERE l.tenant_id = $1 AND l.business_process_id = $2
          UNION ALL
-         SELECT l.application_id, l.created_at, false, sub.id, sub.name, sub.path
+         SELECT l.application_id, l.created_at, false, sub.id, sub.name, sub.path, sub.tree
            FROM application_business_processes l
-           JOIN ${businessProcessDescendantsSql('$1', '$2')} sub ON sub.id = l.business_process_id
+           JOIN ${businessProcessDescendantsSql('$1', '$2', textKey)} sub ON sub.id = l.business_process_id
           WHERE l.tenant_id = $1
        )
        SELECT a.id, a.name, a.sequential_id AS reference, a.criticality, a.lifecycle,
               r.created_at, r.direct, r.via_id, r.via_name, r.via_path
          FROM (SELECT DISTINCT ON (application_id) *
                  FROM reach
-                ORDER BY application_id, direct DESC, ${textKey('via_path')}) r
+                ORDER BY application_id, direct DESC, via_tree) r
          JOIN applications a ON a.id = r.application_id AND a.tenant_id = $1
         WHERE ${scopeSql || 'true'}
         ORDER BY r.direct DESC, lower(a.name), a.id`,

@@ -1,5 +1,7 @@
 import 'dotenv/config';
+import type { EntityManager } from 'typeorm';
 import dataSource from '../../data-source';
+import { textSortKey } from '../../common/list-sort';
 import { AuditService } from '../../audit/audit.service';
 import { BusinessProcess } from '../business-process.entity';
 import { BusinessProcessesService } from '../business-processes.service';
@@ -182,12 +184,16 @@ async function testDeleteSelectionWithChildren() {
 
 /** The sub-processes of one process, as `businessProcessDescendantsSql` renders them. */
 async function descendants(
-  runner: { query: (sql: string, params?: unknown[]) => Promise<Array<{ id: string; name: string; path: string }>> },
+  runner: {
+    manager: EntityManager;
+    query: (sql: string, params?: unknown[]) => Promise<Array<{ id: string; name: string; path: string }>>;
+  },
   tenantId: string,
   processId: string,
 ): Promise<Array<{ name: string; path: string }>> {
+  const textKey = await textSortKey(runner.manager);
   const rows = await runner.query(
-    `SELECT d.name, d.path FROM ${businessProcessDescendantsSql('$1::uuid', '$2::uuid')} d ORDER BY d.name`,
+    `SELECT d.name, d.path FROM ${businessProcessDescendantsSql('$1::uuid', '$2::uuid', textKey)} d ORDER BY d.name`,
     [tenantId, processId],
   );
   return rows.map((row) => ({ name: row.name, path: row.path }));

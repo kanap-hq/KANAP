@@ -83,6 +83,49 @@ async function testPortfolioOfTheProcess() {
   });
 }
 
+/**
+ * A row linked to two branches of the tree comes out with the sub-process the tree puts first:
+ * "Sales › Leads" before "Sales - EMEA" in the tree, and after it as a joined path.
+ */
+async function testPortfolioTreeOrder() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'bp-portfolio-tree-order');
+    const one = async (sql: string, params: unknown[]) => (await runner.query(sql, params))[0].id as string;
+    const production = await one(`INSERT INTO business_processes (tenant_id, name) VALUES ($1, 'Production') RETURNING id`, [tenantId]);
+    const sales = await one(`INSERT INTO business_processes (tenant_id, name, parent_id) VALUES ($1, 'Sales', $2) RETURNING id`, [tenantId, production]);
+    const leads = await one(`INSERT INTO business_processes (tenant_id, name, parent_id) VALUES ($1, 'Leads', $2) RETURNING id`, [tenantId, sales]);
+    const emea = await one(`INSERT INTO business_processes (tenant_id, name, parent_id) VALUES ($1, 'Sales - EMEA', $2) RETURNING id`, [tenantId, production]);
+
+    const request = async (number: number, name: string, processId: string) => {
+      const id = await one(
+        `INSERT INTO portfolio_requests (tenant_id, item_number, name, status) VALUES ($1, $2, $3, 'approved') RETURNING id`,
+        [tenantId, number, name],
+      );
+      await runner.query(
+        `INSERT INTO portfolio_request_business_processes (tenant_id, request_id, business_process_id) VALUES ($1, $2, $3)`,
+        [tenantId, id, processId],
+      );
+      return id;
+    };
+    // The first request is linked to both branches, the second to one of them.
+    const crm = await request(1, 'CRM rollout', leads);
+    await request(2, 'EMEA pricing', emea);
+    await runner.query(
+      `INSERT INTO portfolio_request_business_processes (tenant_id, request_id, business_process_id) VALUES ($1, $2, $3)`,
+      [tenantId, crm, emea],
+    );
+
+    const body = await controller.portfolio(production, ctx(runner, tenantId, READS, null)) as { requests: Row[] };
+    assert.deepEqual(
+      body.requests.map((row) => [row.name, row.via?.name ?? null]),
+      [['CRM rollout', 'Leads'], ['EMEA pricing', 'Sales - EMEA']],
+      'the tree puts "Sales › Leads" before "Sales - EMEA", the joined path the other way round',
+    );
+    assert.deepEqual(body.requests[0].via, { id: leads, name: 'Leads', path: 'Production › Sales › Leads' });
+    assert.deepEqual(body.requests[1].via, { id: emea, name: 'Sales - EMEA', path: 'Production › Sales - EMEA' });
+  });
+}
+
 async function testPortfolioFollowsTheReads() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'bp-portfolio-reads');
@@ -190,6 +233,7 @@ async function testPortfolioOfAnotherOrganisation() {
 
 void runSpecs('business-process-portfolio.integration.spec', [
   ['the process and its sub-processes', testPortfolioOfTheProcess],
+  ['the sub-process the tree puts first', testPortfolioTreeOrder],
   ['a side is null without its read', testPortfolioFollowsTheReads],
   ['a business contributor sees the records they take part in', testPortfolioContributorScope],
   ['another organisation stays out', testPortfolioOfAnotherOrganisation],

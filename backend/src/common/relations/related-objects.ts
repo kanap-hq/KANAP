@@ -14,6 +14,7 @@ import { readDecisionWindowDays } from '../../contracts/contract-settings.servic
 import type { FxRateService } from '../../currency/fx-rate.service';
 import { incidentRelatedTitleSql, incidentVisibilitySql, type IncidentViewer } from '../../incidents/incident-visibility';
 import { hiddenLineCount, type HiddenLineOwner } from '../../data-access/hidden-links';
+import { textSortKey } from '../list-sort';
 
 /**
  * The linked objects a Relations tab lists (lot R1, `applications-relations.service.ts`), shared by
@@ -420,20 +421,21 @@ export async function listProcessPortfolioItems(
   const params: unknown[] = [tenantId, processId];
   const bind = binder(params);
   const scopeSql = scope ? PORTFOLIO_PEERS[peer]('p', bind(scope.userId)) : 'true';
+  const textKey = await textSortKey(mg);
   const rows: Array<RelatedPortfolioItem & { direct: boolean; via_id: string | null; via_name: string | null; via_path: string | null }> = await mg.query(
     `WITH reach AS (
        SELECT l.${t.owner} AS owner_id, true AS direct,
-              NULL::uuid AS via_id, NULL::text AS via_name, NULL::text AS via_path
+              NULL::uuid AS via_id, NULL::text AS via_name, NULL::text AS via_path, NULL::text[] AS via_tree
          FROM ${t.links} l
         WHERE l.tenant_id = $1 AND l.${t.target} = $2
        UNION ALL
-       SELECT l.${t.owner}, false, sub.id, sub.name, sub.path
+       SELECT l.${t.owner}, false, sub.id, sub.name, sub.path, sub.tree
          FROM ${t.links} l
-         JOIN ${businessProcessDescendantsSql('$1', '$2')} sub ON sub.id = l.${t.target}
+         JOIN ${businessProcessDescendantsSql('$1', '$2', textKey)} sub ON sub.id = l.${t.target}
         WHERE l.tenant_id = $1
      )
      SELECT p.id, p.item_number, p.name, p.status, r.direct, r.via_id, r.via_name, r.via_path
-       FROM (SELECT DISTINCT ON (owner_id) * FROM reach ORDER BY owner_id, direct DESC, via_path) r
+       FROM (SELECT DISTINCT ON (owner_id) * FROM reach ORDER BY owner_id, direct DESC, via_tree) r
        JOIN ${peer} p ON p.id = r.owner_id AND p.tenant_id = $1
       WHERE ${scopeSql}
       ORDER BY p.item_number ASC NULLS LAST, lower(p.name), p.id`,
