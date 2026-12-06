@@ -18,8 +18,8 @@ const LOG_PREFIX = '[Migration] IncidentSearchLinkedAssets:';
  *      refresh call with the array of every incident linked to that asset. A statement
  *      renaming several assets refreshes each asset's incidents once.
  *    Both trigger functions are SECURITY DEFINER with search_path pinned: they maintain
- *    `search_index`, a table derived from data-scoped rows (AGENTS.md, "Multi-tenant
- *    safety").
+ *    `search_index`, a table derived from data-scoped rows (doc/agents/migrations-rls.md,
+ *    "SECURITY DEFINER").
  * 3. Initial reindex per tenant with `app.current_tenant` set: every table this function
  *    reads or writes is FORCE RLS, so a global statement would touch zero rows. Counts
  *    and duration are logged.
