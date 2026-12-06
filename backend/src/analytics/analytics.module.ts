@@ -7,6 +7,7 @@ import { AnalyticsAxesService } from './analytics-axes.service';
 import { AnalyticsCategoriesCsvService } from './analytics-categories-csv.service';
 import { AnalyticsCategoriesService } from './analytics-categories.service';
 import { AnalyticsCategoriesController } from './analytics-categories.controller';
+import { AnalyticsLinkedValuesService } from './analytics-linked-values.service';
 import { AuditModule } from '../audit/audit.module';
 import { PermissionsModule } from '../permissions/permissions.module';
 import { UsersModule } from '../users/users.module';
@@ -19,7 +20,7 @@ import { UsersModule } from '../users/users.module';
     forwardRef(() => UsersModule),
   ],
   controllers: [AnalyticsCategoriesController, AnalyticsAxesController],
-  providers: [AnalyticsCategoriesService, AnalyticsAxesService, AnalyticsCategoriesCsvService],
-  exports: [AnalyticsCategoriesService, AnalyticsAxesService, AnalyticsCategoriesCsvService],
+  providers: [AnalyticsCategoriesService, AnalyticsAxesService, AnalyticsCategoriesCsvService, AnalyticsLinkedValuesService],
+  exports: [AnalyticsCategoriesService, AnalyticsAxesService, AnalyticsCategoriesCsvService, AnalyticsLinkedValuesService],
 })
 export class AnalyticsModule {}

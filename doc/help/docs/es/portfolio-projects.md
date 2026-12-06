@@ -166,7 +166,7 @@ Si los responsables y colaboradores son incorrectos, su planificación de esfuer
 
 Una lista de solo lectura de los registros de solicitud que produjeron el proyecto. Haga clic en una entrada para navegar al espacio de trabajo de la solicitud de origen.
 
-Las mismas solicitudes aparecen también en la pestaña **Relaciones**, junto con las dependencias, las líneas presupuestarias, aplicaciones, activos y tecnologías vinculados, y los enlaces y archivos del proyecto.
+Las mismas solicitudes aparecen también en la pestaña **Relaciones**, junto con las dependencias, las líneas presupuestarias, aplicaciones, activos, tecnologías y procesos de negocio vinculados, y los enlaces y archivos del proyecto.
 
 ## Resumen
 
@@ -341,13 +341,16 @@ Debajo de las dependencias, cada tipo de registro tiene su propia tabla. Haga cl
 | **Aplicaciones** | Referencia (`APP-3`), nombre, ciclo de vida, criticidad de negocio |
 | **Activos** | Referencia (`AST-12`), nombre, tipo, entorno, estado |
 | **Tecnologías** | Referencia (`TEC-5`), nombre, familia, editor |
+| **Procesos de negocio** | Nombre, responsable del proceso. Pase el cursor sobre el nombre de un subproceso para ver su ruta desde lo alto del árbol |
 | **Solicitudes de origen** | Referencia (`REQ-2`), nombre, estado. Solo lectura: la conversión de una solicitud en este proyecto escribe este vínculo |
 
-Una sección no aparece si usted no puede leer su módulo: las líneas presupuestarias requieren el presupuesto, las aplicaciones las aplicaciones, los activos y las tecnologías la infraestructura, las solicitudes de origen las solicitudes. Un Colaborador de negocio solo ve las aplicaciones y las solicitudes en las que participa. Una línea presupuestaria desactivada, o una aplicación o un activo desactivado o retirado, sigue en la lista con el nombre atenuado.
+Una sección no aparece si usted no puede leer su módulo: las líneas presupuestarias requieren el presupuesto, las aplicaciones las aplicaciones, los activos y las tecnologías la infraestructura, los procesos de negocio los procesos de negocio, las solicitudes de origen las solicitudes. Un Colaborador de negocio solo ve las aplicaciones y las solicitudes en las que participa. Una línea presupuestaria o un proceso desactivado, o una aplicación o un activo desactivado o retirado, sigue en la lista con el nombre atenuado.
 
-**Añadir y quitar vínculos** (`portfolio_projects:contributor`): **Añadir**, a la derecha de una sección, abre una búsqueda bajo el botón. Escriba un nombre o una referencia y elija un resultado: el vínculo se guarda al instante. Para quitar un vínculo, pase el cursor sobre la fila y haga clic en la cruz al final. No hay confirmación, y quitar un vínculo no elimina nada más. Vincular una tecnología requiere también poder leer la infraestructura. Los lectores ven las tablas en solo lectura.
+**Añadir y quitar vínculos** (`portfolio_projects:contributor`): **Añadir**, a la derecha de una sección, abre una búsqueda bajo el botón. Escriba un nombre o una referencia y elija un resultado: el vínculo se guarda al instante. Para quitar un vínculo, pase el cursor sobre la fila y haga clic en la cruz al final. No hay confirmación, y quitar un vínculo no elimina nada más. Vincular una tecnología requiere también poder leer la infraestructura. Vincular un proceso de negocio requiere también `business_processes:member`. Los lectores ven las tablas en solo lectura.
 
-Los vínculos con líneas presupuestarias, aplicaciones y activos quedan registrados en la pestaña **Historial** del proyecto.
+Convertir una solicitud en proyecto copia los procesos de negocio de la solicitud en el proyecto. A partir de ahí, las dos listas son independientes: quitar un proceso del proyecto lo deja en la solicitud.
+
+Los vínculos con líneas presupuestarias, aplicaciones, activos y procesos de negocio quedan registrados en la pestaña **Historial** del proyecto.
 
 ### Enlaces y archivos
 

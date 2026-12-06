@@ -68,6 +68,15 @@ function codeDating(): Record<string, Dating> {
 }
 
 /**
+ * Labels the record history inventory declared after the three frozen copies. Their table was born
+ * empty afterwards (lot N3: `portfolio_project_business_processes`, created by 1856430000000), so no
+ * migration dates its rows and no copy can name it: merged into the copy here, never in a migration.
+ */
+const BORN_EMPTY_AFTER_THE_COPIES: Record<string, string[]> = {
+  portfolio_projects: ['portfolio_project_business_processes'],
+};
+
+/**
  * The migrations' copy, sorted the same way: 1856277000000's, with the families a later dating
  * migration widened taken from that one (1856290000000: applications and assets), and
  * the families a later one dated first (1856360000000: people and roles).
@@ -79,8 +88,11 @@ function migrationDating(): Record<string, Dating> {
   };
   for (const [table, dating] of Object.entries(latest)) {
     const copy: Dating = { own: [...dating.own].sort() };
-    if (dating.byRecord?.length) copy.byRecord = [...dating.byRecord].sort();
-    if (dating.byParent?.length) copy.byParent = [...dating.byParent].sort();
+    const born = BORN_EMPTY_AFTER_THE_COPIES[table] ?? [];
+    const byRecord = [...new Set([...(dating.byRecord ?? []), ...born])].sort();
+    const byParent = [...new Set([...(dating.byParent ?? []), ...born])].sort();
+    if (byRecord.length) copy.byRecord = byRecord;
+    if (byParent.length) copy.byParent = byParent;
     if (dating.byPayload && Object.keys(dating.byPayload).length) {
       copy.byPayload = Object.fromEntries(Object.keys(dating.byPayload).sort().map((key) => [key, [...dating.byPayload![key]].sort()]));
     }

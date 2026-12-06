@@ -75,6 +75,16 @@ describe('AnalyticsCategorySelect', () => {
     })));
   });
 
+  it('says no value is found when the dimension has no active value, without its label too', async () => {
+    apiGet.mockImplementation(async () => ({ data: { items: [], has_more: false } }));
+    renderSelect({ label: 'Project family', hideLabel: true });
+    const input = await screen.findByRole('combobox');
+    act(() => { input.focus(); });
+    fireEvent.mouseDown(input);
+    await waitFor(() => expect(apiGet).toHaveBeenCalled());
+    expect(await screen.findByText('analytics.noOptions')).toBeInTheDocument();
+  });
+
   it('offers the values by name and returns the picked id', async () => {
     const { onChange } = renderSelect();
     const input = await screen.findByRole('combobox');

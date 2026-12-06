@@ -126,6 +126,8 @@ TENANT_TABLES=(
   allocation_rules
   analytics_axes
   analytics_categories
+  analytics_linked_fields
+  analytics_linked_values
   app_asset_assignments
   app_instances
   application_attachments
@@ -256,6 +258,7 @@ TENANT_TABLES=(
   portfolio_phase_template_items
   portfolio_phase_templates
   portfolio_project_attachments
+  portfolio_project_business_processes
   portfolio_project_capex
   portfolio_project_contacts
   portfolio_project_dependencies

@@ -7,14 +7,24 @@ import { BULK_WRITE_TIMEOUTS, LongRunningRequest } from '../common/request-db-ti
 import { AnalyticsAxesService } from './analytics-axes.service';
 import { isForced } from './analytics-forced-delete';
 import { ANALYTICS_READERS, analyticsContext } from './analytics-categories.controller';
-import { AnalyticsAxisCreateDto, AnalyticsAxisReorderDto, AnalyticsAxisUpdateDto, AnalyticsRecommendedDimensionsDto } from './dto/analytics.dto';
+import {
+  AnalyticsAxisCreateDto,
+  AnalyticsAxisReorderDto,
+  AnalyticsAxisUpdateDto,
+  AnalyticsLinkedFieldCreateDto,
+  AnalyticsRecommendedDimensionsDto,
+} from './dto/analytics.dto';
+import { AnalyticsLinkedValuesService } from './analytics-linked-values.service';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
 import { cancelCreation, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
 
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('analytics-axes')
 export class AnalyticsAxesController {
-  constructor(private readonly svc: AnalyticsAxesService) {}
+  constructor(
+    private readonly svc: AnalyticsAxesService,
+    private readonly linked: AnalyticsLinkedValuesService,
+  ) {}
 
   @RequireAnyLevel(ANALYTICS_READERS)
   @Get()
@@ -42,6 +52,13 @@ export class AnalyticsAxesController {
   @Post('recommended')
   addRecommended(@Body() body: AnalyticsRecommendedDimensionsDto, @Tenant() ctx: TenantRequest) {
     return this.svc.addRecommended(body, analyticsContext(ctx));
+  }
+
+  // Every linked field of the workspace (the fields each dimension fills), before the `:id` routes.
+  @RequireAnyLevel(ANALYTICS_READERS)
+  @Get('linked-fields')
+  linkedFields(@Tenant() ctx: TenantRequest) {
+    return this.linked.listFields(analyticsContext(ctx));
   }
 
   @RequireLevel('analytics', 'reader')
@@ -78,6 +95,38 @@ export class AnalyticsAxesController {
   @Patch(':id')
   update(@Param('id', new ParseUUIDPipe()) id: string, @Body() body: AnalyticsAxisUpdateDto, @Tenant() ctx: TenantRequest) {
     return this.svc.update(id, body, analyticsContext(ctx));
+  }
+
+  // The dimension fills a field: Run or build, or another dimension (same permission as PATCH :id).
+  @ReservedToUnscopedDataAccess()
+  @RequireLevel('analytics', 'member')
+  @Post(':id/linked-fields')
+  addLinkedField(@Param('id', new ParseUUIDPipe()) id: string, @Body() body: AnalyticsLinkedFieldCreateDto, @Tenant() ctx: TenantRequest) {
+    return this.linked.addField(id, body, analyticsContext(ctx));
+  }
+
+  // What a removal of the field would delete (its linked values), asked before the confirmation.
+  @ReservedToUnscopedDataAccess()
+  @RequireLevel('analytics', 'member')
+  @Get(':id/linked-fields/:fieldId/delete-check')
+  linkedFieldDeleteCheck(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('fieldId', new ParseUUIDPipe()) fieldId: string,
+    @Tenant() ctx: TenantRequest,
+  ) {
+    return this.linked.removalCheck(id, fieldId, analyticsContext(ctx));
+  }
+
+  // The field and its linked values go; no budget line changes.
+  @ReservedToUnscopedDataAccess()
+  @RequireLevel('analytics', 'member')
+  @Delete(':id/linked-fields/:fieldId')
+  removeLinkedField(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('fieldId', new ParseUUIDPipe()) fieldId: string,
+    @Tenant() ctx: TenantRequest,
+  ) {
+    return this.linked.removeField(id, fieldId, analyticsContext(ctx));
   }
 
   // `?force=true` deletes the dimension with its values; the lines lose their value on it.

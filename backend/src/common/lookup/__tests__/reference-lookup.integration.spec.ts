@@ -550,6 +550,33 @@ async function testBusinessProcessPath() {
   console.log('ok - business process lookup returns the path and finds a child by its parent');
 }
 
+/**
+ * The picker shows the path of a process, so the list orders the tree and not the names: a parent,
+ * then its sub-processes under it, then the next process. Ordered by their own name, the children
+ * would come out around their parent ("Cheese Aging…" above "Cheese Production Management",
+ * "Quality…" far below it).
+ */
+async function testBusinessProcessTreeOrder() {
+  await withTenant(async (runner, tenantId) => {
+    const one = async (name: string, parentId: string | null) => (await runner.query(
+      `INSERT INTO business_processes (tenant_id, name, parent_id) VALUES ($1, $2, $3) RETURNING id`,
+      [tenantId, name, parentId],
+    ))[0].id as string;
+    const management = await one('Cheese Production Management', null);
+    await one('Cheese Aging & Maturation', management);
+    await one('Quality Control & Certification', management);
+    await one('Sales', null);
+
+    const call = { manager: runner.manager, tenantId };
+    assert.deepEqual(
+      names(await lookupReference(call, BUSINESS_PROCESS_LOOKUP, {})),
+      ['Cheese Production Management', 'Cheese Aging & Maturation', 'Quality Control & Certification', 'Sales'],
+      'a parent comes before its sub-processes, whatever their own name',
+    );
+  });
+  console.log('ok - business process lookup orders the tree: a parent, then its sub-processes');
+}
+
 async function main() {
   await dataSource.initialize();
   try {
@@ -567,6 +594,7 @@ async function main() {
     await testAccountNature();
     await testValueAppliesTo();
     await testBusinessProcessPath();
+    await testBusinessProcessTreeOrder();
     console.log('reference-lookup.integration.spec: ok');
   } finally {
     await dataSource.destroy();

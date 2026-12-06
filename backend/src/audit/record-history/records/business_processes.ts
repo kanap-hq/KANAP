@@ -7,10 +7,11 @@ import { hidden, shown } from '../field-rules';
  *
  * `application_business_processes` is a child read by `record`: the link's writer names the
  * process in `record_id` and the application in the payload (`application_id`), so no parent rule
- * is needed. `portfolio_request_business_processes` is not a child and not an exclusion: the
- * request side writes it with the request in `record_id` and the whole set of process ids in the
- * payload, so no single process can be read from that row, and the inventory's `exclusions` list is
- * reserved for the data-access tables of a line. The request's own history reads it.
+ * is needed. `portfolio_request_business_processes` and `portfolio_project_business_processes` are
+ * not children and not exclusions: the request and the project write them with their own record in
+ * `record_id` and the whole set of process ids in the payload, so no single process can be read
+ * from that row, and the inventory's `exclusions` list is reserved for the data-access tables of a
+ * line. Each of their histories reads its own.
  */
 export const businessProcessesRecord = {
   table: 'business_processes',

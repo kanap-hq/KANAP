@@ -221,6 +221,17 @@ describe('history lines', () => {
     expect(lines).toEqual([{ label: 'Dimension Cost pool', after: 'Cloud' }]);
   });
 
+  it('reads a dimension or a value deleted since as a deleted reference', () => {
+    const lines = historyLines(item({ kind: 'value' }, [
+      { field: 'dimension', dimension: 'Activity', before: { hidden: true, kind: 'analytics_category', deleted: true } },
+      { field: 'dimension', dimension: { hidden: true, kind: 'analytics_axis', deleted: true }, before: null, after: { hidden: true, kind: 'analytics_category', deleted: true } },
+    ]), context);
+    expect(lines).toEqual([
+      { label: 'Dimension Activity', before: 'a deleted analytics value' },
+      { label: 'A deleted analytics dimension', before: '—', after: 'a deleted analytics value' },
+    ]);
+  });
+
   it('compresses consecutive months into a range and keeps separate months', () => {
     const amount = (months: string[], wholeYear?: boolean) => historyLines(item({ kind: 'amounts' }, [
       { field: 'planned', before: '100.00', after: '150.00', year: 2027, column: 'planned', months, ...(wholeYear ? { wholeYear } : {}) },

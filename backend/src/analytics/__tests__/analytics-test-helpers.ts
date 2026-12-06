@@ -9,6 +9,7 @@ import { AnalyticsAxesService } from '../analytics-axes.service';
 import { AnalyticsCategoriesCsvService } from '../analytics-categories-csv.service';
 import { AnalyticsCategoriesService } from '../analytics-categories.service';
 import { AnalyticsContext } from '../analytics-context';
+import { AnalyticsLinkedValuesService } from '../analytics-linked-values.service';
 
 // Shared by the analytics integration specs (not a spec itself: the runner
 // only picks up *.spec.ts files). Every spec runs in a transaction rolled back
@@ -78,6 +79,7 @@ export function services(manager: EntityManager) {
     axes: new AnalyticsAxesService(audit),
     values,
     csv: new AnalyticsCategoriesCsvService(values),
+    linked: new AnalyticsLinkedValuesService(audit),
   };
 }
 

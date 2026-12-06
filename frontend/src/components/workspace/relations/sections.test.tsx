@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { TFunction } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { formatAmount } from '../../../i18n/formatters';
@@ -129,7 +129,8 @@ describe('business process picker', () => {
     expect(section.label(linked)).toBe('Aging');
     const name = section.columns.find((column) => column.key === 'name');
     render(<>{name!.render(linked)}</>);
-    expect(screen.getByText('Aging')).toHaveAttribute('title', 'Production › Aging');
+    fireEvent.mouseOver(screen.getByText('Aging'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Production › Aging');
   });
 });
 

@@ -101,9 +101,13 @@ El panel de propiedades de la derecha contiene:
 
 ### Relaciones
 
-La sección **Aplicaciones** lista las aplicaciones que respaldan el proceso, con su referencia, su criticidad y su responsable IT. **Añadir** abre una búsqueda; un vínculo se guarda al instante. Pase el ratón por una fila y haga clic en su cruz para quitar el vínculo. La aplicación muestra el mismo vínculo en la sección **Procesos de negocio** de su pestaña Relaciones.
+La sección **Aplicaciones** lista las aplicaciones que respaldan el proceso, con su referencia, su criticidad y su responsable IT. También lista las aplicaciones de sus subprocesos, en todos los niveles. La columna **Vía** nombra el subproceso del que procede una fila; pase el ratón por encima para ver su ruta desde lo alto del árbol. Un guion marca una aplicación vinculada al propio proceso. Una aplicación vinculada a la vez al proceso y a un subproceso aparece una sola vez, como vínculo directo.
 
-Necesita `business_processes:member` para cambiar los vínculos. La pestaña solo aparece si puede leer las aplicaciones. Un Business Contributor solo ve y vincula las aplicaciones de su ámbito.
+**Añadir** abre una búsqueda; un vínculo se guarda al instante. Pase el ratón por una fila directa y haga clic en su cruz para quitar el vínculo. Una fila que procede de un subproceso se quita en ese subproceso o desde la aplicación. La aplicación muestra el mismo vínculo en la sección **Procesos de negocio** de su pestaña Relaciones.
+
+Las secciones **Solicitudes** y **Proyectos** listan las solicitudes y los proyectos vinculados al proceso o a sus subprocesos, con su referencia, su nombre, su estado y la columna **Vía**. Haga clic en una fila para abrir el registro. Ambas secciones son de solo lectura: los vínculos se crean en la pestaña **Relaciones** de la solicitud o del proyecto.
+
+Necesita `business_processes:member` para cambiar los vínculos con aplicaciones. La pestaña aparece si puede leer las aplicaciones, las solicitudes o los proyectos, y cada sección solo si puede leer su módulo. Un Business Contributor solo ve y vincula las aplicaciones de su ámbito, y solo ve las solicitudes y los proyectos en los que participa.
 
 ### Historial
 

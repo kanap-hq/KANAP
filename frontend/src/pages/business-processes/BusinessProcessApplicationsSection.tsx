@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Stack } from '@mui/material';
+import { Alert } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
@@ -8,6 +8,7 @@ import useApplicationClassificationCatalog from '../../hooks/useApplicationClass
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { RelationRef, RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../components/workspace/RelationsTable';
 import RelationAddPicker, { type RelationOption } from '../../components/workspace/RelationAddPicker';
+import BusinessProcessVia, { type ViaProcess } from '../../components/fields/BusinessProcessVia';
 
 type ApplicationRow = {
   id: string;
@@ -16,6 +17,7 @@ type ApplicationRow = {
   criticality: string | null;
   lifecycle: string | null;
   it_owner_names: string[];
+  via?: ViaProcess | null;
 };
 
 const PAGE = 30;
@@ -26,6 +28,10 @@ export const businessProcessApplicationsKey = (id: string) => ['business-process
  * The applications of a business process (lot T2a), as a Relations section of lot R1: a dense
  * table that opens the application, an "Add" search and an unlink on hover, each saved at once.
  * Absent when the user cannot read applications (`items: null`).
+ *
+ * A process shows what it carries and what its sub-processes carry, at every level: the « Via »
+ * column names the sub-process an application comes from, its path from the top in a tooltip.
+ * An application of a sub-process is unlinked on that sub-process, never here (lot N3).
  */
 export default function BusinessProcessApplicationsSection({ id }: { id: string }) {
   const { t } = useTranslation(['master-data', 'common']);
@@ -89,12 +95,25 @@ export default function BusinessProcessApplicationsSection({ id }: { id: string 
     { key: 'name', header: t('businessProcesses.applications.columns.name'), render: (row) => row.name },
     { key: 'criticality', header: t('businessProcesses.applications.columns.criticality'), width: 140, render: (row) => criticalityLabel(row.criticality) },
     { key: 'itOwner', header: t('businessProcesses.applications.columns.itOwner'), width: 180, hideOrder: 1, render: (row) => (row.it_owner_names.length ? row.it_owner_names.join(', ') : dash) },
+    {
+      key: 'via',
+      header: t('businessProcesses.applications.columns.via'),
+      // Wraps inside its 180px, as every other « Via » column of the app does: this table carries
+      // five columns and the unlink one, so the column cannot grow to its content and the ellipsis
+      // would cut a sub-process name.
+      width: 180,
+      wrap: true,
+      hideOrder: 2,
+      render: (row) => <BusinessProcessVia via={row.via} dash={dash} />,
+    },
   ];
   const title = t('businessProcesses.applications.title');
   const searchLabel = t('businessProcesses.applications.search');
 
+  // No container of its own: the page spaces the sections of the Relations tab from one Stack, so
+  // that every section sits at the same distance from the one above it.
   return (
-    <Stack spacing={1}>
+    <>
       {!!error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
       <RelationsSection
         title={title}
@@ -108,7 +127,9 @@ export default function BusinessProcessApplicationsSection({ id }: { id: string 
             anchorEl={anchor}
             searchKey={`business-process-applications-${id}`}
             search={search}
-            excludeIds={new Set(rows.map((row) => row.id))}
+            // Only the direct links: an application a sub-process carries may still be linked to
+            // the process itself, the server takes the pair as another one.
+            excludeIds={new Set(rows.filter((row) => !row.via).map((row) => row.id))}
             placeholder={searchLabel}
             ariaLabel={searchLabel}
             onPick={(option) => { setAnchor(null); void link(option.id); }}
@@ -126,9 +147,10 @@ export default function BusinessProcessApplicationsSection({ id }: { id: string 
             rowHref={(row) => `/it/applications/${row.reference || row.id}/overview`}
             onRemove={canEdit ? (row) => { void unlink(row.id); } : undefined}
             removeLabel={(row) => t('businessProcesses.applications.remove', { name: row.name })}
+            canRemove={(row) => !row.via}
           />
         )}
       </RelationsSection>
-    </Stack>
+    </>
   );
 }
