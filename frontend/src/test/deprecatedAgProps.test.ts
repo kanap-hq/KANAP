@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 // Two properties that fill the browser console every time one of these screens opens, and bury the
-// real messages during a recipe pass. Both stay out of the tree.
+// real messages during an acceptance pass. Both stay out of the tree.
 //
 // AG Grid renamed the column property: `suppressMenu` is deprecated in favour of
 // `suppressHeaderMenuButton` (ag-grid-community 32.3.9, dist/package/main.cjs.js, the
