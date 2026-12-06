@@ -215,7 +215,9 @@ export default function KanapDialog({
           </IconButton>
         </Box>
 
-        <Box sx={{ px: '20px', py: '18px', flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
+        {/* scrollPaddingBlock = the body's vertical padding: a field brought into view by Tab keeps its
+            whole box (border, focus ring) inside the body, not only its input. */}
+        <Box sx={{ px: '20px', py: '18px', flex: '1 1 auto', minHeight: 0, overflowY: 'auto', scrollPaddingBlock: '18px' }}>
           {children}
         </Box>
 

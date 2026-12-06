@@ -298,6 +298,7 @@ describe('KanapDialog scrolling body', () => {
     expect(style(form).getPropertyValue('min-height')).toBe('0px');
     expect(style(scrolling[0]).getPropertyValue('flex-grow')).toBe('1');
     expect(style(scrolling[0]).getPropertyValue('min-height')).toBe('0px');
+    expect(style(scrolling[0]).getPropertyValue('scroll-padding-block')).toBe('18px');
     expect(style(header).getPropertyValue('flex-shrink')).toBe('0');
     expect(style(footer).getPropertyValue('flex-shrink')).toBe('0');
   });
