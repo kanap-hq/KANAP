@@ -18,8 +18,7 @@ const EVIDENCE: Readonly<Record<string, string>> = {
   // The step ends with the request converted into a project.
   own_request: `EXISTS (SELECT 1 FROM portfolio_requests WHERE tenant_id = $1 AND status = 'converted')`,
   own_tasks: `EXISTS (SELECT 1 FROM tasks WHERE tenant_id = $1 AND related_object_type = 'project')`,
-  own_project_budget: `(EXISTS (SELECT 1 FROM portfolio_project_opex WHERE tenant_id = $1)
-    OR EXISTS (SELECT 1 FROM portfolio_project_capex WHERE tenant_id = $1))`,
+  own_project_budget: `EXISTS (SELECT 1 FROM portfolio_project_opex WHERE tenant_id = $1)`,
   // Another person has an account, invited or active.
   own_invite: `EXISTS (SELECT 1 FROM users WHERE tenant_id = $1 AND id <> $2 AND status <> 'disabled')`,
 };
