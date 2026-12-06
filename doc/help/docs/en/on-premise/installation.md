@@ -262,7 +262,7 @@ server {
                     └─────────────────────────────────────────────────────┘
 ```
 
-**Deployment model:** one API container and one web container. Running several API or web containers is not supported. For more users at once, run several API processes inside the API container with `API_WORKERS` (see [Configuration](configuration.md#optional-capacity-and-performance)). For high availability, rely on Docker restart policies and infrastructure-level redundancy (database HA, S3 durability).
+**Deployment model:** one API container and one web container. Kadratis is designed for a single API instance, with Docker Compose as on [Kubernetes](installation-kubernetes.md). For more users at once, raise the number of API processes inside that instance with `API_WORKERS` (see [Configuration](configuration.md#optional-capacity-and-performance)). For high availability, rely on Docker restart policies and infrastructure-level redundancy (database HA, S3 durability).
 
 ## First login
 
