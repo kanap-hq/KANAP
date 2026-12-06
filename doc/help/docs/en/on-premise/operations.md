@@ -125,20 +125,15 @@ unset KANAP_PASSWORD
 
 The last line of the output reads `0 failed`. With `KANAP_INSECURE_TLS=1`, two TLS warnings at the top of the output are expected: the script's own and the Node.js warning about `NODE_TLS_REJECT_UNAUTHORIZED`.
 
-**Remove the images of older versions.** Each upgrade downloads new images and leaves those of the earlier versions on the disk, about 1.4 GB per version (2.8 GB with the maintenance tools image). Keep the images of the version you just left for as long as you may roll back to it. Remove the older ones. List the images and the space they take:
+**Remove the images of older versions.** Each upgrade downloads new images and leaves those of the earlier versions on the disk, about 1.4 GB per version (2.8 GB with the maintenance tools image). `docker images "ghcr.io/kanap-hq/*"` lists them, with the space they take. The script `scripts/onprem/prune-images.sh` keeps the version in service and the one just before it, for a rollback, and removes the older ones (the `kadratis-*` images, and the `kanap-*` images of versions up to 26.11.3). It also keeps a newer version that is downloaded and not started yet. Without `--yes` it only lists what it would remove:
 
 ```bash
-docker images "ghcr.io/kanap-hq/*"
+cd /opt/kanap
+bash scripts/onprem/prune-images.sh
+bash scripts/onprem/prune-images.sh --yes
 ```
 
-The list shows the `kadratis-*` images and, from versions up to 26.11.3, the `kanap-*` images. Set `OLD` to a version to remove, then remove its images:
-
-```bash
-OLD=26.10.8   # a version older than the one you may roll back to
-docker image rm $(docker images --format '{{.Repository}}:{{.Tag}}' "ghcr.io/kanap-hq/*" | grep ":${OLD}$")
-```
-
-Repeat for each older version. Docker refuses to remove an image that a container uses, so the version in service stays. A rollback to a version whose images you removed downloads them again (step 2 of the rollback below).
+The first line reads `Kept: version <version> and later.` Run the script once the new version runs and passes the checks above. Images you built yourself stay. A rollback to a version whose images you removed downloads them again (step 2 of the rollback below).
 
 **Rollback.** Migrations only go forward, so a rollback puts back the backup taken before the upgrade, under the previous version. With Docker Compose (on Kubernetes, see [Roll back](installation-kubernetes.md#roll-back)):
 
@@ -178,18 +173,29 @@ For customers under support, an upgrade to the latest version might be requested
 
 Back up three things: the database, the files in the storage, and the configuration. The commands below match the [installation example](installation-example.md): PostgreSQL and RustFS on the server. With a managed PostgreSQL service or an S3 provider, use the snapshots, versioning or replication they offer, and still back up the configuration.
 
-**Prepare the backup directory** (once). It holds personal data and secrets: only `root` and `postgres` can read it.
+**Prepare the backup directory** (once). It holds personal data and secrets: only `root` and `postgres` can read it. `postgres` writes the database dumps in `db/` and can change nothing else, so the copies that `root` makes never go through a path that `postgres` controls.
 
 ```bash
-sudo install -d -o postgres -g postgres -m 0700 /var/backups/kanap
+sudo install -d -o root -g postgres -m 0710 /var/backups/kanap
+sudo install -d -o postgres -g postgres -m 0700 /var/backups/kanap/db
 sudo install -d -m 0700 /var/backups/kanap/files /var/backups/kanap/config
+```
+
+**A server prepared with an earlier version of this page** has a `/var/backups/kanap` that belongs to `postgres`, with the dumps at its top. `postgres` could then replace `files` or `config` with a link that `root` would follow. Give the directory to `root`, move the dumps into `db/`, then write the cron file again (below):
+
+```bash
+sudo chown root:postgres /var/backups/kanap
+sudo chmod 0710 /var/backups/kanap
+sudo find /var/backups/kanap -mindepth 1 -maxdepth 1 -type d -name 'before-upgrade-*' -exec chown root:postgres {} + -exec chmod 0710 {} +
+sudo install -d -o postgres -g postgres -m 0700 /var/backups/kanap/db
+sudo find /var/backups/kanap -maxdepth 1 -type f -name 'db-*.dump' -exec mv -t /var/backups/kanap/db/ {} +
 ```
 
 **Database.** `pg_dump -Fc` writes a compressed dump that `pg_restore` reads back.
 
 ```bash
-sudo -u postgres pg_dump -Fc -f /var/backups/kanap/db-$(date +%F).dump kanap
-sudo -u postgres pg_restore --list /var/backups/kanap/db-$(date +%F).dump | head -5
+sudo -u postgres pg_dump -Fc -f /var/backups/kanap/db/db-$(date +%F).dump kanap
+sudo -u postgres pg_restore --list /var/backups/kanap/db/db-$(date +%F).dump | head -5
 ```
 
 **Files.** The `rc` tool of the installation example copies the bucket to a directory. It uses the `kanapstore` alias that the installation defined in root's configuration. The copy mirrors the bucket: files deleted in Kadratis disappear from it at the next run. The copy is made through the storage's S3 interface, so it holds the files in the clear. Protect the directory accordingly.
@@ -228,10 +234,10 @@ sudo cp -p /opt/kanap/.env /etc/default/rustfs /var/backups/kanap/config/
 ```bash
 sudo tee /etc/cron.d/kanap-backup >/dev/null <<'EOF'
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-15 2 * * * postgres pg_dump -Fc -f /var/backups/kanap/db-$(date +\%F).dump kanap
+15 2 * * * postgres pg_dump -Fc -f /var/backups/kanap/db/db-$(date +\%F).dump kanap
 30 2 * * * root rc mirror --overwrite --remove kanapstore/kanap-files /var/backups/kanap/files
 45 2 * * * root cp -p /opt/kanap/.env /etc/default/rustfs /var/backups/kanap/config/
-0 3 * * * root find /var/backups/kanap -maxdepth 1 -name 'db-*.dump' -mtime +30 -delete
+0 3 * * * postgres find /var/backups/kanap/db -maxdepth 1 -name 'db-*.dump' -mtime +30 -delete
 EOF
 ```
 
@@ -367,14 +373,15 @@ The list shows the size and name of the three objects. Each object shows `x-amz-
 
 ### Before an upgrade
 
-Before each upgrade, take a full backup into a dated directory of its own, for example `/var/backups/kanap/before-upgrade-20261009-1400/`. It holds `db.dump`, `files/` and `config/`. The daily backup writes other names, so it never overwrites this one. On a server where `/var/backups/kanap` does not exist yet, [prepare the backup directory](#backup-and-restore) first.
+Before each upgrade, take a full backup into a dated directory of its own, for example `/var/backups/kanap/before-upgrade-20261009-1400/`. It holds `db/db.dump`, `files/` and `config/`. The daily backup writes other names, so it never overwrites this one. On a server where `/var/backups/kanap` does not exist yet, [prepare the backup directory](#backup-and-restore) first.
 
 ```bash
 B=/var/backups/kanap/before-upgrade-$(date +%Y%m%d-%H%M)
-sudo install -d -o postgres -g postgres -m 0700 "$B"
+sudo install -d -o root -g postgres -m 0710 "$B"
+sudo install -d -o postgres -g postgres -m 0700 "$B/db"
 sudo install -d -m 0700 "$B/files" "$B/config"
-sudo -u postgres pg_dump -Fc -f "$B/db.dump" kanap
-sudo -u postgres pg_restore --list "$B/db.dump" | head -5
+sudo -u postgres pg_dump -Fc -f "$B/db/db.dump" kanap
+sudo -u postgres pg_restore --list "$B/db/db.dump" | head -5
 sudo rc mirror --overwrite --remove kanapstore/kanap-files "$B/files"
 sudo cp -p /opt/kanap/.env /etc/default/rustfs "$B/config/"
 echo "$B"
@@ -391,21 +398,23 @@ These steps replace the database and the files with the content of a backup. Run
 **Choose the backup.** List the backups:
 
 ```bash
-sudo ls /var/backups/kanap/
+sudo ls /var/backups/kanap/ /var/backups/kanap/db/
 ```
 
 The list shows the `before-upgrade-...` directories and the daily dumps (`db-YYYY-MM-DD.dump`). To restore a backup taken before an upgrade, set its directory:
 
 ```bash
 BACKUP=/var/backups/kanap/before-upgrade-20261009-1400   # your directory
-DUMP="$BACKUP/db.dump"
+DUMP="$BACKUP/db/db.dump"
 FILES="$BACKUP/files"
 ```
+
+A directory made with an earlier version of this page holds its dump at `$BACKUP/db.dump`: set `DUMP` to that path.
 
 To restore a daily backup instead, set the dump of that day. The daily files copy holds the latest state of the files:
 
 ```bash
-DUMP=/var/backups/kanap/db-2026-10-09.dump   # your date
+DUMP=/var/backups/kanap/db/db-2026-10-09.dump   # your date
 FILES=/var/backups/kanap/files
 ```
 
@@ -415,12 +424,13 @@ To restore a night of the [encrypted backup](#nightly-encrypted-backup-to-an-s3-
 NIGHT=2026-11-14T092950Z   # the folder of the night to restore
 rclone copy "backup:$BUCKET/$PREFIX/$NIGHT/" ~/kadratis-night/
 BACKUP=/var/backups/kanap-restore-$NIGHT
-sudo install -d -o postgres -g postgres -m 0700 "$BACKUP"
+sudo install -d -o root -g postgres -m 0710 "$BACKUP"
+sudo install -d -o postgres -g postgres -m 0700 "$BACKUP/db"
 sudo install -d -m 0700 "$BACKUP/files" "$BACKUP/config"
-sudo age -d -i ~/kadratis-backup-key.txt -o "$BACKUP/db.dump" ~/kadratis-night/database.dump.age
+age -d -i ~/kadratis-backup-key.txt ~/kadratis-night/database.dump.age | sudo -u postgres tee "$BACKUP/db/db.dump" >/dev/null
 age -d -i ~/kadratis-backup-key.txt ~/kadratis-night/attachments.tar.age | sudo tar -xf - -C "$BACKUP/files"
 age -d -i ~/kadratis-backup-key.txt ~/kadratis-night/config.tar.age | sudo tar -xf - -C "$BACKUP/config"
-DUMP="$BACKUP/db.dump"
+DUMP="$BACKUP/db/db.dump"
 FILES="$BACKUP/files"
 ```
 
@@ -434,6 +444,14 @@ rclone copy --s3-version-at 2026-11-14T09:46:22Z "backup:$BUCKET/$PREFIX/$NIGHT/
 ```
 
 Download the folder with `rclone copy`: `rclone copyto --s3-version-at` on a single object copies nothing and reports no error.
+
+**Data-scoped access.** When the backup comes from a server that uses [data-scoped access](installation.md#optional-data-scoped-access), the role `kanap_data_limited` must exist before step 1. This command prints `1` when it does:
+
+```bash
+sudo -u postgres psql -XAtc "SELECT count(*) FROM pg_roles WHERE rolname = 'kanap_data_limited'"
+```
+
+With `0`, run the script of that section first. On a new server, run it after creating the `kanap` role, with `-d postgres` since the `kanap` database does not exist yet.
 
 **1. Restore the database.** This block stops Kadratis, recreates the database owned by the application role and restores the dump. It runs nothing unless the dump file exists and `pg_restore` can read it:
 
@@ -453,7 +471,7 @@ The last line reads `Database restored`. When it reads `Stopped`, nothing after 
 
 Run `pg_restore` as `postgres` and without `--no-owner`. The dump records the owner of every object (`kanap`), so the restore gives the tables back to the application role, with their row-level security settings. With `--no-owner` the tables would belong to `postgres` and the API could not use them. The `kanap` role must exist: on a new server, create it as in [step 4 of the installation example](installation-example.md#4-postgresql) before this step.
 
-**Data-scoped access.** When the server uses [data-scoped access](installation.md#optional-data-scoped-access), its role `kanap_data_limited` must exist before the restore too. On a new server, run the script of that section after creating the `kanap` role, with `-d postgres` since the `kanap` database does not exist yet. A restore on a server without that role brings back neither the access rules nor the permissions of the role, and `pg_restore` reports errors for them. A dump made with `pg_dump --no-privileges` also leaves the permissions out. In both cases limited people are refused until you run the script again and restart the API.
+**Restored without the role.** When `kanap_data_limited` is missing, `pg_restore` reports an error for each permission and access rule of the role, several hundred of them: `role "kanap_data_limited" does not exist`, then `policy "..._data_access_..." does not exist`. It ends with `errors ignored on restore: N`, and the block reads `Stopped`. The rest of the database is restored. Create the role with the script of [Data-scoped access](installation.md#optional-data-scoped-access), then go on with step 2: when the API starts (step 4), it sets the permissions and access rules of the role again. The same holds for a dump made with `pg_dump --no-privileges`, which leaves the permissions out. Limited people are refused until the API has started with the role in place.
 
 **2. Restore the files.** The copy replaces the content of the bucket. The command runs only if the copy exists:
 
