@@ -525,8 +525,8 @@ async function testLineRoutes(app: INestApplication) {
   // 8. A line without a paying company (spec §5.1) follows its cost center: Rita, INF-FR in Edit,
   // modifies it, and the save gives it the company of INF-FR. Paul, INF in Read, only reads it.
   const withoutCompany = (name: string, centre: string | null, ownerIt: string | null) => inTenant(async () => (await client.query(
-    `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, owner_it_id)
-     VALUES (app_current_tenant(), $1, 'EUR', '2026-01-01', $2, NULL, $3, $4) RETURNING id`,
+    `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, owner_it_id)
+     VALUES ('opex', app_current_tenant(), $1, 'EUR', '2026-01-01', $2, NULL, $3, $4) RETURNING id`,
     [name, nextItemNumber(), centre, ownerIt],
   )).rows[0].id as string);
   const onCentre = await withoutCompany('DA HTTP no company on INF-FR', infFr, null);

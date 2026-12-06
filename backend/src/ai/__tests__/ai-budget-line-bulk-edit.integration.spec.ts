@@ -127,9 +127,8 @@ async function seedGraph(runner: QueryRunner): Promise<Seed> {
   const lines: Record<number, string> = {};
   const line = async (n: number, nature: 'opex' | 'capex', supplierId: string, companyId: string, accountId: string | null, disabled = false) => {
     lines[n] = await one(runner,
-      `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, supplier_id, paying_company_id, account_id, disabled_at
-                                ${nature === 'capex' ? ', ppe_type, investment_type, priority' : ''})
-       VALUES ($1, $2, $3, 'EUR', '2020-01-01', $4, $5, $6, $7, $8 ${nature === 'capex' ? ", 'hardware', 'replacement', 'medium'" : ''}) RETURNING id`,
+      `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, supplier_id, paying_company_id, account_id, disabled_at)
+       VALUES ($1, $2, $3, 'EUR', '2020-01-01', $4, $5, $6, $7, $8) RETURNING id`,
       [tenantId, nature, `Line ${n}`, n, supplierId, companyId, accountId, disabled ? `${YEAR - 2}-06-30` : null]);
   };
   for (const n of [1, 2, 3, 4, 5]) await line(n, 'opex', suppliers.acme, a.id, accounts.a6100);
@@ -388,8 +387,8 @@ async function testCapAndListChanged(harness: Harness) {
   await inSeed(harness, async (runner, seed) => {
     const ctx = context(seed, runner, 'cap');
     await runner.query(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, supplier_id)
-       SELECT $1, 'Mass ' || n, 'EUR', '2020-01-01', 1000 + n, $2 FROM generate_series(1, 5001) AS n`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, supplier_id)
+       SELECT 'opex', $1, 'Mass ' || n, 'EUR', '2020-01-01', 1000 + n, $2 FROM generate_series(1, 5001) AS n`,
       [seed.tenantId, seed.suppliers.beta],
     );
     await rejects(() => harness.tools.execute(ctx, TOOL, { field: 'run_build', value: 'run', filters: { supplier: ['Beta'] } }),

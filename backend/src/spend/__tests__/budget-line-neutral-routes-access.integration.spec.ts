@@ -88,12 +88,10 @@ async function seedLine(runner: QueryRunner, tenantId: string, companyId: string
   const capex = nature === 'capex';
   const id = await one(
     runner,
-    `INSERT INTO spend_items (tenant_id, nature, item_number, legacy_number, product_name, currency, effective_start, paying_company_id,
-                              ppe_type, investment_type, priority)
-     VALUES ($1, $2, $3, $4, $5, 'EUR', '2020-01-01', $6, $7, $8, $9) RETURNING id`,
+    `INSERT INTO spend_items (tenant_id, nature, item_number, legacy_number, product_name, currency, effective_start, paying_company_id)
+     VALUES ($1, $2, $3, $4, $5, 'EUR', '2020-01-01', $6) RETURNING id`,
     [
       tenantId, nature, itemNumber, capex ? `CPX-${CAPEX_CPX}` : `OPX-${itemNumber}`, `${nature} line ${itemNumber}`, companyId,
-      capex ? 'hardware' : null, capex ? 'replacement' : null, capex ? 'medium' : null,
     ],
   );
   const versionId = await one(
@@ -169,7 +167,7 @@ async function inSavepoint<T>(runner: QueryRunner, fn: () => Promise<T>): Promis
 function asCapexLine<T>(runner: QueryRunner, w: World, fn: () => Promise<T>): Promise<T> {
   return inSavepoint(runner, async () => {
     await runner.query(
-      `UPDATE spend_items SET nature = 'capex', legacy_number = 'CPX-' || item_number, ppe_type = 'software', investment_type = 'other', priority = 'low'
+      `UPDATE spend_items SET nature = 'capex', legacy_number = 'CPX-' || item_number
         WHERE tenant_id = $1 AND id = $2`,
       [w.tenantId, w.opex.id],
     );

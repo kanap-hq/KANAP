@@ -120,8 +120,8 @@ async function testLineGate(runner: QueryRunner, s: Seed) {
   // Nina has no node: she edits the lines she owns, places none, and cannot hand one over (the
   // new row would leave her access: 42501 without the check).
   const owned = (await runner.query(
-    `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, owner_it_id)
-     VALUES (app_current_tenant(), 'DA 3B owned', 'EUR', '2026-01-01', $1, $2, $3, $4) RETURNING id`,
+    `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, owner_it_id)
+     VALUES ('opex', app_current_tenant(), 'DA 3B owned', 'EUR', '2026-01-01', $1, $2, $3, $4) RETURNING id`,
     [nextItemNumber(), s.fr, s.infEs, p.nina],
   ))[0].id as string;
   await as(runner, p.nina, async (m) => {

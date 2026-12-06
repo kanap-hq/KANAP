@@ -65,9 +65,8 @@ async function capexFoundByDescription() {
       await runner.query(
         `INSERT INTO spend_items (
            id, tenant_id, nature, item_number, legacy_number, product_name, description, notes,
-           currency, effective_start, account_id, ppe_type, investment_type, priority
-         ) VALUES ($1, $2, 'capex', 910001, 'CPX-910001', 'Plain vessel', $3, 'Workshop notes',
-                   'EUR', '2026-01-01', $4, 'hardware', 'replacement', 'medium')`,
+           currency, effective_start, account_id) VALUES ($1, $2, 'capex', 910001, 'CPX-910001', 'Plain vessel', $3, 'Workshop notes',
+                   'EUR', '2026-01-01', $4)`,
         [capexId, tenantId, `A ${DESCRIPTION_WORD} renewal`, account.id],
       );
       const opexId = randomUUID();

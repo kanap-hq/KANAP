@@ -159,8 +159,8 @@ async function testLineLinksAndSuccessor(runner: QueryRunner, s: Seed) {
     assert.equal(await readSuccessor(m, s.tenantId, s.lines.L1), null, 'a successor out of access is not seen');
     await assert.rejects(
       () => m.query(
-        `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, predecessor_id)
-         VALUES (app_current_tenant(), 'DA 3B2 successor', 'EUR', '2027-01-01', $1, $2, $3, $4)`,
+        `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, predecessor_id)
+         VALUES ('opex', app_current_tenant(), 'DA 3B2 successor', 'EUR', '2027-01-01', $1, $2, $3, $4)`,
         [nextItemNumber(), s.fr, s.infFr, s.lines.L1],
       ),
       (err: any) => (err?.driverError?.code ?? err?.code) === '23505' && (err?.driverError?.constraint ?? err?.constraint) === 'uq_spend_items_tenant_predecessor',

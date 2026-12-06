@@ -48,13 +48,13 @@ async function seed(runner: QueryRunner, tag: string): Promise<Seed> {
   const contractId = await contract(`Delete contract ${tag}`);
   const otherContractId = await contract(`Kept contract ${tag}`);
   const opexId = await one(
-    `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id, contract_id)
-     VALUES ($1, $2, 'EUR', '2026-01-01', 7, $3, $4) RETURNING id`,
+    `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, contract_id)
+     VALUES ('opex', $1, $2, 'EUR', '2026-01-01', 7, $3, $4) RETURNING id`,
     [tenantId, `Delete OPEX ${tag}`, companyId, contractId],
   );
   const capexId = await one(
-    `INSERT INTO spend_items (tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number)
-     VALUES ($1, 'capex', $2, 'hardware', 'replacement', 'medium', 'EUR', '2026-01-01', $3, 'CPX-1') RETURNING id`,
+    `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number)
+     VALUES ($1, 'capex', $2, 'EUR', '2026-01-01', $3, 'CPX-1') RETURNING id`,
     [tenantId, `Delete CAPEX ${tag}`, CAPEX_NUMBER_OFFSET + 1],
   );
   const appId = await one(`INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id`, [tenantId, `Delete app ${tag}`]);

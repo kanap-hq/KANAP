@@ -232,7 +232,7 @@ async function allocationLocksOnSave() {
     const s = await seedAll(race);
     const version = await race.seedWith(async (runner) => {
       const [item] = await runner.query(
-        `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number) VALUES ($1, 'Line', 'EUR', '2020-01-01', 1) RETURNING id`,
+        `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number) VALUES ('opex', $1, 'Line', 'EUR', '2020-01-01', 1) RETURNING id`,
         [race.tenantId],
       );
       const [v] = await runner.query(

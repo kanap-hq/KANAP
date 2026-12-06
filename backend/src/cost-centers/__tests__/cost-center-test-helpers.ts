@@ -70,15 +70,15 @@ export async function seedLine(
   itemNumber += 1;
   if (kind === 'opex') {
     const [row] = await runner.query(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, cost_center_id)
-       VALUES ($1, 'Cost center test line', 'EUR', '2026-01-01', $2, $3) RETURNING id`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, cost_center_id)
+       VALUES ('opex', $1, 'Cost center test line', 'EUR', '2026-01-01', $2, $3) RETURNING id`,
       [tenantId, itemNumber, costCenterId],
     );
     return row.id;
   }
   const [row] = await runner.query(
-    `INSERT INTO spend_items (tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number, cost_center_id)
-     VALUES ($1, 'capex', 'Cost center test line', 'hardware', 'replacement', 'medium', 'EUR', '2026-01-01', $2::int, 'CPX-' || $2::int, $3) RETURNING id`,
+    `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number, cost_center_id)
+     VALUES ($1, 'capex', 'Cost center test line', 'EUR', '2026-01-01', $2::int, 'CPX-' || $2::int, $3) RETURNING id`,
     [tenantId, itemNumber, costCenterId],
   );
   return row.id;

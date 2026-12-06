@@ -73,8 +73,8 @@ async function seedLine(runner: QueryRunner, tenantId: string, itemNumber: numbe
   await asTenant(runner, tenantId);
   const id = randomUUID();
   await runner.query(
-    `INSERT INTO spend_items (id, tenant_id, product_name, currency, effective_start, item_number, created_at, updated_at, predecessor_id)
-     VALUES ($1, $2, $3, 'EUR', '2026-01-01', $4, $5, $5, $6)`,
+    `INSERT INTO spend_items (nature, id, tenant_id, product_name, currency, effective_start, item_number, created_at, updated_at, predecessor_id)
+     VALUES ('opex', $1, $2, $3, 'EUR', '2026-01-01', $4, $5, $5, $6)`,
     [id, tenantId, `Predecessor line ${itemNumber}`, itemNumber, created, predecessor === 'self' ? id : predecessor],
   );
   return { tenantId, id };

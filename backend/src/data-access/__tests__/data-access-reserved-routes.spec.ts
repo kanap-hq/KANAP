@@ -120,8 +120,8 @@ class ProbeController {
   @Post('policy-refusal')
   async policyRefusal(@Req() req: any) {
     await req.queryRunner.query(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
-       VALUES (app_current_tenant(), 'DA reserved probe', 'EUR', '2026-01-01', $1, $2)`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
+       VALUES ('opex', app_current_tenant(), 'DA reserved probe', 'EUR', '2026-01-01', $1, $2)`,
       [nextItemNumber() + 500000, seed.c2],
     );
     return { inserted: true };

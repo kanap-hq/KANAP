@@ -150,13 +150,13 @@ async function seedTab(runner: QueryRunner, tag: string): Promise<Seed> {
   const line = async (nature: 'opex' | 'capex', itemNumber: number, name: string) => {
     if (nature === 'opex') {
       return (await one(
-        `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number) VALUES ($1, $2, 'EUR', '2026-01-01', $3) RETURNING id`,
+        `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number) VALUES ('opex', $1, $2, 'EUR', '2026-01-01', $3) RETURNING id`,
         [tenantId, name, itemNumber],
       )).id as string;
     }
     return (await one(
-      `INSERT INTO spend_items (tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number)
-       VALUES ($1, 'capex', $2, 'hardware', 'replacement', 'medium', 'EUR', '2026-01-01', $3::int + 500000, 'CPX-' || $3::int) RETURNING id`,
+      `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number)
+       VALUES ($1, 'capex', $2, 'EUR', '2026-01-01', $3::int + 500000, 'CPX-' || $3::int) RETURNING id`,
       [tenantId, name, itemNumber],
     )).id as string;
   };

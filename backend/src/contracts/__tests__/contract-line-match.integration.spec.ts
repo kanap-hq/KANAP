@@ -77,8 +77,8 @@ async function testChecks() {
       name: string,
       fields: { company?: string | null; center?: string | null; supplier?: string | null; currency?: string },
     ) => (await one(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, supplier_id)
-       VALUES ($1, $2, $3, '2026-01-01', $4, $5, $6, $7) RETURNING id`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, supplier_id)
+       VALUES ('opex', $1, $2, $3, '2026-01-01', $4, $5, $6, $7) RETURNING id`,
       [tenantId, name, fields.currency ?? 'EUR', n++, fields.company ?? null, fields.center ?? null, fields.supplier ?? null],
     )).id as string;
     const link = (contractId: string, lineId: string) => q(
