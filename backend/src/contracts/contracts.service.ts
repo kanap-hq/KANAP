@@ -125,7 +125,8 @@ import { applicationParticipantCondition, type ParticipationAccessScope } from '
 import { amountCell, dayCell, ListExportCell, ListExportFile, numberCell, writeListExport } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
 import { CONTRACT_CSV_COLUMNS, CONTRACT_CSV_HEADERS, CONTRACT_CSV_KEYS } from './contract-csv-headers';
-import { contractReference, contractReferenceFilter, contractReferenceNumber } from './contract-reference';
+import { parseReferenceStart } from '../common/parse-item-number';
+import { CONTRACT_REFERENCE_PREFIX, contractReference, contractReferenceFilter, contractReferenceNumber } from './contract-reference';
 
 /**
  * The session tenant as a find condition: `app_current_tenant()`, the tenant RLS checks too,
@@ -454,6 +455,13 @@ export class ContractsService {
     if (searchedNumber !== null) {
       const param = nextParam();
       quickSearchConditions.push({ sql: `c.item_number = :${param}`, params: { [param]: searchedNumber } });
+    }
+    // `CTR-1` keeps every contract whose reference starts with it (CTR-1, CTR-10 to CTR-19), beside
+    // the one it names whole; the prefix stays mandatory, so the digits alone stay a text search.
+    const searchedStart = q ? parseReferenceStart(q, CONTRACT_REFERENCE_PREFIX) : null;
+    if (searchedStart !== null) {
+      const param = nextParam();
+      quickSearchConditions.push({ sql: `c.item_number::text LIKE :${param} || '%'`, params: { [param]: searchedStart } });
     }
     const includeDisabled =
       String(query.includeDisabled ?? '').toLowerCase() === '1' ||
