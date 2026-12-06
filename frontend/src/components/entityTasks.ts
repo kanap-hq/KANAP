@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../api';
 import type { TaskStatus } from '../pages/tasks/task.constants';
+import { entityTasksEndpoint } from '../pages/tasks/entityTaskList';
 import { buildTaskOriginSearchParams } from '../pages/tasks/taskWorkspaceOrigin';
 import { itemAddress } from '../utils/item-ref';
 
@@ -21,16 +22,6 @@ export type EntityTask = {
 };
 
 export type EntityType = 'project' | 'spend_item' | 'capex_item' | 'contract' | 'incident';
-
-// API endpoint for fetching tasks by entity type. A budget line of either nature is read on the
-// neutral route: the OPEX-only route answers 404 for a line that has just become CAPEX.
-const ENDPOINTS: Record<EntityType, (id: string) => string> = {
-  project: (id) => `/portfolio/projects/${id}/tasks`,
-  spend_item: (id) => `/budget-lines/${id}/tasks`,
-  capex_item: (id) => `/budget-lines/${id}/tasks`,
-  contract: (id) => `/contracts/${id}/tasks`,
-  incident: (id) => `/incidents/${id}/tasks`,
-};
 
 /** Statuses of a task that needs no more work: listed apart in the compact section. */
 export const CLOSED_TASK_STATUSES: ReadonlySet<TaskStatus> = new Set<TaskStatus>(['done', 'cancelled']);
@@ -66,7 +57,7 @@ export function useEntityTasks(entityType: EntityType, entityId: string, entityA
   const query = useQuery({
     queryKey: [`${entityType}-tasks`, entityId],
     queryFn: async () => {
-      const res = await api.get<EntityTask[]>(ENDPOINTS[entityType](entityId));
+      const res = await api.get<EntityTask[]>(entityTasksEndpoint(entityType, entityId));
       return res.data;
     },
     enabled: !!entityId,
