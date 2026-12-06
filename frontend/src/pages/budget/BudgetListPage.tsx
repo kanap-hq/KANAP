@@ -147,6 +147,9 @@ const LINE_CHECKS = [
   { value: 'quantity_price', label: 'shared.quantityPrice', opens: 'to_check' },
   // The line on its account.
   { value: 'coa_mismatch', label: 'shared.accountOutsideChart', opens: 'account_display' },
+  // The line's Overview, where the field that differs from its linked value is marked.
+  { value: 'run_build', label: 'shared.runBuild', opens: 'run_build' },
+  { value: 'linked_values', label: 'shared.linkedValues', opens: 'analytics_category_name' },
 ] as const;
 type LineCheck = (typeof LINE_CHECKS)[number]['value'];
 

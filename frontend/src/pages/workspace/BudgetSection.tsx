@@ -147,8 +147,9 @@ function useNextContractRenewal(enabled: boolean) {
  * The hygiene checks. One filter, keyed by column ids of the OPEX and CAPEX lists, drives both the
  * count and the link to the list, so the number on the tile is the number of rows the list shows.
  */
-type HygieneKey = 'noItOwner' | 'noBusinessOwner' | 'noPayingCompany' | 'noCostCenter' | 'noBudgetNextYear' | 'accountOutsideChart' | 'entryToCheck';
-/** `hideAtZero`: a check of an optional setting (quantity and price), shown only when it counts lines. */
+type HygieneKey = 'noItOwner' | 'noBusinessOwner' | 'noPayingCompany' | 'noCostCenter' | 'noBudgetNextYear' | 'accountOutsideChart' | 'entryToCheck'
+  | 'runBuildToCheck' | 'linkedValuesToCheck';
+/** `hideAtZero`: a check of an optional setting (quantity and price, linked values), shown only when it counts lines. */
 type HygieneCheck = { key: HygieneKey; tone: 'warning' | 'error'; filter: ColumnFilters; hideAtZero?: boolean };
 
 /**
@@ -168,6 +169,9 @@ function hygieneChecks(metric: AmountColumnKey): HygieneCheck[] {
     { key: 'accountOutsideChart', tone: 'error', filter: { to_check: keepValues(['coa_mismatch']) } },
     // Lines whose account expects quantity and price, with a column not built so (lot B12a).
     { key: 'entryToCheck', tone: 'warning', filter: { to_check: keepValues(['quantity_price']) }, hideAtZero: true },
+    // Lines whose values propose a Run or build, or a value of another dimension, they do not hold (lot B2).
+    { key: 'runBuildToCheck', tone: 'warning', filter: { to_check: keepValues(['run_build']) }, hideAtZero: true },
+    { key: 'linkedValuesToCheck', tone: 'warning', filter: { to_check: keepValues(['linked_values']) }, hideAtZero: true },
   ];
 }
 

@@ -50,7 +50,9 @@ const ALL_TILES = DEFAULT_BUDGET_TILES.map((tile) => ({ ...tile, enabled: tile.i
 let savedDashboard = { tiles: ALL_TILES };
 // The lines to check against quantity and price, per type (the hygiene count of `entry_check`).
 let entryToCheck = { opex: 2, capex: 0 };
-beforeEach(() => { savedDashboard = { tiles: ALL_TILES }; entryToCheck = { opex: 2, capex: 0 }; });
+// The lines whose values propose a linked value they do not hold (`linked_values`), per type.
+let linkedToCheck = { opex: 0, capex: 3 };
+beforeEach(() => { savedDashboard = { tiles: ALL_TILES }; entryToCheck = { opex: 2, capex: 0 }; linkedToCheck = { opex: 0, capex: 3 }; });
 import { setBudgetColumns } from '../reports/budgetColumnsTestState';
 import { fakeAggregate } from '../../test/fakeBudgetAggregate';
 
@@ -381,8 +383,8 @@ function mockBudgetEndpoints() {
     // A hygiene count: one filter, no group, no sum.
     if (filters.length && body.spec.groupBy.length === 0 && body.spec.measures.length === 0) {
       const counts: Record<string, number> = scope === 'opex'
-        ? { owner_it_name: 1, owner_business_name: 2, paying_company_name: 0, cost_center_label: 3, yPlus1Budget: 5, yPlus1Forecast: 5, 'to_check:coa_mismatch': 0, 'to_check:quantity_price': entryToCheck.opex }
-        : { owner_it_name: 4, owner_business_name: 3, paying_company_name: 0, cost_center_label: 0, yPlus1Budget: 2, yPlus1Forecast: 2, 'to_check:coa_mismatch': 1, 'to_check:quantity_price': entryToCheck.capex };
+        ? { owner_it_name: 1, owner_business_name: 2, paying_company_name: 0, cost_center_label: 3, yPlus1Budget: 5, yPlus1Forecast: 5, 'to_check:coa_mismatch': 0, 'to_check:quantity_price': entryToCheck.opex, 'to_check:linked_values': linkedToCheck.opex }
+        : { owner_it_name: 4, owner_business_name: 3, paying_company_name: 0, cost_center_label: 0, yPlus1Budget: 2, yPlus1Forecast: 2, 'to_check:coa_mismatch': 1, 'to_check:quantity_price': entryToCheck.capex, 'to_check:linked_values': linkedToCheck.capex };
       // The checks of "To check" share one field: a count is keyed by its check.
       const key = filters[0] === 'to_check' ? `to_check:${body.query.filters.to_check.values.join(',')}` : filters[0];
       const count = counts[key] ?? 0;
@@ -708,6 +710,20 @@ describe('BudgetSection budget tiles', () => {
     await within(tile).findByLabelText('dashboard.hygiene.noItOwner, ops:operations.scope.capex: 4');
     expect(within(tile).queryByText('dashboard.hygiene.entryToCheck')).not.toBeInTheDocument();
     expect(within(tile).getByText('dashboard.hygiene.accountOutsideChart')).toBeInTheDocument();
+  });
+
+  it('counts the lines whose linked values differ, opens the list on them, and leaves a check out while it counts none', async () => {
+    renderPage();
+    const tile = await screen.findByRole('region', { name: 'dashboard.dataHygiene' });
+    const filtersOf = (el: HTMLElement) => JSON.parse(new URLSearchParams(el.getAttribute('href')!.split('?')[1]).get('filters')!);
+    const capex = await within(tile).findByLabelText('dashboard.hygiene.linkedValuesToCheck, ops:operations.scope.capex: 3');
+    expect(filtersOf(capex)).toEqual({ to_check: { filterType: 'set', values: ['linked_values'] }, nature: { filterType: 'set', values: ['capex'] } });
+    expect(within(tile).getByLabelText('dashboard.hygiene.linkedValuesToCheck, ops:operations.scope.opex: 0')).not.toHaveAttribute('href');
+    // Run or build counts no line: out of the tile.
+    expect(within(tile).queryByText('dashboard.hygiene.runBuildToCheck')).not.toBeInTheDocument();
+    const countQueries = aggregateCalls('/spend-items/summary/aggregate').filter((body) => body.query.filters).map((body) => body.query);
+    expect(countQueries).toContainEqual({ filters: { to_check: { filterType: 'set', values: ['run_build'] } }, status: 'enabled' });
+    expect(countQueries).toContainEqual({ filters: { to_check: { filterType: 'set', values: ['linked_values'] } }, status: 'enabled' });
   });
 
   it('mixes the recent updates of both types, newest first, each row opening its line', async () => {
