@@ -16,9 +16,7 @@ export const LIFECYCLE_STATUS_SYNC_TASK_NAME = 'lifecycle-status-sync';
  *
  * `applications` and `app_instances` also carry both columns and are left out:
  * an application's status is written directly (API, CSV) with no date, and an
- * instance follows its lifecycle first. Their `status` is text. `capex_items`
- * is left out too: dormant since lot Z1 (its lines are in `spend_items`), never
- * written again until lot Z2 drops it.
+ * instance follows its lifecycle first. Their `status` is text.
  */
 export const LIFECYCLE_STATUS_TABLES = [
   'accounts',

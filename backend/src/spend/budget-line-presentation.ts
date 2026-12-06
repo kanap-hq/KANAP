@@ -22,12 +22,6 @@ import { SpendItem } from './spend-item.entity';
 /** The columns of a line the entity never selects (`select: false`), read for a CAPEX line. */
 const HIDDEN_COLUMNS = ['legacy_number'] as const;
 
-/**
- * The CAPEX criteria columns of `spend_items` that lot C1 turned into dimensions (lot C2 drops
- * them). Never read: a raw row (`SELECT *`) that still carries them shows none of them.
- */
-const RETIRED_COLUMNS: readonly string[] = ['ppe_type', 'investment_type', 'priority'];
-
 /** Adds the hidden columns a line of `nature` shows to a query on `SpendItem` (alias given). */
 export function selectLineColumns<T extends ObjectLiteral>(qb: SelectQueryBuilder<T>, alias: string, nature: BudgetNature): SelectQueryBuilder<T> {
   return nature === 'capex' ? qb.addSelect(HIDDEN_COLUMNS.map((column) => `${alias}.${column}`)) : qb;
@@ -75,8 +69,7 @@ export function presentNativeLine<T extends LineLike>(line: T): PresentedRow {
 /** A line as its nature's audit rows record it: the API shape without `reference`. */
 export function auditLine<T extends LineLike>(nature: BudgetNature, line: T): LineLike {
   if (!line) return line;
-  const { legacy_number, reference, ...shown } = line;
-  const rest = Object.fromEntries(Object.entries(shown).filter(([key]) => !RETIRED_COLUMNS.includes(key))) as LineLike;
+  const { legacy_number, reference, ...rest } = line;
   if (nature === 'opex') return rest;
   const { product_name, description, contract_id, nature: _nature, ...capex } = rest;
   void description;
