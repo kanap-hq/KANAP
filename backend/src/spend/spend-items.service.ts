@@ -423,7 +423,13 @@ export class SpendItemsService {
       });
     }
     // The chosen persons who cannot open the line: the screen warns the sender (spec §5.6).
-    return { success: true, cannot_open: await shareRecipientsWhoCannotOpen(mg, 'spend_item', item.id, recipientRows) };
+    // The record and the number of people the mail went to: the route's audit row (share-events.interceptor.ts).
+    return {
+      success: true,
+      record_id: item.id,
+      mailed_to: recipientRows.length + rawEmails.length,
+      cannot_open: await shareRecipientsWhoCannotOpen(mg, 'spend_item', item.id, recipientRows),
+    };
   }
 
   /** Applications linked to the line; see `item-applications.ts`. */
