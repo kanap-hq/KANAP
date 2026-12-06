@@ -661,6 +661,11 @@ function LinkedFieldsRow({ axis, axes, readOnly }: { axis: AnalyticsAxisDetail; 
   const chosen = own.map(linkedChoiceOf);
   const axisName = (id: string | null, fallback: string | null) => axes.label((id && axes.byId.get(id)) || { name: fallback });
   const filledBy = fields.find((field) => field.target_axis_id === axis.id);
+  /** The server's refusal naming a dimension; the unnamed default dimension has its own wording. */
+  const refusal = (code: string, id: string | null, name: string | null) => {
+    const named = (id && axes.byId.get(id)?.name) || name;
+    return named?.trim() ? t(`errors:${code}`, { dimension: named.trim() }) : t(`errors:${code}_default`);
+  };
   // Run or build, then the other dimensions: the enabled ones, and any it already fills.
   const options = [
     RUN_BUILD_CHOICE,
@@ -671,9 +676,9 @@ function LinkedFieldsRow({ axis, axes, readOnly }: { axis: AnalyticsAxisDetail; 
   const reasonOf = (choice: string): string | null => {
     if (chosen.includes(choice)) return null;
     const holder = fields.find((field) => (choice === RUN_BUILD_CHOICE ? field.field === 'run_build' : field.target_axis_id === choice));
-    if (holder) return t('errors:ANALYTICS_LINK_FIELD_TAKEN', { dimension: axisName(holder.axis_id, holder.axis_name) });
+    if (holder) return refusal('ANALYTICS_LINK_FIELD_TAKEN', holder.axis_id, holder.axis_name);
     if (choice !== RUN_BUILD_CHOICE && fields.some((field) => field.axis_id === choice)) {
-      return t('errors:ANALYTICS_LINK_TARGET_FILLS', { dimension: axisName(choice, null) });
+      return refusal('ANALYTICS_LINK_TARGET_FILLS', choice, null);
     }
     return null;
   };
@@ -720,7 +725,7 @@ function LinkedFieldsRow({ axis, axes, readOnly }: { axis: AnalyticsAxisDetail; 
   return (
     <PropertyRow
       label={label}
-      hint={filledBy ? t('errors:ANALYTICS_LINK_SOURCE_FILLED', { dimension: axisName(filledBy.axis_id, filledBy.axis_name) }) : undefined}
+      hint={filledBy ? refusal('ANALYTICS_LINK_SOURCE_FILLED', filledBy.axis_id, filledBy.axis_name) : undefined}
     >
       <MultiChoiceField<string>
         options={options}

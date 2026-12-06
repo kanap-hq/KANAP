@@ -770,6 +770,15 @@ describe('AnalyticsDimensionWorkspacePage linked fields', () => {
     expect(mocked.addAnalyticsLinkedField).not.toHaveBeenCalled();
   });
 
+  it('words a reason naming the unnamed default dimension with its own sentence', async () => {
+    mocked.getAnalyticsLinkedFields.mockResolvedValue([field({ id: 'lf-a', axis_id: 'ax-default', axis_name: null })]);
+    renderAt('/master-data/analytics/dimensions/ax-nature/overview');
+    await waitFor(() => expect(mocked.getAnalyticsLinkedFields).toHaveBeenCalled());
+    const listbox = await openLinkedFields();
+    const runBuild = within(listbox).getByRole('option', { name: 'ops:opex.fields.runBuild' });
+    await waitFor(() => expect(reasonOf(runBuild)).toBe('errors:ANALYTICS_LINK_FIELD_TAKEN_default'));
+  });
+
   it('is inactive when another dimension fills it, and says which', async () => {
     mocked.getAnalyticsLinkedFields.mockResolvedValue([
       field({ id: 'lf-a', axis_id: 'ax-activity', axis_name: 'Activity', field: 'dimension', target_axis_id: 'ax-nature', target_axis_name: 'Nature' }),
