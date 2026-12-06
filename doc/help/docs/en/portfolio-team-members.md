@@ -116,7 +116,7 @@ The org chart draws the reporting line of your contributors, built from the **Ma
 
 Click a contributor row to open their workspace. The header shows the contributor's reference (`MEM-1`, `MEM-2`…, click it to copy), their name, team, availability, and skill count. The reference is also what the page address uses. A link saved with the former `CTR-1` form still opens the contributor. Use the arrows next to the back link (or the left and right arrow keys) to move to the previous or next contributor in list order. Press **Escape** to return to the list.
 
-The workspace has three tabs, **General**, **Skills**, and **Time Logged**, plus a **Properties** panel on the right that holds the job title, team, availability, and classification defaults. Open or close the panel with the tab on its edge, or press **P**.
+The workspace has four tabs, **General**, **Skills**, **Time Logged** and **History**, plus a **Properties** panel on the right that holds the job title, team, availability, and classification defaults. Open or close the panel with the tab on its edge, or press **P**.
 
 Every change saves automatically. A short "Saving… / Saved" note appears next to the header metadata while a change is written.
 
@@ -234,6 +234,17 @@ Click the **delete icon** next to a time entry to remove it. You will be asked t
 
 ---
 
+### History
+
+The **History** tab, the last one, lists the changes made to the contributor: who changed what, and when. See [Record history](record-history.md).
+
+- It shows the availability, the manager, the team, the contract type and the classification defaults, with their values before and after.
+- A change of the notes, the skills or the areas of expertise reads as **Notes changed**, **Skills changed** or **Areas of expertise changed**. Their content stays out of the history.
+- The job title belongs to the person: its changes are in the person's history (**Administration > Users**).
+- A reader of the portfolio settings can read the tab. So can each person on their own profile.
+
+---
+
 ## Actions
 
 From the workspace header:
@@ -253,7 +264,7 @@ When editing your own profile:
 - You cannot change your own **team assignment** (only a portfolio settings member can do that)
 - You cannot delete your own contributor record
 
-If you don't have a contributor record yet, opening the self-service page creates one automatically.
+If you don't have a contributor record yet, your first change on the self-service page creates it. The **History** tab appears from then on.
 
 ---
 
