@@ -162,7 +162,7 @@ function AnalyticsValuesList() {
   }, [searchParams, setSearchParams]);
 
   // The fields the dimension fills: one column each, after the description (display only).
-  const { data: linkedFields = [] } = useQuery({
+  const { data: linkedFields = [], isFetched: linkedFieldsFetched } = useQuery({
     queryKey: ANALYTICS_LINKED_FIELDS_KEY,
     queryFn: getAnalyticsLinkedFields,
     enabled: !!selectedAxisId,
@@ -334,8 +334,11 @@ function AnalyticsValuesList() {
       {(contextTitle || actions) && (
         <ChipToggleContextLine testId="analytics-context" title={contextTitle} actions={actions} sx={{ mb: 2 }} />
       )}
-      {gridReady && (
+      {gridReady && (linkedFieldsFetched || !selectedAxisId) && (
         <ServerDataGrid<AnalyticsValue>
+          // The grid keeps its column order when its columns change: columns added later would go
+          // last, after the date. It opens with the dimension's fields, and again when they change.
+          key={dimensionFields.map((field) => field.id).join(' ')}
           emptyState={(
             <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="center" data-testid="analytics-values-empty">
               <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('analytics.empty')}</Typography>

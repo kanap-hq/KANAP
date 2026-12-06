@@ -5,9 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../config/ThemeContext';
+import { ANALYTICS_LINKED_FIELDS_KEY } from '../services/analytics';
 
 const axesState = vi.hoisted(() => ({ list: [] as unknown[], ready: true, isError: false }));
-const grid = vi.hoisted(() => ({ props: null as null | Record<string, any> }));
+const grid = vi.hoisted(() => ({ props: null as null | Record<string, any>, mounts: [] as Array<Record<string, any>> }));
 const levels = vi.hoisted(() => ({ value: 'admin' as 'reader' | 'member' | 'admin' | null }));
 const navigateMock = vi.hoisted(() => vi.fn());
 
@@ -44,8 +45,14 @@ vi.mock('../hooks/useAnalyticsAxes', async (importOriginal) => {
   };
 });
 vi.mock('../components/ServerDataGrid', () => ({
-  default: (props: Record<string, any>) => {
+  default: function GridMock(props: Record<string, any>) {
     grid.props = props;
+    // The props of each mount, in order: a grid keeps the column order it opened with.
+    const mounted = React.useRef(false);
+    if (!mounted.current) {
+      mounted.current = true;
+      grid.mounts.push(props);
+    }
     return <div data-testid="grid" />;
   },
 }));
@@ -66,8 +73,11 @@ function LocationProbe() {
   return <div data-testid="location">{location.search}</div>;
 }
 
-function renderPage(path = '/master-data/analytics') {
+// The grid opens once the fields the dimension fills are known: they are known at once here, unless
+// a test loads them (`loadLinkedFields`).
+function renderPage(path = '/master-data/analytics', { loadLinkedFields = false } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  if (!loadLinkedFields) queryClient.setQueryData(ANALYTICS_LINKED_FIELDS_KEY, []);
   return render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={createAppTheme('light')}>
@@ -382,6 +392,7 @@ describe('AnalyticsCategoriesPage linked value columns', () => {
     axesState.list = [DEFAULT, NATURE, ORDER];
     levels.value = 'admin';
     grid.props = null;
+    grid.mounts = [];
     apiGet.mockReset();
     apiGet.mockImplementation(async (url: string) => (url === '/analytics-axes/linked-fields'
       ? { data: { items: FIELDS } }
@@ -389,8 +400,10 @@ describe('AnalyticsCategoriesPage linked value columns', () => {
   });
 
   it('adds one column per field the dimension fills, after the description, showing each linked value by name', async () => {
-    renderPage('/master-data/analytics?axis=ax-nature');
+    renderPage('/master-data/analytics?axis=ax-nature', { loadLinkedFields: true });
     await waitFor(() => expect(fields()).toEqual(['sort_order', 'name', 'description', 'linked_lf-rb', 'linked_lf-o', 'status', 'applies_to', 'updated_at']));
+    // The grid opens with them: it never receives them after its first columns.
+    expect(grid.mounts.map((props) => props.columns.length)).toEqual([8]);
     const [runBuild, order] = grid.props!.columns.slice(3, 5);
     expect(runBuild.headerName).toBe('ops:opex.fields.runBuild');
     expect(order.headerName).toBe('Internal order');
@@ -406,7 +419,7 @@ describe('AnalyticsCategoriesPage linked value columns', () => {
 
   it('adds no column for a dimension that fills no field', async () => {
     axesState.list = [DEFAULT, NATURE, { ...ORDER, status: 'enabled', disabled_at: null }];
-    renderPage('/master-data/analytics?axis=ax-order');
+    renderPage('/master-data/analytics?axis=ax-order', { loadLinkedFields: true });
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith('/analytics-axes/linked-fields'));
     await waitFor(() => expect(grid.props).not.toBeNull());
     expect(fields()).toEqual(['sort_order', 'name', 'description', 'status', 'applies_to', 'updated_at']);
