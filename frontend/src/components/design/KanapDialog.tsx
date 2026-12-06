@@ -155,10 +155,15 @@ export default function KanapDialog({
         ],
       }}
     >
+      {/* The Paper of a MUI dialog in `scroll="paper"` (its default) is a flex column capped at
+          `calc(100% - 64px)`. The form fills it and never exceeds it, the body takes what is left
+          and scrolls, so the title and the footer stay in view when the content is taller than the
+          window. A dialog whose content fits keeps its own height and draws no scrollbar. */}
       <Box
         component="form"
         noValidate={noValidate}
         onSubmit={handleSubmit}
+        sx={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0 }}
         onKeyDown={(event: React.KeyboardEvent<HTMLFormElement>) => {
           if (isSubmitEnter(event)) {
             event.preventDefault();
@@ -171,6 +176,7 @@ export default function KanapDialog({
             display: 'flex',
             alignItems: 'center',
             gap: 1,
+            flexShrink: 0,
             px: '20px',
             py: '16px',
             borderBottom: `1px solid ${theme.palette.kanap.border.default}`,
@@ -209,7 +215,7 @@ export default function KanapDialog({
           </IconButton>
         </Box>
 
-        <Box sx={{ px: '20px', py: '18px' }}>
+        <Box sx={{ px: '20px', py: '18px', flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
           {children}
         </Box>
 
@@ -219,6 +225,7 @@ export default function KanapDialog({
               display: 'flex',
               alignItems: 'center',
               gap: 1,
+              flexShrink: 0,
               px: '20px',
               py: '14px',
               borderTop: `1px solid ${theme.palette.kanap.border.soft}`,

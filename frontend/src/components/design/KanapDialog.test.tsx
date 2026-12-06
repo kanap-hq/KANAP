@@ -258,6 +258,51 @@ describe('KanapDialog focus settings', () => {
   });
 });
 
+// jsdom does not lay out: these tests hold the structure and the styles the browser needs to keep
+// the title and the footer in view. The scrolling itself is seen in a browser.
+describe('KanapDialog scrolling body', () => {
+  function dialogParts(props: Record<string, unknown> = {}) {
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <KanapDialog open title="Dialog" onClose={vi.fn()} onSave={vi.fn()} {...props}>
+          <Fields />
+        </KanapDialog>
+      </ThemeProvider>,
+    );
+    const form = screen.getByRole('dialog', { name: 'Dialog' }).querySelector('form') as HTMLElement;
+    const style = (element: Element) => window.getComputedStyle(element);
+    const scrolling = [...form.children].filter((child) => style(child).getPropertyValue('overflow-y') === 'auto');
+    return { form, header: form.children[0], footer: form.children[2], scrolling };
+  }
+
+  it('scrolls the body alone: the title and the footer are its siblings, not inside it', () => {
+    const { form, scrolling } = dialogParts();
+    expect(scrolling).toHaveLength(1);
+    const body = scrolling[0];
+    expect(body.parentElement).toBe(form);
+    expect(body.contains(screen.getByRole('heading', { name: 'Dialog' }))).toBe(false);
+    expect(body.contains(screen.getByRole('button', { name: 'buttons.save' }))).toBe(false);
+  });
+
+  it('scrolls the body alone when the dialog draws no footer', () => {
+    const { scrolling } = dialogParts({ showFooter: false });
+    expect(scrolling).toHaveLength(1);
+    expect(scrolling[0].contains(screen.getByRole('heading', { name: 'Dialog' }))).toBe(false);
+  });
+
+  it('lets the body take the height the title and the footer leave, and keeps those two at their size', () => {
+    const { form, header, footer, scrolling } = dialogParts();
+    const style = (element: Element) => window.getComputedStyle(element);
+    expect(style(form).getPropertyValue('display')).toBe('flex');
+    expect(style(form).getPropertyValue('flex-direction')).toBe('column');
+    expect(style(form).getPropertyValue('min-height')).toBe('0px');
+    expect(style(scrolling[0]).getPropertyValue('flex-grow')).toBe('1');
+    expect(style(scrolling[0]).getPropertyValue('min-height')).toBe('0px');
+    expect(style(header).getPropertyValue('flex-shrink')).toBe('0');
+    expect(style(footer).getPropertyValue('flex-shrink')).toBe('0');
+  });
+});
+
 // A dialog opened from inside another dialog (a picker's "create" dialog) is a React child of the
 // outer one: its form events bubble through the portal and must not submit the outer form.
 describe('KanapDialog nested in another dialog', () => {
