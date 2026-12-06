@@ -166,7 +166,7 @@ If leads and contributors are wrong, your effort planning will also be wrong.
 
 A read-only list of the request records that produced the project. Click an entry to navigate to the source request workspace.
 
-The same requests also appear on the **Relations** tab, with dependencies, linked budget lines, applications, assets and technologies, and the project's links and files.
+The same requests also appear on the **Relations** tab, with dependencies, linked budget lines, applications, assets, technologies and business processes, and the project's links and files.
 
 ## Summary
 
@@ -341,13 +341,16 @@ Below dependencies, each type of record has its own table. Click a row to open t
 | **Applications** | Reference (`APP-3`), name, lifecycle, business criticality |
 | **Assets** | Reference (`AST-12`), name, type, environment, status |
 | **Technologies** | Reference (`TEC-5`), name, family, vendor |
+| **Business processes** | Name, process owner. Hover the name of a sub-process to see its path from the top of the tree |
 | **Source requests** | Reference (`REQ-2`), name, status. Read-only: converting a request into the project writes this link |
 
-A section is absent when you cannot read its module: budget lines need the budget, applications the applications, assets and technologies the infrastructure, source requests the requests. A Business Contributor only sees the applications and the requests they take part in. A disabled budget line, or a disabled or retired application or asset, stays listed with its name greyed out.
+A section is absent when you cannot read its module: budget lines need the budget, applications the applications, assets and technologies the infrastructure, business processes the business processes, source requests the requests. A Business Contributor only sees the applications and the requests they take part in. A disabled budget line or process, or a disabled or retired application or asset, stays listed with its name greyed out.
 
-**Adding and removing links** (`portfolio_projects:contributor`): **Add** at the right of a section opens a search below the button. Type a name or a reference and pick a result: the link is saved at once. To remove a link, hover the row and click the cross at its end. There is no confirmation, and removing a link deletes nothing else. Linking a technology also needs a read of the infrastructure. Readers see the tables read-only.
+**Adding and removing links** (`portfolio_projects:contributor`): **Add** at the right of a section opens a search below the button. Type a name or a reference and pick a result: the link is saved at once. To remove a link, hover the row and click the cross at its end. There is no confirmation, and removing a link deletes nothing else. Linking a technology also needs a read of the infrastructure. Linking a business process also needs `business_processes:member`. Readers see the tables read-only.
 
-Links to budget lines, applications and assets are recorded in the project's **History** tab.
+Converting a request into a project copies the request's business processes onto the project. The two lists are separate from then on: removing a process from the project leaves it on the request.
+
+Links to budget lines, applications, assets and business processes are recorded in the project's **History** tab.
 
 ### Links and files
 
