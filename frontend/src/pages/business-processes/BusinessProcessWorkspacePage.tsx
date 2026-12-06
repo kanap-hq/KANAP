@@ -58,8 +58,9 @@ export default function BusinessProcessWorkspacePage() {
   const isCreate = id === 'new';
   const canEdit = hasLevel('business_processes', 'member');
   const canDelete = hasLevel('business_processes', 'admin');
-  // The Relations tab holds the applications of a process and the requests and projects it carries:
-  // it shows to whoever reads one of the three (each section then drops out on its own).
+  // The Relations tab holds the applications of a process and the requests and projects it carries.
+  // It shows to whoever reads one of the three; each section then mounts on its own read, so no one
+  // waits for a list the server would send back as null.
   const canReadApplications = hasLevel('applications', 'reader');
   const canReadPortfolio = hasLevel('portfolio_requests', 'reader') || hasLevel('portfolio_projects', 'reader');
   const canReadRelations = canReadApplications || canReadPortfolio;
@@ -371,11 +372,11 @@ export default function BusinessProcessWorkspacePage() {
           // Keyed by process: drafts start afresh on the next record.
           <BusinessProcessOverview key={process.id} process={process} disabled={disabled} onPatch={onPatch} />
         )}
-        {process && tab === 'relations' && canReadRelations && (
-          <>
-            <BusinessProcessApplicationsSection id={process.id} />
-            <BusinessProcessPortfolioSection id={process.id} />
-          </>
+        {process && tab === 'relations' && canReadApplications && (
+          <BusinessProcessApplicationsSection id={process.id} />
+        )}
+        {process && tab === 'relations' && canReadPortfolio && (
+          <BusinessProcessPortfolioSection id={process.id} />
         )}
         {process && tab === RECORD_HISTORY_TAB_KEY && (
           <WorkspaceTabBoundary resetKey={tab} onRetry={() => historyTab.retry()}>

@@ -229,20 +229,28 @@ describe('Business process record', () => {
     expect(screen.getByTestId('portfolio-section')).toBeTruthy();
   });
 
-  // Which section drops out on its own is each section's business (its server sends no list for it);
-  // the page shows the tab as soon as one of the three reads is held.
+  // Each section mounts on its own read: nobody waits for a list the server would send back as
+  // null, and no request goes out for a section that cannot show.
   it('shows the Relations tab for whoever reads the applications, the requests or the projects', async () => {
+    // Applications only: the portfolio section is not mounted, and nothing is read for it.
     auth.portfolio = false;
     renderPage(['/master-data/business-processes/bp-1/relations']);
     await openRecord();
     expect(screen.getByRole('tab', { name: 'businessProcesses.tabs.relations' })).toBeTruthy();
+    expect(screen.getByTestId('applications-section')).toBeTruthy();
+    expect(screen.queryByTestId('portfolio-section')).toBeNull();
 
+    // The portfolio only: no empty "Applications" section, and no read of the applications.
     cleanup();
     auth.applications = false;
     auth.portfolio = true;
     renderPage(['/master-data/business-processes/bp-1/relations']);
     await openRecord();
     expect(screen.getByRole('tab', { name: 'businessProcesses.tabs.relations' })).toBeTruthy();
+    expect(screen.queryByTestId('applications-section')).toBeNull();
+    expect(screen.getByTestId('portfolio-section')).toBeTruthy();
+    const urls = mocked.get.mock.calls.map(([url]) => String(url));
+    expect(urls).not.toContain('/business-processes/bp-1/applications');
 
     // None of the three: no Relations tab, and the overview shows in its place.
     cleanup();
