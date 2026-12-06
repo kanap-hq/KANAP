@@ -1150,7 +1150,7 @@ A dimension declares the fields it fills on a budget line: the line's Run or bui
   - The selection is validated with the same computation the calculators run: a foreign-tenant company, a company disabled for the fiscal year (a company counts as enabled when `disabled_at` is null or on/after January 1st) or a company without a driver value is rejected with 400. A single selected company is accepted without a driver value and takes 100%
 - DELETE `/allocation-rules/active?year=YYYY` → drops the tenant override, the year falls back to the standard method
   - Permissions: any authenticated member of the tenant for GET, `budget_ops:admin` for PATCH and DELETE
-  - Used when a spend version or capex version has `allocation_method='default'`; `allocation_rules`, `spend_versions` and `capex_versions` share this resolution (`resolveDefault` in the allocation calculators)
+  - Used when a budget version has `allocation_method='default'`; `allocation_rules` and `spend_versions` share this resolution (`resolveDefault` in the allocation calculators)
   - `allocation_rules` holds global standard rows plus per-tenant rows and is RLS-scoped: a tenant sees the global rows and its own overrides only. DB CHECKs enforce that `manual_company` always carries companies and that the global row never does
 
 ## Budget Columns (tenant settings)
@@ -2286,7 +2286,7 @@ Cloud only (404 on-premise). Columns, sources and the 24-hour alert: [trial-funn
 - POST `/admin/tenants/:tenantId/delete`
   - Body: `{ confirmSlug: string, reason?: string }`
   - Immediately purges tenant-owned data across companies, users, spend, contracts, RBAC, audit, and accounting master data, frees the slug, and returns `{ tenant, purgeReport }`.
-  - Purge coverage (order-aware): `contract_attachments`, `contract_tasks`, `contract_links`, `contract_spend_items`, `contracts`, `tasks`, `spend_amounts`, `spend_allocations`, `spend_versions`, `spend_tasks`, `spend_items`, `analytics_categories`, `capex_amounts`, `capex_allocations`, `capex_versions`, `currency_rate_sets`, `capex_items`, `freeze_states`, `department_metrics`, `company_metrics`, `departments`, `companies`, `user_page_roles`, `role_permissions`, `users`, `roles`, `supplier_contacts`, `contacts`, `suppliers`, `accounts`, `chart_of_accounts`, `allocation_rules`, `audit_log`, `subscriptions`.
+  - Purge coverage (order-aware): `contract_attachments`, `contract_tasks`, `contract_links`, `contract_spend_items`, `contracts`, `tasks`, `spend_amounts`, `spend_allocations`, `spend_versions`, `spend_tasks`, `spend_items`, `analytics_categories`, `currency_rate_sets`, `freeze_states`, `department_metrics`, `company_metrics`, `departments`, `companies`, `user_page_roles`, `role_permissions`, `users`, `roles`, `supplier_contacts`, `contacts`, `suppliers`, `accounts`, `chart_of_accounts`, `allocation_rules`, `audit_log`, `subscriptions`.
   - Slug reuse: the tenant record remains for auditability but its `slug` is cleared for reuse by setting it to a unique marker like `deleted-<old-slug>-<timestamp>`.
   - Use freeze when you want a reversible lock; deletion is irreversible
 ## Installation settings (Admin)
