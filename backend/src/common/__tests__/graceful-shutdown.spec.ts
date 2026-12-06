@@ -29,6 +29,18 @@ function get(port: number, path: string, agent?: any): Promise<{ status: number;
   });
 }
 
+/** The drain replaces the entrypoint's start-up stop (migrate-and-start.js): it removes it once. */
+function testDrainReleasesStartupStop() {
+  const key = Symbol.for('kadratis.startupStop');
+  const holder = globalThis as unknown as Record<symbol, unknown>;
+  let released = 0;
+  holder[key] = () => { released += 1; };
+  installGracefulShutdown({ server: createServer(), signals: ['SIGUSR2'], log: () => undefined, exit: () => undefined, close: async () => undefined });
+  process.removeAllListeners('SIGUSR2');
+  assert.equal(released, 1, 'the start-up stop is removed when the drain installs its handlers');
+  assert.equal(holder[key], undefined, 'and only once');
+}
+
 async function testInFlightRequestFinishesThenExit0() {
   const server = await startServer(300);
   const port = (server.address() as AddressInfo).port;
@@ -173,6 +185,7 @@ function testDrainTimeoutSetting() {
 
 async function run() {
   testDrainTimeoutSetting();
+  testDrainReleasesStartupStop();
   await testInFlightRequestFinishesThenExit0();
   await testLargeResponseIsNotCut();
   await testGraceAfterLastResponseThenDeadline();

@@ -415,19 +415,33 @@ async function migrateOnly({
 }
 
 /**
- * `--migrate-only` runs as PID 1 of its container, where node has no default handler for SIGTERM
- * or SIGINT: without these, an orchestrator stopping the Job waits for its grace period, then kills
- * it. One line, then exit 143 (SIGTERM) or 130 (SIGINT). Exiting closes the database connections:
- * PostgreSQL rolls back the migration transaction in progress and drops the lock. The default
- * start installs nothing here (main.ts drains the API on SIGTERM).
+ * The image runs this script as PID 1 of its container, where node has no default handler for
+ * SIGTERM or SIGINT: without these, an orchestrator that stops the container during the migrations
+ * or before the API serves waits for its grace period, then kills it. One line, then exit 143
+ * (SIGTERM) or 130 (SIGINT). Exiting closes the database connections: PostgreSQL rolls back the
+ * migration transaction in progress and drops the lock. In the default start, the API's drain
+ * replaces these handlers once it is installed (`releaseStartupStop`, src/common/graceful-shutdown.ts,
+ * called by main.ts and by the cluster primary): the returned function removes them, and is left
+ * for it under STARTUP_STOP_KEY.
  */
-function stopOnSignals({ on = (signal, handler) => process.on(signal, handler), exit = (code) => process.exit(code), error = console.error } = {}) {
-  for (const [signal, code] of [['SIGTERM', 143], ['SIGINT', 130]]) {
-    on(signal, () => {
-      error(`[entrypoint] ${signal} received during the migration step: stopping (exit ${code}). A migration transaction in progress rolls back.`);
+const STARTUP_STOP_KEY = Symbol.for('kadratis.startupStop');
+
+function stopOnSignals({
+  during = 'the migration step',
+  on = (signal, handler) => process.on(signal, handler),
+  off = (signal, handler) => process.removeListener(signal, handler),
+  exit = (code) => process.exit(code),
+  error = console.error,
+} = {}) {
+  const handlers = [['SIGTERM', 143], ['SIGINT', 130]].map(([signal, code]) => {
+    const handler = () => {
+      error(`[entrypoint] ${signal} received during ${during}: stopping (exit ${code}). A migration transaction in progress rolls back.`);
       exit(code);
-    });
-  }
+    };
+    on(signal, handler);
+    return [signal, handler];
+  });
+  return () => handlers.forEach(([signal, handler]) => off(signal, handler));
 }
 
 async function main(argv = process.argv.slice(2)) {
@@ -436,6 +450,7 @@ async function main(argv = process.argv.slice(2)) {
     await migrateOnly();
     return;
   }
+  globalThis[STARTUP_STOP_KEY] = stopOnSignals({ during: 'the start-up' });
   // Migrations run once, here, before any API process starts (under the migration lock, which the
   // API's own start takes too).
   await runMigrationsIfNeeded();
@@ -475,5 +490,6 @@ module.exports = {
   runIntegratedDocsSteps,
   runMigrationsIfNeeded,
   runNodeScript,
+  STARTUP_STOP_KEY,
   stopOnSignals,
 };

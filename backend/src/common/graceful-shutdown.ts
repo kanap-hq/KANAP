@@ -24,6 +24,19 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
  * `sh -lc`, which did not pass SIGTERM on: every stop waited 10 s and killed requests mid-way.
  */
 export const DEFAULT_DRAIN_TIMEOUT_MS = 20_000;
+
+/**
+ * The entrypoint (scripts/migrate-and-start.js) exits at once on SIGTERM or SIGINT while the API
+ * starts, since node as PID 1 of a container would ignore them; it leaves the removal of those
+ * handlers here. The drain calls it when it installs its own (below, and cluster-primary.ts).
+ */
+export function releaseStartupStop(): void {
+  const key = Symbol.for('kadratis.startupStop');
+  const holder = globalThis as unknown as Record<symbol, unknown>;
+  const release = holder[key];
+  delete holder[key];
+  if (typeof release === 'function') release();
+}
 const MAX_DRAIN_TIMEOUT_MS = 120_000;
 /** Keep-alive timeout while draining: a connection whose response went out closes this long after. */
 const KEEP_ALIVE_WHILE_DRAINING_MS = 500;
@@ -119,7 +132,9 @@ export function installGracefulShutdown(options: GracefulShutdownOptions): { shu
     return started;
   };
 
-  for (const signal of options.signals ?? (['SIGTERM', 'SIGINT'] as NodeJS.Signals[])) {
+  const signals = options.signals ?? (['SIGTERM', 'SIGINT'] as NodeJS.Signals[]);
+  if (signals.length > 0) releaseStartupStop();
+  for (const signal of signals) {
     process.on(signal, () => { void shutdown(signal); });
   }
   return { shutdown, inFlight: () => responses.size };
