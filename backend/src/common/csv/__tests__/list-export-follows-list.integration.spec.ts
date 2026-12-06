@@ -28,6 +28,7 @@ import { AccountsService } from '../../../accounts/accounts.service';
 import { AnalyticsCategory } from '../../../analytics/analytics-category.entity';
 import { AnalyticsCategoriesService } from '../../../analytics/analytics-categories.service';
 import { AnalyticsCategoriesCsvService } from '../../../analytics/analytics-categories-csv.service';
+import { AnalyticsLinkedValuesService } from '../../../analytics/analytics-linked-values.service';
 import { BusinessProcessesService } from '../../../business-processes/business-processes.service';
 import { BusinessProcess } from '../../../business-processes/business-process.entity';
 import { CompaniesService } from '../../../companies/companies.service';
@@ -175,7 +176,7 @@ async function testMasterDataLists(runner: QueryRunner, tenantId: string, checke
   const audit = undefined as any;
   const accounts = new AccountsService(undefined as any, audit);
   const analyticsService = new AnalyticsCategoriesService(manager.getRepository(AnalyticsCategory), audit);
-  const analytics = new AnalyticsCategoriesCsvService(analyticsService);
+  const analytics = new AnalyticsCategoriesCsvService(analyticsService, new AnalyticsLinkedValuesService(audit));
   const processes = new BusinessProcessesService(
     manager.getRepository(BusinessProcess), manager.getRepository(User), audit,
   );

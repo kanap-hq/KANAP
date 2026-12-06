@@ -1040,7 +1040,8 @@
         "description": "Beschreibung",
         "status": "Status",
         "disabled_at": "Deaktiviert am",
-        "applies_to": "Gilt für"
+        "applies_to": "Gilt für",
+        "run_build": "Run oder Build"
       },
       "working-day-profiles": {
         "code": "Code",

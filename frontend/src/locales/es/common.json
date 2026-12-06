@@ -1040,7 +1040,8 @@
         "description": "Descripción",
         "status": "Estado",
         "disabled_at": "Desactivado el",
-        "applies_to": "Se aplica a"
+        "applies_to": "Se aplica a",
+        "run_build": "Run o build"
       },
       "working-day-profiles": {
         "code": "Código",

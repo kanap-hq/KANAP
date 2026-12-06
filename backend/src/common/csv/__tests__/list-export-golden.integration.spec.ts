@@ -84,7 +84,17 @@ async function seed(runner: QueryRunner, tenantId: string): Promise<Ids> {
   ids.ccRoot = await insert(runner, 'cost_centers', { ...t, code: 'CC-01', kind: 'group', name: 'Group', owner_user_id: ids.userA, description: FORMULA, sort_order: 1, created_at: at(15) });
   ids.ccChild = await insert(runner, 'cost_centers', { ...t, code: 'CC-01-002', kind: 'cost_center', name: TRICKY, parent_id: ids.ccRoot, company_id: ids.companyB, status: 'disabled', disabled_at: '2025-06-30T12:00:00Z', sort_order: 2, created_at: at(16) });
   ids.axis = await insert(runner, 'analytics_axes', { ...t, code: 'nature', name: 'Nature' });
-  await insert(runner, 'analytics_categories', { ...t, axis_id: ids.axis, name: 'Run', description: FORMULA, applies_to: 'opex', sort_order: 1, created_at: at(17) });
+  ids.run = await insert(runner, 'analytics_categories', { ...t, axis_id: ids.axis, name: 'Run', description: FORMULA, applies_to: 'opex', sort_order: 1, created_at: at(17) });
+  // Nature fills Run or build and the Activity dimension: the file's linked-value columns.
+  ids.activity = await insert(runner, 'analytics_axes', { ...t, code: 'activity', name: 'Activity', sort_order: 2 });
+  ids.build = await insert(runner, 'analytics_categories', { ...t, axis_id: ids.activity, name: 'Build; "B"', sort_order: 1, created_at: at(17) });
+  ids.runBuildField = await insert(runner, 'analytics_linked_fields', { ...t, axis_id: ids.axis, field: 'run_build' });
+  ids.activityField = await insert(runner, 'analytics_linked_fields', { ...t, axis_id: ids.axis, field: 'dimension', target_axis_id: ids.activity });
+  await runner.query(
+    `INSERT INTO analytics_linked_values (tenant_id, field_id, axis_id, field, category_id, run_build, target_axis_id, target_category_id)
+     VALUES ($1, $2, $3, 'run_build', $4, 'run', NULL, NULL), ($1, $5, $3, 'dimension', $4, NULL, $6, $7)`,
+    [tenantId, ids.runBuildField, ids.axis, ids.run, ids.activityField, ids.activity, ids.build],
+  );
   await insert(runner, 'analytics_categories', { ...t, axis_id: ids.axis, name: TRICKY, status: 'disabled', disabled_at: '2025-12-31T23:30:00Z', sort_order: 2, created_at: at(18) });
   await insert(runner, 'working_day_profiles', { ...t, code: 'CAL-A', name: 'Office', description: FORMULA, days_by_year: JSON.stringify({ 2027: ['21', '19.083333', '22', '20', '19', '21', '22', '21', '22', '21', '20', '20.5'], 2026: Array(12).fill('20') }), created_at: at(19) });
   await insert(runner, 'working_day_profiles', { ...t, code: 'CAL-B', name: TRICKY, status: 'disabled', disabled_at: '2025-06-30T12:00:00Z', created_at: at(20) });
@@ -133,7 +143,7 @@ function exportsOf(manager: EntityManager, tenantId: string, ids: Ids): Array<[s
     audit,
   );
   const costCenters = new CostCentersCsvService(undefined as any);
-  const analytics = new AnalyticsCategoriesCsvService(undefined as any);
+  const analytics = new AnalyticsCategoriesCsvService(undefined as any, undefined as any);
   const calendars = new WorkingDayProfilesCsvService(new WorkingDayProfilesService(audit));
   const dataAccess = new DataAccessAdminService(undefined as any, audit);
   const links = new TechnologyLinksCsvService(undefined as any, undefined as any);

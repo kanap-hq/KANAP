@@ -239,6 +239,8 @@
   "CSV_DEFAULT_DIMENSION_APPLIES_TO": "Die Analysedimension gilt nur für {{nature}}-Zeilen.",
   "CSV_DIMENSION_DISABLED": "Die Dimension {{name}} ist deaktiviert. Aktivieren Sie sie oder entfernen Sie ihre Zeilen aus der Datei.",
   "CSV_DEFAULT_DIMENSION_DISABLED": "Die Analysedimension ist deaktiviert. Aktivieren Sie sie oder entfernen Sie ihre Zeilen aus der Datei.",
+  "CSV_DIMENSION_NO_LINK": "Die Dimension {{name}} füllt diese Spalte nicht. Lassen Sie die Zelle leer.",
+  "CSV_DEFAULT_DIMENSION_NO_LINK": "Die Analysedimension füllt diese Spalte nicht. Lassen Sie die Zelle leer.",
   "CSV_CALENDAR_ROWS_DISAGREE": "Die Zeilen von {{code}} haben in der Spalte {{column}} unterschiedliche Werte.",
   "CSV_CALENDAR_YEAR_TWICE": "{{code}} enthält {{year}} zweimal (Zeilen {{firstRow}} und {{row}}).",
   "CSV_CALENDAR_COUNTRY_CHANGED": "Das Land eines Kalenders kann nicht geändert werden. Legen Sie einen anderen Kalender an.",

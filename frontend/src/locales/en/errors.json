@@ -239,6 +239,8 @@
   "CSV_DEFAULT_DIMENSION_APPLIES_TO": "The analytics dimension is for {{nature}} lines only.",
   "CSV_DIMENSION_DISABLED": "The {{name}} dimension is disabled. Enable it or leave it out.",
   "CSV_DEFAULT_DIMENSION_DISABLED": "The analytics dimension is disabled. Enable it or leave it out.",
+  "CSV_DIMENSION_NO_LINK": "The {{name}} dimension does not fill this column. Leave the cell empty.",
+  "CSV_DEFAULT_DIMENSION_NO_LINK": "The analytics dimension does not fill this column. Leave the cell empty.",
   "CSV_CALENDAR_ROWS_DISAGREE": "Rows of {{code}} disagree on the {{column}} column.",
   "CSV_CALENDAR_YEAR_TWICE": "{{code}} has {{year}} twice (rows {{firstRow}} and {{row}}).",
   "CSV_CALENDAR_COUNTRY_CHANGED": "The country of a calendar cannot be changed. Create another calendar.",

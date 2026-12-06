@@ -28,6 +28,11 @@ export interface MasterDataFileRequest {
   amounts?: readonly CsvAmountColumn[];
   /** The columns read as dates. They must also be listed in `fields`. */
   dateFields?: readonly string[];
+  /**
+   * The dimension codes an `analytics:<code>` column may name (`CsvReadSchema.dimensions`): such a
+   * column is read under that id, never required; another code is a header error.
+   */
+  dimensions?: readonly string[];
   /** Columns accepted when absent. Every other column, and every unknown one, is refused. */
   optional?: readonly string[];
   /**
@@ -135,6 +140,7 @@ export async function readMasterDataFile(request: MasterDataFileRequest): Promis
     fieldLabels: request.fieldLabels ? labelLists(request.fieldLabels) : undefined,
     amounts: request.amounts,
     dateFields: request.dateFields,
+    dimensions: request.dimensions,
     language: request.language,
     dateOrder: request.dateOrder,
     decimalMark: request.decimalMark,

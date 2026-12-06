@@ -239,6 +239,8 @@
   "CSV_DEFAULT_DIMENSION_APPLIES_TO": "La dimension analytique est réservée aux lignes {{nature}}.",
   "CSV_DIMENSION_DISABLED": "La dimension {{name}} est désactivée. Activez-la ou retirez ses lignes du fichier.",
   "CSV_DEFAULT_DIMENSION_DISABLED": "La dimension analytique est désactivée. Activez-la ou retirez ses lignes du fichier.",
+  "CSV_DIMENSION_NO_LINK": "La dimension {{name}} ne renseigne pas cette colonne. Laissez la cellule vide.",
+  "CSV_DEFAULT_DIMENSION_NO_LINK": "La dimension analytique ne renseigne pas cette colonne. Laissez la cellule vide.",
   "CSV_CALENDAR_ROWS_DISAGREE": "Les lignes de {{code}} n'ont pas la même valeur dans la colonne {{column}}.",
   "CSV_CALENDAR_YEAR_TWICE": "{{code}} contient {{year}} deux fois (lignes {{firstRow}} et {{row}}).",
   "CSV_CALENDAR_COUNTRY_CHANGED": "Le pays d'un calendrier ne peut pas être modifié. Créez un autre calendrier.",
