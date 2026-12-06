@@ -802,7 +802,10 @@
       },
       "clearedHeader": "{{column}} {{year}}, vor dem Leeren",
       "previewFailed": "Die zu leerenden Beträge konnten nicht gelesen werden.",
-      "offsetTooltip": "Seine Monate gleichen sich aus und werden geleert."
+      "offsetTooltip": "Seine Monate gleichen sich aus und werden geleert.",
+      "disabled": {
+        "noLines": "Nichts zu leeren: Die Spalte {{column}} von {{year}} enthält keine Zeile."
+      }
     },
     "copyBudget": {
       "title": "Budgetspalten kopieren",

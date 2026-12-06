@@ -802,7 +802,10 @@
       },
       "clearedHeader": "{{column}} {{year}}, antes de vaciar",
       "previewFailed": "No se han podido leer los importes por vaciar.",
-      "offsetTooltip": "Sus meses se compensan: se vaciarán."
+      "offsetTooltip": "Sus meses se compensan: se vaciarán.",
+      "disabled": {
+        "noLines": "No hay nada que vaciar: la columna {{column}} de {{year}} no tiene ninguna línea."
+      }
     },
     "copyBudget": {
       "title": "Copiar columnas presupuestarias",

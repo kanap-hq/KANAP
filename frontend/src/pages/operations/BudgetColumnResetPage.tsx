@@ -316,6 +316,14 @@ export default function BudgetColumnResetPage() {
   else if (stats.itemsWithData === 0) summary = t('operations.columnReset.noDataInfo', { column: columnLabel, year });
   else summary = t('operations.columnReset.clearWarning', { column: columnLabel, year, count: stats.itemsWithData });
 
+  // Why Clear column is off when the column holds no line at all: the summary above then speaks of amounts,
+  // and nothing beside the pill says there is nothing to clear. The other off states are said by the page:
+  // the column to choose, the read, the wait, a failure with its retry, the banner of a frozen column, or
+  // the result of the clear that ran.
+  const clearDisabledReason = !failure && column && !waiting && !clearedNow && !columnFrozen && stats.totalItems === 0
+    ? t('operations.columnReset.disabled.noLines', { column: columnLabel, year })
+    : undefined;
+
   // The column names or the freeze of the year not read: a column could be cleared under a name
   // that is not the tenant's, or while it is frozen. Nothing is offered.
   const loadFailed = !!budgetColumns.error || (freezeFailed && !freezeData);
@@ -396,6 +404,7 @@ export default function BudgetColumnResetPage() {
           busy: isProcessing,
           // A column without amounts can still hold spread periods: the server clears them and skips the rest.
           disabled: !column || waiting || linesFailed || previewFailed || done || stats.totalItems === 0 || freezeLoading || columnFrozen,
+          disabledReason: clearDisabledReason,
           confirm: {
             title: t('operations.columnReset.confirmMessage', { column: columnLabel, year }),
             message: (

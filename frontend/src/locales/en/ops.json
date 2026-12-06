@@ -802,7 +802,10 @@
       },
       "clearedHeader": "{{column}} {{year}}, before the clear",
       "previewFailed": "The amounts to clear could not be read.",
-      "offsetTooltip": "Its months offset each other: they will be cleared."
+      "offsetTooltip": "Its months offset each other: they will be cleared.",
+      "disabled": {
+        "noLines": "Nothing to clear: the {{column}} column of {{year}} has no line."
+      }
     },
     "copyBudget": {
       "title": "Copy budget columns",
