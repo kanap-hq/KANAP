@@ -164,7 +164,7 @@ describe('InstallationFeedsPage', () => {
     fireEvent.change(await screen.findByLabelText('NVD API key'), { target: { value: 'typed-key' } });
     fireEvent.click(screen.getByRole('button', { name: 'Test' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/installation/feeds/test-nvd-key', { nvd_api_key: 'typed-key' }));
-    expect(await screen.findByText(new RegExp(sentence.replace(/\./g, '\\.')))).toBeInTheDocument();
+    expect(await screen.findByText((content) => content.includes(sentence))).toBeInTheDocument();
     expect(api.patch).not.toHaveBeenCalled();
   });
 
