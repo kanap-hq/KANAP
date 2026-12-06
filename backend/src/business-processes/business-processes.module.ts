@@ -20,8 +20,8 @@ import { BusinessProcessPortfolioController } from './business-process-portfolio
     forwardRef(() => UsersModule),
     TechnologiesModule,
   ],
-  // The portfolio read first: Nest matches routes in declaration order, and the controller that
-  // holds ':id' comes after it.
+  // The two reads of a process first: `:id/portfolio` and `:id/applications` hold two segments, so
+  // the `:id` route of the controller below never takes them.
   controllers: [BusinessProcessPortfolioController, BusinessProcessesController, BusinessProcessApplicationsController],
   providers: [BusinessProcessesService, BusinessProcessesDeleteService],
   exports: [BusinessProcessesService],

@@ -12,7 +12,7 @@ import { UUID_RE, requireManager } from '../technologies/technology-rows';
  * The requests and the projects a business process carries (`GET /business-processes/:id/portfolio`,
  * lot N3): a process shows what it carries and what its sub-processes carry, at every level. Each
  * side is null for a caller who cannot read that module, and a Business Contributor sees only the
- * records they take part in. Declared before the controller that holds `:id`.
+ * records they take part in.
  *
  * The links are written on the request and the project side (their Relations tabs): this route only
  * reads them.
