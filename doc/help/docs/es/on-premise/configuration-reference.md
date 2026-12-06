@@ -71,7 +71,7 @@ true: un proxy inverso delante de la API. false: nada delante.
 
 | Variable | Descripción | Valor predeterminado |
 |---|---|---|
-| `RATE_LIMIT_TRUST_PROXY` | Cuántos proxies inversos hay delante de la API: true para uno, false para ninguno, o un número hasta 3. Los límites de inicio de sesión y de solicitudes leen la dirección del cliente a través de ellos. | un proxy en single-tenant, con un aviso al iniciar; ninguno en multi-tenant |
+| `RATE_LIMIT_TRUST_PROXY` | Cuántos proxies inversos delante de Kadratis añaden la dirección del cliente a X-Forwarded-For, para los límites de inicio de sesión y de solicitudes: true para uno, false para ninguno, o un número hasta 3. El contenedor web de Kadratis no cuenta. | un proxy en single-tenant, con un aviso al iniciar; ninguno en multi-tenant |
 
 ## Base de datos
 

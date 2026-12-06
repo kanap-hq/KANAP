@@ -139,7 +139,7 @@ pg_lsclusters
 
 `pg_lsclusters` zeigt den Cluster `main` Ihrer Version im Status online. Die folgenden Pfade verwenden `/etc/postgresql/${PGVER}/main`.
 
-Legen Sie die Datenbank, die Anwendungsrolle und die erforderlichen Erweiterungen an:
+Legen Sie die Datenbank und die Anwendungsrolle an. Die Rolle erhält das Recht `CREATE` auf der Datenbank: Die Migrationen legen die Erweiterungen, die Kadratis braucht, beim ersten Start an:
 
 ```bash
 cd /opt/kanap
@@ -151,16 +151,11 @@ GRANT ALL PRIVILEGES ON DATABASE kanap TO kanap;
 SQL
 
 sudo -u postgres psql -d kanap <<'SQL'
-CREATE EXTENSION IF NOT EXISTS citext;
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE EXTENSION IF NOT EXISTS unaccent;
 GRANT ALL ON SCHEMA public TO kanap;
 SQL
 ```
 
-Die Befehle geben `CREATE DATABASE`, `CREATE ROLE` und `GRANT` aus, dann fünfmal `CREATE EXTENSION` und `GRANT`.
+Die Befehle geben `CREATE DATABASE`, `CREATE ROLE` und `GRANT` aus, dann noch einmal `GRANT`.
 
 ### Verbindungen von Docker-Containern zulassen
 
