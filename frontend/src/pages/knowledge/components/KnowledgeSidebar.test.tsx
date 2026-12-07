@@ -86,6 +86,13 @@ function props(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** The property row whose label is `label` (the label box is the direct parent of the text). */
+function fieldRow(label: string): HTMLElement {
+  const row = screen.getByText(label).parentElement;
+  if (!row) throw new Error(`missing row for ${label}`);
+  return row;
+}
+
 function renderSidebar(overrides: Record<string, unknown> = {}) {
   return render(
     <ThemeProvider theme={theme}>
@@ -205,13 +212,6 @@ describe('KnowledgeSidebar selects while their options load', () => {
     error.mockRestore();
   });
 
-  /** The property row whose label is `label` (the label box is the direct parent of the text). */
-  function fieldRow(label: string): HTMLElement {
-    const row = screen.getByText(label).parentElement;
-    if (!row) throw new Error(`missing row for ${label}`);
-    return row;
-  }
-
   const filedForm = { ...props().form, folder_id: 'folder-9' };
 
   it('keeps the held folder in the field while the folder list is empty, and warns nothing', () => {
@@ -283,5 +283,36 @@ describe('KnowledgeSidebar selects while their options load', () => {
     fireEvent.mouseDown(within(fieldRow('sidebar.classification.fields.category')).getByRole('combobox'));
     expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent))
       .toEqual(['sidebar.classification.values.select', 'Security']);
+  });
+});
+
+describe('KnowledgeSidebar folder field', () => {
+  const FOLDERS = [{ id: 'folder-9', label: 'Contracts' }];
+  const folderField = () => within(fieldRow('sidebar.fields.folder')).getByRole('combobox');
+
+  it('names the folder the document holds, and Unfiled for the one held in no folder', () => {
+    const element = (folder_id: string | null) => (
+      <ThemeProvider theme={theme}>
+        <KnowledgeSidebar
+          {...(props({ editMode: true, form: { ...props().form, folder_id }, folderOptions: FOLDERS }) as any)}
+        />
+      </ThemeProvider>
+    );
+    const view = render(element('folder-9'));
+    expect(folderField()).toHaveTextContent('Contracts');
+
+    // The closed list shows the chosen option's label: a document in no folder reads Unfiled, the
+    // label of the empty option, and not a blank.
+    view.rerender(element(null));
+    expect(folderField()).toHaveTextContent('shared.unfiled');
+  });
+
+  it('saves no folder when the person picks Unfiled in the open list', () => {
+    const onChange = vi.fn();
+    renderSidebar({ editMode: true, form: { ...props().form, folder_id: 'folder-9' }, folderOptions: FOLDERS, onChange });
+
+    fireEvent.mouseDown(folderField());
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'shared.unfiled' }));
+    expect(onChange).toHaveBeenCalledWith('folder_id', null);
   });
 });
