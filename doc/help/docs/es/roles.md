@@ -48,7 +48,7 @@ Los nombres del proveedor, de las empresas y de los departamentos que lleva una 
 **Costes del portafolio** convierte en importes el esfuerzo de los proyectos y las solicitudes. Sus niveles:
 
 - **Lector**: la pestaña **Costes** de proyectos y solicitudes, con importes por tipo de contrato. Ninguna persona y ningún coste diario.
-- **Lector detallado**: la misma pestaña, persona por persona con el coste diario de cada una. Los costes diarios se pueden leer en la configuración del portafolio, en los perfiles de los colaboradores, en el historial de los registros y en el registro de auditoría.
+- **Lector detallado**: la misma pestaña, persona por persona con el coste diario de cada una. Los costes diarios se pueden leer en la configuración del portafolio, en los perfiles de colaborador, en el historial de los registros y en el registro de auditoría.
 - **Miembro**: las mismas vistas que Lector detallado.
 - **Administrador**: además fija los costes diarios de los tipos de contrato y de los colaboradores.
 

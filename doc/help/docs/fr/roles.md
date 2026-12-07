@@ -48,7 +48,7 @@ Les noms du fournisseur, des sociétés et des départements portés par une lig
 **Coûts du portefeuille** traduit en montants la charge des projets et des demandes. Ses niveaux :
 
 - **Lecteur** : l'onglet **Coûts** des projets et des demandes, avec des montants par type de contrat. Aucune personne, aucun coût journalier.
-- **Lecteur détaillé** : le même onglet, personne par personne avec le coût journalier de chacune. Les coûts journaliers se lisent dans les paramètres du portefeuille, sur les fiches des contributeurs, dans l'historique des fiches et dans le journal d'audit.
+- **Lecteur détaillé** : le même onglet, personne par personne avec le coût journalier de chacune. Les coûts journaliers se lisent dans les paramètres du portefeuille, sur les profils des contributeurs, dans l'historique des fiches et dans le journal d'audit.
 - **Membre** : les mêmes vues que Lecteur détaillé.
 - **Administrateur** : fixe en plus les coûts journaliers des types de contrat et des contributeurs.
 

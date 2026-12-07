@@ -48,7 +48,7 @@ The names of the supplier, companies and departments carried by a budget line yo
 **Portfolio costs** turns the effort of projects and requests into amounts. Its levels:
 
 - **Reader**: the **Costs** tab of projects and requests, with amounts by contract type. No person and no daily cost.
-- **Detailed reader**: the same tab, person by person with each daily cost. The daily costs are readable in the portfolio settings, on contributor cards, in record history and in the Audit Log.
+- **Detailed reader**: the same tab, person by person with each daily cost. The daily costs are readable in the portfolio settings, on contributor profiles, in record history and in the Audit Log.
 - **Member**: the same views as Detailed reader.
 - **Admin**: also sets the daily costs of contract types and contributors.
 

@@ -48,7 +48,7 @@ Die Namen des Lieferanten, der Unternehmen und der Abteilungen, die eine Budgetz
 **Portfolio-Kosten** rechnet den Aufwand von Projekten und Anfragen in Beträge um. Die Stufen:
 
 - **Leser**: der Reiter **Kosten** von Projekten und Anfragen, mit Beträgen nach Vertragsart. Keine Person und keine Tageskosten.
-- **Detaillierter Leser**: derselbe Reiter, Person für Person mit den jeweiligen Tageskosten. Die Tageskosten sind in den Portfolio-Einstellungen, in den Profilen der Mitwirkenden, im Verlauf der Datensätze und im Audit-Protokoll lesbar.
+- **Detaillierter Leser**: derselbe Reiter, Person für Person mit den jeweiligen Tageskosten. Die Tageskosten sind in den Portfolio-Einstellungen, in den Mitwirkendenprofilen, im Verlauf der Datensätze und im Audit-Protokoll lesbar.
 - **Mitglied**: dieselben Ansichten wie Detaillierter Leser.
 - **Administrator**: legt zusätzlich die Tageskosten der Vertragsarten und der Mitwirkenden fest.
 

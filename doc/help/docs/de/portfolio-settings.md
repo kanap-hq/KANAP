@@ -269,7 +269,7 @@ Vertragsarten werden nie aus Microsoft Entra importiert: Sie pflegen sie selbst.
 
 Mit der Stufe **Detaillierter Leser** oder höher auf **Portfolio-Kosten** (siehe [Rollen](roles.md)) zeigt der Reiter eine Spalte **Tageskosten** in der Berichtswährung. Die Stufe **Administrator** dieses Rechts setzt sie; die anderen Stufen lesen sie.
 
-Die Tageskosten einer Art bewerten die Zeit jedes Mitwirkenden dieser Art, außer ein Mitwirkender hat in seinem Profil eigene Tageskosten (siehe [Mitwirkende](portfolio-team-members.md#eigenschaftenbereich)). Eine Art ohne Tageskosten lässt die Tage ihrer Mitwirkenden unbewertet. Die Beträge erscheinen im Reiter **Kosten** der [Projekte](portfolio-projects.md#costs) und [Anfragen](portfolio-requests.md#costs). Sie werden bei jedem Lesen berechnet: Neue Tageskosten ändern sie sofort, auch für vergangene Jahre.
+Die Tageskosten einer Art bewerten die Zeit jedes Mitwirkenden dieser Art, außer ein Mitwirkender hat in seinem Mitwirkendenprofil eigene Tageskosten (siehe [Mitwirkende](portfolio-team-members.md#eigenschaftenbereich)). Eine Art ohne Tageskosten lässt die Tage ihrer Mitwirkenden unbewertet. Die Beträge erscheinen im Reiter **Kosten** der [Projekte](portfolio-projects.md#costs) und [Anfragen](portfolio-requests.md#costs). Sie werden bei jedem Lesen berechnet: Neue Tageskosten ändern sie sofort, auch für vergangene Jahre.
 
 ---
 
