@@ -6,6 +6,7 @@ import { DataAccessFoundations1854400000000 } from '../../migrations/18544000000
 import { DataAccessContractPolicies1855400000000 } from '../../migrations/1855400000000-data-access-contract-policies';
 import { Onboarding1856010000000 } from '../../migrations/1856010000000-onboarding';
 import { DataAccessEditByCentre1856250000000 } from '../../migrations/1856250000000-data-access-edit-by-centre';
+import { TaskBudgetLineSingleType1856480000000 } from '../../migrations/1856480000000-task-budget-line-single-type';
 import { dropUpdatedAtTriggers } from '../../common/updated-at-trigger';
 import {
   DataAccessSession,
@@ -231,13 +232,16 @@ async function testForeignRelations(admin: PgClient): Promise<void> {
     // Lot 5 policies and triggers depend on contracts.cost_center_id, and the onboarding tables'
     // keys on users (tenant_id, id): both are reverted first, as a real down chain would, then
     // migrated again after lot 1. The edit-by-centre rule (2026-11-21) redefines lot 5's
-    // functions: it goes back first and comes again last.
+    // functions: it goes back first and comes again last, after the single label of the tasks of
+    // lines (2026-12-07), which patches functions of both.
     const lotFive = new DataAccessContractPolicies1855400000000();
     const onboarding = new Onboarding1856010000000();
     const editByCentre = new DataAccessEditByCentre1856250000000();
+    const singleType = new TaskBudgetLineSingleType1856480000000();
     // The modification date triggers (1856270000000) came later: their WHEN clause names
     // contracts.cost_center_id, which lot 1's down() drops. The database of these migrations' time.
     await dropUpdatedAtTriggers(queryRunner);
+    await singleType.down(queryRunner);
     await editByCentre.down(queryRunner);
     await onboarding.down(queryRunner);
     await lotFive.down(queryRunner);
@@ -252,6 +256,7 @@ async function testForeignRelations(admin: PgClient): Promise<void> {
     await lotFive.up(queryRunner);
     await onboarding.up(queryRunner);
     await editByCentre.up(queryRunner);
+    await singleType.up(queryRunner);
     assert.equal(await granted(admin, 'companies'), true, 'up() granted again');
     assert.deepEqual(await checkDataAccessAvailability(savepointSession(admin)), { available: true, missing: [] });
     const { rows } = await admin.query(

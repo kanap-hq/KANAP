@@ -4,6 +4,7 @@ import 'dotenv/config';
 import * as assert from 'node:assert/strict';
 import { QueryRunner } from 'typeorm';
 import { DataAccessEditByCentre1856250000000 } from '../../migrations/1856250000000-data-access-edit-by-centre';
+import { TaskBudgetLineSingleType1856480000000 } from '../../migrations/1856480000000-task-budget-line-single-type';
 import { DataAccessContractPolicies1855400000000 } from '../../migrations/1855400000000-data-access-contract-policies';
 import { DataAccessLineEditable1854600000000 } from '../../migrations/1854600000000-data-access-line-editable';
 import { DataAccessSession, checkDataAccessAvailability } from '../data-access-availability';
@@ -151,6 +152,9 @@ async function testUpDownUp(client: PgClient): Promise<void> {
   const migration = new DataAccessEditByCentre1856250000000();
   const migrated = (await client.query(`SELECT count(*)::int AS n FROM migrations WHERE name = $1`, [MIGRATION_NAME])).rows[0].n;
   assert.equal(migrated, 1, 'the database is migrated with 1856250000000');
+  // 1856480000000 patched four of these functions since (one label for the tasks of lines): its
+  // down() puts back the bodies of this migration.
+  await new TaskBudgetLineSingleType1856480000000().down(runner);
 
   const up = await readState(client);
   await assertPoliciesClean(client, 'after up()');
