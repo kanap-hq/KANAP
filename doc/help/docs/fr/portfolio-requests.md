@@ -274,7 +274,7 @@ L'onglet **Coûts** montre le coût estimé de la demande, dans la devise de rep
 
 L'estimation reprend la charge IT et métier choisie dans les critères d'estimation de temps de l'onglet **Évaluation**. Elle valorise ces jours au coût journalier du premier type de contrat intégré (en général **Interne**, voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost)), sur l'exercice en cours. Tant qu'aucune estimation de temps n'est choisie, l'onglet le dit.
 
-Le niveau **Lecteur** voit le montant par type de contrat. À partir de **Lecteur détaillé**, l'onglet montre aussi les lignes IT et métier, avec leurs jours et le coût journalier appliqué. Comme sur les [projets](portfolio-projects.md#costs), les montants sont calculés à chaque ouverture de l'onglet : un nouveau taux s'affiche aussitôt.
+Le niveau **Lecteur** voit le montant par type de contrat. À partir de **Lecteur détaillé**, l'onglet montre aussi les lignes IT et métier, avec leurs jours et le coût journalier appliqué. Comme sur les [projets](portfolio-projects.md#costs), les montants sont calculés à chaque ouverture de l'onglet : un nouveau coût journalier s'affiche aussitôt.
 
 ## Relations
 

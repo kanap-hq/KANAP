@@ -274,7 +274,7 @@ La pestaña **Costes** muestra el coste estimado de la solicitud, en la moneda d
 
 La estimación toma el esfuerzo IT y de negocio elegido en los criterios de estimación de tiempo de la pestaña **Evaluación**. Valora esos días al coste diario del primer tipo de contrato integrado (normalmente **Interno**, vea [Configuración del portafolio](portfolio-settings.md#daily-cost)), en el ejercicio fiscal en curso. Mientras no se elija ninguna estimación de tiempo, la pestaña lo indica.
 
-El nivel **Lector** ve el importe por tipo de contrato. A partir de **Lector detallado**, la pestaña muestra también las líneas IT y de negocio, con sus días y el coste diario aplicado. Como en los [proyectos](portfolio-projects.md#costs), los importes se calculan cada vez que se abre la pestaña, así que una nueva tarifa se ve al instante.
+El nivel **Lector** ve el importe por tipo de contrato. A partir de **Lector detallado**, la pestaña muestra también las líneas IT y de negocio, con sus días y el coste diario aplicado. Como en los [proyectos](portfolio-projects.md#costs), los importes se calculan cada vez que se abre la pestaña, así que un nuevo coste diario se ve al instante.
 
 ## Relaciones
 

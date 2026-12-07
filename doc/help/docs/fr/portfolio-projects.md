@@ -312,7 +312,7 @@ L'onglet **Coûts** montre ce que coûte le temps du projet, dans la devise de r
 
 - **Estimation** : la charge estimée, répartie entre les personnes comme l'onglet **Charge** la répartit, multipliée par le coût journalier de chacune
 - **Réalisé** : le temps saisi sur le projet et ses tâches, multiplié par le coût journalier de la personne qui l'a saisi. Huit heures comptent pour un jour
-- **À terminaison** : le réalisé, plus le reste à faire (la part de l'estimation que l'avancement ne couvre pas encore) aux mêmes taux
+- **À terminaison** : le réalisé, plus le reste à faire (la part de l'estimation que l'avancement ne couvre pas encore) aux mêmes coûts journaliers
 
 Le coût journalier d'une personne est celui de sa fiche de contributeur, sinon celui de son type de contrat (voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost)). L'estimation est répartie à parts égales sur les dates prévues, du début prévu à la fin prévue. Le reste à faire est réparti d'aujourd'hui (ou du début prévu, s'il est plus tard) à la fin prévue.
 
@@ -320,7 +320,7 @@ Le tableau regroupe les montants par type de contrat. Le niveau **Lecteur** voit
 
 **Jours non valorisés** compte les jours qui n'ajoutent rien aux montants : ceux d'une personne au coût journalier nul ou sans coût, et le temps saisi ou estimé sans personne.
 
-Les coûts sont calculés à chaque ouverture de l'onglet. Changez un taux journalier et les montants suivent, années passées comprises.
+Les coûts sont calculés à chaque ouverture de l'onglet. Changez un coût journalier et les montants suivent, années passées comprises.
 
 ## Évaluation
 

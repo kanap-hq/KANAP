@@ -43,14 +43,14 @@ Die Namen des Lieferanten, der Unternehmen und der Abteilungen, die eine Budgetz
 | `portfolio_planning` | Portfolio-Planung |
 | `portfolio_reports` | Portfolio-Berichte |
 | `portfolio_settings` | Portfolio-Einstellungen |
-| `portfolio_costs` | **Portfolio-Kosten**: die Kosten der Zeit auf Projekten und Anfragen sowie die Tagessätze |
+| `portfolio_costs` | **Portfolio-Kosten**: die Kosten der Zeit auf Projekten und Anfragen sowie die Tageskosten |
 
 **Portfolio-Kosten** rechnet den Aufwand von Projekten und Anfragen in Beträge um. Die Stufen:
 
-- **Leser**: der Reiter **Kosten** von Projekten und Anfragen, mit Beträgen nach Vertragsart. Keine Person und kein Tagessatz.
-- **Detaillierter Leser**: derselbe Reiter, Person für Person mit den jeweiligen Tageskosten. Die Tagessätze sind in den Portfolio-Einstellungen, in den Profilen der Mitwirkenden, im Verlauf der Datensätze und im Audit-Protokoll lesbar.
+- **Leser**: der Reiter **Kosten** von Projekten und Anfragen, mit Beträgen nach Vertragsart. Keine Person und keine Tageskosten.
+- **Detaillierter Leser**: derselbe Reiter, Person für Person mit den jeweiligen Tageskosten. Die Tageskosten sind in den Portfolio-Einstellungen, in den Profilen der Mitwirkenden, im Verlauf der Datensätze und im Audit-Protokoll lesbar.
 - **Mitglied**: dieselben Ansichten wie Detaillierter Leser.
-- **Administrator**: legt zusätzlich die Tagessätze der Vertragsarten und der Mitwirkenden fest.
+- **Administrator**: legt zusätzlich die Tageskosten der Vertragsarten und der Mitwirkenden fest.
 
 Das Recht gilt für die Projekte und Anfragen, die Sie bereits öffnen können. Ohne dieses Recht ist der Reiter **Kosten** ausgeblendet und der Aufwand erscheint in Tagen. **Leser** ist eine vereinfachte Ansicht: Mit den Tagen jeder Person, die im Reiter **Aufwand** lesbar sind, lassen sich aus seinen Beträgen Tageskosten ermitteln. Damit eine Person keine Kosten liest, geben Sie ihr keine Stufe dieses Rechts.
 

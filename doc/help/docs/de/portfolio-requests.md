@@ -274,7 +274,7 @@ Der Reiter **Kosten** zeigt die geschätzten Kosten der Anfrage, in der Berichts
 
 Die Schätzung übernimmt den IT- und Fachbereichsaufwand, der in den Zeitschätzungskriterien des Reiters **Bewertung** gewählt ist. Sie bewertet diese Tage mit den Tageskosten der ersten integrierten Vertragsart (in der Regel **Intern**, siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost)), im laufenden Geschäftsjahr. Solange keine Zeitschätzung gewählt ist, sagt der Reiter das.
 
-Die Stufe **Leser** sieht den Betrag nach Vertragsart. Ab **Detaillierter Leser** zeigt der Reiter auch die Zeilen IT und Fachbereich, mit ihren Tagen und den angewandten Tageskosten. Wie bei [Projekten](portfolio-projects.md#costs) werden die Beträge bei jedem Öffnen des Reiters berechnet: Ein neuer Satz erscheint sofort.
+Die Stufe **Leser** sieht den Betrag nach Vertragsart. Ab **Detaillierter Leser** zeigt der Reiter auch die Zeilen IT und Fachbereich, mit ihren Tagen und den angewandten Tageskosten. Wie bei [Projekten](portfolio-projects.md#costs) werden die Beträge bei jedem Öffnen des Reiters berechnet: Neue Tageskosten erscheinen sofort.
 
 ## Beziehungen
 

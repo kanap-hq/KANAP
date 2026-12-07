@@ -269,7 +269,7 @@ Les types de contrat ne sont jamais importés depuis Microsoft Entra : ils vous 
 
 Avec le niveau **Lecteur détaillé** ou plus sur **Coûts du portefeuille** (voir [Rôles](roles.md)), l'onglet affiche une colonne **Coût journalier**, dans la devise de reporting. Le niveau **Administrateur** de ce droit la renseigne ; les autres niveaux la lisent.
 
-Le coût journalier d'un type valorise le temps de chaque contributeur de ce type, sauf si un contributeur a son propre coût journalier sur sa fiche (voir [Contributeurs](portfolio-team-members.md#panneau-proprietes)). Un type sans coût journalier laisse les jours de ses contributeurs non valorisés. Les montants s'affichent dans l'onglet **Coûts** des [projets](portfolio-projects.md#costs) et des [demandes](portfolio-requests.md#costs). Ils sont calculés à chaque lecture : un nouveau taux les change aussitôt, années passées comprises.
+Le coût journalier d'un type valorise le temps de chaque contributeur de ce type, sauf si un contributeur a son propre coût journalier sur sa fiche (voir [Contributeurs](portfolio-team-members.md#panneau-proprietes)). Un type sans coût journalier laisse les jours de ses contributeurs non valorisés. Les montants s'affichent dans l'onglet **Coûts** des [projets](portfolio-projects.md#costs) et des [demandes](portfolio-requests.md#costs). Ils sont calculés à chaque lecture : un nouveau coût journalier les change aussitôt, années passées comprises.
 
 ---
 

@@ -43,14 +43,14 @@ The names of the supplier, companies and departments carried by a budget line yo
 | `portfolio_planning` | Portfolio planning |
 | `portfolio_reports` | Portfolio reports |
 | `portfolio_settings` | Portfolio settings |
-| `portfolio_costs` | **Portfolio costs**: the cost of the time on projects and requests, and the daily rates |
+| `portfolio_costs` | **Portfolio costs**: the cost of the time on projects and requests, and the daily costs |
 
 **Portfolio costs** turns the effort of projects and requests into amounts. Its levels:
 
-- **Reader**: the **Costs** tab of projects and requests, with amounts by contract type. No person and no daily rate.
-- **Detailed reader**: the same tab, person by person with each daily cost. The daily rates are readable in the portfolio settings, on contributor cards, in record history and in the Audit Log.
+- **Reader**: the **Costs** tab of projects and requests, with amounts by contract type. No person and no daily cost.
+- **Detailed reader**: the same tab, person by person with each daily cost. The daily costs are readable in the portfolio settings, on contributor cards, in record history and in the Audit Log.
 - **Member**: the same views as Detailed reader.
-- **Admin**: also sets the daily rates of contract types and contributors.
+- **Admin**: also sets the daily costs of contract types and contributors.
 
 The right applies to the projects and requests you can already open. Without it, the **Costs** tab is hidden and effort shows in days. **Reader** is a simplified view: with each person's days, readable on the **Effort** tab, its amounts let you work out a daily cost. To keep a person from reading any cost, give them no level on this right.
 

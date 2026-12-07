@@ -43,14 +43,14 @@ Los nombres del proveedor, de las empresas y de los departamentos que lleva una 
 | `portfolio_planning` | Planificación del portafolio |
 | `portfolio_reports` | Informes del portafolio |
 | `portfolio_settings` | Configuración del portafolio |
-| `portfolio_costs` | **Costes del portafolio**: el coste del tiempo dedicado a proyectos y solicitudes, y las tarifas diarias |
+| `portfolio_costs` | **Costes del portafolio**: el coste del tiempo dedicado a proyectos y solicitudes, y los costes diarios |
 
 **Costes del portafolio** convierte en importes el esfuerzo de los proyectos y las solicitudes. Sus niveles:
 
-- **Lector**: la pestaña **Costes** de proyectos y solicitudes, con importes por tipo de contrato. Ninguna persona y ninguna tarifa diaria.
-- **Lector detallado**: la misma pestaña, persona por persona con el coste diario de cada una. Las tarifas diarias se pueden leer en la configuración del portafolio, en los perfiles de los colaboradores, en el historial de los registros y en el registro de auditoría.
+- **Lector**: la pestaña **Costes** de proyectos y solicitudes, con importes por tipo de contrato. Ninguna persona y ningún coste diario.
+- **Lector detallado**: la misma pestaña, persona por persona con el coste diario de cada una. Los costes diarios se pueden leer en la configuración del portafolio, en los perfiles de los colaboradores, en el historial de los registros y en el registro de auditoría.
 - **Miembro**: las mismas vistas que Lector detallado.
-- **Administrador**: además fija las tarifas diarias de los tipos de contrato y de los colaboradores.
+- **Administrador**: además fija los costes diarios de los tipos de contrato y de los colaboradores.
 
 El derecho se aplica a los proyectos y solicitudes que usted ya puede abrir. Sin él, la pestaña **Costes** está oculta y el esfuerzo se muestra en días. **Lector** es una vista simplificada: con los días de cada persona, legibles en la pestaña **Esfuerzo**, sus importes permiten deducir un coste diario. Para que una persona no lea ningún coste, no le dé ningún nivel de este derecho.
 

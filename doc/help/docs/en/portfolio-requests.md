@@ -274,7 +274,7 @@ The **Costs** tab shows the estimated cost of the request, in the reporting curr
 
 The estimate takes the IT and business effort chosen in the time estimation criteria of the **Scoring** tab. It values these days at the daily cost of the first built-in contract type (normally **Internal**, see [Portfolio Settings](portfolio-settings.md#daily-cost)), on the current fiscal year. Until a time estimation is chosen, the tab says so.
 
-The **Reader** level sees the amount by contract type. From **Detailed reader** up, the tab also shows the IT and business lines, with their days and the daily cost applied. As on [projects](portfolio-projects.md#costs), the figures are computed each time the tab opens, so a new rate shows at once.
+The **Reader** level sees the amount by contract type. From **Detailed reader** up, the tab also shows the IT and business lines, with their days and the daily cost applied. As on [projects](portfolio-projects.md#costs), the figures are computed each time the tab opens, so a new daily cost shows at once.
 
 ## Relations
 

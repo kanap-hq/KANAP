@@ -43,14 +43,14 @@ Les noms du fournisseur, des sociétés et des départements portés par une lig
 | `portfolio_planning` | Planification du portefeuille |
 | `portfolio_reports` | Rapports du portefeuille |
 | `portfolio_settings` | Paramètres du portefeuille |
-| `portfolio_costs` | **Coûts du portefeuille** : le coût du temps passé sur les projets et les demandes, et les taux journaliers |
+| `portfolio_costs` | **Coûts du portefeuille** : le coût du temps passé sur les projets et les demandes, et les coûts journaliers |
 
 **Coûts du portefeuille** traduit en montants la charge des projets et des demandes. Ses niveaux :
 
-- **Lecteur** : l'onglet **Coûts** des projets et des demandes, avec des montants par type de contrat. Aucune personne, aucun taux journalier.
-- **Lecteur détaillé** : le même onglet, personne par personne avec le coût journalier de chacune. Les taux journaliers se lisent dans les paramètres du portefeuille, sur les fiches des contributeurs, dans l'historique des fiches et dans le journal d'audit.
+- **Lecteur** : l'onglet **Coûts** des projets et des demandes, avec des montants par type de contrat. Aucune personne, aucun coût journalier.
+- **Lecteur détaillé** : le même onglet, personne par personne avec le coût journalier de chacune. Les coûts journaliers se lisent dans les paramètres du portefeuille, sur les fiches des contributeurs, dans l'historique des fiches et dans le journal d'audit.
 - **Membre** : les mêmes vues que Lecteur détaillé.
-- **Administrateur** : fixe en plus les taux journaliers des types de contrat et des contributeurs.
+- **Administrateur** : fixe en plus les coûts journaliers des types de contrat et des contributeurs.
 
 Le droit s'applique aux projets et aux demandes que vous pouvez déjà ouvrir. Sans lui, l'onglet **Coûts** est masqué et la charge s'affiche en jours. **Lecteur** est une vue simplifiée : avec les jours de chacun, lisibles dans l'onglet **Charge**, ses montants permettent de retrouver un coût journalier. Pour qu'une personne ne lise aucun coût, ne lui donnez aucun niveau de ce droit.
 

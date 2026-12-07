@@ -312,7 +312,7 @@ La pestaña **Costes** muestra lo que cuesta el tiempo del proyecto, en la moned
 
 - **Estimación**: el esfuerzo estimado, repartido entre las personas como lo reparte la pestaña **Esfuerzo**, por el coste diario de cada una
 - **Realizado**: el tiempo registrado en el proyecto y sus tareas, por el coste diario de quien lo registró. Ocho horas cuentan como un día
-- **Al finalizar**: el coste realizado, más el trabajo restante (la parte de la estimación que el avance aún no cubre) a las mismas tarifas
+- **Al finalizar**: el coste realizado, más el trabajo restante (la parte de la estimación que el avance aún no cubre) con los mismos costes diarios
 
 El coste diario de una persona es el de su perfil de colaborador o, si no tiene, el de su tipo de contrato (vea [Configuración del portafolio](portfolio-settings.md#daily-cost)). La estimación se reparte por igual entre las fechas previstas, desde el inicio previsto hasta el fin previsto. El trabajo restante se reparte desde hoy (o desde el inicio previsto, si es posterior) hasta el fin previsto.
 
@@ -320,7 +320,7 @@ La tabla agrupa los importes por tipo de contrato. El nivel **Lector** ve solo e
 
 **Días no valorados** cuenta los días que no suman nada a los importes: los de una persona con un coste diario de cero o sin coste, y el tiempo registrado o estimado sin persona.
 
-Los costes se calculan cada vez que se abre la pestaña. Cambie una tarifa diaria y los importes la siguen, años anteriores incluidos.
+Los costes se calculan cada vez que se abre la pestaña. Cambie un coste diario y los importes lo siguen, años anteriores incluidos.
 
 ## Evaluación
 
