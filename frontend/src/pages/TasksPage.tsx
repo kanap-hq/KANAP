@@ -74,9 +74,8 @@ const STATUS_COLOR_MAP: Record<string, 'default' | 'warning' | 'info' | 'seconda
 
 const CONTEXT_LABEL_MAP: Record<string, string> = {
   project: 'Project',
-  spend_item: 'OPEX',
+  spend_item: 'Budget',
   contract: 'Contract',
-  capex_item: 'CAPEX',
   incident: 'Incident',
 };
 
@@ -449,7 +448,7 @@ export default function TasksPage() {
       filterParams: {
         getValues: getTaskFilterValues('related_object_type', {
           labelMap: contextLabelMap,
-          order: [null, 'project', 'spend_item', 'capex_item', 'contract', 'incident'],
+          order: [null, 'project', 'spend_item', 'contract', 'incident'],
           emptyLabel: t('tasks.values.standalone'),
         }),
         // A context the server omits (no task has it) is still selected by a restored or linked filter.

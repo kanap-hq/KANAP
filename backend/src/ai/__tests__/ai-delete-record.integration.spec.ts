@@ -352,7 +352,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   await version(capexLine, 2026, 8000);
   const capexTask = await insertId(runner,
     `INSERT INTO tasks (tenant_id, item_number, title, status, assignee_user_id, related_object_type, related_object_id, labels, owner_ids, viewer_ids)
-     VALUES ($1, 6, 'CAPEX task', 'open', $2, 'capex_item', $3, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb)`,
+     VALUES ($1, 6, 'CAPEX task', 'open', $2, 'spend_item', $3, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb)`,
     [tenantId, users.budgetAdmin, capexLine]);
   await runner.query(`INSERT INTO portfolio_project_opex (tenant_id, project_id, opex_id) VALUES ($1, $2, $3)`, [tenantId, project, capexLine]);
 

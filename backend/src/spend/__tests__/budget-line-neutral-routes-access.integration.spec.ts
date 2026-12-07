@@ -139,7 +139,7 @@ async function seedWorld(runner: QueryRunner): Promise<World> {
   );
   const taskId = await one(
     runner,
-    `INSERT INTO tasks (tenant_id, item_number, title, related_object_type, related_object_id) VALUES ($1, 990201, 'OPEX task', 'capex_item', $2) RETURNING id`,
+    `INSERT INTO tasks (tenant_id, item_number, title, related_object_type, related_object_id) VALUES ($1, 990201, 'OPEX task', 'spend_item', $2) RETURNING id`,
     [tenantId, opex.id],
   );
   return {
@@ -374,16 +374,11 @@ async function testNeutralRoutes() {
       `SELECT (SELECT count(*)::int FROM spend_attachments WHERE spend_item_id = $1) AS attachments`,
       [O.id],
     ))[0] as { attachments: number };
-    // The seeded task names its line `capex_item`: an OPEX line's tasks are `spend_item`.
-    const taskOf = (type: string) => runner.query(`UPDATE tasks SET related_object_type = $2 WHERE tenant_id = $1 AND id = $3`, [w.tenantId, type, O.taskId]);
     for (const [controller, handler, method, call] of routes) {
       const label = `${controller.name}.${handler}`;
       assert.equal(await guardAllows(runner, w, w.budgetUser, controller, handler, method), true, `${label}: the budget user passes the guard`);
       assert.equal(await guardAllows(runner, w, noRight, controller, handler, method), false, `${label}: a person without the right is refused`);
-      const opex = await inSavepoint(runner, async () => {
-        await taskOf('spend_item');
-        return statusOf(runner, call);
-      });
+      const opex = await inSavepoint(runner, () => statusOf(runner, call));
       assert.equal(opex.status, 200, `${label}: 200 for the OPEX line (${JSON.stringify(opex.body)?.slice(0, 200)})`);
       const capex = await asCapexLine(runner, w, () => statusOf(runner, call));
       assert.equal(capex.status, 200, `${label}: 200 for the line turned CAPEX (${JSON.stringify(capex.body)?.slice(0, 200)})`);

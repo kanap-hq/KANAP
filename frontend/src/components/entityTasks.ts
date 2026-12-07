@@ -21,7 +21,7 @@ export type EntityTask = {
   phase_id: string | null;
 };
 
-export type EntityType = 'project' | 'spend_item' | 'capex_item' | 'contract' | 'incident';
+export type EntityType = 'project' | 'spend_item' | 'contract' | 'incident';
 
 /** Statuses of a task that needs no more work: listed apart in the compact section. */
 export const CLOSED_TASK_STATUSES: ReadonlySet<TaskStatus> = new Set<TaskStatus>(['done', 'cancelled']);

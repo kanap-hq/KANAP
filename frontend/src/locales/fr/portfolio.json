@@ -59,9 +59,8 @@
   },
   "context": {
     "project": "Projet",
-    "spend_item": "OPEX",
+    "spend_item": "Budget",
     "contract": "Contrat",
-    "capex_item": "CAPEX",
     "incident": "Incident",
     "standalone": "Autonome"
   },

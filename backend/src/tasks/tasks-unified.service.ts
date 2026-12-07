@@ -34,7 +34,8 @@ import {
   taskIncidentVisibilitySql,
 } from '../incidents/incident-visibility';
 
-export type RelatedType = 'spend_item' | 'contract' | 'capex_item' | 'project' | 'incident' | null;
+/** `spend_item`: a budget line of either nature. */
+export type RelatedType = 'spend_item' | 'contract' | 'project' | 'incident' | null;
 type ProjectDefaults = {
   source_id: string | null;
   category_id: string | null;
@@ -83,8 +84,8 @@ export class TasksUnifiedService {
     return count > 0;
   }
 
-  private isNonProjectLinked(type: RelatedType): type is 'spend_item' | 'contract' | 'capex_item' | 'incident' {
-    return type === 'spend_item' || type === 'contract' || type === 'capex_item' || type === 'incident';
+  private isNonProjectLinked(type: RelatedType): type is 'spend_item' | 'contract' | 'incident' {
+    return type === 'spend_item' || type === 'contract' || type === 'incident';
   }
 
   private getRelatedProjectId(task: Pick<Task, 'related_object_type' | 'related_object_id'>): string | null {
@@ -709,7 +710,7 @@ export class TasksUnifiedService {
   }
 
   /**
-   * The object a task is created on or moved to: it exists (a line of the type's nature), or 404.
+   * The object a task is created on or moved to: it exists (a line of either nature), or 404.
    * Callers check a line with `assertLinesEditable` first: the lock below passes the UPDATE policy
    * of the lines, so a read-only line must answer 403 before it, and a hidden one 404 here.
    */
@@ -746,20 +747,19 @@ export class TasksUnifiedService {
       };
     }
 
-    // `where`: a `spend_item` task names an OPEX line, a `capex_item` task a CAPEX line, both in
-    // `spend_items` (`spend/budget-nature.ts`), never a line of the other nature. `lock`: the line is
-    // read FOR SHARE, so a change of its type (lot M, which holds it FOR NO KEY UPDATE and moves its
-    // tasks to the other type) is waited for: the task is then refused for a line of the other
-    // nature (404) instead of being written with a type nobody reads. Only a task created on the
-    // line or moved to it comes here: a task that keeps its object writes no relation.
-    const tableByType: Record<'spend_item' | 'contract' | 'capex_item' | 'incident', { table: string; label: string; where?: string; lock?: string }> = {
-      spend_item: { table: 'spend_items', label: 'Spend item', where: ` AND nature = 'opex'`, lock: ' FOR SHARE' },
+    // A `spend_item` task names a line of either nature (`spend/budget-nature.ts`): the nature is
+    // the line's, and a change of it leaves the line's tasks as they are. `lock`: the line is read
+    // FOR SHARE until the task is saved, so a deletion of the line (which deletes its tasks) is
+    // waited for. Only a task created on the line or moved to it comes here: a task that keeps its
+    // object writes no relation.
+    const tableByType: Record<'spend_item' | 'contract' | 'incident', { table: string; label: string; lock?: string }> = {
+      spend_item: { table: 'spend_items', label: 'Budget line', lock: ' FOR SHARE' },
       contract: { table: 'contracts', label: 'Contract' },
-      capex_item: { table: 'spend_items', label: 'CAPEX item', where: ` AND nature = 'capex'`, lock: ' FOR SHARE' },
       incident: { table: 'incidents', label: 'Incident' },
     };
     const targetMeta = tableByType[target.type];
-    const [row] = await manager.query(`SELECT id FROM ${targetMeta.table} WHERE id = $1${targetMeta.where ?? ''} LIMIT 1${targetMeta.lock ?? ''}`, [target.id]);
+    if (!targetMeta) throw new BadRequestException('Invalid related_object_type');
+    const [row] = await manager.query(`SELECT id FROM ${targetMeta.table} WHERE id = $1 LIMIT 1${targetMeta.lock ?? ''}`, [target.id]);
     if (!row) throw new NotFoundException(`${targetMeta.label} not found`);
     return { type: target.type, id: target.id };
   }
@@ -801,12 +801,11 @@ export class TasksUnifiedService {
     const applicationIds = hasApplicationIds ? this.normalizeLinkIds(payloadRecord.application_ids, 'application_ids') : [];
     const assetIds = hasAssetIds ? this.normalizeLinkIds(payloadRecord.asset_ids, 'asset_ids') : [];
     if (!payload?.title || !payload.title.toString().trim()) throw new BadRequestException('title required');
-    // A task of a budget line: the line of the type's nature, read FOR SHARE until the task is saved,
-    // so a change of the line's type (lot M) never leaves it with the type of before (see
-    // `resolveTargetContext`). A task names only a line the person may modify (the placement
+    // A task of a budget line: the line, of either nature, read FOR SHARE until the task is saved
+    // (see `resolveTargetContext`). A task names only a line the person may modify (the placement
     // trigger of the tasks): a plain read first, so a read-only line answers the clear 403 and a
     // hidden one 404, as the lock alone would answer both.
-    if (target.type === 'spend_item' || target.type === 'capex_item') {
+    if (target.type === 'spend_item') {
       await assertLinesEditable(manager, [target.id]);
       await this.resolveTargetContext(target, manager);
     }
@@ -1082,7 +1081,7 @@ export class TasksUnifiedService {
     if (relationChanged) {
       // A new object that is a line: one the person may modify (placement trigger of the tasks),
       // read plainly before the lock (`resolveTargetContext`): read only 403, hidden 404.
-      if (requestedTarget.type === 'spend_item' || requestedTarget.type === 'capex_item') {
+      if (requestedTarget.type === 'spend_item') {
         await assertLinesEditable(manager, [requestedTarget.id]);
       }
       resolvedTarget = await this.resolveTargetContext(requestedTarget, manager);

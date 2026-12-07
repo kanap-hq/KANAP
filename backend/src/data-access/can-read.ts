@@ -10,7 +10,7 @@ import type { EntityManager } from 'typeorm';
 export type CanReadObjectType = 'spend_item' | 'task' | 'contract';
 
 /** The task objects the access scopes (spec §4.4): a line of either nature, or a contract. */
-export const SCOPED_TASK_OBJECT_TYPES: readonly string[] = ['spend_item', 'capex_item', 'contract'];
+export const SCOPED_TASK_OBJECT_TYPES: readonly string[] = ['spend_item', 'contract'];
 
 /**
  * Of `userIds`, the persons for whom the function answers `answer` (true: they can read the object;
@@ -88,7 +88,7 @@ async function taskLineHiddenToCaller(manager: Pick<EntityManager, 'query'>, tas
     `SELECT EXISTS (
        SELECT 1 FROM tasks t
         WHERE t.tenant_id = app_current_tenant() AND t.id = $1
-          AND t.related_object_type IN ('spend_item', 'capex_item') AND t.related_object_id IS NOT NULL
+          AND t.related_object_type = 'spend_item' AND t.related_object_id IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM spend_items i WHERE i.tenant_id = t.tenant_id AND i.id = t.related_object_id)
      ) AS hidden`,
     [taskId],

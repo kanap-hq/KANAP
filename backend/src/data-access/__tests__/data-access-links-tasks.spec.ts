@@ -22,7 +22,7 @@ import {
  *
  * Added here: contracts CF (FR, centre INF-FR), CE (ES, no centre, lines L1 and L5 through
  * contract_spend_items, L5 and L7 through their contract_id), CN (FR, Nina owner), C6 (FR, named
- * by L6.contract_id); L5 is a CAPEX line. Tasks: one per line (L5 as `capex_item`) and per contract, a project task, a standalone
+ * by L6.contract_id); L5 is a CAPEX line. Tasks: one per line (L5 too labelled `spend_item`, the label of a line of either nature) and per contract, a project task, a standalone
  * task, and four tasks of L5 (invisible to Paul) where Paul is assignee, owner, observer or only
  * the creator. Every line is linked to an application, an asset, a technology, a project and a
  * request.
@@ -176,7 +176,7 @@ async function seed(): Promise<Seed2> {
     let type: string | null = null;
     let id: string | null = null;
     if (spec.object.kind === 'line') {
-      type = spec.object.line === 'L5' ? 'capex_item' : 'spend_item';
+      type = 'spend_item';
       id = s.lines[spec.object.line];
     } else if (spec.object.kind === 'contract') {
       type = 'contract';
@@ -296,7 +296,7 @@ async function checkTasks(s: Seed2, p: LimitedPerson): Promise<void> {
     [taskNumber++, type, id, assignee],
   );
   for (const label of LABELS) {
-    const state = await insert(label === 'L5' ? 'capex_item' : 'spend_item', s.lines[label]);
+    const state = await insert('spend_item', s.lines[label]);
     assert.equal(state, lineModifiable(p, label) ? 'ok' : '42501', `${p}: create a task of ${label}`);
   }
   for (const label of CONTRACTS) {
@@ -306,8 +306,16 @@ async function checkTasks(s: Seed2, p: LimitedPerson): Promise<void> {
   assert.equal(await insert('project', s.project.a), 'ok', `${p}: create a project task`);
   if (p === 'paul') {
     // Being the assignee gives no right to create a task on a line out of access.
-    assert.equal(await insert('capex_item', s.lines.L5, s.persons.paul), '42501', 'paul: create a task of L5 assigned to himself');
+    assert.equal(await insert('spend_item', s.lines.L5, s.persons.paul), '42501', 'paul: create a task of L5 assigned to himself');
   }
+  // The label of a CAPEX line's task before migration 1856480000000, which the functions and
+  // policies no longer scope: refused by the check of `tasks`, on a line in access or not.
+  for (const label of LABELS) {
+    assert.equal(await insert('capex_item', s.lines[label]), '23514', `${p}: create a task of ${label} labelled capex_item`);
+  }
+  const lineTasksModifiable = TASK_LABELS.some((t) => TASKS[t].object.kind === 'line' && taskModifiable(p, t));
+  assert.equal(await write(`UPDATE tasks SET related_object_type = 'capex_item' WHERE related_object_type = 'spend_item'`, []),
+    lineTasksModifiable ? '23514' : 'ok', `${p}: relabel the line tasks it may modify capex_item`);
 }
 
 const ELEMENTS: Array<{ table: string; touch: string; insert: (s: Seed2) => [string, unknown[]] }> = [
@@ -587,7 +595,7 @@ async function testTaskPlacement(s: Seed2): Promise<void> {
     ['paul', 'tOwner', 'spend_item', s.lines.L2, '42501'],
     ['paul', 'tAssignee', 'contract', s.contracts.CE, '42501'],
     ['paul', 'tAssignee', 'contract', s.contracts.CN, '42501'],
-    ['paul', 'tAssignee', 'capex_item', s.lines.L5, 'ok'], // the same object: no move
+    ['paul', 'tAssignee', 'spend_item', s.lines.L5, 'ok'], // the same object: no move
     // Marta modifies L2 to L5 (L2 through INF-ES, amendment of 2026-11-21) and CE.
     ['marta', 'tL4', 'spend_item', s.lines.L3, 'ok'],
     ['marta', 'tL4', 'spend_item', s.lines.L1, '42501'],
@@ -598,13 +606,27 @@ async function testTaskPlacement(s: Seed2): Promise<void> {
     ['marta', 'tL4', 'contract', s.contracts.CE, 'ok'],
     ['marta', 'tL4', 'contract', s.contracts.CF, '42501'],
     ['marta', 'tProject', 'spend_item', s.lines.L1, '42501'], // from another type
-    ['marta', 'tProject', 'capex_item', s.lines.L5, 'ok'],
+    ['marta', 'tProject', 'spend_item', s.lines.L5, 'ok'],
     ['claire', 'tL1', 'contract', s.contracts.CN, 'ok'],
     ['ulla', 'tAssignee', 'spend_item', s.lines.L1, 'ok'], // mode all: no rule
+    // The former label of a CAPEX line's task: refused by the check of `tasks`, whatever the line
+    // and the person (limited or not).
+    ['paul', 'tAssignee', 'capex_item', s.lines.L5, '23514'],
+    ['paul', 'tAssignee', 'capex_item', s.lines.L1, '23514'],
+    ['marta', 'tL4', 'capex_item', s.lines.L5, '23514'],
+    ['marta', 'tL4', 'capex_item', s.lines.L1, '23514'],
+    ['ulla', 'tAssignee', 'capex_item', s.lines.L1, '23514'],
+    ['ulla', 'tAssignee', 'capex_item', s.lines.L5, '23514'],
   ];
   for (const [person, task, type, id, expected] of cases) {
     assert.equal(await move(person, task, type, id), expected, `${person}: move ${task} to ${type} ${id}`);
   }
+  // Ulla (mode all) creates no task under the former label either.
+  assert.equal(await apply(s.persons.ulla), 'all');
+  assert.equal(await write(
+    `INSERT INTO tasks (tenant_id, title, item_number, related_object_type, related_object_id) VALUES (app_current_tenant(), 'Former label', $1, 'capex_item', $2)`,
+    [taskNumber++, s.lines.L5],
+  ), '23514', 'ulla: create a task of L5 labelled capex_item');
 
   // The review's probe: Nina (no node), assignee of a task of L4, moves it to L1, then to CF.
   await client.query('SAVEPOINT data_access_nina_assignee');

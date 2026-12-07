@@ -8,14 +8,14 @@ import { budgetLineLabel, type BudgetLineLabel } from '../finance/budgetLineLabe
 import EnumAutocomplete from './EnumAutocomplete';
 import { FieldLabel } from '../design';
 
-export type RelatedObjectType = 'project' | 'spend_item' | 'contract' | 'capex_item' | 'incident' | null;
+export type RelatedObjectType = 'project' | 'spend_item' | 'contract' | 'incident' | null;
 
 interface RelatedObjectSelectProps {
   relationType: RelatedObjectType;
   relationId: string | null;
   relationName?: string | null;
   onChangeType: (type: RelatedObjectType) => void;
-  /** `type`: the object's type, which for a budget line follows the nature of the line picked. */
+  /** `type`: the object's type (`spend_item` for a budget line of either nature). */
   onChangeId: (id: string | null, name: string | null, type: RelatedObjectType) => void;
   disabled?: boolean;
   size?: 'small' | 'medium';
@@ -25,13 +25,11 @@ interface RelatedObjectSelectProps {
 interface RelatedOption {
   id: string;
   name: string;
-  type?: RelatedObjectType;
 }
 
 const STANDALONE_VALUE = '__standalone__';
-// A task of a budget line keeps the type of the line's nature (`spend_item` OPEX, `capex_item`
-// CAPEX). The picker offers one "Budget" choice, searches the lines of both natures and takes the
-// type from the line picked; until then the task holds `spend_item`.
+// A task of a budget line names it `spend_item`, whatever the line's nature. The picker offers one
+// "Budget" choice and searches the lines of both natures.
 const BUDGET_VALUE = 'budget';
 
 const TYPE_OPTIONS = [
@@ -44,7 +42,7 @@ const TYPE_OPTIONS = [
 
 function typeValue(type: RelatedObjectType): string {
   if (type === null) return STANDALONE_VALUE;
-  return type === 'spend_item' || type === 'capex_item' ? BUDGET_VALUE : type;
+  return type === 'spend_item' ? BUDGET_VALUE : type;
 }
 
 export default function RelatedObjectSelect({
@@ -86,15 +84,11 @@ export default function RelatedObjectSelect({
           return (res.data?.items || []).map((p) => ({ id: p.id, name: p.name }));
         }
         case BUDGET_VALUE: {
-          const res = await api.get<{ items: Array<BudgetLineLabel & { id: string; nature: 'opex' | 'capex' }> }>(
+          const res = await api.get<{ items: Array<BudgetLineLabel & { id: string }> }>(
             '/budget-lines/summary',
             { params }
           );
-          return (res.data?.items || []).map((line) => ({
-            id: line.id,
-            name: budgetLineLabel(line) || '',
-            type: line.nature === 'capex' ? 'capex_item' : 'spend_item',
-          }));
+          return (res.data?.items || []).map((line) => ({ id: line.id, name: budgetLineLabel(line) || '' }));
         }
         case 'contract': {
           const res = await api.get<{ items: Array<{ id: string; name: string }> }>(
@@ -144,7 +138,7 @@ export default function RelatedObjectSelect({
   };
 
   const handleItemChange = (_: any, option: RelatedOption | null) => {
-    onChangeId(option?.id || null, option?.name || null, option?.type ?? relationType);
+    onChangeId(option?.id || null, option?.name || null, relationType);
   };
 
   const typeOptions = React.useMemo(

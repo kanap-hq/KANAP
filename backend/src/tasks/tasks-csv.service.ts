@@ -31,7 +31,7 @@ import {
 } from '../incidents/incident-visibility';
 
 /** The task types of a budget line, which a limited person may see tasks of without the line. */
-const LINE_TYPES = new Set(['spend_item', 'capex_item']);
+const LINE_TYPES = new Set(['spend_item']);
 
 /**
  * Service for importing and exporting Tasks via CSV
@@ -174,13 +174,11 @@ export class TasksCsvService {
       byType.get(type)!.push(task);
     }
 
-    // Table mapping
-    // `where`: a `spend_item` names an OPEX line (`spend/budget-nature.ts`).
-    const tableMap: Record<string, { table: string; nameColumn: string; where?: string }> = {
+    // Table mapping (a `spend_item`: a budget line of either nature, `spend/budget-nature.ts`).
+    const tableMap: Record<string, { table: string; nameColumn: string }> = {
       project: { table: 'portfolio_projects', nameColumn: 'name' },
-      spend_item: { table: 'spend_items', nameColumn: 'product_name', where: ` AND nature = 'opex'` },
+      spend_item: { table: 'spend_items', nameColumn: 'product_name' },
       contract: { table: 'contracts', nameColumn: 'name' },
-      capex_item: { table: 'spend_items', nameColumn: 'product_name', where: ` AND nature = 'capex'` },
       incident: { table: 'incidents', nameColumn: "'INC-' || item_number::text" },
     };
 
@@ -197,7 +195,7 @@ export class TasksCsvService {
       const ids = [...new Set(typeTasks.map((t) => t.related_object_id))];
 
       const rows = await manager.query(
-        `SELECT id, ${mapping.nameColumn} AS name FROM ${mapping.table} WHERE id = ANY($1) AND tenant_id = $2${mapping.where ?? ''}`,
+        `SELECT id, ${mapping.nameColumn} AS name FROM ${mapping.table} WHERE id = ANY($1) AND tenant_id = $2`,
         [ids, tenantId],
       );
 

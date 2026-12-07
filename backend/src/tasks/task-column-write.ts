@@ -14,10 +14,8 @@ const FIXED_COLUMNS: ReadonlySet<string> = new Set(['id', 'tenant_id', 'item_num
  * Writes the given columns of one task, and those only, then reads the task again. Never the whole
  * entity read before: TypeORM's `save()` reads the row again and writes back every column that
  * differs from the entity, so a column another request changed since the first read would go back
- * to the value read first. The task's relation above all: a change of type of its budget line moves
- * the line's tasks to the other type (`spend_item` / `capex_item`, lot M), under the line's lock,
- * which a task write does not take; a task written back with the type of before would be shown by
- * no reader. A key that is not a column of the task, or is undefined, is left out.
+ * to the value read first: the task's relation above all, which a move to another object writes. A
+ * key that is not a column of the task, or is undefined, is left out.
  */
 export async function writeTaskColumns(
   repo: Repository<Task>,

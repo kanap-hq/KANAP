@@ -594,7 +594,6 @@ function appendNullableParticipationScopeSql(
 const TASK_RELATED_ENTITY_TYPES: Record<string, AiEntitySummaryDto['type']> = {
   project: 'projects',
   spend_item: 'budget_lines',
-  capex_item: 'budget_lines',
   contract: 'contracts',
   incident: 'incidents',
 };
@@ -1358,7 +1357,7 @@ export class AiEntityService {
       relatedNameSql.push(`(COALESCE(rel_proj.name, '') ILIKE $3 ${projectScopeSql})`);
     }
     if (await this.canReadType(context, 'budget_lines')) {
-      relatedNameSql.push(`(COALESCE(rel_si.product_name, '') ILIKE $3 OR COALESCE(rel_cx.product_name, '') ILIKE $3)`);
+      relatedNameSql.push(`COALESCE(rel_si.product_name, '') ILIKE $3`);
     }
     if (await this.canReadType(context, 'contracts')) relatedNameSql.push(`COALESCE(${contractLabelSql('rel_ct')}, '') ILIKE $3`);
     if (await this.canReadType(context, 'incidents')) relatedNameSql.push(`COALESCE(${incidentRelatedTitleSql('rel_inc')}, '') ILIKE $3`);
@@ -1388,9 +1387,8 @@ export class AiEntityService {
        LEFT JOIN portfolio_categories pc ON pc.id = t.category_id AND pc.tenant_id = $4
        LEFT JOIN portfolio_streams ps ON ps.id = t.stream_id AND ps.tenant_id = $4
        LEFT JOIN portfolio_projects rel_proj ON rel_proj.id = t.related_object_id AND t.related_object_type = 'project' AND rel_proj.tenant_id = $4
-       LEFT JOIN spend_items rel_si ON rel_si.id = t.related_object_id AND t.related_object_type = 'spend_item' AND rel_si.tenant_id = $4 AND rel_si.nature = 'opex'
+       LEFT JOIN spend_items rel_si ON rel_si.id = t.related_object_id AND t.related_object_type = 'spend_item' AND rel_si.tenant_id = $4
        LEFT JOIN contracts rel_ct ON rel_ct.id = t.related_object_id AND t.related_object_type = 'contract' AND rel_ct.tenant_id = $4
-       LEFT JOIN spend_items rel_cx ON rel_cx.id = t.related_object_id AND t.related_object_type = 'capex_item' AND rel_cx.tenant_id = $4 AND rel_cx.nature = 'capex'
        LEFT JOIN incidents rel_inc ON rel_inc.id = t.related_object_id AND t.related_object_type = 'incident' AND rel_inc.tenant_id = $4
        WHERE t.tenant_id = $4
          ${accessScopeSql}
@@ -2102,16 +2100,15 @@ export class AiEntityService {
               tt.name AS task_type_name,
               t.related_object_type,
               t.related_object_id,
-              COALESCE(rel_proj.name, rel_si.product_name, ${contractLabelSql('rel_ct')}, rel_cx.product_name, ${incidentRelatedLabelSql('rel_inc')}) AS related_object_name,
+              COALESCE(rel_proj.name, rel_si.product_name, ${contractLabelSql('rel_ct')}, ${incidentRelatedLabelSql('rel_inc')}) AS related_object_name,
               CONCAT_WS(' ', u_assign.first_name, u_assign.last_name) AS assignee_name,
               t.priority_level
        FROM tasks t
        LEFT JOIN portfolio_task_types tt ON tt.id = t.task_type_id AND tt.tenant_id = $1
        LEFT JOIN users u_assign ON u_assign.id = t.assignee_user_id AND u_assign.tenant_id = t.tenant_id
        LEFT JOIN portfolio_projects rel_proj ON rel_proj.id = t.related_object_id AND t.related_object_type = 'project' AND rel_proj.tenant_id = $1
-       LEFT JOIN spend_items rel_si ON rel_si.id = t.related_object_id AND t.related_object_type = 'spend_item' AND rel_si.tenant_id = $1 AND rel_si.nature = 'opex'
+       LEFT JOIN spend_items rel_si ON rel_si.id = t.related_object_id AND t.related_object_type = 'spend_item' AND rel_si.tenant_id = $1
        LEFT JOIN contracts rel_ct ON rel_ct.id = t.related_object_id AND t.related_object_type = 'contract' AND rel_ct.tenant_id = $1
-       LEFT JOIN spend_items rel_cx ON rel_cx.id = t.related_object_id AND t.related_object_type = 'capex_item' AND rel_cx.tenant_id = $1 AND rel_cx.nature = 'capex'
        LEFT JOIN incidents rel_inc ON rel_inc.id = t.related_object_id AND t.related_object_type = 'incident' AND rel_inc.tenant_id = $1
        WHERE t.tenant_id = $1
        ${accessScopeSql}
@@ -3993,7 +3990,7 @@ export class AiEntityService {
               phase.planned_end AS phase_planned_end,
               phase.sequence AS phase_sequence,
               tt.name AS task_type_name,
-              COALESCE(rel_proj.name, rel_si.product_name, ${contractLabelSql('rel_ct')}, rel_cx.product_name, ${incidentRelatedLabelSql('rel_inc')}) AS related_object_name,
+              COALESCE(rel_proj.name, rel_si.product_name, ${contractLabelSql('rel_ct')}, ${incidentRelatedLabelSql('rel_inc')}) AS related_object_name,
               pr.id AS converted_request_id,
               pr.item_number AS converted_request_item_number,
               pr.name AS converted_request_name,
@@ -4007,9 +4004,8 @@ export class AiEntityService {
        LEFT JOIN users u_creator ON u_creator.id = t.creator_id AND u_creator.tenant_id = t.tenant_id
        LEFT JOIN portfolio_project_phases phase ON phase.id = t.phase_id AND phase.tenant_id = t.tenant_id
        LEFT JOIN portfolio_projects rel_proj ON rel_proj.id = t.related_object_id AND t.related_object_type = 'project' AND rel_proj.tenant_id = $2
-       LEFT JOIN spend_items rel_si ON rel_si.id = t.related_object_id AND t.related_object_type = 'spend_item' AND rel_si.tenant_id = $2 AND rel_si.nature = 'opex'
+       LEFT JOIN spend_items rel_si ON rel_si.id = t.related_object_id AND t.related_object_type = 'spend_item' AND rel_si.tenant_id = $2
        LEFT JOIN contracts rel_ct ON rel_ct.id = t.related_object_id AND t.related_object_type = 'contract' AND rel_ct.tenant_id = $2
-       LEFT JOIN spend_items rel_cx ON rel_cx.id = t.related_object_id AND t.related_object_type = 'capex_item' AND rel_cx.tenant_id = $2 AND rel_cx.nature = 'capex'
        LEFT JOIN incidents rel_inc ON rel_inc.id = t.related_object_id AND t.related_object_type = 'incident' AND rel_inc.tenant_id = $2
        LEFT JOIN portfolio_requests pr ON pr.origin_task_id = t.id AND pr.tenant_id = $2 ${convertedRequestScopeSql}
        WHERE t.id = $1

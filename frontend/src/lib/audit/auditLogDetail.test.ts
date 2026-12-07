@@ -143,7 +143,8 @@ describe('audit log detail: an enumeration reads as its screen names it', () => 
   it('names a team, the record of a task, the first-steps choices, a language and a link source', () => {
     expect(read('it_team', 'role', 'portfolio_project_team')).toBe('IT team');
     expect(read('business_team', 'role', 'portfolio_request_team')).toBe('Business team');
-    expect(read('spend_item', 'related_object_type', 'tasks')).toBe('OPEX');
+    expect(read('spend_item', 'related_object_type', 'tasks')).toBe('Budget line');
+    expect(read('capex_item', 'related_object_type', 'tasks')).toBe('Budget line');
     expect(read('own_data', 'mode', 'onboarding')).toBe('Start with my own data');
     expect(read('cartography', 'angle', 'onboarding')).toBe('The IT landscape map');
     expect(read('budget', 'previous', 'onboarding', { snapshot: { angle: 'cartography', previous: 'budget' } })).toBe('The IT budget');
@@ -200,5 +201,14 @@ describe('audit log detail: the parameters of an operation export', () => {
       'Company metrics: Headcount, IT users',
     ]);
     expect(read({ scope: 'capex', year: '2027', column: 'actual' })).toEqual(['Scope: CAPEX', 'Year: 2027', 'Column: Actuals']);
+  });
+
+  it('names the context of a task list export as the context column does', () => {
+    const contexts = (values: unknown) => read({ filters: JSON.stringify({ related_object_type: { filterType: 'set', values } }) });
+    expect(contexts(['spend_item'])).toEqual(read({ related_object_type: 'spend_item' }));
+    expect(contexts(['spend_item', 'contract', 'project', 'incident'])[0]).toMatch(/: Budget, Contract, Project, Incident$/);
+    expect(read({ related_object_type: 'spend_item' }, tFr, 'fr')[0]).toMatch(/\s:\sBudget$/);
+    // A CAPEX filter of an export written before reads as the column.
+    expect(read({ related_object_type: 'capex_item' })[0]).toMatch(/: Budget$/);
   });
 });

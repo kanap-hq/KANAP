@@ -15,10 +15,9 @@ import {
 
 const labels = {
   tasks: 'Tasks',
-  typeLabel: (kind: 'project' | 'spend_item' | 'capex_item' | 'contract' | 'incident') => ({
+  typeLabel: (kind: 'project' | 'spend_item' | 'contract' | 'incident') => ({
     project: 'Project',
-    spend_item: 'OPEX',
-    capex_item: 'CAPEX',
+    spend_item: 'Budget',
     contract: 'Contract',
     incident: 'Incident',
   }[kind]),
@@ -48,11 +47,8 @@ describe('parseTaskOrigin', () => {
       id: 'si-1',
       tab: 'allocations',
     });
-    expect(parseTaskOrigin(new URLSearchParams('capexItemId=cx-1&originTab=garbage'))).toEqual({
-      kind: 'capex_item',
-      id: 'cx-1',
-      tab: 'overview',
-    });
+    // `capexItemId`, a key of before, names no origin.
+    expect(parseTaskOrigin(new URLSearchParams('capexItemId=cx-1&originTab=overview'))).toEqual({ kind: 'tasks' });
     expect(parseTaskOrigin(new URLSearchParams('contractId=ct-1'))).toEqual({
       kind: 'contract',
       id: 'ct-1',
@@ -114,7 +110,6 @@ describe('stripOriginParams / remapProjectListContext', () => {
       ['projectInvolvedUserId', 'u-1'],
       ['projectInvolvedTeamId', 't-1'],
       ['spendItemId', 'si-1'],
-      ['capexItemId', 'cx-1'],
       ['contractId', 'ct-1'],
       ['originTab', 'overview'],
       ['phaseId', 'ph-1'],
@@ -169,7 +164,7 @@ describe('buildOriginPath / buildParentPath', () => {
   it('returns budget/contract workspaces on a whitelisted tab', () => {
     expect(buildOriginPath({ kind: 'spend_item', id: 'si-1', tab: 'allocations' }, new URLSearchParams()))
       .toBe('/ops/budget/si-1/allocations');
-    expect(buildOriginPath({ kind: 'capex_item', id: 'cx-1', tab: 'nope' }, new URLSearchParams()))
+    expect(buildOriginPath({ kind: 'spend_item', id: 'cx-1', tab: 'nope' }, new URLSearchParams()))
       .toBe('/ops/budget/cx-1/overview');
     expect(buildOriginPath({ kind: 'contract', id: 'ct-1' }, new URLSearchParams()))
       .toBe('/ops/contracts/ct-1/overview');
@@ -187,7 +182,6 @@ describe('buildOriginPath / buildParentPath', () => {
   it('jumps parents to the entity home tab', () => {
     expect(buildParentPath('project', 'prj-1')).toBe('/portfolio/projects/prj-1/summary');
     expect(buildParentPath('spend_item', 'si-1')).toBe('/ops/budget/si-1/overview');
-    expect(buildParentPath('capex_item', 'cx-1')).toBe('/ops/budget/cx-1/overview');
     expect(buildParentPath('contract', 'ct-1')).toBe('/ops/contracts/ct-1/overview');
   });
 });
@@ -295,7 +289,7 @@ describe('buildTaskBreadcrumbs', () => {
     });
     expect(crumbs[1]).toMatchObject({
       key: 'parent',
-      label: 'OPEX · Microsoft Enterprise',
+      label: 'Budget · Microsoft Enterprise',
       href: '/ops/budget/si-1/overview',
     });
   });
@@ -386,7 +380,7 @@ describe('buildTaskBreadcrumbs', () => {
     });
     expect(crumbs[0].label).toBe('Microsoft Enterprise');
     expect(crumbs[1]).toMatchObject({
-      label: 'OPEX · Slack Business+',
+      label: 'Budget · Slack Business+',
       href: '/ops/budget/si-2/overview',
     });
   });
@@ -404,10 +398,10 @@ describe('buildTaskBreadcrumbs', () => {
 
 
 describe('unified budget workspace origins', () => {
-  it.each(['spend_item', 'capex_item'] as const)('uses the loaded task kind %s on a neutral route', (type) => {
-    const search = buildTaskOriginSearchParams(type, 'BL-127', { pathname: '/ops/budget/BL-127/allocations', search: '' });
+  it('uses the budget line kind on a neutral route', () => {
+    const search = buildTaskOriginSearchParams('spend_item', 'BL-127', { pathname: '/ops/budget/BL-127/allocations', search: '' });
     const origin = parseTaskOrigin(search);
-    expect(origin).toEqual({ kind: type, id: 'BL-127', tab: 'allocations' });
+    expect(origin).toEqual({ kind: 'spend_item', id: 'BL-127', tab: 'allocations' });
     expect(buildOriginPath(origin, search)).toBe('/ops/budget/BL-127/allocations');
   });
 });

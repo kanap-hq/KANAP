@@ -22,9 +22,9 @@ async function testDeleteRemovesItsTasks() {
     const tenantId = await seedTenant(runner, 'capex-delete');
     const deleted = await seedItem(runner, 'capex', tenantId, 1, 'Deleted line');
     const kept = await seedItem(runner, 'capex', tenantId, 2, 'Kept line');
-    const own = [await seedTask(runner, tenantId, 1, 'capex_item', deleted), await seedTask(runner, tenantId, 2, 'capex_item', deleted)];
-    const other = await seedTask(runner, tenantId, 3, 'capex_item', kept);
-    const otherType = await seedTask(runner, tenantId, 4, 'spend_item', deleted);
+    const own = [await seedTask(runner, tenantId, 1, 'spend_item', deleted), await seedTask(runner, tenantId, 2, 'spend_item', deleted)];
+    const other = await seedTask(runner, tenantId, 3, 'spend_item', kept);
+    const otherType = await seedTask(runner, tenantId, 4, 'contract', deleted);
 
     const audit = captureAudit();
     const svc = new CapexItemsDeleteService(

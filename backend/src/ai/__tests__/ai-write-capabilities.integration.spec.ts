@@ -1102,14 +1102,14 @@ async function testApplicationLineRelationAuditByNature(harness: Harness) {
 
 /**
  * The `related` sort of the task tools follows the family the assistant displays: the two stored
- * budget line types sort together as `budget_line`, not apart under `capex_item` / `spend_item`.
+ * budget lines of both natures sort together as `budget_line`.
  */
 async function testTaskRelatedSortByDisplayedFamily(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
     for (const [offset, title, relatedType, relatedId] of [
       [3, `OPEX task ${seed.tag}`, 'spend_item', seed.spendItemId],
       [4, `Contract task ${seed.tag}`, 'contract', seed.contractId],
-      [5, `CAPEX task sort ${seed.tag}`, 'capex_item', seed.capexItemId],
+      [5, `CAPEX task sort ${seed.tag}`, 'spend_item', seed.capexItemId],
     ] as const) {
       await runner.query(
         `INSERT INTO tasks (tenant_id, item_number, title, status, related_object_type, related_object_id, labels, owner_ids, viewer_ids, created_at, updated_at)
@@ -1879,7 +1879,7 @@ async function testBudgetLineSingleFamilyWrites(harness: Harness) {
       `SELECT related_object_type FROM tasks WHERE tenant_id = $1 AND title = $2`,
       [seed.tenantId, `CAPEX task ${seed.tag}`],
     );
-    assert.equal(taskRow.related_object_type, 'capex_item', 'the stored task type comes from the line nature');
+    assert.equal(taskRow.related_object_type, 'spend_item', 'a task of a CAPEX line is stored as spend_item, the type of a line of either nature');
 
     const relation = await executeToolPreview(harness, ctx, 'update_entity_relations', {
       entity_type: 'applications',

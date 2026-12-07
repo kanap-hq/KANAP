@@ -94,7 +94,7 @@ interface TaskData {
   asset_ids: string[] | null;
   applications?: Array<{ id: string; name?: string | null; sequential_id?: string | null }> | null;
   assets?: Array<{ id: string; name?: string | null; asset_reference?: string | null; hostname?: string | null }> | null;
-  related_object_type: 'spend_item' | 'contract' | 'capex_item' | 'project' | 'incident' | null;
+  related_object_type: 'spend_item' | 'contract' | 'project' | 'incident' | null;
   related_object_id: string | null;
   related_object_name: string | null;
   /** A project task's project number, for the project's address (`PRJ-3`); null when the project is not read. */
@@ -134,8 +134,7 @@ async function fetchOriginRecord(kind: RelatedKind, address: string): Promise<Or
       const { data } = await api.get<NumberedRecord & { name?: string | null }>(`/portfolio/projects/${address}`);
       return { id: data?.id ?? null, reference: data?.item_number ? formatItemRef('project', data.item_number) : null, name: data?.name?.trim() || null };
     }
-    case 'spend_item':
-    case 'capex_item': {
+    case 'spend_item': {
       const { data } = await api.get<NumberedRecord & BudgetLineLabel>(`/budget-lines/${address}`);
       return { id: data?.id ?? null, reference: data?.item_number ? formatItemRef('budget', data.item_number) : null, name: budgetLineLabel(data ?? {}) };
     }
@@ -173,7 +172,7 @@ function formatContractName(itemNumber: number | null | undefined, name: string 
 }
 
 function relatedKindFromType(type: TaskData['related_object_type']): RelatedKind | null {
-  if (type === 'project' || type === 'spend_item' || type === 'capex_item' || type === 'contract' || type === 'incident') return type;
+  if (type === 'project' || type === 'spend_item' || type === 'contract' || type === 'incident') return type;
   return null;
 }
 
@@ -229,7 +228,6 @@ export default function TaskWorkspacePage() {
   const origin = React.useMemo(() => parseTaskOrigin(cleanedSearchParams), [cleanedSearchParams]);
   const originProjectId = origin.kind === 'project' ? origin.id : null;
   const createSpendItemId = cleanedSearchParams.get('spendItemId');
-  const createCapexItemId = cleanedSearchParams.get('capexItemId');
   const createContractId = cleanedSearchParams.get('contractId');
   const createIncidentId = cleanedSearchParams.get('incidentId');
   const createPhaseId = cleanedSearchParams.get('phaseId');
@@ -410,7 +408,7 @@ export default function TaskWorkspacePage() {
   ), [description, form, task, title]);
 
   const linkedTask = liveTask || task;
-  const linkedBudgetId = linkedTask && ['spend_item', 'capex_item'].includes(linkedTask.related_object_type ?? '')
+  const linkedBudgetId = linkedTask && linkedTask.related_object_type === 'spend_item'
     && !linkedTask.related_object_hidden
     ? linkedTask.related_object_id : null;
   const { data: linkedBudgetLine, isPending: linkedBudgetLinePending } = useQuery({
@@ -432,7 +430,6 @@ export default function TaskWorkspacePage() {
       case 'incident':
         return referenceInRelatedName(task.related_object_type, task.related_object_name);
       case 'spend_item':
-      case 'capex_item':
         return linkedBudgetLine?.id === task.related_object_id && linkedBudgetLine?.item_number
           ? formatItemRef('budget', linkedBudgetLine.item_number)
           : null;
@@ -633,7 +630,6 @@ export default function TaskWorkspacePage() {
       profileId: profile.id,
       projectId: originProjectId || '',
       spendItemId: createSpendItemId || '',
-      capexItemId: createCapexItemId || '',
       contractId: createContractId || '',
       incidentId: createIncidentId || '',
       phaseId: createPhaseId || '',
@@ -643,7 +639,6 @@ export default function TaskWorkspacePage() {
     profile?.id,
     originProjectId,
     createSpendItemId,
-    createCapexItemId,
     createContractId,
     createIncidentId,
     createPhaseId,
@@ -671,8 +666,6 @@ export default function TaskWorkspacePage() {
       seedRelation = { type: 'project', id: originProjectId, name: null };
     } else if (createSpendItemId) {
       seedRelation = { type: 'spend_item', id: createSpendItemId, name: null };
-    } else if (createCapexItemId) {
-      seedRelation = { type: 'capex_item', id: createCapexItemId, name: null };
     } else if (createContractId) {
       seedRelation = { type: 'contract', id: createContractId, name: null };
     } else if (createIncidentId) {
@@ -706,7 +699,6 @@ export default function TaskWorkspacePage() {
     profile?.id,
     originProjectId,
     createSpendItemId,
-    createCapexItemId,
     createContractId,
     createIncidentId,
     createPhaseId,

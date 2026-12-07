@@ -71,7 +71,7 @@ async function seedExtra(runner: QueryRunner, s: Seed): Promise<Extra> {
     tasks: {
       onL1: await task('Task on L1', 'spend_item', s.lines.L1),
       onL4: await task('Task on L4', 'spend_item', s.lines.L4),
-      onCapex: await task('Task on the CAPEX line', 'capex_item', capex),
+      onCapex: await task('Task on the CAPEX line', 'spend_item', capex),
     },
   };
 }

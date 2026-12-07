@@ -46,7 +46,6 @@ const TASK_STATUS_VALUES = new Set<string>(TASK_STATUS_OPTIONS.map((option) => o
 const ENTITY_TASKS_ENDPOINTS: Record<RelatedKind, (id: string) => string> = {
   project: (id) => `/portfolio/projects/${id}/tasks`,
   spend_item: (id) => `/budget-lines/${id}/tasks`,
-  capex_item: (id) => `/budget-lines/${id}/tasks`,
   contract: (id) => `/contracts/${id}/tasks`,
   incident: (id) => `/incidents/${id}/tasks`,
 };

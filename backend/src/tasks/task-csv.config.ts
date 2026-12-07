@@ -79,14 +79,11 @@ const objectTypeLookup = new Map<string, string>([
   // Codes map to themselves
   ['spend_item', 'spend_item'],
   ['contract', 'contract'],
-  ['capex_item', 'capex_item'],
   ['project', 'project'],
   ['incident', 'incident'],
   // Common labels
   ['spend item', 'spend_item'],
   ['spend', 'spend_item'],
-  ['capex item', 'capex_item'],
-  ['capex', 'capex_item'],
 ]);
 
 /**
@@ -208,18 +205,18 @@ export async function taskProjectClassifications(
 }
 
 /**
- * The tables a task's related object is named in. `where`: a `spend_item` names an OPEX line
- * (`spend/budget-nature.ts`). `module` and `ref`: a family named by its name, found accents aside
+ * The tables a task's related object is named in (a `spend_item`: a budget line of either nature,
+ * `spend/budget-nature.ts`). `module` and `ref`: a family named by its name, found accents aside
  * for a person who reads that module (lot I3 of 26.11.9), and its business reference. `reader`: the
  * module a person reads to have Kad's proposal for the type taken, when it is not `module`: an
  * incident is named by its reference (`INC-n`), which keeps its reading, so Kad's `INC-n` is judged
  * as the cell would be, for a reader of the incidents (T-I3i).
  */
-const RELATED_OBJECT_TABLES: Record<string, { table: string; nameColumn: string; where?: string; module?: string; reader?: string; ref?: (itemNumber: unknown) => string | null }> = {
+const RELATED_OBJECT_TABLES: Record<string, { table: string; nameColumn: string; module?: string; reader?: string; ref?: (itemNumber: unknown) => string | null }> = {
   project: { table: 'portfolio_projects', nameColumn: 'name', module: 'portfolio_projects', ref: (n) => (n == null ? null : `PRJ-${n}`) },
-  spend_item: { table: 'spend_items', nameColumn: 'product_name', where: ` AND nature = 'opex'`, module: 'budget', ref: (n) => budgetLineReference(n as number | null) },
+  // A budget line of either nature.
+  spend_item: { table: 'spend_items', nameColumn: 'product_name', module: 'budget', ref: (n) => budgetLineReference(n as number | null) },
   contract: { table: 'contracts', nameColumn: 'name', module: 'contracts', ref: (n) => contractReference(n as number | null) },
-  capex_item: { table: 'spend_items', nameColumn: 'product_name', where: ` AND nature = 'capex'`, module: 'budget', ref: (n) => budgetLineReference(n as number | null) },
   incident: { table: 'incidents', nameColumn: "'INC-' || item_number::text", reader: 'incidents' },
 };
 
@@ -249,7 +246,7 @@ export async function relatedObjectsByName(
 ): Promise<((name: string) => RelatedObjectLookup) | null> {
   const mapping = RELATED_OBJECT_TABLES[type];
   if (!mapping) return null;
-  const { table, nameColumn, where } = mapping;
+  const { table, nameColumn } = mapping;
   const beyondCase = (name: string) => !!mapping.module && options.beyondCase?.(name) === true;
   const itemNumber = mapping.ref ? ', item_number' : '';
   // Beyond case, every name of the family is a candidate; else only the names of the file, case aside.
@@ -266,7 +263,7 @@ export async function relatedObjectsByName(
     : ` AND ${compared} = ANY($${params.push(keys)})`;
   const visible = type === 'incident' ? incidentVisibilitySql(table, incidentViewerForSql(options.viewer), params) : '';
   const read: Array<{ id: string; name: string | null; item_number?: unknown }> = await manager.query(
-    `SELECT id, ${nameColumn} AS name${itemNumber} FROM ${table} WHERE tenant_id = $1${where ?? ''}${byName}${visible}`,
+    `SELECT id, ${nameColumn} AS name${itemNumber} FROM ${table} WHERE tenant_id = $1${byName}${visible}`,
     params,
   );
   const rows = read.filter((row): row is { id: string; name: string; item_number?: unknown } => typeof row.name === 'string' && row.name.trim() !== '');
@@ -346,7 +343,7 @@ function keepObjectsOutsideAccess(rows: CsvImportRow[], operation: string): void
     const type = objectTypeOf(cellText(row, 'related_object_type'));
     const name = cellText(row, 'related_object_name');
     const labelled = type === 'contract' && isContractOutsideAccessLabel(name);
-    const hiddenLine = (type === 'spend_item' || type === 'capex_item') && !name;
+    const hiddenLine = type === 'spend_item' && !name;
     if (!labelled && !hiddenLine) continue;
     const stored = row.existingEntity;
     if (stored?.related_object_id && stored.related_object_type === type) {
@@ -833,7 +830,7 @@ export const taskCsvConfig: CsvEntityConfig = {
       csvColumn: 'related_object_type',
       entityProperty: 'related_object_type',
       type: CsvFieldType.ENUM,
-      enumValues: ['spend_item', 'contract', 'capex_item', 'project', 'incident'],
+      enumValues: ['spend_item', 'contract', 'project', 'incident'],
       required: false, // Optional for standalone tasks
       defaultExport: true,
       label: 'Related Object Type',
@@ -1249,30 +1246,6 @@ export const taskCsvConfig: CsvEntityConfig = {
         }
         // Clean up temporary field
         delete entity._related_object_name;
-      }
-    }
-
-    // A budget line named by its id: the task takes the type of the line's nature (`spend_item` for
-    // an OPEX line, `capex_item` for a CAPEX line), whatever the file says. A file exported before
-    // the line changed type (lot M) keeps naming the type of before; a task of that type on the line
-    // would be shown by no reader. An id that names no budget line is left as it is.
-    const budgetLineTasks = entities.filter(
-      (e) => (e.related_object_type === 'spend_item' || e.related_object_type === 'capex_item') && e.related_object_id,
-    );
-    if (budgetLineTasks.length > 0) {
-      const lineIds = [...new Set(budgetLineTasks.map((e) => String(e.related_object_id)))]
-        .filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
-      const lineRows: Array<{ id: string; nature: string }> = lineIds.length > 0
-        ? await context.manager.query(
-          // Both natures on purpose: the nature read here is the answer (`spend/budget-nature.ts`).
-          `SELECT id::text AS id, nature FROM spend_items WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND nature IN ('opex', 'capex')`,
-          [context.tenantId, lineIds],
-        )
-        : [];
-      const natureById = new Map(lineRows.map((row) => [row.id.toLowerCase(), row.nature]));
-      for (const entity of budgetLineTasks) {
-        const nature = natureById.get(String(entity.related_object_id).toLowerCase());
-        if (nature) entity.related_object_type = nature === 'capex' ? 'capex_item' : 'spend_item';
       }
     }
 

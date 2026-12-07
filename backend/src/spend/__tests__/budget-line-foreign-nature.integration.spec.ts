@@ -225,7 +225,7 @@ async function seedWorld(runner: QueryRunner): Promise<World> {
   );
   const capexTaskId = await one(
     runner,
-    `INSERT INTO tasks (tenant_id, item_number, title, related_object_type, related_object_id) VALUES ($1, 990002, 'Foreign capex task', 'capex_item', $2) RETURNING id`,
+    `INSERT INTO tasks (tenant_id, item_number, title, related_object_type, related_object_id) VALUES ($1, 990002, 'Foreign capex task', 'spend_item', $2) RETURNING id`,
     [tenantId, foreignLine.id],
   );
   return {

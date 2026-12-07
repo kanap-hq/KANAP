@@ -231,6 +231,27 @@ describe('TaskWorkspacePage address', () => {
     expect(await screen.findByTitle('INC-3 · Cellar flood')).toHaveAttribute('href', '/it/incidents/INC-3/overview');
   });
 
+  // A task names a line of either nature `spend_item`: the breadcrumb says Budget for a CAPEX line too.
+  it('names the parent budget line Budget and by its reference in the breadcrumb', async () => {
+    const lineId = 'd0b1c2d3-0000-4000-8000-000000000008';
+    const lineTask = { ...TASK, related_object_type: 'spend_item', related_object_id: lineId, related_object_name: 'Cheese wax', project_item_number: null };
+    renderPage(['/portfolio/tasks/T-9/overview'], lineTask, {
+      [`/budget-lines/${lineId}`]: { id: lineId, item_number: 8, product_name: 'Cheese wax', nature: 'capex' },
+    });
+    expect(await screen.findByTitle('portfolio:context.spend_item · BL-8 · Cheese wax')).toHaveAttribute('href', '/ops/budget/BL-8/overview');
+  });
+
+  it('reads no origin in `capexItemId`, a key of before: the way back is the tasks list', async () => {
+    const lineId = 'd0b1c2d3-0000-4000-8000-000000000008';
+    const lineTask = { ...TASK, related_object_type: 'spend_item', related_object_id: lineId, related_object_name: 'Cheese wax', project_item_number: null };
+    renderPage(['/portfolio/tasks/T-9/overview?capexItemId=BL-8&originTab=budget'], lineTask, {
+      [`/budget-lines/${lineId}`]: { id: lineId, item_number: 8, product_name: 'Cheese wax', nature: 'capex' },
+    });
+    expect(await screen.findByTitle('portfolio:context.spend_item · BL-8 · Cheese wax')).toHaveAttribute('href', '/ops/budget/BL-8/overview');
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.close' }));
+    await waitFor(() => expect(location()).toMatch(/^\/portfolio\/tasks(\?|$)/));
+  });
+
   it('goes back to the project it was opened from by its reference once the task moved to another project', async () => {
     mocked.patch.mockResolvedValue({ data: {} } as never);
     renderPage([`/portfolio/tasks/T-9/overview?projectId=${TASK.related_object_id}&projectTab=tasks`], TASK, {

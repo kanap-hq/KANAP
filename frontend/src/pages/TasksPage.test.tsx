@@ -102,6 +102,8 @@ describe('TasksPage delete', () => {
     const context = column('related_object_type').filterParams.labelFormatter;
     expect(context('contract')).toBe('context.contract');
     expect(context(null)).toBe('tasks.values.standalone');
+    // A budget line of either nature is one context, "Budget".
+    expect(context('spend_item')).toBe('context.spend_item');
     const type = column('task_type_name').filterParams.labelFormatter;
     expect(type('Unknown type')).toBe('Unknown type');
     expect(type(null)).toBe('shared.blankValue');

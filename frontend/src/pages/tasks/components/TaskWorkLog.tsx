@@ -49,7 +49,7 @@ interface TaskWorkLogProps {
 }
 
 // Task types that don't support time logging
-const TIME_LOGGING_EXCLUDED_TYPES = ['contract', 'spend_item', 'capex_item'];
+const TIME_LOGGING_EXCLUDED_TYPES = ['contract', 'spend_item'];
 
 export default function TaskWorkLog({ taskId, projectId, readOnly = false, relatedObjectType }: TaskWorkLogProps) {
   const { t } = useTranslation(['portfolio', 'common', 'errors']);

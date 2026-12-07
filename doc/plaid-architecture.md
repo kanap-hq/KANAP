@@ -1074,11 +1074,11 @@ and a CAPEX line refuses `contract_id` before the preview (its contracts come
 from its links). The same family drives `write_financial_plan` (the OPEX or CAPEX
 services are chosen from the resolved line's nature), `delete_record`
 (`budget:admin`, reserved to unscoped persons; the deleted line's tasks are named
-by their stored `spend_item` / `capex_item` type), `update_entity_relations`
+by their stored `spend_item` type), `update_entity_relations`
 (one `budget_lines` relation on applications, assets, contracts, projects and
 requests, and on a line to its applications, projects and contracts: both
 natures, named in the SQL) and the task tools (`relation_type: 'budget_line'`,
-stored as `spend_item` or `capex_item` from the line's nature). A task field or
+stored as `spend_item` for a line of either nature). A task field or
 detail that showed the stored type shows `budget_line` to the model. The delete
 card keeps the L3 labels ("Deleted tasks", "Links to …", "The linked records
 stay.") for both natures.

@@ -3,16 +3,16 @@ import { TASK_SHOWN_STREAM_SQL } from '../../../tasks/task-shown-classification'
 
 /**
  * The task's related object family as the model sees it: a budget line of either nature is the
- * one `budget_line` family. `tasks.related_object_type` keeps its stored values (`spend_item`,
- * `capex_item`), which the AI surface never shows.
+ * one `budget_line` family. `tasks.related_object_type` keeps its stored value (`spend_item`),
+ * which the AI surface never shows.
  */
 export function taskRelatedFamily(value: string | null | undefined): string | null {
   if (value == null || value === '') return null;
-  return value === 'spend_item' || value === 'capex_item' ? 'budget_line' : value;
+  return value === 'spend_item' ? 'budget_line' : value;
 }
 
 /** `taskRelatedFamily` in SQL, for the aggregate's group by. */
-export const TASK_RELATED_FAMILY_SQL = `CASE WHEN t.related_object_type IN ('spend_item', 'capex_item') THEN 'budget_line' ELSE t.related_object_type END`;
+export const TASK_RELATED_FAMILY_SQL = `CASE WHEN t.related_object_type = 'spend_item' THEN 'budget_line' ELSE t.related_object_type END`;
 
 /** A group that is a value of the task's project (`pp`): empty where the project does not show. */
 const TASK_PROJECT_PARTICIPATION = { entityType: 'projects', table: 'portfolio_projects', alias: 'pp' } as const;

@@ -208,8 +208,8 @@ async function testRoundTrip() {
     assert.equal(await capexSequence(runner, tenantId), (sequence ?? 1) + 1, 'one number taken');
     assert.deepEqual([changed.nature, changed.item_number, changed.account_id], ['capex', NUMBER, w.accounts.opex], 'same BL number, the account kept');
     assert.equal(Number(changed.row_version), Number(before.row_version) + 1, 'one more row_version');
-    const tasksAfter = children.tasks.map((task: string) => task.replace(':spend_item', ':capex_item'));
-    assert.deepEqual(await lineChildren(runner, tenantId, line.id), { ...children, tasks: tasksAfter }, 'every child kept, the task of the CAPEX type');
+    // The tasks stay as they are: `spend_item` names a line of either nature.
+    assert.deepEqual(await lineChildren(runner, tenantId, line.id), children, 'every child kept, the task as it was');
     assert.deepEqual(await versionTotals(runner, tenantId, line.id), totals, 'the totals of each version unchanged');
     assert.deepEqual(await searchTypes(runner, tenantId, line.id), ['capex_items'], 'a CAPEX search entry, no OPEX one');
 

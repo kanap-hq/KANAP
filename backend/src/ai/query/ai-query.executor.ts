@@ -3891,7 +3891,7 @@ export class AiQueryExecutor {
         delete task.converted_request_id;
         delete task.converted_request_item_number;
       }
-      // The stored `spend_item` / `capex_item` never reaches the model: both natures are one
+      // The stored `spend_item` never reaches the model: a line of either nature is the one
       // `budget_line` family on the AI surface.
       if (task.related_object_type) task.related_object_type = taskRelatedFamily(task.related_object_type);
       return { ...this.toDetailResult(this.mapTask(row), task), ...taskLinkedReadNotes(options.linkedReads, options.linkedScopes, row) };

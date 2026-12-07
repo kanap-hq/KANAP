@@ -18,7 +18,7 @@ import { formatFigure } from '../../portfolio/figures';
 
 const MarkdownEditor = React.lazy(() => import('../../../components/MarkdownEditor'));
 
-const TIME_LOGGING_EXCLUDED_TYPES = ['contract', 'spend_item', 'capex_item'];
+const TIME_LOGGING_EXCLUDED_TYPES = ['contract', 'spend_item'];
 
 /** Lowers the first letter so a later action continues the sentence. A quoted status keeps its own capital. */
 function continueSentence(text: string, language: string): string {

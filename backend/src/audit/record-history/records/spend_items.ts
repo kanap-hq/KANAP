@@ -34,8 +34,9 @@ export const spendItemsRecord = {
     capex_attachments: 'attachment',
     spend_item_contacts: 'contact',
     capex_item_contacts: 'contact',
-    // The line's tasks: the saved task names it (`related_object_type` = 'spend_item' or
-    // 'capex_item', shared rule in `audit-parent-rules.ts`).
+    // The line's tasks: the saved task names it (`related_object_type` = 'spend_item', or
+    // 'capex_item' in the rows written before migration 1856480000000; shared rule in
+    // `audit-parent-rules.ts`).
     tasks: 'task',
     // Links to another object. Both sides write the same label: from the line, `record_id` is the
     // line; from the application, technology, asset, contract, project or request, it is that

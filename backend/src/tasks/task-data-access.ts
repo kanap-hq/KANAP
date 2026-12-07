@@ -20,7 +20,8 @@ export const DATA_ACCESS_READ_ONLY_TASK_MESSAGE = 'This task is read only in you
 /** The delete of a task needs its object modifiable; being responsible for the task is not enough (spec §4.4). */
 export const DATA_ACCESS_TASK_DELETE_MESSAGE = 'Only someone who can modify the line or contract of this task can delete it.';
 
-const SCOPED_TYPES = new Set(['spend_item', 'capex_item', 'contract']);
+/** A task of a budget line (either nature) or of a contract. */
+const SCOPED_TYPES = new Set(['spend_item', 'contract']);
 
 type TaskParticipants = {
   id: string;
@@ -51,7 +52,7 @@ export async function prepareTaskWrite(
     `SELECT data_access_task_modifiable($1::uuid) AS modifiable,
             NULLIF(current_setting('app.da_user', true), '') AS person,
             CASE
-              WHEN $2::text IN ('spend_item', 'capex_item') THEN EXISTS (SELECT 1 FROM spend_items i WHERE i.id = $3::uuid)
+              WHEN $2::text = 'spend_item' THEN EXISTS (SELECT 1 FROM spend_items i WHERE i.id = $3::uuid)
               WHEN $2::text = 'contract' THEN data_access_contract_visible($3::uuid)
               ELSE true
             END AS object_readable`,

@@ -43,8 +43,8 @@ type AiTaskCreateTargetCandidate = {
 
 type AiTaskTargetQueryConfig = {
   mode: Exclude<AiTaskCreateTargetMode, 'standalone'>;
-  /** The stored task object type; null for `budget_line`, whose nature gives `spend_item` or `capex_item`. */
-  type: Exclude<RelatedType, null> | null;
+  /** The stored task object type (`spend_item` for a budget line of either nature). */
+  type: Exclude<RelatedType, null>;
   table: string;
   nameColumn: string;
   subject: string;
@@ -66,13 +66,13 @@ const TARGET_QUERY_CONFIG: Record<Exclude<AiTaskCreateTargetMode, 'standalone'>,
   },
   budget_line: {
     mode: 'budget_line',
-    type: null,
+    type: 'spend_item',
     table: 'spend_items',
     nameColumn: 'product_name',
     subject: 'budget line',
     displayPrefix: 'BL',
     itemPrefix: 'BL',
-    // Both natures in one family (`spend/budget-nature.ts`); the line's nature gives the stored type.
+    // Both natures in one family (`spend/budget-nature.ts`), one stored type.
     where: `target.nature IN ('opex', 'capex')`,
   },
   incident: {
@@ -349,12 +349,9 @@ export class AiTaskMutationSupportService {
     };
   }
 
-  /** The task's stored object type: a project, or the line's nature (`spend_item` / `capex_item`). */
-  private storedTargetType(
-    config: AiTaskTargetQueryConfig,
-    candidate: AiTaskCreateTargetCandidate,
-  ): Exclude<RelatedType, null> {
-    return config.type ?? (candidate.nature === 'capex' ? 'capex_item' : 'spend_item');
+  /** The task's stored object type: the target's (`spend_item` for a line of either nature). */
+  private storedTargetType(config: AiTaskTargetQueryConfig): Exclude<RelatedType, null> {
+    return config.type;
   }
 
   private async getExactTarget(
@@ -447,7 +444,7 @@ export class AiTaskMutationSupportService {
     const candidate = this.toTargetCandidate(config, rows[0]);
     return {
       mode,
-      type: config.type ?? (candidate.nature === 'capex' ? 'capex_item' : 'spend_item'),
+      type: config.type,
       id: candidate.id,
       ref: candidate.ref,
       label: candidate.label,
@@ -844,7 +841,7 @@ export class AiTaskMutationSupportService {
       const exact = exactNameMatches[0];
       return {
         mode,
-        type: this.storedTargetType(config, exact),
+        type: this.storedTargetType(config),
         id: exact.id,
         ref: exact.ref,
         label: exact.label,
@@ -859,7 +856,7 @@ export class AiTaskMutationSupportService {
       const candidate = candidates[0];
       return {
         mode,
-        type: this.storedTargetType(config, candidate),
+        type: this.storedTargetType(config),
         id: candidate.id,
         ref: candidate.ref,
         label: candidate.label,

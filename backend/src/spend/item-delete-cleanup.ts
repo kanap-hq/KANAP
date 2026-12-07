@@ -15,7 +15,7 @@ import { deleteTaskActivities } from '../tasks/task-delete-cleanup';
 // attachments and contract links go here, before their foreign keys to the item
 // would cascade (migration 1854160000000); tasks are polymorphic rows, which no
 // key covers. Both natures share the tables
-// (lot Z1); a CAPEX line's tasks keep their type `capex_item`.
+// (lot Z1), and their tasks the type `spend_item`.
 
 export type ItemDeleteScope = 'opex' | 'capex';
 
@@ -36,7 +36,7 @@ const SCOPES = {
     links: 'spend_links',
     attachments: 'spend_attachments',
     contractLinks: 'contract_spend_items',
-    taskObjectType: 'capex_item',
+    taskObjectType: 'spend_item',
   },
 } as const;
 

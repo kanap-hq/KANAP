@@ -488,7 +488,7 @@ export async function seedListFixture(
       const tie = rc.chance(0.4);
       for (let k = 0; k < rc.int(1, 3); k++) {
         capexTasks.push([cuuid(), t, `${rc.pick(TASK_TITLES)} ${k}`, taskNumber++, rc.pick(['open', 'in_progress', 'pending', 'in_testing', 'done', 'cancelled']),
-          'capex_item', itemId, tie ? linkTime : new Date(base + k * 60_000).toISOString()]);
+          'spend_item', itemId, tie ? linkTime : new Date(base + k * 60_000).toISOString()]);
       }
     }
   }

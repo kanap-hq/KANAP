@@ -4,7 +4,7 @@ import {
   entityTaskListFiltersSearch,
 } from './entityTaskList';
 
-export type RelatedKind = 'project' | 'spend_item' | 'capex_item' | 'contract' | 'incident';
+export type RelatedKind = 'project' | 'spend_item' | 'contract' | 'incident';
 
 /**
  * Where the task was opened. `id`: the origin record as its address names it, its reference
@@ -40,7 +40,6 @@ export const ORIGIN_QUERY_KEYS = [
   'projectInvolvedUserId',
   'projectInvolvedTeamId',
   'spendItemId',
-  'capexItemId',
   'contractId',
   'incidentId',
   'originTab',
@@ -62,14 +61,12 @@ export const PROJECT_ORIGIN_TABS = new Set([
 ]);
 
 export const SPEND_ORIGIN_TABS = new Set(['overview', 'budget', 'allocations', 'relations', 'history']);
-export const CAPEX_ORIGIN_TABS = new Set(['overview', 'budget', 'allocations', 'relations', 'history']);
 export const CONTRACT_ORIGIN_TABS = new Set(['overview', 'budget', 'relations']);
 export const INCIDENT_ORIGIN_TABS = new Set(['overview', 'journal', 'relations', 'documents', 'attachments']);
 
 const ORIGIN_TAB_SETS: Record<RelatedKind, Set<string>> = {
   project: PROJECT_ORIGIN_TABS,
   spend_item: SPEND_ORIGIN_TABS,
-  capex_item: CAPEX_ORIGIN_TABS,
   contract: CONTRACT_ORIGIN_TABS,
   incident: INCIDENT_ORIGIN_TABS,
 };
@@ -77,7 +74,6 @@ const ORIGIN_TAB_SETS: Record<RelatedKind, Set<string>> = {
 const ORIGIN_TAB_DEFAULTS: Record<RelatedKind, string> = {
   project: 'tasks',
   spend_item: 'overview',
-  capex_item: 'overview',
   contract: 'overview',
   incident: 'relations',
 };
@@ -86,15 +82,13 @@ const ORIGIN_TAB_DEFAULTS: Record<RelatedKind, string> = {
 export const ORIGIN_ID_PARAMS: Record<RelatedKind, string> = {
   project: 'projectId',
   spend_item: 'spendItemId',
-  capex_item: 'capexItemId',
   contract: 'contractId',
   incident: 'incidentId',
 };
 
 const ORIGIN_PATH_TAB_PATTERNS: Record<RelatedKind, RegExp> = {
   project: /^\/portfolio\/projects\/[^/]+\/([^/?#]+)/,
-  spend_item: /^\/ops\/(?:budget|opex)\/[^/]+\/([^/?#]+)/,
-  capex_item: /^\/ops\/(?:budget|capex)\/[^/]+\/([^/?#]+)/,
+  spend_item: /^\/ops\/(?:budget|opex|capex)\/[^/]+\/([^/?#]+)/,
   contract: /^\/ops\/contracts\/[^/]+\/([^/?#]+)/,
   incident: /^\/it\/incidents\/[^/]+\/([^/?#]+)/,
 };
@@ -114,11 +108,6 @@ export function parseTaskOrigin(search: URLSearchParams): TaskOrigin {
   const spendItemId = search.get('spendItemId')?.trim();
   if (spendItemId) {
     return { kind: 'spend_item', id: spendItemId, tab: sanitizeOriginTab('spend_item', search.get('originTab')) };
-  }
-
-  const capexItemId = search.get('capexItemId')?.trim();
-  if (capexItemId) {
-    return { kind: 'capex_item', id: capexItemId, tab: sanitizeOriginTab('capex_item', search.get('originTab')) };
   }
 
   const contractId = search.get('contractId')?.trim();
@@ -178,7 +167,6 @@ export function buildOriginPath(origin: TaskOrigin, search: URLSearchParams, ori
   const filterQs = entityTaskListFiltersSearch(search);
   const address = originAddress || origin.id;
   if (origin.kind === 'spend_item') return `/ops/budget/${address}/${tab}${filterQs ? `?${filterQs}` : ''}`;
-  if (origin.kind === 'capex_item') return `/ops/budget/${address}/${tab}${filterQs ? `?${filterQs}` : ''}`;
   if (origin.kind === 'incident') return `/it/incidents/${address}/${tab}${filterQs ? `?${filterQs}` : ''}`;
   return `/ops/contracts/${address}/${tab}${filterQs ? `?${filterQs}` : ''}`;
 }
@@ -188,8 +176,6 @@ export function buildParentPath(type: RelatedKind, id: string): string {
     case 'project':
       return `/portfolio/projects/${id}/summary`;
     case 'spend_item':
-      return `/ops/budget/${id}/overview`;
-    case 'capex_item':
       return `/ops/budget/${id}/overview`;
     case 'contract':
       return `/ops/contracts/${id}/overview`;
