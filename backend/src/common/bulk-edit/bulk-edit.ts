@@ -149,13 +149,20 @@ function canonicalChanges(changes: BulkChanges): string {
 /**
  * The rows a count reached and the change it counted, as one value: their ids, sorted, and the
  * change (`parseBulkChanges`'s, in a stable order), hashed. A count confirms one change only.
+ * `rowChanges`, for a list whose change depends on the row (`BulkEditList.rowChange`): each row's
+ * own change, keyed by its id, hashed after the rest; absent, the value is the one it always was.
  */
-export function bulkFingerprint(ids: readonly string[], changes: BulkChanges): string {
-  return createHash('sha256')
+export function bulkFingerprint(ids: readonly string[], changes: BulkChanges, rowChanges?: ReadonlyMap<string, string>): string {
+  const hash = createHash('sha256')
     .update([...ids].map((id) => id.toLowerCase()).sort().join(','))
     .update('\n')
-    .update(canonicalChanges(changes))
-    .digest('hex');
+    .update(canonicalChanges(changes));
+  if (rowChanges) {
+    const keyed = Array.from(rowChanges, ([id, change]) => [id.toLowerCase(), change] as const)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    hash.update('\n').update(JSON.stringify(keyed));
+  }
+  return hash.digest('hex');
 }
 
 /**
@@ -239,6 +246,13 @@ export type BulkEditList<Row extends { id: string }> = {
   reach(selection: BulkSelection, asOf: string | null): Promise<Row[]>;
   apply(row: Row): Promise<BulkEditOutcome>;
   refusal(error: unknown, row: Row): string | null;
+  /**
+   * Optional, for a list whose change depends on the row (the alignment of budget lines on their
+   * linked values, `budget-line-linked-align.ts`): what `apply` will write on this row, as a stable
+   * text. The fingerprint then holds each row's change too, so a write whose rows would take another
+   * change than the one counted is refused (409), as a change of the rows is.
+   */
+  rowChange?(row: Row): string;
   /**
    * Optional: the rows written that the list's data checks flag, read after the last write, in the
    * same transaction (the dry run's before it is rolled back, so the count is the write's). Only the
@@ -362,7 +376,11 @@ export async function runBulkEdit<Row extends { id: string }>(
   if (confirmation.expectedRows !== null && reached > confirmation.expectedRows) throw bulkListChanged();
   // As many rows as counted is not enough: the same rows (one entering the filter while another
   // leaves it is a change of the list, as is a row that left it), and the same change.
-  const fingerprint = bulkFingerprint(rows.map((row) => row.id), changes);
+  const fingerprint = bulkFingerprint(
+    rows.map((row) => row.id),
+    changes,
+    list.rowChange ? new Map(rows.map((row) => [row.id, list.rowChange!(row)])) : undefined,
+  );
   if (confirmation.fingerprint !== null && confirmation.fingerprint !== fingerprint) throw bulkListChanged();
   const refused: Record<string, number> = notFound > 0 ? { [BULK_REFUSAL_NOT_FOUND]: notFound } : {};
   let changed = 0;

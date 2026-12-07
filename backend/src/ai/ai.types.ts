@@ -25,6 +25,7 @@ export type AiMutationWriteToolName =
   | 'set_technology_vulnerability_alerts'
   | 'change_vulnerability_state'
   | 'bulk_update_budget_lines'
+  | 'align_budget_lines_linked_values'
   | 'bulk_update_applications'
   | 'update_entity_relations'
   | 'update_document_content'
@@ -738,6 +739,20 @@ export type AiBulkEditPreviewDto = {
   excluded: number;
 };
 
+/**
+ * The lines of a count by outcome, as the model may name them (`align_budget_lines_linked_values`):
+ * the references of the first lines of each outcome, in the order of the list, and how many more
+ * there are. Only lines the person reads: those the count reached.
+ */
+export type AiLinesByOutcomeDto = {
+  changing: string[];
+  changing_not_listed: number;
+  without_change: string[];
+  without_change_not_listed: number;
+  left: Array<{ ref: string; reason: string }>;
+  left_not_listed: number;
+};
+
 export type AiMutationPreviewDto = {
   preview_id: string;
   tool_name: AiMutationWriteToolName;
@@ -757,6 +772,8 @@ export type AiMutationPreviewDto = {
   bulk_edit?: AiBulkEditPreviewDto;
   /** What the model is told to do next about this card (a change in bulk too long to list, the records left out of an approved one); the screen ignores it. */
   assistant_note?: string;
+  /** The lines of a pending alignment's count, by outcome, for the model's answer; the screen ignores it. */
+  lines_by_outcome?: AiLinesByOutcomeDto;
   requires_confirmation: boolean;
   actions: Array<'approve' | 'reject'>;
   summary: string;

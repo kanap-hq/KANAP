@@ -23,18 +23,26 @@ const badgeSx = {
 /**
  * "Change the selection" in a list's action bar, drawn as the delete of the selection: the icon with
  * the rows chosen on a small badge, tooltip and accessible name "Change the selection (n)", disabled
- * at 0.
+ * at 0. `label` and `icon`: another action on the selection drawn the same way ("Align linked
+ * values" of the budget lines).
  */
-export default function BulkEditButton({ count, onClick, disabled = false }: { count: number; onClick: () => void; disabled?: boolean }) {
+export default function BulkEditButton({ count, onClick, disabled = false, label, icon }: {
+  count: number;
+  onClick: () => void;
+  disabled?: boolean;
+  label?: string;
+  icon?: React.ReactElement<{ sx?: object }>;
+}) {
   const { t } = useTranslation('common');
-  const name = `${t('bulkEdit.title')} (${count})`;
+  const name = `${label ?? t('bulkEdit.title')} (${count})`;
+  const shown = icon ? React.cloneElement(icon, { sx: { fontSize: '16px !important' } }) : <EditNoteOutlined sx={{ fontSize: '16px !important' }} />;
   return (
     <Tooltip title={name} describeChild>
       {/* A disabled button fires no events: the wrapper keeps the tooltip working. */}
       <Box component="span" sx={{ display: 'inline-flex', flexShrink: 0 }}>
         <Button variant="action" aria-label={name} onClick={onClick} disabled={disabled || count === 0} sx={{ px: '11px' }}>
           <Badge badgeContent={count} max={9999} showZero slotProps={{ badge: { 'aria-hidden': true } }} sx={badgeSx}>
-            <EditNoteOutlined sx={{ fontSize: '16px !important' }} />
+            {shown}
           </Badge>
         </Button>
       </Box>

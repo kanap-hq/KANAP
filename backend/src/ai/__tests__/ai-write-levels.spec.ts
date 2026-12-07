@@ -145,6 +145,9 @@ const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
   bulk_update_budget_lines: {
     budget_lines: { resource: 'budget', level: 'member', route: [BudgetLinesController, 'bulkUpdate'] },
   },
+  align_budget_lines_linked_values: {
+    budget_lines: { resource: 'budget', level: 'member', route: [BudgetLinesController, 'alignLinkedValues'] },
+  },
   bulk_update_applications: {
     applications: { resource: 'applications', level: 'member', route: [ApplicationsController, 'bulkUpdate'] },
   },
