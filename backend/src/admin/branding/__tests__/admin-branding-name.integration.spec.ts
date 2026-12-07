@@ -50,7 +50,6 @@ const storageStub = {
   getObjectStream: async () => { throw new Error('unused'); },
   headObject: async () => null,
   deleteObject: async () => undefined,
-  getPresignedUrl: async () => '',
   listObjects: async function* listObjects() { /* unused */ },
 };
 

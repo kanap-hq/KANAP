@@ -15,15 +15,7 @@ import { PermissionGuard } from '../auth/permission.guard';
 import { RequireAnyLevel, RequireLevel } from '../auth/require-level.decorator';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
 import { PortfolioClassificationService, type ClassificationKind } from './portfolio-classification.service';
-
-const PORTFOLIO_READER_REQUIREMENTS = [
-  { resource: 'tasks', level: 'reader' as const },
-  { resource: 'portfolio_requests', level: 'reader' as const },
-  { resource: 'portfolio_projects', level: 'reader' as const },
-  { resource: 'portfolio_planning', level: 'reader' as const },
-  { resource: 'portfolio_reports', level: 'reader' as const },
-  { resource: 'portfolio_settings', level: 'reader' as const },
-];
+import { PORTFOLIO_READER_REQUIREMENTS } from './portfolio-reader-requirements';
 
 /**
  * The delete of a source, a category, a stream or a task type, and its check, count the tasks that
