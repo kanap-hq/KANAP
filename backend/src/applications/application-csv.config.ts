@@ -790,14 +790,15 @@ export const applicationCsvConfig: CsvEntityConfig = {
     {
       name: 'enrichment',
       label: 'Data Enrichment',
-      // Only importable fields - excludes computed fields like data_residency, created_at, updated_at
+      // Every column the import reads, in the order of `fields`; the two the import ignores
+      // (created_at, updated_at) are the only ones left out.
       fields: [
         'id', 'name', 'description', 'category', 'supplier_name', 'editor',
         'criticality', 'cyber_criticality', 'recovery_wave', 'rto_minutes', 'rpo_minutes', 'classification_justification', 'lifecycle', 'is_suite',
         'version', 'go_live_date', 'end_of_support_date', 'retired_date',
         'licensing', 'notes',
         'access_methods', 'external_facing', 'etl_enabled', 'support_notes',
-        'data_class', 'last_dr_test', 'contains_pii',
+        'data_class', 'last_dr_test', 'contains_pii', 'data_residency',
         'business_owner_email_1', 'business_owner_email_2', 'business_owner_email_3', 'business_owner_email_4',
         'it_owner_email_1', 'it_owner_email_2', 'it_owner_email_3', 'it_owner_email_4',
       ],

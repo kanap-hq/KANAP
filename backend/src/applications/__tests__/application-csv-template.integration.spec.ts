@@ -132,6 +132,45 @@ async function testFilledTemplateImports() {
   });
 }
 
+/**
+ * Lot Y1 of 26.12.2: the `Data Enrichment` preset round-trips. An application exported with it, read
+ * back by the import, leaves the application as it was, the data residency included: the preset left
+ * that column out, so a round trip through a spreadsheet dropped the residency.
+ */
+async function testEnrichmentPresetRoundTrips() {
+  await inTenant(async (ctx) => {
+    for (const language of ['fr', 'en'] as const) {
+      const name = language === 'fr' ? 'Atlas du préréglage' : 'Atlas of the preset';
+      const separator = csvProfile(language).separator;
+      const template = await ctx.csv.export({ manager: ctx.runner.manager, tenantId: ctx.tenantId, language, scope: 'template' });
+      const columns = headerCells(template.content as string, language)
+        .map((header) => csvColumnOfHeader(applicationCsvConfig, header));
+      const seeded = columns.map((column) => (column === 'name' ? name : column === 'data_residency' ? 'FR' : ''));
+      const created = await importLines(
+        ctx, [String(template.content).replace(/\n$/, ''), seeded.join(separator)], false,
+      );
+      assert.deepEqual([created.inserted, created.errors], [1, []], `${language}: the application is there`);
+
+      const file = await ctx.csv.export({ manager: ctx.runner.manager, tenantId: ctx.tenantId, language, scope: 'data', preset: 'enrichment' });
+      const headers = headerCells(file.content as string, language).map((header) => csvColumnOfHeader(applicationCsvConfig, header));
+      assert.ok(headers.includes('data_residency'), `${language}: the preset exports the data residency`);
+      const lines = String(file.content).replace(/^﻿/, '').split(/\r?\n/);
+      const title = lines[0];
+      const rows = lines.slice(1).filter((line) => line.trim() !== '').map((line) => line.split(separator));
+      assert.ok(rows.length > 0, `${language}: the preset exports the applications`);
+      for (const row of rows) {
+        assert.equal(row[headers.indexOf('data_residency')], 'FR',
+          `${language}: every exported row carries the stored countries`);
+      }
+
+      const back = await importLines(ctx, [title, ...rows.map((row) => row.join(separator))], false);
+      assert.deepEqual([back.inserted, back.updated, back.errors], [0, 0, []],
+        `${language}: the exported file reimports without touching the applications`);
+      assert.equal(back.unchanged, rows.length, `${language}: every row is unchanged`);
+    }
+  });
+}
+
 /** A file built on the older template (the technical keys of the importable columns) still imports. */
 async function testTechnicalKeyFileStillImports() {
   await inTenant(async (ctx) => {
@@ -159,6 +198,7 @@ async function testTemplateStaysCsv() {
 runSpecs('application-csv-template.integration.spec', [
   ['template headers follow the data export', testTemplateHeadersFollowTheDataExport],
   ['filled template imports', testFilledTemplateImports],
+  ['enrichment preset round-trips', testEnrichmentPresetRoundTrips],
   ['technical-key file still imports', testTechnicalKeyFileStillImports],
   ['template stays a CSV', testTemplateStaysCsv],
 ]).catch((error) => {

@@ -101,6 +101,22 @@ function testEnumFieldsHaveValues() {
   }
 }
 
+/**
+ * Lot Y1 of 26.12.2: the applications' round-trip preset carries every column the import reads, so a
+ * file exported with it, corrected in a spreadsheet and imported back loses nothing. `data_residency`
+ * was there for the import and the export but not in the preset.
+ */
+function testApplicationEnrichmentPresetCarriesEveryImportableColumn() {
+  const preset = applicationCsvConfig.exportPresets?.find((p) => p.name === 'enrichment');
+  assert.ok(preset, 'the application config has an enrichment preset');
+  for (const f of applicationCsvConfig.fields) {
+    if (f.importable !== false && f.exportable !== false) {
+      assert.ok(preset!.fields.includes(f.csvColumn),
+        `application: the enrichment preset must carry '${f.csvColumn}', importable and exportable`);
+    }
+  }
+}
+
 function testFkEntitiesHaveResolvers() {
   const resolver = new CsvResolverService();
   const registry = (resolver as any).entityConfigs as Record<string, unknown>;
@@ -392,6 +408,7 @@ async function testLabelTablesFoldTheirInnerSpaces() {
   testRequiredFieldsAreImportable();
   testImportableComputedFieldsUseTempProperties();
   testAssetStatusIsNotHardcodedEnum();
+  testApplicationEnrichmentPresetCarriesEveryImportableColumn();
   testEnumFieldsHaveValues();
   testFkEntitiesHaveResolvers();
   await testTemplateHeadersRoundTripThroughImportValidation();
