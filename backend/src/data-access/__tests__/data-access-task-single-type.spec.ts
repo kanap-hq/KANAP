@@ -17,6 +17,7 @@ import { APP_URL, LIMITED_ROLE, PgClient, connect, lockOwnTables, roleExists } f
  *   name indexed for the tasks of CAPEX lines; no function and no policy names `capex_item`;
  *   `data_access_reference('task_nature', ...)` gives the line's nature;
  * - a second up() changes no function, recreates no policy and relabels nothing;
+ * - up() leaves a check on `tasks` that refuses `capex_item` (23514); down() drops it first;
  * - down() labels `capex_item` again the tasks of CAPEX lines, dates kept; up() again.
  */
 
@@ -116,6 +117,38 @@ async function functionState(client: PgClient): Promise<Array<Record<string, unk
   )).rows;
 }
 
+const NO_FORMER_LABEL = 'tasks_related_object_type_not_capex_item';
+
+async function refusesFormer(client: PgClient): Promise<boolean> {
+  return (await client.query(
+    `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'tasks'::regclass AND conname = $1 AND contype = 'c') AS present`,
+    [NO_FORMER_LABEL],
+  )).rows[0].present;
+}
+
+/** 'ok' or the SQLSTATE of a task of `tenant`'s CAPEX line written `capex_item`, rolled back. */
+async function writeFormer(client: PgClient, tenant: Tenant, how: 'insert' | 'update'): Promise<string> {
+  await client.query('SAVEPOINT single_type_former');
+  try {
+    await client.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenant.id]);
+    if (how === 'insert') {
+      await client.query(
+        `INSERT INTO tasks (tenant_id, title, item_number, related_object_type, related_object_id)
+         SELECT $1, 'Former label', 99, 'capex_item', related_object_id FROM tasks WHERE id = $2`,
+        [tenant.id, tenant.tasks.capex],
+      );
+    } else {
+      await client.query(`UPDATE tasks SET related_object_type = 'capex_item' WHERE id = $1`, [tenant.tasks.capex]);
+    }
+    return 'ok';
+  } catch (error: any) {
+    return String(error?.code ?? error);
+  } finally {
+    await client.query('ROLLBACK TO SAVEPOINT single_type_former');
+    await client.query(`SELECT set_config('app.current_tenant', '', true)`);
+  }
+}
+
 async function policyOids(client: PgClient): Promise<string[]> {
   return (await client.query(
     `SELECT c.relname || '.' || p.polname || ':' || p.oid::text AS oid FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
@@ -133,6 +166,7 @@ async function scenario(client: PgClient): Promise<void> {
   const migratedFunctions = await functionState(client);
 
   await logged(() => migration.down(runner));
+  assert.equal(await refusesFormer(client), false, 'down(): the check is dropped');
   const before = await catalogue(client);
   assert.deepEqual(before.functions, [...FUNCTIONS].sort(), 'down(): the nine functions name capex_item again');
   if (withRole) {
@@ -183,6 +217,10 @@ async function scenario(client: PgClient): Promise<void> {
   const upFunctions = await functionState(client);
   assert.deepEqual(upFunctions.map(({ src, ...rest }) => rest), migratedFunctions.map(({ src, ...rest }) => rest), 'up(): security modes, search paths and grants kept');
   const upPolicies = await policyOids(client);
+  assert.equal(await refusesFormer(client), true, 'up(): tasks refuse capex_item');
+  assert.ok(upLog.some((line) => line.includes(`tasks refuse the label capex_item from now on (${NO_FORMER_LABEL})`)), 'up(): the check logged');
+  assert.equal(await writeFormer(client, a, 'insert'), '23514', 'up(): a task written capex_item is refused');
+  assert.equal(await writeFormer(client, a, 'update'), '23514', 'up(): a task moved to capex_item is refused');
 
   // A second up(): nothing changes.
   const againLog = await logged(() => migration.up(runner));
@@ -190,6 +228,7 @@ async function scenario(client: PgClient): Promise<void> {
   assert.ok(againLog.some((line) => line.includes('0 task(s) relabelled in 0 tenant(s)')), 'second up(): nothing relabelled');
   assert.deepEqual(await functionState(client), upFunctions, 'second up(): the functions are unchanged');
   assert.deepEqual(await policyOids(client), upPolicies, 'second up(): no policy recreated');
+  assert.ok(!againLog.some((line) => line.includes('tasks refuse the label')), 'second up(): the check already there');
 
   // down(): the CAPEX lines' tasks labelled capex_item again, dates kept.
   await logged(() => migration.down(runner));
@@ -197,10 +236,12 @@ async function scenario(client: PgClient): Promise<void> {
   assert.deepEqual(Object.fromEntries(Object.entries(downA).map(([label, task]) => [label, task.type])),
     { capex: 'capex_item', opex: 'spend_item', opexOnCapex: 'capex_item', capexOnOpex: 'spend_item', standalone: null }, 'down(): each task labelled after its line');
   assert.ok(Object.values(downA).every((task) => task.updated === PAST), 'down(): dates kept');
+  assert.equal(await refusesFormer(client), false, 'down(): the check is dropped before the tasks are labelled capex_item');
   await client.query(`SELECT set_config('app.current_tenant', '', true)`);
   await logged(() => migration.up(runner));
   assert.deepEqual(await functionState(client), upFunctions, 'down() then up(): the functions of up()');
   assert.deepEqual(await catalogue(client), { functions: [], policies: [] }, 'down() then up(): no capex_item');
+  assert.equal(await refusesFormer(client), true, 'down() then up(): the check again');
   console.log(`  ${withRole ? 'with' : 'without'} the limited role: two tenants relabelled, dates kept, rerun and down() checked: OK`);
 }
 

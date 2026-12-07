@@ -308,6 +308,14 @@ async function checkTasks(s: Seed2, p: LimitedPerson): Promise<void> {
     // Being the assignee gives no right to create a task on a line out of access.
     assert.equal(await insert('spend_item', s.lines.L5, s.persons.paul), '42501', 'paul: create a task of L5 assigned to himself');
   }
+  // The label of a CAPEX line's task before migration 1856480000000, which the functions and
+  // policies no longer scope: refused by the check of `tasks`, on a line in access or not.
+  for (const label of LABELS) {
+    assert.equal(await insert('capex_item', s.lines[label]), '23514', `${p}: create a task of ${label} labelled capex_item`);
+  }
+  const lineTasksModifiable = TASK_LABELS.some((t) => TASKS[t].object.kind === 'line' && taskModifiable(p, t));
+  assert.equal(await write(`UPDATE tasks SET related_object_type = 'capex_item' WHERE related_object_type = 'spend_item'`, []),
+    lineTasksModifiable ? '23514' : 'ok', `${p}: relabel the line tasks it may modify capex_item`);
 }
 
 const ELEMENTS: Array<{ table: string; touch: string; insert: (s: Seed2) => [string, unknown[]] }> = [
@@ -601,10 +609,24 @@ async function testTaskPlacement(s: Seed2): Promise<void> {
     ['marta', 'tProject', 'spend_item', s.lines.L5, 'ok'],
     ['claire', 'tL1', 'contract', s.contracts.CN, 'ok'],
     ['ulla', 'tAssignee', 'spend_item', s.lines.L1, 'ok'], // mode all: no rule
+    // The former label of a CAPEX line's task: refused by the check of `tasks`, whatever the line
+    // and the person (limited or not).
+    ['paul', 'tAssignee', 'capex_item', s.lines.L5, '23514'],
+    ['paul', 'tAssignee', 'capex_item', s.lines.L1, '23514'],
+    ['marta', 'tL4', 'capex_item', s.lines.L5, '23514'],
+    ['marta', 'tL4', 'capex_item', s.lines.L1, '23514'],
+    ['ulla', 'tAssignee', 'capex_item', s.lines.L1, '23514'],
+    ['ulla', 'tAssignee', 'capex_item', s.lines.L5, '23514'],
   ];
   for (const [person, task, type, id, expected] of cases) {
     assert.equal(await move(person, task, type, id), expected, `${person}: move ${task} to ${type} ${id}`);
   }
+  // Ulla (mode all) creates no task under the former label either.
+  assert.equal(await apply(s.persons.ulla), 'all');
+  assert.equal(await write(
+    `INSERT INTO tasks (tenant_id, title, item_number, related_object_type, related_object_id) VALUES (app_current_tenant(), 'Former label', $1, 'capex_item', $2)`,
+    [taskNumber++, s.lines.L5],
+  ), '23514', 'ulla: create a task of L5 labelled capex_item');
 
   // The review's probe: Nina (no node), assignee of a task of L4, moves it to L1, then to CF.
   await client.query('SAVEPOINT data_access_nina_assignee');

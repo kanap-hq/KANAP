@@ -6,6 +6,14 @@ const LOG = '[Migration] TaskBudgetLineSingleType:';
 /** The label a task of a CAPEX line carried until this migration. */
 const FORMER = 'capex_item';
 
+/**
+ * Refuses the former label on `tasks` once every task is relabelled: the functions and policies of
+ * step 1 read any label other than `spend_item` and `contract` as an object out of the data-access
+ * scope, so a task written `capex_item` afterwards (old code still serving, a write queued behind
+ * the migration's lock, direct SQL) would be open to every limited person.
+ */
+const NO_FORMER_LABEL = 'tasks_related_object_type_not_capex_item';
+
 type Replacement = { from: string; to: string; count: number };
 type Patch = { signature: string; replacements: Replacement[] };
 
@@ -86,8 +94,12 @@ const occurrences = (text: string, part: string) => text.split(part).length - 1;
  *    the tasks whose label contradicted their line's nature before (hidden from the lists and the
  *    line's page until now, linked again from now on).
  *
- * Rerun-safe: a second run finds the functions patched, every policy in place and no task to
- * relabel. down() puts the bodies back, synchronises, and labels `capex_item` again the tasks of
+ * 3. A check on `tasks` refuses `capex_item` from then on (`NO_FORMER_LABEL`). Old code that still
+ *    writes the former label while or after the migration runs gets a refusal (SQLSTATE 23514, an
+ *    error 500 for its request) instead of a task out of the data-access scope.
+ *
+ * Rerun-safe: a second run finds the functions patched, every policy in place, no task to relabel
+ * and the check in place. down() drops the check, puts the bodies back, synchronises, and labels `capex_item` again the tasks of
  * the CAPEX lines (a task whose label contradicted its line before comes back with its line's
  * label). Old code still serving while up() runs: see the delivery notes of lot S4c in the PR.
  */
@@ -98,9 +110,11 @@ export class TaskBudgetLineSingleType1856480000000 implements MigrationInterface
     const patched = await patchFunctions(queryRunner, false);
     await syncPolicies(queryRunner);
     await relabel(queryRunner, false, patched > 0);
+    await refuseFormerLabel(queryRunner);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`ALTER TABLE tasks DROP CONSTRAINT IF EXISTS ${NO_FORMER_LABEL}`);
     await patchFunctions(queryRunner, true);
     await syncPolicies(queryRunner);
     await relabel(queryRunner, true, false);
@@ -146,6 +160,19 @@ async function patchFunctions(queryRunner: QueryRunner, reverse: boolean): Promi
   }
   console.log(`${LOG} ${changed} of ${PATCHES.length} functions ${reverse ? 'restored' : 'patched'}`);
   return changed;
+}
+
+/** Adds the check of `NO_FORMER_LABEL` when it is absent (it scans `tasks`, whatever the tenant). */
+async function refuseFormerLabel(queryRunner: QueryRunner): Promise<void> {
+  const [{ present }]: Array<{ present: boolean }> = await queryRunner.query(
+    `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'tasks'::regclass AND conname = $1) AS present`,
+    [NO_FORMER_LABEL],
+  );
+  if (present) return;
+  await queryRunner.query(
+    `ALTER TABLE tasks ADD CONSTRAINT ${NO_FORMER_LABEL} CHECK (related_object_type IS DISTINCT FROM '${FORMER}')`,
+  );
+  console.log(`${LOG} tasks refuse the label ${FORMER} from now on (${NO_FORMER_LABEL})`);
 }
 
 async function syncPolicies(queryRunner: QueryRunner): Promise<void> {
