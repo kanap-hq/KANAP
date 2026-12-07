@@ -173,7 +173,8 @@
         "projectAvailability": "Projektverfügbarkeit",
         "manager": "Vorgesetzter",
         "employmentType": "Vertragsart",
-        "jobTitle": "Position"
+        "jobTitle": "Position",
+        "dailyCost": "Daily cost"
       },
       "messages": {
         "deleteFailed": "Löschen fehlgeschlagen",
@@ -910,6 +911,43 @@
       },
       "creation": {
         "record": "Die Aufgabe"
+      }
+    },
+    "costs": {
+      "title": "Cost of time",
+      "hint": "Days times the daily cost: the contributor's own, else their contract type's. Estimate: the estimated effort as the Effort tab shares it. Actual: the time logged. At completion: the time logged plus the remaining work. Effort without a date is spread evenly up to the planned end.",
+      "hintRequest": "The effort chosen in the evaluation, times the daily cost of the first built-in contract type.",
+      "loadError": "The costs could not be loaded.",
+      "empty": "No effort is estimated or logged on this project yet.",
+      "emptyRequest": "No time estimation is chosen in the evaluation yet.",
+      "figures": {
+        "estimate": "Estimate",
+        "actual": "Actual",
+        "atCompletion": "At completion"
+      },
+      "columns": {
+        "type": "Contract type"
+      },
+      "rows": {
+        "noType": "No contract type",
+        "unassigned": "No person",
+        "unvalued": "Days not valued",
+        "unvaluedHint": "Days at a daily cost of zero or without one, and time logged or estimated for no person.",
+        "unvaluedWho": "Days not valued: {{names}}.",
+        "total": "Total ({{currency}})"
+      },
+      "personMeta": "· {{estimate}} estimated, {{actual}} logged · {{rate}}",
+      "effortMeta": "· {{days}} · {{rate}}",
+      "rate": {
+        "perDay": "{{amount}} {{currency}}/day",
+        "own": "{{rate}}, own cost",
+        "none": "No daily cost",
+        "zero": "Not valued",
+        "inherited": "{{rate}} · {{type}}",
+        "inheritedNone": "{{type}} · no daily cost",
+        "useType": "Use the contract type's cost",
+        "invalid": "Enter an amount of 0 or more, two decimals at most.",
+        "saveFailed": "The daily cost could not be saved."
       }
     }
   },
@@ -2024,7 +2062,8 @@
     "scoring": "Bewertung",
     "summary": "Zusammenfassung",
     "tasks": "Aufgaben",
-    "timeline": "Zeitstrahl"
+    "timeline": "Zeitstrahl",
+    "costs": "Costs"
   },
   "activity": {
     "title": "Aktivität",
@@ -2682,7 +2721,9 @@
         "deleteFailed": "Vertragsart konnte nicht gelöscht werden",
         "updateFailed": "Vertragsart konnte nicht aktualisiert werden",
         "duplicateName": "Eine andere Vertragsart hat bereits diesen Namen."
-      }
+      },
+      "dailyCostOf": "Daily cost of {{name}}",
+      "dailyCostColumn": "Daily cost ({{currency}})"
     }
   }
 }

@@ -52,12 +52,12 @@ import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/
 import { CreationActions, CreationPreview, useCreationReturn, useRecordCreation, useTitleCreation } from '../../components/workspace/creation';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 
-type TabKey = 'summary' | 'tasks' | 'timeline' | 'effort' | 'scoring' | 'relations' | 'knowledge' | typeof RECORD_HISTORY_TAB_KEY;
+type TabKey = 'summary' | 'tasks' | 'timeline' | 'effort' | 'costs' | 'scoring' | 'relations' | 'knowledge' | typeof RECORD_HISTORY_TAB_KEY;
 type LegacyPanelRoute = 'overview' | 'activity' | 'team';
 type RouteTabKey = TabKey | LegacyPanelRoute;
 type DependencyTarget = { type: 'request' | 'project'; id: string; name: string };
 
-const PROJECT_TAB_KEYS: TabKey[] = ['summary', 'tasks', 'timeline', 'effort', 'scoring', 'relations', 'knowledge', RECORD_HISTORY_TAB_KEY];
+const PROJECT_TAB_KEYS: TabKey[] = ['summary', 'tasks', 'timeline', 'effort', 'costs', 'scoring', 'relations', 'knowledge', RECORD_HISTORY_TAB_KEY];
 
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   waiting_list: ['planned', 'on_hold', 'cancelled'],
@@ -102,6 +102,7 @@ const ProjectTasksPanel = React.lazy(() => import('./editors/ProjectTasksPanel')
 const ProjectActivityTab = React.lazy(() => import('./workspace/project/ProjectActivityTab'));
 const PortfolioRelationsTab = React.lazy(() => import('./workspace/PortfolioRelationsTab'));
 const ProjectKnowledgeTab = React.lazy(() => import('./workspace/project/ProjectKnowledgeTab'));
+const CostsTab = React.lazy(() => import('./workspace/CostsTab'));
 const historyTab = retryableLazy(() => import('../../components/history/RecordHistoryTab'));
 const HistoryTab = historyTab.Component;
 
@@ -124,7 +125,9 @@ export default function ProjectWorkspacePage() {
   const isCreate = idParam === 'new';
   const id = idParam;
   const rawRouteTab = (params.tab as RouteTabKey | undefined) || 'summary';
-  const routeTab: TabKey = PROJECT_TAB_KEYS.includes(rawRouteTab as TabKey)
+  // The Costs tab shows to whoever holds the costs right; its address leads others to the summary.
+  const canViewCosts = hasLevel('portfolio_costs', 'reader');
+  const routeTab: TabKey = PROJECT_TAB_KEYS.includes(rawRouteTab as TabKey) && (rawRouteTab !== 'costs' || canViewCosts)
     ? (rawRouteTab as TabKey)
     : 'summary';
   const propertyPanelFocusSection = rawRouteTab === 'team'
@@ -136,11 +139,12 @@ export default function ProjectWorkspacePage() {
     { key: 'tasks', label: t('portfolio:labels.tasks') },
     { key: 'timeline', label: t('portfolio:labels.timeline') },
     { key: 'effort', label: t('portfolio:labels.progress') },
+    ...(canViewCosts ? [{ key: 'costs' as const, label: t('portfolio:labels.costs') }] : []),
     { key: 'scoring', label: t('portfolio:labels.scoring') },
     { key: 'relations', label: t('portfolio:labels.relations') },
     { key: 'knowledge', label: t('portfolio:labels.knowledge') },
     { key: RECORD_HISTORY_TAB_KEY, label: t('portfolio:labels.history') },
-  ], [t]);
+  ], [canViewCosts, t]);
   const statusOptions = React.useMemo(() => getProjectStatusOptions(t), [t]);
   const originLabels = React.useMemo<Record<string, string>>(() => ({
     standard: t('portfolio:workspace.project.origin.standard'),
@@ -1230,6 +1234,12 @@ export default function ProjectWorkspacePage() {
               taskTimeEntries={taskTimeEntries}
               taskTimeSummary={taskTimeSummary}
             />
+          </React.Suspense>
+        )}
+
+        {routeTab === 'costs' && !isCreate && loadedProjectId && (
+          <React.Suspense fallback={<WorkspaceTabLoadingFallback label={t('portfolio:labels.costs')} />}>
+            <CostsTab kind="projects" id={loadedProjectId} />
           </React.Suspense>
         )}
 
