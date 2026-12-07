@@ -78,7 +78,7 @@ Das Aufgaben-Raster zeigt alle Aufgaben in Ihrer Organisation.
 | **#** | Element-Referenz (z. B. T-42). Klicken zum Öffnen des Arbeitsbereichs |
 | **Aufgabentitel** | Der Aufgabenname. Klicken zum Öffnen des Arbeitsbereichs |
 | **Aufgabentyp** | Die Art der Arbeit (z. B. Aufgabe, Bug, Problem, Vorfall) |
-| **Kontext** | Der Entitätstyp (Projekt, OPEX, Vertrag, CAPEX oder „Eigenständig") |
+| **Kontext** | Der Entitätstyp (Projekt, Budget, Vertrag, Vorfall oder „Eigenständig"). Budget umfasst OPEX- und CAPEX-Zeilen |
 | **Status** | Aktueller Zustand mit einem farbigen Punkt |
 | **Bewertung** | Berechneter Prioritätswert |
 | **Verantwortlicher** | Zugewiesene Person |
@@ -604,11 +604,11 @@ Für **status**, **priority_level** und **related_object_type** können Sie entw
 | Code | Akzeptierte Bezeichnungen |
 |------|-----------------|
 | `project` | `Project` |
-| `spend_item` | `Spend Item`, `Spend`, `OPEX`, `CAPEX Item`, `CAPEX`, `capex_item` |
+| `spend_item` | `Budget`, `Spend Item`, `Spend` |
 | `contract` | `Contract` |
 | `incident` | `Incident` |
 
-`spend_item` bezeichnet eine Budgetzeile beider Arten, OPEX oder CAPEX. Die Bezeichnungen, die Dateien für eine CAPEX-Zeile verwendet haben, werden weiterhin akzeptiert.
+`spend_item` bezeichnet eine Budgetzeile beider Arten, OPEX oder CAPEX.
 
 Das System normalisiert Werte automatisch beim Import. Ein Status oder eine Priorität wird auch mit dem Namen gelesen, den der Bildschirm zeigt, in jeder der vier Sprachen. Ein unbekannter Wert wird abgelehnt, und die Meldung nennt die zulässigen Namen.
 

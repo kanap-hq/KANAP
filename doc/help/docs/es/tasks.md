@@ -78,7 +78,7 @@ La cuadrícula de Tareas muestra todas las tareas de su organización.
 | **#** | Referencia del elemento (p. ej., T-42). Haga clic para abrir el espacio de trabajo |
 | **Título de la tarea** | El nombre de la tarea. Haga clic para abrir el espacio de trabajo |
 | **Tipo de tarea** | El tipo de trabajo (p. ej., Tarea, Bug, Problema, Incidente) |
-| **Contexto** | El tipo de entidad (Proyecto, OPEX, Contrato, CAPEX o "Independiente") |
+| **Contexto** | El tipo de entidad (Proyecto, Presupuesto, Contrato, Incidente o "Independiente"). Presupuesto abarca las líneas OPEX y CAPEX |
 | **Estado** | Estado actual con un punto de color |
 | **Puntuación** | Puntuación de prioridad calculada |
 | **Asignado** | Persona asignada |
@@ -604,11 +604,11 @@ Para los campos **status**, **priority_level** y **related_object_type**, puede 
 | Código | Etiquetas aceptadas |
 |--------|---------------------|
 | `project` | `Project` |
-| `spend_item` | `Spend Item`, `Spend`, `OPEX`, `CAPEX Item`, `CAPEX`, `capex_item` |
+| `spend_item` | `Budget`, `Spend Item`, `Spend` |
 | `contract` | `Contract` |
 | `incident` | `Incident` |
 
-`spend_item` designa una línea presupuestaria de cualquiera de las dos naturalezas, OPEX o CAPEX. Las etiquetas que los archivos usaban para una línea CAPEX se siguen aceptando.
+`spend_item` designa una línea presupuestaria de cualquiera de las dos naturalezas, OPEX o CAPEX.
 
 El sistema normaliza automáticamente los valores durante la importación. Un estado o una prioridad también se lee por el nombre que muestra la pantalla, en cualquiera de los cuatro idiomas. Un valor desconocido se rechaza, y el mensaje lista los nombres aceptados.
 

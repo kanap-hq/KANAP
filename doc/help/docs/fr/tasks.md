@@ -78,7 +78,7 @@ La grille Tâches affiche toutes les tâches de votre organisation.
 | **#** | Référence de l'élément (ex. : T-42). Cliquez pour ouvrir l'espace de travail |
 | **Titre de la tâche** | Le nom de la tâche. Cliquez pour ouvrir l'espace de travail |
 | **Type de tâche** | Le type de travail (ex. : Tâche, Bug, Problème, Incident) |
-| **Contexte** | Le type d'entité (Projet, OPEX, Contrat, CAPEX ou « Autonome ») |
+| **Contexte** | Le type d'entité (Projet, Budget, Contrat, Incident ou « Autonome »). Budget couvre les lignes OPEX et CAPEX |
 | **Statut** | État actuel avec un point coloré |
 | **Score** | Score de priorité calculé |
 | **Assignée à** | Personne assignée |
@@ -604,11 +604,11 @@ Pour **status**, **priority_level** et **related_object_type**, vous pouvez util
 | Code | Libellés acceptés |
 |------|-------------------|
 | `project` | `Project` |
-| `spend_item` | `Spend Item`, `Spend`, `OPEX`, `CAPEX Item`, `CAPEX`, `capex_item` |
+| `spend_item` | `Budget`, `Spend Item`, `Spend` |
 | `contract` | `Contract` |
 | `incident` | `Incident` |
 
-`spend_item` désigne une ligne budgétaire de l'une ou l'autre nature, OPEX ou CAPEX. Les libellés que les fichiers employaient pour une ligne CAPEX restent acceptés.
+`spend_item` désigne une ligne budgétaire de l'une ou l'autre nature, OPEX ou CAPEX.
 
 Le système normalise les valeurs automatiquement lors de l'import. Un statut ou une priorité se lit aussi par le nom que l'écran affiche, dans chacune des quatre langues. Une valeur inconnue est refusée, et le message liste les noms acceptés.
 
