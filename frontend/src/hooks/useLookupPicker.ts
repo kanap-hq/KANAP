@@ -317,13 +317,14 @@ export function useLookupPicker<T extends LookupOption>({
 
   const searching = search.searchedText !== '';
   const resultIds = React.useMemo(() => new Set(search.items.map((item) => item.id)), [search.items]);
-  // The chosen options lead a blank search; a search shows its matches only (they stay in
-  // `options` so the Autocomplete always finds its value among them).
+  // The chosen options lead a blank search; a search shows its matches only. A chosen option
+  // stays in `options` while its label loads, so the Autocomplete always finds its value among
+  // them (MUI warns on every render about a value no option matches); the list never shows it:
+  // `filterOptions` below drops the values that have no label yet.
   const options = React.useMemo(() => {
-    const chosen = selected.filter((option) => !pendingSet.has(option.id));
-    const chosenIds = new Set(chosen.map((option) => option.id));
-    return [...chosen, ...search.items.filter((item) => !chosenIds.has(item.id))];
-  }, [selected, pendingSet, search.items]);
+    const chosenIds = new Set(selected.map((option) => option.id));
+    return [...selected, ...search.items.filter((item) => !chosenIds.has(item.id))];
+  }, [selected, search.items]);
 
   const remember = React.useCallback((picked: Array<T | null | undefined>) => {
     const real = picked.filter((option): option is T => !!option?.id && Object.keys(option).length > 1);
@@ -337,7 +338,8 @@ export function useLookupPicker<T extends LookupOption>({
 
   // A search shows its own matches; while the next one loads, the rows shown are narrowed to the
   // typed text (as the server folds it), so a row that does not match can never be picked. A chosen
-  // value whose label cannot be read is never offered.
+  // value whose label cannot be read is never offered, and neither is one still waiting for its
+  // label: the list never shows a row without one.
   // The create option waits for that same answer: the search for this text has settled, and no
   // label matches it exactly. The label is read here, because `t` inside the list's render updates
   // this panel while Autocomplete is still rendering.
@@ -348,7 +350,7 @@ export function useLookupPicker<T extends LookupOption>({
   const createLabel = !offerCreate ? null : typed ? (createRef.current?.label(typed) ?? typed) : (create?.emptyLabel ?? null);
   const filterOptions = React.useCallback(
     (list: T[], state: { getOptionLabel: (option: T) => string }) => {
-      const shown = list.filter((option) => lookupCreateText(option) === null && !unavailableSet.has(option.id) && (!searching || resultIds.has(option.id)));
+      const shown = list.filter((option) => lookupCreateText(option) === null && !unavailableSet.has(option.id) && !pendingSet.has(option.id) && (!searching || resultIds.has(option.id)));
       const narrowed = narrowToText(shown, pendingText, state.getOptionLabel);
       if (!offerCreate || createLabel === null) return narrowed;
       const needle = foldText(typed);
@@ -356,7 +358,7 @@ export function useLookupPicker<T extends LookupOption>({
       if (exact) return narrowed;
       return [...narrowed, { id: LOOKUP_CREATE_ID, lookupCreateText: typed, lookupCreateLabel: createLabel } as unknown as T];
     },
-    [searching, resultIds, pendingText, unavailableSet, offerCreate, createLabel, typed],
+    [searching, resultIds, pendingText, pendingSet, unavailableSet, offerCreate, createLabel, typed],
   );
 
   // Read once here. `label` runs inside Autocomplete's render, and calling `t` from there
