@@ -4,6 +4,7 @@ import { touchUpdatedAtMany } from '../common/updated-at-trigger';
 import { isAuditUuid } from './audit-parent-rules';
 import { RECORD_HISTORY, recordHistoryEntry, type RecordHistoryRecord } from './record-history.inventory';
 import { isHistoryEntry, presentItem, type AuditRow, type PageContext } from './record-history/presenters';
+import { RIGHT_CLOSED_AUDIT_LABELS } from './right-closed-labels';
 
 /**
  * The modification date follows the history (`doc/architecture.md`, "Modification Dates"): an
@@ -200,6 +201,9 @@ export function recordsToDate(rows: readonly AuditedRow[]): Map<string, string[]
   for (const raw of rows) {
     // An update that changes nothing shows nothing on any page (`unchangedAuditUpdate`).
     if (unchangedAuditUpdate(raw)) continue;
+    // A label closed by a right (a daily rate) never dates its record: the date is read by people
+    // without that right, and would tell them that the closed value changed.
+    if (Object.prototype.hasOwnProperty.call(RIGHT_CLOSED_AUDIT_LABELS, raw.table)) continue;
     const row: AuditedRow = { ...raw, before: stored(raw.before), after: stored(raw.after) };
     for (const { entry, id } of historyRecordsReading(row)) {
       if (!UPDATED_AT_TABLES[entry.table]) continue;

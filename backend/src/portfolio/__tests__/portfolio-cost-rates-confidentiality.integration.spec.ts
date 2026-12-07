@@ -33,7 +33,8 @@ import { ALICE_RATE, INTERNAL_RATE, inTenant, PERSON_RIGHTS, seedCostRates, writ
 // - the contract types page's history: the type's rate only with the right, never a person's;
 // - the contributor list and detail (the skills matrix export reads the list), the contract types,
 //   the assistant's contributors (Kad and the MCP server), the search index: no rate at all, to
-//   anyone; and no assistant or MCP source names the table.
+//   anyone; and no assistant or MCP source names the table or imports the rates' code;
+// - writing a person's rate leaves the date of their contributor, which everyone reads.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
 const RATE_TEXTS = [String(INTERNAL_RATE), String(ALICE_RATE)];
@@ -63,6 +64,14 @@ async function rateRowIds(seeded: CostRatesSeed): Promise<string[]> {
   ));
   assert.equal(rows.length, 2, 'the two writes are audited');
   return rows.map((row) => row.id);
+}
+
+async function exportRows(seeded: CostRatesSeed, permissions: Rights | null): Promise<number> {
+  return inTenant(seeded.tenantId, async (runner) => (await auditLogs(runner.manager).exportXlsx({ table_name: 'portfolio_cost_rates' }, {
+    manager: runner.manager,
+    tenantId: seeded.tenantId,
+    ...(permissions ? { reader: reader(permissions) } : {}),
+  })).rows);
 }
 
 async function exportText(seeded: CostRatesSeed, permissions: Rights | null): Promise<string> {
@@ -121,6 +130,7 @@ async function testAuditLog(seeded: CostRatesSeed) {
     const text = await exportText(seeded, permissions);
     for (const rate of RATE_TEXTS) assert.ok(!text.includes(rate), `${who}: export holds ${rate}`);
     assert.ok(!text.includes('portfolio_cost_rates'), `${who}: export names the label`);
+    assert.equal(await exportRows(seeded, permissions), 0, `${who}: workbook export`);
   }
 
   const allowed = await read(ORGANIZATION_AND_COSTS);
@@ -129,6 +139,7 @@ async function testAuditLog(seeded: CostRatesSeed) {
   assert.deepEqual(allowed.details, [200, 200], 'with the right: the detail');
   const text = await exportText(seeded, ORGANIZATION_AND_COSTS);
   assert.ok(text.includes('portfolio_cost_rates'), 'with the right: the export');
+  assert.equal(await exportRows(seeded, ORGANIZATION_AND_COSTS), 2, 'with the right: the workbook export');
 }
 
 async function testRecordHistory(seeded: CostRatesSeed) {
@@ -215,13 +226,17 @@ async function testNoOtherOutput(seeded: CostRatesSeed) {
       const file = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (entry.name !== '__tests__') walk(file);
-      } else if (entry.name.endsWith('.ts') && fs.readFileSync(file, 'utf8').includes('portfolio_cost_rates')) {
-        readers.push(path.relative(aiRoot, file));
+      } else if (entry.name.endsWith('.ts')) {
+        const source = fs.readFileSync(file, 'utf8');
+        // The table by its name, or the rates' code by an import (`portfolio-cost-*`).
+        if (source.includes('portfolio_cost_rates') || /(?:from|import|require)\s*\(?\s*['"][^'"]*portfolio-cost-[^'"]*['"]/.test(source)) {
+          readers.push(path.relative(aiRoot, file));
+        }
       }
     }
   };
   walk(aiRoot);
-  assert.deepEqual(readers, [], 'assistant and MCP sources that name portfolio_cost_rates');
+  assert.deepEqual(readers, [], 'assistant and MCP sources that name portfolio_cost_rates or import the rates\' code');
 }
 
 async function run() {
@@ -229,7 +244,13 @@ async function run() {
   let seeded: CostRatesSeed | null = null;
   try {
     seeded = await seedCostRates('cost-confidential');
+    const dated = () => inTenant(seeded!.tenantId, (runner) => runner.query(
+      `SELECT updated_at::text AS at FROM portfolio_team_member_configs WHERE id = $1`, [seeded!.alice.contributor],
+    ));
+    const before = await dated();
     await writeRates(seeded, seeded.persons.costsAdmin.id);
+    // The contributor's date, read by the list, the page and the assistant, does not tell of the rate.
+    assert.deepEqual(await dated(), before, 'writing a person\'s rate leaves their contributor\'s date');
     const failures: string[] = [];
     for (const test of [testAuditLog, testRecordHistory, testSettingsHistory, testNoOtherOutput]) {
       try {
