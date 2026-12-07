@@ -316,6 +316,30 @@ async function testRounding(seeded: Seeded) {
   assert.deepEqual(await actual2026(ids.halves, 'reader'), { blocks: [63, 63], people: [], total: 126 });
 }
 
+/**
+ * The year of an hour logged is the year of its day in the reader's time zone, as on the time logged
+ * report: 2025-12-31 23:30 UTC is 2026-01-01 00:30 in Paris.
+ */
+async function testTimeZone(seeded: Seeded) {
+  const { tenantId } = seeded;
+  const project = await seed(tenantId, async (runner) => {
+    const id = await one(runner, `INSERT INTO portfolio_projects (tenant_id, item_number, name) VALUES ($1, 13, 'New year') RETURNING id`, [tenantId]);
+    await runner.query(
+      `INSERT INTO portfolio_project_time_entries (tenant_id, project_id, category, user_id, hours, logged_at) VALUES ($1, $2, 'it', $3, 8, '2025-12-31T23:30:00Z')`,
+      [tenantId, id, seeded.people.alice.user],
+    );
+    return id;
+  });
+  const actualByYear = async (timeZone?: string) => {
+    const answer = await inTenant(tenantId, (runner) => service().projectCosts(tenantId, project, 'reader', { manager: runner.manager, today: TODAY, timeZone }));
+    return Object.fromEntries(answer.totals.filter((row) => row.actual).map((row) => [row.year, row.actual]));
+  };
+  assert.deepEqual(await actualByYear('Europe/Paris'), { 2026: 600 }, 'Paris: New Year\'s Day');
+  assert.deepEqual(await actualByYear('UTC'), { 2025: 600 });
+  assert.deepEqual(await actualByYear(undefined), { 2025: 600 }, 'no zone: UTC');
+  assert.deepEqual(await actualByYear('Not/AZone'), { 2025: 600 }, 'an unknown zone: UTC');
+}
+
 async function run() {
   await dataSource.initialize();
   let tenantId: string | null = null;
@@ -326,6 +350,7 @@ async function run() {
     await testProjectDetailed(seeded);
     await testRequest(seeded);
     await testRounding(seeded);
+    await testTimeZone(seeded);
     console.log('portfolio-time-costs.integration.spec: ok');
   } finally {
     if (tenantId) await dropRaceTenant(tenantId);

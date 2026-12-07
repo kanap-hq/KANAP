@@ -1081,11 +1081,11 @@ export class PortfolioRequestsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_costs', 'reader')
   @Get(':id/costs')
-  async getCosts(@Param('id') idOrRef: string, @Req() req: any) {
+  async getCosts(@Param('id') idOrRef: string, @Req() req: any, @Query('tz') tz?: string) {
     const access = { isAdmin: req?.isAdmin === true, permissions: req?.permissions };
     if (!hasLevel(access, 'portfolio_requests', 'reader')) throw moduleRightRequired('portfolio_requests', 'reader', 'You cannot read requests.');
     const { id } = await this.resolveForAccess(idOrRef, req, 'reader');
-    return this.timeCosts.requestCosts(req?.tenant?.id ?? '', id, costsViewOf(access), { manager: req?.queryRunner?.manager });
+    return this.timeCosts.requestCosts(req?.tenant?.id ?? '', id, costsViewOf(access), { manager: req?.queryRunner?.manager, timeZone: tz });
   }
 
   // ==================== CONVERSION ====================

@@ -55,6 +55,14 @@ const costsSx: SxProps<Theme> = (theme) => ({
 
 const sumOf = (rows: Figures[], key: FigureKey) => rows.reduce((sum, row) => sum + row[key], 0);
 
+const viewerTimeZone = (): string => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+};
+
 /**
  * Every amount comes from the server in whole units (each person's rounded once, blocks and totals
  * their sums), shown as such by `formatAmount`: the lines shown add up to the total shown.
@@ -69,7 +77,8 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
   const catalogLocale = useCatalogLocale();
   const { data, error, isLoading } = useQuery<TimeCosts>({
     queryKey: ['portfolio-costs', kind, id],
-    queryFn: async () => (await api.get(`/portfolio/${kind}/${id}/costs`)).data,
+    // The hours logged are dated in the reader's time zone, as on the time logged report.
+    queryFn: async () => (await api.get(`/portfolio/${kind}/${id}/costs`, { params: { tz: viewerTimeZone() } })).data,
     enabled: !!id,
   });
   const currentYear = new Date().getFullYear();

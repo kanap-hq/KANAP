@@ -5,6 +5,8 @@ import { PortfolioCriteriaService } from './portfolio-criteria.service';
 import { PortfolioProjectsService } from './services';
 import { HOURS_PER_DAY } from './utils/time-units';
 import { hasLevel } from '../common/relations/relations-access';
+import { normalizeReportTimeZone } from '../common/report-period';
+import { todayIn } from './services/portfolio-flow-report.service';
 
 /**
  * Who reads the costs. `reader` (`portfolio_costs:reader`) receives amounts by contract type and
@@ -75,6 +77,11 @@ export type TimeCosts = {
 
 type YearMap = Map<number, number>;
 
+/**
+ * `timeZone`: the reader's (`?tz=`, as the time logged report takes it), which dates the hours logged
+ * and today; UTC when absent or unknown. `today` (`YYYY-MM-DD`) replaces today for a spec.
+ */
+export type CostsReadOptions = { manager: EntityManager; timeZone?: string | null; today?: string };
 
 type PersonWork = {
   estimate: YearMap;
@@ -168,10 +175,11 @@ export class PortfolioTimeCostsService {
     tenantId: string,
     projectId: string,
     view: CostsView,
-    opts: { manager: EntityManager; today?: string },
+    opts: CostsReadOptions,
   ): Promise<TimeCosts> {
     const { manager } = opts;
-    const today = opts.today ?? new Date().toISOString().slice(0, 10);
+    const timeZone = normalizeReportTimeZone(opts.timeZone);
+    const today = opts.today ?? todayIn(timeZone);
     const [project] = await manager.query(
       `SELECT estimated_effort_it, estimated_effort_business, execution_progress,
               planned_start::text AS planned_start, planned_end::text AS planned_end
@@ -206,19 +214,20 @@ export class PortfolioTimeCostsService {
       if (allocated < 100) this.addEstimate(unassigned, (estimated * (100 - allocated)) / 100, remainingShare, window);
     }
 
-    // The hours logged on the project and on its tasks, by person and year.
+    // The hours logged on the project and on its tasks, by person and year: the year of the day in the
+    // reader's time zone, as the time logged report counts it.
     const hours: Array<{ user_id: string | null; year: number; hours: number }> = await manager.query(
-      `SELECT user_id::text AS user_id, EXTRACT(YEAR FROM logged_at)::int AS year, SUM(hours)::float8 AS hours
+      `SELECT user_id::text AS user_id, EXTRACT(YEAR FROM logged_at AT TIME ZONE $3)::int AS year, SUM(hours)::float8 AS hours
          FROM portfolio_project_time_entries
         WHERE tenant_id = $1 AND project_id = $2
         GROUP BY 1, 2
        UNION ALL
-       SELECT tte.user_id::text, EXTRACT(YEAR FROM tte.logged_at)::int, SUM(tte.hours)::float8
+       SELECT tte.user_id::text, EXTRACT(YEAR FROM tte.logged_at AT TIME ZONE $3)::int, SUM(tte.hours)::float8
          FROM task_time_entries tte
          JOIN tasks t ON t.id = tte.task_id AND t.tenant_id = tte.tenant_id
         WHERE tte.tenant_id = $1 AND t.related_object_type = 'project' AND t.related_object_id = $2
         GROUP BY 1, 2`,
-      [tenantId, projectId],
+      [tenantId, projectId, timeZone],
     );
     for (const row of hours) add(workOf(row.user_id).actual, Number(row.year), Number(row.hours) / HOURS_PER_DAY);
 
@@ -235,10 +244,10 @@ export class PortfolioTimeCostsService {
     tenantId: string,
     requestId: string,
     view: CostsView,
-    opts: { manager: EntityManager; today?: string },
+    opts: CostsReadOptions,
   ): Promise<TimeCosts> {
     const { manager } = opts;
-    const today = opts.today ?? new Date().toISOString().slice(0, 10);
+    const today = opts.today ?? todayIn(normalizeReportTimeZone(opts.timeZone));
     const year = Number(today.slice(0, 4));
     const [request] = await manager.query(
       `SELECT criteria_values FROM portfolio_requests WHERE tenant_id = $1 AND id = $2`,

@@ -84,7 +84,7 @@ describe('CostsTab', () => {
   it('shows a reader the amounts by contract type, the days not valued and the total, and no person', async () => {
     renderTab('projects', READER);
     expect(await screen.findByRole('table')).toBeInTheDocument();
-    expect(get).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs');
+    expect(get).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs', { params: { tz: expect.any(String) } });
     expect(within(rowOf('Internal team')).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Internal team', '6,000', '900', '5,400']);
     expect(within(rowOf('Contractors')).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Contractors', '4,000', '1,200', '4,200']);
     expect(rowOf('portfolio:workspace.costs.rows.unvalued').textContent).toContain('"value":"2.5"');
@@ -112,7 +112,7 @@ describe('CostsTab', () => {
   it('shows a request its estimate only, its IT and business days at the daily cost for the detailed view', async () => {
     renderTab('requests', REQUEST);
     expect(await screen.findByRole('table')).toBeInTheDocument();
-    expect(get).toHaveBeenCalledWith('/portfolio/requests/rec-1/costs');
+    expect(get).toHaveBeenCalledWith('/portfolio/requests/rec-1/costs', { params: { tz: expect.any(String) } });
     expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['portfolio:workspace.costs.columns.type', 'portfolio:workspace.costs.figures.estimate']);
     expect(within(rowOf('effortTypes.it')).getAllByRole('cell').map((cell) => cell.textContent)[1]).toBe('7,500');
     expect(within(rowOf('effortTypes.business')).getAllByRole('cell').map((cell) => cell.textContent)[1]).toBe('2,500');
