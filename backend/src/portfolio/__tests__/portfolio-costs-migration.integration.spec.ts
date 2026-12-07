@@ -107,6 +107,23 @@ async function tableState(runner: QueryRunner) {
   return table ?? null;
 }
 
+/** A role of the tenant (an Administrator or Contact when `system`), without any right. */
+async function seedRole(runner: QueryRunner, tenantId: string, name: string, system = false): Promise<string> {
+  await asTenant(runner, tenantId);
+  const [role] = await runner.query(
+    `INSERT INTO roles (tenant_id, role_name, role_description, is_system) VALUES ($1, $2, 'seeded', $3) RETURNING id::text AS id`,
+    [tenantId, name, system],
+  );
+  return role.id;
+}
+
+/** The level of `portfolio_costs` a role holds, or null. */
+async function costRight(runner: QueryRunner, tenantId: string, roleId: string): Promise<string | null> {
+  await asTenant(runner, tenantId);
+  const [row] = await runner.query(`SELECT level FROM role_permissions WHERE role_id = $1 AND resource = 'portfolio_costs'`, [roleId]);
+  return row?.level ?? null;
+}
+
 /** The SQLSTATE of a statement run under a savepoint, or null when it succeeds. */
 async function failureOf(runner: QueryRunner, sql: string, params: unknown[]): Promise<string | null> {
   await runner.query('SAVEPOINT attempt');
@@ -131,25 +148,28 @@ async function testUpDownUp() {
       `INSERT INTO roles (tenant_id, role_name, role_description, is_built_in, is_system) VALUES ($1, 'Portfolio Costs Reader', 'Ours', false, false)`,
       [other],
     );
+    const administrator = await seedRole(runner, existing, 'Administrator', true);
     await runner.query(`SELECT set_config('app.current_tenant', '', true)`);
 
     const first = await quietly(() => migration.up(runner));
+    assert.equal(await costRight(runner, existing, administrator), 'admin', 'the Administrator role of an existing organisation holds the right');
     assert.deepEqual(await tableState(runner), { enabled: true, forced: true, policies: 1 }, 'RLS enabled, forced, one isolation policy');
     assert.deepEqual(await costRoles(runner, existing), ALL_SHIPPED, 'an existing organisation: the four roles, each at its level');
     assert.deepEqual(await costRoles(runner, other), {
       ...ALL_SHIPPED,
       'Portfolio Costs Reader': 'custom:-',
     }, 'a custom role of the same name stays custom, without the right');
-    assert.match(first.lines.join('\n'), /portfolio_cost_rates ready, \d+ shipped role\(s\) added, \d+ portfolio_costs right\(s\) written/);
+    assert.match(first.lines.join('\n'), /portfolio_cost_rates ready, \d+ shipped role\(s\) added, \d+ portfolio_costs right\(s\) written, \d+ Administrator role\(s\) given portfolio_costs:admin/);
 
     const second = await quietly(() => migration.up(runner));
-    assert.match(second.lines.join('\n'), /: portfolio_cost_rates ready, 0 shipped role\(s\) added, 0 portfolio_costs right\(s\) written$/, 'a second run writes nothing');
+    assert.match(second.lines.join('\n'), /: portfolio_cost_rates ready, 0 shipped role\(s\) added, 0 portfolio_costs right\(s\) written, 0 Administrator role\(s\) given portfolio_costs:admin$/, 'a second run writes nothing');
     assert.deepEqual(await costRoles(runner, existing), ALL_SHIPPED);
 
     await quietly(() => migration.down(runner));
     assert.equal(await tableState(runner), null, 'down(): the table is dropped');
     assert.deepEqual(await costRoles(runner, existing), {}, 'down(): the shipped roles are removed');
     assert.deepEqual(await costRoles(runner, other), { 'Portfolio Costs Reader': 'custom:-' }, 'down(): a custom role is kept');
+    assert.equal(await costRight(runner, existing, administrator), null, 'down(): the Administrator loses the row of the right');
 
     await quietly(() => migration.up(runner));
     assert.deepEqual(await tableState(runner), { enabled: true, forced: true, policies: 1 });
@@ -169,6 +189,11 @@ async function testConstraints() {
     );
     const user = await seedUser(runner, tenantId);
     const stranger = await seedUser(runner, otherId);
+    await asTenant(runner, otherId);
+    const [strangerType] = await runner.query(
+      `INSERT INTO portfolio_employment_types (tenant_id, name, display_order, is_system) VALUES ($1, 'Internal', 0, true) RETURNING id::text AS id`,
+      [otherId],
+    );
     await asTenant(runner, tenantId);
     const insert = `INSERT INTO portfolio_cost_rates (tenant_id, employment_type_id, user_id, daily_rate) VALUES ($1, $2, $3, $4)`;
     assert.equal(await failureOf(runner, insert, [tenantId, null, null, 100]), '23514', 'no target: refused');
@@ -179,6 +204,7 @@ async function testConstraints() {
     assert.equal(await failureOf(runner, insert, [tenantId, null, user.id, 0]), null, 'a person rate of 0');
     assert.equal(await failureOf(runner, insert, [tenantId, null, user.id, 10]), '23505', 'one rate per person');
     assert.equal(await failureOf(runner, insert, [tenantId, null, stranger.id, 10]), '23503', 'a person of another organisation: refused');
+    assert.equal(await failureOf(runner, insert, [tenantId, strangerType.id, null, 10]), '23503', 'a contract type of another organisation: refused');
     // Another organisation reads none of these rows, and cannot write one under this tenant.
     await asTenant(runner, otherId);
     const [{ n }] = await runner.query(`SELECT count(*)::int AS n FROM portfolio_cost_rates`);
@@ -204,6 +230,60 @@ async function testNewTenant() {
     );
     const tenant = await quietly(() => tenants.createTenant({ slug: `costs-new-${randomUUID().slice(0, 8)}`, name: 'Costs new' }, { manager }));
     assert.deepEqual(await costRoles(runner, tenant.result.id), ALL_SHIPPED, 'a new organisation: the four roles');
+    await asTenant(runner, tenant.result.id);
+    const [administrator] = await runner.query(`SELECT id::text AS id FROM roles WHERE tenant_id = $1 AND role_name = 'Administrator'`, [tenant.result.id]);
+    assert.equal(await costRight(runner, tenant.result.id, administrator.id), 'admin', 'a new organisation: the Administrator holds the right');
+  });
+}
+
+/**
+ * down() on an organisation where people hold the costs roles: the one whose main role is a costs
+ * role and who holds another takes that one, the one who holds only a costs role takes the Contact
+ * role; an extra costs role goes with the role; the audit rows of the rates are deleted.
+ */
+async function testDownWithPeople() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'down-people');
+    await quietly(() => migration.up(runner));
+    const contact = await seedRole(runner, tenantId, 'Contact', true);
+    const budget = await seedRole(runner, tenantId, 'Budget people');
+    await asTenant(runner, tenantId);
+    const [costsReader] = await runner.query(`SELECT id::text AS id FROM roles WHERE tenant_id = $1 AND role_name = 'Portfolio Costs Reader'`, [tenantId]);
+    const [costsAdmin] = await runner.query(`SELECT id::text AS id FROM roles WHERE tenant_id = $1 AND role_name = 'Portfolio Costs Administrator'`, [tenantId]);
+    const person = async (main: string, extra: string[]) => {
+      const [user] = await runner.query(
+        `INSERT INTO users (tenant_id, email, status, role_id) VALUES ($1, $2, 'enabled', $3) RETURNING id::text AS id`,
+        [tenantId, `costs-${randomUUID().slice(0, 8)}@example.test`, main],
+      );
+      await runner.query(`INSERT INTO user_roles (tenant_id, user_id, role_id, is_primary) VALUES ($1, $2, $3, true)`, [tenantId, user.id, main]);
+      for (const role of extra) await runner.query(`INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)`, [tenantId, user.id, role]);
+      return user.id as string;
+    };
+    const withOther = await person(costsReader.id, [budget]);
+    const costsOnly = await person(costsAdmin.id, []);
+    const extraOnly = await person(budget, [costsReader.id]);
+    await runner.query(
+      `INSERT INTO audit_log (tenant_id, table_name, record_id, action, after_json) VALUES ($1, 'portfolio_cost_rates', $2, 'create', '{"daily_rate": 612.34}')`,
+      [tenantId, randomUUID()],
+    );
+    await runner.query(`SELECT set_config('app.current_tenant', '', true)`);
+
+    const { lines } = await quietly(() => migration.down(runner));
+    assert.match(lines.join('\n'), /down: [1-9]\d* person\(s\) moved to another role of theirs, [1-9]\d* to the Contact role, \d+ portfolio_costs right\(s\) and \d+ shipped role\(s\) deleted, [1-9]\d* audit row\(s\) of the daily rates deleted/);
+    await asTenant(runner, tenantId);
+    const roles: Array<{ id: string; role_id: string; roles: string[]; primary: string[] }> = await runner.query(
+      `SELECT u.id::text AS id, u.role_id::text AS role_id,
+              array(SELECT ur.role_id::text FROM user_roles ur WHERE ur.user_id = u.id ORDER BY 1) AS roles,
+              array(SELECT ur.role_id::text FROM user_roles ur WHERE ur.user_id = u.id AND ur.is_primary ORDER BY 1) AS primary
+         FROM users u WHERE u.id = ANY($1::uuid[])`,
+      [[withOther, costsOnly, extraOnly]],
+    );
+    const of = (id: string) => roles.find((row) => row.id === id);
+    assert.deepEqual(of(withOther), { id: withOther, role_id: budget, roles: [budget], primary: [budget] }, 'another role of theirs becomes the main role');
+    assert.deepEqual(of(costsOnly), { id: costsOnly, role_id: contact, roles: [contact], primary: [contact] }, 'no other role: the Contact role');
+    assert.deepEqual(of(extraOnly), { id: extraOnly, role_id: budget, roles: [budget], primary: [budget] }, 'an extra costs role goes with the role');
+    const [{ n }] = await runner.query(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND table_name = 'portfolio_cost_rates'`, [tenantId]);
+    assert.equal(n, 0, 'the audit rows of the rates are deleted');
   });
 }
 
@@ -211,7 +291,7 @@ async function run() {
   await dataSource.initialize();
   const failures: string[] = [];
   try {
-    for (const test of [testUpDownUp, testConstraints, testNewTenant]) {
+    for (const test of [testUpDownUp, testConstraints, testNewTenant, testDownWithPeople]) {
       try {
         await test();
         console.log(`  ok ${test.name}`);
