@@ -540,6 +540,11 @@ const KnowledgeSidebar = React.memo(function KnowledgeSidebar({
                   sx={drawerSelectSx}
                 >
                   <MenuItem value="" sx={drawerMenuItemSx}>{t('shared.unfiled')}</MenuItem>
+                  {/* The folder list arrives after the record, and a record can hold a folder the list no longer
+                      names: a hidden, disabled item keeps the value in range without touching the screen, as LevelSelect does. */}
+                  {form.folder_id && !folderOptions.some((folder) => folder.id === form.folder_id) && (
+                    <MenuItem value={form.folder_id} disabled sx={{ display: 'none' }} />
+                  )}
                   {folderOptions.map((folder) => (
                     <MenuItem key={folder.id} value={folder.id} sx={drawerMenuItemSx}>
                       {folder.label}
@@ -1006,6 +1011,12 @@ const KnowledgeSidebar = React.memo(function KnowledgeSidebar({
                                 sx={drawerSelectSx}
                               >
                                 <MenuItem value="" sx={drawerMenuItemSx}>{t('sidebar.classification.values.select')}</MenuItem>
+                                {/* The categories arrive after the record, and a category deactivated after it was
+                                    assigned leaves the list: a hidden, disabled item keeps the value in range without
+                                    touching the screen and without making it selectable again, as LevelSelect does. */}
+                                {row.category_id && !classificationCategories.some((cat: any) => cat.id === row.category_id) && (
+                                  <MenuItem value={row.category_id} disabled sx={{ display: 'none' }} />
+                                )}
                                 {classificationCategories.map((cat: any) => (
                                   <MenuItem key={cat.id} value={cat.id} sx={drawerMenuItemSx}>{cat.name}</MenuItem>
                                 ))}
