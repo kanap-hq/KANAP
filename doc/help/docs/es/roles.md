@@ -52,7 +52,7 @@ Los nombres del proveedor, de las empresas y de los departamentos que lleva una 
 - **Miembro**: las mismas vistas que Lector detallado.
 - **Administrador**: además fija las tarifas diarias de los tipos de contrato y de los colaboradores.
 
-El derecho se aplica a los proyectos y solicitudes que usted ya puede abrir. Sin él, la pestaña **Costes** está oculta y el esfuerzo se muestra en días. Cuando un tipo de contrato tiene una sola persona, el importe que un Lector ve para ese tipo es el coste de esa persona.
+El derecho se aplica a los proyectos y solicitudes que usted ya puede abrir. Sin él, la pestaña **Costes** está oculta y el esfuerzo se muestra en días. **Lector** es una vista simplificada: con los días de cada persona, legibles en la pestaña **Esfuerzo**, sus importes permiten deducir un coste diario. Para que una persona no lea ningún coste, no le dé ningún nivel de este derecho.
 
 **Panorama IT**
 | Recurso | Qué controla |

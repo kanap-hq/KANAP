@@ -52,7 +52,7 @@ Les noms du fournisseur, des sociétés et des départements portés par une lig
 - **Membre** : les mêmes vues que Lecteur détaillé.
 - **Administrateur** : fixe en plus les taux journaliers des types de contrat et des contributeurs.
 
-Le droit s'applique aux projets et aux demandes que vous pouvez déjà ouvrir. Sans lui, l'onglet **Coûts** est masqué et la charge s'affiche en jours. Quand un type de contrat ne compte qu'une personne, le montant qu'un Lecteur voit pour ce type est le coût de cette personne.
+Le droit s'applique aux projets et aux demandes que vous pouvez déjà ouvrir. Sans lui, l'onglet **Coûts** est masqué et la charge s'affiche en jours. **Lecteur** est une vue simplifiée : avec les jours de chacun, lisibles dans l'onglet **Charge**, ses montants permettent de retrouver un coût journalier. Pour qu'une personne ne lise aucun coût, ne lui donnez aucun niveau de ce droit.
 
 **Cartographie**
 | Ressource | Ce qu'elle contrôle |

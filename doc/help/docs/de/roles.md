@@ -52,7 +52,7 @@ Die Namen des Lieferanten, der Unternehmen und der Abteilungen, die eine Budgetz
 - **Mitglied**: dieselben Ansichten wie Detaillierter Leser.
 - **Administrator**: legt zusätzlich die Tagessätze der Vertragsarten und der Mitwirkenden fest.
 
-Das Recht gilt für die Projekte und Anfragen, die Sie bereits öffnen können. Ohne dieses Recht ist der Reiter **Kosten** ausgeblendet und der Aufwand erscheint in Tagen. Hat eine Vertragsart nur eine Person, ist der Betrag, den ein Leser für diese Art sieht, der Betrag dieser Person.
+Das Recht gilt für die Projekte und Anfragen, die Sie bereits öffnen können. Ohne dieses Recht ist der Reiter **Kosten** ausgeblendet und der Aufwand erscheint in Tagen. **Leser** ist eine vereinfachte Ansicht: Mit den Tagen jeder Person, die im Reiter **Aufwand** lesbar sind, lassen sich aus seinen Beträgen Tageskosten ermitteln. Damit eine Person keine Kosten liest, geben Sie ihr keine Stufe dieses Rechts.
 
 **IT-Landschaft**
 | Ressource | Was sie steuert |

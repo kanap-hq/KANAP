@@ -52,7 +52,7 @@ The names of the supplier, companies and departments carried by a budget line yo
 - **Member**: the same views as Detailed reader.
 - **Admin**: also sets the daily rates of contract types and contributors.
 
-The right applies to the projects and requests you can already open. Without it, the **Costs** tab is hidden and effort shows in days. When a contract type has a single person, the amount a Reader sees for that type is that person's cost.
+The right applies to the projects and requests you can already open. Without it, the **Costs** tab is hidden and effort shows in days. **Reader** is a simplified view: with each person's days, readable on the **Effort** tab, its amounts let you work out a daily cost. To keep a person from reading any cost, give them no level on this right.
 
 **IT Landscape**
 | Resource | What it controls |
