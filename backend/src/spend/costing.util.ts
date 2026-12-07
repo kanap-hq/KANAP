@@ -113,9 +113,10 @@ export type LineCalendar = { name: string; days: string[] | null };
  * `code` and `params` ride along for the refusals a person can read on the lines table: the writer
  * that catches this error (`round-inputs.util.ts`, `asBadRequest`) sends them beside the same status
  * and the same English `message`, so the interface says the sentence in the language of the screen
- * (`errors:<code>`, `getApiErrorMessage`). They stay empty for the refusals the table prevents before
- * it sends and the ones only a malformed body produces, and for the readers that take the message
- * alone (the column copy, the restore, the conflict probe, the migration).
+ * (`errors:<code>`, `getApiErrorMessage`). The column copy and the restore of a column carry them the
+ * same way, the copy naming the budget line beside the reason. They stay empty for the refusals the
+ * table prevents before it sends and the ones only a malformed body produces, and for the readers
+ * that take the message alone (the conflict probe, the migration).
  */
 export class CostingInputError extends Error {
   constructor(message: string, readonly code?: string, readonly params?: Record<string, unknown>) {
