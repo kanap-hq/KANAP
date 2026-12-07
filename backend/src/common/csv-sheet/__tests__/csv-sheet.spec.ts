@@ -767,6 +767,7 @@ async function main() {
   testHeaderMismatch();
   await testNoticeUnknown();
   await testCodedHeaderRefusals();
+  await testCodedAmountHeaderRefusals();
   console.log('csv-sheet.spec: ok');
 }
 
@@ -799,6 +800,63 @@ async function testCodedHeaderRefusals() {
   const doubledDimension = await readMasterDataFile({ ...withDimensions, file: Buffer.from('name;analytics:city;analytics:city\nAda;x;y\n') });
   assert.deepEqual(doubledDimension.headerError, {
     row: 0, message: "Column 'analytics:city' appears twice.", code: 'CSV_HEADER_DUPLICATE_COLUMN', params: { columns: 'city' },
+  });
+}
+
+/**
+ * The refusals of an amount column are coded the same way (lot S2-2 of 26.12.2): each rule has its
+ * code and the values its sentence names, the header as the file writes it, so that the screen words
+ * them in its own language.
+ */
+async function testCodedAmountHeaderRefusals() {
+  const request = { fields: ['name'], language: 'fr' as const, amounts: BUDGET_AMOUNT_COLUMNS };
+  const read = (headers: string) => readMasterDataFile({ ...request, file: Buffer.from(`${headers}\nAda;1;2;3\n`) });
+
+  const shortYear = await read('name;budget_27');
+  assert.deepEqual(shortYear.headerError, {
+    row: 0,
+    message: "Column 'budget_27' is not a valid amount column. A year has four digits, for example budget_2027.",
+    code: 'CSV_HEADER_AMOUNT_YEAR_DIGITS',
+    params: { column: 'budget_27', example: 'budget_2027' },
+  });
+
+  const outOfRange = await read('name;budget_1899');
+  assert.deepEqual(outOfRange.headerError, {
+    row: 0,
+    message: "Column 'budget_1899' is not a valid amount column. A year is 1900 to 2199.",
+    code: 'CSV_HEADER_AMOUNT_YEAR_RANGE',
+    params: { column: 'budget_1899', min: '1900', max: '2199' },
+  });
+
+  const badMonth = await read('name;budget_2027_13');
+  assert.deepEqual(badMonth.headerError, {
+    row: 0,
+    message: "Column 'budget_2027_13' is not a valid amount column. A month is 01 to 12.",
+    code: 'CSV_HEADER_AMOUNT_MONTH',
+    params: { column: 'budget_2027_13' },
+  });
+
+  const typo = await read('name;bugdet_2027');
+  assert.deepEqual(typo.headerError, {
+    row: 0,
+    message: "Column 'bugdet_2027' is not a valid amount column.",
+    code: 'CSV_HEADER_AMOUNT_INVALID',
+    params: { column: 'bugdet_2027' },
+  });
+
+  const doubled = await read('name;budget_2027;budget_2027');
+  assert.deepEqual(doubled.headerError, {
+    row: 0, message: "Column 'budget_2027' appears twice.", code: 'CSV_HEADER_DUPLICATE_COLUMN', params: { columns: 'budget_2027' },
+  });
+
+  const repeats = await read('name;budget_2027;planned_2027');
+  assert.deepEqual(repeats.headerError, {
+    row: 0, message: "Column 'planned_2027' repeats 'budget_2027'.", code: 'CSV_HEADER_AMOUNT_REPEATS', params: { column: 'planned_2027', previous: 'budget_2027' },
+  });
+
+  const both = await read('name;budget_2027;budget_2027_01');
+  assert.deepEqual(both.headerError, {
+    row: 0, message: 'A yearly total and months are both present for budget 2027.', code: 'CSV_HEADER_YEARLY_AND_MONTHS', params: { name: 'budget', year: '2027' },
   });
 }
 

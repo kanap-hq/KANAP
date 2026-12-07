@@ -80,14 +80,19 @@ export function classifyHeaders(headers: readonly string[], schema: CsvReadSchem
     const amount = schema.amounts ? matchAmount(header, schema.amounts) : null;
     if (amount?.kind === 'error') {
       slots.push(null);
-      refuse(amount.message);
+      refuse(amount.message, amount.code);
       return;
     }
     if (amount?.kind === 'column') {
       const previous = seenAmounts.get(amount.column.id);
       if (previous) {
         slots.push(null);
-        refuse(previous === header ? `Column '${header}' appears twice.` : `Column '${header}' repeats '${previous}'.`);
+        refuse(
+          previous === header ? `Column '${header}' appears twice.` : `Column '${header}' repeats '${previous}'.`,
+          previous === header
+            ? { code: 'CSV_HEADER_DUPLICATE_COLUMN', params: { columns: header } }
+            : { code: 'CSV_HEADER_AMOUNT_REPEATS', params: { column: header, previous } },
+        );
         return;
       }
       seenAmounts.set(amount.column.id, header);
@@ -123,7 +128,7 @@ export function classifyHeaders(headers: readonly string[], schema: CsvReadSchem
     const [measure, year] = slot.split(':');
     const column = schema.amounts?.find((item) => item.measure === measure);
     const name = column?.names[0] ?? measure;
-    refuse(`A yearly total and months are both present for ${name} ${year}.`);
+    refuse(`A yearly total and months are both present for ${name} ${year}.`, { code: 'CSV_HEADER_YEARLY_AND_MONTHS', params: { name, year } });
   }
 
   return { columns, slots, ignoredColumns, headerErrors, headerErrorCodes };
@@ -185,7 +190,7 @@ function matchAnalytics(
 function matchAmount(
   header: string,
   amounts: readonly CsvAmountColumn[],
-): { kind: 'column'; column: CsvAmountHeader } | { kind: 'error'; message: string } | null {
+): { kind: 'column'; column: CsvAmountHeader } | { kind: 'error'; message: string; code: CsvHeaderErrorCode } | null {
   const split = splitAmount(separatorNormalize(header));
   if (!split) return null;
   const stem = stemMatch(split.stem, amounts);
@@ -196,7 +201,7 @@ function matchAmount(
   const yearOk = yearDigits && year >= BUDGET_YEAR_MIN && year <= BUDGET_YEAR_MAX;
   const monthOk = split.month == null || /^(0[1-9]|1[0-2])$/.test(split.month);
   if (stem.kind === 'typo' || !yearOk || !monthOk) {
-    return { kind: 'error', message: amountError(header, stem.kind === 'exact' ? stem.column.names[0] : null, split, yearOk, monthOk) };
+    return { kind: 'error', ...amountError(header, stem.kind === 'exact' ? stem.column.names[0] : null, split, yearOk, monthOk) };
   }
   if (stem.kind !== 'exact') return null;
   const month = split.month == null ? null : Number(split.month);
@@ -216,15 +221,37 @@ function matchAmount(
   };
 }
 
-function amountError(header: string, canonical: string | null, split: AmountSplit, yearOk: boolean, monthOk: boolean): string {
+/** The English sentence of a refused amount header and the code the interface words it by. */
+function amountError(
+  header: string,
+  canonical: string | null,
+  split: AmountSplit,
+  yearOk: boolean,
+  monthOk: boolean,
+): { message: string; code: CsvHeaderErrorCode } {
   if (!yearOk && split.year.length !== 4 && canonical) {
-    return `Column '${header}' is not a valid amount column. A year has four digits, for example ${canonical}_2027.`;
+    const example = `${canonical}_2027`;
+    return {
+      message: `Column '${header}' is not a valid amount column. A year has four digits, for example ${example}.`,
+      code: { code: 'CSV_HEADER_AMOUNT_YEAR_DIGITS', params: { column: header, example } },
+    };
   }
   if (!yearOk && split.year.length === 4) {
-    return `Column '${header}' is not a valid amount column. A year is ${BUDGET_YEAR_MIN} to ${BUDGET_YEAR_MAX}.`;
+    return {
+      message: `Column '${header}' is not a valid amount column. A year is ${BUDGET_YEAR_MIN} to ${BUDGET_YEAR_MAX}.`,
+      code: { code: 'CSV_HEADER_AMOUNT_YEAR_RANGE', params: { column: header, min: String(BUDGET_YEAR_MIN), max: String(BUDGET_YEAR_MAX) } },
+    };
   }
-  if (!monthOk) return `Column '${header}' is not a valid amount column. A month is 01 to 12.`;
-  return `Column '${header}' is not a valid amount column.`;
+  if (!monthOk) {
+    return {
+      message: `Column '${header}' is not a valid amount column. A month is 01 to 12.`,
+      code: { code: 'CSV_HEADER_AMOUNT_MONTH', params: { column: header } },
+    };
+  }
+  return {
+    message: `Column '${header}' is not a valid amount column.`,
+    code: { code: 'CSV_HEADER_AMOUNT_INVALID', params: { column: header } },
+  };
 }
 
 function splitAmount(normalized: string): AmountSplit | null {
