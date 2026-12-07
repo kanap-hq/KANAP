@@ -24,14 +24,14 @@ import { shownTaskClassification } from './task-shown-classification';
 import { inIdOrder } from '../common/pagination';
 import { isLimitedTransaction } from '../data-access/line-write-checks';
 import type { LinkedReads } from '../common/relations/linked-reads';
-import { readableTaskRows, taskContextValue, type TaskLinkedScopes } from '../spend/tasks.service';
+import { readableTaskRows, type TaskLinkedScopes } from '../spend/tasks.service';
 import {
   IncidentViewer,
   taskIncidentVisibilityQueryBuilderClause,
 } from '../incidents/incident-visibility';
 
-/** The task type of a budget line of either nature, which a limited person may see tasks of without the line. */
-const LINE_TYPE = 'spend_item';
+/** The task types of a budget line, which a limited person may see tasks of without the line. */
+const LINE_TYPES = new Set(['spend_item']);
 
 /**
  * Service for importing and exporting Tasks via CSV
@@ -82,18 +82,8 @@ export class TasksCsvService {
       .where('task.tenant_id = :tenantId', { tenantId });
 
     // Filter by related object if specified
-    // As the list's context filter: a budget line by its nature (`opex`, `capex`), and the labels
-    // the filter took before (`spend_item` for OPEX, `capex_item` for CAPEX) read as that nature.
-    const context = relatedObjectType ? taskContextValue(relatedObjectType) : undefined;
-    if (context === 'opex' || context === 'capex') {
-      queryBuilder = queryBuilder.andWhere(
-        `task.related_object_type = 'spend_item' AND COALESCE(
-           (SELECT si.nature FROM spend_items si WHERE si.id = task.related_object_id AND si.tenant_id = task.tenant_id),
-           data_access_reference('task_nature', task.id), 'opex') = :lineNature`,
-        { lineNature: context },
-      );
-    } else if (context) {
-      queryBuilder = queryBuilder.andWhere('task.related_object_type = :relatedObjectType', { relatedObjectType: context });
+    if (relatedObjectType) {
+      queryBuilder = queryBuilder.andWhere('task.related_object_type = :relatedObjectType', { relatedObjectType });
     }
     if (relatedObjectId) {
       queryBuilder = queryBuilder.andWhere('task.related_object_id = :relatedObjectId', { relatedObjectId });
@@ -218,7 +208,7 @@ export class TasksCsvService {
       for (const task of typeTasks) {
         const relatedObjectId = task.related_object_id;
         const hidden = limited && relatedObjectId && !nameById.has(relatedObjectId);
-        if (hidden && (type === LINE_TYPE || type === 'contract')) {
+        if (hidden && (LINE_TYPES.has(type) || type === 'contract')) {
           task.related_object_id = null;
         }
         (task as any)._relatedObjectName = hidden && type === 'contract'

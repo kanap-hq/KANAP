@@ -14,7 +14,6 @@ import { textSortKey } from '../common/list-sort';
 import { parseItemNumber, parseReferenceStart } from '../common/parse-item-number';
 import { contractLabelSql } from '../contracts/contract-reference';
 import { resolveRecordCreators } from '../audit/record-creator.util';
-import { FORMER_CAPEX_TASK_TYPE } from '../tasks/task.entity';
 import type { LinkedModule, LinkedReads } from '../common/relations/linked-reads';
 import { assertSetFilterModes, bindPositional, compileAgFilterCondition, compileReferenceFilter, createParamNameGenerator, escapeLikePattern, type CompiledCondition } from '../common/ag-grid-filtering';
 import { TASK_SHOWN_STREAM_SQL } from '../tasks/task-shown-classification';
@@ -122,22 +121,6 @@ type AgFilterModel = Record<string, any>;
  */
 export const TASK_LINE_NATURE_SQL = `CASE WHEN t.related_object_type = 'spend_item' AND t.related_object_id IS NOT NULL
           THEN COALESCE(si.nature, data_access_reference('task_nature', t.id)) END`;
-
-/**
- * The value of the context column of the tasks list, which its filter reads: the type of the task's
- * object, a budget line by its nature (`opex`, `capex`; `opex` for a line that no longer exists).
- */
-export const TASK_CONTEXT_SQL = `CASE WHEN t.related_object_type = 'spend_item'
-          THEN COALESCE(${TASK_LINE_NATURE_SQL}, 'opex') ELSE t.related_object_type END`;
-
-/**
- * A value of the context filter: the labels the column filtered on before a task of either nature
- * carried `spend_item` (a filter kept by the browser or a link) read as the nature they meant.
- */
-export function taskContextValue<T>(value: T): T | 'opex' | 'capex' {
-  if (value === 'spend_item') return 'opex';
-  return value === FORMER_CAPEX_TASK_TYPE ? 'capex' : value;
-}
 
 function isSetFilter(model: any): model is { filterType: 'set'; values: any[] } {
   return !!model && model.filterType === 'set' && Array.isArray(model.values);
@@ -468,26 +451,21 @@ function buildWhereConditions(
     }
   }
 
-  // The context column: a line by its nature (`TASK_CONTEXT_SQL`); a value of before reads as
-  // its nature (`taskContextValue`).
   if (!shouldSkip('related_object_type') && filters.related_object_type) {
-    const context = isSetFilter(filters.related_object_type)
-      ? { ...filters.related_object_type, values: filters.related_object_type.values.map(taskContextValue) }
-      : { ...filters.related_object_type, filter: taskContextValue(filters.related_object_type.filter) };
-    if (!applySetFilter(context, TASK_CONTEXT_SQL) && context?.filter) {
-      const filterType = context.type || 'contains';
+    if (!applySetFilter(filters.related_object_type, 't.related_object_type') && filters.related_object_type?.filter) {
+      const filterType = filters.related_object_type.type || 'contains';
       if (filterType === 'equals') {
-        params.push(context.filter);
-        whereConditions += ` AND ${TASK_CONTEXT_SQL} = $${params.length}`;
+        params.push(filters.related_object_type.filter);
+        whereConditions += ` AND t.related_object_type = $${params.length}`;
       } else if (filterType === 'notEqual') {
-        params.push(context.filter);
-        whereConditions += ` AND ${TASK_CONTEXT_SQL} != $${params.length}`;
+        params.push(filters.related_object_type.filter);
+        whereConditions += ` AND t.related_object_type != $${params.length}`;
       } else if (filterType === 'notContains') {
-        pushLike(context.filter);
-        whereConditions += ` AND ${TASK_CONTEXT_SQL} NOT ILIKE $${params.length}`;
+        pushLike(filters.related_object_type.filter);
+        whereConditions += ` AND t.related_object_type NOT ILIKE $${params.length}`;
       } else {
-        pushLike(context.filter);
-        whereConditions += ` AND ${TASK_CONTEXT_SQL} ILIKE $${params.length}`;
+        pushLike(filters.related_object_type.filter);
+        whereConditions += ` AND t.related_object_type ILIKE $${params.length}`;
       }
     }
   }
@@ -753,7 +731,7 @@ const TASK_FILTER_VALUE_FIELDS: Record<string, string> = {
   task_type_name: 'tt.name',
   status: 't.status',
   priority_level: 't.priority_level',
-  related_object_type: TASK_CONTEXT_SQL,
+  related_object_type: 't.related_object_type',
   source_name: 'ps.name',
   category_name: 'pc.name',
   stream_name: 'pst.name',
@@ -888,7 +866,7 @@ export const TASK_HIDDEN_CONTRACT_SQL = `CASE
  * queries share (an output alias cannot take a collation). `priority_score` is the computed
  * column both queries project.
  */
-/** A budget line of either nature is one family (the assistant's `related` grouping). */
+/** A budget line of either nature is one family: the context column sorts it as the assistant groups it. */
 const TASK_RELATED_FAMILY_SQL = `CASE WHEN t.related_object_type = 'spend_item' THEN 'budget_line' ELSE t.related_object_type END`;
 
 /**
@@ -925,9 +903,8 @@ const TASK_SORT_EXPRESSIONS: Record<string, string> = {
   assignee_name: `COALESCE(u.first_name || ' ' || u.last_name, u.email)`,
   creator_name: `COALESCE(uc.first_name || ' ' || uc.last_name, uc.email)`,
   related_object_name: taskRelatedNameSortSql(),
-  // The context column sorts by the value it shows and filters on: capex, contract, incident, opex, project.
-  related_object_type: TASK_CONTEXT_SQL,
-  // The family the assistant shows and groups by: a budget line of either nature is one family.
+  related_object_type: TASK_RELATED_FAMILY_SQL,
+  // The family the assistant shows and groups by: the same key as the context column.
   related_family: TASK_RELATED_FAMILY_SQL,
   task_type_name: 'tt.name',
   phase_name: 'phase.name',

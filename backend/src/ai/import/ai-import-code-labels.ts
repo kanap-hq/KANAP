@@ -65,7 +65,7 @@ export const TASK_PRIORITY_LABELS = codeLabels({
 });
 
 export const RELATED_OBJECT_LABELS = codeLabels({
-  spend_item: ['OPEX', 'OPEX', 'OPEX', 'OPEX'],
+  spend_item: ['Budget', 'Budget', 'Budget', 'Presupuesto'],
   contract: ['Contract', 'Contrat', 'Vertrag', 'Contrato'],
   project: ['Project', 'Projet', 'Projekt', 'Proyecto'],
   incident: ['Incident', 'Incident', 'Vorfall', 'Incidente'],
