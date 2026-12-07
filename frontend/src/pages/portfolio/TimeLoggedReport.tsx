@@ -302,7 +302,6 @@ export default function TimeLoggedReport() {
           position: 'bottom',
           paddingInner: 0.35,
           label: { color: theme.palette.kanap.text.tertiary, fontSize: 11 },
-          line: { color: theme.palette.kanap.border.soft },
           gridLine: { enabled: false },
         },
         {
