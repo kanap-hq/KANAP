@@ -336,6 +336,8 @@
   "BUDGET_LINE_CALENDAR_NOT_FOUND": "Línea {{line}}: no se ha encontrado el calendario.",
   "BUDGET_LINE_CALENDAR_DISABLED": "Línea {{line}}: {{calendar}} está desactivado. Elija un calendario activado.",
   "BUDGET_LINE_VALUE_NOT_ACCEPTED": "Línea {{line}}: valor no aceptado para {{field}}.",
+  "BUDGET_COLUMN_COPY_LINE_REFUSED": "{{item}}: {{reason}}",
+  "BUDGET_COLUMN_COPY_PRICE_TOO_LARGE": "{{item}}, {{line}}: el precio unitario tras el incremento es demasiado grande.",
   "BUDGET_LINE_FROZEN": "Esta línea tiene importes en {{column}} {{year}}, una columna presupuestaria congelada. Descongele primero la columna, o indique un fin de validez en lugar de eliminar la línea.",
   "budget_frozen": "Esta línea tiene importes en {{column}} {{year}}, una columna {{nature}} congelada. Descongele primero la columna, o cambie el tipo a partir de un año posterior.",
   "DATA_FROZEN": "{{scope}} {{column}} de {{year}} está congelado. Un administrador de presupuesto puede descongelarlo.",
