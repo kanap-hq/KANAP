@@ -264,6 +264,8 @@ export default function CostPerFteReport() {
     const valueAxis = wholeAmountAxis(chartCategories.flatMap((category) => category.cells.map((cell) => cell?.[ratioKind])));
     return {
       title: { text: chartTitle },
+      // Room at the right for the last tick label, which is centred on the end of the axis.
+      padding: { right: 32 },
       data: chartCategories.map((category) => ({
         key: category.key,
         label: category.label,
