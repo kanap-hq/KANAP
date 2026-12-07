@@ -1,7 +1,7 @@
 ---
 title: "Dejar Excel sin volver a introducirlo todo: sus archivos en Kadratis en 15 minutos"
 description: "El inventario de aplicaciones, el presupuesto y los contratos de la dirección de TI viven en libros de Excel. Kad, el agente de IA de Kadratis, lee estos archivos sin modificarlos, asocia los posibles duplicados y le muestra todo antes de escribir. La guía paso a paso."
-date: 2026-12-09
+date: 2026-12-07
 topic: guides
 features: [ai, it-landscape, budget]
 author: Friedrich

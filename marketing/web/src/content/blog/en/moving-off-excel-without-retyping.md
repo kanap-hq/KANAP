@@ -1,7 +1,7 @@
 ---
 title: "Moving off Excel without retyping: your files in Kadratis in 15 minutes"
 description: "The IT department's application inventory, budget and contracts live in Excel workbooks. Kad, the Kadratis AI agent, reads these files unchanged, matches any duplicates and shows you everything before writing. The step-by-step guide."
-date: 2026-12-09
+date: 2026-12-07
 topic: guides
 features: [ai, it-landscape, budget]
 author: Friedrich
