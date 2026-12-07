@@ -203,6 +203,11 @@ export default function ContributorPropertiesDrawer({
               <MenuItem value="" sx={drawerMenuItemSx}>
                 {t('portfolio:workspace.contributor.values.unassigned')}
               </MenuItem>
+              {/* The team list arrives after the record: a hidden, disabled item keeps the held value in range
+                  without touching the screen, as LevelSelect does. */}
+              {values.team_id && !activeTeams.some((team) => team.id === values.team_id) && (
+                <MenuItem value={values.team_id} disabled sx={{ display: 'none' }} />
+              )}
               {activeTeams.map((team) => (
                 <MenuItem key={team.id} value={team.id} sx={drawerMenuItemSx}>
                   {team.name}
@@ -250,6 +255,10 @@ export default function ContributorPropertiesDrawer({
               sx={drawerSelectSx}
               disabled={!canManageTeams}
             >
+              {/* The type list arrives after the record, like the team one: same hidden item keeps the value in range. */}
+              {values.employment_type_id && !activeEmploymentTypes.some((type) => type.id === values.employment_type_id) && (
+                <MenuItem value={values.employment_type_id} disabled sx={{ display: 'none' }} />
+              )}
               {activeEmploymentTypes.map((type) => (
                 <MenuItem key={type.id} value={type.id} sx={drawerMenuItemSx}>
                   {employmentTypeLabel(type, catalogLocale, employmentTypes)}
