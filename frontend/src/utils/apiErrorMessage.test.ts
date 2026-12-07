@@ -117,6 +117,10 @@ describe('getApiErrorMessage', () => {
       [400, 'ANALYTICS_VALUE_NAME_TAKEN', 'A value named Licences already exists in Nature.', { name: 'Licences' }, 'Une valeur porte déjà le nom Licences dans cette dimension.'],
       [400, 'CALENDAR_CODE_TAKEN', 'A calendar with code FR already exists.', { code: 'FR' }, 'Un calendrier porte déjà le code FR.'],
       [400, 'CALENDAR_NAME_TAKEN', 'A calendar named France already exists.', { name: 'France' }, 'Un calendrier porte déjà le nom France.'],
+      [409, 'TECHNOLOGY_VERSION_TAKEN', 'This version already exists.', { label: '10.1' }, 'Cette technologie a déjà la version 10.1.'],
+      [400, 'INTERFACE_BINDING_TAKEN', 'Binding already exists for this leg and environment', { environment: 'prod' }, "Ce tronçon a déjà une liaison pour l'environnement Production."],
+      [400, 'INTERFACE_MAPPING_GROUP_TITLE_TAKEN', 'A mapping group with this title already exists in this set', { title: 'Commandes' }, 'Un groupe porte déjà le titre Commandes.'],
+      [400, 'INTERFACE_MAPPING_RULE_KEY_TAKEN', 'A mapping rule with this rule_key already exists in this set', { key: 'CMD-1' }, 'Une règle porte déjà la clé CMD-1.'],
     ];
     const fr = i18n.getFixedT('fr');
     for (const [status, code, message, params, french] of taken) {
