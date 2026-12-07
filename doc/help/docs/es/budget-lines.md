@@ -194,6 +194,7 @@ Una disposición de columnas que haya guardado conserva su propia elección de c
 - **Importar**: Carga masiva de líneas desde un archivo de presupuesto (requiere `budget:admin`)
 - **Exportar**: Exportar las líneas a un archivo de presupuesto (requiere `budget:admin`)
 - **Modificar la selección**: Modificar un campo en todas las líneas seleccionadas a la vez (requiere `budget:member`). Vea [Modificar líneas en bloque](#modificar-lineas-en-bloque)
+- **Alinear con los valores vinculados**: Dar a las líneas seleccionadas los valores que proponen sus valores vinculados (requiere `budget:member`, visible cuando su espacio tiene campos vinculados). Vea [Alinear líneas con sus valores vinculados](#aligning-on-linked-values)
 - **Eliminar seleccionadas**: Eliminación masiva de líneas seleccionadas (requiere `budget:admin`). Solo elimina las líneas marcadas una a una, y no está disponible mientras la casilla del encabezado toma todo el filtro. Una línea con importes en una columna congelada no se puede eliminar. Antes de eliminar nada, la confirmación enumera las líneas que se conservan, con la columna congelada. Las demás se eliminan. La misma eliminación está en la línea: **Eliminar** (icono de papelera) en su cabecera, para una persona con `budget:admin` cuyo acceso cubre todos los datos. La comprobación es la misma. Una línea con importes en una columna congelada muestra el rechazo y su motivo. Cuando la línea se puede eliminar, confirme: la línea se elimina y se abre de nuevo la lista
 
 **Navegación Anterior/Siguiente**:
@@ -232,6 +233,24 @@ Una disposición de columnas que haya guardado conserva su propia elección de c
 - Cada línea modificada tiene su propia entrada en su pestaña **Historial**
 - Con un acceso a los datos limitado, usted modifica las líneas de su acceso. Un cambio que sacaría una línea de su acceso se rechaza para esa línea
 - [Kad](ai-assistant.md#changing-records-in-bulk) hace el mismo cambio cuando usted se lo pide en una conversación, con los mismos derechos. Su vista previa lista las líneas que modifica, y usted puede excluir algunas antes de aprobarla
+
+### Alinear líneas con sus valores vinculados { #aligning-on-linked-values }
+
+Cambiar un [valor vinculado](#linked-values) no modifica ninguna línea: las líneas que tenían la propuesta anterior aparecen en **Valores vinculados** o **Run o build** en la columna **Por verificar**. Las líneas creadas antes de configurar los valores vinculados también aparecen allí. **Alinear con los valores vinculados** las pone de acuerdo en una sola acción.
+
+1. Seleccione las líneas y haga clic en **Alinear con los valores vinculados** (icono de enlace, junto a **Modificar la selección**). El botón aparece cuando su espacio tiene al menos un campo vinculado
+2. Marque los campos que desea alinear: **Run o build** cuando una dimensión lo propone, y luego cada dimensión propuesta por otra. Todos están marcados al abrir la ventana. Deje al menos uno
+3. La ventana cuenta las líneas: cuántas cambiarán, cuántas ya corresponden a sus valores vinculados y cuántas se omiten, con el motivo de cada una. Debajo, una lista muestra cada cambio: la línea, el campo, el valor anterior y el valor nuevo. Las líneas omitidas aparecen con su motivo, por ejemplo «Solo lectura para usted»
+4. Haga clic en **Alinear 12 líneas** (con su número). La ventana muestra el resultado, y la lista y su columna **Por verificar** están actualizadas detrás
+
+**Conviene saber**:
+
+- Un campo marcado toma el valor que propone su valor vinculado, aunque tenga otro valor
+- Un campo cuyo valor no propone nada queda como está: no se vacía nada
+- Un valor vinculado desactivado, o previsto para el otro tipo de línea, no cambia nada
+- Se aplican los mismos límites que en una modificación en bloque: hasta 5.000 líneas, un nuevo recuento si la lista cambió entretanto, y solo las líneas de su acceso
+- Cada línea modificada recibe una entrada en su pestaña **Historial**
+- [Kad](ai-assistant.md) hace lo mismo cuando usted le pide alinear líneas con sus valores vinculados. Su vista previa cuenta, para cada campo, las líneas que cambian y las líneas omitidas
 
 ---
 
@@ -332,7 +351,7 @@ Un valor de una dimensión puede proponer un valor para otros campos de la líne
 
 - Cambiar una propuesta nunca cambia las líneas. Cuando el campo de la línea está vacío o contiene otro valor, aparece un punto naranja junto a la etiqueta del campo. Pase el ratón por encima para leer lo que se espera, por ejemplo "Orden interna OI-1001 prevé Operaciones."
 - Elija el valor propuesto para que desaparezca el punto, o conserve el suyo: la línea sigue siendo válida
-- La columna **Por verificar** de la lista muestra estas líneas en **Run o build** y **Valores vinculados**. Fíltrela por uno de ellos para encontrarlas todas
+- La columna **Por verificar** de la lista muestra estas líneas en **Run o build** y **Valores vinculados**. Fíltrela por uno de ellos para encontrarlas todas, y luego [alinéelas](#aligning-on-linked-values) en una sola acción
 - Un valor vinculado desactivado, o previsto para el otro tipo de línea, no propone nada. No se controla nada en una dimensión desactivada o usada solo para el otro tipo. Un valor desactivado que la línea aún contiene conserva sus propuestas
 
 ---

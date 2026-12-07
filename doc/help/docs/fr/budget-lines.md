@@ -194,6 +194,7 @@ Une disposition de colonnes que vous avez enregistrée garde son propre choix de
 - **Importer** : Charger des lignes en masse depuis un fichier budgétaire (nécessite `budget:admin`)
 - **Exporter** : Exporter les lignes dans un fichier budgétaire (nécessite `budget:admin`)
 - **Modifier la sélection** : Modifier un champ sur toutes les lignes sélectionnées à la fois (nécessite `budget:member`). Voir [Modifier des lignes en masse](#modifier-des-lignes-en-masse)
+- **Aligner sur les valeurs liées** : Donner aux lignes sélectionnées les valeurs que proposent leurs valeurs liées (nécessite `budget:member`, affiché quand votre espace a des champs liés). Voir [Aligner des lignes sur leurs valeurs liées](#aligning-on-linked-values)
 - **Supprimer la sélection** : Suppression en masse des lignes sélectionnées (nécessite `budget:admin`). Elle ne supprime que les lignes cochées une à une, et n'est pas disponible tant que la case d'en-tête prend tout le filtre. Une ligne qui a des montants dans une colonne gelée ne peut pas être supprimée. Avant toute suppression, la confirmation liste les lignes conservées, avec la colonne gelée. Les autres sont supprimées. La même suppression est sur la ligne : **Supprimer** (icône corbeille) dans son en-tête, pour une personne avec `budget:admin` dont l'accès couvre toutes les données. Le contrôle est le même. Une ligne qui a des montants dans une colonne gelée affiche le refus et sa raison. Lorsque la ligne peut être supprimée, vous confirmez, la ligne est supprimée et la liste se rouvre
 
 **Navigation Préc./Suiv.** :
@@ -232,6 +233,24 @@ Une disposition de colonnes que vous avez enregistrée garde son propre choix de
 - Chaque ligne modifiée a sa propre entrée dans son onglet **Historique**
 - Avec un accès aux données limité, vous modifiez les lignes de votre accès. Une modification qui ferait sortir une ligne de votre accès est refusée pour cette ligne
 - [Kad](ai-assistant.md#changing-records-in-bulk) fait la même modification quand vous la lui demandez dans une conversation, avec les mêmes droits. Son aperçu liste les lignes qu'il modifie, et vous pouvez en écarter avant de l'approuver
+
+### Aligner des lignes sur leurs valeurs liées { #aligning-on-linked-values }
+
+Changer une [valeur liée](#linked-values) ne modifie aucune ligne : les lignes qui portaient l'ancienne proposition apparaissent sous **Valeurs liées** ou **Run ou build** dans la colonne **À vérifier**. Les lignes créées avant le réglage des valeurs liées y apparaissent aussi. **Aligner sur les valeurs liées** les remet d'accord en une seule action.
+
+1. Sélectionnez les lignes, puis cliquez sur **Aligner sur les valeurs liées** (icône de lien, à côté de **Modifier la sélection**). Le bouton apparaît quand votre espace a au moins un champ lié
+2. Cochez les champs à aligner : **Run ou build** quand une dimension le propose, puis chaque dimension proposée par une autre. Tous sont cochés à l'ouverture. Gardez-en au moins un
+3. La fenêtre compte les lignes : combien vont changer, combien correspondent déjà à leurs valeurs liées, et combien sont laissées, avec la raison de chacune. En dessous, une liste montre chaque changement : la ligne, le champ, la valeur d'avant et la valeur d'après. Les lignes laissées y sont listées avec leur raison, par exemple « En lecture seule pour vous »
+4. Cliquez sur **Aligner 12 lignes** (avec votre nombre). La fenêtre affiche le résultat, et la liste et sa colonne **À vérifier** sont à jour derrière elle
+
+**Bon à savoir** :
+
+- Un champ coché prend la valeur que propose sa valeur liée, même s'il porte une autre valeur
+- Un champ dont la valeur ne propose rien reste tel quel : rien n'est vidé
+- Une valeur liée désactivée, ou prévue pour l'autre type de ligne, ne change rien
+- Les limites de la modification en masse s'appliquent : jusqu'à 5 000 lignes, un nouveau comptage quand la liste a changé entre-temps, et seulement les lignes de votre accès
+- Chaque ligne modifiée reçoit une entrée dans son onglet **Historique**
+- [Kad](ai-assistant.md) fait de même quand vous lui demandez d'aligner des lignes sur leurs valeurs liées. Son aperçu compte, pour chaque champ, les lignes qui changent et les lignes laissées
 
 ---
 
@@ -332,7 +351,7 @@ Une valeur d'une dimension peut proposer une valeur pour d'autres champs de la l
 
 - Modifier une proposition ne modifie jamais les lignes. Lorsque le champ de la ligne est vide ou contient une autre valeur, un point orange apparaît à côté du libellé du champ. Survolez-le pour lire ce qui est attendu, par exemple « Ordre d'imputation OI-1001 prévoit Exploitation. »
 - Choisissez la valeur proposée pour faire disparaître le point, ou gardez la vôtre : la ligne reste valide
-- La colonne **À vérifier** de la liste affiche ces lignes sous **Run ou build** et **Valeurs liées**. Filtrez-la sur l'un d'eux pour les retrouver toutes
+- La colonne **À vérifier** de la liste affiche ces lignes sous **Run ou build** et **Valeurs liées**. Filtrez-la sur l'un d'eux pour les retrouver toutes, puis [alignez-les](#aligning-on-linked-values) en une seule action
 - Une valeur liée désactivée, ou prévue pour l'autre type de ligne, ne propose rien. Rien n'est contrôlé sur une dimension désactivée ou utilisée pour l'autre type seulement. Une valeur désactivée que la ligne contient encore garde ses propositions
 
 ---
