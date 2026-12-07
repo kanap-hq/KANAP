@@ -204,6 +204,8 @@
       "business_purpose": "Finalité métier",
       "classification_review_state": "Revue de la classification",
       "access_warning": "Accès",
+      "linked_values_filled": "Champs liés remplis",
+      "linked_values_different": "Champs liés différents",
       "cancel_warning": "Annulation",
       "catalog_adoption": "Catalogue {{product}}",
       "closure_warning": "Clôture",

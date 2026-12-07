@@ -143,6 +143,19 @@ export class BudgetLinesController {
   }
 
   /**
+   * What the linked fields of a line described in the body expect (`BudgetLinesService.draftLinkedValues`):
+   * the line's page, for a new line's draft and after a saved change. A read, same level as the list.
+   */
+  @ReadOnlyRoute()
+  @UseGuards(PermissionGuard)
+  @RequireLevel('budget', 'reader')
+  @Post('linked-values')
+  @HttpCode(200)
+  draftLinkedValues(@Body() body: unknown, @Tenant() ctx: TenantRequest) {
+    return this.svc.draftLinkedValues(body, { manager: ctx.manager as EntityManager });
+  }
+
+  /**
    * The budget file (C2a). A read: a frozen tenant keeps it. `ctx` is merged on GET. With a nature,
    * the file of that nature's list; without, both natures in one file.
    */

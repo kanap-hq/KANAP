@@ -306,6 +306,16 @@ async function writeMonitoring() {
 }
 
 const lineWrites = () => mocked.post.mock.calls.filter(([url]) => url === '/budget-lines');
+/** The next `POST /budget-lines` answered by `impl`; the other posts (the linked fields' evaluation) as usual. */
+function onNextLineWrite(impl: (url: string, body?: unknown) => Promise<unknown>) {
+  const usual = mocked.post.getMockImplementation()!;
+  let used = false;
+  mocked.post.mockImplementation(async (url: string, body?: unknown) => {
+    if (url !== '/budget-lines' || used) return usual(url, body);
+    used = true;
+    return impl(url, body);
+  });
+}
 
 describe('Budget line born complete', () => {
   beforeEach(() => {
@@ -338,15 +348,16 @@ describe('Budget line born complete', () => {
     // Live, in the panel's order: the type, the cost center, the company, the account (waiting for
     // the company), the currency and the start, with their defaults.
     expect(screen.getByRole('combobox', { name: 'budget.type' }).closest('[data-testid="creation-preview"]')).toBeNull();
-    for (const label of ['opex.fields.costCenter', 'opex.fields.payingCompany', 'opex.fields.account', 'opex.fields.currency', 'opex.fields.effectiveStart']) {
+    // Live too: every dimension and run or build, whose values fill their linked fields before the line is written.
+    for (const label of ['opex.fields.costCenter', 'opex.fields.payingCompany', 'opex.fields.account', 'opex.fields.currency', 'opex.fields.effectiveStart', 'Tag', 'opex.fields.runBuild']) {
       expect(dimmed(label), label).toBe(false);
     }
     expect(field('opex.fields.payingCompany')).toBeEnabled();
     expect(field('opex.fields.account')).toBeDisabled();
     expect((within(fieldRow('opex.fields.currency')).getByRole('combobox') as HTMLInputElement).value).toContain('CHF');
     expect(within(fieldRow('opex.fields.effectiveStart')).getByRole('textbox')).toHaveValue(formatShortDate(YEAR_START, 'en', { year: 'always' }));
-    // Dimmed, out of reach: the supplier, a dimension not required for the type, run or build, the lifecycle.
-    for (const label of ['opex.fields.supplier', 'Tag', 'opex.fields.runBuild', 'opex.fields.created']) {
+    // Dimmed, out of reach: the supplier, the lifecycle.
+    for (const label of ['opex.fields.supplier', 'opex.fields.created']) {
       expect(dimmed(label), label).toBe(true);
     }
     // Menu applies to CAPEX lines only: an OPEX line does not show it.
@@ -533,7 +544,7 @@ describe('Budget line born complete', () => {
     pick('opex.fields.account', 'account-any');
     pick('Site', 'site-capex');
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(mocked.post).not.toHaveBeenCalled();
+    expect(lineWrites()).toEqual([]);
     // OPEX: Menu is not asked for any more; the value kept for CAPEX lines goes, Site is asked for again.
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'budget.type' }));
     fireEvent.click(await screen.findByRole('option', { name: 'budget.typeOpex' }));
@@ -583,7 +594,7 @@ describe('Budget line born complete', () => {
   it('keeps what is typed while the line is written, and saves it on the line', async () => {
     await startNewLine();
     let answer: (value: unknown) => void = () => undefined;
-    mocked.post.mockImplementationOnce(async (_url: string, body?: unknown) => new Promise((resolve) => {
+    onNextLineWrite(async (_url: string, body?: unknown) => new Promise((resolve) => {
       answer = () => resolve({ data: { ...server.line, ...(body as object), creation_token: 'token-1' } });
     }) as never);
     await giveTitle();
@@ -600,7 +611,7 @@ describe('Budget line born complete', () => {
   it('saves on the line a dimension changed while the line is written', async () => {
     await startNewLine({ axes: [SITE_AXIS] });
     let answer: () => void = () => undefined;
-    mocked.post.mockImplementationOnce(async (_url: string, body?: unknown) => new Promise((resolve) => {
+    onNextLineWrite(async (_url: string, body?: unknown) => new Promise((resolve) => {
       answer = () => {
         const { analytics_values: values, ...fields } = body as Record<string, unknown>;
         server.line = { ...server.line, ...fields, analytics_values: valueList(values) };
@@ -631,7 +642,7 @@ describe('Budget line born complete', () => {
       ],
     });
     let answer: () => void = () => undefined;
-    mocked.post.mockImplementationOnce(async (_url: string, body?: unknown) => new Promise((resolve) => {
+    onNextLineWrite(async (_url: string, body?: unknown) => new Promise((resolve) => {
       answer = () => {
         const { analytics_values: values, ...fields } = body as Record<string, unknown>;
         server.line = { ...server.line, ...fields, analytics_values: valueList(values) };
@@ -664,7 +675,7 @@ describe('Budget line born complete', () => {
   it('holds the type while the line is written: the line keeps the type it was sent with', async () => {
     await startNewLine();
     let answer: () => void = () => undefined;
-    mocked.post.mockImplementationOnce(async (_url: string, body?: unknown) => new Promise((resolve) => {
+    onNextLineWrite(async (_url: string, body?: unknown) => new Promise((resolve) => {
       answer = () => resolve({ data: { ...server.line, ...(body as object), creation_token: 'token-1' } });
     }) as never);
     await giveTitle();

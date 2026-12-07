@@ -5,6 +5,7 @@ import { readBudgetColumns, type BudgetColumnsSettings } from '../../budget-colu
 import { localizedMeasureName } from '../../budget-columns/budget-column-labels';
 import type { CsvLanguage } from '../../common/csv-sheet';
 import { ItemAnalyticsValue, loadItemAnalyticsValues } from '../item-analytics.util';
+import { loadLinkedValuesCatalog } from '../../analytics/linked-values';
 import { BUDGET_NATURES, natureAnd, naturesAnd, type BudgetNature } from '../budget-nature';
 import { AMOUNT_MEASURES, type AmountMeasure } from '../amounts-write.util';
 import { readAccountExpectations } from '../budget-line-entry-check';
@@ -313,6 +314,7 @@ async function hydrate(
     const values = analytics.get(row.id) ?? [];
     const byCode: Record<string, string> = {};
     for (const value of values) byCode[value.axis_code] = value.category_name;
+    const byAxis: Record<string, string> = Object.fromEntries(values.map((value) => [value.axis_id, value.category_id]));
     const run = row.run_build === 'run' || row.run_build === 'build' ? row.run_build : null;
     return {
       id: row.id,
@@ -334,6 +336,7 @@ async function hydrate(
       costCenterPath: row.cost_center_id ? centerPath.get(row.cost_center_id) ?? null : null,
       runBuild: run,
       analytics: byCode,
+      analyticsIds: byAxis,
       ownerItEmail: row.owner_it_id ? email.get(row.owner_it_id) ?? null : null,
       ownerBusinessEmail: row.owner_business_id ? email.get(row.owner_business_id) ?? null : null,
       ownerItId: row.owner_it_id,
@@ -461,6 +464,8 @@ export async function loadCatalog(
     `SELECT id::text AS id, item_number::int AS item_number FROM portfolio_projects WHERE tenant_id = $1`, [tenantId],
   );
   const dimensions = await loadDimensions(manager, tenantId);
+  // Every linked value of the workspace, once: the check predicts what the load fills.
+  const linkedValues = await loadLinkedValuesCatalog(manager, tenantId);
   const chart: Array<{ id: string }> = await manager.query(
     `SELECT id::text AS id FROM chart_of_accounts WHERE tenant_id = $1 AND is_global_default = true LIMIT 1`, [tenantId],
   );
@@ -489,6 +494,7 @@ export async function loadCatalog(
     users: users.map((row) => ({ id: row.id, email: row.email, status: row.status })),
     projects: projects.map((row) => ({ id: row.id, itemNumber: Number(row.item_number) })),
     dimensions,
+    linkedValues,
     allowedCurrencies,
     defaultCoaId: chart[0]?.id ?? null,
     frozen: frozen.map((row) => `${row.scope}:${Number(row.budget_year)}:${row.column_key}`),
@@ -516,6 +522,7 @@ async function loadDimensions(manager: EntityManager, tenantId: string): Promise
   );
   return enabled.map((axis) => ({
     code: axis.code,
+    axisId: axis.id,
     name: axis.name ?? axis.code,
     appliesTo: axis.applies_to ?? null,
     required: axis.required,

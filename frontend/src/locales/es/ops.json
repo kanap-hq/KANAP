@@ -1970,6 +1970,13 @@
     "creation": {
       "record": "La línea presupuestaria"
     },
+    "linkedValues": {
+      "title": "Campos vinculados",
+      "message_one": "{{count}} campo vinculado ya no corresponde al valor elegido.",
+      "message_other": "{{count}} campos vinculados ya no corresponden al valor elegido.",
+      "update": "Actualizar",
+      "keep": "Dejar como está"
+    },
     "bulkEdit": {
       "chartOf": "Plan de cuentas de",
       "dimension": "Dimensión",

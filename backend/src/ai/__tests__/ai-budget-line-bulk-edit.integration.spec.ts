@@ -438,6 +438,64 @@ async function testLimitedPerson(harness: Harness) {
   });
 }
 
+/**
+ * The linked fields of a dimension value (lot B3 of 26.12.2): the card counts, per check, the lines
+ * whose linked fields will not match, from the dialog's dry run; the write fills the empty ones and
+ * keeps the others, or replaces them when the card says so. A limited person: the read-only line is
+ * refused and neither counted nor written.
+ */
+async function testLinkedFields(harness: Harness) {
+  await inSeed(harness, async (runner, seed) => {
+    if (!(await runner.query(`SELECT to_regrole('kanap_data_limited') IS NOT NULL AS present`))[0].present) {
+      if (process.env.CI) assert.fail('CI installs kanap_data_limited before the migrations');
+      console.log('  skip - kanap_data_limited not installed');
+      return;
+    }
+    // Region fills run or build: Nord proposes run, Sud proposes build.
+    const field = await one(runner, `INSERT INTO analytics_linked_fields (tenant_id, axis_id, field) VALUES ($1, $2, 'run_build') RETURNING id`, [seed.tenantId, seed.axis.id]);
+    await runner.query(
+      `INSERT INTO analytics_linked_values (tenant_id, field_id, axis_id, field, category_id, run_build)
+       VALUES ($1, $2, $3, 'run_build', $4, 'run'), ($1, $2, $3, 'run_build', $5, 'build')`,
+      [seed.tenantId, field, seed.axis.id, seed.axis.nord, seed.axis.sud],
+    );
+    // BL-2 holds build, BL-7 (company B, read only for the limited person) holds build, the others none.
+    await runner.query(`UPDATE spend_items SET run_build = 'build' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [seed.tenantId, [seed.lines[2], seed.lines[7]]]);
+    await runner.query(`INSERT INTO user_data_access_nodes (tenant_id, user_id, node_type, company_id, access) VALUES ($1, $2, 'company', $3, 'edit'), ($1, $2, 'company', $4, 'read')`,
+      [seed.tenantId, seed.users.limited, seed.companies.a, seed.companies.b]);
+    const ctx = context(seed, runner, 'linked', seed.users.limited);
+    await ensureConversation(ctx);
+    assert.equal((await runner.query(`SELECT data_access_apply($1) AS mode`, [seed.users.limited]))[0].mode, 'limited');
+    const preview = await card(harness, ctx, { field: 'dimension', dimension: 'region', value: 'Nord', filters: { supplier: ['Acme'] } });
+    // BL-2 keeps build where Nord expects run: the list's "Run or build" check flags it once changed.
+    assert.match(preview.changes.budget_line_bulk_edit.to, /5 lines to change, 1 refused: Read only for you \(1\)\n\nTo check: 1$/);
+    // The dialog's count, from the same dry run: BL-2 only; the read-only BL-7 is refused, not counted.
+    const dialog = await harness.budgetLines.bulkUpdate(
+      { all: true, filters: { filters: { supplier_name: { filterType: 'set', values: ['Acme'] } } }, changes: { analytics_values: { [seed.axis.id]: seed.axis.nord } }, dry_run: true },
+      seed.users.limited, { manager: runner.manager, access: await (require('../query/ai-budget-list-access.util').aiBudgetListAccess)(harness.policy, ctx) },
+    );
+    assert.deepEqual(dialog.linked_values, { run_build: 1, linked_values: 0 });
+    assert.deepEqual(preview.changes.linked_values_different, {
+      label: 'Linked fields', from: null, format: 'markdown',
+      to: '- Run or build not matching the new value: 1\n\nThe values they hold stay as they are.',
+    });
+    await approve(harness, ctx, preview);
+    // As the card said: the empty ones filled, BL-2 kept, the read-only BL-7 left as it is.
+    for (const [n, expected] of [[1, 'run'], [2, 'build'], [3, 'run'], [4, 'run'], [5, 'run'], [7, 'build']] as const) {
+      assert.equal(await column(runner, seed, n, 'run_build'), expected, `BL-${n}`);
+    }
+
+    // "Update them": the card says so, and the write replaces what it counted.
+    const replace = await card(harness, context(seed, runner, 'linked-update', seed.users.limited), { field: 'dimension', dimension: 'region', value: 'Sud', rows: ['BL-3', 'BL-4'], update_linked_values: true });
+    assert.equal(replace.changes.linked_values_different.to, '- Run or build not matching the new value: 2\n\nThey are updated to the new value\'s linked values.');
+    await approve(harness, context(seed, runner, 'linked-update', seed.users.limited), replace);
+    assert.equal(await column(runner, seed, 3, 'run_build'), 'build');
+    assert.equal(await column(runner, seed, 4, 'run_build'), 'build');
+    await rejects(() => harness.tools.execute(ctx, TOOL, { field: 'run_build', value: 'run', rows: ['BL-2'], update_linked_values: true }),
+      'update_linked_values goes with field dimension: only a dimension value has linked fields.');
+    console.log('  linked fields: counted as the dialog, kept or replaced as the card says, the read-only line left: OK');
+  });
+}
+
 async function testRightsFreezeAndSubscription(harness: Harness) {
   await inSeed(harness, async (runner, seed) => {
     const readerCtx = context(seed, runner, 'reader', seed.users.reader);
@@ -836,6 +894,7 @@ async function run() {
     await testEveryField(harness);
     await testCapAndListChanged(harness);
     await testLimitedPerson(harness);
+    await testLinkedFields(harness);
     await testRightsFreezeAndSubscription(harness);
     await testOperationRunningAndHeldLine(harness);
     await testLeaveOutAndApprove(harness);

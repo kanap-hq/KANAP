@@ -25,6 +25,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     dimension_required: 'Required dimension',
     dimension_not_applicable: 'Dimension not for this type of line',
     value_not_applicable: 'Value not for this type of line',
+    value_not_found: 'Value deleted since',
     other: 'Other reason',
   },
   fr: {
@@ -37,6 +38,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     dimension_required: 'Dimension obligatoire',
     dimension_not_applicable: 'Dimension non prévue pour ce type de ligne',
     value_not_applicable: 'Valeur non prévue pour ce type de ligne',
+    value_not_found: 'Valeur supprimée depuis',
     other: 'Autre raison',
   },
   de: {
@@ -49,6 +51,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     dimension_required: 'Pflichtdimension',
     dimension_not_applicable: 'Dimension nicht für diese Zeilenart vorgesehen',
     value_not_applicable: 'Wert nicht für diese Zeilenart vorgesehen',
+    value_not_found: 'Wert inzwischen gelöscht',
     other: 'Anderer Grund',
   },
   es: {
@@ -61,6 +64,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     dimension_required: 'Dimensión obligatoria',
     dimension_not_applicable: 'Dimensión no prevista para este tipo de línea',
     value_not_applicable: 'Valor no previsto para este tipo de línea',
+    value_not_found: 'Valor eliminado desde entonces',
     other: 'Otro motivo',
   },
 };
@@ -476,4 +480,43 @@ export function bulkEditActionText(language: AiTranslatedWriteLanguage, family: 
     case 'de': return `Feld ${quoted(language, field)} in ${title} ändern`;
     case 'es': return `modificación del campo ${quoted(language, field)} en ${title}`;
   }
+}
+
+/**
+ * The linked fields of a change in bulk of a dimension value (lot B3 of 26.12.2), as the screen's dialog
+ * counts them: per check, the lines whose linked fields hold another value than the new value proposes
+ * (the dry run's `linked_values`). Their values stay as they are, unless the card replaces them
+ * (`update_linked_values`, the dialog's "Update them"). Empty linked fields are filled in any case.
+ */
+const LINKED_RUN_BUILD: Words = {
+  en: 'Run or build not matching the new value', fr: 'Run ou build ne correspondant pas à la nouvelle valeur',
+  de: 'Run oder Build passt nicht zum neuen Wert', es: 'Run o build que no corresponde al nuevo valor',
+};
+const LINKED_FIELDS: Words = {
+  en: 'Linked fields not matching the new value', fr: 'Champs liés ne correspondant pas à la nouvelle valeur',
+  de: 'Verknüpfte Felder passen nicht zum neuen Wert', es: 'Campos vinculados que no corresponden al nuevo valor',
+};
+const LINKED_KEPT: Words = {
+  en: 'The values they hold stay as they are.', fr: 'Les valeurs déjà présentes restent en l\'état.',
+  de: 'Die vorhandenen Werte bleiben, wie sie sind.', es: 'Los valores que ya tienen quedan como están.',
+};
+const LINKED_UPDATED: Words = {
+  en: 'They are updated to the new value\'s linked values.', fr: 'Ils sont mis à jour avec les valeurs liées de la nouvelle valeur.',
+  de: 'Sie werden auf die verknüpften Werte des neuen Werts aktualisiert.', es: 'Se actualizan con los valores vinculados del nuevo valor.',
+};
+export const BULK_EDIT_LINKED_LABEL: Words = { en: 'Linked fields', fr: 'Champs liés', de: 'Verknüpfte Felder', es: 'Campos vinculados' };
+
+/** The card's lines on linked fields; null when no line's linked fields differ. */
+export function bulkEditLinkedValuesText(
+  language: AiWriteLanguage,
+  counts: { run_build: number; linked_values: number },
+  update: boolean,
+): string | null {
+  const separator = language === 'fr' ? ' : ' : ': ';
+  const lines = [
+    ...(counts.run_build > 0 ? [`- ${LINKED_RUN_BUILD[language]}${separator}${counts.run_build}`] : []),
+    ...(counts.linked_values > 0 ? [`- ${LINKED_FIELDS[language]}${separator}${counts.linked_values}`] : []),
+  ];
+  if (lines.length === 0) return null;
+  return `${lines.join('\n')}\n\n${(update ? LINKED_UPDATED : LINKED_KEPT)[language]}`;
 }

@@ -475,6 +475,7 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
       contractConsistency: READ, // GET :id/contract-consistency
       create: LINE_WRITE, // POST (root)
       creationChanges: 'the preflight of the cancel of a line being created (read), with its creation token', // GET :id/creation
+      draftLinkedValues: 'what the linked fields of a line described in the body expect (read): the linked values of the values it names, no line read', // POST linked-values
       entryCheck: READ, // GET :id/entry-check
       exportBudgetFile: BUDGET_FILE, // GET budget-file/export
       get: READ, // GET :ref

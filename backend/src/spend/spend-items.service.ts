@@ -44,6 +44,7 @@ import { shareRecipientsOf } from '../notifications/share-recipients';
 import { displayName as personDisplayName } from '../common/display-name';
 import type { BudgetColumn } from './amounts-write.util';
 import { ItemWriteFields, resolveItemWrite } from './item-write.util';
+import type { LinkedFillOptions } from './item-linked-fill';
 import { assertLinesEditable, isLimitedTransaction, lineEditableField } from '../data-access/line-write-checks';
 import { updateItemUnderLock } from './item-locked-update';
 import {
@@ -473,13 +474,15 @@ export class SpendItemsService {
       manager?: EntityManager; itemNumber?: number; legacyNumber?: number; source?: string; fields?: ItemWriteFields; native?: boolean;
       /** The audit row's source and reference only (Kad's card): the row's values stay as they are. */
       audit?: { source: string; sourceRef: string | null };
+      /** How the write fills the line's linked fields (`item-linked-fill.ts`): a batch's catalog, or none. */
+      linked?: LinkedFillOptions;
     },
   ) {
     const mg = opts?.manager ?? this.repo.manager;
     const repo = mg.getRepository(SpendItem);
     // Writable fields only (a CAPEX title in `product_name`, `company_id` the CAPEX alias of the paying
     // company), every id resolved in this tenant; see `item-write.util.ts`.
-    const { values, lifecycle: input, analytics } = await resolveItemWrite(mg, this.nature, body, null, opts?.fields);
+    const { values, lifecycle: input, analytics } = await resolveItemWrite(mg, this.nature, body, null, opts?.fields, opts?.linked);
     const disabled_at = this.endOfValidityInput(input.disabled_at, input.effective_end);
     const lifecycle = resolveLifecycleState({ nextStatus: input.status, nextDisabledAt: disabled_at });
     const tenantId = await this.resolveTenantId(mg);
@@ -538,13 +541,15 @@ export class SpendItemsService {
       audit?: { source: string; sourceRef: string | null };
       fields?: ItemWriteFields;
       native?: boolean;
+      /** How the write fills the line's linked fields (`item-linked-fill.ts`): a batch's catalog, or the bulk change's mode. */
+      linked?: LinkedFillOptions;
     },
   ) {
     const mg = opts?.manager ?? this.repo.manager;
     const itemId = await resolveToUuid(id, this.contract.reference, mg);
     const tenantId = await this.resolveTenantId(mg);
     // Only the columns the body supplied, written under the line's row lock; see `item-locked-update.ts`.
-    const result = await updateItemUnderLock(mg, this.nature, tenantId, itemId, body, new Date(), opts?.fields);
+    const result = await updateItemUnderLock(mg, this.nature, tenantId, itemId, body, new Date(), opts?.fields, opts?.linked);
     if (!result) throw new NotFoundException(this.contract.notFound);
     const { before, after: saved, analyticsBefore, analyticsAfter, statusBefore } = result;
     await this.audit.log({

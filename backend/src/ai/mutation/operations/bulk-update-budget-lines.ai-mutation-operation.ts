@@ -5,7 +5,7 @@ import { BULK_MAX_ROWS, type BulkChanges, type BulkEditResult } from '../../../c
 import { budgetLineReferenceNumbers } from '../../../common/resolve-item-id';
 import { BUDGET_NATURES, naturesAnd } from '../../../spend/budget-nature';
 import { readAccountExpectations } from '../../../spend/budget-line-entry-check';
-import type { BudgetLineBulkRow } from '../../../spend/budget-line-bulk-edit';
+import type { BudgetLineBulkRow, BudgetLineLinkedCounts } from '../../../spend/budget-line-bulk-edit';
 import { BudgetLinesService } from '../../../spend/budget-lines.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiPolicyService } from '../../ai-policy.service';
@@ -16,7 +16,9 @@ import {
   BULK_EDIT_ALL_LEFT_OUT,
   BULK_EDIT_ALL_LEFT_OUT_MESSAGE,
   BULK_EDIT_CARD_LABEL,
+  BULK_EDIT_LINKED_LABEL,
   bulkEditActionText,
+  bulkEditLinkedValuesText,
   bulkEditCardText,
   bulkEditCardTitleText,
   bulkEditTitleText,
@@ -74,6 +76,8 @@ import { nameWithoutLeadingReference } from '../name-without-leading-reference';
 const TOOL = 'bulk_update_budget_lines';
 /** The change's key on the card; the frontend labels it (`ai:previewCard.fields.budget_line_bulk_edit`). */
 const CARD_FIELD = 'budget_line_bulk_edit';
+/** The linked fields the change leaves different (lot B3 of 26.12.2); the frontend labels it (`ai:previewCard.fields.linked_values_different`). */
+const LINKED_FIELD = 'linked_values_different';
 const CARD_EXAMPLES = 5;
 
 const FIELDS = ['cost_center', 'account', 'paying_company', 'supplier', 'owner_it', 'owner_business', 'run_build', 'dimension'] as const;
@@ -126,6 +130,9 @@ export const BulkUpdateBudgetLinesInputSchema = z.object({
     .describe('The lines by reference (BL-12). Give rows or filters, not both.'),
   filters: z.record(z.string(), AI_BULK_FILTER_VALUE).optional()
     .describe(`The lines described by the query_entities filters of budget_lines, as the list filters them: ${ACCEPTED_FILTERS}. Give rows or filters, not both.`),
+  update_linked_values: z.boolean().optional()
+    .describe('With field dimension: true also replaces the linked fields (run or build, another dimension) the lines hold with another value than the new value proposes, '
+      + 'as "Update them" on the screen. Only when the person asks for it; by default those values stay and the card counts them.'),
 }).strict().refine((value) => (value.rows !== undefined) !== (value.filters !== undefined), {
   message: 'Give the lines by reference (rows) or the budget lines filters (filters), one of the two.',
 });
@@ -134,6 +141,7 @@ type BulkUpdateBudgetLinesInput = z.infer<typeof BulkUpdateBudgetLinesInputSchem
 
 type Request = {
   field: BulkField;
+  update_linked_values?: boolean;
   value: string | null;
   dimension?: string;
   company?: string;
@@ -161,6 +169,12 @@ function unitsOf(stored: Record<string, unknown>): string[] | null {
 function toCheckOf(stored: Record<string, unknown>): { rows: number; checks: Record<string, number> } {
   const raw = stored.to_check as { rows?: unknown; checks?: unknown } | undefined;
   return { rows: Number(raw?.rows) || 0, checks: counts(raw?.checks) };
+}
+
+/** The lines whose linked fields the change leaves different, per check, as the count stored them (`linked_values` of the dry run). */
+function linkedOf(stored: Record<string, unknown>): BudgetLineLinkedCounts {
+  const raw = stored.linked_values as { run_build?: unknown; linked_values?: unknown } | undefined;
+  return { run_build: Number(raw?.run_build) || 0, linked_values: Number(raw?.linked_values) || 0 };
 }
 
 function counts(value: unknown): Record<string, number> {
@@ -195,6 +209,8 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
       + `${ONLY_NAMED_CRITERIA} A request on all the lines, with no other criterion, gets a question asking for one, and no card. `
       + 'Give the new value by name, code or number; `null` empties a field, except the account and the paying company. An account number found in several charts of accounts needs `company`. '
       + `${OTHER_FIELD} `
+      + 'A dimension value fills the empty linked fields of the lines (run or build, another dimension); the card counts the lines whose linked fields hold another value, which stay as they are. '
+      + 'Set `update_linked_values: true` only when the person asks to update those too. '
       + 'For one of these fields set to the same value on two lines or more, named or described by a filter, use this tool: one card, never update_business_record line by line nor prepare_mutation_plan. '
       + 'Different values, several fields or another field stay one card per line. '
       + `The card lists each line it changes (up to ${AI_BULK_EDIT_LIST_MAX}) with its value before, counts the refused ones, and the person may leave any line out before approving; it cannot be undone. ` + BULK_EDIT_ANSWER,
@@ -245,6 +261,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
         ...(change.dimension ? { dimension: change.dimension } : {}),
         value_label: change.valueLabel,
         changes: change.changes,
+        ...(request.update_linked_values === true ? { update_linked_values: true } : {}),
         ...(chosen ? { refs: chosen.refs } : {}),
         ...(target.parts ? { filter_parts: target.parts, default_scope: target.defaultScope } : {}),
         selection: target.body,
@@ -363,6 +380,8 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
           rows: dry.rows, changes: dry.changes, unchanged: dry.unchanged, refused: dry.refused, examples, ...leftOut,
           // The lines that would change and that the list will show "To check": the dry run's.
           ...(dry.to_check ? { to_check: dry.to_check } : {}),
+          // The lines whose linked fields will not match the new value: the dialog's count, the same dry run.
+          ...((dry as { linked_values?: BudgetLineLinkedCounts }).linked_values ? { linked_values: (dry as { linked_values?: BudgetLineLinkedCounts }).linked_values } : {}),
           ...(units ? { entry_check_units: units } : {}),
         },
         ...(list ? { bulk_list: list } : {}),
@@ -504,6 +523,8 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
     }
     // A new account that expects quantity and price leaves lines to check: the pending card says so.
     const expected = preview.status === 'pending' && field === 'account' && (toCheckOf(values).checks.quantity_price ?? 0) > 0;
+    // The linked fields the count found holding another value: kept, or replaced when the card says so.
+    const linked = bulkEditLinkedValuesText(language, linkedOf(values), mutation.update_linked_values === true);
     return {
       target: { entity_type: 'budget_lines', entity_id: null, ref: null, title: bulkEditCardTitleText('budget_lines', language, preview.status === 'executed' ? done : changes, refs) },
       changes: {
@@ -511,6 +532,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
         ...(expected ? {
           [ENTRY_CHECK_WARNING_FIELD]: { label: 'To check', from: null, to: quantityPriceExpectedWarning(language, 'account', value ?? '', true, unitsOf(values)), format: 'text' as const },
         } : {}),
+        ...(linked ? { [LINKED_FIELD]: { label: BULK_EDIT_LINKED_LABEL[language], from: null, to: linked, format: 'markdown' as const } } : {}),
       },
       summary,
       // The list goes to the screen only: the model reads the counts of the card's change.
@@ -538,7 +560,11 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
     const list = storedBulkList(preview.current_values);
     const result = await withAiBulkEditWaits(context.manager, async () => {
       const written = await this.budgetLines.bulkUpdate(
-        { ...selection, changes: mutation.changes, as_of: mutation.as_of, expected_rows: mutation.expected_rows, fingerprint: mutation.fingerprint },
+        {
+          ...selection, changes: mutation.changes, as_of: mutation.as_of, expected_rows: mutation.expected_rows, fingerprint: mutation.fingerprint,
+          // The card's choice on the linked fields that hold another value (the dialog's "Update them").
+          ...(mutation.update_linked_values === true ? { update_linked_values: true } : {}),
+        },
         context.userId ?? undefined,
         { manager: context.manager, access: await aiBudgetListAccess(this.policy, context), audit: buildAiMutationAudit(preview), options: { changedIds: true } },
       ) as BulkEditResult;
@@ -575,6 +601,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
     if (raw.dimension !== undefined && raw.field !== 'dimension') throw new BadRequestException('dimension goes with field dimension.');
     if (raw.field === 'dimension' && raw.dimension === undefined) throw new BadRequestException('Name the dimension (dimension) whose value changes.');
     if (raw.company !== undefined && raw.field !== 'account') throw new BadRequestException('company goes with field account: it names the chart of accounts.');
+    if (raw.update_linked_values !== undefined && raw.field !== 'dimension') throw new BadRequestException('update_linked_values goes with field dimension: only a dimension value has linked fields.');
     return { ...raw };
   }
 
