@@ -34,8 +34,7 @@ import {
 // calendars: the year route, the suggestions and the calendar a company
 // creation adds stay inside the tenant.
 
-// Both natures share the spend_* round tables since lot Z1. The capex_round_* tables are
-// dormant since lot Z1, dropped by lot Z2: the catalog checks leave them out.
+// Both natures share the spend_* round tables since lot Z1.
 const KINDS = [
   { kind: 'opex' as const, rounds: 'spend_round_inputs', lines: 'spend_round_input_lines', amounts: 'spend_amounts' },
   { kind: 'capex' as const, rounds: 'spend_round_inputs', lines: 'spend_round_input_lines', amounts: 'spend_amounts' },

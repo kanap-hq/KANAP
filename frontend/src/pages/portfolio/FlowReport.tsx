@@ -563,7 +563,6 @@ export default function FlowReport() {
               paddingInner: 0.35,
               groupPaddingInner: 0.15,
               label: { color: theme.palette.kanap.text.tertiary, fontSize: 11 },
-              line: { stroke: theme.palette.kanap.border.soft },
               gridLine: { enabled: false },
             },
             {

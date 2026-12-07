@@ -112,14 +112,11 @@ const purgeOrder = [
   'spend_allocations',
   'spend_amounts',
   'spend_versions',
-  'capex_amounts',
-  'capex_versions',
   'tasks',
 
   // Parent tables
   'contracts',
   'spend_items',
-  'capex_items',
   'contacts',
   'suppliers',
   'accounts',

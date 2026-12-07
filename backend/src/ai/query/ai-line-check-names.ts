@@ -11,13 +11,15 @@ import { AI_SCREEN_LANGUAGES, type AiScreenLanguage } from '../ai-unread-familie
 export const BUDGET_LINE_CHECK_LABEL_KEYS: Record<BudgetLineCheck, string> = {
   quantity_price: 'shared.quantityPrice',
   coa_mismatch: 'shared.accountOutsideChart',
+  run_build: 'shared.runBuild',
+  linked_values: 'shared.linkedValues',
 };
 
 export const BUDGET_LINE_CHECK_LABELS: Record<AiScreenLanguage, Record<BudgetLineCheck, string>> = {
-  en: { quantity_price: 'Quantity and price', coa_mismatch: 'Account not in the company\'s chart' },
-  fr: { quantity_price: 'Quantité et prix', coa_mismatch: 'Compte hors du plan de la société' },
-  de: { quantity_price: 'Menge und Preis', coa_mismatch: 'Konto nicht im Kontenplan des Unternehmens' },
-  es: { quantity_price: 'Cantidad y precio', coa_mismatch: 'Cuenta fuera del plan de la empresa' },
+  en: { quantity_price: 'Quantity and price', coa_mismatch: 'Account not in the company\'s chart', run_build: 'Run or build', linked_values: 'Linked values' },
+  fr: { quantity_price: 'Quantité et prix', coa_mismatch: 'Compte hors du plan de la société', run_build: 'Run ou build', linked_values: 'Valeurs liées' },
+  de: { quantity_price: 'Menge und Preis', coa_mismatch: 'Konto nicht im Kontenplan des Unternehmens', run_build: 'Run oder Build', linked_values: 'Verknüpfte Werte' },
+  es: { quantity_price: 'Cantidad y precio', coa_mismatch: 'Cuenta fuera del plan de la empresa', run_build: 'Run o build', linked_values: 'Valores vinculados' },
 };
 
 const isCheck = (code: string): code is BudgetLineCheck => (BUDGET_LINE_CHECKS as readonly string[]).includes(code);

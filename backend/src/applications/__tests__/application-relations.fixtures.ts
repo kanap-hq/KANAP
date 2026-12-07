@@ -151,13 +151,13 @@ export async function seedRelations(runner: QueryRunner, tag: string): Promise<R
     lineNumber += 1;
     return nature === 'opex'
       ? one(
-        `INSERT INTO spend_items (tenant_id, product_name, supplier_id, currency, effective_start, item_number, status)
-         VALUES ($1, $2, $3, 'EUR', '2024-01-01', $4, $5::status_state) RETURNING id`,
+        `INSERT INTO spend_items (nature, tenant_id, product_name, supplier_id, currency, effective_start, item_number, status)
+         VALUES ('opex', $1, $2, $3, 'EUR', '2024-01-01', $4, $5::status_state) RETURNING id`,
         [tenantId, name, supplier, lineNumber, status],
       )
       : one(
-        `INSERT INTO spend_items (tenant_id, nature, product_name, supplier_id, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number, status)
-         VALUES ($1, 'capex', $2, $3, 'hardware', 'replacement', 'medium', 'EUR', '2024-01-01', $4::int + ${CAPEX_NUMBER_OFFSET}, 'CPX-' || $4::int, $5::status_state) RETURNING id`,
+        `INSERT INTO spend_items (tenant_id, nature, product_name, supplier_id, currency, effective_start, item_number, legacy_number, status)
+         VALUES ($1, 'capex', $2, $3, 'EUR', '2024-01-01', $4::int + ${CAPEX_NUMBER_OFFSET}, 'CPX-' || $4::int, $5::status_state) RETURNING id`,
         [tenantId, name, supplier, lineNumber, status],
       );
   };

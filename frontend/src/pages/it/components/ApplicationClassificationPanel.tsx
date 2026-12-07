@@ -85,8 +85,14 @@ export function LevelSelect({ value, options, placeholder, ariaLabel, disabled, 
   const { t } = useTranslation('common');
   const visible = options.filter((item) => !item.deprecated || item.code === value);
   const held = (selected: string) => options.find((item) => item.code === selected);
+  // The catalog can arrive after the record, and a record can hold a code the catalog no longer
+  // lists: while the held code has no option, MUI calls the value out of range and warns. A hidden,
+  // disabled item keeps the value in range without touching the screen: `display: none` keeps it
+  // out of the list, and `disabled` keeps keyboard traversal and the open menu's focus past it.
+  const missingCode = value && !held(value) ? value : null;
   return <Select value={value || ''} renderValue={(selected) => (held(selected) ? catalogOptionLabel(held(selected)!, t) : selected || placeholder)} onChange={(event) => onChange(event.target.value || null)} disabled={disabled} displayEmpty variant="standard" sx={drawerSelectSx} inputProps={{ 'aria-label': ariaLabel }}>
     <MenuItem value="" sx={drawerMenuItemSx}>{placeholder}</MenuItem>
+    {missingCode && <MenuItem value={missingCode} disabled sx={{ display: 'none' }} />}
     {visible.map((item) => <MenuItem key={item.code} value={item.code} sx={drawerMenuItemSx}><Box><Typography sx={{ fontSize: 13 }}>{catalogOptionLabel(item, t)}</Typography>{item.description && <Typography sx={{ fontSize: 11, whiteSpace: 'normal', maxWidth: 440, color: 'text.secondary' }}>{item.description}</Typography>}</Box></MenuItem>)}
   </Select>;
 }

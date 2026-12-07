@@ -101,11 +101,32 @@ const fieldTaken = (holder: { name: string | null }) =>
 const FIELDS_ORDER_SQL = `a.sort_order, lower(coalesce(a.name, '')), a.code, a.id,
   (f.field = 'dimension'), t.sort_order, lower(coalesce(t.name, '')), t.code, t.id`;
 
+/** A Run or build linked value as written (a body, a file cell): `run` or `build` in any case, else null. */
+export function parseLinkedRunBuild(raw: unknown): LinkedRunBuild | null {
+  const value = String(raw ?? '').trim().toLowerCase();
+  return value === 'run' || value === 'build' ? value : null;
+}
+
 /** Run or build linked value of a body: `run` or `build`. */
 function normalizeRunBuild(raw: unknown): LinkedRunBuild {
-  const value = String(raw ?? '').trim().toLowerCase();
-  if (value !== 'run' && value !== 'build') throw analyticsRefusal("Run or build must be 'run' or 'build'.", 'run_build');
+  const value = parseLinkedRunBuild(raw);
+  if (!value) throw analyticsRefusal("Run or build must be 'run' or 'build'.", 'run_build');
   return value;
+}
+
+/**
+ * Why `target` cannot be the linked value of a dimension field: absent or a value of another
+ * dimension (`other_dimension`), or not active today (`inactive`: disabled, or its end of validity
+ * passed); null when it can. The rule of every write of a linked value: the routes, the values
+ * file (checked before its load) and Kad.
+ */
+export function linkedTargetProblem(
+  field: { target_axis_id: string | null },
+  target: { axis_id: string; status: string; disabled_at: Date | string | null } | null | undefined,
+  now: Date = new Date(),
+): 'other_dimension' | 'inactive' | null {
+  if (!target || !field.target_axis_id || target.axis_id !== field.target_axis_id) return 'other_dimension';
+  return isAxisActive(target, now) ? null : 'inactive';
 }
 
 // Reads shared with the values list, the deletes and the history ---------------
@@ -300,6 +321,26 @@ export async function withLinkedFieldsAudit<T>(
   return result;
 }
 
+/** Every linked field of the tenant, in the order of the dimensions that fill them (Run or build first). */
+export async function listLinkedFields(ctx: Pick<AnalyticsContext, 'manager' | 'tenantId'>): Promise<LinkedFieldRow[]> {
+  const rows: LinkedFieldRow[] = await ctx.manager.query(
+    `SELECT f.id, f.axis_id, a.name AS axis_name, f.field, f.target_axis_id, t.name AS target_axis_name,
+            (SELECT count(*)::int FROM analytics_linked_values v WHERE v.tenant_id = f.tenant_id AND v.field_id = f.id) AS linked_value_count
+       FROM analytics_linked_fields f
+       JOIN analytics_axes a ON a.tenant_id = f.tenant_id AND a.id = f.axis_id
+       LEFT JOIN analytics_axes t ON t.tenant_id = f.tenant_id AND t.id = f.target_axis_id
+      WHERE f.tenant_id = $1
+      ORDER BY ${FIELDS_ORDER_SQL}`,
+    [ctx.tenantId],
+  );
+  return rows.map((row) => ({
+    ...row,
+    target_axis_id: row.target_axis_id ?? null,
+    target_axis_name: row.target_axis_name ?? null,
+    linked_value_count: Number(row.linked_value_count ?? 0),
+  }));
+}
+
 /** The other dimensions that fill `axisId`: a delete of `axisId` takes their field. */
 export async function dimensionsFilling(ctx: AnalyticsContext, axisId: string): Promise<string[]> {
   const rows: Array<{ axis_id: string }> = await ctx.manager.query(
@@ -444,13 +485,14 @@ export class AnalyticsLinkedValuesService {
           [ctx.tenantId, raw],
         )
         : [];
-      if (!target || target.axis_id !== field.target_axis_id) {
+      const problem = linkedTargetProblem(field, target);
+      if (problem === 'other_dimension') {
         throw analyticsRefusal(`Choose a value of ${analyticsAxisPhrase({ name: field.target_axis_name })}.`, 'target_category_id');
       }
-      if (!isAxisActive(target)) {
+      if (problem === 'inactive') {
         throw linkRefusal('ANALYTICS_LINK_VALUE_INACTIVE', 'This value is disabled. Choose an active value.', { field: 'target_category_id' });
       }
-      targetId = target.id;
+      targetId = target!.id;
     }
     await withLinkedValuesAudit(ctx, this.audit, [value.id], () => this.write(() => ctx.manager.query(
       `INSERT INTO analytics_linked_values (tenant_id, field_id, axis_id, field, category_id, run_build, target_axis_id, target_category_id)
@@ -474,23 +516,8 @@ export class AnalyticsLinkedValuesService {
 
   // Internals ----------------------------------------------------------------------
 
-  private async fields(ctx: AnalyticsContext): Promise<LinkedFieldRow[]> {
-    const rows: LinkedFieldRow[] = await ctx.manager.query(
-      `SELECT f.id, f.axis_id, a.name AS axis_name, f.field, f.target_axis_id, t.name AS target_axis_name,
-              (SELECT count(*)::int FROM analytics_linked_values v WHERE v.tenant_id = f.tenant_id AND v.field_id = f.id) AS linked_value_count
-         FROM analytics_linked_fields f
-         JOIN analytics_axes a ON a.tenant_id = f.tenant_id AND a.id = f.axis_id
-         LEFT JOIN analytics_axes t ON t.tenant_id = f.tenant_id AND t.id = f.target_axis_id
-        WHERE f.tenant_id = $1
-        ORDER BY ${FIELDS_ORDER_SQL}`,
-      [ctx.tenantId],
-    );
-    return rows.map((row) => ({
-      ...row,
-      target_axis_id: row.target_axis_id ?? null,
-      target_axis_name: row.target_axis_name ?? null,
-      linked_value_count: Number(row.linked_value_count ?? 0),
-    }));
+  private fields(ctx: AnalyticsContext): Promise<LinkedFieldRow[]> {
+    return listLinkedFields(ctx);
   }
 
   private async findField(ctx: AnalyticsContext, axisId: string, fieldId: string): Promise<LinkedFieldRow> {

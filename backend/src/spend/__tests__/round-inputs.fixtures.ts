@@ -120,14 +120,14 @@ export async function seedItem(runner: QueryRunner, kind: Kind, tenantId: string
   const itemId = randomUUID();
   if (kind === 'opex') {
     await runner.query(
-      `INSERT INTO spend_items (id, tenant_id, product_name, currency, effective_start, item_number)
-       VALUES ($1, $2, $3, 'EUR', '2020-01-01', $4)`,
+      `INSERT INTO spend_items (nature, id, tenant_id, product_name, currency, effective_start, item_number)
+       VALUES ('opex', $1, $2, $3, 'EUR', '2020-01-01', $4)`,
       [itemId, tenantId, name, itemNumber],
     );
   } else {
     await runner.query(
-      `INSERT INTO spend_items (id, tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number)
-       VALUES ($1, $2, 'capex', $3, 'hardware', 'replacement', 'medium', 'EUR', '2020-01-01', $4::int + ${CAPEX_NUMBER_OFFSET}, 'CPX-' || $4::int)`,
+      `INSERT INTO spend_items (id, tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number)
+       VALUES ($1, $2, 'capex', $3, 'EUR', '2020-01-01', $4::int + ${CAPEX_NUMBER_OFFSET}, 'CPX-' || $4::int)`,
       [itemId, tenantId, name, itemNumber],
     );
   }

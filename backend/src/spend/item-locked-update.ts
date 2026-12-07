@@ -8,6 +8,7 @@ import { findBudgetLine } from './budget-line-presentation';
 import { ItemAnalyticsValue, loadItemAnalyticsValues, writeItemAnalyticsValues } from './item-analytics.util';
 import { assertNoItemEditConflicts } from './item-edit-conflicts';
 import { ItemWriteFields, ItemWriteScope, resolveItemWrite } from './item-write.util';
+import type { LinkedFillOptions } from './item-linked-fill';
 import { SpendItem } from './spend-item.entity';
 import { assertDataAccessWritten } from '../data-access/line-write-checks';
 
@@ -71,6 +72,8 @@ export async function updateItemUnderLock(
   now: Date = new Date(),
   /** How the body names its fields (`item-write.util.ts`): the budget file names the columns. */
   fields: ItemWriteFields = 'api',
+  /** How the write fills the line's linked fields (`item-linked-fill.ts`). */
+  linked: LinkedFillOptions = {},
 ): Promise<LockedItemUpdate<ItemRow> | null> {
   if (!(await lockBudgetLine(manager, scope, tenantId, itemId))) return null;
   const nature = LINES[scope].nature!;
@@ -83,7 +86,11 @@ export async function updateItemUnderLock(
   // `base` (lot 3C) is not a column: compared below, never written.
   const { changes, base } = splitEditBase(body);
   // Writable columns only, every id resolved in this tenant, checked against the locked row; see `item-write.util.ts`.
-  const { values, lifecycle: input, analytics } = await resolveItemWrite(manager, scope, changes, before, fields);
+  const { values, lifecycle: input, analytics } = await resolveItemWrite(manager, scope, changes, before, fields, {
+    ...linked,
+    // The line's values just read: the linked fields need no second read.
+    stored: Object.fromEntries(analyticsBefore.map((value) => [value.axis_id, value.category_id])),
+  });
   let disabledAt: ReturnType<typeof resolveEndOfValidityAlias>;
   try {
     // `disabled_at`, or the deprecated `effective_end` when no end of validity is given (bare date at 12:00 UTC).

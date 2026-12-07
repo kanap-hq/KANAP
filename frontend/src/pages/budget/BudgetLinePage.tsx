@@ -5,6 +5,7 @@ import { Alert, Box, Button, IconButton, Stack, TextField, Typography } from '@m
 import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
+import { evaluateLinkedValues, linkedPatch } from './linkedValues';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useBudgetLineNav } from '../../hooks/useBudgetLineNav';
 import type { LineType } from '../../constants/lineTypeUsage';
@@ -53,6 +54,18 @@ import { CreationActions, CreationPreview, saveEditsSince, useCreationReturn, us
 import { lineRefusalField, refusedValueName } from '../../components/finance/lineFieldRefusal';
 import type { BudgetTabHandle } from '../../components/finance/BudgetTab';
 import { entryCheckKey, type BudgetLineEntryCheck } from '../../components/finance/budgetTab/entryCheck';
+
+/** One linked field of the line, as `GET /budget-lines/:id/linked-values` answers it. */
+type LinkedValueExpectation = {
+  field: 'run_build' | 'dimension';
+  target_axis_id: string | null;
+  source_axis_id: string;
+  source_category_name: string;
+  /** `run` or `build`, else the id of a value of the target dimension. */
+  expected: string;
+  expected_name: string | null;
+  state: 'match' | 'empty' | 'different';
+};
 import type { AllocationsTabHandle } from '../../components/finance/AllocationsTab';
 import { namesInSentence, useHeldChoices } from '../../components/finance/heldChoices';
 import EntityTasksPanel from '../../components/EntityTasksPanel';
@@ -216,7 +229,7 @@ function toForm(data: any): BudgetLineForm {
 }
 
 /** The fields a new line's draft holds and writes, and saves once written when they change meanwhile. */
-const DRAFT_FIELDS = ['product_name', 'paying_company_id', 'account_id', 'cost_center_id', 'currency', 'effective_start', 'analytics_values'] as const;
+const DRAFT_FIELDS = ['product_name', 'paying_company_id', 'account_id', 'cost_center_id', 'currency', 'effective_start', 'analytics_values', 'run_build'] as const;
 
 /** The value of a field a line needs, by key (`paying_company`, `account`, `cost_center`, `dimension:<id>`, `effective_start`). */
 function creationFieldValue(form: BudgetLineForm, key: string): unknown {
@@ -814,6 +827,28 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     enabled: routeTab === 'budget' && !isCreate && !stale && !deleted && !!uuid,
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === uuid ? previous : undefined),
   });
+  // What the line's values propose for its linked fields (`GET /budget-lines/:id/linked-values`): a
+  // field that holds none or another value is marked in the properties panel, with what is expected. Read again
+  // with each new version of the line (its counter), so a saved change shows at once.
+  const linkedValuesQuery = useQuery({
+    queryKey: ['budget-line-linked-values', uuid, data?.row_version ?? null],
+    queryFn: async ({ signal }) => (await api.get<{ linked_values: LinkedValueExpectation[] }>(`/budget-lines/${uuid}/linked-values`, { signal })).data,
+    enabled: !isCreate && !stale && !deleted && !!uuid,
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === uuid ? previous : undefined),
+  });
+  const linkedMarks = React.useMemo(() => {
+    const marks: Record<string, string> = {};
+    for (const entry of linkedValuesQuery.data?.linked_values ?? []) {
+      if (entry.state === 'match') continue;
+      const key = entry.field === 'run_build' ? 'run_build' : `dimension:${entry.target_axis_id}`;
+      marks[key] = t('shared.linkedValueExpected', {
+        dimension: analyticsAxes.label(analyticsAxes.byId.get(entry.source_axis_id) ?? { name: null }),
+        value: entry.source_category_name,
+        expected: entry.field === 'run_build' ? t(`opex.runBuild.${entry.expected}`) : entry.expected_name ?? '',
+      });
+    }
+    return marks;
+  }, [linkedValuesQuery.data, analyticsAxes, t]);
   const entryExpectedRef = React.useRef(false);
   entryExpectedRef.current = !!entryCheckQuery.data?.expected;
   // The budget counter of each year as last noted: a new one means the year's budget changed.
@@ -1001,11 +1036,13 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     fill: (id) => editDraft({ account_id: id }),
   });
 
-  // The body of `POST /budget-lines`: the draft, with the values of the dimensions of its type.
+  // The body of `POST /budget-lines`: the draft, with the values of the dimensions of its type. Run or
+  // build and a dimension the person emptied go as given: the write's linked values fill neither.
   const draftBody = React.useCallback((line: BudgetLineForm) => {
+    const edited = draftEditsRef.current;
     const values = Object.fromEntries(analyticsAxes.enabled
-      .filter((axis) => !!line.analytics_values[axis.id])
-      .map((axis) => [axis.id, line.analytics_values[axis.id]]));
+      .filter((axis) => !!line.analytics_values[axis.id] || (edited.analytics_values?.[axis.id] === null))
+      .map((axis) => [axis.id, line.analytics_values[axis.id] || null]));
     return {
       nature,
       product_name: line.product_name,
@@ -1015,8 +1052,45 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
       account_id: line.account_id,
       ...(line.cost_center_id ? { cost_center_id: line.cost_center_id } : {}),
       ...(Object.keys(values).length > 0 ? { analytics_values: values } : {}),
+      ...('run_build' in edited ? { run_build: line.run_build || null } : {}),
     };
   }, [analyticsAxes.enabled, nature]);
+
+  // A value picked on the draft fills the linked fields it proposes that are still empty, before the
+  // line is written (the check holds the write until it answers).
+  const pickDraftValue = React.useCallback((axisId: string, value: string | null) => {
+    editDraft({ analytics_values: { [axisId]: value } });
+    if (!value) return;
+    void checkDraft(async () => {
+      const items = await evaluateLinkedValues(nature, currentDraft());
+      const now = currentDraft();
+      if (now.analytics_values[axisId] !== value) return;
+      const fill = linkedPatch(items, axisId, 'empty');
+      if (!fill) return;
+      // A field given meanwhile keeps its value: only those still empty are filled.
+      const patch: Partial<BudgetLineForm> = {};
+      if (fill.patch.run_build && !now.run_build) patch.run_build = fill.patch.run_build;
+      const values = Object.entries(fill.patch.analytics_values ?? {}).filter(([target]) => !now.analytics_values[target]);
+      if (values.length > 0) patch.analytics_values = Object.fromEntries(values);
+      if (Object.keys(patch).length > 0) editDraft(patch);
+    });
+  }, [editDraft, checkDraft, currentDraft, nature]);
+
+  // A value saved on a line: the server filled its empty linked fields; those that hold another value
+  // are offered for update, Escape or "Leave as is" keeping them.
+  const changeLineValue = React.useCallback(async (axisId: string, value: string | null) => {
+    await patchNow({ analytics_values: { [axisId]: value } });
+    if (!value || formRef.current.analytics_values[axisId] !== value) return;
+    const differ = linkedPatch(await evaluateLinkedValues(nature, formRef.current), axisId, 'different');
+    if (!differ || formRef.current.analytics_values[axisId] !== value) return;
+    const update = await dialogs.confirm({
+      title: t('budget.linkedValues.title'),
+      message: t('budget.linkedValues.message', { count: differ.count }),
+      confirmLabel: t('budget.linkedValues.update'),
+      cancelLabel: t('budget.linkedValues.keep'),
+    });
+    if (update) await patchNow(differ.patch);
+  }, [patchNow, nature, dialogs, t]);
 
   // The title stays open like the draft's fields; Enter, Tab or a move to a field gives it.
   // The draft's POST is under way: what changes meanwhile is saved on the line, the type waits.
@@ -1531,7 +1605,7 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
             currency={isCreate ? draftLine.currency : form.currency}
             analyticsValues={isCreate ? draftLine.analytics_values : form.analytics_values}
             costCenterId={isCreate ? draftLine.cost_center_id : shownCostCenterId}
-            runBuild={isCreate ? '' : form.run_build}
+            runBuild={isCreate ? draftLine.run_build : form.run_build}
             effectiveStart={isCreate ? draftLine.effective_start : form.effective_start}
             status={isCreate ? draftLine.status : form.status}
             disabledAt={isCreate ? null : form.disabled_at}
@@ -1539,15 +1613,14 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
             updatedAt={isCreate ? null : form.updated_at}
             missingFields={markedFields}
             fieldErrors={isCreate ? fieldErrors : undefined}
+            fieldMarks={isCreate ? undefined : linkedMarks}
             onSupplierChange={isCreate ? ignoreDraftChange : (v) => void patchNow({ supplier_id: v })}
             onPayingCompanyChange={isCreate ? pickDraftCompany : (v) => void changePayingCompany(v)}
             onAccountChange={isCreate ? (v) => editDraft({ account_id: v }) : (v) => void patchNow({ account_id: v })}
             onCurrencyChange={isCreate ? (v) => editDraft({ currency: v.toUpperCase() }) : (v) => void patchNow({ currency: v.toUpperCase() })}
-            onAnalyticsValueChange={isCreate
-              ? (axisId, v) => editDraft({ analytics_values: { [axisId]: v } })
-              : (axisId, v) => void patchNow({ analytics_values: { [axisId]: v } })}
+            onAnalyticsValueChange={isCreate ? pickDraftValue : (axisId, v) => void changeLineValue(axisId, v)}
             onCostCenterChange={isCreate ? pickDraftCostCenter : (v) => void patchNow({ cost_center_id: v })}
-            onRunBuildChange={isCreate ? ignoreDraftChange : (v) => void patchNow({ run_build: v })}
+            onRunBuildChange={isCreate ? (v) => editDraft({ run_build: v }) : (v) => void patchNow({ run_build: v })}
             // A line has a start date: an emptied field sends nothing and shows the date again.
             onEffectiveStartChange={isCreate ? (v) => editDraft({ effective_start: v }) : (v) => { if (v) void patchNow({ effective_start: v }); }}
             onDisabledAtChange={isCreate ? ignoreDraftChange : handleDisabledAtChange}

@@ -254,6 +254,37 @@ describe('useLookupPicker (through SupplierSelect)', () => {
     answerLabel();
   });
 
+  it('does not list the chosen value while its label loads: the open list shows the results only', async () => {
+    let answerLabel: () => void = () => undefined;
+    const served = apiGet.getMockImplementation()! as (...args: any[]) => any;
+    apiGet.mockImplementation(async (url: string, config?: { params?: Record<string, unknown>; signal?: AbortSignal }) => {
+      if (config?.params?.ids) await new Promise<void>((resolve) => { answerLabel = resolve; });
+      return served(url, config);
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      renderSelect({ value: 'sup-1450' });
+      const input = screen.getByRole('combobox');
+      expect(input).toHaveValue('…');
+      openList(input);
+      // The blank search answers with its first page while the value's label stays held back.
+      await screen.findByRole('option', { name: 'Supplier 0030' });
+      const rows = screen.getAllByRole('option');
+      expect(rows).toHaveLength(30);
+      expect(rows.some((row) => (row.textContent ?? '').trim() === '')).toBe(false);
+      expect(rows.some((row) => row.getAttribute('aria-selected') === 'true')).toBe(false);
+      const invalid = [...warn.mock.calls, ...error.mock.calls]
+        .map((call) => String(call[0]))
+        .filter((text) => /invalid/i.test(text));
+      expect(invalid).toEqual([]);
+    } finally {
+      answerLabel();
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  });
+
   it('says a chosen value is no longer available when the server does not return it, and asks once', async () => {
     renderSelect({ value: 'sup-gone' });
     await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('selects.valueUnavailable'));

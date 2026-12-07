@@ -50,9 +50,9 @@ async function seedCapexWithOwners(runner: QueryRunner) {
   );
   // CPX-7, stored in spend_items since lot Z1 (its CPX number kept as legacy_number).
   const [item] = await runner.query(
-    `INSERT INTO spend_items (tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number,
+    `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number,
                               legacy_number, paying_company_id, owner_it_id, owner_business_id, status)
-     VALUES ($1, 'capex', 'Storage array', 'hardware', 'replacement', 'medium', 'EUR', '2020-01-01', $2, 'CPX-7', $3, $4, $5, 'enabled') RETURNING id`,
+     VALUES ($1, 'capex', 'Storage array', 'EUR', '2020-01-01', $2, 'CPX-7', $3, $4, $5, 'enabled') RETURNING id`,
     [tenantId, 7 + CAPEX_NUMBER_OFFSET, company.id, itOwner.id, businessOwner.id],
   );
   return { tenantId, itemId: item.id as string, itOwner, businessOwner, disabledOwner, actor };

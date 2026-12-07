@@ -57,8 +57,8 @@ async function testUnfoldingMatchesApply(client: PgClient): Promise<void> {
   const lines: string[] = [];
   const line = async (company: string | null, centre: string | null) => {
     const { rows } = await client.query(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id)
-       VALUES ($1, 'Unfolding line', 'EUR', '2026-01-01', $2, $3, $4) RETURNING id`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id)
+       VALUES ('opex', $1, 'Unfolding line', 'EUR', '2026-01-01', $2, $3, $4) RETURNING id`,
       [tree.tenantId, nextItemNumber(), company, centre],
     );
     lines.push(rows[0].id);

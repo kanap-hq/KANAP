@@ -1,9 +1,7 @@
 import { EntityManager } from 'typeorm';
 import { withFullDataAccess } from '../data-access/full-data-access';
 
-// `capex_attachments` is dormant since lot Z1 (its rows are in `spend_attachments`, same paths):
-// it no longer says whether a file is in use.
-// Every other table of TENANT_PURGE_ATTACHMENT_TABLES belongs here (storage-path-refs.spec.ts).
+// Every table of TENANT_PURGE_ATTACHMENT_TABLES belongs here (storage-path-refs.spec.ts).
 const ATTACHMENT_TABLES = [
   'portfolio_project_attachments',
   'portfolio_request_attachments',

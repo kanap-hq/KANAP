@@ -77,9 +77,9 @@ Kadratis akzeptiert außerdem, ohne Eintrag in `CORS_ORIGINS`:
 
 Eine Anfrage von jeder anderen Adresse erhält eine 403-Antwort, und die API protokolliert eine Zeile `[CORS] Rejected origin` pro Adresse und pro Minute. Anfragen zur Sitzungsaktualisierung und Abmeldung folgen derselben Regel: Eine Aktualisierung oder Abmeldung von einer nicht erlaubten Adresse wird mit 403 abgelehnt.
 
-Ein Muster wie `https://*.company.com` funktioniert auf einer Single-Tenant-Installation noch. Die API gibt beim Start eine Warnung aus, und eine spätere Version akzeptiert nur noch genaue Adressen. Ersetzen Sie Muster jetzt durch die genaue Adresse.
+Ein Muster wie `https://*.company.com` funktioniert auf einer Single-Tenant-Installation und erlaubt jede Adresse, die darauf passt. Die API gibt beim Start eine Warnung aus: Ersetzen Sie das Muster durch die genaue Adresse.
 
-Fehlen `CORS_ORIGINS` und die Anwendungsadresse (`APP_BASE_URL`) beide und ist `APP_ENV` nicht gesetzt, sind in dieser Version noch alle Origins erlaubt, und die API gibt beim Start eine Warnung aus. Eine spätere Version wird sie verlangen.
+Fehlen `CORS_ORIGINS` und die Anwendungsadresse (`APP_BASE_URL`) beide und ist `APP_ENV` nicht gesetzt, sind alle Origins erlaubt, und die API gibt beim Start eine Warnung aus. Setzen Sie beide: `APP_ENV=production` macht sie verpflichtend.
 
 ## Optional: Ausführungsmodus (`APP_ENV`)
 
@@ -108,7 +108,7 @@ cd /opt/kanap
 docker compose -f infra/compose.onprem.yml logs --no-log-prefix api | grep -E '^\[(entrypoint|VERSION|ENV|CONFIG|SECRETS|RATE-LIMIT|CORS|DB|on-prem|SECURITY|DATA-ACCESS|markdown|cluster|shutdown)\]|WARN|ERROR|successfully started|Email transport'
 ```
 
-Der Filter behält die unten aufgeführten Zeilen und lässt die Details des Frameworks weg. Ohne ihn zeigt `docker compose -f infra/compose.onprem.yml logs api` alles.
+Der Filter behält die unten aufgeführten Zeilen und lässt die Details des Frameworks weg. Ohne ihn zeigt `docker compose -f infra/compose.onprem.yml logs api` alles. Auf [Kubernetes](installation-kubernetes.md) stehen die Zeilen der Migrationen (`[entrypoint] Migrations complete ...`) im Protokoll des Containers `migrate` (`kubectl -n kadratis logs deployment/kadratis-api -c migrate`), die übrigen Zeilen im Protokoll des Containers `api` (`-c api`).
 
 **Reihenfolge.** Die Zeilen, die Kadratis selbst schreibt (`[entrypoint]`, `[VERSION]`, `[ENV]`, `[SECRETS]`, `[RATE-LIMIT]`, `[CORS]`, `[DB]`, `[on-prem]`, `[SECURITY]`, `[DATA-ACCESS]`, `[markdown]`), kommen zuerst. Die Zeilen des Frameworks (`Starting Nest application...`, E-Mail, geplante Jobs, `Nest application successfully started`) folgen. Die Zeile `[DB] pool budget` kommt zuletzt. Mit `API_WORKERS` über 1 nennen `[cluster]`-Zeilen die API-Prozesse, und die Zeilen des Frameworks erscheinen einmal pro Prozess. Beim Stoppen zeigen `[shutdown]`-Zeilen, wie die laufenden Anfragen geendet haben.
 
@@ -161,8 +161,8 @@ Die Zahl der Migrationen ändert sich von Version zu Version. Bei späteren Star
 | `[RATE-LIMIT] Client address: ... (RATE_LIMIT_TRUST_PROXY not set, single-tenant default; ...)` | Eine Warnung. `RATE_LIMIT_TRUST_PROXY` ist nicht gesetzt. Setzen Sie es (siehe [Optional: Erweitert](#optional-erweitert)). |
 | `[CORS] Configured N origin pattern(s)` | Zur Information. N ist die Zahl der Einträge in `CORS_ORIGINS`. |
 | `[CORS] CORS_ORIGINS is not set: browsers are allowed only from APP_BASE_URL and from the address of each request. ...` | Setzen Sie `CORS_ORIGINS` auf die genaue Adresse, die Benutzer öffnen. |
-| `[CORS] CORS_ORIGINS and APP_BASE_URL are not set: browsers are still allowed from every origin in this version; ...` | Setzen Sie beide. Eine spätere Version erlaubt nur die konfigurierten Adressen. |
-| `[CORS] CORS_ORIGINS entry ... is a pattern: it is still accepted in this version. ...` | Ersetzen Sie das Muster durch die genaue Adresse. |
+| `[CORS] CORS_ORIGINS and APP_BASE_URL are not set: browsers are allowed from every origin. ...` | Setzen Sie beide. Dann sind nur die konfigurierten Adressen erlaubt. |
+| `[CORS] CORS_ORIGINS entry ... is a pattern: it allows every address that matches it. ...` | Ersetzen Sie das Muster durch die genaue Adresse. |
 | `[DB] Connected as PostgreSQL role "kanap" with native RLS enforcement` | Zur Information. Die API verwendet die Anwendungsrolle. |
 | `[on-prem] Default chart of accounts created`, `[on-prem] Created tenant '...'`, `[on-prem] Created administrator account ...`, `[on-prem] Created default subscription (On-Prem)` | Nur beim ersten Start. |
 | `[on-prem] Administrator account ... left unchanged: the workspace has an active administrator` | Spätere Starts. Nichts zu tun. |
@@ -187,7 +187,7 @@ Die erste offizielle Version, 26.10.1, ändert, wie Kadratis Links baut und welc
 Weitere sichtbare Änderungen:
 
 - Beginnt `APP_BASE_URL` mit `app.`, verwenden die Microsoft-Entra-Anmeldung und die Wissenslinks die Adresse genau wie konfiguriert.
-- Ohne `CORS_ORIGINS` und ohne Anwendungsadresse und mit nicht gesetztem `APP_ENV` ändert sich noch nichts: Jede Origin bleibt erlaubt, und die API gibt eine Warnung aus.
+- Ohne `CORS_ORIGINS` und ohne Anwendungsadresse und mit nicht gesetztem `APP_ENV` ändert sich nichts: Jede Origin bleibt erlaubt, und die API gibt eine Warnung aus.
 - Ohne `CORS_ORIGINS`, aber mit einer Anwendungsadresse, sind außerhalb der Entwicklung nur die Anwendungsadresse und die Adresse der Anfrage erlaubt (vorher: jede Origin).
 - Die Test-E-Mail des Wochenrückblicks liefert einen Fehler, wenn keine Anwendungsadresse konfiguriert ist.
 
@@ -538,10 +538,10 @@ Die Standardwerte passen für einige Dutzend Benutzer. Für mehr gleichzeitige B
 |----------|-------------|---------|
 | `API_WORKERS` | Anzahl der API-Prozesse im API-Container (1 bis 16). Ein Wert, der keine ganze Zahl ist, startet 1 Prozess. Ein Wert über 16 startet 16. Die API nennt diesen Wert in einer `[CONFIG]`-Warnung beim Start. Mit mehr als einem lässt eine rechenintensive Anfrage nicht mehr alle anderen warten. | `1` |
 | `DB_POOL_MAX` | Datenbankverbindungen pro API-Prozess (mindestens 2: Ein niedrigerer Wert wird auf 2 angehoben) | `20` |
-| `SHUTDOWN_DRAIN_TIMEOUT_MS` | Wie lange die API beim Stoppen oder bei einem Upgrade laufende Anfragen, die von ihnen gestarteten Benachrichtigungen, laufende Hintergrundjobs und E-Mails in der Warteschlange abschließen lässt (Millisekunden, höchstens 120000). Der Container wird in jedem Fall nach 30 s gestoppt. | `20000` |
+| `SHUTDOWN_DRAIN_TIMEOUT_MS` | Wie lange die API beim Stoppen oder bei einem Upgrade laufende Anfragen, die von ihnen gestarteten Benachrichtigungen, laufende Hintergrundjobs und E-Mails in der Warteschlange abschließen lässt (Millisekunden, höchstens 120000). Mit Docker Compose wird der Container in jedem Fall nach 30 s gestoppt. Mit dem [Kubernetes-Chart](installation-kubernetes.md#probes-and-stops) hat der Pod mit dem Standardwert 35 s, und ein längerer Wert verlängert diese Frist. | `20000` |
 | `OPS_METRICS_TOKEN` | Aktiviert `GET /api/ops/metrics` für Ihr Monitoring-Tool (mindestens 24 Zeichen, zum Beispiel `openssl rand -hex 32`; ein kürzerer Wert lässt es deaktiviert, und die API meldet das beim Start). Siehe [Betrieb](operations.md#api-metriken-fur-ein-monitoring-tool). | *nicht gesetzt (deaktiviert)* |
 
-**Was jede Einstellung kostet.** Jeder API-Prozess belegt beim Start etwa 200 MB Arbeitsspeicher und unter Last bis zu 300 MB (gemessen mit 50 Benutzern auf 5.000 Budgetzeilen); bei mehreren Prozessen kommt ein kleiner überwachender Prozess mit etwa 100 MB hinzu. Jeder API-Prozess kann bis zu `DB_POOL_MAX` Verbindungen zu PostgreSQL öffnen. Rechnen Sie:
+**Was jede Einstellung kostet.** Jeder API-Prozess belegt beim Start etwa 0,3 GB Arbeitsspeicher des Containers und unter Last etwa 0,4 GB (gemessen mit 50 aktiven Benutzern auf 5.000 Budgetzeilen). Bei mehreren Prozessen kommt der überwachende Prozess mit wenigen MB hinzu. Jeder API-Prozess kann bis zu `DB_POOL_MAX` Verbindungen zu PostgreSQL öffnen. Rechnen Sie:
 
 - Arbeitsspeicher: `API_WORKERS` × 0,4 GB für die API, plus den Bedarf von PostgreSQL, wenn es auf demselben Server läuft. 4 GB sind das Minimum für jeden Server. Wenn Sie [die Images selbst bauen](installation.md#build-the-images-yourself), rechnen Sie mit 6 GB: Der gleichzeitige Build beider Images brauchte in der Spitze etwa 3,2 GB;
 - Verbindungen: `API_WORKERS` × `DB_POOL_MAX` muss unter `max_connections` von PostgreSQL (standardmäßig 100) minus etwa 15 bleiben. Die API prüft das beim Start und schreibt eine Warnung in ihr Protokoll, wenn es nicht passt, mit einem Wert, der passen würde.
@@ -554,13 +554,13 @@ Die Standardwerte passen für einige Dutzend Benutzer. Für mehr gleichzeitige B
 | 20 bis 50 | 2 | 15 | 8 GB |
 | 50 und mehr | 4 | 10 | 8 bis 16 GB |
 
-Gemessen auf 5.000 Budgetzeilen: Bei 10 Benutzern antwortet ein Prozess so schnell wie vier. Bei 50 Benutzern dauerte das Öffnen einer Budgetzeile 237 ms (95. Perzentil) mit einem Prozess, 142 ms mit zwei und 82 ms mit vier, und ein einzelner Prozess hielt alle seine Datenbankverbindungen beschäftigt.
+Gemessen mit 50 aktiven Benutzern auf 5.000 Budgetzeilen: Das Öffnen einer Budgetzeile dauerte 100 ms (95. Perzentil) mit einem Prozess, 83 ms mit zwei und 79 ms mit vier, und höchstens 8 Datenbankabfragen liefen gleichzeitig. Ein zweiter Prozess lässt die API während einer langen Anfrage (ein Import, ein Export, ein Bericht) weiter alle anderen beantworten. [Die API dimensionieren](installation-kubernetes.md#size-the-api) nennt alle Zahlen.
 
 Halten Sie `API_WORKERS` höchstens bei der Zahl der CPU-Kerne, die der Server Kadratis zur Verfügung stellt. Änderungen werden wirksam, wenn der API-Container neu erstellt wird (`docker compose -f infra/compose.onprem.yml up -d api`).
 
 ## Die Images selbst betreiben { #running-the-images-yourself }
 
-Die Installation dieser Anleitung betreibt die Images mit `infra/compose.onprem.yml` und braucht nichts aus diesem Abschnitt. Lesen Sie ihn, wenn Sie die Images mit einem eigenen Orchestrator betreiben, zum Beispiel Kubernetes.
+Die Installation dieser Anleitung betreibt die Images mit `infra/compose.onprem.yml` und braucht nichts aus diesem Abschnitt. Das Kubernetes-Chart setzt ihn bereits um: siehe [Installation auf Kubernetes](installation-kubernetes.md). Lesen Sie ihn, wenn Sie die Images mit einem eigenen Orchestrator betreiben.
 
 **Migrationen als eigener Schritt.** Standardmäßig führt der API-Container die Datenbankmigrationen aus, bevor die API startet. Um sie getrennt auszuführen (ein Kubernetes-Job vor jedem Upgrade), starten Sie das API-Image mit dem Befehl `node scripts/migrate-and-start.js --migrate-only` und die API mit `SKIP_MIGRATIONS=true`.
 

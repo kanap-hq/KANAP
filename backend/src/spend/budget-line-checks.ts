@@ -9,11 +9,17 @@
  * - `quantity_price`: the line's account, or its consolidation account, expects quantity and price
  *   and one of its columns is not built so (`budget-line-entry-check.ts`);
  * - `coa_mismatch`: the line's account belongs to another chart of accounts than its paying
- *   company's (also the older field `account_warning`, kept for the API's readers).
+ *   company's (also the older field `account_warning`, kept for the API's readers);
+ * - `run_build`: a value of the line proposes a Run or build (`analytics/linked-values.ts`) and the
+ *   line's own is empty or another;
+ * - `linked_values`: a value of the line proposes a value of another dimension and the line holds
+ *   none or another there.
+ * The two linked value checks follow `evaluateLinkedValues`: what it leaves out (a linked value or a
+ * target dimension disabled, a target that does not apply to the line's type) is not checked.
  */
 export const TO_CHECK_FIELD = 'to_check';
 
-export const BUDGET_LINE_CHECKS = ['quantity_price', 'coa_mismatch'] as const;
+export const BUDGET_LINE_CHECKS = ['quantity_price', 'coa_mismatch', 'run_build', 'linked_values'] as const;
 export type BudgetLineCheck = (typeof BUDGET_LINE_CHECKS)[number];
 
 const KNOWN = new Set<string>(BUDGET_LINE_CHECKS);

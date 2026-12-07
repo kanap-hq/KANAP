@@ -1234,6 +1234,9 @@
     "toCheck": "Zu prüfen",
     "quantityPrice": "Menge und Preis",
     "accountOutsideChart": "Konto nicht im Kontenplan des Unternehmens",
+    "runBuild": "Run oder Build",
+    "linkedValues": "Verknüpfte Werte",
+    "linkedValueExpected": "{{dimension}} {{value}} sieht {{expected}} vor.",
     "amountColumnHeader": "{{column}} {{slot}} ({{year}})",
     "fteColumnHeader": "VZÄ {{column}} ({{year}})",
     "fteUnknownLines": "Unbekannt für {{count}} Zeilen",
@@ -1966,6 +1969,13 @@
     "readOnlyInYourAccess": "Schreibgeschützt in Ihrem Zugriff",
     "creation": {
       "record": "Die Budgetzeile"
+    },
+    "linkedValues": {
+      "title": "Verknüpfte Felder",
+      "message_one": "{{count}} verknüpftes Feld passt nicht mehr zum gewählten Wert.",
+      "message_other": "{{count}} verknüpfte Felder passen nicht mehr zum gewählten Wert.",
+      "update": "Aktualisieren",
+      "keep": "So lassen"
     },
     "bulkEdit": {
       "chartOf": "Kontenplan von",

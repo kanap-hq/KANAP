@@ -68,11 +68,6 @@ async function testOutputsCarryTheValues() {
       ['ppe_type=Hardware', 'investment_type=Capacity', 'priority=High'],
       'the values, in the dimension order',
     );
-    const [stored] = await runner.query(`SELECT ppe_type, investment_type, priority FROM spend_items WHERE id = $1`, [created.id]);
-    assert.deepEqual({ ...stored }, { ppe_type: null, investment_type: null, priority: null }, 'the former columns are not written');
-
-    // A stale value left in a former column never shows.
-    await runner.query(`UPDATE spend_items SET ppe_type = 'software', priority = 'low' WHERE id = $1`, [created.id]);
     assertNoRetiredKey(await svc.get(created.id, opts), 'detail');
     const page = await svc.summary({ includeDisabled: 'true', limit: 10 }, opts);
     const row = page.items.find((item: any) => item.id === created.id);
@@ -84,8 +79,6 @@ async function testOutputsCarryTheValues() {
     // An update naming a former key writes nothing of it; the dimensions change through their values.
     const updated = await svc.update(created.id, { priority: 'mandatory', analytics_values: { [s.axis('priority')]: s.value('priority', 'Mandatory') } }, undefined, opts);
     assertNoRetiredKey(updated, 'update');
-    const [after] = await runner.query(`SELECT priority FROM spend_items WHERE id = $1`, [created.id]);
-    assert.equal(after.priority, 'low', 'the stale column is left as it was');
     assert.equal(updated.analytics_values.find((v: any) => v.axis_code === 'priority').category_name, 'Mandatory');
     const cleared = await refusal(runner, () => svc.update(created.id, { analytics_values: { [s.axis('ppe_type')]: null } }, undefined, opts));
     assert.equal(cleared.message, 'The PP&E type dimension is required. Choose a value.', 'a held value cannot be cleared');

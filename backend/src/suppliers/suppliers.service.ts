@@ -10,7 +10,7 @@ import { AuditService, AuditSourceOptions } from '../audit/audit.service';
 import { deriveStatusFromDisabledAt, resolveLifecycleState, StatusState } from '../common/status';
 import { extractStatusFilterFromAgModel } from '../common/status-filter';
 import { SupplierUpsertDto } from './dto/supplier.dto';
-import { assertSetFilterModes, compileReferenceFilter, createParamNameGenerator, escapeLikePattern } from '../common/ag-grid-filtering';
+import { andCondition, assertSetFilterModes, compileReferenceFilter, createParamNameGenerator, escapeLikePattern } from '../common/ag-grid-filtering';
 import { parseReferenceNumber, parseReferenceSearch, type ReferenceSearch } from '../common/parse-item-number';
 import { sortedFindQuery } from '../common/list-sort';
 import {
@@ -161,12 +161,14 @@ export class SuppliersService {
 
     // OR conditions for the quick search across several text fields, combined with any base filters.
     // The typed value is read as it is: `\`, `%` and `_` are characters of it. The reference branch
-    // below compares digits, which hold no wildcard.
+    // below compares digits, which hold no wildcard. A column the search reads keeps the filter the
+    // grid set on it (`andCondition`), so the two hold together on every branch, and the list
+    // answers their intersection.
     const like = ILike(`%${escapeLikePattern(q)}%`);
     const whereArr: any[] = [
-      { ...where, name: like },
-      { ...where, erp_supplier_id: like },
-      { ...where, notes: like },
+      { ...where, name: andCondition(where.name, like) },
+      { ...where, erp_supplier_id: andCondition(where.erp_supplier_id, like) },
+      { ...where, notes: andCondition(where.notes, like) },
     ];
     // `SUP-12`, and every reference that starts with `SUP-1`, find their suppliers. Digits alone, or
     // `SUP-013`, stay text (an ERP ID may read so).

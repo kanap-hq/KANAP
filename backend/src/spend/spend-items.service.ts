@@ -44,6 +44,7 @@ import { shareRecipientsOf } from '../notifications/share-recipients';
 import { displayName as personDisplayName } from '../common/display-name';
 import type { BudgetColumn } from './amounts-write.util';
 import { ItemWriteFields, resolveItemWrite } from './item-write.util';
+import type { LinkedFillOptions } from './item-linked-fill';
 import { assertLinesEditable, isLimitedTransaction, lineEditableField } from '../data-access/line-write-checks';
 import { updateItemUnderLock } from './item-locked-update';
 import {
@@ -105,19 +106,28 @@ function displayName(user?: User | null): string {
 }
 
 /**
- * A grid filter on the CAPEX list's `item_number` (its CPX number): the same condition on the
- * line's CPX number (`lineNumberSql`) instead of its own number. `alias` is the column TypeORM gives.
+ * A grid filter on a line's number (`item_number`): the same condition on the number the nature
+ * shows (`lineNumberSql`, a CAPEX line's CPX number). The text kinds read that number as the text
+ * it is shown as, the exact kinds and the set compare it as the number, on the column the index
+ * serves. `alias` is the column TypeORM gives.
  */
-function cpxNumberFilter(operator: unknown): FindOperator<any> {
-  const expr = (alias: string) => lineNumberSql(alias.replace(/\.?"?item_number"?$/, '') || 'i', 'capex');
+function lineNumberFilter(operator: unknown, nature: BudgetNature): FindOperator<any> {
+  const expr = (alias: string) => lineNumberSql(alias.replace(/\.?"?item_number"?$/, '') || 'i', nature);
   if (operator instanceof FindOperator) {
     const op = operator as FindOperator<any>;
     if (op.type === 'raw' && op.getSql) return Raw((alias) => op.getSql!(expr(alias)), op.objectLiteralParameters ?? {});
-    if (op.type === 'in') return Raw((alias) => `${expr(alias)} IN (:...cpx_in)`, { cpx_in: op.value });
-    if (op.type === 'not') return Raw((alias) => `${expr(alias)} <> :cpx_not`, { cpx_not: (op.value as any)?.value ?? op.value });
-    return Raw((alias) => `${expr(alias)}::text ILIKE :cpx_like`, { cpx_like: op.value });
+    if (op.type === 'in') return Raw((alias) => `${expr(alias)} IN (:...number_in)`, { number_in: op.value });
+    if (op.type === 'not') {
+      // "Does not contain" arrives as `Not(ILike('%12%'))` (`pagination.ts`), "not equal" as
+      // `Not('12')`: the first reads the number as the text it is shown as, like the text kinds
+      // below; the second compares it as the number.
+      const child = (op as FindOperator<any>).child;
+      if (child?.type === 'ilike') return Raw((alias) => `${expr(alias)}::text NOT ILIKE :number_not_like`, { number_not_like: child.value });
+      return Raw((alias) => `${expr(alias)} <> :number_not`, { number_not: op.value });
+    }
+    return Raw((alias) => `${expr(alias)}::text ILIKE :number_like`, { number_like: op.value });
   }
-  return Raw((alias) => `${expr(alias)} = :cpx_eq`, { cpx_eq: operator });
+  return Raw((alias) => `${expr(alias)} = :number_eq`, { number_eq: operator });
 }
 
 /**
@@ -183,13 +193,14 @@ export class SpendItemsService {
     if (filtersToApply && Object.keys(filtersToApply).length > 0) {
       Object.assign(where, buildWhereFromAgFilters(filtersToApply, allowedFields));
     }
+    // The number column filters the number the list shows, as it shows and sorts it.
+    if ('item_number' in where) where.item_number = lineNumberFilter(where.item_number, this.nature);
     if (capex) {
-      // The CAPEX title is the line's `product_name`; its number, the CPX number.
+      // The CAPEX title is the line's `product_name`.
       if ('description' in where) {
         where.product_name = where.description;
         delete where.description;
       }
-      if ('item_number' in where) where.item_number = cpxNumberFilter(where.item_number);
     }
     const includeDisabled =
       String(query.includeDisabled ?? '').toLowerCase() === '1' ||
@@ -473,13 +484,15 @@ export class SpendItemsService {
       manager?: EntityManager; itemNumber?: number; legacyNumber?: number; source?: string; fields?: ItemWriteFields; native?: boolean;
       /** The audit row's source and reference only (Kad's card): the row's values stay as they are. */
       audit?: { source: string; sourceRef: string | null };
+      /** How the write fills the line's linked fields (`item-linked-fill.ts`): a batch's catalog, or none. */
+      linked?: LinkedFillOptions;
     },
   ) {
     const mg = opts?.manager ?? this.repo.manager;
     const repo = mg.getRepository(SpendItem);
     // Writable fields only (a CAPEX title in `product_name`, `company_id` the CAPEX alias of the paying
     // company), every id resolved in this tenant; see `item-write.util.ts`.
-    const { values, lifecycle: input, analytics } = await resolveItemWrite(mg, this.nature, body, null, opts?.fields);
+    const { values, lifecycle: input, analytics } = await resolveItemWrite(mg, this.nature, body, null, opts?.fields, opts?.linked);
     const disabled_at = this.endOfValidityInput(input.disabled_at, input.effective_end);
     const lifecycle = resolveLifecycleState({ nextStatus: input.status, nextDisabledAt: disabled_at });
     const tenantId = await this.resolveTenantId(mg);
@@ -538,13 +551,15 @@ export class SpendItemsService {
       audit?: { source: string; sourceRef: string | null };
       fields?: ItemWriteFields;
       native?: boolean;
+      /** How the write fills the line's linked fields (`item-linked-fill.ts`): a batch's catalog, or the bulk change's mode. */
+      linked?: LinkedFillOptions;
     },
   ) {
     const mg = opts?.manager ?? this.repo.manager;
     const itemId = await resolveToUuid(id, this.contract.reference, mg);
     const tenantId = await this.resolveTenantId(mg);
     // Only the columns the body supplied, written under the line's row lock; see `item-locked-update.ts`.
-    const result = await updateItemUnderLock(mg, this.nature, tenantId, itemId, body, new Date(), opts?.fields);
+    const result = await updateItemUnderLock(mg, this.nature, tenantId, itemId, body, new Date(), opts?.fields, opts?.linked);
     if (!result) throw new NotFoundException(this.contract.notFound);
     const { before, after: saved, analyticsBefore, analyticsAfter, statusBefore } = result;
     await this.audit.log({

@@ -21,7 +21,6 @@ void instance.init({
   resources: { fr: { common: frCommon, errors: frErrors, ops: frOps } },
   defaultNS: 'common',
   interpolation: { escapeValue: false },
-  initImmediate: false,
 });
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({

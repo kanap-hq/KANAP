@@ -248,8 +248,8 @@ async function seedTenant(): Promise<Seed> {
     const limited = await seedPerson(client, tenantId, 'limited', settingsAdmin);
     await seedNodes(client, tenantId, limited, [{ type: 'company', id: tree.companies.c1, access: 'edit' }]);
     const line = (await q(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
-       VALUES ($1, 'Line paid by C2', 'EUR', '2026-01-01', $2, $3) RETURNING id`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
+       VALUES ('opex', $1, 'Line paid by C2', 'EUR', '2026-01-01', $2, $3) RETURNING id`,
       [tenantId, nextItemNumber() + 700000, tree.companies.c2],
     ))[0].id;
     const one = async (sql: string, params: unknown[]) => (await q(sql, params))[0].id as string;

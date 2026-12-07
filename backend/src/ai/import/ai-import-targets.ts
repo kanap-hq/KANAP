@@ -14,7 +14,7 @@ import { incidentCsvConfig } from '../../incidents/incident-csv.config';
 import { SUPPLIER_CSV_HEADERS, SUPPLIER_FILE_COLUMNS } from '../../suppliers/supplier-csv-headers';
 import { CONTRACT_CSV_COLUMNS, CONTRACT_CSV_HEADERS } from '../../contracts/contract-csv-headers';
 import { COST_CENTER_CSV_HEADERS } from '../../cost-centers/cost-centers-csv.service';
-import { ANALYTICS_VALUE_CSV_HEADERS } from '../../analytics/analytics-categories-csv.service';
+import { ANALYTICS_VALUE_CSV_HEADERS, tenantLinkedValueColumns } from '../../analytics/analytics-categories-csv.service';
 import { CALENDAR_MONTH_HEADERS, WORKING_DAY_PROFILE_CSV_HEADERS } from '../../working-day-profiles/working-day-profiles-csv.service';
 import { APPLICATION_LINK_CSV_HEADERS, ASSET_LINK_CSV_HEADERS } from '../../technologies/technology-links-csv.service';
 import { BUSINESS_PROCESS_TYPES } from '../../business-processes/business-process-tree';
@@ -451,14 +451,25 @@ export const AI_IMPORT_TARGETS: Record<AiImportKey, AiImportTarget> = {
     key: 'analytics_categories',
     names: { en: 'Analytics values', fr: 'Valeurs analytiques', de: 'Analysewerte', es: 'Valores analíticos' },
     ...AI_IMPORT_ACCESS.analytics_categories,
-    about: 'One row per value of an analytics dimension, matched to a stored one by its dimension and name.',
-    columns: () => ANALYTICS_VALUE_CSV_HEADERS.map((column) => ({
-      axis_code: reference('axis_code', 'the code of the dimension; blank for the default one'),
-      name: text('name', undefined, true),
-      status,
-      disabled_at: disabledAt,
-      applies_to: { column: 'applies_to', kind: 'codes', codes: ['opex', 'capex'], labels: LINE_USAGE_LABELS, hint: 'blank for both OPEX and CAPEX' } as AiImportColumnSpec,
-    } as Record<string, AiImportColumnSpec>)[column] ?? text(column)),
+    about: 'One row per value of an analytics dimension, matched to a stored one by its dimension and name. '
+      + 'A value\'s linked values (run_build, and analytics:<code> for each dimension a dimension fills) go only on the rows '
+      + 'of the dimension that fills them; `-` removes one.',
+    columns: async (ctx) => [
+      ...ANALYTICS_VALUE_CSV_HEADERS.map((column) => ({
+        axis_code: reference('axis_code', 'the code of the dimension; blank for the default one'),
+        name: text('name', undefined, true),
+        status,
+        disabled_at: disabledAt,
+        applies_to: { column: 'applies_to', kind: 'codes', codes: ['opex', 'capex'], labels: LINE_USAGE_LABELS, hint: 'blank for both OPEX and CAPEX' } as AiImportColumnSpec,
+      } as Record<string, AiImportColumnSpec>)[column] ?? text(column)),
+      // The linked-value columns of the values file, by the same names (`run_build`, `analytics:<code>`).
+      ...(await tenantLinkedValueColumns(ctx)).map(({ column, field }): AiImportColumnSpec => {
+        if (field.field === 'run_build') return { column, kind: 'codes', codes: ['run', 'build'], labels: RUN_BUILD_LABELS };
+        const name = field.target_axis_name?.trim();
+        const [en, fr, de, es] = name ? [name, name, name, name] : DEFAULT_ANALYTICS_AXIS_LABELS;
+        return { ...reference(column, 'a value of that analytics dimension, by name: the value\'s linked value'), titles: { en, fr, de, es } };
+      }),
+    ],
   },
   business_processes: {
     key: 'business_processes',

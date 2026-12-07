@@ -63,8 +63,8 @@ async function seed(runner: QueryRunner) {
   );
   // Ends in 14 days: a reminder day.
   await runner.query(
-    `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, disabled_at, owner_it_id)
-     VALUES ($1, 'Guarded line', 'EUR', '2020-01-01', 1, $2, $3)`,
+    `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, disabled_at, owner_it_id)
+     VALUES ('opex', $1, 'Guarded line', 'EUR', '2020-01-01', 1, $2, $3)`,
     [tenantId, at(ymdPlus(TODAY, 14), '12:00'), owner.id],
   );
   return { tenantId, email };

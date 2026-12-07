@@ -34,8 +34,8 @@ async function testExisting() {
     await runner.query(`DELETE FROM business_processes WHERE id = $1`, [goneProcessId]);
     const technologyId = await one(`INSERT INTO technologies (tenant_id, item_number, name, family) VALUES ($1, 1, 'PostgreSQL', 'database') RETURNING id`, [tenantId]);
     const capexId = await one(
-      `INSERT INTO spend_items (tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number)
-       VALUES ($1, 'capex', 'Line', 'hardware', 'replacement', 'medium', 'EUR', '2026-01-01', $2, 'CPX-1') RETURNING id`,
+      `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number)
+       VALUES ($1, 'capex', 'Line', 'EUR', '2026-01-01', $2, 'CPX-1') RETURNING id`,
       [tenantId, CAPEX_NUMBER_OFFSET + 1],
     );
 

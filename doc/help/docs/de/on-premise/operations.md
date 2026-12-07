@@ -11,6 +11,8 @@ Die `curl`-Befehle auf dieser Seite verwenden `-k`. Sie prüfen, was Kadratis an
 
 ## Upgrade-Verfahren
 
+Die Schritte dieses Abschnitts gelten für eine Installation mit Docker Compose. Auf Kubernetes laufen Upgrade und Zurücksetzen über Helm: siehe [Installation auf Kubernetes](installation-kubernetes.md#upgrade). Schritt 1 gilt für beide.
+
 Kadratis veröffentlicht etwa einmal im Monat eine neue Version. Der Branch `stable` zeigt immer auf die neueste veröffentlichte Version. Jede Version hat einen Eintrag in `CHANGELOG.md` im Wurzelverzeichnis des Repositorys. Ein Eintrag, der etwas von Ihnen verlangt (eine zu ändernde Einstellung, ein auszuführender Schritt), trägt "Action required" im Titel.
 
 **1. Lesen Sie das Changelog vor dem Pull.** Holen Sie den neuen Stand von `stable` mit den Versions-Tags und zeigen Sie nur die Einträge an, die Sie noch nicht haben. Lesen Sie die mit "Action required" markierten Einträge zuerst und tun Sie, was sie verlangen. Dieselben Einträge stehen auf der GitHub-Release-Seite des Repositorys.
@@ -34,7 +36,8 @@ git pull origin stable
 docker compose -f infra/compose.onprem.yml pull
 docker compose -f infra/compose.onprem.yml up -d
 # Der alte API-Container schließt zuerst die laufenden Anfragen, die von ihm eingereihten E-Mails und
-# seine laufenden Hintergrundjobs ab (bis zu 20 s) und stoppt dann. Die Migrationen laufen beim Start des neuen.
+# seine laufenden Hintergrundjobs ab (bis zu 20 s) und stoppt dann innerhalb von 30 s. Die
+# Migrationen laufen beim Start des neuen.
 ```
 
 `infra/compose.onprem.yml` nennt die Images der ausgecheckten Version. `pull` lädt sie von `ghcr.io` herunter, und `up -d` erstellt die Container darauf neu. Wenn Sie die Images selbst bauen (siehe [Die Images selbst bauen](installation.md#build-the-images-yourself)), führen Sie statt `pull` und `up -d` die Befehle `build` und `up -d` dieses Abschnitts aus. Ab dieser Version heißen die Images `kadratis-*`. Das übliche Upgrade lädt sie herunter, sonst ist nichts zu tun. Frühere Versionen behalten ihre Images `kanap-*`.
@@ -122,22 +125,17 @@ unset KANAP_PASSWORD
 
 Die letzte Zeile der Ausgabe lautet `0 failed`. Mit `KANAP_INSECURE_TLS=1` sind zwei TLS-Warnungen am Anfang der Ausgabe erwartet: die des Skripts selbst und die Node.js-Warnung zu `NODE_TLS_REJECT_UNAUTHORIZED`.
 
-**Images älterer Versionen entfernen.** Jedes Upgrade lädt neue Images herunter und lässt die der früheren Versionen auf der Festplatte, etwa 1,4 GB pro Version (2,8 GB mit dem Image der Wartungswerkzeuge). Behalten Sie die Images der Version, die Sie gerade verlassen haben, solange Sie auf sie zurücksetzen könnten. Entfernen Sie die älteren. Listen Sie die Images und ihren Platzbedarf auf:
+**Images älterer Versionen entfernen.** Jedes Upgrade lädt neue Images herunter und lässt die der früheren Versionen auf der Festplatte, etwa 1,4 GB pro Version (2,8 GB mit dem Image der Wartungswerkzeuge). `docker images "ghcr.io/kanap-hq/*"` listet sie mit ihrem Platzbedarf auf. Das Skript `scripts/onprem/prune-images.sh` behält die laufende Version und die davor, für ein Zurücksetzen, und entfernt die älteren (die `kadratis-*`-Images und die `kanap-*`-Images der Versionen bis 26.11.3). Es behält auch eine neuere Version, die heruntergeladen, aber noch nicht gestartet ist. Ohne `--yes` listet es nur auf, was es entfernen würde:
 
 ```bash
-docker images "ghcr.io/kanap-hq/*"
+cd /opt/kanap
+bash scripts/onprem/prune-images.sh
+bash scripts/onprem/prune-images.sh --yes
 ```
 
-Die Liste zeigt die `kadratis-*`-Images und, für Versionen bis 26.11.3, die `kanap-*`-Images. Setzen Sie `OLD` auf eine zu entfernende Version und entfernen Sie dann ihre Images:
+Die erste Zeile lautet `Kept: version <version> and later.` Führen Sie das Skript aus, sobald die neue Version läuft und die Prüfungen oben besteht. Images, die Sie selbst gebaut haben, bleiben. Ein Zurücksetzen auf eine Version, deren Images Sie entfernt haben, lädt sie erneut herunter (Schritt 2 des Zurücksetzens unten).
 
-```bash
-OLD=26.10.8   # eine Version, die älter ist als die für ein mögliches Zurücksetzen
-docker image rm $(docker images --format '{{.Repository}}:{{.Tag}}' "ghcr.io/kanap-hq/*" | grep ":${OLD}$")
-```
-
-Wiederholen Sie das für jede ältere Version. Docker verweigert das Entfernen eines Images, das ein Container verwendet: Die laufende Version bleibt erhalten. Ein Zurücksetzen auf eine Version, deren Images Sie entfernt haben, lädt sie erneut herunter (Schritt 2 des Zurücksetzens unten).
-
-**Zurücksetzen auf die vorherige Version.** Migrationen gehen nur vorwärts, daher spielt ein Zurücksetzen die vor dem Upgrade erstellte Sicherung unter der vorherigen Version wieder ein:
+**Zurücksetzen auf die vorherige Version.** Migrationen gehen nur vorwärts, daher spielt ein Zurücksetzen die vor dem Upgrade erstellte Sicherung unter der vorherigen Version wieder ein. Mit Docker Compose (auf Kubernetes siehe [Zurückkehren](installation-kubernetes.md#roll-back)):
 
 1. Stoppen Sie Kadratis: `cd /opt/kanap`, dann `docker compose -f infra/compose.onprem.yml down`. Ein Zurücksetzen beginnt oft in einem neuen Terminal, außerhalb von `/opt/kanap`.
 2. Checken Sie die vorherige Version aus und laden Sie ihre Images herunter. Das braucht den ausgehenden Zugriff eines Upgrades: Haben Sie ihn nach dem Upgrade geschlossen, öffnen Sie ihn zuerst (siehe [Firewall-Regeln](configuration.md#outbound-installation-and-upgrades)). Führen Sie `git checkout v<previous version>` aus (zum Beispiel `git checkout v26.10.9`), danach `docker compose -f infra/compose.onprem.yml pull`. Eine Version bis 26.10.7 hat keine veröffentlichten Images: Bauen Sie sie, wie es die Anleitung dieser Version beschreibt.
@@ -157,7 +155,7 @@ Bleiben Sie nach dem Zurücksetzen auf dem Tag der Version, zu der Sie zurückge
 
 ### Upgrade mit einem eigenen Migrationsschritt
 
-Das obige Verfahren ändert sich nicht: Der API-Container führt die Migrationen beim Start aus. Wenn Sie die Images mit einem Orchestrator und die Migrationen als eigenen Schritt betreiben (siehe [Die Images selbst betreiben](configuration.md#running-the-images-yourself)), läuft ein Upgrade in dieser Reihenfolge ab:
+Das obige Verfahren ändert sich nicht: Der API-Container führt die Migrationen beim Start aus. Das Kubernetes-Chart führt sie in einem Container des API-Pods vor der API aus: Sein Upgrade steht in [Installation auf Kubernetes](installation-kubernetes.md#upgrade). Wenn Sie die Images mit einem eigenen Orchestrator und die Migrationen als eigenen Schritt betreiben (siehe [Die Images selbst betreiben](configuration.md#running-the-images-yourself)), läuft ein Upgrade in dieser Reihenfolge ab:
 
 1. Sichern Sie, wie in Schritt 2.
 2. Stoppen Sie die API der laufenden Version: Skalieren Sie ihre Instanzen auf null. Die Migrationen einer Version können entfernen, was die vorherige Version liest (eine Spalte, eine Tabelle), also darf die vorherige Version nicht auf dem neuen Schema arbeiten. Das ist dieselbe Unterbrechung wie beim Upgrade mit Compose, bei dem der alte API-Container stoppt, bevor der neue migriert.
@@ -175,18 +173,29 @@ Bei Kunden mit Supportvertrag kann vor der Bearbeitung einer Supportanfrage ein 
 
 Sichern Sie drei Dinge: die Datenbank, die Dateien im Speicher und die Konfiguration. Die folgenden Befehle passen zum [Installationsbeispiel](installation-example.md): PostgreSQL und RustFS auf dem Server. Bei einem verwalteten PostgreSQL-Dienst oder einem S3-Anbieter verwenden Sie deren Snapshots, Versionierung oder Replikation und sichern trotzdem die Konfiguration.
 
-**Das Sicherungsverzeichnis vorbereiten** (einmalig). Es enthält personenbezogene Daten und Geheimnisse: Nur `root` und `postgres` können es lesen.
+**Das Sicherungsverzeichnis vorbereiten** (einmalig). Es enthält personenbezogene Daten und Geheimnisse: Nur `root` und `postgres` können es lesen. `postgres` schreibt die Datenbank-Dumps in `db/` und kann sonst nichts ändern: Die Kopien, die `root` anlegt, laufen daher nie über einen Pfad, den `postgres` kontrolliert.
 
 ```bash
-sudo install -d -o postgres -g postgres -m 0700 /var/backups/kanap
+sudo install -d -o root -g postgres -m 0710 /var/backups/kanap
+sudo install -d -o postgres -g postgres -m 0700 /var/backups/kanap/db
 sudo install -d -m 0700 /var/backups/kanap/files /var/backups/kanap/config
+```
+
+**Ein Server, der mit einer früheren Fassung dieser Seite vorbereitet wurde,** hat ein `/var/backups/kanap`, das `postgres` gehört, mit den Dumps auf oberster Ebene. `postgres` könnte dann `files` oder `config` durch einen Link ersetzen, dem `root` folgen würde. Übergeben Sie das Verzeichnis an `root`, verschieben Sie die Dumps nach `db/` und schreiben Sie dann die Cron-Datei neu (unten):
+
+```bash
+sudo chown root:postgres /var/backups/kanap
+sudo chmod 0710 /var/backups/kanap
+sudo find /var/backups/kanap -mindepth 1 -maxdepth 1 -type d -name 'before-upgrade-*' -exec chown root:postgres {} + -exec chmod 0710 {} +
+sudo install -d -o postgres -g postgres -m 0700 /var/backups/kanap/db
+sudo find /var/backups/kanap -maxdepth 1 -type f -name 'db-*.dump' -exec mv -t /var/backups/kanap/db/ {} +
 ```
 
 **Datenbank.** `pg_dump -Fc` schreibt einen komprimierten Dump, den `pg_restore` wieder einliest.
 
 ```bash
-sudo -u postgres pg_dump -Fc -f /var/backups/kanap/db-$(date +%F).dump kanap
-sudo -u postgres pg_restore --list /var/backups/kanap/db-$(date +%F).dump | head -5
+sudo -u postgres pg_dump -Fc -f /var/backups/kanap/db/db-$(date +%F).dump kanap
+sudo -u postgres pg_restore --list /var/backups/kanap/db/db-$(date +%F).dump | head -5
 ```
 
 **Dateien.** Das Werkzeug `rc` aus dem Installationsbeispiel kopiert den Bucket in ein Verzeichnis. Es verwendet den Alias `kanapstore`, den die Installation in der Konfiguration von root angelegt hat. Die Kopie spiegelt den Bucket: In Kadratis gelöschte Dateien verschwinden beim nächsten Lauf auch aus ihr. Die Kopie entsteht über die S3-Schnittstelle des Speichers und enthält die Dateien daher unverschlüsselt. Schützen Sie das Verzeichnis entsprechend.
@@ -225,10 +234,10 @@ sudo cp -p /opt/kanap/.env /etc/default/rustfs /var/backups/kanap/config/
 ```bash
 sudo tee /etc/cron.d/kanap-backup >/dev/null <<'EOF'
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-15 2 * * * postgres pg_dump -Fc -f /var/backups/kanap/db-$(date +\%F).dump kanap
+15 2 * * * postgres pg_dump -Fc -f /var/backups/kanap/db/db-$(date +\%F).dump kanap
 30 2 * * * root rc mirror --overwrite --remove kanapstore/kanap-files /var/backups/kanap/files
 45 2 * * * root cp -p /opt/kanap/.env /etc/default/rustfs /var/backups/kanap/config/
-0 3 * * * root find /var/backups/kanap -maxdepth 1 -name 'db-*.dump' -mtime +30 -delete
+0 3 * * * postgres find /var/backups/kanap/db -maxdepth 1 -name 'db-*.dump' -mtime +30 -delete
 EOF
 ```
 
@@ -364,14 +373,15 @@ Die Liste zeigt Größe und Namen der drei Objekte. Jedes Objekt zeigt `x-amz-ob
 
 ### Vor einem Upgrade
 
-Erstellen Sie vor jedem Upgrade eine vollständige Sicherung in einem eigenen, datierten Verzeichnis, zum Beispiel `/var/backups/kanap/before-upgrade-20261009-1400/`. Es enthält `db.dump`, `files/` und `config/`. Die tägliche Sicherung schreibt andere Namen und überschreibt dieses Verzeichnis daher nie. Auf einem Server, auf dem `/var/backups/kanap` noch nicht existiert, [bereiten Sie zuerst das Sicherungsverzeichnis vor](#sicherung-und-wiederherstellung).
+Erstellen Sie vor jedem Upgrade eine vollständige Sicherung in einem eigenen, datierten Verzeichnis, zum Beispiel `/var/backups/kanap/before-upgrade-20261009-1400/`. Es enthält `db/db.dump`, `files/` und `config/`. Die tägliche Sicherung schreibt andere Namen und überschreibt dieses Verzeichnis daher nie. Auf einem Server, auf dem `/var/backups/kanap` noch nicht existiert, [bereiten Sie zuerst das Sicherungsverzeichnis vor](#sicherung-und-wiederherstellung).
 
 ```bash
 B=/var/backups/kanap/before-upgrade-$(date +%Y%m%d-%H%M)
-sudo install -d -o postgres -g postgres -m 0700 "$B"
+sudo install -d -o root -g postgres -m 0710 "$B"
+sudo install -d -o postgres -g postgres -m 0700 "$B/db"
 sudo install -d -m 0700 "$B/files" "$B/config"
-sudo -u postgres pg_dump -Fc -f "$B/db.dump" kanap
-sudo -u postgres pg_restore --list "$B/db.dump" | head -5
+sudo -u postgres pg_dump -Fc -f "$B/db/db.dump" kanap
+sudo -u postgres pg_restore --list "$B/db/db.dump" | head -5
 sudo rc mirror --overwrite --remove kanapstore/kanap-files "$B/files"
 sudo cp -p /opt/kanap/.env /etc/default/rustfs "$B/config/"
 echo "$B"
@@ -388,21 +398,23 @@ Diese Schritte ersetzen die Datenbank und die Dateien durch den Inhalt einer Sic
 **Die Sicherung wählen.** Listen Sie die Sicherungen auf:
 
 ```bash
-sudo ls /var/backups/kanap/
+sudo ls /var/backups/kanap/ /var/backups/kanap/db/
 ```
 
 Die Liste zeigt die Verzeichnisse `before-upgrade-...` und die täglichen Dumps (`db-YYYY-MM-DD.dump`). Um eine vor einem Upgrade erstellte Sicherung wiederherzustellen, setzen Sie ihr Verzeichnis:
 
 ```bash
 BACKUP=/var/backups/kanap/before-upgrade-20261009-1400   # Ihr Verzeichnis
-DUMP="$BACKUP/db.dump"
+DUMP="$BACKUP/db/db.dump"
 FILES="$BACKUP/files"
 ```
+
+Ein Verzeichnis, das mit einer früheren Fassung dieser Seite angelegt wurde, enthält seinen Dump unter `$BACKUP/db.dump`: Setzen Sie `DUMP` auf diesen Pfad.
 
 Um stattdessen eine tägliche Sicherung wiederherzustellen, setzen Sie den Dump dieses Tages. Die tägliche Kopie der Dateien enthält den neuesten Stand der Dateien:
 
 ```bash
-DUMP=/var/backups/kanap/db-2026-10-09.dump   # Ihr Datum
+DUMP=/var/backups/kanap/db/db-2026-10-09.dump   # Ihr Datum
 FILES=/var/backups/kanap/files
 ```
 
@@ -412,12 +424,13 @@ Um eine Nacht der [verschlüsselten Sicherung](#nachtliche-verschlusselte-sicher
 NIGHT=2026-11-14T092950Z   # the folder of the night to restore
 rclone copy "backup:$BUCKET/$PREFIX/$NIGHT/" ~/kadratis-night/
 BACKUP=/var/backups/kanap-restore-$NIGHT
-sudo install -d -o postgres -g postgres -m 0700 "$BACKUP"
+sudo install -d -o root -g postgres -m 0710 "$BACKUP"
+sudo install -d -o postgres -g postgres -m 0700 "$BACKUP/db"
 sudo install -d -m 0700 "$BACKUP/files" "$BACKUP/config"
-sudo age -d -i ~/kadratis-backup-key.txt -o "$BACKUP/db.dump" ~/kadratis-night/database.dump.age
+age -d -i ~/kadratis-backup-key.txt ~/kadratis-night/database.dump.age | sudo -u postgres tee "$BACKUP/db/db.dump" >/dev/null
 age -d -i ~/kadratis-backup-key.txt ~/kadratis-night/attachments.tar.age | sudo tar -xf - -C "$BACKUP/files"
 age -d -i ~/kadratis-backup-key.txt ~/kadratis-night/config.tar.age | sudo tar -xf - -C "$BACKUP/config"
-DUMP="$BACKUP/db.dump"
+DUMP="$BACKUP/db/db.dump"
 FILES="$BACKUP/files"
 ```
 
@@ -431,6 +444,14 @@ rclone copy --s3-version-at 2026-11-14T09:46:22Z "backup:$BUCKET/$PREFIX/$NIGHT/
 ```
 
 Laden Sie den Ordner mit `rclone copy` herunter: `rclone copyto --s3-version-at` auf ein einzelnes Objekt kopiert nichts und meldet keinen Fehler.
+
+**Datenzugriff nach Bereich.** Stammt die Sicherung von einem Server, der den [Datenzugriff nach Bereich](installation.md#optional-data-scoped-access) nutzt, muss die Rolle `kanap_data_limited` vor Schritt 1 existieren. Dieser Befehl gibt `1` aus, wenn sie existiert:
+
+```bash
+sudo -u postgres psql -XAtc "SELECT count(*) FROM pg_roles WHERE rolname = 'kanap_data_limited'"
+```
+
+Bei `0` führen Sie zuerst das Skript dieses Abschnitts aus. Auf einem neuen Server führen Sie es nach dem Anlegen der Rolle `kanap` aus, mit `-d postgres`, da die Datenbank `kanap` noch nicht existiert.
 
 **1. Die Datenbank wiederherstellen.** Dieser Block stoppt Kadratis, legt die Datenbank im Besitz der Anwendungsrolle neu an und spielt den Dump ein. Er führt nichts aus, solange die Dump-Datei nicht existiert und `pg_restore` sie nicht lesen kann:
 
@@ -450,7 +471,7 @@ Die letzte Zeile lautet `Database restored`. Lautet sie `Stopped`, ist nach dem 
 
 Führen Sie `pg_restore` als `postgres` und ohne `--no-owner` aus. Der Dump hält den Eigentümer jedes Objekts fest (`kanap`), daher gibt die Wiederherstellung die Tabellen mit ihren Einstellungen zur Sicherheit auf Zeilenebene an die Anwendungsrolle zurück. Mit `--no-owner` gehörten die Tabellen `postgres`, und die API könnte sie nicht verwenden. Die Rolle `kanap` muss existieren: Legen Sie sie auf einem neuen Server vor diesem Schritt wie in [Schritt 4 des Installationsbeispiels](installation-example.md#4-postgresql) an.
 
-**Datenzugriff nach Bereich.** Nutzt der Server den [Datenzugriff nach Bereich](installation.md#optional-data-scoped-access), muss auch seine Rolle `kanap_data_limited` vor der Wiederherstellung existieren. Auf einem neuen Server führen Sie das Skript dieses Abschnitts nach dem Anlegen der Rolle `kanap` aus, mit `-d postgres`, da die Datenbank `kanap` noch nicht existiert. Eine Wiederherstellung auf einem Server ohne diese Rolle bringt weder die Zugriffsregeln noch die Rechte der Rolle zurück, und `pg_restore` meldet Fehler dazu. Ein Dump mit `pg_dump --no-privileges` lässt die Rechte ebenfalls weg. In beiden Fällen werden begrenzte Personen abgewiesen, bis Sie das Skript erneut ausführen und die API neu starten.
+**Ohne die Rolle wiederhergestellt.** Fehlt `kanap_data_limited`, meldet `pg_restore` für jedes Recht und jede Zugriffsregel der Rolle einen Fehler, mehrere Hundert: `role "kanap_data_limited" does not exist`, dann `policy "..._data_access_..." does not exist`. Es endet mit `errors ignored on restore: N`, und der Block zeigt `Stopped`. Der Rest der Datenbank ist wiederhergestellt. Legen Sie die Rolle mit dem Skript aus [Datenzugriff nach Bereich](installation.md#optional-data-scoped-access) an und fahren Sie mit Schritt 2 fort: Beim Start der API (Schritt 4) setzt sie die Rechte und Zugriffsregeln der Rolle wieder. Dasselbe gilt für einen Dump mit `pg_dump --no-privileges`, der die Rechte weglässt. Begrenzte Personen werden abgewiesen, bis die API mit vorhandener Rolle gestartet ist.
 
 **2. Die Dateien wiederherstellen.** Die Kopie ersetzt den Inhalt des Buckets. Der Befehl läuft nur, wenn die Kopie existiert:
 

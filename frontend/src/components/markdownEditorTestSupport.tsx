@@ -4,9 +4,11 @@ import { ThemeProvider } from '@mui/material/styles';
 import {
   $createParagraphNode,
   $createTextNode,
+  $getSelection,
   $getRoot,
   $isElementNode,
   $isParagraphNode,
+  $isRangeSelection,
   $isTextNode,
   SKIP_SCROLL_INTO_VIEW_TAG,
   type LexicalEditor,
@@ -304,11 +306,13 @@ function Harness({
   disabled,
   onChange,
   setValueRef,
+  onImageUpload,
 }: {
   initial: string;
   disabled: boolean;
   onChange: (markdown: string) => void;
   setValueRef: { current: (markdown: string, refresh?: boolean) => void };
+  onImageUpload?: (file: File) => Promise<string>;
 }) {
   const [value, setValue] = React.useState(initial);
   const [refreshNonce, setRefreshNonce] = React.useState(0);
@@ -322,6 +326,7 @@ function Harness({
         value={value}
         disabled={disabled}
         refreshNonce={refreshNonce}
+        onImageUpload={onImageUpload}
         onChange={(markdown) => {
           onChange(markdown);
           setValue(markdown);
@@ -331,12 +336,34 @@ function Harness({
   );
 }
 
+/** The caret of one editor: the text it sits in and its offset, or null without a caret. */
+export function caretOf(content: HTMLElement) {
+  const lexical = (content as unknown as { __lexicalEditor: LexicalEditor }).__lexicalEditor;
+  return lexical.getEditorState().read(() => {
+    const selection = $getSelection();
+    if (!$isRangeSelection(selection)) return null;
+    return { text: selection.anchor.getNode().getTextContent(), offset: selection.anchor.offset };
+  });
+}
+
 /** Mounts the real editor on a text, as a record page does, and waits for it to settle. */
-export async function mountEditor(text: string, { disabled = false }: { disabled?: boolean } = {}) {
+export async function mountEditor(
+  text: string,
+  {
+    disabled = false,
+    onImageUpload,
+  }: { disabled?: boolean; onImageUpload?: (file: File) => Promise<string> } = {},
+) {
   const onChange = vi.fn<(markdown: string) => void>();
   const setValueRef = { current: (_markdown: string, _refresh?: boolean) => {} };
   const view = render(
-    <Harness initial={text} disabled={disabled} onChange={onChange} setValueRef={setValueRef} />,
+    <Harness
+      initial={text}
+      disabled={disabled}
+      onImageUpload={onImageUpload}
+      onChange={onChange}
+      setValueRef={setValueRef}
+    />,
   );
   await settle();
 
@@ -377,6 +404,23 @@ export async function mountEditor(text: string, { disabled = false }: { disabled
             $getRoot().append($createParagraphNode().append($createTextNode(paragraph)));
           }
         });
+      });
+      await settle();
+    },
+    /** A person's click in the first line of the text: the editor takes the focus and keeps a caret there. */
+    async placeCaret(offset: number) {
+      const editor = (content() as unknown as { __lexicalEditor: LexicalEditor }).__lexicalEditor;
+      await act(async () => {
+        content().focus();
+      });
+      await act(async () => {
+        editor.update(() => {
+          const firstLine = $getRoot().getFirstChild();
+          const text = $isElementNode(firstLine) ? firstLine.getFirstChild() : null;
+          if (!$isTextNode(text)) throw new Error('The editor shows no text to click in');
+          text.select(offset, offset);
+          // jsdom gives a selection no rectangle to scroll to.
+        }, { tag: SKIP_SCROLL_INTO_VIEW_TAG });
       });
       await settle();
     },
@@ -427,6 +471,23 @@ export async function mountEditor(text: string, { disabled = false }: { disabled
       await settle();
     },
     unmount: view.unmount,
+  };
+}
+
+/** Mounts two editors on the page, one after the other, as a record page with a description and its comments. */
+export async function mountEditorPair(
+  texts: [string, string],
+  { onImageUpload }: { onImageUpload?: (file: File) => Promise<string> } = {},
+) {
+  const [first, second] = texts;
+  const firstEditor = await mountEditor(first, { onImageUpload });
+  const secondEditor = await mountEditor(second, { onImageUpload });
+  return {
+    editors: [firstEditor, secondEditor] as const,
+    unmount: () => {
+      firstEditor.unmount();
+      secondEditor.unmount();
+    },
   };
 }
 

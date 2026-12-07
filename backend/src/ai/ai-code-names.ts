@@ -480,7 +480,7 @@ export const AI_CODE_LISTS = {
   budgetLineCheck: fixed('ops:', BUDGET_LINE_CHECK_LABELS, { keys: BUDGET_LINE_CHECK_LABEL_KEYS }),
   // The unit of a calculation line, as the budget tab names it (an account's expected units).
   quantityUnit: fixed('ops:budgetTab.lines.unitNames', EXPECTED_UNIT_LABELS),
-  // The `status` of a line's `quantity_price_entry` and `account_chart`: only "To check" has a word
+  // The `status` of a line's `quantity_price_entry`, `account_chart` and `linked_values`: only "To check" has a word
   // on screen (the column's title); the other states are said by their `explanation`.
   lineCheckState: fixed('ops:', codeLabels({ to_check: ['To check', 'À vérifier', 'Zu prüfen', 'Por verificar'] }), {
     keys: { to_check: 'shared.toCheck' },
@@ -740,6 +740,7 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
     // Why the line is to check (lot B12a): the quantity and price rule, the account's chart.
     quantity_price_entry: { status: one(L.lineCheckState) },
     account_chart: { status: one(L.lineCheckState) },
+    linked_values: { status: one(L.lineCheckState) },
     // The line's summary repeats its status, nature and run or build.
     financial_summary: AI_NAMED_FIELDS.budget_lines,
   },

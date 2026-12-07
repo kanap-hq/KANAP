@@ -96,9 +96,10 @@ export function yearsOfRange(from: number, to: number): number[] {
 
 /**
  * A sentence of the check: `code` is its key in the `errors` namespace, with the values it names
- * (`params`); `message` is the server's English text, shown when there is no code.
+ * (`params`); `message` is the server's English text, shown when there is no code. A list of names
+ * (`fields`) holds the keys of the file's columns, which the dialog labels with its own words.
  */
-export type BudgetFileSentence = { message: string; code?: string; params?: Record<string, string | number> };
+export type BudgetFileSentence = { message: string; code?: string; params?: Record<string, string | number | string[]> };
 
 /**
  * A choice of the person on a check: a match undone (the value is then created, or refused), or the

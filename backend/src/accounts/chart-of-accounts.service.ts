@@ -11,7 +11,7 @@ import { Company } from '../companies/company.entity';
 import { Account } from './account.entity';
 import { AccountsService } from './accounts.service';
 import { parseString } from '@fast-csv/parse';
-import { assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
+import { andCondition, assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
 import type { CsvDateOrder, CsvImportMode, CsvLanguage, DecimalMark } from '../common/csv-sheet';
 import { CURRENT_TENANT, lockTenantCharts, resyncFromChart } from './consolidation';
 import type { ExportFileFormat } from '../common/xlsx/format';
@@ -57,22 +57,36 @@ export class ChartOfAccountsService {
     return manager ? manager.getRepository(ChartOfAccounts) : this.repo;
   }
 
-  async list(query: any, opts?: { manager?: EntityManager }) {
-    const mg = opts?.manager ?? this.repo.manager;
-    const repo = this.getRepo(mg);
-    const { page, limit, skip, sort, q, filters } = parsePagination(query);
+  /**
+   * The list's conditions: the column filters, then the quick search (a chart whose code **or**
+   * name holds the typed text), one TypeORM `where` (an array for the search's two branches).
+   * Shared by the list and its id list, so both answer the same charts for the same query.
+   */
+  private listWhere(parsed: { q?: string; filters?: any }) {
+    const { q, filters } = parsed;
     assertSetFilterModes(filters);
     const where: any = {};
     if (filters && Object.keys(filters).length > 0) {
       Object.assign(where, buildWhereFromAgFilters(filters, LIST_FIELDS));
     }
     // The search reads the typed value as it is: `\`, `%` and `_` are characters of it, escaped
-    // once here for both branches (code and name).
+    // once here for both branches. A filter of a column the search reads stays applied to it
+    // (`andCondition`), and to the other branch too.
     const like = q ? ILike(`%${escapeLikePattern(q)}%`) : undefined;
-    if (like) where.code = where.code ?? like;
-    const whereArr = like ? [{ ...where, code: like }, { ...where, name: like }] : undefined;
+    if (!like) return where;
+    return [
+      { ...where, code: andCondition(where.code, like) },
+      { ...where, name: andCondition(where.name, like) },
+    ];
+  }
 
-    const qb = await sortedFindQuery(repo, 'chart', whereArr ?? where, sort);
+  async list(query: any, opts?: { manager?: EntityManager }) {
+    const mg = opts?.manager ?? this.repo.manager;
+    const repo = this.getRepo(mg);
+    const { page, limit, skip, sort, q, filters } = parsePagination(query);
+    const where = this.listWhere({ q, filters });
+
+    const qb = await sortedFindQuery(repo, 'chart', where, sort);
     const [baseItems, total] = await qb.offset(skip).limit(limit).getManyAndCount();
 
     const counts = await this.countsByChart(baseItems.map((i) => i.id), mg);
@@ -125,16 +139,10 @@ export class ChartOfAccountsService {
   async listIds(query: any, opts?: { manager?: EntityManager }): Promise<{ ids: string[]; total: number }> {
     const repo = this.getRepo(opts?.manager);
     const { sort, q, filters } = parsePagination(query);
-    assertSetFilterModes(filters);
-    const where: any = {};
-    if (filters && Object.keys(filters).length > 0) {
-      Object.assign(where, buildWhereFromAgFilters(filters, LIST_FIELDS));
-    }
-    const like = q ? ILike(`%${escapeLikePattern(q)}%`) : undefined;
-    const whereArr = like ? [{ ...where, code: like }, { ...where, name: like }] : undefined;
+    const where = this.listWhere({ q, filters });
     const limit = Math.min(Math.max(Number(query?.limit) || 10000, 1), 10000);
-    const total = await repo.count({ where: whereArr ?? where });
-    const qb = await sortedFindQuery(repo, 'chart', whereArr ?? where, sort);
+    const total = await repo.count({ where });
+    const qb = await sortedFindQuery(repo, 'chart', where, sort);
     const rows = await qb.select('chart.id').limit(limit).getMany();
     return { ids: rows.map((row) => row.id), total };
   }

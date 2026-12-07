@@ -88,14 +88,14 @@ async function insertLine(runner: QueryRunner, scope: SummaryScopeConfig, tenant
   const itemId = randomUUID();
   if (scope.scope === 'opex') {
     await runner.query(
-      `INSERT INTO spend_items (id, tenant_id, item_number, product_name, currency, effective_start, status, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, '2020-01-01', 'enabled', now(), now())`,
+      `INSERT INTO spend_items (nature, id, tenant_id, item_number, product_name, currency, effective_start, status, created_at, updated_at)
+       VALUES ('opex', $1, $2, $3, $4, $5, '2020-01-01', 'enabled', now(), now())`,
       [itemId, tenantId, itemNumber, `FTE ${line.label}`, line.currency ?? 'EUR'],
     );
   } else {
     await runner.query(
-      `INSERT INTO spend_items (id, tenant_id, nature, item_number, legacy_number, product_name, ppe_type, investment_type, priority, currency, effective_start)
-       VALUES ($1, $2, 'capex', $3::int + ${CAPEX_NUMBER_OFFSET}, 'CPX-' || $3::int, $4, 'hardware', 'other', 'low', $5, '2020-01-01')`,
+      `INSERT INTO spend_items (id, tenant_id, nature, item_number, legacy_number, product_name, currency, effective_start)
+       VALUES ($1, $2, 'capex', $3::int + ${CAPEX_NUMBER_OFFSET}, 'CPX-' || $3::int, $4, $5, '2020-01-01')`,
       [itemId, tenantId, itemNumber, `FTE ${line.label}`, line.currency ?? 'EUR'],
     );
   }

@@ -3,7 +3,7 @@
  * planning/budget-unifie.md): OPEX or CAPEX.
  *
  * `spend_items` and its family hold both natures since lot Z1 (migration 1853970000000 moved the
- * CAPEX lines in; the `capex_*` tables stay, dormant, until lot Z2). The rule: no code reads nor
+ * CAPEX lines in; migration 1856470000000 dropped the former `capex_*` tables). The rule: no code reads nor
  * writes a line, nor a version, month, attachment, link, contact or analytics value of a line,
  * without its nature or an explicit all-natures read scope.
  * - Every statement that reads or locks `spend_items` names the nature (`natureAnd`, or

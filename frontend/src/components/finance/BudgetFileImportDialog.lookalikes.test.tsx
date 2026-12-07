@@ -519,4 +519,25 @@ describe('BudgetFileImportDialog, rows that look like an existing line', () => {
     expect(warning.textContent).toContain('30 juin 2025');
     expect(warning.textContent).not.toContain('2025-06-30\\"');
   });
+
+  it('names the linked fields of a warning as the screen names them, not as the file does', async () => {
+    post.mockResolvedValueOnce({ data: report({
+      warnings: {
+        duplicates: [], ignoredColumns: [], supplierNames: [], ignoredCells: [],
+        consistency: [{
+          line: 2, message: 'Linked fields that differ from the expected value: run_build, Motif.',
+          code: 'BUDGET_FILE_LINKED_VALUES_DIFFERENT', params: { fields: ['run_build', 'analytics:purpose'] },
+        }],
+        consistencyCount: 1,
+      },
+    }) });
+    renderDialog();
+    // The file's column keys (`run_build`, `analytics:purpose`) never reach the sentence: `run_build`
+    // takes the list's label and the dimension its name, as a changed column does. The dimensions are
+    // read on their own request, so the name arrives a render later.
+    await screen.findByText(/BUDGET_FILE_LINKED_VALUES_DIFFERENT/);
+    // The dimensions are read on their own request, so the name arrives a render later.
+    await waitFor(() => expect(screen.getByText(/BUDGET_FILE_LINKED_VALUES_DIFFERENT/).textContent)
+      .toContain('opex.columns.runBuild, Motif'));
+  });
 });

@@ -411,6 +411,21 @@ describe('BulkEditDialog', () => {
     expect(status().textContent).toBe('6 rows will changeIncluding 3 to check');
   });
 
+  it('says per check the rows whose linked fields will not match, and replaces them only when asked', async () => {
+    post.mockResolvedValueOnce({ data: { ...COUNT, linked_values: { run_build: 2, linked_values: 3 } } });
+    post.mockResolvedValueOnce({ data: { dry_run: false, rows: 10, changed: 6, unchanged: 2, refused: {} } });
+    renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'pick s-1' }));
+    await waitFor(() => expect(screen.getByTestId('bulk-edit-linked-run-build')).toHaveTextContent('Run or build not matching the new value: 2'));
+    expect(screen.getByTestId('bulk-edit-linked-fields')).toHaveTextContent('Linked fields not matching the new value: 3');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Update them' }));
+    fireEvent.click(save());
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(post.mock.calls[1][1]).toMatchObject({ changes: { supplier_id: 's-1' }, update_linked_values: true });
+    // The count never asks to replace them: only the write does.
+    expect(post.mock.calls[0][1]).not.toHaveProperty('update_linked_values');
+  });
+
   it('says nothing of the rows to check at the count when none is, or when the count does not say', async () => {
     post.mockResolvedValueOnce({ data: { ...COUNT, to_check: { rows: 0, checks: {} } } });
     post.mockResolvedValueOnce({ data: COUNT });

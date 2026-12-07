@@ -142,8 +142,8 @@ async function seed(runner: QueryRunner, kind: Kind, lines: Line[] = LINES): Pro
     const companyId = line.company ? companies[line.company].id : null;
     if (kind === 'opex') {
       await runner.query(
-        `INSERT INTO spend_items (id, tenant_id, item_number, product_name, currency, effective_start, status, supplier_id, paying_company_id)
-         VALUES ($1, $2, $3, $4, $5, '2020-01-01', 'enabled', $6, $7)`,
+        `INSERT INTO spend_items (nature, id, tenant_id, item_number, product_name, currency, effective_start, status, supplier_id, paying_company_id)
+         VALUES ('opex', $1, $2, $3, $4, $5, '2020-01-01', 'enabled', $6, $7)`,
         [itemId, tenantId, i + 1, `Staff ${line.label}`, line.currency ?? 'EUR', supplierId, companyId],
       );
     } else {

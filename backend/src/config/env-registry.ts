@@ -305,7 +305,7 @@ export const ENV_REGISTRY: readonly EnvVariable[] = [
   }),
   entry('API_WORKERS', {
     domain: 'process', modes: BOTH, kind: 'operator', reason: 'before-database', default: '1',
-    example: commented('capacity', '1', ['API processes in the API container (1 to 16). Each uses up to about 300 MB under load.']),
+    example: commented('capacity', '1', ['API processes in the API container (1 to 16). Each takes about 0.4 GB of memory under load.']),
   }),
   entry('DB_POOL_MAX', {
     domain: 'database', modes: BOTH, kind: 'operator', reason: 'before-database', default: '20',
@@ -589,10 +589,9 @@ export const ENV_EXAMPLE_SECTIONS: readonly EnvExampleSection[] = [
     'The address of APP_BASE_URL and the address of the request itself are always allowed; other',
     "browser origins get a 403. Unless APP_ENV=production, the request's address is compared on",
     'the host name when the proxy forwards Host without the port. A pattern such as',
-    'https://*.your-domain.com is still accepted in this version with a start-up warning; use the',
-    'exact address. If CORS_ORIGINS and APP_BASE_URL are both unset and APP_ENV is not production,',
-    'every origin is still allowed in this version, with a start-up warning; a later version',
-    'allows only the configured addresses.',
+    'https://*.your-domain.com allows every address that matches it, with a start-up warning; use',
+    'the exact address. If CORS_ORIGINS and APP_BASE_URL are both unset and APP_ENV is not',
+    'production, every origin is allowed, with a start-up warning.',
   ]),
   section('client-address', [
     'Kadratis reads the client address from X-Forwarded-For for its sign-in and request limits.',

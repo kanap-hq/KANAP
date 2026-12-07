@@ -11,7 +11,7 @@ Ambos tipos están en una sola lista y se abren en el mismo espacio de trabajo, 
 
 Navegue a **Presupuesto > Líneas presupuestarias** para ver la lista. Haga clic en **Nueva línea** para crear una línea.
 
-El espacio de trabajo se abre en una línea nueva, con el título **Nueva línea OPEX** o **Nueva línea CAPEX**. Su **Tipo** aparece primero en el panel de propiedades, junto al título: el tipo por el que está filtrada la lista en su columna **Tipo** y, si no, **OPEX**. Escriba el nombre de la línea en el título de arriba. Las filas necesarias para crear la línea están abiertas en el panel de propiedades: **Tipo**, **Centro de coste**, **Empresa pagadora**, **Cuenta**, **Moneda**, cada dimensión obligatoria para el tipo e **Inicio de vigencia**. **Moneda** parte de la moneda de su espacio de trabajo e **Inicio de vigencia** del 1 de enero del año que está viendo. **Cuenta** se abre una vez elegida la empresa pagadora. Las demás filas quedan atenuadas hasta que se crea la línea.
+El espacio de trabajo se abre en una línea nueva, con el título **Nueva línea OPEX** o **Nueva línea CAPEX**. Su **Tipo** aparece primero en el panel de propiedades, junto al título: el tipo por el que está filtrada la lista en su columna **Tipo** y, si no, **OPEX**. Escriba el nombre de la línea en el título de arriba. Las filas necesarias para crear la línea están abiertas en el panel de propiedades: **Tipo**, **Centro de coste**, **Empresa pagadora**, **Cuenta**, **Moneda**, cada dimensión obligatoria para el tipo e **Inicio de vigencia**. **Moneda** parte de la moneda de su espacio de trabajo e **Inicio de vigencia** del 1 de enero del año que está viendo. **Cuenta** se abre una vez elegida la empresa pagadora. Las demás dimensiones y **Run o build** también están abiertas: un valor elegido completa sus [campos vinculados](#linked-fields) antes de crear la línea. Las demás filas quedan atenuadas hasta que se crea la línea.
 
 La línea se crea en cuanto su título y sus campos obligatorios están indicados, en cualquier orden. Antes no se guarda nada. Entonces se abren sus pestañas, **Presupuesto** incluida, y cada cambio se guarda al instante. Cambiar el **Tipo** antes de la creación cambia las dimensiones obligatorias y vacía una cuenta o un valor de dimensión reservados al otro tipo. Una vez creada la línea, su tipo se cambia con **Cambiar el tipo…**.
 
@@ -120,7 +120,7 @@ La lista (en **Presupuesto > Líneas presupuestarias**) reúne las líneas OPEX 
 - **Columnas de importes**: Cada columna presupuestaria visible para A-1, A, A+1 y A+2, con los nombres que eligió su organización. El encabezado indica la columna, el año respecto a hoy y el año natural, por ejemplo **Revisión A+1 (2027)**. Las columnas ocultas no se ofrecen
 - **Columnas de ETC**: El ETC de cada columna presupuestaria visible para A-1, A, A+1 y A+2, con los nombres que eligió su organización, justo después de las columnas de importes en el selector de columnas. El encabezado indica la columna y el año natural, por ejemplo **ETC Presupuesto (2026)**. El ETC de una línea es la suma del ETC de sus líneas de cantidad y precio en esa columna. Consulte [ETC](#etc). La celda queda vacía cuando la columna no tiene líneas
 - **ETC declarados**: **Sí** cuando la línea declara ETC en al menos una columna presupuestaria de cualquier año; si no, vacía. Son las líneas que conserva el filtro **Líneas con ETC** de los informes
-- **Por verificar**: lo que falla en la línea; si no, vacía. **Cantidad y precio**: la cuenta de la línea espera una introducción por cantidad y precio y una columna de la línea está introducida de otro modo, consulte [Cuando la cuenta espera una introducción por cantidad y precio](#quantity-and-price-expected). **Cuenta fuera del plan de la empresa**: la cuenta de la línea pertenece a otro plan de cuentas que el de su empresa pagadora. Una línea puede mostrar ambos
+- **Por verificar**: lo que falla en la línea; si no, vacía. **Cantidad y precio**: la cuenta de la línea espera una introducción por cantidad y precio y una columna de la línea está introducida de otro modo, consulte [Cuando la cuenta espera una introducción por cantidad y precio](#quantity-and-price-expected). **Cuenta fuera del plan de la empresa**: la cuenta de la línea pertenece a otro plan de cuentas que el de su empresa pagadora. **Run o build**: un valor de la línea propone Run o Build, y el campo **Run o build** de la línea está vacío o es distinto. **Valores vinculados**: un valor de la línea propone un valor de otra dimensión, y el campo de la línea para esa dimensión está vacío o es distinto. Consulte [Valores vinculados](#linked-values). Una línea puede mostrar varios controles
 - **Habilitado**: Estado de la línea (habilitado o deshabilitado)
 - **Descripción**: La descripción de la línea
 - **Moneda**: Código de moneda ISO
@@ -182,7 +182,7 @@ Una disposición de columnas que haya guardado conserva su propia elección de c
 - Hacer clic en cualquier celda abre el espacio de trabajo en la pestaña más relevante:
     - **Ref**, **Nombre del producto**, **Proveedor**, **Empresa pagadora**, **Cuenta**, las columnas de dimensión y otras columnas generales: Abre la pestaña **Vista general**
     - **Columnas de importes** (Presupuesto A, Aterrizaje previsto A, Revisión A+1, etc.) y **Columnas de ETC**: Abre la pestaña **Presupuesto** preconfigurada en el año de la columna
-    - **Por verificar**: **Cantidad y precio** abre la pestaña **Presupuesto**, **Cuenta fuera del plan de la empresa** abre la pestaña **Vista general**
+    - **Por verificar**: **Cantidad y precio** abre la pestaña **Presupuesto**; **Cuenta fuera del plan de la empresa**, **Run o build** y **Valores vinculados** abren la pestaña **Vista general**
     - **Asignación**: Abre la pestaña **Asignaciones** para el año actual
     - **Tarea**: Abre la pestaña **Vista general**, donde está el panel de tareas
     - **Contrato**: Abre directamente el espacio de trabajo del Contrato vinculado
@@ -215,6 +215,8 @@ Una disposición de columnas que haya guardado conserva su propia elección de c
 2. Elija el **Campo**: **Centro de coste**, **Cuenta**, **Empresa pagadora**, **Proveedor**, **Responsable de TI**, **Responsable de negocio**, **Valor de dimensión** o **Run o build**. Para una cuenta, elija primero la empresa en **Plan de cuentas de** y luego la cuenta. Para un valor de dimensión, elija primero la **Dimensión** y luego el valor
 3. Elija el **Nuevo valor**. El diálogo cuenta las líneas: cuántas cambiarán, cuántas ya tienen este valor y cuántas se rechazan, con el motivo de cada rechazo (por ejemplo "Solo lectura para usted" o "Cuenta no prevista para este tipo de línea"). El recuento se repite con cada nuevo valor
 4. Haga clic en **Modificar 12 filas** (con su recuento) para confirmar. Las líneas rechazadas quedan como estaban y las demás cambian. La ventana muestra entonces el resultado: las líneas modificadas, las que ya tenían el valor y las rechazadas con sus motivos. Cuando hay líneas modificadas en la columna **Por verificar**, también indica cuántas, por ejemplo «Por verificar: 3». Haga clic en **Cerrar** para cerrarla. La lista detrás ya está actualizada
+
+**Campos vinculados**: Un valor de dimensión nuevo completa los [campos vinculados](#linked-fields) vacíos de cada línea. Cuando algunas líneas tienen ahí otro valor, el recuento indica cuántas para cada uno, por ejemplo «Campos vinculados que no corresponden al nuevo valor: 3» o «Run o build que no corresponde al nuevo valor: 2». Marque **Actualizarlos** para reemplazar también esos valores. Si no, quedan como están.
 
 **Vaciar un campo**: En un campo opcional, haga clic en **Vaciar el campo** (icono de goma) junto al valor. El valor muestra **Vacío**, y el campo se vacía en cada línea seleccionada. La **Cuenta** y la **Empresa pagadora** no se pueden vaciar, ni una dimensión obligatoria.
 
@@ -306,6 +308,13 @@ Cuando la línea sustituye a otra, o fue sustituida a partir de un año posterio
 
 **Run o build**: **Run**, **Build** o **Sin definir**. Úselo para repartir el presupuesto entre mantener los servicios en funcionamiento y modificarlos.
 
+**Campos vinculados**{ #linked-fields }: Un valor de dimensión puede completar otros campos de la línea: **Run o build**, u otra dimensión (vea [Campos vinculados](analytics.md#linked-fields)). El valor completa los campos vacíos y no cambia ninguno que ya tenga un valor.
+
+- En una línea nueva, elegir un valor completa enseguida sus campos vinculados vacíos. Todavía puede cambiarlos antes de crear la línea
+- En una línea, un valor nuevo completa sus campos vinculados vacíos al guardarse. Cuando algunos tienen otro valor, un diálogo indica cuántos, por ejemplo «2 campos vinculados ya no corresponden al valor elegido», y ofrece **Actualizar** o **Dejar como está**. Escape los deja como están
+- Un archivo de presupuesto, un cambio masivo y [Kad](ai-assistant.md) completan los campos vinculados vacíos de la misma forma. Cambiar el tipo de una línea no completa nada
+- Cada campo completado aparece en la pestaña **Historial** de la línea
+
 **Dimensiones analíticas**:
 
 - Cada dimensión activada usada para el tipo de la línea tiene su propio campo, con el nombre de la dimensión, en el orden de las dimensiones. Una dimensión usada solo para el otro tipo no tiene campo, y el valor que una línea tenga en ella sigue oculto. Elija un valor o vacíe el campo; el cambio se guarda de inmediato
@@ -316,6 +325,15 @@ Cuando la línea sustituye a otra, o fue sustituida a partir de un año posterio
 - Si las dimensiones no se pueden cargar, una línea sustituye a estos campos: "No se pudieron cargar las dimensiones."
 
 **Consejo**: Una cuenta fuera del plan de cuentas de la empresa pagadora se rechaza al elegirla. Una línea existente cuya cuenta está fuera del plan de su empresa se puede seguir editando: el plan solo se comprueba cuando se crea la línea y cuando cambia la empresa o la cuenta.
+
+#### Valores vinculados { #linked-values }
+
+Un valor de una dimensión puede proponer un valor para otros campos de la línea: **Run o build**, u otra dimensión. Por ejemplo, la orden interna OI-1001 propone **Build** y la actividad **Operaciones**. Estas propuestas se definen en la página del valor, consulte [Campos vinculados](analytics.md#linked-fields).
+
+- Cambiar una propuesta nunca cambia las líneas. Cuando el campo de la línea está vacío o contiene otro valor, aparece un punto naranja junto a la etiqueta del campo. Pase el ratón por encima para leer lo que se espera, por ejemplo "Orden interna OI-1001 prevé Operaciones."
+- Elija el valor propuesto para que desaparezca el punto, o conserve el suyo: la línea sigue siendo válida
+- La columna **Por verificar** de la lista muestra estas líneas en **Run o build** y **Valores vinculados**. Fíltrela por uno de ellos para encontrarlas todas
+- Un valor vinculado desactivado, o previsto para el otro tipo de línea, no propone nada. No se controla nada en una dimensión desactivada o usada solo para el otro tipo. Un valor desactivado que la línea aún contiene conserva sus propuestas
 
 ---
 

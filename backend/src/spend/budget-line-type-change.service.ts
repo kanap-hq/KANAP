@@ -432,7 +432,7 @@ export class BudgetLineTypeChangeService {
     if (input.accountId !== undefined && input.accountId !== (line.account_id ?? null)) changes.account_id = input.accountId;
     if (input.analyticsValues !== undefined) changes.analytics_values = input.analyticsValues;
     const write = Object.keys(changes).length > 0
-      ? await resolveItemWrite(manager, target, changes, line, 'columns')
+      ? await resolveItemWrite(manager, target, changes, line, 'columns', { mode: 'none' })
       : { values: {} as Record<string, unknown>, analytics: [] };
     if ('account_id' in write.values && !write.values.account_id) throw new BadRequestException('Choose an account, or leave the field as it is.');
 
@@ -520,7 +520,7 @@ export class BudgetLineTypeChangeService {
       run_build: line.run_build,
       notes: line.notes,
       analytics_values: values,
-    }, userId ?? undefined, { manager, fields: 'columns', source: 'change_type' });
+    }, userId ?? undefined, { manager, fields: 'columns', source: 'change_type', linked: { mode: 'none' } });
     const newId = String(created.id);
 
     // The versions of the year and after, with everything under them (by `version_id`).

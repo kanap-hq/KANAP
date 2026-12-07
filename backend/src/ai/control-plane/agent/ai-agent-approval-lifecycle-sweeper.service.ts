@@ -146,13 +146,17 @@ function queuedExecutionBatch(action: AiActionRequest): { batchId: string; actio
 export class AiAgentApprovalLifecycleSweeperService implements OnModuleInit {
   private readonly logger = new Logger(AiAgentApprovalLifecycleSweeperService.name);
 
+  // The dependencies that may be absent come last and keep their plain type. TypeScript writes
+  // `Object` for a parameter typed `Type | null` or `Type | undefined` in `design:paramtypes`: Nest
+  // then cannot resolve it, `@Optional()` hands the service nothing, and this task never registers
+  // (a run would also find no data source). Required parameters cannot follow an optional one.
   constructor(
-    @Optional() private readonly dataSource: DataSource | null,
-    @Optional() private readonly scheduledTasks: ScheduledTasksService | null,
     private readonly queue: AiAgentWorkQueueService,
     private readonly actions: AiActionRequestService,
-    @Optional() private readonly control: AiAgentControlService | null = null,
-    @Optional() private readonly stripeConfig: StripeConfigService | null = null,
+    @Optional() private readonly dataSource?: DataSource,
+    @Optional() private readonly scheduledTasks?: ScheduledTasksService,
+    @Optional() private readonly control?: AiAgentControlService,
+    @Optional() private readonly stripeConfig?: StripeConfigService,
   ) {}
 
   /**

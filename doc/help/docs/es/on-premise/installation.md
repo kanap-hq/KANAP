@@ -159,6 +159,10 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers off;
 
+    # Propuesta: quite el comentario de esta línea y de las dos líneas proxy_hide_header de abajo para
+    # que los navegadores solo abran este nombre por HTTPS, durante un año (31536000 segundos).
+    # add_header Strict-Transport-Security "max-age=31536000" always;
+
     # Límite de subida: cargas de archivos de presupuesto hasta 72 MB, adjuntos hasta 20 MB
     client_max_body_size 80m;
 
@@ -168,6 +172,7 @@ server {
     # API: quitar el prefijo /api antes de reenviar
     location ^~ /api/ {
         proxy_pass http://127.0.0.1:8080/;
+        # proxy_hide_header Strict-Transport-Security;   # quitar el comentario junto con la línea add_header de arriba
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -197,6 +202,7 @@ server {
     # (no trailing slash on proxy_pass). Other /.well-known addresses stay below.
     location ^~ /.well-known/oauth- {
         proxy_pass http://127.0.0.1:8080;
+        # proxy_hide_header Strict-Transport-Security;   # quitar el comentario junto con la línea add_header de arriba
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -232,6 +238,8 @@ server {
 }
 ```
 
+**Strict-Transport-Security:** el ejemplo propone esta cabecera en un comentario. Una vez quitado el comentario, un navegador que la ha recibido solo abre este nombre por HTTPS durante un año desde su última visita, y un error de certificado ya no se puede omitir: el certificado debe seguir siendo válido. Acorte `max-age` para un nombre de prueba. Las respuestas de la API ya llevan esta cabecera: quite el comentario de las líneas `proxy_hide_header` junto con la línea `add_header`, para que cada respuesta la lleve una sola vez.
+
 **Compresión y HTTP/2:** el ejemplo comprime las respuestas de la API y activa HTTP/2. Mantenga ambos en su propio proxy: una página de la lista de presupuesto ocupa unos 390 KB de JSON sin comprimir y 47 KB comprimida. Si su nginx tiene el módulo brotli (`libnginx-mod-http-brotli-filter` en Debian y Ubuntu), `brotli on; brotli_types application/json text/csv text/plain;` en el mismo `location` comprime un poco mejor; gzip es suficiente.
 
 **`host.docker.internal`:** cuando PostgreSQL o el almacenamiento S3 se ejecutan en el host Docker (fuera de un contenedor), use `host.docker.internal` como nombre de host en `DATABASE_URL` y `S3_ENDPOINT`. El archivo `compose.onprem.yml` incluye la asignación `extra_hosts` que lo hace posible. Apunta a la dirección del puente Docker del servidor (`172.17.0.1` por defecto), así que los servicios del host deben aceptar conexiones desde esa red (consulte el [ejemplo de instalación](installation-example.md)).
@@ -262,7 +270,7 @@ server {
                     └─────────────────────────────────────────────────────┘
 ```
 
-**Modelo de despliegue:** un contenedor de API y un contenedor web. No se admite ejecutar varios contenedores de API o web. Para más usuarios simultáneos, ejecute varios procesos de API dentro del contenedor de la API con `API_WORKERS` (consulte [Configuración](configuration.md#opcional-capacidad-y-rendimiento)). Para la alta disponibilidad, confíe en las políticas de reinicio de Docker y en la redundancia de la infraestructura (alta disponibilidad de la base de datos, durabilidad de S3).
+**Modelo de despliegue:** un contenedor de API y un contenedor web. Kadratis está pensado para una sola instancia de la API, con Docker Compose como en [Kubernetes](installation-kubernetes.md). Para más usuarios simultáneos, aumente el número de procesos de API dentro de esa instancia con `API_WORKERS` (consulte [Configuración](configuration.md#opcional-capacidad-y-rendimiento)). Para la alta disponibilidad, confíe en las políticas de reinicio de Docker y en la redundancia de la infraestructura (alta disponibilidad de la base de datos, durabilidad de S3).
 
 ## Primer inicio de sesión
 
