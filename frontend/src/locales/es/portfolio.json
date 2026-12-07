@@ -915,7 +915,7 @@
     },
     "costs": {
       "title": "Coste del tiempo",
-      "hint": "Días por el coste diario: el de la propia persona, si no el de su tipo de contrato. Estimación: el esfuerzo estimado, repartido como lo reparte la pestaña Esfuerzo. Realizado: el tiempo registrado. Al finalizar: el tiempo registrado más el trabajo restante. La estimación se reparte por igual entre las fechas previstas; el trabajo restante, desde hoy hasta el fin previsto.",
+      "hint": "Días por el coste diario: el del propio colaborador o, si no tiene, el de su tipo de contrato. Estimación: el esfuerzo estimado, repartido como lo reparte la pestaña Esfuerzo. Realizado: el tiempo registrado. Al finalizar: el tiempo registrado más el trabajo restante. La estimación se reparte por igual entre las fechas previstas; el trabajo restante, desde hoy hasta el fin previsto.",
       "hintRequest": "El esfuerzo elegido en la evaluación, por el coste diario del primer tipo de contrato integrado.",
       "loadError": "No se pudieron cargar los costes.",
       "empty": "Todavía no hay esfuerzo estimado ni registrado en este proyecto.",
@@ -941,10 +941,10 @@
       "rate": {
         "perDay": "{{amount}} {{currency}}/día",
         "own": "{{rate}}, coste propio",
-        "none": "Ningún coste diario",
+        "none": "Sin coste diario",
         "zero": "No valorado",
         "inherited": "{{rate}} · {{type}}",
-        "inheritedNone": "{{type}} · ningún coste diario",
+        "inheritedNone": "{{type}} · sin coste diario",
         "useType": "Usar el coste del tipo de contrato",
         "invalid": "Introduzca un importe de 0 o más, con dos decimales como máximo.",
         "saveFailed": "No se pudo guardar el coste diario."

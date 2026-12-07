@@ -2936,7 +2936,7 @@
       },
       "portfolioCostsAdministrator": {
         "name": "Administrador de costes del portafolio",
-        "description": "Control total de los costes del portafolio: tarifas diarias de los tipos de contrato y de las personas"
+        "description": "Control total de los costes del portafolio, incluidas las tarifas diarias de los tipos de contrato y de las personas"
       },
       "portfolioCostsDetailedReader": {
         "name": "Lector detallado de costes del portafolio",
