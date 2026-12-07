@@ -469,9 +469,13 @@ async function testLinesRefusals(kind: Kind) {
     const says = async (payload: Record<string, unknown>, message: string, code: string, params: Record<string, unknown>) => {
       await assert.rejects(
         () => svc.bulkUpsert(versionId, payload, null, { manager: runner.manager }),
-        (err: any) => err instanceof BadRequestException && err.getStatus() === 400 && err.message === message
-          && err.getResponse().code === code
-          && Object.entries(params).every(([key, value]) => err.getResponse().params?.[key] === value),
+        (err: any) => {
+          if (!(err instanceof BadRequestException)) return false;
+          const body = err.getResponse() as { code?: string; params?: Record<string, unknown> };
+          return err.getStatus() === 400 && err.message === message
+            && body.code === code
+            && Object.entries(params).every(([key, value]) => body.params?.[key] === value);
+        },
         `${kind}: ${message}`,
       );
     };
@@ -536,11 +540,15 @@ async function testDisabledCalendar(kind: Kind) {
     // still offers it, so the person reads this refusal. It names the calendar.
     await assert.rejects(
       () => svc.bulkUpsert(versionId, linesPayload([sfrLine(retired)]), null, { manager: runner.manager }),
-      (err: any) => err instanceof BadRequestException && err.getStatus() === 400
-        && err.message === 'Line 1: Old calendar is disabled. Pick an enabled calendar.'
-        && err.getResponse().code === 'BUDGET_LINE_CALENDAR_DISABLED'
-        && err.getResponse().params.line === 1
-        && err.getResponse().params.calendar === 'Old calendar',
+      (err: any) => {
+        if (!(err instanceof BadRequestException)) return false;
+        const body = err.getResponse() as { code?: string; params?: Record<string, unknown> };
+        return err.getStatus() === 400
+          && err.message === 'Line 1: Old calendar is disabled. Pick an enabled calendar.'
+          && body.code === 'BUDGET_LINE_CALENDAR_DISABLED'
+          && body.params?.line === 1
+          && body.params?.calendar === 'Old calendar';
+      },
     );
     assert.deepEqual(Object.keys(await readRecords(runner, kind, versionId)), [], `${kind}: nothing written`);
 
