@@ -152,3 +152,82 @@ describe('ContributorPropertiesDrawer selects while their lists load', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
+
+// A default deactivated in the settings after the profile held it: the profile keeps showing it by
+// its name, as the project sheet does, and its list still offers only the active values beside the
+// one the profile carries.
+const SOURCES: ContributorDrawerOption[] = [
+  { id: 'src-plan', name: 'Plan stratégique', is_active: false },
+  { id: 'src-it', name: 'Demandes IT', is_active: true },
+];
+const CATEGORIES: ContributorDrawerOption[] = [
+  { id: 'cat-legacy', name: 'Legacy', is_active: false },
+  { id: 'cat-it', name: 'Infrastructure', is_active: true },
+];
+const STREAMS: ContributorDrawerStream[] = [
+  { id: 'str-run', name: 'Run', category_id: 'cat-legacy', is_active: true },
+  { id: 'str-ops', name: 'Ops', category_id: 'cat-legacy', is_active: false },
+];
+
+/** The classification rows only: the team, the manager and the contract type are covered above. */
+function renderDefaults(over: Partial<ContributorDrawerValues>) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <ThemeProvider theme={theme}>
+      <QueryClientProvider client={client}>
+        <ContributorPropertiesDrawer
+          values={values(over)}
+          teams={[]}
+          employmentTypes={[]}
+          sources={SOURCES}
+          categories={CATEGORIES}
+          streams={STREAMS}
+          showTeam={false}
+          canEdit
+          canManageTeams={false}
+          canEditJobTitle={false}
+          jobTitleFromEntra={false}
+          canReadCompanies={false}
+          onChange={vi.fn()}
+        />
+      </QueryClientProvider>
+    </ThemeProvider>,
+  );
+}
+
+/**
+ * The row of `label`, up from its text to the box holding the field: the Source row puts a hint icon
+ * between the label and the row, so its parent is not enough.
+ */
+function rowOf(label: string): HTMLElement {
+  let row: HTMLElement | null = screen.getByText(label);
+  while (row && !row.querySelector('[role="combobox"]')) row = row.parentElement;
+  if (!row) throw new Error(`missing row for ${label}`);
+  return row;
+}
+
+describe('ContributorPropertiesDrawer, a deactivated default the profile holds', () => {
+  it('names a deactivated source, and offers the active ones beside it', () => {
+    renderDefaults({ default_source_id: 'src-plan' });
+
+    expect(within(rowOf('Source')).getByRole('combobox')).toHaveValue('Plan stratégique');
+    fireEvent.mouseDown(within(rowOf('Source')).getByRole('combobox'));
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['Demandes IT', 'Plan stratégique']);
+  });
+
+  it('names a deactivated category', () => {
+    renderDefaults({ default_category_id: 'cat-legacy' });
+
+    expect(within(rowOf('Category')).getByRole('combobox')).toHaveValue('Legacy');
+  });
+
+  it('names the stream of a deactivated category', () => {
+    renderDefaults({ default_category_id: 'cat-legacy', default_stream_id: 'str-ops' });
+
+    expect(within(rowOf('Stream')).getByRole('combobox')).toHaveValue('Ops');
+    fireEvent.mouseDown(within(rowOf('Stream')).getByRole('combobox'));
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['Run', 'Ops']);
+  });
+});
