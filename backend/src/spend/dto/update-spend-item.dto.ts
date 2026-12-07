@@ -72,10 +72,3 @@ export const UpdateSpendItemSchema = z.object({
 
 export type UpdateSpendItemInput = z.input<typeof UpdateSpendItemSchema>;
 export type UpdateSpendItemDto = z.output<typeof UpdateSpendItemSchema>;
-
-/**
- * Parse and validate update spend item input.
- */
-export function parseUpdateSpendItem(input: unknown): UpdateSpendItemDto {
-  return UpdateSpendItemSchema.parse(input);
-}

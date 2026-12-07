@@ -87,13 +87,6 @@ export type ListProjectsQueryInput = z.input<typeof ListProjectsQuerySchema>;
 export type ListProjectsQuery = z.output<typeof ListProjectsQuerySchema>;
 
 /**
- * Parse and validate list projects query parameters.
- */
-export function parseListProjectsQuery(input: unknown): ListProjectsQuery {
-  return ListProjectsQuerySchema.parse(input);
-}
-
-/**
  * DTO class for list projects query.
  */
 export class ListProjectsQueryDto implements ListProjectsQuery {

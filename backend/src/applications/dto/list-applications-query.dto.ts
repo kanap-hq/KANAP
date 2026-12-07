@@ -95,13 +95,6 @@ export type ListApplicationsQueryInput = z.input<typeof ListApplicationsQuerySch
 export type ListApplicationsQuery = z.output<typeof ListApplicationsQuerySchema>;
 
 /**
- * Parse and validate list applications query parameters.
- */
-export function parseListApplicationsQuery(input: unknown): ListApplicationsQuery {
-  return ListApplicationsQuerySchema.parse(input);
-}
-
-/**
  * DTO class for list applications query.
  */
 export class ListApplicationsQueryDto implements ListApplicationsQuery {

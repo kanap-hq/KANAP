@@ -62,10 +62,3 @@ export const CreateSpendItemSchema = z.object({
 
 export type CreateSpendItemInput = z.input<typeof CreateSpendItemSchema>;
 export type CreateSpendItemDto = z.output<typeof CreateSpendItemSchema>;
-
-/**
- * Parse and validate create spend item input.
- */
-export function parseCreateSpendItem(input: unknown): CreateSpendItemDto {
-  return CreateSpendItemSchema.parse(input);
-}
