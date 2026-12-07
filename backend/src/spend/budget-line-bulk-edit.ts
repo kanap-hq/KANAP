@@ -7,6 +7,7 @@ import {
   BulkEditList,
   BulkEditOptions,
   BulkEditResult,
+  BulkSelection,
   BulkToCheck,
   bulkTooMany,
   parseBulkChanges,
@@ -95,8 +96,95 @@ const DATA_ACCESS_REFUSALS: Partial<Record<DataAccessReason, BudgetLineBulkRefus
   leavesAccess: 'leaves_access',
 };
 
-/** A line as the change reaches it: its columns and its dimension values before the change (`changed_rows`, Kad's card). */
-export type BudgetLineBulkRow = { id: string; nature: BudgetNature; values: Record<string, string | null>; dimensions: Map<string, string> };
+/**
+ * The refusal code of an error of the update of one line that the person's data access raises, or
+ * that finds the line gone or hidden (`not_found`); null for any other error. Shared with the
+ * alignment on linked values (`budget-line-linked-align.ts`).
+ */
+export function lineAccessRefusal(error: unknown): BudgetLineBulkRefusal | null {
+  if (error instanceof DataAccessLimitedException) {
+    const reason = (error.getResponse() as { reason?: DataAccessReason }).reason;
+    return (reason && DATA_ACCESS_REFUSALS[reason]) || null;
+  }
+  // The line's lock found nothing: gone since it was reached, or hidden from the person.
+  if (error instanceof NotFoundException) return BULK_REFUSAL_NOT_FOUND;
+  return null;
+}
+
+/**
+ * A line as the change reaches it: its columns and its dimension values before the change
+ * (`changed_rows`, Kad's card), its number and its name (the alignment's preview).
+ */
+export type BudgetLineBulkRow = {
+  id: string;
+  nature: BudgetNature;
+  item_number: number;
+  title: string;
+  values: Record<string, string | null>;
+  dimensions: Map<string, string>;
+};
+
+/**
+ * The lines a selection reaches, as every change in bulk of budget lines reads them (`reach` of the
+ * common contract): the chosen ones, or those of the list's filters under the person's access less
+ * the unticked ones (at most `BULK_MAX_ROWS`); locked in id order, the lock order of the budget
+ * writers, before their values are read (a line the person only reads is not locked, and its update
+ * refuses it); without the lines created after `asOf`. `axisIds`: the dimensions whose values are
+ * read, every one when null.
+ */
+export async function reachBudgetLines(
+  manager: EntityManager,
+  tenantId: string,
+  listIds: BudgetLineBulkDeps['listIds'],
+  chosen: BulkSelection,
+  asOf: string | null,
+  axisIds: readonly string[] | null,
+): Promise<BudgetLineBulkRow[]> {
+  let ids = chosen.ids;
+  if (chosen.all) {
+    const excluded = new Set(chosen.excluded);
+    ids = (await listIds(chosen.filters)).ids.filter((id) => !excluded.has(id.toLowerCase()));
+    // Neither locked nor read past the cap.
+    if (ids.length > BULK_MAX_ROWS) throw bulkTooMany(ids.length);
+  }
+  if (ids.length === 0) return [];
+  await lockBudgetLinesOfBothNatures(manager, tenantId, ids);
+  const params: unknown[] = [tenantId, ids];
+  let created = '';
+  if (asOf) {
+    params.push(asOf);
+    created = ` AND i.created_at <= $${params.length}::timestamptz`;
+  }
+  const rows: Array<Record<string, string | null> & { id: string; nature: BudgetNature; item_number: number; title: string | null }> = await manager.query(
+    `SELECT i.id::text AS id, i.nature, i.item_number, i.product_name AS title, ${COLUMNS.map((column) => `i.${column}::text AS ${column}`).join(', ')}
+       FROM spend_items i
+      WHERE i.tenant_id = $1${naturesAnd('i', BUDGET_NATURES)} AND i.id = ANY($2::uuid[])${created}
+      ORDER BY i.id`,
+    params,
+  );
+  const held = new Map<string, Map<string, string>>();
+  if ((axisIds === null || axisIds.length > 0) && rows.length > 0) {
+    const values: Array<{ item_id: string; axis_id: string; category_id: string }> = await manager.query(
+      `SELECT item_id::text AS item_id, axis_id::text AS axis_id, category_id::text AS category_id
+         FROM spend_item_analytics_values
+        WHERE tenant_id = $1 AND item_id = ANY($2::uuid[]) AND ($3::uuid[] IS NULL OR axis_id = ANY($3::uuid[]))`,
+      [tenantId, rows.map((row) => row.id), axisIds],
+    );
+    for (const value of values) {
+      const line = held.get(value.item_id) ?? new Map<string, string>();
+      line.set(value.axis_id, value.category_id);
+      held.set(value.item_id, line);
+    }
+  }
+  return rows.map((row) => ({
+    id: row.id,
+    nature: row.nature,
+    item_number: Number(row.item_number),
+    title: row.title ?? '',
+    values: Object.fromEntries(COLUMNS.map((column) => [column, row[column] ?? null])),
+    dimensions: held.get(row.id) ?? new Map(),
+  }));
+}
 
 export type BudgetLineBulkDeps = {
   manager: EntityManager;
@@ -153,52 +241,7 @@ export async function bulkUpdateBudgetLines(
   const linkedCounts: BudgetLineLinkedCounts = { run_build: 0, linked_values: 0 };
 
   const list: BulkEditList<BudgetLineBulkRow> = {
-    async reach(chosen, asOf) {
-      let ids = chosen.ids;
-      if (chosen.all) {
-        const excluded = new Set(chosen.excluded);
-        ids = (await deps.listIds(chosen.filters)).ids.filter((id) => !excluded.has(id.toLowerCase()));
-        // Neither locked nor read past the cap.
-        if (ids.length > BULK_MAX_ROWS) throw bulkTooMany(ids.length);
-      }
-      if (ids.length === 0) return [];
-      // The lines the person may modify, in id order (the lock order of the budget writers), before
-      // their values are read; a line the person only reads is not locked and refuses its update.
-      await lockBudgetLinesOfBothNatures(manager, tenantId, ids);
-      const params: unknown[] = [tenantId, ids];
-      let created = '';
-      if (asOf) {
-        params.push(asOf);
-        created = ` AND i.created_at <= $${params.length}::timestamptz`;
-      }
-      const rows: Array<Record<string, string | null> & { id: string; nature: BudgetNature }> = await manager.query(
-        `SELECT i.id::text AS id, i.nature, ${COLUMNS.map((column) => `i.${column}::text AS ${column}`).join(', ')}
-           FROM spend_items i
-          WHERE i.tenant_id = $1${naturesAnd('i', BUDGET_NATURES)} AND i.id = ANY($2::uuid[])${created}
-          ORDER BY i.id`,
-        params,
-      );
-      const held = new Map<string, Map<string, string>>();
-      if (readAxisIds.length > 0 && rows.length > 0) {
-        const values: Array<{ item_id: string; axis_id: string; category_id: string }> = await manager.query(
-          `SELECT item_id::text AS item_id, axis_id::text AS axis_id, category_id::text AS category_id
-             FROM spend_item_analytics_values
-            WHERE tenant_id = $1 AND item_id = ANY($2::uuid[]) AND axis_id = ANY($3::uuid[])`,
-          [tenantId, rows.map((row) => row.id), readAxisIds],
-        );
-        for (const value of values) {
-          const line = held.get(value.item_id) ?? new Map<string, string>();
-          line.set(value.axis_id, value.category_id);
-          held.set(value.item_id, line);
-        }
-      }
-      return rows.map((row) => ({
-        id: row.id,
-        nature: row.nature,
-        values: Object.fromEntries(COLUMNS.map((column) => [column, row[column] ?? null])),
-        dimensions: held.get(row.id) ?? new Map(),
-      }));
-    },
+    reach: (chosen, asOf) => reachBudgetLines(manager, tenantId, deps.listIds, chosen, asOf, readAxisIds),
 
     async apply(line) {
       const same = columns.every((column) => line.values[column] === changes[column])
@@ -224,12 +267,7 @@ export async function bulkUpdateBudgetLines(
     },
 
     refusal(error, line) {
-      if (error instanceof DataAccessLimitedException) {
-        const reason = (error.getResponse() as { reason?: DataAccessReason }).reason;
-        return (reason && DATA_ACCESS_REFUSALS[reason]) || null;
-      }
-      // The line's lock found nothing: gone since it was reached, or hidden from the person.
-      if (error instanceof NotFoundException) return BULK_REFUSAL_NOT_FOUND;
+      if (error instanceof DataAccessLimitedException || error instanceof NotFoundException) return lineAccessRefusal(error);
       if (!(error instanceof BadRequestException)) return null;
       const message = (error as HttpException).message;
       if (message === ACCOUNT_CHART_REFUSAL) return 'account_chart';

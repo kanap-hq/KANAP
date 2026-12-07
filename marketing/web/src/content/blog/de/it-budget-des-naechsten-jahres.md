@@ -6,7 +6,7 @@ topic: cost
 author: Friedrich
 authorRole: Gründer, CIO
 draft: false
-updated: 2026-10-10
+updated: 2026-12-07
 translationKey: opex-copy-budget-columns
 series:
   key: opex-budget
@@ -26,13 +26,13 @@ Zweiter Durchgang: das Budget 2027 aufbauen. Quelle: Erwarteter Endwert 2026. Zi
 
 ## Zuerst die Vorschau
 
-Ihre Arbeit ist wertvoll. Deshalb bleibt **Kopieren** deaktiviert, bis eine Vorschau gelaufen ist. Die Vorschau listet jede Zeile mit ihrem Quellwert, ihrem aktuellen Zielwert und dem Wert nach der Kopie. Bereits gefüllte Zeilen sind mit „Übersprungen: das Ziel enthält Beträge“ markiert: Sie werden nicht verändert. Der Schalter „Vorhandene Daten überschreiben“ ist für die bewussten Fälle da. Lassen Sie ihn aus, solange Sie es nicht genau so wollen.
+Ihre Arbeit ist wertvoll. Deshalb berechnet sich die Vorschau von selbst, sobald die Optionen gewählt sind, und schreibt dabei nichts. Sie listet jede Zeile mit ihrem Quellwert, ihrem aktuellen Zielwert und dem Wert nach der Kopie. Bereits gefüllte Zeilen erscheinen grau, markiert mit „Schon ein Betrag“: Sie werden nicht verändert. Der Schalter „Vorhandene Daten überschreiben“ ist für die bewussten Fälle da. Lassen Sie ihn aus, solange Sie es nicht genau so wollen.
 
-![Die Vorschau einer Kopie vom erwarteten Endwert 2026 ins Budget 2027, +3 %: Quellwerte, Werte nach der Kopie, eine anteilige Zeile und Zeilen, die 2027 nicht gültig sind.](/screenshots/blog/copy-budget-columns-2026-10-13.png)
+![Die Vorschau einer Kopie vom erwarteten Endwert 2026 ins Budget 2027, +3 %: der Satz, der die Kopie zusammenfasst, die Filter, die Quellwerte und Werte nach der Kopie, eine anteilige Zeile und nicht gültige Zeilen.](/screenshots/blog/copy-budget-columns-2026-12-06.png)
 
-Ein Banner fasst die Vorschau zusammen, und die Summen unter der Tabelle zeigen die Quelle, das aktuelle Ziel und die Summe nach der Kopie. Eine Zahl überrascht Sie? Es wurde noch nichts geschrieben. Anpassen, erneut Vorschau, kopieren.
+Ein Satz fasst die Vorschau zusammen: wie viele Beträge geschrieben werden, wie viele einen vorhandenen Betrag ersetzen, wie viele Zeilen nicht kopiert werden. Schaltflächen filtern das Raster (**Zu kopieren**, **Zu ersetzen**, **Nicht kopiert**, **Fehlerhaft**), und die Summen pro Währung unter der Tabelle zeigen die Quelle, das aktuelle Ziel und die Summe nach der Kopie. Eine Zahl überrascht Sie? Es wurde noch nichts geschrieben. Passen Sie eine Option an: Die Vorschau wird neu berechnet. Exportieren Sie sie bei Bedarf, um sie abnehmen zu lassen, und kopieren Sie dann.
 
-Die Kopie berücksichtigt auch die Gültigkeit jeder Zeile. Eine Zeile, die im Juni 2027 endet, erhält nur sechs Monate und ist in der Vorschau als „Anteilig“ markiert. Eine Zeile, die 2027 nicht gültig ist, bleibt außen vor („In 2027 nicht gültig“).
+Die Kopie berücksichtigt auch die Gültigkeit jeder Zeile. Eine Zeile, die im Juni 2027 endet, erhält nur sechs Monate und ist in der Vorschau als „Anteilig“ markiert. Eine Zeile, die 2027 nicht gültig ist, bleibt außen vor („Nicht gültig“).
 
 ## Zeilen nach Menge × Preis
 

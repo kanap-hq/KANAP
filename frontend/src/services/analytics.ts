@@ -66,6 +66,8 @@ export type AnalyticsLinkedField = {
   target_axis_name: string | null;
   /** The values of `axis_id` that hold a linked value for this field. */
   linked_value_count: number;
+  /** The dimension filled is enabled (true for Run or build). */
+  target_axis_active: boolean;
 };
 
 /** A value's linked value for one field of its dimension; both null when it holds none. */

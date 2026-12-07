@@ -2,6 +2,7 @@
 title: "VZÄ und Tagessätze: externe Dienstleister im IT-Budget"
 description: "Budgetieren Sie eine Dienstleistung so, wie Sie sie einkaufen, in Personen, Tagen und Preisen: Kadratis leitet daraus die VZÄ, die Kosten pro VZÄ und den Tagessatz ab, bereit für das Gremium."
 date: 2026-10-17
+updated: 2026-12-07
 topic: cost
 author: Friedrich
 authorRole: Gründer, CIO
@@ -29,7 +30,7 @@ Dieser Artikel behandelt externe Ressourcen: Arbeitnehmerüberlassung, technisch
 
 ## Die Eingabe: Jede Zeile liest sich wie ein Satz
 
-Im Reiter Budget einer Budgetzeile lässt sich jede Spalte (Budget, Erwarteter Endwert, Revision…) mit **Menge und Preis** aufbauen. Eine Zeile liest sich wie ein Satz: eine Menge, eine Einheit (Personen, Tage oder Stück), ein Preis, eine Häufigkeit, ein Zeitraum und ein Kalender. Die Beträge jedes Monats sind die Summe der Zeilen. Einige typische Fälle:
+Im Reiter Budget einer Budgetzeile lässt sich jede Spalte (Budget, Erwarteter Endwert, Revision…) mit **Menge und Preis** aufbauen. Eine Zeile liest sich wie ein Satz: eine Menge, eine Einheit (Personen, Tage oder Stück), ein Preis, eine Häufigkeit, ein Zeitraum und ein Kalender. Die Beträge jedes Monats sind die Summe der Zeilen. Ein Konto des Kontenplans kann diese Erfassung mit den erwarteten Einheiten verlangen: Zeilen, die davon abweichen, erscheinen in der Spalte **Zu prüfen** der Liste. Einige typische Fälle:
 
 **Personalverstärkung in Vollzeit.** Zwei SAP-Entwickler zu 480 € pro Tag, Vollzeit das ganze Jahr. Jeder Monat zählt seine Arbeitstage: Auf einem Kalender mit 218 Tagen kostet die Zeile 209.280 € und zählt als 2 VZÄ.
 
@@ -41,7 +42,7 @@ Im Reiter Budget einer Budgetzeile lässt sich jede Spalte (Budget, Erwarteter E
 
 Das Ergebnis erscheint während der Eingabe: der Betrag jedes Monats und die VZÄ unter den Zeilen. Im Beispiel unten kommen die zwei Entwickler, der Projektleiter und das Tagespaket auf 281.280 € und 2,28 VZÄ, und die Karte der Spalte fasst zusammen: „Menge und Preis · 3 Zeilen · 2,28 VZÄ“. **Auch für andere Spalten verwenden** überträgt dieselben Zeilen auf den Endwert oder die Revision, die dann nur noch angepasst werden müssen.
 
-![Der Reiter Menge und Preis einer Budgetzeile: Personalverstärkung in Vollzeit, eine Teilzeitrolle in Tagen pro Monat und ein Tagespaket, mit den VZÄ unter den Zeilen](/screenshots/blog/fte-quantity-price-2026-10-18.png)
+![Der Reiter Menge und Preis einer Budgetzeile: Personalverstärkung in Vollzeit, eine Teilzeitrolle in Tagen pro Monat und ein Tagespaket, mit den VZÄ unter den Zeilen](/screenshots/blog/fte-quantity-price-2026-12-06.png)
 
 ## Kalender: auf den Tag genau
 
@@ -51,7 +52,7 @@ Der Standardkalender eines Landes wird mit dem Unternehmen angelegt: Wochentage 
 
 Ein eigener Kalender deckt die Sonderfälle ab. Fromage & Co hat zwei. **218 working days** folgt dem Rhythmus eines Beraters mit Tagesvertrag, mit über das Jahr verteiltem Urlaub. **No leave** zählt jeden Arbeitstag, für eine Leistung, die pro tatsächlich gearbeitetem Tag abgerechnet wird. Und natürlich können Sie eigene Kalender anlegen, Urlaub darin eintragen und so weiter.
 
-![Die Arbeitstagekalender von Fromage & Co: die Standardkalender von vier Ländern und zwei eigene Kalender](/screenshots/blog/fte-calendars-2026-10-18.png)
+![Die Arbeitstagekalender von Fromage & Co: die Standardkalender von vier Ländern und zwei eigene Kalender](/screenshots/blog/fte-calendars-2026-12-06.png)
 
 ## Das Budget in VZÄ, in der Liste
 
@@ -61,7 +62,7 @@ Die Spalte **VZÄ gemeldet** trennt die Dienstleistungszeilen mit einem Klick ab
 
 Für das Folgejahr erledigt das Kopieren der Budgetspalten die Arbeit: Die Mengen bleiben, die Preise steigen um den gewählten Prozentsatz, die Zeiträume rücken um ein Jahr vor, und jeder Monat wird mit den Arbeitstagen des neuen Jahres neu berechnet. Die VZÄ ziehen mit (Einzelheiten in [Das IT-Budget des nächsten Jahres aufbauen](/de/blog/it-budget-des-naechsten-jahres)).
 
-![Die Budgetzeilen von Fromage & Co, gefiltert auf die Zeilen mit VZÄ, mit den VZÄ-Spalten von Budget und Endwert 2026](/screenshots/blog/fte-budget-lines-2026-10-18.png)
+![Die Budgetzeilen von Fromage & Co, gefiltert auf die Zeilen mit VZÄ, mit den VZÄ-Spalten von Budget und Endwert 2026](/screenshots/blog/fte-budget-lines-2026-12-06.png)
 
 ## Berichte: wie viele Personen, zu welchen Kosten
 
@@ -69,13 +70,13 @@ Alles oben Beschriebene speist die Berichte direkt. Nichts vorzubereiten.
 
 **Personal nach Monat** zeigt die VZÄ Monat für Monat, gruppiert nach Kostenstelle, Lieferant, Zeile oder Analysedimension. Die Tabelle gibt den Jahresdurchschnitt und den Spitzenwert an. Sie sehen den Hochlauf eines Projekts, den Monat, in dem das externe Team am größten ist, und das Gewicht jedes Lieferanten.
 
-![Der Bericht Personal nach Monat zum Budget 2026 von Fromage & Co, gruppiert nach Lieferant](/screenshots/blog/fte-staffing-by-month-2026-10-18.png)
+![Der Bericht Personal nach Monat zum Budget 2026 von Fromage & Co, gruppiert nach Lieferant](/screenshots/blog/fte-staffing-by-month-2026-12-06.png)
 
 Bei Fromage & Co umfasst das externe Team im Budget 2026 durchschnittlich 46 VZÄ, mit einer Spitze von 48 im Mai und Juni.
 
 **Kosten pro VZÄ** stellt bis zu vier Spalten nebeneinander, zum Beispiel das Budget und den erwarteten Endwert oder den Endwert dieses Jahres und das Budget des nächsten. Für jede Gruppe: die VZÄ, die Kosten und die Kosten pro VZÄ. **Anzeige > Tagessatz** wechselt mit einem Klick zum durchschnittlichen Tagessatz, gewichtet nach den eingekauften Tagen. Ein Lieferant mit steigendem Tagessatz, ein Team, das wächst, während die Kosten pro VZÄ gleich bleiben: Sie sehen es sofort.
 
-![Der Bericht Kosten pro VZÄ von Fromage & Co, Budget und erwarteter Endwert 2026 nebeneinander, nach Lieferant](/screenshots/blog/fte-cost-per-fte-2026-10-18.png)
+![Der Bericht Kosten pro VZÄ von Fromage & Co, Budget und erwarteter Endwert 2026 nebeneinander, nach Lieferant](/screenshots/blog/fte-cost-per-fte-2026-12-06.png)
 
 Das Budget 2026 von Fromage & Co bezahlt also 46,17 externe VZÄ für 6,68 Mio. €, das sind 144.670 € pro VZÄ, und 145.197 € im Endwert. Die Unterschiede zwischen den Lieferanten fallen auf: 100.716 € pro VZÄ für das Nearshore-Team in Lissabon, knapp 180.000 € für die Infrastrukturexperten von Alpine Data Experts.
 
@@ -83,7 +84,7 @@ Die anderen Budgetberichte haben eine Auswahl **Messgröße**: Betrag oder VZÄ.
 
 Die Reiter **Alle**, **OPEX** und **CAPEX** und die Dimensionsfilter gelten auch hier: die Kosten pro VZÄ der aktivierten Entwicklung oder die eines Programms (siehe [OPEX und CAPEX: das IT-Budget, bereit für die Abstimmung mit dem Controlling](/de/blog/opex-und-capex-im-it-budget)).
 
-Jede Zahl lässt sich begründen. Der Name einer Gruppe öffnet die Liste ihrer Zeilen. Ein Hinweis meldet, wenn der Betrag einer Spalte nicht mehr ihren Mengen- und Preiszeilen folgt. Der Link der Seite behält alle Einstellungen, und die Tabelle lässt sich als CSV exportieren, das Diagramm als PNG, die Seite als PDF.
+Jede Zahl lässt sich begründen. Der Name einer Gruppe öffnet die Liste ihrer Zeilen. Ein Hinweis meldet, wenn der Betrag einer Spalte nicht mehr ihren Mengen- und Preiszeilen folgt. Der Link der Seite behält alle Einstellungen, und die Tabelle lässt sich als CSV oder Excel exportieren, das Diagramm als PNG, die Seite als PDF.
 
 ## Und die internen Teams?
 
@@ -100,6 +101,6 @@ Kadratis ist weder ein Personalinformationssystem noch ein Lohnabrechnungswerkze
 1. **Prüfen Sie die Kalender**: Die Standardkalender Ihrer Länder sind bereits da. Legen Sie einen eigenen Kalender an, wenn ein Dienstleistungsvertrag die Tage anders zählt.
 2. **Beginnen Sie mit den größten Dienstleistungen**: Arbeitnehmerüberlassung und technische Unterstützung, wo es am sichtbarsten um viel geht. Eine Zeile pro Profil, mit Menge, Tagessatz und Zeitraum.
 3. **Übertragen Sie die Zeilen auf den Endwert** mit Auch für andere Spalten verwenden, und passen Sie im Lauf des Jahres die Zugangs- und Abgangsdaten an.
-4. **Lesen Sie Personal nach Monat, dann Kosten pro VZÄ**, und exportieren Sie die Tabelle als CSV für Excel, die Seite als PDF oder nur die Diagramme, um Ihre Präsentation vorzubereiten.
+4. **Lesen Sie Personal nach Monat, dann Kosten pro VZÄ**, und exportieren Sie die Tabelle nach Excel oder als CSV, die Seite als PDF oder nur die Diagramme, um Ihre Präsentation vorzubereiten.
 
 Um all das an einem bereits erfassten Budget zu sehen, bietet eine kostenlose 14-tägige Testphase unserer gehosteten Version Zugang zu den Beispieldaten der fiktiven Gruppe Fromage & Co, in einer Minute geladen. Kadratis ist vollständig Open Source: Sie können es auch kostenlos auf Ihren eigenen Servern installieren.

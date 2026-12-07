@@ -6,7 +6,7 @@ topic: cost
 author: Friedrich
 authorRole: Gründer, CIO
 draft: false
-updated: 2026-10-10
+updated: 2026-12-07
 translationKey: opex-budget-reporting
 series:
   key: opex-budget
@@ -20,7 +20,7 @@ Das Budget steht, jetzt muss es genehmigt werden. Kadratis erleichtert die Präs
 
 Der Bereich Berichte bietet zehn vorkonfigurierte Berichte, jeder mit einer Übersichtstabelle, einem Diagramm und Exporten. Nichts zu bauen: Sie wählen, Sie starten. Eine Zeile wirft Fragen auf? In den Top-Berichten öffnet der Name einer Zeile diese in einem neuen Tab. In den gruppierten Berichten öffnet der Name einer Gruppe die Liste der Zeilen dahinter.
 
-![Die Seite Berichte: die zehn vorkonfigurierten Budgetberichte, von Globale Leistungsverrechnung bis Kosten pro VZÄ.](/screenshots/blog/reporting-landing-2026-10-13.png)
+![Die Seite Berichte: die zehn vorkonfigurierten Budgetberichte, von Globale Leistungsverrechnung bis Kosten pro VZÄ.](/screenshots/blog/reporting-landing-2026-12-06.png)
 
 ## Wo landen wir, was steigt?
 
@@ -28,7 +28,7 @@ Der Bereich Berichte bietet zehn vorkonfigurierte Berichte, jeder mit einer Übe
 
 „Top Anstieg / Rückgang“ benennt dann die Zeilen, die den Abstand erklären. Oft die interessanteste Folie der Präsentation.
 
-![Derselbe Bericht ein Jahr früher: die 10 größten OPEX-Anstiege zwischen dem erwarteten Endwert 2025 und dem Budget 2026.](/screenshots/blog/top-increase-2026-10-13.png)
+![Derselbe Bericht ein Jahr früher: die 10 größten OPEX-Anstiege zwischen dem erwarteten Endwert 2025 und dem Budget 2026.](/screenshots/blog/top-increase-2026-12-06.png)
 
 Schließlich zeigt „Top-Zeilen“ auf einen Blick die größten Zeilen Ihres Budgets. Dort wird das Budget meistens entschieden.
 
@@ -40,7 +40,7 @@ Im Gremium kommt die Frage nach den externen Dienstleistern immer. Die Zeilen na
 
 „Personal nach Monat“ zeigt die VZÄ Monat für Monat, gruppiert nach Kostenstelle, Lieferant, Zeile oder Analysedimension, mit Jahresdurchschnitt und Spitzenwert. „Kosten pro VZÄ“ vergleicht bis zu vier Spalten nebeneinander, zum Beispiel den Endwert 2026 und das Budget 2027, und wechselt mit einem Klick auf den Tagessatz. Sinkt das externe Team von 12 auf 9 VZÄ, während der durchschnittliche Tagessatz um 6 % steigt, lesen Sie diesen Satz direkt aus der Tabelle ab.
 
-![OPEX-Kosten pro VZÄ nach Lieferant, mit dem Budget 2026 und dem erwarteten Endwert 2026 nebeneinander.](/screenshots/blog/cost-per-fte-2026-10-13.png)
+![OPEX-Kosten pro VZÄ nach Lieferant, mit dem Budget 2026 und dem erwarteten Endwert 2026 nebeneinander.](/screenshots/blog/cost-per-fte-2026-12-06.png)
 
 Die Budgetberichte haben außerdem eine Auswahl „Messgröße“: Betrag oder VZÄ. Top-Anstiege, Budgetvergleiche und Spaltenvergleiche lesen sich dann in Personen.
 
@@ -62,7 +62,7 @@ Die meisten Berichte öffnen auf Alle Zeilen, mit den Reitern OPEX und CAPEX, un
 
 ## Exportieren
 
-Jeder Bericht lässt sich exportieren: die Tabelle als CSV, das Diagramm als PNG, die ganze Seite als PDF. Die Präsentation entsteht ohne Bildschirmfotos, und Sie können einen Bericht sogar live anpassen, um spontane Fragen zu beantworten.
+Jeder Bericht lässt sich exportieren: die Tabelle als CSV oder Excel, das Diagramm als PNG, die ganze Seite als PDF. Die Präsentation entsteht ohne Bildschirmfotos, und Sie können einen Bericht sogar live anpassen, um spontane Fragen zu beantworten.
 
 Und für die Frage, die kein Bericht vorhergesehen hat, befragt Kad, der eingebaute KI-Agent, dieselben Daten in natürlicher Sprache: „Budget 2027 gesamt nach Lieferant“, „budgetierte VZÄ nach Kostenstelle“. Die Antwort nennt die Zeilen mit ihrer Referenz (`BL-12`, `BL-3`), die Sie sofort in der Liste finden.
 

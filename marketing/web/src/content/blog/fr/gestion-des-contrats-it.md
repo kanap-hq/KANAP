@@ -2,6 +2,7 @@
 title: "Gestion des contrats IT dans Kadratis"
 description: "Échéances calculées, décisions de renouvellement tracées, engagement comparé au budget : les contrats de la DSI sous contrôle dans Kadratis."
 date: 2026-10-17
+updated: 2026-12-07
 topic: cost
 author: Friedrich
 authorRole: Fondateur, DSI
@@ -27,9 +28,9 @@ Chez Fromage & Co, notre société d'exemple, la maintenance SAP coûte 350 000 
 
 La vue d'ensemble de la fiche le dit en une phrase : « Résiliation possible jusqu'au 30 déc. 2026 · dans 74 jours ». Une frise montre les termes passés, le terme en cours et la prochaine date limite. Le terme suivant reste en pointillé tant qu'on peut encore l'éviter. Une ligne de faits rappelle depuis quand le contrat est reconduit.
 
-![La fiche du contrat de maintenance SAP de Fromage & Co : la prochaine date limite de résiliation, la frise des termes et l'encart de décision](/screenshots/blog/contracts-sap-overview-2026-10-17.png)
+![La fiche du contrat de maintenance SAP de Fromage & Co : la prochaine date limite de résiliation, la frise des termes et l'encart de décision](/screenshots/blog/contracts-sap-overview-2026-12-06.png)
 
-Un registre tenu dans un tableur se charge ou s'exporte par fichier CSV. Le contrôle préalable vérifie le fichier avant tout enregistrement.
+Un registre tenu dans un tableur se charge ou s'exporte par fichier Excel ou CSV. La vérification préalable contrôle le fichier avant tout enregistrement.
 
 ## La liste : ce qui arrive, dans l'ordre
 
@@ -47,7 +48,7 @@ Le filtre rapide **À décider sous 90 jours** isole les contrats qui demandent 
 
 « Reconduit au » montre ce qui est déjà joué. L'accord Microsoft, la licence VMware et le réseau Orange ont passé leur préavis : ils repartent au 1er janvier pour un nouveau terme. Mieux vaut le savoir en préparant le budget.
 
-![La liste des contrats de Fromage & Co, filtrée sur les contrats à décider sous 90 jours](/screenshots/blog/contracts-to-decide-2026-10-17.png)
+![La liste des contrats de Fromage & Co, filtrée sur les contrats à décider sous 90 jours](/screenshots/blog/contracts-to-decide-2026-12-06.png)
 
 ## La décision : renouveler, renégocier, résilier
 
@@ -63,7 +64,7 @@ Sur la fiche, un encart dit ce qui se passe si personne ne bouge : « Sans déci
 
 Avant de confirmer une résiliation, l'encart liste ses conséquences : l'engagement de l'année et de la suivante, les applications qui perdent ce contrat, les actifs qui perdent leur contrat de support. Sur l'exemple SAP, l'engagement 2027 passe de 350 000 € à 175 000 €, et celui de 2028 tombe à zéro.
 
-![L'encart Résilier du contrat SAP : la première fin permise par le préavis et les conséquences de la résiliation](/screenshots/blog/contracts-cancel-2026-10-17.png)
+![L'encart Résilier du contrat SAP : la première fin permise par le préavis et les conséquences de la résiliation](/screenshots/blog/contracts-cancel-2026-12-06.png)
 
 Chaque décision est tracée : qui, quand, avec quelle justification. « Renouvellement confirmé le 2 oct. 2026 par Sophie Laurent », par exemple. Une décision prise trop vite s'annule tant que la date limite n'est pas passée. Après une résiliation, Kadratis rappelle d'envoyer la lettre avant la date limite et de la joindre au contrat.
 
@@ -79,7 +80,7 @@ Chaque contrat reçoit un état de couverture : couvert, sous-budgété, budget 
 
 Sur le budget 2026 de Fromage & Co, les contrats engagent 3,73 M€. Trois d'entre eux ne sont reliés à aucune ligne : l'équipe nearshore de Lisbonne, l'équipe e-commerce de Fromatech et le réseau Orange, soit 1,58 M€ d'engagements à rattacher au budget. À l'atterrissage, quatre contrats sont sous-budgétés, dont la maintenance SAP. À l'inverse, le contrat OVHcloud a pris fin en mai et sa ligne porte encore du budget.
 
-![La liste des contrats de Fromage & Co avec les colonnes Engagé, Budget et Écart du budget 2026](/screenshots/blog/contracts-budget-coverage-2026-10-17.png)
+![La liste des contrats de Fromage & Co avec les colonnes Engagé, Budget et Écart du budget 2026](/screenshots/blog/contracts-budget-coverage-2026-12-06.png)
 
 Le lien vaut dans les deux sens. L'onglet Budget du contrat montre ses lignes et leur couverture sur trois ans. Une ligne budgétaire mène à son contrat. Une façon simple de limiter les oublis !
 
@@ -93,7 +94,7 @@ Kadratis ne rédige ni ne signe les contrats, et ne mène pas la négociation : 
 
 ## Par où commencer
 
-1. **Chargez le registre existant** par fichier CSV, après le contrôle préalable, ou créez vos contrats à la main.
+1. **Chargez le registre existant** par fichier Excel ou CSV, après la vérification préalable, ou créez vos contrats à la main.
 2. **Nommez un responsable sur chaque contrat** : c'est lui qui recevra les tâches de décision.
 3. **Liez les lignes budgétaires**, en commençant par les plus gros contrats. Regardez ensuite Sans ligne budgétaire et Sous-budgétés sur l'année que vous préparez.
 4. **Commencez la semaine par À décider** : aucune échéance ne passe sans décision.

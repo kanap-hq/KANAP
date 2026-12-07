@@ -1992,6 +1992,26 @@
     "updateLinked": "Update them",
     "willCheck": "Including {{count}} to check"
   },
+  "linkedAlign": {
+    "title": "Align linked values",
+    "fields": "Fields",
+    "counting": "Counting the lines…",
+    "willChange_one": "{{count}} line will change",
+    "willChange_other": "{{count}} lines will change",
+    "unchanged_one": "{{count}} line without change",
+    "unchanged_other": "{{count}} lines without change",
+    "left_one": "{{count}} left:",
+    "left_other": "{{count}} left:",
+    "line": "Line",
+    "field": "Field",
+    "before": "Before",
+    "after": "After",
+    "save_one": "Align {{count}} line",
+    "save_other": "Align {{count}} lines",
+    "saveIdle": "Align",
+    "done_one": "{{count}} line aligned",
+    "done_other": "{{count}} lines aligned"
+  },
   "operationPanel": {
     "moreLines_one": "and {{count}} more line",
     "moreLines_other": "and {{count}} more lines"

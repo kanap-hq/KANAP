@@ -6,6 +6,7 @@ import {
   AiBulkEditPreviewDto,
   AiExecutionContextWithManager,
   AiImportMappingPreviewDto,
+  AiLinesByOutcomeDto,
   AiMutationPreviewChangeDto,
   AiMutationPreviewDto,
   AiMutationWriteToolName,
@@ -59,6 +60,8 @@ export type AiMutationPreviewPresentation = {
   bulkEdit?: AiBulkEditPreviewDto;
   /** What the model is told to do next about this card. */
   assistantNote?: string;
+  /** The lines of the count by outcome, for the model's answer (`AiLinesByOutcomeDto`). */
+  linesByOutcome?: AiLinesByOutcomeDto;
   /** The card's error in the person's language, when the operation words its own (else the fixed preview errors). */
   errorMessage?: string;
 };

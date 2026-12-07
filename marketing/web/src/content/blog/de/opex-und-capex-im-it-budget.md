@@ -2,6 +2,7 @@
 title: "OPEX und CAPEX: das IT-Budget, bereit für die Abstimmung mit dem Controlling"
 description: "Betriebs- und Investitionsausgaben an einem Ort: Die IT baut ihr Budget einfach auf und geht gut vorbereitet in die Abstimmung mit dem Controlling."
 date: 2026-10-17
+updated: 2026-12-07
 topic: cost
 author: Friedrich
 authorRole: Gründer, CIO
@@ -27,7 +28,7 @@ Eine zweite Frage wird oft mit der ersten vermischt: Run oder Build? Run hält b
 
 In Kadratis sind OPEX und CAPEX ein einfaches Feld der Budgetzeile. Zeilen beider Typen teilen sich pro Jahr dieselben Budgetspalten (Szenarien), dieselben Zuordnungen auf Unternehmen und Abteilungen, dieselben Verknüpfungen zu Anwendungen, Projekten, Verträgen und Lieferanten. Der Filter der Spalte **Typ** trennt das eine vom anderen mit einem Klick.
 
-![Die Budgetzeilen von Fromage & Co: OPEX- und CAPEX-Zeilen zusammen, mit der Spalte Typ](/screenshots/blog/opex-capex-list-2026-10-17.png)
+![Die Budgetzeilen von Fromage & Co: OPEX- und CAPEX-Zeilen zusammen, mit der Spalte Typ](/screenshots/blog/opex-capex-list-2026-12-06.png)
 
 Der Typ OPEX oder CAPEX steuert einige Felder der Zeile:
 
@@ -46,11 +47,11 @@ Sie müssen nicht bei null anfangen! Ein neuer Kadratis-Arbeitsbereich startet m
 
 **„Was können wir nicht kürzen?“** Die Dimension **Priorität**: zwingend, hoch, mittel, niedrig. Sie strukturiert die Abwägungen im Gremium. Bei Fromage & Co, unserem Beispielunternehmen, machen die zwingenden Investitionen 2026 1,13 Mio. € von 2,34 Mio. € aus: die Migration auf S/4HANA, die Erneuerung des Rechenzentrums und die Netzsegmentierung der Werke.
 
-**„Was kostet dieses Programm insgesamt?“** Eine Dimension **Programm**, in Sekunden angelegt, von OPEX und CAPEX gleichermaßen genutzt, mit einem Wert pro Programm. Das S/4HANA-Programm von Fromage & Co vereint 984.000 € an Wartung, externen Dienstleistern und Support in den Betriebsausgaben und 757.000 € an Investitionen (Integration, aktivierte Entwicklung, HANA-Server): 1,74 Mio. € für das Jahr, in einem einzigen Bericht. Endet das Programm, wird der Wert deaktiviert: Er bleibt auf den Zeilen und in vergangenen Berichten und wird nicht mehr angeboten.
+**„Was kostet dieses Programm insgesamt?“** Eine weitere Dimension, in Sekunden angelegt, von OPEX und CAPEX gleichermaßen genutzt, mit einem Wert pro Programm. In den Beispieldaten heißt sie **Budgetreferenz**: Das S/4HANA-Programm von Fromage & Co (`REF-SAP-S4`) vereint dort 704.000 € an Support und externen Dienstleistern in den Betriebsausgaben und 757.000 € an Investitionen (Integration, aktivierte Entwicklung, HANA-Server), zusammen 1,46 Mio. € für das Jahr, in einem einzigen Bericht. Endet das Programm, wird der Wert deaktiviert: Er bleibt auf den Zeilen und in vergangenen Berichten und wird nicht mehr angeboten.
 
 **„Welche Art von Ausgabe ist das?“** **Kostenart** und **IT-Bereich**, aus dem TBM-Modell (Technology Business Management), von beiden Typen gemeinsam genutzt. Ein Wert kann einem Typ vorbehalten werden: internes Personal zum Beispiel nur für OPEX.
 
-![Das Eigenschaften-Panel einer CAPEX-Zeile: Investitionskonto, Zweck, Priorität und Programm ausgefüllt](/screenshots/blog/opex-capex-line-properties-2026-10-17.png)
+![Das Eigenschaften-Panel einer CAPEX-Zeile: Investitionskonto, Zweck, Priorität und Budgetreferenz ausgefüllt](/screenshots/blog/opex-capex-line-properties-2026-12-06.png)
 
 Die Verbindung zur Buchhaltung läuft über die Konten, pro Typ festgelegt, und die Konsolidierungskonten des Konzerns. Dimensionen bleiben ein Werkzeug zum Lesen und Analysieren: Konten und Zuordnungen lassen sie unberührt.
 
@@ -60,9 +61,9 @@ Die IT gewinnt eine Klassifizierung, die bei der Eingabe der Zeilen geschieht, u
 
 Acht Berichte öffnen mit drei Reitern, **Alle**, **OPEX** und **CAPEX**: Top-Zeilen, Top Anstieg und Rückgang, Budgetvergleich, Budgetspaltenvergleich, Konsolidierungskonten, Analysedimensionen, Personal nach Monat und Kosten pro VZÄ.
 
-Die Filter lassen sich kombinieren: Kostenstelle, Run oder Build und ein Wert pro Dimension. Das CAPEX 2026 nach Zweck gruppiert, die Kosten eines Programms im Reiter **Alle**, nur die zwingenden Investitionen einer Tochtergesellschaft: Jede Sicht braucht ein paar Klicks.
+Die Filter lassen sich kombinieren: Kostenstelle, Run oder Build und Dimensionen, jeweils mit einem oder mehreren Werten. Das CAPEX 2026 nach Zweck gruppiert, die Kosten eines Programms im Reiter **Alle**, nur die zwingenden Investitionen einer Tochtergesellschaft: Jede Sicht braucht ein paar Klicks.
 
-![Der Bericht Analysedimensionen zum CAPEX 2026 von Fromage & Co, gruppiert nach Zweck](/screenshots/blog/opex-capex-report-purpose-2026-10-17.png)
+![Der Bericht Analysedimensionen zum CAPEX 2026 von Fromage & Co, gruppiert nach Zweck](/screenshots/blog/opex-capex-report-purpose-2026-12-06.png)
 
 Im Beispiel entfallen 59 % der Investitionen 2026 auf Ersatz, 35 % auf Wachstum und 5 % auf Sicherheit. Das ist die Art von Zahl, die echte Transparenz schafft, umso mehr, wenn sie sich von einem Jahr zum nächsten vergleichen lässt. Und hier ist sie, einen Klick entfernt.
 
@@ -77,7 +78,7 @@ Eine Dienstleistung erweist sich als aktivierbar, eine Investition wird wieder z
 - **Ab dem ersten Jahr der Zeile** wechselt die Zeile selbst den Typ. Sie behält ihre Referenz, Budgets, Zuordnungen und Verknüpfungen.
 - **Ab einem späteren Jahr** endet die Zeile am 31. Dezember des Vorjahres und behält ihre Historie. Eine neue Zeile des anderen Typs übernimmt, mit den Verknüpfungen zu Anwendungen, Verträgen und Projekten. Die beiden Zeilen bleiben verbunden: „Ersetzt durch“ auf der einen Seite, „Folgt auf“ auf der anderen.
 
-![Das Fenster Typ ändern einer Budgetzeile: Startjahr, Konto und Grund](/screenshots/blog/opex-capex-change-type-2026-10-17.png)
+![Das Fenster Typ ändern einer Budgetzeile: Startjahr, Konto und Grund](/screenshots/blog/opex-capex-change-type-2026-12-06.png)
 
 Das Fenster schlägt ein Konto vor, das zum neuen Typ passt, und fragt nach den Pflichtdimensionen dieses Typs, falls es welche gibt. Der Grund für die Änderung geht ins Audit-Protokoll. Ein eingefrorenes Budget bleibt unangetastet: Die Änderung wird abgelehnt, solange eine eingefrorene Spalte in den betroffenen Jahren Beträge enthält.
 
