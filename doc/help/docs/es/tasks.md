@@ -604,10 +604,11 @@ Para los campos **status**, **priority_level** y **related_object_type**, puede 
 | Código | Etiquetas aceptadas |
 |--------|---------------------|
 | `project` | `Project` |
-| `spend_item` | `Spend Item`, `Spend` |
+| `spend_item` | `Spend Item`, `Spend`, `OPEX`, `CAPEX Item`, `CAPEX`, `capex_item` |
 | `contract` | `Contract` |
-| `capex_item` | `CAPEX Item`, `CAPEX` |
 | `incident` | `Incident` |
+
+`spend_item` designa una línea presupuestaria de cualquiera de las dos naturalezas, OPEX o CAPEX. Las etiquetas que los archivos usaban para una línea CAPEX se siguen aceptando.
 
 El sistema normaliza automáticamente los valores durante la importación. Un estado o una prioridad también se lee por el nombre que muestra la pantalla, en cualquiera de los cuatro idiomas. Un valor desconocido se rechaza, y el mensaje lista los nombres aceptados.
 

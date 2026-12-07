@@ -604,10 +604,11 @@ For **status**, **priority_level**, and **related_object_type**, you can use eit
 | Code | Accepted labels |
 |------|-----------------|
 | `project` | `Project` |
-| `spend_item` | `Spend Item`, `Spend` |
+| `spend_item` | `Spend Item`, `Spend`, `OPEX`, `CAPEX Item`, `CAPEX`, `capex_item` |
 | `contract` | `Contract` |
-| `capex_item` | `CAPEX Item`, `CAPEX` |
 | `incident` | `Incident` |
+
+`spend_item` names a budget line of either nature, OPEX or CAPEX. The labels files used for a CAPEX line are still accepted.
 
 The system normalizes values automatically during import. A status or a priority is also read by the name the screen shows, in any of the four languages. An unknown value is refused, and the message lists the accepted names.
 

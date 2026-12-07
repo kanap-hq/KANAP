@@ -604,10 +604,11 @@ Für **status**, **priority_level** und **related_object_type** können Sie entw
 | Code | Akzeptierte Bezeichnungen |
 |------|-----------------|
 | `project` | `Project` |
-| `spend_item` | `Spend Item`, `Spend` |
+| `spend_item` | `Spend Item`, `Spend`, `OPEX`, `CAPEX Item`, `CAPEX`, `capex_item` |
 | `contract` | `Contract` |
-| `capex_item` | `CAPEX Item`, `CAPEX` |
 | `incident` | `Incident` |
+
+`spend_item` bezeichnet eine Budgetzeile beider Arten, OPEX oder CAPEX. Die Bezeichnungen, die Dateien für eine CAPEX-Zeile verwendet haben, werden weiterhin akzeptiert.
 
 Das System normalisiert Werte automatisch beim Import. Ein Status oder eine Priorität wird auch mit dem Namen gelesen, den der Bildschirm zeigt, in jeder der vier Sprachen. Ein unbekannter Wert wird abgelehnt, und die Meldung nennt die zulässigen Namen.
 

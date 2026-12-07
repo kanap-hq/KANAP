@@ -420,7 +420,7 @@ out('33-project-links.csv', ['project_name', 'item_name'], projectLinks);
 const tasks = [];
 for (let i = 0; i < P.tasks; i += 1) {
   const r = rnd();
-  const [type, target] = r < 0.6 ? ['spend_item', pick(opexItems)[0]] : r < 0.75 ? ['capex_item', pick(capexItems)[1]] : r < 0.9 ? ['contract', pick(contracts).name] : ['project', pick(projects)[0]];
+  const [type, target] = r < 0.6 ? ['spend_item', pick(opexItems)[0]] : r < 0.75 ? ['spend_item', pick(capexItems)[1]] : r < 0.9 ? ['contract', pick(contracts).name] : ['project', pick(projects)[0]];
   tasks.push([`Tâche perf ${pad(i + 1, 4)}`, 'Suivi du jeu de données de performance', 'Task', pick(['open', 'open', 'in_progress', 'done']), pick(['low', 'normal', 'normal', 'high']), type, target, pick(owners).email, COMPANIES[0].name,
     `${Y}-${pad(int(1, 9), 2)}-01`, `${Y}-${pad(int(9, 12), 2)}-28`, 'perf']);
 }

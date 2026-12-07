@@ -1255,7 +1255,7 @@ Budget-file export takes the same filtering and file options as the existing exp
     - `successor: { id, reference, nature, from_year } | null`: the line that already continues this one
   - POST `/spend-items/:id/change-type` with `{ row_version, from_year?, account_id?, analytics_values?, reason? }` → `{ id, reference, nature, predecessor_id? }`, `200`
     - `row_version` (required): the one the check returned. A line changed since: `409` `edit_conflict` (`conflicts: []`, the current `row_version`)
-    - In place (`from_year` empty or the first year): the line keeps its id, `BL-n`, history, versions, allocations, links, contacts, attachments and tasks; its `nature` changes, its tasks change type (`spend_item` ↔ `capex_item`), its search entry moves. Reaching CAPEX, a line without a CPX number gets the next one (what the CAPEX list shows as its `item_number`); back in OPEX it keeps it, and takes it again later. `account_id` and `analytics_values` follow the write rules of an update for the new type (an account chosen must suit it, a value chosen must apply to it; a held value or a missing required value is not refused); without them nothing is checked and the line keeps its account and values. `account_id: null` is refused in place (`400` "Choose an account, or leave the field as it is."): leave the key out to keep the account
+    - In place (`from_year` empty or the first year): the line keeps its id, `BL-n`, history, versions, allocations, links, contacts, attachments and tasks; its `nature` changes, its tasks stay as they are (`spend_item` names a line of either nature), its search entry moves. Reaching CAPEX, a line without a CPX number gets the next one (what the CAPEX list shows as its `item_number`); back in OPEX it keeps it, and takes it again later. `account_id` and `analytics_values` follow the write rules of an update for the new type (an account chosen must suit it, a value chosen must apply to it; a held value or a missing required value is not refused); without them nothing is checked and the line keeps its account and values. `account_id: null` is refused in place (`400` "Choose an account, or leave the field as it is."): leave the key out to keep the account
     - From a later year N: the line ends on 31 December N-1 (`disabled_at` noon UTC) and keeps its versions before N. A new line of the other type is created with the rules of a creation (a required dimension missing, an account for the other type, a disabled cost center: `400`): title, description, company, supplier, owners, project, currency, run or build, notes; the account and cost center when they suit it (or the `account_id` given); without an account carried or given, `400` "Account is required."; the values that apply to the new type plus `analytics_values`; `effective_start` 1 January N; the old line's end of validity when it ended later. It takes the versions of N and after (their months, totals, column rounds and allocations, same ids), the old line's contacts and links to applications, assets, contracts, projects and requests (copied); tasks, attachments and web links stay. It names the old line (`predecessor_id`, answered)
     - `409` `budget_frozen` with `blockers` when a frozen column refuses it; `400` for a year the line does not offer (with the reason), a reason over 1,000 characters; `404` for a line of the other nature, as every route
     - Audit: one row per line under the label of its nature after the change, `action: 'update'`, its `after_json` with `operation: 'change_type'`, `from_nature`, `to_nature`, `from_year`, `from_reference`, `to_reference` (as each type's screens show the lines), `reason`, and `successor_id` / `predecessor_id` (dated). The new line's row also has `copied: { contacts, applications, assets, contracts, projects, requests }`, each `{ count, items: [{ id, name }] }` (contacts with their `role`; projects and requests named `PRJ-n: name`, `REQ-n: name`); no audit row per copied link. The new line also gets its creation row
@@ -1409,7 +1409,7 @@ An asset is written from the line with the asset's audit shape. The table is `as
 - Versions: GET, POST and PATCH `/budget-lines/:id/versions`, with the bodies and rules of `/spend-items/:id/versions` (above)
 - Amounts: GET `/budget-lines/versions/:id/amounts?year=` and POST `/budget-lines/versions/:id/amounts/bulk-upsert`, with the payloads, responses and round inputs of the OPEX amounts (`budget:member` to write); a CAPEX line's amounts are audited as `capex_amounts`
 - Allocations: GET and PUT `/budget-lines/versions/:id/allocations`, POST `/budget-lines/versions/:id/allocations/bulk-upsert`, as the OPEX allocations
-- Tasks: GET, POST and PATCH `/budget-lines/:id/tasks`, the unified tasks model of OPEX and contracts; the tasks of a CAPEX line keep the type `capex_item`
+- Tasks: GET, POST and PATCH `/budget-lines/:id/tasks`, the unified tasks model of OPEX and contracts; a task names a line of either nature `spend_item`
 - Contracts: GET `/budget-lines/:id/contracts` → `{ items: [{ id, name }] }`, POST `/budget-lines/:id/contracts/bulk-replace` with `{ contract_ids: uuid[] }`
 - Projects and applications: POST `/budget-lines/:id/projects/bulk-replace` and `/budget-lines/:id/applications/bulk-replace` (`budget` member) with `{ project_ids: uuid[] }` or `{ application_ids: uuid[] }` → replaces the whole set, returns the new list; the line's linked records are read through its Relations tab, `GET /budget-lines/:id/relations`
   - `400` "One or more applications not found" when an id is not an application of the tenant
@@ -1593,11 +1593,13 @@ Response: `{ ok: true }` for applications, assets, connections, contracts, inter
 
 - GET `/tasks?status=open|in_progress|pending|in_testing|done|cancelled&page=1&limit=50&sort=created_at:DESC&q&filters` — list all tasks (aggregated) **[Requires: tasks:reader]**
   - Response: `{ items: TaskRow[], total, page, limit }`
-  - TaskRow: `{ id, tenant_id, title, description, status, due_date, created_at, assignee_user_id, assignee_name, related_object_type, related_object_id, related_object_name, priority_level, priority_score, task_type_id, task_type_name, task_type_code, source_id, source_name, category_id, category_name, stream_id, stream_name, company_id, company_name }`
+  - TaskRow: `{ id, tenant_id, title, description, status, due_date, created_at, assignee_user_id, assignee_name, related_object_type, related_object_nature, related_object_id, related_object_name, priority_level, priority_score, task_type_id, task_type_name, task_type_code, source_id, source_name, category_id, category_name, stream_id, stream_name, company_id, company_name }`
   - Filtering: supports AG Grid filter model via `filters` JSON and `q` quick search; default sort `created_at:DESC`
     - Text filters: `{ filterType: 'text', type: 'contains' | 'equals' | ... , filter: string }`
     - Set filters: `{ filterType: 'set', values: string[] }` (empty array = match nothing)
-  - Status: `open|in_progress|pending|in_testing|done|cancelled`; Types: `spend_item|contract|capex_item|project` (or `null` for standalone)
+  - Status: `open|in_progress|pending|in_testing|done|cancelled`; Types: `spend_item|contract|project|incident` (or `null` for standalone)
+  - Budget lines: `spend_item` names a line of either nature; `related_object_nature` (`opex|capex`, null for another type) gives the line's nature, also for a line the reader cannot open. On input, `capex_item` (the type of a CAPEX line's task before 26.12.2) is still accepted and stored as `spend_item`.
+  - Context column (`related_object_type` in `filters` and `/tasks/filter-values`): `project|opex|capex|contract|incident` (or `null` for standalone), a budget line by its nature; a filter on `spend_item` or `capex_item` reads as `opex` or `capex`
   - Priority score: All tasks have scores; project tasks use `project.score + adjustment`, non-project use fixed mapping (Blocker=110, High=90, Normal=70, Low=50, Optional=30)
   - Classification: For standalone and project tasks, returns the task's own values (with fallback to the parent project if not explicitly set); for other types, returns null
   - Permissions: `tasks:reader` auto-granted when any operations resource has access
@@ -1612,16 +1614,16 @@ Response: `{ ok: true }` for applications, assets, connections, contracts, inter
   - Context change is supported when `related_object_type` and `related_object_id` are provided together.
   - Allowed targets on this route:
     - `(related_object_type, related_object_id) = (null, null)` → standalone
-    - `(spend_item|contract|capex_item, <uuid>)` → linked non-project task
+    - `(spend_item|contract, <uuid>)` → linked non-project task (`spend_item`: a budget line of either nature; `capex_item` is read as `spend_item`)
   - Targeting `project` on this route is rejected; use `PATCH /portfolio/projects/:projectId/tasks/:taskId`.
   - Atomic behavior: relation change + field updates are saved in one transaction.
   - Context cleanup rules:
     - project → standalone: `phase_id` cleared, classification kept
-    - project → spend_item|contract|capex_item: `phase_id` + classification cleared
-    - any → spend_item|contract|capex_item: classification cleared
+    - project → spend_item|contract: `phase_id` + classification cleared
+    - any → spend_item|contract: classification cleared
     - any → standalone: `phase_id` cleared
 - PATCH `/tasks/:id/move` — context-only convenience move **[Requires: tasks:member]**
-  - Body: `{ related_object_type: 'spend_item'|'contract'|'capex_item'|null, related_object_id: string|null }`
+  - Body: `{ related_object_type: 'spend_item'|'contract'|null, related_object_id: string|null }` (`capex_item` is read as `spend_item`)
   - Same pair validation as `PATCH /tasks/:id`; `project` target is not allowed.
 - PATCH `/portfolio/projects/:projectId/tasks/:taskId` — update task and force/move context to the specified project **[Requires: portfolio_projects:contributor]**
   - Use this route for any save where the target context is a project.

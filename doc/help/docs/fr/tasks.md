@@ -604,10 +604,11 @@ Pour **status**, **priority_level** et **related_object_type**, vous pouvez util
 | Code | Libellés acceptés |
 |------|-------------------|
 | `project` | `Project` |
-| `spend_item` | `Spend Item`, `Spend` |
+| `spend_item` | `Spend Item`, `Spend`, `OPEX`, `CAPEX Item`, `CAPEX`, `capex_item` |
 | `contract` | `Contract` |
-| `capex_item` | `CAPEX Item`, `CAPEX` |
 | `incident` | `Incident` |
+
+`spend_item` désigne une ligne budgétaire de l'une ou l'autre nature, OPEX ou CAPEX. Les libellés que les fichiers employaient pour une ligne CAPEX restent acceptés.
 
 Le système normalise les valeurs automatiquement lors de l'import. Un statut ou une priorité se lit aussi par le nom que l'écran affiche, dans chacune des quatre langues. Une valeur inconnue est refusée, et le message liste les noms acceptés.
 
