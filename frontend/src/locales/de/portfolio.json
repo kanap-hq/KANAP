@@ -174,7 +174,7 @@
         "manager": "Vorgesetzter",
         "employmentType": "Vertragsart",
         "jobTitle": "Position",
-        "dailyCost": "Daily cost"
+        "dailyCost": "Tageskosten"
       },
       "messages": {
         "deleteFailed": "Löschen fehlgeschlagen",
@@ -914,40 +914,40 @@
       }
     },
     "costs": {
-      "title": "Cost of time",
-      "hint": "Days times the daily cost: the contributor's own, else their contract type's. Estimate: the estimated effort as the Effort tab shares it. Actual: the time logged. At completion: the time logged plus the remaining work. The estimate is spread evenly over the planned dates; the remaining work, from today to the planned end.",
-      "hintRequest": "The effort chosen in the evaluation, times the daily cost of the first built-in contract type.",
-      "loadError": "The costs could not be loaded.",
-      "empty": "No effort is estimated or logged on this project yet.",
-      "emptyRequest": "No time estimation is chosen in the evaluation yet.",
+      "title": "Kosten der Zeit",
+      "hint": "Tage mal die Tageskosten: die der Person selbst, sonst die ihrer Vertragsart. Schätzung: der geschätzte Aufwand, verteilt wie im Reiter Aufwand. Ist: die erfasste Zeit. Bei Abschluss: die erfasste Zeit plus die Restarbeit. Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt; die Restarbeit von heute bis zum geplanten Ende.",
+      "hintRequest": "Der in der Bewertung gewählte Aufwand, mal die Tageskosten der ersten integrierten Vertragsart.",
+      "loadError": "Die Kosten konnten nicht geladen werden.",
+      "empty": "Auf diesem Projekt ist noch kein Aufwand geschätzt oder erfasst.",
+      "emptyRequest": "In der Bewertung ist noch keine Zeitschätzung gewählt.",
       "figures": {
-        "estimate": "Estimate",
-        "actual": "Actual",
-        "atCompletion": "At completion"
+        "estimate": "Schätzung",
+        "actual": "Ist",
+        "atCompletion": "Bei Abschluss"
       },
       "columns": {
-        "type": "Contract type"
+        "type": "Vertragsart"
       },
       "rows": {
-        "noType": "No contract type",
-        "unassigned": "No person",
-        "unvalued": "Days not valued",
-        "unvaluedHint": "Days at a daily cost of zero or without one, and time logged or estimated for no person.",
-        "unvaluedWho": "Days not valued: {{names}}.",
-        "total": "Total ({{currency}})"
+        "noType": "Keine Vertragsart",
+        "unassigned": "Keine Person",
+        "unvalued": "Nicht bewertete Tage",
+        "unvaluedHint": "Tage mit Tageskosten von null oder ohne Tageskosten, und Zeit, die ohne Person erfasst oder geschätzt wurde.",
+        "unvaluedWho": "Nicht bewertete Tage: {{names}}.",
+        "total": "Gesamt ({{currency}})"
       },
-      "personMeta": "· {{estimate}} estimated, {{actual}} logged · {{rate}}",
+      "personMeta": "· {{estimate}} geschätzt, {{actual}} erfasst · {{rate}}",
       "effortMeta": "· {{days}} · {{rate}}",
       "rate": {
-        "perDay": "{{amount}} {{currency}}/day",
-        "own": "{{rate}}, own cost",
-        "none": "No daily cost",
-        "zero": "Not valued",
+        "perDay": "{{amount}} {{currency}}/Tag",
+        "own": "{{rate}}, eigene Kosten",
+        "none": "Keine Tageskosten",
+        "zero": "Nicht bewertet",
         "inherited": "{{rate}} · {{type}}",
-        "inheritedNone": "{{type}} · no daily cost",
-        "useType": "Use the contract type's cost",
-        "invalid": "Enter an amount of 0 or more, two decimals at most.",
-        "saveFailed": "The daily cost could not be saved."
+        "inheritedNone": "{{type}} · keine Tageskosten",
+        "useType": "Kosten der Vertragsart verwenden",
+        "invalid": "Geben Sie einen Betrag von 0 oder mehr ein, mit höchstens zwei Nachkommastellen.",
+        "saveFailed": "Die Tageskosten konnten nicht gespeichert werden."
       }
     }
   },
@@ -2063,7 +2063,7 @@
     "summary": "Zusammenfassung",
     "tasks": "Aufgaben",
     "timeline": "Zeitstrahl",
-    "costs": "Costs"
+    "costs": "Kosten"
   },
   "activity": {
     "title": "Aktivität",
@@ -2722,8 +2722,8 @@
         "updateFailed": "Vertragsart konnte nicht aktualisiert werden",
         "duplicateName": "Eine andere Vertragsart hat bereits diesen Namen."
       },
-      "dailyCostOf": "Daily cost of {{name}}",
-      "dailyCostColumn": "Daily cost ({{currency}})"
+      "dailyCostOf": "Tageskosten von {{name}}",
+      "dailyCostColumn": "Tageskosten ({{currency}})"
     }
   }
 }

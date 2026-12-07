@@ -1279,7 +1279,7 @@
       "technology_catalog_sync_enabled": "Abruf des Technologiekatalogs",
       "nvd_api_key_set": "NVD-API-Schlüssel festgelegt",
       "nvd_api_key_replaced": "NVD-API-Schlüssel ersetzt",
-      "daily_rate": "Daily rate"
+      "daily_rate": "Tagessatz"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -1743,7 +1743,7 @@
       "formerRight": "Frühere Berechtigung",
       "dataAccessLimited": "Begrenzt",
       "duplicatedFrom": "Kopiert von {{name}}",
-      "costRate": "Daily rate"
+      "costRate": "Tagessatz"
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."
@@ -2053,7 +2053,7 @@
       "vulnerability_notifications": "Gesendete Schwachstellen-E-Mails",
       "working_day_profiles": "Arbeitstagekalender",
       "installation_entra_settings": "Microsoft-Anwendung der Installation",
-      "portfolio_cost_rates": "Daily rates"
+      "portfolio_cost_rates": "Tagessätze"
     },
     "title": "Audit-Protokoll",
     "values": {
@@ -2935,20 +2935,20 @@
         "description": "Volle Kontrolle über das Portfoliomanagement, einschließlich der Anfragen, der Projekte und der Planung"
       },
       "portfolioCostsAdministrator": {
-        "name": "Portfolio Costs Administrator",
-        "description": "Full control over portfolio costs, including the daily rates of contract types and people"
+        "name": "Portfoliokosten-Administrator",
+        "description": "Volle Kontrolle über die Portfolio-Kosten, einschließlich der Tagessätze der Vertragsarten und der Personen"
       },
       "portfolioCostsDetailedReader": {
-        "name": "Portfolio Costs Detailed Reader",
-        "description": "Read-only access to portfolio costs, person by person, daily rates included"
+        "name": "Detaillierter Portfoliokosten-Leser",
+        "description": "Schreibgeschützter Zugriff auf die Portfolio-Kosten, Person für Person, inklusive der Tagessätze"
       },
       "portfolioCostsMember": {
-        "name": "Portfolio Costs Member",
-        "description": "Can read portfolio costs person by person and manage the costs of projects and requests"
+        "name": "Portfoliokosten-Mitglied",
+        "description": "Kann die Portfolio-Kosten Person für Person lesen und die Kosten von Projekten und Anfragen verwalten"
       },
       "portfolioCostsReader": {
-        "name": "Portfolio Costs Reader",
-        "description": "Read-only access to portfolio cost summaries, by contract type"
+        "name": "Portfoliokosten-Leser",
+        "description": "Schreibgeschützter Zugriff auf die zusammengefassten Portfolio-Kosten, nach Vertragsart"
       },
       "portfolioMember": {
         "name": "Portfolio-Mitglied",
@@ -3001,7 +3001,7 @@
     },
     "levelsByResource": {
       "portfolio_costs": {
-        "contributor": "Detailed reader"
+        "contributor": "Detaillierter Leser"
       }
     },
     "messages": {
@@ -3015,7 +3015,7 @@
       "saveFailed": "Die Rolle konnte nicht gespeichert werden."
     },
     "resourceHints": {
-      "portfolio_costs": "Reader shows amounts by contract type, which with each person's days give a daily cost. To hide the costs, choose None."
+      "portfolio_costs": "Die Stufe Leser zeigt Beträge nach Vertragsart, die mit den Tagen jeder Person einen Tagessatz ergeben. Um die Kosten zu verbergen, wählen Sie die Stufe Keine."
     },
     "resources": {
       "accounts": "Konten",
@@ -3039,7 +3039,7 @@
       "knowledge": "Wissen",
       "locations": "Standorte",
       "organization": "Organisation",
-      "portfolio_costs": "Portfolio costs",
+      "portfolio_costs": "Portfolio-Kosten",
       "portfolio_planning": "Portfolioplanung",
       "portfolio_projects": "Portfolioprojekte",
       "portfolio_reports": "Portfolioberichte",

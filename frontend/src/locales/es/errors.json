@@ -748,5 +748,5 @@
   "entra_test_application_unknown": "Microsoft no conoce este id. de aplicación en el directorio de la autoridad.",
   "entra_test_directory_unknown": "Microsoft no conoce el directorio de la autoridad.",
   "entra_test_refused": "Microsoft rechazó la aplicación.",
-  "COST_RATE_INVALID": "A daily rate is an amount of 0 or more, with two decimals at most."
+  "COST_RATE_INVALID": "Una tarifa diaria es un importe de 0 o más, con dos decimales como máximo."
 }
