@@ -538,6 +538,9 @@ const KnowledgeSidebar = React.memo(function KnowledgeSidebar({
                   disabled={managedMetadataDisabled}
                   fullWidth
                   sx={drawerSelectSx}
+                  // The empty option carries the label of the state (Unfiled): MUI shows the chosen option's
+                  // label only for a filled value, so without this the field reads blank (as ContributorPropertiesDrawer does).
+                  SelectProps={{ displayEmpty: true }}
                 >
                   <MenuItem value="" sx={drawerMenuItemSx}>{t('shared.unfiled')}</MenuItem>
                   {/* The folder list arrives after the record, and a record can hold a folder the list no longer
@@ -1045,6 +1048,9 @@ const KnowledgeSidebar = React.memo(function KnowledgeSidebar({
                                 disabled={!canManage}
                                 fullWidth
                                 sx={drawerSelectSx}
+                                // None is the state the row holds when it names no stream, not a gap: the
+                                // closed field shows the option's label like the folder field does.
+                                SelectProps={{ displayEmpty: true }}
                               >
                                 <MenuItem value="" sx={drawerMenuItemSx}>{t('shared.none')}</MenuItem>
                                 {streamOptions.map((s: any) => (
