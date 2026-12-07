@@ -9,7 +9,7 @@ import { aggregateSupportRows, APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines,
 import { EndOfSupportService } from '../../technologies/reports/end-of-support.service';
 import { PermissionsService, type PermissionLevel, type Resource } from '../../permissions/permissions.service';
 import { RolesService } from '../../roles/roles.service';
-import { aggregateRolesRows, listAiRolePermissions, listAiRoles } from './ai-roles.query';
+import { aggregateRolesRows, levelResources, listAiRolePermissions, listAiRoles, type AiRolePermissionRow } from './ai-roles.query';
 import { aiPermissionLevelLabel, aiResourceLabel } from '../ai-role-labels';
 import { readAiScreenLanguage, type AiScreenLanguage } from '../ai-unread-families';
 import { budgetLineCheckKeyName } from './ai-line-check-names';
@@ -2131,6 +2131,7 @@ export class AiAggregateExecutor {
       const labelOf = input.entity_type === 'role_permissions' && (input.group_by === 'resource' || input.group_by === 'level')
         ? { language: await readAiScreenLanguage(context.manager, context.tenantId, context.userId), field: input.group_by }
         : null;
+      const resourceOfLevel = labelOf?.field === 'level' ? levelResources(result.items as AiRolePermissionRow[]) : null;
       const groups = labelOf
         ? counted.map((group) => ({
           ...group,
@@ -2138,7 +2139,7 @@ export class AiAggregateExecutor {
             ? null
             : labelOf.field === 'resource'
               ? aiResourceLabel(group.key as Resource, labelOf.language)
-              : aiPermissionLevelLabel(group.key as PermissionLevel, labelOf.language),
+              : aiPermissionLevelLabel(group.key as PermissionLevel, labelOf.language, resourceOfLevel?.get(group.key) ?? null),
         }))
         : counted;
       return {

@@ -251,6 +251,17 @@ async function testRolePermissionsRows(h: Harness, runner: QueryRunner, s: Seed)
     filters: { resource: ['budget'] },
   });
   assert.deepEqual(budgetByLevel.groups, [level('admin', 2), level('reader', 1)], 'the budget right by level');
+
+  // A group of one right names its level in that right's words: the costs' contributor level.
+  await runner.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, 'portfolio_costs', 'contributor')`, [s.tenantId, s.roles.reader]);
+  const costsByLevel = await h.tools.execute(ctx(runner, s, 'unlimited'), 'aggregate_entities', {
+    entity_type: 'role_permissions',
+    group_by: 'level',
+    filters: { resource: ['portfolio_costs'] },
+  });
+  assert.deepEqual(costsByLevel.groups, [{ key: 'contributor', count: 1, label: aiPermissionLevelLabel('contributor', null, 'portfolio_costs') }], 'the costs right by level');
+  assert.match(costsByLevel.groups[0].label, /^en: Detailed reader;/);
+  await runner.query(`DELETE FROM role_permissions WHERE role_id = $1 AND resource = 'portfolio_costs'`, [s.roles.reader]);
 }
 
 async function testGateOnARealTransaction(h: Harness, runner: QueryRunner, s: Seed) {
