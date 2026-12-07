@@ -335,6 +335,7 @@
   "BUDGET_LINE_COMPUTED_TOO_LARGE": "Zeile {{line}}: der berechnete Betrag ist zu groß.",
   "BUDGET_LINE_CALENDAR_NOT_FOUND": "Zeile {{line}}: der Kalender wurde nicht gefunden.",
   "BUDGET_LINE_CALENDAR_DISABLED": "Zeile {{line}}: {{calendar}} ist deaktiviert. Wählen Sie einen aktivierten Kalender.",
+  "BUDGET_LINE_VALUE_NOT_ACCEPTED": "Zeile {{line}}: Wert für {{field}} nicht akzeptiert.",
   "BUDGET_LINE_FROZEN": "Diese Zeile hat Beträge in {{column}} {{year}}, einer eingefrorenen Budgetspalte. Heben Sie zuerst das Einfrieren der Spalte auf, oder setzen Sie ein Gültigkeitsende, statt die Zeile zu löschen.",
   "budget_frozen": "Diese Zeile hat Beträge in {{column}} {{year}}, einer eingefrorenen {{nature}}-Spalte. Heben Sie zuerst das Einfrieren der Spalte auf, oder ändern Sie den Typ ab einem späteren Jahr.",
   "DATA_FROZEN": "{{scope}} {{column}} für {{year}} ist eingefroren. Ein Budgetadministrator kann die Sperre aufheben.",

@@ -780,6 +780,17 @@ describe('getApiErrorMessage', () => {
         de: 'Zeile 2: Old calendar ist deaktiviert. Wählen Sie einen aktivierten Kalender.',
         es: 'Línea 2: Old calendar está desactivado. Elija un calendario activado.',
       }],
+      // One code for the field's whole limit, so the sentence names the column by its header.
+      ['BUDGET_LINE_VALUE_NOT_ACCEPTED', { line: 2, field: 'quantity' }, {
+        fr: 'Ligne 2\u00a0: valeur non acceptée pour Quantité.',
+        de: 'Zeile 2: Wert für Menge nicht akzeptiert.',
+        es: 'Línea 2: valor no aceptado para Cantidad.',
+      }],
+      ['BUDGET_LINE_VALUE_NOT_ACCEPTED', { line: 1, field: 'unit_price' }, {
+        fr: 'Ligne 1\u00a0: valeur non acceptée pour Prix unitaire.',
+        de: 'Zeile 1: Wert für Stückpreis nicht akzeptiert.',
+        es: 'Línea 1: valor no aceptado para Precio unitario.',
+      }],
     ];
     for (const [code, params, words] of cases) {
       for (const [language, sentence] of Object.entries(words)) {

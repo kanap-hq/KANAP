@@ -335,6 +335,7 @@
   "BUDGET_LINE_COMPUTED_TOO_LARGE": "Line {{line}}: the computed amount is too large.",
   "BUDGET_LINE_CALENDAR_NOT_FOUND": "Line {{line}}: the calendar was not found.",
   "BUDGET_LINE_CALENDAR_DISABLED": "Line {{line}}: {{calendar}} is disabled. Pick an enabled calendar.",
+  "BUDGET_LINE_VALUE_NOT_ACCEPTED": "Line {{line}}: value not accepted for {{field}}.",
   "BUDGET_LINE_FROZEN": "This line has amounts in {{column}} {{year}}, a frozen budget column. Unfreeze the column first, or set an end of validity date instead of deleting the line.",
   "budget_frozen": "This line has amounts in {{column}} {{year}}, a frozen {{nature}} column. Unfreeze the column first, or change the type from a later year.",
   "DATA_FROZEN": "{{scope}} {{column}} for {{year}} is frozen. A budget administrator can unfreeze it.",

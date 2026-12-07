@@ -165,11 +165,19 @@ const continued = (sentence: string) => sentence.charAt(0).toLowerCase() + sente
 
 const isBlank = (value: unknown) => value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
 
-function limited(value: unknown, limits: DecimalLimits, n: number): string {
+/**
+ * A field of the column's own limits, "Line n: <the limit's sentence>". `field` is the key of the
+ * column the value goes to (`quantity`, `unit_price`), which the caller knows and the sentence names:
+ * the two fields take any number of digits and a minus, so a negative or an over-wide value reaches
+ * the server, and the reader shows the column's label in the language of the screen.
+ */
+function limited(value: unknown, limits: DecimalLimits, n: number, field: string): string {
   try {
     return parseLimitedDecimal(value, limits).toString();
   } catch (err) {
-    if (err instanceof DecimalLimitError) throw lineError(n, err.message);
+    if (err instanceof DecimalLimitError) {
+      throw lineError(n, err.message, 'BUDGET_LINE_VALUE_NOT_ACCEPTED', { line: n, field });
+    }
     throw err;
   }
 }
@@ -248,8 +256,8 @@ export function parseCostLine(raw: unknown, year: number, n: number): CostLine {
   }
 
   const quantity_unit = choice(line.quantity_unit, QUANTITY_UNITS, n, 'unit', 'choose a unit: days, people or pieces.');
-  const quantity = limited(line.quantity, QUANTITY_LIMITS, n);
-  const unit_price = limited(line.unit_price, UNIT_PRICE_LIMITS, n);
+  const quantity = limited(line.quantity, QUANTITY_LIMITS, n, 'quantity');
+  const unit_price = limited(line.unit_price, UNIT_PRICE_LIMITS, n, 'unit_price');
   const price_basis = choice(line.price_basis, PRICE_BASES, n, 'price basis', 'choose a price basis: per day, per month or per piece.');
   if (!BASES_BY_UNIT[quantity_unit].includes(price_basis)) throw lineError(n, BASIS_FOR_UNIT[quantity_unit]);
   const frequencies = FREQUENCIES_BY_UNIT[quantity_unit];

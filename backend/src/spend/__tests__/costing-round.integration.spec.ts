@@ -476,7 +476,12 @@ async function testLinesRefusals(kind: Kind) {
       );
     };
     await refused(second({ quantity: '1.0001' }), 'Line 2: quantity accepts at most 3 decimals.');
-    await refused(second({ quantity: '-1' }), 'Line 2: quantity cannot be negative.');
+    // The quantity field keeps its minus and any number of digits: -1, or a price over its column,
+    // reaches the server. One code for the whole field, the parameters naming which one.
+    await says(second({ quantity: '-1' }), 'Line 2: quantity cannot be negative.',
+      'BUDGET_LINE_VALUE_NOT_ACCEPTED', { line: 2, field: 'quantity' });
+    await says(second({ unit_price: '100000000000000' }), 'Line 2: unit price is too large.',
+      'BUDGET_LINE_VALUE_NOT_ACCEPTED', { line: 2, field: 'unit_price' });
     await refused(second({ unit_price: '400.00001' }), 'Line 2: unit price accepts at most 4 decimals.');
     await refused(second({ working_day_profile_id: null }), 'Line 2: choose a calendar for a price per day.');
     await refused(second({ price_basis: 'per_month' }), 'Line 2: a calendar is used only with a price per day.');
