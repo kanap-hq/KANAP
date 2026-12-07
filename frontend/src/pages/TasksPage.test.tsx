@@ -105,9 +105,17 @@ describe('TasksPage delete', () => {
     // A budget line by its nature, in the words of the stored types of before.
     expect(context('opex')).toBe('context.spend_item');
     expect(context('capex')).toBe('context.capex_item');
-    const contextColumn = column('related_object_type');
-    expect(contextColumn.valueGetter({ data: { related_object_type: 'spend_item', related_object_nature: 'capex' } })).toBe('capex');
-    expect(contextColumn.valueGetter({ data: { related_object_type: 'spend_item', related_object_nature: 'opex' } })).toBe('opex');
+    // The cell shows a budget line by its nature, from the row.
+    const cell = (data: Record<string, unknown>) => {
+      const view = render(<ThemeProvider theme={createAppTheme('light')}>{column('related_object_type').cellRenderer({ data, value: data.related_object_type })}</ThemeProvider>);
+      const text = view.container.textContent;
+      view.unmount();
+      return text;
+    };
+    expect(cell({ related_object_type: 'spend_item', related_object_nature: 'capex' })).toBe('context.capex_item');
+    expect(cell({ related_object_type: 'spend_item', related_object_nature: 'opex' })).toBe('context.spend_item');
+    expect(cell({ related_object_type: 'contract' })).toBe('context.contract');
+    expect(cell({ related_object_type: null })).toBe('tasks.values.standalone');
     const type = column('task_type_name').filterParams.labelFormatter;
     expect(type('Unknown type')).toBe('Unknown type');
     expect(type(null)).toBe('shared.blankValue');
@@ -279,6 +287,25 @@ describe('TasksPage priority, phase, assignee and requestor columns', () => {
   });
 
   const column = (field: string) => (grid.props!.columns as Array<Record<string, any>>).find((c) => c.field === field)!;
+
+  // The context column is filtered and sorted by the server on the row's field
+  // `related_object_type` (its context: `TASK_CONTEXT_SQL`): the grid sends its model under that
+  // key, and its values come from the server, a budget line by its nature.
+  it('keep the context column on the field the server filters and sorts', async () => {
+    const view = renderTasks();
+    const context = column('related_object_type');
+    expect(context.colId ?? context.field).toBe('related_object_type');
+    expect(context.valueGetter).toBeUndefined();
+    expect(context.filter).toBe(CheckboxSetFilter);
+    expect(context.sortable).not.toBe(false);
+    const { default: api } = await import('../api');
+    vi.mocked(api.get).mockImplementationOnce(async () => ({ data: { related_object_type: ['contract', 'opex', null, 'capex', 'project'] } }) as any);
+    const options = await context.filterParams.getValues({ context: { getQueryState: () => ({}) } });
+    expect(vi.mocked(api.get)).toHaveBeenLastCalledWith('/tasks/filter-values', expect.objectContaining({ params: expect.objectContaining({ fields: 'related_object_type' }) }));
+    expect(options.map((option: { value: string | null }) => option.value)).toEqual([null, 'project', 'opex', 'capex', 'contract']);
+    expect(options.find((option: { value: string | null }) => option.value === 'capex')?.label).toBe('context.capex_item');
+    view.unmount();
+  });
 
   it('offer their values with check boxes, the priorities by their label and in their order', async () => {
     const view = renderTasks();

@@ -224,8 +224,10 @@ export default function TasksPage() {
     );
   }, [t]);
 
+  // The column stays on the row's field `related_object_type` (filtered and sorted by the server on
+  // it); the cell shows a budget line by its nature, as the filter offers it.
   const renderTypeCell = useCallback((props: any) => {
-    const context = props.value as string | null | undefined;
+    const context = taskContextOf(props.data);
     const label = context ? (contextLabelMap[context] ?? context) : t('tasks.values.standalone');
     return (
       <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
@@ -462,8 +464,6 @@ export default function TasksPage() {
         searchable: false,
         emptyLabel: t('tasks.values.standalone'),
       },
-      // The record's type, a budget line by its nature, as the filter offers it.
-      valueGetter: (p: any) => taskContextOf(p.data),
       cellRenderer: renderTypeCell,
     },
     {
