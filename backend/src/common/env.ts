@@ -137,18 +137,6 @@ export function matchesCorsOrigin(origin: string, patterns: CorsPattern[]): bool
   return false;
 }
 
-// Legacy function for backward compatibility (deprecated)
-export function parseCorsOrigins(): string[] {
-  const patterns = parseCorsPatterns();
-  // Return only exact origins (no wildcards) for backward compat
-  return patterns
-    .filter(p => !p.host.includes('*') && p.port !== '*')
-    .map(p => {
-      const portSuffix = p.port ? `:${p.port}` : '';
-      return `${p.protocol}//${p.host}${portSuffix}`;
-    });
-}
-
 /** A pattern with a `*` in its host or port (`https://*.kanap.net`, `http://localhost:*`). */
 export function isWildcardCorsPattern(pattern: CorsPattern): boolean {
   return pattern.host.includes('*') || pattern.port === '*';
