@@ -316,7 +316,7 @@ La pestaña **Costes** muestra lo que cuesta el tiempo del proyecto, en la moned
 
 El coste diario de una persona es el de su perfil de colaborador o, si no tiene, el de su tipo de contrato (vea [Configuración del portafolio](portfolio-settings.md#daily-cost)). La estimación se reparte por igual entre las fechas previstas, desde el inicio previsto hasta el fin previsto. El trabajo restante se reparte desde hoy (o desde el inicio previsto, si es posterior) hasta el fin previsto.
 
-La tabla agrupa los importes por tipo de contrato. El nivel **Lector** ve solo estos grupos. A partir de **Lector detallado**, cada grupo lista sus personas, con sus días y su coste diario.
+La tabla agrupa los importes por tipo de contrato. El nivel **Lector** ve solo estos grupos. A partir de **Lector detallado**, cada grupo lista sus personas, con sus días y su coste diario. El nombre de una persona abre su perfil de colaborador, y un icono de advertencia señala un coste diario que falta: su información emergente indica qué definir y dónde.
 
 **Días no valorados** cuenta los días que no suman nada a los importes: los de una persona con un coste diario de cero o sin coste, y el tiempo registrado o estimado sin persona.
 

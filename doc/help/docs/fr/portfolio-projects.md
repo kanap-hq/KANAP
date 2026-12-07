@@ -316,7 +316,7 @@ L'onglet **Coûts** montre ce que coûte le temps du projet, dans la devise de r
 
 Le coût journalier d'une personne est celui de sa fiche de contributeur, sinon celui de son type de contrat (voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost)). L'estimation est répartie à parts égales sur les dates prévues, du début prévu à la fin prévue. Le reste à faire est réparti d'aujourd'hui (ou du début prévu, s'il est plus tard) à la fin prévue.
 
-Le tableau regroupe les montants par type de contrat. Le niveau **Lecteur** voit ces groupes seuls. À partir de **Lecteur détaillé**, chaque groupe liste ses personnes, avec leurs jours et leur coût journalier.
+Le tableau regroupe les montants par type de contrat. Le niveau **Lecteur** voit ces groupes seuls. À partir de **Lecteur détaillé**, chaque groupe liste ses personnes, avec leurs jours et leur coût journalier. Le nom d'une personne ouvre sa fiche de contributeur, et une icône d'avertissement signale un coût journalier manquant : son infobulle dit quoi renseigner et où.
 
 **Jours non valorisés** compte les jours qui n'ajoutent rien aux montants : ceux d'une personne au coût journalier nul ou sans coût, et le temps saisi ou estimé sans personne.
 

@@ -316,7 +316,7 @@ Der Reiter **Kosten** zeigt, was die Zeit des Projekts kostet, in der Berichtsw�
 
 Die Tageskosten einer Person sind die aus ihrem Mitwirkendenprofil, sonst die ihrer Vertragsart (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost)). Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt, vom geplanten Start bis zum geplanten Ende. Die Restarbeit wird von heute (oder vom geplanten Start, falls später) bis zum geplanten Ende verteilt.
 
-Die Tabelle gruppiert die Beträge nach Vertragsart. Die Stufe **Leser** sieht nur diese Gruppen. Ab **Detaillierter Leser** listet jede Gruppe ihre Personen mit ihren Tagen und ihren Tageskosten.
+Die Tabelle gruppiert die Beträge nach Vertragsart. Die Stufe **Leser** sieht nur diese Gruppen. Ab **Detaillierter Leser** listet jede Gruppe ihre Personen mit ihren Tagen und ihren Tageskosten. Der Name einer Person öffnet ihr Mitwirkendenprofil, und ein Warnsymbol markiert fehlende Tageskosten: Sein Tooltip sagt, was wo festzulegen ist.
 
 **Nicht bewertete Tage** zählt die Tage, die nichts zu den Beträgen beitragen: die einer Person mit Tageskosten von null oder ohne Tageskosten und Zeit, die ohne Person erfasst oder geschätzt wurde.
 
