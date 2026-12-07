@@ -116,9 +116,11 @@ describe('the project property panel, its selectors with their values before the
     .filter((text) => /out-of-range|MUI/.test(text));
 
   // The sheet opens with the project in hand and the lookups on their way: each picker holds
-  // its value as "…" until its label arrives. MUI warns on every render about a value no option
-  // matches, and the console took the four user pickers' warnings at each render (the user list
-  // leads with the signed-in person, so their options were never empty while pending).
+  // its value as "…" until its label arrives. What this proves is the four person selectors:
+  // the user list leads with the signed-in person, so their options were never empty while
+  // pending, and MUI warned on every render about a value no option matches. Company and
+  // department prove nothing: while their labels load, their lists hold the value's own
+  // placeholder and nothing else, so MUI has no mismatch to warn about there.
   it('keeps the console clean while the values wait for their labels, and shows them after', async () => {
     const { release } = renderPanelWithLateOptions();
     await waitFor(() => expect(screen.getAllByDisplayValue('…')).toHaveLength(6));
