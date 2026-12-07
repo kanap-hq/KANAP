@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../api';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
-import { decimalMark, formatAmount, formatNumber } from '../../i18n/formatters';
+import { decimalMark, formatAmount, formatDecimal, formatNumber } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
 import FormattedNumberField from '../inputs/FormattedNumberField';
 import useAutosave from '../../hooks/useAutosave';
@@ -357,7 +357,8 @@ export default forwardRef<AllocationsTabHandle, Props>(function AllocationsTab({
     const value = driverValue(cid);
     if (value == null) return '—';
     const currency = companies.find((x) => x.id === cid)?.base_currency?.trim().toUpperCase();
-    return drivesByTurnover() && currency ? t('ops:shared.turnoverMillions', { value, currency }) : String(value);
+    const shown = formatDecimal(value, locale);
+    return drivesByTurnover() && currency ? t('ops:shared.turnoverMillions', { value: shown, currency }) : shown;
   };
 
   const ensureVersion = React.useCallback(async (): Promise<Version> => {
