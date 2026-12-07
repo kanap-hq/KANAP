@@ -1,5 +1,5 @@
 import * as assert from 'node:assert/strict';
-import { EntityManager } from 'typeorm';
+import { EntityManager, FindOperator } from 'typeorm';
 import { AllocationRulesService } from '../allocation-rules.service';
 import { AllocationRule } from '../allocation-rule.entity';
 import { Company } from '../../companies/company.entity';
@@ -27,8 +27,10 @@ const rule = { tenant_id: TENANT, fiscal_year: YEAR, mode: 'manual_company', met
 /** `frozenSet`: the rate set the year's versions carry (null: not frozen). */
 function fakeManager(frozenSet: string | null) {
   const queries: Array<{ sql: string; params: unknown[] }> = [];
+  const finds: Array<{ entity: unknown; options: any }> = [];
   const manager = {
     queries,
+    finds,
     query: async (sql: string, params: unknown[] = []) => {
       queries.push({ sql, params });
       if (/FROM spend_versions/.test(sql)) return frozenSet ? [{ id: frozenSet }] : [];
@@ -36,7 +38,8 @@ function fakeManager(frozenSet: string | null) {
       throw new Error(`unexpected query ${sql}`);
     },
     getRepository: (entity: unknown) => ({
-      find: async () => {
+      find: async (options?: any) => {
+        finds.push({ entity, options });
         if (entity === AllocationRule) return [rule];
         if (entity === Company) return companies;
         if (entity === CompanyMetric) return metrics;
@@ -45,7 +48,7 @@ function fakeManager(frozenSet: string | null) {
       findOne: async () => (entity === AllocationRule ? rule : null),
     }),
   };
-  return manager as unknown as EntityManager & { queries: typeof queries };
+  return manager as unknown as EntityManager & { queries: typeof queries; finds: typeof finds };
 }
 
 function fakeFx(rates: Record<string, number>) {
@@ -124,11 +127,24 @@ async function testSavingARuleStillRefusesAMissingTurnover() {
   assert.ok(!manager.queries.some((q) => /INSERT INTO allocation_rules/.test(q.sql)), 'nothing is saved');
 }
 
+async function testTheStandardRowIsReadWithIsNullOnTheTenantId() {
+  const manager = fakeManager(null);
+  await service(fakeFx({ [`live:${YEAR}:USD`]: 0.9 })).resolve(TENANT, YEAR, { manager });
+  const find = manager.finds.find((f) => f.entity === AllocationRule);
+  assert.ok(find, 'the rules are read');
+  // TypeORM 0.3 drops `null` from a find option: `{ tenant_id: null }` would widen the read to
+  // every tenant's row of the year, the isolation the explicit predicate is there to keep.
+  const tenantId = find.options.where[0].tenant_id;
+  assert.ok(tenantId instanceof FindOperator, `the standard row reads IsNull(), got ${String(tenantId)}`);
+  assert.equal((tenantId as FindOperator<null>).type, 'isNull');
+}
+
 Promise.resolve()
   .then(testPreviewOfAnUnfrozenYearUsesTheLiveRates)
   .then(testSavingARuleChecksTheSelectionWithoutRates)
   .then(testSavingARuleStillRefusesAMissingTurnover)
   .then(testPreviewOfAFrozenYearUsesItsRateSet)
+  .then(testTheStandardRowIsReadWithIsNullOnTheTenantId)
   .then(() => console.log('allocation-rules-turnover-fx: ok'))
   .catch((err) => {
     console.error(err);
