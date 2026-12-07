@@ -2,6 +2,7 @@
 title: "Managing currencies in the IT budget"
 description: "Everyone enters amounts in their own currency, Kadratis consolidates them in the group's: automatic exchange rates, aligned with your budget rates if you wish, and totals you can trust."
 date: 2026-10-20
+updated: 2026-12-07
 topic: cost
 author: Friedrich
 authorRole: Founder, CIO
@@ -24,12 +25,12 @@ In Kadratis, everyone enters the budget in the currency of their invoice. Everyt
 Everything happens in **Budget › Settings › Currencies**.
 
 - **The reporting currency**: the one the group consolidates in. Lists, totals and reports are shown in this currency.
-- **The default currencies**, one for OPEX and one for CAPEX: they are suggested when a line is created, without limiting the choice.
+- **The default currency**: it is suggested when a budget line or a contract is created, without limiting the choice.
 - **The allowed currencies**, if you want to restrict the list. Leave it empty unless you have a specific reason: any valid ISO code is then accepted.
 
 The reporting currency is chosen once. It can change later: a dialog then explains what the change involves before applying it, and the amounts entered do not move.
 
-![The Currencies page of Fromage & Co: reporting currency, default currencies and allowed currencies, then the rate table by year with its source](/screenshots/blog/currency-settings-2026-10-20.png)
+![The Currencies page of Fromage & Co: reporting currency, default currency and allowed currencies, then the rate table by year with its source](/screenshots/blog/currency-settings-2026-12-06.png)
 
 ## Everyone enters amounts in their own currency
 
@@ -43,7 +44,7 @@ This holds across budget management:
 
 Amounts are stored as they were entered. CSV exports keep each line's currency: the file can be reimported or analysed with no conversion to undo.
 
-![The telecom lines of Fromage & Co's headquarters and US subsidiary: lines entered in euros and in dollars, amounts and total shown in euros](/screenshots/blog/currency-us-lines-2026-10-20.png)
+![The telecom lines of Fromage & Co's headquarters and US subsidiary: lines entered in euros and in dollars, amounts and total shown in euros](/screenshots/blog/currency-us-lines-2026-12-06.png)
 
 ## Everything is consolidated in the group's currency
 
@@ -70,11 +71,11 @@ The rate table, under the settings, shows each rate and its source. Before a com
 
 Many groups set their own rates for the fiscal year: the budget rates of financial control or treasury. The IT budget then has to speak the same language as the rest of the group.
 
-**Enter a rate by hand.** In the rate table, a click on a cell opens the **Manual exchange rate** dialog: you enter your financial controllers' rate for that currency and that year. It replaces the automatic rate until you remove it, it is marked with an asterisk in the table, and every entry is recorded in the audit log.
+**Enter a rate by hand.** In the rate table, a click on a cell opens the **Manual exchange rate** dialog: you enter your financial controllers' rate for that currency and that year. It replaces the automatic rate until you remove it, it is marked with an asterisk in the table, and every entry is recorded in the audit log and in the page's **History**.
 
 **Freeze the rates with the budget.** Once the budget is approved, freezing its default column also freezes that year's rates. Amounts stay converted at the rate set of the freeze, even when newer rates arrive. A budget signed off with the dollar at €0.92 does not change in June because the dollar moved. See [the article on reporting](/blog/opex-budget-reporting).
 
-![The Manual exchange rate dialog: the rate in euros for one dollar, with the automatic rate of the neighbouring year as a reference](/screenshots/blog/currency-manual-rate-2026-10-20.png)
+![The Manual exchange rate dialog: the rate in euros for one dollar, with the automatic rate of the neighbouring year as a reference](/screenshots/blog/currency-manual-rate-2026-12-06.png)
 
 ## Errors and gaps are flagged
 
@@ -83,8 +84,6 @@ Sometimes a rate is missing: an uncommon currency, or a past year the sources ha
 Kadratis never does that. The amount is left out of that year's totals, and the screen says so: "Excluding 3 lines with no exchange rate: USD 2026", under the list totals, on the overview, at the top of the reports, in contracts. On the line itself, the amount is then shown in its own currency, with an orange mark.
 
 Kadratis fetches the rate in the background, and the next display uses it as soon as a source publishes it. If none does, or if your installation has no internet access, the Currencies page lists the missing rates, and a manual rate settles the matter at once.
-
-![The budget lines list with a line that has no exchange rate: the warning under the totals and the orange mark on the line](/screenshots/blog/currency-missing-rate-2026-10-20.png)
 
 ## Where to start
 

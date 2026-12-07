@@ -2,6 +2,7 @@
 title: "Währungen im IT-Budget verwalten"
 description: "Jeder erfasst in seiner Währung, Kadratis konsolidiert in der Währung der Gruppe: automatische Wechselkurse, auf Ihre Budgetkurse abstimmbar, und Summen, die stimmen."
 date: 2026-10-20
+updated: 2026-12-07
 topic: cost
 author: Friedrich
 authorRole: Gründer, CIO
@@ -24,12 +25,12 @@ In Kadratis erfasst jeder das Budget in der Währung seiner Rechnung. Alles wird
 Alles geschieht unter **Budget › Einstellungen › Währungen**.
 
 - **Die Berichtswährung**: die Währung, in der die Gruppe konsolidiert. Listen, Summen und Berichte werden in dieser Währung angezeigt.
-- **Die Standardwährungen**, eine für OPEX und eine für CAPEX: Sie werden beim Anlegen einer Zeile vorgeschlagen, ohne die Auswahl einzuschränken.
+- **Die Standardwährung**: Sie wird beim Anlegen einer Budgetzeile oder eines Vertrags vorgeschlagen, ohne die Auswahl einzuschränken.
 - **Die erlaubten Währungen**, falls Sie die Liste einschränken möchten. Lassen Sie sie ohne besonderen Grund leer: Dann ist jeder gültige ISO-Code zulässig.
 
 Die Berichtswährung wird einmal festgelegt. Sie kann sich später ändern: Ein Dialog erklärt dann vor dem Anwenden, was die Änderung bewirkt, und die erfassten Beträge bleiben unverändert.
 
-![Die Seite Währungen von Fromage & Co: Berichtswährung, Standardwährungen und erlaubte Währungen, darunter die Kurstabelle nach Jahr mit ihrer Quelle](/screenshots/blog/currency-settings-2026-10-20.png)
+![Die Seite Währungen von Fromage & Co: Berichtswährung, Standardwährung und erlaubte Währungen, darunter die Kurstabelle nach Jahr mit ihrer Quelle](/screenshots/blog/currency-settings-2026-12-06.png)
 
 ## Jeder erfasst in seiner Währung
 
@@ -43,7 +44,7 @@ Das gilt für die gesamte Budgetverwaltung:
 
 Die Beträge werden so gespeichert, wie sie erfasst wurden. CSV-Exporte behalten die Währung jeder Zeile: Die Datei lässt sich ohne rückgängig zu machende Umrechnung wieder importieren oder auswerten.
 
-![Die Telekommunikationszeilen der Zentrale und der US-Tochter von Fromage & Co: Zeilen in Euro und in Dollar erfasst, Beträge und Summe in Euro angezeigt](/screenshots/blog/currency-us-lines-2026-10-20.png)
+![Die Telekommunikationszeilen der Zentrale und der US-Tochter von Fromage & Co: Zeilen in Euro und in Dollar erfasst, Beträge und Summe in Euro angezeigt](/screenshots/blog/currency-us-lines-2026-12-06.png)
 
 ## Alles wird in der Währung der Gruppe konsolidiert
 
@@ -70,11 +71,11 @@ Die Kurstabelle unter den Einstellungen zeigt jeden Kurs und seine Quelle. Vor e
 
 Viele Gruppen legen eigene Kurse für das Geschäftsjahr fest: die Budgetkurse des Controllings oder des Treasury. Das IT-Budget muss dann dieselbe Sprache sprechen wie der Rest der Gruppe.
 
-**Einen Kurs von Hand erfassen.** In der Kurstabelle öffnet ein Klick auf eine Zelle den Dialog **Manueller Wechselkurs**: Sie erfassen den Kurs Ihres Controllings für diese Währung und dieses Jahr. Er ersetzt den automatischen Kurs, bis Sie ihn entfernen, ist in der Tabelle mit einem Sternchen markiert, und jede Erfassung wird im Audit-Log protokolliert.
+**Einen Kurs von Hand erfassen.** In der Kurstabelle öffnet ein Klick auf eine Zelle den Dialog **Manueller Wechselkurs**: Sie erfassen den Kurs Ihres Controllings für diese Währung und dieses Jahr. Er ersetzt den automatischen Kurs, bis Sie ihn entfernen, ist in der Tabelle mit einem Sternchen markiert, und jede Erfassung wird im Audit-Log und im **Verlauf** der Seite protokolliert.
 
 **Die Kurse mit dem Budget einfrieren.** Ist das Budget genehmigt, friert das Einfrieren seiner Standardspalte auch die Kurse des Jahres ein. Die Beträge bleiben zum Kurssatz des Einfrierens umgerechnet, auch wenn neuere Kurse eintreffen. Ein Budget, das mit einem Dollar zu 0,92 € freigegeben wurde, ändert sich im Juni nicht, weil sich der Dollar bewegt hat. Siehe [den Artikel zum Reporting](/de/blog/it-budget-zur-genehmigung-vorlegen).
 
-![Der Dialog Manueller Wechselkurs: der Kurs in Euro für einen Dollar, mit dem automatischen Kurs des Nachbarjahres als Anhaltspunkt](/screenshots/blog/currency-manual-rate-2026-10-20.png)
+![Der Dialog Manueller Wechselkurs: der Kurs in Euro für einen Dollar, mit dem automatischen Kurs des Nachbarjahres als Anhaltspunkt](/screenshots/blog/currency-manual-rate-2026-12-06.png)
 
 ## Fehler und Lücken werden gemeldet
 
@@ -83,8 +84,6 @@ Manchmal fehlt ein Kurs: eine seltene Währung oder ein vergangenes Jahr, das di
 Kadratis tut das nie. Der Betrag wird aus den Summen des Jahres ausgeschlossen, und der Bildschirm sagt es: „3 Zeilen ohne Wechselkurs ausgeschlossen: USD 2026“, unter den Summen der Liste, in der Übersicht, oben in den Berichten, bei den Verträgen. In der Zeile selbst erscheint der Betrag dann in seiner eigenen Währung, mit einer orangen Markierung.
 
 Kadratis holt den Kurs im Hintergrund, und die nächste Anzeige verwendet ihn, sobald eine Quelle ihn veröffentlicht. Veröffentlicht ihn keine oder hat Ihre Installation keinen Internetzugang, listet die Seite Währungen die fehlenden Kurse auf, und ein manueller Kurs löst die Frage sofort.
-
-![Die Liste der Budgetzeilen mit einer Zeile ohne Wechselkurs: der Hinweis unter den Summen und die orange Markierung in der Zeile](/screenshots/blog/currency-missing-rate-2026-10-20.png)
 
 ## Wo anfangen
 

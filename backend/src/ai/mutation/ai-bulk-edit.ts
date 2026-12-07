@@ -15,7 +15,7 @@ import type { AiBulkEditPreviewDto, AiExecutionContextWithManager, AiMutationPre
  */
 
 /** Kad's tools of a change in bulk: one card for many rows, never a step of `prepare_mutation_plan`. */
-export const AI_BULK_EDIT_TOOLS: ReadonlySet<string> = new Set(['bulk_update_budget_lines', 'bulk_update_applications']);
+export const AI_BULK_EDIT_TOOLS: ReadonlySet<string> = new Set(['bulk_update_budget_lines', 'bulk_update_applications', 'align_budget_lines_linked_values']);
 
 /**
  * A stored tool message of a bulk card, replayed to the model with the counts of the newest card of
@@ -80,7 +80,7 @@ export function bulkEditToolRule(toolNames: readonly string[]): string | null {
     + ' The records the person left out of an approved card are their choice: prepare no card for them unless the person asks for it.';
 }
 
-export const BULK_EDIT_PLAN_REFUSAL = 'A change in bulk (bulk_update_budget_lines, bulk_update_applications) changes its rows in one card and cannot be part of a mutation plan: call it on its own.';
+export const BULK_EDIT_PLAN_REFUSAL = 'A change in bulk (bulk_update_budget_lines, bulk_update_applications, align_budget_lines_linked_values) changes its rows in one card and cannot be part of a mutation plan: call it on its own.';
 
 const WAITS_SAVEPOINT = 'ai_bulk_edit_waits';
 

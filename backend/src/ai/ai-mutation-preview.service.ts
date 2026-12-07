@@ -245,6 +245,7 @@ export class AiMutationPreviewService {
       ...(presentation.importMapping ? { import_mapping: presentation.importMapping } : {}),
       ...(presentation.bulkEdit ? { bulk_edit: presentation.bulkEdit } : {}),
       ...(presentation.assistantNote ? { assistant_note: presentation.assistantNote } : {}),
+      ...(presentation.linesByOutcome ? { lines_by_outcome: presentation.linesByOutcome } : {}),
       requires_confirmation: preview.status === 'pending',
       actions: preview.status === 'pending'
         ? ['approve', 'reject'] as Array<'approve' | 'reject'>

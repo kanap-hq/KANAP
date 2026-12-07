@@ -194,6 +194,7 @@ Eine von Ihnen gespeicherte Spaltenanordnung behält ihre eigene Auswahl an Spal
 - **Importieren**: Zeilen aus einer Budgetdatei in großer Zahl laden (erfordert `budget:admin`)
 - **Exportieren**: Die Zeilen in eine Budgetdatei exportieren (erfordert `budget:admin`)
 - **Auswahl ändern**: Ein Feld auf allen ausgewählten Zeilen auf einmal ändern (erfordert `budget:member`). Siehe [Zeilen in großer Zahl ändern](#zeilen-in-groer-zahl-andern)
+- **Verknüpfte Werte ausrichten**: Den ausgewählten Zeilen die Werte geben, die ihre verknüpften Werte vorschlagen (erfordert `budget:member`, sichtbar, wenn Ihr Arbeitsbereich verknüpfte Felder hat). Siehe [Zeilen an ihren verknüpften Werten ausrichten](#aligning-on-linked-values)
 - **Auswahl löschen**: Massenlöschung ausgewählter Zeilen (erfordert `budget:admin`). Sie löscht nur die einzeln angehakten Zeilen und ist nicht verfügbar, solange das Kästchen in der Kopfzeile den ganzen Filter erfasst. Eine Zeile mit Beträgen in einer eingefrorenen Spalte kann nicht gelöscht werden. Vor dem Löschen nennt die Bestätigung die behaltenen Zeilen mit der eingefrorenen Spalte. Die anderen werden gelöscht. Dieselbe Löschung gibt es auf der Zeile: **Löschen** (Papierkorbsymbol) in ihrer Kopfzeile, für eine Person mit `budget:admin`, deren Zugriff alle Daten umfasst. Die Prüfung ist dieselbe. Eine Zeile mit Beträgen in einer eingefrorenen Spalte zeigt die Ablehnung und ihren Grund. Wenn die Zeile gelöscht werden kann, bestätigen Sie, die Zeile wird gelöscht und die Liste öffnet sich wieder
 
 **Zurück/Weiter-Navigation**:
@@ -232,6 +233,24 @@ Eine von Ihnen gespeicherte Spaltenanordnung behält ihre eigene Auswahl an Spal
 - Jede geänderte Zeile erhält einen eigenen Eintrag in ihrem Tab **Verlauf**
 - Mit begrenztem Datenzugriff ändern Sie die Zeilen Ihres Zugriffs. Eine Änderung, durch die eine Zeile Ihren Zugriff verlassen würde, wird für diese Zeile abgelehnt
 - [Kad](ai-assistant.md#changing-records-in-bulk) nimmt dieselbe Änderung vor, wenn Sie in einer Unterhaltung darum bitten, mit denselben Rechten. Seine Vorschau listet die Zeilen, die er ändert, und Sie können einzelne ausschließen, bevor Sie sie genehmigen
+
+### Zeilen an ihren verknüpften Werten ausrichten { #aligning-on-linked-values }
+
+Eine Änderung eines [verknüpften Werts](#linked-values) ändert keine Zeile: Die Zeilen mit dem alten Vorschlag erscheinen unter **Verknüpfte Werte** oder **Run oder Build** in der Spalte **Zu prüfen**. Zeilen, die vor dem Festlegen der verknüpften Werte angelegt wurden, erscheinen dort ebenfalls. **Verknüpfte Werte ausrichten** bringt sie in einem Schritt wieder in Einklang.
+
+1. Wählen Sie die Zeilen aus und klicken Sie auf **Verknüpfte Werte ausrichten** (Link-Symbol, neben **Auswahl ändern**). Die Schaltfläche erscheint, wenn Ihr Arbeitsbereich mindestens ein verknüpftes Feld hat
+2. Kreuzen Sie die auszurichtenden Felder an: **Run oder Build**, wenn eine Dimension es vorschlägt, dann jede Dimension, die von einer anderen vorgeschlagen wird. Beim Öffnen sind alle angekreuzt. Behalten Sie mindestens eines
+3. Das Fenster zählt die Zeilen: wie viele sich ändern, wie viele ohne Änderung bleiben (bereits ausgerichtet oder ohne verknüpften Wert für die angekreuzten Felder) und wie viele ausgelassen werden, jeweils mit dem Grund. Darunter zeigt eine Liste jede Änderung: die Zeile, das Feld, den Wert vorher und den Wert nachher. Die ausgelassenen Zeilen stehen dort mit ihrem Grund, zum Beispiel „Für Sie nur lesbar“
+4. Klicken Sie auf **12 Zeilen ausrichten** (mit Ihrer Anzahl). Das Fenster zeigt das Ergebnis, und die Liste und ihre Spalte **Zu prüfen** sind dahinter aktuell
+
+**Gut zu wissen**:
+
+- Ein angekreuztes Feld erhält den Wert, den sein verknüpfter Wert vorschlägt, auch wenn es einen anderen Wert enthält
+- Ein Feld, dessen Wert nichts vorschlägt, bleibt, wie es ist: Nichts wird geleert
+- Ein deaktivierter verknüpfter Wert oder einer für die andere Zeilenart ändert nichts
+- Es gelten dieselben Grenzen wie bei einer Massenänderung: bis zu 5.000 Zeilen, eine neue Zählung, wenn sich die Liste inzwischen geändert hat, und nur die Zeilen Ihres Zugriffs
+- Jede geänderte Zeile erhält einen Eintrag in ihrem Reiter **Verlauf**
+- [Kad](ai-assistant.md) macht dasselbe, wenn Sie es bitten, Zeilen an ihren verknüpften Werten auszurichten. Seine Vorschau zählt für jedes Feld die Zeilen, die sich ändern, und die ausgelassenen Zeilen
 
 ---
 
@@ -332,7 +351,7 @@ Ein Wert einer Dimension kann einen Wert für andere Felder der Zeile vorschlage
 
 - Eine Änderung eines Vorschlags ändert nie die Zeilen. Ist das Feld der Zeile leer oder enthält es einen anderen Wert, erscheint ein orangefarbener Punkt neben der Beschriftung des Felds. Fahren Sie mit der Maus darüber, um zu lesen, was erwartet wird, zum Beispiel „Innenauftrag OI-1001 sieht Betrieb vor.“
 - Wählen Sie den vorgeschlagenen Wert, damit der Punkt verschwindet, oder behalten Sie Ihren: Die Zeile bleibt gültig
-- Die Spalte **Zu prüfen** der Liste zeigt diese Zeilen unter **Run oder Build** und **Verknüpfte Werte**. Filtern Sie sie auf eine der beiden Prüfungen, um alle zu finden
+- Die Spalte **Zu prüfen** der Liste zeigt diese Zeilen unter **Run oder Build** und **Verknüpfte Werte**. Filtern Sie sie auf eine der beiden Prüfungen, um alle zu finden, und [richten Sie sie](#aligning-on-linked-values) in einem Schritt aus
 - Ein deaktivierter verknüpfter Wert oder einer für den anderen Zeilentyp schlägt nichts vor. Auf einer deaktivierten oder nur für den anderen Typ verwendeten Dimension wird nichts geprüft. Ein deaktivierter Wert, den die Zeile noch enthält, behält seine Vorschläge
 
 ---

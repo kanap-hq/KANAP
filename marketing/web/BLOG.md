@@ -25,7 +25,7 @@ Fill in the frontmatter (the block between the `---` lines):
 | `title` | yes | Sentence case, no trailing period. Around 60 characters reads well in the list and in search results. |
 | `description` | yes | One or two sentences. This is the excerpt on the index, the meta description for search, and the RSS summary. |
 | `date` | yes | `YYYY-MM-DD`. A future date keeps the article out of the build until that day (useful to prepare a post ahead of a deploy). |
-| `topic` | yes | One of `agents`, `self-hosting`, `cost`, `glpi`, `mapping`, `portfolio`, `compliance`, `release`. Shown as the chip next to the article. |
+| `topic` | yes | One of `agents`, `self-hosting`, `cost`, `glpi`, `mapping`, `portfolio`, `compliance`, `guides`, `release`. Shown as the chip next to the article. |
 | `features` | no | Feature pages that list this article: `budget`, `portfolio`, `it-landscape`, `knowledge`, `ai`, `agents`. When the field is absent, the topic supplies a default (see below). |
 | `author` | no | Defaults to `KANAP`. |
 | `authorRole` | no | Short line after the name, e.g. `Founder, CIO`. |

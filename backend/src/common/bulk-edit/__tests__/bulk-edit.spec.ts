@@ -228,6 +228,22 @@ async function main() {
     const { manager } = fakeManager();
     await assert.rejects(runBulkEdit(manager, fakeList(rows, {}, rows[2].id), parseBulkSelection({ all: true }), parseBulkConfirmation({ dry_run: true }, true), change), /boom/);
   }
+  // A list whose change depends on the row (`rowChange`): the fingerprint holds each row's change,
+  // so the same rows taking another change since the count refuse the write; without it, unchanged.
+  {
+    const { manager } = fakeManager();
+    const perRow = new Map(rows.map((row) => [row.id, 'run']));
+    const list = { ...fakeList(rows), rowChange: (row: Row) => perRow.get(row.id)! };
+    const dry = await runBulkEdit(manager, list, parseBulkSelection({ all: true }), parseBulkConfirmation({ dry_run: true }, true), change);
+    assert.notEqual(dry.fingerprint, bulkFingerprint(rows.map((row) => row.id), change), 'each row\'s change is part of the fingerprint');
+    assert.equal(dry.fingerprint, bulkFingerprint([...rows].reverse().map((row) => row.id), change, new Map([...perRow].reverse())), 'whatever the order');
+    perRow.set(rows[3].id, 'build');
+    const confirm = parseBulkConfirmation({ as_of: dry.as_of, expected_rows: dry.rows, fingerprint: dry.fingerprint }, true);
+    await assert.rejects(
+      runBulkEdit(manager, list, parseBulkSelection({ all: true }), confirm, change),
+      (err: any) => err.status === 409 && err.getResponse().code === 'bulk_list_changed',
+    );
+  }
   // Outside a transaction: refused (the dry run could not roll back).
   {
     const manager = { queryRunner: { isTransactionActive: false }, query: async () => [] } as any;

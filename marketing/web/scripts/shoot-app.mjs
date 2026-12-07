@@ -102,6 +102,36 @@ const clickText = async (page, selector, text) => {
   return false;
 };
 
+// Column chooser by wanted state (the defaults changed with the 26.12 grid: tick or untick only when it differs).
+const setColumns = async (page, { on = [], off = [] }) => {
+  // The column choice carries over from one run to the next: start from the defaults.
+  if (await clickText(page, 'button', 'Reset columns')) await sleep(1000);
+  await clickText(page, 'button', 'Choose columns');
+  await page.waitForSelector('.MuiPopover-paper', { timeout: 10000 });
+  const want = (label, state) => page.evaluateHandle((l, st) => {
+    const lab = [...document.querySelectorAll('.MuiPopover-paper label')].find((n) => n.textContent.trim() === l);
+    return lab && lab.querySelector('input').checked !== st ? lab : null;
+  }, label, state);
+  for (const [labels, state] of [[on, true], [off, false]]) {
+    for (const label of labels) {
+      const el = (await want(label, state)).asElement();
+      if (el) await el.click(); else console.warn(`column '${label}': already ${state ? 'shown' : 'hidden'} or missing`);
+    }
+  }
+  await page.keyboard.press('Escape');
+  await sleep(800);
+};
+
+// The demo tenant was reloaded: the SAP contract id is no longer fixed, open it from the contracts list.
+const openSapContract = async (page) => {
+  await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
+  await sleep(1000);
+  const cell = (await page.$$('xpath/.//div[contains(@class,"ag-cell") and normalize-space(.)="SAP Maintenance & Support"]'))[0];
+  if (!cell) throw new Error('SAP Maintenance & Support not in the contracts list');
+  await cell.click();
+  await page.waitForFunction(() => /Without a decision/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+};
+
 // MUI select placed after a plain text label (report and operations forms);
 // `nth` picks a later select in the same group (e.g. the Columns pairs).
 const pickSelect = async (page, label, option, nth = 1) => {
@@ -279,6 +309,39 @@ const askPlaid = async (page, question, done) => {
     you?.scrollIntoView({ block: 'start' });
   });
   await sleep(600);
+};
+
+// Article "moving off Excel" (2026-12-06): Kad imports a French home-made application inventory
+// (scripts/fixtures/inventaire-applicatif.xlsx). The preview is left pending (nothing approved): reject the card afterwards.
+// --reopen opens the conversation again instead of asking (nothing written).
+const INVENTORY_IMPORT_TITLE = 'Import these applications.';
+const openInventoryImport = async (page) => {
+  const title = INVENTORY_IMPORT_TITLE;
+  if (has('reopen')) {
+    await page.waitForSelector('textarea', { timeout: 30000 });
+    await page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 15000 }, title);
+    const [conversation] = await page.$$(`xpath/.//*[normalize-space(text())="${title}"]`);
+    await conversation.click();
+    await page.waitForFunction(() => [...document.querySelectorAll('main button')].some((b) => b.innerText.trim() === 'Approve'), { timeout: 30000 });
+    const toggle = await page.$('main button:has(svg[data-testid="MenuIcon"])');
+    if (toggle && (await page.evaluate(() => /New conversation/.test(document.querySelector('main')?.innerText || '')))) {
+      await toggle.click();
+      await sleep(600);
+    }
+  } else {
+    await page.waitForFunction(() => document.querySelector('main textarea') || /I agree/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+    const [consent] = await page.$$('xpath/.//main//label[contains(., "I agree")]//input[@type="checkbox"]');
+    if (consent) await consent.click();
+    await page.waitForSelector('textarea', { timeout: 30000 });
+    const input = await page.$('input[type="file"]');
+    await input.uploadFile(resolve('scripts/fixtures/inventaire-applicatif.xlsx'));
+    await page.waitForFunction(() => /inventaire-applicatif/.test(document.querySelector('main')?.innerText || ''), { timeout: 20000 });
+    const t0 = Date.now();
+    await askPlaid(page, title, () => /Approve/i.test(document.querySelector('main')?.innerText || ''));
+    console.log(`Kad answered in ${Math.round((Date.now() - t0) / 1000)} s`);
+  }
+  await sleep(1500);
+  await hideDevBadge(page);
 };
 
 // Kad feature page, read-only variant: open a conversation that already exists on the tenant (found by its
@@ -747,11 +810,6 @@ const PAGES = {
       await page.waitForFunction(() => /100(\.00)?%/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
     },
   },
-  'budget-currency-2026-10-13': {
-    path: '/ops/operations/currency',
-    waitFor: 'main',
-    prepare: (page) => page.waitForFunction(() => /\d\.\d{6}/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 }),
-  },
   'budget-top-lines-2026-10-13': {
     path: '/ops/reports/top-opex?scope=opex',
     waitFor: 'main',
@@ -763,27 +821,22 @@ const PAGES = {
       await sleep(1500);
     },
   },
-  'budget-lines-filters-2026-10-13': {
+  'budget-lines-filters-2026-12-06': {
     path: '/ops/budget',
     waitFor: 'main',
     async prepare(page) {
       await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
-      // Hide Paying company, Contract and Allocation so the 2026 amounts fit
-      // next to the Account column (column choice is kept in localStorage only).
-      await clickText(page, 'button', 'Choose columns');
-      await page.waitForSelector('.MuiPopover-paper', { timeout: 10000 });
-      for (const label of ['Paying company', 'Contract', 'Allocation']) await clickText(page, '.MuiPopover-paper label', label);
-      await page.keyboard.press('Escape');
-      await sleep(800);
+      // Hide Paying company so the 2026 amounts fit next to the Account column (column choice is kept in localStorage only).
+      await setColumns(page, { off: ['Paying company', 'Contract', 'Allocation'] });
       // Account set filter: clear, then tick the two software accounts.
       const col = await page.$eval('.ag-header-cell[col-id="account_display"]', (h) => h.getAttribute('aria-colindex'));
       await page.click(`.ag-floating-filter[aria-colindex="${col}"] button`);
       await page.waitForFunction(
-        () => [...document.querySelectorAll('.ag-popup button')].some((b) => b.textContent?.trim() === 'Clear')
+        () => [...document.querySelectorAll('.ag-popup button')].some((b) => b.textContent?.trim() === 'None')
           && document.querySelectorAll('.ag-popup label').length > 2,
         { timeout: 20000 },
       );
-      await clickText(page, '.ag-popup button', 'Clear');
+      await clickText(page, '.ag-popup button', 'None');
       await sleep(500);
       for (const account of SOFTWARE_ACCOUNTS) await clickText(page, '.ag-popup label', account);
       await page.waitForFunction(
@@ -794,7 +847,7 @@ const PAGES = {
     },
   },
   // Budget tab opened with the list filter in the URL: the "n of N" pill counts the filtered lines.
-  'budget-tab-2026-10-13': {
+  'budget-tab-2026-12-06': {
     path: `/ops/budget/${SAAS_ITEM_ID}/budget?year=2026&filters=${encodeURIComponent(
       JSON.stringify({ account_display: { filterType: 'set', values: SOFTWARE_ACCOUNTS } }),
     )}`,
@@ -805,7 +858,7 @@ const PAGES = {
       await sleep(1000);
     },
   },
-  'budget-quantity-price-2026-10-13': {
+  'budget-quantity-price-2026-12-06': {
     path: `/ops/budget/${STAFFING_ITEM_ID}/budget?year=2026`,
     waitFor: 'main',
     async prepare(page) {
@@ -815,7 +868,7 @@ const PAGES = {
     },
   },
   // Preview only (never "Copy"): all lines, 2026 Expected landing -> 2027 Budget, +3 %.
-  'copy-budget-columns-2026-10-13': {
+  'copy-budget-columns-2026-12-06': {
     path: '/ops/operations/copy-budget',
     waitFor: 'main',
     async prepare(page) {
@@ -828,18 +881,22 @@ const PAGES = {
       const [pct] = await page.$$('xpath/.//*[normalize-space(text())="Percentage increase"]/following::input[1]');
       await pct.click({ clickCount: 3 });
       await page.keyboard.type('3');
-      await clickText(page, 'button', 'Preview');
-      await page.waitForFunction(() => /lines? in the preview/.test(document.body.innerText), { timeout: 60000 });
+      // Since the 26.12 copy page the preview runs by itself once the options are complete (no Preview button).
+      await page.waitForFunction(() => /To copy/.test(document.querySelector('main')?.innerText || '') && !/Calculating/i.test(document.querySelector('main')?.innerText || ''), { timeout: 60000 });
       await sleep(1500);
+      // The percentage field keeps its focus and its help tooltip: leave both.
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.mouse.move(1500, 20);
+      await sleep(1000);
     },
   },
-  'reporting-landing-2026-10-13': {
+  'reporting-landing-2026-12-06': {
     path: '/ops/reports',
     waitFor: 'main',
     prepare: (page) => page.waitForFunction(() => document.querySelector('main')?.innerText.includes('Cost per FTE'), { timeout: 20000 }),
   },
   // Last year's landing against this year's budget (2027 is empty on the demo tenant).
-  'top-increase-2026-10-13': {
+  'top-increase-2026-12-06': {
     path: '/ops/reports/opex-delta?scope=opex',
     waitFor: 'main',
     async prepare(page) {
@@ -853,7 +910,7 @@ const PAGES = {
       await sleep(1500);
     },
   },
-  'cost-per-fte-2026-10-13': {
+  'cost-per-fte-2026-12-06': {
     path: '/ops/reports/cost-per-fte?scope=opex',
     waitFor: 'main',
     async prepare(page) {
@@ -911,42 +968,39 @@ const PAGES = {
       await sleep(1500);
     },
   },
-  // OPEX/CAPEX article (2026-10-17): the S/4HANA program lines, OPEX and CAPEX together, Type and Program columns.
+  // OPEX/CAPEX article (2026-10-17, retaken 2026-12-06): the budget lines, OPEX and CAPEX together, Type and Budget reference columns.
   // Quick filter and column choice stay in this browser only; nothing is saved server side.
-  'opex-capex-list-2026-10-17': {
+  'opex-capex-list-2026-12-06': {
     path: '/ops/budget',
     waitFor: 'main',
     async prepare(page) {
       await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
-      await clickText(page, 'button', 'Choose columns');
-      await page.waitForSelector('.MuiPopover-paper', { timeout: 10000 });
-      for (const label of ['Paying company', 'Contract', 'Allocation', 'Expected landing Y (2026)', 'Task', 'Program']) await clickText(page, '.MuiPopover-paper label', label);
-      await page.keyboard.press('Escape');
-      await sleep(800);
-      await page.type('input[placeholder="Quick filter"]', 'REF-SAP-S4', { delay: 20 });
-      await page.waitForFunction(() => /Total \(\d+ lines\)/.test(document.querySelector('.ag-floating-bottom')?.textContent || '') && document.querySelectorAll('.ag-center-cols-container .ag-row').length < 30, { timeout: 30000 });
+      // "Program" is called "Budget reference" since 26.12.
+      await setColumns(page, { on: ['Budget reference'], off: ['Paying company', 'Contract', 'Allocation', 'Expected landing Y (2026)', 'Task'] });
+      // Whole list, OPEX and CAPEX together, no quick filter: the Type column carries the point.
+      await page.waitForFunction(() => /Total \(\d+ lines\)/.test(document.querySelector('.ag-floating-bottom')?.textContent || ''), { timeout: 30000 });
       await sleep(1500);
     },
   },
   // OPEX/CAPEX article (2026-10-17): CAPEX line of the S/4HANA program, Properties panel open.
-  'opex-capex-line-properties-2026-10-17': {
+  'opex-capex-line-properties-2026-12-06': {
     path: '/ops/budget/BL-119',
     waitFor: 'main',
     async prepare(page) {
       await openProperties(page);
-      await page.waitForFunction(() => /Program/.test(document.querySelector('aside')?.innerText || ''), { timeout: 30000 });
+      await page.waitForFunction(() => /Program|Budget reference/.test(document.querySelector('aside')?.innerText || ''), { timeout: 30000 });
       await sleep(1500);
       await hideControls(page, HIDDEN_DIMENSIONS);
       await sleep(1000);
     },
   },
   // OPEX/CAPEX article (2026-10-17): Analytics dimensions report, CAPEX tab, Purpose, 2026.
-  'opex-capex-report-purpose-2026-10-17': {
+  'opex-capex-report-purpose-2026-12-06': {
     path: '/ops/reports/analytics?scope=capex',
     waitFor: 'main',
     async prepare(page) {
       await waitForReport(page);
-      await page.waitForFunction(() => document.querySelector('main')?.innerText.includes('Group CAPEX totals by Cost pool'), { timeout: 30000 }).catch(() => console.warn('CAPEX tab not applied'));
+      await page.waitForFunction(() => document.querySelector('main')?.innerText.includes('CAPEX by Cost pool'), { timeout: 30000 }).catch(() => console.warn('CAPEX tab not applied'));
       await pickSelect(page, 'Dimension', 'Purpose');
       await hideControls(page, HIDDEN_DIMENSIONS);
       await page.waitForFunction(() => /Total Budget/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
@@ -954,7 +1008,7 @@ const PAGES = {
     },
   },
   // OPEX/CAPEX article (2026-10-17): "Change type..." window open on a CAPEX line; shot taken before Cancel, nothing is saved.
-  'opex-capex-change-type-2026-10-17': {
+  'opex-capex-change-type-2026-12-06': {
     path: '/ops/budget/BL-119',
     waitFor: 'main',
     async prepare(page) {
@@ -968,7 +1022,7 @@ const PAGES = {
     },
   },
   // FTE article (2026-10-18): Revision 2026 of BL-83 built from three lines (local demo data), Properties closed.
-  'fte-quantity-price-2026-10-18': {
+  'fte-quantity-price-2026-12-06': {
     path: '/ops/budget/BL-83/budget?year=2026',
     waitFor: 'main',
     async prepare(page) {
@@ -983,13 +1037,13 @@ const PAGES = {
     },
   },
   // FTE article (2026-10-18): working-day calendars list (standards, "218 working days", "No leave").
-  'fte-calendars-2026-10-18': {
+  'fte-calendars-2026-12-06': {
     path: '/master-data/working-day-calendars',
     waitFor: 'main',
     prepare: (page) => page.waitForFunction(() => /218 working days/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 }),
   },
   // FTE article (2026-10-18): Staffing by month report, Budget 2026, grouped by supplier.
-  'fte-staffing-by-month-2026-10-18': {
+  'fte-staffing-by-month-2026-12-06': {
     path: '/ops/reports/staffing?scope=all',
     waitFor: 'main',
     async prepare(page) {
@@ -1000,7 +1054,7 @@ const PAGES = {
     },
   },
   // FTE article (2026-10-18): Cost per FTE report, all lines, grouped by supplier, 2026 Budget and Expected landing.
-  'fte-cost-per-fte-2026-10-18': {
+  'fte-cost-per-fte-2026-12-06': {
     path: '/ops/reports/cost-per-fte?scope=all',
     waitFor: 'main',
     async prepare(page) {
@@ -1015,21 +1069,17 @@ const PAGES = {
   },
   // FTE article (2026-10-18): budget lines with FTE declared, Budget and Expected landing 2026 amounts and FTE side by side.
   // Quick column choice and filter stay in this browser only; nothing is saved server side.
-  'fte-budget-lines-2026-10-18': {
+  'fte-budget-lines-2026-12-06': {
     path: '/ops/budget',
     waitFor: 'main',
     async prepare(page) {
       await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
-      await clickText(page, 'button', 'Choose columns');
-      await page.waitForSelector('.MuiPopover-paper', { timeout: 10000 });
-      for (const label of ['Paying company', 'Contract', 'Allocation', 'Account', 'Task', 'Budget FTE (2026)', 'Expected landing FTE (2026)', 'FTE declared']) await clickText(page, '.MuiPopover-paper label', label);
-      await page.keyboard.press('Escape');
-      await sleep(800);
+      await setColumns(page, { on: ['Budget FTE (2026)', 'Expected landing FTE (2026)', 'FTE declared', 'Expected landing Y (2026)'], off: ['Paying company', 'Contract', 'Allocation', 'Account', 'Task'] });
       // FTE declared set filter: Yes only.
       const col = await page.$eval('.ag-header-cell[col-id="has_fte"]', (h) => h.getAttribute('aria-colindex'));
       await page.click(`.ag-floating-filter[aria-colindex="${col}"] button`);
       await page.waitForFunction(() => document.querySelectorAll('.ag-popup label').length > 1, { timeout: 20000 });
-      await clickText(page, '.ag-popup button', 'Clear');
+      await clickText(page, '.ag-popup button', 'None');
       await sleep(500);
       await clickText(page, '.ag-popup label', 'Yes');
       await page.waitForFunction(
@@ -1042,7 +1092,7 @@ const PAGES = {
     },
   },
   // Currencies article (2026-10-20): currency settings page, settings form and exchange rate table. Read-only.
-  'currency-settings-2026-10-20': {
+  'currency-settings-2026-12-06': {
     path: '/ops/operations/currency',
     waitFor: 'main',
     async prepare(page) {
@@ -1053,24 +1103,20 @@ const PAGES = {
   // Currencies article (2026-10-20): lines of the two subsidiaries (EUR and USD) side by side, totals in the reporting currency.
   // Paying company = both companies, quick filter --q (default "telecom"). Column choice and filters stay in this browser only;
   // run it apart from the other list shots.
-  'currency-us-lines-2026-10-20': {
+  'currency-us-lines-2026-12-06': {
     path: '/ops/budget',
     waitFor: 'main',
     async prepare(page) {
       await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
-      await clickText(page, 'button', 'Choose columns');
-      await page.waitForSelector('.MuiPopover-paper', { timeout: 10000 });
-      for (const label of (flag('cols-off', 'Contract,Allocation,Task,Currency') || '').split(',').filter(Boolean)) await clickText(page, '.MuiPopover-paper label', label);
-      await page.keyboard.press('Escape');
-      await sleep(800);
+      await setColumns(page, { on: ['Currency', 'Expected landing Y (2026)'], off: ['Contract', 'Allocation', 'Task'] });
       const col = await page.$eval('.ag-header-cell[col-id="paying_company_name"]', (h) => h.getAttribute('aria-colindex'));
       await page.click(`.ag-floating-filter[aria-colindex="${col}"] button`);
       await page.waitForFunction(
-        () => [...document.querySelectorAll('.ag-popup button')].some((b) => b.textContent?.trim() === 'Clear')
+        () => [...document.querySelectorAll('.ag-popup button')].some((b) => b.textContent?.trim() === 'None')
           && document.querySelectorAll('.ag-popup label').length > 1,
         { timeout: 20000 },
       );
-      await clickText(page, '.ag-popup button', 'Clear');
+      await clickText(page, '.ag-popup button', 'None');
       await sleep(500);
       for (const company of ['Fromage & Co SA', 'Fromage & Co Inc.']) await clickText(page, '.ag-popup label', company);
       await sleep(1500);
@@ -1083,7 +1129,7 @@ const PAGES = {
     },
   },
   // Currencies article (2026-10-20): "Manual exchange rate" dialog opened on the USD cell of 2027, 0.89 typed, never saved.
-  'currency-manual-rate-2026-10-20': {
+  'currency-manual-rate-2026-12-06': {
     path: '/ops/operations/currency',
     waitFor: 'main',
     async prepare(page) {
@@ -1112,46 +1158,17 @@ const PAGES = {
       await sleep(1000);
     },
   },
-  // Currencies article (2026-10-20): missing-rate warning under the totals and orange mark on the line.
-  // Needs a temporary OPEX line in a currency with no rate (XTS, the ISO test code), deleted after the shot. Software Licenses account only.
-  'currency-missing-rate-2026-10-20': {
-    path: '/ops/budget',
-    waitFor: 'main',
-    async prepare(page) {
-      await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
-      await clickText(page, 'button', 'Choose columns');
-      await page.waitForSelector('.MuiPopover-paper', { timeout: 10000 });
-      for (const label of ['Contract', 'Allocation', 'Task', 'Expected landing Y (2026)', 'Currency']) await clickText(page, '.MuiPopover-paper label', label);
-      await page.keyboard.press('Escape');
-      await sleep(800);
-      const col = await page.$eval('.ag-header-cell[col-id="account_display"]', (h) => h.getAttribute('aria-colindex'));
-      await page.click(`.ag-floating-filter[aria-colindex="${col}"] button`);
-      await page.waitForFunction(
-        () => [...document.querySelectorAll('.ag-popup button')].some((b) => b.textContent?.trim() === 'Clear')
-          && document.querySelectorAll('.ag-popup label').length > 2,
-        { timeout: 20000 },
-      );
-      await clickText(page, '.ag-popup button', 'Clear');
-      await sleep(500);
-      await clickText(page, '.ag-popup label', SOFTWARE_ACCOUNTS[1]); // 612200 - Software Licenses
-      await sleep(1500);
-      await page.keyboard.press('Escape');
-      await page.waitForFunction(() => /Total \(\d+ lines\)/.test(document.querySelector('.ag-floating-bottom')?.textContent || ''), { timeout: 30000 });
-      await page.mouse.click(1000, 140);
-      await sleep(1500);
-    },
-  },
   // IT contracts article (2026-10-17): SAP Maintenance & Support, Overview tab (deadline sentence, terms timeline, decision panel).
-  'contracts-sap-overview-2026-10-17': {
-    path: '/ops/contracts/7ebe07da-0b08-4945-bcf2-fc214bddf881/overview',
+  'contracts-sap-overview-2026-12-06': {
+    path: '/ops/contracts',
     waitFor: 'main',
     async prepare(page) {
-      await page.waitForFunction(() => /Without a decision/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+      await openSapContract(page);
       await sleep(1000);
     },
   },
   // IT contracts article (2026-10-17): contracts list, quick filter "To decide within 90 days".
-  'contracts-to-decide-2026-10-17': {
+  'contracts-to-decide-2026-12-06': {
     path: '/ops/contracts',
     waitFor: 'main',
     async prepare(page) {
@@ -1170,18 +1187,18 @@ const PAGES = {
     },
   },
   // IT contracts article (2026-10-17): decision panel after "Terminate" (nothing confirmed: the panel is left open as is).
-  'contracts-cancel-2026-10-17': {
-    path: '/ops/contracts/7ebe07da-0b08-4945-bcf2-fc214bddf881/overview',
+  'contracts-cancel-2026-12-06': {
+    path: '/ops/contracts',
     waitFor: 'main',
     async prepare(page) {
-      await page.waitForFunction(() => /Without a decision/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+      await openSapContract(page);
       await clickText(page, 'button', 'Terminate');
       await page.waitForFunction(() => /lose this contract/.test(document.querySelector('main')?.innerText || ''), { timeout: 20000 });
       await sleep(1000);
     },
   },
   // IT contracts article (2026-10-17): budget coverage of the contracts list, 2026, Budget column, no filter.
-  'contracts-budget-coverage-2026-10-17': {
+  'contracts-budget-coverage-2026-12-06': {
     path: '/ops/contracts',
     waitFor: 'main',
     async prepare(page) {
@@ -1194,6 +1211,8 @@ const PAGES = {
       await clickText(page, 'li[role="option"]', '2026');
       await sleep(800);
       await page.waitForFunction(() => document.querySelector('main')?.innerText.includes('Committed 2026'), { timeout: 20000 }).catch(() => console.warn('Committed 2026 not shown'));
+      // Budget and Gap columns sit beyond the right edge by default: hide Reference and Company to bring them in.
+      await setColumns(page, { on: ['Budget 2026', 'Gap'], off: ['Reference', 'Company'] });
       await sleep(1500);
     },
   },
@@ -1915,6 +1934,84 @@ const PAGES = {
       await page.waitForFunction(() => /3 kept of 4/.test(document.querySelector('main')?.innerText || ''), { timeout: 15000 });
       await page.mouse.move(5, 900);
       await sleep(800);
+    },
+  },
+  'kad-import-inventory-2026-12-06': {
+    frame: 1600,
+    path: '/ai',
+    waitFor: 'main',
+    async prepare(page) {
+      await openInventoryImport(page);
+      // The question and its attachment at the top of the conversation, Kad's answer below.
+      await page.evaluate(() => {
+        const you = [...document.querySelectorAll('main *')].find((n) => !n.children.length && n.textContent?.trim() === 'You');
+        you?.scrollIntoView({ block: 'start' });
+      });
+      await page.mouse.move(5, 900);
+      await sleep(800);
+    },
+  },
+  // Same card, lower part: the import check with its matched values unfolded, the two rows that look like an
+  // existing application, and the three buttons. Run with --reopen after kad-import-inventory.
+  'kad-import-lookalikes-2026-12-06': {
+    frame: 1600,
+    path: '/ai',
+    waitFor: 'main',
+    async prepare(page) {
+      await openInventoryImport(page);
+      // --link (once, writes a message): tells Kad which suppliers two short names stand for; its new preview marks them "Proposed by Kad".
+      if (has('link')) {
+        await askPlaid(page, 'Dell is Dell Technologies and Generix is Generix Group. Link them.', () => /Dell Technologies/.test(document.querySelector('main')?.innerText || ''));
+        await sleep(1500);
+      } else {
+        await page.evaluate(() => {
+          const you = [...document.querySelectorAll('main *')].filter((n) => !n.children.length && n.textContent?.trim() === 'You').pop();
+          you?.scrollIntoView({ block: 'start' });
+        });
+      }
+      const matched = (await page.$$('xpath/.//*[contains(normalize-space(text()),"values matched")]')).pop();
+      await matched.click();
+      await sleep(800);
+      const [check] = await page.$$('xpath/.//*[normalize-space(text())="Import check"]');
+      await check.evaluate((el) => {
+        let e = el;
+        while (e && !(e.scrollHeight > e.clientHeight + 20 && getComputedStyle(e).overflowY === 'auto')) e = e.parentElement;
+        e.scrollBy(0, el.getBoundingClientRect().top - e.getBoundingClientRect().top - 12);
+      });
+      await page.mouse.move(5, 900);
+      await sleep(800);
+      if (has('dump')) {
+        const text = await page.evaluate(() => document.querySelector('main').innerText);
+        console.log(text.slice(text.lastIndexOf('Import check')));
+      }
+    },
+  },
+  // The budget file check of the list's own Import button (scripts/fixtures/budget-2027.xlsx, OPEX and CAPEX rows
+  // in Kadratis columns). Nothing is loaded: the shot stops at the check.
+  'budget-file-check-2026-12-06': {
+    frame: 1600,
+    path: '/ops/budget',
+    waitFor: 'main',
+    async prepare(page) {
+      await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
+      await clickText(page, 'button', 'Import');
+      await page.waitForSelector('.MuiDialog-paper', { timeout: 15000 });
+      const input = await page.waitForSelector('.MuiDialog-paper input[type="file"]', { timeout: 15000 });
+      await input.uploadFile(resolve('scripts/fixtures/budget-2027.xlsx'));
+      await page.waitForFunction(() => /Changes|Errors|Warnings/.test(document.querySelector('.MuiDialog-paper')?.innerText || ''), { timeout: 60000 });
+      await sleep(2000);
+      if (has('tick')) {
+        const [box] = await page.$$('xpath/.//*[contains(@class,"MuiDialog-paper")]//label[contains(., "Create missing suppliers")]//input');
+        if (box) await box.evaluate((e) => e.click());
+        await sleep(3000);
+      }
+      const matched = (await page.$$('xpath/.//*[contains(@class,"MuiDialog-paper")]//*[contains(normalize-space(text()),"matched")]')).pop();
+      if (matched) await matched.click();
+      await sleep(800);
+      await hideDevBadge(page);
+      await page.mouse.move(5, 900);
+      await sleep(800);
+      if (has('dump')) console.log(await page.evaluate(() => document.querySelector('.MuiDialog-paper').innerText));
     },
   },
   // Release 26.11.1: the business process list as a tree with its ISO 9001 type (fromage fixture).

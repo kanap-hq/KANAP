@@ -6,7 +6,7 @@ topic: cost
 author: Friedrich
 authorRole: Gründer, CIO
 draft: false
-updated: 2026-10-10
+updated: 2026-12-07
 translationKey: opex-expected-landing
 series:
   key: opex-budget
@@ -18,7 +18,7 @@ September. Das Controlling verlangt eine erste Fassung des Budgets 2027, und die
 
 Diese Serie zeigt Schritt für Schritt, wie Sie in Kadratis ein vollständiges OPEX-Budget vorbereiten. Teil 1: den Endwert des laufenden Jahres absichern. Teil 2: die Zahlen auf 2027 übertragen. Teil 3: präsentieren, verteidigen, festschreiben. Das Prinzip gilt von Anfang bis Ende: Sie ändern nur, was sich bewegt, Kadratis erledigt den Rest, die Präsentation eingeschlossen.
 
-Ihre Zeilen liegen noch in Excel? „CSV importieren“ lädt sie in einem Durchgang, und die Durchsicht beginnt noch am selben Tag. Kadratis prüft die ganze Datei, bevor es etwas schreibt, und schreibt dann nur die Zellen, die sich geändert haben. Der Austausch mit der Tabelle bleibt während der ganzen Durchsicht möglich.
+Ihre Zeilen liegen noch in Excel? Die Schaltfläche **Importieren** lädt sie in einem Durchgang, aus einer Excel-Arbeitsmappe oder einer CSV-Datei, und die Durchsicht beginnt noch am selben Tag. Kadratis prüft die ganze Datei, bevor es etwas schreibt, und schreibt dann nur die Zellen, die sich geändert haben. Der Austausch mit der Tabelle bleibt während der ganzen Durchsicht möglich.
 
 ## Der erwartete Endwert, die Spalte, auf die es ankommt
 
@@ -30,7 +30,7 @@ Er ist auch die Grundlage für das Budget des nächsten Jahres: Ein sorgfältige
 
 Niemand prüft zweihundert Zeilen in einem Zug. Die Liste der Budgetzeilen bedient sich wie eine Tabellenkalkulation: oben ein Schnellfilter, an jeder Spalte Filter mit Kontrollkästchen. Typ, Zahlendes Unternehmen, Konto, Kostenstelle, Zuordnung, Währung, IT-Verantwortlicher, Fachbereichsverantwortlicher, Analysedimensionen: ein paar Häkchen setzen, die Liste wird kürzer, und die Summenzeile rechnet über die Auswahl neu.
 
-![Die Liste der Budgetzeilen, gefiltert auf zwei Softwarekonten. Die Summenzeile folgt der Auswahl: 21 Zeilen.](/screenshots/blog/budget-lines-filters-2026-10-13.png)
+![Die Liste der Budgetzeilen, gefiltert auf zwei Softwarekonten. Die Summenzeile folgt der Auswahl: 21 Zeilen.](/screenshots/blog/budget-lines-filters-2026-12-06.png)
 
 Die Durchsicht teilt sich dann von selbst auf: an einem Vormittag die Dienstleistungen, am nächsten Tag die Lizenzen, danach die Zeilen einer Tochtergesellschaft. Die Filter stehen in der URL. Sie öffnen eine Zeile, kehren zurück, und die Auswahl ist unverändert.
 
@@ -40,7 +40,7 @@ Wenig Zeit? Sortieren Sie nach Betrag und arbeiten Sie die 20 größten Zeilen a
 
 Öffnen Sie die erste Zeile der Auswahl, Reiter **Budget**. Die Pfeile für vorherige und nächste Zeile zeigen „3 von 21“ und folgen Ihrer gefilterten Liste in deren Sortierung. Sie gehen Zeile für Zeile weiter und korrigieren den Endwert nur dort, wo die Wirklichkeit abgewichen ist: ein neu verhandelter Vertrag, ein verschobenes Projekt, Cloud-Verbrauch über Plan.
 
-![Der Reiter Budget einer Budgetzeile: eine Karte pro Spalte, der Betragseditor und das Monatsergebnis, mit „3 von 21“, um durch die Auswahl zu blättern.](/screenshots/blog/budget-tab-2026-10-13.png)
+![Der Reiter Budget einer Budgetzeile: eine Karte pro Spalte, der Betragseditor und das Monatsergebnis, mit „3 von 21“, um durch die Auswahl zu blättern.](/screenshots/blog/budget-tab-2026-12-06.png)
 
 Für Zeilen, die mehr als einen Jahresbetrag verdienen, wählen Sie die Karte der Spalte und legen fest, wie sie sich zusammensetzt: **Betrag** (ganzes Jahr, ein Zeitraum oder zu einem Datum, linear oder 4-4-5), **Menge und Preis** oder **Pro Monat**.
 
@@ -50,9 +50,9 @@ Eine leere Spalte kann **Ausgehend von** einer anderen starten, angepasst um ein
 
 ## Dienstleistungen nach Aufwand: Menge × Preis
 
-Für externe Dienstleister, eine monatliche Pauschale oder Lizenzen pro Einheit sagt ein Jahresbetrag wenig aus. Im Reiter Budget zerlegt „Menge und Preis“ den Betrag in Zeilen: eine Menge, eine Einheit (Personen, Tage oder Stück), ein Stückpreis und ein Zeitraum.
+Für externe Dienstleister, eine monatliche Pauschale oder Lizenzen pro Einheit sagt ein Jahresbetrag wenig aus. Im Reiter Budget zerlegt „Menge und Preis“ den Betrag in Zeilen: eine Menge, eine Einheit (Personen, Tage oder Stück), ein Stückpreis und ein Zeitraum. Ein Konto des Kontenplans kann diese Erfassung verlangen: Zeilen, die davon abweichen, werden dann in der Spalte **Zu prüfen** der Liste gemeldet.
 
-![Eine Dienstleisterzeile aus Menge × Preis: 2 Personen in Vollzeit zu 470 € pro Tag über 218 Arbeitstage, 2 VZÄ über das Jahr.](/screenshots/blog/budget-quantity-price-2026-10-13.png)
+![Eine Dienstleisterzeile aus Menge × Preis: 2 Personen in Vollzeit zu 470 € pro Tag über 218 Arbeitstage, 2 VZÄ über das Jahr.](/screenshots/blog/budget-quantity-price-2026-12-06.png)
 
 Zwei Berater zu 650 € pro Tag, Vollzeit von März bis Dezember: Kadratis berechnet jeden Monat aus den Arbeitstagen im Kalender des Landes des zahlenden Unternehmens, ohne Feiertage. Endet der Einsatz im Oktober oder wurde der Tagessatz neu verhandelt, ändern Sie das Datum oder den Preis, und der Endwert wird neu berechnet. Kein Nachrechnen von Hand mehr.
 
@@ -70,9 +70,9 @@ Diese von Hand eingetragenen Beträge sind sicher: Die automatische Kopie aus Te
 
 ## Profi-Tipp: zuerst die Währungen
 
-Kadratis verwaltet Budgets in mehreren Währungen, aber richten Sie diese vorher ein. Unter Budget → Einstellungen → **Währungen** legen Sie die Berichtswährung, die Standardwährungen für OPEX und CAPEX und die Liste der zulässigen Währungen fest. Die Wechselkurse werden pro Geschäftsjahr automatisch abgeglichen und eingefroren, wenn Sie die Standard-Budgetspalte einfrieren. Jede Zeile behält ihre Währung. Summen und Berichte rechnen in die Berichtswährung um.
+Kadratis verwaltet Budgets in mehreren Währungen, aber richten Sie diese vorher ein. Unter Budget → Einstellungen → **Währungen** legen Sie die Berichtswährung, die Standardwährung und die Liste der zulässigen Währungen fest. Die Wechselkurse werden pro Geschäftsjahr automatisch abgeglichen und eingefroren, wenn Sie die Standard-Budgetspalte einfrieren. Jede Zeile behält ihre Währung. Summen und Berichte rechnen in die Berichtswährung um.
 
-![Die Währungseinstellungen: Berichtswährung, Standardwährungen, zulässige Währungen und die Wechselkurse für 2025 bis 2027.](/screenshots/budget-currency-2026-10-13.png)
+![Die Währungseinstellungen: Berichtswährung, Standardwährung, zulässige Währungen und die Wechselkurse für 2024 bis 2028.](/screenshots/blog/currency-settings-2026-12-06.png)
 
 ## Und CAPEX?
 

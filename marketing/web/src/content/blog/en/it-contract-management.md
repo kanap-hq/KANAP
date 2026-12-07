@@ -2,6 +2,7 @@
 title: "IT contract management in Kadratis"
 description: "Computed deadlines, recorded renewal decisions, commitments compared with the budget: IT contracts under control in Kadratis."
 date: 2026-10-17
+updated: 2026-12-07
 topic: cost
 features: [budget, contracts]
 author: Friedrich
@@ -28,9 +29,9 @@ At Fromage & Co, our sample company, SAP maintenance costs €350,000 a year. It
 
 The contract overview says it in one sentence: "Cancellation possible until 30 Dec 2026 · in 74 days". A timeline shows the past terms, the current term and the next deadline. The following term stays dotted as long as it can still be avoided. A line of facts recalls how long the contract has been renewing.
 
-![The SAP maintenance contract of Fromage & Co: the next cancellation deadline, the timeline of terms and the decision box](/screenshots/blog/contracts-sap-overview-2026-10-17.png)
+![The SAP maintenance contract of Fromage & Co: the next cancellation deadline, the timeline of terms and the decision box](/screenshots/blog/contracts-sap-overview-2026-12-06.png)
 
-A register kept in a spreadsheet loads or exports as a CSV file. The preflight check validates the file before anything is saved.
+A register kept in a spreadsheet loads or exports as an Excel or CSV file. The preflight check validates the file before anything is saved.
 
 ## The list: what comes next, in order
 
@@ -48,7 +49,7 @@ The **To decide within 90 days** quick filter isolates the contracts that need a
 
 "Renewed on" shows what is already settled. The Microsoft agreement, the VMware license and the Orange network have passed their notice: they start a new term on January 1. Better to know it while preparing the budget.
 
-![The contract list of Fromage & Co, filtered on the contracts to decide within 90 days](/screenshots/blog/contracts-to-decide-2026-10-17.png)
+![The contract list of Fromage & Co, filtered on the contracts to decide within 90 days](/screenshots/blog/contracts-to-decide-2026-12-06.png)
 
 ## The decision: renew, renegotiate, terminate
 
@@ -64,7 +65,7 @@ On the contract page, a box says what happens if nobody acts: "Without a decisio
 
 Before a termination is confirmed, the box lists its consequences: the commitment of the year and the next, the applications that lose this contract, the assets that lose their support contract. In the SAP example, the 2027 commitment drops from €350,000 to €175,000, and the 2028 commitment falls to zero.
 
-![The Terminate box of the SAP contract: the earliest end the notice allows and the consequences of the termination](/screenshots/blog/contracts-cancel-2026-10-17.png)
+![The Terminate box of the SAP contract: the earliest end the notice allows and the consequences of the termination](/screenshots/blog/contracts-cancel-2026-12-06.png)
 
 Every decision is recorded: who, when, with what justification. "Renewal confirmed on 2 Oct 2026 by Sophie Laurent", for example. A decision taken too quickly can be undone as long as the deadline has not passed. After a termination, Kadratis reminds you to send the letter before the deadline and to attach it to the contract.
 
@@ -80,7 +81,7 @@ Each contract gets a coverage state: covered, under-budgeted, budget above the c
 
 On the 2026 budget of Fromage & Co, the contracts commit €3.73M. Three of them are linked to no line: the nearshore team in Lisbon, the Fromatech e-commerce team and the Orange network, or €1.58M of commitments to tie back to the budget. In the expected landing, four contracts are under-budgeted, including SAP maintenance. Conversely, the OVHcloud contract ended in May and its line still holds budget.
 
-![The contract list of Fromage & Co with the Committed, Budget and Gap columns of the 2026 budget](/screenshots/blog/contracts-budget-coverage-2026-10-17.png)
+![The contract list of Fromage & Co with the Committed, Budget and Gap columns of the 2026 budget](/screenshots/blog/contracts-budget-coverage-2026-12-06.png)
 
 The link works both ways. The contract's Budget tab shows its lines and their coverage over three years. A budget line leads to its contract. A simple way to avoid oversights!
 
@@ -94,7 +95,7 @@ Kadratis does not draft or sign contracts, and does not run the negotiation: tha
 
 ## Where to start
 
-1. **Load the existing register** from a CSV file, after the preflight check, or create your contracts by hand.
+1. **Load the existing register** from an Excel or CSV file, after the preflight check, or create your contracts by hand.
 2. **Name an owner on every contract**: they will receive the decision tasks.
 3. **Link the budget lines**, starting with the largest contracts. Then look at No budget line and Under-budgeted for the year you are preparing.
 4. **Start the week with To decide**: no deadline goes by without a decision.

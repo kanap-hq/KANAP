@@ -2208,6 +2208,7 @@ function buildToolIsolationCases(
     case 'set_technology_vulnerability_alerts':
     case 'change_vulnerability_state':
     case 'bulk_update_budget_lines':
+    case 'align_budget_lines_linked_values':
     case 'bulk_update_applications':
     case 'update_entity_relations':
     case 'update_task_fields':
