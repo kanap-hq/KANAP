@@ -316,7 +316,7 @@ The **Costs** tab shows what the project's time costs, in the reporting currency
 
 A person's daily cost is the one on their contributor card, or else the one of their contract type (see [Portfolio Settings](portfolio-settings.md#daily-cost)). The estimate is spread evenly over the planned dates, from the planned start to the planned end. The remaining work is spread from today (or the planned start, if later) to the planned end.
 
-The table groups the amounts by contract type. The **Reader** level sees these groups only. From **Detailed reader** up, each group lists its people, with their days and their daily cost.
+The table groups the amounts by contract type. The **Reader** level sees these groups only. From **Detailed reader** up, each group lists its people, with their days and their daily cost. A person's name opens their contributor card, and a warning icon marks a missing daily cost: its tooltip says what to set and where.
 
 **Days not valued** counts the days that add nothing to the amounts: those of a person with a daily cost of zero or without one, and time logged or estimated for no person.
 
