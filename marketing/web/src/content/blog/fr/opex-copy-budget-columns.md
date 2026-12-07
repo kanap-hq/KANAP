@@ -6,7 +6,7 @@ topic: cost
 author: Friedrich
 authorRole: Fondateur, DSI
 draft: false
-updated: 2026-10-10
+updated: 2026-12-07
 series:
   key: opex-budget
   part: 2
@@ -25,13 +25,13 @@ Deuxième passage : construire le budget 2027. Source : Atterrissage prévu 2026
 
 ## L'aperçu d'abord
 
-Votre travail est précieux ! Aussi, **Copier** reste grisé tant qu'aucun aperçu n'a tourné. L'aperçu liste chaque ligne avec sa valeur source, sa valeur actuelle en destination et la valeur après la copie. Les lignes déjà renseignées apparaissent marquées « Ignoré : la destination a des montants » : elles ne seront pas modifiées. L'interrupteur « Écraser les données existantes » couvre les cas assumés ; laissez-le éteint, sauf cas particulier.
+Votre travail est précieux ! Aussi, l'aperçu se calcule de lui-même dès que les options sont choisies, sans rien écrire. Il liste chaque ligne avec sa valeur source, sa valeur actuelle en destination et la valeur après la copie. Les lignes déjà renseignées apparaissent en gris, marquées « Déjà un montant » : elles ne seront pas modifiées. L'interrupteur « Écraser les données existantes » couvre les cas assumés ; laissez-le éteint, sauf cas particulier.
 
-![L'aperçu d'une copie de l'atterrissage prévu 2026 vers le budget 2027, +3 % : valeurs sources, valeurs après la copie, une ligne au prorata et des lignes non valides en 2027.](/screenshots/blog/copy-budget-columns-2026-10-13.png)
+![L'aperçu d'une copie de l'atterrissage prévu 2026 vers le budget 2027, +3 % : la phrase qui résume la copie, les filtres, les valeurs sources et après la copie, une ligne au prorata et des lignes non valides.](/screenshots/blog/copy-budget-columns-2026-12-06.png)
 
-Un bandeau résume l'aperçu, et les totaux sous le tableau donnent la source, la destination actuelle et le total après la copie. Un chiffre vous surprend ? Rien n'est encore écrit. Ajustez, relancez l'aperçu, copiez.
+Une phrase résume l'aperçu : combien de montants seront écrits, combien remplaceront un montant existant, combien de lignes ne sont pas copiées. Des boutons filtrent la grille (**À copier**, **À remplacer**, **Non copiées**, **En erreur**), et les totaux par devise, sous le tableau, donnent la source, la destination actuelle et le total après la copie. Un chiffre vous surprend ? Rien n'est encore écrit. Ajustez une option : l'aperçu se recalcule. Exportez-le au besoin pour le faire valider, puis copiez.
 
-La copie suit aussi la validité des lignes. Une ligne qui se termine en juin 2027 ne reçoit que six mois, marqués « Au prorata » dans l'aperçu ; une ligne non valide en 2027 est écartée (« Non valide en 2027 »).
+La copie suit aussi la validité des lignes. Une ligne qui se termine en juin 2027 ne reçoit que six mois, marqués « Au prorata » dans l'aperçu ; une ligne non valide en 2027 est écartée (« Non valide »).
 
 ## Les lignes en quantité × prix
 

@@ -2,6 +2,7 @@
 title: "OPEX and CAPEX: the IT budget, ready for the finance review"
 description: "Operating and capital spending in one place: IT builds its budget simply, and comes to the review with finance ready."
 date: 2026-10-17
+updated: 2026-12-07
 topic: cost
 author: Friedrich
 authorRole: Founder, CIO
@@ -27,7 +28,7 @@ A second question often gets mixed with the first: run or build? Run keeps exist
 
 In Kadratis, OPEX and CAPEX are a simple field of the budget line. Lines of both types share the same budget columns (scenarios) per year, the same allocations across companies and departments, the same links to applications, projects, contracts and suppliers. The filter of the **Type** column isolates one or the other in one click.
 
-![The budget lines of Fromage & Co: OPEX and CAPEX lines together, with the Type column](/screenshots/blog/opex-capex-list-2026-10-17.png)
+![The budget lines of Fromage & Co: OPEX and CAPEX lines together, with the Type column](/screenshots/blog/opex-capex-list-2026-12-06.png)
 
 The OPEX or CAPEX type drives a few fields of the line:
 
@@ -42,15 +43,15 @@ Analytics dimensions classify lines for reporting, next to the accounting struct
 
 No need to start from scratch! A new Kadratis workspace starts with four recommended dimensions and their values (Cost pool, IT tower, Purpose and Priority). Each one can then be renamed, extended and set up as you see fit.
 
-**"What is this investment for?"** The **Purpose** dimension: replacement, capacity, productivity, security, compliance, growth. Kept for CAPEX lines and made required, it ensures every new investment arrives classified, whether it is created on screen, loaded from a file, prepared by Kad or sent through the API. No more chasing a forgotten column.
+**"What is this investment for?"** The **Purpose** dimension: replacement, capacity, productivity, security, compliance, growth. Keep it for CAPEX lines and make it required: every new investment then arrives classified, whether it is created on screen, loaded from a file, prepared by Kad or sent through the API. No more chasing a forgotten column.
 
 **"What can't we cut?"** The **Priority** dimension: mandatory, high, medium, low. It is what structures the trade-offs in committee. At Fromage & Co, our sample company, mandatory investments weigh €1.13M out of €2.34M in 2026: the S/4HANA migration, the data center refresh and the plant network segmentation.
 
-**"What does this program cost, all in?"** A **Program** dimension, created in seconds, used by OPEX and CAPEX alike, with one value per program. The Fromage & Co S/4HANA program brings together €984k of maintenance, contractors and support in operating spending and €757k of investment (integration, capitalized development, HANA servers): €1.74M for the year, in a single report. When the program ends, the value is disabled: it stays on the lines and in past reports, and is no longer offered.
+**"What does this program cost, all in?"** One more dimension, created in seconds, used by OPEX and CAPEX alike, with one value per program. In the sample data, it is called **Budget reference**: the Fromage & Co S/4HANA program (`REF-SAP-S4`) brings together €704k of support and contractors in operating spending and €757k of investment (integration, capitalized development, HANA servers), €1.46M for the year, in a single report. When the program ends, the value is disabled: it stays on the lines and in past reports, and is no longer offered.
 
 **"What kind of spending is it?"** **Cost pool** and **IT tower**, from the TBM model (Technology Business Management), shared by both types. A value can be kept for one type: internal labor, for example, for OPEX only.
 
-![The Properties panel of a CAPEX line: capital account, Purpose, Priority and Program filled in](/screenshots/blog/opex-capex-line-properties-2026-10-17.png)
+![The Properties panel of a CAPEX line: capital account, Purpose, Priority and Budget reference filled in](/screenshots/blog/opex-capex-line-properties-2026-12-06.png)
 
 The link with accounting goes through the accounts, set per type, and the group's consolidation accounts. Dimensions remain a tool for reading and analysis: they leave accounts and allocations untouched.
 
@@ -60,9 +61,9 @@ IT gains a classification that happens as lines are entered, and finance gains r
 
 Eight reports open on three tabs, **All**, **OPEX** and **CAPEX**: top lines, top increases and decreases, budget comparison, budget column comparison, consolidation accounts, analytics dimensions, headcount by month and cost per FTE.
 
-Filters combine: cost center, run or build, and one value per dimension. The 2026 CAPEX grouped by purpose, the cost of a program on the **All** tab, only the mandatory investments of one subsidiary: each view takes a few clicks.
+Filters combine: cost center, run or build, and dimensions, each on one or more values. The 2026 CAPEX grouped by purpose, the cost of a program on the **All** tab, only the mandatory investments of one subsidiary: each view takes a few clicks.
 
-![The Analytics dimensions report on the 2026 CAPEX of Fromage & Co, grouped by Purpose](/screenshots/blog/opex-capex-report-purpose-2026-10-17.png)
+![The Analytics dimensions report on the 2026 CAPEX of Fromage & Co, grouped by Purpose](/screenshots/blog/opex-capex-report-purpose-2026-12-06.png)
 
 In the example, replacement accounts for 59% of the 2026 investment, growth for 35% and security for 5%. It is the kind of figure that gives real visibility, all the more when it can be compared from one year to the next. And here it is, one click away.
 
@@ -77,7 +78,7 @@ A service turns out to be capitalizable, an investment turns back into operating
 - **From the line's first year**, the line itself changes type. It keeps its reference, budgets, allocations and links.
 - **From a later year**, the line ends on December 31 of the previous year and keeps its history. A new line of the other type takes over, with the links to applications, contracts and projects. The two lines stay connected: "Replaced by" on one side, "Follows" on the other.
 
-![The Change type window of a budget line: starting year, account and reason](/screenshots/blog/opex-capex-change-type-2026-10-17.png)
+![The Change type window of a budget line: starting year, account and reason](/screenshots/blog/opex-capex-change-type-2026-12-06.png)
 
 The window offers an account that suits the new type, and asks for that type's required dimensions when there are any. The reason for the change goes to the audit log. A frozen budget stays intact: the change is refused while a frozen column holds amounts on the years concerned.
 

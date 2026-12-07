@@ -2,6 +2,7 @@
 title: "OPEX y CAPEX: el presupuesto de TI, listo para la revisión con finanzas"
 description: "Gasto operativo y de inversión en un solo lugar: TI construye su presupuesto con sencillez y llega preparada a la revisión con finanzas."
 date: 2026-10-17
+updated: 2026-12-07
 topic: cost
 author: Friedrich
 authorRole: Fundador, CIO
@@ -27,7 +28,7 @@ Una segunda pregunta se mezcla a menudo con la primera: ¿run o build? Run manti
 
 En Kadratis, OPEX y CAPEX son un simple campo de la línea presupuestaria. Las líneas de ambos tipos comparten por año las mismas columnas de presupuesto (escenarios), las mismas asignaciones entre empresas y departamentos, los mismos vínculos con aplicaciones, proyectos, contratos y proveedores. El filtro de la columna **Tipo** aísla uno u otro con un clic.
 
-![Las líneas presupuestarias de Fromage & Co: líneas OPEX y CAPEX juntas, con la columna Tipo](/screenshots/blog/opex-capex-list-2026-10-17.png)
+![Las líneas presupuestarias de Fromage & Co: líneas OPEX y CAPEX juntas, con la columna Tipo](/screenshots/blog/opex-capex-list-2026-12-06.png)
 
 El tipo OPEX o CAPEX determina algunos campos de la línea:
 
@@ -42,15 +43,15 @@ Las dimensiones analíticas clasifican las líneas para los informes, junto a la
 
 ¡No hace falta partir de cero! Un nuevo espacio de trabajo Kadratis empieza con cuatro dimensiones recomendadas y sus valores (Tipo de coste, Dominio TI, Motivo y Prioridad). Cada una puede después renombrarse, ampliarse y configurarse a su gusto.
 
-**«¿Para qué sirve esta inversión?»** La dimensión **Motivo**: sustitución, capacidad, productividad, seguridad, conformidad, crecimiento. Reservada a las líneas CAPEX y marcada como obligatoria, garantiza que cada nueva inversión llegue clasificada, tanto si se crea en pantalla como si se carga desde un archivo, la prepara Kad o llega por la API. Se acabó perseguir una columna olvidada.
+**«¿Para qué sirve esta inversión?»** La dimensión **Motivo**: sustitución, capacidad, productividad, seguridad, conformidad, crecimiento. Resérvela a las líneas CAPEX y márquela como obligatoria: cada nueva inversión llega entonces clasificada, tanto si se crea en pantalla como si se carga desde un archivo, la prepara Kad o llega por la API. Se acabó perseguir una columna olvidada.
 
 **«¿Qué no podemos recortar?»** La dimensión **Prioridad**: obligatoria, alta, media, baja. Es lo que estructura las decisiones en el comité. En Fromage & Co, nuestra empresa de ejemplo, las inversiones obligatorias suman 1,13 M€ de 2,34 M€ en 2026: la migración a S/4HANA, la renovación del centro de datos y la segmentación de la red de las plantas.
 
-**«¿Cuánto cuesta este programa, todo incluido?»** Una dimensión **Programa**, creada en segundos, usada por igual en OPEX y CAPEX, con un valor por programa. El programa S/4HANA de Fromage & Co reúne 984.000 € de mantenimiento, contratistas y soporte en gasto operativo y 757.000 € de inversión (integración, desarrollo activado, servidores HANA): 1,74 M€ en el año, en un único informe. Cuando el programa termina, el valor se desactiva: se queda en las líneas y en los informes pasados, y deja de ofrecerse.
+**«¿Cuánto cuesta este programa, todo incluido?»** Una dimensión más, creada en segundos, usada por igual en OPEX y CAPEX, con un valor por programa. En los datos de ejemplo se llama **Referencia presupuestaria**: el programa S/4HANA de Fromage & Co (`REF-SAP-S4`) reúne en ella 704.000 € de soporte y contratistas en gasto operativo y 757.000 € de inversión (integración, desarrollo activado, servidores HANA), en total 1,46 M€ en el año, en un único informe. Cuando el programa termina, el valor se desactiva: se queda en las líneas y en los informes pasados, y deja de ofrecerse.
 
 **«¿Qué tipo de gasto es?»** **Tipo de coste** y **Dominio TI**, del modelo TBM (Technology Business Management), compartidos por ambos tipos. Un valor puede reservarse a un tipo: el personal interno, por ejemplo, solo para OPEX.
 
-![El panel Propiedades de una línea CAPEX: cuenta de inversión, Motivo, Prioridad y Programa rellenados](/screenshots/blog/opex-capex-line-properties-2026-10-17.png)
+![El panel Propiedades de una línea CAPEX: cuenta de inversión, Motivo, Prioridad y Referencia presupuestaria rellenados](/screenshots/blog/opex-capex-line-properties-2026-12-06.png)
 
 El vínculo con la contabilidad pasa por las cuentas, definidas por tipo, y por las cuentas de consolidación del grupo. Las dimensiones siguen siendo una herramienta de lectura y análisis: no tocan ni las cuentas ni las asignaciones.
 
@@ -60,9 +61,9 @@ TI gana una clasificación que se hace al introducir las líneas, y finanzas gan
 
 Ocho informes se abren con tres pestañas, **Todo**, **OPEX** y **CAPEX**: top líneas, top aumento y disminución, comparación presupuestaria, comparación de columnas presupuestarias, cuentas de consolidación, dimensiones analíticas, plantilla por mes y coste por ETC.
 
-Los filtros se combinan: centro de coste, run o build, y un valor por dimensión. El CAPEX 2026 agrupado por motivo, el coste de un programa en la pestaña **Todo**, solo las inversiones obligatorias de una filial: cada vista lleva unos pocos clics.
+Los filtros se combinan: centro de coste, run o build y dimensiones, cada uno con uno o varios valores. El CAPEX 2026 agrupado por motivo, el coste de un programa en la pestaña **Todo**, solo las inversiones obligatorias de una filial: cada vista lleva unos pocos clics.
 
-![El informe Dimensiones analíticas sobre el CAPEX 2026 de Fromage & Co, agrupado por Motivo](/screenshots/blog/opex-capex-report-purpose-2026-10-17.png)
+![El informe Dimensiones analíticas sobre el CAPEX 2026 de Fromage & Co, agrupado por Motivo](/screenshots/blog/opex-capex-report-purpose-2026-12-06.png)
 
 En el ejemplo, la sustitución representa el 59 % de la inversión 2026, el crecimiento el 35 % y la seguridad el 5 %. Es el tipo de cifra que da una visibilidad real, más aún cuando se puede comparar de un año a otro. Y aquí está, a un clic.
 
@@ -77,7 +78,7 @@ Un servicio resulta ser activable, una inversión vuelve a ser gasto operativo. 
 - **Desde el primer año de la línea**, la propia línea cambia de tipo. Conserva su referencia, presupuestos, asignaciones y vínculos.
 - **Desde un año posterior**, la línea termina el 31 de diciembre del año anterior y conserva su historial. Una nueva línea del otro tipo toma el relevo, con los vínculos a aplicaciones, contratos y proyectos. Las dos líneas siguen conectadas: «Sustituida por» en un lado, «Sucede a» en el otro.
 
-![La ventana Cambiar el tipo de una línea presupuestaria: año de inicio, cuenta y motivo](/screenshots/blog/opex-capex-change-type-2026-10-17.png)
+![La ventana Cambiar el tipo de una línea presupuestaria: año de inicio, cuenta y motivo](/screenshots/blog/opex-capex-change-type-2026-12-06.png)
 
 La ventana propone una cuenta adecuada para el nuevo tipo y pide las dimensiones obligatorias de ese tipo cuando las hay. El motivo del cambio va al registro de auditoría. Un presupuesto congelado queda intacto: el cambio se rechaza mientras una columna congelada tenga importes en los años afectados.
 
