@@ -695,14 +695,25 @@ async function testCopyNeedsItsBase(kind: Kind) {
 
 /** Refusals: a frozen destination, the column onto itself, an empty source, −100 %, unknown columns. */
 async function testCopyRefusals(kind: Kind) {
-  await withLine(kind, async ({ runner, tenantId, versionId }) => {
+  await withLine(kind, async ({ runner, tenantId, itemId, versionId, calendarId }) => {
     await write(kind, runner, versionId, { kind: 'annual', year: YEAR, totals: { planned: 1200 } });
     const refused = async (label: string, body: Record<string, unknown>, check: (err: any) => boolean, freeze?: unknown) => {
       await assert.rejects(() => underSavepoint(runner, () => write(kind, runner, versionId, body, captureAudit(), null, freeze)), check, `${kind}: ${label}`);
     };
     const bad = (pattern: RegExp) => (err: any) => err instanceof BadRequestException && pattern.test(err.message);
+    /**
+     * A refusal the screen translates: the same 400 and the same English `message`, plus the `code`
+     * and the parameters its sentence names (`params.column` is what the interface replaces by the
+     * column's name in the person's language, `frozenColumnLabel`).
+     */
+    const says = (pattern: RegExp, code: string, params: Record<string, unknown>) => (err: any) => {
+      if (!bad(pattern)(err)) return false;
+      const body = err.getResponse();
+      return body.code === code && Object.entries(params).every(([key, value]) => body.params?.[key] === value);
+    };
     await refused('onto itself', copyBody('planned', 'planned', 0), bad(/cannot be copied onto itself/));
-    await refused('empty source', copyBody('forecast', 'committed', 0), bad(/^Nothing to copy: Forecast 2026 is empty\.$/));
+    await refused('empty source', copyBody('forecast', 'committed', 0),
+      says(/^Nothing to copy: Forecast 2026 is empty\.$/, 'BUDGET_COPY_EMPTY_SOURCE', { column: 'Forecast', columnKey: 'forecast', year: YEAR }));
     await refused('−100 %', copyBody('planned', 'committed', -100), bad(/above -100 %/));
     await refused('not a percentage', copyBody('planned', 'committed', 'ten'), bad(/^percentage must be a number\./));
     await refused('unknown source', copyBody('budget' as Measure, 'committed', 0), bad(/^source must be one of/));
@@ -713,6 +724,27 @@ async function testCopyRefusals(kind: Kind) {
     await freezeColumn(runner, kind, tenantId, YEAR, 'budget');
     await write(kind, runner, versionId, copyBody('planned', 'forecast', 0), captureAudit(), null, realFreeze());
     assert.deepEqual(await readMeasure(runner, kind, versionId, 'forecast', YEAR), repeat('100.00', 12), `${kind}: copied from a frozen column`);
+
+    // The refusals a copy reaches after the screen has read the line (its dates or a calendar changed
+    // meanwhile). They name a column or a calendar, so they carry the parameters their sentence needs.
+    const landing = () => copyBody('planned', 'expected_landing', 0);
+    // The source holds amounts from March on, the line's dates end in February.
+    await write(kind, runner, versionId, { kind: 'annual', year: YEAR, totals: { planned: 1200 }, period_start: `${YEAR}-03-01`, period_end: `${YEAR}-12-31` });
+    await setItemDates(runner, kind, itemId, { effectiveStart: `${YEAR}-01-01`, disabledAt: `${YEAR}-02-28` });
+    await refused('a source outside the line\'s dates', landing(),
+      says(/^Nothing to copy: Budget 2026 has no amount within the line's dates\.$/, 'BUDGET_COPY_SOURCE_OUTSIDE_DATES',
+        { column: 'Budget', columnKey: 'budget', year: YEAR }));
+    // The lines of the source are priced on a calendar whose days for the year were taken out since.
+    await setItemDates(runner, kind, itemId, { effectiveStart: `${YEAR}-01-01`, disabledAt: null });
+    await write(kind, runner, versionId, { kind: 'lines', year: YEAR, measure: 'planned', lines: [consultant(calendarId)] });
+    await runner.query(`UPDATE working_day_profiles SET days_by_year = days_by_year - $2::text WHERE id = $1`, [calendarId, String(YEAR)]);
+    await refused('a calendar with no days for the year', landing(),
+      says(new RegExp(`^Line 1: France 218 has no working days for ${YEAR}\\. Add them on the Working-day calendars page\\.$`),
+        'BUDGET_COPY_CALENDAR_NO_DAYS', { line: 1, calendar: 'France 218', year: YEAR }));
+    // The line's dates moved to another year since the screen read it.
+    await setItemDates(runner, kind, itemId, { effectiveStart: `${YEAR + 1}-01-01`, disabledAt: null });
+    await refused('no month in the year', landing(),
+      says(new RegExp(`^The line has no month in ${YEAR}: its dates leave nothing to copy to\\.$`), 'BUDGET_COPY_NO_MONTH', { year: YEAR }));
   });
 }
 

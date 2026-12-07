@@ -41,6 +41,19 @@ const FROZEN_COLUMN_LABEL_KEYS: Record<string, string> = {
 };
 
 /**
+ * A refusal whose sentence names a budget column (`{{column}}`), beyond the frozen ones: the copy of
+ * a budget line and an amount over the column's limit. They carry `columnKey` and `columnName` as the
+ * freeze does, so `frozenColumnLabel` names the column in the screen's language for all of them.
+ */
+const COLUMN_NAMED_REFUSALS = new Set([
+  'BUDGET_LINE_FROZEN',
+  'budget_frozen',
+  'BUDGET_AMOUNT_TOO_LARGE',
+  'BUDGET_COPY_EMPTY_SOURCE',
+  'BUDGET_COPY_SOURCE_OUTSIDE_DATES',
+]);
+
+/**
  * A frozen budget column as the person reads it: the name the workspace gave it (`columnName`), else
  * its product name in the screen's language (`columnKey`), else the name the server sent (`column`).
  * Every refusal that names a frozen column goes through it: a frozen column, a line delete, a type change.
@@ -305,9 +318,9 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
     if (typeof params.family === 'string' && params.family) {
       params.family = t(`errors:families.${params.family}`, { defaultValue: params.family });
     }
-    // A frozen column (`DATA_FROZEN`, `BUDGET_LINE_FROZEN`, `budget_frozen`) is named in the screen's
-    // language (`frozenColumnLabel`); the action it refused (`Copy`) is named in that language too.
-    if (code.startsWith('DATA_FROZEN') || code === 'BUDGET_LINE_FROZEN' || code === 'budget_frozen') {
+    // A column the sentence names (a frozen one, a copy, an amount over the limit) is named in the
+    // screen's language (`frozenColumnLabel`); the action it refused (`Copy`) is named in that language too.
+    if (code.startsWith('DATA_FROZEN') || COLUMN_NAMED_REFUSALS.has(code)) {
       params.column = frozenColumnLabel(t, params);
     }
     if (code.startsWith('DATA_FROZEN')) {
