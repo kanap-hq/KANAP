@@ -52,10 +52,13 @@ export const LINES_BY_OUTCOME_LIMIT = 20;
  * the result names them, and the answer names no other.
  */
 export const LINKED_ALIGN_ANSWER = 'The result names the lines of the count in `lines_by_outcome`: `changing` (the lines that change), '
-  + '`without_change` (aligned already, or with no linked value for the fields) and `left` (with the reason), '
+  + '`without_change` (the lines that stay as they are: some hold no value with a linked value for the fields) and `left` (with the reason), '
   + `the first ${LINES_BY_OUTCOME_LIMIT} of each, and \`*_not_listed\` counts the others. `
   + 'The answer names a line only when it is in these lists, under the outcome they give it; it never works out from another read which lines change, '
-  + 'and beyond the lists it gives the card\'s counts. One or two sentences, no table: the fields aligned, the number of lines that change, the ones left out and why. '
+  + 'and beyond the lists it gives the card\'s counts. It says of the `without_change` lines that they are without change, in the person\'s language, never that they are aligned already. '
+  + 'The card counts the lines per field: it shows no value before or after, and the answer never says it does '
+  + '(the line by line detail is in "Align on linked values" of the budget lines list). '
+  + 'One or two sentences, no table: the fields aligned, the number of lines that change, the ones left out and why. '
   + 'The card is approved or refused as a whole (no line can be left out of it: to leave lines out, describe the lines again).';
 
 /** The references of a count by outcome, bounded (`LINES_BY_OUTCOME_LIMIT`). */

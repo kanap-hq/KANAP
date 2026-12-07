@@ -123,6 +123,11 @@ async function testCardAndApproval(harness: Harness) {
     assert.match(hint, /approved or refused as a whole/);
     assert.match(hint, /names a line only when it is in these lists/);
     assert.match(hint, /never works out from another read which lines change/);
+    // "Without change", never "aligned already": some of those lines hold no value with a linked value.
+    assert.match(hint, /`without_change` \(the lines that stay as they are/);
+    assert.match(hint, /without change, in the person's language, never that they are aligned already/);
+    // The card counts: it shows no value, and the answer does not say otherwise.
+    assert.match(hint, /it shows no value before or after, and the answer never says it does/);
     const card = await harness.tools.execute(s.context, TOOL, { rows: ['BL-1', 'BL-2'] }) as any;
     assert.equal(card.status, 'pending');
     assert.equal(card.requires_confirmation, true);
