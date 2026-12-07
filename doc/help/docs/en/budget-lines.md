@@ -194,7 +194,7 @@ A column layout you saved keeps its own choice of columns. The layout you had sa
 - **Import**: Bulk-load lines from a budget file (requires `budget:admin`)
 - **Export**: Export the lines to a budget file (requires `budget:admin`)
 - **Change the selection**: Change one field on the selected lines at once (requires `budget:member`). See [Changing lines in bulk](#changing-lines-in-bulk)
-- **Align on linked values**: Give the selected lines the values their linked values propose (requires `budget:member`, shown when your workspace has linked fields). See [Aligning lines on their linked values](#aligning-on-linked-values)
+- **Align linked values**: Give the selected lines the values their linked values propose (requires `budget:member`, shown when your workspace has linked fields). See [Aligning lines on their linked values](#aligning-on-linked-values)
 - **Delete selected**: Bulk-delete selected lines (requires `budget:admin`). It deletes only the lines ticked one by one, and is not available while the header box takes the whole filter. A line with amounts in a frozen column cannot be deleted. Before anything is deleted, the confirmation lists the lines kept, with the frozen column. The others are deleted. The same delete is on the line: **Delete** (trash icon) in its header, for someone with `budget:admin` whose access covers all data. The check is the same. A line with amounts in a frozen column shows the refusal and its reason. When the line can be deleted, you confirm, the line is deleted, and the list opens again
 
 **Prev/Next navigation**:
@@ -236,9 +236,9 @@ A column layout you saved keeps its own choice of columns. The layout you had sa
 
 ### Aligning lines on their linked values { #aligning-on-linked-values }
 
-A change of a [linked value](#linked-values) changes no line: the lines that held the old proposal show under **Linked values** or **Run or build** in the **To check** column. Lines created before the linked values were set show there too. **Align on linked values** puts them back in line in one action.
+A change of a [linked value](#linked-values) changes no line: the lines that held the old proposal show under **Linked values** or **Run or build** in the **To check** column. Lines created before the linked values were set show there too. **Align linked values** puts them back in line in one action.
 
-1. Select the lines, then click **Align on linked values** (link icon, beside **Change the selection**). The button shows when your workspace has at least one linked field
+1. Select the lines, then click **Align linked values** (link icon, beside **Change the selection**). The button shows when your workspace has at least one linked field
 2. Tick the fields to align: **Run or build** when a dimension proposes it, then each dimension proposed by another one. All are ticked when the window opens. Keep at least one
 3. The window counts the lines: how many will change, how many stay without change (already aligned, or with no linked value for the fields ticked), and how many are left, with the reason for each. Below, a list shows each change: the line, the field, the value before and the value after. The lines left are listed with their reason, for example "Read only for you"
 4. Click **Align 12 lines** (with your count). The window shows the outcome, and the list and its **To check** column are up to date behind it

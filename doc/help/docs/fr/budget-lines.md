@@ -194,7 +194,7 @@ Une disposition de colonnes que vous avez enregistrée garde son propre choix de
 - **Importer** : Charger des lignes en masse depuis un fichier budgétaire (nécessite `budget:admin`)
 - **Exporter** : Exporter les lignes dans un fichier budgétaire (nécessite `budget:admin`)
 - **Modifier la sélection** : Modifier un champ sur toutes les lignes sélectionnées à la fois (nécessite `budget:member`). Voir [Modifier des lignes en masse](#modifier-des-lignes-en-masse)
-- **Aligner sur les valeurs liées** : Donner aux lignes sélectionnées les valeurs que proposent leurs valeurs liées (nécessite `budget:member`, affiché quand votre espace a des champs liés). Voir [Aligner des lignes sur leurs valeurs liées](#aligning-on-linked-values)
+- **Aligner les valeurs liées** : Donner aux lignes sélectionnées les valeurs que proposent leurs valeurs liées (nécessite `budget:member`, affiché quand votre espace a des champs liés). Voir [Aligner des lignes sur leurs valeurs liées](#aligning-on-linked-values)
 - **Supprimer la sélection** : Suppression en masse des lignes sélectionnées (nécessite `budget:admin`). Elle ne supprime que les lignes cochées une à une, et n'est pas disponible tant que la case d'en-tête prend tout le filtre. Une ligne qui a des montants dans une colonne gelée ne peut pas être supprimée. Avant toute suppression, la confirmation liste les lignes conservées, avec la colonne gelée. Les autres sont supprimées. La même suppression est sur la ligne : **Supprimer** (icône corbeille) dans son en-tête, pour une personne avec `budget:admin` dont l'accès couvre toutes les données. Le contrôle est le même. Une ligne qui a des montants dans une colonne gelée affiche le refus et sa raison. Lorsque la ligne peut être supprimée, vous confirmez, la ligne est supprimée et la liste se rouvre
 
 **Navigation Préc./Suiv.** :
@@ -236,9 +236,9 @@ Une disposition de colonnes que vous avez enregistrée garde son propre choix de
 
 ### Aligner des lignes sur leurs valeurs liées { #aligning-on-linked-values }
 
-Changer une [valeur liée](#linked-values) ne modifie aucune ligne : les lignes qui portaient l'ancienne proposition apparaissent sous **Valeurs liées** ou **Run ou build** dans la colonne **À vérifier**. Les lignes créées avant le réglage des valeurs liées y apparaissent aussi. **Aligner sur les valeurs liées** les remet d'accord en une seule action.
+Changer une [valeur liée](#linked-values) ne modifie aucune ligne : les lignes qui portaient l'ancienne proposition apparaissent sous **Valeurs liées** ou **Run ou build** dans la colonne **À vérifier**. Les lignes créées avant le réglage des valeurs liées y apparaissent aussi. **Aligner les valeurs liées** les remet d'accord en une seule action.
 
-1. Sélectionnez les lignes, puis cliquez sur **Aligner sur les valeurs liées** (icône de lien, à côté de **Modifier la sélection**). Le bouton apparaît quand votre espace a au moins un champ lié
+1. Sélectionnez les lignes, puis cliquez sur **Aligner les valeurs liées** (icône de lien, à côté de **Modifier la sélection**). Le bouton apparaît quand votre espace a au moins un champ lié
 2. Cochez les champs à aligner : **Run ou build** quand une dimension le propose, puis chaque dimension proposée par une autre. Tous sont cochés à l'ouverture. Gardez-en au moins un
 3. La fenêtre compte les lignes : combien vont changer, combien restent sans changement (déjà alignées, ou sans valeur liée pour les champs cochés), et combien sont laissées, avec la raison de chacune. En dessous, une liste montre chaque changement : la ligne, le champ, la valeur d'avant et la valeur d'après. Les lignes laissées y sont listées avec leur raison, par exemple « En lecture seule pour vous »
 4. Cliquez sur **Aligner 12 lignes** (avec votre nombre). La fenêtre affiche le résultat, et la liste et sa colonne **À vérifier** sont à jour derrière elle

@@ -1993,7 +1993,7 @@
     "willCheck": "Dont {{count}} à vérifier"
   },
   "linkedAlign": {
-    "title": "Aligner sur les valeurs liées",
+    "title": "Aligner les valeurs liées",
     "fields": "Champs",
     "counting": "Comptage des lignes…",
     "willChange_one": "{{count}} ligne va changer",

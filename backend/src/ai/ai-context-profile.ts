@@ -1025,6 +1025,8 @@ function hasBudgetLineBulkEditWrite(rawText: string, text: string): boolean {
   if (isTechnologyQuestion(rawText)) return false;
   const first = directiveFirstWord(rawText);
   if (first != null && LINKED_ALIGN_VERBS.has(first)) return LINKED_VALUES_RE.test(text);
+  // German puts the infinitive last: "Verknüpfte Werte der Zeilen von Acme ausrichten".
+  if (/\bausrichten\s*[.!]?\s*$/.test(text) && LINKED_VALUES_RE.test(text)) return true;
   if (first == null || !BUDGET_LINE_BULK_VERBS.has(first)) return false;
   if (!/\b(?:lignes|lines)\b/.test(text) || BULK_EDIT_RENDERING_RE.test(text)) return false;
   if (VULNERABILITY_OTHER_FAMILY_RE.test(text.replace(/\b(?:bl|opx|cpx|opex)-\d+\b/g, ''))) return false;

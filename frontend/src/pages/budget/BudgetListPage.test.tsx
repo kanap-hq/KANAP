@@ -207,7 +207,7 @@ describe('BudgetListPage', () => {
     });
   });
 
-  it('offers "Align on linked values" for the linked fields whose dimension filled is enabled, and not without one', async () => {
+  it('offers "Align linked values" for the linked fields whose dimension filled is enabled, and not without one', async () => {
     const linkedField = (id: string, active: boolean) => ({
       id, axis_id: 'orders', axis_name: 'Orders', field: 'dimension', target_axis_id: `target-${id}`, target_axis_name: id,
       linked_value_count: 1, target_axis_active: active,

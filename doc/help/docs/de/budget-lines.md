@@ -194,7 +194,7 @@ Eine von Ihnen gespeicherte Spaltenanordnung behält ihre eigene Auswahl an Spal
 - **Importieren**: Zeilen aus einer Budgetdatei in großer Zahl laden (erfordert `budget:admin`)
 - **Exportieren**: Die Zeilen in eine Budgetdatei exportieren (erfordert `budget:admin`)
 - **Auswahl ändern**: Ein Feld auf allen ausgewählten Zeilen auf einmal ändern (erfordert `budget:member`). Siehe [Zeilen in großer Zahl ändern](#zeilen-in-groer-zahl-andern)
-- **An verknüpften Werten ausrichten**: Den ausgewählten Zeilen die Werte geben, die ihre verknüpften Werte vorschlagen (erfordert `budget:member`, sichtbar, wenn Ihr Arbeitsbereich verknüpfte Felder hat). Siehe [Zeilen an ihren verknüpften Werten ausrichten](#aligning-on-linked-values)
+- **Verknüpfte Werte ausrichten**: Den ausgewählten Zeilen die Werte geben, die ihre verknüpften Werte vorschlagen (erfordert `budget:member`, sichtbar, wenn Ihr Arbeitsbereich verknüpfte Felder hat). Siehe [Zeilen an ihren verknüpften Werten ausrichten](#aligning-on-linked-values)
 - **Auswahl löschen**: Massenlöschung ausgewählter Zeilen (erfordert `budget:admin`). Sie löscht nur die einzeln angehakten Zeilen und ist nicht verfügbar, solange das Kästchen in der Kopfzeile den ganzen Filter erfasst. Eine Zeile mit Beträgen in einer eingefrorenen Spalte kann nicht gelöscht werden. Vor dem Löschen nennt die Bestätigung die behaltenen Zeilen mit der eingefrorenen Spalte. Die anderen werden gelöscht. Dieselbe Löschung gibt es auf der Zeile: **Löschen** (Papierkorbsymbol) in ihrer Kopfzeile, für eine Person mit `budget:admin`, deren Zugriff alle Daten umfasst. Die Prüfung ist dieselbe. Eine Zeile mit Beträgen in einer eingefrorenen Spalte zeigt die Ablehnung und ihren Grund. Wenn die Zeile gelöscht werden kann, bestätigen Sie, die Zeile wird gelöscht und die Liste öffnet sich wieder
 
 **Zurück/Weiter-Navigation**:
@@ -236,9 +236,9 @@ Eine von Ihnen gespeicherte Spaltenanordnung behält ihre eigene Auswahl an Spal
 
 ### Zeilen an ihren verknüpften Werten ausrichten { #aligning-on-linked-values }
 
-Eine Änderung eines [verknüpften Werts](#linked-values) ändert keine Zeile: Die Zeilen mit dem alten Vorschlag erscheinen unter **Verknüpfte Werte** oder **Run oder Build** in der Spalte **Zu prüfen**. Zeilen, die vor dem Festlegen der verknüpften Werte angelegt wurden, erscheinen dort ebenfalls. **An verknüpften Werten ausrichten** bringt sie in einem Schritt wieder in Einklang.
+Eine Änderung eines [verknüpften Werts](#linked-values) ändert keine Zeile: Die Zeilen mit dem alten Vorschlag erscheinen unter **Verknüpfte Werte** oder **Run oder Build** in der Spalte **Zu prüfen**. Zeilen, die vor dem Festlegen der verknüpften Werte angelegt wurden, erscheinen dort ebenfalls. **Verknüpfte Werte ausrichten** bringt sie in einem Schritt wieder in Einklang.
 
-1. Wählen Sie die Zeilen aus und klicken Sie auf **An verknüpften Werten ausrichten** (Link-Symbol, neben **Auswahl ändern**). Die Schaltfläche erscheint, wenn Ihr Arbeitsbereich mindestens ein verknüpftes Feld hat
+1. Wählen Sie die Zeilen aus und klicken Sie auf **Verknüpfte Werte ausrichten** (Link-Symbol, neben **Auswahl ändern**). Die Schaltfläche erscheint, wenn Ihr Arbeitsbereich mindestens ein verknüpftes Feld hat
 2. Kreuzen Sie die auszurichtenden Felder an: **Run oder Build**, wenn eine Dimension es vorschlägt, dann jede Dimension, die von einer anderen vorgeschlagen wird. Beim Öffnen sind alle angekreuzt. Behalten Sie mindestens eines
 3. Das Fenster zählt die Zeilen: wie viele sich ändern, wie viele ohne Änderung bleiben (bereits ausgerichtet oder ohne verknüpften Wert für die angekreuzten Felder) und wie viele ausgelassen werden, jeweils mit dem Grund. Darunter zeigt eine Liste jede Änderung: die Zeile, das Feld, den Wert vorher und den Wert nachher. Die ausgelassenen Zeilen stehen dort mit ihrem Grund, zum Beispiel „Für Sie nur lesbar“
 4. Klicken Sie auf **12 Zeilen ausrichten** (mit Ihrer Anzahl). Das Fenster zeigt das Ergebnis, und die Liste und ihre Spalte **Zu prüfen** sind dahinter aktuell

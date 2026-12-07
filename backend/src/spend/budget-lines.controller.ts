@@ -219,7 +219,7 @@ export class BudgetLinesController {
   }
 
   /**
-   * "Align on linked values" of the list: the ticked linked fields (`fields`) of the lines chosen
+   * "Align linked values" of the list: the ticked linked fields (`fields`) of the lines chosen
    * (`ids`) or of every line of the list's filters (`all`, `filters`, `exclude_ids`) take the value
    * their linked values expect, each line through the update of one line
    * (`budget-line-linked-align.ts`). `dry_run` counts and lists the changes and the lines left,

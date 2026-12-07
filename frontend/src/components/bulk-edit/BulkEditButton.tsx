@@ -23,7 +23,7 @@ const badgeSx = {
 /**
  * "Change the selection" in a list's action bar, drawn as the delete of the selection: the icon with
  * the rows chosen on a small badge, tooltip and accessible name "Change the selection (n)", disabled
- * at 0. `label` and `icon`: another action on the selection drawn the same way ("Align on linked
+ * at 0. `label` and `icon`: another action on the selection drawn the same way ("Align linked
  * values" of the budget lines).
  */
 export default function BulkEditButton({ count, onClick, disabled = false, label, icon }: {

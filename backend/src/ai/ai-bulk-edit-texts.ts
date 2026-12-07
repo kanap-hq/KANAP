@@ -534,7 +534,7 @@ export function bulkEditLinkedValuesText(
 
 /** The label of the alignment card's change (`ai:previewCard.fields.budget_line_linked_align`), the list's button. */
 export const LINKED_ALIGN_CARD_LABEL: Words = {
-  en: 'Align on linked values', fr: 'Aligner sur les valeurs liées', de: 'An verknüpften Werten ausrichten', es: 'Alinear con los valores vinculados',
+  en: 'Align linked values', fr: 'Aligner les valeurs liées', de: 'Verknüpfte Werte ausrichten', es: 'Alinear los valores vinculados',
 };
 
 export type LinkedAlignCard = {
@@ -550,7 +550,7 @@ export type LinkedAlignCard = {
 };
 
 /**
- * The card of "Align on linked values" (lot B5 of 26.12.2): the lines, then per linked field the
+ * The card of "Align linked values" (lot B5 of 26.12.2): the lines, then per linked field the
  * lines whose field takes its linked value, then the counts with the lines left and why.
  */
 export function linkedAlignCardText(card: LinkedAlignCard, language: AiWriteLanguage): string {

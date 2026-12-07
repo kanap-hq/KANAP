@@ -1993,7 +1993,7 @@
     "willCheck": "Including {{count}} to check"
   },
   "linkedAlign": {
-    "title": "Align on linked values",
+    "title": "Align linked values",
     "fields": "Fields",
     "counting": "Counting the lines…",
     "willChange_one": "{{count}} line will change",

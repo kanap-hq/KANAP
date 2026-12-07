@@ -47,7 +47,7 @@ const headSx = {
 const refusedTotal = (refused: Record<string, number>) => Object.values(refused).reduce((sum, n) => sum + n, 0);
 
 /**
- * "Align on linked values" of the budget lines list (lot B5 of 26.12.2): one box per linked field of
+ * "Align linked values" of the budget lines list (lot B5 of 26.12.2): one box per linked field of
  * the workspace, all ticked at opening. Each set of ticked fields is counted by a dry run (the boxes
  * wait for it: one count at a time), which lists line by line what changes and names the lines left
  * with their reason; the write sends back the count's `as_of`, `expected_rows` and `fingerprint`.

@@ -1993,7 +1993,7 @@
     "willCheck": "De ellas, {{count}} por verificar"
   },
   "linkedAlign": {
-    "title": "Alinear con los valores vinculados",
+    "title": "Alinear los valores vinculados",
     "fields": "Campos",
     "counting": "Contando las líneas…",
     "willChange_one": "{{count}} línea cambiará",

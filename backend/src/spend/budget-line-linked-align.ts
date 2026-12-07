@@ -24,7 +24,7 @@ import { linkedTargetKey } from './item-linked-fill';
 import { summaryTenantId } from './spend-summary.builder';
 
 /**
- * "Align on linked values" of the budget lines list (lot B5 of 26.12.2): after a change of the
+ * "Align linked values" of the budget lines list (lot B5 of 26.12.2): after a change of the
  * linked values (no line is written then, the lines show in the "Linked values" check), or for lines
  * created before the setting, the lines chosen take the value each of their linked fields expects.
  *

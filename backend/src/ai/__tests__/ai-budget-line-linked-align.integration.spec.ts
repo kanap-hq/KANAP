@@ -5,7 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 import { withFullDataAccess } from '../../data-access/full-data-access';
 
-// Kad's "Align on linked values" (`align_budget_lines_linked_values`, lot B5 of 26.12.2): the card
+// Kad's "Align linked values" (`align_budget_lines_linked_values`, lot B5 of 26.12.2): the card
 // counts per linked field the lines that change, the lines without change and those left with their
 // reason, by the screen's dry run under the person's access; its approval writes what it counted, by
 // Kad; lines that would take another value since the card refuse it; a field the workspace does not
@@ -132,7 +132,7 @@ async function testCardAndApproval(harness: Harness) {
     assert.equal(card.status, 'pending');
     assert.equal(card.requires_confirmation, true);
     assert.equal(card.summary, 'Align 2 budget lines on their linked values.');
-    assert.equal(card.target.title, 'Align on linked values: BL-1, BL-2');
+    assert.equal(card.target.title, 'Align linked values: BL-1, BL-2');
     // Per field the lines that change: Activity on both, run or build on BL-2 only.
     assert.equal(card.changes.budget_line_linked_align.to,
       'Chosen lines: BL-1, BL-2\n\n- Run or build: 1 line\n- Activity: 2 lines\n\n2 lines to change');

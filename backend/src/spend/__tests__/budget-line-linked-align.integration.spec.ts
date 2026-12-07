@@ -7,7 +7,7 @@ import { budgetService } from './budget-lines.fixtures';
 import { lineBody, refusal, seedCompany, seedUser } from './cost-center.fixtures';
 import { captureAudit, inRolledBackTransaction, seedTenant } from './round-inputs.fixtures';
 
-// "Align on linked values" of the budget lines list (lot B5 of 26.12.2, `budget-line-linked-align.ts`):
+// "Align linked values" of the budget lines list (lot B5 of 26.12.2, `budget-line-linked-align.ts`):
 // - the case of the acceptance test: the linked values change, no line does, the lines show in the
 //   "Linked values" check; aligned on the dimension alone, they take the new value, run or build
 //   stays, and the check counts fewer lines;

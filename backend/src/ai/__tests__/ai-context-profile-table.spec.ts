@@ -432,6 +432,12 @@ const FIXTURE_ROWS: Row[] = [
   // The alignment on linked values (lot B5 of 26.12.2), named by its verb and the linked values.
   { prompt: 'Aligne les lignes BL-3 et BL-4 sur leurs valeurs liées', profile: 'write_financial', mode: 'write', tools: ['align_budget_lines_linked_values'] },
   { prompt: 'Align the Acme lines on their linked values', profile: 'write_financial', mode: 'write', tools: ['align_budget_lines_linked_values'] },
+  // The same request in the words of the action's name, "Align linked values".
+  { prompt: 'Aligne les valeurs liées des lignes du fournisseur Acme', profile: 'write_financial', mode: 'write', tools: ['align_budget_lines_linked_values'] },
+  { prompt: 'Align the linked values of the Acme lines', profile: 'write_financial', mode: 'write', tools: ['align_budget_lines_linked_values'] },
+  { prompt: 'Richte die verknüpften Werte der Zeilen von Acme aus', profile: 'write_financial', mode: 'write', tools: ['align_budget_lines_linked_values'] },
+  { prompt: 'Verknüpfte Werte der Zeilen von Acme ausrichten', profile: 'write_financial', mode: 'write', tools: ['align_budget_lines_linked_values'] },
+  { prompt: 'Alinea los valores vinculados de las líneas de Acme', profile: 'write_financial', mode: 'write', tools: ['align_budget_lines_linked_values'] },
   { prompt: 'Move the lines of supplier Acme to cost center IT-01', profile: 'write_financial', mode: 'write', tools: ['bulk_update_budget_lines'] },
   { prompt: 'Set the business owner of all CAPEX lines to Julie Bernard', profile: 'write_financial', mode: 'write', tools: ['bulk_update_budget_lines'] },
   { prompt: 'Quelles lignes du fournisseur Microsoft sont sur le centre de coûts IT-01 ?', profile: 'entity_inspection', mode: 'entity' },

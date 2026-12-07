@@ -186,7 +186,7 @@ export class BudgetLinesService {
   }
 
   /**
-   * "Align on linked values" of the list (`POST /budget-lines/align-linked-values`,
+   * "Align linked values" of the list (`POST /budget-lines/align-linked-values`,
    * `budget-line-linked-align.ts`): the ticked linked fields of the lines chosen, or of those of the
    * list's filters with the person's access, take the value their linked values expect, each line
    * through the update of one line, in the request's transaction. Kad's card

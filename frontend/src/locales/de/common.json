@@ -1993,7 +1993,7 @@
     "willCheck": "Davon {{count}} zu prüfen"
   },
   "linkedAlign": {
-    "title": "An verknüpften Werten ausrichten",
+    "title": "Verknüpfte Werte ausrichten",
     "fields": "Felder",
     "counting": "Zeilen werden gezählt…",
     "willChange_one": "{{count}} Zeile wird geändert",

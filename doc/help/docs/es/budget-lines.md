@@ -194,7 +194,7 @@ Una disposición de columnas que haya guardado conserva su propia elección de c
 - **Importar**: Carga masiva de líneas desde un archivo de presupuesto (requiere `budget:admin`)
 - **Exportar**: Exportar las líneas a un archivo de presupuesto (requiere `budget:admin`)
 - **Modificar la selección**: Modificar un campo en todas las líneas seleccionadas a la vez (requiere `budget:member`). Vea [Modificar líneas en bloque](#modificar-lineas-en-bloque)
-- **Alinear con los valores vinculados**: Dar a las líneas seleccionadas los valores que proponen sus valores vinculados (requiere `budget:member`, visible cuando su espacio tiene campos vinculados). Vea [Alinear líneas con sus valores vinculados](#aligning-on-linked-values)
+- **Alinear los valores vinculados**: Dar a las líneas seleccionadas los valores que proponen sus valores vinculados (requiere `budget:member`, visible cuando su espacio tiene campos vinculados). Vea [Alinear líneas con sus valores vinculados](#aligning-on-linked-values)
 - **Eliminar seleccionadas**: Eliminación masiva de líneas seleccionadas (requiere `budget:admin`). Solo elimina las líneas marcadas una a una, y no está disponible mientras la casilla del encabezado toma todo el filtro. Una línea con importes en una columna congelada no se puede eliminar. Antes de eliminar nada, la confirmación enumera las líneas que se conservan, con la columna congelada. Las demás se eliminan. La misma eliminación está en la línea: **Eliminar** (icono de papelera) en su cabecera, para una persona con `budget:admin` cuyo acceso cubre todos los datos. La comprobación es la misma. Una línea con importes en una columna congelada muestra el rechazo y su motivo. Cuando la línea se puede eliminar, confirme: la línea se elimina y se abre de nuevo la lista
 
 **Navegación Anterior/Siguiente**:
@@ -236,9 +236,9 @@ Una disposición de columnas que haya guardado conserva su propia elección de c
 
 ### Alinear líneas con sus valores vinculados { #aligning-on-linked-values }
 
-Cambiar un [valor vinculado](#linked-values) no modifica ninguna línea: las líneas que tenían la propuesta anterior aparecen en **Valores vinculados** o **Run o build** en la columna **Por verificar**. Las líneas creadas antes de configurar los valores vinculados también aparecen allí. **Alinear con los valores vinculados** las pone de acuerdo en una sola acción.
+Cambiar un [valor vinculado](#linked-values) no modifica ninguna línea: las líneas que tenían la propuesta anterior aparecen en **Valores vinculados** o **Run o build** en la columna **Por verificar**. Las líneas creadas antes de configurar los valores vinculados también aparecen allí. **Alinear los valores vinculados** las pone de acuerdo en una sola acción.
 
-1. Seleccione las líneas y haga clic en **Alinear con los valores vinculados** (icono de enlace, junto a **Modificar la selección**). El botón aparece cuando su espacio tiene al menos un campo vinculado
+1. Seleccione las líneas y haga clic en **Alinear los valores vinculados** (icono de enlace, junto a **Modificar la selección**). El botón aparece cuando su espacio tiene al menos un campo vinculado
 2. Marque los campos que desea alinear: **Run o build** cuando una dimensión lo propone, y luego cada dimensión propuesta por otra. Todos están marcados al abrir la ventana. Deje al menos uno
 3. La ventana cuenta las líneas: cuántas cambiarán, cuántas quedan sin cambios (ya alineadas o sin valor vinculado para los campos marcados) y cuántas se omiten, con el motivo de cada una. Debajo, una lista muestra cada cambio: la línea, el campo, el valor anterior y el valor nuevo. Las líneas omitidas aparecen con su motivo, por ejemplo «Solo lectura para usted»
 4. Haga clic en **Alinear 12 líneas** (con su número). La ventana muestra el resultado, y la lista y su columna **Por verificar** están actualizadas detrás

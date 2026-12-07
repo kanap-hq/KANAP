@@ -25,7 +25,7 @@ import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationP
 import { BUDGET_LINE_BULK_FILTER_FIELDS, BulkUpdateBudgetLinesAiMutationOperation, type StoredFilterPart } from './bulk-update-budget-lines.ai-mutation-operation';
 
 /**
- * Kad's "Align on linked values" of the budget lines list (lot B5 of 26.12.2), under a card the
+ * Kad's "Align linked values" of the budget lines list (lot B5 of 26.12.2), under a card the
  * person approves: the linked fields of the lines (run or build, a dimension filled by another one)
  * take the value their linked values expect, written even over a value held. The same lines as the
  * change in bulk (a filter of the list or references, `bulk_update_budget_lines` resolves both), the
@@ -57,7 +57,7 @@ export const LINKED_ALIGN_ANSWER = 'The result names the lines of the count in `
   + 'The answer names a line only when it is in these lists, under the outcome they give it; it never works out from another read which lines change, '
   + 'and beyond the lists it gives the card\'s counts. It says of the `without_change` lines that they are without change, in the person\'s language, never that they are aligned already. '
   + 'The card counts the lines per field: it shows no value before or after, and the answer never says it does '
-  + '(the line by line detail is in "Align on linked values" of the budget lines list). '
+  + '(the line by line detail is in "Align linked values" of the budget lines list). '
   + 'One or two sentences, no table: the fields aligned, the number of lines that change, the ones left out and why. '
   + 'The card is approved or refused as a whole (no line can be left out of it: to leave lines out, describe the lines again).';
 
@@ -106,7 +106,7 @@ function counts(value: unknown): Record<string, number> {
 @Injectable()
 export class AlignBudgetLinesLinkedValuesAiMutationOperation implements AiMutationOperation<AlignInput> {
   readonly toolName = TOOL;
-  readonly description = 'Create a card that aligns budget lines on their linked values, as "Align on linked values" of the budget lines list: '
+  readonly description = 'Create a card that aligns budget lines on their linked values, as "Align linked values" of the budget lines list: '
     + 'each linked field (run or build, a dimension filled by another dimension) takes the value the line\'s values expect, even over a value it holds. '
     + 'Requires explicit user approval before execution. Name the lines (a filter or references); never every line without a criterion.';
   readonly inputSchema = AlignBudgetLinesLinkedValuesInputSchema;
