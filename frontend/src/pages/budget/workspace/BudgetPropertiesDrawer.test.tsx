@@ -642,11 +642,12 @@ describe('BudgetPropertiesDrawer analytics dimensions', () => {
       return !!label.closest('[data-testid="creation-preview"]');
     };
     expect(screen.getByRole('combobox', { name: 'budget.type' }).closest('[data-testid="creation-preview"]')).toBeNull();
-    for (const label of ['opex.fields.costCenter', 'opex.fields.payingCompany', 'opex.fields.account', 'opex.fields.currency', 'Menu', 'opex.fields.effectiveStart']) {
+    // Every dimension and Run or build are live: a value fills its linked fields before the line is written.
+    for (const label of ['opex.fields.costCenter', 'opex.fields.payingCompany', 'opex.fields.account', 'opex.fields.currency', 'Menu', 'Tag', 'opex.fields.runBuild', 'opex.fields.effectiveStart']) {
       expect(dimmed(label), label).toBe(false);
     }
     expect(screen.getByText('opex.fields.lifecycle').closest('[data-testid="creation-preview"]')).not.toBeNull();
-    for (const label of ['opex.fields.supplier', 'Tag', 'opex.fields.runBuild', 'opex.fields.created', 'opex.fields.updated']) {
+    for (const label of ['opex.fields.supplier', 'opex.fields.created', 'opex.fields.updated']) {
       expect(dimmed(label), label).toBe(true);
     }
     // The panel's order is kept: the supplier between the type and the cost center.

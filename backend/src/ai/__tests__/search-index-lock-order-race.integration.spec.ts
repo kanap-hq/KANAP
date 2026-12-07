@@ -41,8 +41,8 @@ async function seedTwoLines(race: Race): Promise<Seeded> {
     const [low, high] = [randomUUID(), randomUUID()].sort();
     for (const [index, id] of [low, high].entries()) {
       await runner.query(
-        `INSERT INTO spend_items (id, tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
-         VALUES ($1, $2, $3, 'EUR', '2026-01-01', $4, $5)`,
+        `INSERT INTO spend_items (nature, id, tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
+         VALUES ('opex', $1, $2, $3, 'EUR', '2026-01-01', $4, $5)`,
         [id, race.tenantId, `Race line ${index + 1}`, index + 1, company.id],
       );
     }

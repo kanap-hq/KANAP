@@ -25,6 +25,8 @@ import {
 import { lineImportTables } from '../budget-import-statistics';
 import { auditTableOf, BUDGET_NATURES, type BudgetNature } from '../budget-nature';
 import { lockCsvCostCenters } from '../item-write.util';
+import { loadLinkedValuesCatalog } from '../../analytics/linked-values';
+import type { LinkedFillOptions } from '../item-linked-fill';
 import type { CsvDateOrder, CsvLanguage, DecimalMark } from '../../common/csv-sheet';
 import { presentChild } from '../budget-line-presentation';
 import { dateHistoryRecords } from '../../audit/record-dating';
@@ -96,13 +98,16 @@ export interface BudgetFileItems {
   create(
     body: Record<string, unknown>,
     userId?: string,
-    opts?: { manager?: EntityManager; itemNumber?: number; legacyNumber?: number; statusEmail?: boolean; source?: string; audit?: BudgetFileSource; fields?: 'columns' },
+    opts?: {
+      manager?: EntityManager; itemNumber?: number; legacyNumber?: number; statusEmail?: boolean; source?: string; audit?: BudgetFileSource; fields?: 'columns';
+      linked?: LinkedFillOptions;
+    },
   ): Promise<{ id: string }>;
   update(
     id: string,
     body: Record<string, unknown>,
     userId?: string,
-    opts?: { manager?: EntityManager; statusEmail?: boolean; source?: string; audit?: BudgetFileSource; fields?: 'columns' },
+    opts?: { manager?: EntityManager; statusEmail?: boolean; source?: string; audit?: BudgetFileSource; fields?: 'columns'; linked?: LinkedFillOptions },
   ): Promise<unknown>;
 }
 
@@ -364,6 +369,9 @@ async function applyPlans(
   const dimensionIds = await createDimensionValues(input.manager, input.tenantId, plans, audits);
   const storedById = new Map(stored.map((line) => [line.id, line]));
   const rounds = await loadRounds(input, plans, storedById);
+  // The linked values, read once for every line the gate writes (after the values the file creates,
+  // which hold none).
+  const lineInput = { ...input, linked: { catalog: await loadLinkedValuesCatalog(input.manager, input.tenantId) } };
 
   const updates = plans.filter((plan) => !plan.creating).sort((a, b) => (a.itemId ?? '').localeCompare(b.itemId ?? ''));
   const creates = plans.filter((plan) => plan.creating);
@@ -377,11 +385,11 @@ async function applyPlans(
   const checkedFreeze = new Set<string>();
   const flats: FlatSpread[] = [];
   for (const plan of updates) {
-    await applyLine(input, plan, storedById.get(plan.itemId ?? ''), supplierIds, dimensionIds, rounds, checkedFreeze, audits, flats);
+    await applyLine(lineInput, plan, storedById.get(plan.itemId ?? ''), supplierIds, dimensionIds, rounds, checkedFreeze, audits, flats);
   }
   for (const plan of creates) {
     const legacy = plan.nature === 'capex' ? nextLegacy++ : undefined;
-    await applyLine(input, plan, undefined, supplierIds, dimensionIds, rounds, checkedFreeze, audits, flats, nextNumber, legacy);
+    await applyLine(lineInput, plan, undefined, supplierIds, dimensionIds, rounds, checkedFreeze, audits, flats, nextNumber, legacy);
     nextNumber += 1;
   }
   await writeFlatSpreads(input, flats, checkedFreeze, audits);
@@ -425,6 +433,8 @@ async function applyLine(
     audit: BudgetFileAudit;
     freeze: BudgetFileFreeze;
     source?: BudgetFileSource;
+    /** The linked values the gate fills from, read once for the file. */
+    linked: LinkedFillOptions;
   },
   plan: BudgetFileLinePlan,
   stored: Prepared['stored'][number] | undefined,
@@ -441,7 +451,10 @@ async function applyLine(
   // The service of the line's nature, the fields named as the columns (`product_name`, `description`).
   const items = input.items[plan.nature];
   // The line's values name the budget file (`source` in its row); the row's source is Kad's card through Kad.
-  const file = { manager: input.manager, statusEmail: false as const, source: 'budget_file', fields: 'columns' as const, ...(input.source ? { audit: input.source } : {}) };
+  const file = {
+    manager: input.manager, statusEmail: false as const, source: 'budget_file', fields: 'columns' as const, linked: input.linked,
+    ...(input.source ? { audit: input.source } : {}),
+  };
   let itemId = plan.itemId;
   if (plan.creating) {
     const saved = await items.create(body, input.userId ?? undefined, { ...file, itemNumber, legacyNumber });

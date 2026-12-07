@@ -1964,6 +1964,7 @@
       "dimension_required": "Pflichtdimension",
       "dimension_not_applicable": "Dimension nicht für diese Zeilenart vorgesehen",
       "value_not_applicable": "Wert nicht für diese Zeilenart vorgesehen",
+      "value_not_found": "Wert inzwischen gelöscht",
       "other": "Anderer Grund"
     },
     "tooMany": "Mehr als 5.000 Zeilen: Grenzen Sie die Filter ein oder wählen Sie weniger Zeilen aus.",
@@ -1986,6 +1987,9 @@
     "doneChanged_applications_other": "{{count}} Anwendungen geändert",
     "applied": "{{field}}: {{value}}",
     "toCheck": "Zu prüfen: {{count}}",
+    "linkedRunBuild": "Run oder Build passt nicht zum neuen Wert: {{count}}",
+    "linkedFields": "Verknüpfte Felder passen nicht zum neuen Wert: {{count}}",
+    "updateLinked": "Aktualisieren",
     "willCheck": "Davon {{count}} zu prüfen"
   },
   "operationPanel": {

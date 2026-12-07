@@ -61,8 +61,8 @@ async function seedOpex(runner: QueryRunner, tenantId: string, ownerId: string, 
   for (const [name, disabledAt] of items) {
     n += 1;
     await runner.query(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, disabled_at, status, owner_it_id)
-       VALUES ($1, $2, 'EUR', '2020-01-01', $3, $4, $5, $6)`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, disabled_at, status, owner_it_id)
+       VALUES ('opex', $1, $2, 'EUR', '2020-01-01', $3, $4, $5, $6)`,
       [tenantId, name, n, disabledAt, disabledAt && disabledAt.getTime() <= Date.now() ? 'disabled' : 'enabled', ownerId],
     );
   }

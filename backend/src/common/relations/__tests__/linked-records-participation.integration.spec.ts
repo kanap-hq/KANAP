@@ -159,7 +159,7 @@ async function run() {
 
     // A budget line's projects and applications.
     const line = await insertId(runner,
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number) VALUES ($1, 'Licences', 'EUR', '2026-01-01', 1)`, [tenantId]);
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number) VALUES ('opex', $1, 'Licences', 'EUR', '2026-01-01', 1)`, [tenantId]);
     await runner.query(`INSERT INTO portfolio_project_opex (tenant_id, project_id, opex_id) VALUES ($1, $2, $4), ($1, $3, $4)`, [tenantId, mine, theirs, line]);
     await runner.query(`INSERT INTO application_spend_items (tenant_id, application_id, spend_item_id) VALUES ($1, $2, $4), ($1, $3, $4)`, [tenantId, seenApp, unseenApp, line]);
     const lineProjects = () => ids(`SELECT project_id AS id FROM portfolio_project_opex WHERE tenant_id = $1 AND opex_id = $2`, line);

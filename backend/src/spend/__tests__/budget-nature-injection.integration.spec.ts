@@ -149,9 +149,9 @@ async function testPatchSupplierSyncsCapexContacts() {
       );
       const { companyId } = await seedCompany(runner, tenantId, 'Injection company');
       const lineId = await one(
-        `INSERT INTO spend_items (tenant_id, nature, item_number, legacy_number, product_name, ppe_type, investment_type, priority,
+        `INSERT INTO spend_items (tenant_id, nature, item_number, legacy_number, product_name,
                                   currency, effective_start, supplier_id, paying_company_id)
-         VALUES ($1, 'capex', 1, 'CPX-1', 'Injected CAPEX line', 'hardware', 'replacement', 'medium', 'EUR', '2024-01-01', $2, $3) RETURNING id`,
+         VALUES ($1, 'capex', 1, 'CPX-1', 'Injected CAPEX line', 'EUR', '2024-01-01', $2, $3) RETURNING id`,
         [tenantId, supplierOne, companyId],
       );
       await runner.query(

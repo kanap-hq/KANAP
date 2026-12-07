@@ -98,6 +98,7 @@
   "BUDGET_FILE_LINE_TWICE": "{{ref}} ya figura en la línea {{line}}.",
   "BUDGET_FILE_SAME_LINE_TWICE": "{{ref}} y {{other}} (línea {{line}}) son la misma línea presupuestaria, {{item}}.",
   "BUDGET_FILE_CANNOT_BE_CLEARED": "Este valor no se puede vaciar.",
+  "BUDGET_FILE_LINKED_VALUES_DIFFERENT": "Campos vinculados diferentes del valor previsto: {{fields}}.",
   "BUDGET_FILE_TOKEN_WITHOUT_NUMBER": "kanap_token tiene un valor pero item_number está vacío. Vacíe kanap_token para añadir una línea.",
   "BUDGET_FILE_NUMBER_CANNOT_BE_CLEARED": "item_number no se puede vaciar. Deje la celda vacía para añadir una línea.",
   "BUDGET_FILE_NOT_LINE_NUMBER": "«{{value}}» no es un número de línea.",

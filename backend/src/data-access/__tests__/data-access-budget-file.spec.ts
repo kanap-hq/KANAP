@@ -383,8 +383,8 @@ async function testCentreChange(runner: QueryRunner, f: Fixture) {
   // Nina has no node and owns a line on FR / INF-ES: she modifies it, she cannot move it.
   const number = nextItemNumber();
   await runner.query(
-    `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, owner_it_id)
-     VALUES ($1, 'DA 3C owned', 'EUR', '2026-01-01', $2, $3, $4, $5)`,
+    `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, owner_it_id)
+     VALUES ('opex', $1, 'DA 3C owned', 'EUR', '2026-01-01', $2, $3, $4, $5)`,
     [f.tenantId, number, f.fr, f.infEs, f.persons.nina],
   );
   await as(runner, f.persons.nina, async (m) => {

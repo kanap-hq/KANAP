@@ -73,7 +73,7 @@ function testRacesRefused() {
 function testRaceSpecPattern() {
   assert.ok(runner.RACE_SPEC.test('src/spend/__tests__/spend-versions-race.integration.spec.ts'));
   assert.ok(runner.RACE_SPEC.test('src/common/__tests__/request-lock-timeout-race.integration.spec.ts'));
-  assert.equal(runner.RACE_SPEC.test('src/spend/__tests__/allocations-unique-key-migration.integration.spec.ts'), false);
+  assert.equal(runner.RACE_SPEC.test('src/spend/__tests__/version-totals.integration.spec.ts'), false);
   assert.equal(runner.RACE_SPEC.test('src/common/__tests__/request-transaction-bounds-http.integration.spec.ts'), false);
 }
 
@@ -97,7 +97,7 @@ function testThrowawayOnly() {
     assert.match(source, /assertThrowawayDatabase\(/, `the marker goes with the guard: ${file}`);
     assert.doesNotMatch(source, /kanap_classification_v1_test/, `no database of its own: ${file}`);
   }
-  assert.equal(runner.throwawayOnly('src/spend/__tests__/allocations-unique-key-migration.integration.spec.ts'), false);
+  assert.equal(runner.throwawayOnly('src/spend/__tests__/version-totals.integration.spec.ts'), false);
   // This spec names the marker in its comments: it is not marked, so it runs on appdb.
   assert.equal(runner.throwawayOnly('src/common/__tests__/run-ci-tests.script.spec.ts'), false, 'naming the marker is not carrying it');
   // Every spec that calls the guard (a statement of its own) carries the marker, so the runner leaves it out on appdb, and

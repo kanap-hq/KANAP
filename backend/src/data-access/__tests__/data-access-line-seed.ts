@@ -121,8 +121,8 @@ export async function seed(client: PgClient): Promise<Seed> {
   for (const label of LABELS) {
     const [companyId, centreId] = place[label];
     const line = (await q(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, owner_it_id, owner_business_id)
-       VALUES ($1, $2, 'EUR', '2026-01-01', $3, $4, $5, $6, $7) RETURNING id`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, owner_it_id, owner_business_id)
+       VALUES ('opex', $1, $2, 'EUR', '2026-01-01', $3, $4, $5, $6, $7) RETURNING id`,
       [tenantId, `DA line ${label} ${tag}`, nextItemNumber(), companyId, centreId, label === 'L6' ? persons.nina : null, label === 'L7' ? persons.nina : null],
     ))[0].id as string;
     lines[label] = line;

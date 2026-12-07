@@ -26,11 +26,15 @@ safety".
   migration that adds a constraint first repairs the rows that would violate it, deterministically
   (for example keep the earliest row by `created_at, id`), in its own transaction with RLS disabled
   around the repair. It is rerun-safe and logs the repaired counts. A spec runs it against a
-  seeded dirty database (precedent: `1853640000000-capex-versions-unique-year.ts`).
+  seeded dirty database (precedent: `1854160000000-link-and-reference-keys.ts`).
 - A migration succeeds on its own on imperfect data: a release needs no manual step on any
   installation. A foreign key on rows naming a missing object: delete link rows, set a nullable
   column to NULL, and add the key `NOT VALID` on a NOT NULL column, validated once it is clean;
   log the counts (`backend/src/common/migration-reference-keys.ts`).
+- A migration that drops tables or columns nothing uses any more counts what it deletes in its
+  log and refuses `down()`: a backup precedes the upgrade (precedent:
+  `1856470000000-drop-dormant-capex-tables.ts`). It never uses `CASCADE`, so an object it missed
+  makes it fail.
 - A new NOT NULL column or numbered reference (`item_number`) breaks raw seed inserts: update
   `backend/scripts/rls-self-test.ts` and `backend/src/ai/__tests__/ai-phase1.integration.spec.ts`.
 

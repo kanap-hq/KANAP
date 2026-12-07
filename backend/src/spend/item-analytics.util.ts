@@ -46,6 +46,8 @@ const ANALYTICS_VALUES_FIELD = 'analytics_values';
 
 const CONFLICT_MESSAGE = 'Send the analytics category once: analytics_category_id and analytics_values disagree.';
 export const DISABLED_VALUE_MESSAGE = 'This value is disabled.';
+/** A value named by the write that is not (or no longer) in the tenant. */
+export const ANALYTICS_VALUE_NOT_FOUND = 'Analytics value not found.';
 
 type ValueRow = {
   id: string;
@@ -151,6 +153,9 @@ async function currentItemValues(
  *   value on it, the body naming no dimension included; an existing line may not clear a value
  *   it holds (null where it holds none stays a no-op, and a line lacking a value is never
  *   refused for it on any other change).
+ * - `propose` (the write gate's linked values, `item-linked-fill.ts`): given the dimensions the body
+ *   names, the values to add on dimensions it does not name. They go through every check above, the
+ *   required dimensions and the lock of the values included, as values written by hand.
  * Returns [] when the body names neither field (a create still checks the required dimensions).
  * Throws a 400 on the first problem.
  */
@@ -160,6 +165,7 @@ export async function resolveItemAnalyticsChanges(
   tenantId: string,
   input: Record<string, unknown>,
   existingItemId: string | null,
+  propose?: (written: ReadonlyMap<string, string | null>) => Promise<Record<string, string>>,
 ): Promise<ItemAnalyticsChange[]> {
   const supplied = (key: string) => Object.prototype.hasOwnProperty.call(input, key) && input[key] !== undefined;
   const valuesSupplied = supplied(ANALYTICS_VALUES_FIELD);
@@ -205,6 +211,12 @@ export async function resolveItemAnalyticsChanges(
       const sent = requested.get(defaultAxisId);
       if (sent && sent.categoryId !== legacyId) throw new BadRequestException(CONFLICT_MESSAGE);
       if (!sent) requested.set(defaultAxisId, { categoryId: legacyId, legacy: true });
+    }
+  }
+  if (propose && requested.size > 0) {
+    const proposed = await propose(new Map(Array.from(requested, ([axisId, request]) => [axisId, request.categoryId])));
+    for (const [axisId, categoryId] of Object.entries(proposed)) {
+      if (!requested.has(axisId)) requested.set(axisId, { categoryId, legacy: false });
     }
   }
   if (requested.size === 0) return checked([]);
@@ -272,7 +284,7 @@ export async function resolveItemAnalyticsChanges(
       continue;
     }
     const value = found.get(request.categoryId);
-    if (!value) throw new BadRequestException(request.legacy ? 'Analytics category not found.' : 'Analytics value not found.');
+    if (!value) throw new BadRequestException(request.legacy ? 'Analytics category not found.' : ANALYTICS_VALUE_NOT_FOUND);
     if (value.axis_id !== axis.id) throw new BadRequestException(`${value.name} is not a value of ${dimensionPhrase(axis)}.`);
     if (!value.is_current && !isValueActive(value)) throw new BadRequestException(DISABLED_VALUE_MESSAGE);
     if (!value.is_current && !valueAppliesTo(value, scope)) throw new BadRequestException(notApplicableValueMessage(value, scope));

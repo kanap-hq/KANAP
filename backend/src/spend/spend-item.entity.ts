@@ -21,7 +21,7 @@ export class SpendItem {
    * natures since lot Z1: every read and write names the nature (doc/architecture.md, "Budget
    * line nature"). Written on create by the service of the nature; never by a request body.
    */
-  @Column('text', { default: 'opex' })
+  @Column('text')
   nature!: BudgetNature;
 
   /**

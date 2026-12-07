@@ -29,12 +29,12 @@ async function seedTenant(runner: QueryRunner, tag: string): Promise<string> {
 async function seedLine(runner: QueryRunner, tenantId: string, nature: 'opex' | 'capex', itemNumber: number, companyId: string, accountId: string) {
   const capex = nature === 'capex';
   const [row] = await runner.query(
-    `INSERT INTO spend_items (tenant_id, nature, item_number, legacy_number, product_name, ppe_type, investment_type, priority,
+    `INSERT INTO spend_items (tenant_id, nature, item_number, legacy_number, product_name,
                               currency, effective_start, paying_company_id, account_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'EUR', '2024-01-01', $9, $10) RETURNING id`,
+     VALUES ($1, $2, $3, $4, $5, 'EUR', '2024-01-01', $6, $7) RETURNING id`,
     [
       tenantId, nature, itemNumber, `${capex ? 'CPX' : 'OPX'}-${itemNumber}`, `${nature} line ${itemNumber}`,
-      capex ? 'hardware' : null, capex ? 'replacement' : null, capex ? 'medium' : null, companyId, accountId,
+      companyId, accountId,
     ],
   );
   return row.id as string;

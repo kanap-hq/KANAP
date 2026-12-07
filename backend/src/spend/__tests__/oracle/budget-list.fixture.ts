@@ -336,8 +336,8 @@ export async function seedListFixture(
     ['id', 'uuid'], ['tenant_id', 'uuid'], ['item_number', 'int'], ['product_name', 'text'], ['description', 'text'], ['notes', 'text'],
     ['currency', 'text'], ['effective_start', 'date'], ['disabled_at', 'timestamptz'], ['status', 'status_state'],
     ['supplier_id', 'uuid'], ['account_id', 'uuid'], ['paying_company_id', 'uuid'], ['owner_it_id', 'uuid'], ['owner_business_id', 'uuid'],
-    ['cost_center_id', 'uuid'], ['run_build', 'run_build'], ['project_id', 'uuid'], ['created_at', 'timestamptz'], ['updated_at', 'timestamptz'],
-  ], itemRows);
+    ['cost_center_id', 'uuid'], ['run_build', 'run_build'], ['project_id', 'uuid'], ['created_at', 'timestamptz'], ['updated_at', 'timestamptz'], ['nature', 'text'],
+  ], itemRows.map((row) => [...row, 'opex']));
 
   // Links: analytics, contracts (ties on creation time), projects, tasks (ties on creation time).
   const analyticsRows: unknown[][] = [];
@@ -444,9 +444,6 @@ export async function seedListFixture(
     const created = new Date(base + Math.floor(createdMicros / 1000)).toISOString().replace('Z', `${String(createdMicros % 1000).padStart(3, '0')}Z`);
     capexRows.push([
       id, t, capexNumbers[i] + CAPEX_NUMBER_OFFSET, `CPX-${capexNumbers[i]}`, name,
-      rc.pick(['hardware', 'software']),
-      rc.pick(['replacement', 'capacity', 'productivity', 'security', 'conformity', 'business_growth', 'other']),
-      rc.pick(['mandatory', 'high', 'medium', 'low']),
       rc.chance(0.5) ? null : `Note ${rc.pick(['urgente', 'Urgente', 'été', 'ete', 'high'])} ${i}`,
       rc.chance(0.7) ? 'EUR' : rc.pick(['USD', 'USD', 'GBP', 'CHF', 'JPY']),
       `${rc.int(2019, Y + 1)}-${String(rc.int(1, 12)).padStart(2, '0')}-${String(rc.int(1, 28)).padStart(2, '0')}`,
@@ -464,8 +461,8 @@ export async function seedListFixture(
     ]);
   }
   await insert(runner, 'spend_items', [
-    ['id', 'uuid'], ['tenant_id', 'uuid'], ['item_number', 'int'], ['legacy_number', 'text'], ['product_name', 'text'], ['ppe_type', 'ppe_type'],
-    ['investment_type', 'capex_investment_type'], ['priority', 'priority_level'], ['notes', 'text'], ['currency', 'text'],
+    ['id', 'uuid'], ['tenant_id', 'uuid'], ['item_number', 'int'], ['legacy_number', 'text'], ['product_name', 'text'],
+    ['notes', 'text'], ['currency', 'text'],
     ['effective_start', 'date'], ['disabled_at', 'timestamptz'], ['status', 'status_state'], ['supplier_id', 'uuid'], ['account_id', 'uuid'],
     ['paying_company_id', 'uuid'], ['owner_it_id', 'uuid'], ['owner_business_id', 'uuid'], ['cost_center_id', 'uuid'], ['run_build', 'run_build'],
     ['project_id', 'uuid'], ['created_at', 'timestamptz'], ['updated_at', 'timestamptz'], ['nature', 'text'],

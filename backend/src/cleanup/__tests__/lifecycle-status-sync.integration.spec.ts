@@ -39,7 +39,7 @@ const INDEXED_TABLES = [
 ];
 
 // A CAPEX line: a `spend_items` row of nature capex (lot Z1), with what the CAPEX routes require.
-const CAPEX_LINE = { nature: 'capex', ppe_type: 'hardware', investment_type: 'replacement', priority: 'medium' };
+const CAPEX_LINE = { nature: 'capex' };
 
 type Parents = { coaId: string; axisId: string; companyId: string; supplierId: string };
 const NO_PARENTS = {} as Parents;
@@ -54,7 +54,7 @@ const ROW: Record<LifecycleStatusTable, (p: Parents, n: number, label: string) =
   contracts: (p, _n, label) => ({ name: label, company_id: p.companyId, supplier_id: p.supplierId, start_date: '2020-01-01' }),
   cost_centers: (_p, n, label) => ({ code: `SYNC-${n}`, kind: 'group', name: label }),
   departments: (p, _n, label) => ({ company_id: p.companyId, name: label }),
-  spend_items: (_p, n, label) => ({ product_name: label, currency: 'EUR', effective_start: '2020-01-01', item_number: n }),
+  spend_items: (_p, n, label) => ({ nature: 'opex', product_name: label, currency: 'EUR', effective_start: '2020-01-01', item_number: n }),
   suppliers: (_p, _n, label) => ({ name: label }),
   working_day_profiles: (_p, n, label) => ({ code: `SYNC-${n}`, name: label }),
 };
@@ -130,8 +130,6 @@ async function testCatalogMatchesTableList() {
        JOIN information_schema.columns d
          ON d.table_schema = c.table_schema AND d.table_name = c.table_name AND d.column_name = 'disabled_at'
       WHERE c.table_schema = 'public' AND c.column_name = 'status' AND c.udt_name = 'status_state'
-        -- Dormant since lot Z1 (its lines are in spend_items), dropped by lot Z2.
-        AND c.table_name <> 'capex_items'
       ORDER BY 1`,
   );
   assert.deepEqual(

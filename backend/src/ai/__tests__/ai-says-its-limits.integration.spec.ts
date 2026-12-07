@@ -104,7 +104,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   // P5 q4: twelve OPEX lines with a budget this year, more than a page of ten.
   for (const [index, budget] of BUDGETS.entries()) {
     const itemId = await insertId(runner,
-      `INSERT INTO spend_items (tenant_id, item_number, product_name, currency, effective_start, status) VALUES ($1, $2, $3, 'EUR', '2020-01-01', 'enabled')`,
+      `INSERT INTO spend_items (nature, tenant_id, item_number, product_name, currency, effective_start, status) VALUES ('opex', $1, $2, $3, 'EUR', '2020-01-01', 'enabled')`,
       [tenantId, index + 1, `Line ${index + 1}`]);
     const versionId = await insertId(runner,
       `INSERT INTO spend_versions (tenant_id, spend_item_id, version_name, input_grain, as_of_date, budget_year, allocation_method)

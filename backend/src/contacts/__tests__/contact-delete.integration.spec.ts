@@ -56,7 +56,7 @@ async function run() {
     const records: Record<string, string> = {
       suppliers: supplier,
       spend_items: await one(runner,
-        `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number) VALUES ($1, 'Licences', 'EUR', '2026-01-01', 900001) RETURNING id`, [t]),
+        `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number) VALUES ('opex', $1, 'Licences', 'EUR', '2026-01-01', 900001) RETURNING id`, [t]),
       contracts: await one(runner,
         `INSERT INTO contracts (tenant_id, name, start_date, company_id, supplier_id) VALUES ($1, 'Support', '2026-01-01', $2, $3) RETURNING id`, [t, company, supplier]),
       applications: await one(runner, `INSERT INTO applications (tenant_id, name) VALUES ($1, 'ERP') RETURNING id`, [t]),

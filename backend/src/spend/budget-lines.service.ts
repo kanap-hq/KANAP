@@ -27,8 +27,10 @@ import { BUDGET_LINE_CREATION, hasSuccessorLine } from './budget-line-creation';
 import { lockBudgetLine } from './budget-locks';
 import { bulkUpdateBudgetLines, countLinesToCheck } from './budget-line-bulk-edit';
 import { readEntryChecks, type LineEntryCheck } from './budget-line-entry-check';
-import { evaluateLinkedValuesOfLines, type LinkedValueExpectation } from '../analytics/linked-values';
 import type { BulkEditOptions } from '../common/bulk-edit/bulk-edit';
+import type { LinkedFillOptions } from './item-linked-fill';
+import { evaluateLinkedValues, evaluateLinkedValuesOfLines, loadLinkedValuesCatalog, type LinkedValueExpectation } from '../analytics/linked-values';
+import { parseRunBuild } from './item-write.util';
 
 type ReadOptions = { manager: EntityManager; access?: BudgetListAccess };
 
@@ -44,6 +46,8 @@ export type BudgetLineAuditSource = { source: string; sourceRef: string | null }
 
 /** The most values one hidden-count request names. */
 const MAX_HIDDEN_VALUES = 500;
+/** The most dimensions one linked-values request names. */
+const MAX_LINKED_DIMENSIONS = 200;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The neutral list routes use the same SQL engine with its explicit all-natures scope. */
@@ -83,11 +87,11 @@ export class BudgetLinesService {
   }
 
   /** `audit`: the source of the line's audit row (Kad's card), the POST's being the person's. */
-  async create(body: unknown, userId: string | undefined, opts: { manager: EntityManager; audit?: BudgetLineAuditSource }) {
+  async create(body: unknown, userId: string | undefined, opts: { manager: EntityManager; audit?: BudgetLineAuditSource; linked?: LinkedFillOptions }) {
     const nature = (body as any)?.nature;
     if (nature !== 'opex' && nature !== 'capex') throw new BadRequestException('nature must be opex or capex.');
     const input = this.nativeBody(body, nature, false);
-    const created = await this.items(nature).create(input, userId, { manager: opts.manager, audit: opts.audit, fields: 'columns', native: true });
+    const created = await this.items(nature).create(input, userId, { manager: opts.manager, audit: opts.audit, fields: 'columns', native: true, linked: opts.linked });
     return this.get(created.id, { manager: opts.manager });
   }
 
@@ -140,7 +144,7 @@ export class BudgetLinesService {
   }
 
   /** `audit`: the source of the line's audit rows (Kad's card), the PATCH's being the person's. */
-  async update(ref: string, body: unknown, userId: string | undefined, opts: { manager: EntityManager; audit?: BudgetLineAuditSource }) {
+  async update(ref: string, body: unknown, userId: string | undefined, opts: { manager: EntityManager; audit?: BudgetLineAuditSource; linked?: LinkedFillOptions }) {
     const line = await resolveBudgetLine(ref, opts.manager);
     await this.updateLine(line, body, userId, opts);
     return this.get(line.id, opts);
@@ -151,10 +155,12 @@ export class BudgetLinesService {
     line: { id: string; nature: BudgetNature },
     body: unknown,
     userId: string | undefined,
-    opts: { manager: EntityManager; audit?: BudgetLineAuditSource },
+    opts: { manager: EntityManager; audit?: BudgetLineAuditSource; linked?: LinkedFillOptions },
   ) {
     const input = this.nativeBody(body, line.nature, true);
-    await this.items(line.nature).update(line.id, input, userId, { manager: opts.manager, audit: opts.audit, fields: 'columns', native: true });
+    await this.items(line.nature).update(line.id, input, userId, {
+      manager: opts.manager, audit: opts.audit, fields: 'columns', native: true, linked: opts.linked,
+    });
   }
 
   /**
@@ -172,7 +178,7 @@ export class BudgetLinesService {
     return bulkUpdateBudgetLines(body, {
       manager: opts.manager,
       listIds: (filters) => this.summaryIds(filters, opts),
-      updateLine: (line, input) => this.updateLine(line, input, userId, { manager: opts.manager, audit: opts.audit }),
+      updateLine: (line, input, linked) => this.updateLine(line, input, userId, { manager: opts.manager, audit: opts.audit, linked }),
       options: opts.options,
       lineChecks: (ids) => budgetList.budgetListLineChecksByIds(SUMMARY_SCOPES.all, this.deps(opts.access), opts.manager, ids),
     });
@@ -273,6 +279,37 @@ export class BudgetLinesService {
       scope === 'all' ? null : scope,
     );
     return { counts: Object.fromEntries(counts) };
+  }
+
+  /**
+   * What the linked fields of a line described in the body expect (`analytics/linked-values.ts`): the
+   * line's page fills a new line's draft with it, and asks after a saved change whether linked fields
+   * hold another value. Body `{ nature, run_build, analytics_values: { [dimension id]: value id | null } }`
+   * (200 dimensions at most); reads the linked values of those values only. Writes nothing.
+   */
+  async draftLinkedValues(body: unknown, opts: { manager: EntityManager }): Promise<{ items: LinkedValueExpectation[] }> {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new BadRequestException('A body is required.');
+    const input = body as Record<string, unknown>;
+    const nature = input.nature;
+    if (nature !== 'opex' && nature !== 'capex') throw new BadRequestException('nature must be opex or capex.');
+    const runBuild = parseRunBuild(input.run_build);
+    if (runBuild === undefined) throw new BadRequestException('Run or build must be run, build or empty.');
+    const raw = input.analytics_values ?? {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new BadRequestException('analytics_values must map dimension ids to value ids or null.');
+    const entries = Object.entries(raw as Record<string, unknown>);
+    if (entries.length > MAX_LINKED_DIMENSIONS) throw new BadRequestException(`analytics_values holds ${MAX_LINKED_DIMENSIONS} dimensions at most.`);
+    const values: Record<string, string | null> = {};
+    for (const [axisId, valueId] of entries) {
+      if (!UUID.test(axisId) || (valueId != null && valueId !== '' && (typeof valueId !== 'string' || !UUID.test(valueId)))) {
+        throw new BadRequestException('analytics_values must map dimension ids to value ids or null.');
+      }
+      values[axisId.toLowerCase()] = valueId ? String(valueId).toLowerCase() : null;
+    }
+    const held = Object.values(values).filter((id): id is string => !!id);
+    if (held.length === 0) return { items: [] };
+    const tenantId = await summaryTenantId(opts.manager);
+    const catalog = await loadLinkedValuesCatalog(opts.manager, tenantId, held);
+    return { items: evaluateLinkedValues(catalog, { nature, run_build: runBuild, values }) };
   }
 
   /** The lines of `ids` as the unified list draws them (the AI detail, which names its line by id). */

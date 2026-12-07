@@ -39,7 +39,7 @@ async function testTableIsTenantIsolated() {
   assert.match(policies[0].qual, /tenant_id = app_current_tenant\(\)/);
   assert.match(policies[0].with_check, /tenant_id = app_current_tenant\(\)/);
 
-  // capex_items is dormant since lot Z1, dropped by lot Z2: its key went with it, the CAPEX lines use spend_items'.
+  // The CAPEX lines are in spend_items since lot Z1: one key for both natures.
   const keys = await dataSource.query(
     `SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
      WHERE conname IN ('cost_centers_parent_fk', 'spend_items_cost_center_fk')

@@ -38,8 +38,8 @@ export async function seedLine(runner: QueryRunner, kind: 'opex' | 'capex', tena
   const versionId = randomUUID();
   if (kind === 'opex') {
     await runner.query(
-      `INSERT INTO spend_items (id, tenant_id, product_name, currency, effective_start, item_number)
-       VALUES ($1, $2, 'Calendar test line', 'EUR', '2020-01-01', $3)`,
+      `INSERT INTO spend_items (nature, id, tenant_id, product_name, currency, effective_start, item_number)
+       VALUES ('opex', $1, $2, 'Calendar test line', 'EUR', '2020-01-01', $3)`,
       [itemId, tenantId, itemNumber],
     );
     await runner.query(
@@ -49,8 +49,8 @@ export async function seedLine(runner: QueryRunner, kind: 'opex' | 'capex', tena
     );
   } else {
     await runner.query(
-      `INSERT INTO spend_items (id, tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number)
-       VALUES ($1, $2, 'capex', 'Calendar test line', 'hardware', 'replacement', 'medium', 'EUR', '2020-01-01', $3::int, 'CPX-' || $3::int)`,
+      `INSERT INTO spend_items (id, tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number)
+       VALUES ($1, $2, 'capex', 'Calendar test line', 'EUR', '2020-01-01', $3::int, 'CPX-' || $3::int)`,
       [itemId, tenantId, itemNumber],
     );
     await runner.query(

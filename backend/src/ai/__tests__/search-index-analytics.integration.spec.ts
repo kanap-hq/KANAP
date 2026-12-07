@@ -5,18 +5,8 @@ import { QueryRunner } from 'typeorm';
 import { AiEntityService } from '../ai-entity.service';
 import { AiSearchIndexService } from '../search-index/ai-search-index.service';
 import { syncTableLifecycleStatus } from '../../cleanup/lifecycle-status-sync.service';
-import {
-  SEARCH_INDEX_ANALYTICS_FUNCTIONS,
-  SEARCH_INDEX_ANALYTICS_TRIGGERS,
-  SearchIndexAnalyticsValues1853940000000 as Migration,
-} from '../../migrations/1853940000000-search-index-analytics-values';
-import { BudgetLineSearchRef1854020000000 as NativeMigration } from '../../migrations/1854020000000-budget-line-search-ref';
-import { DataAccessLinePolicies1854500000000 } from '../../migrations/1854500000000-data-access-line-policies';
-import { BudgetLineNature1853950000000 as LaterMigration } from '../../migrations/1853950000000-budget-line-nature';
-import { undoLotZ1 } from '../../spend/__tests__/undo-lot-z1.fixtures';
 import { writeItemAnalyticsValues } from '../../spend/item-analytics.util';
 import { linkValue, runSpecs, seedLine, seedTenant, setCurrentTenant, withRollback } from '../../analytics/__tests__/analytics-test-helpers';
-import { lockOwnTables } from '../../data-access/__tests__/data-access-test-helpers';
 // The database of these migrations' time: the modification date triggers (1856270000000) came
 // later, and their WHEN clause blocks dropping or retyping the columns it names.
 import { dropUpdatedAtTriggers, restoreSearchIndexTriggers } from '../../common/updated-at-trigger';
@@ -30,11 +20,7 @@ import { dropUpdatedAtTriggers, restoreSearchIndexTriggers } from '../../common/
 // writer's tenant only. A change of the values or dimensions themselves (a value renamed, a
 // dimension renamed, disabled, past its end of validity, restricted to the other type or
 // reordered) refreshes nothing: the line's next write or the tenant's reindex (the daily job, the
-// admin rebuild) picks it up. A held value that is disabled stays indexed. The migration reruns to
-// the same functions and triggers, reindexes existing lines, and down() puts back the previous
-// refresh bodies, byte for byte. The migration test first undoes lot Z1 (1853970000000 then
-// 1853960000000, newest first, in the same transaction): its CAPEX lines go back to capex_*, as
-// before 1853960000000 redefined these functions.
+// admin rebuild) picks it up. A held value that is disabled stays indexed.
 // @database-spec (the data source opens in analytics-test-helpers).
 
 type Kind = 'opex' | 'capex';
@@ -52,20 +38,6 @@ const NATIVE_BODIES = {
   spend_items: 'ba4c55c53c6bf8c1e30ef1bd8402c308',
   capex_items: '71f483f96bc14dc813e388809869bd71',
 };
-/** md5 of the refresh bodies of 1853000000000 (OPEX, generated) and 1853220000000 (CAPEX). */
-const PREVIOUS_BODIES = {
-  spend_items: '7335d167980a8b5829d99c591b7680b8',
-  capex_items: '093a72462f956b26b0117de1171d5a89',
-};
-
-const migration = new Migration();
-/**
- * The later migration that redefines `search_index_refresh_spend_items` (OPEX lines only, lot Z0):
- * run after each up() of this one, as a deploy runs them in order, so a rerun compares with the
- * functions the database holds now.
- */
-const later = new LaterMigration();
-
 function entityService() {
   return new AiEntityService(
     {
@@ -467,27 +439,6 @@ async function testRefreshPaths() {
   });
 }
 
-type Definitions = { functions: Array<string | null>; refresh: string[]; triggers: Array<{ name: string; def: string }> };
-
-async function definitions(runner: QueryRunner): Promise<Definitions> {
-  const functions: Array<{ def: string | null }> = await runner.query(
-    `SELECT CASE WHEN to_regprocedure(f) IS NULL THEN NULL ELSE pg_get_functiondef(to_regprocedure(f)) END AS def
-       FROM unnest($1::text[]) WITH ORDINALITY AS x(f, n) ORDER BY n`,
-    [SEARCH_INDEX_ANALYTICS_FUNCTIONS],
-  );
-  const refresh: Array<{ def: string }> = await runner.query(
-    `SELECT pg_get_functiondef(p.oid) AS def FROM pg_proc p
-      WHERE p.proname IN ('search_index_refresh_spend_items', 'search_index_refresh_capex_items')
-        AND p.pronamespace = 'public'::regnamespace ORDER BY p.proname`,
-  );
-  const triggers: Array<{ name: string; def: string }> = await runner.query(
-    `SELECT t.tgname::text AS name, pg_get_triggerdef(t.oid) AS def FROM pg_trigger t
-      WHERE NOT t.tgisinternal AND t.tgname = ANY($1::text[]) ORDER BY t.tgname`,
-    [SEARCH_INDEX_ANALYTICS_TRIGGERS.map((trigger) => trigger.name)],
-  );
-  return { functions: functions.map((row) => row.def), refresh: refresh.map((row) => row.def), triggers };
-}
-
 async function bodies(runner: QueryRunner): Promise<Record<string, string>> {
   const rows: Array<{ type: string; md5: string }> = await runner.query(
     `SELECT replace(proname, 'search_index_refresh_', '') AS type, md5(prosrc) AS md5 FROM pg_proc
@@ -495,104 +446,6 @@ async function bodies(runner: QueryRunner): Promise<Record<string, string>> {
         AND pronamespace = 'public'::regnamespace`,
   );
   return Object.fromEntries(rows.map((row) => [row.type, row.md5]));
-}
-
-/** Runs a migration step as a migration runs: no tenant; returns what it logged. */
-async function asMigration(runner: QueryRunner, step: () => Promise<void>): Promise<string[]> {
-  await runner.query(`SELECT set_config('app.current_tenant', '', true)`);
-  const lines: string[] = [];
-  const original = console.log;
-  console.log = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
-  try {
-    await step();
-  } finally {
-    console.log = original;
-  }
-  const [{ tenant }] = await runner.query(`SELECT current_setting('app.current_tenant', true) AS tenant`);
-  assert.equal(tenant, '', 'the migration puts back the tenant setting it found');
-  return lines;
-}
-
-async function testMigration() {
-  await withRollback(async (runner) => {
-    await dropUpdatedAtTriggers(runner);
-    await restoreSearchIndexTriggers(runner);
-    const d = await seedDimensions(runner, 'si-migration');
-    const lines = { opex: await seedLine(runner, 'opex', d.tenantId), capex: await seedLine(runner, 'capex', d.tenantId) };
-    for (const kind of KINDS) await linkValue(runner, kind, d.tenantId, lines[kind], d.nature, d.materiel);
-    // Lot Z1 undone, newest first (other specs' residue repaired first): the CAPEX line and its value back in capex_*, with their ids.
-    // 1854500000000 made these trigger functions SECURITY DEFINER (data-scoped access): undone first.
-    await lockOwnTables((sql) => runner.query(sql));
-    await asMigration(runner, () => new DataAccessLinePolicies1854500000000().down(runner));
-    await asMigration(runner, () => new NativeMigration().down(runner));
-    await asMigration(runner, () => undoLotZ1(runner));
-
-    const before = await definitions(runner);
-    assert.ok(before.functions.every((def) => def !== null), 'every function exists');
-    assert.equal(before.triggers.length, SEARCH_INDEX_ANALYTICS_TRIGGERS.length, 'every trigger exists');
-    const settings: Array<{ name: string; config: string[] | null; definer: boolean; volatility: string }> = await runner.query(
-      `SELECT proname::text AS name, proconfig AS config, prosecdef AS definer, provolatile::text AS volatility FROM pg_proc
-        WHERE oid = ANY (ARRAY(SELECT to_regprocedure(f) FROM unnest($1::text[]) f)) ORDER BY proname`,
-      [SEARCH_INDEX_ANALYTICS_FUNCTIONS],
-    );
-    for (const fn of settings) {
-      assert.equal(fn.definer, false, `${fn.name}: SECURITY INVOKER`);
-      if (fn.name === 'search_index_line_analytics') {
-        assert.deepEqual([fn.config, fn.volatility], [null, 's'], 'the line helper stays inlinable: no SET clause, STABLE');
-      } else {
-        assert.deepEqual(fn.config, ['search_path=public, pg_temp', 'plan_cache_mode=force_custom_plan'], `${fn.name}: the settings of the budget statement triggers`);
-      }
-    }
-    // Only the triggers of the line's values refresh lines: no trigger on the values or the
-    // dimensions does (they would write the entries of lines their writer does not hold).
-    const callers: Array<{ name: string }> = await runner.query(
-      `SELECT proname::text AS name FROM pg_proc
-        WHERE pronamespace = 'public'::regnamespace AND prosrc LIKE '%search_index_refresh_budget_lines%' ORDER BY proname`,
-    );
-    assert.deepEqual(callers.map((row) => row.name), ['capex_item_analytics_values_search_index', 'spend_item_analytics_values_search_index'],
-      'the line values triggers are the only callers of the line refresh');
-    const onMasterData: Array<{ name: string }> = await runner.query(
-      `SELECT t.tgname::text AS name FROM pg_trigger t
-        WHERE NOT t.tgisinternal AND t.tgrelid IN ('analytics_categories'::regclass, 'analytics_axes'::regclass)
-          AND t.tgfoid IN (SELECT oid FROM pg_proc WHERE prosrc ~ 'search_index_refresh_(spend|capex)_items|search_index_refresh_budget_lines')`,
-    );
-    assert.deepEqual(onMasterData, [], 'no trigger on the values or the dimensions refreshes budget lines');
-
-    // The entries as a database that never ran the migration holds them.
-    await runner.query(
-      `UPDATE search_index SET extra_json = extra_json - 'analytics', search_vector = ''::tsvector
-        WHERE tenant_id = $1 AND entity_id = ANY($2::uuid[])`,
-      [d.tenantId, Object.values(lines)],
-    );
-    const rerun = await asMigration(runner, () => migration.up(runner));
-    assert.equal(rerun.length, 1, 'one line logged');
-    assert.match(rerun[0], /^\[Migration\] SearchIndexAnalyticsValues: .*every tenant's lines reindexed in \d+ ms$/);
-    await asMigration(runner, () => later.up(runner));
-    assert.deepEqual(await definitions(runner), before, 'a rerun gives the same functions and triggers');
-    await setCurrentTenant(runner, d.tenantId);
-    for (const kind of KINDS) {
-      assert.equal(await analytics(runner, kind, lines[kind]), 'Nature de coût: Matériel', `${kind}: the reindex fills an existing line`);
-      assert.equal(await inVector(runner, kind, lines[kind], 'Matériel', '{b}'), true, `${kind}: and its vector`);
-    }
-
-    await asMigration(runner, () => migration.down(runner));
-    const after = await definitions(runner);
-    assert.deepEqual(after.functions, before.functions.map(() => null), 'down(): the new functions are gone');
-    assert.deepEqual(after.triggers, [], 'down(): the triggers are gone');
-    assert.deepEqual(await bodies(runner), PREVIOUS_BODIES, 'down(): the refresh bodies of 1853000000000 and 1853220000000');
-    await setCurrentTenant(runner, d.tenantId);
-    for (const kind of KINDS) {
-      assert.equal(await analytics(runner, kind, lines[kind]), undefined, `${kind}: down() reindexes without the values`);
-    }
-
-    await asMigration(runner, () => migration.up(runner));
-    await asMigration(runner, () => later.up(runner));
-    assert.deepEqual(await definitions(runner), before, 'up() after down(): the same functions and triggers');
-    await setCurrentTenant(runner, d.tenantId);
-    for (const kind of KINDS) {
-      assert.equal(await analytics(runner, kind, lines[kind]), 'Nature de coût: Matériel', `${kind}: indexed again`);
-    }
-  });
 }
 
 async function nativeFunctionBodies() {
@@ -611,5 +464,4 @@ void runSpecs('search-index-analytics.integration.spec', [
   testDimensionChanges,
   testTenantIsolation,
   testRefreshPaths,
-  testMigration,
 ]);

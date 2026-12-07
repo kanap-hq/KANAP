@@ -1964,6 +1964,7 @@
       "dimension_required": "Dimension obligatoire",
       "dimension_not_applicable": "Dimension non prévue pour ce type de ligne",
       "value_not_applicable": "Valeur non prévue pour ce type de ligne",
+      "value_not_found": "Valeur supprimée depuis",
       "other": "Autre raison"
     },
     "tooMany": "Plus de 5 000 lignes : resserrez les filtres ou sélectionnez moins de lignes.",
@@ -1986,6 +1987,9 @@
     "doneChanged_applications_other": "{{count}} applications modifiées",
     "applied": "{{field}} : {{value}}",
     "toCheck": "À vérifier : {{count}}",
+    "linkedRunBuild": "Run ou build ne correspondant pas à la nouvelle valeur : {{count}}",
+    "linkedFields": "Champs liés ne correspondant pas à la nouvelle valeur : {{count}}",
+    "updateLinked": "Les mettre à jour",
     "willCheck": "Dont {{count}} à vérifier"
   },
   "operationPanel": {

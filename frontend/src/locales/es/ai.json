@@ -204,6 +204,8 @@
       "business_purpose": "Finalidad de negocio",
       "classification_review_state": "Revisión de la clasificación",
       "access_warning": "Acceso",
+      "linked_values_filled": "Campos vinculados completados",
+      "linked_values_different": "Campos vinculados diferentes",
       "cancel_warning": "Anulación",
       "catalog_adoption": "Catálogo {{product}}",
       "closure_warning": "Cierre",

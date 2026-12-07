@@ -161,8 +161,8 @@ function linesOf(s: Seed, labels: Label[]): Set<string> {
 }
 
 async function lineInsert(s: Seed, company: string | null, centre: string | null, owner: string | null = null): Promise<string> {
-  const sql = `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, owner_it_id)
-               VALUES (app_current_tenant(), 'New line', 'EUR', '2026-01-01', $1, $2, $3, $4)`;
+  const sql = `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id, owner_it_id)
+               VALUES ('opex', app_current_tenant(), 'New line', 'EUR', '2026-01-01', $1, $2, $3, $4)`;
   const params = [nextItemNumber(), company, centre, owner];
   await client.query('SAVEPOINT data_access_insert');
   try {

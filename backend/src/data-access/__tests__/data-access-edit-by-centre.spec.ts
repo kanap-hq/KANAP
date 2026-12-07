@@ -103,8 +103,8 @@ async function seedFixture(): Promise<Fixture> {
   };
 
   const lineOf = async (companyId: string, centreId: string, name: string) => (await q(
-    `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id)
-     VALUES ($1, $2, 'EUR', '2026-01-01', $3, $4, $5) RETURNING id`,
+    `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id)
+     VALUES ('opex', $1, $2, 'EUR', '2026-01-01', $3, $4, $5) RETURNING id`,
     [tenantId, `${name} ${tag}`, nextItemNumber(), companyId, centreId],
   ))[0].id as string;
   const line = await lineOf(a, x, 'Line A/X');
@@ -203,8 +203,8 @@ async function testLineEditor(f: Fixture, person: Person, who: string): Promise<
     `${who}: case 2, logs time on a task of L`);
 
   // 3. Creating a line (A, X) stays refused: placing needs the centre's own company.
-  assert.equal(await attempt(`INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id)
-    VALUES (app_current_tenant(), 'New A/X', 'EUR', '2026-01-01', $1, $2, $3)`, [nextItemNumber(), f.a, f.x]), '42501', `${who}: case 3, cannot create a line (A, X)`);
+  assert.equal(await attempt(`INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id)
+    VALUES ('opex', app_current_tenant(), 'New A/X', 'EUR', '2026-01-01', $1, $2, $3)`, [nextItemNumber(), f.a, f.x]), '42501', `${who}: case 3, cannot create a line (A, X)`);
 
   // 4. Moves to places that are not placable: the placement trigger refuses them.
   assert.equal(await attempt(`UPDATE spend_items SET cost_center_id = $2 WHERE id = $1`, [f.line, f.y]), '42501', `${who}: case 4, cannot move L to (A, Y)`);
@@ -247,8 +247,8 @@ async function testLines(f: Fixture): Promise<void> {
 async function testLineWithoutCompany(f: Fixture): Promise<void> {
   await apply(f, 'ulla');
   const insert = async (centre: string | null, name: string) => (await q(
-    `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id)
-     VALUES (app_current_tenant(), $1, 'EUR', '2026-01-01', $2, NULL, $3) RETURNING id`,
+    `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, cost_center_id)
+     VALUES ('opex', app_current_tenant(), $1, 'EUR', '2026-01-01', $2, NULL, $3) RETURNING id`,
     [name, nextItemNumber(), centre],
   ))[0].id as string;
   const onX = await insert(f.x, 'No company, on X');
