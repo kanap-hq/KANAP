@@ -96,7 +96,6 @@ export interface SummaryScopeConfig<S extends SummaryScope = BudgetNature> {
   /** One value per line and analytics dimension (`item_id`, `axis_id`, `category_id`). */
   analyticsLink: { table: string };
   taskObjectType: string;
-  taskObjectTypes?: readonly string[];
   refPrefix: string;
   nameField: string;
   /** Columns of the item table: the fields the plain item list (`GET /<items>`) filters and sorts on. */
@@ -160,7 +159,7 @@ export const SUMMARY_SCOPES: { [S in BudgetNature]: SummaryScopeConfig<S> } & Re
     contractLink: { table: 'contract_spend_items', itemColumn: 'spend_item_id' },
     projectLink: { table: 'portfolio_project_opex', itemColumn: 'opex_id' },
     analyticsLink: { table: 'spend_item_analytics_values' },
-    taskObjectType: 'capex_item',
+    taskObjectType: 'spend_item',
     refPrefix: 'cpx',
     nameField: 'product_name',
     fieldColumns: { description: 'product_name' },
@@ -192,7 +191,6 @@ export const SUMMARY_SCOPES: { [S in BudgetNature]: SummaryScopeConfig<S> } & Re
     projectLink: { table: 'portfolio_project_opex', itemColumn: 'opex_id' },
     analyticsLink: { table: 'spend_item_analytics_values' },
     taskObjectType: 'spend_item',
-    taskObjectTypes: ['spend_item', 'capex_item'],
     refPrefix: 'BL',
     nameField: 'product_name',
     fieldColumns: {},
@@ -992,7 +990,7 @@ export async function buildBudgetSummaryRows(
          AND related_object_id = ANY($3::uuid[])
          AND status = ANY($4)
        ORDER BY related_object_id, created_at DESC, id DESC`,
-      [tenantId, config.taskObjectTypes ?? [config.taskObjectType], itemIds, ACTIVE_TASK_STATUSES],
+      [tenantId, [config.taskObjectType], itemIds, ACTIVE_TASK_STATUSES],
     );
     for (const { related_object_id: itemId, ...task } of tasks) {
       if (grid) delete (task as any).description;

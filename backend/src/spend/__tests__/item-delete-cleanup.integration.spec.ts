@@ -18,7 +18,7 @@ import {
 const T = {
   opex: { items: 'spend_items', column: 'spend_item_id', links: 'spend_links', attachments: 'spend_attachments', contracts: 'contract_spend_items', taskType: 'spend_item', amounts: 'spend_amounts', auditItems: 'spend_items' },
   // The CAPEX lines share the OPEX tables since lot Z1; their tasks and audit rows keep their CAPEX names.
-  capex: { items: 'spend_items', column: 'spend_item_id', links: 'spend_links', attachments: 'spend_attachments', contracts: 'contract_spend_items', taskType: 'capex_item', amounts: 'spend_amounts', auditItems: 'capex_items' },
+  capex: { items: 'spend_items', column: 'spend_item_id', links: 'spend_links', attachments: 'spend_attachments', contracts: 'contract_spend_items', taskType: 'spend_item', amounts: 'spend_amounts', auditItems: 'capex_items' },
 } as const;
 
 function fakeStorage() {

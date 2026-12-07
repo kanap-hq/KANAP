@@ -55,7 +55,7 @@ const T = {
   },
   capex: {
     items: 'spend_items', links: 'spend_links', linkFk: 'spend_item_id', apiFk: 'capex_item_id', entity: 'capex',
-    versions: 'spend_versions', contracts: 'contract_spend_items', taskType: 'capex_item',
+    versions: 'spend_versions', contracts: 'contract_spend_items', taskType: 'spend_item',
   },
 } as const;
 

@@ -287,7 +287,7 @@ async function testLaterEndAndCapexSource() {
     const created = (await storedLine(runner, tenantId, result.id))!;
     assert.deepEqual([created.nature, created.legacy_number, created.account_id, created.product_name], ['opex', null, w.accounts.any, `Line ${NUMBER + 5}`]);
     assert.deepEqual((await lineChildren(runner, tenantId, result.id)).values, [`${w.sharedAxis.id}:${w.sharedAxis.both}`], 'the CAPEX-only dimension stays behind');
-    assert.deepEqual((await lineChildren(runner, tenantId, line.id)).tasks, [`${line.taskId}:capex_item`], 'the task stays on the CAPEX line');
+    assert.deepEqual((await lineChildren(runner, tenantId, line.id)).tasks, [`${line.taskId}:spend_item`], 'the task stays on the CAPEX line');
   });
 }
 

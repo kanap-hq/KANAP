@@ -93,7 +93,7 @@ export const DATA_ACCESS_WRITES: DataAccessWriteEntry[] = [
   { file: 'spend/budget-file/import-file.ts', member: 'insertRoundRows', count: 1, handling: 'lock', reason: `writeFlatSpreads: ${VERSION_LOCK}; ${BUDGET_FILE}` },
   { file: 'spend/budget-line-relations.ts', member: 'setAssetLink', count: 2, handling: 'lock', reason: OWN_LINE_LOCK },
   { file: 'spend/budget-line-type-change.service.ts', member: 'changeFromYear', count: 4, handling: 'lock', reason: `${LINE_LOCK}; the versions, links and tasks of a line the person may modify are all visible and modifiable` },
-  { file: 'spend/budget-line-type-change.service.ts', member: 'changeInPlace', count: 2, handling: 'lock', reason: `${LINE_LOCK}; the tasks of a line the person may modify are modifiable` },
+  { file: 'spend/budget-line-type-change.service.ts', member: 'changeInPlace', count: 1, handling: 'lock', reason: `${LINE_LOCK}; its tasks are not written (they name a line of either nature)` },
   { file: 'spend/budget-lines.controller.ts', member: 'delete', count: 1, handling: 'reserved', reason: LINE_DELETE },
   { file: 'spend/budget-lines.controller.ts', member: 'update', count: 1, handling: 'delegates', reason: 'BudgetLinesService.update' },
   { file: 'spend/budget-lines.service.ts', member: 'delete', count: 1, handling: 'reserved', reason: LINE_DELETE },

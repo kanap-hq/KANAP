@@ -16,15 +16,15 @@ import { assert, assertClean, assertSucceeded, describe, httpStatus, progress, r
 //    other nature" (`budget-locks.ts`, `lockVersionWithLine`).
 // 2. The same save holding the line first: the change waits, then moves the version with the cell.
 // 3. A task created on the line while its type changes in place: the creation reads the line FOR
-//    SHARE, so it waits for the change, then finds a line of the other nature (404). Without that
-//    lock it saved a task of the type of before, which no reader shows (an orphan).
-// 4. The task created first: the change waits for it, then moves it with the others.
+//    SHARE, so it waits for the change, then saves its task on the line of the other nature (a
+//    task names a line of either nature `spend_item`).
+// 4. The task created first: the change waits for it; the tasks stay as they are.
 // 5. A change from 2026, then the new line changed back in place to the old line's nature: a cell
 //    save that read the version's old line before both still finds the version gone (404). The
 //    version lock checks that the version is on the line locked, whatever the natures by then.
 // 6. A task's status changed from its activity box (`createUnified`) and a task edited through the
 //    line's route (`updateForTarget`), each having read the task before an in-place change: each
-//    writes its own columns only, so the task keeps the type the change gave it.
+//    writes its own columns only, and the task keeps its object.
 // Each race runs on its own committed tenant, removed afterwards; never on `appdb`.
 
 const SET = 2026;
@@ -135,10 +135,12 @@ async function taskAfterChange() {
     locked.release();
     const [changeDone, taskDone] = await Promise.all([settle(changeWork), settle(taskWork)]);
     assertSucceeded(changeDone, 'the type change');
-    assertClean(taskDone, 'the task creation', [404]);
-    assert.equal(taskDone.ok, false, 'the task is refused for a line of the other nature');
+    assertSucceeded(taskDone, 'the task creation');
     const tasks = await race.read(`SELECT title, related_object_type FROM tasks WHERE related_object_id = $1 ORDER BY title`, [line.id]);
-    assert.deepEqual(tasks, [{ title: 'Type change task', related_object_type: 'capex_item' }], 'no task of the type of before');
+    assert.deepEqual(tasks, [
+      { title: 'Created during the change', related_object_type: 'spend_item' },
+      { title: 'Type change task', related_object_type: 'spend_item' },
+    ], 'the task saved on the line, now CAPEX, with the one type of a line');
   });
 }
 
@@ -164,9 +166,9 @@ async function taskBeforeChange() {
     assertSucceeded(changeDone, 'the type change');
     const tasks = await race.read(`SELECT title, related_object_type FROM tasks WHERE related_object_id = $1 ORDER BY title`, [line.id]);
     assert.deepEqual(tasks, [
-      { title: 'Created before the change', related_object_type: 'capex_item' },
-      { title: 'Type change task', related_object_type: 'capex_item' },
-    ], 'both tasks follow the line');
+      { title: 'Created before the change', related_object_type: 'spend_item' },
+      { title: 'Type change task', related_object_type: 'spend_item' },
+    ], 'both tasks stay on the line, as they were');
   });
 }
 
@@ -233,9 +235,9 @@ async function taskWritesDuringChange() {
       assertSucceeded(await settle(writeWork), `the task ${write}`);
       const [task] = await race.read(`SELECT title, status, related_object_type FROM tasks WHERE id = $1`, [line.taskId]);
       assert.deepEqual(task, write === 'status'
-        ? { title: 'Type change task', status: 'in_progress', related_object_type: 'capex_item' }
-        : { title: 'Edited during the change', status: 'open', related_object_type: 'capex_item' },
-      `the task ${write} is saved and the task keeps the type of its line`);
+        ? { title: 'Type change task', status: 'in_progress', related_object_type: 'spend_item' }
+        : { title: 'Edited during the change', status: 'open', related_object_type: 'spend_item' },
+      `the task ${write} is saved and the task keeps its line`);
     });
   }
 }
@@ -243,8 +245,8 @@ async function taskWritesDuringChange() {
 void runRaceSpecs('Budget line type change races', [
   ['a cell save of a moved version, its line read before the change: 404, nothing written through the old line', cellAfterChange],
   ['a cell save holding the line: the change waits, then moves the version with the cell', cellBeforeChange],
-  ['a task created during an in-place change: it waits, then 404, no task of the type of before', taskAfterChange],
-  ['a task created before the change: the change waits, then moves it', taskBeforeChange],
+  ['a task created during an in-place change: it waits, then is saved on the line', taskAfterChange],
+  ['a task created before the change: the change waits, the tasks stay as they are', taskBeforeChange],
   ['a cell save that read the old line, then a change and a change back: 404, nothing written', cellAfterDoubleChange],
-  ['a task status or edit that read the task before an in-place change: saved, the task keeps its new type', taskWritesDuringChange],
+  ['a task status or edit that read the task before an in-place change: saved, the task keeps its line', taskWritesDuringChange],
 ]);

@@ -51,12 +51,12 @@ function isDateFilterValue(value: AiFilterValue): value is AiDateFilterValue {
 
 /**
  * The AI names a task's related budget line `budget_line`, one family for both natures; the
- * stored `related_object_type` keeps `spend_item` and `capex_item`, so a filter on the family
+ * list's context column names a line by its nature (`TASK_CONTEXT_SQL`), so a filter on the family
  * reads both.
  */
 function expandTaskRelatedValues(entityType: string, fieldName: string, field: { grid: string }, values: Array<string | null>): Array<string | null> {
   if (entityType !== 'tasks' || fieldName !== 'related' || field.grid !== 'related_object_type') return values;
-  return Array.from(new Set(values.flatMap((value) => (value === 'budget_line' ? ['spend_item', 'capex_item'] : [value]))));
+  return Array.from(new Set(values.flatMap((value) => (value === 'budget_line' ? ['opex', 'capex'] : [value]))));
 }
 
 function adaptNumberFilter(raw: AiNumberFilterValue) {

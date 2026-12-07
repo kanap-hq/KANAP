@@ -600,7 +600,7 @@ export class BudgetListConfig implements ListConfig {
   private latestTask(stmt: SqlStatement): string {
     stmt.cte('ltask', () => `SELECT DISTINCT ON (t.related_object_id) t.related_object_id AS item_id, t.title
       FROM tasks t
-      WHERE t.tenant_id = ${stmt.tenant} AND t.related_object_type = ANY(${stmt.bind(this.scope.taskObjectTypes ?? [this.scope.taskObjectType], 'text[]')})
+      WHERE t.tenant_id = ${stmt.tenant} AND t.related_object_type = ANY(${stmt.bind([this.scope.taskObjectType], 'text[]')})
         AND t.status = ANY(${stmt.bind(ACTIVE_TASK_STATUSES, 'text[]')})
       ORDER BY t.related_object_id, t.created_at DESC, t.id DESC`);
     return this.join(stmt, 'ltask', `LEFT JOIN ltask ON ltask.item_id = i.id`);

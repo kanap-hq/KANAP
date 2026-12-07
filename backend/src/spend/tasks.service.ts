@@ -14,6 +14,7 @@ import { textSortKey } from '../common/list-sort';
 import { parseItemNumber, parseReferenceStart } from '../common/parse-item-number';
 import { contractLabelSql } from '../contracts/contract-reference';
 import { resolveRecordCreators } from '../audit/record-creator.util';
+import { FORMER_CAPEX_TASK_TYPE } from '../tasks/task.entity';
 import type { LinkedModule, LinkedReads } from '../common/relations/linked-reads';
 import { assertSetFilterModes, bindPositional, compileAgFilterCondition, compileReferenceFilter, createParamNameGenerator, escapeLikePattern, type CompiledCondition } from '../common/ag-grid-filtering';
 import { TASK_SHOWN_STREAM_SQL } from '../tasks/task-shown-classification';
@@ -34,6 +35,8 @@ export interface TaskListItem {
   related_object_type: string | null;
   related_object_id: string | null;
   related_object_name: string | null;
+  /** The nature of the budget line a task names (`TASK_LINE_NATURE_SQL`); null for another task. */
+  related_object_nature?: 'opex' | 'capex' | null;
   /** A project task's project number, for the project's address (`PRJ-12`): detail reads only. */
   project_item_number?: number | null;
   /**
@@ -110,6 +113,31 @@ function parsePagination(query: any) {
 }
 
 type AgFilterModel = Record<string, any>;
+
+/**
+ * The nature of the budget line a task names (`opex`, `capex`), null for another task: the line's
+ * own (join `si`), or for a line the person cannot read `data_access_reference('task_nature')`
+ * (SECURITY DEFINER, checks that the task is visible), so the list shows OPEX or CAPEX for it as
+ * it did when the task's type carried the nature.
+ */
+export const TASK_LINE_NATURE_SQL = `CASE WHEN t.related_object_type = 'spend_item' AND t.related_object_id IS NOT NULL
+          THEN COALESCE(si.nature, data_access_reference('task_nature', t.id)) END`;
+
+/**
+ * The value of the context column of the tasks list, which its filter reads: the type of the task's
+ * object, a budget line by its nature (`opex`, `capex`; `opex` for a line that no longer exists).
+ */
+export const TASK_CONTEXT_SQL = `CASE WHEN t.related_object_type = 'spend_item'
+          THEN COALESCE(${TASK_LINE_NATURE_SQL}, 'opex') ELSE t.related_object_type END`;
+
+/**
+ * A value of the context filter: the labels the column filtered on before a task of either nature
+ * carried `spend_item` (a filter kept by the browser or a link) read as the nature they meant.
+ */
+export function taskContextValue<T>(value: T): T | 'opex' | 'capex' {
+  if (value === 'spend_item') return 'opex';
+  return value === FORMER_CAPEX_TASK_TYPE ? 'capex' : value;
+}
 
 function isSetFilter(model: any): model is { filterType: 'set'; values: any[] } {
   return !!model && model.filterType === 'set' && Array.isArray(model.values);
@@ -411,8 +439,8 @@ function buildWhereConditions(
     pushLike(filters.related_object_name.filter);
     const p = `$${params.length}`;
     const clauses = [
-      // Both natures: the line join is `si` for an OPEX line and `ci` for a CAPEX line.
-      readsModule('budget') && `(t.related_object_type IN ('spend_item', 'capex_item') AND COALESCE(si.product_name, ci.product_name) ILIKE ${p})`,
+      // A line of either nature (join `si`).
+      readsModule('budget') && `(t.related_object_type = 'spend_item' AND si.product_name ILIKE ${p})`,
       readsModule('contracts') && `(t.related_object_type = 'contract' AND ${contractLabelSql('c')} ILIKE ${p})`,
       readsModule('projects') && `(t.related_object_type = 'project' AND ${projectField('pp.name')} ILIKE ${p})`,
       readsModule('incidents') && `(t.related_object_type = 'incident' AND ${incidentRelatedLabelSql('inc')} ILIKE ${p})`,
@@ -440,21 +468,26 @@ function buildWhereConditions(
     }
   }
 
+  // The context column: a line by its nature (`TASK_CONTEXT_SQL`); a value of before reads as
+  // its nature (`taskContextValue`).
   if (!shouldSkip('related_object_type') && filters.related_object_type) {
-    if (!applySetFilter(filters.related_object_type, 't.related_object_type') && filters.related_object_type?.filter) {
-      const filterType = filters.related_object_type.type || 'contains';
+    const context = isSetFilter(filters.related_object_type)
+      ? { ...filters.related_object_type, values: filters.related_object_type.values.map(taskContextValue) }
+      : { ...filters.related_object_type, filter: taskContextValue(filters.related_object_type.filter) };
+    if (!applySetFilter(context, TASK_CONTEXT_SQL) && context?.filter) {
+      const filterType = context.type || 'contains';
       if (filterType === 'equals') {
-        params.push(filters.related_object_type.filter);
-        whereConditions += ` AND t.related_object_type = $${params.length}`;
+        params.push(context.filter);
+        whereConditions += ` AND ${TASK_CONTEXT_SQL} = $${params.length}`;
       } else if (filterType === 'notEqual') {
-        params.push(filters.related_object_type.filter);
-        whereConditions += ` AND t.related_object_type != $${params.length}`;
+        params.push(context.filter);
+        whereConditions += ` AND ${TASK_CONTEXT_SQL} != $${params.length}`;
       } else if (filterType === 'notContains') {
-        pushLike(filters.related_object_type.filter);
-        whereConditions += ` AND t.related_object_type NOT ILIKE $${params.length}`;
+        pushLike(context.filter);
+        whereConditions += ` AND ${TASK_CONTEXT_SQL} NOT ILIKE $${params.length}`;
       } else {
-        pushLike(filters.related_object_type.filter);
-        whereConditions += ` AND t.related_object_type ILIKE $${params.length}`;
+        pushLike(context.filter);
+        whereConditions += ` AND ${TASK_CONTEXT_SQL} ILIKE $${params.length}`;
       }
     }
   }
@@ -630,7 +663,7 @@ function buildWhereConditions(
     // Resolved before the search's own parameters: the project's condition may add one.
     const searchedProjectName = readsModule('projects') ? projectField('pp.name') : null;
     const linkedNameSearch = (p: string) => [
-      readsModule('budget') && `COALESCE(si.product_name, ci.product_name) ILIKE ${p} OR`,
+      readsModule('budget') && `si.product_name ILIKE ${p} OR`,
       readsModule('contracts') && `c.name ILIKE ${p} OR`,
       searchedProjectName && `${searchedProjectName} ILIKE ${p} OR`,
     ].filter(Boolean).join(' ');
@@ -720,7 +753,7 @@ const TASK_FILTER_VALUE_FIELDS: Record<string, string> = {
   task_type_name: 'tt.name',
   status: 't.status',
   priority_level: 't.priority_level',
-  related_object_type: 't.related_object_type',
+  related_object_type: TASK_CONTEXT_SQL,
   source_name: 'ps.name',
   category_name: 'pc.name',
   stream_name: 'pst.name',
@@ -833,8 +866,8 @@ END`;
  * task is visible). NULL for every other task, and for an unscoped person's task whose line exists.
  */
 export const TASK_HIDDEN_LINE_REFERENCE_SQL = `CASE
-          WHEN t.related_object_type IN ('spend_item', 'capex_item') AND t.related_object_id IS NOT NULL
-               AND si.id IS NULL AND ci.id IS NULL
+          WHEN t.related_object_type = 'spend_item' AND t.related_object_id IS NOT NULL
+               AND si.id IS NULL
           THEN data_access_reference('task', t.id)
         END`;
 
@@ -855,8 +888,8 @@ export const TASK_HIDDEN_CONTRACT_SQL = `CASE
  * queries share (an output alias cannot take a collation). `priority_score` is the computed
  * column both queries project.
  */
-/** Both stored budget line types are one family, so a sort on the context column groups them. */
-const TASK_RELATED_FAMILY_SQL = `CASE WHEN t.related_object_type IN ('spend_item', 'capex_item') THEN 'budget_line' ELSE t.related_object_type END`;
+/** A budget line of either nature is one family, so a sort on the context column groups them. */
+const TASK_RELATED_FAMILY_SQL = `CASE WHEN t.related_object_type = 'spend_item' THEN 'budget_line' ELSE t.related_object_type END`;
 
 /**
  * The sort key of the object a task belongs to, the name the list shows: a hidden line by its
@@ -871,7 +904,6 @@ function taskRelatedNameSortSql(shown: { budget: boolean; contracts: boolean; in
       WHEN t.related_object_type IS NULL THEN NULL
       WHEN t.related_object_type = 'spend_item' THEN ${gate(shown.budget, 'si.product_name')}
       WHEN t.related_object_type = 'contract' THEN ${gate(shown.contracts, contractLabelSql('c'))}
-      WHEN t.related_object_type = 'capex_item' THEN ${gate(shown.budget, 'ci.product_name')}
       WHEN t.related_object_type = 'incident' THEN ${gate(shown.incidents, incidentRelatedLabelSql('inc'))}
       WHEN t.related_object_type = 'project' THEN ${shown.project}
       ELSE ''
@@ -934,7 +966,6 @@ function withHiddenReference(row: TaskListItem & { related_object_reference?: st
 const TASK_RELATED_MODULES: Record<string, LinkedModule> = {
   project: 'projects',
   spend_item: 'budget',
-  capex_item: 'budget',
   contract: 'contracts',
   incident: 'incidents',
 };
@@ -1099,9 +1130,8 @@ export class TasksService {
       FROM tasks t
       LEFT JOIN users u ON t.assignee_user_id = u.id AND u.tenant_id = t.tenant_id
       LEFT JOIN users uc ON t.creator_id = uc.id AND uc.tenant_id = t.tenant_id
-      LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id AND si.nature = 'opex')
+      LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id)
       LEFT JOIN contracts c ON (t.related_object_type = 'contract' AND t.related_object_id = c.id AND c.tenant_id = t.tenant_id)
-      LEFT JOIN spend_items ci ON (t.related_object_type = 'capex_item' AND t.related_object_id = ci.id AND ci.tenant_id = t.tenant_id AND ci.nature = 'capex')
       LEFT JOIN incidents inc ON (t.related_object_type = 'incident' AND t.related_object_id = inc.id AND inc.tenant_id = t.tenant_id)
       LEFT JOIN portfolio_projects pp ON (t.related_object_type = 'project' AND t.related_object_id = pp.id AND pp.tenant_id = t.tenant_id)
       LEFT JOIN portfolio_requests pr_origin ON pr_origin.origin_task_id = t.id AND pr_origin.tenant_id = t.tenant_id
@@ -1139,11 +1169,11 @@ export class TasksService {
         COALESCE(uc.first_name || ' ' || uc.last_name, uc.email) as creator_name,
         t.related_object_type,
         t.related_object_id,
+        ${TASK_LINE_NATURE_SQL} AS related_object_nature,
         CASE
           WHEN t.related_object_type IS NULL THEN NULL
           WHEN t.related_object_type = 'spend_item' THEN si.product_name
           WHEN t.related_object_type = 'contract' THEN ${contractLabelSql('c')}
-          WHEN t.related_object_type = 'capex_item' THEN ci.product_name
           WHEN t.related_object_type = 'incident' THEN ${incidentRelatedLabelSql('inc')}
           WHEN t.related_object_type = 'project' THEN pp.name
           ELSE ''
@@ -1183,9 +1213,8 @@ export class TasksService {
       FROM tasks t
       LEFT JOIN users u ON t.assignee_user_id = u.id AND u.tenant_id = t.tenant_id
       LEFT JOIN users uc ON t.creator_id = uc.id AND uc.tenant_id = t.tenant_id
-      LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id AND si.nature = 'opex')
+      LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id)
       LEFT JOIN contracts c ON (t.related_object_type = 'contract' AND t.related_object_id = c.id AND c.tenant_id = t.tenant_id)
-      LEFT JOIN spend_items ci ON (t.related_object_type = 'capex_item' AND t.related_object_id = ci.id AND ci.tenant_id = t.tenant_id AND ci.nature = 'capex')
       LEFT JOIN incidents inc ON (t.related_object_type = 'incident' AND t.related_object_id = inc.id AND inc.tenant_id = t.tenant_id)
       LEFT JOIN portfolio_projects pp ON (t.related_object_type = 'project' AND t.related_object_id = pp.id AND pp.tenant_id = t.tenant_id)
       LEFT JOIN portfolio_requests pr_origin ON pr_origin.origin_task_id = t.id AND pr_origin.tenant_id = t.tenant_id
@@ -1229,9 +1258,8 @@ export class TasksService {
       FROM tasks t
       LEFT JOIN users u ON t.assignee_user_id = u.id AND u.tenant_id = t.tenant_id
       LEFT JOIN users uc ON t.creator_id = uc.id AND uc.tenant_id = t.tenant_id
-      LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id AND si.nature = 'opex')
+      LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id)
       LEFT JOIN contracts c ON (t.related_object_type = 'contract' AND t.related_object_id = c.id AND c.tenant_id = t.tenant_id)
-      LEFT JOIN spend_items ci ON (t.related_object_type = 'capex_item' AND t.related_object_id = ci.id AND ci.tenant_id = t.tenant_id AND ci.nature = 'capex')
       LEFT JOIN incidents inc ON (t.related_object_type = 'incident' AND t.related_object_id = inc.id AND inc.tenant_id = t.tenant_id)
       LEFT JOIN portfolio_projects pp ON (t.related_object_type = 'project' AND t.related_object_id = pp.id AND pp.tenant_id = t.tenant_id)
       LEFT JOIN portfolio_project_phases phase ON t.phase_id = phase.id AND phase.tenant_id = t.tenant_id
@@ -1255,9 +1283,8 @@ export class TasksService {
       FROM tasks t
       LEFT JOIN users u ON t.assignee_user_id = u.id AND u.tenant_id = t.tenant_id
       LEFT JOIN users uc ON t.creator_id = uc.id AND uc.tenant_id = t.tenant_id
-      LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id AND si.nature = 'opex')
+      LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id)
       LEFT JOIN contracts c ON (t.related_object_type = 'contract' AND t.related_object_id = c.id AND c.tenant_id = t.tenant_id)
-      LEFT JOIN spend_items ci ON (t.related_object_type = 'capex_item' AND t.related_object_id = ci.id AND ci.tenant_id = t.tenant_id AND ci.nature = 'capex')
       LEFT JOIN incidents inc ON (t.related_object_type = 'incident' AND t.related_object_id = inc.id AND inc.tenant_id = t.tenant_id)
       LEFT JOIN portfolio_projects pp ON (t.related_object_type = 'project' AND t.related_object_id = pp.id AND pp.tenant_id = t.tenant_id)
       LEFT JOIN portfolio_project_phases phase ON t.phase_id = phase.id AND phase.tenant_id = t.tenant_id
@@ -1322,9 +1349,8 @@ export class TasksService {
             JOIN ${relation.target} target ON target.id = rel.${relation.column} AND target.tenant_id = rel.tenant_id AND ${targetVisible}
             LEFT JOIN users u ON t.assignee_user_id = u.id AND u.tenant_id = t.tenant_id
             LEFT JOIN users uc ON t.creator_id = uc.id AND uc.tenant_id = t.tenant_id
-            LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id AND si.nature = 'opex')
+            LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id)
             LEFT JOIN contracts c ON (t.related_object_type = 'contract' AND t.related_object_id = c.id AND c.tenant_id = t.tenant_id)
-            LEFT JOIN spend_items ci ON (t.related_object_type = 'capex_item' AND t.related_object_id = ci.id AND ci.tenant_id = t.tenant_id AND ci.nature = 'capex')
             LEFT JOIN incidents inc ON (t.related_object_type = 'incident' AND t.related_object_id = inc.id AND inc.tenant_id = t.tenant_id)
             LEFT JOIN portfolio_projects pp ON (t.related_object_type = 'project' AND t.related_object_id = pp.id AND pp.tenant_id = t.tenant_id)
             LEFT JOIN portfolio_project_phases phase ON t.phase_id = phase.id AND phase.tenant_id = t.tenant_id
@@ -1351,9 +1377,8 @@ export class TasksService {
             FROM tasks t
             LEFT JOIN users u ON t.assignee_user_id = u.id AND u.tenant_id = t.tenant_id
             LEFT JOIN users uc ON t.creator_id = uc.id AND uc.tenant_id = t.tenant_id
-            LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id AND si.nature = 'opex')
+            LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id)
             LEFT JOIN contracts c ON (t.related_object_type = 'contract' AND t.related_object_id = c.id AND c.tenant_id = t.tenant_id)
-            LEFT JOIN spend_items ci ON (t.related_object_type = 'capex_item' AND t.related_object_id = ci.id AND ci.tenant_id = t.tenant_id AND ci.nature = 'capex')
             LEFT JOIN incidents inc ON (t.related_object_type = 'incident' AND t.related_object_id = inc.id AND inc.tenant_id = t.tenant_id)
             LEFT JOIN portfolio_projects pp ON (t.related_object_type = 'project' AND t.related_object_id = pp.id AND pp.tenant_id = t.tenant_id)
             LEFT JOIN portfolio_project_phases phase ON t.phase_id = phase.id AND phase.tenant_id = t.tenant_id
@@ -1383,9 +1408,8 @@ export class TasksService {
         FROM tasks t
         LEFT JOIN users u ON t.assignee_user_id = u.id AND u.tenant_id = t.tenant_id
         LEFT JOIN users uc ON t.creator_id = uc.id AND uc.tenant_id = t.tenant_id
-        LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id AND si.nature = 'opex')
+        LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id)
         LEFT JOIN contracts c ON (t.related_object_type = 'contract' AND t.related_object_id = c.id AND c.tenant_id = t.tenant_id)
-        LEFT JOIN spend_items ci ON (t.related_object_type = 'capex_item' AND t.related_object_id = ci.id AND ci.tenant_id = t.tenant_id AND ci.nature = 'capex')
         LEFT JOIN incidents inc ON (t.related_object_type = 'incident' AND t.related_object_id = inc.id AND inc.tenant_id = t.tenant_id)
         LEFT JOIN portfolio_projects pp ON (t.related_object_type = 'project' AND t.related_object_id = pp.id AND pp.tenant_id = t.tenant_id)
         LEFT JOIN portfolio_project_phases phase ON t.phase_id = phase.id AND phase.tenant_id = t.tenant_id
@@ -1435,11 +1459,11 @@ export class TasksService {
         COALESCE(uc.first_name || ' ' || uc.last_name, uc.email) as creator_name,
         t.related_object_type,
         t.related_object_id,
+        ${TASK_LINE_NATURE_SQL} AS related_object_nature,
         CASE
           WHEN t.related_object_type IS NULL THEN NULL
           WHEN t.related_object_type = 'spend_item' THEN si.product_name
           WHEN t.related_object_type = 'contract' THEN ${contractLabelSql('c')}
-          WHEN t.related_object_type = 'capex_item' THEN ci.product_name
           WHEN t.related_object_type = 'incident' THEN ${incidentRelatedLabelSql('inc')}
           WHEN t.related_object_type = 'project' THEN pp.name
           ELSE ''
@@ -1477,9 +1501,8 @@ export class TasksService {
       FROM tasks t
       LEFT JOIN users u ON t.assignee_user_id = u.id AND u.tenant_id = t.tenant_id
       LEFT JOIN users uc ON t.creator_id = uc.id AND uc.tenant_id = t.tenant_id
-      LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id AND si.nature = 'opex')
+      LEFT JOIN spend_items si ON (t.related_object_type = 'spend_item' AND t.related_object_id = si.id AND si.tenant_id = t.tenant_id)
       LEFT JOIN contracts c ON (t.related_object_type = 'contract' AND t.related_object_id = c.id AND c.tenant_id = t.tenant_id)
-      LEFT JOIN spend_items ci ON (t.related_object_type = 'capex_item' AND t.related_object_id = ci.id AND ci.tenant_id = t.tenant_id AND ci.nature = 'capex')
       LEFT JOIN incidents inc ON (t.related_object_type = 'incident' AND t.related_object_id = inc.id AND inc.tenant_id = t.tenant_id)
       LEFT JOIN portfolio_projects pp ON (t.related_object_type = 'project' AND t.related_object_id = pp.id AND pp.tenant_id = t.tenant_id)
       LEFT JOIN portfolio_requests pr_origin ON pr_origin.origin_task_id = t.id AND pr_origin.tenant_id = t.tenant_id

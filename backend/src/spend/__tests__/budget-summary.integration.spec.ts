@@ -112,7 +112,7 @@ async function seedFixture(runner: QueryRunner, kind: Kind): Promise<Fixture> {
 
   await runner.query(
     `INSERT INTO tasks (tenant_id, title, item_number, status, related_object_type, related_object_id) VALUES ($1, 'Renew licence', 1, 'open', $2, $3)`,
-    [tenantId, kind === 'opex' ? 'spend_item' : 'capex_item', ids.bravo],
+    [tenantId, 'spend_item', ids.bravo],
   );
   return { tenantId, ids };
 }

@@ -60,11 +60,8 @@ const LABELS: Record<AiDeleteEntityType, string> = {
   documents: 'Document',
 };
 
-/** The object type a task of a line carries (`spend/item-delete-cleanup.ts`). */
-const TASK_OBJECT_TYPE: Record<BudgetNature, string> = {
-  opex: 'spend_item',
-  capex: 'capex_item',
-};
+/** The object type a task of a line of either nature carries (`spend/item-delete-cleanup.ts`). */
+const TASK_OBJECT_TYPE = 'spend_item';
 
 /** The families a document's links name, with the module that reads them. */
 const DOCUMENT_LINK_READS: Readonly<Record<string, string>> = {
@@ -476,7 +473,7 @@ export class AiDeleteMutationSupportService {
     nature: BudgetNature,
     lineId: string,
   ): Promise<AiDeleteImpact> {
-    const objectType = TASK_OBJECT_TYPE[nature];
+    const objectType = TASK_OBJECT_TYPE;
     const [row] = await context.manager.query(
       `SELECT
          (SELECT count(DISTINCT v.id)::int

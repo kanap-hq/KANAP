@@ -60,6 +60,36 @@ export function csvColumnOfHeader(config: CsvEntityConfig, header: string): stri
   return header;
 }
 
+/**
+ * Parse an enum value: its code, whatever its case, or, for a list the screens name
+ * (`labelsForEnum`), its name in any of the four languages. A value of neither is refused with the
+ * names of the file's language (lot I2 of 26.11.9), the codes for a list the screens do not name.
+ * A name reads the way the common rule of the imports folds a name (`foldKey`, lot N2): a run of
+ * inner spaces is one space, so `In  progress` is the name `In progress`.
+ */
+export function parseCsvEnum(value: string, field: Pick<CsvFieldDefinition, 'csvColumn' | 'enumValues'>, language?: CsvLanguage): string {
+  if (!field.enumValues) {
+    return value;
+  }
+
+  const normalized = value.toLowerCase();
+  const match = field.enumValues.find((v) => v.toLowerCase() === normalized);
+  if (match) return match;
+
+  const labels = labelsForEnum(field.enumValues);
+  const named = labels && Object.values(labels)
+    .flatMap((names) => Object.entries(names))
+    .find(([, name]) => foldKey(name) === foldKey(value));
+  if (named) return named[0];
+
+  const allowed = field.enumValues.map((code) => labels?.[language ?? 'en']?.[code] ?? code).join(', ');
+  throw new CsvCellError(
+    'CSV_ENUM_INVALID',
+    `Invalid ${field.csvColumn}: "${value}". Valid values: ${allowed}`,
+    { value, allowed },
+  );
+}
+
 export interface CsvImportOptions {
   /** TypeORM EntityManager */
   manager: EntityManager;
@@ -1134,7 +1164,7 @@ export class CsvImportService {
         return this.parseDate(rawValue, field.csvColumn);
 
       case CsvFieldType.ENUM:
-        return this.parseEnum(rawValue, field, context.language);
+        return parseCsvEnum(rawValue, field, context.language);
 
       case CsvFieldType.ARRAY:
         // Comma-separated arrays
@@ -1238,36 +1268,6 @@ export class CsvImportService {
       'CSV_BOOLEAN_INVALID',
       `Invalid boolean in ${columnName}: "${value}". Use yes or no.`,
       { value },
-    );
-  }
-
-  /**
-   * Parse an enum value: its code, whatever its case, or, for a list the screens name
-   * (`labelsForEnum`), its name in any of the four languages. A value of neither is refused with the
-   * names of the file's language (lot I2 of 26.11.9), the codes for a list the screens do not name.
-   * A name reads the way the common rule of the imports folds a name (`foldKey`, lot N2): a run of
-   * inner spaces is one space, so `In  progress` is the name `In progress`.
-   */
-  private parseEnum(value: string, field: CsvFieldDefinition, language?: CsvLanguage): string {
-    if (!field.enumValues) {
-      return value;
-    }
-
-    const normalized = value.toLowerCase();
-    const match = field.enumValues.find((v) => v.toLowerCase() === normalized);
-    if (match) return match;
-
-    const labels = labelsForEnum(field.enumValues);
-    const named = labels && Object.values(labels)
-      .flatMap((names) => Object.entries(names))
-      .find(([, name]) => foldKey(name) === foldKey(value));
-    if (named) return named[0];
-
-    const allowed = field.enumValues.map((code) => labels?.[language ?? 'en']?.[code] ?? code).join(', ');
-    throw new CsvCellError(
-      'CSV_ENUM_INVALID',
-      `Invalid ${field.csvColumn}: "${value}". Valid values: ${allowed}`,
-      { value, allowed },
     );
   }
 

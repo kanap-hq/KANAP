@@ -23,6 +23,7 @@ import { idsInScope } from '../../../portfolio/portfolio-linked-reads';
 import { AiWriteLanguage, previewSummaryText, writeActionText } from '../../ai-write-texts';
 import { givenMembership, memberLabel, memberNotFound, pickMemberByParent, settleRecordMembership, STREAM_PAIR } from '../../../common/record-membership';
 import { shownTaskClassification } from '../../../tasks/task-shown-classification';
+import { taskRelatedObjectType } from '../../../tasks/task.entity';
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PRIORITIES = ['blocker', 'high', 'normal', 'low', 'optional'] as const;
@@ -109,7 +110,9 @@ function normalizeKey(value: string): string {
 }
 
 function normalizeRelationType(value: unknown): typeof RELATION_TYPES[number] {
-  const normalized = normalizeKey(String(value || 'standalone'));
+  const key = normalizeKey(String(value || 'standalone'));
+  // A stored object type (`spend_item`, or `capex_item` of before) names the budget line family.
+  const normalized = taskRelatedObjectType(key) === 'spend_item' ? 'budget_line' : key;
   if (!RELATION_TYPES.includes(normalized as any)) {
     throw new BadRequestException(`relation_type must be one of ${RELATION_TYPES.join(', ')}.`);
   }
@@ -160,7 +163,7 @@ function taskRef(row: TaskSnapshot): string | null {
 
 function relationMode(type: RelatedType): typeof RELATION_TYPES[number] {
   // A budget line of either nature is the one `budget_line` family on the AI surface.
-  if (type === 'spend_item' || type === 'capex_item') return 'budget_line';
+  if (type === 'spend_item') return 'budget_line';
   return type ?? 'standalone';
 }
 
@@ -748,9 +751,9 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
 
   private async describeRelation(context: AiExecutionContextWithManager, type: RelatedType, id: string | null): Promise<string | null> {
     if (!type || !id) return 'Standalone';
-    const table = type === 'project' ? 'portfolio_projects' : type === 'spend_item' || type === 'capex_item' ? 'spend_items' : type === 'incident' ? 'incidents' : 'contracts';
-    const labelColumn = type === 'project' ? "CONCAT('PRJ-', item_number::text, ' - ', name)" : type === 'spend_item' || type === 'capex_item' ? 'product_name' : type === 'incident' ? "CASE WHEN confidential THEN CONCAT('INC-', item_number::text) ELSE CONCAT('INC-', item_number::text, ' - ', title) END" : 'name';
-    // A `spend_item` or a `capex_item` is a budget line of either nature (`spend/budget-nature.ts`).
+    const table = type === 'project' ? 'portfolio_projects' : type === 'spend_item' ? 'spend_items' : type === 'incident' ? 'incidents' : 'contracts';
+    const labelColumn = type === 'project' ? "CONCAT('PRJ-', item_number::text, ' - ', name)" : type === 'spend_item' ? 'product_name' : type === 'incident' ? "CASE WHEN confidential THEN CONCAT('INC-', item_number::text) ELSE CONCAT('INC-', item_number::text, ' - ', title) END" : 'name';
+    // A `spend_item` is a budget line of either nature (`spend/budget-nature.ts`).
     const nature = table === 'spend_items' ? naturesAnd(null, BUDGET_NATURES) : '';
     const rows = await context.manager.query(`SELECT ${labelColumn} AS label FROM ${table} WHERE tenant_id = $1 AND id = $2${nature} LIMIT 1`, [context.tenantId, id]);
     return textOrNull(rows[0]?.label) || id;

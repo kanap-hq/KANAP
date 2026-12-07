@@ -2,7 +2,23 @@ import { Entity, PrimaryGeneratedColumn, Column, Index, OneToMany } from 'typeor
 import { TaskApplication } from './task-application.entity';
 import { TaskAsset } from './task-asset.entity';
 
-export type TaskRelatedObjectType = 'spend_item' | 'contract' | 'capex_item' | 'project' | 'incident' | null;
+/** The object a task belongs to. `spend_item`: a budget line of either nature (`spend_items.nature`). */
+export type TaskRelatedObjectType = 'spend_item' | 'contract' | 'project' | 'incident' | null;
+
+/**
+ * The label the tasks of CAPEX lines carried until migration 1856480000000. Still read in the audit
+ * log and the record history written before it (`TASK_RELATED_FAMILIES`, `TASK_PARENT_TABLES`).
+ */
+export const FORMER_CAPEX_TASK_TYPE = 'capex_item';
+
+/**
+ * The object type a task is written with: `capex_item`, which an older client, file or conversation
+ * may still send for a task of a CAPEX line, is read as `spend_item`. The one place that accepts it:
+ * the task routes, the CSV import and the assistant all call it.
+ */
+export function taskRelatedObjectType<T>(type: T): T | 'spend_item' {
+  return (type as unknown) === FORMER_CAPEX_TASK_TYPE ? 'spend_item' : type;
+}
 export type TaskPriorityLevel = 'blocker' | 'high' | 'normal' | 'low' | 'optional';
 export type TaskStatus = 'open' | 'in_progress' | 'pending' | 'in_testing' | 'done' | 'cancelled';
 export const TASK_STATUSES: TaskStatus[] = ['open', 'in_progress', 'pending', 'in_testing', 'done', 'cancelled'];

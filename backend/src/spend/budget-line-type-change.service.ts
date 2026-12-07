@@ -46,7 +46,8 @@ import { CapexItemsService, SpendItemsService } from './spend-items.service';
  *   the line keeps its id, its BL number, its history, versions, months, allocations, links,
  *   contacts, attachments and tasks. Reaching CAPEX, a line without a CPX number gets the next one
  *   (`capex` sequence, as a CAPEX creation): the CAPEX routes and screens name a line by it. Its
- *   tasks change type (`spend_item` ↔ `capex_item`), the search trigger moves its entry.
+ *   tasks stay as they are (`spend_item` names a line of either nature); the search trigger moves
+ *   the line's entry.
  * - a later year N: the line ends on 31 December N-1 and keeps its years before N; a new line of
  *   the other type, created through the creation of that type (`create`, the write gate of a new
  *   line), carries the versions of N and after (one UPDATE of `spend_versions.spend_item_id`: their
@@ -170,9 +171,6 @@ type Plan = {
   successor: ChangeTypeCheck['successor'];
 };
 
-/** The task type of each nature's lines (`tasks.related_object_type`). */
-const TASK_TYPE: Record<BudgetNature, string> = { opex: 'spend_item', capex: 'capex_item' };
-
 /** The 404 of each nature's routes, as their other routes answer it. */
 const NOT_FOUND: Record<BudgetNature, string> = { opex: 'Spend item not found', capex: 'CAPEX item not found' };
 
@@ -248,7 +246,7 @@ export class BudgetLineTypeChangeService {
     const line = await readLine(manager, nature, tenantId, itemId);
     if (!line) throw new NotFoundException(NOT_FOUND[nature]);
     const plan = await this.plan(manager, nature, tenantId, line, parseYear(query?.from_year));
-    const carried = await countCarried(manager, nature, tenantId, line.id, plan.mode === 'dated' ? plan.fromYear : null);
+    const carried = await countCarried(manager, tenantId, line.id, plan.mode === 'dated' ? plan.fromYear : null);
     return {
       id: line.id,
       reference: budgetLineReference(line.item_number),
@@ -448,12 +446,6 @@ export class BudgetLineTypeChangeService {
       params,
     );
     await writeItemAnalyticsValues(manager, target, tenantId, line.id, write.analytics);
-    // The tasks follow their line (every reader joins their type with the line's nature). No
-    // activity entry: the task itself did not change.
-    await manager.query(
-      `UPDATE tasks SET related_object_type = $4 WHERE tenant_id = $1 AND related_object_type = $3 AND related_object_id = $2`,
-      [tenantId, line.id, TASK_TYPE[nature], TASK_TYPE[target]],
-    );
 
     const after = (await readLine(manager, target, tenantId, line.id))!;
     const analyticsAfter = (await loadItemAnalyticsValues(manager, target, tenantId, [line.id])).get(line.id) ?? [];
@@ -707,10 +699,10 @@ function copiedValue(axis: AnalyticsAxisInfo, value: CurrentValue, target: Budge
  * null): everything. Dated: the versions from the year, the contacts and the six link families,
  * which are copied; the tasks, attachments and web links stay on the old line (0 carried).
  */
-async function countCarried(manager: EntityManager, nature: BudgetNature, tenantId: string, itemId: string, fromYear: number | null): Promise<ChangeTypeCheck['carried']> {
+async function countCarried(manager: EntityManager, tenantId: string, itemId: string, fromYear: number | null): Promise<ChangeTypeCheck['carried']> {
   const [row] = await manager.query(
     `SELECT (SELECT count(*) FROM spend_versions WHERE tenant_id = $1 AND spend_item_id = $2 AND ($3::int IS NULL OR budget_year >= $3::int))::int AS versions,
-            (SELECT count(*) FROM tasks WHERE tenant_id = $1 AND related_object_type = $4 AND related_object_id = $2)::int AS tasks,
+            (SELECT count(*) FROM tasks WHERE tenant_id = $1 AND related_object_type = 'spend_item' AND related_object_id = $2)::int AS tasks,
             (SELECT count(*) FROM spend_attachments WHERE tenant_id = $1 AND spend_item_id = $2)::int AS attachments,
             (SELECT count(*) FROM spend_links WHERE tenant_id = $1 AND spend_item_id = $2)::int AS links,
             (SELECT count(*) FROM spend_item_contacts WHERE tenant_id = $1 AND spend_item_id = $2)::int AS contacts,
@@ -720,7 +712,7 @@ async function countCarried(manager: EntityManager, nature: BudgetNature, tenant
             (SELECT count(*) FROM portfolio_project_opex WHERE tenant_id = $1 AND opex_id = $2)::int AS projects,
             (SELECT count(*) FROM portfolio_request_opex WHERE tenant_id = $1 AND opex_id = $2)::int AS requests,
             (SELECT count(*) FROM technology_spend_items WHERE tenant_id = $1 AND spend_item_id = $2)::int AS technologies`,
-    [tenantId, itemId, fromYear, TASK_TYPE[nature]],
+    [tenantId, itemId, fromYear],
   );
   return fromYear === null ? row : { ...row, tasks: 0, attachments: 0, links: 0 };
 }

@@ -26,7 +26,7 @@ export async function seedBudgetLines(runner: QueryRunner) {
     );
     await runner.query(
       `INSERT INTO tasks (tenant_id, title, related_object_type, related_object_id, item_number)
-       VALUES ($1, $2, $3, $4, $5)`, [tenantId, `Task${number}`, nature === 'opex' ? 'spend_item' : 'capex_item', line.itemId, number],
+       VALUES ($1, $2, $3, $4, $5)`, [tenantId, `Task${number}`, 'spend_item', line.itemId, number],
     );
     lines.push({ ...line, nature, number, legacy });
   }

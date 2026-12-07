@@ -214,7 +214,7 @@ export async function seedTypeChangeLine(
   const taskId = await one(
     runner,
     `INSERT INTO tasks (tenant_id, item_number, title, related_object_type, related_object_id) VALUES ($1, $2, 'Type change task', $3, $4) RETURNING id`,
-    [w.tenantId, ++taskNumber, nature === 'opex' ? 'spend_item' : 'capex_item', id],
+    [w.tenantId, ++taskNumber, 'spend_item', id],
   );
   return { id, itemNumber: opts.itemNumber, versions, roundInputId, linkId, attachmentId, contactLinkId, taskId };
 }

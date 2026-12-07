@@ -2,7 +2,7 @@ import type { CsvLanguage } from '../common/csv-sheet';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
-import { Task } from './task.entity';
+import { Task, taskRelatedObjectType } from './task.entity';
 import {
   CsvExportService,
   CsvImportService,
@@ -30,8 +30,8 @@ import {
   taskIncidentVisibilityQueryBuilderClause,
 } from '../incidents/incident-visibility';
 
-/** The task types of a budget line, which a limited person may see tasks of without the line. */
-const LINE_TYPES = new Set(['spend_item', 'capex_item']);
+/** The task type of a budget line of either nature, which a limited person may see tasks of without the line. */
+const LINE_TYPE = 'spend_item';
 
 /**
  * Service for importing and exporting Tasks via CSV
@@ -83,7 +83,7 @@ export class TasksCsvService {
 
     // Filter by related object if specified
     if (relatedObjectType) {
-      queryBuilder = queryBuilder.andWhere('task.related_object_type = :relatedObjectType', { relatedObjectType });
+      queryBuilder = queryBuilder.andWhere('task.related_object_type = :relatedObjectType', { relatedObjectType: taskRelatedObjectType(relatedObjectType) });
     }
     if (relatedObjectId) {
       queryBuilder = queryBuilder.andWhere('task.related_object_id = :relatedObjectId', { relatedObjectId });
@@ -174,13 +174,11 @@ export class TasksCsvService {
       byType.get(type)!.push(task);
     }
 
-    // Table mapping
-    // `where`: a `spend_item` names an OPEX line (`spend/budget-nature.ts`).
-    const tableMap: Record<string, { table: string; nameColumn: string; where?: string }> = {
+    // Table mapping (a `spend_item`: a budget line of either nature, `spend/budget-nature.ts`).
+    const tableMap: Record<string, { table: string; nameColumn: string }> = {
       project: { table: 'portfolio_projects', nameColumn: 'name' },
-      spend_item: { table: 'spend_items', nameColumn: 'product_name', where: ` AND nature = 'opex'` },
+      spend_item: { table: 'spend_items', nameColumn: 'product_name' },
       contract: { table: 'contracts', nameColumn: 'name' },
-      capex_item: { table: 'spend_items', nameColumn: 'product_name', where: ` AND nature = 'capex'` },
       incident: { table: 'incidents', nameColumn: "'INC-' || item_number::text" },
     };
 
@@ -197,7 +195,7 @@ export class TasksCsvService {
       const ids = [...new Set(typeTasks.map((t) => t.related_object_id))];
 
       const rows = await manager.query(
-        `SELECT id, ${mapping.nameColumn} AS name FROM ${mapping.table} WHERE id = ANY($1) AND tenant_id = $2${mapping.where ?? ''}`,
+        `SELECT id, ${mapping.nameColumn} AS name FROM ${mapping.table} WHERE id = ANY($1) AND tenant_id = $2`,
         [ids, tenantId],
       );
 
@@ -210,7 +208,7 @@ export class TasksCsvService {
       for (const task of typeTasks) {
         const relatedObjectId = task.related_object_id;
         const hidden = limited && relatedObjectId && !nameById.has(relatedObjectId);
-        if (hidden && (LINE_TYPES.has(type) || type === 'contract')) {
+        if (hidden && (type === LINE_TYPE || type === 'contract')) {
           task.related_object_id = null;
         }
         (task as any)._relatedObjectName = hidden && type === 'contract'
