@@ -153,6 +153,22 @@ describe('CsvImportDialog', () => {
     expect(screen.getByText('csv.rowError')).toBeInTheDocument();
   });
 
+  it('names a column the server gives a name of its own, instead of its key', async () => {
+    post.mockResolvedValueOnce({
+      data: report({
+        ok: false,
+        errors: [{
+          row: 3, column: 'analytics:activite', columnName: 'Activité', code: 'CSV_DIMENSION_NO_LINK',
+          params: { name: 'Ordre' }, message: 'The Ordre dimension does not fill this column. Leave the cell empty.',
+        }],
+      }),
+    });
+    renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'csv.preflightCheck' }));
+    // A dimension column has no entry of the interface: the name the server sends names it.
+    expect(await screen.findByText('csv.rowColumnError:Activité:errors:CSV_DIMENSION_NO_LINK')).toBeInTheDocument();
+  });
+
   it('shows the warnings of a check that passed, translated with their values, and not after the load', async () => {
     const warnings = [{
       row: 2, column: 'account_number', code: 'CSV_ACCOUNT_NUMBER_LEADING_ZEROS',

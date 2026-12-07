@@ -59,12 +59,15 @@ export function classifyHeaders(headers: readonly string[], schema: CsvReadSchem
     if (analytics) {
       if (analytics.unknown) {
         slots.push(null);
-        refuse(analytics.code === '' ? 'A dimension column has no code.' : `Unknown dimension '${analytics.code}'.`);
+        refuse(
+          analytics.code === '' ? 'A dimension column has no code.' : `Unknown dimension '${analytics.code}'.`,
+          analytics.code === '' ? { code: 'CSV_HEADER_DIMENSION_NO_CODE' } : { code: 'CSV_HEADER_UNKNOWN_DIMENSION', params: { code: analytics.code } },
+        );
         return;
       }
       if (seenAnalytics.has(analytics.id)) {
         slots.push(null);
-        refuse(`Column '${header}' appears twice.`);
+        refuse(`Column '${header}' appears twice.`, { code: 'CSV_HEADER_DUPLICATE_COLUMN', params: { columns: analytics.code } });
         return;
       }
       seenAnalytics.add(analytics.id);

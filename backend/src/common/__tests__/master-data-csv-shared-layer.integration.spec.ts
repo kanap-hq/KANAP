@@ -23,6 +23,7 @@ import { CostCentersCsvService } from '../../cost-centers/cost-centers-csv.servi
 import { AnalyticsCategory } from '../../analytics/analytics-category.entity';
 import { AnalyticsCategoriesService } from '../../analytics/analytics-categories.service';
 import { AnalyticsCategoriesCsvService } from '../../analytics/analytics-categories-csv.service';
+import { AnalyticsLinkedValuesService } from '../../analytics/analytics-linked-values.service';
 import {
   CALENDAR_MONTH_HEADERS,
   WorkingDayProfilesCsvService,
@@ -257,6 +258,7 @@ function importers(manager: EntityManager, tenantId: string, seeds: Seeds): Impo
 
   const analytics = new AnalyticsCategoriesCsvService(
     new AnalyticsCategoriesService(manager.getRepository(AnalyticsCategory), audit),
+    new AnalyticsLinkedValuesService(audit),
   );
   const analyticsBase = (key: string): Row => ({
     axis_code: 'nature',

@@ -145,7 +145,7 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 
 ### Despliegue y operaciones
 
-- [Despliegue on-premise](on-premise/index.md): Instalación, configuración, operaciones, configuración de correo SMTP/Resend y SSO con Microsoft Entra para despliegues single-tenant
+- [Despliegue on-premise](on-premise/index.md): Instalación con Docker Compose o Kubernetes, configuración, operaciones, configuración de correo SMTP/Resend y SSO con Microsoft Entra para despliegues single-tenant
 
 ---
 

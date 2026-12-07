@@ -145,7 +145,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 
 ### Deployment & Operations
 
-- [On-Premise Deployment](on-premise/index.md): Installation, configuration, operations, SMTP/Resend email setup, and Microsoft Entra SSO for single-tenant deployments
+- [On-Premise Deployment](on-premise/index.md): Installation with Docker Compose or Kubernetes, configuration, operations, SMTP/Resend email setup, and Microsoft Entra SSO for single-tenant deployments
 
 ---
 

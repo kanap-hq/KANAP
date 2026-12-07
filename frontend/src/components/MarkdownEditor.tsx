@@ -63,6 +63,7 @@ import {
 } from '../lib/richClipboardMarkdown';
 import { boundedAutoLinkPlugin } from './markdownEditorAutoLink';
 import { htmlAsTextPlugin, watchLinkAddresses } from './markdownEditorHtmlGuard';
+import { imageDialogFocusPlugin } from './markdownEditorImageDialogFocus';
 import MarkdownLinkDialog from './MarkdownLinkDialog';
 import { markdownEditorTranslation } from './markdownEditorTranslation';
 
@@ -711,6 +712,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
           return handler(file);
         },
       }),
+      imageDialogFocusPlugin(),
       thematicBreakPlugin(),
       tablePlugin(),
       frontmatterPlugin(),

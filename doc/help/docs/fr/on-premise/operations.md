@@ -11,6 +11,8 @@ Les commandes `curl` de cette page utilisent `-k`. Elles vérifient ce que Kadra
 
 ## Procédure de mise à jour
 
+Les étapes de cette section sont celles d'une installation avec Docker Compose. Sur Kubernetes, la mise à jour et le retour arrière passent par Helm : voir [Installation sur Kubernetes](installation-kubernetes.md#upgrade). L'étape 1 vaut pour les deux.
+
 Kadratis publie une nouvelle version environ une fois par mois. La branche `stable` pointe toujours vers la dernière version publiée. Chaque version a une entrée dans `CHANGELOG.md` à la racine du dépôt. Une entrée qui demande une action de votre part (un paramètre à modifier, une étape à exécuter) porte « Action required » dans son titre.
 
 **1. Lisez le changelog avant de récupérer la nouvelle version.** Récupérez le nouvel état de `stable` avec les étiquettes de version, et affichez uniquement les entrées que vous n'avez pas encore. Lisez d'abord les entrées marquées « Action required », et faites ce qu'elles indiquent. Les mêmes entrées figurent sur la page des releases GitHub du dépôt.
@@ -34,7 +36,8 @@ git pull origin stable
 docker compose -f infra/compose.onprem.yml pull
 docker compose -f infra/compose.onprem.yml up -d
 # L'ancien conteneur API termine d'abord les requêtes en cours, les e-mails qu'il a mis en file et
-# ses tâches de fond en cours (jusqu'à 20 s), puis s'arrête. Les migrations s'exécutent au démarrage du nouveau.
+# ses tâches de fond en cours (jusqu'à 20 s), puis s'arrête en 30 s au plus. Les migrations
+# s'exécutent au démarrage du nouveau.
 ```
 
 `infra/compose.onprem.yml` nomme les images de la version que vous avez extraite. `pull` les télécharge depuis `ghcr.io`, et `up -d` recrée les conteneurs sur elles. Si vous construisez les images vous-même (voir [Construire les images vous-même](installation.md#build-the-images-yourself)), lancez les commandes `build` et `up -d` de cette section à la place de `pull` et `up -d`. À partir de cette version, les images s'appellent `kadratis-*`. La mise à jour habituelle les télécharge : rien d'autre à faire. Les versions antérieures gardent leurs images `kanap-*`.
@@ -122,22 +125,17 @@ unset KANAP_PASSWORD
 
 La dernière ligne de la sortie indique `0 failed`. Avec `KANAP_INSECURE_TLS=1`, deux avertissements TLS en haut de la sortie sont attendus : celui du script et l'avertissement de Node.js à propos de `NODE_TLS_REJECT_UNAUTHORIZED`.
 
-**Retirez les images des versions plus anciennes.** Chaque mise à jour télécharge de nouvelles images et laisse sur le disque celles des versions précédentes, environ 1,4 Go par version (2,8 Go avec l'image des outils de maintenance). Gardez les images de la version que vous venez de quitter tant qu'un retour arrière vers elle reste possible. Retirez les plus anciennes. Listez les images et la place qu'elles prennent :
+**Retirez les images des versions plus anciennes.** Chaque mise à jour télécharge de nouvelles images et laisse sur le disque celles des versions précédentes, environ 1,4 Go par version (2,8 Go avec l'image des outils de maintenance). `docker images "ghcr.io/kanap-hq/*"` les liste, avec la place qu'elles prennent. Le script `scripts/onprem/prune-images.sh` garde la version en service et celle d'avant, pour un retour arrière, et retire les plus anciennes (les images `kadratis-*`, et les images `kanap-*` des versions jusqu'à 26.11.3). Il garde aussi une version plus récente téléchargée mais pas encore démarrée. Sans `--yes`, il ne fait que lister ce qu'il retirerait :
 
 ```bash
-docker images "ghcr.io/kanap-hq/*"
+cd /opt/kanap
+bash scripts/onprem/prune-images.sh
+bash scripts/onprem/prune-images.sh --yes
 ```
 
-La liste montre les images `kadratis-*` et, pour les versions jusqu'à 26.11.3, les images `kanap-*`. Mettez dans `OLD` une version à retirer, puis retirez ses images :
+La première ligne indique `Kept: version <version> and later.` Lancez le script une fois que la nouvelle version tourne et passe les contrôles ci-dessus. Les images que vous avez construites vous-même restent. Un retour arrière vers une version dont vous avez retiré les images les télécharge de nouveau (étape 2 du retour arrière ci-dessous).
 
-```bash
-OLD=26.10.8   # une version plus ancienne que celle d'un retour arrière possible
-docker image rm $(docker images --format '{{.Repository}}:{{.Tag}}' "ghcr.io/kanap-hq/*" | grep ":${OLD}$")
-```
-
-Recommencez pour chaque version plus ancienne. Docker refuse de retirer une image qu'un conteneur utilise : la version en service reste en place. Un retour arrière vers une version dont vous avez retiré les images les télécharge de nouveau (étape 2 du retour arrière ci-dessous).
-
-**Retour arrière.** Les migrations vont seulement vers l'avant : un retour arrière remet donc en place la sauvegarde prise avant la mise à jour, sous la version précédente :
+**Retour arrière.** Les migrations vont seulement vers l'avant : un retour arrière remet donc en place la sauvegarde prise avant la mise à jour, sous la version précédente. Avec Docker Compose (sur Kubernetes, voir [Revenir en arrière](installation-kubernetes.md#roll-back)) :
 
 1. Arrêtez Kadratis : `cd /opt/kanap`, puis `docker compose -f infra/compose.onprem.yml down`. Un retour arrière commence souvent dans un nouveau terminal, hors de `/opt/kanap`.
 2. Basculez sur la version précédente et téléchargez ses images. Il faut l'accès sortant d'une mise à jour : si vous l'avez fermé après la mise à jour, rouvrez-le d'abord (voir [Règles de pare-feu](configuration.md#outbound-installation-and-upgrades)). Lancez `git checkout v<previous version>` (par exemple `git checkout v26.10.9`), puis `docker compose -f infra/compose.onprem.yml pull`. Une version jusqu'à la 26.10.7 n'a pas d'images publiées : construisez-la comme l'explique le guide de cette version.
@@ -157,7 +155,7 @@ Après un retour arrière, restez sur le tag de la version vers laquelle vous ê
 
 ### Mise à jour avec une étape de migration à part
 
-La procédure ci-dessus ne change pas : le conteneur API exécute les migrations à son démarrage. Quand vous exécutez les images avec un orchestrateur et les migrations comme une étape à part (voir [Exécuter les images vous-même](configuration.md#running-the-images-yourself)), une mise à jour se déroule dans cet ordre :
+La procédure ci-dessus ne change pas : le conteneur API exécute les migrations à son démarrage. Le chart Kubernetes les exécute dans un conteneur du pod de l'API, avant l'API : sa mise à jour est dans [Installation sur Kubernetes](installation-kubernetes.md#upgrade). Quand vous exécutez les images avec votre propre orchestrateur et les migrations comme une étape à part (voir [Exécuter les images vous-même](configuration.md#running-the-images-yourself)), une mise à jour se déroule dans cet ordre :
 
 1. Sauvegardez, comme à l'étape 2.
 2. Arrêtez l'API de la version en service : ramenez ses instances à zéro. Les migrations d'une version peuvent retirer ce que lit la version précédente (une colonne, une table) : la version précédente ne doit donc pas servir sur le nouveau schéma. C'est la même interruption que la mise à jour avec compose, où l'ancien conteneur API s'arrête avant que le nouveau ne migre.
@@ -175,18 +173,29 @@ Pour les clients sous support, une mise à jour vers la dernière version peut �
 
 Sauvegardez trois choses : la base de données, les fichiers du stockage et la configuration. Les commandes ci-dessous correspondent à l'[exemple d'installation](installation-example.md) : PostgreSQL et RustFS sur le serveur. Avec un service PostgreSQL managé ou un fournisseur S3, utilisez les instantanés, le versionnage ou la réplication qu'ils proposent, et sauvegardez quand même la configuration.
 
-**Préparez le répertoire de sauvegarde** (une fois). Il contient des données personnelles et des secrets : seuls `root` et `postgres` peuvent le lire.
+**Préparez le répertoire de sauvegarde** (une fois). Il contient des données personnelles et des secrets : seuls `root` et `postgres` peuvent le lire. `postgres` écrit les dumps de la base dans `db/` et ne peut rien changer d'autre : les copies que fait `root` ne passent donc jamais par un chemin que `postgres` contrôle.
 
 ```bash
-sudo install -d -o postgres -g postgres -m 0700 /var/backups/kanap
+sudo install -d -o root -g postgres -m 0710 /var/backups/kanap
+sudo install -d -o postgres -g postgres -m 0700 /var/backups/kanap/db
 sudo install -d -m 0700 /var/backups/kanap/files /var/backups/kanap/config
+```
+
+**Un serveur préparé avec une version antérieure de cette page** a un `/var/backups/kanap` qui appartient à `postgres`, avec les dumps à sa racine. `postgres` pourrait alors remplacer `files` ou `config` par un lien que `root` suivrait. Donnez le répertoire à `root`, déplacez les dumps dans `db/`, puis réécrivez le fichier cron (ci-dessous) :
+
+```bash
+sudo chown root:postgres /var/backups/kanap
+sudo chmod 0710 /var/backups/kanap
+sudo find /var/backups/kanap -mindepth 1 -maxdepth 1 -type d -name 'before-upgrade-*' -exec chown root:postgres {} + -exec chmod 0710 {} +
+sudo install -d -o postgres -g postgres -m 0700 /var/backups/kanap/db
+sudo find /var/backups/kanap -maxdepth 1 -type f -name 'db-*.dump' -exec mv -t /var/backups/kanap/db/ {} +
 ```
 
 **Base de données.** `pg_dump -Fc` écrit un dump compressé que `pg_restore` sait relire.
 
 ```bash
-sudo -u postgres pg_dump -Fc -f /var/backups/kanap/db-$(date +%F).dump kanap
-sudo -u postgres pg_restore --list /var/backups/kanap/db-$(date +%F).dump | head -5
+sudo -u postgres pg_dump -Fc -f /var/backups/kanap/db/db-$(date +%F).dump kanap
+sudo -u postgres pg_restore --list /var/backups/kanap/db/db-$(date +%F).dump | head -5
 ```
 
 **Fichiers.** L'outil `rc` de l'exemple d'installation copie le bucket dans un répertoire. Il utilise l'alias `kanapstore` que l'installation a défini dans la configuration de root. La copie est un miroir du bucket : les fichiers supprimés dans Kadratis en disparaissent à l'exécution suivante. La copie passe par l'interface S3 du stockage : elle contient donc les fichiers en clair. Protégez le répertoire en conséquence.
@@ -225,10 +234,10 @@ sudo cp -p /opt/kanap/.env /etc/default/rustfs /var/backups/kanap/config/
 ```bash
 sudo tee /etc/cron.d/kanap-backup >/dev/null <<'EOF'
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-15 2 * * * postgres pg_dump -Fc -f /var/backups/kanap/db-$(date +\%F).dump kanap
+15 2 * * * postgres pg_dump -Fc -f /var/backups/kanap/db/db-$(date +\%F).dump kanap
 30 2 * * * root rc mirror --overwrite --remove kanapstore/kanap-files /var/backups/kanap/files
 45 2 * * * root cp -p /opt/kanap/.env /etc/default/rustfs /var/backups/kanap/config/
-0 3 * * * root find /var/backups/kanap -maxdepth 1 -name 'db-*.dump' -mtime +30 -delete
+0 3 * * * postgres find /var/backups/kanap/db -maxdepth 1 -name 'db-*.dump' -mtime +30 -delete
 EOF
 ```
 
@@ -364,14 +373,15 @@ La liste montre la taille et le nom des trois objets. Chaque objet affiche `x-am
 
 ### Avant une mise à jour
 
-Avant chaque mise à jour, prenez une sauvegarde complète dans un répertoire daté qui lui est propre, par exemple `/var/backups/kanap/before-upgrade-20261009-1400/`. Il contient `db.dump`, `files/` et `config/`. La sauvegarde quotidienne écrit d'autres noms : elle n'écrase donc jamais celle-ci. Sur un serveur où `/var/backups/kanap` n'existe pas encore, [préparez d'abord le répertoire de sauvegarde](#sauvegarde-et-restauration).
+Avant chaque mise à jour, prenez une sauvegarde complète dans un répertoire daté qui lui est propre, par exemple `/var/backups/kanap/before-upgrade-20261009-1400/`. Il contient `db/db.dump`, `files/` et `config/`. La sauvegarde quotidienne écrit d'autres noms : elle n'écrase donc jamais celle-ci. Sur un serveur où `/var/backups/kanap` n'existe pas encore, [préparez d'abord le répertoire de sauvegarde](#sauvegarde-et-restauration).
 
 ```bash
 B=/var/backups/kanap/before-upgrade-$(date +%Y%m%d-%H%M)
-sudo install -d -o postgres -g postgres -m 0700 "$B"
+sudo install -d -o root -g postgres -m 0710 "$B"
+sudo install -d -o postgres -g postgres -m 0700 "$B/db"
 sudo install -d -m 0700 "$B/files" "$B/config"
-sudo -u postgres pg_dump -Fc -f "$B/db.dump" kanap
-sudo -u postgres pg_restore --list "$B/db.dump" | head -5
+sudo -u postgres pg_dump -Fc -f "$B/db/db.dump" kanap
+sudo -u postgres pg_restore --list "$B/db/db.dump" | head -5
 sudo rc mirror --overwrite --remove kanapstore/kanap-files "$B/files"
 sudo cp -p /opt/kanap/.env /etc/default/rustfs "$B/config/"
 echo "$B"
@@ -388,21 +398,23 @@ Ces étapes remplacent la base de données et les fichiers par le contenu d'une 
 **Choisissez la sauvegarde.** Listez les sauvegardes :
 
 ```bash
-sudo ls /var/backups/kanap/
+sudo ls /var/backups/kanap/ /var/backups/kanap/db/
 ```
 
 La liste montre les répertoires `before-upgrade-...` et les dumps quotidiens (`db-YYYY-MM-DD.dump`). Pour restaurer une sauvegarde prise avant une mise à jour, définissez son répertoire :
 
 ```bash
 BACKUP=/var/backups/kanap/before-upgrade-20261009-1400   # votre répertoire
-DUMP="$BACKUP/db.dump"
+DUMP="$BACKUP/db/db.dump"
 FILES="$BACKUP/files"
 ```
+
+Un répertoire créé avec une version antérieure de cette page garde son dump dans `$BACKUP/db.dump` : mettez ce chemin dans `DUMP`.
 
 Pour restaurer plutôt une sauvegarde quotidienne, définissez le dump de ce jour. La copie quotidienne des fichiers contient le dernier état des fichiers :
 
 ```bash
-DUMP=/var/backups/kanap/db-2026-10-09.dump   # votre date
+DUMP=/var/backups/kanap/db/db-2026-10-09.dump   # votre date
 FILES=/var/backups/kanap/files
 ```
 
@@ -412,12 +424,13 @@ Pour restaurer une nuit de la [sauvegarde chiffrée](#sauvegarde-nocturne-chiffr
 NIGHT=2026-11-14T092950Z   # the folder of the night to restore
 rclone copy "backup:$BUCKET/$PREFIX/$NIGHT/" ~/kadratis-night/
 BACKUP=/var/backups/kanap-restore-$NIGHT
-sudo install -d -o postgres -g postgres -m 0700 "$BACKUP"
+sudo install -d -o root -g postgres -m 0710 "$BACKUP"
+sudo install -d -o postgres -g postgres -m 0700 "$BACKUP/db"
 sudo install -d -m 0700 "$BACKUP/files" "$BACKUP/config"
-sudo age -d -i ~/kadratis-backup-key.txt -o "$BACKUP/db.dump" ~/kadratis-night/database.dump.age
+age -d -i ~/kadratis-backup-key.txt ~/kadratis-night/database.dump.age | sudo -u postgres tee "$BACKUP/db/db.dump" >/dev/null
 age -d -i ~/kadratis-backup-key.txt ~/kadratis-night/attachments.tar.age | sudo tar -xf - -C "$BACKUP/files"
 age -d -i ~/kadratis-backup-key.txt ~/kadratis-night/config.tar.age | sudo tar -xf - -C "$BACKUP/config"
-DUMP="$BACKUP/db.dump"
+DUMP="$BACKUP/db/db.dump"
 FILES="$BACKUP/files"
 ```
 
@@ -431,6 +444,14 @@ rclone copy --s3-version-at 2026-11-14T09:46:22Z "backup:$BUCKET/$PREFIX/$NIGHT/
 ```
 
 Téléchargez le dossier avec `rclone copy` : `rclone copyto --s3-version-at` sur un seul objet ne copie rien et ne signale aucune erreur.
+
+**Accès aux données par périmètre.** Quand la sauvegarde vient d'un serveur qui utilise l'[accès aux données par périmètre](installation.md#optional-data-scoped-access), le rôle `kanap_data_limited` doit exister avant l'étape 1. Cette commande affiche `1` quand il existe :
+
+```bash
+sudo -u postgres psql -XAtc "SELECT count(*) FROM pg_roles WHERE rolname = 'kanap_data_limited'"
+```
+
+Avec `0`, lancez d'abord le script de cette section. Sur un nouveau serveur, lancez-le après avoir créé le rôle `kanap`, avec `-d postgres` puisque la base `kanap` n'existe pas encore.
 
 **1. Restaurez la base de données.** Ce bloc arrête Kadratis, recrée la base de données avec le rôle applicatif comme propriétaire et restaure le dump. Il n'exécute rien si le fichier de dump n'existe pas ou si `pg_restore` ne peut pas le lire :
 
@@ -450,7 +471,7 @@ La dernière ligne indique `Database restored`. Si elle indique `Stopped`, rien 
 
 Lancez `pg_restore` en tant que `postgres` et sans `--no-owner`. Le dump enregistre le propriétaire de chaque objet (`kanap`) : la restauration rend donc les tables au rôle applicatif, avec leurs paramètres de sécurité au niveau des lignes. Avec `--no-owner`, les tables appartiendraient à `postgres` et l'API ne pourrait pas les utiliser. Le rôle `kanap` doit exister : sur un nouveau serveur, créez-le comme à l'[étape 4 de l'exemple d'installation](installation-example.md#4-postgresql) avant cette étape.
 
-**Accès aux données par périmètre.** Quand le serveur utilise l'[accès aux données par périmètre](installation.md#optional-data-scoped-access), son rôle `kanap_data_limited` doit lui aussi exister avant la restauration. Sur un nouveau serveur, lancez le script de cette section après avoir créé le rôle `kanap`, avec `-d postgres` puisque la base `kanap` n'existe pas encore. Une restauration sur un serveur sans ce rôle ne rétablit ni les règles d'accès ni les droits du rôle, et `pg_restore` signale des erreurs pour eux. Un dump fait avec `pg_dump --no-privileges` omet lui aussi les droits. Dans les deux cas, les personnes limitées sont refusées jusqu'à ce que vous relanciez le script et redémarriez l'API.
+**Restauration sans le rôle.** Quand `kanap_data_limited` manque, `pg_restore` signale une erreur pour chaque droit et chaque règle d'accès du rôle, plusieurs centaines : `role "kanap_data_limited" does not exist`, puis `policy "..._data_access_..." does not exist`. Il se termine par `errors ignored on restore: N`, et le bloc affiche `Stopped`. Le reste de la base est restauré. Créez le rôle avec le script de l'[accès aux données par périmètre](installation.md#optional-data-scoped-access), puis passez à l'étape 2 : au démarrage de l'API (étape 4), elle rétablit les droits et les règles d'accès du rôle. Il en va de même pour un dump fait avec `pg_dump --no-privileges`, qui omet les droits. Les personnes limitées sont refusées tant que l'API n'a pas démarré avec le rôle en place.
 
 **2. Restaurez les fichiers.** La copie remplace le contenu du bucket. La commande ne s'exécute que si la copie existe :
 

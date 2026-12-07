@@ -269,7 +269,7 @@ export function validateStartupEnv(
       warnings.push('[CORS] CORS_ORIGINS not set; allowing all origins (development only)');
     } else if (noAppAddress) {
       warnings.push(
-        `[CORS] CORS_ORIGINS and APP_BASE_URL are not set: browsers are still allowed from every origin in this version; a later version allows only the configured addresses. Set CORS_ORIGINS and APP_BASE_URL to the exact address users open ${PRODUCT_NAME} at (for example https://kanap.example.com).`,
+        `[CORS] CORS_ORIGINS and APP_BASE_URL are not set: browsers are allowed from every origin. Set CORS_ORIGINS and APP_BASE_URL to the exact address users open ${PRODUCT_NAME} at (for example https://kanap.example.com): only the configured addresses are then allowed.`,
       );
     } else {
       warnings.push(
@@ -279,7 +279,7 @@ export function validateStartupEnv(
   } else if (options.singleTenant && mode !== 'development') {
     for (const pattern of patterns.filter(isWildcardCorsPattern)) {
       warnings.push(
-        `[CORS] CORS_ORIGINS entry ${formatCorsPattern(pattern)} is a pattern: it is still accepted in this version. Replace it with the exact address users open ${PRODUCT_NAME} at (for example https://kanap.example.com); a later version accepts exact addresses only.`,
+        `[CORS] CORS_ORIGINS entry ${formatCorsPattern(pattern)} is a pattern: it allows every address that matches it. Replace it with the exact address users open ${PRODUCT_NAME} at (for example https://kanap.example.com).`,
       );
     }
   }

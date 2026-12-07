@@ -11,6 +11,7 @@ import { CostCentersService } from '../../cost-centers/cost-centers.service';
 import { CostCentersCsvService } from '../../cost-centers/cost-centers-csv.service';
 import { AnalyticsCategoriesService } from '../../analytics/analytics-categories.service';
 import { AnalyticsCategoriesCsvService } from '../../analytics/analytics-categories-csv.service';
+import { AnalyticsLinkedValuesService } from '../../analytics/analytics-linked-values.service';
 import { AnalyticsCategory } from '../../analytics/analytics-category.entity';
 import { deriveStatusFromDisabledAt } from '../status';
 
@@ -59,7 +60,7 @@ function importers(manager: EntityManager, tenantId: string): Importer[] {
   const companies = new CompaniesService(undefined as any, audit, { list: async () => ({ items: [] }) } as any);
   const departments = new DepartmentsService(undefined as any, undefined as any, audit);
   const costCenters = new CostCentersCsvService(new CostCentersService(audit));
-  const analytics = new AnalyticsCategoriesCsvService(new AnalyticsCategoriesService(manager.getRepository(AnalyticsCategory), audit));
+  const analytics = new AnalyticsCategoriesCsvService(new AnalyticsCategoriesService(manager.getRepository(AnalyticsCategory), audit), new AnalyticsLinkedValuesService(audit));
   const ctx = { manager, tenantId, userId: null };
   return [
     {

@@ -334,7 +334,9 @@
       "noCostCenter": "Sin centro de coste",
       "noBudgetNextYear": "Sin {{column}} para el próximo año",
       "accountOutsideChart": "Cuenta fuera del plan de la empresa",
-      "entryToCheck": "Cantidad y precio por verificar"
+      "entryToCheck": "Cantidad y precio por verificar",
+      "runBuildToCheck": "Run o build por verificar",
+      "linkedValuesToCheck": "Valores vinculados por verificar"
     },
     "topItems": "Top líneas",
     "columnY": "{{column}}, A",
@@ -1040,7 +1042,8 @@
         "description": "Descripción",
         "status": "Estado",
         "disabled_at": "Desactivado el",
-        "applies_to": "Se aplica a"
+        "applies_to": "Se aplica a",
+        "run_build": "Run o build"
       },
       "working-day-profiles": {
         "code": "Código",

@@ -1,8 +1,8 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 
 vi.mock('react-i18next', () => {
@@ -302,6 +302,105 @@ describe('BudgetPropertiesDrawer created and updated', () => {
     expect(valueOf('opex.fields.updated')).toContain(`${year}`);
     expect(valueOf('opex.fields.created')).toContain(`9 Nov ${year}`);
     expect(valueOf('opex.fields.updated')).toContain(`4 Mar ${year}`);
+  });
+});
+
+describe('BudgetPropertiesDrawer linked value marks', () => {
+  it('puts an orange dot beside the label of a field a check marks, its sentence in the name and tooltip', () => {
+    dimensions.list = [dimension('nature', 'Nature', 1), dimension('activity', 'Activity', 2)];
+    renderDrawer({ fieldMarks: { run_build: 'Order OI-1 expects build', 'dimension:activity': 'Order OI-1 expects Operations' } });
+    expect(screen.getByRole('img', { name: 'Order OI-1 expects build' })).toHaveAttribute('data-testid', 'field-mark-run_build');
+    expect(screen.getByRole('img', { name: 'Order OI-1 expects Operations' })).toHaveAttribute('data-testid', 'field-mark-dimension:activity');
+    expect(screen.queryByTestId('field-mark-dimension:nature')).toBeNull();
+    // Beside the label of its own field: the label holds the field's name and the dot, nothing else.
+    const labelOf = (testId: string) => screen.getByTestId(testId).parentElement!.parentElement!;
+    expect(labelOf('field-mark-run_build')).toHaveTextContent(/^opex\.fields\.runBuild$/);
+    expect(labelOf('field-mark-dimension:activity')).toHaveTextContent(/^Activity$/);
+    expect(screen.getByText('Nature')).toBeInTheDocument();
+  });
+
+  // A text field answers `:focus-visible` to a click as well as to Tab: the browser's answer is stood in for, always true.
+  // What tells a click from the keyboard is the panel's own memory of the last press.
+  afterEach(() => { vi.restoreAllMocks(); });
+  const focusVisible = () => {
+    const matches = Element.prototype.matches;
+    return vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+      return selector === ':focus-visible' ? this === document.activeElement : matches.call(this, selector);
+    });
+  };
+  const markedActivity = () => {
+    dimensions.list = [dimension('nature', 'Nature', 1), dimension('activity', 'Activity', 2)];
+    renderDrawer({ fieldMarks: { 'dimension:activity': 'Order OI-1 expects Operations' } });
+    return {
+      nature: within(screen.getByTestId('analytics-select-nature')).getByRole('button', { name: 'pick nature' }),
+      marked: within(screen.getByTestId('analytics-select-activity')).getByRole('button', { name: 'pick activity' }),
+    };
+  };
+  // The keyboard reaches the marked field: Tab from the field above it.
+  const tabToMarked = async (user: ReturnType<typeof userEvent.setup>, nature: HTMLElement, marked: HTMLElement) => {
+    act(() => nature.focus());
+    await user.tab();
+    await user.tab();
+    expect(marked).toHaveFocus();
+  };
+
+  it('opens the sentence when Tab reaches the marked field and closes it when the next Tab leaves', async () => {
+    focusVisible();
+    const user = userEvent.setup();
+    const { nature, marked } = markedActivity();
+    // An unmarked field opens nothing.
+    await user.tab();
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    await tabToMarked(user, nature, marked);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Order OI-1 expects Operations');
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+  });
+
+  it('opens no sentence when a click focuses the marked field, nor when the focus comes back by program after it', async () => {
+    focusVisible();
+    const user = userEvent.setup();
+    const { nature, marked } = markedActivity();
+    await user.click(marked);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    await user.click(nature);
+    act(() => marked.focus());
+    expect(marked).toHaveFocus();
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('opens the sentence again for Tab after a click', async () => {
+    focusVisible();
+    const user = userEvent.setup();
+    const { nature, marked } = markedActivity();
+    await user.click(nature);
+    await user.tab();
+    await user.tab();
+    expect(marked).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Order OI-1 expects Operations');
+  });
+
+  it('closes the open sentence on a press of the mouse in the panel, and on Escape', async () => {
+    focusVisible();
+    const user = userEvent.setup();
+    const { nature, marked } = markedActivity();
+    await tabToMarked(user, nature, marked);
+    expect(await screen.findByRole('tooltip')).toBeInTheDocument();
+    await user.pointer({ keys: '[MouseLeft>]', target: screen.getByText('opex.fields.supplier') });
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+    await user.pointer({ keys: '[/MouseLeft]' });
+
+    await tabToMarked(user, nature, marked);
+    expect(await screen.findByRole('tooltip')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+  });
+
+  it('marks nothing without a check', () => {
+    dimensions.list = [dimension('activity', 'Activity', 2)];
+    renderDrawer({});
+    expect(document.querySelector('[data-testid^="field-mark-"]')).toBeNull();
   });
 });
 

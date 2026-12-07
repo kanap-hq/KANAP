@@ -1,4 +1,5 @@
-﻿axis_code,name,description,status,disabled_at,applies_to
-nature,Run,"'=HYPERLINK(""http://x"")",enabled,,opex
+﻿axis_code,name,description,status,disabled_at,applies_to,run_build,analytics:activity
+nature,Run,"'=HYPERLINK(""http://x"")",enabled,,opex,run,"Build; ""B"""
 nature,"Line; ""quoted""
-second, line",,disabled,2025-12-31,
+second, line",,disabled,2025-12-31,,,
+activity,"Build; ""B""",,enabled,,,,

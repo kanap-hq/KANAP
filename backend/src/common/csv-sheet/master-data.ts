@@ -28,6 +28,11 @@ export interface MasterDataFileRequest {
   amounts?: readonly CsvAmountColumn[];
   /** The columns read as dates. They must also be listed in `fields`. */
   dateFields?: readonly string[];
+  /**
+   * The dimension codes an `analytics:<code>` column may name (`CsvReadSchema.dimensions`): such a
+   * column is read under that id, never required; another code is a header error.
+   */
+  dimensions?: readonly string[];
   /** Columns accepted when absent. Every other column, and every unknown one, is refused. */
   optional?: readonly string[];
   /**
@@ -56,6 +61,12 @@ export interface ImportReportError {
   row: number;
   message: string;
   column?: string;
+  /**
+   * The column's name in the tenant's own words, for a column no interface has an entry for (a
+   * dimension column, by its dimension's name): the report names a column by its key, and the key of
+   * one is data. Absent for every other column, which the interface names by its label.
+   */
+  columnName?: string;
   code?: string;
   params?: Record<string, string | number>;
   /** What still uses the record, counted per kind (`{{usages}}` in the sentence of `code`), as a refused delete gives them. */
@@ -135,6 +146,7 @@ export async function readMasterDataFile(request: MasterDataFileRequest): Promis
     fieldLabels: request.fieldLabels ? labelLists(request.fieldLabels) : undefined,
     amounts: request.amounts,
     dateFields: request.dateFields,
+    dimensions: request.dimensions,
     language: request.language,
     dateOrder: request.dateOrder,
     decimalMark: request.decimalMark,
@@ -174,17 +186,27 @@ function headerProblem(
   read: { headerErrors: string[]; headerErrorCodes?: Array<CsvHeaderErrorCode | null>; columns: Array<{ id: string }>; ignoredColumns: string[] },
 ): ImportReportError | null {
   if (read.headerErrors.length > 0) {
-    // Errors of one code are one sentence the interface words (the doubled columns listed by key, which
-    // the screen names by their labels); any other mix keeps the reader's English sentences.
+    // Errors of one code are one sentence the interface words (the columns they name listed by key,
+    // which the screen names by their labels); any other mix keeps the reader's English sentences.
     const codes = read.headerErrorCodes ?? [];
     const first = codes[0];
     if (first && codes.length === read.headerErrors.length && codes.every((entry) => entry?.code === first.code)) {
-      const columns = codes.flatMap((entry) => (entry && 'params' in entry ? [entry.params.columns] : []));
+      // One value per key but `columns`, which every doubled column adds to the list.
+      const params: Record<string, string> = {};
+      const columns = new Set<string>();
+      for (const entry of codes) {
+        if (!entry || !('params' in entry)) continue;
+        for (const [key, value] of Object.entries(entry.params)) {
+          if (key === 'columns') columns.add(value);
+          else params[key] ??= value;
+        }
+      }
+      const named = columns.size > 0 ? { ...params, columns: [...columns].join(', ') } : params;
       return {
         row: 0,
         message: read.headerErrors.join(' '),
         code: first.code,
-        ...(columns.length > 0 ? { params: { columns: [...new Set(columns)].join(', ') } } : {}),
+        ...(Object.keys(named).length > 0 ? { params: named } : {}),
       };
     }
     return { row: 0, message: read.headerErrors.join(' ') };

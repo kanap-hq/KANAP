@@ -205,5 +205,12 @@ export interface CsvReadResult {
   amounts: CsvAmountReading | null;
 }
 
-/** A header refusal the interface words in its language: `columns` names the column by its key. */
-export type CsvHeaderErrorCode = { code: 'CSV_HEADER_EMPTY' } | { code: 'CSV_HEADER_DUPLICATE_COLUMN'; params: { columns: string } };
+/**
+ * A header refusal the interface words in its language: `columns` names the columns by their keys,
+ * `code` a dimension's code as the file writes it.
+ */
+export type CsvHeaderErrorCode =
+  | { code: 'CSV_HEADER_EMPTY' }
+  | { code: 'CSV_HEADER_DUPLICATE_COLUMN'; params: { columns: string } }
+  | { code: 'CSV_HEADER_DIMENSION_NO_CODE' }
+  | { code: 'CSV_HEADER_UNKNOWN_DIMENSION'; params: { code: string } };

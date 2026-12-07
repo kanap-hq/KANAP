@@ -589,10 +589,9 @@ export const ENV_EXAMPLE_SECTIONS: readonly EnvExampleSection[] = [
     'The address of APP_BASE_URL and the address of the request itself are always allowed; other',
     "browser origins get a 403. Unless APP_ENV=production, the request's address is compared on",
     'the host name when the proxy forwards Host without the port. A pattern such as',
-    'https://*.your-domain.com is still accepted in this version with a start-up warning; use the',
-    'exact address. If CORS_ORIGINS and APP_BASE_URL are both unset and APP_ENV is not production,',
-    'every origin is still allowed in this version, with a start-up warning; a later version',
-    'allows only the configured addresses.',
+    'https://*.your-domain.com allows every address that matches it, with a start-up warning; use',
+    'the exact address. If CORS_ORIGINS and APP_BASE_URL are both unset and APP_ENV is not',
+    'production, every origin is allowed, with a start-up warning.',
   ]),
   section('client-address', [
     'Kadratis reads the client address from X-Forwarded-For for its sign-in and request limits.',

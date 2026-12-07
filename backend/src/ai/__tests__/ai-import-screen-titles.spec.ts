@@ -18,6 +18,11 @@ import { AI_IMPORT_KEYS, AI_IMPORT_TARGETS, importColumnTitle, type AiImportKey 
  * card column the screen does not name, or a screen label of the import that names no card column
  * (other than the export's own columns, which the card leaves out).
  *
+ * The columns of every import but the values come from its settings alone; the values also read the
+ * tenant's linked fields, one column each, and `valuesImportContext` answers that read. Its
+ * `analytics:<code>` column is left out: its title is the dimension's name, tenant data no locale
+ * file holds, so both sides show it as it is stored.
+ *
  * It reads files outside its own folder: `backendPath()`, never `__dirname`.
  */
 
@@ -65,6 +70,38 @@ const EXPORTED_CONFIGS: Partial<Record<AiImportKey, CsvEntityConfig>> = {
 
 const YEARLY = /^(.+)_(\d{4})$/;
 
+/**
+ * The values import reads the tenant's linked fields to add one column per field (`run_build`, or
+ * `analytics:<code>` of the dimension filled), so it is the one import whose columns are not settings
+ * alone. A manager of its own answers those two reads with one field of each kind: no database here,
+ * and the comparison still covers the `run_build` column.
+ */
+function valuesImportContext(): any {
+  const axis = {
+    id: '11111111-1111-1111-1111-111111111111', code: 'activity', name: 'Activité', is_default: false,
+    applies_to: 'opex', required: false, open_values: false, status: 'active', disabled_at: null, sort_order: 1,
+  };
+  const fields = [
+    {
+      id: '22222222-2222-2222-2222-222222222222', axis_id: '33333333-3333-3333-3333-333333333333', axis_name: 'Ordre',
+      field: 'run_build', target_axis_id: null, target_axis_name: null, linked_value_count: 0,
+    },
+    {
+      id: '44444444-4444-4444-4444-444444444444', axis_id: '33333333-3333-3333-3333-333333333333', axis_name: 'Ordre',
+      field: 'dimension', target_axis_id: axis.id, target_axis_name: axis.name, linked_value_count: 0,
+    },
+  ];
+  return {
+    tenantId: '11111111-2222-3333-4444-555555555555',
+    manager: {
+      // The linked fields' query joins the dimensions too: it is told apart by its own table.
+      query: async (sql: string) => (sql.includes('analytics_linked_fields')
+        ? fields
+        : sql.includes('analytics_axes') ? [axis] : []),
+    },
+  };
+}
+
 /** The screen's label of a column, as `csvFieldLabel` reads it; undefined when it has none. */
 function screenLabel(labels: Record<string, string>, column: string): string | undefined {
   if (labels[column] !== undefined) return labels[column];
@@ -86,10 +123,14 @@ async function cardColumnsAsTheScreenNamesThem() {
     const common = JSON.parse(fs.readFileSync(backendPath('..', 'frontend', 'src', 'locales', language, 'common.json'), 'utf8'));
     for (const [key, entity] of Object.entries(SCREEN_ENTITY) as Array<[Exclude<AiImportKey, 'budget_lines'>, string]>) {
       const labels = (common.csv?.fields?.[entity] ?? {}) as Record<string, string>;
-      // Their columns come from the import's settings alone: no database read.
-      const specs = await AI_IMPORT_TARGETS[key].columns({} as any);
+      // Their columns come from the import's settings alone, except the values' linked fields, which
+      // the tenant holds (see `valuesImportContext`).
+      const specs = await AI_IMPORT_TARGETS[key].columns(key === 'analytics_categories' ? valuesImportContext() : ({} as any));
       const columns = new Set(specs.map((spec) => spec.column));
       for (const spec of specs) {
+        // A dimension column is titled by the dimension's own name, which no locale file holds: the
+        // screen and the card both show the tenant's word, so there is no label here to compare.
+        if (spec.column.startsWith('analytics:')) continue;
         compared += 1;
         const card = importColumnTitle(spec, language);
         const screen = screenLabel(labels, spec.column);
