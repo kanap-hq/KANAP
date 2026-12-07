@@ -71,7 +71,7 @@ async function testSequentialUpdates() {
     const nameOfId = new Map([...ids].map(([name, id]) => [id, name]));
 
     // The journal the import hands to `writeAuditLogs`, in order: the rows of `audit_log` carry a
-    // random id and one timestamp for the statement, so the order is read from the write itself.
+    // random id and no order a read can follow, so the order is taken from the write itself.
     const journal: any[] = [];
     const base = runner.manager;
     const manager: any = Object.create(base);
