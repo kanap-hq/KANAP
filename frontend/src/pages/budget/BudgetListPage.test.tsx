@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
@@ -23,11 +23,12 @@ const header = vi.hoisted(() => ({ props: null as any }));
 vi.mock('../../components/PageHeader', () => ({ default: (props: any) => { header.props = props; return props.actions ?? null; } }));
 vi.mock('../../components/csv/CsvExportDialog', () => ({ default: () => null }));
 vi.mock('../../components/csv/CsvImportDialog', () => ({ default: () => null }));
-const dialogs = vi.hoisted(() => ({ export: null as any, import: null as any, bulk: null as any, edit: null as any }));
+const dialogs = vi.hoisted(() => ({ export: null as any, import: null as any, bulk: null as any, edit: null as any, align: null as any }));
 vi.mock('../../components/finance/BudgetFileExportDialog', () => ({ default: (props: any) => { dialogs.export = props; return null; } }));
 vi.mock('../../components/finance/BudgetFileImportDialog', () => ({ default: (props: any) => { dialogs.import = props; return null; } }));
 vi.mock('../../components/DeleteSelectedButton', () => ({ default: (props: any) => { dialogs.bulk = props; return null; } }));
 vi.mock('../../components/bulk-edit/BulkEditDialog', () => ({ default: (props: any) => { dialogs.edit = props; return null; } }));
+vi.mock('./LinkedAlignDialog', () => ({ default: (props: any) => { dialogs.align = props; return null; } }));
 const grid = vi.fn();
 vi.mock('../../components/ServerDataGrid', async (importOriginal) => {
   const { useEffect } = await import('react');
@@ -192,7 +193,7 @@ describe('BudgetListPage', () => {
     vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value), removeItem: (key: string) => values.delete(key), clear: () => values.clear() });
     auth.level = 'admin';
     auth.limited = false;
-    dialogs.bulk = dialogs.import = dialogs.export = dialogs.edit = null;
+    dialogs.bulk = dialogs.import = dialogs.export = dialogs.edit = dialogs.align = null;
     grid.mockReset();
     get.mockReset();
     window.sessionStorage.clear();
@@ -204,6 +205,28 @@ describe('BudgetListPage', () => {
       if (url === '/budget-columns') return { data: columnsSetting };
       return { data: { yPlus2Budget: 80, yPlus2Landing: 60, yForecast: 5, reportingCurrency: 'X' } };
     });
+  });
+
+  it('offers "Align linked values" for the linked fields whose dimension filled is enabled, and not without one', async () => {
+    const linkedField = (id: string, active: boolean) => ({
+      id, axis_id: 'orders', axis_name: 'Orders', field: 'dimension', target_axis_id: `target-${id}`, target_axis_name: id,
+      linked_value_count: 1, target_axis_active: active,
+    });
+    let fields = [linkedField('activity', true), linkedField('retired', false)];
+    const base = get.getMockImplementation() as (url: string, config?: unknown) => Promise<unknown>;
+    get.mockImplementation(async (url: string, config?: unknown) => (url === '/analytics-axes/linked-fields' ? { data: { items: fields } } : base(url, config)));
+    await renderPage();
+    await waitFor(() => expect(screen.getByRole('button', { name: /^common:linkedAlign\.title/ })).toBeTruthy());
+    expect(dialogs.align.linkedFields.map((field: any) => field.id)).toEqual(['activity']);
+
+    cleanup();
+    dialogs.align = null;
+    fields = [linkedField('retired', false)];
+    await renderPage();
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/analytics-axes/linked-fields'));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(screen.queryByRole('button', { name: /^common:linkedAlign\.title/ })).toBeNull();
+    expect(dialogs.align).toBeNull();
   });
 
   it('names by their label the values a restored or linked filter selects and no line has', async () => {

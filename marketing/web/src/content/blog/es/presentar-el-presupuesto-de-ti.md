@@ -6,7 +6,7 @@ topic: cost
 author: Friedrich
 authorRole: Fundador, CIO
 draft: false
-updated: 2026-10-10
+updated: 2026-12-07
 translationKey: opex-budget-reporting
 series:
   key: opex-budget
@@ -20,7 +20,7 @@ El presupuesto está construido, falta que lo aprueben. Kadratis facilita la pre
 
 La sección Informes ofrece diez informes preconfigurados, cada uno con una tabla resumen, un gráfico y exportaciones. Nada que construir: usted elige y ejecuta. ¿Una línea le extraña? En los informes de tipo top, el nombre de una línea la abre en una pestaña nueva. En los informes agrupados, el nombre de un grupo abre la lista de las líneas que contiene.
 
-![La página Informes: los diez informes de presupuesto preconfigurados, de Contracargo global a Coste por ETC.](/screenshots/blog/reporting-landing-2026-10-13.png)
+![La página Informes: los diez informes de presupuesto preconfigurados, de Contracargo global a Coste por ETC.](/screenshots/blog/reporting-landing-2026-12-06.png)
 
 ## ¿Dónde aterrizamos y qué sube?
 
@@ -28,7 +28,7 @@ La sección Informes ofrece diez informes preconfigurados, cada uno con una tabl
 
 «Top aumento / disminución» nombra después las líneas que explican la diferencia. A menudo es la diapositiva más interesante de la presentación.
 
-![El mismo informe un año antes: los 10 mayores aumentos OPEX entre el aterrizaje previsto 2025 y el presupuesto 2026.](/screenshots/blog/top-increase-2026-10-13.png)
+![El mismo informe un año antes: los 10 mayores aumentos OPEX entre el aterrizaje previsto 2025 y el presupuesto 2026.](/screenshots/blog/top-increase-2026-12-06.png)
 
 Por último, «Top líneas» muestra de un vistazo las líneas más grandes de su presupuesto, que es donde suele decidirse.
 
@@ -40,7 +40,7 @@ En el comité siempre sale la pregunta de los contratistas. Las líneas en canti
 
 «Plantilla por mes» muestra los ETC mes a mes, agrupados por centro de coste, proveedor, línea o dimensión analítica, con la media y el pico del año. «Coste por ETC» compara hasta cuatro columnas una al lado de otra, por ejemplo el aterrizaje 2026 y el presupuesto 2027, y pasa a la tarifa diaria con un clic. Si el equipo externo baja de 12 a 9 ETC mientras la tarifa diaria media sube un 6 %, la frase se lee directamente en la tabla.
 
-![Coste OPEX por ETC por proveedor, con el presupuesto 2026 y el aterrizaje previsto 2026 uno al lado del otro.](/screenshots/blog/cost-per-fte-2026-10-13.png)
+![Coste OPEX por ETC por proveedor, con el presupuesto 2026 y el aterrizaje previsto 2026 uno al lado del otro.](/screenshots/blog/cost-per-fte-2026-12-06.png)
 
 Los informes de presupuesto tienen además un selector «Medida»: Importe o ETC. Los mayores aumentos, las comparaciones presupuestarias y las comparaciones de columnas se leen entonces en personas.
 
@@ -62,7 +62,7 @@ La mayoría de los informes se abren en Todas las líneas, con las pestañas OPE
 
 ## Exportar
 
-Todos los informes se exportan: la tabla en CSV, el gráfico en PNG, la página completa en PDF. La presentación se arma sin capturas de pantalla, e incluso puede ajustar un informe en directo para responder a preguntas sobre la marcha.
+Todos los informes se exportan: la tabla en CSV o Excel, el gráfico en PNG, la página completa en PDF. La presentación se arma sin capturas de pantalla, e incluso puede ajustar un informe en directo para responder a preguntas sobre la marcha.
 
 Y para la pregunta que ningún informe había previsto, Kad, el agente IA integrado, consulta los mismos datos en lenguaje natural: «total del presupuesto 2027 por proveedor», «ETC presupuestados por centro de coste». La respuesta nombra las líneas por su referencia (`BL-12`, `BL-3`), que usted encuentra en la lista al instante.
 

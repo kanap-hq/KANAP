@@ -219,6 +219,22 @@ export class BudgetLinesController {
   }
 
   /**
+   * "Align linked values" of the list: the ticked linked fields (`fields`) of the lines chosen
+   * (`ids`) or of every line of the list's filters (`all`, `filters`, `exclude_ids`) take the value
+   * their linked values expect, each line through the update of one line
+   * (`budget-line-linked-align.ts`). `dry_run` counts and lists the changes and the lines left,
+   * writing nothing. Same level and data access as "Change the selection".
+   */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('budget', 'member')
+  @LongRunningRequest(BULK_WRITE_TIMEOUTS)
+  @Post('align-linked-values')
+  @HttpCode(200)
+  alignLinkedValues(@Body() body: unknown, @Tenant() ctx: TenantRequest) {
+    return this.svc.alignLinkedValues(body, ctx.userId || undefined, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
+  }
+
+  /**
    * "Copy budget columns" of Budget administration: the amounts of a column, the allocations, or both, of
    * all lines (`scope: 'all'`) or of one nature, under one tenant lock (`budget-copy.ts`).
    */

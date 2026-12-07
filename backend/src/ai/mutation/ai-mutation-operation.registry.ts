@@ -23,6 +23,7 @@ import { UpdateTechnologyWebLinksAiMutationOperation } from './operations/update
 import { SetTechnologyVulnerabilityAlertsAiMutationOperation } from './operations/set-technology-vulnerability-alerts.ai-mutation-operation';
 import { ChangeVulnerabilityStateAiMutationOperation } from './operations/change-vulnerability-state.ai-mutation-operation';
 import { BulkUpdateBudgetLinesAiMutationOperation } from './operations/bulk-update-budget-lines.ai-mutation-operation';
+import { AlignBudgetLinesLinkedValuesAiMutationOperation } from './operations/align-budget-lines-linked-values.ai-mutation-operation';
 import { BulkUpdateApplicationsAiMutationOperation } from './operations/bulk-update-applications.ai-mutation-operation';
 import { UpdateTechnologyVersionsAiMutationOperation } from './operations/update-technology-versions.ai-mutation-operation';
 import { UpdateMasterDataRecordAiMutationOperation } from './operations/update-master-data-record.ai-mutation-operation';
@@ -57,6 +58,7 @@ export class AiMutationOperationRegistry {
     setTechnologyVulnerabilityAlerts: SetTechnologyVulnerabilityAlertsAiMutationOperation,
     changeVulnerabilityState: ChangeVulnerabilityStateAiMutationOperation,
     bulkUpdateBudgetLines: BulkUpdateBudgetLinesAiMutationOperation,
+    alignBudgetLinesLinkedValues: AlignBudgetLinesLinkedValuesAiMutationOperation,
     bulkUpdateApplications: BulkUpdateApplicationsAiMutationOperation,
     updateTaskFields: UpdateTaskFieldsAiMutationOperation,
     updateTaskStatus: UpdateTaskStatusAiMutationOperation,
@@ -93,6 +95,7 @@ export class AiMutationOperationRegistry {
       setTechnologyVulnerabilityAlerts,
       changeVulnerabilityState,
       bulkUpdateBudgetLines,
+      alignBudgetLinesLinkedValues,
       bulkUpdateApplications,
       updateTaskFields,
       updateTaskStatus,
