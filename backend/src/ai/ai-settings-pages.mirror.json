@@ -2971,9 +2971,29 @@
         "level": "reader"
       },
       "change": {
-        "kind": "level",
-        "resource": "portfolio_settings",
-        "level": "admin"
+        "kind": "anyOf",
+        "rules": [
+          {
+            "kind": "level",
+            "resource": "portfolio_settings",
+            "level": "admin"
+          },
+          {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "portfolio_settings",
+                "level": "reader"
+              },
+              {
+                "kind": "level",
+                "resource": "portfolio_costs",
+                "level": "admin"
+              }
+            ]
+          }
+        ]
       },
       "availability": {},
       "doc": {
@@ -3008,8 +3028,16 @@
         {
           "key": "portfolio:settings.actions.addEmploymentType",
           "installation": false,
-          "open": null,
-          "change": null,
+          "open": {
+            "kind": "level",
+            "resource": "portfolio_settings",
+            "level": "reader"
+          },
+          "change": {
+            "kind": "level",
+            "resource": "portfolio_settings",
+            "level": "admin"
+          },
           "label": {
             "en": "Add contract type",
             "fr": "Ajouter un type de contrat",
@@ -3020,8 +3048,16 @@
         {
           "key": "portfolio:settings.actions.seedDefaults",
           "installation": false,
-          "open": null,
-          "change": null,
+          "open": {
+            "kind": "level",
+            "resource": "portfolio_settings",
+            "level": "reader"
+          },
+          "change": {
+            "kind": "level",
+            "resource": "portfolio_settings",
+            "level": "admin"
+          },
           "label": {
             "en": "Add default values",
             "fr": "Ajouter les valeurs par défaut",
@@ -3032,8 +3068,16 @@
         {
           "key": "portfolio:settings.employmentTypes.usageCount",
           "installation": false,
-          "open": null,
-          "change": null,
+          "open": {
+            "kind": "level",
+            "resource": "portfolio_settings",
+            "level": "reader"
+          },
+          "change": {
+            "kind": "level",
+            "resource": "portfolio_settings",
+            "level": "admin"
+          },
           "label": {
             "en": "contributors",
             "fr": "contributeurs",
@@ -3044,13 +3088,61 @@
         {
           "key": "portfolio:settings.employmentTypes.dialog.createTitle",
           "installation": false,
-          "open": null,
-          "change": null,
+          "open": {
+            "kind": "level",
+            "resource": "portfolio_settings",
+            "level": "reader"
+          },
+          "change": {
+            "kind": "level",
+            "resource": "portfolio_settings",
+            "level": "admin"
+          },
           "label": {
             "en": "Create contract type",
             "fr": "Créer un type de contrat",
             "de": "Vertragsart erstellen",
             "es": "Crear tipo de contrato"
+          }
+        },
+        {
+          "key": "portfolio:settings.employmentTypes.dailyCostColumn",
+          "installation": false,
+          "open": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "portfolio_settings",
+                "level": "reader"
+              },
+              {
+                "kind": "level",
+                "resource": "portfolio_costs",
+                "level": "contributor"
+              }
+            ]
+          },
+          "change": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "portfolio_settings",
+                "level": "reader"
+              },
+              {
+                "kind": "level",
+                "resource": "portfolio_costs",
+                "level": "admin"
+              }
+            ]
+          },
+          "label": {
+            "en": "Daily cost",
+            "fr": "Daily cost",
+            "de": "Daily cost",
+            "es": "Daily cost"
           }
         }
       ]

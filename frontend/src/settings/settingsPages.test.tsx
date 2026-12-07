@@ -348,7 +348,7 @@ describe('settings page registry', () => {
 
   it('gives its own rule to each card whose settings ask another right than the page', () => {
     const lines = SETTINGS_PAGES.filter((entry) => entry.cards);
-    expect(lines.map((entry) => entry.id)).toEqual(['org.integrations']);
+    expect(lines.map((entry) => entry.id)).toEqual(['portfolio.settings-contract-types', 'org.integrations']);
     for (const entry of lines) {
       const keys = entry.cards!.flatMap((card) => card.settingKeys);
       expect(new Set(keys).size, entry.id).toBe(keys.length);

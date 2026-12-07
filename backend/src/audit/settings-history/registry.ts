@@ -146,7 +146,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   { page: 'portfolio.settings-contract-types', sources: [
     { label: 'portfolio_employment_types', keys: ['name', 'is_active', 'display_order'], names: NAME },
     // The daily rate of a contract type (a person's rate shows on their contributor page).
-    { label: 'portfolio_cost_rates', keys: ['employment_type_id', 'daily_rate'], names: ['employment_type_id'], requires: 'employment_type_id' },
+    { label: 'portfolio_cost_rates', keys: ['employment_type_id', 'daily_rate'], names: ['employment_type_id'], requires: 'employment_type_id', card: 'portfolio:settings.employmentTypes.dailyCostColumn' },
   ] },
   { page: 'agents.shared-context', sources: [{ label: 'ai_shared_context_profiles', keys: ['name', 'description', 'lines', 'status'], names: NAME }] },
   reason('agents.agent-settings', 'Its changes go to the agent\'s own journal (ai_agent_audit_events), with their difference; its eight policy objects hold about eighty nested keys the audit log has no words for.'),

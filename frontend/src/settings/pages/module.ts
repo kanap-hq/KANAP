@@ -73,6 +73,33 @@ const portfolioSettingsTab = (
   doc: section ? { page: 'portfolio-settings', section } : { page: 'portfolio-settings' },
 });
 
+// The contract types tab: its list is the portfolio settings'; the daily cost of each type is
+// payroll data, read from "Detailed reader" of the portfolio costs and set by their administrator,
+// whatever the person's right on the portfolio settings. Each part is a card with its own rule, so
+// every setting of the page says who may change it; the page lets in whoever one of them lets in.
+const CONTRACT_TYPE_LIST_KEYS = [
+  'portfolio:settings.actions.addEmploymentType',
+  'portfolio:settings.actions.seedDefaults',
+  'portfolio:settings.employmentTypes.usageCount',
+  'portfolio:settings.employmentTypes.dialog.createTitle',
+];
+const DAILY_COST_KEYS = ['portfolio:settings.employmentTypes.dailyCostColumn'];
+const contractTypesTab = (): SettingsPageEntry => {
+  const tab = portfolioSettingsTab('contract-types', 'EmploymentTypesTab', 'portfolio:settings.tabs.employmentTypes', [
+    ...CONTRACT_TYPE_LIST_KEYS,
+    ...DAILY_COST_KEYS,
+  ], 'Contract Types');
+  const costsAdmin = allOf(level('portfolio_settings', 'reader'), level('portfolio_costs', 'admin'));
+  return {
+    ...tab,
+    change: anyOf(level('portfolio_settings', 'admin'), costsAdmin),
+    cards: [
+      { settingKeys: CONTRACT_TYPE_LIST_KEYS, open: level('portfolio_settings', 'reader'), change: level('portfolio_settings', 'admin') },
+      { settingKeys: DAILY_COST_KEYS, open: allOf(level('portfolio_settings', 'reader'), level('portfolio_costs', 'contributor')), change: costsAdmin },
+    ],
+  };
+};
+
 const PORTFOLIO_SETTINGS_TABS: SettingsPageEntry[] = [
   portfolioSettingsTab('criteria', 'ScoringTab', 'portfolio:settings.tabs.scoringCriteria', [
     'portfolio:settings.scoring.mandatoryBypassTitle',
@@ -105,12 +132,7 @@ const PORTFOLIO_SETTINGS_TABS: SettingsPageEntry[] = [
     'portfolio:settings.teams.memberCount',
     'portfolio:settings.teams.dialog.createTitle',
   ], 'Teams'),
-  portfolioSettingsTab('contract-types', 'EmploymentTypesTab', 'portfolio:settings.tabs.employmentTypes', [
-    'portfolio:settings.actions.addEmploymentType',
-    'portfolio:settings.actions.seedDefaults',
-    'portfolio:settings.employmentTypes.usageCount',
-    'portfolio:settings.employmentTypes.dialog.createTitle',
-  ], 'Contract Types'),
+  contractTypesTab(),
 ];
 
 /** Settings of a module, in its own section. Organisation host only, both modes. */
