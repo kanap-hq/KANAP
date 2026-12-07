@@ -1,4 +1,5 @@
-import { BadRequestException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
+import { takenRefusal } from '../common/duplicate-name';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { ExternalContact } from './external-contact.entity';
@@ -148,6 +149,11 @@ function supplierRoleOf(cell: string): SupplierContactRole | null {
 
 /** The values `-` clears on a stored contact (D21 of 26.11.9); the keys and `active` refuse it. */
 const CLEARABLE_CONTACT_FIELDS = ['first_name', 'last_name', 'job_title', 'phone', 'mobile', 'country', 'notes'] as const;
+
+/** An address another contact of the workspace has (one contact per address). */
+function contactEmailTaken() {
+  return takenRefusal(HttpStatus.BAD_REQUEST, 'A contact with this email already exists', { code: 'CONTACT_EMAIL_TAKEN' });
+}
 
 @Injectable()
 export class ContactsService {
@@ -345,7 +351,7 @@ export class ContactsService {
     if (!body?.email) throw new BadRequestException('email is required');
     const email = String(body.email).trim().toLowerCase();
     const existing = await repo.findOne({ where: { tenant_id: opts.tenantId, email } });
-    if (existing) throw new BadRequestException('A contact with this email already exists');
+    if (existing) throw contactEmailTaken();
     const supplierId = body?.supplier_id ? String(body.supplier_id) : null;
     const supplierRole = this.normalizeSupplierRole((body as any)?.supplier_role);
     if ((body as any)?.supplier_role != null && !supplierRole) {
@@ -416,7 +422,7 @@ export class ContactsService {
       const email = String(body.email).trim().toLowerCase();
       if (email !== existing.email) {
         const dup = await repo.findOne({ where: { tenant_id: opts.tenantId, email } });
-        if (dup) throw new BadRequestException('A contact with this email already exists');
+        if (dup) throw contactEmailTaken();
         existing.email = email;
       }
     }

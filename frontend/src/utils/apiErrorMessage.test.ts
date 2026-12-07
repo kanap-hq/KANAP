@@ -121,6 +121,8 @@ describe('getApiErrorMessage', () => {
       [400, 'INTERFACE_BINDING_TAKEN', 'Binding already exists for this leg and environment', { environment: 'prod' }, "Ce tronçon a déjà une liaison pour l'environnement Production."],
       [400, 'INTERFACE_MAPPING_GROUP_TITLE_TAKEN', 'A mapping group with this title already exists in this set', { title: 'Commandes' }, 'Un groupe porte déjà le titre Commandes.'],
       [400, 'INTERFACE_MAPPING_RULE_KEY_TAKEN', 'A mapping rule with this rule_key already exists in this set', { key: 'CMD-1' }, 'Une règle porte déjà la clé CMD-1.'],
+      [400, 'DOCUMENT_TYPE_NAME_TAKEN', 'Document type already exists', { name: 'Procédure' }, 'Un type de document porte déjà le nom Procédure.'],
+      [400, 'CONTACT_EMAIL_TAKEN', 'A contact with this email already exists', undefined, 'Un autre contact utilise déjà cet e-mail.'],
     ];
     const fr = i18n.getFixedT('fr');
     for (const [status, code, message, params, french] of taken) {

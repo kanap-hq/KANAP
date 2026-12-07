@@ -298,6 +298,8 @@
   "INTERFACE_BINDING_TAKEN": "Este tramo ya tiene un enlace para el entorno {{environment}}.",
   "INTERFACE_MAPPING_GROUP_TITLE_TAKEN": "Ya existe un grupo con el título {{title}}.",
   "INTERFACE_MAPPING_RULE_KEY_TAKEN": "Ya existe una regla con la clave {{key}}.",
+  "DOCUMENT_TYPE_NAME_TAKEN": "Ya existe un tipo de documento con el nombre {{name}}.",
+  "CONTACT_EMAIL_TAKEN": "Otro contacto ya usa este correo electrónico.",
   "RECORD_IN_USE": "Otros registros todavía usan este elemento. Desactívelo en lugar de eliminarlo.",
   "CATALOG_VALUE_IN_USE": "«{{value}}» todavía se usa en {{usages}}. Márquelo como «Dejar de proponer» en lugar de eliminarlo.",
   "ANALYTICS_VALUE_IN_USE": "Este valor se usa en {{usages}}. Desactívelo, o elimínelo de todos modos desde su página: las líneas lo pierden.",

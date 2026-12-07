@@ -298,6 +298,8 @@
   "INTERFACE_BINDING_TAKEN": "Ce tronçon a déjà une liaison pour l'environnement {{environment}}.",
   "INTERFACE_MAPPING_GROUP_TITLE_TAKEN": "Un groupe porte déjà le titre {{title}}.",
   "INTERFACE_MAPPING_RULE_KEY_TAKEN": "Une règle porte déjà la clé {{key}}.",
+  "DOCUMENT_TYPE_NAME_TAKEN": "Un type de document porte déjà le nom {{name}}.",
+  "CONTACT_EMAIL_TAKEN": "Un autre contact utilise déjà cet e-mail.",
   "RECORD_IN_USE": "D’autres éléments utilisent encore cet élément. Désactivez-le plutôt que de le supprimer.",
   "CATALOG_VALUE_IN_USE": "« {{value}} » est encore utilisée par {{usages}}. Cochez « Ne plus proposer » au lieu de la supprimer.",
   "ANALYTICS_VALUE_IN_USE": "Cette valeur est utilisée par {{usages}}. Désactivez-la, ou supprimez-la quand même depuis sa page : les lignes la perdent.",

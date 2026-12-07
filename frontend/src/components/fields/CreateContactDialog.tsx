@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, TextField } from '@mui/material';
 import api from '../../api';
-import { getApiErrorMessage } from '../../utils/apiErrorMessage';
+import { getApiErrorCode, getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { KanapDialog, PropertyRow } from '../design';
 import { DEFAULT_CONTACT_ROLE, emailError, type Contact, type ContactRole } from '../../pages/contacts/contactModel';
 import { ContactRoleSelect } from '../../pages/contacts/ContactFields';
@@ -98,10 +98,9 @@ export default function CreateContactDialog({
       void queryClient.invalidateQueries({ queryKey: ['supplier-contacts'] });
       onResolve(res.data);
     } catch (error) {
-      const status = (error as { response?: { status?: number } } | null)?.response?.status;
       const message = getApiErrorMessage(error, t, t('master-data:contacts.messages.createFailed'));
       // The email is the one field the dialog cannot check by itself: another contact may have it.
-      if (status === 400 && /email/i.test(message)) {
+      if (getApiErrorCode(error as Parameters<typeof getApiErrorCode>[0]) === 'CONTACT_EMAIL_TAKEN') {
         setEmailMessage(t('master-data:contacts.messages.emailTaken'));
         emailRef.current?.focus();
       } else {
