@@ -7,6 +7,7 @@ import { dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
 import { AuditService } from '../../audit/audit.service';
 import { PortfolioCostRatesService } from '../portfolio-cost-rates.service';
 import { TeamMemberConfigService } from '../team-member-config.service';
+import { PortfolioEmploymentTypesService } from '../portfolio-employment-types.service';
 import { inTenant, seedCostRates, type CostRatesSeed } from './cost-rates.fixtures';
 
 // The daily rates of the portfolio costs, through the service, on a real database:
@@ -18,7 +19,8 @@ import { inTenant, seedCostRates, type CostRatesSeed } from './cost-rates.fixtur
 //   the value really replaced; a write that changes nothing writes no row;
 // - refusals: a rate that is not an amount of 0 or more with two decimals (400
 //   `COST_RATE_INVALID`), a type or a contributor of another organisation or not a uuid (404);
-// - the delete of a contributor deletes their own rate, with its audit row.
+// - the delete of a contributor deletes their own rate, and the delete of a contract type its
+//   rate, each with its audit row.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
 const service = new PortfolioCostRatesService();
@@ -115,6 +117,19 @@ async function testContributorDelete(seeded: CostRatesSeed) {
   assert.deepEqual([last?.record_id, last?.action, last?.before_json, last?.after_json], [bob.contributor, 'delete', { user_id: bob.user, daily_rate: 321 }, null]);
 }
 
+async function testEmploymentTypeDelete(seeded: CostRatesSeed) {
+  const { tenantId } = seeded;
+  const [{ id: freelance }] = await seed(tenantId, (runner) => runner.query(
+    `INSERT INTO portfolio_employment_types (tenant_id, name, display_order) VALUES ($1, 'Freelance', 9) RETURNING id::text AS id`,
+    [tenantId],
+  ));
+  await write(seeded, (opts) => service.setEmploymentTypeRate(tenantId, freelance, { daily_rate: 555 }, opts));
+  await seed(tenantId, (runner) => new PortfolioEmploymentTypesService(null as any).delete(freelance, tenantId, { manager: runner.manager, userId: seeded.persons.portfolioAdmin.id }));
+  assert.ok(!(await list(seeded)).employment_types.some((rate) => rate.employment_type_id === freelance), 'the rate goes with its type');
+  const last = (await auditRows(seeded)).at(-1);
+  assert.deepEqual([last?.record_id, last?.action, last?.before_json, last?.after_json], [freelance, 'delete', { employment_type_id: freelance, daily_rate: 555 }, null]);
+}
+
 async function run() {
   await dataSource.initialize();
   let seeded: CostRatesSeed | null = null;
@@ -123,6 +138,7 @@ async function run() {
     await testWrites(seeded);
     await testRefusals(seeded);
     await testContributorDelete(seeded);
+    await testEmploymentTypeDelete(seeded);
     console.log('portfolio-cost-rates.integration.spec: ok');
   } finally {
     if (seeded) {

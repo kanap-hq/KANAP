@@ -6,6 +6,7 @@ import { checkIds, RecordInUseException, refusalsFrom, type DeleteRefusal } from
 import { duplicateNameException } from '../common/duplicate-name';
 import { writeAuditLog, writeAuditLogs } from '../audit/audit.service';
 import { assignFields } from './settings-fields';
+import { deleteEmploymentTypeRate } from './portfolio-cost-rates.service';
 import { isShippedLabelOf, shippedEmploymentTypeLabels, shippedValueTaken } from '../it-ops-settings/catalog-shipped-labels.data';
 
 interface CreateEmploymentTypeDto {
@@ -156,6 +157,8 @@ export class PortfolioEmploymentTypesService {
     const refusal = await this.refusalOf(type, tenantId, mg);
     if (refusal) throw refusal;
 
+    // Its daily rate goes with it, with its own audit row.
+    await deleteEmploymentTypeRate(mg, tenantId, type.id, opts?.userId ?? null);
     await repo.delete(id);
     await writeAuditLog(mg, { table: 'portfolio_employment_types', recordId: id, action: 'delete', before: type, after: null, userId: opts?.userId ?? null });
   }

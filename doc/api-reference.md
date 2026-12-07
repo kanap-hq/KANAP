@@ -1717,7 +1717,7 @@ Response: `{ ok: true }` for applications, assets, connections, contracts, inter
 Daily rates of the portfolio costs, in the reporting currency (never converted), one per contract type and, optionally, one per person. A person without a rate of their own takes their contract type's; a rate of `0` leaves their days unvalued. Payroll data: no other route, history or export returns a rate to a person below `portfolio_costs:contributor` (the level the Roles screen names "Detailed reader").
 - GET `/portfolio/cost-rates` **[Requires: portfolio_costs:contributor]**: `{ currency, employment_types: [{ employment_type_id, daily_rate }], contributors: [{ contributor_id, user_id, daily_rate }] }`; `contributors` lists the persons with a rate of their own.
 - PUT `/portfolio/cost-rates/employment-types/:id` and PUT `/portfolio/cost-rates/contributors/:id` (a contributor id) with `{ daily_rate }` **[Requires: portfolio_costs:admin]**: sets the rate. `400 COST_RATE_INVALID` unless an amount of 0 or more with two decimals at most; `404` for a type or contributor outside the tenant.
-- DELETE `/portfolio/cost-rates/contributors/:id` **[Requires: portfolio_costs:admin]**: clears the person's own rate (they take their type's again). Deleting a contributor deletes their rate too.
+- DELETE `/portfolio/cost-rates/contributors/:id` **[Requires: portfolio_costs:admin]**: clears the person's own rate (they take their type's again). Deleting a contributor or a contract type deletes its rate too, with its audit row.
 - Every change is audited under `portfolio_cost_rates`, `record_id` the contract type or the contributor.
 
 ## Portfolio Reports

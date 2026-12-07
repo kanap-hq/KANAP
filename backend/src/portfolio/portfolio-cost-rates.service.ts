@@ -188,6 +188,24 @@ export async function deletePersonRate(
   });
 }
 
+/** Deletes the rate of a contract type, with its audit row, when there is one: called by the type's delete. */
+export async function deleteEmploymentTypeRate(manager: EntityManager, tenantId: string, employmentTypeId: string, userId: string | null): Promise<void> {
+  const deleted: Array<{ daily_rate: string }> = await manager.query(
+    `WITH gone AS (DELETE FROM portfolio_cost_rates WHERE tenant_id = $1 AND employment_type_id = $2 RETURNING daily_rate)
+     SELECT daily_rate FROM gone`,
+    [tenantId, employmentTypeId],
+  );
+  if (deleted.length === 0) return;
+  await writeAuditLog(manager, {
+    table: 'portfolio_cost_rates',
+    recordId: employmentTypeId,
+    action: 'delete',
+    before: { employment_type_id: employmentTypeId, daily_rate: toNumber(deleted[0].daily_rate) },
+    after: null,
+    userId,
+  });
+}
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** An id that is not a uuid finds nothing (a 404), never a database error. */
