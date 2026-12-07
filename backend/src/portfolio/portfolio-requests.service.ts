@@ -301,14 +301,6 @@ function applyRequestQuickSearch(
   }));
 }
 
-const applyExplicitTenantConstraint = (
-  qb: SelectQueryBuilder<PortfolioRequest>,
-  tenantId?: string,
-) => {
-  if (!tenantId) return;
-  qb.andWhere('r.tenant_id = :tenantId', { tenantId });
-};
-
 /**
  * The purpose of a request converted from a task: the purpose sent with the
  * conversion is a new text, held to the size limit; the task's description is a

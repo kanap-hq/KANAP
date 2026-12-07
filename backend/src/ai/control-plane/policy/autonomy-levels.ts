@@ -11,10 +11,6 @@ export function autonomyRank(level: string | null | undefined): number | null {
   return rank >= 0 ? rank : null;
 }
 
-export function isAutonomyLevel(value: string | null | undefined): value is AutonomyLevel {
-  return autonomyRank(value) !== null;
-}
-
 export function minAutonomyLevel(levels: string[]): AutonomyLevel | null {
   let minRank: number | null = null;
   for (const level of levels) {

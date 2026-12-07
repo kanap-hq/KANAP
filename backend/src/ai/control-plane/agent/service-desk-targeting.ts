@@ -343,21 +343,6 @@ function intersectStatusValues(left: string[], right: string[]): string[] {
   return left.filter((value) => rightSet.has(value));
 }
 
-export function staleInactivitySecondsFromTargeting(targeting: ServiceDeskTargetingModel): number | null {
-  let seconds: number | null = null;
-  for (const predicate of targeting.predicates) {
-    if (predicate.field !== 'inactivity_age' || predicate.operator !== 'gte') {
-      continue;
-    }
-    const value = secondsValue(predicate.value);
-    if (value == null) {
-      continue;
-    }
-    seconds = seconds == null ? value : Math.max(seconds, value);
-  }
-  return seconds;
-}
-
 function priorityRank(value: unknown): number | null {
   const numeric = numericValue(value);
   if (numeric != null) {
