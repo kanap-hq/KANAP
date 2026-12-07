@@ -21,8 +21,8 @@ const NO_FORMER_LABEL = 'tasks_related_object_type_not_capex_item';
  *
  * 1. The nine functions whose body named `capex_item` are redefined, complete, without it:
  *    search_index_refresh_tasks (last defined by 1853960000000), data_access_task_visible and
- *    data_access_searchable_task_ids (1854500000000), data_access_reference (1854800000000, which
- *    also gains `task_nature`), data_access_can_read (1855400000000), data_access_task_modifiable,
+ *    data_access_searchable_task_ids (1854500000000), data_access_reference (1854800000000),
+ *    data_access_can_read (1855400000000), data_access_task_modifiable,
  *    data_access_tasks_placement, data_access_expected_policies and data_access_sync_policies
  *    (1856250000000, rule `centre`). The data-access policies are then synchronised: the four
  *    policies of `tasks` are recreated with the same meaning (they never read the nature: a task of
@@ -673,12 +673,7 @@ ${UNFOLD_NODES};
 
 /* ---- data_access_reference (1854800000000) ---- */
 
-/**
- * The business reference of the line a visible task names (`task`), or of a line's lineage. `single`
- * adds `task_nature`: the nature of the line a visible task names, read like its reference without
- * reading the line, so the tasks list shows OPEX or CAPEX for a line the person cannot read, as the
- * label did before.
- */
+/** The business reference of the line a visible task names (`task`), or of a line's lineage. */
 const referenceSql = (labels: Labels) => `
     CREATE OR REPLACE FUNCTION data_access_reference(p_type text, p_id uuid)
     RETURNS text
@@ -690,13 +685,13 @@ const referenceSql = (labels: Labels) => `
       v_object uuid;
       v_reference text;
     BEGIN
-      IF p_type IS NULL OR p_type NOT IN (${labels === 'single' ? `'task', 'task_nature'` : `'task'`}, 'line_predecessor', 'line_successor') THEN
+      IF p_type IS NULL OR p_type NOT IN ('task', 'line_predecessor', 'line_successor') THEN
         RAISE EXCEPTION 'data_access_reference: unknown type %', p_type USING ERRCODE = '22023';
       END IF;
       IF NOT (${MODE_LIMITED}) AND ${ROLE_TAKEN} THEN
         RETURN NULL;
       END IF;
-      IF ${labels === 'single' ? `p_type IN ('task', 'task_nature')` : `p_type = 'task'`} THEN
+      IF p_type = 'task' THEN
         SELECT t.related_object_type, t.related_object_id INTO v_type, v_object
         FROM public.tasks t WHERE t.id = p_id AND ${IN_TENANT('t.')};
         IF NOT FOUND THEN
@@ -706,7 +701,7 @@ const referenceSql = (labels: Labels) => `
           RETURN NULL;
         END IF;
         IF ${labels === 'single' ? `v_type = 'spend_item'` : `v_type IN ${LINE_TASK_TYPES.both}`} THEN
-          SELECT ${labels === 'single' ? `CASE WHEN p_type = 'task_nature' THEN i.nature ELSE 'BL-' || i.item_number END` : `'BL-' || i.item_number`} INTO v_reference
+          SELECT 'BL-' || i.item_number INTO v_reference
           FROM public.spend_items i WHERE i.id = v_object AND ${IN_TENANT('i.')};
           RETURN v_reference;
         END IF;

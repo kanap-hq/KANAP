@@ -22,7 +22,6 @@ import { APP_URL, LIMITED_ROLE, PgClient, connect, lockOwnTables, roleExists } f
  * - up(): the tasks of each tenant relabelled under its own context (counts per tenant in the log,
  *   the contradicting labels counted), `updated_at` and the search entries' dates kept, the line's
  *   name indexed for the tasks of CAPEX lines; no function and no policy names `capex_item`;
- *   `data_access_reference('task_nature', ...)` gives the line's nature;
  * - a second up() changes no function, recreates no policy and relabels nothing;
  *
  * The state of before comes from down(): every spec runs on one database migrated to the last
@@ -59,14 +58,7 @@ const TEXT_PATCHES: Record<string, Replacement[]> = {
   'data_access_can_read(uuid,text,uuid)': types(1, 1),
   'data_access_tasks_placement()': types(0, 1),
   'data_access_reference(text,uuid)': [
-    { from: `p_type NOT IN ('task', 'line_predecessor', 'line_successor')`, to: `p_type NOT IN ('task', 'task_nature', 'line_predecessor', 'line_successor')`, count: 1 },
-    { from: `IF p_type = 'task' THEN`, to: `IF p_type IN ('task', 'task_nature') THEN`, count: 1 },
     { from: `IF v_type IN ('spend_item', 'capex_item') THEN`, to: `IF v_type = 'spend_item' THEN`, count: 1 },
-    {
-      from: `SELECT 'BL-' || i.item_number INTO v_reference`,
-      to: `SELECT CASE WHEN p_type = 'task_nature' THEN i.nature ELSE 'BL-' || i.item_number END INTO v_reference`,
-      count: 1,
-    },
   ],
   'data_access_expected_policies()': types(4, 4),
   'data_access_sync_policies()': types(4, 4),
@@ -287,14 +279,6 @@ async function scenario(client: PgClient): Promise<void> {
     }
   }
   assert.deepEqual(await catalogue(client), { functions: [], policies: [] }, 'up(): no function and no policy names capex_item');
-  await client.query(`SELECT set_config('app.current_tenant', $1, true)`, [a.id]);
-  const natures = (await client.query(
-    `SELECT data_access_reference('task_nature', $1) AS capex, data_access_reference('task_nature', $2) AS opex,
-            data_access_reference('task_nature', $3) AS standalone, data_access_reference('task', $1) AS reference`,
-    [a.tasks.capex, a.tasks.capexOnOpex, a.tasks.standalone],
-  )).rows[0];
-  assert.deepEqual(natures, { capex: 'capex', opex: 'opex', standalone: null, reference: 'BL-2' }, 'up(): task_nature gives the nature of the line, task its reference');
-  await client.query(`SELECT set_config('app.current_tenant', '', true)`);
   const upFunctions = await functionState(client);
   assert.deepEqual(upFunctions.map(({ src, ...rest }) => rest), migratedFunctions.map(({ src, ...rest }) => rest), 'up(): security modes, search paths and grants kept');
   const upPolicies = await policyOids(client);
