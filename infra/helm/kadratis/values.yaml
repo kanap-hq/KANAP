@@ -44,7 +44,8 @@ env:
   # One trusted proxy, the ingress controller: it sets X-Forwarded-For and the web container
   # passes it on as received, without counting as a proxy of its own.
   RATE_LIMIT_TRUST_PROXY: "true"
-  # API processes (1 to 16). Count about 0.4 GB of memory each in api.resources.
+  # API processes (1 to 16). Each takes about 0.3 GB of memory at rest and 0.4 GB under load.
+  # Two suit about 50 active users: see "Size the API" in the Kubernetes installation guide.
   # API_WORKERS: "1"
   # S3_FORCE_PATH_STYLE: "true"
   # APP_ENV: production
@@ -60,7 +61,9 @@ secretEnv: {}
 preStopSeconds: 5
 
 api:
-  # API processes share this memory: raise the limit with API_WORKERS.
+  # Every API process shares these resources. Measured with 50 active users, two processes use
+  # 830Mi under load (896Mi at peak) and 0.4 core on average: for API_WORKERS "2", request
+  # cpu 500m and memory 1Gi and keep this limit. Four processes need a limit of 2Gi.
   resources:
     requests:
       cpu: 250m

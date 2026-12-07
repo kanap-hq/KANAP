@@ -541,7 +541,7 @@ Los valores predeterminados sirven para unas pocas decenas de usuarios. Para má
 | `SHUTDOWN_DRAIN_TIMEOUT_MS` | Al detener o actualizar, el tiempo que la API deja para terminar las solicitudes en curso, las notificaciones que iniciaron, los trabajos en segundo plano en ejecución y los correos en cola (milisegundos, 120000 como máximo). Con Docker Compose, el contenedor se detiene a los 30 s en cualquier caso. Con el [chart de Kubernetes](installation-kubernetes.md#probes-and-stops), el pod dispone de 35 s con el valor por defecto, y un valor más largo alarga ese plazo. | `20000` |
 | `OPS_METRICS_TOKEN` | Activa `GET /api/ops/metrics` para su herramienta de monitorización (24 caracteres o más, por ejemplo `openssl rand -hex 32`; un valor más corto la deja desactivada y la API lo indica al arrancar). Consulte [Operaciones](operations.md#metricas-de-la-api-para-una-herramienta-de-monitorizacion). | *sin definir (desactivado)* |
 
-**Lo que cuesta cada uno.** Cada proceso de API usa unos 200 MB de memoria al arrancar y hasta 300 MB bajo carga (medido con 50 usuarios sobre 5000 líneas de presupuesto); con varios, un pequeño proceso supervisor añade unos 100 MB. Cada proceso de API puede abrir hasta `DB_POOL_MAX` conexiones a PostgreSQL. Calcule:
+**Lo que cuesta cada uno.** Cada proceso de API ocupa unos 0,3 GB de memoria del contenedor al arrancar y unos 0,4 GB bajo carga (medido con 50 usuarios activos sobre 5000 líneas de presupuesto). Con varios, el proceso supervisor añade unos pocos MB. Cada proceso de API puede abrir hasta `DB_POOL_MAX` conexiones a PostgreSQL. Calcule:
 
 - memoria: `API_WORKERS` × 0,4 GB para la API, más lo que use PostgreSQL si se ejecuta en el mismo servidor. 4 GB es el mínimo para cualquier servidor. Si [compila las imágenes usted mismo](installation.md#build-the-images-yourself), cuente 6 GB: compilar las dos imágenes a la vez ocupó unos 3,2 GB en su punto máximo;
 - conexiones: `API_WORKERS` × `DB_POOL_MAX` debe quedar por debajo del `max_connections` de PostgreSQL (100 por defecto) menos unas 15. La API lo comprueba al arrancar y escribe una advertencia en su registro cuando no cabe, con un valor que sí cabría.
@@ -554,7 +554,7 @@ Los valores predeterminados sirven para unas pocas decenas de usuarios. Para má
 | De 20 a 50 | 2 | 15 | 8 GB |
 | 50 o más | 4 | 10 | De 8 a 16 GB |
 
-Medido sobre 5000 líneas de presupuesto: con 10 usuarios, un proceso responde tan rápido como cuatro. Con 50 usuarios, abrir una línea tardó 237 ms (percentil 95) con un proceso, 142 ms con dos y 82 ms con cuatro, y un solo proceso mantenía ocupadas todas sus conexiones a la base de datos.
+Medido con 50 usuarios activos sobre 5000 líneas de presupuesto: abrir una línea tardó 100 ms (percentil 95) con un proceso, 83 ms con dos y 79 ms con cuatro, y como mucho se ejecutaron 8 consultas a la base de datos a la vez. Un segundo proceso permite que la API siga respondiendo a todos los demás durante una petición larga (una importación, una exportación, un informe). [Dimensionar la API](installation-kubernetes.md#size-the-api) da todas las cifras.
 
 Mantenga `API_WORKERS` igual o por debajo del número de núcleos de CPU que el servidor asigna a Kadratis. Los cambios se aplican cuando el contenedor de la API se vuelve a crear (`docker compose -f infra/compose.onprem.yml up -d api`).
 
