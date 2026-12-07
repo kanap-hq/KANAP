@@ -61,6 +61,7 @@ import { PortfolioPhaseTemplatesService } from './portfolio-phase-templates.serv
 import { PortfolioClassificationService } from './portfolio-classification.service';
 import { PortfolioTeamsService } from './portfolio-teams.service';
 import { PortfolioEmploymentTypesService } from './portfolio-employment-types.service';
+import { PortfolioCostRatesService } from './portfolio-cost-rates.service';
 import { PortfolioCapacityReportService } from './services/portfolio-capacity-report.service';
 import { PortfolioClassificationGapsService } from './services/portfolio-classification-gaps.service';
 import { PortfolioSteeringSummaryService } from './services/portfolio-steering-summary.service';
@@ -99,6 +100,7 @@ import { PortfolioClassificationController } from './portfolio-classification.co
 import { PortfolioProjectTasksController } from './portfolio-project-tasks.controller';
 import { PortfolioTeamsController } from './portfolio-teams.controller';
 import { PortfolioEmploymentTypesController } from './portfolio-employment-types.controller';
+import { PortfolioCostRatesController } from './portfolio-cost-rates.controller';
 import { PortfolioCapacityReportController } from './portfolio-capacity-report.controller';
 import { PortfolioClassificationGapsController } from './portfolio-classification-gaps.controller';
 import { PortfolioSteeringSummaryController } from './portfolio-steering-summary.controller';
@@ -191,6 +193,7 @@ const entities = [
     PortfolioClassificationService,
     PortfolioTeamsService,
     PortfolioEmploymentTypesService,
+    PortfolioCostRatesService,
     PortfolioCapacityReportService,
     PortfolioClassificationGapsService,
     PortfolioSteeringSummaryService,
@@ -231,6 +234,7 @@ const entities = [
     PortfolioProjectTasksController,
     PortfolioTeamsController,
     PortfolioEmploymentTypesController,
+    PortfolioCostRatesController,
     PortfolioCapacityReportController,
     PortfolioClassificationGapsController,
     PortfolioSteeringSummaryController,

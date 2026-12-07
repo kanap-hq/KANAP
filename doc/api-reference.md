@@ -1713,6 +1713,13 @@ Response: `{ ok: true }` for applications, assets, connections, contracts, inter
   - `orientation`: `contributors` (default) or `skills`. `showUnused`: `true|false` (default `false`). `hiddenCategories`: a JSON list of category names (names may hold commas).
   - Levels are numbers from 1 to 4, empty when none is declared. The footer row holds the summaries of the column entries. One table. Any other query key, `table` included, is a `400`. Recorded as an export.
 
+## Portfolio Cost Rates
+Daily rates of the portfolio costs, in the reporting currency (never converted), one per contract type and, optionally, one per person. A person without a rate of their own takes their contract type's; a rate of `0` leaves their days unvalued. Payroll data: no other route, history or export returns a rate to a person below `portfolio_costs:contributor` (the level the Roles screen names "Detailed reader").
+- GET `/portfolio/cost-rates` **[Requires: portfolio_costs:contributor]**: `{ currency, employment_types: [{ employment_type_id, daily_rate }], contributors: [{ contributor_id, user_id, daily_rate }] }`; `contributors` lists the persons with a rate of their own.
+- PUT `/portfolio/cost-rates/employment-types/:id` and PUT `/portfolio/cost-rates/contributors/:id` (a contributor id) with `{ daily_rate }` **[Requires: portfolio_costs:admin]**: sets the rate. `400 COST_RATE_INVALID` unless an amount of 0 or more with two decimals at most; `404` for a type or contributor outside the tenant.
+- DELETE `/portfolio/cost-rates/contributors/:id` **[Requires: portfolio_costs:admin]**: clears the person's own rate (they take their type's again). Deleting a contributor deletes their rate too.
+- Every change is audited under `portfolio_cost_rates`, `record_id` the contract type or the contributor.
+
 ## Portfolio Reports
 - GET `/portfolio/reports/weekly?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD&tz=&statuses=&entities=&groupBy=&sourceIds=&categoryIds=&streamIds=&taskTypeIds=&projectIds=&teamIds=`: weekly report of what was created, modified and closed in a period **[Requires: portfolio_reports:reader]**
   - Required: `startDate` and `endDate` (`YYYY-MM-DD`, start on or before end). A missing or malformed date, or a start after the end, is a `400`.

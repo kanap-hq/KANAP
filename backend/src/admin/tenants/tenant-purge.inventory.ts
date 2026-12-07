@@ -46,6 +46,8 @@ export const TENANT_PURGE_TABLES = [
   'portfolio_requests',
   'portfolio_criterion_values',
   'portfolio_criteria',
+  // Before the contract types and the persons its rates reference
+  'portfolio_cost_rates',
   'portfolio_team_member_configs',
   'portfolio_teams',
   'portfolio_employment_types',

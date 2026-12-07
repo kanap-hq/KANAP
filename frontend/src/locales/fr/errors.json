@@ -747,5 +747,6 @@
   "entra_test_secret_invalid": "Microsoft a refusé le secret client. Saisissez la Valeur du secret, pas son ID.",
   "entra_test_application_unknown": "Microsoft ne connaît pas cet ID d'application dans l'annuaire de l'autorité.",
   "entra_test_directory_unknown": "Microsoft ne connaît pas l'annuaire de l'autorité.",
-  "entra_test_refused": "Microsoft a refusé l'application."
+  "entra_test_refused": "Microsoft a refusé l'application.",
+  "COST_RATE_INVALID": "A daily rate is an amount of 0 or more, with two decimals at most."
 }

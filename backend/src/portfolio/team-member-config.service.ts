@@ -13,6 +13,7 @@ import { AuditService } from '../audit/audit.service';
 import { ItemNumberService } from '../common/item-number.service';
 import { UsersService } from '../users/users.service';
 import { givenMembership, type MembershipPair, settleRecordMembership } from '../common/record-membership';
+import { deletePersonRate } from './portfolio-cost-rates.service';
 
 /** A contributor's default stream belongs to their default category (`common/record-membership.ts`). */
 const DEFAULT_STREAM_PAIR: MembershipPair = { kind: 'stream', child: 'default_stream_id', parent: 'default_category_id' };
@@ -548,6 +549,8 @@ export class TeamMemberConfigService {
     const existing = await repo.findOne({ where: { id } });
     if (!existing) throw new NotFoundException('Team member config not found');
 
+    // The person's own daily rate is a value of the contributor: it goes with it.
+    await deletePersonRate(mg, existing.tenant_id, { id: existing.id, user_id: existing.user_id }, userId);
     await repo.delete({ id });
 
     await this.audit.log({

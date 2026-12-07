@@ -747,5 +747,6 @@
   "entra_test_secret_invalid": "Microsoft hat den geheimen Clientschlüssel abgelehnt. Geben Sie den Wert des Geheimnisses ein, nicht seine ID.",
   "entra_test_application_unknown": "Microsoft kennt diese Anwendungs-ID im Verzeichnis der Autorität nicht.",
   "entra_test_directory_unknown": "Microsoft kennt das Verzeichnis der Autorität nicht.",
-  "entra_test_refused": "Microsoft hat die Anwendung abgelehnt."
+  "entra_test_refused": "Microsoft hat die Anwendung abgelehnt.",
+  "COST_RATE_INVALID": "A daily rate is an amount of 0 or more, with two decimals at most."
 }
