@@ -18,6 +18,7 @@ import {
   useReportFilterValues,
 } from '../../components/reports/ProjectTeamFilters';
 import { useLocale } from '../../i18n/useLocale';
+import { viewerTimeZone } from '../../lib/viewerTimeZone';
 import { textTabSx, textTabsSx } from '../../theme/formSx';
 
 /* ------------------------------------------------------------------ */
@@ -100,14 +101,6 @@ const storeCollapsed = (keys: string[]) => {
     window.localStorage.setItem(TIME_LOGGED_COLLAPSED_STORAGE_KEY, JSON.stringify(keys));
   } catch {
     // Folded groups are a reading convenience; losing them is harmless.
-  }
-};
-
-const viewerTimeZone = (): string => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
   }
 };
 

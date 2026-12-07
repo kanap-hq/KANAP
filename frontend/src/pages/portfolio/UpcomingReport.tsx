@@ -18,6 +18,7 @@ import {
 import { useLocale } from '../../i18n/useLocale';
 import { useTaskTypeLabel } from '../../hooks/useLocalizedTaskTypes';
 import { formatShortDate } from '../../lib/dateFormat';
+import { viewerTimeZone } from '../../lib/viewerTimeZone';
 import { textTabSx, textTabsSx } from '../../theme/formSx';
 import {
   getPriorityLabel,
@@ -121,14 +122,6 @@ const storeCollapsed = (section: SectionKey, collapsed: boolean) => {
     window.localStorage.setItem(collapsedStorageKey(section), collapsed ? '1' : '0');
   } catch {
     // Folded sections are a reading convenience; losing them is harmless.
-  }
-};
-
-const viewerTimeZone = (): string => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
   }
 };
 

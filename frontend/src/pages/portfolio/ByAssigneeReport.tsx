@@ -19,6 +19,7 @@ import {
   useReportFilterValues,
 } from '../../components/reports/ProjectTeamFilters';
 import { drawerMenuItemSx } from '../../theme/formSx';
+import { viewerTimeZone } from '../../lib/viewerTimeZone';
 import { BLANK, FilterModel, tasksPath } from './components/portfolioListLinks';
 
 export type AttentionCounts = { open: number; overdue: number; stale: number };
@@ -83,14 +84,6 @@ const storeCollapsed = (keys: string[]) => {
     window.localStorage.setItem(COLLAPSED_TEAMS_STORAGE_KEY, JSON.stringify(keys));
   } catch {
     // Folded groups are a reading convenience; losing them is harmless.
-  }
-};
-
-const viewerTimeZone = (): string => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
   }
 };
 
