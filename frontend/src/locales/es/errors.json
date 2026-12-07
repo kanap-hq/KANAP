@@ -290,6 +290,7 @@
   "PERSON_ABOVE_OWN_RIGHTS": "Esta persona tiene más permisos que usted.",
   "LAST_ADMINISTRATOR": "El espacio de trabajo necesita al menos un administrador activo.",
   "USER_EMAIL_TAKEN": "Ya hay una persona con esta dirección de correo electrónico.",
+  "USER_EMAIL_REQUIRED": "Se requiere una dirección de correo electrónico.",
   "ACCOUNT_IN_USE": "Esta cuenta se usa en {{usages}}. Desactívela en lugar de eliminarla.",
   "ACCOUNT_NUMBER_TAKEN": "Ya existe una cuenta con este número en el plan de cuentas seleccionado.",
   "ACCOUNT_NUMBER_TAKEN_TARGET": "Ya existe una cuenta con este número en el plan de cuentas de destino.",

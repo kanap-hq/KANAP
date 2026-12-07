@@ -290,6 +290,7 @@
   "PERSON_ABOVE_OWN_RIGHTS": "Diese Person hat mehr Rechte als Sie.",
   "LAST_ADMINISTRATOR": "Der Arbeitsbereich braucht mindestens einen aktiven Administrator.",
   "USER_EMAIL_TAKEN": "Eine Person hat bereits diese E-Mail-Adresse.",
+  "USER_EMAIL_REQUIRED": "Eine E-Mail-Adresse ist erforderlich.",
   "ACCOUNT_IN_USE": "Dieses Konto wird noch verwendet: {{usages}}. Deaktivieren Sie es, statt es zu löschen.",
   "ACCOUNT_NUMBER_TAKEN": "Ein Konto mit dieser Nummer existiert bereits im ausgewählten Kontenplan.",
   "ACCOUNT_NUMBER_TAKEN_TARGET": "Ein Konto mit dieser Nummer existiert bereits im Zielkontenplan.",
