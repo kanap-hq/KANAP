@@ -134,7 +134,7 @@ function testTheTwoEvaluatorsAgree() {
  */
 function testTheCardsSayWhatThePersonSees() {
   const pages = SETTINGS_PAGES_MIRROR.pages.filter((page) => page.settings.some((setting) => setting.open !== null));
-  assert.deepEqual(pages.map((page) => page.id), ['org.integrations']);
+  assert.deepEqual(pages.map((page) => page.id), ['portfolio.settings-contract-types', 'org.integrations']);
   const features = { billing: true, sso: true, aiSettings: true, aiMcp: true, sampleData: true };
   const rules = pages.flatMap((page) => [page.open, page.change, ...page.settings.flatMap((setting) => [setting.open, setting.change])])
     .filter((rule): rule is SettingsAccessRule => rule !== null) as AccessRule[];
