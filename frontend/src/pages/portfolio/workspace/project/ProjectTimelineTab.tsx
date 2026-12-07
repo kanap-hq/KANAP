@@ -109,9 +109,17 @@ const PHASE_TABLE_COLUMN_COUNT = 8;
 // Expanded task rows: Name | Assignee | Start | End | Status.
 // Left offset (index 56 + chevron 64) and right reserve (milestone 80 + actions 50)
 // indent these columns under the phase-table content.
-const TASK_SUBROW_GRID = {
+// The title keeps 160px at any table width, cut with an ellipsis and its whole text in the link's
+// native tooltip. The three middle columns keep 140px while the table has the room, then give back
+// down to what their content needs: a name of some 96px (longer ones ellipsize, the tooltip carries
+// them), a whole date of some 124px (the longest date the four languages write is German
+// "10. Sept. 2026", 86px of text in this field's font, plus the field's padding and border and the
+// calendar button). Those minima, with the two indents, are the table's own minimum width (948px):
+// as before, a table narrower than that grows past the page and the page scrolls sideways instead of
+// the title being eaten.
+export const TASK_SUBROW_GRID = {
   display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) 140px 140px 140px 130px',
+  gridTemplateColumns: 'minmax(160px, 1fr) minmax(96px, 140px) minmax(124px, 140px) minmax(124px, 140px) 130px',
   alignItems: 'center',
   columnGap: 2,
 } as const;
@@ -899,6 +907,7 @@ function SortablePhaseRow({
                         href={`/portfolio/tasks/${task.item_number ? formatItemRef('task', task.item_number) : task.id}`}
                         target="_blank"
                         rel="noopener noreferrer"
+                        title={task.title}
                         sx={(theme) => ({
                           minWidth: 0,
                           fontSize: 13,
