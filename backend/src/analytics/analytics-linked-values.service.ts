@@ -44,6 +44,8 @@ export interface LinkedFieldRow {
   target_axis_name: string | null;
   /** The values of `axis_id` that hold a linked value for this field. */
   linked_value_count: number;
+  /** The dimension filled is enabled (true for Run or build): a disabled one is neither written nor flagged. */
+  target_axis_active: boolean;
 }
 
 /** One field of a value's dimension and the value's linked value for it (both null: no linked value). */
@@ -323,8 +325,9 @@ export async function withLinkedFieldsAudit<T>(
 
 /** Every linked field of the tenant, in the order of the dimensions that fill them (Run or build first). */
 export async function listLinkedFields(ctx: Pick<AnalyticsContext, 'manager' | 'tenantId'>): Promise<LinkedFieldRow[]> {
-  const rows: LinkedFieldRow[] = await ctx.manager.query(
+  const rows: Array<Omit<LinkedFieldRow, 'target_axis_active'> & { target_status: string | null; target_disabled_at: Date | null }> = await ctx.manager.query(
     `SELECT f.id, f.axis_id, a.name AS axis_name, f.field, f.target_axis_id, t.name AS target_axis_name,
+            t.status AS target_status, t.disabled_at AS target_disabled_at,
             (SELECT count(*)::int FROM analytics_linked_values v WHERE v.tenant_id = f.tenant_id AND v.field_id = f.id) AS linked_value_count
        FROM analytics_linked_fields f
        JOIN analytics_axes a ON a.tenant_id = f.tenant_id AND a.id = f.axis_id
@@ -333,11 +336,13 @@ export async function listLinkedFields(ctx: Pick<AnalyticsContext, 'manager' | '
       ORDER BY ${FIELDS_ORDER_SQL}`,
     [ctx.tenantId],
   );
-  return rows.map((row) => ({
+  const now = new Date();
+  return rows.map(({ target_status, target_disabled_at, ...row }) => ({
     ...row,
     target_axis_id: row.target_axis_id ?? null,
     target_axis_name: row.target_axis_name ?? null,
     linked_value_count: Number(row.linked_value_count ?? 0),
+    target_axis_active: row.target_axis_id ? isAxisActive({ status: target_status ?? '', disabled_at: target_disabled_at }, now) : true,
   }));
 }
 

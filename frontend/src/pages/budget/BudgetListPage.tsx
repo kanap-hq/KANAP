@@ -431,8 +431,14 @@ function BudgetListPageView() {
   const canAdmin = hasLevel('budget', 'admin');
   // Changing lines in bulk: whoever may change a line, a limited person included (their lines only).
   const canEdit = hasLevel('budget', 'member');
-  // "Align on linked values": beside "Change the selection", when the workspace has a linked field.
-  const { data: linkedFields = [] } = useQuery({ queryKey: ANALYTICS_LINKED_FIELDS_KEY, queryFn: getAnalyticsLinkedFields, enabled: canEdit });
+  // "Align on linked values": beside "Change the selection", when the workspace has a linked field
+  // whose dimension filled is enabled (a disabled one is neither written nor flagged).
+  const { data: linkedFields = [] } = useQuery({
+    queryKey: ANALYTICS_LINKED_FIELDS_KEY,
+    queryFn: getAnalyticsLinkedFields,
+    enabled: canEdit,
+    select: (fields) => fields.filter((field) => field.target_axis_active),
+  });
   // Deleting lines is reserved to people with access to all data (spec §2.7).
   const canDelete = canAdmin && !isDataAccessLimited(dataAccess);
   const actions = (
