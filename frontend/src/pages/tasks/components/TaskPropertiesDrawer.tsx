@@ -240,6 +240,11 @@ export default function TaskPropertiesDrawer({
                 sx={drawerSelectSx}
               >
                 <MenuItem value="" sx={drawerMenuItemSx}>{t('workspace.task.sidebar.values.projectLevel')}</MenuItem>
+                {/* The list arrives after the record, and a record can hold a phase the project no longer lists:
+                    a hidden, disabled item keeps the value in range without touching the screen, as LevelSelect does. */}
+                {task.phase_id && !phases.some((p) => p.id === task.phase_id) && (
+                  <MenuItem value={task.phase_id} disabled sx={{ display: 'none' }} />
+                )}
                 {phases.map((p) => <MenuItem key={p.id} value={p.id} sx={drawerMenuItemSx}>{p.name}</MenuItem>)}
               </Select>
             )}

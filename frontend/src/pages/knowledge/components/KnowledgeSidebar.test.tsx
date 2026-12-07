@@ -1,7 +1,7 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 import KnowledgeSidebar from './KnowledgeSidebar';
 
@@ -84,6 +84,13 @@ function props(overrides: Record<string, unknown> = {}) {
     postingComment: false,
     ...overrides,
   };
+}
+
+/** The property row whose label is `label` (the label box is the direct parent of the text). */
+function fieldRow(label: string): HTMLElement {
+  const row = screen.getByText(label).parentElement;
+  if (!row) throw new Error(`missing row for ${label}`);
+  return row;
 }
 
 function renderSidebar(overrides: Record<string, unknown> = {}) {
@@ -184,5 +191,128 @@ describe('KnowledgeSidebar history tab', () => {
       'sidebar.tabs.properties',
       'sidebar.tabs.comments',
     ]);
+  });
+});
+
+describe('KnowledgeSidebar selects while their options load', () => {
+  // MUI writes its out-of-range warning through console.warn (SelectInput); both channels are
+  // watched so the check holds whichever one the installed version uses.
+  let warn: ReturnType<typeof vi.spyOn>;
+  let error: ReturnType<typeof vi.spyOn>;
+  const outOfRange = () => [...warn.mock.calls, ...error.mock.calls]
+    .map((call) => String(call[0]))
+    .filter((text) => text.includes('out-of-range'));
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    warn.mockRestore();
+    error.mockRestore();
+  });
+
+  const filedForm = { ...props().form, folder_id: 'folder-9' };
+
+  it('keeps the held folder in the field while the folder list is empty, and warns nothing', () => {
+    const onChange = vi.fn();
+    const element = (folderOptions: Array<{ id: string; label: string }>) => (
+      <ThemeProvider theme={theme}>
+        <KnowledgeSidebar {...(props({ editMode: true, form: filedForm, folderOptions, onChange }) as any)} />
+      </ThemeProvider>
+    );
+    const view = render(element([]));
+
+    expect(outOfRange()).toEqual([]);
+    // The field shows what it shows today for a folder the list does not name: MUI's blank (a
+    // zero-width space), never the raw id.
+    expect(within(fieldRow('sidebar.fields.folder')).getByRole('combobox').textContent).toBe('\u200B'); // MUI's blank: a zero-width space, never the raw id.
+    expect(onChange).not.toHaveBeenCalled();
+
+    // The folders arrive: the field names the folder the record holds.
+    view.rerender(element([{ id: 'folder-9', label: 'Contracts' }]));
+    expect(outOfRange()).toEqual([]);
+    expect(within(fieldRow('sidebar.fields.folder')).getByRole('combobox')).toHaveTextContent('Contracts');
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(within(fieldRow('sidebar.fields.folder')).getByRole('combobox'));
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['shared.unfiled', 'Contracts']);
+  });
+
+  it('keeps a folder the list does not hold in the field and out of the list', () => {
+    renderSidebar({ editMode: true, form: filedForm, folderOptions: [{ id: 'folder-1', label: 'Policies' }] });
+
+    expect(outOfRange()).toEqual([]);
+    expect(within(fieldRow('sidebar.fields.folder')).getByRole('combobox').textContent).toBe('\u200B'); // MUI's blank: a zero-width space, never the raw id.
+
+    fireEvent.mouseDown(within(fieldRow('sidebar.fields.folder')).getByRole('combobox'));
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['shared.unfiled', 'Policies']);
+  });
+
+  it('keeps the held classification category in the field while the categories are empty, and warns nothing', () => {
+    const classificationRows = [{ category_id: 'cat-9', stream_id: null }];
+    const element = (classificationCategories: Array<{ id: string; name: string }>) => (
+      <ThemeProvider theme={theme}>
+        <KnowledgeSidebar {...(props({ editMode: true, classificationRows, classificationCategories }) as any)} />
+      </ThemeProvider>
+    );
+    const view = render(element([]));
+
+    expect(outOfRange()).toEqual([]);
+    expect(within(fieldRow('sidebar.classification.fields.category')).getByRole('combobox').textContent).toBe('\u200B');
+
+    // The categories arrive: the field names the category the row holds.
+    view.rerender(element([{ id: 'cat-9', name: 'Quality' }]));
+    expect(outOfRange()).toEqual([]);
+    expect(within(fieldRow('sidebar.classification.fields.category')).getByRole('combobox')).toHaveTextContent('Quality');
+  });
+
+  it('keeps an inactive category the record holds out of the list, without making it selectable again', () => {
+    // A category deactivated after it was assigned is filtered out of the list the sidebar receives.
+    renderSidebar({
+      editMode: true,
+      classificationRows: [{ category_id: 'cat-9', stream_id: null }],
+      classificationCategories: [{ id: 'cat-8', name: 'Security' }],
+    });
+
+    expect(outOfRange()).toEqual([]);
+    expect(within(fieldRow('sidebar.classification.fields.category')).getByRole('combobox').textContent).toBe('\u200B');
+
+    fireEvent.mouseDown(within(fieldRow('sidebar.classification.fields.category')).getByRole('combobox'));
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['sidebar.classification.values.select', 'Security']);
+  });
+});
+
+describe('KnowledgeSidebar folder field', () => {
+  const FOLDERS = [{ id: 'folder-9', label: 'Contracts' }];
+  const folderField = () => within(fieldRow('sidebar.fields.folder')).getByRole('combobox');
+
+  it('names the folder the document holds, and Unfiled for the one held in no folder', () => {
+    const element = (folder_id: string | null) => (
+      <ThemeProvider theme={theme}>
+        <KnowledgeSidebar
+          {...(props({ editMode: true, form: { ...props().form, folder_id }, folderOptions: FOLDERS }) as any)}
+        />
+      </ThemeProvider>
+    );
+    const view = render(element('folder-9'));
+    expect(folderField()).toHaveTextContent('Contracts');
+
+    // The closed list shows the chosen option's label: a document in no folder reads Unfiled, the
+    // label of the empty option, and not a blank.
+    view.rerender(element(null));
+    expect(folderField()).toHaveTextContent('shared.unfiled');
+  });
+
+  it('saves no folder when the person picks Unfiled in the open list', () => {
+    const onChange = vi.fn();
+    renderSidebar({ editMode: true, form: { ...props().form, folder_id: 'folder-9' }, folderOptions: FOLDERS, onChange });
+
+    fireEvent.mouseDown(folderField());
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'shared.unfiled' }));
+    expect(onChange).toHaveBeenCalledWith('folder_id', null);
   });
 });

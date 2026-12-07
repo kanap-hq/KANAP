@@ -1047,11 +1047,12 @@ export const taskCsvConfig: CsvEntityConfig = {
     {
       name: 'enrichment',
       label: 'Data Enrichment',
-      // Only importable fields - excludes computed fields like creator_email
+      // Every column the import reads, in the order of `fields`; the two the import never reads
+      // (reference, creator_email) are the only ones left out.
       fields: [
         'id', 'title', 'description',
-        'related_object_type', 'related_object_id', 'related_object_name', 'phase_name',
-        'priority_level', 'category_name', 'stream_name',
+        'related_object_type', 'related_object_id', 'related_object_name', 'phase_name', 'task_type_name',
+        'priority_level', 'source_name', 'category_name', 'stream_name', 'company_name',
         'status', 'start_date', 'due_date',
         'assignee_email',
         'viewer_email_1', 'viewer_email_2', 'viewer_email_3', 'viewer_email_4',
