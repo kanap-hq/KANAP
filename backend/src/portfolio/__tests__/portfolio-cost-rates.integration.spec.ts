@@ -5,10 +5,12 @@ import * as assert from 'node:assert/strict';
 import dataSource from '../../data-source';
 import { dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
 import { AuditService } from '../../audit/audit.service';
+import { RecordHistoryService } from '../../audit/record-history.service';
+import { SettingsHistoryService } from '../../audit/settings-history/settings-history.service';
 import { PortfolioCostRatesService } from '../portfolio-cost-rates.service';
 import { TeamMemberConfigService } from '../team-member-config.service';
 import { PortfolioEmploymentTypesService } from '../portfolio-employment-types.service';
-import { inTenant, seedCostRates, type CostRatesSeed } from './cost-rates.fixtures';
+import { inTenant, PERSON_RIGHTS, seedCostRates, settingsPolicy, type CostRatesSeed } from './cost-rates.fixtures';
 
 // The daily rates of the portfolio costs, through the service, on a real database:
 // - a contract type's rate and a person's own rate are written, read back, replaced; zero is a
@@ -20,7 +22,9 @@ import { inTenant, seedCostRates, type CostRatesSeed } from './cost-rates.fixtur
 // - refusals: a rate that is not an amount of 0 or more with two decimals (400
 //   `COST_RATE_INVALID`), a type or a contributor of another organisation or not a uuid (404);
 // - the delete of a contributor deletes their own rate, and the delete of a contract type its
-//   rate, each with its audit row.
+//   rate, each with its audit row;
+// - the contributor's History tab reads a rate set, changed and removed, and the contract types
+//   page's history a type's rate changed.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
 const service = new PortfolioCostRatesService();
@@ -83,6 +87,38 @@ async function testWrites(seeded: CostRatesSeed) {
     [alice.contributor, 'update', { user_id: alice.user, daily_rate: 0 }, { user_id: alice.user, daily_rate: 700 }],
     [alice.contributor, 'delete', { user_id: alice.user, daily_rate: 700 }, null],
   ], 'one audit row per change, by type or contributor; none for a write that changes nothing');
+}
+
+/**
+ * The histories read those rows as a value set, changed, then cleared: on Alice's History tab, her
+ * rate set (its value), changed (before and after), removed (before, then empty); on the contract
+ * types page, the type's rate changed (before and after).
+ */
+async function testHistories(seeded: CostRatesSeed) {
+  const { tenantId, alice } = seeded;
+  const reader = seeded.persons.costsAdmin.id;
+  const record = await inTenant(tenantId, (runner) => new RecordHistoryService().list(
+    { tenantId, userId: reader, isAdmin: false, permissions: PERSON_RIGHTS.costsAdmin, manager: runner.manager },
+    'portfolio_team_member_configs',
+    alice.contributor,
+    { limit: '100' },
+  ));
+  assert.deepEqual(record.items.filter((item) => item.subject.kind === 'cost_rate').map((item) => [item.action, item.changes]), [
+    ['delete', [{ field: 'daily_rate', before: 700, after: null }]],
+    ['update', [{ field: 'daily_rate', before: 0, after: 700 }]],
+    ['create', [{ field: 'daily_rate', after: 0 }]],
+  ], 'the contributor\'s history: set, changed, removed');
+
+  const settings = await inTenant(tenantId, (runner) => new SettingsHistoryService(settingsPolicy()).list(
+    { tenantId, userId: reader, manager: runner.manager } as any,
+    'portfolio.settings-contract-types',
+    'organization',
+    { limit: '100' },
+  ));
+  assert.deepEqual(settings.items.filter((item) => item.table === 'portfolio_cost_rates').map((item) => [item.action, item.before, item.after]), [
+    ['update', { employment_type_id: seeded.internal, daily_rate: 450 }, { employment_type_id: seeded.internal, daily_rate: 480.5 }],
+    ['create', null, { employment_type_id: seeded.internal, daily_rate: 450 }],
+  ], 'the contract types page\'s history: the type\'s rate set, then changed');
 }
 
 async function testRefusals(seeded: CostRatesSeed) {
@@ -220,6 +256,7 @@ async function run() {
   try {
     seeded = await seedCostRates('cost-rates');
     await testWrites(seeded);
+    await testHistories(seeded);
     await testRefusals(seeded);
     await testContributorDelete(seeded);
     await testEmploymentTypeClear(seeded);

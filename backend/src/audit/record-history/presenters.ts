@@ -2306,8 +2306,11 @@ function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: Pag
       return dependencyChanges(row, ctx);
     case 'document':
       return documentChanges(row);
-    case 'cost_rate':
-      return genericChanges(row, ctx, { label: row.table_name, numeric: ['daily_rate'] });
+    case 'cost_rate': {
+      // A rate removed reads as a value cleared (its value, then empty), never as the rate set.
+      const changes = genericChanges(row, ctx, { label: row.table_name, numeric: ['daily_rate'] });
+      return row.action === 'delete' ? changes.map((change) => ({ ...change, after: null })) : changes;
+    }
     default:
       return [];
   }

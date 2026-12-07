@@ -1,7 +1,10 @@
-import type { QueryRunner } from 'typeorm';
+import type { EntityManager, QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { createRaceTenant, seed } from '../../spend/__tests__/race-harness';
 import { seedPerson, type Person } from '../../audit/__tests__/record-history.fixtures';
+import { AiPolicyService } from '../../ai/ai-policy.service';
+import { PermissionsService } from '../../permissions/permissions.service';
+import { User } from '../../users/user.entity';
 import { PortfolioCostRatesService } from '../portfolio-cost-rates.service';
 
 /**
@@ -104,4 +107,19 @@ export async function writeRates(seeded: CostRatesSeed, userId: string): Promise
     await service.setEmploymentTypeRate(seeded.tenantId, seeded.internal, { daily_rate: INTERNAL_RATE }, { manager: runner.manager, userId });
     await service.setContributorRate(seeded.tenantId, seeded.alice.contributor, { daily_rate: ALICE_RATE }, { manager: runner.manager, userId });
   });
+}
+
+/** The policy a settings page's history reads the person's rights with, from their roles in the database. */
+export function settingsPolicy(): AiPolicyService {
+  const users = {
+    findById: (id: string, opts: { manager: EntityManager }) =>
+      opts.manager.getRepository(User).findOne({ where: { id }, relations: ['role'] }),
+  };
+  const aiSettings = {
+    find: async () => null,
+    getProviderReadiness: async () => ({ errors: [] }),
+    getProviderErrorsWithoutConfirmation: async () => [],
+    isBuiltinConfirmationNeeded: async () => false,
+  };
+  return new AiPolicyService(users as any, new PermissionsService({} as any, {} as any), aiSettings as any, {} as any, {} as any, {} as any);
 }

@@ -109,6 +109,26 @@ describe('settings page history', () => {
     expect(document.body.textContent).not.toContain('Brest');
   });
 
+  it('reads a contract type\'s daily rate changed as its type, then the rate before and after', async () => {
+    const type = '0b6f3c1e-1a2b-4c3d-8e9f-0123456789ab';
+    mocked.get.mockResolvedValue({
+      data: {
+        items: [entry({
+          id: 'rate', table: 'portfolio_cost_rates', names: ['employment_type_id'],
+          before: { employment_type_id: type, daily_rate: 500 },
+          after: { employment_type_id: type, daily_rate: 550 },
+          records: { [type]: { ref: null, name: 'Internal' } },
+        })],
+        nextCursor: null,
+      },
+    });
+    renderHistory('portfolio.settings-contract-types');
+    const nameLine = (await screen.findByText('Internal')).parentElement as HTMLElement;
+    expect(nameLine.textContent).not.toContain('→');
+    const rateLine = nameLine.nextElementSibling as HTMLElement;
+    expect(rateLine.textContent).toMatch(/500\s*→\s*550/);
+  });
+
   it('names the settings value of the audit log table filter', () => {
     const t = i18n.getFixedT('en', 'admin');
     expect(auditTableFilterLabel(SETTINGS_TABLE_FILTER, t)).toBe('Settings');

@@ -8,18 +8,15 @@ import type { EntityManager } from 'typeorm';
 import dataSource from '../../data-source';
 import { backendPath } from '../../common/__tests__/backend-root';
 import { dropRaceTenant } from '../../spend/__tests__/race-harness';
-import { AiPolicyService } from '../../ai/ai-policy.service';
 import { readContributors } from '../../ai/query/ai-contributors.query';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditLogsService } from '../../audit/audit-logs.service';
 import { AuditService } from '../../audit/audit.service';
 import { RecordHistoryService } from '../../audit/record-history.service';
 import { SettingsHistoryService } from '../../audit/settings-history/settings-history.service';
-import { PermissionsService } from '../../permissions/permissions.service';
-import { User } from '../../users/user.entity';
 import { PortfolioEmploymentTypesService } from '../portfolio-employment-types.service';
 import { TeamMemberConfigService } from '../team-member-config.service';
-import { ALICE_RATE, INTERNAL_RATE, inTenant, PERSON_RIGHTS, seedCostRates, writeRates, type CostRatesSeed } from './cost-rates.fixtures';
+import { ALICE_RATE, INTERNAL_RATE, inTenant, PERSON_RIGHTS, seedCostRates, settingsPolicy, writeRates, type CostRatesSeed } from './cost-rates.fixtures';
 
 // A daily rate is payroll data: only `portfolio_costs:contributor` and above read it. Two rates are
 // written (a contract type's, 612.34; Alice's own, 987.65) and every output is read as persons with
@@ -159,20 +156,6 @@ async function testRecordHistory(seeded: CostRatesSeed) {
     const rates = seen.items.filter((item) => item.subject.kind === 'cost_rate');
     assert.deepEqual(rates.map((item) => [item.action, item.changes]), [['create', [{ field: 'daily_rate', after: ALICE_RATE }]]], `${key}: the daily rate entry`);
   }
-}
-
-function settingsPolicy(): AiPolicyService {
-  const users = {
-    findById: (id: string, opts: { manager: EntityManager }) =>
-      opts.manager.getRepository(User).findOne({ where: { id }, relations: ['role'] }),
-  };
-  const aiSettings = {
-    find: async () => null,
-    getProviderReadiness: async () => ({ errors: [] }),
-    getProviderErrorsWithoutConfirmation: async () => [],
-    isBuiltinConfirmationNeeded: async () => false,
-  };
-  return new AiPolicyService(users as any, new PermissionsService({} as any, {} as any), aiSettings as any, {} as any, {} as any, {} as any);
 }
 
 async function testSettingsHistory(seeded: CostRatesSeed) {
