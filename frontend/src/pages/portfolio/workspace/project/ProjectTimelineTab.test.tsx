@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KanapDialogProvider } from '../../../../components/design';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import i18n from '../../../../i18n';
-import ProjectTimelineTab from './ProjectTimelineTab';
+import ProjectTimelineTab, { TASK_SUBROW_GRID } from './ProjectTimelineTab';
 
 const auth = vi.hoisted(() => ({ tasksMember: false }));
 vi.mock('../../../../auth/AuthContext', () => ({
@@ -41,14 +41,16 @@ const FORM = {
 
 function renderTimeline({
   form = FORM,
+  tasks = [],
   onRefetch = vi.fn(async () => undefined),
 }: {
   form?: any;
+  tasks?: any[];
   onRefetch?: () => Promise<unknown>;
 } = {}) {
   get.mockImplementation(async (url: string) => {
     if (url === '/portfolio/phase-templates') return { data: [] };
-    if (url === '/portfolio/projects/project-1/tasks') return { data: [] };
+    if (url === '/portfolio/projects/project-1/tasks') return { data: tasks };
     return { data: [] };
   });
   render(
@@ -88,6 +90,17 @@ const MILESTONE_FORM = {
     status: 'pending',
   }],
 };
+
+const TASKS = [{
+  id: 'task-1',
+  item_number: 1,
+  phase_id: 'phase-1',
+  title: 'Write the specification',
+  assignee_name: 'Thomas Berger',
+  start_date: '2026-01-05',
+  due_date: '2026-02-05',
+  status: 'in_progress',
+}];
 
 /** The milestone row's delete control has no accessible name of its own. */
 function milestoneDeleteButton() {
@@ -194,5 +207,35 @@ describe('ProjectTimelineTab deletion', () => {
     await waitFor(() => expect(apiDelete).toHaveBeenCalledTimes(1));
     expect(apiDelete).toHaveBeenCalledWith('/portfolio/projects/project-1/milestones/milestone-1');
     expect(onRefetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ProjectTimelineTab expanded phase', () => {
+  beforeEach(async () => {
+    get.mockReset();
+    await i18n.changeLanguage('en');
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await i18n.changeLanguage('fr');
+  });
+
+  it('keeps the task title of an expanded phase on the screen and clickable', async () => {
+    renderTimeline({ tasks: TASKS });
+    fireEvent.click(await screen.findByLabelText('Show tasks'));
+
+    const link = await screen.findByRole('link', { name: 'Write the specification' });
+    expect(link).toHaveAttribute('href', '/portfolio/tasks/T-1');
+    // The title is cut with an ellipsis when the table is narrow: the whole of it stays in the
+    // native tooltip.
+    expect(link).toHaveAttribute('title', 'Write the specification');
+  });
+
+  it('gives the title of the task sub-grid a width of its own', () => {
+    // jsdom lays nothing out, so the test reads the style the sub-grid is given: the first column
+    // is the title's, and it never falls under 160px.
+    const minimum = Number(/minmax\((\d+)px/.exec(TASK_SUBROW_GRID.gridTemplateColumns)?.[1] ?? 0);
+    expect(minimum).toBeGreaterThanOrEqual(160);
   });
 });
