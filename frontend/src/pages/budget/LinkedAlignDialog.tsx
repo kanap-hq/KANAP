@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Box, Button, Checkbox, CircularProgress, FormControlLabel, Stack, Typography } from '@mui/material';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import type { Theme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { KanapDialog, PropertyRow } from '../../components/design';
@@ -39,6 +40,8 @@ const refSx = { ...cellSx, fontFamily: 'monospace', fontVariantNumeric: 'tabular
 const headSx = {
   ...cellSx, fontSize: 11, fontWeight: 500, color: 'kanap.text.secondary',
   position: 'sticky', top: '-18px', zIndex: 1, bgcolor: 'kanap.bg.primary',
+  // A collapsed border does not follow a sticky cell: the line under the headings is a shadow.
+  boxShadow: (theme: Theme) => `inset 0 -1px 0 ${theme.palette.kanap.border.default}`,
 } as const;
 
 const refusedTotal = (refused: Record<string, number>) => Object.values(refused).reduce((sum, n) => sum + n, 0);
