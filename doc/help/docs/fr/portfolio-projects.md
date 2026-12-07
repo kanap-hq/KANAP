@@ -314,7 +314,7 @@ L'onglet **Coûts** montre ce que coûte le temps du projet, dans la devise de r
 - **Réalisé** : le temps saisi sur le projet et ses tâches, multiplié par le coût journalier de la personne qui l'a saisi. Huit heures comptent pour un jour
 - **À terminaison** : le réalisé, plus le reste à faire (la part de l'estimation que l'avancement ne couvre pas encore) aux mêmes taux
 
-Le coût journalier d'une personne est celui de sa fiche de contributeur, sinon celui de son type de contrat (voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost)). L'estimation et le reste à faire n'ont pas de dates : ils sont répartis à parts égales du début prévu (ou d'aujourd'hui, s'il est plus tard) à la fin prévue.
+Le coût journalier d'une personne est celui de sa fiche de contributeur, sinon celui de son type de contrat (voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost)). L'estimation est répartie à parts égales sur les dates prévues, du début prévu à la fin prévue. Le reste à faire est réparti d'aujourd'hui (ou du début prévu, s'il est plus tard) à la fin prévue.
 
 Le tableau regroupe les montants par type de contrat. Le niveau **Lecteur** voit ces groupes seuls. À partir de **Lecteur détaillé**, chaque groupe liste ses personnes, avec leurs jours et leur coût journalier.
 

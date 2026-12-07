@@ -314,7 +314,7 @@ The **Costs** tab shows what the project's time costs, in the reporting currency
 - **Actual**: the time logged on the project and its tasks, times the daily cost of whoever logged it. Eight hours count as one day
 - **At completion**: the actual cost, plus the remaining work (the share of the estimate that progress does not yet cover) at the same rates
 
-A person's daily cost is the one on their contributor card, or else the one of their contract type (see [Portfolio Settings](portfolio-settings.md#daily-cost)). The estimate and the remaining work carry no dates: they are spread evenly from the planned start (or today, if later) to the planned end.
+A person's daily cost is the one on their contributor card, or else the one of their contract type (see [Portfolio Settings](portfolio-settings.md#daily-cost)). The estimate is spread evenly over the planned dates, from the planned start to the planned end. The remaining work is spread from today (or the planned start, if later) to the planned end.
 
 The table groups the amounts by contract type. The **Reader** level sees these groups only. From **Detailed reader** up, each group lists its people, with their days and their daily cost.
 

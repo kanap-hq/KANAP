@@ -314,7 +314,7 @@ La pestaña **Costes** muestra lo que cuesta el tiempo del proyecto, en la moned
 - **Realizado**: el tiempo registrado en el proyecto y sus tareas, por el coste diario de quien lo registró. Ocho horas cuentan como un día
 - **Al finalizar**: el coste realizado, más el trabajo restante (la parte de la estimación que el avance aún no cubre) a las mismas tarifas
 
-El coste diario de una persona es el de su perfil de colaborador o, si no tiene, el de su tipo de contrato (vea [Configuración del portafolio](portfolio-settings.md#daily-cost)). La estimación y el trabajo restante no tienen fechas: se reparten por igual desde el inicio previsto (o desde hoy, si es posterior) hasta el fin previsto.
+El coste diario de una persona es el de su perfil de colaborador o, si no tiene, el de su tipo de contrato (vea [Configuración del portafolio](portfolio-settings.md#daily-cost)). La estimación se reparte por igual entre las fechas previstas, desde el inicio previsto hasta el fin previsto. El trabajo restante se reparte desde hoy (o desde el inicio previsto, si es posterior) hasta el fin previsto.
 
 La tabla agrupa los importes por tipo de contrato. El nivel **Lector** ve solo estos grupos. A partir de **Lector detallado**, cada grupo lista sus personas, con sus días y su coste diario.
 

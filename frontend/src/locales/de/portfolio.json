@@ -915,7 +915,7 @@
     },
     "costs": {
       "title": "Cost of time",
-      "hint": "Days times the daily cost: the contributor's own, else their contract type's. Estimate: the estimated effort as the Effort tab shares it. Actual: the time logged. At completion: the time logged plus the remaining work. Effort without a date is spread evenly up to the planned end.",
+      "hint": "Days times the daily cost: the contributor's own, else their contract type's. Estimate: the estimated effort as the Effort tab shares it. Actual: the time logged. At completion: the time logged plus the remaining work. The estimate is spread evenly over the planned dates; the remaining work, from today to the planned end.",
       "hintRequest": "The effort chosen in the evaluation, times the daily cost of the first built-in contract type.",
       "loadError": "The costs could not be loaded.",
       "empty": "No effort is estimated or logged on this project yet.",

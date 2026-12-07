@@ -314,7 +314,7 @@ Der Reiter **Kosten** zeigt, was die Zeit des Projekts kostet, in der Berichtsw�
 - **Ist**: die auf dem Projekt und seinen Aufgaben erfasste Zeit, mal die Tageskosten der Person, die sie erfasst hat. Acht Stunden zählen als ein Tag
 - **Bei Abschluss**: die Ist-Kosten plus die Restarbeit (der Teil der Schätzung, den der Fortschritt noch nicht abdeckt) zu denselben Sätzen
 
-Die Tageskosten einer Person sind die aus ihrem Mitwirkendenprofil, sonst die ihrer Vertragsart (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost)). Schätzung und Restarbeit haben keine Daten: Sie werden gleichmäßig vom geplanten Start (oder von heute, falls später) bis zum geplanten Ende verteilt.
+Die Tageskosten einer Person sind die aus ihrem Mitwirkendenprofil, sonst die ihrer Vertragsart (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost)). Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt, vom geplanten Start bis zum geplanten Ende. Die Restarbeit wird von heute (oder vom geplanten Start, falls später) bis zum geplanten Ende verteilt.
 
 Die Tabelle gruppiert die Beträge nach Vertragsart. Die Stufe **Leser** sieht nur diese Gruppen. Ab **Detaillierter Leser** listet jede Gruppe ihre Personen mit ihren Tagen und ihren Tageskosten.
 
