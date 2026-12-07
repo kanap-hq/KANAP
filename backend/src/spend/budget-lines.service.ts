@@ -26,6 +26,7 @@ import { assertCreationToken } from '../common/creation/creation-routes';
 import { BUDGET_LINE_CREATION, hasSuccessorLine } from './budget-line-creation';
 import { lockBudgetLine } from './budget-locks';
 import { bulkUpdateBudgetLines, countLinesToCheck } from './budget-line-bulk-edit';
+import { alignBudgetLinesOnLinkedValues } from './budget-line-linked-align';
 import { readEntryChecks, type LineEntryCheck } from './budget-line-entry-check';
 import type { BulkEditOptions } from '../common/bulk-edit/bulk-edit';
 import type { LinkedFillOptions } from './item-linked-fill';
@@ -181,6 +182,26 @@ export class BudgetLinesService {
       updateLine: (line, input, linked) => this.updateLine(line, input, userId, { manager: opts.manager, audit: opts.audit, linked }),
       options: opts.options,
       lineChecks: (ids) => budgetList.budgetListLineChecksByIds(SUMMARY_SCOPES.all, this.deps(opts.access), opts.manager, ids),
+    });
+  }
+
+  /**
+   * "Align on linked values" of the list (`POST /budget-lines/align-linked-values`,
+   * `budget-line-linked-align.ts`): the ticked linked fields of the lines chosen, or of those of the
+   * list's filters with the person's access, take the value their linked values expect, each line
+   * through the update of one line, in the request's transaction. Kad's card
+   * (`align_budget_lines_linked_values`) passes the `audit` source of its rows.
+   */
+  alignLinkedValues(
+    body: unknown,
+    userId: string | undefined,
+    opts: ReadOptions & { audit?: BudgetLineAuditSource; options?: BulkEditOptions },
+  ) {
+    return alignBudgetLinesOnLinkedValues(body, {
+      manager: opts.manager,
+      listIds: (filters) => this.summaryIds(filters, opts),
+      updateLine: (line, input, linked) => this.updateLine(line, input, userId, { manager: opts.manager, audit: opts.audit, linked }),
+      options: opts.options,
     });
   }
 
