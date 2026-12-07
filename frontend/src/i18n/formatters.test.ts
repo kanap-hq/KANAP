@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAmount, formatCompactAmount, formatDecimal, formatEuro, formatPercentPoints, formatSharePercent, formatThousandsAmount } from './formatters';
+import { formatAmount, formatDigits, formatCompactAmount, formatDecimal, formatEuro, formatPercentPoints, formatSharePercent, formatThousandsAmount } from './formatters';
 
 const FR_GROUP = ' ';
 
@@ -15,6 +15,13 @@ describe('formatAmount', () => {
     expect(formatAmount(1.5, 'fr')).toBe('2');
     expect(formatAmount(18750, 'en')).toBe('18,750');
     expect(formatAmount(-1400, 'en')).toBe('-1,400');
+  });
+
+  it('groups the digits of a string past 2^53 without losing one', () => {
+    expect(formatDigits('123456789012345678', 'en')).toBe('123,456,789,012,345,678');
+    expect(formatDigits('007', 'en')).toBe('7');
+    expect(formatDigits('1200', 'es')).toBe('1.200');
+    expect(formatDigits('1200', 'fr')).toBe(`1${FR_GROUP}200`);
   });
 
   it('reads an absent or unreadable amount as zero, or as nothing', () => {

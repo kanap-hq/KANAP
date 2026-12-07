@@ -920,8 +920,8 @@ describe('BudgetTab amount', () => {
     await waitForAmounts();
 
     expect(modeTab('Amount')).toHaveAttribute('aria-selected', 'true');
-    // The reference total comes from `formatMoney`, which separates thousands with a space whatever the language.
-    expect(screen.getByTestId('lines-reference')).toHaveTextContent('1 line kept as a reference (60 000). Use the lines again.');
+    // The reference total comes from `formatMoney`, which follows the language.
+    expect(screen.getByTestId('lines-reference')).toHaveTextContent('1 line kept as a reference (60,000). Use the lines again.');
     fireEvent.click(within(screen.getByTestId('lines-reference')).getByRole('button', { name: 'Use the lines again.' }));
     await waitFor(() => expect(bulkCalls()).toHaveLength(1));
     expect(bulkCalls()[0][1]).toMatchObject({ kind: 'lines', measure: 'planned', lines: [expect.objectContaining({ quantity: '100', unit_price: '600' })] });
@@ -1128,8 +1128,10 @@ describe('BudgetTab monthly result', () => {
     const { container } = renderTab();
     await waitForAmounts();
     expect(cellValue('forecast', 1)).toBe('333.33');
-    // A month cell comes from `formatMoney`, which separates thousands with a space whatever the language.
-    expect(cellValue('planned', 12)).toBe('1 000');
+    // A month cell, a quarter and the year all write thousands the way the language does.
+    expect(cellValue('planned', 12)).toBe('1,000');
+    const quarterRow = Array.from(container.querySelectorAll('tbody tr')).find((tr) => tr.querySelector('td')?.textContent === 'Q1');
+    expect(quarterRow).toHaveTextContent('3,000');
     expect(screen.getByTestId('total-planned')).toHaveTextContent('12,000');
     expect(Array.from(container.querySelectorAll('tbody tr td:first-child')).map((td) => td.textContent).filter((text) => /^Q/.test(text ?? ''))).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
     // No field in the table until a column is typed by month.
@@ -1254,7 +1256,7 @@ describe('BudgetTab monthly result', () => {
     await waitFor(() => expect(bulkCalls()).toHaveLength(2));
     await act(async () => { await vi.advanceTimersByTimeAsync(50); });
     expect(bulkCalls().every(([, body]) => body.kind === 'monthly')).toBe(true);
-    expect(cellValue('planned', 1)).toBe('1 500');
+    expect(cellValue('planned', 1)).toBe('1,500');
     expect(ref.current?.isDirty()).toBe(true);
 
     mocked.post.mockResolvedValue({ data: { updated: 1 } });
@@ -1672,8 +1674,8 @@ describe('BudgetTab quantity and price', () => {
     expect(modeTab('Quantity and price')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByLabelText('Description')).toHaveValue('US Managed IT Services');
     expect(screen.getByLabelText('Quantity')).toHaveValue('100');
-    // The stored line's amount comes from `formatMoney`, which separates thousands with a space whatever the language.
-    expect(screen.getByTestId('line-amount')).toHaveTextContent('60 000');
+    // The stored line's amount comes from `formatMoney`, which follows the language.
+    expect(screen.getByTestId('line-amount')).toHaveTextContent('60,000');
     expect(screen.getByTestId('line-frequency')).toHaveTextContent('over the period');
     expect(screen.getByTestId('lines-fte')).toHaveTextContent('FTE over the period 0.48 · Full-year average 0.40');
     expect(screen.queryByTestId('lines-status')).not.toBeInTheDocument();

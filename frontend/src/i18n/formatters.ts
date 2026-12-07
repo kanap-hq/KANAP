@@ -36,6 +36,14 @@ export function formatAmount(value: number | null | undefined, locale: string): 
   return wholeAmountFormatter(locale).format(Math.round(n));
 }
 
+/**
+ * The digits of a whole number written as a string, grouped as `formatAmount` groups them. The digits
+ * go through a BigInt, so a number past 2^53 keeps every digit.
+ */
+export function formatDigits(digits: string, locale: string): string {
+  return wholeAmountFormatter(locale).format(BigInt(digits));
+}
+
 export function formatCurrency(
   value: number,
   locale: string,

@@ -557,12 +557,12 @@ describe('LinesPanel', () => {
     const analyst = storedLine({ id: 'l2', sort: 1, label: 'Analyst', unit_price: '8000.0000', price_basis: 'per_month', days_per_month: null, working_day_profile_id: null, working_day_profile_code: null, working_day_profile_name: null });
     const first = storedLine();
     renderPanel({ record: roundWith([first, analyst], {}, [explained(first), explained(analyst, { total: '48000.00' })]) });
-    expect(screen.getAllByTestId('line-amount').map((cell) => cell.textContent)).toEqual(['27 000', '48 000']);
+    expect(screen.getAllByTestId('line-amount').map((cell) => cell.textContent)).toEqual(['27,000', '48,000']);
     expect(screen.getByTestId('lines-fte')).toHaveTextContent(/^FTE over the period 0\.24 · Full-year average 0\.12$/);
     // The column shows the total, and its amounts say they come from the lines.
     expect(screen.queryByTestId('lines-status')).not.toBeInTheDocument();
     expect(notes()).not.toHaveTextContent('Amounts are computed');
-    expect(notes()).not.toHaveTextContent('75 000');
+    expect(notes()).not.toHaveTextContent('75,000');
   });
 
   it('writes the amounts and the FTE in the number format of the language', () => {
@@ -570,14 +570,14 @@ describe('LinesPanel', () => {
     const analyst = storedLine({ id: 'l2', sort: 1, label: 'Analyst', unit_price: '8000.0000', price_basis: 'per_month', days_per_month: null, working_day_profile_id: null, working_day_profile_code: null, working_day_profile_name: null });
     const first = storedLine();
     renderPanel({ record: roundWith([first, analyst], {}, [explained(first, { total: '27000.50' }), explained(analyst, { total: '48000.00', fte: '1.00' })]) });
-    expect(screen.getAllByTestId('line-amount').map((cell) => cell.textContent)).toEqual(['27 000,50', '48 000']);
+    expect(screen.getAllByTestId('line-amount').map((cell) => cell.textContent)).toEqual(['27\u202f000,50', '48\u202f000']);
     expect(screen.getByTestId('lines-fte')).toHaveTextContent(/^FTE over the period 0,24 · Full-year average 0,12$/);
   });
 
   it('shows no FTE line when every line counts pieces', () => {
     const laptop = storedLine({ ...PIECES, frequency: 'once', period_start: '2026-03-15', period_end: '2026-03-15' });
     renderPanel({ record: roundWith([laptop], { fte: '0.00' }) });
-    expect(screen.getByTestId('line-amount')).toHaveTextContent('27 000');
+    expect(screen.getByTestId('line-amount')).toHaveTextContent('27,000');
     expect(screen.queryByTestId('lines-fte')).not.toBeInTheDocument();
   });
 
@@ -659,7 +659,7 @@ describe('LinesPanel', () => {
     rerender({ record: roundWith([line]) });
     await waitFor(() => expect(screen.getByLabelText('Unit price')).not.toBeDisabled());
     expect(heads()).toContain('Amount');
-    expect(screen.getByTestId('line-amount')).toHaveTextContent('27 000');
+    expect(screen.getByTestId('line-amount')).toHaveTextContent('27,000');
     expect(screen.getByTestId('lines-fte')).toBeInTheDocument();
     expect(screen.queryByTestId('lines-status')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove the line' })).toBeInTheDocument();
@@ -795,7 +795,7 @@ describe('LinesPanel', () => {
       expect(first.getByRole('combobox', { name: 'Unit' })).toHaveTextContent('people');
       expect(first.getByLabelText('Unit price')).toBeInTheDocument();
       expect(first.getByRole('combobox', { name: 'Price per' })).toHaveTextContent('per day');
-      expect(first.getByTestId('line-amount')).toHaveTextContent('27 000');
+      expect(first.getByTestId('line-amount')).toHaveTextContent('27,000');
       expect(first.getByRole('button', { name: 'Remove the line' })).toBeInTheDocument();
       expect(first.queryByRole('checkbox', { name: 'Full time' })).not.toBeInTheDocument();
       expect(first.queryAllByPlaceholderText('labels.datePlaceholder')).toHaveLength(0);
