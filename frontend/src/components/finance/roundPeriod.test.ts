@@ -21,6 +21,7 @@ import {
   isOneDay,
   longDate,
   periodMonths,
+  formatDecimal,
   formatMoney,
   formatUplift,
   hasLines,
@@ -324,29 +325,29 @@ describe('columns built from lines', () => {
   it('lists the lines for the tooltip of a column computed from them', () => {
     const person = { quantity_unit: 'people', quantity: '1', price_basis: 'per_day', frequency: 'per_month' } as const;
     expect(lineText(en(), 'en', line({ ...person, unit_price: '1200', days_per_month: '5.000', period_start: '2026-02-01', period_end: '2026-07-31' })))
-      .toBe('Project manager: 1 person × 1 200 per day, 5 days per month, Feb to Jul');
+      .toBe('Project manager: 1 person × 1,200 per day, 5 days per month, Feb to Jul');
     expect(lineText(en(), 'en', line({ ...person, label: 'Consultant', unit_price: '400', days_per_month: null, period_start: '2026-02-01', period_end: '2026-10-31' })))
       .toBe('Consultant: 1 person × 400 per day, full time, Feb to Oct');
     expect(lineText(en(), 'en', line({ ...person, label: '', unit_price: '400', days_per_month: '1' })))
       .toBe('1 person × 400 per day, 1 day per month, Jan to Jun');
     expect(lineText(en(), 'en', line({ ...person, label: '  ', price_basis: 'per_month', unit_price: '8000', period_start: '2026-03-01', period_end: '2026-03-31' })))
-      .toBe('1 person × 8 000 per month, Mar');
+      .toBe('1 person × 8,000 per month, Mar');
     // One date lands in its month, whatever its day.
     expect(lineText(en(), 'en', line({ label: 'Laptop', quantity_unit: 'pieces', quantity: '1', price_basis: 'per_piece', unit_price: '2000', period_start: '2026-03-01', period_end: '2026-03-01' })))
-      .toBe('Laptop: 1 piece × 2 000 once, Mar');
+      .toBe('Laptop: 1 piece × 2,000 once, Mar');
     expect(lineText(en(), 'en', line({ label: 'Laptop', quantity_unit: 'pieces', quantity: '1', price_basis: 'per_piece', unit_price: '2000', period_start: '2026-03-20', period_end: '2026-03-20' })))
-      .toBe('Laptop: 1 piece × 2 000 once, Mar');
+      .toBe('Laptop: 1 piece × 2,000 once, Mar');
     // Days on one date, as the API accepts them, land there too.
     expect(lineText(en(), 'en', line({ label: 'Audit', quantity: '3', unit_price: '1200', period_start: '2026-03-20', period_end: '2026-03-20' })))
-      .toBe('Audit: 3 days × 1 200 per day over the period, Mar');
+      .toBe('Audit: 3 days × 1,200 per day over the period, Mar');
     expect(lineText(en(), 'en', line({ label: 'Licences', quantity_unit: 'pieces', quantity: '50', price_basis: 'per_piece', frequency: 'per_month', unit_price: '12', period_start: '2026-01-01', period_end: '2026-12-31' })))
       .toBe('Licences: 50 pieces × 12 per piece per month, Jan to Dec');
     expect(lineText(en(), 'en', line({ label: 'Bundle', quantity: '30', unit_price: '1200', period_start: '2026-02-01', period_end: '2026-07-31' })))
-      .toBe('Bundle: 30 days × 1 200 per day over the period, Feb to Jul');
+      .toBe('Bundle: 30 days × 1,200 per day over the period, Feb to Jul');
     expect(lineText(fr(), 'fr', line())).toMatch(/^Project manager : 20 jours × 900 par jour sur la période, janv\.? à juin$/);
     // Decimals take the decimal mark of the language, as the fields of the lines do.
     expect(lineText(fr(), 'fr', line({ ...person, unit_price: '1200.5', days_per_month: '2.5', period_start: '2026-02-01', period_end: '2026-07-31' })))
-      .toMatch(/^Project manager : 1 personne × 1 200,5 par jour, 2,5 jours par mois, févr\.? à juil\.?$/);
+      .toMatch(/^Project manager : 1 personne × 1\u202f200,5 par jour, 2,5 jours par mois, févr\.? à juil\.?$/);
     const two = computed([line(), line({ id: 'l2', label: 'Licences', quantity_unit: 'pieces', quantity: '3', price_basis: 'per_piece', frequency: 'per_month', unit_price: '10' })], '0.5');
     expect(linesText(en(), 'en', two)).toBe('Project manager: 20 days × 900 per day over the period, Jan to Jun\nLicences: 3 pieces × 10 per piece per month, Jan to Jun');
     // No lines, no tooltip.
@@ -402,11 +403,14 @@ describe('columns built from lines', () => {
   });
 
   it('formats money and FTE strings in the language of the person, money without a float', () => {
-    expect(formatMoney('65200.00', 'en')).toBe('65 200');
-    expect(formatMoney('91599.96', 'en')).toBe('91 599.96');
-    expect(formatMoney('91599.96', 'fr')).toBe('91 599,96');
-    expect(formatMoney('-1234.5', 'de')).toBe('-1 234,50');
-    expect(formatMoney('123456789012345678.01', 'en')).toBe('123 456 789 012 345 678.01');
+    expect(formatMoney('65200.00', 'en')).toBe('65,200');
+    expect(formatMoney('1200.00', 'es')).toBe('1.200');
+    expect(formatMoney('91599.96', 'en')).toBe('91,599.96');
+    expect(formatMoney('91599.96', 'fr')).toBe('91\u202f599,96');
+    expect(formatMoney('-1234.5', 'de')).toBe('-1.234,50');
+    expect(formatMoney('123456789012345678.01', 'en')).toBe('123,456,789,012,345,678.01');
+    expect(formatDecimal('1200', 'en')).toBe('1,200');
+    expect(formatDecimal('1234.50', 'de')).toBe('1.234,5');
     expect(formatMoney('0.00', 'fr')).toBe('0');
     expect(formatMoney('-0.00', 'en')).toBe('0');
     // The FTE as the lists write it: two decimals, the separators of the language.

@@ -372,8 +372,8 @@ describe('BudgetFileImportDialog', () => {
   });
 
   it.each([
-    [1, '70000.00', '70 000'],
-    [3, '281280.00', '281 280'],
+    [1, '70000.00', '70\u202f000'],
+    [3, '281280.00', '281\u202f280'],
   ])('warns that %i calculation line(s) will no longer drive a changed column, with their total', async (count, total, shown) => {
     const warning = {
       line: 2, item: 'BL-83', column: 'revision', year: 2026, count, total,

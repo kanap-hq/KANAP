@@ -55,7 +55,7 @@ export function differenceText(locale: string, total: number, reference: number)
   const cents = toCents(total) - toCents(reference);
   // Whole units, as the totals above: a sign only on a difference that shows.
   const units = Math.round(cents / 100);
-  const amount = `${units > 0 ? '+' : ''}${formatAmount(units)}`;
+  const amount = `${units > 0 ? '+' : ''}${formatAmount(units, locale)}`;
   const base = toCents(reference);
   if (base === 0 || cents === 0) return amount;
   const pct = new Intl.NumberFormat(locale, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1 }).format(cents / base);
@@ -195,7 +195,7 @@ export default function MonthlyResult({ tab, i18nPrefix, currency }: { tab: Budg
                   <Box component="td" sx={{ fontSize: 11, fontWeight: 500, color: 'kanap.text.tertiary', px: 1, py: 0.5 }}>{t('budgetTab.result.quarter', { n: q + 1 })}</Box>
                   {shown.map((c) => (
                     <Box component="td" key={c.measure} sx={{ ...numCellSx, fontSize: 12, fontWeight: 500, color: 'kanap.text.secondary' }}>
-                      {formatAmount(quarter.reduce((sum, mi) => sum + Number(months[mi]?.[c.measure] || 0), 0))}
+                      {formatAmount(quarter.reduce((sum, mi) => sum + Number(months[mi]?.[c.measure] || 0), 0), locale)}
                     </Box>
                   ))}
                 </Box>
@@ -206,7 +206,7 @@ export default function MonthlyResult({ tab, i18nPrefix, currency }: { tab: Budg
             <Box component="tr">
               <Box component="td" sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.primary', px: 1, py: 0.75, borderBottom: 0 }}>{t(`${i18nPrefix}.budget.total`)}</Box>
               {shown.map((c) => (
-                <Box component="td" key={c.measure} data-testid={`total-${c.measure}`} sx={{ ...numCellSx, fontWeight: 500, py: 0.75, ...(compared ? {} : { borderBottom: 0 }) }}>{formatAmount(totals[c.measure])}</Box>
+                <Box component="td" key={c.measure} data-testid={`total-${c.measure}`} sx={{ ...numCellSx, fontWeight: 500, py: 0.75, ...(compared ? {} : { borderBottom: 0 }) }}>{formatAmount(totals[c.measure], locale)}</Box>
               ))}
             </Box>
             {/* The difference of every other column with the one picked above (two columns or more). */}

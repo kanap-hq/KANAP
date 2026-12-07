@@ -98,10 +98,11 @@ export function FxMissingMark(props: { currency: string; year: number } | { labe
  * cell of a line that the totals leave out.
  */
 export function FxMissingLocalAmount({ amount, currency, year }: { amount: number; currency: string; year: number }) {
-  const { t } = useTranslation('ops');
+  const { t, i18n } = useTranslation('ops');
+  const locale = i18n.language;
   return (
     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
-      {t('shared.fxMissing.localAmount', { amount: formatAmount(amount), currency })}
+      {t('shared.fxMissing.localAmount', { amount: formatAmount(amount, locale), currency })}
       <FxMissingMark currency={currency} year={year} />
     </Box>
   );

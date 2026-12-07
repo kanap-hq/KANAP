@@ -26,17 +26,22 @@ function wholeAmountFormatter(locale: string): Intl.NumberFormat {
  * A whole amount with no currency symbol. The currency is shown beside the value
  * (a column header, a properties panel).
  *
- * Without a language, thousands stay separated by a space (18 750). The rest of
- * the app still uses that form.
- * With a language, the separators follow it: 650,000 in English, 650.000 in
- * German and Spanish, 650 000 in French. Grouping applies under 10 000 too.
+ * The separators follow the language the amount is read in: 650,000 in English,
+ * 650.000 in German and Spanish, 650 000 in French. Grouping applies under 10 000 too.
+ * The language is required: an amount shown to a person has no other form.
  */
-export function formatAmount(value: number | null | undefined, locale?: string): string {
+export function formatAmount(value: number | null | undefined, locale: string): string {
   const n = Number(value ?? 0);
   if (!Number.isFinite(n)) return '';
-  const rounded = Math.round(n);
-  if (!locale) return rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  return wholeAmountFormatter(locale).format(rounded);
+  return wholeAmountFormatter(locale).format(Math.round(n));
+}
+
+/**
+ * The digits of a whole number written as a string, grouped as `formatAmount` groups them. The digits
+ * go through a BigInt, so a number past 2^53 keeps every digit.
+ */
+export function formatDigits(digits: string, locale: string): string {
+  return wholeAmountFormatter(locale).format(BigInt(digits));
 }
 
 export function formatCurrency(

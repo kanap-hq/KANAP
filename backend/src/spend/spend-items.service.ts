@@ -106,19 +106,28 @@ function displayName(user?: User | null): string {
 }
 
 /**
- * A grid filter on the CAPEX list's `item_number` (its CPX number): the same condition on the
- * line's CPX number (`lineNumberSql`) instead of its own number. `alias` is the column TypeORM gives.
+ * A grid filter on a line's number (`item_number`): the same condition on the number the nature
+ * shows (`lineNumberSql`, a CAPEX line's CPX number). The text kinds read that number as the text
+ * it is shown as, the exact kinds and the set compare it as the number, on the column the index
+ * serves. `alias` is the column TypeORM gives.
  */
-function cpxNumberFilter(operator: unknown): FindOperator<any> {
-  const expr = (alias: string) => lineNumberSql(alias.replace(/\.?"?item_number"?$/, '') || 'i', 'capex');
+function lineNumberFilter(operator: unknown, nature: BudgetNature): FindOperator<any> {
+  const expr = (alias: string) => lineNumberSql(alias.replace(/\.?"?item_number"?$/, '') || 'i', nature);
   if (operator instanceof FindOperator) {
     const op = operator as FindOperator<any>;
     if (op.type === 'raw' && op.getSql) return Raw((alias) => op.getSql!(expr(alias)), op.objectLiteralParameters ?? {});
-    if (op.type === 'in') return Raw((alias) => `${expr(alias)} IN (:...cpx_in)`, { cpx_in: op.value });
-    if (op.type === 'not') return Raw((alias) => `${expr(alias)} <> :cpx_not`, { cpx_not: (op.value as any)?.value ?? op.value });
-    return Raw((alias) => `${expr(alias)}::text ILIKE :cpx_like`, { cpx_like: op.value });
+    if (op.type === 'in') return Raw((alias) => `${expr(alias)} IN (:...number_in)`, { number_in: op.value });
+    if (op.type === 'not') {
+      // "Does not contain" arrives as `Not(ILike('%12%'))` (`pagination.ts`), "not equal" as
+      // `Not('12')`: the first reads the number as the text it is shown as, like the text kinds
+      // below; the second compares it as the number.
+      const child = (op as FindOperator<any>).child;
+      if (child?.type === 'ilike') return Raw((alias) => `${expr(alias)}::text NOT ILIKE :number_not_like`, { number_not_like: child.value });
+      return Raw((alias) => `${expr(alias)} <> :number_not`, { number_not: op.value });
+    }
+    return Raw((alias) => `${expr(alias)}::text ILIKE :number_like`, { number_like: op.value });
   }
-  return Raw((alias) => `${expr(alias)} = :cpx_eq`, { cpx_eq: operator });
+  return Raw((alias) => `${expr(alias)} = :number_eq`, { number_eq: operator });
 }
 
 /**
@@ -184,13 +193,14 @@ export class SpendItemsService {
     if (filtersToApply && Object.keys(filtersToApply).length > 0) {
       Object.assign(where, buildWhereFromAgFilters(filtersToApply, allowedFields));
     }
+    // The number column filters the number the list shows, as it shows and sorts it.
+    if ('item_number' in where) where.item_number = lineNumberFilter(where.item_number, this.nature);
     if (capex) {
-      // The CAPEX title is the line's `product_name`; its number, the CPX number.
+      // The CAPEX title is the line's `product_name`.
       if ('description' in where) {
         where.product_name = where.description;
         delete where.description;
       }
-      if ('item_number' in where) where.item_number = cpxNumberFilter(where.item_number);
     }
     const includeDisabled =
       String(query.includeDisabled ?? '').toLowerCase() === '1' ||

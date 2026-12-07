@@ -22,7 +22,6 @@ void instance.init({
   },
   defaultNS: 'common',
   interpolation: { escapeValue: false },
-  initImmediate: false,
 });
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({

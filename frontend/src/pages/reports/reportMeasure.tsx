@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
 import { formatFte } from '../../components/finance/amountColumns';
+import { formatAmount as formatWholeAmount } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
 import { drawerMenuItemSx } from '../../theme/formSx';
 import {
@@ -65,12 +66,9 @@ export function ReportMeasureSelect({ value, onChange }: { value: ReportMeasure;
   );
 }
 
-/** Whole amounts with a space between thousands, as the budget reports always showed them. */
-export function formatAmount(v: unknown): string {
-  const n = Number(v ?? 0);
-  if (!isFinite(n)) return '';
-  const i = Math.round(n);
-  return i.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+/** Whole amounts with the thousands separator of the language, as the budget reports show them. */
+export function formatAmount(v: unknown, locale: string): string {
+  return formatWholeAmount(Number(v ?? 0), locale);
 }
 
 export type MeasureText = {
@@ -95,7 +93,7 @@ export function useMeasureText(measure: ReportMeasure): MeasureText {
     if (measure !== 'fte') {
       return {
         fte: false,
-        format: formatAmount,
+        format: (value) => formatAmount(value, locale),
         column: (label) => label,
         chartTitle: (title) => title,
         axisTitle: undefined,

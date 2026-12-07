@@ -322,8 +322,8 @@ describe('ContractsPage', () => {
       overflowWrap: 'anywhere',
     });
     const amount = column('yearly_amount_at_signature');
-    expect(amount.valueFormatter?.({ value: row.yearly_amount_at_signature, data: row, node: { rowPinned: 'bottom' } })).toBe('3 833 400 EUR');
-    expect(amount.valueFormatter?.({ value: 120000, data: { currency: 'USD' }, node: {} })).toBe('120 000');
+    expect(amount.valueFormatter?.({ value: row.yearly_amount_at_signature, data: row, node: { rowPinned: 'bottom' } })).toBe('3,833,400 EUR');
+    expect(amount.valueFormatter?.({ value: 120000, data: { currency: 'USD' }, node: {} })).toBe('120,000');
     expect(column('auto_renewal').valueFormatter?.({ value: undefined, data: row, node: { rowPinned: 'bottom' } })).toBe('');
   });
 
@@ -380,7 +380,7 @@ describe('ContractsPage', () => {
   it('shows the gap with its sign, the contracts without a line or past their end, and a missing rate', () => {
     renderPage();
     renderCell('budget_gap', { id: 'c-1', budget_gap: -1400, budget_state: 'under', budget_linked: 1000 });
-    expect(screen.getByText('\u22121 400')).toBeInTheDocument();
+    expect(screen.getByText('\u22121,400')).toBeInTheDocument();
     renderCell('budget_gap', { id: 'c-2', budget_gap: 200, budget_state: 'over', budget_linked: 1200 });
     expect(screen.getByText('+200')).toBeInTheDocument();
     renderCell('budget_gap', { id: 'c-3', budget_gap: -500, budget_state: 'no_line', budget_linked: 0 });
@@ -404,7 +404,7 @@ describe('ContractsPage', () => {
     const Linked = column('budget_linked').cellRenderer as unknown as React.ComponentType<any>;
     const markName = `contracts.budget.linkedFxMissing {"year":${NEXT_YEAR}}`;
     render(<Linked data={{ id: 'c-1', budget_linked: 1000, budget_linked_fx_missing: true, budget_gap: null, budget_state: null }} year={NEXT_YEAR} />);
-    expect(screen.getByText('1 000')).toBeInTheDocument();
+    expect(screen.getByText('1,000')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: markName })).toBeInTheDocument();
     render(<Linked data={{ id: 'c-2', budget_linked: 500, budget_gap: 0, budget_state: 'covered' }} year={NEXT_YEAR} />);
     expect(screen.getAllByRole('img', { name: markName })).toHaveLength(1);
@@ -437,8 +437,8 @@ describe('ContractsPage', () => {
     const [row] = grid.props!.pinnedBottomRowData;
     expect([row.budget_committed, row.budget_linked, row.budget_gap]).toEqual([2_993_754, 1_200_000, -1_793_754]);
     const pinned = { node: { rowPinned: 'bottom' }, data: row };
-    expect(column('budget_committed').valueFormatter?.({ ...pinned, value: row.budget_committed })).toBe('2 993 754');
-    expect(column('budget_gap').valueFormatter?.({ ...pinned, value: row.budget_gap })).toBe('\u22121 793 754');
+    expect(column('budget_committed').valueFormatter?.({ ...pinned, value: row.budget_committed })).toBe('2,993,754');
+    expect(column('budget_gap').valueFormatter?.({ ...pinned, value: row.budget_gap })).toBe('\u22121,793,754');
   });
 
   it('toggles the "no budget line" and "under-budgeted" quick filters on the budget state, one at a time', async () => {

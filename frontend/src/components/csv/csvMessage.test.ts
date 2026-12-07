@@ -12,7 +12,6 @@ void instance.init({
   resources: { en: { common: enCommon, errors: enErrors }, fr: { common: frCommon, errors: frErrors } },
   defaultNS: 'common',
   interpolation: { escapeValue: false },
-  initImmediate: false,
 });
 
 // A row refused because the department it moves is used (lot I7a of 26.12.1): the counts read in

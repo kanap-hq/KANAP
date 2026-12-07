@@ -7,7 +7,7 @@ import { LocationContactLink } from './location-contact.entity';
 import { LocationLink } from './location-link.entity';
 import { LocationSubItem } from './location-sub-item.entity';
 import { buildWhereFromAgFilters, parsePagination } from '../common/pagination';
-import { compileAgFilterCondition, createParamNameGenerator, assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
+import { andCondition, compileAgFilterCondition, createParamNameGenerator, assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
 import { AuditService, AuditSourceOptions, writeAuditLogs } from '../audit/audit.service';
 import { ItOpsSettings, ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
@@ -233,11 +233,13 @@ export class LocationsService {
     if (q) {
       // The typed value is read as it is: `\`, `%` and `_` are characters of it.
       const like = ILike(`%${escapeLikePattern(q)}%`);
+      // A column the search reads keeps the filter the grid set on it (`andCondition`), so the two
+      // hold together on every branch, and the list answers their intersection.
       whereArr = [
-        { ...where, location_reference: like },
-        { ...where, name: like },
-        { ...where, city: like },
-        { ...where, region: like },
+        { ...where, location_reference: andCondition(where.location_reference, like) },
+        { ...where, name: andCondition(where.name, like) },
+        { ...where, city: andCondition(where.city, like) },
+        { ...where, region: andCondition(where.region, like) },
       ];
     }
     const allowedSortFields = ['location_reference', 'name', 'hosting_type', 'provider', 'country_iso', 'city', 'created_at', 'updated_at'];
@@ -305,11 +307,13 @@ export class LocationsService {
     if (q) {
       // The typed value is read as it is: `\`, `%` and `_` are characters of it.
       const like = ILike(`%${escapeLikePattern(q)}%`);
+      // A column the search reads keeps the filter the grid set on it (`andCondition`), so the two
+      // hold together on every branch, and the list answers their intersection.
       whereArr = [
-        { ...where, location_reference: like },
-        { ...where, name: like },
-        { ...where, city: like },
-        { ...where, region: like },
+        { ...where, location_reference: andCondition(where.location_reference, like) },
+        { ...where, name: andCondition(where.name, like) },
+        { ...where, city: andCondition(where.city, like) },
+        { ...where, region: andCondition(where.region, like) },
       ];
     }
 

@@ -174,7 +174,7 @@ describe('AssetRelationsTab', () => {
     expect(within(budget).getByText('OVH')).toBeTruthy();
     expect(within(budget).getByText('column:budget 2026 (EUR)')).toBeTruthy();
     const contracts = screen.getByRole('region', { name: SECTION('contracts') });
-    expect(within(contracts).getByText('5 000 EUR')).toBeTruthy();
+    expect(within(contracts).getByText('5,000 EUR')).toBeTruthy();
     const projects = screen.getByRole('region', { name: SECTION('projects') });
     expect(within(projects).getByText('PRJ-4')).toBeTruthy();
     const tasks = screen.getByRole('region', { name: SECTION('tasks') });

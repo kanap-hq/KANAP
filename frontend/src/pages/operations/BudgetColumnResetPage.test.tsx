@@ -874,7 +874,7 @@ describe('BudgetColumnResetPage on all lines', () => {
     await clickWhenEnabled('operations.columnReset.clearColumn');
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
     const shown = render(<>{confirm.mock.calls[0][0].message}</>);
-    expect(shown.getByText('operations.columnReset.confirmAffected:2 1 204.80 EUR and 9 000 USD')).toBeInTheDocument();
+    expect(shown.getByText('operations.columnReset.confirmAffected:2 1,204.80 EUR and 9,000 USD')).toBeInTheDocument();
   });
 
   it('links each line to its BL page in a new tab and shows its type, in the full grid', async () => {

@@ -1932,7 +1932,6 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
               headerHeight={38}
               rowHeight={64}
               suppressCellFocus
-              suppressRowClickSelection
               onFirstDataRendered={(event) => event.api.autoSizeColumns(['mapping'], true)}
               onRowDataUpdated={(event) => event.api.autoSizeColumns(['mapping'], true)}
               getRowId={(params) => params.data.id}

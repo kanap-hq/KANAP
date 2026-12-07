@@ -24,7 +24,7 @@ import ChartCard, { ChartCardHandle } from '../../components/reports/ChartCard';
 import CompanySelect from '../../components/fields/CompanySelect';
 import api from '../../api';
 import { MetricKey, horizontalBarChartHeight, metricFileName, useReportMetric } from './reportMetrics';
-import { escapeTooltipText } from './tooltipText';
+import { escapeTooltipText, withTooltipContent } from './tooltipText';
 import { itemHref, useReportScope } from './useReportScope';
 import ItemScopeTabs from '../operations/ItemScopeTabs';
 import { LinkCellRenderer } from '../../components/grid/renderers';
@@ -388,6 +388,8 @@ export default function CompanyChargebackReport() {
       subtitle: { text: t('reports.companyChargeback.chartSubtitle', { metric: metricLabel }), fontSize: 12 },
       footnote: { text: t('reports.companyChargeback.chartFootnote', { metric: metricLabel, total: formatCurrency(data.total) }), fontSize: 11 },
       data: chartData,
+      // Room at the right for the last tick label, which is centred on the end of the axis.
+      padding: { right: 32 },
       axes: [
         { type: 'category', position: 'left', label: { padding: 8 } },
         {
@@ -414,13 +416,13 @@ export default function CompanyChargebackReport() {
               const value = Number(datum.value || 0);
               const total = data?.total ?? 0;
               const pct = total > 0 ? (value / total) * 100 : 0;
-              return {
+              return withTooltipContent({
                 title: escapeTooltipText(datum.label),
                 data: [
                   { label: metricLabel, value: formatNumber(value) },
                   { label: t('reports.shared.share'), value: formatPercentPoints(pct, locale, 2) },
                 ],
-              };
+              });
             },
           },
         },

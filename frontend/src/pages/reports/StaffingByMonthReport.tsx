@@ -14,7 +14,7 @@ import { drawerMenuItemSx } from '../../theme/formSx';
 import ItemScopeTabs from '../operations/ItemScopeTabs';
 import { useReportScope } from './useReportScope';
 import { metricFileName, MetricKey, useReportMetric } from './reportMetrics';
-import { escapeTooltipText } from './tooltipText';
+import { escapeTooltipText, withTooltipContent } from './tooltipText';
 import { MONTHS, readStaffing, requestFirstYear, staffingChartSeries, staffingRequest } from './reportAggregates';
 import { staffingMonthKey, staffingTable } from './reportTables';
 import { useReportTableLabels } from './useReportTableLabels';
@@ -130,7 +130,7 @@ export default function StaffingByMonthReport() {
         yName: area.label,
         stacked: true,
         tooltip: {
-          renderer: ({ datum, yKey }: any) => ({
+          renderer: ({ datum, yKey }: any) => withTooltipContent({
             title: escapeTooltipText(area.label),
             data: [{ label: datum.month, value: fte(datum[yKey]) }],
           }),

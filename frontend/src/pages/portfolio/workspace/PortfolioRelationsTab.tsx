@@ -53,7 +53,7 @@ function PortfolioRelationsTabView({
   /** The page is told after a link, an unlink, a web link or a file is saved. */
   onRelationsChange: () => void;
 }) {
-  const { t } = useTranslation(['it', 'common', 'portfolio', 'ops']);
+  const { t, i18n } = useTranslation(['it', 'common', 'portfolio', 'ops']);
   const feedback = useApplicationFeedback();
   const { hasLevel } = useAuth();
   const dialogs = useKanapDialogs();
@@ -208,6 +208,7 @@ function PortfolioRelationsTabView({
     year,
     columnLabel,
     currency: lineCurrency,
+    lang: i18n.language,
     hidden: data?.budget_lines_hidden,
   });
   const applications = applicationsSection({

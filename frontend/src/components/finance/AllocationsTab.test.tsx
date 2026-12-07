@@ -99,7 +99,7 @@ describe('AllocationsTab for a budget reader', () => {
     serve();
     auth.canEdit = false;
   });
-  afterEach(() => { auth.canEdit = true; });
+  afterEach(() => { auth.canEdit = true; localeState.value = 'en'; });
 
   it('shows the split with no control that changes it', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -116,6 +116,40 @@ describe('AllocationsTab for a budget reader', () => {
     expect(screen.queryByRole('button', { name: 'common:buttons.remove' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'opex.allocations.splitEqually' })).toBeNull();
     expect(mocked.put).not.toHaveBeenCalled();
+  });
+
+  // 12,5 % and 87,5 % of 96 000: a share with one decimal, amounts grouped in thousands.
+  function serveSplitOfTwelveAndAHalf() {
+    plannedTotal = 96000;
+    stored.items = [
+      { company_id: 'c-1', department_id: null, allocation_pct: 12.5 },
+      { company_id: 'c-2', department_id: null, allocation_pct: 87.5 },
+    ];
+  }
+
+  it('writes the amounts and the shares in English', async () => {
+    serveSplitOfTwelveAndAHalf();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderTab('item-1', client);
+    expect(await screen.findByText('Alpha Industries')).toBeInTheDocument();
+    expect(screen.getByText('12.5%')).toBeInTheDocument();
+    expect(screen.getByText('12,000')).toBeInTheDocument();
+    expect(screen.getByText('84,000')).toBeInTheDocument();
+    expect(screen.getByText('100%')).toBeInTheDocument();
+  });
+
+  it('writes them the way French writes them', async () => {
+    localeState.value = 'fr';
+    serveSplitOfTwelveAndAHalf();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderTab('item-1', client);
+    expect(await screen.findByText('Alpha Industries')).toBeInTheDocument();
+    // The matcher reads the text with its spaces collapsed; the characters themselves, checked
+    // under it, are those of French.
+    expect(screen.getByText('12,5 %').textContent).toBe('12,5 %');
+    expect(screen.getByText('12 000').textContent).toBe('12 000');
+    expect(screen.getByText('84 000').textContent).toBe('84 000');
+    expect(screen.getByText('100 %').textContent).toBe('100 %');
   });
 
   it('a split by percentage shows each percentage read only', async () => {
@@ -214,7 +248,7 @@ describe('AllocationsTab on the query cache', () => {
     forgetAllocationsYear(client, OPEX_FINANCE_CONFIG.itemsApi, 'item-1', YEAR);
     renderTab('item-1', client);
     expect(screen.queryByText('600')).toBeNull();
-    expect(await screen.findByText('1 200')).toBeInTheDocument();
+    expect(await screen.findByText('1,200')).toBeInTheDocument();
     expect(screen.queryByText('600')).toBeNull();
   });
 
@@ -372,7 +406,7 @@ describe('AllocationsTab saves (lot 3E)', () => {
     expect(within(banner).getByText('editConflict.allocation.title')).toBeInTheDocument();
     expect(within(banner).getByText(/editConflict\.allocation\.changedByOn/)).toBeInTheDocument();
     // Their allocation, named with the tab's own words.
-    expect(within(banner).getByText('opex.allocations.manualByCompany · Beta Services 100 %')).toBeInTheDocument();
+    expect(within(banner).getByText('opex.allocations.manualByCompany · Beta Services 100%')).toBeInTheDocument();
     // Nothing more is sent while the choice waits, an edit included.
     fireEvent.click(screen.getByRole('button', { name: 'opex.allocations.splitEqually' }));
     expect(await flushTab(ref)).toBe(false);
@@ -422,7 +456,7 @@ describe('AllocationsTab saves (lot 3E)', () => {
 
     const again = renderWithRef({ held, client: first.client });
     const banner = await screen.findByRole('region');
-    expect(within(banner).getByText('opex.allocations.manualByCompany · Beta Services 100 %')).toBeInTheDocument();
+    expect(within(banner).getByText('opex.allocations.manualByCompany · Beta Services 100%')).toBeInTheDocument();
     expect(again.current!.hasWaitingChoice()).toBe(true);
     fireEvent.click(within(banner).getByRole('button', { name: /editConflict\.allocation\.applyMine/ }));
     await waitFor(() => expect(puts()).toHaveLength(2));
@@ -557,14 +591,14 @@ describe('AllocationsTab others\' changes (lot 3G)', () => {
     await act(async () => { await ref.current?.flush(); });
     expect(onBudgetRev).toHaveBeenLastCalledWith(YEAR, 9);
     // 60 % of the 3 000 stored now, not of the 1 000 the tab had read.
-    expect(await screen.findByText('1 800')).toBeInTheDocument();
+    expect(await screen.findByText('1,800')).toBeInTheDocument();
     expect(screen.queryByText('600')).toBeNull();
   });
 
   it('the totals and the counter come from the allocation answer: no other read of the amounts', async () => {
     stored = { ...stored, totals: { planned: 2500 } } as Stored;
     renderWith();
-    expect(await screen.findByText('1 500')).toBeInTheDocument();
+    expect(await screen.findByText('1,500')).toBeInTheDocument();
     expect(reads(/^\/spend-versions\/v-item-1\/amounts$/)).toBe(0);
   });
 
@@ -620,7 +654,7 @@ describe('AllocationsTab others\' changes (lot 3G)', () => {
     stored = { ...stored, items: [{ company_id: 'c-1', department_id: null, allocation_pct: 30 }, { company_id: 'c-2', department_id: null, allocation_pct: 70 }], base_signature: 'sig-5' };
     await reload(ref);
     // The user's split (60 / 40) of the year's new total; their new row is still there.
-    expect(await screen.findByText('1 200')).toBeInTheDocument();
+    expect(await screen.findByText('1,200')).toBeInTheDocument();
     expect(screen.queryByText('600')).toBeNull();
     expect(screen.queryByText('300')).toBeNull();
     expect(ref.current?.hasPending()).toBe(true);

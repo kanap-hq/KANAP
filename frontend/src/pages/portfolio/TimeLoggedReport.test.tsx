@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import '../../i18n';
+import i18n from '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
 import TimeLoggedReport, {
   TIME_LOGGED_MONTHS_STORAGE_KEY,
@@ -41,6 +41,7 @@ vi.mock('ag-charts-react', () => ({
     <div
       data-testid="chart"
       data-series={options.series.map((s: any) => `${s.yKey}:${s.stacked ? 'stacked' : 'side'}`).join(',')}
+      data-axis={options.axes[1].label.formatter({ value: 1500 })}
       data-values={options.data.map((row: any) => `${row.projectDays}/${row.otherDays}`).join('|')}
     />
   )),
@@ -168,6 +169,14 @@ describe('TimeLoggedReport', () => {
     const chart = await screen.findByTestId('chart');
     expect(chart.getAttribute('data-series')).toBe('projectDays:stacked,otherDays:stacked');
     expect(chart.getAttribute('data-values')).toBe('0.6/1|2/0.3|0/0|0/0|0/0|0.2/0.5');
+  });
+
+  it.each([['en', '1,500'], ['de', '1.500']])('writes the days of the value axis in %s', async (language, expected) => {
+    await i18n.changeLanguage(language);
+    mockApi(report());
+    renderReport();
+    expect((await screen.findByTestId('chart')).getAttribute('data-axis')).toBe(expected);
+    await i18n.changeLanguage('en');
   });
 
   it('asks for six months by default and for twelve once chosen, and remembers it', async () => {

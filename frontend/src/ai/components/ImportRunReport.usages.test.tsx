@@ -16,7 +16,6 @@ void instance.init({
   resources: { fr: { ai: frAi, common: frCommon, errors: frErrors, ops: frOps } },
   defaultNS: 'common',
   interpolation: { escapeValue: false },
-  initImmediate: false,
 });
 const t = (key: string, options?: Record<string, unknown>) => instance.t(key, options);
 vi.mock('react-i18next', () => ({

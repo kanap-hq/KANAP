@@ -6,7 +6,7 @@ import { formatExpectedUnitsCell, parseExpectedUnitsCell } from './account-expec
 import { Company } from '../companies/company.entity';
 import { assertEntityFilterFields, buildWhereFromAgFilters, parseExportPagination, parsePagination } from '../common/pagination';
 import { sortedFindQuery } from '../common/list-sort';
-import { compileAgFilterCondition, createParamNameGenerator, assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
+import { andCondition, compileAgFilterCondition, createParamNameGenerator, assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
 import { AuditService, AuditSourceOptions } from '../audit/audit.service';
 import { resolveLifecycleState, StatusState } from '../common/status';
 import { extractStatusFilterFromAgModel } from '../common/status-filter';
@@ -35,7 +35,6 @@ import {
 } from '../common/csv-sheet';
 import {
   AccountAuditRow,
-  andCondition,
   ConsolidationAccount,
   consolidationAccounts,
   consolidationLookup,
@@ -155,10 +154,9 @@ function applyConsolidationStatus(where: any, status: ConsolidationStatus | unde
   where.consolidation_account_number = andCondition(where.consolidation_account_number, consolidationStatusCondition(status));
 }
 
-/** The quick search on a consolidation number, keeping the conditions already on that column. */
-function consolidationNumberStartsWith(where: any, value: number) {
-  const startsWith = accountNumberStartsWith(value, 'consolidation_number_prefix');
-  return where.consolidation_account_number === undefined ? startsWith : andCondition(where.consolidation_account_number, startsWith);
+/** The quick search on a number column, keeping the conditions already on that column. */
+function numberSearchOn(where: any, field: string, paramName: string, value: number) {
+  return andCondition(where[field], accountNumberStartsWith(value, paramName));
 }
 
 /** A set filter's values on `field`, each mapped by `map`; the filters unchanged without one. */
@@ -433,18 +431,20 @@ export class AccountsService {
       // The quick search reads the typed value as it is (`escapeLikePattern`).
       const like = ILike(`%${escapeLikePattern(q)}%`);
       const numQ = accountNumberQuery(q);
+      // A column the search reads keeps the filter the grid set on it (`andCondition`), so the two
+      // hold together on every branch, and the list answers their intersection.
       whereArr = [
-        { ...where, account_name: like },
-        { ...where, description: like },
-        { ...where, consolidation_account_name: like },
-        { ...where, consolidation_account_description: like },
+        { ...where, account_name: andCondition(where.account_name, like) },
+        { ...where, description: andCondition(where.description, like) },
+        { ...where, consolidation_account_name: andCondition(where.consolidation_account_name, like) },
+        { ...where, consolidation_account_description: andCondition(where.consolidation_account_description, like) },
       ];
       if (numQ !== null) {
         // A number is searched by its start, as a chart of accounts reads it: "62" finds 62 and every
         // account whose number opens on those digits.
-        whereArr.push({ ...where, account_number: accountNumberStartsWith(numQ, 'account_number_prefix') });
+        whereArr.push({ ...where, account_number: numberSearchOn(where, 'account_number', 'account_number_prefix', numQ) });
         // Same on consolidation_account_number (with its status filter, if any)
-        whereArr.push({ ...where, consolidation_account_number: consolidationNumberStartsWith(where, numQ) });
+        whereArr.push({ ...where, consolidation_account_number: numberSearchOn(where, 'consolidation_account_number', 'consolidation_number_prefix', numQ) });
       }
     }
 
@@ -603,16 +603,17 @@ export class AccountsService {
       // The quick search reads the typed value as it is (`escapeLikePattern`).
       const like = ILike(`%${escapeLikePattern(q)}%`);
       const numQ = accountNumberQuery(q);
+      // A column the search reads keeps the filter the grid set on it (`andCondition`), as in `list`.
       whereArr = [
-        { ...where, account_name: like },
-        { ...where, description: like },
-        { ...where, consolidation_account_name: like },
-        { ...where, consolidation_account_description: like },
+        { ...where, account_name: andCondition(where.account_name, like) },
+        { ...where, description: andCondition(where.description, like) },
+        { ...where, consolidation_account_name: andCondition(where.consolidation_account_name, like) },
+        { ...where, consolidation_account_description: andCondition(where.consolidation_account_description, like) },
       ];
       if (numQ !== null) {
         // A number is searched by its start, as a chart of accounts reads it (see `list`).
-        whereArr.push({ ...where, account_number: accountNumberStartsWith(numQ, 'account_number_prefix') });
-        whereArr.push({ ...where, consolidation_account_number: consolidationNumberStartsWith(where, numQ) });
+        whereArr.push({ ...where, account_number: numberSearchOn(where, 'account_number', 'account_number_prefix', numQ) });
+        whereArr.push({ ...where, consolidation_account_number: numberSearchOn(where, 'consolidation_account_number', 'consolidation_number_prefix', numQ) });
       }
     }
 

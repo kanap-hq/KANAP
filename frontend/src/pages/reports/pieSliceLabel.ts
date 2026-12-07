@@ -1,3 +1,5 @@
+import { formatPercentPoints } from '../../i18n/formatters';
+
 /**
  * Share of `value` in `total`, in percent points (4.95 means 4.95%).
  * Zero when `total` is not positive or `value` is not a finite number.
@@ -21,9 +23,10 @@ const PIE_SLICE_LABEL_MIN = 3;
 /**
  * The percent printed on a pie slice: its share of the slices drawn, or blank under 3%.
  * The comparison happens before rounding, so 3% is shown and anything under 3% stays blank.
+ * The percent is written the way the language writes it (4%, 4 %).
  */
-export function pieSliceLabel(value: number, drawnTotal: number): string {
+export function pieSliceLabel(value: number, drawnTotal: number, locale: string): string {
   const share = percentPoints(value, drawnTotal);
   if (share < PIE_SLICE_LABEL_MIN) return '';
-  return `${Math.round(share)}%`;
+  return formatPercentPoints(Math.round(share), locale, 0);
 }

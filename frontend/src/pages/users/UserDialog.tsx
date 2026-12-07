@@ -322,15 +322,11 @@ export default function UserDialog({
           )}
         </Tabs>
       )}
-      {/* The body scrolls, the title and the footer stay in view; with tabs, one height for both so
-          the dialog does not jump when the tab changes. */}
-      <Box
-        sx={{
-          height: showTabs ? 'min(600px, calc(100vh - 260px))' : undefined,
-          maxHeight: 'calc(100vh - 220px)',
-          overflowY: 'auto',
-        }}
-      >
+      {/* Without tabs the body of the shared dialog is the only scroll area: the panel bounds
+          nothing. With tabs it keeps one height for all of them, so the dialog does not change
+          size from one tab to another; that height already leaves room for the tab row and for
+          the dialog's own title and footer. */}
+      <Box sx={showTabs ? { height: 'min(600px, calc(100vh - 260px))', overflowY: 'auto', scrollPaddingBlock: '8px' } : undefined}>
         <Box
           role={showTabs ? 'tabpanel' : undefined}
           id={showTabs ? 'user-tabpanel-identity' : undefined}

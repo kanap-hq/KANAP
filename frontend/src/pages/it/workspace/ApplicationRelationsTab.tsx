@@ -135,7 +135,7 @@ export default function ApplicationRelationsTab({ id, onRelationsChange, onOpenK
   const statusText = (group: 'request' | 'task', status: string | null) => (status ? t(`portfolio:statuses.${group}.${status}`, { defaultValue: status }) : DASH);
 
   const sections: Array<SectionSpec<any>> = [
-    budgetLinesSection({ t, rows: data ? data.budget_lines : [], year, columnLabel, currency: lineCurrency, hidden: data?.budget_lines_hidden }),
+    budgetLinesSection({ t, rows: data ? data.budget_lines : [], year, columnLabel, currency: lineCurrency, lang, hidden: data?.budget_lines_hidden }),
     contractsSection({ t, rows: data ? data.contracts : [], lang, hidden: data?.contracts_hidden }),
     projectsSection({ t, rows: data ? data.projects : [], lang }),
     {

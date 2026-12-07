@@ -401,7 +401,6 @@ export default function MasterDataCopyPage() {
           rowData={shownRows}
           columns={columns}
           pinnedColumn="entityName"
-          suppressRowClickSelection
           getRowStyle={rowStyle}
           loading={waiting}
         />
