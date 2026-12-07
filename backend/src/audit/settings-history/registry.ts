@@ -26,7 +26,12 @@ import { SECURITY_INSTALLATION_DOMAIN } from '../../installation/security-instal
  * - `computed`: keys the server derives (the included model of the AI page). They show in an entry,
  *   and are never the reason a creation or a deletion is an entry of the page;
  * - `names`: for a page that holds a list (profiles, teams, rate sets), the keys among `keys` that
- *   name its row. An update shows them first, unchanged, so it says which row it changed.
+ *   name its row. An update shows them first, unchanged, so it says which row it changed;
+ * - `requires`: a key the row must hold with a value, when one label serves two scopes (a daily
+ *   rate: a contract type's, on the contract types page; a person's, on the contributor's page).
+ *
+ * A source whose label is closed by a right (`right-closed-labels.ts`: the daily rates) is read
+ * only by whoever holds that right, whoever opens the page.
  *
  * Under a label several pages share (`SHARED_SETTINGS_LABELS`), a new row holds the values of all of
  * them: a creation or a deletion is an entry of a page only when it holds a value of the page, one
@@ -47,6 +52,7 @@ export type SettingsHistorySource = {
   managed?: 'document_library';
   computed?: readonly string[];
   names?: readonly string[];
+  requires?: string;
 };
 
 export type SettingsHistoryPage =
@@ -137,7 +143,11 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
     { label: 'portfolio_task_types', keys: ['code', ...LIST_ROW], names: NAME },
   ] },
   { page: 'portfolio.settings-teams', sources: [{ label: 'portfolio_teams', keys: LIST_ROW, names: NAME }] },
-  { page: 'portfolio.settings-contract-types', sources: [{ label: 'portfolio_employment_types', keys: ['name', 'is_active', 'display_order'], names: NAME }] },
+  { page: 'portfolio.settings-contract-types', sources: [
+    { label: 'portfolio_employment_types', keys: ['name', 'is_active', 'display_order'], names: NAME },
+    // The daily rate of a contract type (a person's rate shows on their contributor page).
+    { label: 'portfolio_cost_rates', keys: ['employment_type_id', 'daily_rate'], names: ['employment_type_id'], requires: 'employment_type_id' },
+  ] },
   { page: 'agents.shared-context', sources: [{ label: 'ai_shared_context_profiles', keys: ['name', 'description', 'lines', 'status'], names: NAME }] },
   reason('agents.agent-settings', 'Its changes go to the agent\'s own journal (ai_agent_audit_events), with their difference; its eight policy objects hold about eighty nested keys the audit log has no words for.'),
   { page: 'knowledge.types', sources: [

@@ -11,6 +11,7 @@ import { writeCsvHeader, writeCsvRows } from '../common/csv-sheet/write';
 import { writeListExportStream, type ListExportFile } from '../common/csv/list-export';
 import { AUTH_EVENT_TABLE, EXPORT_EVENT_TABLE } from './security-events';
 import { settingsHistoryLabels } from './settings-history/registry';
+import { closedAuditLabels, type ClosedLabelsReader } from './right-closed-labels';
 import { loadAuditLinkedRecords, type AuditLinkedRecord } from './audit-linked-records';
 import { loadAuditHistoryItem, loadAuditReferences, type AuditHistoryPresentation, type AuditReferencedRecord } from './audit-references';
 import { readableFamilies, type FamilyCodeCheckKey, type ReferenceReader } from './record-history/families';
@@ -464,8 +465,10 @@ export class AuditLogsService {
     tenantId?: string;
     /** Whether any restricted incident is hidden from this viewer; skips the predicate when none is. */
     hiddenIncidents?: boolean;
+    /** The labels closed to the reader by a right (`right-closed-labels.ts`): their rows are absent. */
+    closedLabels: readonly string[];
   }) {
-    const { query, q, manager, excludeField, viewer, tenantId, hiddenIncidents } = params;
+    const { query, q, manager, excludeField, viewer, tenantId, hiddenIncidents, closedLabels } = params;
     const filters = expandSettingsTableFilter(params.filters);
     assertSetFilterModes(filters);
     const repo = this.getAuditRepo(manager);
@@ -516,6 +519,10 @@ export class AuditLogsService {
 
     const toExclusive = this.resolveBoundary(query?.to, 'to');
     if (toExclusive) qb.andWhere('a.created_at < :to', { to: toExclusive });
+
+    if (closedLabels.length > 0) {
+      qb.andWhere('a.table_name NOT IN (:...closedAuditLabels)', { closedAuditLabels: [...closedLabels] });
+    }
 
     if (hiddenIncidents === true) {
       const incidentVisibility = auditLogIncidentVisibilityQueryBuilderClause('a', viewer, tenantId);
@@ -588,7 +595,8 @@ export class AuditLogsService {
     return String(rows?.[0]?.tenant_id || '');
   }
 
-  async list(query: any, opts?: { manager?: EntityManager; viewer?: IncidentViewer | null; tenantId?: string }) {
+  /** `reader`: the person reading; without it, every label closed by a right is left out. */
+  async list(query: any, opts?: { manager?: EntityManager; viewer?: IncidentViewer | null; tenantId?: string; reader?: ClosedLabelsReader }) {
     const { page, limit, skip, sort, q, filters } = parsePagination(query, {
       field: 'created_at',
       direction: 'DESC',
@@ -607,6 +615,7 @@ export class AuditLogsService {
       viewer: opts?.viewer,
       tenantId,
       hiddenIncidents,
+      closedLabels: closedAuditLabels(opts?.reader),
     })
       .andWhere(AUDIT_TENANT_PREDICATE, { auditTenantId: tenantId });
 
@@ -643,7 +652,7 @@ export class AuditLogsService {
    */
   async exportCsv(
     query: any,
-    opts: { manager: EntityManager; tenantId: string; viewer?: IncidentViewer | null },
+    opts: { manager: EntityManager; tenantId: string; viewer?: IncidentViewer | null; reader?: ClosedLabelsReader },
   ): Promise<AuditLogExport> {
     const plan = await this.exportPlan(query, opts);
     async function* chunks(): AsyncGenerator<string> {
@@ -665,7 +674,7 @@ export class AuditLogsService {
    */
   async exportXlsx(
     query: any,
-    opts: { manager: EntityManager; tenantId: string; viewer?: IncidentViewer | null },
+    opts: { manager: EntityManager; tenantId: string; viewer?: IncidentViewer | null; reader?: ClosedLabelsReader },
   ): Promise<ListExportFile<'xlsx'> & { truncated: boolean; limit: number }> {
     const plan = await this.exportPlan(query, opts);
     async function* rows(): AsyncGenerator<readonly string[]> {
@@ -691,7 +700,7 @@ export class AuditLogsService {
    */
   private async exportPlan(
     query: any,
-    opts: { manager: EntityManager; tenantId: string; viewer?: IncidentViewer | null },
+    opts: { manager: EntityManager; tenantId: string; viewer?: IncidentViewer | null; reader?: ClosedLabelsReader },
   ): Promise<{ truncated: boolean; limit: number; rows: number; batches: () => AsyncGenerator<AuditExportBatchRow[]> }> {
     const { sort, q, filters } = parsePagination(query, {
       field: 'created_at',
@@ -703,6 +712,7 @@ export class AuditLogsService {
     const batchSize = Math.max(1, Math.floor(this.exportBatchSize));
     const { manager, tenantId, viewer } = opts;
     const hiddenIncidents = await hasHiddenIncidents(manager, viewer, tenantId);
+    const closedLabels = closedAuditLabels(opts.reader);
 
     const filtered = () => this.createFilteredQuery({
       query,
@@ -712,6 +722,7 @@ export class AuditLogsService {
       viewer,
       tenantId,
       hiddenIncidents,
+      closedLabels,
     })
       .andWhere('a.tenant_id = :exportTenantId', { exportTenantId: tenantId });
 
@@ -770,7 +781,7 @@ export class AuditLogsService {
     return { truncated, limit, rows: Math.min(matched, limit), batches };
   }
 
-  async listFilterValues(query: any, opts?: { manager?: EntityManager; viewer?: IncidentViewer | null; tenantId?: string }): Promise<Record<string, Array<string | null>>> {
+  async listFilterValues(query: any, opts?: { manager?: EntityManager; viewer?: IncidentViewer | null; tenantId?: string; reader?: ClosedLabelsReader }): Promise<Record<string, Array<string | null>>> {
     const { q, filters } = parsePagination(query, {
       field: 'created_at',
       direction: 'DESC',
@@ -778,6 +789,7 @@ export class AuditLogsService {
     const manager = opts?.manager ?? this.repo.manager;
     const tenantId = await this.resolveAuditTenantId(manager, opts?.tenantId);
     const hiddenIncidents = await hasHiddenIncidents(manager, opts?.viewer, tenantId);
+    const closedLabels = closedAuditLabels(opts?.reader);
     const rawFields = String(query?.fields ?? query?.field ?? '')
       .split(',')
       .map((field) => field.trim())
@@ -799,6 +811,7 @@ export class AuditLogsService {
         viewer: opts?.viewer,
         tenantId,
         hiddenIncidents,
+        closedLabels,
       });
       const rows = await qb
         .select(`a.${field}`, 'value')
@@ -838,6 +851,8 @@ export class AuditLogsService {
       viewer: opts?.viewer,
       tenantId,
       hiddenIncidents,
+      // A row of a label closed to the reader answers as missing, as the list leaves it out.
+      closedLabels: closedAuditLabels(opts?.reader),
     })
       .andWhere(AUDIT_TENANT_PREDICATE, { auditTenantId: tenantId })
       .andWhere('a.id = :auditEntryId', { auditEntryId: id })

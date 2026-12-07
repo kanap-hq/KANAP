@@ -106,7 +106,8 @@ export type RecordHistoryChildKind =
   | 'time_entry'
   | 'team'
   | 'dependency'
-  | 'document';
+  | 'document'
+  | 'cost_rate';
 
 export type RecordHistoryExclusion = {
   /** The physical table of the data-access inventory. */
@@ -161,6 +162,13 @@ export type RecordHistoryRecord = {
    * own and a child.
    */
   childReads?: Readonly<Record<string, RecordHistoryChildRead>>;
+  /**
+   * Child labels closed by a right, whatever opens the record: a reader without the right reads
+   * none of their rows (a contributor's daily rates, read from `portfolio_costs:contributor`). Each
+   * label repeats the right of `RIGHT_CLOSED_AUDIT_LABELS` (`right-closed-labels.ts`), which closes
+   * it in the audit log too; the inventory spec holds both to the same right.
+   */
+  childRights?: Readonly<Record<string, { resource: string; level: PermissionLevel }>>;
   /** Child labels whose write declares the record as `parent`, with no label rule. */
   explicitParentLabels: readonly string[];
   /** Tables whose writes are not a child of this record, with the reason a reader will not see them. */

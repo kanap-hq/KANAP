@@ -3,9 +3,6 @@ import { EntityManager } from 'typeorm';
 import { writeAuditLog } from '../audit/audit.service';
 import { readReportingCurrency } from '../currency/currency-settings.service';
 
-/** The audit label of every write of a daily rate (`audit/right-closed-labels.ts` closes it). */
-export const COST_RATES_AUDIT_LABEL = 'portfolio_cost_rates';
-
 /** The largest daily rate numeric(12,2) holds. */
 export const MAX_DAILY_RATE = 9_999_999_999.99;
 
@@ -109,7 +106,7 @@ export class PortfolioCostRatesService {
       [tenantId, type.id, rate],
     );
     await writeAuditLog(manager, {
-      table: COST_RATES_AUDIT_LABEL,
+      table: 'portfolio_cost_rates',
       recordId: type.id,
       action: before ? 'update' : 'create',
       before: before ? { employment_type_id: type.id, daily_rate: toNumber(before.daily_rate) } : null,
@@ -140,7 +137,7 @@ export class PortfolioCostRatesService {
       [tenantId, contributor.user_id, rate],
     );
     await writeAuditLog(manager, {
-      table: COST_RATES_AUDIT_LABEL,
+      table: 'portfolio_cost_rates',
       recordId: contributor.id,
       action: before != null ? 'update' : 'create',
       before: before != null ? { user_id: contributor.user_id, daily_rate: before } : null,
@@ -182,7 +179,7 @@ export async function deletePersonRate(
   );
   if (deleted.length === 0) return;
   await writeAuditLog(manager, {
-    table: COST_RATES_AUDIT_LABEL,
+    table: 'portfolio_cost_rates',
     recordId: contributor.id,
     action: 'delete',
     before: { user_id: contributor.user_id, daily_rate: toNumber(deleted[0].daily_rate) },

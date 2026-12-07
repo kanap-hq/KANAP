@@ -450,6 +450,14 @@ describe('application history entries', () => {
   });
 });
 
+describe('contributor daily rate entries', () => {
+  it('titles a daily rate entry and names its amount', () => {
+    expect(historySubjectText({ kind: 'cost_rate' }, t)).toBe('Daily rate');
+    const lines = historyLines(item({ kind: 'cost_rate' }, [{ field: 'daily_rate', before: 0, after: 450 }]), { t, locale: 'en' });
+    expect(lines.map((line) => [line.label, line.before, line.after])).toEqual([['Daily rate', '0', '450']]);
+  });
+});
+
 describe('project history entries', () => {
   const fr = i18n.getFixedT('fr', ['admin', 'ops', 'common', 'portfolio']) as unknown as Translate;
   const en = i18n.getFixedT('en', ['admin', 'ops', 'common', 'portfolio']) as unknown as Translate;

@@ -183,6 +183,7 @@ const CHILD_KIND_LABELS: Record<RecordHistoryChildKind, string> = {
   team: 'team',
   dependency: 'dependency',
   document: 'document',
+  cost_rate: 'cost_rate',
 };
 
 /** The kinds whose row is one link to another record, named by a key of its payload. */
@@ -2305,6 +2306,8 @@ function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: Pag
       return dependencyChanges(row, ctx);
     case 'document':
       return documentChanges(row);
+    case 'cost_rate':
+      return genericChanges(row, ctx, { label: row.table_name, numeric: ['daily_rate'] });
     default:
       return [];
   }

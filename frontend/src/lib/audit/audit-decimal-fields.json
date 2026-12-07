@@ -38,6 +38,7 @@
   "company_metrics.turnover",
   "contracts.yearly_amount_at_signature",
   "fx_rates.rate",
+  "portfolio_cost_rates.daily_rate",
   "portfolio_criteria.weight",
   "portfolio_project_team.allocation_percent",
   "portfolio_projects.actual_effort_business",

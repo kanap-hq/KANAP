@@ -1278,7 +1278,8 @@
       "cve_list_feed_enabled": "Lectura de la lista de CVE.org",
       "technology_catalog_sync_enabled": "Lectura del catálogo de tecnologías",
       "nvd_api_key_set": "Clave de API de la NVD definida",
-      "nvd_api_key_replaced": "Clave de API de la NVD reemplazada"
+      "nvd_api_key_replaced": "Clave de API de la NVD reemplazada",
+      "daily_rate": "Daily rate"
     },
     "history": {
       "empty": "Todavía no hay historial",
@@ -1741,7 +1742,8 @@
       "primaryRole": "Rol principal",
       "formerRight": "Permiso anterior",
       "dataAccessLimited": "Limitado",
-      "duplicatedFrom": "Copiado de {{name}}"
+      "duplicatedFrom": "Copiado de {{name}}",
+      "costRate": "Daily rate"
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."
@@ -2050,7 +2052,8 @@
       "users": "Usuarios",
       "vulnerability_notifications": "Correos de vulnerabilidades enviados",
       "working_day_profiles": "Calendarios laborales",
-      "installation_entra_settings": "Aplicación de Microsoft de la instalación"
+      "installation_entra_settings": "Aplicación de Microsoft de la instalación",
+      "portfolio_cost_rates": "Daily rates"
     },
     "title": "Registro de auditoría",
     "values": {

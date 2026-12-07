@@ -23,6 +23,7 @@ import { actorOf, type AuditRow, type RecordHistoryActor } from '../record-histo
 import { assertPayloadKey } from '../record-history.inventory';
 import { decodeCursor, encodeCursor, parseLimit } from '../record-history.service';
 import { SHARED_SETTINGS_LABELS, settingsHistorySources, type SettingsHistorySource } from './registry';
+import { closedAuditLabels } from '../right-closed-labels';
 
 /**
  * The history of one settings page (`GET /settings/pages/:id/history`, and for the pages of the
@@ -119,6 +120,10 @@ function sourcePredicate(source: SettingsHistorySource, params: unknown[]): stri
   params.push([...source.keys]);
   const keys = `$${params.length}::text[]`;
   const parts = [`a.table_name = ${label}`, `(a.before_json ?| ${keys} OR a.after_json ?| ${keys})`];
+  if (source.requires) {
+    assertPayloadKey(source.requires);
+    parts.push(`COALESCE(a.after_json, a.before_json) ->> '${source.requires}' IS NOT NULL`);
+  }
   if (source.where) {
     assertPayloadKey(source.where.key);
     params.push([...source.where.values]);
@@ -157,7 +162,10 @@ export class SettingsHistoryService {
       throw codedForbidden('forbidden', 'You cannot open this settings page.');
     }
     const operator = (rules: SettingsAccessContext) => rules.mode === 'onprem' && settingsAccessAnswer(SETTINGS_PAGES_MIRROR.installation_operator, rules) === true;
+    // A label closed by a right is read by its holders only (the daily rates), as in the audit log.
+    const closed = closedAuditLabels({ isAdmin: access.access.isAdmin, permissions: access.access.permissions });
     const readable = sources.filter((source) => {
+      if (closed.includes(source.label)) return false;
       if (source.installation && !operator(context)) return false;
       const rule = source.card ? cardRule(page, source.card) : null;
       return !rule || settingsAccessAnswer(rule, context) === true;
@@ -208,7 +216,9 @@ export class SettingsHistoryService {
 
     const entries: Array<{ item: SettingsHistoryItem; source: SettingsHistorySource; recordId: string | null }> = [];
     for (const row of page) {
+      const payload = isPlainObject(row.after_json) ? row.after_json : isPlainObject(row.before_json) ? row.before_json : {};
       const source = sources.find((candidate) => candidate.label === row.table_name
+        && (!candidate.requires || (payload[candidate.requires] !== null && payload[candidate.requires] !== undefined))
         && (!candidate.where || candidate.where.values.includes(String((isPlainObject(row.after_json) ? row.after_json : isPlainObject(row.before_json) ? row.before_json : {})[candidate.where.key] ?? ''))));
       if (!source) continue;
       const before = project(row.before_json, source.keys);

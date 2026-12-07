@@ -1278,7 +1278,8 @@
       "cve_list_feed_enabled": "Abruf der CVE.org-Liste",
       "technology_catalog_sync_enabled": "Abruf des Technologiekatalogs",
       "nvd_api_key_set": "NVD-API-Schlüssel festgelegt",
-      "nvd_api_key_replaced": "NVD-API-Schlüssel ersetzt"
+      "nvd_api_key_replaced": "NVD-API-Schlüssel ersetzt",
+      "daily_rate": "Daily rate"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -1741,7 +1742,8 @@
       "primaryRole": "Hauptrolle",
       "formerRight": "Frühere Berechtigung",
       "dataAccessLimited": "Begrenzt",
-      "duplicatedFrom": "Kopiert von {{name}}"
+      "duplicatedFrom": "Kopiert von {{name}}",
+      "costRate": "Daily rate"
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."
@@ -2050,7 +2052,8 @@
       "users": "Benutzer",
       "vulnerability_notifications": "Gesendete Schwachstellen-E-Mails",
       "working_day_profiles": "Arbeitstagekalender",
-      "installation_entra_settings": "Microsoft-Anwendung der Installation"
+      "installation_entra_settings": "Microsoft-Anwendung der Installation",
+      "portfolio_cost_rates": "Daily rates"
     },
     "title": "Audit-Protokoll",
     "values": {

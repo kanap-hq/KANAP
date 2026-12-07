@@ -1278,7 +1278,8 @@
       "cve_list_feed_enabled": "Lecture de la liste CVE.org",
       "technology_catalog_sync_enabled": "Lecture du catalogue des technologies",
       "nvd_api_key_set": "Clé d'API NVD définie",
-      "nvd_api_key_replaced": "Clé d'API NVD remplacée"
+      "nvd_api_key_replaced": "Clé d'API NVD remplacée",
+      "daily_rate": "Daily rate"
     },
     "history": {
       "empty": "Aucun historique",
@@ -1741,7 +1742,8 @@
       "primaryRole": "Rôle principal",
       "formerRight": "Ancienne permission",
       "dataAccessLimited": "Limité",
-      "duplicatedFrom": "Copié de {{name}}"
+      "duplicatedFrom": "Copié de {{name}}",
+      "costRate": "Daily rate"
     },
     "messages": {
       "loadDetailsFailed": "Impossible de charger les détails de l'entrée d'audit."
@@ -2050,7 +2052,8 @@
       "users": "Utilisateurs",
       "vulnerability_notifications": "E-mails de vulnérabilités envoyés",
       "working_day_profiles": "Calendriers de jours ouvrés",
-      "installation_entra_settings": "Application Microsoft de l'installation"
+      "installation_entra_settings": "Application Microsoft de l'installation",
+      "portfolio_cost_rates": "Daily rates"
     },
     "title": "Journal d'audit",
     "values": {

@@ -67,7 +67,7 @@ export type RecordHistorySubject = {
     | 'relation' | 'member' | 'hardware' | 'support' | 'technology_version' | 'owner' | 'vulnerability'
     | 'supplier' | 'budget_line'
     | 'sub_item' | 'leg' | 'set' | 'binding' | 'person' | 'compliance_item' | 'instance' | 'assignment' | 'business_process'
-    | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document';
+    | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate';
   label?: string | null;
 };
 export type RecordHistoryItem = {
@@ -279,6 +279,8 @@ export function historySubjectText(subject: RecordHistorySubject, t: Translate, 
   }
   if (subject.kind === 'hardware') return t('auditLogs.history.hardware');
   if (subject.kind === 'time_entry') return t('auditLogs.history.timeEntry');
+  // A contributor's own daily rate (read with the portfolio costs right only).
+  if (subject.kind === 'cost_rate') return t('auditLogs.history.costRate');
   if (subject.kind === 'support') return t('auditLogs.history.support');
   if (subject.kind === 'vulnerability') {
     return subject.label
