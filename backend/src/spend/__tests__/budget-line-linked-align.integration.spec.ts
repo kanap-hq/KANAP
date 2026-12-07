@@ -165,7 +165,50 @@ async function testConfirmation() {
     assert.equal((stale as any).response?.code, 'bulk_list_changed', 'a stale fingerprint refuses the write');
     assert.equal((await held(runner, s, a)).activity, s.projects.id, 'nothing written');
     assert.match((await refusal(runner, () => s.service.alignLinkedValues({ ids: [a], fields: [] }, undefined, { manager: runner.manager }))).message, /at least one linked field/);
-    assert.match((await refusal(runner, () => s.service.alignLinkedValues({ ids: [a], fields: [s.orders.id] }, undefined, { manager: runner.manager }))).message, /linked fields of this workspace/);
+    const foreign = await refusal(runner, () => s.service.alignLinkedValues({ ids: [a], fields: [s.orders.id] }, undefined, { manager: runner.manager }));
+    assert.match(foreign.message, /linked fields of this workspace/);
+    assert.equal((foreign as any).response?.code, 'linked_fields_changed', 'coded: the dialog says it in plain words');
+  });
+}
+
+async function testHeldValueChanged() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await seed(runner, 'held');
+    const third = await services(runner.manager).values.create({ axis_id: s.activity.id, name: 'Third' }, null, context(runner.manager, s.tenantId));
+    const a = await s.line('Alpha', { analytics_values: { [s.orders.id]: s.order1.id } });
+    await s.link(s.activityField.id, s.order1.id, { target_category_id: s.operations.id });
+    const body = { ids: [a], fields: [s.activityField.id] };
+    const count: any = await s.service.alignLinkedValues({ ...body, dry_run: true }, undefined, { manager: runner.manager });
+    assert.deepEqual(count.lines[0].changes.map((change: any) => [change.before_name, change.after_name]), [['Projects', 'Operations']]);
+    // Someone puts another value on the line after the count: the write would overwrite a value the
+    // count never showed, so it is refused whole.
+    await s.service.update(a, { analytics_values: { [s.activity.id]: third.id } }, undefined, { manager: runner.manager });
+    const stale = await refusal(runner, () => s.service.alignLinkedValues(
+      { ...body, as_of: count.as_of, expected_rows: count.rows, fingerprint: count.fingerprint }, undefined, { manager: runner.manager },
+    ));
+    assert.equal((stale as any).response?.code, 'bulk_list_changed', 'a value held since the count refuses the write');
+    assert.equal((await held(runner, s, a)).activity, third.id, 'nothing written');
+  });
+}
+
+async function testTargetDimension() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await seed(runner, 'target');
+    const a = await s.line('Alpha', { analytics_values: { [s.orders.id]: s.order1.id, [s.activity.id]: null } });
+    const request = { ids: [a], fields: [s.activityField.id] };
+    const expect0 = async (why: string) => {
+      const count: any = await s.service.alignLinkedValues({ ...request, dry_run: true }, undefined, { manager: runner.manager });
+      assert.deepEqual([count.changes, count.unchanged, count.fields, count.lines], [0, 1, {}, []], `${why}: nothing counted`);
+      const done: any = await s.service.alignLinkedValues(request, undefined, { manager: runner.manager });
+      assert.deepEqual([done.changed, done.fields], [0, {}], `${why}: nothing written`);
+      assert.equal((await held(runner, s, a)).activity, null, `${why}: the field stays empty`);
+    };
+    // The dimension filled is disabled.
+    await runner.query(`UPDATE analytics_axes SET status = 'disabled', disabled_at = now() - interval '1 day' WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.activity.id]);
+    await expect0('a disabled dimension filled');
+    // Enabled again, for CAPEX lines only: an OPEX line is left alone.
+    await runner.query(`UPDATE analytics_axes SET status = 'enabled', disabled_at = NULL, applies_to = 'capex' WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.activity.id]);
+    await expect0('a dimension filled for the other type of line');
   });
 }
 
@@ -176,8 +219,11 @@ async function testLimitedPerson() {
     const outside = await seedCompany(runner, s.tenantId, 'Outside company', 6200);
     const mine = await s.line('Mine', { analytics_values: { [s.orders.id]: s.order1.id } });
     const read = await s.line('Read only', { analytics_values: { [s.orders.id]: s.order1.id } }, 'opex', readOnly);
-    const hidden = await s.line('Hidden', { analytics_values: { [s.orders.id]: s.order1.id } }, 'opex', outside);
     await s.link(s.activityField.id, s.order1.id, { target_category_id: s.operations.id });
+    // Created after the change of the linked value: already aligned. Reached, it would count as
+    // unchanged; out of the person's access, it is not reached and counts as an unknown id does.
+    const hidden = await s.line('Hidden', { analytics_values: { [s.orders.id]: s.order1.id } }, 'opex', outside);
+    assert.equal((await held(runner, s, hidden)).activity, s.operations.id);
     const userId = await seedUser(runner, s.tenantId, `align-${s.tenantId.slice(0, 8)}@example.com`);
     await runner.query(`UPDATE users SET data_access_mode = 'limited' WHERE tenant_id = $1 AND id = $2`, [s.tenantId, userId]);
     for (const [companyId, access] of [[s.company.companyId, 'edit'], [readOnly.companyId, 'read']]) {
@@ -187,19 +233,22 @@ async function testLimitedPerson() {
       );
     }
     assert.equal(await applyDataAccess(runner, userId), 'limited');
-    const body = { ids: [mine, read, hidden], fields: [s.activityField.id] };
+    const unknown = '00000000-0000-4000-8000-000000000001';
+    const body = { ids: [mine, read, hidden, unknown], fields: [s.activityField.id] };
     const count: any = await s.service.alignLinkedValues({ ...body, dry_run: true }, userId, { manager: runner.manager });
-    assert.deepEqual([count.rows, count.changes, count.refused], [3, 1, { not_found: 1, read_only: 1 }]);
+    assert.deepEqual([count.rows, count.changes, count.unchanged, count.refused], [4, 1, 0, { not_found: 2, read_only: 1 }],
+      'the hidden line counts as the unknown id: not reached');
     assert.deepEqual(count.left.map((line: any) => [line.name, line.reason]), [['Read only', 'read_only']], 'the line read only is named; the hidden one is not');
     assert.equal(JSON.stringify(count).includes(hidden), false, 'nothing of the hidden line');
     const done: any = await s.service.alignLinkedValues(body, userId, { manager: runner.manager });
     assert.equal(done.changed, 1);
     assert.equal((await held(runner, s, mine)).activity, s.operations.id);
+    assert.equal((await held(runner, s, read)).activity, s.projects.id, 'the line read only is not written');
   });
 }
 
 runSpecs('budget-line-linked-align.integration.spec', [
-  testAcceptanceCase, testFieldRules, testDisabledAndNatures, testConfirmation, testLimitedPerson,
+  testAcceptanceCase, testFieldRules, testDisabledAndNatures, testConfirmation, testHeldValueChanged, testTargetDimension, testLimitedPerson,
 ]).catch((err) => {
   console.error(err);
   process.exit(1);

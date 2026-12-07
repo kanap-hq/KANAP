@@ -141,8 +141,9 @@ export async function alignBudgetLinesOnLinkedValues(body: unknown, deps: Linked
       return rows.map((row) => ({ ...row, plan: linkedAlignPlan(catalog, row, ticked) }));
     },
 
-    // The values the line takes, by field: what the count confirms besides the lines.
-    rowChange: (row) => JSON.stringify(row.plan.map((entry) => [linkedTargetKey(entry), entry.expected])),
+    // The values the line holds and takes, by field: what the count confirms besides the lines (a
+    // value put on the line since the count, and never shown, is not overwritten).
+    rowChange: (row) => JSON.stringify(row.plan.map((entry) => [linkedTargetKey(entry), entry.actual, entry.expected])),
 
     async apply(row) {
       if (row.plan.length === 0) return 'unchanged';
@@ -180,7 +181,10 @@ async function assertLinkedFields(manager: EntityManager, tenantId: string, fiel
     `SELECT id::text AS id FROM analytics_linked_fields WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
     [tenantId, fieldIds],
   );
-  if (found.length !== fieldIds.length) throw new BadRequestException('fields must name linked fields of this workspace.');
+  // Coded: a field removed while the person's dialog was open is said in plain words there.
+  if (found.length !== fieldIds.length) {
+    throw new BadRequestException({ code: 'linked_fields_changed', message: 'fields must name linked fields of this workspace.' });
+  }
 }
 
 /** The dry run's lines, by reference: each change named (one read of the values held), and the lines left. */

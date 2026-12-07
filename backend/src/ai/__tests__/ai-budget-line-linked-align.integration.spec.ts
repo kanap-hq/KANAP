@@ -3,6 +3,7 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
+import { withFullDataAccess } from '../../data-access/full-data-access';
 
 // Kad's "Align on linked values" (`align_budget_lines_linked_values`, lot B5 of 26.12.2): the card
 // counts per linked field the lines that change, the lines already aligned and those left with their
@@ -88,7 +89,7 @@ async function seed(runner: QueryRunner) {
     `INSERT INTO ai_conversations (id, tenant_id, user_id, title, provider, model, provider_source, created_at, updated_at)
      VALUES ($1, $2, $3, 'AI align integration', 'custom', 'align-model', 'custom', now(), now())`,
     [context.conversationId, tenantId, userId]);
-  return { tenantId, context, lines, activity, projects, operations, orders, order1, activityField };
+  return { tenantId, context, lines, activity, projects, operations, orders, order1, activityField, role, company };
 }
 
 type Seeded = Awaited<ReturnType<typeof seed>>;
@@ -154,6 +155,58 @@ async function testStaleAndUnknownField(harness: Harness) {
   });
 }
 
+/**
+ * A limited person: company A in edit, B in read, C outside the access. The card counts the lines of
+ * the access only, the read-only line left with its reason; the hidden line is neither counted nor
+ * named, and the approval writes neither of the two.
+ */
+async function testLimitedPerson(harness: Harness) {
+  await inSeed(harness, async (runner, s) => {
+    if (!(await runner.query(`SELECT to_regrole('kanap_data_limited') IS NOT NULL AS present`))[0].present) {
+      if (process.env.CI) assert.fail('CI installs kanap_data_limited before the migrations');
+      console.log('  skip - kanap_data_limited not installed');
+      return;
+    }
+    const companyB = await one(runner, `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Company B', 'FR', 'Lyon') RETURNING id`, [s.tenantId]);
+    const companyC = await one(runner, `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Company C', 'FR', 'Lyon') RETURNING id`, [s.tenantId]);
+    for (const [n, company] of [[3, companyB], [4, companyC]] as const) {
+      s.lines[n] = await one(runner,
+        `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, paying_company_id, run_build)
+         VALUES ($1, 'opex', $2, 'EUR', '2020-01-01', $3, $4, 'run') RETURNING id`, [s.tenantId, `Line ${n}`, n, company]);
+      for (const [axisId, categoryId] of [[s.orders, s.order1], [s.activity, s.projects]]) {
+        await runner.query(`INSERT INTO spend_item_analytics_values (tenant_id, item_id, axis_id, category_id) VALUES ($1, $2, $3, $4)`, [s.tenantId, s.lines[n], axisId, categoryId]);
+      }
+    }
+    const limited = await one(runner,
+      `INSERT INTO users (tenant_id, first_name, last_name, email, role_id, mfa_enabled, status, locale, data_access_mode, created_at, updated_at)
+       VALUES ($1, 'Limited', 'Tester', $2, $3, false, 'enabled', 'en', 'limited', now(), now()) RETURNING id`,
+      [s.tenantId, `align-limited-${randomUUID().slice(0, 8)}@example.test`, s.role]);
+    await runner.query(`INSERT INTO user_data_access_nodes (tenant_id, user_id, node_type, company_id, access) VALUES ($1, $2, 'company', $3, 'edit'), ($1, $2, 'company', $4, 'read')`,
+      [s.tenantId, limited, s.company, companyB]);
+    const ctx = { ...s.context, userId: limited, conversationId: randomUUID() };
+    await runner.query(
+      `INSERT INTO ai_conversations (id, tenant_id, user_id, title, provider, model, provider_source, created_at, updated_at)
+       VALUES ($1, $2, $3, 'AI align limited', 'custom', 'align-model', 'custom', now(), now())`,
+      [ctx.conversationId, s.tenantId, limited]);
+    assert.equal((await runner.query(`SELECT data_access_apply($1) AS mode`, [limited]))[0].mode, 'limited');
+
+    // Every line of OI-100 the person reads: BL-1 and BL-2 change, BL-3 is read only, BL-4 is not seen.
+    const card = await harness.tools.execute(ctx, TOOL, { filters: { 'analytics:orders': 'OI-100' }, fields: ['activity'] }) as any;
+    const text: string = card.changes.budget_line_linked_align.to;
+    assert.match(text, /- Activity: 2 lines/);
+    assert.match(text, /2 lines to change/);
+    assert.match(text, /Read only for you \(1\)/);
+    for (const outside of ['BL-4', 'Line 4', s.lines[4]]) assert.equal(JSON.stringify(card).includes(outside), false, `${outside} never on the card`);
+    assert.equal(JSON.stringify(card).includes('Not found'), false, 'the hidden line is not even counted');
+    const executed = await harness.previews.executePreview(ctx, card.preview_id) as any;
+    assert.equal(executed.status, 'executed', executed.error_message);
+    assert.equal((await held(runner, s, 1)).activity, s.operations);
+    assert.equal((await held(runner, s, 3)).activity, s.projects, 'the read-only line is left as it is');
+    const hidden = await withFullDataAccess(runner.manager, () => held(runner, s, 4));
+    assert.equal(hidden.activity, s.projects, 'the hidden line is not written');
+  });
+}
+
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for ai-budget-line-linked-align.integration.spec.ts.');
   const { AppModule } = require('../../app.module');
@@ -162,7 +215,7 @@ async function main() {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   const harness: Harness = { app, dataSource: app.get(DataSource), tools: app.get(AiToolRegistry), previews: app.get(AiMutationPreviewService) };
   try {
-    for (const test of [testCardAndApproval, testStaleAndUnknownField]) {
+    for (const test of [testCardAndApproval, testStaleAndUnknownField, testLimitedPerson]) {
       await test(harness);
       console.log(`  ${test.name}: OK`);
     }
