@@ -1,4 +1,4 @@
-import { writeCsvHeader, type CsvLanguage } from '../common/csv-sheet';
+import { type CsvLanguage } from '../common/csv-sheet';
 import { APPLICATION_FIXED_LABELS } from './application-fixed-labels';
 import { ApplicationsListService } from './services/applications-list.service';
 import { classificationReadState } from './services/application-classification';
@@ -44,7 +44,6 @@ import {
   CsvImportResult,
   CsvFieldInfo,
   CsvResolverService,
-  CSV_CONTENT_TYPE,
 } from '../common/csv';
 import type { ExportFileFormat } from '../common/xlsx';
 import { applicationCsvConfig, changedApplicationColumns, csvOwnerKeys, csvResidencyCodes, sameKeys, usersByEmail } from './application-csv.config';
@@ -131,17 +130,17 @@ export class ApplicationsCsvService {
   }): Promise<CsvExportResult<F>> {
     const { manager, tenantId, scope, fields, preset, lifecycle, criticality, status } = opts;
 
-    // For template export, just return headers (all importable fields)
+    // The template is the data export's headers, in the language of the file, for the importable
+    // columns: the common export titles them from the same config (`headerLabels`) and in the same
+    // order as the data export, and refuses `format=xlsx` (a template is a CSV). No row is read.
     if (scope === 'template') {
-      const headers = this.buildExportHeaders(fields, preset, 'template');
-      if (opts.format === 'xlsx') throw new BadRequestException('An import template is a CSV file: format=xlsx is for the data export.');
-      return {
-        filename: 'application_template.csv',
-        contentType: CSV_CONTENT_TYPE,
-        content: writeCsvHeader(opts.language, headers),
-        rows: 0,
-        warnings: [],
-      } as unknown as CsvExportResult<F>;
+      return this.exportSvc.export(csvConfigForVulnerabilityFeed(applicationCsvConfig), [], {
+        manager,
+        tenantId,
+        scope: 'template',
+        language: opts.language,
+        format: opts.format,
+      });
     }
 
     // Build query for applications with related data
@@ -247,34 +246,6 @@ export class ApplicationsCsvService {
       language: opts.language,
       format: opts.format,
     });
-  }
-
-  /**
-   * Build export headers based on fields/preset/scope.
-   */
-  private buildExportHeaders(fields?: string[], preset?: string, scope?: 'template' | 'data'): string[] {
-    // For template scope, use all importable fields (so users see what they can import)
-    if (scope === 'template') {
-      const importableFields = applicationCsvConfig.fields.filter((f) => f.importable !== false);
-      return importableFields.map((f) => f.csvColumn);
-    }
-
-    // For data export, filter by exportable
-    let selectedFields = csvConfigForVulnerabilityFeed(applicationCsvConfig).fields.filter((f) => f.exportable !== false);
-
-    if (preset && applicationCsvConfig.exportPresets) {
-      const presetConfig = applicationCsvConfig.exportPresets.find((p) => p.name === preset);
-      if (presetConfig) {
-        const presetSet = new Set(presetConfig.fields);
-        selectedFields = selectedFields.filter((f) => presetSet.has(f.csvColumn));
-      }
-    } else if (fields && fields.length > 0) {
-      const fieldSet = new Set(fields);
-      selectedFields = selectedFields.filter((f) => fieldSet.has(f.csvColumn));
-    }
-    // No preset and no explicit fields: return all exportable fields (Full Export)
-
-    return selectedFields.map((f) => f.csvColumn);
   }
 
   /**
