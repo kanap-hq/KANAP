@@ -1,0 +1,406 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
+import { readReportingCurrency } from '../currency/currency-settings.service';
+import { PortfolioCriteriaService } from './portfolio-criteria.service';
+import { PortfolioProjectsService } from './services';
+import { HOURS_PER_DAY } from './utils/time-units';
+import { hasLevel } from '../common/relations/relations-access';
+
+/**
+ * Who reads the costs. `reader` (`portfolio_costs:reader`) receives amounts by contract type and
+ * the days left unvalued, never a person, a name or a rate. `detailed` (`portfolio_costs:contributor`
+ * and above) receives each person with the rate applied and where it comes from.
+ */
+export type CostsView = 'reader' | 'detailed';
+
+/** The view of the person reading: the detailed one from the level the Roles screen names "Detailed reader". */
+export function costsViewOf(ctx: { isAdmin?: boolean; permissions?: Record<string, string> }): CostsView {
+  return hasLevel(ctx, 'portfolio_costs', 'contributor') ? 'detailed' : 'reader';
+}
+
+/** The amounts of one fiscal year, in the reporting currency. */
+export type CostFigures = { year: number; estimate: number; actual: number; at_completion: number };
+/** The days of one fiscal year behind the amounts. */
+export type CostDays = { year: number; estimate_days: number; actual_days: number; at_completion_days: number };
+
+/** Where a person's daily rate comes from (D1): their contributor card, their contract type, or nowhere. */
+export type RateOrigin = 'contributor' | 'employment_type' | 'none';
+
+export type CostPerson = {
+  user_id: string;
+  first_name: string;
+  last_name: string;
+  contributor_id: string | null;
+  daily_rate: number | null;
+  rate_origin: RateOrigin;
+  years: Array<CostFigures & CostDays>;
+};
+
+/** A request's effort of one kind (IT or business), valued at the first built-in contract type's rate. */
+export type CostEffortLine = {
+  category: 'it' | 'business';
+  days: number;
+  daily_rate: number | null;
+  rate_origin: Exclude<RateOrigin, 'contributor'>;
+};
+
+export type CostEmploymentType = { id: string; name: string; is_system: boolean };
+
+export type CostBlock = {
+  /** The contract type; null for the persons without a contributor card or without a type. */
+  employment_type_id: string | null;
+  years: CostFigures[];
+  /** `detailed` only. */
+  people?: CostPerson[];
+  /** `detailed` only, on a request. */
+  efforts?: CostEffortLine[];
+};
+
+export type TimeCosts = {
+  view: CostsView;
+  /** The reporting currency: every rate and amount is in it, never converted (P23). */
+  currency: string;
+  years: number[];
+  /** The tenant's contract types, for their names (none of them carries a rate). */
+  employment_types: CostEmploymentType[];
+  blocks: CostBlock[];
+  totals: CostFigures[];
+  /** The days whose cost is not counted: a rate of zero, no rate, or no person. */
+  unvalued: CostDays[];
+  /** `detailed` only: the days that belong to no person (hours logged without one, effort no one is allocated). */
+  unassigned?: CostDays[];
+};
+
+type YearMap = Map<number, number>;
+
+type PersonWork = {
+  estimate: YearMap;
+  actual: YearMap;
+  remaining: YearMap;
+};
+
+type PersonRateRow = {
+  user_id: string;
+  first_name: string | null;
+  last_name: string | null;
+  contributor_id: string | null;
+  employment_type_id: string | null;
+  own_rate: string | null;
+  type_rate: string | null;
+};
+
+const DAY_MS = 86_400_000;
+
+/** A `YYYY-MM-DD` date as a UTC day number. */
+function dayNumber(date: string): number {
+  return Math.floor(Date.parse(`${date.slice(0, 10)}T00:00:00.000Z`) / DAY_MS);
+}
+
+function yearOfDay(day: number): number {
+  return new Date(day * DAY_MS).getUTCFullYear();
+}
+
+/**
+ * Spreads days that carry no date (the estimate, the remaining work) over the fiscal years, in equal
+ * parts per calendar day from the later of today and the planned start to the planned end (P21; a
+ * fiscal year is a calendar year). With no planned end the window is its first day; an end before
+ * that day leaves everything on it too: no dates at all means the current year.
+ */
+export function spreadOverYears(days: number, window: { today: string; start: string | null; end: string | null }): YearMap {
+  const out: YearMap = new Map();
+  if (!days) return out;
+  const today = dayNumber(window.today);
+  const from = Math.max(today, window.start ? dayNumber(window.start) : today);
+  const to = Math.max(from, window.end ? dayNumber(window.end) : from);
+  const total = to - from + 1;
+  for (let year = yearOfDay(from); year <= yearOfDay(to); year += 1) {
+    const first = Math.max(from, Math.floor(Date.UTC(year, 0, 1) / DAY_MS));
+    const last = Math.min(to, Math.floor(Date.UTC(year, 11, 31) / DAY_MS));
+    out.set(year, (days * (last - first + 1)) / total);
+  }
+  return out;
+}
+
+const add = (map: YearMap, year: number, value: number) => map.set(year, (map.get(year) ?? 0) + value);
+const at = (map: YearMap, year: number) => map.get(year) ?? 0;
+const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+function rateOf(row: PersonRateRow | undefined): { rate: number | null; origin: RateOrigin } {
+  // A rate counts only for a person with a contributor card: their own first, zero included (D1).
+  if (!row?.contributor_id) return { rate: null, origin: 'none' };
+  if (row.own_rate != null) return { rate: Number(row.own_rate), origin: 'contributor' };
+  if (row.type_rate != null) return { rate: Number(row.type_rate), origin: 'employment_type' };
+  return { rate: null, origin: 'none' };
+}
+
+/**
+ * The cost of the time of a project or a request (D1, D8, P20 to P23), recomputed at each read:
+ * nothing is stored. Three figures per fiscal year:
+ *
+ * - estimate: the estimated effort, shared among the people as the Effort tab shares it
+ *   (`getEffortAllocations`), times each person's rate;
+ * - actual: the hours logged on the project and on its tasks, as days (`HOURS_PER_DAY`), times the
+ *   rate of whoever logged them; hours without a person are not valued;
+ * - at completion: the actual, plus the remaining work (estimate × (1 − progress)) times the rate.
+ *
+ * The rates are read here, for the people concerned only, and leave this service only in the
+ * `detailed` view. Reads run on the request's manager (its data scope applies) and name the tenant.
+ * Nothing in `src/ai` imports this service (`portfolio-time-costs.spec.ts`).
+ */
+@Injectable()
+export class PortfolioTimeCostsService {
+  constructor(
+    private readonly projects: PortfolioProjectsService,
+    private readonly criteria: PortfolioCriteriaService,
+  ) {}
+
+  async projectCosts(
+    tenantId: string,
+    projectId: string,
+    view: CostsView,
+    opts: { manager: EntityManager; today?: string },
+  ): Promise<TimeCosts> {
+    const { manager } = opts;
+    const today = opts.today ?? new Date().toISOString().slice(0, 10);
+    const [project] = await manager.query(
+      `SELECT estimated_effort_it, estimated_effort_business, execution_progress,
+              planned_start::text AS planned_start, planned_end::text AS planned_end
+         FROM portfolio_projects WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, projectId],
+    );
+    if (!project) throw new NotFoundException('Project not found');
+
+    const window = { today, start: project.planned_start ?? null, end: project.planned_end ?? null };
+    const remainingShare = 1 - Math.min(100, Math.max(0, Number(project.execution_progress) || 0)) / 100;
+    const work = new Map<string, PersonWork>();
+    const unassigned: PersonWork = { estimate: new Map(), actual: new Map(), remaining: new Map() };
+    const workOf = (userId: string | null) => {
+      if (!userId) return unassigned;
+      let entry = work.get(userId);
+      if (!entry) work.set(userId, (entry = { estimate: new Map(), actual: new Map(), remaining: new Map() }));
+      return entry;
+    };
+
+    // The estimate, shared as the Effort tab shares it; what no one is allocated belongs to no one.
+    for (const kind of ['it', 'business'] as const) {
+      const estimated = Number(kind === 'it' ? project.estimated_effort_it : project.estimated_effort_business) || 0;
+      if (estimated <= 0) continue;
+      const allocation = await this.projects.getEffortAllocations(projectId, kind, { manager });
+      let allocated = 0;
+      for (const row of allocation.allocations as Array<{ user_id: string; allocation_pct: number | string }>) {
+        const pct = Number(row.allocation_pct) || 0;
+        if (pct <= 0) continue;
+        allocated += pct;
+        this.addEstimate(workOf(String(row.user_id)), (estimated * pct) / 100, remainingShare, window);
+      }
+      if (allocated < 100) this.addEstimate(unassigned, (estimated * (100 - allocated)) / 100, remainingShare, window);
+    }
+
+    // The hours logged on the project and on its tasks, by person and year.
+    const hours: Array<{ user_id: string | null; year: number; hours: number }> = await manager.query(
+      `SELECT user_id::text AS user_id, EXTRACT(YEAR FROM logged_at)::int AS year, SUM(hours)::float8 AS hours
+         FROM portfolio_project_time_entries
+        WHERE tenant_id = $1 AND project_id = $2
+        GROUP BY 1, 2
+       UNION ALL
+       SELECT tte.user_id::text, EXTRACT(YEAR FROM tte.logged_at)::int, SUM(tte.hours)::float8
+         FROM task_time_entries tte
+         JOIN tasks t ON t.id = tte.task_id AND t.tenant_id = tte.tenant_id
+        WHERE tte.tenant_id = $1 AND t.related_object_type = 'project' AND t.related_object_id = $2
+        GROUP BY 1, 2`,
+      [tenantId, projectId],
+    );
+    for (const row of hours) add(workOf(row.user_id).actual, Number(row.year), Number(row.hours) / HOURS_PER_DAY);
+
+    const rates = await this.personRates(manager, tenantId, [...work.keys()]);
+    return this.assemble(manager, tenantId, view, today, work, unassigned, rates);
+  }
+
+  /**
+   * A request's estimate: its effort from the evaluation (`calculateEffortFromCriteria`) times the rate
+   * of the first built-in active contract type ("Internal" unless renamed), on the current fiscal year.
+   * Nothing when no time estimation is chosen.
+   */
+  async requestCosts(
+    tenantId: string,
+    requestId: string,
+    view: CostsView,
+    opts: { manager: EntityManager; today?: string },
+  ): Promise<TimeCosts> {
+    const { manager } = opts;
+    const today = opts.today ?? new Date().toISOString().slice(0, 10);
+    const year = Number(today.slice(0, 4));
+    const [request] = await manager.query(
+      `SELECT criteria_values FROM portfolio_requests WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, requestId],
+    );
+    if (!request) throw new NotFoundException('Request not found');
+    const effort = await this.criteria.calculateEffortFromCriteria(request.criteria_values || {}, tenantId, { manager });
+    const [type] = await manager.query(
+      `SELECT et.id::text AS id, r.daily_rate
+         FROM portfolio_employment_types et
+         LEFT JOIN portfolio_cost_rates r ON r.tenant_id = et.tenant_id AND r.employment_type_id = et.id
+        WHERE et.tenant_id = $1 AND et.is_system = true AND et.is_active = true
+        ORDER BY et.display_order ASC LIMIT 1`,
+      [tenantId],
+    );
+    const rate = type?.daily_rate != null ? Number(type.daily_rate) : null;
+    const efforts: CostEffortLine[] = [];
+    for (const category of ['it', 'business'] as const) {
+      const days = Number(category === 'it' ? effort.estimated_effort_it : effort.estimated_effort_business);
+      if (!Number.isFinite(days) || days <= 0) continue;
+      efforts.push({ category, days, daily_rate: rate, rate_origin: rate == null ? 'none' : 'employment_type' });
+    }
+    const days = efforts.reduce((sum, line) => sum + line.days, 0);
+    const amount = rate == null ? 0 : days * rate;
+    const valued = rate != null && rate > 0;
+    const figures = (estimate: number): CostFigures => ({ year, estimate: round2(estimate), actual: 0, at_completion: 0 });
+    const blocks: CostBlock[] = efforts.length
+      ? [{ employment_type_id: type?.id ?? null, years: [figures(amount)], ...(view === 'detailed' ? { efforts } : {}) }]
+      : [];
+    return {
+      view,
+      currency: await readReportingCurrency(manager, tenantId),
+      years: [year],
+      employment_types: await this.employmentTypes(manager, tenantId),
+      blocks,
+      totals: [figures(amount)],
+      unvalued: [{ year, estimate_days: round2(valued ? 0 : days), actual_days: 0, at_completion_days: 0 }],
+    };
+  }
+
+  private addEstimate(target: PersonWork, days: number, remainingShare: number, window: { today: string; start: string | null; end: string | null }) {
+    for (const [year, value] of spreadOverYears(days, window)) add(target.estimate, year, value);
+    for (const [year, value] of spreadOverYears(days * remainingShare, window)) add(target.remaining, year, value);
+  }
+
+  /**
+   * The rate of each person, read for the costs only: never returned as such. A rate counts only
+   * with a contributor card (a person's rate row without one values nothing).
+   */
+  private async personRates(manager: EntityManager, tenantId: string, userIds: string[]): Promise<Map<string, PersonRateRow>> {
+    if (!userIds.length) return new Map();
+    const rows: PersonRateRow[] = await manager.query(
+      `SELECT u.id::text AS user_id, u.first_name, u.last_name,
+              tmc.id::text AS contributor_id, tmc.employment_type_id::text AS employment_type_id,
+              own.daily_rate AS own_rate, tr.daily_rate AS type_rate
+         FROM users u
+         LEFT JOIN portfolio_team_member_configs tmc ON tmc.tenant_id = $1 AND tmc.user_id = u.id
+         LEFT JOIN portfolio_cost_rates own ON own.tenant_id = $1 AND own.user_id = tmc.user_id
+         LEFT JOIN portfolio_cost_rates tr ON tr.tenant_id = $1 AND tr.employment_type_id = tmc.employment_type_id
+        WHERE u.tenant_id = $1 AND u.id = ANY($2::uuid[])`,
+      [tenantId, userIds],
+    );
+    return new Map(rows.map((row) => [row.user_id, row]));
+  }
+
+  private employmentTypes(manager: EntityManager, tenantId: string): Promise<CostEmploymentType[]> {
+    return manager.query(
+      `SELECT id::text AS id, name, is_system FROM portfolio_employment_types
+        WHERE tenant_id = $1 ORDER BY display_order ASC, name ASC`,
+      [tenantId],
+    );
+  }
+
+  private async assemble(
+    manager: EntityManager,
+    tenantId: string,
+    view: CostsView,
+    today: string,
+    work: Map<string, PersonWork>,
+    unassigned: PersonWork,
+    rates: Map<string, PersonRateRow>,
+  ): Promise<TimeCosts> {
+    const yearSet = new Set<number>([Number(today.slice(0, 4))]);
+    for (const entry of [...work.values(), unassigned]) {
+      for (const map of [entry.estimate, entry.actual, entry.remaining]) for (const year of map.keys()) yearSet.add(year);
+    }
+    const years = [...yearSet].sort((a, b) => a - b);
+
+    const blocks = new Map<string | null, { amounts: YearMap[]; people: CostPerson[] }>();
+    const totals = [new Map(), new Map(), new Map()] as YearMap[];
+    const unvalued = [new Map(), new Map(), new Map()] as YearMap[];
+
+    const daysOf = (entry: PersonWork, year: number) => {
+      const estimate = at(entry.estimate, year);
+      const actual = at(entry.actual, year);
+      return [estimate, actual, actual + at(entry.remaining, year)];
+    };
+
+    for (const [userId, entry] of work) {
+      const row = rates.get(userId);
+      const { rate, origin } = rateOf(row);
+      const typeId = row?.contributor_id ? row.employment_type_id ?? null : null;
+      let block = blocks.get(typeId);
+      if (!block) blocks.set(typeId, (block = { amounts: [new Map(), new Map(), new Map()], people: [] }));
+      const personYears: Array<CostFigures & CostDays> = [];
+      for (const year of years) {
+        const days = daysOf(entry, year);
+        const amounts = days.map((value) => value * (rate ?? 0));
+        amounts.forEach((value, index) => {
+          add(block!.amounts[index], year, value);
+          add(totals[index], year, value);
+        });
+        if (!rate) days.forEach((value, index) => add(unvalued[index], year, value));
+        personYears.push({
+          year,
+          estimate: round2(amounts[0]),
+          actual: round2(amounts[1]),
+          at_completion: round2(amounts[2]),
+          estimate_days: round2(days[0]),
+          actual_days: round2(days[1]),
+          at_completion_days: round2(days[2]),
+        });
+      }
+      block.people.push({
+        user_id: userId,
+        first_name: row?.first_name ?? '',
+        last_name: row?.last_name ?? '',
+        contributor_id: row?.contributor_id ?? null,
+        daily_rate: rate,
+        rate_origin: origin,
+        years: personYears,
+      });
+    }
+    for (const year of years) daysOf(unassigned, year).forEach((value, index) => add(unvalued[index], year, value));
+
+    const figures = (maps: YearMap[]): CostFigures[] => years.map((year) => ({
+      year,
+      estimate: round2(at(maps[0], year)),
+      actual: round2(at(maps[1], year)),
+      at_completion: round2(at(maps[2], year)),
+    }));
+    const days = (maps: YearMap[]): CostDays[] => years.map((year) => ({
+      year,
+      estimate_days: round2(at(maps[0], year)),
+      actual_days: round2(at(maps[1], year)),
+      at_completion_days: round2(at(maps[2], year)),
+    }));
+
+    const types = await this.employmentTypes(manager, tenantId);
+    const order = new Map(types.map((type, index) => [type.id, index]));
+    const rank = (id: string | null) => (id == null ? types.length : order.get(id) ?? types.length);
+    const fullName = (person: CostPerson) => `${person.first_name} ${person.last_name}`.trim();
+    const answer: TimeCosts = {
+      view,
+      currency: await readReportingCurrency(manager, tenantId),
+      years,
+      employment_types: types,
+      blocks: [...blocks.entries()]
+        .sort(([a], [b]) => rank(a) - rank(b))
+        .map(([typeId, block]) => ({
+          employment_type_id: typeId,
+          years: figures(block.amounts),
+          // The persons, their names and their rates leave only in the detailed view.
+          ...(view === 'detailed' ? { people: block.people.sort((a, b) => fullName(a).localeCompare(fullName(b))) } : {}),
+        })),
+      totals: figures(totals),
+      unvalued: days(unvalued),
+    };
+    if (view === 'detailed') {
+      const atCompletion: YearMap = new Map(years.map((year) => [year, daysOf(unassigned, year)[2]]));
+      answer.unassigned = days([unassigned.estimate, unassigned.actual, atCompletion]);
+    }
+    return answer;
+  }
+}

@@ -1,0 +1,268 @@
+// @database-spec
+import 'dotenv/config';
+import 'reflect-metadata';
+import * as assert from 'node:assert/strict';
+import type { QueryRunner } from 'typeorm';
+import dataSource from '../../data-source';
+import { createRaceTenant, dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
+import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
+import { PortfolioTimeCostsService, type TimeCosts } from '../portfolio-time-costs.service';
+import { PortfolioProjectsService } from '../services';
+import { PortfolioProjectsCrudService } from '../services/portfolio-projects-crud.service';
+import { PortfolioCriteriaService } from '../portfolio-criteria.service';
+import { inTenant } from './cost-rates.fixtures';
+
+// The cost of the time of a project and of a request, on a real database, every figure set by hand.
+//
+// Rates: Internal 500, External 800. Alice (Internal) has her own 600, Bob (External) takes 800,
+// Carol (Internal) has her own 0 (her days are counted, not valued), Dan has no contributor card
+// (his rate row of 999 values nothing). Today is 2026-10-01; the project is planned from
+// 2026-01-01 to 2027-04-02, so what has no date (estimate, remaining work) spreads from today to
+// the end: 92 days in 2026, 92 in 2027, half on each year. Estimate: IT 40 days shared 50/25/25 by
+// Alice, Bob and Carol (20, 10, 10), business 10 days of which Dan holds 60 % (6) and nobody 40 %
+// (4). Progress 25 %: the remaining work is 75 % of the estimate.
+//
+// Logged: Alice 16 h on the project in 2025 (2 d) and 12 h on a task in 2026 (1.5 d), Bob 12 h on a
+// task in 2026 (1.5 d), Carol 8 h (1 d), Dan 4 h (0.5 d) and 8 h without a person (1 d) in 2026.
+//
+//            estimate (2026 = 2027)      actual 2025 / 2026      at completion 2025 / 2026 / 2027
+// Alice      10 d x 600 = 6 000          2 d = 1 200 / 1.5 d = 900   1 200 / 900 + 7.5 x 600 = 5 400 / 4 500
+// Bob         5 d x 800 = 4 000          - / 1.5 d = 1 200            - / 1 200 + 3.75 x 800 = 4 200 / 3 000
+// Carol       5 d x 0 (unvalued)         - / 1 d (unvalued)           - / 4.75 d / 3.75 d (unvalued)
+// Dan         3 d (unvalued)             - / 0.5 d (unvalued)         - / 2.75 d / 2.25 d (unvalued)
+// nobody      2 d (unvalued)             - / 1 d (unvalued)           - / 2.5 d / 1.5 d (unvalued)
+//
+// The reader of the costs receives the same amounts by contract type, and nothing that names a
+// person or holds a rate: checked on the whole answer.
+// @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
+
+const TODAY = '2026-10-01';
+
+type Seeded = {
+  tenantId: string;
+  internal: string;
+  external: string;
+  project: string;
+  request: string;
+  emptyRequest: string;
+  people: Record<'alice' | 'bob' | 'carol' | 'dan', { user: string; contributor: string | null }>;
+};
+
+async function one(runner: QueryRunner, sql: string, params: unknown[]): Promise<string> {
+  const [row] = await runner.query(sql, params);
+  return row.id as string;
+}
+
+async function seedProject(tenantId: string): Promise<Seeded> {
+  return seed(tenantId, async (runner) => {
+    const internal = await one(runner, `INSERT INTO portfolio_employment_types (tenant_id, name, display_order, is_system) VALUES ($1, 'Internal', 0, true) RETURNING id`, [tenantId]);
+    const external = await one(runner, `INSERT INTO portfolio_employment_types (tenant_id, name, display_order, is_system) VALUES ($1, 'External', 1, true) RETURNING id`, [tenantId]);
+    await runner.query(`INSERT INTO portfolio_cost_rates (tenant_id, employment_type_id, daily_rate) VALUES ($1, $2, 500), ($1, $3, 800)`, [tenantId, internal, external]);
+
+    const person = async (first: string, last: string, number: number | null, type: string | null, rate: number | null) => {
+      const user = (await seedPerson(runner, tenantId, { first, last }, { tasks: 'reader' })).id;
+      const contributor = number == null ? null : await one(
+        runner,
+        `INSERT INTO portfolio_team_member_configs (tenant_id, user_id, item_number, employment_type_id) VALUES ($1, $2, $3, $4) RETURNING id`,
+        [tenantId, user, number, type],
+      );
+      if (rate != null) await runner.query(`INSERT INTO portfolio_cost_rates (tenant_id, user_id, daily_rate) VALUES ($1, $2, $3)`, [tenantId, user, rate]);
+      return { user, contributor };
+    };
+    const people = {
+      alice: await person('Alice', 'Martin', 1, internal, 600),
+      bob: await person('Bob', 'Durand', 2, external, null),
+      carol: await person('Carol', 'Petit', 3, internal, 0),
+      dan: await person('Dan', 'Moreau', null, null, 999),
+    };
+
+    const project = await one(
+      runner,
+      `INSERT INTO portfolio_projects (tenant_id, item_number, name, planned_start, planned_end, estimated_effort_it, estimated_effort_business,
+                                       execution_progress, it_effort_allocation_mode, business_effort_allocation_mode)
+       VALUES ($1, 1, 'Costed project', '2026-01-01', '2027-04-02', 40, 10, 25, 'manual', 'manual') RETURNING id`,
+      [tenantId],
+    );
+    for (const [user, type, pct] of [[people.alice.user, 'it', 50], [people.bob.user, 'it', 25], [people.carol.user, 'it', 25], [people.dan.user, 'business', 60]] as const) {
+      await runner.query(
+        `INSERT INTO portfolio_project_effort_allocations (tenant_id, project_id, user_id, effort_type, allocation_pct) VALUES ($1, $2, $3, $4, $5)`,
+        [tenantId, project, user, type, pct],
+      );
+    }
+    const task = await one(
+      runner,
+      `INSERT INTO tasks (tenant_id, item_number, title, related_object_type, related_object_id) VALUES ($1, 1, 'Costed task', 'project', $2) RETURNING id`,
+      [tenantId, project],
+    );
+    const projectHours: Array<[string | null, number, string]> = [
+      [people.alice.user, 16, '2025-11-15T10:00:00Z'],
+      [people.carol.user, 8, '2026-02-01T10:00:00Z'],
+      [people.dan.user, 4, '2026-02-02T10:00:00Z'],
+      [null, 8, '2026-02-03T10:00:00Z'],
+    ];
+    for (const [user, hours, at] of projectHours) {
+      await runner.query(
+        `INSERT INTO portfolio_project_time_entries (tenant_id, project_id, category, user_id, hours, logged_at) VALUES ($1, $2, 'it', $3, $4, $5)`,
+        [tenantId, project, user, hours, at],
+      );
+    }
+    for (const [user, hours, at] of [[people.alice.user, 12, '2026-03-10T10:00:00Z'], [people.bob.user, 12, '2026-05-05T10:00:00Z']] as const) {
+      await runner.query(
+        `INSERT INTO task_time_entries (tenant_id, task_id, user_id, hours, category, logged_at) VALUES ($1, $2, $3, $4, 'it', $5)`,
+        [tenantId, task, user, hours, at],
+      );
+    }
+
+    // A request whose evaluation estimates 10-20 days of IT (15) and 0-10 of business (5).
+    const values: Record<string, string> = {};
+    for (const [key, label] of [['time_estimation_it', '10-20 MD'], ['time_estimation_business', '0-10 MD']]) {
+      const criterion = await one(runner, `INSERT INTO portfolio_criteria (tenant_id, name, system_key) VALUES ($1, $2, $2) RETURNING id`, [tenantId, key]);
+      values[criterion] = await one(
+        runner,
+        `INSERT INTO portfolio_criterion_values (tenant_id, criterion_id, label, position) VALUES ($1, $2, $3, 0) RETURNING id`,
+        [tenantId, criterion, label],
+      );
+    }
+    const request = await one(runner, `INSERT INTO portfolio_requests (tenant_id, item_number, name, criteria_values) VALUES ($1, 1, 'Costed request', $2) RETURNING id`, [tenantId, values]);
+    const emptyRequest = await one(runner, `INSERT INTO portfolio_requests (tenant_id, item_number, name) VALUES ($1, 2, 'Unestimated request') RETURNING id`, [tenantId]);
+    return { tenantId, internal, external, project, request, emptyRequest, people };
+  });
+}
+
+function service(): PortfolioTimeCostsService {
+  // The real effort allocation and criteria reads: no third copy of their rules.
+  const crud = new PortfolioProjectsCrudService(
+    undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any,
+  );
+  const projects = new PortfolioProjectsService(
+    undefined as any, crud, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any,
+  );
+  return new PortfolioTimeCostsService(projects, new PortfolioCriteriaService(undefined as any, undefined as any, undefined as any, undefined as any, undefined as any));
+}
+
+const figures = (rows: Array<[number, number, number, number]>) => rows.map(([year, estimate, actual, at_completion]) => ({ year, estimate, actual, at_completion }));
+const days = (rows: Array<[number, number, number, number]>) => rows.map(([year, estimate_days, actual_days, at_completion_days]) => ({ year, estimate_days, actual_days, at_completion_days }));
+
+async function projectCosts(seeded: Seeded, view: 'reader' | 'detailed'): Promise<TimeCosts> {
+  return inTenant(seeded.tenantId, (runner) => service().projectCosts(seeded.tenantId, seeded.project, view, { manager: runner.manager, today: TODAY }));
+}
+
+async function testProjectReader(seeded: Seeded) {
+  const answer = await projectCosts(seeded, 'reader');
+  assert.equal(answer.view, 'reader');
+  assert.equal(answer.currency, 'EUR');
+  assert.deepEqual(answer.years, [2025, 2026, 2027]);
+  assert.deepEqual(answer.blocks, [
+    // Alice and Carol.
+    { employment_type_id: seeded.internal, years: figures([[2025, 0, 1200, 1200], [2026, 6000, 900, 5400], [2027, 6000, 0, 4500]]) },
+    // Bob.
+    { employment_type_id: seeded.external, years: figures([[2025, 0, 0, 0], [2026, 4000, 1200, 4200], [2027, 4000, 0, 3000]]) },
+    // Dan, without a contributor card: his rate row values nothing.
+    { employment_type_id: null, years: figures([[2025, 0, 0, 0], [2026, 0, 0, 0], [2027, 0, 0, 0]]) },
+  ]);
+  assert.deepEqual(answer.totals, figures([[2025, 0, 1200, 1200], [2026, 10000, 2100, 9600], [2027, 10000, 0, 7500]]));
+  // Carol (rate 0), Dan (no rate) and the days of nobody.
+  assert.deepEqual(answer.unvalued, days([[2025, 0, 0, 0], [2026, 10, 2.5, 10], [2027, 10, 0, 7.5]]));
+  assert.equal(answer.unassigned, undefined);
+  assertNothingPersonal(answer, seeded);
+}
+
+/** The whole answer of a reader: no person, no name, no rate, wherever they would hide. */
+function assertNothingPersonal(answer: TimeCosts, seeded: Seeded) {
+  const text = JSON.stringify(answer);
+  const forbiddenStrings = [
+    ...Object.values(seeded.people).flatMap((person) => [person.user, person.contributor].filter((id): id is string => !!id)),
+    'Alice', 'Martin', 'Bob', 'Durand', 'Carol', 'Petit', 'Dan', 'Moreau',
+  ];
+  for (const value of forbiddenStrings) assert.ok(!text.includes(value), `the reader's answer never holds ${value}`);
+  const forbiddenKeys = new Set(['people', 'efforts', 'unassigned', 'daily_rate', 'rate_origin', 'user_id', 'contributor_id', 'first_name', 'last_name']);
+  const rates = new Set([500, 600, 800, 999]);
+  const walk = (value: unknown, path: string) => {
+    if (typeof value === 'number') assert.ok(!rates.has(value), `${path}: ${value} is a rate`);
+    if (Array.isArray(value)) value.forEach((item, index) => walk(item, `${path}[${index}]`));
+    else if (value && typeof value === 'object') {
+      for (const [key, inner] of Object.entries(value)) {
+        assert.ok(!forbiddenKeys.has(key), `${path}.${key} is not for a reader`);
+        walk(inner, `${path}.${key}`);
+      }
+    }
+  };
+  walk(answer, 'answer');
+}
+
+async function testProjectDetailed(seeded: Seeded) {
+  const answer = await projectCosts(seeded, 'detailed');
+  assert.equal(answer.view, 'detailed');
+  // The same amounts as the reader's.
+  const reader = await projectCosts(seeded, 'reader');
+  assert.deepEqual(answer.totals, reader.totals);
+  assert.deepEqual(answer.unvalued, reader.unvalued);
+  assert.deepEqual(answer.blocks.map((block) => block.years), reader.blocks.map((block) => block.years));
+
+  const people = Object.fromEntries(answer.blocks.flatMap((block) => (block.people ?? []).map((person) => [person.first_name, { block: block.employment_type_id, ...person }])));
+  const { alice, bob, carol, dan } = seeded.people;
+  assert.deepEqual(
+    Object.entries(people).map(([name, person]) => [name, person.block, person.user_id, person.contributor_id, person.daily_rate, person.rate_origin]),
+    [
+      ['Alice', seeded.internal, alice.user, alice.contributor, 600, 'contributor'],
+      ['Carol', seeded.internal, carol.user, carol.contributor, 0, 'contributor'],
+      ['Bob', seeded.external, bob.user, bob.contributor, 800, 'employment_type'],
+      ['Dan', null, dan.user, null, null, 'none'],
+    ],
+  );
+  const row = (name: string, year: number) => people[name].years.find((entry) => entry.year === year);
+  assert.deepEqual(row('Alice', 2026), { year: 2026, estimate: 6000, actual: 900, at_completion: 5400, estimate_days: 10, actual_days: 1.5, at_completion_days: 9 });
+  assert.deepEqual(row('Alice', 2025), { year: 2025, estimate: 0, actual: 1200, at_completion: 1200, estimate_days: 0, actual_days: 2, at_completion_days: 2 });
+  assert.deepEqual(row('Bob', 2027), { year: 2027, estimate: 4000, actual: 0, at_completion: 3000, estimate_days: 5, actual_days: 0, at_completion_days: 3.75 });
+  assert.deepEqual(row('Carol', 2026), { year: 2026, estimate: 0, actual: 0, at_completion: 0, estimate_days: 5, actual_days: 1, at_completion_days: 4.75 });
+  assert.deepEqual(row('Dan', 2026), { year: 2026, estimate: 0, actual: 0, at_completion: 0, estimate_days: 3, actual_days: 0.5, at_completion_days: 2.75 });
+  assert.deepEqual(answer.unassigned, days([[2025, 0, 0, 0], [2026, 2, 1, 2.5], [2027, 2, 0, 1.5]]));
+}
+
+async function testRequest(seeded: Seeded) {
+  const run = (id: string, view: 'reader' | 'detailed') => inTenant(seeded.tenantId, (runner) => service().requestCosts(seeded.tenantId, id, view, { manager: runner.manager, today: TODAY }));
+  const reader = await run(seeded.request, 'reader');
+  // (15 + 5) days x 500, the rate of Internal, the first built-in type; on the current year.
+  assert.deepEqual(reader.blocks, [{ employment_type_id: seeded.internal, years: figures([[2026, 10000, 0, 0]]) }]);
+  assert.deepEqual(reader.totals, figures([[2026, 10000, 0, 0]]));
+  assert.deepEqual(reader.unvalued, days([[2026, 0, 0, 0]]));
+  assertNothingPersonal(reader, seeded);
+
+  const detailed = await run(seeded.request, 'detailed');
+  assert.deepEqual(detailed.blocks[0].efforts, [
+    { category: 'it', days: 15, daily_rate: 500, rate_origin: 'employment_type' },
+    { category: 'business', days: 5, daily_rate: 500, rate_origin: 'employment_type' },
+  ]);
+
+  const empty = await run(seeded.emptyRequest, 'detailed');
+  assert.deepEqual(empty.blocks, [], 'no time estimation chosen: nothing');
+  assert.deepEqual(empty.totals, figures([[2026, 0, 0, 0]]));
+
+  // A rate change shows at the next read: nothing is stored.
+  await seed(seeded.tenantId, (runner) => runner.query(
+    `UPDATE portfolio_cost_rates SET daily_rate = 450 WHERE tenant_id = $1 AND employment_type_id = $2`,
+    [seeded.tenantId, seeded.internal],
+  ));
+  assert.deepEqual((await run(seeded.request, 'reader')).totals, figures([[2026, 9000, 0, 0]]));
+}
+
+async function run() {
+  await dataSource.initialize();
+  let tenantId: string | null = null;
+  try {
+    tenantId = await createRaceTenant('time-costs');
+    const seeded = await seedProject(tenantId);
+    await testProjectReader(seeded);
+    await testProjectDetailed(seeded);
+    await testRequest(seeded);
+    console.log('portfolio-time-costs.integration.spec: ok');
+  } finally {
+    if (tenantId) await dropRaceTenant(tenantId);
+    await dataSource.destroy();
+  }
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

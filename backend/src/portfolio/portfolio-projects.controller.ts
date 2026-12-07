@@ -48,6 +48,7 @@ import { assertApplicationsInScope, idsInScope, PortfolioLinkedReads } from './p
 import { cancelCreation, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
 import { countEditedManagedDocuments, withChildCount, type CreationChanges } from '../common/creation/creation-changes';
 import { PortfolioProjectCreationService } from './services/portfolio-project-creation.service';
+import { costsViewOf, PortfolioTimeCostsService } from './portfolio-time-costs.service';
 import {
   PortfolioRelationsService,
   PROJECT_RELATION_READS,
@@ -91,6 +92,7 @@ export class PortfolioProjectsController {
     private readonly dataSource: DataSource,
     private readonly relations: PortfolioRelationsService,
     private readonly creationSvc: PortfolioProjectCreationService,
+    private readonly timeCosts: PortfolioTimeCostsService,
   ) {}
 
   /**
@@ -761,6 +763,22 @@ export class PortfolioProjectsController {
       manager: ctx.manager,
       userId: ctx.userId ?? null,
     });
+  }
+
+  // ==================== COSTS ====================
+
+  /**
+   * The cost of the project's time (`portfolio_costs`), on a project the person may open. A reader of
+   * the costs receives amounts by contract type; the detailed view (`contributor` and above) each
+   * person with their rate.
+   */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_costs', 'reader')
+  @Get(':id/costs')
+  async getCosts(@Param('id') idOrRef: string, @Tenant() ctx: TenantRequest) {
+    if (!hasLevel(ctx, 'portfolio_projects', 'reader')) throw moduleRightRequired('portfolio_projects', 'reader', 'You cannot read projects.');
+    const { id } = await this.resolveForAccess(idOrRef, ctx, 'reader');
+    return this.timeCosts.projectCosts(ctx.tenantId, id, costsViewOf(ctx), { manager: this.requireManager(ctx) });
   }
 
   // ==================== EFFORT ALLOCATIONS ====================

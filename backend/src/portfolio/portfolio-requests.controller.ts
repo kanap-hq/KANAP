@@ -42,6 +42,7 @@ import { buildRelationsAccess, hasLevel } from '../common/relations/relations-ac
 import { budgetLineIdsByNature, joinReplacements } from '../spend/budget-line-links';
 import { cancelCreation, creationContextOf, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
 import { countEditedManagedDocuments, withChildCount, type CreationChanges } from '../common/creation/creation-changes';
+import { costsViewOf, PortfolioTimeCostsService } from './portfolio-time-costs.service';
 import {
   PortfolioRelationsService,
   REQUEST_RELATION_READS,
@@ -68,6 +69,7 @@ export class PortfolioRequestsController {
     private readonly integratedDocuments: IntegratedDocumentsService,
     private readonly dataSource: DataSource,
     private readonly relations: PortfolioRelationsService,
+    private readonly timeCosts: PortfolioTimeCostsService,
   ) {}
 
   private resolve(idOrRef: string, req: any): Promise<string> {
@@ -1071,6 +1073,19 @@ export class PortfolioRequestsController {
     return this.svc.deleteAttachment(id, attachmentId, req.user?.sub ?? null, {
       manager: req?.queryRunner?.manager,
     });
+  }
+
+  // ==================== COSTS ====================
+
+  /** The cost of the request's estimated effort (`portfolio_costs`), on a request the person may open. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_costs', 'reader')
+  @Get(':id/costs')
+  async getCosts(@Param('id') idOrRef: string, @Req() req: any) {
+    const access = { isAdmin: req?.isAdmin === true, permissions: req?.permissions };
+    if (!hasLevel(access, 'portfolio_requests', 'reader')) throw moduleRightRequired('portfolio_requests', 'reader', 'You cannot read requests.');
+    const { id } = await this.resolveForAccess(idOrRef, req, 'reader');
+    return this.timeCosts.requestCosts(req?.tenant?.id ?? '', id, costsViewOf(access), { manager: req?.queryRunner?.manager });
   }
 
   // ==================== CONVERSION ====================
