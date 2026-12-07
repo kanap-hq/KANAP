@@ -68,7 +68,7 @@ export function ReportMeasureSelect({ value, onChange }: { value: ReportMeasure;
 
 /** Whole amounts with the thousands separator of the language, as the budget reports show them. */
 export function formatAmount(v: unknown, locale: string): string {
-  return formatWholeAmount(Number(v), locale);
+  return formatWholeAmount(Number(v ?? 0), locale);
 }
 
 export type MeasureText = {

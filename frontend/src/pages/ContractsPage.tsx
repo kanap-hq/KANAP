@@ -508,7 +508,7 @@ export default function ContractsPage() {
       width: 170,
       type: 'rightAligned',
       // The totals row: the sum in the reporting currency (default renderer).
-      valueFormatter: (p) => (isPinned(p) ? `${formatAmount(Number(p.value), locale)} ${p.data?.currency ?? ''}`.trim() : formatAmount(Number(p.value), locale)),
+      valueFormatter: (p) => (isPinned(p) ? `${formatAmount(Number(p.value ?? 0), locale)} ${p.data?.currency ?? ''}`.trim() : formatAmount(Number(p.value ?? 0), locale)),
       cellRenderer: AmountCell,
     },
     { field: 'currency', headerName: t('contracts.columns.currency'), width: 90, defaultHidden: true, valueFormatter: (p) => (isPinned(p) ? '' : p.value ?? '') },
