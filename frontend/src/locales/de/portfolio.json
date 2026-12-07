@@ -914,11 +914,11 @@
       }
     },
     "costs": {
-      "title": "Kosten der Zeit",
-      "hint": "Tage mal die Tageskosten: die der Person selbst, sonst die ihrer Vertragsart. Schätzung: der geschätzte Aufwand, verteilt wie im Reiter Aufwand. Ist: die erfasste Zeit. Bei Abschluss: die erfasste Zeit plus die Restarbeit. Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt; die Restarbeit von heute bis zum geplanten Ende.",
-      "hintRequest": "Der in der Bewertung gewählte Aufwand, mal die Tageskosten der ersten integrierten Vertragsart.",
+      "title": "Kosten des Zeitaufwands",
+      "hint": "Tage mal die Tageskosten: die des Mitwirkenden selbst, sonst die seiner Vertragsart. Schätzung: der geschätzte Aufwand, verteilt wie im Reiter Aufwand. Ist: die erfasste Zeit. Bei Abschluss: die erfasste Zeit plus die Restarbeit. Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt; die Restarbeit von heute bis zum geplanten Ende.",
+      "hintRequest": "Der in der Bewertung gewählte Aufwand mal die Tageskosten der ersten integrierten Vertragsart.",
       "loadError": "Die Kosten konnten nicht geladen werden.",
-      "empty": "Auf diesem Projekt ist noch kein Aufwand geschätzt oder erfasst.",
+      "empty": "Für dieses Projekt wurde noch kein Aufwand geschätzt oder erfasst.",
       "emptyRequest": "In der Bewertung ist noch keine Zeitschätzung gewählt.",
       "figures": {
         "estimate": "Schätzung",
@@ -932,7 +932,7 @@
         "noType": "Keine Vertragsart",
         "unassigned": "Keine Person",
         "unvalued": "Nicht bewertete Tage",
-        "unvaluedHint": "Tage mit Tageskosten von null oder ohne Tageskosten, und Zeit, die ohne Person erfasst oder geschätzt wurde.",
+        "unvaluedHint": "Tage mit Tageskosten von null oder ohne Tageskosten und Zeit, die ohne Person erfasst oder geschätzt wurde.",
         "unvaluedWho": "Nicht bewertete Tage: {{names}}.",
         "total": "Gesamt ({{currency}})"
       },
