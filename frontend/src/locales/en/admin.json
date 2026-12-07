@@ -1279,7 +1279,7 @@
       "technology_catalog_sync_enabled": "Technology catalog read",
       "nvd_api_key_set": "NVD API key set",
       "nvd_api_key_replaced": "NVD API key replaced",
-      "daily_rate": "Daily rate"
+      "daily_rate": "Daily cost"
     },
     "history": {
       "empty": "No history yet",
@@ -1743,7 +1743,7 @@
       "formerRight": "Former permission",
       "dataAccessLimited": "Limited",
       "duplicatedFrom": "Copied from {{name}}",
-      "costRate": "Daily rate"
+      "costRate": "Daily cost"
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."
@@ -2053,7 +2053,7 @@
       "vulnerability_notifications": "Vulnerability emails sent",
       "working_day_profiles": "Working-day calendars",
       "installation_entra_settings": "Installation Microsoft application",
-      "portfolio_cost_rates": "Daily rates"
+      "portfolio_cost_rates": "Daily costs"
     },
     "title": "Audit log",
     "values": {
@@ -2936,11 +2936,11 @@
       },
       "portfolioCostsAdministrator": {
         "name": "Portfolio Costs Administrator",
-        "description": "Full control over portfolio costs, including the daily rates of contract types and people"
+        "description": "Full control over portfolio costs, including the daily costs of contract types and people"
       },
       "portfolioCostsDetailedReader": {
         "name": "Portfolio Costs Detailed Reader",
-        "description": "Read-only access to portfolio costs, person by person, daily rates included"
+        "description": "Read-only access to portfolio costs, person by person, daily costs included"
       },
       "portfolioCostsMember": {
         "name": "Portfolio Costs Member",

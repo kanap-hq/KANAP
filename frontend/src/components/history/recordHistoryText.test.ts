@@ -452,9 +452,9 @@ describe('application history entries', () => {
 
 describe('contributor daily rate entries', () => {
   it('titles a daily rate entry and names its amount', () => {
-    expect(historySubjectText({ kind: 'cost_rate' }, t)).toBe('Daily rate');
+    expect(historySubjectText({ kind: 'cost_rate' }, t)).toBe('Daily cost');
     const lines = historyLines(item({ kind: 'cost_rate' }, [{ field: 'daily_rate', before: 0, after: 450 }]), { t, locale: 'en' });
-    expect(lines.map((line) => [line.label, line.before, line.after])).toEqual([['Daily rate', '0', '450']]);
+    expect(lines.map((line) => [line.label, line.before, line.after])).toEqual([['Daily cost', '0', '450']]);
   });
 
   it('reads a rate set, changed and removed as a value set, changed and cleared', () => {
@@ -464,10 +464,10 @@ describe('contributor daily rate entries', () => {
       const shown = entry(action, change);
       return [historyChildTitle(shown, fr.t, fr.table), ...historyLines(shown, fr).map((line) => [line.label, line.before, line.after])];
     };
-    expect(read('create', { field: 'daily_rate', after: 610 })).toEqual([null, ['Taux journalier', undefined, '610']]);
-    expect(read('update', { field: 'daily_rate', before: 500, after: 550 })).toEqual([null, ['Taux journalier', '500', '550']]);
+    expect(read('create', { field: 'daily_rate', after: 610 })).toEqual([null, ['Coût journalier', undefined, '610']]);
+    expect(read('update', { field: 'daily_rate', before: 500, after: 550 })).toEqual([null, ['Coût journalier', '500', '550']]);
     // Removed: the value before, then the empty value the history writes for any cleared field.
-    expect(read('delete', { field: 'daily_rate', before: 610, after: null })).toEqual([null, ['Taux journalier', '610', '—']]);
+    expect(read('delete', { field: 'daily_rate', before: 610, after: null })).toEqual([null, ['Coût journalier', '610', '—']]);
   });
 });
 

@@ -748,5 +748,5 @@
   "entra_test_application_unknown": "Microsoft kennt diese Anwendungs-ID im Verzeichnis der Autorität nicht.",
   "entra_test_directory_unknown": "Microsoft kennt das Verzeichnis der Autorität nicht.",
   "entra_test_refused": "Microsoft hat die Anwendung abgelehnt.",
-  "COST_RATE_INVALID": "Ein Tagessatz ist ein Betrag von 0 oder mehr, mit höchstens zwei Nachkommastellen."
+  "COST_RATE_INVALID": "Tageskosten sind ein Betrag von 0 oder mehr, mit höchstens zwei Nachkommastellen."
 }

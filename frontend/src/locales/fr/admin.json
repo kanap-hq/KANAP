@@ -1279,7 +1279,7 @@
       "technology_catalog_sync_enabled": "Lecture du catalogue des technologies",
       "nvd_api_key_set": "Clé d'API NVD définie",
       "nvd_api_key_replaced": "Clé d'API NVD remplacée",
-      "daily_rate": "Taux journalier"
+      "daily_rate": "Coût journalier"
     },
     "history": {
       "empty": "Aucun historique",
@@ -1743,7 +1743,7 @@
       "formerRight": "Ancienne permission",
       "dataAccessLimited": "Limité",
       "duplicatedFrom": "Copié de {{name}}",
-      "costRate": "Taux journalier"
+      "costRate": "Coût journalier"
     },
     "messages": {
       "loadDetailsFailed": "Impossible de charger les détails de l'entrée d'audit."
@@ -2053,7 +2053,7 @@
       "vulnerability_notifications": "E-mails de vulnérabilités envoyés",
       "working_day_profiles": "Calendriers de jours ouvrés",
       "installation_entra_settings": "Application Microsoft de l'installation",
-      "portfolio_cost_rates": "Taux journaliers"
+      "portfolio_cost_rates": "Coûts journaliers"
     },
     "title": "Journal d'audit",
     "values": {
@@ -2936,11 +2936,11 @@
       },
       "portfolioCostsAdministrator": {
         "name": "Administrateur des coûts du portefeuille",
-        "description": "Contrôle complet des coûts du portefeuille, y compris les taux journaliers des types de contrat et des personnes"
+        "description": "Contrôle complet des coûts du portefeuille, y compris les coûts journaliers des types de contrat et des personnes"
       },
       "portfolioCostsDetailedReader": {
         "name": "Lecteur détaillé des coûts du portefeuille",
-        "description": "Accès en lecture seule aux coûts du portefeuille, personne par personne, taux journaliers compris"
+        "description": "Accès en lecture seule aux coûts du portefeuille, personne par personne, coûts journaliers compris"
       },
       "portfolioCostsMember": {
         "name": "Membre des coûts du portefeuille",

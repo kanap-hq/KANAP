@@ -1279,7 +1279,7 @@
       "technology_catalog_sync_enabled": "Abruf des Technologiekatalogs",
       "nvd_api_key_set": "NVD-API-Schlüssel festgelegt",
       "nvd_api_key_replaced": "NVD-API-Schlüssel ersetzt",
-      "daily_rate": "Tagessatz"
+      "daily_rate": "Tageskosten"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -1743,7 +1743,7 @@
       "formerRight": "Frühere Berechtigung",
       "dataAccessLimited": "Begrenzt",
       "duplicatedFrom": "Kopiert von {{name}}",
-      "costRate": "Tagessatz"
+      "costRate": "Tageskosten"
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."
@@ -2053,7 +2053,7 @@
       "vulnerability_notifications": "Gesendete Schwachstellen-E-Mails",
       "working_day_profiles": "Arbeitstagekalender",
       "installation_entra_settings": "Microsoft-Anwendung der Installation",
-      "portfolio_cost_rates": "Tagessätze"
+      "portfolio_cost_rates": "Tageskosten"
     },
     "title": "Audit-Protokoll",
     "values": {
@@ -2936,11 +2936,11 @@
       },
       "portfolioCostsAdministrator": {
         "name": "Portfoliokosten-Administrator",
-        "description": "Volle Kontrolle über die Portfolio-Kosten, einschließlich der Tagessätze der Vertragsarten und der Personen"
+        "description": "Volle Kontrolle über die Portfolio-Kosten, einschließlich der Tageskosten der Vertragsarten und der Personen"
       },
       "portfolioCostsDetailedReader": {
         "name": "Detaillierter Portfoliokosten-Leser",
-        "description": "Schreibgeschützter Zugriff auf die Portfolio-Kosten, Person für Person, inklusive der Tagessätze"
+        "description": "Schreibgeschützter Zugriff auf die Portfolio-Kosten, Person für Person, inklusive der Tageskosten"
       },
       "portfolioCostsMember": {
         "name": "Portfoliokosten-Mitglied",

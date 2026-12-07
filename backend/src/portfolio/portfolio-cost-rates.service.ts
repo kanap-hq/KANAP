@@ -25,7 +25,7 @@ export type CostRates = {
 function invalidRate(): BadRequestException {
   return new BadRequestException({
     code: 'COST_RATE_INVALID',
-    message: 'A daily rate is an amount of 0 or more, with two decimals at most.',
+    message: 'A daily cost is an amount of 0 or more, with two decimals at most.',
   });
 }
 

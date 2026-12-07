@@ -95,7 +95,7 @@ const BUILT_IN_ROLES: Array<{
   // Portfolio costs: nobody receives them by default, the Administrator excepted (it holds every right).
   {
     name: 'Portfolio Costs Administrator',
-    description: 'Full control over portfolio costs, including the daily rates of contract types and people',
+    description: 'Full control over portfolio costs, including the daily costs of contract types and people',
     permissions: { portfolio_costs: 'admin' }
   },
   {
@@ -105,7 +105,7 @@ const BUILT_IN_ROLES: Array<{
   },
   {
     name: 'Portfolio Costs Detailed Reader',
-    description: 'Read-only access to portfolio costs, person by person, daily rates included',
+    description: 'Read-only access to portfolio costs, person by person, daily costs included',
     permissions: { portfolio_costs: 'contributor' }
   },
   {

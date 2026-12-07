@@ -32,9 +32,9 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * of the contract types. Each count is logged.
  */
 const ROLES: ReadonlyArray<{ name: string; description: string; level: string }> = [
-  { name: 'Portfolio Costs Administrator', description: 'Full control over portfolio costs, including the daily rates of contract types and people', level: 'admin' },
+  { name: 'Portfolio Costs Administrator', description: 'Full control over portfolio costs, including the daily costs of contract types and people', level: 'admin' },
   { name: 'Portfolio Costs Member', description: 'Can read portfolio costs person by person and manage the costs of projects and requests', level: 'member' },
-  { name: 'Portfolio Costs Detailed Reader', description: 'Read-only access to portfolio costs, person by person, daily rates included', level: 'contributor' },
+  { name: 'Portfolio Costs Detailed Reader', description: 'Read-only access to portfolio costs, person by person, daily costs included', level: 'contributor' },
   { name: 'Portfolio Costs Reader', description: 'Read-only access to portfolio cost summaries, by contract type', level: 'reader' },
 ];
 

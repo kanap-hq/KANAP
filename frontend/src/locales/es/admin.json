@@ -1279,7 +1279,7 @@
       "technology_catalog_sync_enabled": "Lectura del catálogo de tecnologías",
       "nvd_api_key_set": "Clave de API de la NVD definida",
       "nvd_api_key_replaced": "Clave de API de la NVD reemplazada",
-      "daily_rate": "Tarifa diaria"
+      "daily_rate": "Coste diario"
     },
     "history": {
       "empty": "Todavía no hay historial",
@@ -1743,7 +1743,7 @@
       "formerRight": "Permiso anterior",
       "dataAccessLimited": "Limitado",
       "duplicatedFrom": "Copiado de {{name}}",
-      "costRate": "Tarifa diaria"
+      "costRate": "Coste diario"
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."
@@ -2053,7 +2053,7 @@
       "vulnerability_notifications": "Correos de vulnerabilidades enviados",
       "working_day_profiles": "Calendarios laborales",
       "installation_entra_settings": "Aplicación de Microsoft de la instalación",
-      "portfolio_cost_rates": "Tarifas diarias"
+      "portfolio_cost_rates": "Costes diarios"
     },
     "title": "Registro de auditoría",
     "values": {
@@ -2936,11 +2936,11 @@
       },
       "portfolioCostsAdministrator": {
         "name": "Administrador de costes del portafolio",
-        "description": "Control total de los costes del portafolio, incluidas las tarifas diarias de los tipos de contrato y de las personas"
+        "description": "Control total de los costes del portafolio, incluidos los costes diarios de los tipos de contrato y de las personas"
       },
       "portfolioCostsDetailedReader": {
         "name": "Lector detallado de costes del portafolio",
-        "description": "Acceso de solo lectura a los costes del portafolio, persona por persona, tarifas diarias incluidas"
+        "description": "Acceso de solo lectura a los costes del portafolio, persona por persona, costes diarios incluidos"
       },
       "portfolioCostsMember": {
         "name": "Miembro de costes del portafolio",
