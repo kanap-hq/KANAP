@@ -21,9 +21,6 @@ import type {
  * no footer at all (`writeReportExport`).
  */
 
-export const GLOBAL_CHARGEBACK_TABLES = ['detailed', 'companies', 'flows', 'kpis'] as const;
-export const COMPANY_CHARGEBACK_TABLES = ['departments', 'items', 'intercompany', 'kpis'] as const;
-
 /**
  * The sheet of each table: words of the file only, the screen's section titles shortened where Excel's
  * 31 characters require it (checked by `report-sheet-names.spec.ts`).
