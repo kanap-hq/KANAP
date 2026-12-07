@@ -589,7 +589,7 @@ Aus der Anwendungsliste:
 | **Vollständiger Export** | Alle exportierbaren Felder einschließlich berechneter/schreibgeschützter Daten (Zeitstempel, Datenhaltung, Benutzermetriken) |
 | **Datenanreicherung** | Nur importierbare Felder: ideal für Round-Trip-Bearbeitungs-Workflows |
 
-**Vorlagen-Export**: Lädt nur Spaltenköpfe herunter: nützlich für die Vorbereitung von Importdateien mit der korrekten Struktur. Die Vorlage enthält alle importierbaren Felder.
+**Vorlagen-Export**: Lädt nur Spaltenköpfe herunter: nützlich für die Vorbereitung von Importdateien mit der korrekten Struktur. Die Vorlage enthält alle importierbaren Felder, mit den Spaltentiteln des Exports in der Sprache Ihrer Oberfläche. Siehe [CSV- und Excel-Dateien](csv-files.md).
 
 **Benutzerdefinierte Auswahl**: Wählen Sie bestimmte Felder, die in Ihren Export aufgenommen werden sollen.
 
@@ -625,6 +625,8 @@ Der Preflight wendet dieselben Regeln an wie der Arbeitsbereich. Eine Zeile wird
 Eine Datei mit einer einzigen abgelehnten Zeile lädt nichts. Siehe [CSV- und Excel-Dateien](csv-files.md).
 
 ### Feldreferenz
+
+Der Import liest die technischen Namen unten, dazu die Spaltentitel der Vorlage.
 
 **Übersichtsfelder**:
 
