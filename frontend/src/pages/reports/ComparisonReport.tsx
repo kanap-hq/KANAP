@@ -16,6 +16,7 @@ import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { BudgetReportFilters, useBudgetReportFilters } from '../../components/reports/BudgetReportFilters';
 import { ReportFteNotice, ReportMeasureSelect, useMeasureText, useReportMeasure } from './reportMeasure';
 
+import { escapeTooltipText, withTooltipContent } from './tooltipText';
 import ItemScopeTabs from '../operations/ItemScopeTabs';
 import { useReportScope } from './useReportScope';
 
@@ -76,8 +77,20 @@ export default function ComparisonReport() {
   }, [years, metrics, table]);
 
   const chartSeries = useMemo(
-    () => metrics.map((m) => ({ type: 'line', xKey: 'year', yKey: m, yName: measureText.column(metricLabels[m]) })),
-    [metrics, metricLabels, measureText],
+    () => metrics.map((m) => ({
+      type: 'line',
+      xKey: 'year',
+      yKey: m,
+      yName: measureText.column(metricLabels[m]),
+      // The value as the table writes it: the default tooltip prints the raw number.
+      tooltip: {
+        renderer: ({ datum, yKey, yName }: any) => withTooltipContent({
+          title: escapeTooltipText(String(datum.year)),
+          data: [{ label: yName, value: formatNumber(datum[yKey]) }],
+        }),
+      },
+    })),
+    [metrics, metricLabels, measureText, formatNumber],
   );
   const chartRef = useRef<ChartCardHandle>(null);
 
@@ -88,7 +101,7 @@ export default function ComparisonReport() {
     series: chartSeries,
     axes: [
       { type: 'category', position: 'bottom' },
-      { type: 'number', position: 'left', ...(measureText.axisTitle ? { title: measureText.axisTitle, label: { formatter: ({ value }: { value: number }) => formatNumber(value) } } : {}) },
+      { type: 'number', position: 'left', label: { formatter: ({ value }: { value: number }) => formatNumber(value) }, ...(measureText.axisTitle ? { title: measureText.axisTitle } : {}) },
     ],
     legend: { enabled: true },
   }), [chartData, chartSeries, metrics, metricLabels, measureText, formatNumber, t]);

@@ -3,6 +3,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { TFunction } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { formatAmount } from '../../../i18n/formatters';
+
+const LANG = 'en';
 import api from '../../../api';
 import { assetsSection, budgetLinesSection, contractsSection, processesSection, searchRelationItems } from './sections';
 import type { BudgetLineRow, BusinessProcessRow, ContractRow } from './types';
@@ -17,7 +19,7 @@ const line = (id: string, amount: number | null, status = 'enabled'): BudgetLine
 });
 
 function totalsOf(lines: BudgetLineRow[]) {
-  const section = budgetLinesSection({ t, rows: lines, year: 2026, columnLabel: 'Budget', currency: 'EUR' });
+  const section = budgetLinesSection({ t, rows: lines, year: 2026, columnLabel: 'Budget', currency: 'EUR', lang: LANG });
   return section.totals!(lines);
 }
 
@@ -25,14 +27,14 @@ describe('budget lines total', () => {
   it('adds the enabled lines only and says how many disabled lines it leaves out', () => {
     const totals = totalsOf([line('a', 100), line('b', 50), line('c', 1000, 'disabled')]);
     expect(totals.map((row) => row.key)).toEqual(['total', 'disabled']);
-    expect(totals[0].cells.amount).toBe(formatAmount(150));
+    expect(totals[0].cells.amount).toBe(formatAmount(150, LANG));
     render(<>{totals[1].label}</>);
     expect(screen.getByText('workspace.application.relations.disabledNotCounted(count=1)')).toBeInTheDocument();
   });
 
   it('counts every disabled line in the note, and shows a zero total when all are disabled', () => {
     const totals = totalsOf([line('a', 10, 'disabled'), line('b', 20, 'disabled')]);
-    expect(totals[0].cells.amount).toBe(formatAmount(0));
+    expect(totals[0].cells.amount).toBe(formatAmount(0, LANG));
     render(<>{totals[1].label}</>);
     expect(screen.getByText('workspace.application.relations.disabledNotCounted(count=2)')).toBeInTheDocument();
   });
@@ -44,13 +46,13 @@ describe('budget lines total', () => {
   it('shows a zero total when the only amount is on a disabled line it leaves out', () => {
     const totals = totalsOf([line('a', null), line('b', 40, 'disabled')]);
     expect(totals.map((row) => row.key)).toEqual(['total', 'disabled']);
-    expect(totals[0].cells.amount).toBe(formatAmount(0));
+    expect(totals[0].cells.amount).toBe(formatAmount(0, LANG));
   });
 
   it('adds no note without a disabled line', () => {
     const totals = totalsOf([line('a', 100), line('b', null)]);
     expect(totals.map((row) => row.key)).toEqual(['total']);
-    expect(totals[0].cells.amount).toBe(formatAmount(100));
+    expect(totals[0].cells.amount).toBe(formatAmount(100, LANG));
   });
 });
 
@@ -135,7 +137,7 @@ describe('business process picker', () => {
 });
 
 describe('budget lines outside the data access', () => {
-  const args = { t, year: 2026, columnLabel: 'Budget', currency: 'EUR' };
+  const args = { t, year: 2026, columnLabel: 'Budget', currency: 'EUR', lang: LANG };
   it('says "and N lines" under visible lines, "N lines" alone, and "N budget lines" without the budget right', () => {
     expect(budgetLinesSection({ ...args, rows: [line('a', 1)], hidden: 3 }).outside)
       .toEqual({ count: 3, text: 'workspace.application.relations.outside.and(count=3)' });

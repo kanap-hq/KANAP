@@ -10,7 +10,7 @@ import { useReportScope } from './useReportScope';
 import ItemScopeTabs from '../operations/ItemScopeTabs';
 import { BudgetReportFilters, useBudgetReportFilters } from '../../components/reports/BudgetReportFilters';
 import { MetricKey, useReportMetric } from './reportMetrics';
-import { escapeTooltipText } from './tooltipText';
+import { escapeTooltipText, withTooltipContent } from './tooltipText';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { useTranslation } from 'react-i18next';
 import { formatPercentPoints } from '../../i18n/formatters';
@@ -131,9 +131,26 @@ export default function ConsolidationReport() {
         data: chartData,
         legend: { enabled: false },
       } as const;
+      // The slice and the bar tell the amount and the share in the language of the report.
+      const shareTooltip = {
+        enabled: true,
+        renderer: ({ datum }: any) => {
+          const value = Number(datum.value || 0);
+          const pct = total > 0 ? (value / total) * 100 : 0;
+          return withTooltipContent({
+            title: escapeTooltipText(datum.label),
+            data: [
+              { label: metricLabel, value: formatNumber(value) },
+              { label: t('reports.shared.share'), value: formatPercentPoints(pct, locale, 1) },
+            ],
+          });
+        },
+      };
       if (chartType === 'bar') {
         return {
           ...base,
+          // Room at the right for the last tick label, which is centred on the end of the axis.
+          padding: { right: 32 },
           axes: [
             { type: 'category', position: 'left', label: { padding: 8 } },
             {
@@ -155,20 +172,7 @@ export default function ConsolidationReport() {
               label: {
                 formatter: ({ value }: { value: number }) => formatNumber(value),
               },
-              tooltip: {
-                enabled: true,
-                renderer: ({ datum }: any) => {
-                  const value = Number(datum.value || 0);
-                  const pct = total > 0 ? (value / total) * 100 : 0;
-                  return {
-                    title: escapeTooltipText(datum.label),
-                    data: [
-                      { label: metricLabel, value: formatNumber(value) },
-                      { label: t('reports.shared.share'), value: formatPercentPoints(pct, locale, 1) },
-                    ],
-                  };
-                },
-              },
+              tooltip: shareTooltip,
             },
           ],
         };
@@ -188,10 +192,11 @@ export default function ConsolidationReport() {
                 const value = Number(datum[angleKey] || 0);
                 const pct = total > 0 ? (value / total) * 100 : 0;
                 const shown = Math.round(pct);
-                return shown >= 5 ? `${shown}%` : '';
+                return shown >= 5 ? formatPercentPoints(shown, locale, 0) : '';
               },
             },
             strokeWidth: 1,
+            tooltip: shareTooltip,
           },
         ],
       };
@@ -207,15 +212,13 @@ export default function ConsolidationReport() {
       xKey: 'year',
       yKey: g.key,
       yName: g.label,
-      // FTE: the tooltip names the measure and reads FTE; amounts keep the chart's own tooltip.
-      ...(measureText.fte ? {
-        tooltip: {
-          renderer: ({ datum, yKey }: any) => ({
-            title: escapeTooltipText(g.label),
-            data: [{ label: `${metricLabel} (${datum.year})`, value: formatNumber(datum[yKey]) }],
-          }),
-        },
-      } : {}),
+      // The tooltip names the measure and writes the value as the report does (FTE or amount).
+      tooltip: {
+        renderer: ({ datum, yKey }: any) => withTooltipContent({
+          title: escapeTooltipText(g.label),
+          data: [{ label: `${metricLabel} (${datum.year})`, value: formatNumber(datum[yKey]) }],
+        }),
+      },
     }));
     return {
       title: { text: measureText.chartTitle(t('reports.consolidation.chartTitleRange', { type: scopeLabel, context: scope, start: years[0], end: years[years.length - 1] })) },
@@ -224,7 +227,7 @@ export default function ConsolidationReport() {
       series,
       axes: [
         { type: 'category', position: 'bottom' },
-        { type: 'number', position: 'left', ...(measureText.axisTitle ? { title: measureText.axisTitle, label: { formatter: ({ value }: { value: number }) => formatNumber(value) } } : {}) },
+        { type: 'number', position: 'left', label: { formatter: ({ value }: { value: number }) => formatNumber(value) }, ...(measureText.axisTitle ? { title: measureText.axisTitle } : {}) },
       ],
       legend: { enabled: true },
     };

@@ -512,22 +512,22 @@ describe('ContractWorkspacePage', () => {
     // Next year and the default column by default.
     expect(await screen.findByText('contracts.budget.amountHeader')).toBeInTheDocument();
     expect(mocked.get).toHaveBeenCalledWith('/contracts/c-1/budget', expect.objectContaining({ params: { year: NEXT_YEAR, column: 'planned' } }));
-    expect(await screen.findByText('62 000')).toBeInTheDocument();
-    expect(screen.getByText('contracts.budget.total:2').closest('tr')).toHaveTextContent('362 000');
+    expect(await screen.findByText('62,000')).toBeInTheDocument();
+    expect(screen.getByText('contracts.budget.total:2').closest('tr')).toHaveTextContent('362,000');
 
     // The coverage section: one row per year, the chosen one marked, its state as a dot and a text.
     const table = screen.getByText('contracts.budget.coverage.columns.committed').closest('table') as HTMLElement;
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((row) => row.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
-    expect(rows[1]).toHaveTextContent(`${NEXT_YEAR}350 000362 000+12 000contracts.budget.states.over`);
+    expect(rows[1]).toHaveTextContent(`${NEXT_YEAR}350,000362,000+12,000contracts.budget.states.over`);
     expect(rows[2]).toHaveTextContent('contracts.budget.states.not_started');
     expect(screen.getByText(/contracts\.budget\.coverage\.hint contracts\.budget\.coverage\.hintRenewal/)).toBeInTheDocument();
 
     // Another year from its row, another column by its name: the figures follow.
     fireEvent.click(rows[0]);
     await waitFor(() => expect(mocked.get).toHaveBeenCalledWith('/contracts/c-1/budget', expect.objectContaining({ params: { year: NEXT_YEAR - 1, column: 'planned' } })));
-    await waitFor(() => expect(screen.getByText('contracts.budget.total:2').closest('tr')).toHaveTextContent('350 000'));
-    expect(screen.getByText('50 000')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('contracts.budget.total:2').closest('tr')).toHaveTextContent('350,000'));
+    expect(screen.getByText('50,000')).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'contracts.budget.column' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Revised' }));
     await waitFor(() => expect(mocked.get).toHaveBeenCalledWith('/contracts/c-1/budget', expect.objectContaining({ params: { year: NEXT_YEAR - 1, column: 'committed' } })));
@@ -553,11 +553,11 @@ describe('ContractWorkspacePage', () => {
     const local = await screen.findByText('shared.fxMissing.localAmount');
     expect(local.closest('tr')).toHaveTextContent('BL-9');
     expect(within(local.closest('tr') as HTMLElement).getByRole('img', { name: 'shared.fxMissing.lineTooltip' })).toBeInTheDocument();
-    expect(screen.getByText('contracts.budget.total:2').closest('tr')).toHaveTextContent(/300 000$/);
+    expect(screen.getByText('contracts.budget.total:2').closest('tr')).toHaveTextContent(/300,000$/);
 
     const table = screen.getByText('contracts.budget.coverage.columns.committed').closest('table') as HTMLElement;
     const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows[1]).toHaveTextContent(`${NEXT_YEAR}350 000300 000contracts.budget.unknownFx`);
+    expect(rows[1]).toHaveTextContent(`${NEXT_YEAR}350,000300,000contracts.budget.unknownFx`);
     expect(screen.getByRole('status')).toHaveTextContent('ops:shared.fxMissing.excluding:1');
   });
 

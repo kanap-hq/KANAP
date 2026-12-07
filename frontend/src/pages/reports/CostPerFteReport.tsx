@@ -11,13 +11,14 @@ import ChartCard, { ChartCardHandle } from '../../components/reports/ChartCard';
 import ReportDataStatus from '../../components/reports/ReportDataStatus';
 import { BudgetReportFilters, useBudgetReportFilters } from '../../components/reports/BudgetReportFilters';
 import { formatFte } from '../../components/finance/amountColumns';
+import { formatNumber } from '../../i18n/formatters';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { useLocale } from '../../i18n/useLocale';
 import { drawerMenuItemSx } from '../../theme/formSx';
 import ItemScopeTabs from '../operations/ItemScopeTabs';
 import { useReportScope } from './useReportScope';
 import { metricFileName, MetricKey, resolveMetric } from './reportMetrics';
-import { escapeTooltipText } from './tooltipText';
+import { escapeTooltipText, withTooltipContent } from './tooltipText';
 import {
   COST_PER_FTE_CHART_GROUPS,
   costPerFteRequests,
@@ -87,7 +88,7 @@ type ViewData = Pick<DailyRate, 'sortColumn' | 'detached' | 'noDetail' | 'monthl
 };
 
 /** An amount, blank when there is none (a ratio without FTE, a cost without staff). */
-const money = (value: unknown) => (value == null ? '' : formatAmount(value));
+const money = (value: unknown, locale: string) => (value == null ? '' : formatAmount(value, locale));
 
 /**
  * Domain of the value axis. `formatAmount` rounds to a whole number, and AG Charts turns a series
@@ -130,15 +131,14 @@ function wholeAmountStep(span: number): number {
 }
 
 /**
- * Days grouped like the amounts next to them (`formatAmount`: a space between thousands), with only the
- * decimals the value needs, two at most (`1 341.7`); blank when there are none.
+ * Days grouped like the amounts next to them, in the language on screen, with only the decimals
+ * the value needs, two at most (`1,341.7`); blank when there are none.
  */
-function formatDays(value: unknown): string {
+function formatDays(value: unknown, locale: string): string {
   if (value == null || value === '') return '';
   const n = Number(value);
   if (!Number.isFinite(n)) return '';
-  const [whole, fraction] = String(Math.round(n * 100) / 100).split('.');
-  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}${fraction ? `.${fraction}` : ''}`;
+  return formatNumber(n, locale, { maximumFractionDigits: 2 });
 }
 
 function cellValues(kinds: readonly ValueKind[], index: number, cell: Cell | undefined): Record<string, number | null> {
@@ -207,8 +207,8 @@ export default function CostPerFteReport() {
   const totalRow = table.footer[0];
 
   const formats = useMemo<Record<ValueKind, (value: unknown) => string>>(
-    () => ({ fte, days: formatDays, cost: money, ratio: money, rate: money }),
-    [fte],
+    () => ({ fte, days: (value) => formatDays(value, locale), cost: (value) => money(value, locale), ratio: (value) => money(value, locale), rate: (value) => money(value, locale) }),
+    [fte, locale],
   );
 
   // The value columns of a kind share one width, measured from their values before the grid lays out;
@@ -264,6 +264,8 @@ export default function CostPerFteReport() {
     const valueAxis = wholeAmountAxis(chartCategories.flatMap((category) => category.cells.map((cell) => cell?.[ratioKind])));
     return {
       title: { text: chartTitle },
+      // Room at the right for the last tick label, which is centred on the end of the axis.
+      padding: { right: 32 },
       data: chartCategories.map((category) => ({
         key: category.key,
         label: category.label,
@@ -276,7 +278,7 @@ export default function CostPerFteReport() {
           type: 'number',
           position: 'bottom',
           title: { text: valueHeaders[ratioKind] },
-          label: { formatter: ({ value }: { value: number }) => money(value) },
+          label: { formatter: ({ value }: { value: number }) => money(value, locale) },
           ...valueAxis,
         },
       ],
@@ -289,10 +291,10 @@ export default function CostPerFteReport() {
         strokeWidth: 0,
         tooltip: {
           enabled: true,
-          renderer: ({ datum }: any) => ({
+          renderer: ({ datum }: any) => withTooltipContent({
             title: escapeTooltipText(datum.label),
             data: [
-              { label: t('reports.filters.column'), value: escapeTooltipText(columnLabel(column)) },
+              { label: t('reports.filters.column'), value: columnLabel(column) },
               { label: valueHeaders[ratioKind], value: formats[ratioKind](datum[fieldOf(index, ratioKind)]) },
               { label: valueHeaders[countKind], value: formats[countKind](datum[fieldOf(index, countKind)]) },
               { label: valueHeaders[costKind], value: formats[costKind](datum[fieldOf(index, costKind)]) },
@@ -439,7 +441,7 @@ export default function CostPerFteReport() {
           {data.monthly.length > 0 && (
             <ReportNoticeLine>
               {t('reports.costPerFte.monthlyLeftOut', {
-                list: data.monthly.map((entry) => t('reports.costPerFte.monthlyEntry', { column: columnLabel(entry), amount: formatAmount(entry.amount) })).join(', '),
+                list: data.monthly.map((entry) => t('reports.costPerFte.monthlyEntry', { column: columnLabel(entry), amount: formatAmount(entry.amount, locale) })).join(', '),
               })}
             </ReportNoticeLine>
           )}

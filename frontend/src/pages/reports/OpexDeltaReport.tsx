@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { formatPercentPoints, formatSharePercent } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
 import { isMetricKey, metricFileName, resolveMetric, shownMetricKeys } from './reportMetrics';
-import { escapeTooltipText } from './tooltipText';
+import { escapeTooltipText, withTooltipContent } from './tooltipText';
 import { useBudgetColumns, type BudgetColumns } from '../../hooks/useBudgetColumns';
 import ItemScopeTabs from '../operations/ItemScopeTabs';
 import { BudgetReportFilters, useBudgetReportFilters } from '../../components/reports/BudgetReportFilters';
@@ -300,7 +300,7 @@ export default function OpexDeltaReport() {
                 const value = Number(datum[angleKey] || 0);
                 const pct = totalMagnitude > 0 ? (value / totalMagnitude) * 100 : 0;
                 const shown = Math.round(pct);
-                return shown >= 5 ? `${shown}%` : '';
+                return shown >= 5 ? formatPercentPoints(shown, locale, 0) : '';
               },
             },
             strokeWidth: 1,
@@ -310,13 +310,13 @@ export default function OpexDeltaReport() {
                 const magnitude = Number(datum.magnitude || 0);
                 const pct = totalMagnitude > 0 ? (magnitude / totalMagnitude) * 100 : 0;
                 const changeLabel = datum.direction === 'increase' ? t('reports.opexDelta.increase') : t('reports.opexDelta.decrease');
-                return {
+                return withTooltipContent({
                   title: escapeTooltipText(datum.name),
                   data: [
                     { label: changeLabel, value: formatNumber(magnitude) },
                     { label: t('reports.shared.share'), value: formatPercentPoints(pct, locale, 1) },
                   ],
-                };
+                });
               },
             },
           },
@@ -325,6 +325,8 @@ export default function OpexDeltaReport() {
     }
     return {
       ...base,
+      // Room at the right for the last tick label, which is centred on the end of the axis.
+      padding: { right: 32 },
       axes: [
         { type: 'category', position: 'left', label: { padding: 8 } },
         {
@@ -352,13 +354,13 @@ export default function OpexDeltaReport() {
               const magnitude = Number(datum.magnitude || 0);
               const pct = totalMagnitude > 0 ? (magnitude / totalMagnitude) * 100 : 0;
               const changeLabel = datum.direction === 'increase' ? t('reports.opexDelta.increase') : t('reports.opexDelta.decrease');
-              return {
+              return withTooltipContent({
                 title: escapeTooltipText(datum.name),
                 data: [
                   { label: changeLabel, value: formatNumber(datum.delta) },
                   { label: t('reports.shared.share'), value: formatPercentPoints(pct, locale, 1) },
                 ],
-              };
+              });
             },
           },
         },

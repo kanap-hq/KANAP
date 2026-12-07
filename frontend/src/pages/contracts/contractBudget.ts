@@ -63,10 +63,10 @@ export function offeredBudgetYears(years: number[] | undefined, chosen: number):
   return Array.from(new Set([...(years?.length ? years : defaultBudgetYears()), chosen])).sort((a, b) => a - b);
 }
 
-/** A gap with its sign (+200, −1 400, 0). */
-export function formatSignedAmount(value: number): string {
-  if (value > 0) return `+${formatAmount(value)}`;
-  if (value < 0) return `−${formatAmount(-value)}`;
+/** A gap with its sign, in the language on screen (+200, −1 400, 0). */
+export function formatSignedAmount(value: number, locale: string): string {
+  if (value > 0) return `+${formatAmount(value, locale)}`;
+  if (value < 0) return `−${formatAmount(-value, locale)}`;
   return '0';
 }
 

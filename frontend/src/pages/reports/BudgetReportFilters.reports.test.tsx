@@ -208,7 +208,7 @@ describe('Top items with a cost center group', () => {
   it('keeps every line when nothing is picked', async () => {
     renderReport(<TopOpexReport />, '/report');
     await waitFor(() => expect(gridRows()).toHaveLength(5));
-    expect(chart.options.footnote.text).toMatch(/: 8 123$/);
+    expect(chart.options.footnote.text).toMatch(/: 8,123$/);
   });
 });
 
@@ -305,7 +305,7 @@ describe('Reports with a dimension value picked', () => {
       ['Line a', 100],
     ]));
     // The total the shares are taken on is the kept lines', 1 000 + 100.
-    expect(chart.options.footnote.text).toMatch(/: 1 100$/);
+    expect(chart.options.footnote.text).toMatch(/: 1,100$/);
     expect(gridRows()[0].pct_of_total).toBe(1000 / 1100);
   });
 
@@ -759,7 +759,7 @@ describe('Reports with the FTE measure', () => {
   it.each([
     ['Consolidation', ConsolidationReport],
     ['Analytics', AnalyticsCategoryReport],
-  ])('%s: over several years, the line tooltip reads FTE and names it; amounts keep the chart tooltip', async (_name, Report) => {
+  ])('%s: over several years, the line tooltip reads FTE and names it; amounts are grouped in the tooltip too', async (_name, Report) => {
     const view = renderReport(<Report />, '/report?measure=fte');
     await waitFor(() => expect(gridRows().length).toBeGreaterThan(0));
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'reports.filters.endYear' }));
@@ -778,7 +778,10 @@ describe('Reports with the FTE measure', () => {
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'reports.filters.endYear' }));
     fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: String(Y + 1) }));
     await waitFor(() => expect(chart.options.series?.length).toBeGreaterThan(0));
-    expect(chart.options.series[0].tooltip).toBeUndefined();
+    const amountSeries = chart.options.series[0];
+    const amountTip = amountSeries.tooltip.renderer({ datum: { year: Y, [amountSeries.yKey]: 1234567 }, yKey: amountSeries.yKey });
+    expect(amountTip.data[0].value).toBe('1,234,567');
+    expect(amountTip.content).toContain('1,234,567');
   });
 
   it('Budget column comparison: FTE per selection, a selection nobody declares empty', async () => {

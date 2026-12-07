@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Box, IconButton, MenuItem, Paper, Stack, TextField, Typography, Button, Checkbox, FormControlLabel } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/RemoveCircleOutline';
 import AddIcon from '@mui/icons-material/Add';
@@ -18,6 +18,7 @@ import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { BudgetReportFilters, useBudgetReportFilters } from '../../components/reports/BudgetReportFilters';
 import { useTranslation } from 'react-i18next';
 import { ReportFteNotice, ReportMeasureSelect, useMeasureText, useReportMeasure } from './reportMeasure';
+import { escapeTooltipText, withTooltipContent } from './tooltipText';
 
 type Selection = {
   year: number;
@@ -100,8 +101,14 @@ export default function BudgetColumnsCompareReport() {
   const valueAxis = useMemo(() => ({
     type: 'number',
     position: 'left',
-    ...(measureText.axisTitle ? { title: measureText.axisTitle, label: { formatter: ({ value }: { value: number }) => formatNumber(value) } } : {}),
+    label: { formatter: ({ value }: { value: number }) => formatNumber(value) }, ...(measureText.axisTitle ? { title: measureText.axisTitle } : {}),
   }), [measureText, formatNumber]);
+
+  // The value as the table writes it: the default tooltip prints the raw number.
+  const valueTooltip = useCallback(({ datum, xKey, yKey, yName }: any) => withTooltipContent({
+    title: escapeTooltipText(String(datum[xKey])),
+    data: [{ label: yName, value: formatNumber(datum[yKey]) }],
+  }), [formatNumber]);
 
   const chartOptions = useMemo(() => {
     if (groupingEligible) {
@@ -114,7 +121,7 @@ export default function BudgetColumnsCompareReport() {
           valueAxis,
         ],
         legend: { enabled: true },
-        series: metricsInUse.map((m) => ({ type: 'line', xKey: 'year', yKey: m, yName: measureText.column(metricLabels[m]) })),
+        series: metricsInUse.map((m) => ({ type: 'line', xKey: 'year', yKey: m, yName: measureText.column(metricLabels[m]), tooltip: { renderer: valueTooltip } })),
       } as any;
     }
     return {
@@ -127,10 +134,10 @@ export default function BudgetColumnsCompareReport() {
       ],
       legend: { enabled: false },
       series: [
-        { type: 'line', xKey: 'selection', yKey: 'total', yName: totalLabel },
+        { type: 'line', xKey: 'selection', yKey: 'total', yName: totalLabel, tooltip: { renderer: valueTooltip } },
       ],
     } as any;
-  }, [groupingEligible, itemType, groupedChartData, metricsInUse, metricLabels, selections.length, chartData, valueAxis, measureText, totalLabel, t]);
+  }, [groupingEligible, itemType, groupedChartData, metricsInUse, metricLabels, selections.length, chartData, valueAxis, valueTooltip, measureText, totalLabel, t]);
 
   const MAX_SELECTIONS = 10;
   const canAdd = selections.length < MAX_SELECTIONS;

@@ -347,7 +347,7 @@ describe('Staffing by month', () => {
     // CC8 (2) + CC9 (1).
     expect(chart.options.data[0].s8).toBe(3);
     const tooltip = chart.options.series[0].tooltip.renderer({ datum: chart.options.data[0], yKey: 's0' });
-    expect(tooltip).toEqual({ title: 'CC0', data: [{ label: 'Jan', value: '10.00' }] });
+    expect(tooltip).toEqual({ title: 'CC0', data: [{ label: 'Jan', value: '10.00' }], content: '<div>Jan: 10.00</div>' });
   });
 
   it('draws no others area when eight groups or fewer', async () => {

@@ -59,7 +59,7 @@ vi.mock('../../components/fields/CompanySelect', () => ({
   ),
 }));
 
-import { formatPercentPoints, formatSharePercent } from '../../i18n/formatters';
+import { formatAmount, formatPercentPoints, formatSharePercent } from '../../i18n/formatters';
 import api from '../../api';
 import { fakeAggregate } from '../../test/fakeBudgetAggregate';
 import { setBudgetColumns } from './budgetColumnsTestState';
@@ -496,5 +496,211 @@ describe.each([
     rerenderReport();
     await waitFor(() => expect(new Set(columnSuffixes())).toEqual(new Set(suffixes)));
     expect(columnPosts()).toHaveLength(1);
+  });
+});
+
+/** Picks a year in one of the year filters of a report. */
+async function pickYear(name: string, year: number) {
+  fireEvent.mouseDown(combo(name));
+  fireEvent.click(await screen.findByRole('option', { name: String(year) }));
+}
+
+describe.each([['en'], ['de']])('Chart value axes in %s', (language) => {
+  const wrote = formatAmount(15_000_000, language);
+
+  it('group the thousands of an amount on the comparison and column comparison charts, and name no measure', async () => {
+    locale.value = language;
+    const comparison = renderReport(<ComparisonReport />);
+    await waitFor(() => expect(chart.options?.axes).toBeDefined());
+    expect(chart.options.axes[1].label.formatter({ value: 15_000_000 })).toBe(wrote);
+    expect(chart.options.axes[1].title).toBeUndefined();
+    comparison.unmount();
+
+    chart.options = null;
+    renderReport(<BudgetColumnsCompareReport />);
+    await waitFor(() => expect(chart.options?.axes).toBeDefined());
+    expect(chart.options.axes[1].label.formatter({ value: 15_000_000 })).toBe(wrote);
+    expect(chart.options.axes[1].title).toBeUndefined();
+  });
+
+  it('group the thousands of an amount on the consolidation and analytics charts over several years', async () => {
+    locale.value = language;
+    const consolidation = renderReport(<ConsolidationReport />);
+    await pickYear('reports.filters.endYear', Y + 1);
+    await waitFor(() => expect(chart.options?.axes?.[1]?.type).toBe('number'));
+    expect(chart.options.axes[1].label.formatter({ value: 15_000_000 })).toBe(wrote);
+    expect(chart.options.axes[1].title).toBeUndefined();
+    consolidation.unmount();
+
+    chart.options = null;
+    renderReport(<AnalyticsCategoryReport />);
+    await pickYear('reports.filters.endYear', Y + 1);
+    await waitFor(() => expect(chart.options?.axes?.[1]?.type).toBe('number'));
+    expect(chart.options.axes[1].label.formatter({ value: 15_000_000 })).toBe(wrote);
+    expect(chart.options.axes[1].title).toBeUndefined();
+  });
+});
+
+describe('Chart axis of a measure in FTE', () => {
+  it('keeps its title and reads the ticks as FTE', async () => {
+    renderReport(<ComparisonReport />);
+    fireEvent.mouseDown(combo('reports.measure.label'));
+    fireEvent.click(await screen.findByRole('option', { name: 'reports.measure.fte' }));
+    await waitFor(() => expect(chart.options?.axes?.[1]?.title).toEqual({ text: 'reports.measure.fte' }));
+    expect(chart.options.axes[1].label.formatter({ value: 2.5 })).toBe('2.50');
+  });
+});
+
+describe('Percents in the charts and the table of a report', () => {
+  const everyColumn = (amount: number) => ({ budget: amount, revision: amount, forecast: amount, follow_up: amount, landing: amount });
+  const lines = [
+    { id: 'a', product_name: 'Large', versions: { y: slot(Y, everyColumn(50)) } },
+    { id: 'b', product_name: 'Mid', versions: { y: slot(Y, everyColumn(30)) } },
+    { id: 'c', product_name: 'Small', versions: { y: slot(Y, everyColumn(20)) } },
+  ];
+
+  it.each([['en', '50%'], ['de', formatPercentPoints(50, 'de', 0)], ['fr', formatPercentPoints(50, 'fr', 0)]])(
+    'write a Top items slice and share in %s',
+    async (language, expected) => {
+      locale.value = language;
+      serverRows = lines;
+      renderReport(<TopOpexReport />);
+      await waitFor(() => expect(screen.getByTestId('grid').textContent).toContain('Small'));
+      expect(chart.options.series[0].sectorLabel.formatter({ datum: { value: 50 }, angleKey: 'value' })).toBe(expected);
+      const column = chart.columns?.find((col) => col.field === 'pct_of_total');
+      expect(column.valueFormatter({ value: 0.5 })).toBe(expected);
+    },
+  );
+
+  it.each([['en', '100%'], ['fr', formatPercentPoints(100, 'fr', 0)]])('write a consolidation and an analytics slice in %s', async (language, expected) => {
+    locale.value = language;
+    serverRows = lines;
+    const consolidation = renderReport(<ConsolidationReport />);
+    await waitFor(() => expect(chart.options?.data?.length).toBeGreaterThan(0));
+    const whole = (chart.options.data as Array<{ value: number }>).reduce((sum, row) => sum + row.value, 0);
+    expect(chart.options.series[0].sectorLabel.formatter({ datum: { value: whole }, angleKey: 'value' })).toBe(expected);
+    consolidation.unmount();
+
+    chart.options = null;
+    renderReport(<AnalyticsCategoryReport />);
+    await waitFor(() => expect(chart.options?.data?.length).toBeGreaterThan(0));
+    const total = (chart.options.data as Array<{ value: number }>).reduce((sum, row) => sum + row.value, 0);
+    expect(chart.options.series[0].sectorLabel.formatter({ datum: { value: total }, angleKey: 'value' })).toBe(expected);
+  });
+
+  it.each([['en', '88%'], ['fr', formatPercentPoints(88, 'fr', 0)]])('write an increase and decrease slice in %s', async (language, expected) => {
+    locale.value = language;
+    serverRows = [
+      { id: 'a', product_name: 'Small', versions: { yMinus1: slot(Y - 1, { budget: 1000 }), y: slot(Y, { budget: 1123 }) } },
+      { id: 'b', product_name: 'Large', versions: { yMinus1: slot(Y - 1, { budget: 1000 }), y: slot(Y, { budget: 1877 }) } },
+    ];
+    renderReport(<OpexDeltaReport />);
+    await waitFor(() => expect(screen.getByTestId('grid').textContent).toContain('Small'));
+    fireEvent.mouseDown(combo('reports.filters.chartType'));
+    fireEvent.click(await screen.findByRole('option', { name: 'reports.filters.pieChart' }));
+    await waitFor(() => expect(chart.options.series[0].sectorLabel).toBeDefined());
+    // 877 of the 1 000 drawn (123 + 877) is 87.7%.
+    expect(chart.options.series[0].sectorLabel.formatter({ datum: { magnitude: 877 }, angleKey: 'magnitude' })).toBe(expected);
+  });
+});
+
+async function pickChartType(option: string) {
+  fireEvent.mouseDown(combo('reports.filters.chartType'));
+  fireEvent.click(await screen.findByRole('option', { name: option }));
+}
+
+describe('Horizontal bar charts of the budget reports', () => {
+  const lines = [
+    { id: 'a', product_name: 'Large', versions: { y: slot(Y, { budget: 5, revision: 5, forecast: 5, follow_up: 5, landing: 5 }) } },
+    { id: 'b', product_name: 'Mid', versions: { y: slot(Y, { budget: 3, revision: 3, forecast: 3, follow_up: 3, landing: 3 }) } },
+  ];
+
+  it('leave room at the right of the chart for the last tick label of the value axis', async () => {
+    serverRows = lines;
+    const delta = renderReport(<OpexDeltaReport />);
+    await waitFor(() => expect(screen.getByTestId('grid').textContent).toContain('Large'));
+    expect(chart.options.axes[1].position).toBe('bottom');
+    expect(chart.options.padding.right).toBeGreaterThanOrEqual(32);
+    delta.unmount();
+
+    for (const Report of [TopOpexReport, ConsolidationReport, AnalyticsCategoryReport]) {
+      chart.options = null;
+      const view = renderReport(<Report />);
+      await waitFor(() => expect(chart.options?.data?.length).toBeGreaterThan(0));
+      await pickChartType('reports.filters.horizontalBarChart');
+      await waitFor(() => expect(chart.options.series[0].type).toBe('bar'));
+      expect(chart.options.padding.right).toBeGreaterThanOrEqual(32);
+      view.unmount();
+    }
+  });
+});
+
+describe.each([['en'], ['de']])('Chart tooltips in %s', (language) => {
+  const amount = formatAmount(2_521_399.48, language);
+  const lines = [
+    { id: 'a', product_name: 'Software', versions: { yMinus1: slot(Y - 1, { budget: 1, revision: 1, forecast: 1, follow_up: 1, landing: 1 }), y: slot(Y, { budget: 2_521_399.48, revision: 2_521_399.48, forecast: 2_521_399.48, follow_up: 2_521_399.48, landing: 2_521_399.48 }) } },
+  ];
+
+  /** AG Charts 9 draws `content` and ignores the `data` list: the text of the tooltip is the content. */
+  function textOf(tooltip: { content?: string }) {
+    expect(tooltip.content).toBeDefined();
+    return tooltip.content!;
+  }
+
+  it('write the amount and the share of a slice and a bar of the top, consolidation and analytics reports', async () => {
+    locale.value = language;
+    serverRows = lines;
+    for (const Report of [TopOpexReport, ConsolidationReport, AnalyticsCategoryReport]) {
+      chart.options = null;
+      const view = renderReport(<Report />);
+      await waitFor(() => expect(chart.options?.data?.length).toBeGreaterThan(0));
+      const pie = chart.options.series[0];
+      const tooltip = pie.tooltip.renderer({ datum: { name: 'Software', label: 'Software', value: 2_521_399.48 }, angleKey: 'value' });
+      expect(textOf(tooltip)).toContain(amount);
+      expect(textOf(tooltip)).toContain(formatPercentPoints(100, language, 1));
+      await pickChartType('reports.filters.horizontalBarChart');
+      await waitFor(() => expect(chart.options.series[0].type).toBe('bar'));
+      const bar = chart.options.series[0].tooltip.renderer({ datum: { name: 'Software', label: 'Software', value: 2_521_399.48 } });
+      expect(textOf(bar)).toContain(amount);
+      expect(textOf(bar)).toContain(formatPercentPoints(100, language, 1));
+      view.unmount();
+    }
+  });
+
+  it('write the amount and the share of an increase and decrease bar', async () => {
+    locale.value = language;
+    serverRows = lines;
+    renderReport(<OpexDeltaReport />);
+    await waitFor(() => expect(screen.getByTestId('grid').textContent).toContain('Software'));
+    const bar = chart.options.series[0].tooltip.renderer({ datum: { name: 'Software', magnitude: 2_521_399.48, delta: 2_521_399.48, direction: 'increase' } });
+    expect(textOf(bar)).toContain(amount);
+    expect(textOf(bar)).toContain(formatPercentPoints(100, language, 1));
+  });
+
+  it('write the amount of a point of a line chart over several years', async () => {
+    locale.value = language;
+    serverRows = lines;
+    const comparison = renderReport(<ComparisonReport />);
+    await waitFor(() => expect(chart.options?.series?.[0]?.tooltip).toBeDefined());
+    const point = chart.options.series[0].tooltip.renderer({ datum: { year: Y }, yKey: chart.options.series[0].yKey, yName: 'Budget' });
+    expect(point.title).toBe(String(Y));
+    expect(textOf({ content: point.content })).toContain('Budget');
+    comparison.unmount();
+
+    chart.options = null;
+    renderReport(<BudgetColumnsCompareReport />);
+    await waitFor(() => expect(chart.options?.series?.[0]?.tooltip).toBeDefined());
+    const total = chart.options.series[0].tooltip.renderer({ datum: { selection: 'Budget 2026', total: 2_521_399.48 }, xKey: 'selection', yKey: 'total', yName: 'Total' });
+    expect(textOf(total)).toContain(amount);
+  });
+
+  it('escape a selection name and a column name in the title and the content', async () => {
+    locale.value = language;
+    serverRows = lines;
+    renderReport(<BudgetColumnsCompareReport />);
+    await waitFor(() => expect(chart.options?.series?.[0]?.tooltip).toBeDefined());
+    const tip = chart.options.series[0].tooltip.renderer({ datum: { selection: '<b>2026</b> Budget', total: 1 }, xKey: 'selection', yKey: 'total', yName: '<i>Total</i>' });
+    expect(tip.title).toBe('&lt;b&gt;2026&lt;/b&gt; Budget');
+    expect(tip.content).toBe('<div>&lt;i&gt;Total&lt;/i&gt;: 1</div>');
   });
 });

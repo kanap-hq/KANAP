@@ -1795,7 +1795,7 @@ export function useBudgetTab(props: BudgetTabProps, ref: React.ForwardedRef<Budg
     patchYearlyTotalsCache(queryClient, config, id, year, liveTotals);
   }, [loadedYear, year, liveTotals, id, config, queryClient]);
 
-  const fmt = (n: number) => formatAmount(n);
+  const fmt = (n: number) => formatAmount(n, locale);
   const labelFor = (col: AmountCol) => budgetColumns.label(col);
   // A column waiting for the user's choice is read-only and tinted, here and in the banner's list.
   const waitingSet = new Set<AmountCol>([

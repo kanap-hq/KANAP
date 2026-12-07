@@ -1060,7 +1060,7 @@ describe('values the screens write that the detail read raw', () => {
       { method: 'computed', last_calculation: { kind: 'computed', total: '100520.00', lines: [costedLine(''), costedLine('Contractor')] } });
     const lines = read('spend_round_inputs', rows).find(([label]) => label === 'Last calculation › Costed lines');
     // The editor's own figures: grouped as the budget tab groups them.
-    expect(lines?.[1].replace(/\s/g, ' ')).toBe('1 person × 12 565 per month, Jan to Aug\nContractor: 1 person × 12 565 per month, Jan to Aug'.replace(/\s/g, ' '));
+    expect(lines?.[1].replace(/\s/g, ' ')).toBe('1 person × 12,565 per month, Jan to Aug\nContractor: 1 person × 12,565 per month, Jan to Aug'.replace(/\s/g, ' '));
   });
 
   it('shows a costed line\'s change under the same description', () => {
@@ -1069,7 +1069,7 @@ describe('values the screens write that the detail read raw', () => {
       { last_calculation: { kind: 'computed', lines: [costedLine('Contractor'), costedLine('Contractor', '3')] } });
     const [before, after] = [read('spend_round_inputs', rows, 'before')[0][1], read('spend_round_inputs', rows)[0][1]];
     expect(before).not.toBe(after);
-    expect(after.replace(/\s/g, ' ')).toContain('Contractor: 3 people × 12 565 per month');
+    expect(after.replace(/\s/g, ' ')).toContain('Contractor: 3 people × 12,565 per month');
   });
 
   it('reads a changed costed line without a description as removed and added, its unit, basis and frequency in words', () => {
