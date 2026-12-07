@@ -739,6 +739,13 @@ describe('LinesPanel', () => {
     expect(tableLineMessage('The lines could not be saved.', [1])).toBe('The lines could not be saved.');
   });
 
+  it('maps the server line number to the table row in the language of the screen', () => {
+    // The refusal arrives worded (`getApiErrorMessage`); French writes a space before its colon.
+    expect(tableLineMessage('Ligne 1 : le calendrier n’a pas été trouvé.', [1, 3])).toBe('Ligne 2 : le calendrier n’a pas été trouvé.');
+    expect(tableLineMessage('Zeile 2: der Kalender wurde nicht gefunden.', [1, 3])).toBe('Zeile 4: der Kalender wurde nicht gefunden.');
+    expect(tableLineMessage('Línea 1: no se ha encontrado el calendario.', [1, 3])).toBe('Línea 2: no se ha encontrado el calendario.');
+  });
+
   it('keeps the disabled calendar note in the UI language after a save the server warns about', async () => {
     const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
     calendarsState.list = [{ ...FRANCE, status: 'disabled', disabled_at: '2026-06-01T00:00:00Z' }, US];
