@@ -115,7 +115,14 @@ function cpxNumberFilter(operator: unknown): FindOperator<any> {
     const op = operator as FindOperator<any>;
     if (op.type === 'raw' && op.getSql) return Raw((alias) => op.getSql!(expr(alias)), op.objectLiteralParameters ?? {});
     if (op.type === 'in') return Raw((alias) => `${expr(alias)} IN (:...cpx_in)`, { cpx_in: op.value });
-    if (op.type === 'not') return Raw((alias) => `${expr(alias)} <> :cpx_not`, { cpx_not: (op.value as any)?.value ?? op.value });
+    if (op.type === 'not') {
+      // "Does not contain" arrives as `Not(ILike('%12%'))` (`pagination.ts`), "not equal" as
+      // `Not('12')`: the first reads the number as the text it is shown as, like the text kinds
+      // below; the second compares it as the number.
+      const child = (op as FindOperator<any>).child;
+      if (child?.type === 'ilike') return Raw((alias) => `${expr(alias)}::text NOT ILIKE :cpx_not_like`, { cpx_not_like: child.value });
+      return Raw((alias) => `${expr(alias)} <> :cpx_not`, { cpx_not: op.value });
+    }
     return Raw((alias) => `${expr(alias)}::text ILIKE :cpx_like`, { cpx_like: op.value });
   }
   return Raw((alias) => `${expr(alias)} = :cpx_eq`, { cpx_eq: operator });
