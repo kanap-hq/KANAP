@@ -231,26 +231,23 @@ describe('TaskWorkspacePage address', () => {
     expect(await screen.findByTitle('INC-3 · Cellar flood')).toHaveAttribute('href', '/it/incidents/INC-3/overview');
   });
 
-  // A task names a line of either nature `spend_item`: the page names a CAPEX line by its nature.
-  it.each([
-    ['capex', 'portfolio:context.capex_item'],
-    ['opex', 'portfolio:context.spend_item'],
-  ] as const)('names the parent budget line by its nature (%s) and its reference in the breadcrumb', async (nature, label) => {
+  // A task names a line of either nature `spend_item`: the breadcrumb says Budget for a CAPEX line too.
+  it('names the parent budget line Budget and by its reference in the breadcrumb', async () => {
     const lineId = 'd0b1c2d3-0000-4000-8000-000000000008';
-    const lineTask = { ...TASK, related_object_type: 'spend_item', related_object_nature: nature, related_object_id: lineId, related_object_name: 'Cheese wax', project_item_number: null };
+    const lineTask = { ...TASK, related_object_type: 'spend_item', related_object_id: lineId, related_object_name: 'Cheese wax', project_item_number: null };
     renderPage(['/portfolio/tasks/T-9/overview'], lineTask, {
-      [`/budget-lines/${lineId}`]: { id: lineId, item_number: 8, product_name: 'Cheese wax', nature },
+      [`/budget-lines/${lineId}`]: { id: lineId, item_number: 8, product_name: 'Cheese wax', nature: 'capex' },
     });
-    expect(await screen.findByTitle(`${label} · BL-8 · Cheese wax`)).toHaveAttribute('href', '/ops/budget/BL-8/overview');
+    expect(await screen.findByTitle('portfolio:context.spend_item · BL-8 · Cheese wax')).toHaveAttribute('href', '/ops/budget/BL-8/overview');
   });
 
-  it('opened from a CAPEX line\'s tasks, goes back to that line, which is the task\'s own', async () => {
+  it('opened from a CAPEX line\'s tasks by an address of before, goes back to that line, which is the task\'s own', async () => {
     const lineId = 'd0b1c2d3-0000-4000-8000-000000000008';
-    const lineTask = { ...TASK, related_object_type: 'spend_item', related_object_nature: 'capex', related_object_id: lineId, related_object_name: 'Cheese wax', project_item_number: null };
+    const lineTask = { ...TASK, related_object_type: 'spend_item', related_object_id: lineId, related_object_name: 'Cheese wax', project_item_number: null };
     renderPage([`/portfolio/tasks/T-9/overview?capexItemId=${lineId}&originTab=budget`], lineTask, {
       [`/budget-lines/${lineId}`]: { id: lineId, item_number: 8, product_name: 'Cheese wax', nature: 'capex' },
     });
-    await waitFor(() => expect(location()).toBe('/portfolio/tasks/T-9/overview?capexItemId=BL-8&originTab=budget'));
+    await waitFor(() => expect(location()).toBe('/portfolio/tasks/T-9/overview?originTab=budget&spendItemId=BL-8'));
     expect(await screen.findByRole('link', { name: /BL-8 · Cheese wax/ })).toHaveAttribute('href', '/ops/budget/BL-8/budget');
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.close' }));
     await waitFor(() => expect(location()).toBe('/ops/budget/BL-8/budget'));

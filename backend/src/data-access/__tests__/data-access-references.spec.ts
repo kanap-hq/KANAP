@@ -85,8 +85,6 @@ async function testTasks(runner: QueryRunner, s: Seed, x: Extra): Promise<void> 
     return { byId, detail };
   };
   const pick = (row: any) => ({ name: row?.related_object_name, hidden: row?.related_object_hidden, reference: row?.related_object_reference });
-  /** The nature of the task's line, for the context column: a hidden line's too, as its reference. */
-  const nature = (row: any) => row?.related_object_nature;
   /** The line id a row carries: none for a hidden line (review M1), as Plaid, MCP and the export. */
   const lineId = (row: any) => row?.related_object_id;
 
@@ -100,8 +98,6 @@ async function testTasks(runner: QueryRunner, s: Seed, x: Extra): Promise<void> 
   assert.equal(lineId(marta.byId.get(x.tasks.onCapex)), null, 'nor of the hidden CAPEX line');
   assert.equal(lineId(marta.detail), null, 'nor in the detail');
   assert.equal(lineId(marta.byId.get(x.tasks.onL4)), s.lines.L4, 'a line she reads keeps its id');
-  assert.deepEqual([nature(marta.byId.get(x.tasks.onCapex)), nature(marta.byId.get(x.tasks.onL1)), nature(marta.byId.get(x.tasks.onL4))],
-    ['capex', 'opex', 'opex'], 'Marta: the nature of each line, hidden or not');
 
   const ulla = await as(runner, s.persons.ulla, read);
   assert.deepEqual(pick(ulla.byId.get(x.tasks.onL1)), { name: `DA line L1 ${s.tenantId.slice(0, 8)}`, hidden: undefined, reference: undefined }, 'Ulla: the name, no flag');
@@ -133,10 +129,9 @@ async function testLineage(runner: QueryRunner, s: Seed, x: Extra): Promise<void
   const client = clientOf(runner);
   assert.equal(await sqlStateIn(client, () => client.query(`SELECT data_access_reference('line', $1)`, [s.lines.L1])), '22023', 'unknown type');
   const unscoped = (await runner.query(
-    `SELECT data_access_reference('task', $1) AS capex, data_access_reference('task_nature', $1) AS nature,
-            data_access_reference('line_successor', $2) AS successor`, [x.tasks.onCapex, s.lines.L2],
+    `SELECT data_access_reference('task', $1) AS capex, data_access_reference('line_successor', $2) AS successor`, [x.tasks.onCapex, s.lines.L2],
   ))[0];
-  assert.deepEqual(unscoped, { capex: `BL-${x.capexNumber}`, nature: 'capex', successor: bl(x.capex) }, 'BL-n whatever the nature; task_nature the nature');
+  assert.deepEqual(unscoped, { capex: `BL-${x.capexNumber}`, successor: bl(x.capex) }, 'BL-n whatever the nature');
   console.log('  lineage: a hidden predecessor or successor shows as BL-n without id; data_access_reference gives BL-n: OK');
 }
 

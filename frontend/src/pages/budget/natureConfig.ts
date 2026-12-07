@@ -24,8 +24,6 @@ export const BUDGET_NATURE_CONFIG = {
     versionsApi: CAPEX_FINANCE_CONFIG.versionsApi,
     freezeScope: CAPEX_FINANCE_CONFIG.freezeScope,
     reservedFields: [],
-    // The CAPEX line's kind for its tasks panel (the task page's origin `capexItemId`) and for
-    // Recently viewed; the tasks themselves name a line of either nature `spend_item`.
     taskType: 'capex_item',
     createFailed: 'capex.editor.failedToCreate',
     newTitle: 'capex.workspace.newCapexItem',

@@ -61,7 +61,6 @@
     "project": "Project",
     "spend_item": "Budget",
     "contract": "Contract",
-    "capex_item": "CAPEX",
     "incident": "Incident",
     "standalone": "Standalone"
   },

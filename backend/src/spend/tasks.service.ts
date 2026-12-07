@@ -34,8 +34,6 @@ export interface TaskListItem {
   related_object_type: string | null;
   related_object_id: string | null;
   related_object_name: string | null;
-  /** The nature of the budget line a task names (`TASK_LINE_NATURE_SQL`); null for another task. */
-  related_object_nature?: 'opex' | 'capex' | null;
   /** A project task's project number, for the project's address (`PRJ-12`): detail reads only. */
   project_item_number?: number | null;
   /**
@@ -112,15 +110,6 @@ function parsePagination(query: any) {
 }
 
 type AgFilterModel = Record<string, any>;
-
-/**
- * The nature of the budget line a task names (`opex`, `capex`), null for another task: the line's
- * own (join `si`), or for a line the person cannot read `data_access_reference('task_nature')`
- * (SECURITY DEFINER, checks that the task is visible), so the list shows OPEX or CAPEX for it as
- * it did when the task's type carried the nature.
- */
-export const TASK_LINE_NATURE_SQL = `CASE WHEN t.related_object_type = 'spend_item' AND t.related_object_id IS NOT NULL
-          THEN COALESCE(si.nature, data_access_reference('task_nature', t.id)) END`;
 
 function isSetFilter(model: any): model is { filterType: 'set'; values: any[] } {
   return !!model && model.filterType === 'set' && Array.isArray(model.values);
@@ -1147,7 +1136,6 @@ export class TasksService {
         COALESCE(uc.first_name || ' ' || uc.last_name, uc.email) as creator_name,
         t.related_object_type,
         t.related_object_id,
-        ${TASK_LINE_NATURE_SQL} AS related_object_nature,
         CASE
           WHEN t.related_object_type IS NULL THEN NULL
           WHEN t.related_object_type = 'spend_item' THEN si.product_name
@@ -1437,7 +1425,6 @@ export class TasksService {
         COALESCE(uc.first_name || ' ' || uc.last_name, uc.email) as creator_name,
         t.related_object_type,
         t.related_object_id,
-        ${TASK_LINE_NATURE_SQL} AS related_object_nature,
         CASE
           WHEN t.related_object_type IS NULL THEN NULL
           WHEN t.related_object_type = 'spend_item' THEN si.product_name
