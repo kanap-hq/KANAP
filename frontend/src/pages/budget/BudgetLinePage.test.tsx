@@ -235,12 +235,14 @@ vi.mock('./workspace/BudgetLineRelationsTab', () => ({
 }));
 vi.mock('../../components/EntityTasksPanel', () => ({
   default: ({ disabled }: { disabled?: boolean }) => <div data-testid="tasks-panel" data-disabled={String(!!disabled)} />,
-}));// The change type dialog (lot M) stands in: open, it says for which line, and « confirm type change »
-// answers as the server does for a change in place.
+}));// The change type dialog (lot M) stands in: open, it says for which line, « confirm type change »
+// answers as the server does for a change in place, and « confirm dated change » as it does for a
+// change from a year, where another line takes the later years.
 vi.mock('../../components/finance/ChangeTypeDialog', () => ({
   default: ({ open, nature, lineId, onChanged }: { open: boolean; nature: string; lineId: string; onChanged: (result: unknown) => void }) => (open ? (
     <div data-testid="change-type-dialog" data-nature={nature} data-line={lineId}>
       <button type="button" onClick={() => onChanged({ id: lineId, reference: 'BL-7', nature: otherNature() })}>confirm type change</button>
+      <button type="button" onClick={() => onChanged({ id: 'line-2', reference: 'BL-9', nature: otherNature() })}>confirm dated change</button>
     </div>
   ) : null),
 }));
@@ -314,6 +316,12 @@ function CapexPageProbe() {
   return <div data-testid="capex-page" data-path={pathname} />;
 }
 
+/** Shows the address the line stands on: a change in place must leave it alone. */
+function LineLocationProbe() {
+  const { pathname, search } = useLocation();
+  return <div data-testid="line-location" data-path={pathname} data-search={search} />;
+}
+
 function CreateTargetProbe() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
@@ -348,6 +356,7 @@ function renderAt(path: string, previous?: string) {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={createAppTheme('light')}>
         <MemoryRouter initialEntries={previous ? [previous, path] : [path]} useTransitions={false}>
+          <LineLocationProbe />
           <Routes>
             <Route path={`/ops/budget/:ref/:tab`} element={<BudgetLinePage nature={nature} />} />
             <Route path="/ops/budget" element={<ListPageProbe />} />
@@ -2253,15 +2262,39 @@ describe('BudgetLinePage change type (lot M)', () => {
   });
   afterEach(() => { auth.canEdit = true; });
 
-  it('Change type in the properties opens the change of type; once changed, the line opens in its new type', async () => {
+  it('Change type in the properties opens the change of type; a change in place leaves the line where it is', async () => {
     renderAt(`/ops/budget/${ITEM_ID}/overview`);
     await screen.findByDisplayValue('Renewal');
     fireEvent.click(screen.getByRole('button', { name: 'budget.changeType' }));
     const dialog = await screen.findByTestId('change-type-dialog');
     expect(dialog).toHaveAttribute('data-nature', nature);
     expect(dialog).toHaveAttribute('data-line', ITEM_ID);
+    const reads = () => mocked.get.mock.calls.filter(([url]) => url === `/budget-lines/${ITEM_ID}`).length;
+    const before = reads();
     fireEvent.click(screen.getByRole('button', { name: 'confirm type change' }));
-    expect(await screen.findByTestId('capex-page')).toHaveAttribute('data-path', `/ops/budget/BL-7/overview`);
+    // The line keeps its id and its reference: the workspace stays on it and reads it again.
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    expect(screen.queryByTestId('capex-page')).toBeNull();
+    expect(screen.getByTestId('line-location')).toHaveAttribute('data-path', `/ops/budget/${ITEM_ID}/overview`);
+  });
+
+  it('a change in place keeps the tab and the list context of the address', async () => {
+    renderAt(`/ops/budget/${ITEM_ID}/relations?q=CT+essai+5&list=budget`);
+    await screen.findByTestId('relations-tab');
+    fireEvent.click(screen.getByRole('button', { name: 'budget.changeType' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'confirm type change' }));
+    const location = screen.getByTestId('line-location');
+    expect(location).toHaveAttribute('data-path', `/ops/budget/${ITEM_ID}/relations`);
+    expect(location).toHaveAttribute('data-search', '?q=CT+essai+5&list=budget');
+  });
+
+  it('a change from a year opens the line that takes the later years', async () => {
+    renderAt(`/ops/budget/${ITEM_ID}/overview?q=CT+essai+5&list=budget`);
+    await screen.findByDisplayValue('Renewal');
+    fireEvent.click(screen.getByRole('button', { name: 'budget.changeType' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'confirm dated change' }));
+    // As a linked line opens: its own reference, its overview, no list context (the page has none there).
+    expect(await screen.findByTestId('capex-page')).toHaveAttribute('data-path', '/ops/budget/BL-9/overview');
   });
 
   it('saves the notes still typed before the dialog reads the line', async () => {
