@@ -192,15 +192,6 @@ export const INCIDENT_STATUS_COLORS: Record<string, string> = {
   cancelled: 'default',
 };
 
-/** Decision outcomes */
-export const DECISION_COLORS: Record<string, string> = {
-  go: 'success',
-  no_go: 'error',
-  defer: 'warning',
-  need_info: 'info',
-  analysis_complete: 'info',
-};
-
 /** Sample data of a workspace (Administration › Sample data): running in blue, never orange. */
 export const SAMPLE_DATA_STATUS_COLORS: Record<string, string> = {
   idle: 'default',

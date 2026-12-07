@@ -5,9 +5,6 @@ export const STATUS_VALUES = [STATUS_ENABLED, STATUS_DISABLED] as const;
 
 export type StatusValue = (typeof STATUS_VALUES)[number];
 
-export const isStatusEnabled = (status: unknown): status is typeof STATUS_ENABLED =>
-  String(status).toLowerCase() === STATUS_ENABLED;
-
 export const isStatusDisabled = (status: unknown): status is typeof STATUS_DISABLED =>
   String(status).toLowerCase() === STATUS_DISABLED;
 
