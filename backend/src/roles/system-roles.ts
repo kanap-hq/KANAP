@@ -89,10 +89,10 @@ export const SHIPPED_ROLE_NAMES: Record<'en' | 'fr' | 'de' | 'es', Record<string
     masterDataMember: 'Membre référentiel',
     masterDataReader: 'Lecteur référentiel',
     portfolioAdministrator: 'Administrateur portefeuille',
-    portfolioCostsAdministrator: 'Portfolio Costs Administrator', // E3a: locale
-    portfolioCostsDetailedReader: 'Portfolio Costs Detailed Reader', // E3a: locale
-    portfolioCostsMember: 'Portfolio Costs Member', // E3a: locale
-    portfolioCostsReader: 'Portfolio Costs Reader', // E3a: locale
+    portfolioCostsAdministrator: 'Administrateur des coûts du portefeuille',
+    portfolioCostsDetailedReader: 'Lecteur détaillé des coûts du portefeuille',
+    portfolioCostsMember: 'Membre des coûts du portefeuille',
+    portfolioCostsReader: 'Lecteur des coûts du portefeuille',
     portfolioMember: 'Membre portefeuille',
     portfolioReader: 'Lecteur portefeuille',
     tasksAdministrator: 'Administrateur tâches',
@@ -123,10 +123,10 @@ export const SHIPPED_ROLE_NAMES: Record<'en' | 'fr' | 'de' | 'es', Record<string
     masterDataMember: 'Stammdaten-Mitglied',
     masterDataReader: 'Stammdaten-Leser',
     portfolioAdministrator: 'Portfolio-Administrator',
-    portfolioCostsAdministrator: 'Portfolio Costs Administrator', // E3a: locale
-    portfolioCostsDetailedReader: 'Portfolio Costs Detailed Reader', // E3a: locale
-    portfolioCostsMember: 'Portfolio Costs Member', // E3a: locale
-    portfolioCostsReader: 'Portfolio Costs Reader', // E3a: locale
+    portfolioCostsAdministrator: 'Portfoliokosten-Administrator',
+    portfolioCostsDetailedReader: 'Detaillierter Portfoliokosten-Leser',
+    portfolioCostsMember: 'Portfoliokosten-Mitglied',
+    portfolioCostsReader: 'Portfoliokosten-Leser',
     portfolioMember: 'Portfolio-Mitglied',
     portfolioReader: 'Portfolio-Leser',
     tasksAdministrator: 'Aufgaben-Administrator',
@@ -157,10 +157,10 @@ export const SHIPPED_ROLE_NAMES: Record<'en' | 'fr' | 'de' | 'es', Record<string
     masterDataMember: 'Miembro de datos maestros',
     masterDataReader: 'Lector de datos maestros',
     portfolioAdministrator: 'Administrador de portafolio',
-    portfolioCostsAdministrator: 'Portfolio Costs Administrator', // E3a: locale
-    portfolioCostsDetailedReader: 'Portfolio Costs Detailed Reader', // E3a: locale
-    portfolioCostsMember: 'Portfolio Costs Member', // E3a: locale
-    portfolioCostsReader: 'Portfolio Costs Reader', // E3a: locale
+    portfolioCostsAdministrator: 'Administrador de costes del portafolio',
+    portfolioCostsDetailedReader: 'Lector detallado de costes del portafolio',
+    portfolioCostsMember: 'Miembro de costes del portafolio',
+    portfolioCostsReader: 'Lector de costes del portafolio',
     portfolioMember: 'Miembro de portafolio',
     portfolioReader: 'Lector de portafolio',
     tasksAdministrator: 'Administrador de tareas',

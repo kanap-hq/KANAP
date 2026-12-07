@@ -49,7 +49,7 @@ export const AI_RESOURCE_LABELS: Record<AiScreenLanguage, Record<AiScreenResourc
     portfolio_requests: 'Demandes du portefeuille', portfolio_projects: 'Projets du portefeuille',
     portfolio_planning: 'Planification du portefeuille', portfolio_reports: 'Rapports du portefeuille',
     portfolio_settings: 'Paramètres du portefeuille', ai_chat: 'Chat IA', ai_mcp: 'MCP IA',
-    portfolio_costs: 'Portfolio costs', // E3a: locale
+    portfolio_costs: 'Coûts du portefeuille',
     ai_agents: 'Agents IA', ai_settings: 'Paramètres IA',
   },
   de: {
@@ -62,7 +62,7 @@ export const AI_RESOURCE_LABELS: Record<AiScreenLanguage, Record<AiScreenResourc
     portfolio_requests: 'Portfolioanfragen', portfolio_projects: 'Portfolioprojekte',
     portfolio_planning: 'Portfolioplanung', portfolio_reports: 'Portfolioberichte',
     portfolio_settings: 'Portfolioeinstellungen', ai_chat: 'KI-Chat', ai_mcp: 'KI MCP',
-    portfolio_costs: 'Portfolio costs', // E3a: locale
+    portfolio_costs: 'Portfolio-Kosten',
     ai_agents: 'KI-Agenten', ai_settings: 'KI-Einstellungen',
   },
   es: {
@@ -77,7 +77,7 @@ export const AI_RESOURCE_LABELS: Record<AiScreenLanguage, Record<AiScreenResourc
     portfolio_requests: 'Solicitudes de portafolio', portfolio_projects: 'Proyectos de portafolio',
     portfolio_planning: 'Planificación de portafolio', portfolio_reports: 'Informes de portafolio',
     portfolio_settings: 'Configuración de portafolio', ai_chat: 'Chat IA', ai_mcp: 'MCP IA',
-    portfolio_costs: 'Portfolio costs', // E3a: locale
+    portfolio_costs: 'Costes del portafolio',
     ai_agents: 'Agentes IA', ai_settings: 'Configuración IA',
   },
 };
@@ -105,9 +105,9 @@ export const AI_PERMISSION_LEVEL_LABELS: Record<AiScreenLanguage, Record<Permiss
  */
 export const AI_RESOURCE_LEVEL_LABELS: Record<AiScreenLanguage, Partial<Record<Resource, Partial<Record<PermissionLevel, string>>>>> = {
   en: { portfolio_costs: { contributor: 'Detailed reader' } },
-  fr: { portfolio_costs: { contributor: 'Detailed reader' } }, // E3a: locale
-  de: { portfolio_costs: { contributor: 'Detailed reader' } }, // E3a: locale
-  es: { portfolio_costs: { contributor: 'Detailed reader' } }, // E3a: locale
+  fr: { portfolio_costs: { contributor: 'Lecteur détaillé' } },
+  de: { portfolio_costs: { contributor: 'Detaillierter Leser' } },
+  es: { portfolio_costs: { contributor: 'Lector detallado' } },
 };
 
 /** A word in the person's language, or in the four languages (`en: …; fr: …`) when it is not known. */
