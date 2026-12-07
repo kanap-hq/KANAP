@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { isTableFile, type PendingAttachment } from '../useChat';
 import type { EntitySearchResult } from '../aiApi';
 import { entityPageUrl } from '../utils/referenceLinks';
+import { escapeRegExp } from '../../lib/escapeRegExp';
 import MentionPopover, { MentionPopoverHandle } from './MentionPopover';
 import AttachmentFileChip from './AttachmentFileChip';
 
@@ -203,7 +204,6 @@ const ChatInput = forwardRef<ChatInputHandle, ChatInputProps>(
       const lookup = mentionLookupRef.current;
       if (lookup.size === 0) return raw;
       let expanded = raw;
-      const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const entries = Array.from(lookup.entries()).sort((a, b) => b[0].length - a[0].length);
       for (const [visible, meta] of entries) {
         const url = entityPageUrl(meta.entity_type, meta.id, meta.ref);

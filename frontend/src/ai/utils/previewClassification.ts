@@ -1,4 +1,5 @@
 import { AiMutationPreview } from '../aiTypes';
+import { escapeRegExp } from '../../lib/escapeRegExp';
 
 /**
  * Threshold above which a markdown diff is considered "long" — these previews are
@@ -15,10 +16,6 @@ export function isLongPreview(preview: AiMutationPreview): boolean {
     const toLen = (diff.to || '').length;
     return Math.max(fromLen, toLen) > LONG_PREVIEW_CHAR_THRESHOLD;
   });
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**
