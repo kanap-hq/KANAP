@@ -249,6 +249,19 @@ async function testMissingHeader() {
   assert.equal(foreign.changes.unchanged, 1);
   const onlyHeader = await preflight('opex', 'item_number\n', []);
   assert.deepEqual([onlyHeader.ok, onlyHeader.headerErrors, onlyHeader.changes.unchanged], [true, [], 0], 'an empty partial export is nothing to change');
+
+  // A header refusal the interface words (lot S2-2 of 26.12.2): `headerErrors` keeps the English text
+  // Kad reads, `headerErrorSentences` carries the same refusal in the same order, by its code.
+  const amount = await preflight('opex', 'item_number,name,currency,budget_27\nBL-3,Widget,EUR,1\n', [stored]);
+  assert.deepEqual(amount.headerErrors, ["Column 'budget_27' is not a valid amount column. A year has four digits, for example budget_2027."]);
+  assert.deepEqual(amount.headerErrorSentences, [{
+    message: "Column 'budget_27' is not a valid amount column. A year has four digits, for example budget_2027.",
+    code: 'CSV_HEADER_AMOUNT_YEAR_DIGITS',
+    params: { column: 'budget_27', example: 'budget_2027' },
+  }]);
+  // A refusal the reader gives no code for keeps its sentence alone.
+  const uncoded = await preflight('opex', 'just some text\n', [stored]);
+  assert.deepEqual(uncoded.headerErrorSentences, [{ message: MISSING_BUDGET_HEADER_MESSAGE }]);
 }
 
 async function testRoundTrip() {

@@ -207,10 +207,16 @@ export interface CsvReadResult {
 
 /**
  * A header refusal the interface words in its language: `columns` names the columns by their keys,
- * `code` a dimension's code as the file writes it.
+ * `code` a dimension's code as the file writes it, `column` an amount header as the file writes it.
  */
 export type CsvHeaderErrorCode =
   | { code: 'CSV_HEADER_EMPTY' }
   | { code: 'CSV_HEADER_DUPLICATE_COLUMN'; params: { columns: string } }
   | { code: 'CSV_HEADER_DIMENSION_NO_CODE' }
-  | { code: 'CSV_HEADER_UNKNOWN_DIMENSION'; params: { code: string } };
+  | { code: 'CSV_HEADER_UNKNOWN_DIMENSION'; params: { code: string } }
+  | { code: 'CSV_HEADER_AMOUNT_YEAR_DIGITS'; params: { column: string; example: string } }
+  | { code: 'CSV_HEADER_AMOUNT_YEAR_RANGE'; params: { column: string; min: string; max: string } }
+  | { code: 'CSV_HEADER_AMOUNT_MONTH'; params: { column: string } }
+  | { code: 'CSV_HEADER_AMOUNT_INVALID'; params: { column: string } }
+  | { code: 'CSV_HEADER_AMOUNT_REPEATS'; params: { column: string; previous: string } }
+  | { code: 'CSV_HEADER_YEARLY_AND_MONTHS'; params: { name: string; year: string } };

@@ -326,7 +326,14 @@ export interface BudgetFileReport {
   separator: ',' | ';' | '\t' | null;
   notices: { dates: string | null; amounts: string | null };
   fileErrors: string[];
+  /** The English sentence of each header refusal, in file order. Kad reads it: it never changes. */
   headerErrors: string[];
+  /**
+   * The same refusals as sentences the interface words, in the same order (`headerErrors` keeps its
+   * place and its text): `code` the key of the frontend `errors` namespace and `params` the values the
+   * sentence names. Absent: no refusal the interface knows how to word, show `headerErrors`.
+   */
+  headerErrorSentences?: BudgetFileSentence[];
   errors: Array<{ line: number; column: string | null } & BudgetFileSentence>;
   errorCount: number;
   missing: Array<{ type: string; count: number; examples: string[]; where: string; message: string }>;
