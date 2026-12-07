@@ -250,12 +250,15 @@ async function testRefusalsAndProfiles(kind: Kind) {
     // the code and the column its sentence names, beside the same 400 and the same English message.
     await assert.rejects(
       () => svc.bulkUpsert(versionId, { year: YEAR, ...annual, totals: { planned: '1e20' } }, null, { manager: runner.manager }),
-      (err: any) => err instanceof BadRequestException
-        && err.getStatus() === 400
-        && err.message === 'Budget total is too large.'
-        && err.getResponse().code === 'BUDGET_AMOUNT_TOO_LARGE'
-        && err.getResponse().params.column === 'Budget'
-        && err.getResponse().params.columnKey === 'budget',
+      (err: any) => {
+        if (!(err instanceof BadRequestException)) return false;
+        const body = err.getResponse() as { code?: string; params?: Record<string, unknown> };
+        return err.getStatus() === 400
+          && err.message === 'Budget total is too large.'
+          && body.code === 'BUDGET_AMOUNT_TOO_LARGE'
+          && body.params?.column === 'Budget'
+          && body.params?.columnKey === 'budget';
+      },
       `${kind}: an amount over the limit is refused by its code`,
     );
     assert.deepEqual(await readMeasure(runner, kind, versionId, 'planned', YEAR), repeat('0.00', 12), `${kind}: nothing written`);
