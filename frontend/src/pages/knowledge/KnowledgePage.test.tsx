@@ -20,7 +20,6 @@ void instance.init({
   ns: ['knowledge', 'common', 'errors'],
   defaultNS: 'knowledge',
   interpolation: { escapeValue: false },
-  initImmediate: false,
 });
 const translation = vi.hoisted(() => ({ value: null as any }));
 vi.mock('react-i18next', () => ({
