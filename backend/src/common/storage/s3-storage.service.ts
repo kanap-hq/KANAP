@@ -9,7 +9,6 @@ import {
   DeleteObjectCommand,
   ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 @Injectable()
 export class S3StorageService extends StorageService {
@@ -193,23 +192,6 @@ export class S3StorageService extends StorageService {
         Bucket: this.bucket,
         Key: key,
       }));
-    } catch (e: any) {
-      const { code, status, message } = this.getAwsErrorInfo(e);
-      throw new Error(`${code} (${status}): ${message}`);
-    }
-  }
-
-  async getPresignedUrl(key: string, expirySeconds = 3600): Promise<string> {
-    if (!this.bucket) throw new Error('S3_BUCKET is not configured');
-    try {
-      return await getSignedUrl(
-        this.client,
-        new GetObjectCommand({
-          Bucket: this.bucket,
-          Key: key,
-        }),
-        { expiresIn: expirySeconds },
-      );
     } catch (e: any) {
       const { code, status, message } = this.getAwsErrorInfo(e);
       throw new Error(`${code} (${status}): ${message}`);
