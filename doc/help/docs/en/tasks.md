@@ -78,7 +78,7 @@ The Tasks grid shows all tasks across your organization.
 | **#** | Item reference (e.g., T-42). Click to open the workspace |
 | **Task Title** | The task name. Click to open the workspace |
 | **Task Type** | The type of work (e.g., Task, Bug, Problem, Incident) |
-| **Context** | The entity type (Project, OPEX, Contract, CAPEX, or "Standalone") |
+| **Context** | The entity type (Project, Budget, Contract, Incident, or "Standalone"). Budget covers OPEX and CAPEX lines |
 | **Status** | Current state with a colored dot |
 | **Score** | Calculated priority score |
 | **Assignee** | Assigned person |
@@ -604,11 +604,11 @@ For **status**, **priority_level**, and **related_object_type**, you can use eit
 | Code | Accepted labels |
 |------|-----------------|
 | `project` | `Project` |
-| `spend_item` | `Spend Item`, `Spend`, `OPEX`, `CAPEX Item`, `CAPEX`, `capex_item` |
+| `spend_item` | `Budget`, `Spend Item`, `Spend` |
 | `contract` | `Contract` |
 | `incident` | `Incident` |
 
-`spend_item` names a budget line of either nature, OPEX or CAPEX. The labels files used for a CAPEX line are still accepted.
+`spend_item` names a budget line of either nature, OPEX or CAPEX.
 
 The system normalizes values automatically during import. A status or a priority is also read by the name the screen shows, in any of the four languages. An unknown value is refused, and the message lists the accepted names.
 

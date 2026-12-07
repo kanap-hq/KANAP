@@ -1596,13 +1596,12 @@ Response: `{ ok: true }` for applications, assets, connections, contracts, inter
 
 - GET `/tasks?status=open|in_progress|pending|in_testing|done|cancelled&page=1&limit=50&sort=created_at:DESC&q&filters` — list all tasks (aggregated) **[Requires: tasks:reader]**
   - Response: `{ items: TaskRow[], total, page, limit }`
-  - TaskRow: `{ id, tenant_id, title, description, status, due_date, created_at, assignee_user_id, assignee_name, related_object_type, related_object_nature, related_object_id, related_object_name, priority_level, priority_score, task_type_id, task_type_name, task_type_code, source_id, source_name, category_id, category_name, stream_id, stream_name, company_id, company_name }`
+  - TaskRow: `{ id, tenant_id, title, description, status, due_date, created_at, assignee_user_id, assignee_name, related_object_type, related_object_id, related_object_name, priority_level, priority_score, task_type_id, task_type_name, task_type_code, source_id, source_name, category_id, category_name, stream_id, stream_name, company_id, company_name }`
   - Filtering: supports AG Grid filter model via `filters` JSON and `q` quick search; default sort `created_at:DESC`
     - Text filters: `{ filterType: 'text', type: 'contains' | 'equals' | ... , filter: string }`
     - Set filters: `{ filterType: 'set', values: string[] }` (empty array = match nothing)
   - Status: `open|in_progress|pending|in_testing|done|cancelled`; Types: `spend_item|contract|project|incident` (or `null` for standalone)
-  - Budget lines: `spend_item` names a line of either nature; `related_object_nature` (`opex|capex`, null for another type) gives the line's nature, also for a line the reader cannot open. On input, `capex_item` (the type of a CAPEX line's task before 26.12.2) is still accepted and stored as `spend_item`.
-  - Context column (`related_object_type` in `filters` and `/tasks/filter-values`): `project|opex|capex|contract|incident` (or `null` for standalone), a budget line by its nature; a filter on `spend_item` or `capex_item` reads as `opex` or `capex`
+  - `spend_item` names a budget line of either nature, the context the list shows as "Budget". `capex_item`, the type of a CAPEX line's task before 26.12.2, is refused on input as any unknown type (`400` "Invalid related_object_type")
   - Priority score: All tasks have scores; project tasks use `project.score + adjustment`, non-project use fixed mapping (Blocker=110, High=90, Normal=70, Low=50, Optional=30)
   - Classification: For standalone and project tasks, returns the task's own values (with fallback to the parent project if not explicitly set); for other types, returns null
   - Permissions: `tasks:reader` auto-granted when any operations resource has access
@@ -1617,7 +1616,7 @@ Response: `{ ok: true }` for applications, assets, connections, contracts, inter
   - Context change is supported when `related_object_type` and `related_object_id` are provided together.
   - Allowed targets on this route:
     - `(related_object_type, related_object_id) = (null, null)` → standalone
-    - `(spend_item|contract, <uuid>)` → linked non-project task (`spend_item`: a budget line of either nature; `capex_item` is read as `spend_item`)
+    - `(spend_item|contract, <uuid>)` → linked non-project task (`spend_item`: a budget line of either nature); another type: `400` "Invalid related_object_type"
   - Targeting `project` on this route is rejected; use `PATCH /portfolio/projects/:projectId/tasks/:taskId`.
   - Atomic behavior: relation change + field updates are saved in one transaction.
   - Context cleanup rules:
@@ -1626,7 +1625,7 @@ Response: `{ ok: true }` for applications, assets, connections, contracts, inter
     - any → spend_item|contract: classification cleared
     - any → standalone: `phase_id` cleared
 - PATCH `/tasks/:id/move` — context-only convenience move **[Requires: tasks:member]**
-  - Body: `{ related_object_type: 'spend_item'|'contract'|null, related_object_id: string|null }` (`capex_item` is read as `spend_item`)
+  - Body: `{ related_object_type: 'spend_item'|'contract'|null, related_object_id: string|null }`
   - Same pair validation as `PATCH /tasks/:id`; `project` target is not allowed.
 - PATCH `/portfolio/projects/:projectId/tasks/:taskId` — update task and force/move context to the specified project **[Requires: portfolio_projects:contributor]**
   - Use this route for any save where the target context is a project.
