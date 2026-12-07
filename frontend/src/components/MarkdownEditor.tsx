@@ -64,6 +64,7 @@ import {
 import { boundedAutoLinkPlugin } from './markdownEditorAutoLink';
 import { htmlAsTextPlugin, watchLinkAddresses } from './markdownEditorHtmlGuard';
 import { imageDialogFocusPlugin } from './markdownEditorImageDialogFocus';
+import { listTabPlugin } from './markdownEditorListTab';
 import MarkdownLinkDialog from './MarkdownLinkDialog';
 import { markdownEditorTranslation } from './markdownEditorTranslation';
 
@@ -699,6 +700,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
       htmlAsTextPlugin(),
       headingsPlugin({ allowedHeadingLevels: toolbarConfig.allowedHeadingLevels }),
       listsPlugin(),
+      listTabPlugin(),
       quotePlugin(),
       linkPlugin({ disableAutoLink: true }),
       boundedAutoLinkPlugin(),
