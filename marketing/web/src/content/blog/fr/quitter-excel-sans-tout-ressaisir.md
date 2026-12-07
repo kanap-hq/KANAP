@@ -114,8 +114,8 @@ Une ligne budgétaire appelle généralement une société, un compte et un four
 
 **Pour une petite équipe, quatre étapes :**
 
-1. **Le plan comptable.** Activez un modèle de plan standard (ils sont préchargés à la création de votre tenant), ou importez votre propre plan comptable.
-2. **Les sociétés.** Une première société est créée automatiquement avec votre tenant.
+1. **Le plan comptable.** Activez un modèle de plan standard (ils sont préchargés à la création de votre espace de travail), ou importez votre propre plan comptable.
+2. **Les sociétés.** Une première société est créée automatiquement avec votre espace de travail.
 3. **Le fichier budgétaire**, avec **Créer les fournisseurs manquants** cochée.
 4. **L'inventaire applicatif**.
 
