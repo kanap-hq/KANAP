@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { takenRefusal } from '../common/duplicate-name';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { InterfaceBinding } from './interface-binding.entity';
@@ -21,6 +22,13 @@ export function normalizeBindingLifecycle(value: unknown): BindingLifecycle {
   if (raw === 'enabled') return 'active';
   if (raw === 'paused') return 'active';
   return raw;
+}
+
+/** A binding the leg already has in this environment (one binding per leg and environment). */
+function bindingTaken(environment: string) {
+  return takenRefusal(HttpStatus.BAD_REQUEST, 'Binding already exists for this leg and environment', {
+    code: 'INTERFACE_BINDING_TAKEN', params: { environment },
+  });
 }
 
 @Injectable()
@@ -225,7 +233,7 @@ export class InterfaceBindingsService {
       } as any,
     });
     if (duplicate) {
-      throw new BadRequestException('Binding already exists for this leg and environment');
+      throw bindingTaken(environment);
     }
 
     const binding = repo.create({
@@ -294,7 +302,7 @@ export class InterfaceBindingsService {
           } as any,
         });
         if (duplicate && duplicate.id !== existing.id) {
-          throw new BadRequestException('Binding already exists for this leg and environment');
+          throw bindingTaken(nextEnvironment);
         }
       }
 

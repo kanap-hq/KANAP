@@ -14,6 +14,7 @@ import {
   spreadQuarterlyToMonths,
 } from './spread.util';
 import { lockBudgetVersions } from './budget-locks';
+import { frozenColumnParams } from '../freeze/frozen-column';
 import type { CostLine } from './costing.util';
 
 /**
@@ -118,9 +119,15 @@ export function isAmountMeasure(value: unknown): value is AmountMeasure {
  * A 400 that names a column. It is thrown bare where the tenant is not at
  * hand and becomes a BadRequestException with the tenant's column name in
  * `withColumnNames`, so the names are read only when a message is built.
+ * `coded` is set on the one text a person reads on the screen: the refusal then
+ * carries its `code` and the parameters its sentence names, beside that message.
  */
 class ColumnMessageError extends Error {
-  constructor(readonly measure: AmountMeasure, readonly rest: string) {
+  constructor(
+    readonly measure: AmountMeasure,
+    readonly rest: string,
+    readonly code?: string,
+  ) {
     super(`${measure}${rest}`);
   }
 }
@@ -134,6 +141,17 @@ function badValue(label: ValueLabel, text: string): Error {
     : new ColumnMessageError(label.measure, `${label.where} ${text}`);
 }
 
+/**
+ * A value over the column's limit. It is the one text of `badValue` a person
+ * reads: the amount fields take any number of digits. The others are the API's
+ * own (`send 0 to clear it`, `must be a number`, a measure missing from a row),
+ * which no screen produces.
+ */
+function tooLarge(label: ValueLabel): Error {
+  if (typeof label === 'string') return badValue(label, 'is too large.');
+  return new ColumnMessageError(label.measure, `${label.where} is too large.`, 'BUDGET_AMOUNT_TOO_LARGE');
+}
+
 async function withColumnNames<T>(ctx: Pick<AmountsWriteContext, 'manager' | 'version'>, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
@@ -141,7 +159,17 @@ async function withColumnNames<T>(ctx: Pick<AmountsWriteContext, 'manager' | 've
     if (!(err instanceof ColumnMessageError)) throw err;
     const tenantId = ctx.version?.tenant_id;
     const settings = tenantId ? await readBudgetColumns(ctx.manager, tenantId) : DEFAULT_BUDGET_COLUMNS;
-    throw new BadRequestException(`${budgetColumnName(settings, err.measure)}${err.rest}`);
+    const message = `${budgetColumnName(settings, err.measure)}${err.rest}`;
+    if (!err.code) throw new BadRequestException(message);
+    // The column as the interface names it in the person's language (`frozenColumnParams`,
+    // `frozenColumnLabel`); `message` keeps the English sentence for the other readers.
+    throw new BadRequestException({
+      statusCode: 400,
+      error: 'Bad Request',
+      code: err.code,
+      message,
+      params: frozenColumnParams(settings, err.measure),
+    });
   }
 }
 
@@ -153,7 +181,7 @@ function unknownMeasure(key: string): BadRequestException {
 export { CENTS_LIMIT };
 
 function assertInRange(cents: bigint, label: ValueLabel): bigint {
-  if ((cents < 0n ? -cents : cents) >= CENTS_LIMIT) throw badValue(label, 'is too large.');
+  if ((cents < 0n ? -cents : cents) >= CENTS_LIMIT) throw tooLarge(label);
   return cents;
 }
 

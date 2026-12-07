@@ -1,5 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { RecordInUseException } from '../common/record-in-use';
+import { takenRefusal } from '../common/duplicate-name';
 import { AuditService } from '../audit/audit.service';
 import { deriveStatusFromDisabledAt, StatusState } from '../common/status';
 import {
@@ -225,6 +226,20 @@ function valuesEqual(stored: StoredAnalyticsAxis, next: AnalyticsAxisValues): bo
     // From the stored end of validity: the stored status lags until the hourly sync once that date passes.
     && deriveStatusFromDisabledAt(stored.disabled_at) === next.status
     && sameInstant(stored.disabled_at, next.disabled_at);
+}
+
+/** A dimension code another dimension of the workspace has (ignoring case). */
+function axisCodeTaken(code: string) {
+  return takenRefusal(HttpStatus.BAD_REQUEST, `A dimension with code ${code} already exists.`, {
+    field: 'code', code: 'ANALYTICS_AXIS_CODE_TAKEN', params: { code },
+  });
+}
+
+/** A dimension name another dimension of the workspace has (ignoring case). */
+function axisNameTaken(name: string | null) {
+  return takenRefusal(HttpStatus.BAD_REQUEST, `A dimension named ${name} already exists.`, {
+    field: 'name', code: 'ANALYTICS_AXIS_NAME_TAKEN', params: { name },
+  });
 }
 
 @Injectable()
@@ -663,10 +678,10 @@ export class AnalyticsAxesService {
       [ctx.tenantId, id, values.code, values.name],
     );
     if (rows.some((row) => row.code.toLowerCase() === values.code.toLowerCase())) {
-      throw analyticsRefusal(`A dimension with code ${values.code} already exists.`, 'code');
+      throw axisCodeTaken(values.code);
     }
     if (values.name && rows.some((row) => (row.name ?? '').toLowerCase() === values.name!.toLowerCase())) {
-      throw analyticsRefusal(`A dimension named ${values.name} already exists.`, 'name');
+      throw axisNameTaken(values.name);
     }
   }
 
@@ -702,9 +717,9 @@ export class AnalyticsAxesService {
     } catch (err: any) {
       if (err?.code === '23505') {
         if (String(err?.constraint ?? '').includes('name')) {
-          throw analyticsRefusal(`A dimension named ${values.name} already exists.`, 'name');
+          throw axisNameTaken(values.name);
         }
-        throw analyticsRefusal(`A dimension with code ${values.code} already exists.`, 'code');
+        throw axisCodeTaken(values.code);
       }
       if (err?.code === '23514') {
         // The CHECK constraints mirror the rules above; this only fires on a rule the service missed.

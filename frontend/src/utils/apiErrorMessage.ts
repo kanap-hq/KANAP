@@ -41,6 +41,26 @@ const FROZEN_COLUMN_LABEL_KEYS: Record<string, string> = {
 };
 
 /**
+ * A refusal whose sentence names a budget column (`{{column}}`), beyond the frozen ones: the copy of
+ * a budget line and an amount over the column's limit. They carry `columnKey` and `columnName` as the
+ * freeze does, so `frozenColumnLabel` names the column in the screen's language for all of them.
+ */
+const COLUMN_NAMED_REFUSALS = new Set([
+  'BUDGET_LINE_FROZEN',
+  'budget_frozen',
+  'BUDGET_AMOUNT_TOO_LARGE',
+  'BUDGET_COPY_EMPTY_SOURCE',
+  'BUDGET_COPY_SOURCE_OUTSIDE_DATES',
+]);
+
+/**
+ * The field a line's refused value names (`BUDGET_LINE_VALUE_NOT_ACCEPTED`), as the key of the lines
+ * table's own column header (`ops:budgetTab.lines.*`), which is where the screen reads those two
+ * column names from. The server sends the column's key (`quantity`, `unit_price`).
+ */
+const LINE_FIELD_LABEL_KEYS: Record<string, string> = { quantity: 'quantity', unit_price: 'unitPrice' };
+
+/**
  * A frozen budget column as the person reads it: the name the workspace gave it (`columnName`), else
  * its product name in the screen's language (`columnKey`), else the name the server sent (`column`).
  * Every refusal that names a frozen column goes through it: a frozen column, a line delete, a type change.
@@ -297,6 +317,12 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
     if (typeof params.field === 'string' && params.field) {
       params.field = t(`errors:fields.${params.field}`, { defaultValue: params.field });
     }
+    // A line's quantity and unit price are named by the lines table's column header, which is where
+    // that screen reads those two names from (`errors:fields.*` has neither).
+    if (code === 'BUDGET_LINE_VALUE_NOT_ACCEPTED' && typeof params.field === 'string' && params.field) {
+      const labelKey = LINE_FIELD_LABEL_KEYS[params.field];
+      if (labelKey) params.field = t(`ops:budgetTab.lines.${labelKey}`, { defaultValue: params.field });
+    }
     // An environment the sentence names (`pre_prod`) is shown by its name (Pre-production).
     if (typeof params.environment === 'string' && params.environment) {
       params.environment = t(`it:pages.applications.environments.${params.environment}.name`, { defaultValue: params.environment });
@@ -305,9 +331,9 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
     if (typeof params.family === 'string' && params.family) {
       params.family = t(`errors:families.${params.family}`, { defaultValue: params.family });
     }
-    // A frozen column (`DATA_FROZEN`, `BUDGET_LINE_FROZEN`, `budget_frozen`) is named in the screen's
-    // language (`frozenColumnLabel`); the action it refused (`Copy`) is named in that language too.
-    if (code.startsWith('DATA_FROZEN') || code === 'BUDGET_LINE_FROZEN' || code === 'budget_frozen') {
+    // A column the sentence names (a frozen one, a copy, an amount over the limit) is named in the
+    // screen's language (`frozenColumnLabel`); the action it refused (`Copy`) is named in that language too.
+    if (code.startsWith('DATA_FROZEN') || COLUMN_NAMED_REFUSALS.has(code)) {
       params.column = frozenColumnLabel(t, params);
     }
     if (code.startsWith('DATA_FROZEN')) {
@@ -331,6 +357,25 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
       if (typeof params.level === 'string' && params.level) {
         params.level = rightLevelLabel(t, params.level);
       }
+    }
+    // A price line without a label is named `Line 2` by the server: the screen names it in its own
+    // words, as the copy's preview does.
+    if (code === 'BUDGET_COLUMN_COPY_PRICE_TOO_LARGE' && typeof params.line === 'string' && typeof params.lineNumber === 'number'
+      && params.line === `Line ${params.lineNumber}`) {
+      params.line = t('ops:operations.copyBudget.lineNumber', { n: params.lineNumber, defaultValue: params.line });
+    }
+    // A copy of a column names the budget line, then the reason one of its lines gave. The reason
+    // carries its own code and its own parameters, so it is worded first and the whole reads in the
+    // language of the screen. An error with no code of its own has no sentence to translate: the
+    // server's own, word for word.
+    if (code === 'BUDGET_COLUMN_COPY_LINE_REFUSED') {
+      const reason = getApiErrorMessage(
+        { response: { status: 400, data: { code: params.code, message: '', params: params.params } } },
+        t,
+        '',
+      );
+      if (!reason) return message || fallback;
+      params.reason = reason;
     }
     // A retired catalog value (rule P7) is named as the field's selector names it, and the message
     // does not list the values allowed: the selector shows them. Plaid, the API and the import report

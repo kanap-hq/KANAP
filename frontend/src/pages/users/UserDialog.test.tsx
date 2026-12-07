@@ -647,6 +647,24 @@ describe('UserDialog save and invite', () => {
     expect(post).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the refusal of a creation with no address, and keeps the dialog open', async () => {
+    post.mockImplementation(async (url: string) => {
+      if (url === '/users') {
+        throw { response: { status: 400, data: { code: 'USER_EMAIL_REQUIRED', field: 'email', message: 'An email address is required.' } } };
+      }
+      return { data: {} };
+    });
+    const { onClose } = renderDialog({ mode: 'create', userId: undefined, personName: undefined });
+    fireEvent.change(screen.getByRole('textbox', { name: 'userForm.fields.email' }), {
+      target: { value: email },
+    });
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    fireEvent.click(saveButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors:USER_EMAIL_REQUIRED');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it('stays on the created person when the invitation fails, and sends only the invitation again', async () => {
     const created = { ...USER, id: 'new-1', email, first_name: null, last_name: null, roles: [] };
     get.mockImplementation(async (url: string) => {

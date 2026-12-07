@@ -1,11 +1,11 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { addedCpeProducts, lockTechnologyMatching, TechnologyCpeEvents } from './technology-cpe-events';
 import type { EntityManager } from 'typeorm';
 import { randomUUID } from 'crypto';
 import * as path from 'path';
 import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { allocateItemNumbers } from '../common/item-number.service';
-import { duplicateNameException } from '../common/duplicate-name';
+import { duplicateNameException, takenRefusal } from '../common/duplicate-name';
 import { StorageService } from '../common/storage/storage.service';
 import { unreferencedPaths } from '../common/storage-path-refs';
 import { validateUploadedFile } from '../common/upload-validation';
@@ -828,7 +828,9 @@ export class TechnologiesService {
       `SELECT 1 FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2 AND lower(label) = lower($3) AND ($4::uuid IS NULL OR id <> $4::uuid)`,
       [tenantId, technologyId, label, exceptId],
     );
-    if (rows.length) throw new ConflictException('This version already exists.');
+    if (rows.length) {
+      throw takenRefusal(HttpStatus.CONFLICT, 'This version already exists.', { code: 'TECHNOLOGY_VERSION_TAKEN', params: { label } });
+    }
   }
 
   // ==================== OWNERS ====================

@@ -246,6 +246,21 @@ async function testRefusalsAndProfiles(kind: Kind) {
     await refused({ ...annual, period_start: `${YEAR}-04-16`, period_end: `${YEAR}-05-14` }, /No month of the period counts: a month counts when the period covers its 15th\./, 'no active month');
     await refused({ ...annual, period_start: `${YEAR}-02-30`, period_end: `${YEAR}-04-30` }, /not a date/, 'not a date');
     await refused({ kind: 'quarterly', measure: 'planned', Q2: 1, period_start: `${YEAR}-06-16`, period_end: `${YEAR}-07-14` }, /No month of the period counts/, 'quarterly without active month');
+    // An amount over the column's limit: the one text of `badValue` the screen can read, so it carries
+    // the code and the column its sentence names, beside the same 400 and the same English message.
+    await assert.rejects(
+      () => svc.bulkUpsert(versionId, { year: YEAR, ...annual, totals: { planned: '1e20' } }, null, { manager: runner.manager }),
+      (err: any) => {
+        if (!(err instanceof BadRequestException)) return false;
+        const body = err.getResponse() as { code?: string; params?: Record<string, unknown> };
+        return err.getStatus() === 400
+          && err.message === 'Budget total is too large.'
+          && body.code === 'BUDGET_AMOUNT_TOO_LARGE'
+          && body.params?.column === 'Budget'
+          && body.params?.columnKey === 'budget';
+      },
+      `${kind}: an amount over the limit is refused by its code`,
+    );
     assert.deepEqual(await readMeasure(runner, kind, versionId, 'planned', YEAR), repeat('0.00', 12), `${kind}: nothing written`);
     assert.deepEqual(Object.keys(await readRecords(runner, kind, versionId)), [], `${kind}: no record written`);
 

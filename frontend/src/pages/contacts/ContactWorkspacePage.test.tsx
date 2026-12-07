@@ -231,7 +231,7 @@ describe('ContactWorkspacePage', () => {
   });
 
   it('shows an email another contact has on the field', async () => {
-    mocked.patch.mockRejectedValueOnce({ response: { status: 400, data: { message: 'A contact with this email already exists' } } });
+    mocked.patch.mockRejectedValueOnce({ response: { status: 400, data: { code: 'CONTACT_EMAIL_TAKEN', message: 'A contact with this email already exists' } } });
     renderAt('/master-data/contacts/c-1/overview');
     const email = await screen.findByLabelText('contacts.fields.email');
     await waitFor(() => expect(email).toHaveValue('alex@example.com'));

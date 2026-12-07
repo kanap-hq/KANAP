@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { AuditService, AuditSourceOptions } from '../audit/audit.service';
 import { parseExportPagination, parsePagination } from '../common/pagination';
 import { compareText } from '../common/list-sort';
+import { takenRefusal } from '../common/duplicate-name';
 import { parseEndOfValidityInput, resolveLifecycleState, StatusState } from '../common/status';
 import {
   canonicalCountry,
@@ -286,13 +287,27 @@ export function calendarUsageText(usage: WorkingDayProfileUsage | undefined): st
   return parts.join(' and ');
 }
 
+/** A calendar code another calendar of the workspace has (ignoring case). */
+function calendarCodeTaken(code: string) {
+  return takenRefusal(HttpStatus.BAD_REQUEST, `A calendar with code ${code} already exists.`, {
+    field: 'code', code: 'CALENDAR_CODE_TAKEN', params: { code },
+  });
+}
+
+/** A calendar name another calendar of the workspace has (ignoring case). */
+function calendarNameTaken(name: string) {
+  return takenRefusal(HttpStatus.BAD_REQUEST, `A calendar named ${name} already exists.`, {
+    field: 'name', code: 'CALENDAR_NAME_TAKEN', params: { name },
+  });
+}
+
 /** A 23505 on either unique index, as a sentence naming the field. */
 export function uniqueViolation(err: any, values: Pick<WorkingDayProfileValues, 'code' | 'name'>): BadRequestException | null {
   if (err?.code !== '23505') return null;
   if (String(err?.constraint ?? '') === 'uniq_working_day_profiles_tenant_name') {
-    return calendarRefusal(`A calendar named ${values.name} already exists.`, 'name');
+    return calendarNameTaken(values.name);
   }
-  return calendarRefusal(`A calendar with code ${values.code} already exists.`, 'code');
+  return calendarCodeTaken(values.code);
 }
 
 // ------------------------------------------------------------ list helpers ----
@@ -637,10 +652,10 @@ export class WorkingDayProfilesService {
       [ctx.tenantId, id, values.code, values.name],
     );
     if (rows.some((row) => row.code.toLowerCase() === values.code.toLowerCase())) {
-      throw calendarRefusal(`A calendar with code ${values.code} already exists.`, 'code');
+      throw calendarCodeTaken(values.code);
     }
     if (rows.some((row) => row.name.toLowerCase() === values.name.toLowerCase())) {
-      throw calendarRefusal(`A calendar named ${values.name} already exists.`, 'name');
+      throw calendarNameTaken(values.name);
     }
   }
 

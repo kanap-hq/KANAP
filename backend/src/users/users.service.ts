@@ -151,6 +151,34 @@ export function roleNotFound(): BadRequestException {
   return new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'ROLE_NOT_FOUND', message: ROLE_NOT_FOUND_MESSAGE });
 }
 
+export const USER_EMAIL_REQUIRED_MESSAGE = 'An email address is required.';
+
+/** 400 `USER_EMAIL_REQUIRED`: a new person with no address, or one that is not text. */
+export function userEmailRequired(): BadRequestException {
+  return new BadRequestException({
+    statusCode: 400,
+    error: 'Bad Request',
+    code: 'USER_EMAIL_REQUIRED',
+    field: 'email',
+    message: USER_EMAIL_REQUIRED_MESSAGE,
+  });
+}
+
+/** The shape of an address, the one the people file reads (`importCsv`), for the same fault and the same words. */
+const PERSON_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** 400 `CSV_EMAIL_INVALID`: a new person whose address is not one, as the people file refuses it. */
+export function personEmailNotAnAddress(email: string): BadRequestException {
+  return new BadRequestException({
+    statusCode: 400,
+    error: 'Bad Request',
+    code: 'CSV_EMAIL_INVALID',
+    field: 'email',
+    message: 'email must be valid',
+    params: { value: email },
+  });
+}
+
 const INVITATION_EMAIL_NOT_SENT_MESSAGE = 'The invitation is saved, but its e-mail could not be sent. Send the invitation again.';
 
 /** 502 `INVITATION_EMAIL_NOT_SENT`: the invitation is committed, its e-mail failed. */
@@ -930,6 +958,12 @@ export class UsersService {
     actorUserId?: string | null;
   }) {
     const repo = this.getRepo(opts?.manager);
+    // Every caller writes a person with an address (the route, the Microsoft sign-in, the trial
+    // activation, the test helpers), and none of them may write one without. Read here, before
+    // anything is looked up or written: a person with no address is refused, and nothing is left.
+    const email = typeof params?.email === 'string' ? params.email : '';
+    if (!email.trim()) throw userEmailRequired();
+    if (!PERSON_EMAIL_RE.test(email)) throw personEmailNotAnAddress(email);
     // The address of an existing person, whatever their status and in any case, is refused and that
     // person left as they are. A caller that finds or creates looks the person up first (Microsoft
     // sign-in, the sample data script).
@@ -1307,7 +1341,7 @@ export class UsersService {
       const statusRaw = text('status').toLowerCase();
 
       if (!email) errors.push(rowError(line, 'email', 'CSV_VALUE_REQUIRED', 'email is required'));
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push(rowError(line, 'email', 'CSV_EMAIL_INVALID', 'email must be valid', { value: email }));
+      if (email && !PERSON_EMAIL_RE.test(email)) errors.push(rowError(line, 'email', 'CSV_EMAIL_INVALID', 'email must be valid', { value: email }));
       if (statusRaw && !['enabled','disabled','contact','invited'].includes(statusRaw)) {
         errors.push(rowError(line, 'status', 'CSV_ENUM_INVALID', `Invalid status '${statusRaw}'. Use 'contact', 'invited', 'enabled' or 'disabled'.`, { value: statusRaw, allowed: 'contact, invited, enabled, disabled' }));
       }

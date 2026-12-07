@@ -1,6 +1,7 @@
 import { csvSeparatorOf, readImportText } from '../../common/csv-sheet/read';
 import { escapeLikePattern } from '../../common/ag-grid-filtering';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { takenRefusal } from '../../common/duplicate-name';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, ILike, Repository } from 'typeorm';
 import { CoaTemplate } from './coa-template.entity';
@@ -26,6 +27,18 @@ function natureOf(value: unknown): 'opex' | 'capex' | null | undefined {
 
 function invalidNature(value: unknown): string {
   return `Invalid nature '${(value ?? '').toString().trim()}'. Use 'opex', 'capex' or leave it empty.`;
+}
+
+/** A version the template code already has for its country (or among the global templates). */
+function templateVersionTaken(code: string, version: string) {
+  return takenRefusal(HttpStatus.CONFLICT, 'Template version already exists for this country and code', {
+    code: 'COA_TEMPLATE_VERSION_TAKEN', params: { code, version },
+  });
+}
+
+/** An account number another account of the template has. */
+function templateAccountNumberTaken(message: string, number: number) {
+  return takenRefusal(HttpStatus.CONFLICT, message, { code: 'COA_TEMPLATE_ACCOUNT_NUMBER_TAKEN', params: { number } });
 }
 
 @Injectable()
@@ -229,7 +242,7 @@ export class AdminCoaTemplatesService {
       );
       return saved;
     } catch (e: any) {
-      if (e?.code === '23505') throw new ConflictException('Template version already exists for this country and code');
+      if (e?.code === '23505') throw templateVersionTaken(template_code, version);
       throw e;
     }
   }
@@ -277,7 +290,7 @@ export class AdminCoaTemplatesService {
       }
       return saved;
     } catch (e: any) {
-      if (e?.code === '23505') throw new ConflictException('Template version already exists for this country and code');
+      if (e?.code === '23505') throw templateVersionTaken(existing.template_code, existing.version);
       throw e;
     }
   }
@@ -423,7 +436,7 @@ export class AdminCoaTemplatesService {
     const rows = await this.parseTemplateRows(csv);
     const payload = this.validateRowPayload(body);
     if (rows.some((r) => Number(r.account_number) === Number(payload.account_number))) {
-      throw new ConflictException('An account with this account_number already exists in the template');
+      throw templateAccountNumberTaken('An account with this account_number already exists in the template', payload.account_number);
     }
     const next = [...rows, payload];
     const encoded = await this.encodeTemplateRows(next);
@@ -452,7 +465,7 @@ export class AdminCoaTemplatesService {
     const payload = this.validateRowPayload({ ...rows[idx], ...body });
     const newNum = Number(payload.account_number);
     if (newNum !== current && rows.some((r, i) => i !== idx && Number(r.account_number) === newNum)) {
-      throw new ConflictException('Another account with this account_number already exists');
+      throw templateAccountNumberTaken('Another account with this account_number already exists', newNum);
     }
     rows[idx] = payload;
     const encoded = await this.encodeTemplateRows(rows);

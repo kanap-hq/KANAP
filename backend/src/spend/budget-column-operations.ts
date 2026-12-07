@@ -454,7 +454,7 @@ function planLinesCopy(
   pct: Decimal,
   context: CopyCalendars,
 ): LinesCopy {
-  const kept: Array<{ line: CostLine; name: string; calendar?: WorkingDayProfileInfo }> = [];
+  const kept: Array<{ line: CostLine; name: string; n: number; calendar?: WorkingDayProfileInfo }> = [];
   const issues: CalendarIssue[] = [];
   const missing: CalendarIssue[] = [];
   shiftLines(source, year).forEach((shifted, index) => {
@@ -464,14 +464,14 @@ function planLinesCopy(
     const name = source.lines[index].label || `Line ${n}`;
     const id = line.working_day_profile_id;
     if (!id) {
-      kept.push({ line, name });
+      kept.push({ line, name, n });
       return;
     }
     const own = context.calendars.get(id);
     const calendarName = own?.name ?? source.lines[index].working_day_profile_name ?? '';
     if (own && calendarDaysFor(own, year)) {
       if (!isProfileActive(own)) issues.push({ line: name, lineNumber: n, calendar: calendarName, kind: 'disabled' });
-      kept.push({ line, name, calendar: own });
+      kept.push({ line, name, n, calendar: own });
       return;
     }
     const fallback = standardCalendar(context.calendars, context.countryOf.get(item.id), year, id);
@@ -480,18 +480,25 @@ function planLinesCopy(
       return;
     }
     issues.push({ line: name, lineNumber: n, calendar: calendarName, kind: 'fallback', fallback: fallback.name });
-    kept.push({ line: { ...line, working_day_profile_id: fallback.id }, name, calendar: fallback });
+    kept.push({ line: { ...line, working_day_profile_id: fallback.id }, name, n, calendar: fallback });
   });
   if (missing.length > 0) return { kind: 'reference', issues: missing };
   if (kept.length === 0) return { kind: 'empty' };
 
-  const lines = kept.map(({ line, name }) => {
+  const lines = kept.map(({ line, name, n }) => {
     const unit_price = upliftedPrice(line.unit_price, pct);
     try {
       parseLimitedDecimal(unit_price, UNIT_PRICE_LIMITS);
     } catch (err) {
       if (err instanceof DecimalLimitError) {
-        throw new BadRequestException(`${item.name}, ${name}: the unit price after the increase is too large.`);
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          code: 'BUDGET_COLUMN_COPY_PRICE_TOO_LARGE',
+          message: `${item.name}, ${name}: the unit price after the increase is too large.`,
+          // `lineNumber`: the screen names a line without a label in its own words (`Line ${n}` above).
+          params: { item: item.name, line: name, lineNumber: n },
+        });
       }
       throw err;
     }
@@ -502,7 +509,18 @@ function planLinesCopy(
   try {
     result = computeColumn(lines, year, lineCalendarDays(calendars, year));
   } catch (err) {
-    if (err instanceof CostingInputError) throw new BadRequestException(`${item.name}: ${err.message}`);
+    // The copy names the budget line, then the reason one of its lines gave. The reason keeps its own
+    // code and its parameters, so the screen words it in the language of the screen; the English
+    // `message` above stays as it was, for the readers that take the message alone.
+    if (err instanceof CostingInputError) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        code: 'BUDGET_COLUMN_COPY_LINE_REFUSED',
+        message: `${item.name}: ${err.message}`,
+        params: { item: item.name, code: err.code, params: err.params ?? {} },
+      });
+    }
     throw err;
   }
   return { kind: 'lines', lines, calendars, result, issues };

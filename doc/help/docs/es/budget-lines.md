@@ -160,7 +160,7 @@ Una disposición de columnas que haya guardado conserva su propia elección de c
 - Haga clic en un encabezado de columna para ordenar ascendente/descendente. Todas las columnas se pueden ordenar, incluida cada columna de importe y de ETC. Las líneas sin ETC van al final en orden ascendente
 - Las columnas de texto se ordenan en orden de lectura natural: un nombre con tilde se ordena junto a su forma sin tilde (por ejemplo «Électricité» junto a «Electricite»), y las minúsculas van antes que las mayúsculas cuando las letras son iguales
 - Una columna de dimensión se ordena según el orden de los valores de la dimensión, definido en [Dimensiones analíticas](analytics.md#ordenar-los-valores), y después por nombre. Las líneas sin valor van al final en orden ascendente
-- La ordenación predeterminada es por la columna por defecto del año actual, de mayor a menor (**Presupuesto A** con la configuración estándar). Los botones **Ant.** y **Sig.** del espacio de trabajo siguen el mismo orden
+- La ordenación predeterminada es por la columna por defecto del año actual, de mayor a menor (**Presupuesto A** con la configuración estándar). Las flechas **Ant.** y **Sig.** del espacio de trabajo siguen el mismo orden
 - La lista recuerda su última ordenación, búsqueda y filtros cuando regresa
 
 **Fila de totales**:
@@ -199,7 +199,7 @@ Una disposición de columnas que haya guardado conserva su propia elección de c
 
 **Navegación Anterior/Siguiente**:
 
-- Cuando abre una línea, el espacio de trabajo muestra los botones **Ant.** y **Sig.** y un contador, por ejemplo «Línea 3 de 47»
+- Cuando abre una línea, el espacio de trabajo muestra las flechas **Ant.** y **Sig.** a ambos lados de un contador, por ejemplo «3 de 47»
 - Estos navegan por la lista en el orden actual, respetando filtros y búsqueda
 - Pasar a otra línea guarda primero sus cambios pendientes
 - Su contexto de lista (ordenación, filtros, búsqueda) se preserva cuando cierra el espacio de trabajo

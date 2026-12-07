@@ -21,6 +21,7 @@ import {
   services,
   withRollback,
 } from './working-day-profile-test-helpers';
+import { expectCodedRefusal } from '../../common/__tests__/coded-refusal';
 
 // Working-day calendars against a real database: create, read and list, the
 // field and days rules, uniqueness (service sentence, then the unique indexes
@@ -169,6 +170,15 @@ async function testUniqueness() {
     await expectRefused(runner, /^A calendar named france 218 already exists\.$/, () => svc.create({ code: 'FR2', name: 'france 218' }, ctx));
     await expectRefused(runner, /^A calendar with code FR218 already exists\.$/, () => svc.update(de.id, { code: 'FR218' }, ctx));
     await expectRefused(runner, /^A calendar named FRANCE 218 already exists\.$/, () => svc.update(de.id, { name: 'FRANCE 218' }, ctx));
+    // The same refusals carry a code and the value taken, which the screen words in its language.
+    await expectCodedRefusal({
+      status: 400, code: 'CALENDAR_CODE_TAKEN', message: 'A calendar with code fr218 already exists.',
+      field: 'code', params: { code: 'fr218' },
+    }, () => svc.create({ code: 'fr218', name: 'Other' }, ctx), runner);
+    await expectCodedRefusal({
+      status: 400, code: 'CALENDAR_NAME_TAKEN', message: 'A calendar named FRANCE 218 already exists.',
+      field: 'name', params: { name: 'FRANCE 218' },
+    }, () => svc.update(de.id, { name: 'FRANCE 218' }, ctx), runner);
     // A calendar keeps its own code and name in another case.
     const renamed = await svc.update(fr.id, { code: 'fr218', name: 'FRANCE 218' }, ctx);
     assert.deepEqual([renamed.code, renamed.name], ['fr218', 'FRANCE 218']);

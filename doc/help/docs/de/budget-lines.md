@@ -160,7 +160,7 @@ Eine von Ihnen gespeicherte Spaltenanordnung behält ihre eigene Auswahl an Spal
 - Klicken Sie auf eine Spaltenüberschrift, um aufsteigend/absteigend zu sortieren. Jede Spalte ist sortierbar, auch jede Betrags- und VZÄ-Spalte. Zeilen ohne VZÄ stehen bei aufsteigender Sortierung am Ende
 - Textspalten sortieren in natürlicher Lesereihenfolge: Ein Name mit Akzent wird neben seiner unakzentuierten Schreibweise eingeordnet (zum Beispiel „Électricité“ neben „Electricite“), und Kleinbuchstaben stehen vor Großbuchstaben, wenn die Buchstaben sonst gleich sind
 - Eine Dimensionsspalte sortiert in der Reihenfolge der Werte der Dimension, festgelegt unter [Analysedimensionen](analytics.md#werte-ordnen), dann nach Name. Zeilen ohne Wert stehen bei aufsteigender Sortierung am Ende
-- Standardmäßig wird nach der Standardspalte des aktuellen Jahres sortiert, höchster Betrag zuerst (**Budget J** mit den Standardeinstellungen). Die Schaltflächen **Zurück** und **Weiter** des Arbeitsbereichs folgen derselben Reihenfolge
+- Standardmäßig wird nach der Standardspalte des aktuellen Jahres sortiert, höchster Betrag zuerst (**Budget J** mit den Standardeinstellungen). Die Pfeile **Zurück** und **Weiter** des Arbeitsbereichs folgen derselben Reihenfolge
 - Die Liste merkt sich Ihre letzte Sortierung, Suche und Filter bei der Rückkehr
 
 **Summenzeile**:
@@ -199,7 +199,7 @@ Eine von Ihnen gespeicherte Spaltenanordnung behält ihre eigene Auswahl an Spal
 
 **Zurück/Weiter-Navigation**:
 
-- Wenn Sie eine Zeile öffnen, zeigt der Arbeitsbereich die Schaltflächen **Zurück** und **Weiter** und einen Zähler, zum Beispiel „Zeile 3 von 47“
+- Wenn Sie eine Zeile öffnen, zeigt der Arbeitsbereich die Pfeile **Zurück** und **Weiter** links und rechts eines Zählers, zum Beispiel „3 von 47“
 - Diese navigieren durch die Liste in der aktuellen Sortierreihenfolge unter Berücksichtigung von Filtern und Suche
 - Der Wechsel zu einer anderen Zeile speichert zuerst Ihre ausstehenden Änderungen
 - Ihr Listenkontext (Sortierung, Filter, Suche) bleibt erhalten, wenn Sie den Arbeitsbereich schließen

@@ -11,6 +11,7 @@ import type { TechnologyRelationsContext } from '../technologies-relations.servi
 import { DEFAULT_HOSTING_TYPES, DEFAULT_TECHNOLOGY_FAMILIES } from '../../it-ops-settings/it-ops-settings.service';
 import { TechnologyCatalogService } from '../catalog/technology-catalog.service';
 import { asset, one, services, technology, type AuditEntry } from './technologies.fixtures';
+import { expectCodedRefusal } from '../../common/__tests__/coded-refusal';
 
 // The technologies service (lot S) against a real database: create and validation, the version
 // label resolved without case, the delete of a version, a link written twice, the catalog
@@ -207,6 +208,10 @@ async function testVersionOrder() {
     const expected = ['11.0', '10.1', '10.0', '9.0', '8.5', 'beta', 'LTS'];
     assert.deepEqual((await technologies.get(tomcat, opts)).versions.map((v) => v.label), expected);
     assert.deepEqual((await technologies.listVersions(tomcat, opts)).items.map((v) => v.label), expected);
+    // A label taken in another case: refused with a code and the label, which the screen words.
+    await expectCodedRefusal({
+      status: 409, code: 'TECHNOLOGY_VERSION_TAKEN', message: 'This version already exists.', params: { label: 'lts' },
+    }, () => technologies.createVersion(tomcat, { label: 'lts' }, opts), runner);
   });
 }
 

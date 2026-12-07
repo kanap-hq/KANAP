@@ -235,7 +235,7 @@ describe('ContactSelect', () => {
     });
 
     it('says an email already used under the email and keeps the dialog open', async () => {
-      apiPost.mockRejectedValue({ response: { status: 400, data: { message: 'A contact with this email already exists' } } });
+      apiPost.mockRejectedValue({ response: { status: 400, data: { code: 'CONTACT_EMAIL_TAKEN', message: 'A contact with this email already exists' } } });
       const onChange = vi.fn();
       renderSelect({ onChange });
       await openDialogFor('Zed');

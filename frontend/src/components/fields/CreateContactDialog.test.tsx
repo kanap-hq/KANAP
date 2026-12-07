@@ -1,9 +1,10 @@
 import '../../i18n';
 import React from 'react';
+import i18n from 'i18next';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../api';
 import { createAppTheme } from '../../config/ThemeContext';
 import CreateContactDialog from './CreateContactDialog';
@@ -56,5 +57,32 @@ describe('CreateContactDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(await screen.findByText('Enter the email address.')).toBeInTheDocument();
     expect(mocked.post).not.toHaveBeenCalled();
+  });
+});
+
+describe('CreateContactDialog, an address another contact has (in French)', () => {
+  beforeAll(async () => { await i18n.changeLanguage('fr'); });
+  afterAll(async () => { await i18n.changeLanguage('en'); });
+  beforeEach(() => { mocked.post.mockReset(); });
+
+  it('says it under the email and puts the cursor there, by the code of the refusal', async () => {
+    mocked.post.mockRejectedValue({
+      response: { status: 400, data: { statusCode: 400, error: 'Bad Request', code: 'CONTACT_EMAIL_TAKEN', message: 'A contact with this email already exists' } },
+    });
+    const onResolve = renderDialog();
+    fill('E-mail', 'zed@acme.test');
+    fireEvent.click(screen.getByRole('button', { name: 'Créer' }));
+    expect(await screen.findByText('Un autre contact utilise déjà cet e-mail.')).toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'E-mail' }));
+    expect(onResolve).not.toHaveBeenCalled();
+  });
+
+  it('shows another refusal that names the email as the error of the dialog, with its own sentence', async () => {
+    mocked.post.mockRejectedValue({ response: { status: 400, data: { statusCode: 400, error: 'Bad Request', message: 'email is required' } } });
+    renderDialog();
+    fill('E-mail', 'zed@acme.test');
+    fireEvent.click(screen.getByRole('button', { name: 'Créer' }));
+    expect(await screen.findByText('email is required')).toBeInTheDocument();
+    expect(screen.queryByText('Un autre contact utilise déjà cet e-mail.')).toBeNull();
   });
 });

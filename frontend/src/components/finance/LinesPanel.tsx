@@ -261,11 +261,14 @@ export function defaultCalendarId(enabled: WorkingDayProfile[], country: string 
 /**
  * The server numbers the lines it is sent, the complete ones only ("Line 2: ..."); the table numbers
  * every row. `rows` gives the table index of each line sent.
+ *
+ * A refusal now arrives worded in the language of the screen (`getApiErrorMessage`), so the word that
+ * opens it is that language's one: French writes a space before its colon. Both are kept as sent.
  */
 export function tableLineMessage(message: string, rows: number[]): string {
-  return message.replace(/^Line (\d+):/, (whole, sent: string) => {
+  return message.replace(/^(Line|Ligne|Zeile|Línea)(\s+)(\d+)(\s*:)/, (whole, word: string, gap: string, sent: string, colon: string) => {
     const row = rows[Number(sent) - 1];
-    return row === undefined ? whole : `Line ${row + 1}:`;
+    return row === undefined ? whole : `${word}${gap}${row + 1}${colon}`;
   });
 }
 

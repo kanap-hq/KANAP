@@ -180,7 +180,10 @@ export type BudgetFileReport = {
   ok: boolean;
   notices: { dates: string | null; amounts: string | null };
   fileErrors: string[];
+  /** The English sentence of each header refusal. Shown as it is when `headerErrorSentences` is absent. */
   headerErrors: string[];
+  /** The same refusals in the same order, worded by their code and their values. Absent: English. */
+  headerErrorSentences?: BudgetFileSentence[];
   errors: Array<{ line: number; column: string | null } & BudgetFileSentence>;
   errorCount: number;
   missing: Array<{ type: string; count: number; examples: string[]; where: string; message: string }>;
