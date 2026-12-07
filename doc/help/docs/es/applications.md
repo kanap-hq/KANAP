@@ -589,7 +589,7 @@ Desde la lista de Aplicaciones:
 | **Exportación completa** | Todos los campos exportables incluidos datos calculados/solo lectura (marcas de tiempo, residencia de datos, métricas de usuarios) |
 | **Enriquecimiento de datos** | Solo campos importables. Ideal para flujos de trabajo de edición de ida y vuelta |
 
-**Exportación de plantilla**: Descarga solo encabezados. Es útil para preparar archivos de importación con la estructura correcta. La plantilla incluye todos los campos importables.
+**Exportación de plantilla**: Descarga solo encabezados. Es útil para preparar archivos de importación con la estructura correcta. La plantilla incluye todos los campos importables, con los títulos de las columnas de la exportación en el idioma de su pantalla. Consulte [Archivos CSV y Excel](csv-files.md).
 
 **Selección personalizada**: Elija campos específicos para incluir en su exportación.
 
@@ -625,6 +625,8 @@ La verificación previa aplica las mismas reglas que el espacio de trabajo. Una 
 Un archivo con una sola fila rechazada no carga nada. Consulte [Archivos CSV y Excel](csv-files.md).
 
 ### Referencia de campos
+
+La importación lee los nombres técnicos de abajo, y también los títulos de las columnas de la plantilla.
 
 **Campos de visión general**:
 

@@ -160,7 +160,7 @@ A column layout you saved keeps its own choice of columns. The layout you had sa
 - Click a column header to sort ascending/descending. Every column sorts, including every amount and FTE column. Lines without an FTE come last in ascending order
 - Text columns sort in natural reading order: an accented name sorts next to its unaccented spelling (for example "Électricité" next to "Electricite"), and lowercase comes before uppercase when letters are otherwise equal
 - A dimension column sorts in the order of the dimension's values, set in [Analytics dimensions](analytics.md#ordering-values), then by name. Lines without a value come last in ascending order
-- Default sort is by the default column of the current year, highest first (**Budget Y** with the standard settings). The **Prev** and **Next** buttons of the workspace follow the same order
+- Default sort is by the default column of the current year, highest first (**Budget Y** with the standard settings). The **Prev** and **Next** arrows of the workspace follow the same order
 - The list remembers your last sort, search, and filters when you return
 
 **Totals row**:
@@ -199,7 +199,7 @@ A column layout you saved keeps its own choice of columns. The layout you had sa
 
 **Prev/Next navigation**:
 
-- When you open a line, the workspace shows **Prev** and **Next** buttons and a counter, for example "Line 3 of 47"
+- When you open a line, the workspace shows the **Prev** and **Next** arrows on either side of a counter, for example "3 of 47"
 - These navigate through the list in the current sort order, respecting filters and search
 - Moving to another line saves your pending edits first
 - Your list context (sort, filters, search) is preserved when you close the workspace

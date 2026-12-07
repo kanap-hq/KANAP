@@ -589,7 +589,7 @@ From the Applications list:
 | **Full Export** | All exportable fields including computed/read-only data (timestamps, data residency, user metrics) |
 | **Data Enrichment** | Only importable fields, ideal for round-trip editing workflows |
 
-**Template export**: Downloads headers only, useful for preparing import files with the correct structure. The template includes all importable fields.
+**Template export**: Downloads headers only, useful for preparing import files with the correct structure. The template includes all importable fields, with the column titles of the export in the language of your screen. See [CSV and Excel files](csv-files.md).
 
 **Custom selection**: Choose specific fields to include in your export.
 
@@ -625,6 +625,8 @@ The preflight check applies the same rules as the workspace. A row is refused wh
 A file with one refused row loads nothing. See [CSV and Excel files](csv-files.md).
 
 ### Field reference
+
+The import reads the technical names below as well as the column titles of the template.
 
 **Overview fields**:
 

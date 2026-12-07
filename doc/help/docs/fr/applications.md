@@ -589,7 +589,7 @@ Depuis la liste des Applications :
 | **Export complet** | Tous les champs exportables incluant les données calculées/lecture seule (horodatages, résidence des données, métriques utilisateurs) |
 | **Enrichissement de données** | Uniquement les champs importables : idéal pour les flux d'édition aller-retour |
 
-**Export modèle** : Télécharge uniquement les en-têtes, utile pour préparer des fichiers d'import avec la bonne structure. Le modèle inclut tous les champs importables.
+**Export modèle** : Télécharge uniquement les en-têtes, utile pour préparer des fichiers d'import avec la bonne structure. Le modèle inclut tous les champs importables, avec les titres des colonnes de l'export dans la langue de votre écran. Voir [Fichiers CSV et Excel](csv-files.md).
 
 **Sélection personnalisée** : Choisissez les champs spécifiques à inclure dans votre export.
 
@@ -625,6 +625,8 @@ La vérification préalable applique les mêmes règles que l'espace de travail.
 Un fichier avec une seule ligne refusée ne charge rien. Voir [Fichiers CSV et Excel](csv-files.md).
 
 ### Référence des champs
+
+L'import lit les noms techniques ci-dessous, ainsi que les titres des colonnes du modèle.
 
 **Champs Vue d'ensemble** :
 
