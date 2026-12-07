@@ -160,7 +160,7 @@ Une disposition de colonnes que vous avez enregistrée garde son propre choix de
 - Cliquez sur un en-tête de colonne pour trier par ordre croissant ou décroissant. Toutes les colonnes se trient, y compris chaque colonne de montant et chaque colonne ETP. Les lignes sans ETP viennent en dernier dans l'ordre croissant
 - Les colonnes de texte se trient dans l'ordre de lecture naturel : un nom accentué se trie à côté de son équivalent sans accent (par exemple « Électricité » à côté de « Electricite »), et les minuscules passent avant les majuscules à égalité de lettres
 - Une colonne de dimension se trie dans l'ordre des valeurs de la dimension, défini dans [Dimensions analytiques](analytics.md#ordonner-les-valeurs), puis par nom. Les lignes sans valeur viennent en dernier dans l'ordre croissant
-- Le tri par défaut suit la colonne par défaut de l'année en cours, du plus grand au plus petit (**Budget A** avec les paramètres standard). Les boutons **Préc.** et **Suiv.** de l'espace de travail suivent le même ordre
+- Le tri par défaut suit la colonne par défaut de l'année en cours, du plus grand au plus petit (**Budget A** avec les paramètres standard). Les flèches **Préc.** et **Suiv.** de l'espace de travail suivent le même ordre
 - La liste mémorise votre dernier tri, votre recherche et vos filtres quand vous revenez
 
 **Ligne de totaux** :
@@ -199,7 +199,7 @@ Une disposition de colonnes que vous avez enregistrée garde son propre choix de
 
 **Navigation Préc./Suiv.** :
 
-- Lorsque vous ouvrez une ligne, l'espace de travail affiche les boutons **Préc.** et **Suiv.** et un compteur, par exemple « Ligne 3 sur 47 »
+- Lorsque vous ouvrez une ligne, l'espace de travail affiche les flèches **Préc.** et **Suiv.** de part et d'autre d'un compteur, par exemple « 3 sur 47 »
 - Ceux-ci naviguent dans la liste selon le tri actuel, en respectant les filtres et la recherche
 - Passer à une autre ligne enregistre d'abord vos modifications en attente
 - Votre contexte de liste (tri, filtres, recherche) est préservé lorsque vous fermez l'espace de travail
