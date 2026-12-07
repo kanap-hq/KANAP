@@ -364,6 +364,25 @@ describe('PortfolioDetailWorkspaceShell title row', () => {
   });
 });
 
+describe('PortfolioDetailWorkspaceShell previous and next', () => {
+  it('leaves the arrows to a toolbar, and goes to the next record from the page', () => {
+    const onPrev = vi.fn();
+    const onNext = vi.fn();
+    renderShell({
+      nav: { currentIndex: 1, totalCount: 3, hasPrev: true, hasNext: true, onPrev, onNext, previousLabel: 'Previous', nextLabel: 'Next' },
+      children: <div role="toolbar"><button type="button">Bold</button></div>,
+    });
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Bold' }), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Bold' }), { key: 'ArrowLeft' });
+    expect(onNext).not.toHaveBeenCalled();
+    expect(onPrev).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('PortfolioDetailWorkspaceShell Escape', () => {
   it('goes back on a plain Escape', () => {
     const onBack = vi.fn();

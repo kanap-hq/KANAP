@@ -149,6 +149,10 @@ function isInsideWidget(target: EventTarget | null) {
   return target instanceof Element && !!target.closest(WIDGET_SELECTOR);
 }
 
+function isInsideToolbar(target: EventTarget | null) {
+  return target instanceof Element && !!target.closest('[role="toolbar"]');
+}
+
 function isTypingTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
@@ -334,6 +338,8 @@ export default function PortfolioDetailWorkspaceShell({
 
       // In create mode only Escape (close) is meaningful — no prev/next, no drawer toggle.
       if (isCreate && event.key !== 'Escape') return;
+      // The arrows of a toolbar move between its buttons.
+      if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && isInsideToolbar(event.target)) return;
 
       switch (event.key) {
         case 'j':

@@ -1510,6 +1510,8 @@ export default function TaskWorkspacePage() {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable) return;
       // Skip if modifier keys are held
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // The arrows of a toolbar move between its buttons.
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.target instanceof Element && e.target.closest('[role="toolbar"]')) return;
 
       switch (e.key) {
         case 'j':
