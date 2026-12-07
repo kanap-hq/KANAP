@@ -23,7 +23,7 @@ import BudgetFileImportDialog from './BudgetFileImportDialog';
 
 const post = (api as unknown as { post: ReturnType<typeof vi.fn> }).post;
 
-const report = (count: number, total: string) => ({
+const report = (count: number, total: string, over: Record<string, unknown> = {}) => ({
   ok: true,
   notices: { dates: null, amounts: null },
   fileErrors: [],
@@ -46,11 +46,13 @@ const report = (count: number, total: string) => ({
   creates: { dimensionValues: [], suppliers: [] },
   supplierMessage: null,
   snapshot: { lines: [] },
+  ...over,
 });
 
-async function warningIn(lng: string, count: number, total: string): Promise<string> {
+/** The text of the first line the dialog shows for a report of `data`, read in `lng`. */
+async function reportIn(lng: string, data: unknown, find: RegExp): Promise<string> {
   await i18n.changeLanguage(lng);
-  post.mockResolvedValueOnce({ data: report(count, total) });
+  post.mockResolvedValueOnce({ data });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <I18nextProvider i18n={i18n}>
@@ -63,8 +65,44 @@ async function warningIn(lng: string, count: number, total: string): Promise<str
   );
   const input = document.querySelector('input[type="file"]') as HTMLInputElement;
   fireEvent.change(input, { target: { files: [new File(['item_number\n'], 'opex.csv', { type: 'text/csv' })] } });
-  return (await screen.findByText(/^BL-83 · /)).textContent ?? '';
+  return (await screen.findByText(find)).textContent ?? '';
 }
+
+function warningIn(lng: string, count: number, total: string): Promise<string> {
+  return reportIn(lng, report(count, total), /^BL-83 · /);
+}
+
+/** A file whose `budget_27` column is refused, coded when the server sends the sentences it words. */
+function amountHeaderIn(lng: string, coded: boolean): Promise<string> {
+  const message = "Column 'budget_27' is not a valid amount column. A year has four digits, for example budget_2027.";
+  return reportIn(lng, report(0, '0.00', {
+    ok: false,
+    headerErrors: [message],
+    warnings: { duplicates: [], ignoredColumns: [], supplierNames: [], ignoredCells: [], calculationLines: [] },
+    ...(coded
+      ? { headerErrorSentences: [{ message, code: 'CSV_HEADER_AMOUNT_YEAR_DIGITS', params: { column: 'budget_27', example: 'budget_2027' } }] }
+      : {}),
+  }), /budget_27/);
+}
+
+// A header refusal (lot S2-2 of 26.12.2): the report carries the sentence by its code, so the screen
+// words it; without that field the server's English text stays.
+describe('BudgetFileImportDialog header refusals', () => {
+  beforeEach(() => post.mockReset());
+  afterEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('words a refused amount column in French, with its example', async () => {
+    expect(await amountHeaderIn('fr', true)).toBe(
+      'La colonne \u00ab\u00a0budget_27\u00a0\u00bb n\'est pas une colonne de montant valide. Une année s\'écrit sur quatre chiffres, par exemple budget_2027.',
+    );
+  });
+
+  it('shows the server sentence when the report carries no coded sentence', async () => {
+    expect(await amountHeaderIn('en', false)).toBe(
+      "Column 'budget_27' is not a valid amount column. A year has four digits, for example budget_2027.",
+    );
+  });
+});
 
 describe('BudgetFileImportDialog calculation lines warning', () => {
   beforeEach(() => post.mockReset());

@@ -2194,6 +2194,21 @@ function emptyBag(input: PreflightInput): Bag {
   };
 }
 
+/**
+ * The header refusals as sentences the interface words, paired by index with `headerErrors`, which
+ * stays the English text (`read.ts` pushes one code per sentence, in the same order). Each refusal
+ * keeps its own code and its own values: unlike `master-data.ts`, which folds every header refusal of
+ * one code into a single sentence, this report lists them one by one.
+ */
+function headerSentences(read: BudgetFileRead): BudgetFileSentence[] {
+  const codes = read.headerErrorCodes ?? [];
+  return read.headerErrors.map((message, index) => {
+    const entry = codes[index];
+    if (!entry) return { message };
+    return 'params' in entry ? { message, code: entry.code, params: { ...entry.params } } : { message, code: entry.code };
+  });
+}
+
 function finish(input: PreflightInput, errors: Bag['errors'], bag: Bag, supplierNote: string | null, read: boolean): BudgetFileReport {
   const missing = [...bag.missing.entries()].map(([type, examples]) => {
     const label = MISSING_LABELS[type];
@@ -2221,6 +2236,7 @@ function finish(input: PreflightInput, errors: Bag['errors'], bag: Bag, supplier
     notices: { dates: input.read.dates?.notice ?? null, amounts: input.read.amounts?.notice ?? null },
     fileErrors: input.read.fileErrors,
     headerErrors: input.read.headerErrors,
+    headerErrorSentences: headerSentences(input.read),
     errors: errors.slice(0, PREFLIGHT_ERROR_LIMIT),
     errorCount,
     missing,
