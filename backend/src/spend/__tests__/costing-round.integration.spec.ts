@@ -459,6 +459,22 @@ async function testLinesRefusals(kind: Kind) {
       );
     };
     const second = (overrides: Record<string, unknown>) => linesPayload([licenceLine(), sfrLine(calendarId, overrides)]);
+    /**
+     * A refusal a person can read on the lines table: the same 400 and the same English `message`,
+     * plus the `code` and the parameters its sentence names, which the interface turns into the
+     * sentence of the screen's language (`errors:<code>`, `getApiErrorMessage`). The refusals the
+     * table prevents before it sends (an empty field, a closed list, a period it checks first) and
+     * the ones only a malformed body produces stay under `refused`, message alone.
+     */
+    const says = async (payload: Record<string, unknown>, message: string, code: string, params: Record<string, unknown>) => {
+      await assert.rejects(
+        () => svc.bulkUpsert(versionId, payload, null, { manager: runner.manager }),
+        (err: any) => err instanceof BadRequestException && err.getStatus() === 400 && err.message === message
+          && err.getResponse().code === code
+          && Object.entries(params).every(([key, value]) => err.getResponse().params?.[key] === value),
+        `${kind}: ${message}`,
+      );
+    };
     await refused(second({ quantity: '1.0001' }), 'Line 2: quantity accepts at most 3 decimals.');
     await refused(second({ quantity: '-1' }), 'Line 2: quantity cannot be negative.');
     await refused(second({ unit_price: '400.00001' }), 'Line 2: unit price accepts at most 4 decimals.');
@@ -473,24 +489,33 @@ async function testLinesRefusals(kind: Kind) {
     await refused(linesPayload([sfrLine(calendarId), licenceLine({ frequency: null })]), 'Line 2: choose how often: per month or once.');
     await refused(linesPayload([sfrLine(calendarId), licenceLine({ price_basis: 'per_month' })]), 'Line 2: a price for pieces is per piece.');
     await refused(second({ days_per_month: '' }), 'Line 2: enter the days per month, or tick Full time.');
-    await refused(second({ days_per_month: '32' }), 'Line 2: days per month must be more than 0 and at most 31.');
+    // The days per month field takes any number above 0, and any number of digits: 32 reaches the server.
+    await says(second({ days_per_month: '32' }), 'Line 2: days per month must be more than 0 and at most 31.', 'BUDGET_LINE_DAYS_PER_MONTH', { line: 2 });
     await refused(second({ days_per_month: '4.0005' }), 'Line 2: days per month accepts at most 3 decimals.');
     await refused(linesPayload([sfrLine(calendarId), licenceLine({ days_per_month: 5 })]), 'Line 2: days per month apply to people priced per day.');
-    await refused(second({ working_day_profile_id: '6f1c1b1e-0000-4000-8000-000000000000' }), 'Line 2: the calendar was not found.');
-    await refused(second({ working_day_profile_id: 'not-a-uuid' }), 'Line 2: the calendar was not found.');
+    // A calendar taken out since the lines were saved, or an id that is not one: the table still holds
+    // its id, the write cannot resolve it.
+    await says(second({ working_day_profile_id: '6f1c1b1e-0000-4000-8000-000000000000' }), 'Line 2: the calendar was not found.',
+      'BUDGET_LINE_CALENDAR_NOT_FOUND', { line: 2 });
+    await says(second({ working_day_profile_id: 'not-a-uuid' }), 'Line 2: the calendar was not found.',
+      'BUDGET_LINE_CALENDAR_NOT_FOUND', { line: 2 });
     await refused(second({ period_start: `${YEAR}-02-16`, period_end: `${YEAR}-03-14` }), /^Line 2: no month of the period counts/);
     await refused(second({ period_end: `${YEAR + 1}-01-31` }), `Line 2: the period must lie within ${YEAR}; its end is ${YEAR + 1}-01-31.`);
     await refused(linesPayload(repeat(licenceLine(), 51)), 'A column holds at most 50 lines.');
     await refused(linesPayload(null as any), 'Send the lines as a list.');
     await refused(linesPayload([sfrLine(calendarId)], { measure: 'budget' }), /^Unknown amount 'budget'\./);
     await refused(linesPayload([sfrLine(calendarId)], { year: YEAR + 1 }), `The year ${YEAR + 1} does not match this version's year ${YEAR}.`);
-    await refused(
+    // Both fields take any number of digits: quantity × unit price goes over the amount columns.
+    await says(
       linesPayload([sfrLine(calendarId, { period_start: `${YEAR}-01-01`, period_end: `${YEAR}-01-31` }), licenceLine({ quantity: '999999999', unit_price: '99999999999999' })]),
       'Line 2: the computed amount is too large.',
+      'BUDGET_LINE_COMPUTED_TOO_LARGE', { line: 2 },
     );
-    // A calendar without the year of the version.
+    // A calendar without the year of the version: its days were never entered, or taken out since.
+    // The same sentence and the same parameters as the copy of a column (`budget-line-copy.ts`).
     const later = await seedCalendar(runner, tenantId, { code: 'LATER', name: 'Later calendar', days_by_year: { [YEAR + 1]: FRANCE_218_2026 } });
-    await refused(second({ working_day_profile_id: later }), `Line 2: Later calendar has no working days for ${YEAR}. Add them on the Working-day calendars page.`);
+    await says(second({ working_day_profile_id: later }), `Line 2: Later calendar has no working days for ${YEAR}. Add them on the Working-day calendars page.`,
+      'BUDGET_COPY_CALENDAR_NO_DAYS', { line: 2, calendar: 'Later calendar', year: YEAR });
     assert.deepEqual(await readMeasure(runner, kind, versionId, 'planned', YEAR), repeat('0.00', 12), `${kind}: nothing written`);
     assert.deepEqual(Object.keys(await readRecords(runner, kind, versionId)), [], `${kind}: no record written`);
     assert.equal(await countLines(runner, kind, tenantId), 0, `${kind}: no line written`);
@@ -502,9 +527,15 @@ async function testDisabledCalendar(kind: Kind) {
   await withCalendarLine(kind, async ({ runner, tenantId, versionId, calendarId }) => {
     const svc = amountsService(kind);
     const retired = await seedCalendar(runner, tenantId, { code: 'OLD', name: 'Old calendar', days_by_year: { [YEAR]: FRANCE_218_2026 }, status: 'disabled' });
+    // Disabled since the lines were saved, and the column written does not use it yet: the table
+    // still offers it, so the person reads this refusal. It names the calendar.
     await assert.rejects(
       () => svc.bulkUpsert(versionId, linesPayload([sfrLine(retired)]), null, { manager: runner.manager }),
-      (err: any) => err instanceof BadRequestException && err.message === 'Line 1: Old calendar is disabled. Pick an enabled calendar.',
+      (err: any) => err instanceof BadRequestException && err.getStatus() === 400
+        && err.message === 'Line 1: Old calendar is disabled. Pick an enabled calendar.'
+        && err.getResponse().code === 'BUDGET_LINE_CALENDAR_DISABLED'
+        && err.getResponse().params.line === 1
+        && err.getResponse().params.calendar === 'Old calendar',
     );
     assert.deepEqual(Object.keys(await readRecords(runner, kind, versionId)), [], `${kind}: nothing written`);
 
