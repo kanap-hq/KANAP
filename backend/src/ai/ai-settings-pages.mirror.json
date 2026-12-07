@@ -3140,9 +3140,9 @@
           },
           "label": {
             "en": "Daily cost",
-            "fr": "Daily cost",
-            "de": "Daily cost",
-            "es": "Daily cost"
+            "fr": "Coût journalier",
+            "de": "Tageskosten",
+            "es": "Coste diario"
           }
         }
       ]
