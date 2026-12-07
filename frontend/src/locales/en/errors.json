@@ -302,6 +302,8 @@
   "CONTACT_EMAIL_TAKEN": "Another contact already uses this email.",
   "AI_MODEL_NAME_TAKEN": "An AI model named {{name}} already exists.",
   "AI_SHARED_CONTEXT_KEY_TAKEN": "A profile with this name already exists, possibly archived.",
+  "COA_TEMPLATE_VERSION_TAKEN": "Version {{version}} of template {{code}} already exists for this country.",
+  "COA_TEMPLATE_ACCOUNT_NUMBER_TAKEN": "This template already has account number {{number}}.",
   "RECORD_IN_USE": "Other records still use this item. Disable it instead of deleting it.",
   "CATALOG_VALUE_IN_USE": "\"{{value}}\" is still used by {{usages}}. Mark it as no longer offered instead of removing it.",
   "ANALYTICS_VALUE_IN_USE": "This value is used by {{usages}}. Disable it, or delete it anyway from its page: the lines lose it.",

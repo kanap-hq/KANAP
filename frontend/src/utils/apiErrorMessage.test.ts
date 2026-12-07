@@ -125,6 +125,8 @@ describe('getApiErrorMessage', () => {
       [400, 'CONTACT_EMAIL_TAKEN', 'A contact with this email already exists', undefined, 'Un autre contact utilise déjà cet e-mail.'],
       [409, 'AI_MODEL_NAME_TAKEN', 'An AI model with this name already exists.', { name: 'Haiku' }, 'Un modèle IA porte déjà le nom Haiku.'],
       [400, 'AI_SHARED_CONTEXT_KEY_TAKEN', 'Shared context profile key already exists.', { key: 'regles-maison' }, 'Un profil porte déjà ce nom, peut-être archivé.'],
+      [409, 'COA_TEMPLATE_VERSION_TAKEN', 'Template version already exists for this country and code', { code: 'FR-PCG', version: '2.0' }, 'La version 2.0 du modèle FR-PCG existe déjà pour ce pays.'],
+      [409, 'COA_TEMPLATE_ACCOUNT_NUMBER_TAKEN', 'An account with this account_number already exists in the template', { number: 6156100 }, 'Ce modèle a déjà un compte numéro 6156100.'],
     ];
     const fr = i18n.getFixedT('fr');
     for (const [status, code, message, params, french] of taken) {

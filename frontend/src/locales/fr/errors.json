@@ -302,6 +302,8 @@
   "CONTACT_EMAIL_TAKEN": "Un autre contact utilise déjà cet e-mail.",
   "AI_MODEL_NAME_TAKEN": "Un modèle IA porte déjà le nom {{name}}.",
   "AI_SHARED_CONTEXT_KEY_TAKEN": "Un profil porte déjà ce nom, peut-être archivé.",
+  "COA_TEMPLATE_VERSION_TAKEN": "La version {{version}} du modèle {{code}} existe déjà pour ce pays.",
+  "COA_TEMPLATE_ACCOUNT_NUMBER_TAKEN": "Ce modèle a déjà un compte numéro {{number}}.",
   "RECORD_IN_USE": "D’autres éléments utilisent encore cet élément. Désactivez-le plutôt que de le supprimer.",
   "CATALOG_VALUE_IN_USE": "« {{value}} » est encore utilisée par {{usages}}. Cochez « Ne plus proposer » au lieu de la supprimer.",
   "ANALYTICS_VALUE_IN_USE": "Cette valeur est utilisée par {{usages}}. Désactivez-la, ou supprimez-la quand même depuis sa page : les lignes la perdent.",
