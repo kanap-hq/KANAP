@@ -125,9 +125,9 @@ OPEX list, then loops: think time 2 to 5 s, then one scenario drawn from this mi
 | column text filter (typed) | 7 | 5 characters, 120 to 200 ms apart, 1 block + 1 total per character (no debounce), then clear |
 | quick search | 10 | 1 block + 1 total (400 ms debounce) |
 | scroll 10 blocks | 6 | blocks 2 to 11 in sequence (`maxConcurrentDatasourceRequests = 1`) |
-| open an item | 16 | wave 1: detail (it names the line's cost center: no cost-centre tree), `/summary/ids`, settings, suppliers and companies lists (1,000 rows), one value list per dimension; wave 2 on `data.id`: 5 relation counts, tasks, `/users?limit=1000` (share dialog), owner pickers, accounts of the company + account by id (`SpendItemPage.tsx` and children) |
-| next x10 | 10 | per step: detail, then 5 relation counts + tasks (+ owners and accounts when not cached) |
-| field save | 11 | `PATCH /spend-items/:id {notes}` then detail refetch |
+| open an item | 16 | wave 1: detail on `/budget-lines/:ref` (it names the line's cost center: no cost-centre tree) and the tab badge count (`relation-counts`), `/summary/ids`, settings, suppliers and companies lists (1,000 rows), one value list per dimension; wave 2 on `data.id`: tasks, linked values, `/users?limit=1000` (share dialog), owner pickers, accounts of the company + account by id (`BudgetLinePage.tsx` and children) |
+| next x10 | 10 | per step: detail and badge count, then tasks and linked values (+ owners and accounts when not cached) |
+| field save | 11 | `PATCH /budget-lines/:id {notes}` then detail and linked values refetch |
 | budget cell save | 10 | budget tab (company, versions, freeze state, yearly totals, then amounts of the year), then `POST /spend-versions/:id/amounts/bulk-upsert {kind: monthly, months: [{period, forecast}]}` |
 
 `--list capex` (both modes) replays the CAPEX list on `/budget-lines` with `nature=capex` instead: no `/users` request on
