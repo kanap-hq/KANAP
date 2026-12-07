@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { And, EntityManager, Equal, FindOperator, Raw } from 'typeorm';
+import { EntityManager, FindOperator, Raw } from 'typeorm';
 import { AuditSourceOptions, unchangedAuditEntry } from '../audit/audit.service';
 import { dateHistoryRecords } from '../audit/record-dating';
 
@@ -54,13 +54,6 @@ export function consolidationStatusCondition(status: ConsolidationStatus): FindO
     case 'outside':
       return Raw((alias) => `${alias} IS NOT NULL AND ${HAS_CONSOLIDATION_CHART_SQL} AND ${alias} NOT IN (${CONSOLIDATION_NUMBERS_SQL})`);
   }
-}
-
-/** Both conditions on one column: `extra` added to what the where clause already holds. */
-export function andCondition(existing: unknown, extra: FindOperator<any>): FindOperator<any> {
-  if (existing === undefined) return extra;
-  const current = existing instanceof FindOperator ? existing : Equal(existing);
-  return And(current, extra);
 }
 
 /**

@@ -11,9 +11,9 @@ import { Company } from '../companies/company.entity';
 import { Account } from './account.entity';
 import { AccountsService } from './accounts.service';
 import { parseString } from '@fast-csv/parse';
-import { assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
+import { andCondition, assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
 import type { CsvDateOrder, CsvImportMode, CsvLanguage, DecimalMark } from '../common/csv-sheet';
-import { andCondition, CURRENT_TENANT, lockTenantCharts, resyncFromChart } from './consolidation';
+import { CURRENT_TENANT, lockTenantCharts, resyncFromChart } from './consolidation';
 import type { ExportFileFormat } from '../common/xlsx/format';
 
 /** The chart flags a grid can filter and sort on, with its columns. */
