@@ -199,6 +199,7 @@
       "assets": "Activos vinculados",
       "audit_logging": "Registro de auditoría",
       "budget_line_bulk_edit": "Modificación masiva",
+      "budget_line_linked_align": "Alinear con los valores vinculados",
       "budget_year": "Año presupuestario",
       "business_objects": "Objetos de negocio",
       "business_purpose": "Finalidad de negocio",

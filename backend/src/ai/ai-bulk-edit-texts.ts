@@ -298,13 +298,19 @@ const TITLE_REFS_SHOWN = 3;
 /**
  * The title of the card: a card by references names them, up to three ("Change in bulk: APP-5,
  * APP-40 and 2 more"), so that two such cards differ in the panel; a card by filter counts the rows
- * that will change.
+ * that will change. `label`: the card's action, "Change in bulk" by default.
  */
-export function bulkEditCardTitleText(family: BulkEditFamily, language: AiWriteLanguage, rows: number, refs: string[] | null): string {
+export function bulkEditCardTitleText(
+  family: BulkEditFamily,
+  language: AiWriteLanguage,
+  rows: number,
+  refs: string[] | null,
+  label: Words = BULK_EDIT_CARD_LABEL,
+): string {
   if (!refs || refs.length === 0) return bulkEditTitleText(family, language, rows);
   const shown = refs.slice(0, TITLE_REFS_SHOWN);
   const more = refs.length - shown.length;
-  return `${BULK_EDIT_CARD_LABEL[language]}${COLON[language]}${shown.join(', ')}${more > 0 ? ` ${andMore(language, more)}` : ''}`;
+  return `${label[language]}${COLON[language]}${shown.join(', ')}${more > 0 ? ` ${andMore(language, more)}` : ''}`;
 }
 
 const COLON: Words = { en: ': ', fr: ' : ', de: ': ', es: ': ' };
@@ -374,6 +380,35 @@ export function bulkEditRefusalText(language: AiWriteLanguage, code: string): st
   return BULK_EDIT_REFUSAL_WORDS[language][code] ?? BULK_EDIT_REFUSAL_WORDS[language].other;
 }
 
+/** The rows of a card: the filter in words and its scope, or the chosen rows by reference. */
+function selectionBlocks(family: BulkEditFamily, selection: BulkEditCard['selection'], language: AiWriteLanguage): string[] {
+  const words = FAMILY_WORDS[family][language];
+  const colon = COLON[language];
+  if (selection.kind === 'filter') {
+    const parts = selection.parts.map((part) => filterPartText(part, language));
+    const scope = selection.defaultScope ? words.scope : words.namedScope;
+    return [escapeMarkdownLabel(`${FILTER[language]}${colon}${parts.join(SEPARATOR[language])}`), ...(scope ? [scope] : [])];
+  }
+  const shown = selection.refs.slice(0, CHOSEN_SHOWN);
+  const more = selection.refs.length - shown.length;
+  return [escapeMarkdownLabel(`${words.chosen}${colon}${shown.join(', ')}${more > 0 ? ` ${andMore(language, more)}` : ''}`)];
+}
+
+/** "2 refused: Read only for you (2)", in the dialog's words; null when none is refused. */
+function refusedText(refusedCounts: Record<string, number>, language: AiWriteLanguage): string | null {
+  const refused = Object.entries(refusedCounts).filter(([, n]) => n > 0);
+  const total = refused.reduce((sum, [, n]) => sum + n, 0);
+  if (total === 0) return null;
+  const one = total === 1;
+  const head = {
+    en: `${total} refused`,
+    fr: `${total} refusée${one ? '' : 's'}`,
+    de: `${total} abgelehnt`,
+    es: `${total} rechazada${one ? '' : 's'}`,
+  }[language];
+  return `${head}${COLON[language]}${refused.map(([code, n]) => `${bulkEditRefusalText(language, code)} (${n})`).join(', ')}`;
+}
+
 /**
  * The card of a change in bulk: the rows (the filter in words and the scope, or the chosen rows),
  * the field and its new value, the counts with the refusals in the dialog's words, and the first
@@ -381,18 +416,7 @@ export function bulkEditRefusalText(language: AiWriteLanguage, code: string): st
  */
 export function bulkEditCardText(card: BulkEditCard, language: AiWriteLanguage): string {
   const words = FAMILY_WORDS[card.family][language];
-  const colon = COLON[language];
-  const blocks: string[] = [];
-  if (card.selection.kind === 'filter') {
-    const parts = card.selection.parts.map((part) => filterPartText(part, language));
-    blocks.push(escapeMarkdownLabel(`${FILTER[language]}${colon}${parts.join(SEPARATOR[language])}`));
-    if (card.selection.defaultScope) blocks.push(words.scope);
-    else if (words.namedScope) blocks.push(words.namedScope);
-  } else {
-    const shown = card.selection.refs.slice(0, CHOSEN_SHOWN);
-    const more = card.selection.refs.length - shown.length;
-    blocks.push(escapeMarkdownLabel(`${words.chosen}${colon}${shown.join(', ')}${more > 0 ? ` ${andMore(language, more)}` : ''}`));
-  }
+  const blocks = selectionBlocks(card.family, card.selection, language);
   const value = card.value === null ? BULK_EDIT_EMPTIED[language] : card.value;
   blocks.push(escapeMarkdownLabel(`${card.field} → ${value}`));
   const toCheck = (card.toCheck ?? 0) > 0 ? bulkEditToCheckText(language, card.toCheck!) : null;
@@ -421,21 +445,8 @@ export function bulkEditCardText(card: BulkEditCard, language: AiWriteLanguage):
       es: `${card.unchanged} ya ${one ? 'tiene' : 'tienen'} este valor`,
     }[language]);
   }
-  const refused = Object.entries(card.refused).filter(([, n]) => n > 0);
-  const refusedTotal = refused.reduce((sum, [, n]) => sum + n, 0);
-  let line = counts.join(', ');
-  if (refusedTotal > 0) {
-    const one = refusedTotal === 1;
-    const head = {
-      en: `${refusedTotal} refused`,
-      fr: `${refusedTotal} refusée${one ? '' : 's'}`,
-      de: `${refusedTotal} abgelehnt`,
-      es: `${refusedTotal} rechazada${one ? '' : 's'}`,
-    }[language];
-    const reasons = refused.map(([code, n]) => `${bulkEditRefusalText(language, code)} (${n})`).join(', ');
-    line = `${line}, ${head}${colon}${reasons}`;
-  }
-  blocks.push(line);
+  const refused = refusedText(card.refused, language);
+  blocks.push(refused ? `${counts.join(', ')}, ${refused}` : counts.join(', '));
   if (toCheck) blocks.push(toCheck);
   const examples = card.listed ? [] : card.examples.slice(0, 5);
   if (examples.length > 0) {
@@ -519,4 +530,60 @@ export function bulkEditLinkedValuesText(
   ];
   if (lines.length === 0) return null;
   return `${lines.join('\n')}\n\n${(update ? LINKED_UPDATED : LINKED_KEPT)[language]}`;
+}
+
+/** The label of the alignment card's change (`ai:previewCard.fields.budget_line_linked_align`), the list's button. */
+export const LINKED_ALIGN_CARD_LABEL: Words = {
+  en: 'Align on linked values', fr: 'Aligner sur les valeurs liées', de: 'An verknüpften Werten ausrichten', es: 'Alinear con los valores vinculados',
+};
+
+export type LinkedAlignCard = {
+  selection: BulkEditCard['selection'];
+  /** Each linked field ticked, by its label (run or build, the dimension filled), and the lines whose field changes. */
+  fields: Array<{ label: string; changes: number }>;
+  /** The lines that would change, those already aligned, the refused ones per code. */
+  changes: number;
+  unchanged: number;
+  refused: Record<string, number>;
+  /** The card was approved: the counts per field are those of the write, the rest is not shown again. */
+  done?: boolean;
+};
+
+/**
+ * The card of "Align on linked values" (lot B5 of 26.12.2): the lines, then per linked field the
+ * lines whose field takes its linked value, then the counts with the lines left and why.
+ */
+export function linkedAlignCardText(card: LinkedAlignCard, language: AiWriteLanguage): string {
+  const words = FAMILY_WORDS.budget_lines[language];
+  const blocks = selectionBlocks('budget_lines', card.selection, language);
+  blocks.push(card.fields.map((field) => `- ${escapeMarkdownLabel(field.label)}${COLON[language]}${words.rows(field.changes)}`).join('\n'));
+  if (card.done) return blocks.join('\n\n');
+  const counts = [{
+    en: `${words.rows(card.changes)} to change`,
+    fr: `${words.rows(card.changes)} à modifier`,
+    de: `${words.rows(card.changes)} zu ändern`,
+    es: `${words.rows(card.changes)} por modificar`,
+  }[language]];
+  if (card.unchanged > 0) {
+    const n = card.unchanged;
+    counts.push({
+      en: `${n} already aligned`,
+      fr: `${n} déjà alignée${n === 1 ? '' : 's'}`,
+      de: `${n} bereits ausgerichtet`,
+      es: `${n} ya alineada${n === 1 ? '' : 's'}`,
+    }[language]);
+  }
+  const refused = refusedText(card.refused, language);
+  blocks.push(refused ? `${counts.join(', ')}, ${refused}` : counts.join(', '));
+  return blocks.join('\n\n');
+}
+
+/** The action of the alignment, for the summaries in fr, de and es. */
+export function linkedAlignActionText(language: AiTranslatedWriteLanguage, rows: number): string {
+  const title = bulkEditTitleText('budget_lines', language, rows);
+  switch (language) {
+    case 'fr': return `alignement de ${title} sur leurs valeurs liées`;
+    case 'de': return `${title} an ihren verknüpften Werten ausrichten`;
+    case 'es': return `alineación de ${title} con sus valores vinculados`;
+  }
 }

@@ -132,6 +132,7 @@ const BUSINESS_WRITE_TOOLS: AiToolName[] = [
   'set_technology_vulnerability_alerts',
   'change_vulnerability_state',
   'bulk_update_budget_lines',
+  'align_budget_lines_linked_values',
   'bulk_update_applications',
   'change_incident_state',
   'set_incident_confidentiality',
@@ -164,6 +165,7 @@ const FINANCIAL_WRITE_TOOLS: AiToolName[] = [
   'prepare_mutation_plan',
   'write_financial_plan',
   'bulk_update_budget_lines',
+  'align_budget_lines_linked_values',
   'delete_record',
   'undo_preview',
 ];
@@ -1005,6 +1007,10 @@ const BUDGET_LINE_BULK_VERBS = new Set([
  */
 const BULK_EDIT_RENDERING_RE = /\b(?:lists?|listes?|tables?|tableaux?|tableau|reports?|rapports?|views?|vues?)\b/;
 
+/** The verbs of an alignment on linked values, and the linked values named (the text has no accents). */
+const LINKED_ALIGN_VERBS = new Set(['aligne', 'alignez', 'aligner', 'réaligne', 'réalignez', 'realigne', 'realignez', 'align', 'realign', 'richte', 'alinea', 'alinee', 'alinear', 'realinea']);
+const LINKED_VALUES_RE = /\b(?:valeurs? liees?|linked values?|verknupfte(?:n)? werte(?:n)?|valores? vinculados?)\b/;
+
 /** A field the change in bulk of budget lines writes (`bulk_update_budget_lines`). */
 const BUDGET_LINE_BULK_FIELD_RE = /\b(?:centres? de couts?|cost cent(?:er|re)s?|comptes?|accounts?|societes? payeuses?|paying compan(?:y|ies)|fournisseurs?|suppliers?|responsables?|owners?|run|build|dimensions?|axes? analytiques?)\b/;
 
@@ -1012,10 +1018,13 @@ const BUDGET_LINE_BULK_FIELD_RE = /\b(?:centres? de couts?|cost cent(?:er|re)s?|
  * A change of one field on several budget lines: an imperative verb at the head, plural lines and
  * a field of the list's "Change the selection": "Passe les lignes du fournisseur X sur le centre de
  * coûts Y", "Move the OPEX lines of Acme to cost center IT-01". A question stays a read.
+ * The alignment of lines on their linked values too (`align_budget_lines_linked_values`): "Aligne
+ * BL-3 et BL-4 sur leurs valeurs liées", "Align the lines of Acme on their linked values".
  */
 function hasBudgetLineBulkEditWrite(rawText: string, text: string): boolean {
   if (isTechnologyQuestion(rawText)) return false;
   const first = directiveFirstWord(rawText);
+  if (first != null && LINKED_ALIGN_VERBS.has(first)) return LINKED_VALUES_RE.test(text);
   if (first == null || !BUDGET_LINE_BULK_VERBS.has(first)) return false;
   if (!/\b(?:lignes|lines)\b/.test(text) || BULK_EDIT_RENDERING_RE.test(text)) return false;
   if (VULNERABILITY_OTHER_FAMILY_RE.test(text.replace(/\b(?:bl|opx|cpx|opex)-\d+\b/g, ''))) return false;

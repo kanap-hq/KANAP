@@ -150,7 +150,7 @@ type Request = {
 };
 
 /** One part of the filter as stored on the card: its field, the tenant's name of a dimension, its values. */
-type StoredFilterPart = { key: string; label?: string; op: 'in' | 'not' | 'contains'; values: Array<string | null> };
+export type StoredFilterPart = { key: string; label?: string; op: 'in' | 'not' | 'contains'; values: Array<string | null> };
 
 /** The change resolved: the contract's `changes`, the label of a dimension, the value as the card shows it. */
 type ResolvedChange = { changes: BulkChanges; dimension: string | null; valueLabel: string | null };
@@ -584,7 +584,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
   }
 
   /** A part of the filter in the person's language: the column's label, and the words of a closed list. */
-  private filterPartWords(part: StoredFilterPart, language: AiWriteLanguage): BulkFilterPart {
+  filterPartWords(part: StoredFilterPart, language: AiWriteLanguage): BulkFilterPart {
     const label = part.label ?? BUDGET_LINE_FILTER_LABELS[language][part.key] ?? part.key;
     if (WORDED_FILTER_FIELDS.has(part.key)) {
       const words = BUDGET_LINE_VALUE_WORDS[language][part.key];
@@ -712,7 +712,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
    * line the person reads is refused, the same for a line gone and a line outside the access. The
    * card names the lines by their key (`BL-12`), whatever was typed.
    */
-  private async resolveRows(context: AiExecutionContextWithManager, refs: string[]): Promise<{ ids: string[]; refs: string[] }> {
+  async resolveRows(context: AiExecutionContextWithManager, refs: string[]): Promise<{ ids: string[]; refs: string[] }> {
     const parsed = refs.map((ref) => ({ ref, ...budgetLineReferenceNumbers(ref) }));
     const bad = parsed.find((entry) => entry.itemNumber === null && entry.legacyNumber === null);
     if (bad) throw new BadRequestException(`"${bad.ref}" is not a budget line reference (BL-12).`);
@@ -744,7 +744,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
    * those the list shows. A field outside the dozen accepted, ignored or with a value the field does
    * not take is refused; a filter that names nothing but the status is no criterion.
    */
-  private async resolveFilters(
+  async resolveFilters(
     context: AiExecutionContextWithManager,
     filters: Record<string, AiFilterValue>,
   ): Promise<{ body: { all: true; filters: Record<string, unknown> }; parts: StoredFilterPart[]; defaultScope: boolean }> {
