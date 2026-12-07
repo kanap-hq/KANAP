@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Button, CircularProgress, IconButton, MenuItem, Stack, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Button, Checkbox, CircularProgress, FormControlLabel, IconButton, MenuItem, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import BackspaceOutlined from '@mui/icons-material/BackspaceOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import { useTranslation } from 'react-i18next';
@@ -42,7 +42,13 @@ export type BulkEditField = {
  * The count of a dry run (`common/bulk-edit/bulk-edit.ts`). `to_check`: the rows that will change and
  * be to check, for a list that has the column (budget lines); absent elsewhere, or past the count's limit.
  */
-type BulkCount = { rows: number; changes: number; unchanged: number; refused: Record<string, number>; as_of: string; fingerprint?: string; to_check?: { rows: number } };
+type BulkCount = { rows: number; changes: number; unchanged: number; refused: Record<string, number>; as_of: string; fingerprint?: string; to_check?: { rows: number }; linked_values?: LinkedCounts };
+/**
+ * Budget lines: per check, the rows whose linked fields will hold another value than the new value
+ * proposes (`run_build`: Run or build; `linked_values`: a dimension). The write's `update_linked_values`
+ * replaces them; absent when none, and elsewhere.
+ */
+type LinkedCounts = { run_build: number; linked_values: number };
 /**
  * The answer of the write. `to_check`: the written rows the list's "To check" column will show, for a
  * list that has one (budget lines); absent elsewhere.
@@ -174,6 +180,9 @@ export default function BulkEditDialog({ open, onClose, endpoint, selection, fie
   );
   const body = useMemo(() => (changes ? { ...selection, changes } : null), [changes, selection]);
   const bodyKey = body ? JSON.stringify(body) : null;
+  // "Update them": the linked fields the change leaves different are replaced too. Each new change asks again.
+  const [updateLinked, setUpdateLinked] = useState(false);
+  useEffect(() => { setUpdateLinked(false); }, [bodyKey]);
 
   // One count at a time: a count holds the rows it reaches until it ends, and a second one would wait
   // for them. A value picked meanwhile waits; when the count ends, only the last value picked is
@@ -260,7 +269,7 @@ export default function BulkEditDialog({ open, onClose, endpoint, selection, fie
       // Only the rows of the count: other rows than counted is refused (409), rows created since stay out.
       const res = await api.post<BulkEditWriteResult>(
         endpoint,
-        { ...body, as_of: result.as_of, expected_rows: result.rows, fingerprint: result.fingerprint },
+        { ...body, as_of: result.as_of, expected_rows: result.rows, fingerprint: result.fingerprint, ...(updateLinked ? { update_linked_values: true } : {}) },
         { timeout: BULK_EDIT_TIMEOUT_MS },
       );
       // The dialog says the outcome itself (no notice besides it); the list reloads behind it.
@@ -404,6 +413,18 @@ export default function BulkEditDialog({ open, onClose, endpoint, selection, fie
                 <Typography sx={statusSx}>{t('bulkEdit.willChange', { count: result.changes, context: family })}</Typography>
                 {(result.to_check?.rows ?? 0) > 0 && (
                   <Typography sx={statusSx} data-testid="bulk-edit-will-check">{t('bulkEdit.willCheck', { count: result.to_check!.rows })}</Typography>
+                )}
+                {(result.linked_values?.run_build ?? 0) > 0 && (
+                  <Typography sx={statusSx} data-testid="bulk-edit-linked-run-build">{t('bulkEdit.linkedRunBuild', { count: result.linked_values!.run_build })}</Typography>
+                )}
+                {(result.linked_values?.linked_values ?? 0) > 0 && (
+                  <Typography sx={statusSx} data-testid="bulk-edit-linked-fields">{t('bulkEdit.linkedFields', { count: result.linked_values!.linked_values })}</Typography>
+                )}
+                {result.linked_values && (
+                  <FormControlLabel
+                    control={<Checkbox size="small" checked={updateLinked} onChange={(event) => setUpdateLinked(event.target.checked)} disabled={saving} />}
+                    label={<Typography sx={statusSx}>{t('bulkEdit.updateLinked')}</Typography>}
+                  />
                 )}
                 <OtherRows unchanged={result.unchanged} refused={result.refused ?? {}} />
               </Stack>

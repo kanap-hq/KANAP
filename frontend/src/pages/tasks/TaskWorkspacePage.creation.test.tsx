@@ -355,7 +355,7 @@ describe('Task creation at the title', () => {
     renderPage(['/portfolio/tasks/new/overview?spendItemId=line-1'], { relation: { type: 'spend_item', id: 'line-1', name: 'Cheese cellar' } });
     await commitTitle();
     await waitFor(() => expect(mocked.post).toHaveBeenCalledTimes(1));
-    expect(mocked.post.mock.calls[0][0]).toBe('/spend-items/line-1/tasks');
+    expect(mocked.post.mock.calls[0][0]).toBe('/budget-lines/line-1/tasks');
     expect(mocked.post.mock.calls[0][1]).not.toHaveProperty('source_id');
   });
 

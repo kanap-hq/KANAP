@@ -518,8 +518,7 @@ WHERE tenant_id = '$SOURCE_TENANT_ID' AND credential_kind = 'oauth' AND revoked_
 # and assign_application_sequential_id triggers (APP-n, AST-n, LOC-n, CONN-n,
 # INT-n). A reference edited by hand that does not end in its prefix and a
 # number is left aside. The CAPEX lines are in spend_items (lot Z1): 'spend' counts their BL
-# numbers with the OPEX ones, and 'capex' the CPX numbers they keep in legacy_number (the dormant
-# capex_items no longer receives the lines created since).
+# numbers with the OPEX ones, and 'capex' the CPX numbers they keep in legacy_number.
 import_sql+="INSERT INTO item_sequences (tenant_id, entity_type, next_val)
 SELECT '$SOURCE_TENANT_ID', s.entity_type, s.next_val FROM (
   SELECT 'task' AS entity_type, MAX(item_number) + 1 AS next_val FROM tasks WHERE tenant_id = '$SOURCE_TENANT_ID'
@@ -546,7 +545,7 @@ DO UPDATE SET next_val = GREATEST(item_sequences.next_val, EXCLUDED.next_val);
 # ANALYZE first: the rebuild plans from these tables, and a load with the
 # triggers off leaves their statistics stale (budget-import-statistics.ts).
 # ANALYZE inside the transaction counts the rows it has loaded.
-import_sql+="ANALYZE spend_items, spend_versions, spend_amounts, spend_round_inputs, spend_version_totals, capex_items, capex_versions, capex_amounts, capex_round_inputs, capex_version_totals;
+import_sql+="ANALYZE spend_items, spend_versions, spend_amounts, spend_round_inputs, spend_version_totals;
 SELECT count(*) AS budget_versions_rebuilt FROM budget_version_totals_rebuild('$SOURCE_TENANT_ID');
 "
 

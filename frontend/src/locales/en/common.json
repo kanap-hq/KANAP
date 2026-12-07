@@ -334,7 +334,9 @@
       "noCostCenter": "No cost center",
       "noBudgetNextYear": "No {{column}} for next year",
       "accountOutsideChart": "Account not in the company's chart",
-      "entryToCheck": "Quantity and price to check"
+      "entryToCheck": "Quantity and price to check",
+      "runBuildToCheck": "Run or build to check",
+      "linkedValuesToCheck": "Linked values to check"
     },
     "topItems": "Top lines",
     "columnY": "{{column}}, Y",
@@ -1040,7 +1042,8 @@
         "description": "Description",
         "status": "Status",
         "disabled_at": "Disabled on",
-        "applies_to": "Applies to"
+        "applies_to": "Applies to",
+        "run_build": "Run or build"
       },
       "working-day-profiles": {
         "code": "Code",
@@ -1961,6 +1964,7 @@
       "dimension_required": "Required dimension",
       "dimension_not_applicable": "Dimension not for this type of line",
       "value_not_applicable": "Value not for this type of line",
+      "value_not_found": "Value deleted since",
       "other": "Other reason"
     },
     "tooMany": "More than 5,000 rows: narrow the filters, or select fewer rows.",
@@ -1983,6 +1987,9 @@
     "doneChanged_applications_other": "{{count}} applications changed",
     "applied": "{{field}}: {{value}}",
     "toCheck": "To check: {{count}}",
+    "linkedRunBuild": "Run or build not matching the new value: {{count}}",
+    "linkedFields": "Linked fields not matching the new value: {{count}}",
+    "updateLinked": "Update them",
     "willCheck": "Including {{count}} to check"
   },
   "operationPanel": {

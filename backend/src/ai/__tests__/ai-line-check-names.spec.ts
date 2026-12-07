@@ -16,6 +16,10 @@ assert.deepEqual(Object.keys(BUDGET_LINE_CHECK_LABEL_KEYS).sort(), [...BUDGET_LI
 assertLocaleLabels('ops', BUDGET_LINE_CHECK_LABEL_KEYS, BUDGET_LINE_CHECK_LABELS);
 
 assert.equal(budgetLineCheckName('quantity_price', 'fr'), 'Quantité et prix', 'one check in the person\'s language');
+assert.deepEqual(budgetLineCheckNames(['run_build', 'linked_values'], 'fr'), ['Run ou build', 'Valeurs liées'], 'the linked value checks');
+assert.deepEqual(withFilterCodes('budget_lines', { to_check: ['Valeurs liées', 'Run or build'] }, new AiCodeNamer('fr'),
+  () => ({ values: ['quantity_price', 'coa_mismatch', 'run_build', 'linked_values', null] })).filters,
+{ to_check: ['linked_values', 'run_build'] }, 'a filter by the names of the linked value checks');
 assert.equal(budgetLineCheckName('coa_mismatch', null),
   'en: Account not in the company\'s chart; fr: Compte hors du plan de la société; de: Konto nicht im Kontenplan des Unternehmens; es: Cuenta fuera del plan de la empresa',
   'no language: the four names');
@@ -45,8 +49,9 @@ assert.deepEqual(groups.map((group: any) => group.key_name ?? null),
   'a group: the checks named; a name the executor gave is kept; the lines that fail none: no name');
 const detail = (withCodeNames('get_entity_detail', { entity_type: 'budget_lines' }, {
   entity: { type: 'budget_lines', id: 'line-1', ref: 'BL-1', label: 'Line', status: 'enabled', summary: null, updated_at: null, metadata: {} },
-  data: { quantity_price_entry: { status: 'to_check' }, account_chart: { status: 'conforms' } },
+  data: { quantity_price_entry: { status: 'to_check' }, account_chart: { status: 'conforms' }, linked_values: { status: 'to_check' } },
 }, fr) as any).data;
+assert.equal(detail.linked_values.status_name, 'À vérifier', 'the linked values of a line: "To check" named as the column');
 assert.deepEqual([detail.quantity_price_entry.status_name, detail.account_chart.status_name], ['À vérifier', undefined],
   'a line\'s detail: "To check" named as the column, the other states said by their explanation');
 

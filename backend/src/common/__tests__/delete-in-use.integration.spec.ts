@@ -242,8 +242,8 @@ async function testCompanyUsedByEveryKindIsRefused() {
       [t, userId, used],
     );
     await runner.query(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
-       VALUES ($1, 'Usage line', 'EUR', '2031-01-01', 1, $2)`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
+       VALUES ('opex', $1, 'Usage line', 'EUR', '2031-01-01', 1, $2)`,
       [t, used],
     );
     const supplierId = await supplier(runner, t, 'Usage supplier');

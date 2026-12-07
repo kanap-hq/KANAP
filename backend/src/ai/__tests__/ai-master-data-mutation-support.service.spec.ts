@@ -213,6 +213,7 @@ function createHarness() {
     {} as any,
     {} as any,
     {} as any,
+    {} as any,
   );
 
   const context: AiExecutionContextWithManager = {

@@ -361,8 +361,8 @@ export async function loadDemoSet(tenantId: string, opts: { realUserId?: string 
     const spendNumber = await allocateItemNumbers('spend', tenantId, 1, manager);
     refs.push(`OPEX-${spendNumber}`);
     const [spend] = await q(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, supplier_id)
-       VALUES ($1, 'ERP licences', 'EUR', '2026-01-01', $2, $3) RETURNING id`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, supplier_id)
+       VALUES ('opex', $1, 'ERP licences', 'EUR', '2026-01-01', $2, $3) RETURNING id`,
       [tenantId, spendNumber, supplier.id]);
     const [version] = await q(
       `INSERT INTO spend_versions (tenant_id, spend_item_id, version_name, as_of_date, budget_year) VALUES ($1, $2, 'Budget', '2026-01-01', 2026) RETURNING id`,

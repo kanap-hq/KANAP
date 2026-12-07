@@ -11,7 +11,7 @@ Les deux types se trouvent dans une seule liste et s'ouvrent dans le même espac
 
 Rendez-vous dans **Budget > Lignes budgétaires** pour voir la liste. Cliquez sur **Nouvelle ligne** pour créer une ligne.
 
-L'espace de travail s'ouvre sur une nouvelle ligne, intitulée **Nouvelle ligne OPEX** ou **Nouvelle ligne CAPEX**. Son **Type** vient en premier dans le panneau **Propriétés**, à côté du titre : le type sur lequel la liste est filtrée dans sa colonne **Type**, sinon **OPEX**. Saisissez le nom de la ligne dans le titre en haut. Les rangées utiles à la création sont ouvertes dans le panneau **Propriétés** : **Type**, **Centre de coûts**, **Société payeuse**, **Compte**, **Devise**, chaque dimension obligatoire pour le type et **Début d'effet**. **Devise** part de la devise de votre espace de travail et **Début d'effet** du 1er janvier de l'année affichée. **Compte** s'ouvre une fois la société payeuse choisie. Les autres rangées restent estompées jusqu'à la création de la ligne.
+L'espace de travail s'ouvre sur une nouvelle ligne, intitulée **Nouvelle ligne OPEX** ou **Nouvelle ligne CAPEX**. Son **Type** vient en premier dans le panneau **Propriétés**, à côté du titre : le type sur lequel la liste est filtrée dans sa colonne **Type**, sinon **OPEX**. Saisissez le nom de la ligne dans le titre en haut. Les rangées utiles à la création sont ouvertes dans le panneau **Propriétés** : **Type**, **Centre de coûts**, **Société payeuse**, **Compte**, **Devise**, chaque dimension obligatoire pour le type et **Début d'effet**. **Devise** part de la devise de votre espace de travail et **Début d'effet** du 1er janvier de l'année affichée. **Compte** s'ouvre une fois la société payeuse choisie. Les autres dimensions et **Run ou build** sont ouverts aussi : une valeur choisie remplit ses [champs liés](#linked-fields) avant la création de la ligne. Les autres rangées restent estompées jusqu'à la création de la ligne.
 
 La ligne est créée dès que son titre et ses champs obligatoires sont renseignés, dans n'importe quel ordre. Rien n'est enregistré avant. Ses onglets s'ouvrent alors, **Budget** compris, et chaque modification est enregistrée aussitôt. Changer de **Type** avant la création change les dimensions obligatoires, et vide un compte ou une valeur de dimension réservés à l'autre type. Une fois la ligne créée, son type se change avec **Changer le type...**.
 
@@ -120,7 +120,7 @@ La liste (dans **Budget > Lignes budgétaires**) contient les lignes OPEX et CAP
 - **Colonnes de montants** : Chaque colonne budgétaire affichée pour A-1, A, A+1 et A+2, sous les noms choisis par votre organisation. L'en-tête indique la colonne, l'année par rapport à aujourd'hui et l'année civile, par exemple **Révision A+1 (2027)**. Les colonnes masquées ne sont pas proposées
 - **Colonnes ETP** : L'ETP de chaque colonne budgétaire affichée pour A-1, A, A+1 et A+2, sous les noms choisis par votre organisation, juste après les colonnes de montants dans le sélecteur de colonnes. L'en-tête indique la colonne et l'année civile, par exemple **ETP Budget (2026)**. L'ETP d'une ligne est la somme des ETP de ses lignes de quantité et prix dans cette colonne. Voir [ETP](#etp). La cellule est vide lorsque la colonne n'a aucune ligne
 - **ETP déclarés** : **Oui** lorsque la ligne déclare des ETP dans au moins une colonne budgétaire, toutes années confondues, sinon vide. Ce sont les lignes que garde le filtre **Lignes avec ETP** des rapports
-- **À vérifier** : ce qui ne va pas sur la ligne, sinon vide. **Quantité et prix** : le compte de la ligne attend une saisie en quantité et prix et une colonne de la ligne est saisie autrement, voir [Quand le compte attend une saisie en quantité et prix](#quantity-and-price-expected). **Compte hors du plan de la société** : le compte de la ligne appartient à un autre plan comptable que celui de sa société payeuse. Une ligne peut afficher les deux
+- **À vérifier** : ce qui ne va pas sur la ligne, sinon vide. **Quantité et prix** : le compte de la ligne attend une saisie en quantité et prix et une colonne de la ligne est saisie autrement, voir [Quand le compte attend une saisie en quantité et prix](#quantity-and-price-expected). **Compte hors du plan de la société** : le compte de la ligne appartient à un autre plan comptable que celui de sa société payeuse. **Run ou build** : une valeur de la ligne propose Run ou Build, et le champ **Run ou build** de la ligne est vide ou différent. **Valeurs liées** : une valeur de la ligne propose une valeur d'une autre dimension, et le champ de la ligne pour cette dimension est vide ou différent. Voir [Valeurs liées](#linked-values). Une ligne peut afficher plusieurs contrôles
 - **Activé** : Statut de la ligne (activée ou désactivée)
 - **Description** : La description de la ligne
 - **Devise** : Code devise ISO
@@ -182,7 +182,7 @@ Une disposition de colonnes que vous avez enregistrée garde son propre choix de
 - Cliquer sur n'importe quelle cellule ouvre l'espace de travail sur l'onglet le plus pertinent :
     - **Réf**, **Nom du produit**, **Fournisseur**, **Société payeuse**, **Compte**, les colonnes de dimensions et les autres colonnes générales : Ouvre l'onglet **Vue d'ensemble**
     - **Colonnes de montants** (Budget A, Atterrissage prévu A, Révision A+1, etc.) et **Colonnes ETP** : Ouvre l'onglet **Budget** pré-positionné sur l'année de la colonne
-    - **À vérifier** : **Quantité et prix** ouvre l'onglet **Budget**, **Compte hors du plan de la société** ouvre l'onglet **Vue d'ensemble**
+    - **À vérifier** : **Quantité et prix** ouvre l'onglet **Budget** ; **Compte hors du plan de la société**, **Run ou build** et **Valeurs liées** ouvrent l'onglet **Vue d'ensemble**
     - **Ventilation** : Ouvre l'onglet **Ventilations** pour l'année en cours
     - **Tâche** : Ouvre l'onglet **Vue d'ensemble**, où se trouve le panneau des tâches
     - **Contrat** : Ouvre directement l'espace de travail du Contrat lié
@@ -215,6 +215,8 @@ Une disposition de colonnes que vous avez enregistrée garde son propre choix de
 2. Choisissez le **Champ** : **Centre de coûts**, **Compte**, **Société payeuse**, **Fournisseur**, **Responsable IT**, **Responsable métier**, **Valeur de dimension** ou **Run ou build**. Pour un compte, choisissez d'abord la société dans **Plan comptable de**, puis le compte. Pour une valeur de dimension, choisissez d'abord la **Dimension**, puis la valeur
 3. Choisissez la **Nouvelle valeur**. La boîte de dialogue compte les lignes : combien changeront, combien ont déjà cette valeur, et combien sont refusées, avec la raison de chaque refus (par exemple « En lecture seule pour vous » ou « Compte non prévu pour ce type de ligne »). Le comptage reprend à chaque nouvelle valeur
 4. Cliquez sur **Modifier 12 lignes** (avec votre comptage) pour confirmer. Les lignes refusées restent telles quelles et les autres changent. La fenêtre affiche ensuite le résultat : les lignes modifiées, celles qui avaient déjà la valeur, et celles refusées avec leurs raisons. Quand des lignes modifiées figurent dans la colonne **À vérifier**, elle dit aussi combien, par exemple « À vérifier : 3 ». Cliquez sur **Fermer** pour la fermer. La liste derrière elle est déjà à jour
+
+**Champs liés** : Une nouvelle valeur de dimension remplit les [champs liés](#linked-fields) vides de chaque ligne. Quand des lignes y ont une autre valeur, le comptage dit combien pour chacun, par exemple « Champs liés ne correspondant pas à la nouvelle valeur : 3 » ou « Run ou build ne correspondant pas à la nouvelle valeur : 2 ». Cochez **Les mettre à jour** pour remplacer aussi ces valeurs. Sinon, elles restent telles quelles.
 
 **Vider un champ** : Pour un champ facultatif, cliquez sur **Vider le champ** (icône de gomme) à côté de la valeur. La valeur affiche **Vide**, et le champ est vidé sur chaque ligne sélectionnée. Le **Compte** et la **Société payeuse** ne peuvent pas être vidés, ni une dimension obligatoire.
 
@@ -306,6 +308,13 @@ Lorsque la ligne en remplace une autre, ou a été remplacée à partir d'une an
 
 **Run ou build** : **Run**, **Build** ou **Non défini**. Utilisez-le pour répartir le budget entre le maintien des services et leur évolution.
 
+**Champs liés**{ #linked-fields } : Une valeur de dimension peut remplir d'autres champs de la ligne : **Run ou build**, ou une autre dimension (voir [Champs liés](analytics.md#linked-fields)). La valeur remplit les champs vides et ne change aucun champ qui a déjà une valeur.
+
+- Sur une nouvelle ligne, choisir une valeur remplit aussitôt ses champs liés vides. Vous pouvez encore les changer avant la création de la ligne
+- Sur une ligne, une nouvelle valeur remplit ses champs liés vides à l'enregistrement. Quand certains ont une autre valeur, une fenêtre donne leur nombre, par exemple « 2 champs liés ne correspondent plus à la valeur choisie », et propose **Mettre à jour** ou **Laisser en l'état**. Échap les laisse en l'état
+- Un fichier de budget, une modification en masse et [Kad](ai-assistant.md) remplissent les champs liés vides de la même façon. Changer le type d'une ligne ne remplit rien
+- Chaque champ rempli figure dans l'onglet **Historique** de la ligne
+
 **Dimensions analytiques** :
 
 - Chaque dimension activée utilisée pour le type de la ligne a son propre champ, au nom de la dimension, dans l'ordre des dimensions. Une dimension réservée à l'autre type n'en a pas, et la valeur qu'une ligne y porte reste masquée. Choisissez une valeur ou videz le champ ; la modification s'enregistre aussitôt
@@ -316,6 +325,15 @@ Lorsque la ligne en remplace une autre, ou a été remplacée à partir d'une an
 - Si les dimensions ne peuvent pas être chargées, une ligne remplace ces champs : « Les dimensions n'ont pas pu être chargées. »
 
 **Conseil** : Un compte hors du plan comptable de la société payeuse est refusé lorsque vous le choisissez. Une ligne existante dont le compte est hors du plan comptable de sa société reste modifiable : le plan comptable n'est vérifié qu'à la création de la ligne et lorsque la société ou le compte change.
+
+#### Valeurs liées { #linked-values }
+
+Une valeur d'une dimension peut proposer une valeur pour d'autres champs de la ligne : **Run ou build**, ou une autre dimension. Par exemple, l'ordre d'imputation OI-1001 propose **Build** et l'activité **Exploitation**. Ces propositions se définissent sur la page de la valeur, voir [Champs liés](analytics.md#linked-fields).
+
+- Modifier une proposition ne modifie jamais les lignes. Lorsque le champ de la ligne est vide ou contient une autre valeur, un point orange apparaît à côté du libellé du champ. Survolez-le pour lire ce qui est attendu, par exemple « Ordre d'imputation OI-1001 prévoit Exploitation. »
+- Choisissez la valeur proposée pour faire disparaître le point, ou gardez la vôtre : la ligne reste valide
+- La colonne **À vérifier** de la liste affiche ces lignes sous **Run ou build** et **Valeurs liées**. Filtrez-la sur l'un d'eux pour les retrouver toutes
+- Une valeur liée désactivée, ou prévue pour l'autre type de ligne, ne propose rien. Rien n'est contrôlé sur une dimension désactivée ou utilisée pour l'autre type seulement. Une valeur désactivée que la ligne contient encore garde ses propositions
 
 ---
 

@@ -630,8 +630,8 @@ async function testKadCheckNames(h: Harness, runner: QueryRunner, s: Seed) {
 
     // The filter values.
     const values = await h.queries.executeFilterValues(admin, { entity_type: 'budget_lines', fields: ['to_check'] });
-    assert.deepEqual(values.values.to_check, ['quantity_price', 'coa_mismatch', null], 'the codes to filter on');
-    assert.deepEqual(values.value_names, { to_check: { quantity_price: QP, coa_mismatch: COA } }, 'their names on screen');
+    assert.deepEqual(values.values.to_check, ['quantity_price', 'coa_mismatch', 'run_build', 'linked_values', null], 'the codes to filter on');
+    assert.deepEqual(values.value_names, { to_check: { quantity_price: QP, coa_mismatch: COA, run_build: 'Run ou build', linked_values: 'Valeurs liées' } }, 'their names on screen');
 
     // Why the account is outside the company's chart.
     const chartOf = async (userId: string, label: string) =>

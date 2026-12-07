@@ -408,6 +408,8 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
     description: 'master-data:analytics.fields.description',
     status: 'master-data:shared.columns.status',
     dimension: 'master-data:analytics.fields.dimension',
+    // A linked value: Run or build by its screen label; a linked dimension keeps its own name.
+    run_build: 'ops:opex.fields.runBuild',
   },
   business_processes: {
     name: 'master-data:shared.fields.name',

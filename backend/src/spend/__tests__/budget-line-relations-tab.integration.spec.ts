@@ -155,15 +155,15 @@ async function seedTab(runner: QueryRunner, tag: string): Promise<Seed> {
   const line = async (nature: 'opex' | 'capex', itemNumber: number, name: string, supplier: string | null) => {
     if (nature === 'opex') {
       const row = await one(
-        `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, supplier_id)
-         VALUES ($1, $2, 'EUR', '2026-01-01', $3, $4) RETURNING id`,
+        `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, supplier_id)
+         VALUES ('opex', $1, $2, 'EUR', '2026-01-01', $3, $4) RETURNING id`,
         [tenantId, name, itemNumber, supplier],
       );
       return row.id as string;
     }
     const row = await one(
-      `INSERT INTO spend_items (tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number, supplier_id)
-       VALUES ($1, 'capex', $2, 'hardware', 'replacement', 'medium', 'EUR', '2026-01-01', $3::int + 500000, 'CPX-' || $3::int, $4) RETURNING id`,
+      `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number, supplier_id)
+       VALUES ($1, 'capex', $2, 'EUR', '2026-01-01', $3::int + 500000, 'CPX-' || $3::int, $4) RETURNING id`,
       [tenantId, name, itemNumber, supplier],
     );
     return row.id as string;
@@ -669,8 +669,8 @@ async function testSuggestionCap() {
       [tenantId],
     )).id as string;
     const lineId = (await one(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, supplier_id)
-       VALUES ($1, 'Cap line', 'EUR', '2026-01-01', 70, $2) RETURNING id`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, supplier_id)
+       VALUES ('opex', $1, 'Cap line', 'EUR', '2026-01-01', 70, $2) RETURNING id`,
       [tenantId, supplierId],
     )).id as string;
     for (let n = 1; n <= 21; n += 1) {

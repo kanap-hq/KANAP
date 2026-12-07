@@ -66,8 +66,8 @@ async function seedVersion(runner: QueryRunner, kind: Kind, tenantId: string, { 
   const versionId = randomUUID();
   if (kind === 'opex') {
     await runner.query(
-      `INSERT INTO spend_items (id, tenant_id, product_name, currency, effective_start, item_number)
-       VALUES ($1, $2, 'Write safety line', 'EUR', '${year}-01-01', 1)`,
+      `INSERT INTO spend_items (nature, id, tenant_id, product_name, currency, effective_start, item_number)
+       VALUES ('opex', $1, $2, 'Write safety line', 'EUR', '${year}-01-01', 1)`,
       [itemId, tenantId],
     );
     await runner.query(
@@ -77,8 +77,8 @@ async function seedVersion(runner: QueryRunner, kind: Kind, tenantId: string, { 
     );
   } else {
     await runner.query(
-      `INSERT INTO spend_items (id, tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number)
-       VALUES ($1, $2, 'capex', 'Write safety line', 'hardware', 'replacement', 'medium', 'EUR', '${year}-01-01', ${CAPEX_NUMBER_OFFSET + 1}, 'CPX-1')`,
+      `INSERT INTO spend_items (id, tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number)
+       VALUES ($1, $2, 'capex', 'Write safety line', 'EUR', '${year}-01-01', ${CAPEX_NUMBER_OFFSET + 1}, 'CPX-1')`,
       [itemId, tenantId],
     );
     await runner.query(

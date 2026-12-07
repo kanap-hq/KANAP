@@ -774,6 +774,8 @@ async function main() {
 /**
  * A doubled column and an empty header are refusals the interface words (lot I6c of 26.12.1): the
  * doubled columns by their keys, which the screen names by their labels, however the file titles them.
+ * A dimension column refused by its header is coded the same way (lot B4), by its code as the file
+ * writes it, the interface having no entry for a dimension's key.
  */
 async function testCodedHeaderRefusals() {
   const request = { fields: ['name', 'city'], fieldLabels: { name: { fr: 'Nom', en: 'Name' }, city: { fr: 'Ville', en: 'City' } }, language: 'fr' as const };
@@ -786,6 +788,18 @@ async function testCodedHeaderRefusals() {
   // Two kinds at once: the reader's sentences, uncoded.
   const both = await readMasterDataFile({ ...request, file: Buffer.from('Nom;;Nom\nAda;x;Ada\n') });
   assert.equal(both.headerError?.code, undefined);
+
+  const withDimensions = { ...request, dimensions: ['city'] };
+  const unknown = await readMasterDataFile({ ...withDimensions, file: Buffer.from('name;analytics:nope\nAda;x\n') });
+  assert.deepEqual(unknown.headerError, {
+    row: 0, message: "Unknown dimension 'nope'.", code: 'CSV_HEADER_UNKNOWN_DIMENSION', params: { code: 'nope' },
+  });
+  const withoutCode = await readMasterDataFile({ ...withDimensions, file: Buffer.from('name;analytics:\nAda;x\n') });
+  assert.deepEqual(withoutCode.headerError, { row: 0, message: 'A dimension column has no code.', code: 'CSV_HEADER_DIMENSION_NO_CODE' });
+  const doubledDimension = await readMasterDataFile({ ...withDimensions, file: Buffer.from('name;analytics:city;analytics:city\nAda;x;y\n') });
+  assert.deepEqual(doubledDimension.headerError, {
+    row: 0, message: "Column 'analytics:city' appears twice.", code: 'CSV_HEADER_DUPLICATE_COLUMN', params: { columns: 'city' },
+  });
 }
 
 async function testNoticeUnknown() {

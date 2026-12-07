@@ -6,10 +6,20 @@ import { ChartOfAccountsService } from '../../accounts/chart-of-accounts.service
 import { AnalyticsCategoriesService, valueAppliesToConflict } from '../../analytics/analytics-categories.service';
 import {
   analyticsAxisLabel,
+  analyticsAxisPhrase,
   analyticsAxisSubject,
   isAxisActive,
   isReservedAnalyticsAxisName,
+  loadAnalyticsAxes,
 } from '../../analytics/analytics-axes.util';
+import {
+  AnalyticsLinkedValuesService,
+  LinkedFieldRow,
+  linkedTargetProblem,
+  linkedValuesOf,
+  listLinkedFields,
+  parseLinkedRunBuild,
+} from '../../analytics/analytics-linked-values.service';
 import { AxisAppliesTo } from '../../analytics/analytics-axis.entity';
 import { AuditSourceOptions } from '../../audit/audit.service';
 import { assertBusinessProcessParent } from '../../business-processes/business-process-tree';
@@ -464,6 +474,19 @@ function requireEntityType(value: unknown): AiMasterDataEntityType {
 const COMPANY_METRIC_FIELDS = new Set(['headcount', 'it_users', 'turnover']);
 const DEPARTMENT_METRIC_FIELDS = new Set(['headcount']);
 
+/** An analytics value's linked-value key, as the values file names its columns: `run_build`, `analytics:<code>`. */
+function isLinkedValueKey(rawName: string): boolean {
+  return normalizeFieldKey(rawName) === 'run_build' || /^\s*analytics\s*:/i.test(rawName);
+}
+
+/** An analytics value's fields without its linked values, and those. */
+function splitLinkedValues(fields: Record<string, unknown>): { record: Record<string, unknown>; links: Record<string, unknown> } {
+  const record: Record<string, unknown> = {};
+  const links: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(fields)) (isLinkedValueKey(key) ? links : record)[key] = value;
+  return { record, links };
+}
+
 /** A title led by the record's business reference when it has one (`SUP-3 - Acme`), as the numbered families show it. */
 function withReference(reference: string | null, title: string): string {
   if (!reference) return title;
@@ -486,6 +509,7 @@ export class AiMasterDataMutationSupportService {
     private readonly locations: LocationsService,
     private readonly suppliers: SuppliersService,
     private readonly taskSupport: AiTaskMutationSupportService,
+    private readonly linkedValues: AnalyticsLinkedValuesService,
   ) {}
 
   getBusinessResource(entityType: unknown): string {
@@ -785,6 +809,100 @@ export class AiMasterDataMutationSupportService {
     return matches[0];
   }
 
+  /**
+   * An analytics value's linked values as the model names them: `run_build` (`run` or `build`), or
+   * `analytics:<code>` (the code or name of the dimension filled) with a value of that dimension by
+   * name or id; an empty value removes the linked value. Each must be a field the value's dimension
+   * fills, and the value an active one of the dimension filled: the rules of the linked values
+   * service (`parseLinkedRunBuild`, `linkedTargetProblem`), which writes them at approval.
+   * Answers each under its key (`run_build`, `analytics:<stored code>`), with the target value's
+   * id, its name for the card, and the field's label.
+   */
+  private async normalizeLinkedValues(
+    context: AiExecutionContextWithManager,
+    source: { id: string; name: string | null } | null,
+    linked: ReadonlyArray<[string, unknown]>,
+  ): Promise<Array<{ key: string; value: string | null; displayValue: string | null; label: string }>> {
+    const fields = source ? (await listLinkedFields(context)).filter((field) => field.axis_id === source.id) : [];
+    const subject = analyticsAxisSubject({ name: source?.name ?? null });
+    const out: Array<{ key: string; value: string | null; displayValue: string | null; label: string }> = [];
+    for (const [rawKey, rawValue] of linked) {
+      const runBuild = normalizeFieldKey(rawKey) === 'run_build';
+      const target = runBuild ? null : await this.resolveAnalyticsAxis(context, rawKey);
+      if (!runBuild && !target) throw new NotFoundException(`No analytics dimension has the code or name "${rawKey}".`);
+      const key = runBuild ? 'run_build' : `analytics:${target!.code}`;
+      const label = runBuild ? 'Run or build' : analyticsAxisLabel(target!);
+      const field = fields.find((entry) => (runBuild ? entry.field === 'run_build' : entry.target_axis_id === target!.id));
+      if (!field) {
+        throw new BadRequestException(`${subject} does not fill ${runBuild ? 'Run or build' : analyticsAxisPhrase(target!)}: `
+          + 'a dimension declares the fields it fills on its page.');
+      }
+      const text = textOrNull(rawValue);
+      if (!text) {
+        out.push({ key, value: null, displayValue: null, label });
+        continue;
+      }
+      if (runBuild) {
+        const value = parseLinkedRunBuild(text);
+        if (!value) throw new BadRequestException("Run or build must be 'run' or 'build'.");
+        out.push({ key, value, displayValue: value, label });
+        continue;
+      }
+      const [value] = await context.manager.query(
+        `SELECT id::text AS id, axis_id::text AS axis_id, name, status::text AS status, disabled_at
+           FROM analytics_categories
+          WHERE tenant_id = $1 AND axis_id = $2 AND (lower(name) = lower($3::text) OR id::text = lower($3::text))
+          LIMIT 1`,
+        [context.tenantId, target!.id, text],
+      );
+      const problem = linkedTargetProblem(field, value);
+      if (problem === 'other_dimension') throw new NotFoundException(`No value of ${analyticsAxisPhrase(target!)} is named "${text}".`);
+      if (problem === 'inactive') throw new BadRequestException(`${value.name} is disabled. Choose an active value.`);
+      out.push({ key, value: value.id, displayValue: value.name, label });
+    }
+    return out;
+  }
+
+  /** An analytics value's linked values under the keys of `normalizeLinkedValues`: null for a field it leaves empty. */
+  private async linkedValueSnapshot(context: AiExecutionContextWithManager, valueId: string): Promise<Record<string, string | null>> {
+    const rows = (await linkedValuesOf(context, [valueId])).get(valueId) ?? [];
+    if (rows.length === 0) return {};
+    const codes = new Map((await loadAnalyticsAxes(context.manager, context.tenantId)).map((axis) => [axis.id, axis.code]));
+    const snapshot: Record<string, string | null> = {};
+    for (const row of rows) {
+      if (row.field === 'run_build') snapshot.run_build = row.run_build;
+      else if (row.target_axis_id && codes.has(row.target_axis_id)) snapshot[`analytics:${codes.get(row.target_axis_id)}`] = row.target_category_id;
+    }
+    return snapshot;
+  }
+
+  /**
+   * Writes an analytics value's linked values through the linked values service, its rules and its
+   * history: `setValueLink`, or `clearValueLink` for an empty one.
+   */
+  private async writeLinkedValues(
+    context: AiExecutionContextWithManager,
+    value: { id: string; axis_id: string },
+    links: Record<string, unknown>,
+    audit: AuditSourceOptions,
+  ): Promise<void> {
+    if (Object.keys(links).length === 0) return;
+    const ctx = { manager: context.manager, tenantId: context.tenantId, userId: context.userId || null, audit };
+    const codes = new Map((await loadAnalyticsAxes(context.manager, context.tenantId)).map((axis) => [axis.id, axis.code]));
+    const fields: LinkedFieldRow[] = (await listLinkedFields(ctx)).filter((field) => field.axis_id === value.axis_id);
+    for (const [key, linkedValue] of Object.entries(links)) {
+      const field = fields.find((entry) => (key === 'run_build'
+        ? entry.field === 'run_build'
+        : entry.target_axis_id && `analytics:${codes.get(entry.target_axis_id)}` === key));
+      if (!field) throw new ConflictException(`The value's dimension no longer fills ${key}.`);
+      if (linkedValue == null) await this.linkedValues.clearValueLink(value.id, field.id, ctx);
+      else {
+        await this.linkedValues.setValueLink(value.id, field.id,
+          field.field === 'run_build' ? { run_build: linkedValue } : { target_category_id: linkedValue }, ctx);
+      }
+    }
+  }
+
   private normalizeBoolean(value: unknown, field: FieldConfig): { value: boolean; displayValue: string } {
     if (typeof value === 'boolean') {
       return { value, displayValue: value ? 'Yes' : 'No' };
@@ -812,10 +930,17 @@ export class AiMasterDataMutationSupportService {
     const fieldLabels: Record<string, string> = {};
     // An analytics value's dimension: checked at preview as the value service will at apply.
     let dimension: AnalyticsAxisRow | null = null;
+    let dimensionNamed = false;
     let unchangedDimension = false;
+    // An analytics value's linked values (`run_build`, `analytics:<code>`), read once its dimension is known.
+    const linked: Array<[string, unknown]> = [];
 
     for (const [rawName, rawValue] of Object.entries(rawFields)) {
       if (rawValue === undefined) continue;
+      if (entityType === 'analytics_categories' && isLinkedValueKey(rawName)) {
+        linked.push([rawName, rawValue]);
+        continue;
+      }
       const resolved = this.getFieldConfig(entityType, rawName);
       if (!resolved) {
         throw new BadRequestException(
@@ -840,6 +965,7 @@ export class AiMasterDataMutationSupportService {
           throw new BadRequestException(`${analyticsAxisSubject(axis)} is disabled. Enable it to add values.`);
         }
         dimension = axis;
+        dimensionNamed = true;
         fields[resolved.name] = ref ? axis?.id ?? null : null;
         displayValues[resolved.name] = axis ? analyticsAxisLabel(axis) : null;
         fieldLabels[resolved.name] = resolved.config.label;
@@ -849,6 +975,21 @@ export class AiMasterDataMutationSupportService {
       fields[resolved.name] = normalized.value;
       displayValues[resolved.name] = normalized.displayValue;
       fieldLabels[resolved.name] = resolved.config.label;
+    }
+
+    if (linked.length > 0) {
+      // The value's dimension: its own on an update, the one named or the default one on a create.
+      const source = mode === 'update'
+        ? { id: String(existing?.axis_id ?? ''), name: textOrNull(existing?.axis_name) }
+        : (dimensionNamed ? dimension : await this.resolveAnalyticsAxis(context, 'analytics_category'));
+      for (const entry of await this.normalizeLinkedValues(context, source, linked)) {
+        if (Object.prototype.hasOwnProperty.call(fields, entry.key)) {
+          throw new BadRequestException(`Field ${entry.key} was provided more than once.`);
+        }
+        fields[entry.key] = entry.value;
+        displayValues[entry.key] = entry.displayValue;
+        fieldLabels[entry.key] = entry.label;
+      }
     }
 
     if (Object.keys(fields).length === 0) {
@@ -1131,8 +1272,11 @@ export class AiMasterDataMutationSupportService {
         return this.accounts.get(id, { manager: context.manager }) as any;
       case 'chart_of_accounts':
         return this.chartOfAccounts.get(id, { manager: context.manager }) as any;
-      case 'analytics_categories':
-        return this.analyticsCategories.get(id, { manager: context.manager, tenantId: context.tenantId }) as any;
+      case 'analytics_categories': {
+        // With its linked values, which an update compares and its undo restores.
+        const row = await this.analyticsCategories.get(id, { manager: context.manager, tenantId: context.tenantId });
+        return { ...row, ...(await this.linkedValueSnapshot(context, row.id)) };
+      }
       case 'business_processes':
         return this.businessProcesses.get(id, { manager: context.manager }) as any;
       case 'locations':
@@ -1234,7 +1378,14 @@ export class AiMasterDataMutationSupportService {
     const display: Record<string, string | null> = {};
     for (const [fieldName, value] of Object.entries(values)) {
       const field = config.fields[fieldName];
-      if (field?.kind === 'relation' && value) {
+      if (entityType === 'analytics_categories' && fieldName.startsWith('analytics:') && value) {
+        // A linked value, by its name.
+        const [row] = await context.manager.query(
+          `SELECT name FROM analytics_categories WHERE tenant_id = $1 AND id = $2::uuid`,
+          [context.tenantId, String(value)],
+        );
+        display[fieldName] = row?.name ?? null;
+      } else if (field?.kind === 'relation' && value) {
         if (field.relationTarget === 'users') {
           const user = await this.resolveUserById(context, String(value)).catch(() => null);
           display[fieldName] = user?.label ?? 'Unknown user';
@@ -1314,6 +1465,10 @@ export class AiMasterDataMutationSupportService {
     rawFields: Record<string, unknown>,
     opts: { sourcePreviewId: string | null },
   ): Promise<AiPreparedMutationPreview> {
+    if (entityType === 'analytics_categories') {
+      // Found by name, the row has no linked values: they are read here, as the update compares them.
+      target = { ...target, row: { ...target.row, ...(await this.linkedValueSnapshot(context, target.id)) } };
+    }
     const normalized = await this.normalizeFields(context, entityType, rawFields, 'update', target.row);
     if (entityType === 'business_processes' && Object.prototype.hasOwnProperty.call(normalized.fields, 'parent_id')) {
       // Same cycle check as the update, so the preview refuses it before approval.
@@ -1568,10 +1723,13 @@ export class AiMasterDataMutationSupportService {
       case 'chart_of_accounts':
         return this.chartOfAccounts.create(fields as any, context.userId, { manager: context.manager, audit });
       case 'analytics_categories': {
-        // Without a dimension, a new value lands in the default dimension.
-        const { dimension, ...values } = fields;
+        // Without a dimension, a new value lands in the default dimension; its linked values follow it.
+        const { record, links } = splitLinkedValues(fields);
+        const { dimension, ...values } = record;
         const body = dimension ? { ...values, axis_id: dimension } : values;
-        return this.analyticsCategories.create(body as any, context.userId, { manager: context.manager, tenantId: context.tenantId, audit });
+        const saved = await this.analyticsCategories.create(body as any, context.userId, { manager: context.manager, tenantId: context.tenantId, audit });
+        await this.writeLinkedValues(context, saved, links, audit);
+        return saved;
       }
       case 'business_processes':
         return this.businessProcesses.create(fields as any, context.userId, { manager: context.manager, audit });
@@ -1653,8 +1811,15 @@ export class AiMasterDataMutationSupportService {
         return this.accounts.update(id, fields as any, context.userId, { manager: context.manager, audit });
       case 'chart_of_accounts':
         return this.chartOfAccounts.update(id, fields as any, context.userId, { manager: context.manager, audit });
-      case 'analytics_categories':
-        return this.analyticsCategories.update(id, fields as any, context.userId, { manager: context.manager, tenantId: context.tenantId, audit });
+      case 'analytics_categories': {
+        const { record, links } = splitLinkedValues(fields);
+        const options = { manager: context.manager, tenantId: context.tenantId, audit };
+        const updated = Object.keys(record).length > 0
+          ? await this.analyticsCategories.update(id, record as any, context.userId, options)
+          : await this.analyticsCategories.get(id, options);
+        await this.writeLinkedValues(context, updated, links, audit);
+        return updated;
+      }
       case 'business_processes':
         return this.businessProcesses.update(id, fields as any, context.userId, { manager: context.manager, audit });
       case 'locations':

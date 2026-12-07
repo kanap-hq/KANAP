@@ -11,7 +11,7 @@ Beide Typen stehen in einer Liste und öffnen sich im selben Arbeitsbereich, mit
 
 Navigieren Sie zu **Budget > Budgetzeilen**, um die Liste zu sehen. Klicken Sie auf **Neue Zeile**, um eine Zeile zu erstellen.
 
-Der Arbeitsbereich öffnet sich auf einer neuen Zeile mit dem Titel **Neue OPEX-Zeile** oder **Neue CAPEX-Zeile**. Ihr **Typ** steht im Bereich **Eigenschaften** an erster Stelle, neben dem Titel: der Typ, auf den die Liste in ihrer Spalte **Typ** gefiltert ist, sonst **OPEX**. Geben Sie den Namen der Zeile oben im Titel ein. Die Felder, die zum Erstellen nötig sind, sind im Bereich **Eigenschaften** offen: **Typ**, **Kostenstelle**, **Zahlendes Unternehmen**, **Konto**, **Währung**, jede für den Typ erforderliche Dimension und **Beginn der Gültigkeit**. **Währung** startet mit der Währung Ihres Arbeitsbereichs und **Beginn der Gültigkeit** mit dem 1. Januar des angezeigten Jahres. **Konto** öffnet sich, sobald das zahlende Unternehmen gewählt ist. Die übrigen Felder bleiben abgeblendet, bis die Zeile erstellt ist.
+Der Arbeitsbereich öffnet sich auf einer neuen Zeile mit dem Titel **Neue OPEX-Zeile** oder **Neue CAPEX-Zeile**. Ihr **Typ** steht im Bereich **Eigenschaften** an erster Stelle, neben dem Titel: der Typ, auf den die Liste in ihrer Spalte **Typ** gefiltert ist, sonst **OPEX**. Geben Sie den Namen der Zeile oben im Titel ein. Die Felder, die zum Erstellen nötig sind, sind im Bereich **Eigenschaften** offen: **Typ**, **Kostenstelle**, **Zahlendes Unternehmen**, **Konto**, **Währung**, jede für den Typ erforderliche Dimension und **Beginn der Gültigkeit**. **Währung** startet mit der Währung Ihres Arbeitsbereichs und **Beginn der Gültigkeit** mit dem 1. Januar des angezeigten Jahres. **Konto** öffnet sich, sobald das zahlende Unternehmen gewählt ist. Die übrigen Dimensionen und **Run oder Build** sind ebenfalls offen: Ein gewählter Wert füllt seine [verknüpften Felder](#linked-fields), bevor die Zeile erstellt wird. Die übrigen Felder bleiben abgeblendet, bis die Zeile erstellt ist.
 
 Die Zeile wird erstellt, sobald ihr Titel und ihre Pflichtfelder angegeben sind, in beliebiger Reihenfolge. Vorher wird nichts gespeichert. Dann öffnen sich ihre Tabs, **Budget** eingeschlossen, und jede Änderung wird sofort gespeichert. Ein Wechsel des **Typs** vor dem Erstellen ändert die erforderlichen Dimensionen und leert ein Konto oder einen Dimensionswert, der dem anderen Typ vorbehalten ist. Sobald die Zeile erstellt ist, ändert sich ihr Typ mit **Typ ändern…**.
 
@@ -120,7 +120,7 @@ Die Liste (unter **Budget > Budgetzeilen**) enthält die OPEX- und CAPEX-Zeilen 
 - **Betragsspalten**: Jede angezeigte Budgetspalte für J-1, J, J+1 und J+2, unter den Namen, die Ihre Organisation gewählt hat. Die Überschrift nennt die Spalte, das Jahr relativ zu heute und das Kalenderjahr, zum Beispiel **Revision J+1 (2027)**. Ausgeblendete Spalten werden nicht angeboten
 - **VZÄ-Spalten**: Die VZÄ jeder angezeigten Budgetspalte für J-1, J, J+1 und J+2, unter den Namen, die Ihre Organisation gewählt hat, in der Spaltenauswahl direkt nach den Betragsspalten. Die Überschrift nennt die Spalte und das Kalenderjahr, zum Beispiel **VZÄ Budget (2026)**. Die VZÄ einer Zeile sind die Summe der VZÄ ihrer Zeilen unter Menge und Preis in dieser Spalte. Siehe [VZÄ](#vza). Die Zelle ist leer, wenn die Spalte keine solchen Zeilen hat
 - **VZÄ gemeldet**: **Ja**, wenn die Zeile in mindestens einer Budgetspalte eines beliebigen Jahres VZÄ meldet, sonst leer. Das sind die Zeilen, die der Filter **Zeilen mit VZÄ** der Berichte behält
-- **Zu prüfen**: was an der Zeile nicht stimmt, sonst leer. **Menge und Preis**: Das Konto der Zeile erwartet eine Erfassung nach Menge und Preis und eine Spalte der Zeile ist anders erfasst, siehe [Wenn das Konto eine Erfassung nach Menge und Preis erwartet](#quantity-and-price-expected). **Konto nicht im Kontenplan des Unternehmens**: Das Konto der Zeile gehört zu einem anderen Kontenplan als dem ihres zahlenden Unternehmens. Eine Zeile kann beides zeigen
+- **Zu prüfen**: was an der Zeile nicht stimmt, sonst leer. **Menge und Preis**: Das Konto der Zeile erwartet eine Erfassung nach Menge und Preis und eine Spalte der Zeile ist anders erfasst, siehe [Wenn das Konto eine Erfassung nach Menge und Preis erwartet](#quantity-and-price-expected). **Konto nicht im Kontenplan des Unternehmens**: Das Konto der Zeile gehört zu einem anderen Kontenplan als dem ihres zahlenden Unternehmens. **Run oder Build**: Ein Wert der Zeile schlägt Run oder Build vor, und das Feld **Run oder Build** der Zeile ist leer oder anders. **Verknüpfte Werte**: Ein Wert der Zeile schlägt einen Wert einer anderen Dimension vor, und das Feld der Zeile für diese Dimension ist leer oder anders. Siehe [Verknüpfte Werte](#linked-values). Eine Zeile kann mehrere Prüfungen zeigen
 - **Aktiviert**: Status der Zeile (aktiviert oder deaktiviert)
 - **Beschreibung**: Die Beschreibung der Zeile
 - **Währung**: ISO-Währungscode
@@ -182,7 +182,7 @@ Eine von Ihnen gespeicherte Spaltenanordnung behält ihre eigene Auswahl an Spal
 - Das Anklicken einer beliebigen Zelle öffnet den Arbeitsbereich auf dem relevantesten Tab:
     - **Ref**, **Produktname**, **Lieferant**, **Zahlendes Unternehmen**, **Konto**, die Dimensionsspalten und andere allgemeine Spalten: Öffnet den Tab **Übersicht**
     - **Betragsspalten** (Budget J, Erwarteter Endwert J, Revision J+1 usw.) und **VZÄ-Spalten**: Öffnet den Tab **Budget**, voreingestellt auf das Jahr der Spalte
-    - **Zu prüfen**: **Menge und Preis** öffnet den Tab **Budget**, **Konto nicht im Kontenplan des Unternehmens** öffnet den Tab **Übersicht**
+    - **Zu prüfen**: **Menge und Preis** öffnet den Tab **Budget**; **Konto nicht im Kontenplan des Unternehmens**, **Run oder Build** und **Verknüpfte Werte** öffnen den Tab **Übersicht**
     - **Zuordnung**: Öffnet den Tab **Zuordnungen** für das aktuelle Jahr
     - **Aufgabe**: Öffnet den Tab **Übersicht**, in dem sich der Aufgabenbereich befindet
     - **Vertrag**: Öffnet den verknüpften Vertrags-Arbeitsbereich direkt
@@ -215,6 +215,8 @@ Eine von Ihnen gespeicherte Spaltenanordnung behält ihre eigene Auswahl an Spal
 2. Wählen Sie das **Feld**: **Kostenstelle**, **Konto**, **Zahlendes Unternehmen**, **Lieferant**, **IT-Verantwortlicher**, **Fachverantwortlicher**, **Dimensionswert** oder **Run oder Build**. Für ein Konto wählen Sie zuerst das Unternehmen unter **Kontenplan von**, dann das Konto. Für einen Dimensionswert wählen Sie zuerst die **Dimension**, dann den Wert
 3. Wählen Sie den **Neuen Wert**. Der Dialog zählt die Zeilen: wie viele geändert werden, wie viele diesen Wert bereits haben und wie viele abgelehnt werden, jeweils mit dem Grund (zum Beispiel „Für Sie nur lesbar“ oder „Konto nicht für diese Zeilenart vorgesehen“). Bei jedem neuen Wert wird erneut gezählt
 4. Klicken Sie zur Bestätigung auf **12 Zeilen ändern** (mit Ihrer Zählung). Die abgelehnten Zeilen bleiben unverändert, die anderen werden geändert. Das Fenster zeigt danach das Ergebnis: die geänderten Zeilen, die Zeilen, die den Wert bereits hatten, und die abgelehnten Zeilen mit ihren Gründen. Wenn geänderte Zeilen in der Spalte **Zu prüfen** erscheinen, nennt es auch ihre Anzahl, zum Beispiel „Zu prüfen: 3“. Klicken Sie auf **Schließen**, um es zu schließen. Die Liste dahinter ist bereits aktuell
+
+**Verknüpfte Felder**: Ein neuer Dimensionswert füllt die leeren [verknüpften Felder](#linked-fields) jeder Zeile. Wenn Zeilen dort einen anderen Wert haben, nennt die Zählung ihre Anzahl je Feldart, zum Beispiel „Verknüpfte Felder passen nicht zum neuen Wert: 3“ oder „Run oder Build passt nicht zum neuen Wert: 2“. Kreuzen Sie **Aktualisieren** an, um auch diese Werte zu ersetzen. Sonst bleiben sie, wie sie sind.
 
 **Ein Feld leeren**: Bei einem optionalen Feld klicken Sie neben dem Wert auf **Feld leeren** (Radiergummi-Symbol). Der Wert zeigt **Leer**, und das Feld wird auf jeder ausgewählten Zeile geleert. **Konto** und **Zahlendes Unternehmen** lassen sich nicht leeren, ebenso wenig eine Pflichtdimension.
 
@@ -306,6 +308,13 @@ Ersetzt die Zeile eine andere, oder wurde sie nach einer Typänderung ab einem s
 
 **Run oder Build**: **Run**, **Build** oder **Nicht festgelegt**. Damit teilen Sie das Budget auf zwischen dem Betrieb bestehender Services und deren Veränderung.
 
+**Verknüpfte Felder**{ #linked-fields }: Ein Dimensionswert kann andere Felder der Zeile füllen: **Run oder Build** oder eine andere Dimension (siehe [Verknüpfte Felder](analytics.md#linked-fields)). Der Wert füllt die leeren Felder und ändert kein Feld, das bereits einen Wert hat.
+
+- Auf einer neuen Zeile füllt die Wahl eines Werts sofort seine leeren verknüpften Felder. Sie können sie vor dem Erstellen der Zeile noch ändern
+- Auf einer Zeile füllt ein neuer Wert beim Speichern seine leeren verknüpften Felder. Wenn einige einen anderen Wert haben, nennt ein Dialog ihre Anzahl, zum Beispiel „2 verknüpfte Felder passen nicht mehr zum gewählten Wert“, und bietet **Aktualisieren** oder **So lassen** an. Escape lässt sie, wie sie sind
+- Eine Budgetdatei, eine Massenänderung und [Kad](ai-assistant.md) füllen die leeren verknüpften Felder auf dieselbe Weise. Eine Änderung des Typs einer Zeile füllt nichts
+- Jedes gefüllte Feld erscheint im Tab **Verlauf** der Zeile
+
 **Analysedimensionen**:
 
 - Jede aktivierte Dimension, die für den Typ der Zeile verwendet wird, hat ein eigenes Feld, nach der Dimension benannt, in der Reihenfolge der Dimensionen. Eine Dimension, die nur für den anderen Typ verwendet wird, hat keines, und der Wert, den eine Zeile dort hat, bleibt ausgeblendet. Wählen Sie einen Wert oder leeren Sie das Feld; die Änderung wird sofort gespeichert
@@ -316,6 +325,15 @@ Ersetzt die Zeile eine andere, oder wurde sie nach einer Typänderung ab einem s
 - Können die Dimensionen nicht geladen werden, ersetzt eine Zeile diese Felder: „Die Dimensionen konnten nicht geladen werden.“
 
 **Tipp**: Ein Konto außerhalb des Kontenplans des zahlenden Unternehmens wird abgelehnt, wenn Sie es wählen. Eine bestehende Zeile, deren Konto außerhalb des Kontenplans ihres Unternehmens liegt, lässt sich weiterhin bearbeiten: Der Kontenplan wird nur geprüft, wenn die Zeile erstellt wird und wenn sich das Unternehmen oder das Konto ändert.
+
+#### Verknüpfte Werte { #linked-values }
+
+Ein Wert einer Dimension kann einen Wert für andere Felder der Zeile vorschlagen: **Run oder Build** oder eine andere Dimension. Zum Beispiel schlägt der Innenauftrag OI-1001 **Build** und die Tätigkeit **Betrieb** vor. Diese Vorschläge legen Sie auf der Seite des Werts fest, siehe [Verknüpfte Felder](analytics.md#linked-fields).
+
+- Eine Änderung eines Vorschlags ändert nie die Zeilen. Ist das Feld der Zeile leer oder enthält es einen anderen Wert, erscheint ein orangefarbener Punkt neben der Beschriftung des Felds. Fahren Sie mit der Maus darüber, um zu lesen, was erwartet wird, zum Beispiel „Innenauftrag OI-1001 sieht Betrieb vor.“
+- Wählen Sie den vorgeschlagenen Wert, damit der Punkt verschwindet, oder behalten Sie Ihren: Die Zeile bleibt gültig
+- Die Spalte **Zu prüfen** der Liste zeigt diese Zeilen unter **Run oder Build** und **Verknüpfte Werte**. Filtern Sie sie auf eine der beiden Prüfungen, um alle zu finden
+- Ein deaktivierter verknüpfter Wert oder einer für den anderen Zeilentyp schlägt nichts vor. Auf einer deaktivierten oder nur für den anderen Typ verwendeten Dimension wird nichts geprüft. Ein deaktivierter Wert, den die Zeile noch enthält, behält seine Vorschläge
 
 ---
 

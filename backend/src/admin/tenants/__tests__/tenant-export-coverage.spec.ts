@@ -133,7 +133,6 @@ function testDerivedAndShortLivedTablesStayOut() {
     'password_reset_tokens',
     'search_index',
     'spend_version_totals',
-    'capex_version_totals',
   ]) {
     assert.ok(excluded.includes(table), `${table} is excluded from the tenant export`);
   }

@@ -10,6 +10,8 @@ import { refusalUsages, usageTotal } from '../../utils/deleteRefusal';
 export type CsvReportMessage = {
   row: number;
   column?: string;
+  /** The column's name in the tenant's own words (a dimension column, by its dimension's name): the interface says it instead of the column's key. */
+  columnName?: string;
   message: string;
   code?: string;
   params?: Record<string, string | number>;

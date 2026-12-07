@@ -155,8 +155,8 @@ async function testWindow(runner: QueryRunner, s: Seed, extra: Extra): Promise<v
     await runner.query(`SET LOCAL TIME ZONE 'Europe/Paris'`);
     const q = async (sql: string, params?: unknown[]): Promise<any[]> => runner.query(sql, params as any[]);
     const lateLine = (await q(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, disabled_at, item_number)
-       VALUES ($1, 'Late UTC line', 'EUR', '2026-01-01', '2025-12-31T23:30:00Z', $2) RETURNING id`,
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, disabled_at, item_number)
+       VALUES ('opex', $1, 'Late UTC line', 'EUR', '2026-01-01', '2025-12-31T23:30:00Z', $2) RETURNING id`,
       [s.tenantId, nextItemNumber()],
     ))[0].id as string;
     await q(
@@ -186,12 +186,12 @@ async function testWindow(runner: QueryRunner, s: Seed, extra: Extra): Promise<v
     const otherPerson = await seedPerson(clientOf(runner), otherTenant, 'limited', otherRole);
     // One hidden line and one the person owns: the disclosure guard has a readable line to accept.
     const otherLine = (await q(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number)
-       VALUES ($1, 'Other tenant hidden line', 'EUR', '2026-01-01', $2) RETURNING id`, [otherTenant, nextItemNumber()],
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number)
+       VALUES ('opex', $1, 'Other tenant hidden line', 'EUR', '2026-01-01', $2) RETURNING id`, [otherTenant, nextItemNumber()],
     ))[0].id as string;
     const otherReadableLine = (await q(
-      `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, owner_it_id)
-       VALUES ($1, 'Other tenant readable line', 'EUR', '2026-01-01', $2, $3) RETURNING id`, [otherTenant, nextItemNumber(), otherPerson],
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, owner_it_id)
+       VALUES ('opex', $1, 'Other tenant readable line', 'EUR', '2026-01-01', $2, $3) RETURNING id`, [otherTenant, nextItemNumber(), otherPerson],
     ))[0].id as string;
     await q(`INSERT INTO spend_item_analytics_values (tenant_id, item_id, axis_id, category_id) VALUES ($1, $2, $3, $4), ($1, $5, $3, $4)`, [otherTenant, otherLine, otherAxis, otherValue, otherReadableLine]);
     await applyDataAccess(runner, otherPerson);

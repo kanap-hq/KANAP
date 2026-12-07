@@ -8653,7 +8653,7 @@ async function testPhase135SweeperExpiresPendingAndReconcilesClaims() {
     claimOwnerActionRequestIds: [claimAction.id],
   });
 
-  const sweeper = new AiAgentApprovalLifecycleSweeperService(null, null, queue, actions);
+  const sweeper = new AiAgentApprovalLifecycleSweeperService(queue, actions);
   const summary = await sweeper.sweepTenant(context, { limit: 25, now: new Date() });
   assert.equal(summary.expiredActions, 2);
   assert.equal(summary.claimsReleased, 1);
@@ -8719,7 +8719,7 @@ async function testPhase135SweeperHonorsPauseCapsAndClaimRefresh() {
       created_at: new Date(),
     }));
 
-    const sweeper = new AiAgentApprovalLifecycleSweeperService(null, null, queue, actions);
+    const sweeper = new AiAgentApprovalLifecycleSweeperService(queue, actions);
     const summary = await sweeper.sweepTenant(context, { limit: 25, now: new Date() });
     assert.equal(summary.expiredActions, 0);
     assert.equal(summary.claimsReleased, 0);
@@ -8761,7 +8761,7 @@ async function testPhase135SweeperHonorsPauseCapsAndClaimRefresh() {
       created_at: new Date(Date.now() - 120_000),
       updated_at: new Date(Date.now() - 120_000),
     }));
-    const sweeper = new AiAgentApprovalLifecycleSweeperService(null, null, queue, actions);
+    const sweeper = new AiAgentApprovalLifecycleSweeperService(queue, actions);
     const summary = await sweeper.sweepTenant(context, { limit: 25, now: new Date() });
     assert.equal(summary.expiredActions, 0);
     assert.equal((await actionRepo.findOne({ where: { id: cappedAction.id, tenant_id: context.tenantId } })).status, 'pending');
@@ -9774,7 +9774,7 @@ async function testQueuedApprovedExecutionFailureBackoffAndDeadLetter() {
   approvedAction.expires_at = new Date(Date.now() + 3 * 24 * 60 * 60_000);
   await actionRepo.save(approvedAction);
 
-  const sweeper = new AiAgentApprovalLifecycleSweeperService(null, null, queue, actions, service);
+  const sweeper = new AiAgentApprovalLifecycleSweeperService(queue, actions, undefined, undefined, service);
   const base = new Date();
   await sweeper.sweepTenant(context, { limit: 25, now: base });
   let saved = await actionRepo.findOne({ where: { id: action.id, tenant_id: context.tenantId } });
@@ -9861,7 +9861,7 @@ async function testQueuedApprovedExecutionReclaimsStaleExecutingAction() {
   approvedAction.updated_at = new Date(now.getTime() - 11 * 60_000);
   await actionRepo.save(approvedAction);
 
-  const sweeper = new AiAgentApprovalLifecycleSweeperService(null, null, queue, actions, service);
+  const sweeper = new AiAgentApprovalLifecycleSweeperService(queue, actions, undefined, undefined, service);
   const summary = await sweeper.sweepTenant(context, { limit: 25, now });
   const saved = await actionRepo.findOne({ where: { id: action.id, tenant_id: context.tenantId } });
   assert.equal(summary.queuedExecutionsExecuted, 0);
@@ -9931,7 +9931,7 @@ async function testQueuedApprovedExecutionFrozenWhileAgentPaused() {
     created_at: new Date(),
   }));
 
-  const sweeper = new AiAgentApprovalLifecycleSweeperService(null, null, queue, actions, service);
+  const sweeper = new AiAgentApprovalLifecycleSweeperService(queue, actions, undefined, undefined, service);
   await sweeper.sweepTenant(context, { limit: 25, now: new Date() });
   let saved = await actionRepo.findOne({ where: { id: action.id, tenant_id: context.tenantId } });
   // Frozen, not attempted: no provider call, no burned retry attempt.
@@ -10778,7 +10778,7 @@ async function testTheSweeperLeavesAQueuedConversationPreviewToItsConversation()
   await repo.save(legacy);
   const before = JSON.stringify(stores.get(AiActionRequest.name));
 
-  const sweeper = new AiAgentApprovalLifecycleSweeperService(null, null, queue, actions, service);
+  const sweeper = new AiAgentApprovalLifecycleSweeperService(queue, actions, undefined, undefined, service);
   const summary = await sweeper.sweepTenant(context, { limit: 25 });
   assert.deepEqual(summary.errors, []);
   assert.equal(summary.queuedExecutionsScanned, 0);
@@ -10798,7 +10798,7 @@ async function testTheSweeperExpiresAConversationPreviewWithoutCountingIt() {
     await repo.save(row);
   };
   const swept = () => (stores.get(AiAgentAuditEvent.name) ?? []).filter((event: any) => event.event_type === 'approval_lifecycle_swept');
-  const sweeper = new AiAgentApprovalLifecycleSweeperService(null, null, queue, actions);
+  const sweeper = new AiAgentApprovalLifecycleSweeperService(queue, actions);
 
   await lapse(seeded.preview.id);
   const previewOnly = await sweeper.sweepTenant(context, { limit: 25 });

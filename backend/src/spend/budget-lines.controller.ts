@@ -143,6 +143,19 @@ export class BudgetLinesController {
   }
 
   /**
+   * What the linked fields of a line described in the body expect (`BudgetLinesService.draftLinkedValues`):
+   * the line's page, for a new line's draft and after a saved change. A read, same level as the list.
+   */
+  @ReadOnlyRoute()
+  @UseGuards(PermissionGuard)
+  @RequireLevel('budget', 'reader')
+  @Post('linked-values')
+  @HttpCode(200)
+  draftLinkedValues(@Body() body: unknown, @Tenant() ctx: TenantRequest) {
+    return this.svc.draftLinkedValues(body, { manager: ctx.manager as EntityManager });
+  }
+
+  /**
    * The budget file (C2a). A read: a frozen tenant keeps it. `ctx` is merged on GET. With a nature,
    * the file of that nature's list; without, both natures in one file.
    */
@@ -415,6 +428,19 @@ export class BudgetLinesController {
   @Get(':id/entry-check')
   entryCheck(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
     return this.svc.entryCheck(id, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
+  }
+
+  /**
+   * What the line's values propose for its linked fields, and the state of each (`run_build` and
+   * `linked_values` of `to_check`): the marks of the line's Overview. Same right and data access as
+   * the line's read: a line the caller cannot read is 404. `:id` is a uuid or a line reference.
+   * Declared before the generic detail route.
+   */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('budget', 'reader')
+  @Get(':id/linked-values')
+  linkedValues(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.svc.linkedValues(id, { manager: ctx.manager as EntityManager });
   }
 
   /** The delete of one line of either nature, `:id` a uuid or a line reference. Declared after `DELETE bulk`. */

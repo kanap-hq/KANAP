@@ -224,14 +224,14 @@ async function seedListItems(runner: QueryRunner, kind: Kind, tenantId: string) 
     const status = disabledAt && new Date(disabledAt) <= new Date() ? 'disabled' : 'enabled';
     if (kind === 'opex') {
       await runner.query(
-        `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, disabled_at, status)
-         VALUES ($1, $2, 'EUR', '2020-01-01', $3, $4, $5)`,
+        `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, disabled_at, status)
+         VALUES ('opex', $1, $2, 'EUR', '2020-01-01', $3, $4, $5)`,
         [tenantId, name, n, disabledAt, status],
       );
     } else {
       await runner.query(
-        `INSERT INTO spend_items (tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number, disabled_at, status)
-         VALUES ($1, 'capex', $2, 'hardware', 'replacement', 'medium', 'EUR', '2020-01-01', $3, $4, $5, $6)`,
+        `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number, disabled_at, status)
+         VALUES ($1, 'capex', $2, 'EUR', '2020-01-01', $3, $4, $5, $6)`,
         [tenantId, name, n + CAPEX_NUMBER_OFFSET, `CPX-${n}`, disabledAt, status],
       );
     }

@@ -334,7 +334,9 @@
       "noCostCenter": "Sin centro de coste",
       "noBudgetNextYear": "Sin {{column}} para el próximo año",
       "accountOutsideChart": "Cuenta fuera del plan de la empresa",
-      "entryToCheck": "Cantidad y precio por verificar"
+      "entryToCheck": "Cantidad y precio por verificar",
+      "runBuildToCheck": "Run o build por verificar",
+      "linkedValuesToCheck": "Valores vinculados por verificar"
     },
     "topItems": "Top líneas",
     "columnY": "{{column}}, A",
@@ -1040,7 +1042,8 @@
         "description": "Descripción",
         "status": "Estado",
         "disabled_at": "Desactivado el",
-        "applies_to": "Se aplica a"
+        "applies_to": "Se aplica a",
+        "run_build": "Run o build"
       },
       "working-day-profiles": {
         "code": "Código",
@@ -1961,6 +1964,7 @@
       "dimension_required": "Dimensión obligatoria",
       "dimension_not_applicable": "Dimensión no prevista para este tipo de línea",
       "value_not_applicable": "Valor no previsto para este tipo de línea",
+      "value_not_found": "Valor eliminado desde entonces",
       "other": "Otro motivo"
     },
     "tooMany": "Más de 5000 filas: acote los filtros o seleccione menos filas.",
@@ -1983,6 +1987,9 @@
     "doneChanged_applications_other": "{{count}} aplicaciones modificadas",
     "applied": "{{field}}: {{value}}",
     "toCheck": "Por verificar: {{count}}",
+    "linkedRunBuild": "Run o build que no corresponde al nuevo valor: {{count}}",
+    "linkedFields": "Campos vinculados que no corresponden al nuevo valor: {{count}}",
+    "updateLinked": "Actualizarlos",
     "willCheck": "De ellas, {{count}} por verificar"
   },
   "operationPanel": {

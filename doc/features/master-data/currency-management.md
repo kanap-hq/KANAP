@@ -146,7 +146,7 @@ The read routes accept `budget_ops:reader` or `budget:reader` (`CURRENCY_READERS
 | Remove a manual rate | `DELETE /currency/rates/manual/2024/GBP` |
 | List pairs with no rate | `GET /currency/rates/missing` |
 | Verify rate sets | `SET LOCAL app.current_tenant = '<tenant_id>'; SELECT fiscal_year, base_currency, rates, rate_sources FROM currency_rate_sets ORDER BY captured_at DESC;` *(Basis of the table shown on the Currencies page)* |
-| Freeze workflow | 1. Refresh rates (optional). <br> 2. Freeze year via Budget Management → Freeze Data or API. <br> 3. Confirm `spend_versions.fx_rate_set_id` (or `capex_versions`) is populated for the frozen year. |
+| Freeze workflow | 1. Refresh rates (optional). <br> 2. Freeze year via Budget Management → Freeze Data or API. <br> 3. Confirm `spend_versions.fx_rate_set_id` is populated for the frozen year. |
 | Monitor ingestion | Logs tagged with `FxIngestionService` and `FxRateService`. Look for WARN messages indicating missing currencies. |
 
 ## Testing Tips

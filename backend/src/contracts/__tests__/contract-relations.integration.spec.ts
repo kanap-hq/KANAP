@@ -41,13 +41,13 @@ async function seed(runner: QueryRunner, tag: string): Promise<Seed> {
     [tenantId, `Relations contract ${tag}`, companyId, supplierId],
   );
   const opexId = await one(
-    `INSERT INTO spend_items (tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
-     VALUES ($1, $2, 'EUR', '2026-01-01', 7, $3) RETURNING id`,
+    `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
+     VALUES ('opex', $1, $2, 'EUR', '2026-01-01', 7, $3) RETURNING id`,
     [tenantId, `Relations OPEX ${tag}`, companyId],
   );
   const capexId = await one(
-    `INSERT INTO spend_items (tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number)
-     VALUES ($1, 'capex', $2, 'hardware', 'replacement', 'medium', 'EUR', '2026-01-01', $3, 'CPX-1') RETURNING id`,
+    `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number)
+     VALUES ($1, 'capex', $2, 'EUR', '2026-01-01', $3, 'CPX-1') RETURNING id`,
     [tenantId, `Relations CAPEX ${tag}`, CAPEX_NUMBER_OFFSET + 1],
   );
   const app = (name: string) => one(`INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id`, [tenantId, name]);

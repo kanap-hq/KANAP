@@ -608,7 +608,10 @@ export function ReportView({
         <Section title={t(`${K}warningsTitle`)}>
           {duplicates.map((warning) => <Line key={`w-${warning.line}`} text={checkSentence(warning, t)} />)}
           {consistency.map((warning, index) => (
-            <Line key={`cs-${warning.line}-${index}`} text={t(`${K}row`, { line: warning.line, message: checkSentence(withShortDates(warning, locale), t) })} />
+            <Line
+              key={`cs-${warning.line}-${index}`}
+              text={t(`${K}row`, { line: warning.line, message: checkSentence(withLinkedFieldNames(withShortDates(warning, locale), fieldName), t) })}
+            />
           ))}
           {more(consistencyCount, consistency.length) && <Line text={more(consistencyCount, consistency.length)!} />}
           {report.warnings.supplierNames.map((warning) => <Line key={`s-${warning.line}`} text={checkSentence(warning, t)} />)}
@@ -763,6 +766,16 @@ function withShortDates<T extends { params?: Record<string, unknown> }>(warning:
   if (!params || (typeof params.start !== 'string' && typeof params.end !== 'string')) return warning;
   const day = (value: unknown) => (typeof value === 'string' ? formatShortDate(value, locale, { year: 'always', empty: value }) : value);
   return { ...warning, params: { ...params, ...('start' in params ? { start: day(params.start) } : {}), ...('end' in params ? { end: day(params.end) } : {}) } };
+}
+
+/**
+ * A warning whose `fields` are the file's columns: named as the changes of an updated line are, by
+ * the screen (`fieldName`), never by the name they carry in the file.
+ */
+function withLinkedFieldNames<T extends { params?: Record<string, unknown> }>(warning: T, fieldName: (field: string) => string): T {
+  const fields = warning.params?.fields;
+  if (!Array.isArray(fields)) return warning;
+  return { ...warning, params: { ...warning.params, fields: fields.map(fieldName).join(', ') } };
 }
 
 function changedText(line: BudgetFileReport['changedSinceExport'][number], locale: string, t: Translate): string {

@@ -11,7 +11,7 @@ Both types live in one list and open in the same workspace, with year-by-year bu
 
 Navigate to **Budget > Budget lines** to see the list. Click **New line** to create a line.
 
-The workspace opens on a new line, titled **New OPEX line** or **New CAPEX line**. Its **Type** comes first in the **Properties** panel, beside the title: the type the list is filtered on in its **Type** column, else **OPEX**. Type the line's name in the title at the top. The rows needed to create the line are open in the **Properties** panel: **Type**, **Cost center**, **Paying company**, **Account**, **Currency**, each dimension required for the type, and **Effective start**. **Currency** starts on your workspace currency and **Effective start** on 1 January of the year you are viewing. **Account** opens once the paying company is chosen. The other rows are dimmed until the line is created.
+The workspace opens on a new line, titled **New OPEX line** or **New CAPEX line**. Its **Type** comes first in the **Properties** panel, beside the title: the type the list is filtered on in its **Type** column, else **OPEX**. Type the line's name in the title at the top. The rows needed to create the line are open in the **Properties** panel: **Type**, **Cost center**, **Paying company**, **Account**, **Currency**, each dimension required for the type, and **Effective start**. **Currency** starts on your workspace currency and **Effective start** on 1 January of the year you are viewing. **Account** opens once the paying company is chosen. The other dimensions and **Run or build** are open too: a value you pick fills its [linked fields](#linked-fields) before the line is created. The other rows are dimmed until the line is created.
 
 The line is created once its title and its required fields are given, in any order. Nothing is saved before. Its tabs then open, **Budget** included, and each change saves at once. Changing **Type** before that changes the required dimensions, and clears an account or a dimension value kept for the other type. Once the line is created, its type changes with **Change type...**.
 
@@ -120,7 +120,7 @@ The list (at **Budget > Budget lines**) holds the OPEX and CAPEX lines together.
 - **Amount columns**: Every shown budget column for Y-1, Y, Y+1 and Y+2, under the names your organisation chose. The header gives the column, the year relative to today and the calendar year, for example **Revision Y+1 (2027)**. Hidden columns are not offered
 - **FTE columns**: The FTE of every shown budget column for Y-1, Y, Y+1 and Y+2, under the names your organisation chose, right after the amount columns in the column chooser. The header gives the column and the calendar year, for example **Budget FTE (2026)**. A line's FTE is the sum of the FTE of its quantity and price lines in that column. See [FTE](#fte). The cell is empty when the column has no lines
 - **FTE declared**: **Yes** when the line declares FTE in at least one budget column of any year, otherwise empty. These are the lines the **Lines with FTE** filter of the reports keeps
-- **To check**: what is wrong with the line, otherwise empty. **Quantity and price**: the line's account expects quantity and price and a column of the line is entered another way, see [When the account expects quantity and price](#quantity-and-price-expected). **Account not in the company's chart**: the line's account belongs to another chart of accounts than its paying company's. A line can show both
+- **To check**: what is wrong with the line, otherwise empty. **Quantity and price**: the line's account expects quantity and price and a column of the line is entered another way, see [When the account expects quantity and price](#quantity-and-price-expected). **Account not in the company's chart**: the line's account belongs to another chart of accounts than its paying company's. **Run or build**: a value of the line proposes Run or Build, and the line's **Run or build** is empty or different. **Linked values**: a value of the line proposes a value of another dimension, and the line's field for that dimension is empty or different. See [Linked values](#linked-values). A line can show several checks
 - **Enabled**: Line status (enabled or disabled)
 - **Description**: The line's description
 - **Currency**: ISO currency code
@@ -182,7 +182,7 @@ A column layout you saved keeps its own choice of columns. The layout you had sa
 - Clicking any cell opens the workspace on the most relevant tab:
   - **Ref**, **Product name**, **Supplier**, **Paying company**, **Account**, the dimension columns and other general columns: Opens the **Overview** tab
   - **Amount columns** (Budget Y, Expected landing Y, Revision Y+1, etc.) and **FTE columns**: Opens the **Budget** tab pre-set to the column's year
-  - **To check**: **Quantity and price** opens the **Budget** tab, **Account not in the company's chart** opens the **Overview** tab
+  - **To check**: **Quantity and price** opens the **Budget** tab; **Account not in the company's chart**, **Run or build** and **Linked values** open the **Overview** tab
   - **Allocation**: Opens the **Allocations** tab for the current year
   - **Task**: Opens the **Overview** tab, where the Tasks panel sits
   - **Contract**: Opens the linked Contract workspace directly
@@ -215,6 +215,8 @@ A column layout you saved keeps its own choice of columns. The layout you had sa
 2. Choose the **Field**: **Cost center**, **Account**, **Paying company**, **Supplier**, **IT owner**, **Business owner**, **Dimension value** or **Run or build**. For an account, first pick the company in **Chart of accounts of**, then the account. For a dimension value, first pick the **Dimension**, then the value
 3. Choose the **New value**. The dialog counts the lines: how many will change, how many already have this value, and how many are refused, with the reason for each (for example "Read only for you" or "Account not for this type of line"). The count runs again at each new value
 4. Click **Change 12 rows** (with your count) to confirm. The refused lines stay as they are and the others change. The window then shows the outcome: the lines changed, those that already had the value, and those refused with their reasons. When some of the changed lines show in the **To check** column, it also says how many, for example "To check: 3". Click **Close** to close it. The list behind it is already up to date
+
+**Linked fields**: A new dimension value fills the empty [linked fields](#linked-fields) of each line. When some lines hold another value in them, the count says how many for each, for example "Linked fields not matching the new value: 3" or "Run or build not matching the new value: 2". Tick **Update them** to replace those values too. Otherwise they stay as they are.
 
 **Emptying a field**: For an optional field, click **Empty the field** (eraser icon) beside the value. The value reads **Empty**, and the field is emptied on every selected line. **Account** and **Paying company** cannot be emptied, nor a required dimension.
 
@@ -306,6 +308,13 @@ When the line replaces another one, or was replaced from a later year after a ty
 
 **Run or build**: **Run**, **Build**, or **Not set**. Use it to split the budget between keeping services running and changing them.
 
+**Linked fields**{ #linked-fields }: A dimension value can fill other fields of the line: **Run or build**, or another dimension (see [Linked fields](analytics.md#linked-fields)). The value fills the fields that are empty and changes none that already holds a value.
+
+- On a new line, picking a value fills its empty linked fields at once. You can still change them before the line is created
+- On a line, a new value fills its empty linked fields when it is saved. When some of them hold another value, a dialog gives their number, for example "2 linked fields no longer match the value picked", and offers **Update** or **Leave as is**. Escape leaves them as they are
+- A budget file, a change in bulk and [Kad](ai-assistant.md) fill the empty linked fields the same way. Changing the type of a line fills nothing
+- Each field filled shows in the line's **History** tab
+
 **Analytics dimensions**:
 
 - Each enabled dimension used for the line's type has its own field, named after the dimension, in dimension order. A dimension used for the other type only has none, and a value a line holds on it stays hidden. Pick a value or clear the field; the change saves at once
@@ -316,6 +325,15 @@ When the line replaces another one, or was replaced from a later year after a ty
 - If the dimensions cannot be loaded, one line replaces these fields: "Dimensions could not be loaded."
 
 **Tip**: An account outside the paying company's chart of accounts is refused when you choose it. An existing line whose account is outside its company's chart can still be edited: the chart is checked only when the line is created and when the company or the account changes.
+
+#### Linked values { #linked-values }
+
+A value of a dimension can propose a value for other fields of the line: **Run or build**, or another dimension. For example, the internal order OI-1001 proposes **Build** and the activity **Operations**. These proposals are set on the value's page, see [Linked fields](analytics.md#linked-fields).
+
+- Changing a proposal never changes the lines. When the line's field is empty or holds another value, an orange dot appears beside the field's label. Hover it to read what is expected, for example "Internal order OI-1001 expects Operations."
+- Set the proposed value to clear the dot, or keep yours: the line stays valid
+- The list's **To check** column shows these lines under **Run or build** and **Linked values**. Filter it on one of them to find them all
+- Nothing is proposed by a linked value that is disabled, or by one for the other type of line. Nothing is checked on a dimension that is disabled or used for the other type only. A disabled value that the line still holds keeps its proposals
 
 ---
 

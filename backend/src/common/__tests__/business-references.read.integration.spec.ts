@@ -119,7 +119,7 @@ async function main() {
     const one = async (sql: string, params: unknown[]) => (await runner.query(`${sql} RETURNING id::text AS id`, params))[0].id as string;
     const erpSupplier = await one(`INSERT INTO suppliers (tenant_id, name, erp_supplier_id) VALUES ($1, 'ERP coded', 'SUP-013')`, [home]);
     const thirteen = await one(`INSERT INTO suppliers (tenant_id, name, item_number) VALUES ($1, 'Number thirteen', 13)`, [home]);
-    const kad = new AiMasterDataMutationSupportService(...(Array.from({ length: 12 }, () => ({})) as [any, any, any, any, any, any, any, any, any, any, any, any]));
+    const kad = new AiMasterDataMutationSupportService(...(Array.from({ length: 13 }, () => ({})) as [any, any, any, any, any, any, any, any, any, any, any, any, any]));
     const kadContext = { manager: runner.manager, tenantId: home, userId: null } as any;
     assert.equal((await kad.resolveRecordReference(kadContext, 'suppliers', 'SUP-013')).id, erpSupplier, 'Kad: SUP-013 is the ERP ID');
     assert.equal((await kad.resolveRecordReference(kadContext, 'suppliers', 'SUP-13')).id, thirteen, 'Kad: SUP-13 is the reference');

@@ -1235,6 +1235,9 @@
     "toCheck": "À vérifier",
     "quantityPrice": "Quantité et prix",
     "accountOutsideChart": "Compte hors du plan de la société",
+    "runBuild": "Run ou build",
+    "linkedValues": "Valeurs liées",
+    "linkedValueExpected": "{{dimension}} {{value}} prévoit {{expected}}.",
     "amountColumnHeader": "{{column}} {{slot}} ({{year}})",
     "fteColumnHeader": "ETP {{column}} ({{year}})",
     "fteUnknownLines": "Inconnu pour {{count}} lignes",
@@ -1967,6 +1970,13 @@
     "readOnlyInYourAccess": "Lecture seule dans votre accès",
     "creation": {
       "record": "La ligne budgétaire"
+    },
+    "linkedValues": {
+      "title": "Champs liés",
+      "message_one": "{{count}} champ lié ne correspond plus à la valeur choisie.",
+      "message_other": "{{count}} champs liés ne correspondent plus à la valeur choisie.",
+      "update": "Mettre à jour",
+      "keep": "Laisser en l'état"
     },
     "bulkEdit": {
       "chartOf": "Plan comptable de",

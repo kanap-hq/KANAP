@@ -44,7 +44,7 @@ export class CreateMasterDataRecordAiMutationOperation implements AiMutationOper
       'contacts: first_name, last_name, job_title, email, phone, mobile, country, notes, active, supplier_id, supplier_role',
       AI_ACCOUNT_FIELDS_DECLARATION,
       'chart_of_accounts: code, name, country_iso, scope, is_default',
-      'analytics_categories: name, description, applies_to, status, disabled_at, dimension (create only: the code or name of the analytics dimension, the default dimension when omitted)',
+      'analytics_categories: name, description, applies_to, status, disabled_at, dimension (create only: the code or name of the analytics dimension, the default dimension when omitted), run_build (its linked Run or build, run or build, when its dimension fills Run or build), analytics:<code> (its linked value in the dimension <code> its dimension fills, by name); an empty linked value removes it',
       'business_processes: name, description, notes, owner_user_id, it_owner_user_id, process_type (management, core or support), parent_id (the parent process), status, disabled_at',
       'locations: name, hosting_type, operating_company_id, country_iso, city, provider, region, additional_info',
     ],

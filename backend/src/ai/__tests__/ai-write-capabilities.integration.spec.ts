@@ -356,11 +356,11 @@ async function seedGraph(runner: QueryRunner): Promise<SeededTenant> {
     [taskId, tenantId, itemNumber(tag, 2), `PLAID Capability Task ${tag}`, projectId, userId],
   );
   await runner.query(
-    `INSERT INTO spend_items (
+    `INSERT INTO spend_items (nature, 
        id, tenant_id, paying_company_id, product_name, description, supplier_id,
        currency, effective_start, status, notes, item_number, created_at, updated_at
      )
-     VALUES ($1, $2, $3, $4, 'Seeded spend item', $5, 'EUR', DATE '2026-01-01', 'enabled', 'Original spend note', (SELECT COALESCE(MAX(item_number), 0) + 1 FROM spend_items WHERE tenant_id = $2), now(), now())`,
+     VALUES ('opex', $1, $2, $3, $4, 'Seeded spend item', $5, 'EUR', DATE '2026-01-01', 'enabled', 'Original spend note', (SELECT COALESCE(MAX(item_number), 0) + 1 FROM spend_items WHERE tenant_id = $2), now(), now())`,
     [spendItemId, tenantId, companyId, `PLAID Capability Spend ${tag}`, supplierId],
   );
   // The OPEX number the screens show is its legacy number (`OPX-n`); the line also has its BL-n.
@@ -372,12 +372,11 @@ async function seedGraph(runner: QueryRunner): Promise<SeededTenant> {
   // (one numbering across both natures) and its CPX number in legacy_number.
   await runner.query(
     `INSERT INTO spend_items (
-       id, tenant_id, nature, paying_company_id, supplier_id, product_name, ppe_type,
-       investment_type, priority, currency, effective_start, status, notes,
+       id, tenant_id, nature, paying_company_id, supplier_id, product_name, currency, effective_start, status, notes,
        item_number, legacy_number, created_at, updated_at
      )
      VALUES (
-       $1, $2, 'capex', $3, $4, $5, 'hardware', 'capacity', 'medium', 'EUR',
+       $1, $2, 'capex', $3, $4, $5, 'EUR',
        DATE '2026-01-01', 'enabled', 'Original capex note',
        (SELECT COALESCE(MAX(item_number), 0) + 1 FROM spend_items WHERE tenant_id = $2),
        'CPX-' || (SELECT COALESCE(MAX(substring(legacy_number FROM '^CPX-([0-9]+)$')::int), 0) + 1
@@ -1691,10 +1690,10 @@ async function testBudgetLinesByBusinessReference(harness: Harness) {
     // OPX-n reads only the old OPEX number. A line with BL-12012 but no OPX-12012 is found by
     // BL-12012 and by its bare number, never by OPX-12012: the write is refused as a missing line.
     const [blOnly] = await runner.query(
-      `INSERT INTO spend_items (
+      `INSERT INTO spend_items (nature, 
          tenant_id, paying_company_id, product_name, currency, effective_start, status, item_number
        )
-       VALUES ($1, $2, $3, 'EUR', DATE '2026-01-01', 'enabled', 12012)
+       VALUES ('opex', $1, $2, $3, 'EUR', DATE '2026-01-01', 'enabled', 12012)
        RETURNING id`,
       [seed.tenantId, seed.companyId, `BL only ${seed.tag}`],
     );

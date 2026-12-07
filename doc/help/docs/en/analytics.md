@@ -237,7 +237,9 @@ In the dimension's properties panel, tick the fields in **Linked fields**. The l
 - A dimension filled by another fills nothing in turn. Its **Linked fields** field is inactive, and the icon beside its label names the dimension that fills it.
 - A choice these rules forbid is inactive, and its tooltip says why.
 
-On the page of a value, each linked field of the dimension has its own field. Choose **Run** or **Build**, or an enabled value of the dimension it fills: this is the value's **linked value** for that field. Clearing the field deletes the linked value. A disabled value cannot be chosen as a linked value. A linked value disabled after it was chosen stays shown, with an icon beside the field's label.
+On the page of a value, each linked field of the dimension has its own field. Choose **Run** or **Build**, or an enabled value of the dimension it fills: this is the value's **linked value** for that field. Clearing the field deletes the linked value. A disabled value cannot be chosen as a linked value. A linked value disabled after it was chosen stays shown, with an icon beside the field's label. To set the linked values of many values at once, use the file of values. See [CSV import/export](#csv-importexport).
+
+A linked value is a proposal. A budget line that holds the value without its linked value is marked to check, see [Linked values](budget-lines.md#linked-values).
 
 Unticking a field in **Linked fields** removes it with its linked values. When values hold some, a confirmation counts them first, for example "3 linked values of Activity are deleted. No budget line changes." Deleting a value or a dimension also deletes its linked values: those it holds, and those of other values that point to it. Deleting a dimension that another dimension fills also removes that linked field. The delete confirmation counts the linked values. Deleting linked values changes no budget line.
 
@@ -387,7 +389,9 @@ The seven budget reports can also be narrowed to one value of a dimension, with 
 - When Kad creates a line, it needs a value on each required dimension of the line's type. In a workspace created before the recommended dimensions, a CAPEX line needs **PP&E type**, **Investment type** and **Priority**.
 - Kad knows which dimensions are required. A new line needs a value on each of them, and Kad cannot clear the value of a required dimension. Kad refuses a request that breaks the rule and says why, for example "Cost pool is required for spend item creation."
 - Kad can also create a value in the dimension you name. Without a dimension, the value goes into the default dimension.
+- Kad can set, change or remove a value's linked values, on a value it creates or updates. Ask for example: "Set the Activity of internal order 4100 to Projects". The preview names the field and the linked value. The same rules as on the value's page apply: only a field the dimension fills, and only an enabled value.
 - With read access to analytics, Kad also reads the settings of each dimension, its number of values and the lines that use it. Ask, for example: "Which dimensions are required?"
+- Kad and the MCP server read the linked fields of each dimension and the linked values of each value. Ask, for example: "Which activity does internal order 4100 belong to?"
 
 ---
 
@@ -399,11 +403,11 @@ Load or update the values of every dimension from one file. Dimensions are creat
 
 To set values on budget lines from a file, use the budget file. In it, one `analytics:<code>` column holds each enabled dimension, the default dimension included. See [Load a budget from a spreadsheet](budget-file.md).
 
-**Export**: click **Export**, then **Export data**. The file lists the values of every dimension, enabled or disabled, dimension by dimension, each dimension's values in its order. The file has no order column. For an empty file with the headers only, use **Download template** in the import dialog.
+**Export**: click **Export**, then **Export data**. The file lists the values of every dimension, enabled or disabled, dimension by dimension, each dimension's values in its order. The file has no order column. It also has one column per linked field of the dimensions it lists. For an empty file with the headers only, use **Download template** in the import dialog.
 
 **CSV structure**:
 
-- Headers: `axis_code`, `name`, `description`, `status`, `disabled_at`, `applies_to`
+- Headers: `axis_code`, `name`, `description`, `status`, `disabled_at`, `applies_to`, then the linked-value columns: `run_build` when a dimension fills **Run or build**, and `analytics:<code>` for each dimension that another dimension fills
 - The export writes the separator of the screen language. See [CSV and Excel files](csv-files.md) for the encoding, the separator, the date forms and the two import steps
 
 | Column | Content |
@@ -413,7 +417,9 @@ To set values on budget lines from a file, use the budget file. In it, one `anal
 | `description` | Free text |
 | `status` | `enabled` or `disabled`. Empty means `enabled` for a new value and keeps the stored status on an update |
 | `disabled_at` | The end of validity: a date (`2026-12-31`) or a full date and time. The export writes the date only. Imported again, that date keeps the stored end of validity. Empty if there is no end. On an update, a blank `status` and a blank `disabled_at` keep the stored values. `enabled` with an empty date clears the end of validity. `disabled` with an empty date keeps a date that has already passed, and otherwise ends the value today |
-| `applies_to` | The **Used for** setting, always the last column. `opex`, `capex`, or empty for **OPEX and CAPEX**. A file without this column leaves the settings as they are. An empty cell keeps the setting of a stored value, and `-` sets **OPEX and CAPEX**. A new value with an empty cell is for **OPEX and CAPEX** |
+| `applies_to` | The **Used for** setting. `opex`, `capex`, or empty for **OPEX and CAPEX**. A file without this column leaves the settings as they are. An empty cell keeps the setting of a stored value, and `-` sets **OPEX and CAPEX**. A new value with an empty cell is for **OPEX and CAPEX** |
+| `run_build` | The value's linked **Run or build**: `run` or `build`. Only for a value whose dimension fills **Run or build** |
+| `analytics:<code>` | The value's linked value in the dimension `<code>`, by its name, regardless of case. Only for a value whose dimension fills that dimension |
 
 Only `name` is a required column. When the `description`, `status`, `disabled_at` or `applies_to` column is missing, existing values keep what is stored for it, and new values are enabled with no description. A file without `axis_code` puts every row in the default dimension.
 
@@ -428,6 +434,7 @@ Only `name` is a required column. When the `description`, `status`, `disabled_at
 
 - **The whole file is checked before anything is written.** A file with any error loads nothing: fix the rows and run the preflight again. Each error names its row by the line of the file as a text editor shows it, blank lines and cells that span several lines included.
 - **Matching by dimension and name**: a row whose name exists in its dimension updates that value; any other row creates one. On a stored value, an empty cell keeps what is stored, and `-` clears `description`, `disabled_at` or `applies_to`. An empty `axis_code` still names the default dimension. `-` cannot clear `axis_code`, `name` or `status`: the row is refused. See [Empty cells and `-`](csv-files.md#empty-cells-and-clearing). A name written with another case finds the stored value and does not rename it. To rename a value, rename it on the page.
+- **Linked values**: an empty cell keeps the linked value, `-` removes it, and any other cell sets or replaces it. A linked value must be an enabled value of its dimension, already stored or created by another row of the file, even further down. A linked value already held stays accepted when it is disabled since. The file never declares a linked field: tick it in the dimension's **Linked fields**. See [Linked fields](#linked-fields).
 - **Unchanged rows**: a row identical to the stored value changes nothing. Exporting and importing the same file reports every row as unchanged.
 - **Disabled dimensions**: a row of a disabled dimension is accepted when it changes nothing, so an exported file imports as it is. A row that would create or change a value there is refused.
 - **Values missing from the file** are left as they are. The import never deletes.
@@ -443,6 +450,9 @@ Only `name` is a required column. When the `description`, `status`, `disabled_at
 - **"The ... dimension is for OPEX lines only."** (or CAPEX): the row limits a value to the kind of line its dimension excludes. Fix the `applies_to` cell, or change the dimension's **Used for**.
 - **"The status is "Enabled", but the end of validity has passed. Write "-" in the end of validity, or "disabled" in the status. If the file comes from an older export, export the data again."**: the row is enabled with a date that has passed. A file exported before the date passed still says `enabled`: export it again, or fix the cell.
 - **"The status is "Disabled", but the end of validity is still to come. Write "enabled" in the status, or a date that has passed in the end of validity."**: the row is disabled with a date still to come. Fix the `status` or the `disabled_at` cell.
+- **"The ... dimension does not fill this column. Leave the cell empty."**: the row fills a linked-value column that its dimension does not fill. Empty the cell, or tick the field in the dimension's **Linked fields**.
+- **""..." was not found."** in a linked-value column: the cell names no value of that dimension. Check the name, or add a row that creates the value.
+- **""..." is disabled."** in a linked-value column: choose an enabled value, or enable it.
 - **"Header: Missing columns: ..."** or **"Header: Unknown columns: ..."**: download a fresh template.
 
 ---

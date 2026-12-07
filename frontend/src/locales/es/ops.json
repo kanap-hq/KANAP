@@ -1234,6 +1234,9 @@
     "toCheck": "Por verificar",
     "quantityPrice": "Cantidad y precio",
     "accountOutsideChart": "Cuenta fuera del plan de la empresa",
+    "runBuild": "Run o build",
+    "linkedValues": "Valores vinculados",
+    "linkedValueExpected": "{{dimension}} {{value}} prevé {{expected}}.",
     "amountColumnHeader": "{{column}} {{slot}} ({{year}})",
     "fteColumnHeader": "ETC {{column}} ({{year}})",
     "fteUnknownLines": "Desconocido para {{count}} líneas",
@@ -1966,6 +1969,13 @@
     "readOnlyInYourAccess": "Solo lectura en su acceso",
     "creation": {
       "record": "La línea presupuestaria"
+    },
+    "linkedValues": {
+      "title": "Campos vinculados",
+      "message_one": "{{count}} campo vinculado ya no corresponde al valor elegido.",
+      "message_other": "{{count}} campos vinculados ya no corresponden al valor elegido.",
+      "update": "Actualizar",
+      "keep": "Dejar como está"
     },
     "bulkEdit": {
       "chartOf": "Plan de cuentas de",

@@ -204,6 +204,8 @@
       "business_purpose": "Geschäftszweck",
       "classification_review_state": "Review der Klassifizierung",
       "access_warning": "Zugriff",
+      "linked_values_filled": "Ausgefüllte verknüpfte Felder",
+      "linked_values_different": "Abweichende verknüpfte Felder",
       "cancel_warning": "Annullierung",
       "catalog_adoption": "{{product}}-Katalog",
       "closure_warning": "Sperre",

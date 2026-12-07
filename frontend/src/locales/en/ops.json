@@ -1234,6 +1234,9 @@
     "toCheck": "To check",
     "quantityPrice": "Quantity and price",
     "accountOutsideChart": "Account not in the company's chart",
+    "runBuild": "Run or build",
+    "linkedValues": "Linked values",
+    "linkedValueExpected": "{{dimension}} {{value}} expects {{expected}}.",
     "amountColumnHeader": "{{column}} {{slot}} ({{year}})",
     "fteColumnHeader": "{{column}} FTE ({{year}})",
     "fteUnknownLines": "Unknown for {{count}} lines",
@@ -1966,6 +1969,13 @@
     "readOnlyInYourAccess": "Read only in your access",
     "creation": {
       "record": "The budget line"
+    },
+    "linkedValues": {
+      "title": "Linked fields",
+      "message_one": "{{count}} linked field no longer matches the value picked.",
+      "message_other": "{{count}} linked fields no longer match the value picked.",
+      "update": "Update",
+      "keep": "Leave as is"
     },
     "bulkEdit": {
       "chartOf": "Chart of accounts of",

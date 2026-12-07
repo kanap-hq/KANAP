@@ -19,6 +19,7 @@ import { AccountsService } from '../../accounts/accounts.service';
 import { ChartOfAccountsService } from '../../accounts/chart-of-accounts.service';
 import { AnalyticsCategoriesService } from '../../analytics/analytics-categories.service';
 import { AnalyticsCategoriesCsvService } from '../../analytics/analytics-categories-csv.service';
+import { AnalyticsLinkedValuesService } from '../../analytics/analytics-linked-values.service';
 import { AnalyticsCategory } from '../../analytics/analytics-category.entity';
 import { realFreeze } from '../../spend/__tests__/round-inputs.fixtures';
 
@@ -339,7 +340,7 @@ async function testAccounts() {
 async function testAnalyticsValues() {
   await withTenant('ana', async (runner, tenantId) => {
     const a = audit(runner);
-    const svc = new AnalyticsCategoriesCsvService(new AnalyticsCategoriesService(runner.manager.getRepository(AnalyticsCategory), a));
+    const svc = new AnalyticsCategoriesCsvService(new AnalyticsCategoriesService(runner.manager.getRepository(AnalyticsCategory), a), new AnalyticsLinkedValuesService(a));
     const ctx = { manager: runner.manager, tenantId, userId: null };
     const run: Run = (lines, dryRun = false) =>
       svc.importCsv({ file: file(lines), dryRun, language: 'en', mode: 'enrich' }, ctx) as Promise<Report>;

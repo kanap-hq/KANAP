@@ -609,8 +609,8 @@ async function testAiCapexAggregateIsComplete() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'summary-aggregate');
     await runner.query(
-      `INSERT INTO spend_items (tenant_id, nature, product_name, ppe_type, investment_type, priority, currency, effective_start, item_number, legacy_number)
-       SELECT $1, 'capex', 'Bulk line ' || n, 'hardware', 'replacement', 'medium', 'EUR', '2020-01-01', n, 'CPX-' || n FROM generate_series(1, 1001) AS n`,
+      `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, legacy_number)
+       SELECT $1, 'capex', 'Bulk line ' || n, 'EUR', '2020-01-01', n, 'CPX-' || n FROM generate_series(1, 1001) AS n`,
       [tenantId],
     );
     const result: any = await aggregateExecutor().execute(aiContext(runner, tenantId) as any, {

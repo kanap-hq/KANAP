@@ -1387,14 +1387,7 @@ export default function TaskWorkspacePage() {
       };
       let endpoint = '/tasks/standalone';
       if (relation.type && createTargetId) {
-        const routes: Record<string, string> = {
-          project: `/portfolio/projects/${createTargetId}/tasks`,
-          spend_item: `/spend-items/${createTargetId}/tasks`,
-          capex_item: `/budget-lines/${createTargetId}/tasks`,
-          contract: `/contracts/${createTargetId}/tasks`,
-          incident: `/incidents/${createTargetId}/tasks`,
-        };
-        endpoint = routes[relation.type];
+        endpoint = entityTasksEndpoint(relation.type, createTargetId);
       }
       return (await api.post<TaskData & { creation_token: string }>(endpoint, payload)).data;
     },
