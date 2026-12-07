@@ -221,27 +221,6 @@ export interface CreateInterfaceMappingRuleInput {
 export type UpdateInterfaceMappingRuleInput = Partial<CreateInterfaceMappingRuleInput>;
 
 /**
- * Payload for creating a connection
- */
-export interface CreateConnectionInput {
-  name: string;
-  description?: string | null;
-  topology?: 'server_to_server' | 'multi_server';
-  lifecycle?: string;
-  protocols?: string[];
-  source_server_id?: string | null;
-  destination_server_id?: string | null;
-  source_port?: number | null;
-  destination_port?: number | null;
-  notes?: string | null;
-}
-
-/**
- * Payload for updating a connection
- */
-export type UpdateConnectionInput = Partial<CreateConnectionInput>;
-
-/**
  * Interfaces API endpoints
  */
 export const interfacesApi = {

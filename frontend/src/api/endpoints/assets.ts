@@ -173,42 +173,6 @@ export interface CreateAssetInput {
 export type UpdateAssetInput = Partial<CreateAssetInput>;
 
 /**
- * Payload for creating a location
- */
-export interface CreateLocationInput {
-  code: string;
-  name: string;
-  hosting_type: string;
-  operating_company_id?: string | null;
-  provider?: string | null;
-  country_iso?: string | null;
-  city?: string | null;
-  address?: string | null;
-  notes?: string | null;
-}
-
-/**
- * Payload for updating a location
- */
-export type UpdateLocationInput = Partial<CreateLocationInput>;
-
-/**
- * Location sub-item (building, room, rack, etc.)
- */
-export interface LocationSubItem {
-  id: string;
-  name: string;
-  description?: string | null;
-  display_order: number;
-  /**
-   * Set when an inventory synchronisation owns this row (Netbox today). Its
-   * name and description are put back in line at the next run.
-   */
-  external_source?: string | null;
-  external_url?: string | null;
-}
-
-/**
  * Assets API endpoints
  */
 export const assetsApi = {
