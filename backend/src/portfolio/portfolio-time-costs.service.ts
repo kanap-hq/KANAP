@@ -40,6 +40,8 @@ export type CostPerson = {
 export type CostEffortLine = {
   category: 'it' | 'business';
   days: number;
+  /** Days × rate, rounded once (`roundAmount`); the block is their sum. */
+  amount: number;
   daily_rate: number | null;
   rate_origin: Exclude<RateOrigin, 'contributor'>;
 };
@@ -72,6 +74,7 @@ export type TimeCosts = {
 };
 
 type YearMap = Map<number, number>;
+
 
 type PersonWork = {
   estimate: YearMap;
@@ -124,6 +127,13 @@ export function spreadOverYears(days: number, window: { today: string; start: st
 const add = (map: YearMap, year: number, value: number) => map.set(year, (map.get(year) ?? 0) + value);
 const at = (map: YearMap, year: number) => map.get(year) ?? 0;
 const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+/**
+ * An amount in whole units of the currency, rounded once (half up), on a person's figure of a year or
+ * a request's IT or business line: blocks and totals are sums of these, so the lines a screen shows
+ * add up to the total it shows. Whole units, as the Costs tab shows them: the days behind an amount
+ * are an estimate or a share of a day, so its cents say nothing.
+ */
+const roundAmount = (value: number) => Math.round(Number(value.toFixed(6)));
 
 function rateOf(row: PersonRateRow | undefined): { rate: number | null; origin: RateOrigin } {
   // A rate counts only for a person with a contributor card: their own first, zero included (D1).
@@ -249,12 +259,12 @@ export class PortfolioTimeCostsService {
     for (const category of ['it', 'business'] as const) {
       const days = Number(category === 'it' ? effort.estimated_effort_it : effort.estimated_effort_business);
       if (!Number.isFinite(days) || days <= 0) continue;
-      efforts.push({ category, days, daily_rate: rate, rate_origin: rate == null ? 'none' : 'employment_type' });
+      efforts.push({ category, days, amount: roundAmount(days * (rate ?? 0)), daily_rate: rate, rate_origin: rate == null ? 'none' : 'employment_type' });
     }
     const days = efforts.reduce((sum, line) => sum + line.days, 0);
-    const amount = rate == null ? 0 : days * rate;
+    const amount = efforts.reduce((sum, line) => sum + line.amount, 0);
     const valued = rate != null && rate > 0;
-    const figures = (estimate: number): CostFigures => ({ year, estimate: round2(estimate), actual: 0, at_completion: 0 });
+    const figures = (estimate: number): CostFigures => ({ year, estimate, actual: 0, at_completion: 0 });
     const blocks: CostBlock[] = efforts.length
       ? [{ employment_type_id: type?.id ?? null, years: [figures(amount)], ...(view === 'detailed' ? { efforts } : {}) }]
       : [];
@@ -336,7 +346,8 @@ export class PortfolioTimeCostsService {
       const personYears: Array<CostFigures & CostDays> = [];
       for (const year of years) {
         const days = daysOf(entry, year);
-        const amounts = days.map((value) => value * (rate ?? 0));
+        // Each amount of the person rounded once; the block and the totals add these.
+        const amounts = days.map((value) => roundAmount(value * (rate ?? 0)));
         amounts.forEach((value, index) => {
           add(block!.amounts[index], year, value);
           add(totals[index], year, value);
@@ -344,9 +355,9 @@ export class PortfolioTimeCostsService {
         if (!rate) days.forEach((value, index) => add(unvalued[index], year, value));
         personYears.push({
           year,
-          estimate: round2(amounts[0]),
-          actual: round2(amounts[1]),
-          at_completion: round2(amounts[2]),
+          estimate: amounts[0],
+          actual: amounts[1],
+          at_completion: amounts[2],
           estimate_days: round2(days[0]),
           actual_days: round2(days[1]),
           at_completion_days: round2(days[2]),
@@ -366,9 +377,10 @@ export class PortfolioTimeCostsService {
 
     const figures = (maps: YearMap[]): CostFigures[] => years.map((year) => ({
       year,
-      estimate: round2(at(maps[0], year)),
-      actual: round2(at(maps[1], year)),
-      at_completion: round2(at(maps[2], year)),
+      // Sums of whole amounts: exact.
+      estimate: at(maps[0], year),
+      actual: at(maps[1], year),
+      at_completion: at(maps[2], year),
     }));
     const days = (maps: YearMap[]): CostDays[] => years.map((year) => ({
       year,

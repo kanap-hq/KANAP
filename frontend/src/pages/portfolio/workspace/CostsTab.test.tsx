@@ -59,7 +59,7 @@ const REQUEST: TimeCosts = {
   currency: 'EUR',
   years: [YEAR],
   employment_types: TYPES,
-  blocks: [{ employment_type_id: 'internal', years: figures(10000, 0, 0), efforts: [{ category: 'it', days: 15, daily_rate: 500 }, { category: 'business', days: 5, daily_rate: 500 }] }],
+  blocks: [{ employment_type_id: 'internal', years: figures(10000, 0, 0), efforts: [{ category: 'it', days: 15, amount: 7500, daily_rate: 500 }, { category: 'business', days: 5, amount: 2500, daily_rate: 500 }] }],
   totals: figures(10000, 0, 0),
   unvalued: days(0, 0, 0),
 };

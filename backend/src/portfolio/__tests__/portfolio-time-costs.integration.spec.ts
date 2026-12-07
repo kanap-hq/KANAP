@@ -230,8 +230,8 @@ async function testRequest(seeded: Seeded) {
 
   const detailed = await run(seeded.request, 'detailed');
   assert.deepEqual(detailed.blocks[0].efforts, [
-    { category: 'it', days: 15, daily_rate: 500, rate_origin: 'employment_type' },
-    { category: 'business', days: 5, daily_rate: 500, rate_origin: 'employment_type' },
+    { category: 'it', days: 15, amount: 7500, daily_rate: 500, rate_origin: 'employment_type' },
+    { category: 'business', days: 5, amount: 2500, daily_rate: 500, rate_origin: 'employment_type' },
   ]);
 
   const empty = await run(seeded.emptyRequest, 'detailed');
@@ -246,6 +246,52 @@ async function testRequest(seeded: Seeded) {
   assert.deepEqual((await run(seeded.request, 'reader')).totals, figures([[2026, 9000, 0, 0]]));
 }
 
+/**
+ * Each person's amount of a year is rounded once, to whole units; blocks and totals add them, so the
+ * lines add up to the total. Hours logged in 2026, nothing estimated.
+ * - At 100.05 a day: 4 h (0.5 d) = 50.025, shown 50; 1 h (0.125 d) = 12.50625, shown 13; total 63.
+ * - Two halves: 4 h each at 125 = 62.5 + 62.5, each 63; total 126 (never 125).
+ */
+async function testRounding(seeded: Seeded) {
+  const { tenantId, internal, external } = seeded;
+  const ids = await seed(tenantId, async (runner) => {
+    const contributor = async (first: string, number: number, type: string, rate: number) => {
+      const user = (await seedPerson(runner, tenantId, { first, last: 'Round' }, { tasks: 'reader' })).id;
+      await runner.query(`INSERT INTO portfolio_team_member_configs (tenant_id, user_id, item_number, employment_type_id) VALUES ($1, $2, $3, $4)`, [tenantId, user, number, type]);
+      await runner.query(`INSERT INTO portfolio_cost_rates (tenant_id, user_id, daily_rate) VALUES ($1, $2, $3)`, [tenantId, user, rate]);
+      return user;
+    };
+    const project = async (number: number, hours: Array<[string, number]>) => {
+      const id = await one(runner, `INSERT INTO portfolio_projects (tenant_id, item_number, name) VALUES ($1, $2, $3) RETURNING id`, [tenantId, number, `Rounded ${number}`]);
+      for (const [user, count] of hours) {
+        await runner.query(
+          `INSERT INTO portfolio_project_time_entries (tenant_id, project_id, category, user_id, hours, logged_at) VALUES ($1, $2, 'it', $3, $4, '2026-02-10T10:00:00Z')`,
+          [tenantId, id, user, count],
+        );
+      }
+      return id;
+    };
+    const eve = await contributor('Eve', 11, internal, 100.05);
+    const gus = await contributor('Gus', 12, external, 100.05);
+    const hal = await contributor('Hal', 13, internal, 125);
+    const ivy = await contributor('Ivy', 14, external, 125);
+    return { odd: await project(11, [[eve, 4], [gus, 1]]), halves: await project(12, [[hal, 4], [ivy, 4]]) };
+  });
+  const actual2026 = async (projectId: string, view: 'reader' | 'detailed') => {
+    const answer = await inTenant(tenantId, (runner) => service().projectCosts(tenantId, projectId, view, { manager: runner.manager, today: TODAY }));
+    const of = (rows: Array<{ year: number; actual: number }>) => rows.find((row) => row.year === 2026)!.actual;
+    return {
+      blocks: answer.blocks.map((block) => of(block.years)),
+      people: answer.blocks.flatMap((block) => (block.people ?? []).map((person) => of(person.years))),
+      total: of(answer.totals),
+    };
+  };
+  assert.deepEqual(await actual2026(ids.odd, 'detailed'), { blocks: [50, 13], people: [50, 13], total: 63 });
+  assert.deepEqual(await actual2026(ids.odd, 'reader'), { blocks: [50, 13], people: [], total: 63 });
+  assert.deepEqual(await actual2026(ids.halves, 'detailed'), { blocks: [63, 63], people: [63, 63], total: 126 });
+  assert.deepEqual(await actual2026(ids.halves, 'reader'), { blocks: [63, 63], people: [], total: 126 });
+}
+
 async function run() {
   await dataSource.initialize();
   let tenantId: string | null = null;
@@ -255,6 +301,7 @@ async function run() {
     await testProjectReader(seeded);
     await testProjectDetailed(seeded);
     await testRequest(seeded);
+    await testRounding(seeded);
     console.log('portfolio-time-costs.integration.spec: ok');
   } finally {
     if (tenantId) await dropRaceTenant(tenantId);

@@ -24,7 +24,7 @@ type Person = {
   rate_origin: 'contributor' | 'employment_type' | 'none';
   years: Array<Figures & Days>;
 };
-type EffortLine = { category: 'it' | 'business'; days: number; daily_rate: number | null };
+type EffortLine = { category: 'it' | 'business'; days: number; amount: number; daily_rate: number | null };
 type Block = { employment_type_id: string | null; years: Figures[]; people?: Person[]; efforts?: EffortLine[] };
 
 /** `GET /portfolio/{projects|requests}/:id/costs`: a reader of the costs gets no `people`, `efforts` nor `unassigned`. */
@@ -56,6 +56,9 @@ const costsSx: SxProps<Theme> = (theme) => ({
 const sumOf = (rows: Figures[], key: FigureKey) => rows.reduce((sum, row) => sum + row[key], 0);
 
 /**
+ * Every amount comes from the server in whole units (each person's rounded once, blocks and totals
+ * their sums), shown as such by `formatAmount`: the lines shown add up to the total shown.
+ *
  * The Costs tab of a project (`kind="projects"`) or a request (`kind="requests"`): the cost of the
  * time, by contract type, with the persons and their daily cost in the detailed view. A request
  * shows its estimate only. Shown to whoever holds `portfolio_costs` (the page hides the tab otherwise).
@@ -181,7 +184,7 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
                             })}
                           </Box>
                         </td>
-                        <td className="r">{amount(line.daily_rate ? line.days * line.daily_rate : 0)}</td>
+                        <td className="r">{amount(line.amount)}</td>
                       </tr>
                     ))}
                   </React.Fragment>
