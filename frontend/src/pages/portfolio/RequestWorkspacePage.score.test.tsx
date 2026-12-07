@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -72,6 +72,20 @@ const baseRequest = {
 
 let request = { ...baseRequest };
 
+/** The header as the document holds it now. The page draws it while it loads, so a node kept from an
+ *  earlier read can be one the page has replaced: every assertion reads it again. */
+function header() {
+  return within(screen.getByTestId('metadata'));
+}
+
+/** The record has been read twice, on the address the page was opened on and under its reference
+ *  (`REQ-4`): the header holds what it will hold, so an absence read there is the page's answer and
+ *  not a half-loaded one. */
+async function waitForSettledHeader() {
+  await screen.findByRole('heading', { name: 'Data platform' });
+  await waitFor(() => expect(get.mock.calls.some(([url]) => url === '/portfolio/requests/REQ-4')).toBe(true));
+}
+
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return client.prefetchQuery({
@@ -99,7 +113,9 @@ describe('RequestWorkspacePage priority', () => {
     request = { ...baseRequest, criteria_values: {} };
     get.mockReset();
     get.mockImplementation(async (url: string) => {
-      if (url === '/portfolio/requests/req-1') return { data: request };
+      // The page reads the record on the address it was opened on, then under its reference: the API
+      // answers the same record at both addresses.
+      if (url === '/portfolio/requests/req-1' || url === '/portfolio/requests/REQ-4') return { data: request };
       if (url === '/portfolio/criteria') return { data: CRITERIA };
       if (url === '/portfolio/classification/all') return { data: { sources: [], categories: [], streams: [] } };
       if (url === '/portfolio/settings') return { data: { mandatory_bypass_enabled: false } };
@@ -109,24 +125,21 @@ describe('RequestWorkspacePage priority', () => {
 
   it('shows no priority in the header when no enabled criterion is answered', async () => {
     await renderPage();
-    const meta = within(await screen.findByTestId('metadata'));
-    expect(await screen.findByRole('heading', { name: 'Data platform' })).toBeInTheDocument();
-    expect(meta.queryByText('50')).toBeNull();
+    await waitForSettledHeader();
+    expect(header().queryByText('50')).toBeNull();
   });
 
   it('shows no priority when the only answer belongs to a disabled criterion', async () => {
     request = { ...baseRequest, priority_score: 40, criteria_values: { 'c-old': 'v-b' } };
     await renderPage();
-    const meta = within(await screen.findByTestId('metadata'));
-    expect(await screen.findByRole('heading', { name: 'Data platform' })).toBeInTheDocument();
-    expect(meta.queryByText('40')).toBeNull();
+    await waitForSettledHeader();
+    expect(header().queryByText('40')).toBeNull();
   });
 
   it('shows the score in the header once an enabled criterion is answered', async () => {
     request = { ...baseRequest, priority_score: 100, criteria_values: { 'c-value': 'v-high' } };
     await renderPage();
-    const meta = within(await screen.findByTestId('metadata'));
-    expect(await meta.findByText('100')).toBeInTheDocument();
+    await waitFor(() => expect(header().queryByText('100')).not.toBeNull());
   });
 
   it('shows the override value in the header when no criterion is answered', async () => {
@@ -138,8 +151,8 @@ describe('RequestWorkspacePage priority', () => {
       criteria_values: {},
     };
     await renderPage();
-    const meta = within(await screen.findByTestId('metadata'));
-    expect(await meta.findByText('72')).toBeInTheDocument();
-    expect(meta.queryByText('50')).toBeNull();
+    await waitFor(() => expect(header().queryByText('72')).not.toBeNull());
+    await waitForSettledHeader();
+    expect(header().queryByText('50')).toBeNull();
   });
 });
