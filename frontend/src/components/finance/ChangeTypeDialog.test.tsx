@@ -176,6 +176,33 @@ describe('ChangeTypeDialog', () => {
     expect(mocked.post.mock.calls[1][1]).toMatchObject({ account_id: 'acc-capex' });
   });
 
+  it('the text of the account stops applying once an account is chosen, and comes back when it is cleared', async () => {
+    renderDialog();
+    const account = await screen.findByLabelText('ops:shared.changeType.accountLabel');
+    expect(account).toHaveValue('');
+    const unfit = () => screen.queryByText(/ops:shared\.changeType\.accountUnfit /);
+    expect(unfit()).not.toBeNull();
+    fireEvent.change(account, { target: { value: 'acc-capex' } });
+    await waitFor(() => expect(account).toHaveValue('acc-capex'));
+    expect(unfit()).toBeNull();
+    fireEvent.change(account, { target: { value: '' } });
+    await waitFor(() => expect(account).toHaveValue(''));
+    expect(unfit()).not.toBeNull();
+  });
+
+  it('the text of a value of the other type stops applying once a value is chosen; the instruction of a dimension stays', async () => {
+    renderDialog();
+    await screen.findByText('ops:shared.changeType.effects.inPlace');
+    const pool = screen.getByLabelText('Cost pool');
+    expect(screen.queryAllByText(/ops:shared\.changeType\.valueOtherType /)).toHaveLength(1);
+    expect(screen.getAllByText(/ops:shared\.changeType\.requiredInPlace /)).toHaveLength(1);
+    fireEvent.change(pool, { target: { value: 'v-logistics' } });
+    await waitFor(() => expect(pool).toHaveValue('v-logistics'));
+    expect(screen.queryByText(/ops:shared\.changeType\.valueOtherType /)).toBeNull();
+    // The chosen value takes the constat's place with the instruction, which never leaves.
+    expect(screen.getAllByText(/ops:shared\.changeType\.requiredInPlace /)).toHaveLength(2);
+  });
+
   it('a frozen column refuses the change: it says which, the button stays off', async () => {
     mocked.get.mockResolvedValue({ data: { ...BASE, blockers: [{ year: 2026, column: 'budget', column_name: 'Budget', nature: 'opex' }] } });
     renderDialog();
