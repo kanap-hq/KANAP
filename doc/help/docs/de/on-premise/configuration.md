@@ -541,7 +541,7 @@ Die Standardwerte passen für einige Dutzend Benutzer. Für mehr gleichzeitige B
 | `SHUTDOWN_DRAIN_TIMEOUT_MS` | Wie lange die API beim Stoppen oder bei einem Upgrade laufende Anfragen, die von ihnen gestarteten Benachrichtigungen, laufende Hintergrundjobs und E-Mails in der Warteschlange abschließen lässt (Millisekunden, höchstens 120000). Mit Docker Compose wird der Container in jedem Fall nach 30 s gestoppt. Mit dem [Kubernetes-Chart](installation-kubernetes.md#probes-and-stops) hat der Pod mit dem Standardwert 35 s, und ein längerer Wert verlängert diese Frist. | `20000` |
 | `OPS_METRICS_TOKEN` | Aktiviert `GET /api/ops/metrics` für Ihr Monitoring-Tool (mindestens 24 Zeichen, zum Beispiel `openssl rand -hex 32`; ein kürzerer Wert lässt es deaktiviert, und die API meldet das beim Start). Siehe [Betrieb](operations.md#api-metriken-fur-ein-monitoring-tool). | *nicht gesetzt (deaktiviert)* |
 
-**Was jede Einstellung kostet.** Jeder API-Prozess belegt beim Start etwa 200 MB Arbeitsspeicher und unter Last bis zu 300 MB (gemessen mit 50 Benutzern auf 5.000 Budgetzeilen); bei mehreren Prozessen kommt ein kleiner überwachender Prozess mit etwa 100 MB hinzu. Jeder API-Prozess kann bis zu `DB_POOL_MAX` Verbindungen zu PostgreSQL öffnen. Rechnen Sie:
+**Was jede Einstellung kostet.** Jeder API-Prozess belegt beim Start etwa 0,3 GB Arbeitsspeicher des Containers und unter Last etwa 0,4 GB (gemessen mit 50 aktiven Benutzern auf 5.000 Budgetzeilen). Bei mehreren Prozessen kommt der überwachende Prozess mit wenigen MB hinzu. Jeder API-Prozess kann bis zu `DB_POOL_MAX` Verbindungen zu PostgreSQL öffnen. Rechnen Sie:
 
 - Arbeitsspeicher: `API_WORKERS` × 0,4 GB für die API, plus den Bedarf von PostgreSQL, wenn es auf demselben Server läuft. 4 GB sind das Minimum für jeden Server. Wenn Sie [die Images selbst bauen](installation.md#build-the-images-yourself), rechnen Sie mit 6 GB: Der gleichzeitige Build beider Images brauchte in der Spitze etwa 3,2 GB;
 - Verbindungen: `API_WORKERS` × `DB_POOL_MAX` muss unter `max_connections` von PostgreSQL (standardmäßig 100) minus etwa 15 bleiben. Die API prüft das beim Start und schreibt eine Warnung in ihr Protokoll, wenn es nicht passt, mit einem Wert, der passen würde.
@@ -554,7 +554,7 @@ Die Standardwerte passen für einige Dutzend Benutzer. Für mehr gleichzeitige B
 | 20 bis 50 | 2 | 15 | 8 GB |
 | 50 und mehr | 4 | 10 | 8 bis 16 GB |
 
-Gemessen auf 5.000 Budgetzeilen: Bei 10 Benutzern antwortet ein Prozess so schnell wie vier. Bei 50 Benutzern dauerte das Öffnen einer Budgetzeile 237 ms (95. Perzentil) mit einem Prozess, 142 ms mit zwei und 82 ms mit vier, und ein einzelner Prozess hielt alle seine Datenbankverbindungen beschäftigt.
+Gemessen mit 50 aktiven Benutzern auf 5.000 Budgetzeilen: Das Öffnen einer Budgetzeile dauerte 100 ms (95. Perzentil) mit einem Prozess, 83 ms mit zwei und 79 ms mit vier, und höchstens 8 Datenbankabfragen liefen gleichzeitig. Ein zweiter Prozess lässt die API während einer langen Anfrage (ein Import, ein Export, ein Bericht) weiter alle anderen beantworten. [Die API dimensionieren](installation-kubernetes.md#size-the-api) nennt alle Zahlen.
 
 Halten Sie `API_WORKERS` höchstens bei der Zahl der CPU-Kerne, die der Server Kadratis zur Verfügung stellt. Änderungen werden wirksam, wenn der API-Container neu erstellt wird (`docker compose -f infra/compose.onprem.yml up -d api`).
 
