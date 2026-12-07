@@ -240,7 +240,7 @@ Eine Änderung eines [verknüpften Werts](#linked-values) ändert keine Zeile: D
 
 1. Wählen Sie die Zeilen aus und klicken Sie auf **An verknüpften Werten ausrichten** (Link-Symbol, neben **Auswahl ändern**). Die Schaltfläche erscheint, wenn Ihr Arbeitsbereich mindestens ein verknüpftes Feld hat
 2. Kreuzen Sie die auszurichtenden Felder an: **Run oder Build**, wenn eine Dimension es vorschlägt, dann jede Dimension, die von einer anderen vorgeschlagen wird. Beim Öffnen sind alle angekreuzt. Behalten Sie mindestens eines
-3. Das Fenster zählt die Zeilen: wie viele sich ändern, wie viele ihren verknüpften Werten bereits entsprechen und wie viele ausgelassen werden, jeweils mit dem Grund. Darunter zeigt eine Liste jede Änderung: die Zeile, das Feld, den Wert vorher und den Wert nachher. Die ausgelassenen Zeilen stehen dort mit ihrem Grund, zum Beispiel „Für Sie nur lesbar“
+3. Das Fenster zählt die Zeilen: wie viele sich ändern, wie viele ohne Änderung bleiben (bereits ausgerichtet oder ohne verknüpften Wert für die angekreuzten Felder) und wie viele ausgelassen werden, jeweils mit dem Grund. Darunter zeigt eine Liste jede Änderung: die Zeile, das Feld, den Wert vorher und den Wert nachher. Die ausgelassenen Zeilen stehen dort mit ihrem Grund, zum Beispiel „Für Sie nur lesbar“
 4. Klicken Sie auf **12 Zeilen ausrichten** (mit Ihrer Anzahl). Das Fenster zeigt das Ergebnis, und die Liste und ihre Spalte **Zu prüfen** sind dahinter aktuell
 
 **Gut zu wissen**:

@@ -240,7 +240,7 @@ Cambiar un [valor vinculado](#linked-values) no modifica ninguna línea: las lí
 
 1. Seleccione las líneas y haga clic en **Alinear con los valores vinculados** (icono de enlace, junto a **Modificar la selección**). El botón aparece cuando su espacio tiene al menos un campo vinculado
 2. Marque los campos que desea alinear: **Run o build** cuando una dimensión lo propone, y luego cada dimensión propuesta por otra. Todos están marcados al abrir la ventana. Deje al menos uno
-3. La ventana cuenta las líneas: cuántas cambiarán, cuántas ya corresponden a sus valores vinculados y cuántas se omiten, con el motivo de cada una. Debajo, una lista muestra cada cambio: la línea, el campo, el valor anterior y el valor nuevo. Las líneas omitidas aparecen con su motivo, por ejemplo «Solo lectura para usted»
+3. La ventana cuenta las líneas: cuántas cambiarán, cuántas quedan sin cambios (ya alineadas o sin valor vinculado para los campos marcados) y cuántas se omiten, con el motivo de cada una. Debajo, una lista muestra cada cambio: la línea, el campo, el valor anterior y el valor nuevo. Las líneas omitidas aparecen con su motivo, por ejemplo «Solo lectura para usted»
 4. Haga clic en **Alinear 12 líneas** (con su número). La ventana muestra el resultado, y la lista y su columna **Por verificar** están actualizadas detrás
 
 **Conviene saber**:

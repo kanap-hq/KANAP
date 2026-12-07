@@ -240,7 +240,7 @@ A change of a [linked value](#linked-values) changes no line: the lines that hel
 
 1. Select the lines, then click **Align on linked values** (link icon, beside **Change the selection**). The button shows when your workspace has at least one linked field
 2. Tick the fields to align: **Run or build** when a dimension proposes it, then each dimension proposed by another one. All are ticked when the window opens. Keep at least one
-3. The window counts the lines: how many will change, how many already match their linked values, and how many are left, with the reason for each. Below, a list shows each change: the line, the field, the value before and the value after. The lines left are listed with their reason, for example "Read only for you"
+3. The window counts the lines: how many will change, how many stay without change (already aligned, or with no linked value for the fields ticked), and how many are left, with the reason for each. Below, a list shows each change: the line, the field, the value before and the value after. The lines left are listed with their reason, for example "Read only for you"
 4. Click **Align 12 lines** (with your count). The window shows the outcome, and the list and its **To check** column are up to date behind it
 
 **Good to know**:

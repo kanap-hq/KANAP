@@ -240,7 +240,7 @@ Changer une [valeur liée](#linked-values) ne modifie aucune ligne : les lignes 
 
 1. Sélectionnez les lignes, puis cliquez sur **Aligner sur les valeurs liées** (icône de lien, à côté de **Modifier la sélection**). Le bouton apparaît quand votre espace a au moins un champ lié
 2. Cochez les champs à aligner : **Run ou build** quand une dimension le propose, puis chaque dimension proposée par une autre. Tous sont cochés à l'ouverture. Gardez-en au moins un
-3. La fenêtre compte les lignes : combien vont changer, combien correspondent déjà à leurs valeurs liées, et combien sont laissées, avec la raison de chacune. En dessous, une liste montre chaque changement : la ligne, le champ, la valeur d'avant et la valeur d'après. Les lignes laissées y sont listées avec leur raison, par exemple « En lecture seule pour vous »
+3. La fenêtre compte les lignes : combien vont changer, combien restent sans changement (déjà alignées, ou sans valeur liée pour les champs cochés), et combien sont laissées, avec la raison de chacune. En dessous, une liste montre chaque changement : la ligne, le champ, la valeur d'avant et la valeur d'après. Les lignes laissées y sont listées avec leur raison, par exemple « En lecture seule pour vous »
 4. Cliquez sur **Aligner 12 lignes** (avec votre nombre). La fenêtre affiche le résultat, et la liste et sa colonne **À vérifier** sont à jour derrière elle
 
 **Bon à savoir** :

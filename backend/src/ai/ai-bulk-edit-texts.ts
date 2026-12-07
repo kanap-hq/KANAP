@@ -541,7 +541,7 @@ export type LinkedAlignCard = {
   selection: BulkEditCard['selection'];
   /** Each linked field ticked, by its label (run or build, the dimension filled), and the lines whose field changes. */
   fields: Array<{ label: string; changes: number }>;
-  /** The lines that would change, those already aligned, the refused ones per code. */
+  /** The lines that would change, those without change, the refused ones per code. */
   changes: number;
   unchanged: number;
   refused: Record<string, number>;
@@ -565,12 +565,12 @@ export function linkedAlignCardText(card: LinkedAlignCard, language: AiWriteLang
     es: `${words.rows(card.changes)} por modificar`,
   }[language]];
   if (card.unchanged > 0) {
-    const n = card.unchanged;
+    // Already aligned, or without a linked value for the fields: either way the line does not change.
     counts.push({
-      en: `${n} already aligned`,
-      fr: `${n} déjà alignée${n === 1 ? '' : 's'}`,
-      de: `${n} bereits ausgerichtet`,
-      es: `${n} ya alineada${n === 1 ? '' : 's'}`,
+      en: `${words.rows(card.unchanged)} without change`,
+      fr: `${words.rows(card.unchanged)} sans changement`,
+      de: `${words.rows(card.unchanged)} ohne Änderung`,
+      es: `${words.rows(card.unchanged)} sin cambios`,
     }[language]);
   }
   const refused = refusedText(card.refused, language);
