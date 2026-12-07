@@ -1,10 +1,10 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { createAppTheme } from '../../../config/ThemeContext';
-import ApplicationClassificationPanel, { type ApplicationClassification } from './ApplicationClassificationPanel';
+import ApplicationClassificationPanel, { LevelSelect, type ApplicationClassification } from './ApplicationClassificationPanel';
 import ApplicationCriticalityMetadata from './ApplicationCriticalityMetadata';
 
 const catalog: { businessCriticalityLevels: any[]; cyberCriticalityLevels: any[]; dataClasses: any[]; recoveryWaves: any[] } = {
@@ -25,8 +25,10 @@ const catalog: { businessCriticalityLevels: any[]; cyberCriticalityLevels: any[]
   ],
 };
 
+// The catalog arrives after the first render on screen: the holder lets a test start with no data.
+const catalogState: { data: typeof catalog | undefined } = { data: catalog };
 vi.mock('../../../hooks/useApplicationClassificationCatalog', () => ({
-  default: () => ({ data: catalog }),
+  default: () => ({ data: catalogState.data }),
 }));
 
 const theme = createAppTheme('light');
@@ -212,5 +214,125 @@ describe('Application classification workspace surfaces', () => {
     fireEvent.mouseOver(helpButton);
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Choose the highest level justified by a plausible consequence');
+  });
+});
+
+const levelCatalog = [
+  { code: 'low', label: 'Low' },
+  { code: 'medium', label: 'Medium' },
+];
+
+function renderLevel(value: string | null, initialOptions: Array<{ code: string; label: string }> = []) {
+  const onChange = vi.fn();
+  const element = (options: Array<{ code: string; label: string }>) => (
+    <ThemeProvider theme={theme}>
+      <LevelSelect value={value} options={options} placeholder="Choose a level" ariaLabel="Level" disabled={false} onChange={onChange} />
+    </ThemeProvider>
+  );
+  const view = render(element(initialOptions));
+  return { onChange, arrive: (options: Array<{ code: string; label: string }>) => view.rerender(element(options)) };
+}
+
+describe('LevelSelect while its catalog loads', () => {
+  // MUI writes its out-of-range warning through console.warn (SelectInput); both channels are
+  // watched so the check holds whichever one the installed version uses.
+  let warn: ReturnType<typeof vi.spyOn>;
+  let error: ReturnType<typeof vi.spyOn>;
+  const outOfRange = () => [...warn.mock.calls, ...error.mock.calls]
+    .map((call) => String(call[0]))
+    .filter((text) => text.includes('out-of-range'));
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    warn.mockRestore();
+    error.mockRestore();
+  });
+
+  it('shows a held level the catalog has not named yet, and warns nothing', () => {
+    const { onChange, arrive } = renderLevel('medium', []);
+
+    expect(outOfRange()).toEqual([]);
+    expect(screen.getByRole('combobox', { name: 'Level' })).toHaveTextContent('medium');
+    expect(onChange).not.toHaveBeenCalled();
+
+    arrive(levelCatalog);
+    expect(screen.getByRole('combobox', { name: 'Level' })).toHaveTextContent('Medium');
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Level' }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a level', 'Low', 'Medium']);
+  });
+
+  it('keeps a code the catalog does not list in the field and out of the list', () => {
+    renderLevel('ancien', levelCatalog);
+
+    expect(outOfRange()).toEqual([]);
+    expect(screen.getByRole('combobox', { name: 'Level' })).toHaveTextContent('ancien');
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Level' }));
+    expect(screen.queryByRole('option', { name: 'ancien' })).toBeNull();
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a level', 'Low', 'Medium']);
+  });
+
+  it('moves the keyboard from the invite to the first option past a code the catalog does not list', () => {
+    renderLevel('ancien', levelCatalog);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Level' }));
+
+    const invite = screen.getByRole('option', { name: 'Choose a level' });
+    invite.focus();
+    fireEvent.keyDown(invite, { key: 'ArrowDown' });
+
+    expect(document.activeElement).toBe(screen.getByRole('option', { name: 'Low' }));
+  });
+
+  it('calls onChange with the chosen code, and never for the catalog arriving', () => {
+    const { onChange, arrive } = renderLevel(null, []);
+
+    arrive(levelCatalog);
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Level' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Medium' }));
+    expect(onChange).toHaveBeenCalledWith('medium');
+  });
+
+  it('calls onChange with null when the invite is chosen', () => {
+    const { onChange } = renderLevel('medium', levelCatalog);
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Level' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Choose a level' }));
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+});
+
+describe('ApplicationCriticalityMetadata while its catalog loads', () => {
+  // A Menu, not a Select: it has no value to check against its items, so the chip waits for the
+  // levels under the code the record holds and writes nothing to the console meanwhile.
+  it('shows the criticality the record holds, and warns nothing while the levels arrive', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      catalogState.data = undefined;
+      render(
+        <ThemeProvider theme={theme}>
+          <ApplicationCriticalityMetadata criticality="high" onCommit={vi.fn().mockResolvedValue(undefined)} />
+        </ThemeProvider>,
+      );
+
+      const noisy = [...warn.mock.calls, ...error.mock.calls]
+        .map((call) => String(call[0]))
+        .filter((text) => /out-of-range|MUI/.test(text));
+      expect(noisy).toEqual([]);
+      // The chip waits under the code the record holds until the catalog names the level.
+      expect(screen.getByText('Business criticality')).toBeInTheDocument();
+      expect(screen.getByText('high')).toBeInTheDocument();
+    } finally {
+      catalogState.data = catalog;
+      warn.mockRestore();
+      error.mockRestore();
+    }
   });
 });
