@@ -47,12 +47,8 @@ describe('parseTaskOrigin', () => {
       id: 'si-1',
       tab: 'allocations',
     });
-    // `capexItemId`: the key of a CAPEX line's origin in an address written before.
-    expect(parseTaskOrigin(new URLSearchParams('capexItemId=cx-1&originTab=garbage'))).toEqual({
-      kind: 'spend_item',
-      id: 'cx-1',
-      tab: 'overview',
-    });
+    // `capexItemId`, a key of before, names no origin.
+    expect(parseTaskOrigin(new URLSearchParams('capexItemId=cx-1&originTab=overview'))).toEqual({ kind: 'tasks' });
     expect(parseTaskOrigin(new URLSearchParams('contractId=ct-1'))).toEqual({
       kind: 'contract',
       id: 'ct-1',
@@ -114,7 +110,6 @@ describe('stripOriginParams / remapProjectListContext', () => {
       ['projectInvolvedUserId', 'u-1'],
       ['projectInvolvedTeamId', 't-1'],
       ['spendItemId', 'si-1'],
-      ['capexItemId', 'cx-1'],
       ['contractId', 'ct-1'],
       ['originTab', 'overview'],
       ['phaseId', 'ph-1'],

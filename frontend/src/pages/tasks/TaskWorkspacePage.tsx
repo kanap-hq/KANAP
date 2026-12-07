@@ -228,7 +228,6 @@ export default function TaskWorkspacePage() {
   const origin = React.useMemo(() => parseTaskOrigin(cleanedSearchParams), [cleanedSearchParams]);
   const originProjectId = origin.kind === 'project' ? origin.id : null;
   const createSpendItemId = cleanedSearchParams.get('spendItemId');
-  const createCapexItemId = cleanedSearchParams.get('capexItemId');
   const createContractId = cleanedSearchParams.get('contractId');
   const createIncidentId = cleanedSearchParams.get('incidentId');
   const createPhaseId = cleanedSearchParams.get('phaseId');
@@ -631,7 +630,6 @@ export default function TaskWorkspacePage() {
       profileId: profile.id,
       projectId: originProjectId || '',
       spendItemId: createSpendItemId || '',
-      capexItemId: createCapexItemId || '',
       contractId: createContractId || '',
       incidentId: createIncidentId || '',
       phaseId: createPhaseId || '',
@@ -641,7 +639,6 @@ export default function TaskWorkspacePage() {
     profile?.id,
     originProjectId,
     createSpendItemId,
-    createCapexItemId,
     createContractId,
     createIncidentId,
     createPhaseId,
@@ -669,8 +666,6 @@ export default function TaskWorkspacePage() {
       seedRelation = { type: 'project', id: originProjectId, name: null };
     } else if (createSpendItemId) {
       seedRelation = { type: 'spend_item', id: createSpendItemId, name: null };
-    } else if (createCapexItemId) {
-      seedRelation = { type: 'spend_item', id: createCapexItemId, name: null };
     } else if (createContractId) {
       seedRelation = { type: 'contract', id: createContractId, name: null };
     } else if (createIncidentId) {
@@ -704,7 +699,6 @@ export default function TaskWorkspacePage() {
     profile?.id,
     originProjectId,
     createSpendItemId,
-    createCapexItemId,
     createContractId,
     createIncidentId,
     createPhaseId,

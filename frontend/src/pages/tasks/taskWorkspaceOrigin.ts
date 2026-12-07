@@ -40,7 +40,6 @@ export const ORIGIN_QUERY_KEYS = [
   'projectInvolvedUserId',
   'projectInvolvedTeamId',
   'spendItemId',
-  'capexItemId',
   'contractId',
   'incidentId',
   'originTab',
@@ -106,8 +105,7 @@ export function parseTaskOrigin(search: URLSearchParams): TaskOrigin {
     return { kind: 'project', id: projectId, tab: sanitizeOriginTab('project', search.get('projectTab')) };
   }
 
-  // `capexItemId`: a CAPEX line's key in an address written before one kind covered both natures.
-  const spendItemId = (search.get('spendItemId') || search.get('capexItemId'))?.trim();
+  const spendItemId = search.get('spendItemId')?.trim();
   if (spendItemId) {
     return { kind: 'spend_item', id: spendItemId, tab: sanitizeOriginTab('spend_item', search.get('originTab')) };
   }
@@ -208,10 +206,9 @@ export function originAddressIsUuid(origin: TaskOrigin): boolean {
   return origin.kind !== 'tasks' && looksLikeUuid(origin.id);
 }
 
-/** The address query with the origin named by `address` (its reference), every other key kept but the former `capexItemId`. */
+/** The address query with the origin named by `address` (its reference), every other key kept. */
 export function withOriginAddress(search: URLSearchParams, kind: RelatedKind, address: string): URLSearchParams {
   const next = new URLSearchParams(search);
-  next.delete('capexItemId');
   next.set(ORIGIN_ID_PARAMS[kind], address);
   return next;
 }

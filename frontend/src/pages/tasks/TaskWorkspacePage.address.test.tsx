@@ -241,16 +241,15 @@ describe('TaskWorkspacePage address', () => {
     expect(await screen.findByTitle('portfolio:context.spend_item · BL-8 · Cheese wax')).toHaveAttribute('href', '/ops/budget/BL-8/overview');
   });
 
-  it('opened from a CAPEX line\'s tasks by an address of before, goes back to that line, which is the task\'s own', async () => {
+  it('reads no origin in `capexItemId`, a key of before: the way back is the tasks list', async () => {
     const lineId = 'd0b1c2d3-0000-4000-8000-000000000008';
     const lineTask = { ...TASK, related_object_type: 'spend_item', related_object_id: lineId, related_object_name: 'Cheese wax', project_item_number: null };
-    renderPage([`/portfolio/tasks/T-9/overview?capexItemId=${lineId}&originTab=budget`], lineTask, {
+    renderPage(['/portfolio/tasks/T-9/overview?capexItemId=BL-8&originTab=budget'], lineTask, {
       [`/budget-lines/${lineId}`]: { id: lineId, item_number: 8, product_name: 'Cheese wax', nature: 'capex' },
     });
-    await waitFor(() => expect(location()).toBe('/portfolio/tasks/T-9/overview?originTab=budget&spendItemId=BL-8'));
-    expect(await screen.findByRole('link', { name: /BL-8 · Cheese wax/ })).toHaveAttribute('href', '/ops/budget/BL-8/budget');
+    expect(await screen.findByTitle('portfolio:context.spend_item · BL-8 · Cheese wax')).toHaveAttribute('href', '/ops/budget/BL-8/overview');
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.close' }));
-    await waitFor(() => expect(location()).toBe('/ops/budget/BL-8/budget'));
+    await waitFor(() => expect(location()).toMatch(/^\/portfolio\/tasks(\?|$)/));
   });
 
   it('goes back to the project it was opened from by its reference once the task moved to another project', async () => {
