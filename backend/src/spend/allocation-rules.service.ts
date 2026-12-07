@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, IsNull, Repository } from 'typeorm';
 import { AllocationRule, AllocationRuleMode } from './allocation-rule.entity';
 import { AuditService } from '../audit/audit.service';
 import {
@@ -100,7 +100,7 @@ export class AllocationRulesService {
     opts?: { manager?: EntityManager },
   ): Promise<AllocationRule[]> {
     const manager = opts?.manager ?? this.repo.manager;
-    const where: any[] = [{ fiscal_year: year, tenant_id: null }];
+    const where: any[] = [{ fiscal_year: year, tenant_id: IsNull() }];
     if (tenantId) where.push({ fiscal_year: year, tenant_id: tenantId });
     return manager.getRepository(AllocationRule).find({ where } as any);
   }
