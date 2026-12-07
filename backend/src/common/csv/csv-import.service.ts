@@ -1708,9 +1708,22 @@ export class CsvImportService {
       await config.beforeCommit(entitiesToSave, context);
     }
 
-    // Save all entities
+    // Write the rows: the records the file creates in one grouped insert, the records it updates
+    // one after the other. TypeORM runs the updates of a single `save` in parallel
+    // (`SubjectExecutor.executeUpdateOperations`), and two `client.query()` in flight on the
+    // request's connection are the node-postgres deprecation `pg@9.0` refuses. `entitiesToSave`
+    // keeps the file's order, which the hooks and the journal read; the creations were already
+    // written before the updates in one `save`.
     if (entitiesToSave.length > 0) {
-      await repo.save(entitiesToSave);
+      const created = entitiesToSave.filter((_, i) => persistedRows[i].action === 'create');
+      if (created.length > 0) {
+        await repo.save(created);
+      }
+      for (const [i, entity] of entitiesToSave.entries()) {
+        if (persistedRows[i].action !== 'create') {
+          await repo.save([entity]);
+        }
+      }
       await this.logAuditForTrackedImports(config.tableName, entitiesToSave, persistedRows, context);
     }
 

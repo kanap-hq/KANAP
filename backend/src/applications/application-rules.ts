@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
+import { escapeLikePattern } from '../common/ag-grid-filtering';
 
 /** The longest application name the API and the import accept. */
 export const APPLICATION_NAME_MAX = 200;
@@ -119,7 +120,7 @@ export async function freeApplicationName(manager: any, tenantId: string, reques
   const prefix = applicationNameKey(head.slice(0, Math.max(0, APPLICATION_NAME_MAX - 24)));
   const rows: Array<{ name: string }> = await manager.query(
     `SELECT name FROM applications WHERE tenant_id = $1 AND lower(btrim(name)) LIKE $2 ESCAPE '\\'`,
-    [tenantId, `${prefix.replace(/[\\%_]/g, '\\$&')}%`],
+    [tenantId, `${escapeLikePattern(prefix)}%`],
   );
   const taken = new Set(rows.map((row) => applicationNameKey(row.name)));
   if (!taken.has(applicationNameKey(requested))) return requested;
