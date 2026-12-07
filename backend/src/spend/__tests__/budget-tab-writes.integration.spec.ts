@@ -405,9 +405,8 @@ async function testRestoreRefusals(kind: Kind) {
     await refused('FTE without lines', restoreBody('planned', { months: base, record: { ...record, method: 'manual', lines: [], last_calculation: null } }, base), /without lines has no FTE/);
     await refused('a negative FTE', restoreBody('planned', { months: base, record: { ...record, fte: '-1' } }, base), /FTE of the record cannot be below 0/);
     await refused('a line that is not one', restoreBody('planned', { months: base, record: { ...record, lines: [{ ...licences(), quantity_unit: 'weeks' }] } }, base), /^Line 1: unknown unit 'weeks'/);
-    await refused('a calendar not found', restoreBody('planned', { months: base, record: { ...record, method: 'manual', lines: [consultant('00000000-0000-4000-8000-000000000000')] } }, base), /^Line 1: the calendar was not found\./);
     // A refusal keeps the code and the parameters of the error it caught, so the screen says the
-    // sentence in the language of the screen; the English message above is unchanged.
+    // sentence in the language of the screen; the English message is unchanged.
     const says = async (label: string, body: Record<string, unknown>, message: string, code: string, params: Record<string, unknown>) => {
       await assert.rejects(
         () => underSavepoint(runner, () => write(kind, runner, versionId, body)),
@@ -424,6 +423,9 @@ async function testRestoreRefusals(kind: Kind) {
     };
     await says('a price over the limit', restoreBody('planned', { months: base, record: { ...record, lines: [{ ...licences(), unit_price: '100000000000000' }] } }, base),
       'Line 1: unit price is too large.', 'BUDGET_LINE_VALUE_NOT_ACCEPTED', { line: 1, field: 'unit_price' });
+    // The calendar the lines were saved on was deleted since: the same code a lines write gives.
+    await says('a calendar not found', restoreBody('planned', { months: base, record: { ...record, method: 'manual', lines: [consultant('00000000-0000-4000-8000-000000000000')] } }, base),
+      'Line 1: the calendar was not found.', 'BUDGET_LINE_CALENDAR_NOT_FOUND', { line: 1 });
     // The calendar's days for the year were taken out since the column was saved: the record is
     // computed again from its lines, and the calendar refuses it.
     const emptied = await seedCalendar(runner, tenantId, { code: 'EMPTY', name: 'Emptied', days_by_year: {} });

@@ -568,7 +568,10 @@ export async function writeRestorePayload(ctx: AmountsWriteContext, rawPayload: 
   const ids = lines.flatMap((line) => (line.working_day_profile_id ? [line.working_day_profile_id] : []));
   const calendars = await loadWorkingDayProfiles(ctx.manager, ctx.version.tenant_id, ids, { lock: 'key share' });
   lines.forEach((line, index) => {
-    if (line.working_day_profile_id && !calendars.has(line.working_day_profile_id)) throw refused(`Line ${index + 1}: the calendar was not found.`);
+    // The same code and the same parameter as a lines write gives for the same calendar gone.
+    if (line.working_day_profile_id && !calendars.has(line.working_day_profile_id)) {
+      throw refused(`Line ${index + 1}: the calendar was not found.`, 'BUDGET_LINE_CALENDAR_NOT_FOUND', { line: index + 1 });
+    }
   });
   const record = parsed ? rebuildFromLines(parsed, months, year, calendars) : null;
 
