@@ -48,7 +48,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 function levelWords(resource: string, level: string, language: EnvLanguage): string {
   const right = aiResourceLabel(resource as Resource, language);
   if (!right) throw new Error(`the right ${resource} has no label on the Roles page`);
-  return envText(TEXTS.rules.level, language).replace('{resource}', right).replace('{level}', aiPermissionLevelLabel(level as PermissionLevel, language));
+  return envText(TEXTS.rules.level, language).replace('{resource}', right).replace('{level}', aiPermissionLevelLabel(level as PermissionLevel, language, resource));
 }
 
 /**

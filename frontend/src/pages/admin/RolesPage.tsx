@@ -7,7 +7,7 @@ import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { refusalCounts } from '../../utils/deleteRefusal';
-import { RESOURCE_LABELS } from '../../utils/permissionLabels';
+import { RESOURCE_LABELS, rightLevelKey } from '../../utils/permissionLabels';
 import { PERMISSION_GROUPS } from './rolePermissionGroups';
 import { roleDescription, roleLabel } from '../../utils/roleLabel';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
@@ -358,10 +358,11 @@ export default function RolesPage() {
 
   const getGroupLabel = (groupName: string) => t(`roles.groups.${groupName}`, { defaultValue: groupName });
   const getResourceLabel = (resource: string) => t(`roles.resources.${resource}`, { defaultValue: RESOURCE_LABELS[resource] || resource });
-  const getLevelLabel = (key: ConcretePermissionLevel) => t(`roles.levels.${key}`);
+  // A level in the words of its right ("Detailed reader" for the contributor level of the costs).
+  const getLevelLabel = (key: ConcretePermissionLevel, resource: string) => t(rightLevelKey(key, resource));
   const levelText = (resource: string) => {
     const level = shownLevel(resource);
-    return level ? getLevelLabel(level) : t('roles.levels.none');
+    return level ? getLevelLabel(level, resource) : t('roles.levels.none');
   };
   // A person gives only the rights they hold, as the server checks on save: a level above the
   // role's saved one and above the reader's own cannot be chosen (an Administrator holds every level).
@@ -524,7 +525,7 @@ export default function RolesPage() {
                                           {noneOffered(r) && <MenuItem value="">{t('roles.levels.none')}</MenuItem>}
                                           {getLevelOptions(r).map((option) => (
                                             <MenuItem key={option.value} value={option.value} disabled={levelAboveOwnRights(r, option.value)}>
-                                              {getLevelLabel(option.value)}
+                                              {getLevelLabel(option.value, r)}
                                             </MenuItem>
                                           ))}
                                         </Select>

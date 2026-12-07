@@ -500,7 +500,7 @@ function eventLabel(change: RecordHistoryChange, value: unknown, t: Translate): 
   if (change.field === 'role') return roleText(value, t);
   if (change.field === 'permission') {
     const right = rightText(change.resource, t);
-    return typeof value === 'string' && value ? `${right} (${rightLevelLabel(asTFunction(t), value)})` : right;
+    return typeof value === 'string' && value ? `${right} (${rightLevelLabel(asTFunction(t), value, change.resource)})` : right;
   }
   if (change.field === 'data_access_node') {
     const node = accessNodeText(change.node, t);
@@ -797,7 +797,7 @@ function peopleLine(change: RecordHistoryChange, context: HistoryTextContext): H
       return { label: t('dataAccess.accessLabel', { name: accessNodeText(change.node, t) }), ...sides(change, (value) => accessText(value, t)) };
     case 'permission':
       // No right reads as the roles page shows it: "None".
-      return { label: rightText(change.resource, t), ...sides(change, (value) => rightLevelLabel(asTFunction(t), typeof value === 'string' && value ? value : 'none')) };
+      return { label: rightText(change.resource, t), ...sides(change, (value) => rightLevelLabel(asTFunction(t), typeof value === 'string' && value ? value : 'none', change.resource)) };
     case 'duplicated_from':
       return typeof change.after === 'string' && change.after
         ? { text: t('auditLogs.history.duplicatedFrom', { name: roleText(change.after, t) }) }

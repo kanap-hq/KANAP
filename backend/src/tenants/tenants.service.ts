@@ -92,6 +92,27 @@ const BUILT_IN_ROLES: Array<{
       tasks: 'member', applications: 'reader', users: 'reader'
     }
   },
+  // Portfolio costs: nobody receives them by default, the Administrator excepted (it holds every right).
+  {
+    name: 'Portfolio Costs Administrator',
+    description: 'Full control over portfolio costs, including the daily rates of contract types and people',
+    permissions: { portfolio_costs: 'admin' }
+  },
+  {
+    name: 'Portfolio Costs Member',
+    description: 'Can read portfolio costs person by person and manage the costs of projects and requests',
+    permissions: { portfolio_costs: 'member' }
+  },
+  {
+    name: 'Portfolio Costs Detailed Reader',
+    description: 'Read-only access to portfolio costs, person by person, daily rates included',
+    permissions: { portfolio_costs: 'contributor' }
+  },
+  {
+    name: 'Portfolio Costs Reader',
+    description: 'Read-only access to portfolio cost summaries, by contract type',
+    permissions: { portfolio_costs: 'reader' }
+  },
   // IT Landscape Roles
   {
     name: 'IT Landscape Administrator',

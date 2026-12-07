@@ -1475,7 +1475,7 @@ export class AiQueryExecutor {
         resource: row.resource,
         resource_label: resourceLabel,
         level: row.level,
-        level_label: aiPermissionLevelLabel(row.level, language),
+        level_label: aiPermissionLevelLabel(row.level, language, row.resource),
       },
     });
   }
@@ -4498,7 +4498,7 @@ export class AiQueryExecutor {
         resource,
         resource_label: aiResourceLabel(resource, language),
         level,
-        level_label: aiPermissionLevelLabel(level, language),
+        level_label: aiPermissionLevelLabel(level, language, resource),
       }));
     return this.toDetailResult(this.mapRole(role), {
       name: role.name,

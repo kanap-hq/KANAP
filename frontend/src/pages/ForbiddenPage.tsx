@@ -30,7 +30,7 @@ export default function ForbiddenPage({ resource, level }: ForbiddenPageProps) {
   const sentence = missingResource && missingLevel
     ? t('errors:MODULE_RIGHT_REQUIRED', {
         resource: moduleRightLabel(t, missingResource),
-        level: rightLevelLabel(t, missingLevel),
+        level: rightLevelLabel(t, missingLevel, missingResource),
       })
     : refusal.reason === FORBIDDEN_REASON_AI_CHAT_RIGHT
       ? t('forbidden.aiChatRight')

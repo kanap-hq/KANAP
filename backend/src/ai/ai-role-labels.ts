@@ -34,7 +34,7 @@ export const AI_RESOURCE_LABELS: Record<AiScreenLanguage, Record<AiScreenResourc
     settings: 'IT landscape settings', budget_ops: 'Budget settings and operations', billing: 'Billing', locations: 'Locations', incidents: 'Incidents',
     portfolio_requests: 'Portfolio requests', portfolio_projects: 'Portfolio projects',
     portfolio_planning: 'Portfolio planning', portfolio_reports: 'Portfolio reports',
-    portfolio_settings: 'Portfolio settings', ai_chat: 'AI chat', ai_mcp: 'AI MCP', ai_agents: 'AI agents',
+    portfolio_settings: 'Portfolio settings', portfolio_costs: 'Portfolio costs', ai_chat: 'AI chat', ai_mcp: 'AI MCP', ai_agents: 'AI agents',
     ai_settings: 'AI settings',
   },
   fr: {
@@ -49,6 +49,7 @@ export const AI_RESOURCE_LABELS: Record<AiScreenLanguage, Record<AiScreenResourc
     portfolio_requests: 'Demandes du portefeuille', portfolio_projects: 'Projets du portefeuille',
     portfolio_planning: 'Planification du portefeuille', portfolio_reports: 'Rapports du portefeuille',
     portfolio_settings: 'Paramètres du portefeuille', ai_chat: 'Chat IA', ai_mcp: 'MCP IA',
+    portfolio_costs: 'Portfolio costs', // E3a: locale
     ai_agents: 'Agents IA', ai_settings: 'Paramètres IA',
   },
   de: {
@@ -61,6 +62,7 @@ export const AI_RESOURCE_LABELS: Record<AiScreenLanguage, Record<AiScreenResourc
     portfolio_requests: 'Portfolioanfragen', portfolio_projects: 'Portfolioprojekte',
     portfolio_planning: 'Portfolioplanung', portfolio_reports: 'Portfolioberichte',
     portfolio_settings: 'Portfolioeinstellungen', ai_chat: 'KI-Chat', ai_mcp: 'KI MCP',
+    portfolio_costs: 'Portfolio costs', // E3a: locale
     ai_agents: 'KI-Agenten', ai_settings: 'KI-Einstellungen',
   },
   es: {
@@ -75,6 +77,7 @@ export const AI_RESOURCE_LABELS: Record<AiScreenLanguage, Record<AiScreenResourc
     portfolio_requests: 'Solicitudes de portafolio', portfolio_projects: 'Proyectos de portafolio',
     portfolio_planning: 'Planificación de portafolio', portfolio_reports: 'Informes de portafolio',
     portfolio_settings: 'Configuración de portafolio', ai_chat: 'Chat IA', ai_mcp: 'MCP IA',
+    portfolio_costs: 'Portfolio costs', // E3a: locale
     ai_agents: 'Agentes IA', ai_settings: 'Configuración IA',
   },
 };
@@ -95,6 +98,18 @@ export const AI_PERMISSION_LEVEL_LABELS: Record<AiScreenLanguage, Record<Permiss
   },
 };
 
+/**
+ * The levels a right names in its own words (`roles.levelsByResource.<code>.<level>`): the
+ * contributor level of the portfolio costs reads person by person, "Detailed reader". Any other
+ * level of any right keeps the word of `AI_PERMISSION_LEVEL_LABELS`.
+ */
+export const AI_RESOURCE_LEVEL_LABELS: Record<AiScreenLanguage, Partial<Record<Resource, Partial<Record<PermissionLevel, string>>>>> = {
+  en: { portfolio_costs: { contributor: 'Detailed reader' } },
+  fr: { portfolio_costs: { contributor: 'Detailed reader' } }, // E3a: locale
+  de: { portfolio_costs: { contributor: 'Detailed reader' } }, // E3a: locale
+  es: { portfolio_costs: { contributor: 'Detailed reader' } }, // E3a: locale
+};
+
 /** A word in the person's language, or in the four languages (`en: …; fr: …`) when it is not known. */
 function inLanguages<K extends string>(
   labels: Record<AiScreenLanguage, Record<K, string>>,
@@ -111,7 +126,13 @@ export function aiResourceLabel(resource: Resource, language: AiScreenLanguage |
   return inLanguages(AI_RESOURCE_LABELS, resource as AiScreenResource, language);
 }
 
-/** A level as the Roles screen names it: "Reader", "Lecteur". */
-export function aiPermissionLevelLabel(level: PermissionLevel, language: AiScreenLanguage | null): string {
-  return inLanguages(AI_PERMISSION_LEVEL_LABELS, level, language);
+/**
+ * A level as the Roles screen names it: "Reader", "Lecteur"; for the right `resource`, in its own
+ * words when it has some ("Detailed reader" for the contributor level of the portfolio costs).
+ */
+export function aiPermissionLevelLabel(level: PermissionLevel, language: AiScreenLanguage | null, resource?: Resource | string | null): string {
+  const own = (code: AiScreenLanguage) => (resource ? AI_RESOURCE_LEVEL_LABELS[code][resource as Resource]?.[level] : undefined)
+    ?? AI_PERMISSION_LEVEL_LABELS[code][level];
+  if (language) return own(language);
+  return AI_SCREEN_LANGUAGES.map((code) => `${code}: ${own(code)}`).join('; ');
 }

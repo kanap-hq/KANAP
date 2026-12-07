@@ -2883,5 +2883,5 @@ function roleRightOfPath(path: AuditPathSegment[]): string | null {
 function roleRightLevelText(value: unknown, field: string, context: AuditValueContext): AuditValue | null {
   if (context.table !== 'roles' || !isRoleRight(field)) return null;
   const level = typeof value === 'string' && value.trim() ? value.trim() : value == null || value === '' ? 'none' : null;
-  return level ? { text: rightLevelLabel(context.t as unknown as TFunction, level) } : null;
+  return level ? { text: rightLevelLabel(context.t as unknown as TFunction, level, field) } : null;
 }

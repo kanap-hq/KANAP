@@ -55,6 +55,10 @@ export const SHIPPED_ROLE_NAMES: Record<'en' | 'fr' | 'de' | 'es', Record<string
     masterDataMember: 'Master Data Member',
     masterDataReader: 'Master Data Reader',
     portfolioAdministrator: 'Portfolio Administrator',
+    portfolioCostsAdministrator: 'Portfolio Costs Administrator',
+    portfolioCostsDetailedReader: 'Portfolio Costs Detailed Reader',
+    portfolioCostsMember: 'Portfolio Costs Member',
+    portfolioCostsReader: 'Portfolio Costs Reader',
     portfolioMember: 'Portfolio Member',
     portfolioReader: 'Portfolio Reader',
     tasksAdministrator: 'Tasks Administrator',
@@ -85,6 +89,10 @@ export const SHIPPED_ROLE_NAMES: Record<'en' | 'fr' | 'de' | 'es', Record<string
     masterDataMember: 'Membre référentiel',
     masterDataReader: 'Lecteur référentiel',
     portfolioAdministrator: 'Administrateur portefeuille',
+    portfolioCostsAdministrator: 'Portfolio Costs Administrator', // E3a: locale
+    portfolioCostsDetailedReader: 'Portfolio Costs Detailed Reader', // E3a: locale
+    portfolioCostsMember: 'Portfolio Costs Member', // E3a: locale
+    portfolioCostsReader: 'Portfolio Costs Reader', // E3a: locale
     portfolioMember: 'Membre portefeuille',
     portfolioReader: 'Lecteur portefeuille',
     tasksAdministrator: 'Administrateur tâches',
@@ -115,6 +123,10 @@ export const SHIPPED_ROLE_NAMES: Record<'en' | 'fr' | 'de' | 'es', Record<string
     masterDataMember: 'Stammdaten-Mitglied',
     masterDataReader: 'Stammdaten-Leser',
     portfolioAdministrator: 'Portfolio-Administrator',
+    portfolioCostsAdministrator: 'Portfolio Costs Administrator', // E3a: locale
+    portfolioCostsDetailedReader: 'Portfolio Costs Detailed Reader', // E3a: locale
+    portfolioCostsMember: 'Portfolio Costs Member', // E3a: locale
+    portfolioCostsReader: 'Portfolio Costs Reader', // E3a: locale
     portfolioMember: 'Portfolio-Mitglied',
     portfolioReader: 'Portfolio-Leser',
     tasksAdministrator: 'Aufgaben-Administrator',
@@ -145,6 +157,10 @@ export const SHIPPED_ROLE_NAMES: Record<'en' | 'fr' | 'de' | 'es', Record<string
     masterDataMember: 'Miembro de datos maestros',
     masterDataReader: 'Lector de datos maestros',
     portfolioAdministrator: 'Administrador de portafolio',
+    portfolioCostsAdministrator: 'Portfolio Costs Administrator', // E3a: locale
+    portfolioCostsDetailedReader: 'Portfolio Costs Detailed Reader', // E3a: locale
+    portfolioCostsMember: 'Portfolio Costs Member', // E3a: locale
+    portfolioCostsReader: 'Portfolio Costs Reader', // E3a: locale
     portfolioMember: 'Miembro de portafolio',
     portfolioReader: 'Lector de portafolio',
     tasksAdministrator: 'Administrador de tareas',

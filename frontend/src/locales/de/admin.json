@@ -2931,6 +2931,22 @@
         "name": "Portfolio-Administrator",
         "description": "Volle Kontrolle über das Portfoliomanagement, einschließlich der Anfragen, der Projekte und der Planung"
       },
+      "portfolioCostsAdministrator": {
+        "name": "Portfolio Costs Administrator",
+        "description": "Full control over portfolio costs, including the daily rates of contract types and people"
+      },
+      "portfolioCostsDetailedReader": {
+        "name": "Portfolio Costs Detailed Reader",
+        "description": "Read-only access to portfolio costs, person by person, daily rates included"
+      },
+      "portfolioCostsMember": {
+        "name": "Portfolio Costs Member",
+        "description": "Can read portfolio costs person by person and manage the costs of projects and requests"
+      },
+      "portfolioCostsReader": {
+        "name": "Portfolio Costs Reader",
+        "description": "Read-only access to portfolio cost summaries, by contract type"
+      },
       "portfolioMember": {
         "name": "Portfolio-Mitglied",
         "description": "Kann Portfolioanfragen, Projekte und die Planung verwalten"
@@ -2980,6 +2996,11 @@
       "none": "Keine",
       "reader": "Leser"
     },
+    "levelsByResource": {
+      "portfolio_costs": {
+        "contributor": "Detailed reader"
+      }
+    },
     "messages": {
       "administratorLocked": "Der Administrator hat Vollzugriff und kann nicht geändert werden.",
       "builtInLocked": "Integrierte Rollen bieten Standard-Zugriffsmuster und können nicht geändert werden. Verwenden Sie Duplizieren, um eine anpassbare Kopie zu erstellen.",
@@ -3012,6 +3033,7 @@
       "knowledge": "Wissen",
       "locations": "Standorte",
       "organization": "Organisation",
+      "portfolio_costs": "Portfolio costs",
       "portfolio_planning": "Portfolioplanung",
       "portfolio_projects": "Portfolioprojekte",
       "portfolio_reports": "Portfolioberichte",

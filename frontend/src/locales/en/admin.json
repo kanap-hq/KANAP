@@ -2931,6 +2931,22 @@
         "name": "Portfolio Administrator",
         "description": "Full control over portfolio management including requests, projects, and planning"
       },
+      "portfolioCostsAdministrator": {
+        "name": "Portfolio Costs Administrator",
+        "description": "Full control over portfolio costs, including the daily rates of contract types and people"
+      },
+      "portfolioCostsDetailedReader": {
+        "name": "Portfolio Costs Detailed Reader",
+        "description": "Read-only access to portfolio costs, person by person, daily rates included"
+      },
+      "portfolioCostsMember": {
+        "name": "Portfolio Costs Member",
+        "description": "Can read portfolio costs person by person and manage the costs of projects and requests"
+      },
+      "portfolioCostsReader": {
+        "name": "Portfolio Costs Reader",
+        "description": "Read-only access to portfolio cost summaries, by contract type"
+      },
       "portfolioMember": {
         "name": "Portfolio Member",
         "description": "Can manage portfolio requests, projects, and planning"
@@ -2980,6 +2996,11 @@
       "none": "None",
       "reader": "Reader"
     },
+    "levelsByResource": {
+      "portfolio_costs": {
+        "contributor": "Detailed reader"
+      }
+    },
     "messages": {
       "administratorLocked": "Administrator has full access and cannot be modified.",
       "builtInLocked": "Built-in roles provide standard access patterns and cannot be modified. Use Duplicate to create a customizable copy.",
@@ -3012,6 +3033,7 @@
       "knowledge": "Knowledge",
       "locations": "Locations",
       "organization": "Organization",
+      "portfolio_costs": "Portfolio costs",
       "portfolio_planning": "Portfolio planning",
       "portfolio_projects": "Portfolio projects",
       "portfolio_reports": "Portfolio reports",

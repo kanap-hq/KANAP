@@ -6,7 +6,7 @@
 export const PERMISSION_GROUPS = {
   'AI': ['ai_chat', 'ai_mcp', 'ai_agents', 'ai_settings'],
   'Budget & Finance': ['budget', 'budget_ops', 'contracts', 'analytics', 'reporting'],
-  'Portfolio Management': ['portfolio_requests', 'portfolio_projects', 'portfolio_planning', 'portfolio_reports', 'portfolio_settings'],
+  'Portfolio Management': ['portfolio_requests', 'portfolio_projects', 'portfolio_planning', 'portfolio_reports', 'portfolio_settings', 'portfolio_costs'],
   'IT Landscape': ['applications', 'infrastructure', 'locations', 'incidents', 'settings'],
   'Master Data': ['companies', 'departments', 'cost_centers', 'working_day_profiles', 'suppliers', 'contacts', 'accounts', 'business_processes'],
   'Tasks': ['tasks'],

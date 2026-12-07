@@ -422,6 +422,23 @@ describe('RolesPage rights saved when chosen', () => {
     expect(options).not.toContain('roles.levels.none');
     expect(options).toContain('roles.levels.reader');
   });
+
+  it('names the contributor level of the portfolio costs in its own words, and no other right\'s', async () => {
+    serve({ r1: { portfolio_costs: 'contributor', portfolio_projects: 'contributor' } });
+    renderPage();
+    const costs = await screen.findByRole('combobox', { name: 'roles.resources.portfolio_costs' });
+    await within(costs).findByText('roles.levelsByResource.portfolio_costs.contributor');
+    expect(combobox('portfolio_projects').textContent).toBe('roles.levels.contributor');
+    fireEvent.mouseDown(costs);
+    const options = within(await screen.findByRole('listbox')).getAllByRole('option').map((option) => option.textContent);
+    expect(options).toEqual([
+      'roles.levels.none',
+      'roles.levels.reader',
+      'roles.levelsByResource.portfolio_costs.contributor',
+      'roles.levels.member',
+      'roles.levels.admin',
+    ]);
+  });
 });
 
 describe('RolesPage name and description', () => {

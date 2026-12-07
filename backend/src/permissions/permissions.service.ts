@@ -61,6 +61,9 @@ export const RESOURCES = [
   'portfolio_planning',
   'portfolio_reports',
   'portfolio_settings',
+  // The costs of projects and requests, and the daily rates they are computed from (contributor
+  // reads them person by person, the screen names that level "Detailed reader").
+  'portfolio_costs',
   'ai_chat',
   'ai_mcp',
   'ai_agents',

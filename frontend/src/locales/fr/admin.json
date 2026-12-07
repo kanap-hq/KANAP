@@ -2931,6 +2931,22 @@
         "name": "Administrateur portefeuille",
         "description": "Contrôle complet de la gestion de portefeuille, y compris les demandes, les projets et la planification"
       },
+      "portfolioCostsAdministrator": {
+        "name": "Portfolio Costs Administrator",
+        "description": "Full control over portfolio costs, including the daily rates of contract types and people"
+      },
+      "portfolioCostsDetailedReader": {
+        "name": "Portfolio Costs Detailed Reader",
+        "description": "Read-only access to portfolio costs, person by person, daily rates included"
+      },
+      "portfolioCostsMember": {
+        "name": "Portfolio Costs Member",
+        "description": "Can read portfolio costs person by person and manage the costs of projects and requests"
+      },
+      "portfolioCostsReader": {
+        "name": "Portfolio Costs Reader",
+        "description": "Read-only access to portfolio cost summaries, by contract type"
+      },
       "portfolioMember": {
         "name": "Membre portefeuille",
         "description": "Peut gérer les demandes, les projets et la planification du portefeuille"
@@ -2980,6 +2996,11 @@
       "none": "Aucun",
       "reader": "Lecteur"
     },
+    "levelsByResource": {
+      "portfolio_costs": {
+        "contributor": "Detailed reader"
+      }
+    },
     "messages": {
       "administratorLocked": "L'administrateur a un accès complet et ne peut pas être modifié.",
       "builtInLocked": "Les rôles intégrés fournissent des modèles d'accès standard et ne peuvent pas être modifiés. Utilisez Dupliquer pour créer une copie personnalisable.",
@@ -3012,6 +3033,7 @@
       "knowledge": "Connaissances",
       "locations": "Sites",
       "organization": "Organisation",
+      "portfolio_costs": "Portfolio costs",
       "portfolio_planning": "Planification du portefeuille",
       "portfolio_projects": "Projets du portefeuille",
       "portfolio_reports": "Rapports du portefeuille",
