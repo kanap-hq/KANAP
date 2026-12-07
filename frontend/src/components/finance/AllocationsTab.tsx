@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../api';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
-import { decimalMark, formatAmount } from '../../i18n/formatters';
+import { decimalMark, formatAmount, formatDecimal, formatNumber } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
 import FormattedNumberField from '../inputs/FormattedNumberField';
 import useAutosave from '../../hooks/useAutosave';
@@ -220,11 +220,19 @@ function withStored(version: Version, answer: AllocationsAnswer): Version {
 const keyOf = (companyId: string | null, departmentId: string | null) => `${companyId ?? ''}|${departmentId ?? ''}`;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/**
+ * An allocation share as the language writes it: the two decimals `round2` already kept, at most
+ * (`12.5%`, `33.33%`, `50%`), with the mark and the space before the sign of that language
+ * (`12,5 %` in French).
+ */
+const SHARE_PERCENT_OPTIONS = { style: 'percent', minimumFractionDigits: 0, maximumFractionDigits: 2 } as const;
+
 export default forwardRef<AllocationsTabHandle, Props>(function AllocationsTab({ id, year, currency, availableYears, onYearChange, config, held, onBudgetRev, knownBudgetRev, lineEditable = true }, ref) {
   const { t } = useTranslation(['ops', 'common']);
   const locale = useLocale();
   // The application language decides the decimal mark, not the browser.
   const separator = decimalMark(locale);
+  const sharePercent = (value: number) => formatNumber(round2(value) / 100, locale, SHARE_PERCENT_OPTIONS);
   const { defaultColumn } = useBudgetColumns();
   const { profile, hasLevel } = useAuth();
   // A budget reader sees the split, with no control to change it; so does a person whose data
@@ -349,7 +357,8 @@ export default forwardRef<AllocationsTabHandle, Props>(function AllocationsTab({
     const value = driverValue(cid);
     if (value == null) return '—';
     const currency = companies.find((x) => x.id === cid)?.base_currency?.trim().toUpperCase();
-    return drivesByTurnover() && currency ? t('ops:shared.turnoverMillions', { value, currency }) : String(value);
+    const shown = formatDecimal(value, locale);
+    return drivesByTurnover() && currency ? t('ops:shared.turnoverMillions', { value: shown, currency }) : shown;
   };
 
   const ensureVersion = React.useCallback(async (): Promise<Version> => {
@@ -712,7 +721,7 @@ export default forwardRef<AllocationsTabHandle, Props>(function AllocationsTab({
     if (!manual || !view.rows?.length) return label;
     const parts = view.rows.map((r) => {
       const department = departmentName(r.department_id);
-      return `${companyName(r.company_id)}${department ? ` / ${department}` : ''} ${round2(num(r.allocation_pct))} %`;
+      return `${companyName(r.company_id)}${department ? ` / ${department}` : ''} ${sharePercent(num(r.allocation_pct))}`;
     });
     return `${label} · ${parts.join(', ')}`;
   };
@@ -763,7 +772,7 @@ export default forwardRef<AllocationsTabHandle, Props>(function AllocationsTab({
         )}
         <Box sx={{ ml: 'auto', textAlign: 'right' }}>
           <Typography sx={{ fontSize: 11, color: 'kanap.text.tertiary' }}>{t(`${config.i18nPrefix}.allocations.yearTotal`, { column: defaultColumn.label })}{currency ? ` · ${currency.toUpperCase()}` : ''}</Typography>
-          <Typography sx={{ fontSize: 15, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{formatAmount(budgetTotal)}</Typography>
+          <Typography sx={{ fontSize: 15, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{formatAmount(budgetTotal, locale)}</Typography>
         </Box>
       </Box>
 
@@ -835,9 +844,9 @@ export default forwardRef<AllocationsTabHandle, Props>(function AllocationsTab({
                       }}
                       sx={[tableCellFieldSx, { width: '100%' }]}
                     />
-                  ) : `${round2(pct)}%`}
+                  ) : sharePercent(pct)}
                 </Box>
-                <Box component="td" sx={numCellSx}>{formatAmount((pct / 100) * budgetTotal)}</Box>
+                <Box component="td" sx={numCellSx}>{formatAmount((pct / 100) * budgetTotal, locale)}</Box>
                 {!isAuto && !readOnly && (
                   <Box component="td" sx={{ textAlign: 'center' }}>
                     <IconButton
@@ -860,8 +869,8 @@ export default forwardRef<AllocationsTabHandle, Props>(function AllocationsTab({
           <Box component="tr">
             <Box component="td" sx={{ fontSize: 12, fontWeight: 500, px: 1, py: 0.75 }}>{t(`${config.i18nPrefix}.allocations.total`)}</Box>
             {!isManualPct && <Box component="td" />}
-            <Box component="td" sx={{ ...numCellSx, fontWeight: 500, color: totalValid ? 'kanap.text.primary' : 'warning.main' }}>{round2(totalPct)}%</Box>
-            <Box component="td" sx={{ ...numCellSx, fontWeight: 500 }}>{formatAmount((totalPct / 100) * budgetTotal)}</Box>
+            <Box component="td" sx={{ ...numCellSx, fontWeight: 500, color: totalValid ? 'kanap.text.primary' : 'warning.main' }}>{sharePercent(totalPct)}</Box>
+            <Box component="td" sx={{ ...numCellSx, fontWeight: 500 }}>{formatAmount((totalPct / 100) * budgetTotal, locale)}</Box>
             {!isAuto && !readOnly && <Box component="td" />}
           </Box>
         </Box>

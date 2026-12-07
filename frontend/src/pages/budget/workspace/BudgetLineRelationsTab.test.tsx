@@ -251,7 +251,7 @@ describe.each(['opex', 'capex'] as const)('BudgetLineRelationsTab %s', (nature) 
     expect(within(contracts).getByText('Oracle support')).toBeTruthy();
     expect(within(contracts).getByText('Oracle')).toBeTruthy();
     expect(within(contracts).getByText('31 Mar 2030')).toBeTruthy();
-    expect(within(contracts).getByText('12 000 EUR')).toBeTruthy();
+    expect(within(contracts).getByText('12,000 EUR')).toBeTruthy();
     expect(within(contracts).getByText('workspace.application.relations.renewal.tacit')).toBeTruthy();
     expect(within(contracts).getByText(COL('yearlyAmount'))).toBeTruthy();
     expect(within(contracts).getByText(COL('renewal'))).toBeTruthy();

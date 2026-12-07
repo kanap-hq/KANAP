@@ -48,7 +48,8 @@ export default function BudgetTrendChart({
   currency?: string;
   config: FinanceModuleConfig;
 }) {
-  const { t } = useTranslation(['ops', 'common']);
+  const { t, i18n } = useTranslation(['ops', 'common']);
+  const locale = i18n.language;
   const theme = useTheme();
   const dark = theme.palette.mode === 'dark';
   const { shown } = useBudgetColumns();
@@ -132,11 +133,11 @@ export default function BudgetTrendChart({
     series,
     axes: [
       { type: 'category', position: 'bottom' },
-      { type: 'number', position: 'left', label: { formatter: (p: { value: number }) => formatAmount(p.value) } },
+      { type: 'number', position: 'left', label: { formatter: (p: { value: number }) => formatAmount(p.value, locale) } },
     ],
     legend: { enabled: true, position: 'bottom', listeners: legendListeners },
     padding: { top: 8, right: 12, bottom: 4, left: 4 },
-  }), [dark, series, legendListeners]);
+  }), [dark, series, legendListeners, locale]);
 
   const options = React.useMemo(
     () => ({ ...chartMeta, data: merged }),

@@ -240,8 +240,8 @@ describe('Cost per FTE', () => {
     ]);
     const [fte, cost, ratio] = valueColumns();
     expect(fte.valueFormatter({ value: 2.5 })).toBe('2.50');
-    expect(cost.valueFormatter({ value: 265000 })).toBe('265 000');
-    expect(ratio.valueFormatter({ value: 83333.33 })).toBe('83 333');
+    expect(cost.valueFormatter({ value: 265000 })).toBe('265,000');
+    expect(ratio.valueFormatter({ value: 83333.33 })).toBe('83,333');
     expect(ratio.valueFormatter({ value: null })).toBe('');
     // Each kind shares one width, known before the grid lays out.
     for (const column of valueColumns()) {
@@ -309,7 +309,7 @@ describe('Cost per FTE', () => {
     const tooltip = chart.options.series[0].tooltip.renderer({ datum: chart.options.data[1] });
     expect(tooltip.title).toBe('CC0');
     expect(tooltip.data.map((entry: any) => entry.label)).toEqual(['reports.filters.column', 'reports.costPerFte.costPerFte', 'reports.measure.fte', 'reports.costPerFte.staffCost']);
-    expect(tooltip.data.slice(1).map((entry: any) => entry.value)).toEqual(['1 000', '12.00', '12 000']);
+    expect(tooltip.data.slice(1).map((entry: any) => entry.value)).toEqual(['1,000', '12.00', '12,000']);
     expect(tooltip.data[0].value).toMatch(new RegExp(` ${Y - 1}$`));
     const labels = valueAxisLabels();
     expect(new Set(labels).size).toBe(labels.length);
@@ -434,13 +434,13 @@ describe('Daily rate', () => {
 
     const [days, cost, rate] = valueColumns();
     // Grouped like the amounts, with only the decimals the value needs (two at most).
-    expect(days.valueFormatter({ value: 1341.7 })).toBe('1 341.7');
-    expect(days.valueFormatter({ value: 8948.5 })).toBe('8 948.5');
-    expect(days.valueFormatter({ value: 1234567.456 })).toBe('1 234 567.46');
+    expect(days.valueFormatter({ value: 1341.7 })).toBe('1,341.7');
+    expect(days.valueFormatter({ value: 8948.5 })).toBe('8,948.5');
+    expect(days.valueFormatter({ value: 1234567.456 })).toBe('1,234,567.46');
     expect(days.valueFormatter({ value: 2.5 })).toBe('2.5');
     expect(days.valueFormatter({ value: 360 })).toBe('360');
     expect(days.valueFormatter({ value: null })).toBe('');
-    expect(cost.valueFormatter({ value: 144000 })).toBe('144 000');
+    expect(cost.valueFormatter({ value: 144000 })).toBe('144,000');
     expect(rate.valueFormatter({ value: 416.67 })).toBe('417');
     expect(rate.valueFormatter({ value: null })).toBe('');
     for (const column of valueColumns()) {
@@ -467,7 +467,7 @@ describe('Daily rate', () => {
     const tooltip = chart.options.series[1].tooltip.renderer({ datum: chart.options.data[2] });
     expect(tooltip.title).toBe('CC1 · Ops');
     expect(tooltip.data.map((entry: any) => entry.label)).toEqual(['reports.filters.column', 'reports.costPerFte.dailyRate', 'reports.costPerFte.days', 'reports.costPerFte.dayCost']);
-    expect(tooltip.data.slice(1).map((entry: any) => entry.value)).toEqual(['500', '200', '100 000']);
+    expect(tooltip.data.slice(1).map((entry: any) => entry.value)).toEqual(['500', '200', '100,000']);
     expect(tooltip.data[0].value).toMatch(new RegExp(` ${Y}$`));
     const labels = valueAxisLabels();
     expect(new Set(labels).size).toBe(labels.length);
@@ -491,7 +491,7 @@ describe('Daily rate', () => {
     // This year: 445 000 of staff cost, 244 000 of it per day. Last year everything is per day: not named.
     expect(monthly).toContain('reports.costPerFte.monthlyLeftOut');
     expect(monthly).toContain('reports.costPerFte.monthlyEntry');
-    expect(monthly).toContain('\\"amount\\":\\"201 000\\"');
+    expect(monthly).toContain('\\"amount\\":\\"201,000\\"');
     expect(monthly).toContain(` ${Y}`);
     expect(monthly).not.toContain(`${Y - 1}`);
   });

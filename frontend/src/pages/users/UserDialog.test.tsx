@@ -203,6 +203,32 @@ describe('UserDialog tabs', () => {
     expect(screen.getByRole('button', { name: 'users.dialogs.saveAndInvite' })).toBeInTheDocument();
   });
 
+  // Two scroll areas at once (the panel's own and the dialog body's) read as one broken dialog.
+  const contentPanel = () => {
+    const form = screen.getByRole('dialog').querySelector('form') as HTMLElement;
+    const body = [...form.children]
+      .find((child) => window.getComputedStyle(child).getPropertyValue('overflow-y') === 'auto') as HTMLElement;
+    const email = screen.getByRole('textbox', { name: 'userForm.fields.email' });
+    return [...body.children].find((child) => child.contains(email)) as HTMLElement;
+  };
+
+  it('bounds its content panel with nothing when it draws no tabs, the dialog body scrolls alone', async () => {
+    renderDialog({ mode: 'create', userId: undefined, personName: undefined });
+    await screen.findByRole('textbox', { name: 'userForm.fields.email' });
+    const style = window.getComputedStyle(contentPanel());
+    expect(style.getPropertyValue('max-height')).toBe('none');
+    expect(style.getPropertyValue('overflow-y')).toBe('visible');
+  });
+
+  it('gives its content panel one height for its tabs, so the dialog does not jump between them', async () => {
+    renderDialog();
+    await screen.findByRole('textbox', { name: 'userForm.fields.email' });
+    const style = window.getComputedStyle(contentPanel());
+    expect(style.getPropertyValue('overflow-y')).toBe('auto');
+    expect(style.getPropertyValue('scroll-padding-block')).toBe('8px');
+    expect(style.getPropertyValue('height')).toBe(`${Math.min(600, window.innerHeight - 260)}px`);
+  });
+
   it('shows the history of the viewer’s own account, without its access', async () => {
     auth.profileId = 'u-1';
     renderDialog();

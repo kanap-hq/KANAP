@@ -2,6 +2,7 @@
 title: "Gérer les devises dans le budget IT"
 description: "Chacun saisit dans sa devise, Kadratis consolide dans celle du groupe : des taux automatiques, alignables sur vos taux budgétaires, et des totaux toujours justes."
 date: 2026-10-20
+updated: 2026-12-07
 topic: cost
 author: Friedrich
 authorRole: Fondateur, DSI
@@ -24,12 +25,12 @@ Dans Kadratis, chacun saisit le budget dans la devise de sa facture. Tout se con
 Tout se passe dans **Budget › Paramètres › Devises**.
 
 - **La devise de reporting** : celle de la consolidation du groupe. Listes, totaux et rapports s'affichent dans cette devise.
-- **Les devises par défaut**, une pour l'OPEX et une pour le CAPEX : elles sont proposées à la création d'une ligne, sans limiter le choix.
+- **La devise par défaut** : elle est proposée à la création d'une ligne budgétaire ou d'un contrat, sans limiter le choix.
 - **Les devises autorisées**, si vous voulez restreindre la liste. Laissez-la vide sauf raison précise : tout code ISO valide est alors accepté.
 
 La devise de reporting se choisit une fois. Elle peut changer plus tard : une fenêtre dit alors ce que le changement entraîne avant de l'appliquer, et les montants saisis ne bougent pas.
 
-![La page Devises de Fromage & Co : devise de reporting, devises par défaut et devises autorisées, puis le tableau des taux par année avec leur source](/screenshots/blog/currency-settings-2026-10-20.png)
+![La page Devises de Fromage & Co : devise de reporting, devise par défaut et devises autorisées, puis le tableau des taux par année avec leur source](/screenshots/blog/currency-settings-2026-12-06.png)
 
 ## Chacun saisit dans sa devise
 
@@ -43,7 +44,7 @@ Cela vaut pour toute la gestion budgétaire :
 
 Les montants sont enregistrés tels qu'ils ont été saisis. Les exports CSV gardent la devise de chaque ligne : le fichier se réimporte ou s'analyse sans conversion à défaire.
 
-![Les lignes télécoms du siège et de la filiale américaine de Fromage & Co : des lignes saisies en euros et en dollars, montants et total affichés en euros](/screenshots/blog/currency-us-lines-2026-10-20.png)
+![Les lignes télécoms du siège et de la filiale américaine de Fromage & Co : des lignes saisies en euros et en dollars, montants et total affichés en euros](/screenshots/blog/currency-us-lines-2026-12-06.png)
 
 ## Tout se consolide dans la devise du groupe
 
@@ -70,11 +71,11 @@ Le tableau des taux, sous les réglages, montre chaque taux et sa source. Avant 
 
 Beaucoup de groupes fixent leurs propres taux pour l'exercice : les taux budgétaires du contrôle de gestion ou de la trésorerie. Le budget IT doit alors parler le même langage que le reste du groupe.
 
-**Saisir un taux à la main.** Dans le tableau des taux, un clic sur une cellule ouvre la fenêtre **Taux de change manuel** : vous saisissez le taux de votre contrôle de gestion pour cette devise et cette année. Il remplace le taux automatique jusqu'à ce que vous le retiriez, il est marqué d'un astérisque dans le tableau, et chaque saisie est tracée dans le journal d'audit.
+**Saisir un taux à la main.** Dans le tableau des taux, un clic sur une cellule ouvre la fenêtre **Taux de change manuel** : vous saisissez le taux de votre contrôle de gestion pour cette devise et cette année. Il remplace le taux automatique jusqu'à ce que vous le retiriez, il est marqué d'un astérisque dans le tableau, et chaque saisie est tracée dans le journal d'audit et dans l'**Historique** de la page.
 
 **Figer les taux avec le budget.** Une fois le budget approuvé, geler sa colonne par défaut fige aussi les taux de l'année. Les montants restent convertis au jeu de taux du gel, même quand des taux plus récents arrivent. Un budget validé avec un dollar à 0,92 € ne change pas en juin parce que le dollar a bougé. Voir [l'article sur le reporting](/fr/blog/opex-budget-reporting).
 
-![La fenêtre Taux de change manuel : le taux en euros pour un dollar, avec le taux automatique de l'année voisine comme repère](/screenshots/blog/currency-manual-rate-2026-10-20.png)
+![La fenêtre Taux de change manuel : le taux en euros pour un dollar, avec le taux automatique de l'année voisine comme repère](/screenshots/blog/currency-manual-rate-2026-12-06.png)
 
 ## Les erreurs ou manques sont signalés
 
@@ -83,8 +84,6 @@ Il arrive qu'un taux manque : une devise peu courante, ou une année passée que
 Kadratis ne fait jamais cela. Le montant est exclu des totaux de l'année, et l'écran le dit : « 3 lignes sans taux de change exclues : USD 2026 », sous les totaux de la liste, sur la vue d'ensemble, en haut des rapports, dans les contrats. Sur la ligne, le montant s'affiche alors dans sa propre devise, avec une marque orange.
 
 Kadratis va chercher le taux en arrière-plan, et l'affichage suivant l'utilise dès qu'une source le publie. Si aucune ne le publie ou que votre installation n'a pas accès à Internet, la page Devises liste les taux manquants, et un taux manuel règle la question tout de suite.
-
-![La liste des lignes budgétaires avec une ligne sans taux de change : l'avertissement sous les totaux et la marque orange sur la ligne](/screenshots/blog/currency-missing-rate-2026-10-20.png)
 
 ## Par où commencer
 

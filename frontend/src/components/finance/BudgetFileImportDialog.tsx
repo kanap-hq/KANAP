@@ -626,7 +626,7 @@ export function ReportView({
             />
           ))}
           {calculationLines.map((warning) => (
-            <Line key={`cl-${warning.line}-${warning.column}-${warning.year}`} text={calculationLinesText(warning, columns, t)} />
+            <Line key={`cl-${warning.line}-${warning.column}-${warning.year}`} text={calculationLinesText(warning, columns, t, locale)} />
           ))}
           {more(calculationLinesCount, calculationLines.length) && <Line text={more(calculationLinesCount, calculationLines.length)!} />}
           {ignoredCells.map((warning) => (
@@ -742,9 +742,10 @@ function calculationLinesText(
   warning: NonNullable<BudgetFileReport['warnings']['calculationLines']>[number],
   columns: BudgetColumns,
   t: Translate,
+  locale: string,
 ): string {
   const column = columns.all.find((entry) => entry.freezeKey === warning.column || entry.key === warning.column)?.label ?? warning.column;
-  const total = formatAmount(Number(warning.total));
+  const total = formatAmount(Number(warning.total), locale);
   return t(`${K}calculationLines`, {
     item: warning.item,
     column,

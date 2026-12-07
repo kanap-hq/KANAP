@@ -26,7 +26,7 @@ function referenceTotal(record: RoundInput, locale: string): string {
 function switchMessage(tab: BudgetTabState, change: ModeSwitch): string {
   const { t, locale, year, recordFor, currentCents, defaultPeriod } = tab;
   const record = recordFor(change.col);
-  const amount = formatAmount(currentCents(change.col) / 100);
+  const amount = formatAmount(currentCents(change.col) / 100, locale);
   const keepsLines = hasLines(record) ? ` ${t('budgetTab.switch.linesStay')}` : '';
   if (change.to === 'amount') {
     // The months the spread will cover: the column's period within the line's dates.
@@ -56,7 +56,7 @@ export function parsePercentage(text: string): number | null {
  * (0 by default), as « Copy budget columns » would on this line and year.
  */
 function StartFrom({ tab, disabled }: { tab: BudgetTabState; disabled: boolean }) {
-  const { t, startSources, startFrom, totals } = tab;
+  const { t, locale, startSources, startFrom, totals } = tab;
   const [source, setSource] = React.useState<AmountCol>(startSources[0].measure);
   const [percentage, setPercentage] = React.useState('0');
   const picked = startSources.some((c) => c.measure === source) ? source : startSources[0].measure;
@@ -75,7 +75,7 @@ function StartFrom({ tab, disabled }: { tab: BudgetTabState; disabled: boolean }
       >
         {startSources.map((c) => (
           <MenuItem key={c.measure} value={c.measure} sx={drawerMenuItemSx}>
-            {t('budgetTab.start.option', { column: c.label, amount: formatAmount(totals[c.measure]) })}
+            {t('budgetTab.start.option', { column: c.label, amount: formatAmount(totals[c.measure], locale) })}
           </MenuItem>
         ))}
       </TextField>
@@ -116,7 +116,7 @@ type Props = {
  */
 export default function ColumnEditor({ tab, i18nPrefix, effectiveStart, endOfValidity, payingCompanyCountry, single }: Props) {
   const {
-    t, year, loading, loaded, activeCol, activeMode, labelFor, isFrozen, isWaiting, recordFor, currentCents, totals,
+    t, locale, year, loading, loaded, activeCol, activeMode, labelFor, isFrozen, isWaiting, recordFor, currentCents, totals,
     modeSwitch, requestMode, cancelModeSwitch, confirmModeSwitch, storedAmounts, suggestion, reuseLines,
   } = tab;
   const col = activeCol;
@@ -156,7 +156,7 @@ export default function ColumnEditor({ tab, i18nPrefix, effectiveStart, endOfVal
             {/* A line read only through the data access needs no sentence: the lock says it. */}
             {(frozenCol || !tab.readOnlyInAccess) && <Typography sx={captionSx}>{frozenCol ? t('budgetTab.frozen.hint') : t('budgetTab.readOnlyHint')}</Typography>}
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'baseline', flexWrap: 'wrap' }}>
-              <Typography sx={{ fontSize: 13, fontWeight: 500, fontVariantNumeric: 'tabular-nums', color: 'kanap.text.primary' }}>{formatAmount(totals[col])}</Typography>
+              <Typography sx={{ fontSize: 13, fontWeight: 500, fontVariantNumeric: 'tabular-nums', color: 'kanap.text.primary' }}>{formatAmount(totals[col], locale)}</Typography>
               <ColumnHowText tab={tab} col={col} />
             </Box>
           </Box>

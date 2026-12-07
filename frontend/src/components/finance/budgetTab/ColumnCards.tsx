@@ -66,7 +66,7 @@ export function ColumnHowText({ tab, col, testId }: { tab: BudgetTabState; col: 
  * Nothing here depends on a column's name or rank.
  */
 export default function ColumnCards({ tab }: { tab: BudgetTabState }) {
-  const { t, shown, activeCol, totals, waitingSet, isFrozen, selectColumn } = tab;
+  const { t, locale, shown, activeCol, totals, waitingSet, isFrozen, selectColumn } = tab;
   // The card the keyboard is on: its orange dot shows its sentence, as on hover.
   const [focusedCard, setFocusedCard] = React.useState<AmountCol | null>(null);
   return (
@@ -128,7 +128,7 @@ export default function ColumnCards({ tab }: { tab: BudgetTabState }) {
               component="span"
               sx={{ fontSize: 18, fontWeight: 500, lineHeight: 1.3, fontVariantNumeric: 'tabular-nums', color: total === 0 ? 'kanap.text.tertiary' : 'kanap.text.primary' }}
             >
-              {formatAmount(total)}
+              {formatAmount(total, locale)}
             </Typography>
             <ColumnHowText tab={tab} col={c.measure} testId={`period-line-${c.measure}`} />
           </ButtonBase>

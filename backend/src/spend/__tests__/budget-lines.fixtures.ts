@@ -60,8 +60,8 @@ export function budgetReadService(): BudgetLinesService {
   );
 }
 
-export function budgetService(runner: QueryRunner) {
-  const audit = captureAudit();
+/** `audit`: the audit rows of the lines' writes, when a spec reads them. */
+export function budgetService(runner: QueryRunner, audit = captureAudit()) {
   const storage = { deleteObject: async () => undefined };
   const time = new UserTimeAggregateService();
   // The repositories used for deletes come from the passed request manager.

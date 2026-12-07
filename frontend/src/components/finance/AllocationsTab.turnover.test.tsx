@@ -8,6 +8,7 @@ import i18n from '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
 import { OPEX_FINANCE_CONFIG } from './config';
 import { KanapDialogProvider } from '../design';
+import { formatCount } from '../../i18n/formatters';
 
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn() } }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ profile: { id: 'me' }, hasLevel: () => true }) }));
@@ -46,8 +47,8 @@ function serve(warning: unknown) {
   });
 }
 
-async function renderTab() {
-  await i18n.changeLanguage('en');
+async function renderTab(language = 'en') {
+  await i18n.changeLanguage(language);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <I18nextProvider i18n={i18n}>
@@ -84,5 +85,33 @@ describe('AllocationsTab by turnover', () => {
     expect(alert).toHaveTextContent(
       'New York is left out of the allocation: no exchange rate from USD to EUR for 2026.',
     );
+  });
+});
+
+// The quantity that drives the split is a number read on screen: it follows the language.
+describe('AllocationsTab driver column', () => {
+  beforeEach(() => { mocked.get.mockReset(); });
+
+  function serveHeadcount() {
+    mocked.get.mockImplementation(async (url: string) => {
+      if (url === '/spend-items/item-1/versions') {
+        return { data: [{ id: 'v-1', budget_year: YEAR, allocation_method: 'headcount', allocation_driver: 'headcount' }] };
+      }
+      if (url === '/spend-versions/v-1/allocations') {
+        return { data: { items: [{ company_id: 'paris', department_id: null, allocation_pct: 100 }], method: 'headcount', driver: 'headcount', base_signature: 'sig', totals: { planned: 1000 } } };
+      }
+      if (url === '/companies') return { data: { items: [{ id: 'paris', name: 'Paris', base_currency: 'EUR', headcount_year: 1200, turnover_year: 1250.5 }] } };
+      if (url === '/departments') return { data: { items: [] } };
+      if (url === '/allocation-rules/active') return { data: { mode: 'auto', method: 'headcount' } };
+      throw new Error(`unexpected GET ${url}`);
+    });
+  }
+
+  it.each([['en', '1,200'], ['de', '1.200'], ['fr', formatCount(1200, 'fr')]])('groups the headcount in %s', async (language, expected) => {
+    serveHeadcount();
+    await renderTab(language);
+    // Testing Library collapses the no-break spaces of the page: the expected text too.
+    expect(await screen.findByText(expected.replace(/\s/g, ' '))).toBeInTheDocument();
+    await i18n.changeLanguage('en');
   });
 });

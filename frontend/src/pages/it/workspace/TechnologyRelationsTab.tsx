@@ -193,7 +193,7 @@ function TechnologyRelationsTabView({ id }: { id: string }) {
   const lineCurrency = data?.budget_lines?.find((line) => line.currency)?.currency ?? null;
 
   const sections: Array<SectionSpec<any>> = [
-    budgetLinesSection({ t, rows: data ? data.budget_lines : [], year, columnLabel, currency: lineCurrency, hidden: data?.budget_lines_hidden }),
+    budgetLinesSection({ t, rows: data ? data.budget_lines : [], year, columnLabel, currency: lineCurrency, lang, hidden: data?.budget_lines_hidden }),
     contractsSection({ t, rows: data ? data.contracts : [], lang, hidden: data?.contracts_hidden }),
     projectsSection({ t, rows: data ? data.projects : [], lang }),
     incidentsSection({

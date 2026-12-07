@@ -200,9 +200,9 @@ describe('PortfolioRelationsTab', () => {
     expect(within(budget).getByText('ops:budget.opex')).toBeTruthy();
     expect(within(budget).getByText('ops:budget.capex')).toBeTruthy();
     expect(within(budget).getByText('Oracle')).toBeTruthy();
-    expect(within(budget).getByText('48 000')).toBeTruthy();
-    expect(within(budget).getByText('12 000')).toBeTruthy();
-    expect(within(budget).getByText('60 000')).toBeTruthy();
+    expect(within(budget).getByText('48,000')).toBeTruthy();
+    expect(within(budget).getByText('12,000')).toBeTruthy();
+    expect(within(budget).getByText('60,000')).toBeTruthy();
     expect(within(budget).getByText('column:planned 2026 (EUR)')).toBeTruthy();
     expect(within(budget).getByText('workspace.application.relations.total')).toBeTruthy();
 
@@ -274,7 +274,7 @@ describe('PortfolioRelationsTab', () => {
     expect(within(resulting).queryByText('workspace.application.relations.add')).toBeNull();
     expect(within(resulting).queryByRole('button', { name: /relations\.remove/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'workspace.application.relations.sections.technologies' })).toBeNull();
-    expect(screen.getByText('60 000')).toBeTruthy();
+    expect(screen.getByText('60,000')).toBeTruthy();
 
     fireEvent.click(within(processes).getByText('Order to cash'));
     expect(screen.getByTestId('location')).toHaveTextContent('/master-data/business-processes/bp-1/overview');

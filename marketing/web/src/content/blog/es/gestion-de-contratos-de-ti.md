@@ -2,6 +2,7 @@
 title: "La gestión de contratos de TI en Kadratis"
 description: "Plazos calculados, decisiones de renovación registradas, compromisos comparados con el presupuesto: los contratos de TI bajo control en Kadratis."
 date: 2026-10-17
+updated: 2026-12-07
 topic: cost
 author: Friedrich
 authorRole: Fundador, CIO
@@ -27,9 +28,9 @@ En Fromage & Co, nuestra empresa de ejemplo, el mantenimiento de SAP cuesta 350.
 
 La vista general del contrato lo dice en una frase: «Rescisión posible hasta el 30 dic 2026 · en 74 días». Una línea de tiempo muestra los periodos pasados, el periodo en curso y el próximo plazo. El periodo siguiente aparece en línea discontinua mientras todavía pueda evitarse. Una línea de datos recuerda desde cuándo se renueva el contrato.
 
-![El contrato de mantenimiento de SAP de Fromage & Co: el próximo plazo de rescisión, la línea de tiempo de los periodos y el recuadro de decisión](/screenshots/blog/contracts-sap-overview-2026-10-17.png)
+![El contrato de mantenimiento de SAP de Fromage & Co: el próximo plazo de rescisión, la línea de tiempo de los periodos y el recuadro de decisión](/screenshots/blog/contracts-sap-overview-2026-12-06.png)
 
-Un registro llevado en una hoja de cálculo se carga o se exporta como archivo CSV. La comprobación previa valida el archivo antes de guardar nada.
+Un registro llevado en una hoja de cálculo se carga o se exporta como archivo Excel o CSV. La verificación previa valida el archivo antes de guardar nada.
 
 ## La lista: lo que viene, en orden
 
@@ -47,7 +48,7 @@ El filtro rápido **Por decidir en 90 días** aísla los contratos que necesitan
 
 «Renovado el» muestra lo que ya está decidido. El acuerdo de Microsoft, la licencia de VMware y la red de Orange han superado su preaviso: empiezan un nuevo periodo el 1 de enero. Mejor saberlo mientras se prepara el presupuesto.
 
-![La lista de contratos de Fromage & Co, filtrada por los contratos por decidir en 90 días](/screenshots/blog/contracts-to-decide-2026-10-17.png)
+![La lista de contratos de Fromage & Co, filtrada por los contratos por decidir en 90 días](/screenshots/blog/contracts-to-decide-2026-12-06.png)
 
 ## La decisión: renovar, renegociar, rescindir
 
@@ -63,7 +64,7 @@ En la página del contrato, un recuadro indica lo que pasa si nadie actúa: «Si
 
 Antes de confirmar una rescisión, el recuadro enumera sus consecuencias: el compromiso del año y del siguiente, las aplicaciones que pierden este contrato, los activos que pierden su contrato de soporte. En el ejemplo de SAP, el compromiso de 2027 baja de 350.000 € a 175.000 € y el de 2028 cae a cero.
 
-![El recuadro Rescindir del contrato de SAP: el fin más temprano que permite el preaviso y las consecuencias de la rescisión](/screenshots/blog/contracts-cancel-2026-10-17.png)
+![El recuadro Rescindir del contrato de SAP: el fin más temprano que permite el preaviso y las consecuencias de la rescisión](/screenshots/blog/contracts-cancel-2026-12-06.png)
 
 Cada decisión queda registrada: quién, cuándo y con qué justificación. Por ejemplo, «Renovación confirmada el 2 oct 2026 por Sophie Laurent». Una decisión tomada con demasiada prisa puede anularse mientras el plazo no haya pasado. Tras una rescisión, Kadratis le recuerda que envíe la carta antes del plazo y que la adjunte al contrato.
 
@@ -79,7 +80,7 @@ Cada contrato recibe una situación de cobertura: cubierto, infrapresupuestado, 
 
 En el presupuesto 2026 de Fromage & Co, los contratos comprometen 3,73 M€. Tres de ellos no están vinculados a ninguna línea: el equipo nearshore de Lisboa, el equipo de comercio electrónico de Fromatech y la red de Orange, es decir 1,58 M€ de compromisos por enlazar con el presupuesto. En el aterrizaje previsto, cuatro contratos están infrapresupuestados, entre ellos el mantenimiento de SAP. A la inversa, el contrato de OVHcloud terminó en mayo y su línea todavía tiene presupuesto.
 
-![La lista de contratos de Fromage & Co con las columnas Comprometido, Presupuesto y Diferencia del presupuesto 2026](/screenshots/blog/contracts-budget-coverage-2026-10-17.png)
+![La lista de contratos de Fromage & Co con las columnas Comprometido, Presupuesto y Diferencia del presupuesto 2026](/screenshots/blog/contracts-budget-coverage-2026-12-06.png)
 
 El vínculo funciona en ambos sentidos. La pestaña Presupuesto del contrato muestra sus líneas y su cobertura en tres años. Una línea presupuestaria lleva a su contrato. ¡Una forma sencilla de evitar olvidos!
 
@@ -93,7 +94,7 @@ Kadratis no redacta ni firma contratos y no lleva la negociación: eso es tarea 
 
 ## Por dónde empezar
 
-1. **Cargue el registro existente** desde un archivo CSV, tras la comprobación previa, o cree sus contratos a mano.
+1. **Cargue el registro existente** desde un archivo Excel o CSV, tras la verificación previa, o cree sus contratos a mano.
 2. **Asigne un responsable a cada contrato**: recibirá las tareas de decisión.
 3. **Vincule las líneas presupuestarias**, empezando por los contratos más grandes. Después revise Sin línea presupuestaria e Infrapresupuestados para el año que está preparando.
 4. **Empiece la semana con Por decidir**: ningún plazo pasa sin decisión.

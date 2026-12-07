@@ -6,7 +6,7 @@ topic: cost
 author: Friedrich
 authorRole: Fundador, CIO
 draft: false
-updated: 2026-10-10
+updated: 2026-12-07
 translationKey: opex-copy-budget-columns
 series:
   key: opex-budget
@@ -26,13 +26,13 @@ Segunda pasada: construir el presupuesto 2027. Origen: Aterrizaje previsto 2026.
 
 ## Primero la vista previa
 
-Su trabajo es valioso. Por eso **Copiar** sigue desactivado hasta que se haya ejecutado una vista previa. La vista previa enumera cada línea con su valor de origen, su valor actual de destino y el valor después de la copia. Las líneas ya rellenadas aparecen marcadas como «Omitida: el destino tiene importes»: no se modificarán. El interruptor «Sobrescribir datos existentes» cubre los casos deliberados. Déjelo desactivado salvo que lo quiera de verdad.
+Su trabajo es valioso. Por eso la vista previa se calcula sola en cuanto se eligen las opciones, sin escribir nada. Enumera cada línea con su valor de origen, su valor actual de destino y el valor después de la copia. Las líneas ya rellenadas aparecen en gris, marcadas como «Ya con importe»: no se modificarán. El interruptor «Sobrescribir datos existentes» cubre los casos deliberados. Déjelo desactivado salvo que lo quiera de verdad.
 
-![La vista previa de una copia del aterrizaje previsto 2026 al presupuesto 2027, +3 %: valores de origen, valores tras la copia, una línea prorrateada y líneas no válidas en 2027.](/screenshots/blog/copy-budget-columns-2026-10-13.png)
+![La vista previa de una copia del aterrizaje previsto 2026 al presupuesto 2027, +3 %: la frase que resume la copia, los filtros, los valores de origen y tras la copia, una línea prorrateada y líneas no válidas.](/screenshots/blog/copy-budget-columns-2026-12-06.png)
 
-Un banner resume la vista previa, y los totales bajo la tabla dan el origen, el destino actual y el total tras la copia. ¿Le sorprende una cifra? Todavía no se ha escrito nada. Ajuste, vuelva a lanzar la vista previa y copie.
+Una frase resume la vista previa: cuántos importes se escribirán, cuántos sustituirán un importe existente, cuántas líneas no se copian. Unos botones filtran la cuadrícula (**Por copiar**, **Por sustituir**, **No copiadas**, **Con error**), y los totales por moneda, bajo la tabla, dan el origen, el destino actual y el total tras la copia. ¿Le sorprende una cifra? Todavía no se ha escrito nada. Ajuste una opción: la vista previa se recalcula. Expórtela si lo necesita para que la validen y después copie.
 
-La copia respeta también la validez de cada línea. Una línea que termina en junio de 2027 recibe solo seis meses y aparece como «Prorrateada» en la vista previa. Una línea no válida en 2027 queda fuera («No válida en 2027»).
+La copia respeta también la validez de cada línea. Una línea que termina en junio de 2027 recibe solo seis meses y aparece como «Prorrateada» en la vista previa. Una línea no válida en 2027 queda fuera («No válida»).
 
 ## Líneas en cantidad × precio
 

@@ -23,3 +23,11 @@ export function tooltipContent(rows: Array<{ label: string; value: string }>): s
     .map((row) => `<div>${escapeTooltipText(row.label)}: ${escapeTooltipText(row.value)}</div>`)
     .join('');
 }
+
+/**
+ * A custom tooltip as the charts build it: a title and its label and value rows. AG Charts 9 draws
+ * the `content` it adds and ignores the `data` list, which stays for the specs that read the rows.
+ */
+export function withTooltipContent(result: { title: string; data: Array<{ label: string; value: string }> }) {
+  return { ...result, content: tooltipContent(result.data) };
+}

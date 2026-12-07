@@ -137,6 +137,7 @@ const BUDGET_LINE_FIELDS: Record<string, string> = {
   run_build: 'ops:opex.fields.runBuild',
   contract_id: 'ops:opex.columns.contract',
   budget_line_bulk_edit: 'ai:previewCard.fields.budget_line_bulk_edit',
+  budget_line_linked_align: 'ai:previewCard.fields.budget_line_linked_align',
   notes: 'ops:opex.fields.notes',
 };
 

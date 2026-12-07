@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { decimalMark } from '../../i18n/formatters';
+import { decimalMark, formatDigits } from '../../i18n/formatters';
 import { formatFte } from './amountColumns';
 
 /**
@@ -460,30 +460,32 @@ export function formatUplift(locale: string, pct: string | number | null | undef
 }
 
 /**
- * A decimal string from the server (days, quantity, price) as the fields of the budget tab write
- * numbers: space groups, the decimal mark of the language, no trailing zeros ("163", "171.75",
- * "0,75" in French). Read from the string.
+ * A decimal string from the server (days, quantity, price) as the budget tab shows it: the thousand
+ * separator and the decimal mark of the language, no trailing zeros ("1,200", "171.75" in English,
+ * "1 200", "0,75" in French). For reading only: a field the person types in keeps its own text.
+ * Read from the string, so nothing goes through a float.
  */
 export function formatDecimal(value: string | null | undefined, locale: string): string {
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value ?? '').trim());
   if (!match) return String(value ?? '');
   const [, sign, int, frac = ''] = match;
   const decimals = frac.replace(/0+$/, '');
-  const grouped = int.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const grouped = formatDigits(int, locale);
   if (grouped === '0' && !decimals) return '0';
   return `${sign}${grouped}${decimals ? `${decimalMark(locale)}${decimals}` : ''}`;
 }
 
 /**
- * A money string from the server as the budget fields show it ("65 200", "91 599.96", "91 599,96" in
- * French): whole units unless there are cents. Read from the string, so nothing goes through a float.
+ * A money string from the server as the budget tab shows it ("65,200" and "91,599.96" in English,
+ * "91 599,96" in French): the separators of the language, whole units unless there are cents. For
+ * reading only. Read from the string, so nothing goes through a float.
  */
 export function formatMoney(value: string | null | undefined, locale: string): string {
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value ?? '').trim());
   if (!match) return String(value ?? '');
   const [, sign, int, frac = ''] = match;
   const cents = frac.padEnd(2, '0').slice(0, 2);
-  const grouped = int.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const grouped = formatDigits(int, locale);
   if (grouped === '0' && cents === '00') return '0';
   return `${sign}${grouped}${cents === '00' ? '' : `${decimalMark(locale)}${cents}`}`;
 }

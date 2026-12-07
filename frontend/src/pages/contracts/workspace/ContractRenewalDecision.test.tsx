@@ -106,8 +106,8 @@ describe('ContractRenewalDecision', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'contracts.renewal.terminate' }));
     const consequences = screen.getByTestId('contract-renewal-consequences');
     expect(consequences).toHaveTextContent('contracts.renewal.consequenceEnd {"date":"30 Jun 2027"}');
-    expect(consequences).toHaveTextContent('contracts.renewal.consequenceCommitment {"year":2027,"before":"350 000","after":"175 000","currency":"EUR"}');
-    expect(consequences).toHaveTextContent('contracts.renewal.consequenceNoCommitment {"year":2028,"before":"350 000","currency":"EUR"}');
+    expect(consequences).toHaveTextContent('contracts.renewal.consequenceCommitment {"year":2027,"before":"350,000","after":"175,000","currency":"EUR"}');
+    expect(consequences).toHaveTextContent('contracts.renewal.consequenceNoCommitment {"year":2028,"before":"350,000","currency":"EUR"}');
     expect(consequences).toHaveTextContent('contracts.renewal.consequenceApplications {"count":1,"names":"SAP S/4HANA"}');
     expect(consequences).toHaveTextContent('contracts.renewal.consequenceAssets {"count":1,"names":"sap-prd-db01"}');
     expect(mocked.post).not.toHaveBeenCalled();
@@ -139,7 +139,7 @@ describe('ContractRenewalDecision', () => {
     await waitFor(() => expect(mocked.get).toHaveBeenCalledWith('/contracts/c-1/renewal', { params: { end_date: '2026-11-15' } }));
     const consequences = await screen.findByTestId('contract-renewal-consequences');
     expect(consequences).toHaveTextContent('contracts.renewal.consequenceEnd {"date":"15 Nov 2026"}');
-    await waitFor(() => expect(consequences).toHaveTextContent('{"year":2026,"before":"350 000","after":"300 000","currency":"EUR"}'));
+    await waitFor(() => expect(consequences).toHaveTextContent('{"year":2026,"before":"350,000","after":"300,000","currency":"EUR"}'));
 
     // A day before today is refused on the spot.
     fireEvent.focus(input);
