@@ -14,8 +14,8 @@ import LinkedAlignDialog from './LinkedAlignDialog';
 const post = vi.mocked(api.post);
 
 const FIELDS: AnalyticsLinkedField[] = [
-  { id: 'f-rb', axis_id: 'orders', axis_name: 'Orders', field: 'run_build', target_axis_id: null, target_axis_name: null, linked_value_count: 2 },
-  { id: 'f-act', axis_id: 'orders', axis_name: 'Orders', field: 'dimension', target_axis_id: 'activity', target_axis_name: 'Activity', linked_value_count: 2 },
+  { id: 'f-rb', axis_id: 'orders', axis_name: 'Orders', field: 'run_build', target_axis_id: null, target_axis_name: null, linked_value_count: 2, target_axis_active: true },
+  { id: 'f-act', axis_id: 'orders', axis_name: 'Orders', field: 'dimension', target_axis_id: 'activity', target_axis_name: 'Activity', linked_value_count: 2, target_axis_active: true },
 ];
 
 const COUNT = {
@@ -39,7 +39,8 @@ function renderDialog() {
 }
 
 describe('LinkedAlignDialog', () => {
-  beforeEach(() => post.mockReset());
+  // A value returned by beforeEach is run as a clean-up: the mock reset returns the mock itself.
+  beforeEach(() => { post.mockReset(); });
 
   it('counts every linked field at opening, then the fields left ticked', async () => {
     post.mockResolvedValue({ data: COUNT });
@@ -75,6 +76,15 @@ describe('LinkedAlignDialog', () => {
     });
     expect(screen.getByText('1 line aligned')).toBeTruthy();
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('says in plain words that the linked fields changed since the window opened', async () => {
+    post.mockRejectedValue({ response: { status: 400, data: { code: 'linked_fields_changed', message: 'fields must name linked fields of this workspace.' } } });
+    renderDialog();
+    await screen.findByText('The linked fields changed since this window opened: close it and open it again.');
+    expect(screen.queryByText(/fields must name/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Align' })).toBeDisabled();
   });
 
   it('counts again when the list changed since the count', async () => {
