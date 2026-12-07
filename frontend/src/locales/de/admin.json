@@ -3015,7 +3015,7 @@
       "saveFailed": "Die Rolle konnte nicht gespeichert werden."
     },
     "resourceHints": {
-      "portfolio_costs": "Die Stufe Leser zeigt Beträge nach Vertragsart, die mit den Tagen jeder Person einen Tagessatz ergeben. Um die Kosten zu verbergen, wählen Sie die Stufe Keine."
+      "portfolio_costs": "Die Stufe Leser zeigt Beträge nach Vertragsart, aus denen sich mit den Tagen jeder Person die Tageskosten ergeben. Um die Kosten zu verbergen, wählen Sie die Stufe Keine."
     },
     "resources": {
       "accounts": "Konten",
