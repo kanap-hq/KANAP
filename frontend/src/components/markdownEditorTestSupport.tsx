@@ -307,14 +307,12 @@ function Harness({
   onChange,
   setValueRef,
   onImageUpload,
-  fullToolbar,
 }: {
   initial: string;
   disabled: boolean;
   onChange: (markdown: string) => void;
   setValueRef: { current: (markdown: string, refresh?: boolean) => void };
   onImageUpload?: (file: File) => Promise<string>;
-  fullToolbar?: boolean;
 }) {
   const [value, setValue] = React.useState(initial);
   const [refreshNonce, setRefreshNonce] = React.useState(0);
@@ -329,7 +327,6 @@ function Harness({
         disabled={disabled}
         refreshNonce={refreshNonce}
         onImageUpload={onImageUpload}
-        fullToolbar={fullToolbar}
         onChange={(markdown) => {
           onChange(markdown);
           setValue(markdown);
@@ -355,8 +352,7 @@ export async function mountEditor(
   {
     disabled = false,
     onImageUpload,
-    fullToolbar,
-  }: { disabled?: boolean; onImageUpload?: (file: File) => Promise<string>; fullToolbar?: boolean } = {},
+  }: { disabled?: boolean; onImageUpload?: (file: File) => Promise<string> } = {},
 ) {
   const onChange = vi.fn<(markdown: string) => void>();
   const setValueRef = { current: (_markdown: string, _refresh?: boolean) => {} };
@@ -365,7 +361,6 @@ export async function mountEditor(
       initial={text}
       disabled={disabled}
       onImageUpload={onImageUpload}
-      fullToolbar={fullToolbar}
       onChange={onChange}
       setValueRef={setValueRef}
     />,

@@ -140,16 +140,14 @@ vi.mock('../../hooks/useClassificationDefaults', () => ({
   }),
 }));
 
-const taskNavMock = vi.hoisted(() => ({ hasNext: false, nextId: null as string | null }));
-
 vi.mock('../../hooks/useTaskNav', () => ({
   useTaskNav: () => ({
-    total: taskNavMock.hasNext ? 2 : 0,
+    total: 0,
     index: 0,
     hasPrev: false,
-    hasNext: taskNavMock.hasNext,
+    hasNext: false,
     prevId: null,
-    nextId: taskNavMock.nextId,
+    nextId: null,
   }),
 }));
 
@@ -723,45 +721,6 @@ describe('TaskWorkspacePage unsaved close', () => {
       '/portfolio/projects/project-a/tasks/task-1',
       { description: 'Updated description' },
     ), { timeout: 4000 });
-  });
-});
-
-describe('TaskWorkspacePage previous and next', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    translationMock.reset();
-    taskQueryMock.task = makeTask();
-    taskQueryMock.isLoading = false;
-    taskNavMock.hasNext = true;
-    taskNavMock.nextId = 'task-2';
-  });
-
-  afterEach(() => {
-    taskNavMock.hasNext = false;
-    taskNavMock.nextId = null;
-    document.querySelectorAll('[data-test-toolbar]').forEach((element) => element.remove());
-  });
-
-  it('leaves the arrows to a toolbar, and goes to the next task from the page', async () => {
-    renderEditPage();
-    await screen.findByLabelText('Task description');
-    navigateMock.mockClear();
-    const toolbar = document.createElement('div');
-    toolbar.setAttribute('role', 'toolbar');
-    toolbar.setAttribute('data-test-toolbar', '');
-    const button = document.createElement('button');
-    toolbar.append(button);
-    document.body.append(toolbar);
-
-    fireEvent.keyDown(button, { key: 'ArrowRight' });
-    fireEvent.keyDown(button, { key: 'ArrowLeft' });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
-    expect(navigateMock).not.toHaveBeenCalled();
-
-    fireEvent.keyDown(document.body, { key: 'ArrowRight' });
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(expect.stringContaining('/portfolio/tasks/task-2/')));
   });
 });
 

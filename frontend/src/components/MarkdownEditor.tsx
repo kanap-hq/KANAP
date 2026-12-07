@@ -64,7 +64,7 @@ import {
 import { boundedAutoLinkPlugin } from './markdownEditorAutoLink';
 import { htmlAsTextPlugin, watchLinkAddresses } from './markdownEditorHtmlGuard';
 import { imageDialogFocusPlugin } from './markdownEditorImageDialogFocus';
-import { stepOverToolbarOnShiftTab, tabFocusPlugin } from './markdownEditorTabFocus';
+import { listTabPlugin } from './markdownEditorListTab';
 import MarkdownLinkDialog from './MarkdownLinkDialog';
 import { markdownEditorTranslation } from './markdownEditorTranslation';
 
@@ -700,7 +700,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
       htmlAsTextPlugin(),
       headingsPlugin({ allowedHeadingLevels: toolbarConfig.allowedHeadingLevels }),
       listsPlugin(),
-      tabFocusPlugin(),
+      listTabPlugin(),
       quotePlugin(),
       linkPlugin({ disableAutoLink: true }),
       boundedAutoLinkPlugin(),
@@ -845,7 +845,6 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
       <Box
         ref={containerRef}
         onKeyDownCapture={(event) => {
-          stepOverToolbarOnShiftTab(event);
           if ((!event.ctrlKey && !event.metaKey) || event.nativeEvent.isComposing) return;
           if (event.key.toLowerCase() === 's') {
             const save = onModSaveRef.current;
