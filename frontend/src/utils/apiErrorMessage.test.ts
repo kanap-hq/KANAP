@@ -109,6 +109,22 @@ describe('getApiErrorMessage', () => {
       .toBe('Ya existe un centro de coste con el código DSI-GRP.');
   });
 
+  it('words every other taken code, name or address in French, with the value taken', () => {
+    // [status, code, the server's English sentence, params, the French sentence]
+    const taken: Array<[number, string, string, Record<string, unknown> | undefined, string]> = [
+      [400, 'ANALYTICS_AXIS_CODE_TAKEN', 'A dimension with code nature already exists.', { code: 'nature' }, 'Une dimension porte déjà le code nature.'],
+      [400, 'ANALYTICS_AXIS_NAME_TAKEN', 'A dimension named Nature already exists.', { name: 'Nature' }, 'Une dimension porte déjà le nom Nature.'],
+      [400, 'ANALYTICS_VALUE_NAME_TAKEN', 'A value named Licences already exists in Nature.', { name: 'Licences' }, 'Une valeur porte déjà le nom Licences dans cette dimension.'],
+      [400, 'CALENDAR_CODE_TAKEN', 'A calendar with code FR already exists.', { code: 'FR' }, 'Un calendrier porte déjà le code FR.'],
+      [400, 'CALENDAR_NAME_TAKEN', 'A calendar named France already exists.', { name: 'France' }, 'Un calendrier porte déjà le nom France.'],
+    ];
+    const fr = i18n.getFixedT('fr');
+    for (const [status, code, message, params, french] of taken) {
+      const refusal = { response: { status, data: { statusCode: status, code, message, ...(params ? { params } : {}) } } };
+      expect(getApiErrorMessage(refusal, fr, 'fallback'), code).toBe(french);
+    }
+  });
+
   it('translates a repeated data access query in French, with its parameter', () => {
     const repeated = (parameter: string) => ({
       response: {

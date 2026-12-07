@@ -36,6 +36,7 @@ import {
   setCurrentTenant,
   withRollback,
 } from './analytics-test-helpers';
+import { expectCodedRefusal } from '../../common/__tests__/coded-refusal';
 
 // Analytics dimensions and their values against a real database: the default
 // dimension (one per tenant, locked, an identity that survives renames and
@@ -161,6 +162,15 @@ async function testCodesAndNames() {
       svc.create({ code: 'n'.repeat(40), name: 'Other' }, ctx));
     await expectRefused(runner, /A dimension named NATURE already exists\./, () =>
       svc.create({ code: 'nature-2', name: 'NATURE' }, ctx));
+    // The same refusals carry a code and the value taken, which the screen words in its language.
+    await expectCodedRefusal({
+      status: 400, code: 'ANALYTICS_AXIS_CODE_TAKEN', message: `A dimension with code ${'n'.repeat(40)} already exists.`,
+      field: 'code', params: { code: 'n'.repeat(40) },
+    }, () => svc.create({ code: 'n'.repeat(40), name: 'Other' }, ctx), runner);
+    await expectCodedRefusal({
+      status: 400, code: 'ANALYTICS_AXIS_NAME_TAKEN', message: 'A dimension named NATURE already exists.',
+      field: 'name', params: { name: 'NATURE' },
+    }, () => svc.create({ code: 'nature-2', name: 'NATURE' }, ctx), runner);
     // The indexes stay the guarantee: case-insensitive names, one code per tenant.
     await expectRefused(runner, /uniq_analytics_axes_tenant_name/, () => runner.query(
       `INSERT INTO analytics_axes (tenant_id, code, name) VALUES ($1, 'x', 'nature')`,
@@ -324,6 +334,10 @@ async function testSameNameInTwoDimensions() {
 
     await expectRefused(runner, /A value named other already exists in Nature\./, () =>
       values.create({ axis_id: nature.id, name: 'other' }, null, ctx));
+    await expectCodedRefusal({
+      status: 400, code: 'ANALYTICS_VALUE_NAME_TAKEN', message: 'A value named other already exists in Nature.',
+      field: 'name', params: { name: 'other' },
+    }, () => values.create({ axis_id: nature.id, name: 'other' }, null, ctx), runner);
     // An unnamed default reads in a sentence as "the analytics dimension".
     await expectRefused(runner, /A value named OTHER already exists in the analytics dimension\./, () =>
       values.create({ name: 'OTHER' }, null, ctx));
