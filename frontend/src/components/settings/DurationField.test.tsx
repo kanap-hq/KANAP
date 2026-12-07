@@ -2,12 +2,18 @@ import React from 'react';
 import '../../i18n';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../design';
 import { DurationField, durationParts, type DurationFieldProps } from './DurationField';
-import { useSettingsAutosave } from './useSettingsAutosave';
+import { SETTINGS_TEXT_DELAY_MS, useSettingsAutosave } from './useSettingsAutosave';
 import { confirmLeave, isLeaveGuarded } from '../../hooks/leaveGuard';
+
+// The waits of the field are the file's clock, moved by hand (`settle`): the pause a typed text waits
+// for is run at once instead of spent as real time. Testing Library polls with `waitFor`, which does
+// not know Vitest's fake clock: time keeps moving on its own (`shouldAdvanceTime`).
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
+afterEach(() => { vi.useRealTimers(); });
 
 // The number and its unit are one field: sent when the focus leaves the pair or on Enter, never at
 // a pause or at a change of unit; Escape drops an entry whose save has not started. What shows comes
@@ -89,7 +95,8 @@ function renderPage(harness: Harness) {
 
 const number = (name = 'Inactivity before sign-out') => screen.getByRole('textbox', { name }) as HTMLInputElement;
 const unitList = (name = 'Inactivity before sign-out') => screen.getByRole('combobox', { name: `Unit of ${name}` });
-const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
+/** The pause a typed text waits for, run at once on the field's clock. */
+const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(SETTINGS_TEXT_DELAY_MS + 200); });
 /** The focus leaves the pair for the page. */
 const leave = (element: Element = number()) => fireEvent.blur(element, { relatedTarget: document.body });
 const type = (text: string) => {
