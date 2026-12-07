@@ -1,6 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { BadRequestException } from '@nestjs/common';
 import { AdminCoaTemplatesService } from '../admin-coa-templates.service';
+import { expectCodedRefusal } from '../../../common/__tests__/coded-refusal';
 
 // Template account numbers follow the accounts' bound: whole numbers greater than zero, at most
 // 15 digits (`accounts/account-number.ts`). A row create or edit refuses a longer one, the CSV
@@ -48,6 +49,35 @@ async function testRowCreateAndEdit() {
   assert.equal(zero.message, `account_number ${RULE}`);
   const consolidation = await refusal(() => svc.updateAccount('t1', '6156100', { consolidation_account_number: '6156300000123456' }));
   assert.equal(consolidation.message, `consolidation_account_number ${RULE}`);
+
+  // A number the template already has: refused with a code and the number, which the screen words.
+  await expectCodedRefusal({
+    status: 409, code: 'COA_TEMPLATE_ACCOUNT_NUMBER_TAKEN', message: 'An account with this account_number already exists in the template',
+    params: { number: 6156100 },
+  }, () => svc.createAccount('t1', { account_number: '6156100', account_name: 'Again' }));
+  await expectCodedRefusal({
+    status: 409, code: 'COA_TEMPLATE_ACCOUNT_NUMBER_TAKEN', message: 'Another account with this account_number already exists',
+    params: { number: 6156100 },
+  }, () => svc.updateAccount('t1', '615630000012', { account_number: '6156100' }));
+}
+
+/** A template version the database already has for its country and code: refused with a code, the code and the version. */
+async function testVersionTaken() {
+  const template: any = { id: 't1', is_global: false, country_iso: 'FR', template_code: 'FR-PCG', template_name: 'PCG', version: '1.0' };
+  const taken = Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
+  const repo: any = {
+    manager: { query: async () => [] },
+    create: (entity: any) => entity,
+    findOne: async () => ({ ...template }),
+    save: async () => { throw taken; },
+  };
+  const svc = new AdminCoaTemplatesService(repo, { log: async () => undefined } as any);
+  const expected = {
+    status: 409, code: 'COA_TEMPLATE_VERSION_TAKEN', message: 'Template version already exists for this country and code',
+    params: { code: 'FR-PCG', version: '2.0' },
+  };
+  await expectCodedRefusal(expected, () => svc.create({ country_iso: 'fr', template_code: 'FR-PCG', template_name: 'PCG', version: '2.0' }));
+  await expectCodedRefusal(expected, () => svc.update('t1', { version: '2.0' }));
 }
 
 async function testImport() {
@@ -72,7 +102,7 @@ async function testImport() {
 
 async function main() {
   const failures: string[] = [];
-  for (const test of [testRowCreateAndEdit, testImport]) {
+  for (const test of [testRowCreateAndEdit, testVersionTaken, testImport]) {
     try {
       await test();
     } catch (err) {

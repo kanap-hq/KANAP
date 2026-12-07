@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { isUUID } from 'class-validator';
 import { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
@@ -7,6 +7,7 @@ import { DataAccessReservedException, isReservedDimensionValueWrite } from '../d
 import { AuditService } from '../audit/audit.service';
 import { compileAgFilterCondition, createParamNameGenerator, escapeLikePattern } from '../common/ag-grid-filtering';
 import { BulkDeleteResult } from '../common/delete.types';
+import { takenRefusal } from '../common/duplicate-name';
 import { checkIds, lineUsages, RecordInUseException, refusalDetails, refusalsFrom, type DeleteRefusal } from '../common/record-in-use';
 import { parseExportPagination, parsePagination } from '../common/pagination';
 import { textSortKey, type TextSortKey } from '../common/list-sort';
@@ -182,6 +183,13 @@ function withAppliesToBlanks<T>(filters: T): T {
 
 export function duplicateValueMessage(name: string, axis: { name: string | null }): string {
   return `A value named ${name} already exists in ${analyticsAxisInSentence(axis)}.`;
+}
+
+/** A value name another value of the same dimension has (ignoring case). */
+function valueNameTaken(name: string, axis: { name: string | null }) {
+  return takenRefusal(HttpStatus.BAD_REQUEST, duplicateValueMessage(name, axis), {
+    field: 'name', code: 'ANALYTICS_VALUE_NAME_TAKEN', params: { name },
+  });
 }
 
 /**
@@ -713,7 +721,7 @@ export class AnalyticsCategoriesService {
         );
       saved = firstReturnedRow<StoredAnalyticsCategory>(rows);
     } catch (err: any) {
-      if (err?.code === '23505') throw analyticsRefusal(duplicateValueMessage(values.name, axis), 'name');
+      if (err?.code === '23505') throw valueNameTaken(values.name, axis);
       if (err?.code === '23514') {
         // The CHECK constraint mirrors `normalizeAppliesTo`; this only fires on a rule the service missed.
         if (err?.constraint === 'analytics_categories_applies_to_check') {
@@ -776,7 +784,7 @@ export class AnalyticsCategoriesService {
         LIMIT 1`,
       [ctx.tenantId, values.axis_id, values.name, id],
     );
-    if (duplicate) throw analyticsRefusal(duplicateValueMessage(values.name, axis), 'name');
+    if (duplicate) throw valueNameTaken(values.name, axis);
   }
 
   /** The list query: tenant, dimension, lifecycle scope, quick search and grid filters. */

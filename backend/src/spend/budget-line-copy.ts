@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { budgetColumnName, readBudgetColumns } from '../budget-columns/budget-columns.util';
+import { readBudgetColumns } from '../budget-columns/budget-columns.util';
+import { frozenColumnParams } from '../freeze/frozen-column';
 import {
   AMOUNT_MEASURES,
   AmountMeasure,
@@ -104,6 +105,15 @@ function measureOf(value: unknown, field: string): AmountMeasure {
 }
 
 /**
+ * A refusal a person reads on the budget tab: the 400 and the English `message` as they were, for the
+ * other readers, with the `code` and the `params` the interface translates (`errors:<code>`). A column
+ * it names goes as `frozenColumnParams` sends it, so the screen names it in the person's language.
+ */
+function refusal(code: string, message: string, params: Record<string, unknown>): BadRequestException {
+  return new BadRequestException({ statusCode: 400, error: 'Bad Request', code, message, params });
+}
+
+/**
  * Validates and plans the copy, checks the freeze and the base, then writes
  * the destination's twelve months. The line and the version are locked by
  * the caller (`bulk-upsert`). `recordColumnCopy` then stores the record.
@@ -126,7 +136,8 @@ export async function writeCopyPayload(ctx: AmountsWriteContext, itemId: string,
   const { manager, scope } = ctx;
   const tenantId = ctx.version.tenant_id;
   const [item] = await loadItemsValidIn(manager, scope, tenantId, year, [itemId]);
-  if (!item) throw new BadRequestException(`The line has no month in ${year}: its dates leave nothing to copy to.`);
+  // The line's dates moved to another year since the screen read it: there is no month to copy to.
+  if (!item) throw refusal('BUDGET_COPY_NO_MONTH', `The line has no month in ${year}: its dates leave nothing to copy to.`, { year });
   const stored = (await readVersionMonths(manager, scope, tenantId, [ctx.version])).get(ctx.version.id)!.months;
   const sourceRecord = (await versionRoundInputs(manager, scope, ctx.version)).find((record) => record.measure === source);
   // The calendars of the source's lines, held FOR KEY SHARE after the version's lock and before the months (`budget-locks.ts`).
@@ -137,15 +148,23 @@ export async function writeCopyPayload(ctx: AmountsWriteContext, itemId: string,
   const plan = planColumnCopy(item, stored[source], sourceRecord, year, pct, calendars);
 
   if (plan.empty) {
-    const name = budgetColumnName(await readBudgetColumns(manager, tenantId), source);
+    const names = frozenColumnParams(await readBudgetColumns(manager, tenantId), source);
     const nothing = stored[source].every((cents) => cents === 0n) && !sourceRecord?.lines.length;
-    throw new BadRequestException(nothing
-      ? `Nothing to copy: ${name} ${year} is empty.`
-      : `Nothing to copy: ${name} ${year} has no amount within the line's dates.`);
+    throw refusal(nothing ? 'BUDGET_COPY_EMPTY_SOURCE' : 'BUDGET_COPY_SOURCE_OUTSIDE_DATES', nothing
+      ? `Nothing to copy: ${names.column} ${year} is empty.`
+      : `Nothing to copy: ${names.column} ${year} has no amount within the line's dates.`,
+    { ...names, year });
   }
   // Same year: a calendar without days for it cannot be replaced silently, as a lines write refuses it.
+  // Its days were taken out since the lines were written: the screen says where to put them back.
   const changed = plan.issues.find((issue) => issue.kind !== 'disabled');
-  if (changed) throw new BadRequestException(`Line ${changed.lineNumber}: ${missingCalendarYearMessage(changed.calendar, year)}`);
+  if (changed) {
+    throw refusal('BUDGET_COPY_CALENDAR_NO_DAYS', `Line ${changed.lineNumber}: ${missingCalendarYearMessage(changed.calendar, year)}`, {
+      line: changed.lineNumber,
+      calendar: changed.calendar,
+      year,
+    });
+  }
 
   const upliftText = pct.toString();
   const record = copiedColumnRecord(plan, sourceRecord, { sourceYear: year, sourceMeasure: source, destinationYear: year, upliftPct: upliftText, validity: item.validity });

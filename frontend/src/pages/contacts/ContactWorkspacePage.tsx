@@ -17,7 +17,7 @@ import SupplierSelect from '../../components/fields/SupplierSelect';
 import { matching } from '../../components/finance/itemReferences';
 import { guessCountryFromDialCode, splitPhone } from '../../lib/phoneUtils';
 import { attentionDotSx, drawerFieldValueSx, longFormSurfaceFieldSx } from '../../theme/formSx';
-import { getApiErrorMessage } from '../../utils/apiErrorMessage';
+import { getApiErrorCode, getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { getDotColor } from '../../utils/statusColors';
 import { CountryField } from '../companies/CompanyFields';
 import {
@@ -222,8 +222,7 @@ function ContactEditor({ id }: { id: string }) {
           void queryClient.invalidateQueries({ queryKey: recordUsagesKey('contacts', contactId), exact: true });
         }
       } catch (e) {
-        const status = (e as { response?: { status?: number } } | null)?.response?.status;
-        const message = field === 'email' && status === 400
+        const message = field === 'email' && getApiErrorCode(e as Parameters<typeof getApiErrorCode>[0]) === 'CONTACT_EMAIL_TAKEN'
           ? t('contacts.messages.emailTaken')
           : getApiErrorMessage(e, t, t('contacts.messages.saveFailed'));
         if (field === 'name') setPageError(message);
@@ -394,10 +393,9 @@ function ContactEditor({ id }: { id: string }) {
         const path = returnTo ? `${LIST_PATH}/${createdRef}/overview${back}` : withContext(`${LIST_PATH}/${createdRef}/overview`);
         return { id: created.id, token: created.creation_token, path, reference: contactReference(created) };
       } catch (e) {
-        const status = (e as { response?: { status?: number } } | null)?.response?.status;
         const message = getApiErrorMessage(e, t, t('contacts.messages.createFailed'));
         // The email is the one field the page cannot check by itself: another contact may have it.
-        if (status === 400 && /email/i.test(message)) setErrors((prev) => ({ ...prev, email: t('contacts.messages.emailTaken') }));
+        if (getApiErrorCode(e as Parameters<typeof getApiErrorCode>[0]) === 'CONTACT_EMAIL_TAKEN') setErrors((prev) => ({ ...prev, email: t('contacts.messages.emailTaken') }));
         else setPageError(message);
         return null;
       }

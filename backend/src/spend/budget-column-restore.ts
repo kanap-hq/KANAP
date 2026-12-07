@@ -117,7 +117,15 @@ const CALCULATIONS: Record<Exclude<RoundMethod, 'manual'>, readonly string[]> = 
 const FTE_LIMITS = { label: 'The FTE of the record', decimals: 2, min: '0', maxAbs: '10000000' };
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
-const refused = (text: string) => new BadRequestException(text);
+/**
+ * A 400 a person reads. The English text as it was, for the readers that take the message alone, and
+ * the `code` and the `params` the caught error carries when it carries them, so the screen words its
+ * own sentence (`errors:<code>`) instead of reading the English one.
+ */
+const refused = (text: string, code?: string, params?: Record<string, unknown>) =>
+  code
+    ? new BadRequestException({ statusCode: 400, error: 'Bad Request', code, message: text, params: params ?? {} })
+    : new BadRequestException(text);
 
 /* ── What a calculation may hold ───────────────────────────────────────────── */
 
@@ -443,7 +451,7 @@ function parseRecord(raw: unknown, measure: AmountMeasure, year: number, months:
     try {
       lines = parseCostLines(raw.lines, year);
     } catch (err) {
-      if (err instanceof CostingInputError) throw refused(err.message);
+      if (err instanceof CostingInputError) throw refused(err.message, err.code, err.params);
       throw err;
     }
   }
@@ -516,11 +524,11 @@ function rebuildFromLines(
   try {
     result = computeColumn(lines, year, lineCalendarDays(calendars, year));
   } catch (err) {
-    if (err instanceof CostingInputError) throw refused(err.message);
+    if (err instanceof CostingInputError) throw refused(err.message, err.code, err.params);
     throw err;
   }
   if (fields.method === 'computed' && !sameMonths(result.month_cents, months)) {
-    throw refused('The months are not what the record\'s lines give: the column follows its lines.');
+    throw refused('The months are not what the record\'s lines give: the column follows its lines.', 'BUDGET_RESTORE_MONTHS_NOT_FROM_LINES');
   }
   const calculation = fields.last_calculation;
   let rebuilt: LastCalculation | null = calculation;
@@ -560,7 +568,10 @@ export async function writeRestorePayload(ctx: AmountsWriteContext, rawPayload: 
   const ids = lines.flatMap((line) => (line.working_day_profile_id ? [line.working_day_profile_id] : []));
   const calendars = await loadWorkingDayProfiles(ctx.manager, ctx.version.tenant_id, ids, { lock: 'key share' });
   lines.forEach((line, index) => {
-    if (line.working_day_profile_id && !calendars.has(line.working_day_profile_id)) throw refused(`Line ${index + 1}: the calendar was not found.`);
+    // The same code and the same parameter as a lines write gives for the same calendar gone.
+    if (line.working_day_profile_id && !calendars.has(line.working_day_profile_id)) {
+      throw refused(`Line ${index + 1}: the calendar was not found.`, 'BUDGET_LINE_CALENDAR_NOT_FOUND', { line: index + 1 });
+    }
   });
   const record = parsed ? rebuildFromLines(parsed, months, year, calendars) : null;
 

@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { takenRefusal } from '../../../common/duplicate-name';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiAgentAuditEvent } from '../entities/ai-agent-audit-event.entity';
 import { AiAgentDefinition } from '../entities/ai-agent-definition.entity';
@@ -116,6 +117,11 @@ function auditView(profile: AiSharedContextProfile): Record<string, unknown> {
   };
 }
 
+/** A key another shared context profile of the workspace has, archived ones included. */
+function profileKeyTaken(key: string) {
+  return takenRefusal(HttpStatus.BAD_REQUEST, 'Shared context profile key already exists.', { code: 'AI_SHARED_CONTEXT_KEY_TAKEN', params: { key } });
+}
+
 @Injectable()
 export class AiSharedContextProfileService {
   async list(context: AiExecutionContextWithManager): Promise<{ items: Record<string, unknown>[] }> {
@@ -135,7 +141,7 @@ export class AiSharedContextProfileService {
     const repo = context.manager.getRepository(AiSharedContextProfile);
     const existing = await repo.findOne({ where: { tenant_id: context.tenantId, profile_key: profileKey } });
     if (existing) {
-      throw new BadRequestException('Shared context profile key already exists.');
+      throw profileKeyTaken(profileKey);
     }
     const now = new Date();
     const profile = await repo.save(repo.create({
@@ -171,7 +177,7 @@ export class AiSharedContextProfileService {
       if (nextKey !== profile.profile_key) {
         const existing = await repo.findOne({ where: { tenant_id: context.tenantId, profile_key: nextKey } });
         if (existing && existing.id !== profile.id) {
-          throw new BadRequestException('Shared context profile key already exists.');
+          throw profileKeyTaken(nextKey);
         }
         profile.profile_key = nextKey;
       }

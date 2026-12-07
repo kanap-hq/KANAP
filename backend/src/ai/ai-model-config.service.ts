@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { takenRefusal } from '../common/duplicate-name';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
@@ -542,7 +543,9 @@ export class AiModelConfigService {
       const code = (error as { code?: string })?.code;
       const constraint = (error as { constraint?: string })?.constraint;
       if (code === '23505' && constraint === 'uq_ai_model_configs_tenant_name') {
-        throw new ConflictException('An AI model with this name already exists.');
+        throw takenRefusal(HttpStatus.CONFLICT, 'An AI model with this name already exists.', {
+          code: 'AI_MODEL_NAME_TAKEN', params: { name: config.name },
+        });
       }
       throw error;
     }

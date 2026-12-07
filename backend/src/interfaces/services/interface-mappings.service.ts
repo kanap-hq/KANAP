@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { takenRefusal } from '../../common/duplicate-name';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { AuditService } from '../../audit/audit.service';
@@ -220,7 +221,9 @@ export class InterfaceMappingsService {
       group.id !== excludeId && this.normalizeGroupTitleKey(group.title) === normalizedTitle
     ));
     if (duplicate) {
-      throw new BadRequestException('A mapping group with this title already exists in this set');
+      throw takenRefusal(HttpStatus.BAD_REQUEST, 'A mapping group with this title already exists in this set', {
+        code: 'INTERFACE_MAPPING_GROUP_TITLE_TAKEN', params: { title },
+      });
     }
   }
 
@@ -234,7 +237,9 @@ export class InterfaceMappingsService {
     const repo = this.getRuleRepo(manager);
     const existing = await repo.findOne({ where: { mapping_set_id: mappingSetId, rule_key: ruleKey } as any });
     if (existing && existing.id !== excludeId) {
-      throw new BadRequestException('A mapping rule with this rule_key already exists in this set');
+      throw takenRefusal(HttpStatus.BAD_REQUEST, 'A mapping rule with this rule_key already exists in this set', {
+        code: 'INTERFACE_MAPPING_RULE_KEY_TAKEN', params: { key: ruleKey },
+      });
     }
   }
 

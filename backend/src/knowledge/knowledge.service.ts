@@ -17,6 +17,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { takenRefusal } from '../common/duplicate-name';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomUUID } from 'crypto';
@@ -871,6 +872,12 @@ function readableDocumentRelations<T extends Record<string, unknown>>(relations:
     }),
   ) as Partial<T>;
 }
+
+/** A document type name another type has (ignoring case). */
+function documentTypeNameTaken(name: string) {
+  return takenRefusal(HttpStatus.BAD_REQUEST, 'Document type already exists', { code: 'DOCUMENT_TYPE_NAME_TAKEN', params: { name } });
+}
+
 @Injectable()
 export class KnowledgeService {
   private readonly logger = new Logger(KnowledgeService.name);
@@ -5283,7 +5290,7 @@ export class KnowledgeService {
       .createQueryBuilder('t')
       .where('lower(t.name) = lower(:name)', { name })
       .getOne();
-    if (existing) throw new BadRequestException('Document type already exists');
+    if (existing) throw documentTypeNameTaken(name);
 
     const entity = repo.create({
       name,
@@ -5321,7 +5328,7 @@ export class KnowledgeService {
         .andWhere('lower(t.name) = lower(:name)', { name })
         .getOne();
       if (duplicate) {
-        throw new BadRequestException('Document type already exists');
+        throw documentTypeNameTaken(name);
       }
       existing.name = name;
     }

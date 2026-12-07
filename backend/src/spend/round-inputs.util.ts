@@ -385,12 +385,22 @@ function sameFields(stored: RoundInput, next: RoundInputFields): boolean {
     && sameDecimal(stored.fte, next.fte);
 }
 
+/**
+ * A 400 for an input the user must correct: the status and the English `message` as they were, for
+ * the other readers, with the `code` and the `params` the interface translates when the refusal names
+ * one (`errors:<code>`, `getApiErrorMessage`). Without a code the 400 stays as it was, message alone.
+ */
+function refusal(code: string | undefined, message: string, params?: Record<string, unknown>): BadRequestException {
+  if (!code) return new BadRequestException(message);
+  return new BadRequestException({ statusCode: 400, error: 'Bad Request', code, message, params: params ?? {} });
+}
+
 /** A 400 for an input the user must correct. */
 function asBadRequest<T>(fn: () => T): T {
   try {
     return fn();
   } catch (err) {
-    if (err instanceof CostingInputError) throw new BadRequestException(err.message);
+    if (err instanceof CostingInputError) throw refusal(err.code, err.message, err.params);
     throw err;
   }
 }
@@ -783,11 +793,19 @@ async function resolveLineCalendars(
   lines.forEach((line, index) => {
     const id = line.working_day_profile_id;
     if (!id) return;
+    const n = index + 1;
     const calendar = calendars.get(id);
-    if (!calendar) throw new BadRequestException(`Line ${index + 1}: the calendar was not found.`);
+    // Both refusals are the calendar changed since the lines were saved: the table still holds its id,
+    // and still offers a disabled calendar the stored lines use. They carry the code their sentence
+    // needs, the line it names and, for the disabled one, the calendar.
+    if (!calendar) throw refusal('BUDGET_LINE_CALENDAR_NOT_FOUND', `Line ${n}: the calendar was not found.`, { line: n });
     if (isProfileActive(calendar)) return;
     const usedBy = (measure: AmountMeasure) => stored.find((r) => r.measure === measure)?.lines.some((l) => l.working_day_profile_id === id) ?? false;
-    if (!measures.every(usedBy)) throw new BadRequestException(`Line ${index + 1}: ${calendar.name} is disabled. Pick an enabled calendar.`);
+    if (!measures.every(usedBy)) {
+      throw refusal('BUDGET_LINE_CALENDAR_DISABLED', `Line ${n}: ${calendar.name} is disabled. Pick an enabled calendar.`, {
+        line: n, calendar: calendar.name,
+      });
+    }
     if (!warnings.includes(DISABLED_CALENDAR_WARNING)) warnings.push(DISABLED_CALENDAR_WARNING);
   });
   return { calendars, warnings };

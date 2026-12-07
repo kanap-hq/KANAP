@@ -109,6 +109,32 @@ describe('getApiErrorMessage', () => {
       .toBe('Ya existe un centro de coste con el código DSI-GRP.');
   });
 
+  it('words every other taken code, name or address in French, with the value taken', () => {
+    // [status, code, the server's English sentence, params, the French sentence]
+    const taken: Array<[number, string, string, Record<string, unknown> | undefined, string]> = [
+      [400, 'ANALYTICS_AXIS_CODE_TAKEN', 'A dimension with code nature already exists.', { code: 'nature' }, 'Une dimension porte déjà le code nature.'],
+      [400, 'ANALYTICS_AXIS_NAME_TAKEN', 'A dimension named Nature already exists.', { name: 'Nature' }, 'Une dimension porte déjà le nom Nature.'],
+      [400, 'ANALYTICS_VALUE_NAME_TAKEN', 'A value named Licences already exists in Nature.', { name: 'Licences' }, 'Une valeur porte déjà le nom Licences dans cette dimension.'],
+      [400, 'CALENDAR_CODE_TAKEN', 'A calendar with code FR already exists.', { code: 'FR' }, 'Un calendrier porte déjà le code FR.'],
+      [400, 'CALENDAR_NAME_TAKEN', 'A calendar named France already exists.', { name: 'France' }, 'Un calendrier porte déjà le nom France.'],
+      [409, 'TECHNOLOGY_VERSION_TAKEN', 'This version already exists.', { label: '10.1' }, 'Cette technologie a déjà la version 10.1.'],
+      [400, 'INTERFACE_BINDING_TAKEN', 'Binding already exists for this leg and environment', { environment: 'prod' }, "Ce tronçon a déjà une liaison pour l'environnement Production."],
+      [400, 'INTERFACE_MAPPING_GROUP_TITLE_TAKEN', 'A mapping group with this title already exists in this set', { title: 'Commandes' }, 'Un groupe porte déjà le titre Commandes.'],
+      [400, 'INTERFACE_MAPPING_RULE_KEY_TAKEN', 'A mapping rule with this rule_key already exists in this set', { key: 'CMD-1' }, 'Une règle porte déjà la clé CMD-1.'],
+      [400, 'DOCUMENT_TYPE_NAME_TAKEN', 'Document type already exists', { name: 'Procédure' }, 'Un type de document porte déjà le nom Procédure.'],
+      [400, 'CONTACT_EMAIL_TAKEN', 'A contact with this email already exists', undefined, 'Un autre contact utilise déjà cet e-mail.'],
+      [409, 'AI_MODEL_NAME_TAKEN', 'An AI model with this name already exists.', { name: 'Haiku' }, 'Un modèle IA porte déjà le nom Haiku.'],
+      [400, 'AI_SHARED_CONTEXT_KEY_TAKEN', 'Shared context profile key already exists.', { key: 'regles-maison' }, 'Un profil porte déjà ce nom, peut-être archivé.'],
+      [409, 'COA_TEMPLATE_VERSION_TAKEN', 'Template version already exists for this country and code', { code: 'FR-PCG', version: '2.0' }, 'La version 2.0 du modèle FR-PCG existe déjà pour ce pays.'],
+      [409, 'COA_TEMPLATE_ACCOUNT_NUMBER_TAKEN', 'An account with this account_number already exists in the template', { number: 6156100 }, 'Ce modèle a déjà un compte numéro 6156100.'],
+    ];
+    const fr = i18n.getFixedT('fr');
+    for (const [status, code, message, params, french] of taken) {
+      const refusal = { response: { status, data: { statusCode: status, code, message, ...(params ? { params } : {}) } } };
+      expect(getApiErrorMessage(refusal, fr, 'fallback'), code).toBe(french);
+    }
+  });
+
   it('translates a repeated data access query in French, with its parameter', () => {
     const repeated = (parameter: string) => ({
       response: {
@@ -679,6 +705,152 @@ describe('getApiErrorMessage', () => {
     expect(getApiErrorMessage(refused, t, 'fallback')).toBe(
       'This line has amounts in Actuals 2026, a frozen OPEX column. Unfreeze the column first, or change the type from a later year.',
     );
+  });
+
+  it('words the copy of a budget line and an amount over its limit in the language of the screen', () => {
+    /** A refusal of the budget tab, as the API answers it: a 400, its `code`, the English `message` and its parameters. */
+    const refusal = (code: string, params: Record<string, unknown>) => ({
+      response: { status: 400, data: { statusCode: 400, error: 'Bad Request', code, message: 'English', params } },
+    });
+    // A column the server names by its key only is shown as the screen names it; a column the
+    // workspace gave a name keeps that name, as a frozen one does.
+    const cases: Array<[string, Record<string, unknown>, Record<string, string>]> = [
+      ['BUDGET_COPY_NO_MONTH', { year: 2026 }, {
+        fr: 'La ligne n’a aucun mois en 2026\u00a0: ses dates ne laissent rien à copier.',
+        de: 'Die Zeile hat keinen Monat in 2026: ihre Daten lassen nichts zum Kopieren.',
+        es: 'La línea no tiene ningún mes en 2026: sus fechas no dejan nada que copiar.',
+      }],
+      ['BUDGET_COPY_EMPTY_SOURCE', { column: 'Budget', columnKey: 'budget', year: 2026 }, {
+        fr: 'Rien à copier\u00a0: Budget 2026 est vide.',
+        de: 'Nichts zum Kopieren: Budget 2026 ist leer.',
+        es: 'Nada que copiar: Presupuesto 2026 está vacío.',
+      }],
+      ['BUDGET_COPY_SOURCE_OUTSIDE_DATES', { column: 'Actuals', columnKey: 'actual', year: 2026 }, {
+        fr: 'Rien à copier\u00a0: Réalisé 2026 n’a aucun montant dans les dates de la ligne.',
+        de: 'Nichts zum Kopieren: Ist-Werte 2026 hat keinen Betrag innerhalb der Daten der Zeile.',
+        es: 'Nada que copiar: Realizado 2026 no tiene ningún importe dentro de las fechas de la línea.',
+      }],
+      ['BUDGET_COPY_CALENDAR_NO_DAYS', { line: 2, calendar: 'France 218', year: 2026 }, {
+        fr: 'Ligne 2\u00a0: France 218 n’a aucun jour ouvré en 2026. Ajoutez-les sur la page Calendriers de jours ouvrés.',
+        de: 'Zeile 2: France 218 hat keine Arbeitstage für 2026. Ergänzen Sie sie auf der Seite Arbeitstagekalender.',
+        es: 'Línea 2: France 218 no tiene días laborables para 2026. Añádelos en la página Calendarios laborales.',
+      }],
+      ['BUDGET_AMOUNT_TOO_LARGE', { column: 'Budget', columnKey: 'budget' }, {
+        fr: 'Le montant de Budget est trop grand.',
+        de: 'Der Betrag für Budget ist zu groß.',
+        es: 'El importe de Presupuesto es demasiado grande.',
+      }],
+      ['BUDGET_COPY_EMPTY_SOURCE', { column: 'Budget v2', columnKey: 'budget', columnName: 'Budget v2', year: 2026 }, {
+        de: 'Nichts zum Kopieren: Budget v2 2026 ist leer.',
+      }],
+    ];
+    for (const [code, params, words] of cases) {
+      for (const [language, sentence] of Object.entries(words)) {
+        expect(getApiErrorMessage(refusal(code, params), i18n.getFixedT(language), 'fallback'), `${code} in ${language}`).toBe(sentence);
+      }
+    }
+  });
+
+  it('words a quantity and price line refusal in the language of the screen', () => {
+    /** A refusal of the lines table, as the API answers it: a 400, its `code`, the English `message` and its parameters. */
+    const refusal = (code: string, params: Record<string, unknown>) => ({
+      response: { status: 400, data: { statusCode: 400, error: 'Bad Request', code, message: 'English', params } },
+    });
+    // Each names the line the server numbers among the lines it was sent; the disabled calendar
+    // names it too. `BUDGET_COPY_CALENDAR_NO_DAYS`, already above, is the same sentence the lines
+    // table sends when a calendar has no working days for the year.
+    const cases: Array<[string, Record<string, unknown>, Record<string, string>]> = [
+      ['BUDGET_LINE_DAYS_PER_MONTH', { line: 2 }, {
+        fr: 'Ligne 2\u00a0: les jours par mois doivent valoir plus de 0 et au plus 31.',
+        de: 'Zeile 2: Tage pro Monat müssen mehr als 0 und höchstens 31 sein.',
+        es: 'Línea 2: los días por mes deben ser mayores que 0 y como máximo 31.',
+      }],
+      ['BUDGET_LINE_COMPUTED_TOO_LARGE', { line: 1 }, {
+        fr: 'Ligne 1\u00a0: le montant calculé est trop grand.',
+        de: 'Zeile 1: der berechnete Betrag ist zu groß.',
+        es: 'Línea 1: el importe calculado es demasiado grande.',
+      }],
+      ['BUDGET_LINE_CALENDAR_NOT_FOUND', { line: 3 }, {
+        fr: 'Ligne 3\u00a0: le calendrier n’a pas été trouvé.',
+        de: 'Zeile 3: der Kalender wurde nicht gefunden.',
+        es: 'Línea 3: no se ha encontrado el calendario.',
+      }],
+      ['BUDGET_LINE_CALENDAR_DISABLED', { line: 2, calendar: 'Old calendar' }, {
+        fr: 'Ligne 2\u00a0: Old calendar est désactivé. Choisissez un calendrier activé.',
+        de: 'Zeile 2: Old calendar ist deaktiviert. Wählen Sie einen aktivierten Kalender.',
+        es: 'Línea 2: Old calendar está desactivado. Elija un calendario activado.',
+      }],
+      // One code for the field's whole limit, so the sentence names the column by its header.
+      ['BUDGET_LINE_VALUE_NOT_ACCEPTED', { line: 2, field: 'quantity' }, {
+        fr: 'Ligne 2\u00a0: valeur non acceptée pour Quantité.',
+        de: 'Zeile 2: Wert für Menge nicht akzeptiert.',
+        es: 'Línea 2: valor no aceptado para Cantidad.',
+      }],
+      ['BUDGET_LINE_VALUE_NOT_ACCEPTED', { line: 1, field: 'unit_price' }, {
+        fr: 'Ligne 1\u00a0: valeur non acceptée pour Prix unitaire.',
+        de: 'Zeile 1: Wert für Stückpreis nicht akzeptiert.',
+        es: 'Línea 1: valor no aceptado para Precio unitario.',
+      }],
+    ];
+    for (const [code, params, words] of cases) {
+      for (const [language, sentence] of Object.entries(words)) {
+        expect(getApiErrorMessage(refusal(code, params), i18n.getFixedT(language), 'fallback'), `${code} in ${language}`).toBe(sentence);
+      }
+    }
+  });
+
+  it('words the refusals of a column copy in the language of the screen', () => {
+    /** A refusal of a column copy, as the API answers it: a 400, its `code`, the English `message` and its parameters. */
+    const copyRefusal = (data: Record<string, unknown>) => ({
+      response: { status: 400, data: { statusCode: 400, error: 'Bad Request', message: 'English', ...data } },
+    });
+    // A copy names the budget line, then the reason. The reason of the second case is the line's own
+    // refusal, worded by its own code; the third has no code of its own, so the server's sentence is
+    // the only one there is, word for word.
+    const cases: Array<[Record<string, unknown>, Record<string, string>]> = [
+      [{ code: 'BUDGET_COLUMN_COPY_PRICE_TOO_LARGE', params: { item: 'Serveurs Dell', line: 'Mainframe' } }, {
+        fr: 'Serveurs Dell, Mainframe : le prix unitaire après la hausse est trop grand.',
+        de: 'Serveurs Dell, Mainframe: der Stückpreis nach der Erhöhung ist zu groß.',
+        es: 'Serveurs Dell, Mainframe: el precio unitario tras el incremento es demasiado grande.',
+      }],
+      // A price line without a label: the server names it `Line 1`, the screen in its own words.
+      [{ code: 'BUDGET_COLUMN_COPY_PRICE_TOO_LARGE', params: { item: 'Serveurs Dell', line: 'Line 1', lineNumber: 1 } }, {
+        fr: 'Serveurs Dell, Ligne 1 : le prix unitaire après la hausse est trop grand.',
+        de: 'Serveurs Dell, Zeile 1: der Stückpreis nach der Erhöhung ist zu groß.',
+        es: 'Serveurs Dell, Línea 1: el precio unitario tras el incremento es demasiado grande.',
+      }],
+      [{ code: 'BUDGET_COLUMN_COPY_LINE_REFUSED', params: { item: 'Serveurs Dell', code: 'BUDGET_LINE_COMPUTED_TOO_LARGE', params: { line: 2 } } }, {
+        fr: 'Serveurs Dell : Ligne 2 : le montant calculé est trop grand.',
+        de: 'Serveurs Dell: Zeile 2: der berechnete Betrag ist zu groß.',
+        es: 'Serveurs Dell: Línea 2: el importe calculado es demasiado grande.',
+      }],
+      [{ code: 'BUDGET_COLUMN_COPY_LINE_REFUSED', message: 'Serveurs Dell: Line 2: choose a calendar for a price per day.', params: { item: 'Serveurs Dell', params: {} } }, {
+        fr: 'Serveurs Dell: Line 2: choose a calendar for a price per day.',
+        de: 'Serveurs Dell: Line 2: choose a calendar for a price per day.',
+        es: 'Serveurs Dell: Line 2: choose a calendar for a price per day.',
+      }],
+    ];
+    for (const [body, words] of cases) {
+      for (const [language, sentence] of Object.entries(words)) {
+        const code = String(body.code);
+        expect(getApiErrorMessage(copyRefusal(body), i18n.getFixedT(language), 'fallback'), `${code} in ${language}`).toBe(sentence);
+      }
+    }
+  });
+
+  it('words the restore refused because the lines give other months', () => {
+    const refused = {
+      response: {
+        status: 400,
+        data: { statusCode: 400, error: 'Bad Request', code: 'BUDGET_RESTORE_MONTHS_NOT_FROM_LINES', message: 'English', params: {} },
+      },
+    };
+    expect(getApiErrorMessage(refused, i18n.getFixedT('fr'), 'fallback'))
+      .toBe('Les lignes de la colonne ne donnent plus les montants d’ouverture : la colonne suit ses lignes.');
+    expect(getApiErrorMessage(refused, i18n.getFixedT('de'), 'fallback'))
+      .toBe('Die Zeilen der Spalte ergeben nicht mehr die Beträge beim Öffnen: Die Spalte folgt ihren Zeilen.');
+    expect(getApiErrorMessage(refused, i18n.getFixedT('es'), 'fallback'))
+      .toBe('Las líneas de la columna ya no dan los importes de apertura: la columna sigue a sus líneas.');
   });
 
   it('translates a refused company metric', () => {
