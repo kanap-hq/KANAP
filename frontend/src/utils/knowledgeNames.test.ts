@@ -25,7 +25,6 @@ void instance.init({
   },
   defaultNS: 'knowledge',
   interpolation: { escapeValue: false },
-  initImmediate: false,
 });
 const tIn = (lng: string) => instance.getFixedT(lng) as unknown as TFunction;
 const t = tIn('fr');

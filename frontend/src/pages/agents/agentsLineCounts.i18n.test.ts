@@ -18,7 +18,6 @@ void instance.init({
   },
   defaultNS: 'agents',
   interpolation: { escapeValue: false },
-  initImmediate: false,
 });
 
 const t = (lng: string, key: string, count: number) => instance.getFixedT(lng, 'agents')(key, { count });
