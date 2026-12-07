@@ -179,6 +179,29 @@ export function personEmailNotAnAddress(email: string): BadRequestException {
   });
 }
 
+/**
+ * The address a request gives for a person, read before anything is written and in the same words for
+ * whoever writes it: `createUser` (the route, the Microsoft sign-in, the trial activation, the sample
+ * data) and `updateUser`, which passes the person being changed so that their own address comes back.
+ * Nothing is put in form: the address is stored as it is written, and only compared without regard to
+ * case, so the same address in another case is one address and not another person.
+ */
+async function assertPersonEmailFree(repo: Repository<User>, email: unknown, exceptUserId?: string): Promise<void> {
+  const value = typeof email === 'string' ? email : '';
+  if (!value.trim()) throw userEmailRequired();
+  if (!PERSON_EMAIL_RE.test(value)) throw personEmailNotAnAddress(value);
+  // The address of an existing person, whatever their status and in any case, is refused and that
+  // person left as they are. A caller that finds or creates looks the person up first (Microsoft
+  // sign-in, the sample data script).
+  const lookup = repo
+    .createQueryBuilder('u')
+    .select('u.id')
+    .where('u.tenant_id = app_current_tenant()')
+    .andWhere('lower(u.email) = lower(:email)', { email: value });
+  const existing = exceptUserId ? await lookup.andWhere('u.id <> :exceptUserId', { exceptUserId }).getOne() : await lookup.getOne();
+  if (existing) throw userEmailTaken();
+}
+
 const INVITATION_EMAIL_NOT_SENT_MESSAGE = 'The invitation is saved, but its e-mail could not be sent. Send the invitation again.';
 
 /** 502 `INVITATION_EMAIL_NOT_SENT`: the invitation is committed, its e-mail failed. */
@@ -961,19 +984,7 @@ export class UsersService {
     // Every caller writes a person with an address (the route, the Microsoft sign-in, the trial
     // activation, the test helpers), and none of them may write one without. Read here, before
     // anything is looked up or written: a person with no address is refused, and nothing is left.
-    const email = typeof params?.email === 'string' ? params.email : '';
-    if (!email.trim()) throw userEmailRequired();
-    if (!PERSON_EMAIL_RE.test(email)) throw personEmailNotAnAddress(email);
-    // The address of an existing person, whatever their status and in any case, is refused and that
-    // person left as they are. A caller that finds or creates looks the person up first (Microsoft
-    // sign-in, the sample data script).
-    const existing = await repo
-      .createQueryBuilder('u')
-      .select('u.id')
-      .where('u.tenant_id = app_current_tenant()')
-      .andWhere('lower(u.email) = lower(:email)', { email: params.email })
-      .getOne();
-    if (existing) throw userEmailTaken();
+    await assertPersonEmailFree(repo, params?.email);
 
     // The role the person gets: `role_id`, else `role_name` (the Contact role when neither is
     // given). A role the workspace does not have is refused, never made on the fly.
@@ -1104,6 +1115,14 @@ export class UsersService {
         safeFields.locale = normalizedLocale;
         continue;
       }
+      if (field === 'email') {
+        // The same refusals as the creation, on a body that changes the address. A body that sends
+        // the person's own address back, in any case, is not judged: a person whose stored address is
+        // empty or is not one (a row older than the rule) may still be changed on their other fields.
+        const stored = typeof existing.email === 'string' ? existing.email : '';
+        const unchanged = typeof value === 'string' && value.toLowerCase() === stored.toLowerCase();
+        if (!unchanged) await assertPersonEmailFree(repo, value, id);
+      }
       (safeFields as Record<string, unknown>)[field] = value;
     }
 
@@ -1122,7 +1141,14 @@ export class UsersService {
       }
       next.password_hash = await argon2.hash(body.password, { type: argon2.argon2id });
     }
-    const saved = await repo.save(next);
+    let saved: User;
+    try {
+      saved = await repo.save(next);
+    } catch (error) {
+      // The address given to another person at the same time by another request: its row came first.
+      if (sqlStateOf(error) === '23505' && mapDatabaseError(error)?.constraint === 'uq_users_tenant_email') throw userEmailTaken();
+      throw error;
+    }
     if (this.audit) {
       await this.audit.log(
         {
