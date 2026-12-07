@@ -945,7 +945,7 @@
         "zero": "Nicht bewertet",
         "toSet": "Kosten festlegen",
         "notContributor": "Noch kein Mitwirkender",
-        "notContributorHint": "Diese Person hat Zeit für das Projekt, aber kein Mitwirkendenprofil. Fügen Sie sie auf der Seite Mitwirkende mit «Mitwirkenden hinzufügen» hinzu, um ihr eine Vertragsart oder Tageskosten zu geben.",
+        "notContributorHint": "Diese Person hat für das Projekt erfasste oder geschätzte Zeit, aber kein Mitwirkendenprofil. Verwenden Sie «Mitwirkenden hinzufügen» auf der Seite Mitwirkende, um ihr eine Vertragsart oder Tageskosten zu geben.",
         "noTypeHint": "Weder Vertragsart noch Tageskosten. Legen Sie eines von beiden im Mitwirkendenprofil fest.",
         "typeWithoutCostHint": "Die Vertragsart {{type}} hat keine Tageskosten. Legen Sie Tageskosten für diese Vertragsart fest oder geben Sie dieser Person eigene Tageskosten.",
         "inherited": "{{rate}} · {{type}}",

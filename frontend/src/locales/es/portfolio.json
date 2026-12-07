@@ -945,7 +945,7 @@
         "zero": "No valorado",
         "toSet": "Coste por definir",
         "notContributor": "Aún no es colaborador",
-        "notContributorHint": "Esta persona tiene tiempo en el proyecto, pero no tiene perfil de colaborador. Añádala con «Añadir colaborador» en la página Colaboradores para darle un tipo de contrato o un coste diario.",
+        "notContributorHint": "Esta persona tiene tiempo registrado o estimado en el proyecto, pero no tiene perfil de colaborador. Use «Añadir colaborador» en la página Colaboradores para darle un tipo de contrato o un coste diario.",
         "noTypeHint": "Sin tipo de contrato ni coste diario. Defina uno de los dos en el perfil del colaborador.",
         "typeWithoutCostHint": "El tipo de contrato {{type}} no tiene coste diario. Defina uno para el tipo, o un coste propio para esta persona.",
         "inherited": "{{rate}} · {{type}}",
