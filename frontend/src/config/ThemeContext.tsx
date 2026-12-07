@@ -60,14 +60,13 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
     borderColor: kanap.pill.border,
     color: kanap.text.tertiary,
   };
-  // The 2px ring on a control whose keyboard focus lands on a hidden native `input`
-  // of opacity 0: `:has()` reaches the element that paints from that input, and the
-  // outline keeps the radius the control already carries.
-  const focusRingOnKeyboardInput = ({ theme }: { theme: Theme }) => ({
-    '&:has(input:focus-visible)': {
-      outline: `2px solid ${theme.palette.primary.main}`,
-      outlineOffset: 2,
-    },
+  // The 2px ring of the design system, drawn around a control and not around its
+  // padded button base: it stays inside the root, so no scrolling container clips
+  // it, and it never reaches the label next to it.
+  const focusRing = (theme: Theme, outlineOffset: number, borderRadius: number | string) => ({
+    outline: `2px solid ${theme.palette.primary.main}`,
+    outlineOffset,
+    borderRadius,
   });
   return {
     MuiCssBaseline: {
@@ -364,21 +363,38 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
     MuiButtonBase: {
       defaultProps: { disableRipple: true },
     },
-    // A checkbox, a radio and a switch rest on ButtonBase and keep their control in
-    // that hidden input, so the ring goes on an element around it. The check and the
-    // radio take it on their root, whose round button base is the shape of the ring;
-    // the switch takes it on its track, because its root clips its overflow and
-    // follows the checked state. Native :focus-visible only, as for MuiButton:
-    // MUI's Mui-focusVisible is also set when a Menu/Popover restores focus.
-    MuiCheckbox: { styleOverrides: { root: focusRingOnKeyboardInput } },
-    MuiRadio: { styleOverrides: { root: focusRingOnKeyboardInput } },
+    // A checkbox, a radio and a switch rest on ButtonBase and keep their control in a
+    // hidden native `input` of opacity 0, which paints nothing: the ring goes on the
+    // icon the input is followed by, and on the root of the switch, whose input is a
+    // descendant and whose drawing moves with the checked state. Native
+    // :focus-visible only, as for MuiButton: MUI's Mui-focusVisible is also set when a
+    // Menu/Popover restores focus after Escape.
+    MuiCheckbox: {
+      styleOverrides: {
+        // 4px is the radius of the drawn case (2px) plus the offset that keeps the
+        // two arcs parallel. The icon is 24px (20px small), the root 42px (38px).
+        root: ({ theme }) => ({
+          '& input:focus-visible ~ svg': focusRing(theme, 2, 4),
+        }),
+      },
+    },
+    MuiRadio: {
+      styleOverrides: {
+        // The icon of a radio is a span holding the ring and the dot.
+        root: ({ theme }) => ({
+          '& input:focus-visible ~ span': focusRing(theme, 2, '50%'),
+        }),
+      },
+    },
     MuiSwitch: {
       styleOverrides: {
+        // The ring is drawn inside the root, at full opacity: the track is painted at
+        // 38% (30% in dark) and would carry a paler ring with it. It clears the track
+        // and the thumb in both states: root 58x38, track 34x14, thumb 20px, and for
+        // the small size root 40x24, track 26x10, thumb 16px.
         root: ({ theme }) => ({
-          '&:has(input:focus-visible) .MuiSwitch-track': {
-            outline: `2px solid ${theme.palette.primary.main}`,
-            outlineOffset: 2,
-          },
+          '&:has(input:focus-visible)': focusRing(theme, -6, 13),
+          '&.MuiSwitch-sizeSmall:has(input:focus-visible)': focusRing(theme, -2, 10),
         }),
       },
     },
