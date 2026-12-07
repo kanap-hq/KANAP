@@ -265,6 +265,12 @@ Cada persona ve estos cuatro nombres en su propio idioma mientras un tipo conser
 
 Los tipos de contrato nunca se importan desde Microsoft Entra: son suyos.
 
+### Coste diario { #daily-cost }
+
+Con el nivel **Lector detallado** o superior en **Costes del portafolio** (vea [Roles](roles.md)), la pestaña muestra una columna **Coste diario**, en la moneda de reporting. El nivel **Administrador** de ese derecho la rellena; los demás niveles la leen.
+
+El coste diario de un tipo valora el tiempo de cada colaborador de ese tipo, salvo que un colaborador tenga su propio coste diario en su perfil (vea [Colaboradores](portfolio-team-members.md#panel-de-propiedades)). Un tipo sin coste diario deja sin valorar los días de sus colaboradores. Los importes aparecen en la pestaña **Costes** de los [proyectos](portfolio-projects.md#costs) y de las [solicitudes](portfolio-requests.md#costs). Se calculan en cada lectura, así que una nueva tarifa los cambia al instante, años anteriores incluidos.
+
 ---
 
 ## Consejos

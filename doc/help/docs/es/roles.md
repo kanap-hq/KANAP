@@ -14,7 +14,7 @@ Defina qué puede hacer cada rol en todo Kadratis.
 Cada rol tiene niveles de permiso para diferentes recursos:
 - **Ninguno**: Sin acceso a este recurso
 - **Lector**: Solo lectura
-- **Colaborador**: Ver y editar elementos existentes, añadir comentarios y adjuntos, pero no puede crear nuevos elementos de nivel superior. El editor de roles ofrece este nivel en la mayoría de los recursos (no en Conocimiento, configuración de IA, chat de Kad, acceso MCP, Organización ni configuración del panorama IT). Los proyectos del portafolio, los incidentes y los agentes IA lo usan hoy. En todos los demás recursos, los cambios exigen el nivel Miembro, así que un Colaborador tiene allí acceso de Lector.
+- **Colaborador**: Ver y editar elementos existentes, añadir comentarios y adjuntos, pero no puede crear nuevos elementos de nivel superior. El editor de roles ofrece este nivel en la mayoría de los recursos (no en Conocimiento, configuración de IA, chat de Kad, acceso MCP, Organización ni configuración del panorama IT). Los proyectos del portafolio, los incidentes y los agentes IA lo usan hoy. En Costes del portafolio, este nivel se llama **Lector detallado**. En todos los demás recursos, los cambios exigen el nivel Miembro, así que un Colaborador tiene allí acceso de Lector.
 - **Miembro**: Ver, crear y editar
 - **Administrador**: Acceso completo incluyendo eliminación
 
@@ -43,6 +43,16 @@ Los nombres del proveedor, de las empresas y de los departamentos que lleva una 
 | `portfolio_planning` | Planificación del portafolio |
 | `portfolio_reports` | Informes del portafolio |
 | `portfolio_settings` | Configuración del portafolio |
+| `portfolio_costs` | **Costes del portafolio**: el coste del tiempo dedicado a proyectos y solicitudes, y las tarifas diarias |
+
+**Costes del portafolio** convierte en importes el esfuerzo de los proyectos y las solicitudes. Sus niveles:
+
+- **Lector**: la pestaña **Costes** de proyectos y solicitudes, con importes por tipo de contrato. Ninguna persona y ninguna tarifa diaria.
+- **Lector detallado**: la misma pestaña, persona por persona con el coste diario de cada una. Las tarifas diarias se pueden leer en la configuración del portafolio, en los perfiles de los colaboradores, en el historial de los registros y en el registro de auditoría.
+- **Miembro**: las mismas vistas que Lector detallado.
+- **Administrador**: además fija las tarifas diarias de los tipos de contrato y de los colaboradores.
+
+El derecho se aplica a los proyectos y solicitudes que usted ya puede abrir. Sin él, la pestaña **Costes** está oculta y el esfuerzo se muestra en días. Cuando un tipo de contrato tiene una sola persona, el importe que un Lector ve para ese tipo es el coste de esa persona.
 
 **Panorama IT**
 | Recurso | Qué controla |
@@ -104,6 +114,9 @@ Kadratis incluye roles preconfigurados organizados por área funcional:
 **Panorama IT**: Administrador de panorama IT, Miembro de panorama IT, Lector de panorama IT
 **Datos maestros**: Administrador de datos maestros, Miembro de datos maestros, Lector de datos maestros
 **Tareas**: Administrador de tareas, Miembro de tareas, Lector de tareas
+**Costes del portafolio**: Administrador de costes del portafolio, Miembro de costes del portafolio, Lector detallado de costes del portafolio, Lector de costes del portafolio
+
+Nadie recibe un rol de Costes del portafolio por defecto. El rol Administrador tiene el nivel Administrador en Costes del portafolio.
 
 ### El rol de Colaborador de negocio
 

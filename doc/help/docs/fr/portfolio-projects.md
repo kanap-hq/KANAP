@@ -17,6 +17,7 @@ Pour le séquencement à l'échelle du portefeuille et le travail de roadmap, ut
 - `portfolio_projects:contributor` : mettre à jour le document **Objectif** managé, saisir du temps sur le projet (saisies de gestion de projet et saisies sur les tâches du projet), et maintenir les enregistrements liés, les liens et les fichiers de l'onglet **Relations** (les dépendances demandent `portfolio_projects:member`)
 - `portfolio_projects:member` : créer des projets et gérer les données du projet, statut, équipe, relations, planning, charge, tâches, évaluation, commentaires et décisions
 - `portfolio_projects:admin` : inclut les capacités du niveau membre et peut également importer et exporter, enregistrer les remplacements de priorité et maintenir les saisies de temps de gestion de projet d'autres utilisateurs
+- `portfolio_costs:reader` : voir l'onglet [Coûts](#costs) des projets que vous pouvez ouvrir
 - La consultation des connaissances nécessite également un accès Connaissances
 - Créer ou lier des connaissances autonomes nécessite également un rôle de création de connaissances
 
@@ -99,7 +100,7 @@ Tant que le projet est en cours de création, son en-tête affiche **Créer** et
 
 L'espace de travail du projet a deux couches :
 
-- La **zone de contenu principale** pour les onglets opérationnels : **Synthèse**, **Tâches**, **Planning**, **Charge**, **Évaluation**, **Relations**, **Connaissances** et **Historique** (les modifications du projet, voir [Historique des fiches](record-history.md))
+- La **zone de contenu principale** pour les onglets opérationnels : **Synthèse**, **Tâches**, **Planning**, **Charge**, **Coûts** (avec le droit Coûts du portefeuille), **Évaluation**, **Relations**, **Connaissances** et **Historique** (les modifications du projet, voir [Historique des fiches](record-history.md))
 - Un panneau Propriétés persistant sur le bord droit pour les propriétés principales, l'assignation d'équipe et les demandes sources
 
 Ouvrez ou fermez le panneau Propriétés à l'aide de l'onglet vertical sur le bord droit.
@@ -304,6 +305,22 @@ Conséquences importantes :
 ### Charge de référence
 
 Lorsque le projet passe à **En cours**, Kadratis capture les valeurs de charge de référence. Les changements ultérieurs sont affichés comme variance par rapport à cette référence, ce qui est utile pour distinguer les mises à jour normales de livraison du glissement silencieux du périmètre.
+
+## Coûts { #costs }
+
+L'onglet **Coûts** montre ce que coûte le temps du projet, dans la devise de reporting. Il s'affiche pour les personnes qui ont le droit **Coûts du portefeuille** (voir [Rôles](roles.md)). Trois montants, par exercice :
+
+- **Estimation** : la charge estimée, répartie entre les personnes comme l'onglet **Charge** la répartit, multipliée par le coût journalier de chacune
+- **Réalisé** : le temps saisi sur le projet et ses tâches, multiplié par le coût journalier de la personne qui l'a saisi. Huit heures comptent pour un jour
+- **À terminaison** : le réalisé, plus le reste à faire (la part de l'estimation que l'avancement ne couvre pas encore) aux mêmes taux
+
+Le coût journalier d'une personne est celui de sa fiche de contributeur, sinon celui de son type de contrat (voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost)). L'estimation et le reste à faire n'ont pas de dates : ils sont répartis à parts égales du début prévu (ou d'aujourd'hui, s'il est plus tard) à la fin prévue.
+
+Le tableau regroupe les montants par type de contrat. Le niveau **Lecteur** voit ces groupes seuls. À partir de **Lecteur détaillé**, chaque groupe liste ses personnes, avec leurs jours et leur coût journalier.
+
+**Jours non valorisés** compte les jours qui n'ajoutent rien aux montants : ceux d'une personne au coût journalier nul ou sans coût, et le temps saisi ou estimé sans personne.
+
+Les coûts sont calculés à chaque ouverture de l'onglet. Changez un taux journalier et les montants suivent, années passées comprises.
 
 ## Évaluation
 

@@ -142,6 +142,15 @@ Une fois défini, le nom du responsable apparaît aussi dans l'en-tête de l'esp
 **Type de contrat**
 La façon dont cette personne travaille avec vous. Chaque contributeur démarre en **Interne** ; passez en **Externe**, **Apprenti** ou **Autre** lorsque ce n'est pas le cas. La liste vous appartient et s'adapte dans **Portefeuille > Paramètres > Types de contrat**. Le type de contrat n'est jamais importé depuis Microsoft Entra. Ce champ n'est visible que lors de la modification du profil d'un autre contributeur (pas le vôtre).
 
+**Coût journalier**
+Ce que coûte une journée de cette personne, dans la devise de reporting, pour l'onglet **Coûts** des projets et des demandes. Le champ s'affiche avec le niveau **Lecteur détaillé** ou plus sur **Coûts du portefeuille**, et le niveau **Administrateur** de ce droit le renseigne. Il a trois états :
+
+- **Vide** : la personne prend le coût journalier de son type de contrat, affiché dans le champ.
+- **Un montant** : il remplace le coût du type de contrat pour cette personne.
+- **Zéro** : les jours de la personne sont comptés mais pas valorisés. Le champ indique **Non valorisé**.
+
+**Reprendre le coût du type de contrat** (l'icône d'annulation) vide le champ. Ce champ n'est visible que lors de la modification du profil d'un autre contributeur (pas le vôtre).
+
 **Disponibilité projet**
 Utilisez le curseur pour définir combien de jours par mois cette personne peut travailler sur des projets du portefeuille. La plage va de 0 à 20 jours, par incréments de 0,5 jour. La valeur par défaut est de 5 jours. La valeur est enregistrée lorsque vous relâchez le curseur.
 
@@ -303,6 +312,7 @@ Les types de contrat indiquent comment chaque personne travaille avec vous : sal
 - Ajoutez vos propres types, renommez-les, ou désactivez-en un pour l'écarter des nouvelles affectations sans perdre les contributeurs qui le portent déjà
 - Les quatre types intégrés peuvent être renommés mais pas supprimés
 - Un type affecté à au moins un contributeur ne peut pas être supprimé ; l'onglet indique combien de contributeurs utilisent chacun
+- Chaque type peut porter un coût journalier, qui valorise le temps de ses contributeurs (voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost))
 
 ---
 

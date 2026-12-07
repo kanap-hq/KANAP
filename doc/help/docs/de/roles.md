@@ -14,7 +14,7 @@ Definieren Sie, was jede Rolle in Kadratis tun kann.
 Jede Rolle hat Berechtigungsstufen für verschiedene Ressourcen:
 - **Keine**: Kein Zugriff auf diese Ressource
 - **Leser**: Nur Ansicht
-- **Mitwirkender**: Ansicht und Bearbeitung bestehender Elemente, Kommentare und Anhänge hinzufügen, aber keine neuen übergeordneten Elemente erstellen. Der Rolleneditor bietet diese Stufe bei den meisten Ressourcen an (nicht bei Wissen, KI-Einstellungen, Kad-Chat, MCP-Zugriff, Organisation und Einstellungen der IT-Landschaft). Portfolio-Projekte, Vorfälle und KI-Agenten nutzen sie heute. Bei allen anderen Ressourcen erfordern Änderungen die Stufe Mitglied, ein Mitwirkender hat dort also Leserechte.
+- **Mitwirkender**: Ansicht und Bearbeitung bestehender Elemente, Kommentare und Anhänge hinzufügen, aber keine neuen übergeordneten Elemente erstellen. Der Rolleneditor bietet diese Stufe bei den meisten Ressourcen an (nicht bei Wissen, KI-Einstellungen, Kad-Chat, MCP-Zugriff, Organisation und Einstellungen der IT-Landschaft). Portfolio-Projekte, Vorfälle und KI-Agenten nutzen sie heute. Bei Portfolio-Kosten heißt diese Stufe **Detaillierter Leser**. Bei allen anderen Ressourcen erfordern Änderungen die Stufe Mitglied, ein Mitwirkender hat dort also Leserechte.
 - **Mitglied**: Ansicht, Erstellen und Bearbeiten
 - **Administrator**: Vollzugriff einschließlich Löschen
 
@@ -43,6 +43,16 @@ Die Namen des Lieferanten, der Unternehmen und der Abteilungen, die eine Budgetz
 | `portfolio_planning` | Portfolio-Planung |
 | `portfolio_reports` | Portfolio-Berichte |
 | `portfolio_settings` | Portfolio-Einstellungen |
+| `portfolio_costs` | **Portfolio-Kosten**: die Kosten der Zeit auf Projekten und Anfragen sowie die Tagessätze |
+
+**Portfolio-Kosten** rechnet den Aufwand von Projekten und Anfragen in Beträge um. Die Stufen:
+
+- **Leser**: der Reiter **Kosten** von Projekten und Anfragen, mit Beträgen nach Vertragsart. Keine Person und kein Tagessatz.
+- **Detaillierter Leser**: derselbe Reiter, Person für Person mit den jeweiligen Tageskosten. Die Tagessätze sind in den Portfolio-Einstellungen, in den Profilen der Mitwirkenden, im Verlauf der Datensätze und im Audit-Protokoll lesbar.
+- **Mitglied**: dieselben Ansichten wie Detaillierter Leser.
+- **Administrator**: legt zusätzlich die Tagessätze der Vertragsarten und der Mitwirkenden fest.
+
+Das Recht gilt für die Projekte und Anfragen, die Sie bereits öffnen können. Ohne dieses Recht ist der Reiter **Kosten** ausgeblendet und der Aufwand erscheint in Tagen. Hat eine Vertragsart nur eine Person, ist der Betrag, den ein Leser für diese Art sieht, der Betrag dieser Person.
 
 **IT-Landschaft**
 | Ressource | Was sie steuert |
@@ -104,6 +114,9 @@ Kadratis wird mit vorkonfigurierten Rollen ausgeliefert, die nach Funktionsberei
 **IT-Landschaft**: IT-Landschaft-Administrator, IT-Landschaft-Mitglied, IT-Landschaft-Leser
 **Stammdaten**: Stammdaten-Administrator, Stammdaten-Mitglied, Stammdaten-Leser
 **Aufgaben**: Aufgaben-Administrator, Aufgaben-Mitglied, Aufgaben-Leser
+**Portfolio-Kosten**: Portfoliokosten-Administrator, Portfoliokosten-Mitglied, Detaillierter Portfoliokosten-Leser, Portfoliokosten-Leser
+
+Niemand erhält standardmäßig eine Rolle für Portfolio-Kosten. Die Rolle Administrator hat die Stufe Administrator auf Portfolio-Kosten.
 
 ### Die Rolle Fachbereichs-Mitwirkender
 

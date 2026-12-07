@@ -15,6 +15,7 @@ Portfolio-Anfragen sind die Erfassungsebene für vorgeschlagene Arbeit. Eine Anf
 | `portfolio_requests:contributor` | Budgetzeilen, Anwendungen, Assets und Geschäftsprozesse im Reiter **Beziehungen** verknüpfen und lösen |
 | `portfolio_requests:member` | Anfragen erstellen, Anfragendaten aktualisieren, die verwalteten Dokumente (Zweck, Risiken & Mitigationen) bearbeiten, Team und Beziehungen pflegen, Kommentare und Entscheidungen hinzufügen, Status ändern, Analyseempfehlungen einreichen und Bewertung bearbeiten |
 | `portfolio_requests:admin` | Anfragen löschen, Import und Export verwenden und Prioritäts-Überschreibungen speichern |
+| `portfolio_costs:reader` | Den Reiter [Kosten](#costs) der Anfragen sehen, die Sie öffnen können |
 
 Die Umwandlung einer Anfrage in ein Projekt erfordert zusätzlich `portfolio_projects:member`.
 
@@ -71,7 +72,7 @@ Das Standardraster hebt die Felder hervor, die während der Erfassung und Überp
 
 Der Arbeitsbereich verwendet ein Split-Modell:
 
-- Der Hauptbereich enthält die operativen Reiter: **Zusammenfassung**, **Analyse**, **Bewertung**, **Beziehungen**, **Wissen** und **Verlauf** (die Änderungen an der Anfrage, siehe [Verlauf der Datensätze](record-history.md)).
+- Der Hauptbereich enthält die operativen Reiter: **Zusammenfassung**, **Analyse**, **Bewertung**, **Kosten** (mit dem Recht Portfolio-Kosten), **Beziehungen**, **Wissen** und **Verlauf** (die Änderungen an der Anfrage, siehe [Verlauf der Datensätze](record-history.md)).
 - Ein persistenter **Eigenschaftenbereich** am rechten Rand enthält stabile Anfragen-Metadaten, Teamzuweisung und resultierende Projekte. Öffnen oder schließen Sie ihn mit der vertikalen Registerkarte am rechten Rand.
 
 Dies ist wichtig, weil nicht alles auf die gleiche Weise gespeichert wird:
@@ -266,6 +267,14 @@ Wenn die Prioritäts-Überschreibung verwendet wird, sollte sie als Ausnahme beh
 Wo durch Portfolio-Einstellungen aktiviert, können verbindliche Bypass-Regeln die Top-Priorität für qualifizierende Anfragen erzwingen. Dies wird typischerweise für Arbeit verwendet, die nicht sinnvoll mit der diskretionären Nachfrage konkurrieren kann.
 
 Sobald eine Anfrage **Konvertiert** ist, wird die Bewertung schreibgeschützt. Zu diesem Zeitpunkt hat die Anfrage ihre Aufgabe als Erfassungs- und Priorisierungsdatensatz bereits erledigt.
+
+## Kosten { #costs }
+
+Der Reiter **Kosten** zeigt die geschätzten Kosten der Anfrage, in der Berichtswährung. Er erscheint für Personen mit dem Recht **Portfolio-Kosten** (siehe [Rollen](roles.md)).
+
+Die Schätzung übernimmt den IT- und Fachbereichsaufwand, der in den Zeitschätzungskriterien des Reiters **Bewertung** gewählt ist. Sie bewertet diese Tage mit den Tageskosten der ersten integrierten Vertragsart (in der Regel **Intern**, siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost)), im laufenden Geschäftsjahr. Solange keine Zeitschätzung gewählt ist, sagt der Reiter das.
+
+Die Stufe **Leser** sieht den Betrag nach Vertragsart. Ab **Detaillierter Leser** zeigt der Reiter auch die Zeilen IT und Fachbereich, mit ihren Tagen und den angewandten Tageskosten. Wie bei [Projekten](portfolio-projects.md#costs) werden die Beträge bei jedem Öffnen des Reiters berechnet: Ein neuer Satz erscheint sofort.
 
 ## Beziehungen
 

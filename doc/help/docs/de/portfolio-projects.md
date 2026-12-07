@@ -17,6 +17,7 @@ Für portfolio-weite Sequenzierung und Roadmap-Arbeit verwenden Sie [Portfolio-P
 - `portfolio_projects:contributor`: das verwaltete Dokument **Zweck** aktualisieren, Zeit auf dem Projekt erfassen (Projekt-Overhead-Einträge und Einträge auf Projektaufgaben) und im Reiter **Beziehungen** verknüpfte Datensätze, Links und Dateien pflegen (Abhängigkeiten erfordern `portfolio_projects:member`)
 - `portfolio_projects:member`: Projekte erstellen und Projektdaten, Status, Team, Beziehungen, Zeitleiste, Aufwand, Aufgaben, Bewertung, Kommentare und Entscheidungen verwalten
 - `portfolio_projects:admin`: enthält die Member-Funktionen und kann auch importieren und exportieren, Prioritäts-Überschreibungen speichern und Projekt-Overhead-Zeiteinträge anderer Benutzer pflegen
+- `portfolio_costs:reader`: den Reiter [Kosten](#costs) der Projekte sehen, die Sie öffnen können
 - Die Anzeige von Wissen erfordert auch Zugriff auf Wissen
 - Das Erstellen oder Verknüpfen von eigenständigem Wissen erfordert auch eine Wissens-Erstellungsrolle
 
@@ -99,7 +100,7 @@ Nur mit **Abbrechen** lässt sich ein Projekt löschen. Sobald Sie das Projekt v
 
 Der Projekt-Arbeitsbereich hat zwei Schichten:
 
-- Den **Hauptinhaltsbereich** für die operativen Reiter: **Zusammenfassung**, **Aufgaben**, **Zeitleiste**, **Aufwand**, **Bewertung**, **Beziehungen**, **Wissen** und **Verlauf** (die Änderungen am Projekt, siehe [Verlauf der Datensätze](record-history.md))
+- Den **Hauptinhaltsbereich** für die operativen Reiter: **Zusammenfassung**, **Aufgaben**, **Zeitleiste**, **Aufwand**, **Kosten** (mit dem Recht Portfolio-Kosten), **Bewertung**, **Beziehungen**, **Wissen** und **Verlauf** (die Änderungen am Projekt, siehe [Verlauf der Datensätze](record-history.md))
 - Einen persistenten **Eigenschaftenbereich** am rechten Rand für Kerneigenschaften, Teamzuweisung und Quell-Anfragen
 
 Öffnen oder schließen Sie den Eigenschaftenbereich mit der vertikalen Registerkarte am rechten Rand.
@@ -304,6 +305,22 @@ Wichtige Konsequenzen:
 ### Baseline-Aufwand
 
 Wenn das Projekt zu **In Bearbeitung** wechselt, erfasst Kadratis Baseline-Aufwandswerte. Spätere Änderungen werden als Abweichung gegenüber dieser Baseline angezeigt, was nützlich ist, um normale Lieferaktualisierungen vom stillen Scope-Creep zu unterscheiden.
+
+## Kosten { #costs }
+
+Der Reiter **Kosten** zeigt, was die Zeit des Projekts kostet, in der Berichtswährung. Er erscheint für Personen mit dem Recht **Portfolio-Kosten** (siehe [Rollen](roles.md)). Drei Beträge je Geschäftsjahr:
+
+- **Schätzung**: der geschätzte Aufwand, auf die Personen verteilt wie im Reiter **Aufwand**, mal die Tageskosten jeder Person
+- **Ist**: die auf dem Projekt und seinen Aufgaben erfasste Zeit, mal die Tageskosten der Person, die sie erfasst hat. Acht Stunden zählen als ein Tag
+- **Bei Abschluss**: die Ist-Kosten plus die Restarbeit (der Teil der Schätzung, den der Fortschritt noch nicht abdeckt) zu denselben Sätzen
+
+Die Tageskosten einer Person sind die aus ihrem Mitwirkendenprofil, sonst die ihrer Vertragsart (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost)). Schätzung und Restarbeit haben keine Daten: Sie werden gleichmäßig vom geplanten Start (oder von heute, falls später) bis zum geplanten Ende verteilt.
+
+Die Tabelle gruppiert die Beträge nach Vertragsart. Die Stufe **Leser** sieht nur diese Gruppen. Ab **Detaillierter Leser** listet jede Gruppe ihre Personen mit ihren Tagen und ihren Tageskosten.
+
+**Nicht bewertete Tage** zählt die Tage, die nichts zu den Beträgen beitragen: die einer Person mit Tageskosten von null oder ohne Tageskosten, und Zeit, die ohne Person erfasst oder geschätzt wurde.
+
+Die Kosten werden bei jedem Öffnen des Reiters berechnet. Ändern Sie einen Tagessatz, und die Beträge folgen, auch für vergangene Jahre.
 
 ## Bewertung
 

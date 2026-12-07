@@ -15,6 +15,7 @@ Las Solicitudes del portafolio son la capa de recepción para el trabajo propues
 | `portfolio_requests:contributor` | Vincular y desvincular líneas presupuestarias, aplicaciones, activos y procesos de negocio en la pestaña **Relaciones** |
 | `portfolio_requests:member` | Crear solicitudes, actualizar datos de solicitud, editar los documentos gestionados (Propósito, Riesgos y mitigaciones), mantener equipo y relaciones, añadir comentarios y decisiones, cambiar el estado, enviar recomendaciones de análisis y editar la evaluación |
 | `portfolio_requests:admin` | Eliminar solicitudes, usar la importación y exportación y guardar sobrescrituras de prioridad |
+| `portfolio_costs:reader` | Ver la pestaña [Costes](#costs) de las solicitudes que puede abrir |
 
 Convertir una solicitud en proyecto también requiere `portfolio_projects:member`.
 
@@ -71,7 +72,7 @@ La cuadrícula estándar resalta los campos que importan durante la recepción y
 
 El espacio de trabajo utiliza un modelo dividido:
 
-- El área principal contiene las pestañas operativas: **Resumen**, **Análisis**, **Evaluación**, **Relaciones**, **Conocimiento** e **Historial** (los cambios de la solicitud, vea [Historial de los registros](record-history.md)).
+- El área principal contiene las pestañas operativas: **Resumen**, **Análisis**, **Evaluación**, **Costes** (con el derecho Costes del portafolio), **Relaciones**, **Conocimiento** e **Historial** (los cambios de la solicitud, vea [Historial de los registros](record-history.md)).
 - Un panel persistente de **Propiedades** en el borde derecho contiene los metadatos estables de la solicitud, la asignación de equipo y los proyectos resultantes. Ábralo o ciérrelo usando la pestaña vertical en el borde derecho.
 
 Esto importa porque no todo se guarda de la misma manera:
@@ -266,6 +267,14 @@ Si se usa la sobrescritura de prioridad, debe tratarse como una excepción, no c
 Donde lo habilite la configuración del portafolio, las reglas obligatorias de bypass pueden forzar la prioridad máxima para las solicitudes que califiquen. Esto se utiliza típicamente para trabajo que no puede competir sensatamente con la demanda discrecional.
 
 Una vez que una solicitud está **Convertida**, la evaluación se vuelve de solo lectura. En ese punto la solicitud ya ha hecho su trabajo como registro de recepción y priorización.
+
+## Costes { #costs }
+
+La pestaña **Costes** muestra el coste estimado de la solicitud, en la moneda de reporting. Aparece para las personas con el derecho **Costes del portafolio** (vea [Roles](roles.md)).
+
+La estimación toma el esfuerzo IT y de negocio elegido en los criterios de estimación de tiempo de la pestaña **Evaluación**. Valora esos días al coste diario del primer tipo de contrato integrado (normalmente **Interno**, vea [Configuración del portafolio](portfolio-settings.md#daily-cost)), en el ejercicio fiscal en curso. Mientras no se elija ninguna estimación de tiempo, la pestaña lo indica.
+
+El nivel **Lector** ve el importe por tipo de contrato. A partir de **Lector detallado**, la pestaña muestra también las líneas IT y de negocio, con sus días y el coste diario aplicado. Como en los [proyectos](portfolio-projects.md#costs), los importes se calculan cada vez que se abre la pestaña, así que una nueva tarifa se ve al instante.
 
 ## Relaciones
 

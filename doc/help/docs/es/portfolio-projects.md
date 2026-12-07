@@ -17,6 +17,7 @@ Para la secuenciación a nivel de portafolio y el trabajo de hoja de ruta, use [
 - `portfolio_projects:contributor`: actualizar el documento gestionado **Propósito**, registrar tiempo en el proyecto (entradas de gastos generales del proyecto y entradas en tareas del proyecto) y mantener los registros vinculados, los enlaces y los archivos de la pestaña **Relaciones** (las dependencias requieren `portfolio_projects:member`)
 - `portfolio_projects:member`: crear proyectos y gestionar datos del proyecto, estado, equipo, relaciones, cronograma, esfuerzo, tareas, evaluación, comentarios y decisiones
 - `portfolio_projects:admin`: incluye las capacidades del nivel miembro y también puede importar y exportar, guardar sobrescrituras de prioridad y mantener entradas de tiempo de gastos generales de otros usuarios
+- `portfolio_costs:reader`: ver la pestaña [Costes](#costs) de los proyectos que puede abrir
 - La visualización del conocimiento también requiere acceso a Conocimiento
 - Crear o vincular conocimiento independiente también requiere un rol de creación en Conocimiento
 
@@ -99,7 +100,7 @@ Mientras el proyecto se está creando, su encabezado muestra **Crear** y **Cance
 
 El espacio de trabajo del proyecto tiene dos capas:
 
-- El **área de contenido principal** para las pestañas operativas: **Resumen**, **Tareas**, **Cronograma**, **Esfuerzo**, **Evaluación**, **Relaciones**, **Conocimiento** e **Historial** (los cambios del proyecto, vea [Historial de los registros](record-history.md))
+- El **área de contenido principal** para las pestañas operativas: **Resumen**, **Tareas**, **Cronograma**, **Esfuerzo**, **Costes** (con el derecho Costes del portafolio), **Evaluación**, **Relaciones**, **Conocimiento** e **Historial** (los cambios del proyecto, vea [Historial de los registros](record-history.md))
 - Un panel persistente de **Propiedades** en el borde derecho para las propiedades principales, la asignación de equipo y las solicitudes de origen
 
 Abra o cierre el panel de propiedades usando la pestaña vertical en el borde derecho.
@@ -304,6 +305,22 @@ Consecuencias importantes:
 ### Esfuerzo de línea base
 
 Cuando el proyecto pasa a **En progreso**, Kadratis captura los valores de esfuerzo de línea base. Los cambios posteriores se muestran como variación contra esa línea base, lo cual es útil para distinguir las actualizaciones normales de entrega del aumento silencioso del alcance.
+
+## Costes { #costs }
+
+La pestaña **Costes** muestra lo que cuesta el tiempo del proyecto, en la moneda de reporting. Aparece para las personas con el derecho **Costes del portafolio** (vea [Roles](roles.md)). Tres importes, por ejercicio fiscal:
+
+- **Estimación**: el esfuerzo estimado, repartido entre las personas como lo reparte la pestaña **Esfuerzo**, por el coste diario de cada una
+- **Realizado**: el tiempo registrado en el proyecto y sus tareas, por el coste diario de quien lo registró. Ocho horas cuentan como un día
+- **Al finalizar**: el coste realizado, más el trabajo restante (la parte de la estimación que el avance aún no cubre) a las mismas tarifas
+
+El coste diario de una persona es el de su perfil de colaborador o, si no tiene, el de su tipo de contrato (vea [Configuración del portafolio](portfolio-settings.md#daily-cost)). La estimación y el trabajo restante no tienen fechas: se reparten por igual desde el inicio previsto (o desde hoy, si es posterior) hasta el fin previsto.
+
+La tabla agrupa los importes por tipo de contrato. El nivel **Lector** ve solo estos grupos. A partir de **Lector detallado**, cada grupo lista sus personas, con sus días y su coste diario.
+
+**Días no valorados** cuenta los días que no suman nada a los importes: los de una persona con un coste diario de cero o sin coste, y el tiempo registrado o estimado sin persona.
+
+Los costes se calculan cada vez que se abre la pestaña. Cambie una tarifa diaria y los importes la siguen, años anteriores incluidos.
 
 ## Evaluación
 

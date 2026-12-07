@@ -15,6 +15,7 @@ Les Demandes du portefeuille sont la couche d'intake pour les travaux proposés.
 | `portfolio_requests:contributor` | Lier et délier des lignes budgétaires, applications, actifs et processus métier dans l'onglet **Relations** |
 | `portfolio_requests:member` | Créer des demandes, mettre à jour les données de demande, modifier les documents managés (Objectif, Risques et atténuations), maintenir l'équipe et les relations, ajouter commentaires et décisions, changer le statut, soumettre des recommandations d'analyse et modifier l'évaluation |
 | `portfolio_requests:admin` | Supprimer des demandes, utiliser l'import et l'export et enregistrer les remplacements de priorité |
+| `portfolio_costs:reader` | Voir l'onglet [Coûts](#costs) des demandes que vous pouvez ouvrir |
 
 La conversion d'une demande en projet nécessite aussi `portfolio_projects:member`.
 
@@ -71,7 +72,7 @@ La grille standard met en évidence les champs qui comptent pendant l'intake et 
 
 L'espace de travail utilise un modèle divisé :
 
-- La zone principale contient les onglets opérationnels : **Synthèse**, **Analyse**, **Évaluation**, **Relations**, **Connaissances** et **Historique** (les modifications de la demande, voir [Historique des fiches](record-history.md)).
+- La zone principale contient les onglets opérationnels : **Synthèse**, **Analyse**, **Évaluation**, **Coûts** (avec le droit Coûts du portefeuille), **Relations**, **Connaissances** et **Historique** (les modifications de la demande, voir [Historique des fiches](record-history.md)).
 - Un panneau **Propriétés** persistant sur le bord droit contient les métadonnées stables de la demande, l'assignation d'équipe et les projets résultants. Ouvrez ou fermez-le à l'aide de l'onglet vertical sur le bord droit.
 
 Cela compte parce que tout n'est pas enregistré de la même manière :
@@ -266,6 +267,14 @@ Si le remplacement de priorité est utilisé, il devrait être traité comme une
 Lorsque les paramètres du portefeuille le permettent, des règles de contournement obligatoire peuvent forcer la priorité maximale pour les demandes qualifiées. Ceci est typiquement utilisé pour le travail qui ne peut pas raisonnablement entrer en compétition avec la demande discrétionnaire.
 
 Une fois qu'une demande est **Convertie**, l'évaluation devient en lecture seule. À ce stade, la demande a déjà fait son travail en tant qu'enregistrement d'intake et de priorisation.
+
+## Coûts { #costs }
+
+L'onglet **Coûts** montre le coût estimé de la demande, dans la devise de reporting. Il s'affiche pour les personnes qui ont le droit **Coûts du portefeuille** (voir [Rôles](roles.md)).
+
+L'estimation reprend la charge IT et métier choisie dans les critères d'estimation de temps de l'onglet **Évaluation**. Elle valorise ces jours au coût journalier du premier type de contrat intégré (en général **Interne**, voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost)), sur l'exercice en cours. Tant qu'aucune estimation de temps n'est choisie, l'onglet le dit.
+
+Le niveau **Lecteur** voit le montant par type de contrat. À partir de **Lecteur détaillé**, l'onglet montre aussi les lignes IT et métier, avec leurs jours et le coût journalier appliqué. Comme sur les [projets](portfolio-projects.md#costs), les montants sont calculés à chaque ouverture de l'onglet : un nouveau taux s'affiche aussitôt.
 
 ## Relations
 

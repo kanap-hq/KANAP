@@ -142,6 +142,15 @@ Una vez definido, el nombre del responsable también aparece en el encabezado de
 **Tipo de contrato**
 Cómo trabaja esta persona con usted. Cada colaborador empieza como **Interno**; cambie a **Externo**, **Aprendiz** u **Otro** cuando no sea el caso. La lista es suya y se adapta en **Portafolio > Configuración > Tipos de contrato**. El tipo de contrato nunca se importa desde Microsoft Entra. Este campo solo es visible al editar el perfil de otro colaborador (no el suyo propio).
 
+**Coste diario**
+Lo que cuesta un día de esta persona, en la moneda de reporting, para la pestaña **Costes** de proyectos y solicitudes. El campo aparece con el nivel **Lector detallado** o superior en **Costes del portafolio**, y el nivel **Administrador** de ese derecho lo rellena. Tiene tres estados:
+
+- **Vacío**: la persona toma el coste diario de su tipo de contrato, que se muestra en el campo.
+- **Un importe**: sustituye el coste del tipo de contrato para esta persona.
+- **Cero**: los días de la persona se cuentan pero no se valoran. El campo indica **No valorado**.
+
+**Usar el coste del tipo de contrato** (el icono de deshacer) vacía el campo. Este campo solo es visible al editar el perfil de otro colaborador (no el suyo propio).
+
 **Disponibilidad para proyectos**
 Use el deslizador para establecer cuántos días por mes esta persona puede trabajar en proyectos del portafolio. El rango es de 0 a 20 días, con incrementos de 0.5 días. El valor predeterminado es 5 días. El valor se guarda al soltar el deslizador.
 
@@ -303,6 +312,7 @@ Los tipos de contrato registran cómo trabaja cada persona con usted: un emplead
 - Agregue sus propios tipos, renómbrelos, o desactive uno para excluirlo de las nuevas asignaciones sin perder a los colaboradores que ya lo tienen
 - Los cuatro tipos integrados pueden renombrarse pero no eliminarse
 - Un tipo asignado al menos a un colaborador no puede eliminarse; la pestaña indica cuántos colaboradores usan cada uno
+- Cada tipo puede llevar un coste diario, que valora el tiempo de sus colaboradores (vea [Configuración del portafolio](portfolio-settings.md#daily-cost))
 
 ---
 

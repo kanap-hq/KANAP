@@ -14,7 +14,7 @@ Définissez ce que chaque rôle peut faire dans Kadratis.
 Chaque rôle a des niveaux d'autorisation pour différentes ressources :
 - **Aucun** : Pas d'accès à cette ressource
 - **Reader** : Consultation uniquement
-- **Contributeur** : Consultation et modification des éléments existants, ajout de commentaires et pièces jointes, mais pas de création de nouveaux éléments de premier niveau. L'éditeur de rôles propose ce niveau sur la plupart des ressources (pas sur Knowledge, les paramètres d'IA, le chat Kad, l'accès MCP, Organisation ni les paramètres de la cartographie). Les projets du portefeuille, les incidents et les agents IA l'utilisent aujourd'hui. Sur toutes les autres ressources, les modifications exigent le niveau Membre : un Contributeur y a donc un accès Lecteur.
+- **Contributeur** : Consultation et modification des éléments existants, ajout de commentaires et pièces jointes, mais pas de création de nouveaux éléments de premier niveau. L'éditeur de rôles propose ce niveau sur la plupart des ressources (pas sur Knowledge, les paramètres d'IA, le chat Kad, l'accès MCP, Organisation ni les paramètres de la cartographie). Les projets du portefeuille, les incidents et les agents IA l'utilisent aujourd'hui. Sur Coûts du portefeuille, ce niveau s'appelle **Lecteur détaillé**. Sur toutes les autres ressources, les modifications exigent le niveau Membre : un Contributeur y a donc un accès Lecteur.
 - **Member** : Consultation, création et modification
 - **Admin** : Accès complet incluant la suppression
 
@@ -43,6 +43,16 @@ Les noms du fournisseur, des sociétés et des départements portés par une lig
 | `portfolio_planning` | Planification du portefeuille |
 | `portfolio_reports` | Rapports du portefeuille |
 | `portfolio_settings` | Paramètres du portefeuille |
+| `portfolio_costs` | **Coûts du portefeuille** : le coût du temps passé sur les projets et les demandes, et les taux journaliers |
+
+**Coûts du portefeuille** traduit en montants la charge des projets et des demandes. Ses niveaux :
+
+- **Lecteur** : l'onglet **Coûts** des projets et des demandes, avec des montants par type de contrat. Aucune personne, aucun taux journalier.
+- **Lecteur détaillé** : le même onglet, personne par personne avec le coût journalier de chacune. Les taux journaliers se lisent dans les paramètres du portefeuille, sur les fiches des contributeurs, dans l'historique des fiches et dans le journal d'audit.
+- **Membre** : les mêmes vues que Lecteur détaillé.
+- **Administrateur** : fixe en plus les taux journaliers des types de contrat et des contributeurs.
+
+Le droit s'applique aux projets et aux demandes que vous pouvez déjà ouvrir. Sans lui, l'onglet **Coûts** est masqué et la charge s'affiche en jours. Quand un type de contrat ne compte qu'une personne, le montant qu'un Lecteur voit pour ce type est le coût de cette personne.
 
 **Cartographie**
 | Ressource | Ce qu'elle contrôle |
@@ -104,6 +114,9 @@ Kadratis est livré avec des rôles pré-configurés organisés par domaine fonc
 **Cartographie** : Administrateur Cartographie, Membre Cartographie, Lecteur Cartographie
 **Référentiel** : Administrateur référentiel, Membre référentiel, Lecteur référentiel
 **Tâches** : Administrateur tâches, Membre tâches, Lecteur tâches
+**Coûts du portefeuille** : Administrateur des coûts du portefeuille, Membre des coûts du portefeuille, Lecteur détaillé des coûts du portefeuille, Lecteur des coûts du portefeuille
+
+Personne ne reçoit un rôle Coûts du portefeuille par défaut. Le rôle Administrateur a le niveau Administrateur sur Coûts du portefeuille.
 
 ### Le rôle Contributeur métier
 

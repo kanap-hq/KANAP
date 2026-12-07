@@ -142,6 +142,15 @@ Einmal gesetzt, erscheint der Name des Vorgesetzten auch in der Kopfzeile des Ar
 **Vertragsart**
 Wie diese Person mit Ihnen zusammenarbeitet. Jeder Mitwirkende beginnt als **Intern**; wechseln Sie zu **Extern**, **Auszubildender** oder **Sonstige**, wenn das nicht zutrifft. Die Liste können Sie unter **Portfolio > Einstellungen > Vertragsarten** anpassen. Die Vertragsart wird nie aus Microsoft Entra importiert. Dieses Feld ist nur beim Bearbeiten des Profils eines anderen Mitwirkenden sichtbar (nicht Ihres eigenen).
 
+**Tageskosten**
+Was ein Tag dieser Person kostet, in der Berichtswährung, für den Reiter **Kosten** von Projekten und Anfragen. Das Feld erscheint mit der Stufe **Detaillierter Leser** oder höher auf **Portfolio-Kosten**; die Stufe **Administrator** dieses Rechts setzt es. Es hat drei Zustände:
+
+- **Leer**: Die Person übernimmt die Tageskosten ihrer Vertragsart, die im Feld angezeigt werden.
+- **Ein Betrag**: Er ersetzt die Kosten der Vertragsart für diese Person.
+- **Null**: Die Tage der Person werden gezählt, aber nicht bewertet. Das Feld zeigt **Nicht bewertet**.
+
+**Kosten der Vertragsart verwenden** (das Rückgängig-Symbol) leert das Feld. Dieses Feld ist nur beim Bearbeiten des Profils eines anderen Mitwirkenden sichtbar (nicht Ihres eigenen).
+
 **Projektverfügbarkeit**
 Verwenden Sie den Schieberegler, um festzulegen, wie viele Tage pro Monat diese Person an Portfolio-Projekten arbeiten kann. Der Bereich ist 0 bis 20 Tage, in 0,5-Tage-Schritten. Standard ist 5 Tage. Der Wert wird gespeichert, sobald Sie den Schieberegler loslassen.
 
@@ -303,6 +312,7 @@ Vertragsarten halten fest, wie jede Person mit Ihnen zusammenarbeitet: als Anges
 - Legen Sie eigene Arten an, benennen Sie sie um, oder deaktivieren Sie eine, um sie von neuen Zuordnungen auszunehmen, ohne die bereits zugeordneten Mitwirkenden zu verlieren
 - Die vier integrierten Arten können umbenannt, aber nicht gelöscht werden
 - Eine Art, die mindestens einem Mitwirkenden zugeordnet ist, kann nicht gelöscht werden; der Tab zeigt, wie viele Mitwirkende jede Art verwenden
+- Jede Art kann Tageskosten tragen, die die Zeit ihrer Mitwirkenden bewerten (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost))
 
 ---
 
