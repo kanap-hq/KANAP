@@ -7,6 +7,7 @@ import { PortfolioProjectTimeEntry, TimeEntryCategory } from '../portfolio-proje
 import { AuditService } from '../../audit/audit.service';
 import { PortfolioProjectsBaseService, ServiceOpts } from './portfolio-projects-base.service';
 import { UserTimeAggregateService } from './user-time-aggregate.service';
+import { hoursToDays } from '../utils/time-units';
 
 const LOGGED_AT_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -267,7 +268,7 @@ export class PortfolioTimesheetService extends PortfolioProjectsBaseService {
 
   /**
    * Recalculate actual effort IT/Business from time entries.
-   * Converts hours to man-days (hours / 8), rounded to 1 decimal.
+   * Converts hours to man-days (`hoursToDays`), rounded to 1 decimal.
    */
   async recalculateActualEffort(
     projectId: string,
@@ -317,9 +318,8 @@ export class PortfolioTimesheetService extends PortfolioProjectsBaseService {
       }
     }
 
-    // Convert to man-days (8 hours per day), round to 1 decimal
-    const actualEffortIt = Math.round((itHours / 8) * 10) / 10;
-    const actualEffortBusiness = Math.round((businessHours / 8) * 10) / 10;
+    const actualEffortIt = hoursToDays(itHours);
+    const actualEffortBusiness = hoursToDays(businessHours);
 
     await repo.update(
       { id: projectId },

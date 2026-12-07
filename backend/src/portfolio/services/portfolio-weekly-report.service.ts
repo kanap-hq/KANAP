@@ -14,6 +14,7 @@ import {
   timeEntryProjectTeamFilters,
 } from './portfolio-report-filters';
 import { HTML_TAGS } from '../../common/text-scan';
+import { hoursToDays } from '../utils/time-units';
 
 export type WeeklyReportQuery = {
   tenantId: string;
@@ -560,9 +561,6 @@ type LoggedHoursRow = {
   project_hours: number | string | null;
   other_hours: number | string | null;
 };
-
-/** Hours to days on the KANAP eight-hour day, one decimal, never a float artefact. */
-const hoursToDays = (hours: number): number => Math.round((hours / 8) * 10) / 10;
 
 const roundDays = (days: number): number => Math.round(days * 10) / 10;
 

@@ -14,6 +14,7 @@ import { ItemNumberService } from '../common/item-number.service';
 import { UsersService } from '../users/users.service';
 import { givenMembership, type MembershipPair, settleRecordMembership } from '../common/record-membership';
 import { deletePersonRate } from './portfolio-cost-rates.service';
+import { hoursToDays } from './utils/time-units';
 
 /** A contributor's default stream belongs to their default category (`common/record-membership.ts`). */
 const DEFAULT_STREAM_PAIR: MembershipPair = { kind: 'stream', child: 'default_stream_id', parent: 'default_category_id' };
@@ -116,7 +117,7 @@ export class TeamMemberConfigService {
   }
 
   private roundDays(hours: number): number {
-    return Math.round((hours / 8) * 10) / 10;
+    return hoursToDays(hours);
   }
 
   // ==================== MANAGER / EMPLOYMENT TYPE VALIDATION ====================

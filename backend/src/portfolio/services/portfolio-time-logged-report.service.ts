@@ -16,6 +16,7 @@ import {
   teamMembersSql,
   timeEntryProjectTeamFilters,
 } from './portfolio-report-filters';
+import { hoursToDays } from '../utils/time-units';
 
 type HoursRow = { user_id: string | null; month: string; is_project: boolean; hours: number | string | null };
 type PersonRow = {
@@ -31,8 +32,7 @@ type PersonRow = {
 /** Project and other hours of one month. */
 type Hours = { project: number; other: number };
 
-/** Days from hours, one decimal, the rule of the period review: always applied to a sum of hours. */
-const hoursToDays = (hours: number): number => Math.round((hours / 8) * 10) / 10;
+/** Days from hours (`hoursToDays`), one decimal, the rule of the period review: always applied to a sum of hours. */
 
 /** The days of a month cell: its project and other days added, one decimal (both already rounded from hours). */
 export const cellTotalDays = (projectDays: number, otherDays: number): number =>
