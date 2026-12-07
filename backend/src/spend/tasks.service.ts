@@ -888,7 +888,7 @@ export const TASK_HIDDEN_CONTRACT_SQL = `CASE
  * queries share (an output alias cannot take a collation). `priority_score` is the computed
  * column both queries project.
  */
-/** A budget line of either nature is one family, so a sort on the context column groups them. */
+/** A budget line of either nature is one family (the assistant's `related` grouping). */
 const TASK_RELATED_FAMILY_SQL = `CASE WHEN t.related_object_type = 'spend_item' THEN 'budget_line' ELSE t.related_object_type END`;
 
 /**
@@ -925,8 +925,9 @@ const TASK_SORT_EXPRESSIONS: Record<string, string> = {
   assignee_name: `COALESCE(u.first_name || ' ' || u.last_name, u.email)`,
   creator_name: `COALESCE(uc.first_name || ' ' || uc.last_name, uc.email)`,
   related_object_name: taskRelatedNameSortSql(),
-  related_object_type: TASK_RELATED_FAMILY_SQL,
-  // The family the assistant shows and groups by: the same key as the context column.
+  // The context column sorts by the value it shows and filters on: capex, contract, incident, opex, project.
+  related_object_type: TASK_CONTEXT_SQL,
+  // The family the assistant shows and groups by: a budget line of either nature is one family.
   related_family: TASK_RELATED_FAMILY_SQL,
   task_type_name: 'tt.name',
   phase_name: 'phase.name',

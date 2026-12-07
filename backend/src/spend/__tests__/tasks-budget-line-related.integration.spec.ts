@@ -20,29 +20,34 @@ import { seedUser } from './cost-center.fixtures';
 import { assert, inRolledBackTransaction, runSpecs, seedItem, seedTenant } from './round-inputs.fixtures';
 
 /**
- * The tasks list treats both natures of a budget line as one family: the related-object
- * name filter matches a CAPEX line, and a sort on the context column groups the two natures.
+ * The tasks list finds a budget line of either nature by its name (the related-object name filter
+ * matches a CAPEX line), and a sort on the context column sorts by the value it shows: capex,
+ * contract, incident, opex, project (a CAPEX task never sorts between two OPEX tasks).
  * A task names a line of either nature `spend_item`: the context column shows the line's nature,
  * its filter and the list export find a task by it, and a `capex_item` sent by an older client is
  * read as `spend_item`.
  */
 
-async function seedTask(runner: QueryRunner, tenantId: string, itemNumber: number, title: string, type: string, objectId: string) {
+async function seedTask(runner: QueryRunner, tenantId: string, itemNumber: number, title: string, type: string, objectId: string, id: string = randomUUID()) {
   const [row] = await runner.query(
-    `INSERT INTO tasks (tenant_id, item_number, title, related_object_type, related_object_id)
-     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [tenantId, itemNumber, title, type, objectId],
+    `INSERT INTO tasks (id, tenant_id, item_number, title, related_object_type, related_object_id)
+     VALUES ($6, $1, $2, $3, $4, $5) RETURNING id`,
+    [tenantId, itemNumber, title, type, objectId, id],
   );
   return row.id as string;
 }
 
-async function testCapexNameFilterAndFamilySort() {
+async function testCapexNameFilterAndContextSort() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'task-bl');
     const opex = await seedItem(runner, 'opex', tenantId, 1, 'Opex Alpha Vessel');
     const capex = await seedItem(runner, 'capex', tenantId, 2, 'Capex Alpha Vessel');
-    const opexTask = await seedTask(runner, tenantId, 11, 'First follow-up', 'spend_item', opex);
-    const capexTask = await seedTask(runner, tenantId, 12, 'Second follow-up', 'spend_item', capex);
+    // Ids in the order OPEX, CAPEX, OPEX: the tie-break on the id would put the CAPEX task between
+    // the two OPEX ones if the sort grouped both natures.
+    const prefix = randomUUID().slice(0, 24);
+    const opexTask = await seedTask(runner, tenantId, 11, 'First follow-up', 'spend_item', opex, `${prefix}000000000001`);
+    const capexTask = await seedTask(runner, tenantId, 12, 'Second follow-up', 'spend_item', capex, `${prefix}000000000002`);
+    const otherOpexTask = await seedTask(runner, tenantId, 15, 'Fifth follow-up', 'spend_item', opex, `${prefix}000000000003`);
     const contractTask = await seedTask(runner, tenantId, 13, 'Third follow-up', 'contract', randomUUID());
     const projectTask = await seedTask(runner, tenantId, 14, 'Fourth follow-up', 'project', randomUUID());
 
@@ -55,18 +60,25 @@ async function testCapexNameFilterAndFamilySort() {
     const capexHits = await rows({ filters: JSON.stringify({ related_object_name: { filter: 'Capex Alpha' } }) });
     assert.deepEqual(capexHits.map((row) => row.id), [capexTask], 'the name filter finds the task on the CAPEX line');
     const opexHits = await rows({ filters: JSON.stringify({ related_object_name: { filter: 'Opex Alpha' } }) });
-    assert.deepEqual(opexHits.map((row) => row.id), [opexTask], 'the name filter still finds the OPEX line');
+    assert.deepEqual(opexHits.map((row) => row.id).sort(), [opexTask, otherOpexTask].sort(), 'the name filter still finds the OPEX line');
     const both = await rows({ filters: JSON.stringify({ related_object_name: { filter: 'Alpha Vessel' } }) });
-    assert.deepEqual(both.map((row) => row.id).sort(), [opexTask, capexTask].sort(), 'one filter matches both natures');
+    assert.deepEqual(both.map((row) => row.id).sort(), [opexTask, capexTask, otherOpexTask].sort(), 'one filter matches both natures');
 
     const quick = await rows({ q: 'Capex Alpha' });
     assert.deepEqual(quick.map((row) => row.id), [capexTask], 'the quick search matches the CAPEX line name');
 
     const sorted = await rows({ sort: 'related_object_type:ASC' });
-    const order = sorted.map((row) => row.id);
-    const at = (id: string) => order.indexOf(id);
-    assert.ok(at(opexTask) < at(contractTask) && at(capexTask) < at(contractTask), `budget lines sort together, before the contract: ${order.join(',')}`);
-    assert.ok(at(contractTask) < at(projectTask), `the contract sorts before the project: ${order.join(',')}`);
+    const contexts: Record<string, string> = {
+      [opexTask]: 'opex', [otherOpexTask]: 'opex', [capexTask]: 'capex', [contractTask]: 'contract', [projectTask]: 'project',
+    };
+    for (const direction of ['ASC', 'DESC']) {
+      const order = (await rows({ sort: `related_object_type:${direction}` })).map((row) => row.id);
+      const at = (id: string) => order.indexOf(id);
+      const opexAt = [at(opexTask), at(otherOpexTask)];
+      assert.ok(at(capexTask) < Math.min(...opexAt) || at(capexTask) > Math.max(...opexAt), `${direction}: the CAPEX task never sorts between two OPEX tasks: ${order.join(',')}`);
+      const expected = ['capex', 'contract', 'opex', 'opex', 'project'];
+      assert.deepEqual(order.map((id) => contexts[id]), direction === 'ASC' ? expected : [...expected].reverse(), `${direction}: sorted by the context shown`);
+    }
     const byId = new Map(sorted.map((row) => [row.id, row]));
     assert.equal(byId.get(opexTask)?.related_object_type, 'spend_item', 'the stored OPEX type stays on the row');
     assert.equal(byId.get(capexTask)?.related_object_type, 'spend_item', 'a task of a CAPEX line carries spend_item');
@@ -175,7 +187,7 @@ async function testApiReadsFormerCapexType() {
 }
 
 void runSpecs('tasks-budget-line-related', [
-  ['testCapexNameFilterAndFamilySort', testCapexNameFilterAndFamilySort],
+  ['testCapexNameFilterAndContextSort', testCapexNameFilterAndContextSort],
   ['testContextByNature', testContextByNature],
   ['testApiReadsFormerCapexType', testApiReadsFormerCapexType],
 ]);
