@@ -34,14 +34,6 @@ export async function findBudgetLine(manager: EntityManager, nature: BudgetNatur
   return (native ? qb.addSelect('i.legacy_number') : selectLineColumns(qb, 'i', nature)).getOne();
 }
 
-/** The lines of the tenant of `nature` among `ids`, with what their nature shows (no order). */
-export async function findBudgetLines(manager: EntityManager, nature: BudgetNature, tenantId: string, ids: readonly string[]): Promise<SpendItem[]> {
-  if (ids.length === 0) return [];
-  const qb = manager.getRepository(SpendItem).createQueryBuilder('i')
-    .where('i.tenant_id = :tenantId AND i.id = ANY(:ids) AND i.nature = :nature', { tenantId, ids: Array.from(new Set(ids)), nature });
-  return selectLineColumns(qb, 'i', nature).getMany();
-}
-
 type LineLike = Record<string, any>;
 /** A line or child as its nature's API shows it. */
 export type PresentedRow = Record<string, any> & { id: string };

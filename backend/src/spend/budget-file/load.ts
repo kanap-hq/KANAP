@@ -536,7 +536,3 @@ async function loadDimensions(manager: EntityManager, tenantId: string): Promise
     })),
   }));
 }
-
-export function activeCurrency(allowed: string[] | null): string[] | null {
-  return allowed && allowed.length > 0 ? allowed : null;
-}

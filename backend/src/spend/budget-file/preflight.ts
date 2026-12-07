@@ -2331,17 +2331,3 @@ function matchingOf(input: PreflightInput, bag: Bag): NonNullable<BudgetFileRepo
     createSuppliers: { allowed, value: allowed && input.createSuppliers },
   };
 }
-
-export function blankPreflightInput(scope: BudgetFileScope, read: BudgetFileRead, currentYear: number): PreflightInput {
-  return {
-    scope,
-    read,
-    catalog: emptyCatalog(),
-    stored: [],
-    names: [],
-    createSuppliers: false,
-    canCreateSuppliers: false,
-    currentYear,
-    labels: {},
-  };
-}
