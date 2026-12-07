@@ -283,6 +283,7 @@
   "PERSON_ABOVE_OWN_RIGHTS": "This person has more rights than you.",
   "LAST_ADMINISTRATOR": "The workspace needs at least one active administrator.",
   "USER_EMAIL_TAKEN": "A person already has this email address.",
+  "USER_EMAIL_REQUIRED": "An email address is required.",
   "ACCOUNT_IN_USE": "This account is used by {{usages}}. Disable it instead of deleting it.",
   "ACCOUNT_NUMBER_TAKEN": "An account with this number already exists in the selected Chart of Accounts",
   "ACCOUNT_NUMBER_TAKEN_TARGET": "An account with this number already exists in the target Chart of Accounts",
