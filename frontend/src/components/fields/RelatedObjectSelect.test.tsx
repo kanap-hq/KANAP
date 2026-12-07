@@ -26,11 +26,12 @@ const mocked = vi.mocked(api);
 beforeEach(() => { mocked.get.mockReset(); rights.projectContributor = true; });
 
 describe.each([
-  ['spend_item', 'opex', 'spend_item'],
-  ['spend_item', 'capex', 'capex_item'],
-  ['capex_item', 'opex', 'spend_item'],
-] as const)('task line picker from %s, %s line', (relationType, nature, pickedType) => {
-  it('searches the lines of both natures, displays the BL reference with the title and takes the type from the line', async () => {
+  ['opex'],
+  ['capex'],
+] as const)('task line picker, %s line', (nature) => {
+  const relationType = 'spend_item';
+  const pickedType = 'spend_item';
+  it('searches the lines of both natures, displays the BL reference with the title and names a line of either nature spend_item', async () => {
     mocked.get.mockResolvedValue({ data: { items: [{ id: 'line-1', item_number: 127, product_name: 'Software', nature }] } } as never);
     const onChangeId = vi.fn();
     render(

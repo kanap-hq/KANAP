@@ -94,7 +94,9 @@ interface TaskData {
   asset_ids: string[] | null;
   applications?: Array<{ id: string; name?: string | null; sequential_id?: string | null }> | null;
   assets?: Array<{ id: string; name?: string | null; asset_reference?: string | null; hostname?: string | null }> | null;
-  related_object_type: 'spend_item' | 'contract' | 'capex_item' | 'project' | 'incident' | null;
+  related_object_type: 'spend_item' | 'contract' | 'project' | 'incident' | null;
+  /** The nature of the task's budget line (`spend_item` names a line of either nature); null otherwise. */
+  related_object_nature?: 'opex' | 'capex' | null;
   related_object_id: string | null;
   related_object_name: string | null;
   /** A project task's project number, for the project's address (`PRJ-3`); null when the project is not read. */
@@ -172,8 +174,14 @@ function formatContractName(itemNumber: number | null | undefined, name: string 
   return text ? `${ref} · ${text}` : ref;
 }
 
-function relatedKindFromType(type: TaskData['related_object_type']): RelatedKind | null {
-  if (type === 'project' || type === 'spend_item' || type === 'capex_item' || type === 'contract' || type === 'incident') return type;
+/**
+ * The kind of record a task belongs to. A task names a budget line of either nature `spend_item`:
+ * a CAPEX line is the `capex_item` kind, as the line's tasks panel opens it (`capexItemId`), and is
+ * labelled CAPEX.
+ */
+function relatedKindFromType(type: TaskData['related_object_type'], nature?: TaskData['related_object_nature']): RelatedKind | null {
+  if (type === 'spend_item') return nature === 'capex' ? 'capex_item' : 'spend_item';
+  if (type === 'project' || type === 'contract' || type === 'incident') return type;
   return null;
 }
 
@@ -410,7 +418,7 @@ export default function TaskWorkspacePage() {
   ), [description, form, task, title]);
 
   const linkedTask = liveTask || task;
-  const linkedBudgetId = linkedTask && ['spend_item', 'capex_item'].includes(linkedTask.related_object_type ?? '')
+  const linkedBudgetId = linkedTask && linkedTask.related_object_type === 'spend_item'
     && !linkedTask.related_object_hidden
     ? linkedTask.related_object_id : null;
   const { data: linkedBudgetLine, isPending: linkedBudgetLinePending } = useQuery({
@@ -432,7 +440,6 @@ export default function TaskWorkspacePage() {
       case 'incident':
         return referenceInRelatedName(task.related_object_type, task.related_object_name);
       case 'spend_item':
-      case 'capex_item':
         return linkedBudgetLine?.id === task.related_object_id && linkedBudgetLine?.item_number
           ? formatItemRef('budget', linkedBudgetLine.item_number)
           : null;
@@ -442,11 +449,12 @@ export default function TaskWorkspacePage() {
   }, [linkedBudgetLine, task, taskMatchesCurrentRoute]);
   /** A record's address segment: its reference when it is the task's stored record, else the id given. */
   const relatedAddressOf = React.useCallback((type: RelatedKind, relatedId: string) => (
-    storedRelatedReference && task?.related_object_type === type && task.related_object_id
+    storedRelatedReference && task?.related_object_id
+      && relatedKindFromType(task.related_object_type, task.related_object_nature) === type
       && relatedId.toLowerCase() === task.related_object_id.toLowerCase()
       ? storedRelatedReference
       : relatedId
-  ), [storedRelatedReference, task?.related_object_id, task?.related_object_type]);
+  ), [storedRelatedReference, task?.related_object_id, task?.related_object_type, task?.related_object_nature]);
 
   // Attachments
   const attachmentTaskId = !isCreate && task ? task.id : null;
@@ -469,13 +477,15 @@ export default function TaskWorkspacePage() {
 
   const breadcrumbParent = React.useMemo<TaskParent>(() => {
     const source = displayedTask;
-    const type = relatedKindFromType(source?.related_object_type ?? null);
     const relatedId = source?.related_object_id;
+    // The line's nature: the line read for its name once it is the one named, else the task's.
+    const nature = linkedBudgetLine && relatedId && linkedBudgetLine.id === relatedId ? linkedBudgetLine.nature : source?.related_object_nature;
+    const type = relatedKindFromType(source?.related_object_type ?? null, nature);
     const relatedName = (source?.related_object_name ?? '').trim();
     // A line the person cannot read has no page to go back to.
     if (!type || !relatedId || !relatedName || source?.related_object_hidden) return null;
     return { type, id: relatedId, name: relatedName, address: relatedAddressOf(type, relatedId) };
-  }, [displayedTask, relatedAddressOf]);
+  }, [displayedTask, linkedBudgetLine, relatedAddressOf]);
   const originMatchesRelated = originMatchesParent(origin, breadcrumbParent);
   // The origin record is read when the task does not name it (opened from another record, moved since,
   // a new task): its uuid for the reads and the creation, its reference for the address, its name.
@@ -672,7 +682,7 @@ export default function TaskWorkspacePage() {
     } else if (createSpendItemId) {
       seedRelation = { type: 'spend_item', id: createSpendItemId, name: null };
     } else if (createCapexItemId) {
-      seedRelation = { type: 'capex_item', id: createCapexItemId, name: null };
+      seedRelation = { type: 'spend_item', id: createCapexItemId, name: null };
     } else if (createContractId) {
       seedRelation = { type: 'contract', id: createContractId, name: null };
     } else if (createIncidentId) {

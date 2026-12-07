@@ -149,7 +149,7 @@ export default function TaskPropertiesDrawer({
   const canLogTime = isProjectTask ? hasLevel('portfolio_projects', 'contributor') : hasLevel('tasks', 'member');
   const canCreateKnowledge = hasLevel('knowledge', 'member');
   const showKnowledge = !isCreate && !!task.id;
-  const timeExcluded = ['contract', 'spend_item', 'capex_item'];
+  const timeExcluded = ['contract', 'spend_item'];
   const supportsTimeLogging = isStandalone || !timeExcluded.includes(task.related_object_type || '');
 
   /* ---- Data queries ---- */

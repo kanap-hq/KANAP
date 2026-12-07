@@ -102,9 +102,29 @@ describe('TasksPage delete', () => {
     const context = column('related_object_type').filterParams.labelFormatter;
     expect(context('contract')).toBe('context.contract');
     expect(context(null)).toBe('tasks.values.standalone');
+    // A budget line by its nature, in the words of the stored types of before.
+    expect(context('opex')).toBe('context.spend_item');
+    expect(context('capex')).toBe('context.capex_item');
+    const contextColumn = column('related_object_type');
+    expect(contextColumn.valueGetter({ data: { related_object_type: 'spend_item', related_object_nature: 'capex' } })).toBe('capex');
+    expect(contextColumn.valueGetter({ data: { related_object_type: 'spend_item', related_object_nature: 'opex' } })).toBe('opex');
     const type = column('task_type_name').filterParams.labelFormatter;
     expect(type('Unknown type')).toBe('Unknown type');
     expect(type(null)).toBe('shared.blankValue');
+  });
+
+  it('opens a context filter kept from before on the natures it meant', () => {
+    const filters = encodeURIComponent(JSON.stringify({ related_object_type: { filterType: 'set', values: ['capex_item', 'spend_item'] } }));
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={[`/portfolio/tasks?filters=${filters}`]}><TasksPage /></MemoryRouter>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    const model = grid.props?.initialState?.filter?.filterModel;
+    expect(model.related_object_type).toEqual({ filterType: 'set', values: ['capex', 'opex'] });
+    expect(model.status).toEqual({ filterType: 'set', values: ACTIVE_TASK_STATUSES });
   });
 
   function statusCell(value: unknown) {

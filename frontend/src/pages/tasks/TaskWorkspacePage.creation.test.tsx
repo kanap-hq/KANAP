@@ -359,6 +359,14 @@ describe('Task creation at the title', () => {
     expect(mocked.post.mock.calls[0][1]).not.toHaveProperty('source_id');
   });
 
+  it('creates a task from a CAPEX line\'s tasks on the line\'s route, as a task of a line of either nature', async () => {
+    renderPage(['/portfolio/tasks/new/overview?capexItemId=line-1&originTab=overview'], { relation: { type: 'spend_item', id: 'line-1', name: 'Cheese cellar' } });
+    await commitTitle();
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledTimes(1));
+    expect(mocked.post.mock.calls[0][0]).toBe('/budget-lines/line-1/tasks');
+    expect(JSON.stringify(mocked.post.mock.calls[0][1] ?? {})).not.toContain('capex_item');
+  });
+
   it('creates a task of a contract named by its reference on the contract read by its uuid', async () => {
     renderPage(['/portfolio/tasks/new/overview?contractId=CTR-2&originTab=overview'], { relation: { type: 'contract', id: 'contract-2', name: 'CTR-2 · Cellar lease' } });
     await commitTitle();

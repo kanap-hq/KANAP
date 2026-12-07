@@ -143,7 +143,8 @@ describe('audit log detail: an enumeration reads as its screen names it', () => 
   it('names a team, the record of a task, the first-steps choices, a language and a link source', () => {
     expect(read('it_team', 'role', 'portfolio_project_team')).toBe('IT team');
     expect(read('business_team', 'role', 'portfolio_request_team')).toBe('Business team');
-    expect(read('spend_item', 'related_object_type', 'tasks')).toBe('OPEX');
+    expect(read('spend_item', 'related_object_type', 'tasks')).toBe('Budget line');
+    expect(read('capex_item', 'related_object_type', 'tasks')).toBe('CAPEX');
     expect(read('own_data', 'mode', 'onboarding')).toBe('Start with my own data');
     expect(read('cartography', 'angle', 'onboarding')).toBe('The IT landscape map');
     expect(read('budget', 'previous', 'onboarding', { snapshot: { angle: 'cartography', previous: 'budget' } })).toBe('The IT budget');

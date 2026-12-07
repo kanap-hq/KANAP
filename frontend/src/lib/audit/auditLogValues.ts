@@ -1622,8 +1622,11 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
   if (field === 'category' && TIME_ENTRY_TABLES.has(context.table ?? '')) {
     return screenLabel(context, `portfolio:dialogs.logTime.categories.${code}`);
   }
-  // The record a task belongs to, by its type, as the task list names its context.
-  if (field === 'related_object_type' && (context.table === 'tasks' || context.table === EXPORT_EVENT_TABLE)) return screenLabel(context, `portfolio:context.${code}`);
+  // The record a task belongs to, by its type, as the task list names its context. `spend_item`
+  // names a budget line of either nature (`capex_item`, CAPEX, in the rows written before).
+  if (field === 'related_object_type' && (context.table === 'tasks' || context.table === EXPORT_EVENT_TABLE)) {
+    return screenLabel(context, code === 'spend_item' ? 'auditLogs.fields.spend_item_id' : `portfolio:context.${code}`);
+  }
   if (context.table === 'onboarding' && (field === 'angle' || field === 'mode' || field === 'previous')) {
     return onboardingLabel(field, code, context);
   }

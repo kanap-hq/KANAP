@@ -4,6 +4,11 @@ import {
   entityTaskListFiltersSearch,
 } from './entityTaskList';
 
+/**
+ * The kind of record a task is opened from or belongs to. A budget line is `spend_item` or, for a
+ * CAPEX line, `capex_item` (its address key `capexItemId`, its CAPEX label): a kind of the page,
+ * the task itself names a line of either nature `spend_item`.
+ */
 export type RelatedKind = 'project' | 'spend_item' | 'capex_item' | 'contract' | 'incident';
 
 /**

@@ -15,6 +15,7 @@ import ForbiddenPage from './ForbiddenPage';
 import api from '../api';
 import CheckboxSetFilter from '../components/CheckboxSetFilter';
 import { TASK_SET_COLUMNS_ONCE_TEXT, useRestoredSetColumnModels } from '../components/setColumnModels';
+import { taskContextOf, withTaskContextValues } from './tasks/taskContext';
 import CheckboxSetFloatingFilter from '../components/CheckboxSetFloatingFilter';
 import { useGridScopePreference } from '../hooks/useGridScopePreference';
 import { ACTIVE_TASK_STATUSES, TASK_STATUS_COLORS, TASK_STATUS_LABELS } from './tasks/task.constants';
@@ -50,6 +51,8 @@ type TaskRow = {
   creator_id: string | null;
   creator_name: string | null;
   related_object_type: string | null;
+  /** The nature of the task's budget line (`spend_item` names a line of either nature). */
+  related_object_nature?: 'opex' | 'capex' | null;
   related_object_id: string | null;
   related_object_name: string | null;
   related_object_hidden?: boolean;
@@ -72,12 +75,14 @@ const STATUS_LABEL_MAP: Record<string, string> = TASK_STATUS_LABELS as Record<st
 
 const STATUS_COLOR_MAP: Record<string, 'default' | 'warning' | 'info' | 'secondary' | 'success' | 'error'> = TASK_STATUS_COLORS as Record<string, 'default' | 'warning' | 'info' | 'secondary' | 'success' | 'error'>;
 
-const CONTEXT_LABEL_MAP: Record<string, string> = {
-  project: 'Project',
-  spend_item: 'OPEX',
-  contract: 'Contract',
-  capex_item: 'CAPEX',
-  incident: 'Incident',
+// The context column shows a budget line by its nature (`opex`, `capex`: the values the server
+// gives the column and its filter), in the words of `context.spend_item` and `context.capex_item`.
+const CONTEXT_LABELS: Record<string, { key: string; fallback: string }> = {
+  project: { key: 'context.project', fallback: 'Project' },
+  opex: { key: 'context.spend_item', fallback: 'OPEX' },
+  capex: { key: 'context.capex_item', fallback: 'CAPEX' },
+  contract: { key: 'context.contract', fallback: 'Contract' },
+  incident: { key: 'context.incident', fallback: 'Incident' },
 };
 
 const PRIORITY_COLOR_MAP: Record<string, 'error' | 'warning' | 'default' | 'info' | 'success'> = {
@@ -139,9 +144,11 @@ export default function TasksPage() {
   // Read filters from URL to restore state when returning from workspace: inline, or the saved
   // filters its `ctx` stands for (filters too long for a URL), read before the grid mounts.
   const urlFilterState = useUrlFilterModel(location.search, '/tasks');
+  // A context filter kept from before names a budget line by its stored type: read as its nature.
+  const urlFilterModel = useMemo(() => withTaskContextValues(urlFilterState.model), [urlFilterState.model]);
   // A column that offered a text filter before it offered its values opens on the one value an
   // "equal to" named, or else without a filter.
-  const restoredState = useRestoredSetColumnModels(urlFilterState.model, TASK_SET_COLUMNS_ONCE_TEXT, '/tasks/filter-values');
+  const restoredState = useRestoredSetColumnModels(urlFilterModel, TASK_SET_COLUMNS_ONCE_TEXT, '/tasks/filter-values');
   const urlFilters = restoredState.model;
 
   // Use URL filters if present (backend already excludes done/cancelled by default)
@@ -180,9 +187,9 @@ export default function TasksPage() {
   ) as Record<string, string>, [t]);
 
   const contextLabelMap = useMemo(() => Object.fromEntries(
-    Object.entries(CONTEXT_LABEL_MAP).map(([context, label]) => [
+    Object.entries(CONTEXT_LABELS).map(([context, label]) => [
       context,
-      t(`context.${context}`, { defaultValue: label }),
+      t(label.key, { defaultValue: label.fallback }),
     ]),
   ) as Record<string, string>, [t]);
 
@@ -218,16 +225,14 @@ export default function TasksPage() {
   }, [t]);
 
   const renderTypeCell = useCallback((props: any) => {
-    const type = props.value as string | null | undefined;
-    const label = type
-      ? t(`context.${type}`, { defaultValue: CONTEXT_LABEL_MAP[type] || type })
-      : t('tasks.values.standalone');
+    const context = props.value as string | null | undefined;
+    const label = context ? (contextLabelMap[context] ?? context) : t('tasks.values.standalone');
     return (
       <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
         {label}
       </Box>
     );
-  }, [t]);
+  }, [contextLabelMap, t]);
 
   // Read taskScope from URL to restore state when returning from workspace
   const urlTaskScope = useMemo(() => {
@@ -449,7 +454,7 @@ export default function TasksPage() {
       filterParams: {
         getValues: getTaskFilterValues('related_object_type', {
           labelMap: contextLabelMap,
-          order: [null, 'project', 'spend_item', 'capex_item', 'contract', 'incident'],
+          order: [null, 'project', 'opex', 'capex', 'contract', 'incident'],
           emptyLabel: t('tasks.values.standalone'),
         }),
         // A context the server omits (no task has it) is still selected by a restored or linked filter.
@@ -457,6 +462,8 @@ export default function TasksPage() {
         searchable: false,
         emptyLabel: t('tasks.values.standalone'),
       },
+      // The record's type, a budget line by its nature, as the filter offers it.
+      valueGetter: (p: any) => taskContextOf(p.data),
       cellRenderer: renderTypeCell,
     },
     {
