@@ -78,6 +78,29 @@ describe('CsvImportDialog messages', () => {
     expect(await screen.findByText('En-tête : Ces colonnes apparaissent deux fois : Nom.')).toBeInTheDocument();
   });
 
+  // An amount header refusal (lot S2-2 of 26.12.2): the column as the file writes it, never a key.
+  it('words an amount header refusal with its column and its example', async () => {
+    check([{
+      row: 0,
+      message: "Column 'budget_27' is not a valid amount column. A year has four digits, for example budget_2027.",
+      code: 'CSV_HEADER_AMOUNT_YEAR_DIGITS',
+      params: { column: 'budget_27', example: 'budget_2027' },
+    }]);
+    expect(await screen.findByText(
+      "En-tête : La colonne « budget_27 » n'est pas une colonne de montant valide. Une année s'écrit sur quatre chiffres, par exemple budget_2027.",
+    )).toBeInTheDocument();
+  });
+
+  it('words a yearly total and months refusal with the column name and the year', async () => {
+    check([{
+      row: 0,
+      message: 'A yearly total and months are both present for budget 2027.',
+      code: 'CSV_HEADER_YEARLY_AND_MONTHS',
+      params: { name: 'budget', year: '2027' },
+    }]);
+    expect(await screen.findByText('En-tête : Un total annuel et des mois sont présents pour budget 2027.')).toBeInTheDocument();
+  });
+
   it('labels a header problem without a code as the header too', async () => {
     check([{ row: 0, message: "Column 'status' appears twice." }]);
     expect(await screen.findByText("En-tête : Column 'status' appears twice.")).toBeInTheDocument();
