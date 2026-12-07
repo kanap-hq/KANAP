@@ -19,6 +19,7 @@ import ReportLayout, {
 } from '../../components/reports/ReportLayout';
 import { drawerMenuItemSx } from '../../theme/formSx';
 import { formatShortDate } from '../../lib/dateFormat';
+import { viewerTimeZone } from '../../lib/viewerTimeZone';
 import { useLocale } from '../../i18n/useLocale';
 import { useTaskTypeLabel } from '../../hooks/useLocalizedTaskTypes';
 import {
@@ -205,14 +206,6 @@ const store = (key: string, value: number) => {
     window.localStorage.setItem(key, String(value));
   } catch {
     // Remembering the period is a convenience, never a requirement.
-  }
-};
-
-const viewerTimeZone = (): string => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
   }
 };
 

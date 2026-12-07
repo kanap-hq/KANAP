@@ -15,6 +15,7 @@ import {
   connectionValueMissing,
   type ConnectionTest,
 } from '../settings';
+import { viewerTimeZone } from '../../lib/viewerTimeZone';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { isNewSecretAddress } from '../../utils/secretAddress';
 
@@ -26,14 +27,6 @@ type PrtgForm = {
   request_timeout_seconds: string;
 };
 
-function getBrowserTimeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
-}
-
 function listTimeZones(): string[] {
   const intl = Intl as unknown as { supportedValuesOf?: (key: 'timeZone') => string[] };
   try {
@@ -42,7 +35,7 @@ function listTimeZones(): string[] {
   } catch {
     // Older runtimes without Intl.supportedValuesOf: fall through to the browser zone.
   }
-  return [getBrowserTimeZone()];
+  return [viewerTimeZone()];
 }
 
 function buildForm(integration: AiMonitoringIntegration | null): PrtgForm {
@@ -50,7 +43,7 @@ function buildForm(integration: AiMonitoringIntegration | null): PrtgForm {
     enabled: integration?.enabled ?? false,
     base_url: integration?.base_url || '',
     api_token: '',
-    server_timezone: integration?.server_timezone || getBrowserTimeZone(),
+    server_timezone: integration?.server_timezone || viewerTimeZone(),
     request_timeout_seconds: integration?.request_timeout_seconds != null ? String(integration.request_timeout_seconds) : '',
   };
 }
