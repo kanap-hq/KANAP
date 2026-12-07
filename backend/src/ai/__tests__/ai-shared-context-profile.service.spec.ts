@@ -5,6 +5,7 @@ import { AiAgentAuditEvent } from '../control-plane/entities/ai-agent-audit-even
 import { AiSharedContextProfile } from '../control-plane/entities/ai-shared-context-profile.entity';
 import { AiExecutionContextWithManager } from '../ai.types';
 import { AuditLog } from '../../audit/audit.entity';
+import { expectCodedRefusal } from '../../common/__tests__/coded-refusal';
 
 type Row = Record<string, any>;
 
@@ -86,6 +87,10 @@ async function testArchiveThenRestore() {
     () => service.create(context, { name: 'House rules', profile_key: 'house-rules', lines: ['Again.'] }),
     (error: unknown) => error instanceof BadRequestException && /key already exists/i.test(String((error as Error).message)),
   );
+  // The same refusal carries a code and the key, which the screen words in its language.
+  await expectCodedRefusal({
+    status: 400, code: 'AI_SHARED_CONTEXT_KEY_TAKEN', message: 'Shared context profile key already exists.', params: { key: 'house-rules' },
+  }, () => service.create(context, { name: 'House rules', profile_key: 'house-rules', lines: ['Again.'] }));
 
   const restored = await service.restore(context, String(created.profile.id));
   assert.equal(restored.profile.status, 'active');

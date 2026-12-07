@@ -300,6 +300,8 @@
   "INTERFACE_MAPPING_RULE_KEY_TAKEN": "Eine Regel mit dem Schlüssel {{key}} existiert bereits.",
   "DOCUMENT_TYPE_NAME_TAKEN": "Ein Dokumenttyp mit dem Namen {{name}} existiert bereits.",
   "CONTACT_EMAIL_TAKEN": "Ein anderer Kontakt verwendet diese E-Mail bereits.",
+  "AI_MODEL_NAME_TAKEN": "Ein KI-Modell mit dem Namen {{name}} existiert bereits.",
+  "AI_SHARED_CONTEXT_KEY_TAKEN": "Ein Profil mit diesem Namen existiert bereits, eventuell archiviert.",
   "RECORD_IN_USE": "Andere Datensätze verwenden dieses Element noch. Deaktivieren Sie es, statt es zu löschen.",
   "CATALOG_VALUE_IN_USE": "„{{value}}“ wird noch von {{usages}} verwendet. Markieren Sie den Wert als „Nicht mehr anbieten“, statt ihn zu entfernen.",
   "ANALYTICS_VALUE_IN_USE": "Dieser Wert wird noch verwendet: {{usages}}. Deaktivieren Sie ihn, oder löschen Sie ihn trotzdem auf seiner Seite: Die Zeilen verlieren ihn.",

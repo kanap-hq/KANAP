@@ -123,6 +123,8 @@ describe('getApiErrorMessage', () => {
       [400, 'INTERFACE_MAPPING_RULE_KEY_TAKEN', 'A mapping rule with this rule_key already exists in this set', { key: 'CMD-1' }, 'Une règle porte déjà la clé CMD-1.'],
       [400, 'DOCUMENT_TYPE_NAME_TAKEN', 'Document type already exists', { name: 'Procédure' }, 'Un type de document porte déjà le nom Procédure.'],
       [400, 'CONTACT_EMAIL_TAKEN', 'A contact with this email already exists', undefined, 'Un autre contact utilise déjà cet e-mail.'],
+      [409, 'AI_MODEL_NAME_TAKEN', 'An AI model with this name already exists.', { name: 'Haiku' }, 'Un modèle IA porte déjà le nom Haiku.'],
+      [400, 'AI_SHARED_CONTEXT_KEY_TAKEN', 'Shared context profile key already exists.', { key: 'regles-maison' }, 'Un profil porte déjà ce nom, peut-être archivé.'],
     ];
     const fr = i18n.getFixedT('fr');
     for (const [status, code, message, params, french] of taken) {
