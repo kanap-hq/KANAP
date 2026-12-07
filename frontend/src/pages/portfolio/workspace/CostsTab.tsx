@@ -4,7 +4,9 @@ import type { SxProps, Theme } from '@mui/material';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Link as RouterLink } from 'react-router-dom';
 import api from '../../../api';
+import { useAuth } from '../../../auth/AuthContext';
 import YearTabs from '../../../components/navigation/YearTabs';
 import InfoHint from '../../../components/workspace/InfoHint';
 import { formatAmount, formatDecimal } from '../../../i18n/formatters';
@@ -54,6 +56,8 @@ const costsSx: SxProps<Theme> = (theme) => ({
   '& .kanap-cost-person td:first-of-type': { pl: '24px' },
   '& .kanap-cost-total td': { fontWeight: 500, borderBottom: 0 },
   '& .kanap-cost-meta': { fontSize: 12, color: theme.palette.kanap.text.tertiary, ml: '6px' },
+  '& .kanap-cost-person a': { color: 'inherit', textDecoration: 'none' },
+  '& .kanap-cost-person a:hover': { textDecoration: 'underline' },
   '& .kanap-cost-missing': { borderRadius: '2px', outline: 'none' },
   '& .kanap-cost-missing:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: '1px' },
   '& .kanap-cost-missing svg': { fontSize: 12, color: theme.palette.kanap.orange, verticalAlign: '-2px', mr: '3px' },
@@ -79,6 +83,9 @@ const viewerTimeZone = (): string => {
  */
 export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; id: string }) {
   const { t } = useTranslation(['portfolio', 'common']);
+  const { hasLevel } = useAuth();
+  // As the reports that name a contributor: a link only where the page will open.
+  const canOpenContributor = hasLevel('portfolio_settings', 'reader');
   const locale = useLocale();
   const catalogLocale = useCatalogLocale();
   const { data, error, isLoading } = useQuery<TimeCosts>({
@@ -197,7 +204,9 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
                       return (
                         <tr key={person.user_id} className="kanap-cost-person">
                           <td>
-                            {name}
+                            {person.contributor_id && canOpenContributor
+                              ? <RouterLink to={`/portfolio/contributors/${person.contributor_id}`}>{name}</RouterLink>
+                              : name}
                             <Box component="span" className="kanap-cost-meta">
                               {t('portfolio:workspace.costs.personDays', {
                                 estimate: days(row?.estimate_days),

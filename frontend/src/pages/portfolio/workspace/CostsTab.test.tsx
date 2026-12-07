@@ -120,6 +120,7 @@ describe('CostsTab', () => {
     expect(within(rowOf('portfolio:workspace.costs.rows.total')).getAllByRole('cell').slice(1).map((cell) => cell.textContent)).toEqual(['10,000', '2,100', '9,600']);
     expect(screen.getByRole('img', { name: 'portfolio:workspace.costs.rows.unvaluedHint' })).toBeInTheDocument();
     expect(screen.queryByText(/Alice|Bob|Carol|perDay/)).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
     expect(screen.queryByTestId('WarningAmberOutlinedIcon')).toBeNull();
     // The whole project in the band.
     expect(screen.getByText('10,000 EUR')).toBeInTheDocument();
@@ -161,6 +162,22 @@ describe('CostsTab', () => {
       await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
     }
     expect(screen.queryByText(/rate\.none/)).toBeNull();
+  });
+
+  it('opens a contributor page from the name, only for a person who has one and a reader who may open it', async () => {
+    const { unmount } = renderTab('projects', { ...DETAILED, blocks: [...DETAILED.blocks, ...MISSING.blocks] });
+    expect(await screen.findByRole('link', { name: 'Alice Doe' })).toHaveAttribute('href', '/portfolio/contributors/c-a');
+    expect(screen.getByRole('link', { name: 'Ben Doe' })).toHaveAttribute('href', '/portfolio/contributors/c-b2');
+    // No contributor page: the name stays a text.
+    expect(screen.queryByRole('link', { name: /Anna/ })).toBeNull();
+    expect(rowOf('Anna Doe')).toBeInTheDocument();
+    unmount();
+
+    rights.current = {};
+    renderTab('projects', DETAILED);
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(rowOf('Alice Doe')).toBeInTheDocument();
   });
 
   it('shows a request its estimate only, its IT and business days at the daily cost for the detailed view', async () => {
