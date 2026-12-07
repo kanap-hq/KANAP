@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { TasksController } from '../../spend/tasks.controller';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -112,8 +112,20 @@ async function testAllowsMovingToStandaloneWithoutProjectPermission() {
   assert.deepEqual(moved[0][0], { id: TASK_ID, next: { type: null, id: null } });
 }
 
+/** `capex_item`, the label of a CAPEX line's tasks before one label covered both natures: an unknown type. */
+async function testRejectsFormerCapexType() {
+  const { controller, req, moved } = makeController();
+
+  await assert.rejects(
+    () => controller.move(TASK_ID, { related_object_type: 'capex_item' as any, related_object_id: PROJECT_ID }, req),
+    (error: any) => error instanceof BadRequestException && error.message === 'Invalid related_object_type',
+  );
+  assert.equal(moved.length, 0);
+}
+
 async function run() {
   await testAllowsMovingIntoProjectWithPortfolioContributorPermission();
+  await testRejectsFormerCapexType();
   await testRejectsProjectMoveWithoutPortfolioContributorPermission();
   await testRejectsProjectMoveOutsideBusinessContributorScope();
   await testAllowsMovingToStandaloneWithoutProjectPermission();

@@ -23,8 +23,6 @@ import { findRecordByName, foldKey, foldedNameSql, noteNameMatch, noteRefusedPro
 import { budgetLineReference } from '../spend/budget-nature';
 import { numberedReference } from '../common/csv-sheet/master-data';
 import { shownTaskClassification } from './task-shown-classification';
-import { parseCsvEnum } from '../common/csv/csv-import.service';
-import { FORMER_CAPEX_TASK_TYPE, taskRelatedObjectType } from './task.entity';
 
 /** The label of a contract outside the person's access, as the tasks list writes it (`ops:contracts.outsideYourAccess`). */
 export const CONTRACT_OUTSIDE_ACCESS: Record<CsvLanguage, string> = {
@@ -76,9 +74,6 @@ const priorityLookup = new Map<string, string>([
   ['nice-to-have', 'optional'],
 ]);
 
-/** The object types a task file names: `spend_item` is a budget line of either nature. */
-const TASK_OBJECT_TYPES = ['spend_item', 'contract', 'project', 'incident'];
-
 // Related object type label to code mapping
 const objectTypeLookup = new Map<string, string>([
   // Codes map to themselves
@@ -89,11 +84,6 @@ const objectTypeLookup = new Map<string, string>([
   // Common labels
   ['spend item', 'spend_item'],
   ['spend', 'spend_item'],
-  // A CAPEX line, as files and exports named it before one label covered both natures: read as
-  // `spend_item` (`taskRelatedObjectType`).
-  [FORMER_CAPEX_TASK_TYPE, FORMER_CAPEX_TASK_TYPE],
-  ['capex item', FORMER_CAPEX_TASK_TYPE],
-  ['capex', FORMER_CAPEX_TASK_TYPE],
 ]);
 
 /**
@@ -106,24 +96,14 @@ function normalizeTaskCodes(entity: any): void {
   for (const [key, lookup] of [['status', statusLookup], ['priority_level', priorityLookup], ['related_object_type', objectTypeLookup]] as const) {
     if (!entity[key]) continue;
     const resolved = lookup.get(foldKey(String(entity[key])));
-    if (resolved) entity[key] = key === 'related_object_type' ? taskRelatedObjectType(resolved) : resolved;
+    if (resolved) entity[key] = resolved;
   }
 }
 
 /** The code of a related object type cell, or the cell folded when no label of the table holds it. */
 function objectTypeOf(value: unknown): string {
   const key = foldKey(String(value ?? ''));
-  return taskRelatedObjectType(objectTypeLookup.get(key) ?? key);
-}
-
-/**
- * The related object type of an imported cell: a code or label of the table above (the former
- * CAPEX label included), else a code or screen name of the list, as any enum of the files.
- */
-function objectTypeCell(value: string, language: CsvLanguage | undefined): string {
-  const known = objectTypeLookup.get(foldKey(value));
-  if (known) return taskRelatedObjectType(known);
-  return parseCsvEnum(value, { csvColumn: 'related_object_type', enumValues: TASK_OBJECT_TYPES }, language);
+  return objectTypeLookup.get(key) ?? key;
 }
 
 /** The addresses a row's numbered email columns give, in order, in every one the file holds (a `-` among them adds nothing). */
@@ -850,9 +830,8 @@ export const taskCsvConfig: CsvEntityConfig = {
       csvColumn: 'related_object_type',
       entityProperty: 'related_object_type',
       type: CsvFieldType.ENUM,
-      enumValues: TASK_OBJECT_TYPES,
+      enumValues: ['spend_item', 'contract', 'project', 'incident'],
       required: false, // Optional for standalone tasks
-      importTransformFn: (value, _row, context) => objectTypeCell(value, context.language),
       defaultExport: true,
       label: 'Related Object Type',
       group: 'Context',

@@ -81,8 +81,7 @@ export type AuditParentRule =
  * migrations against this map).
  */
 export const TASK_PARENT_TABLES = {
-  // The label of the tasks of CAPEX lines until migration 1856480000000: the audit rows written
-  // before it still name it (`FORMER_CAPEX_TASK_TYPE`).
+  // The label of the tasks of CAPEX lines until migration 1856480000000, in the audit rows written before it.
   capex_item: 'spend_items',
   contract: 'contracts',
   incident: 'incidents',

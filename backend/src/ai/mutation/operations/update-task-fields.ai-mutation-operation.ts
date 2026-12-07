@@ -23,7 +23,6 @@ import { idsInScope } from '../../../portfolio/portfolio-linked-reads';
 import { AiWriteLanguage, previewSummaryText, writeActionText } from '../../ai-write-texts';
 import { givenMembership, memberLabel, memberNotFound, pickMemberByParent, settleRecordMembership, STREAM_PAIR } from '../../../common/record-membership';
 import { shownTaskClassification } from '../../../tasks/task-shown-classification';
-import { taskRelatedObjectType } from '../../../tasks/task.entity';
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PRIORITIES = ['blocker', 'high', 'normal', 'low', 'optional'] as const;
@@ -110,9 +109,7 @@ function normalizeKey(value: string): string {
 }
 
 function normalizeRelationType(value: unknown): typeof RELATION_TYPES[number] {
-  const key = normalizeKey(String(value || 'standalone'));
-  // A stored object type (`spend_item`, or `capex_item` of before) names the budget line family.
-  const normalized = taskRelatedObjectType(key) === 'spend_item' ? 'budget_line' : key;
+  const normalized = normalizeKey(String(value || 'standalone'));
   if (!RELATION_TYPES.includes(normalized as any)) {
     throw new BadRequestException(`relation_type must be one of ${RELATION_TYPES.join(', ')}.`);
   }

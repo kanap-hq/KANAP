@@ -54,8 +54,7 @@ export const tasksRecord = {
  * Both natures of a budget line are in `spend_items`.
  */
 export const TASK_RELATED_FAMILIES: Readonly<Record<string, FamilyKey>> = {
-  // The label of the tasks of CAPEX lines until migration 1856480000000: the history written
-  // before it still names it (`FORMER_CAPEX_TASK_TYPE`).
+  // The label of the tasks of CAPEX lines until migration 1856480000000, in the history written before it.
   capex_item: 'budget_line',
   contract: 'contract',
   incident: 'incident',

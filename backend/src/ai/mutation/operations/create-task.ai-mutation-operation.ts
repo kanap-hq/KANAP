@@ -15,7 +15,6 @@ import { TasksUnifiedService } from '../../../tasks/tasks-unified.service';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
 import { AiWriteLanguage, previewSummaryText, quoted, taskDetailText, taskPriorityText, writeActionText } from '../../ai-write-texts';
 import { AGENT_NAME } from '../../../config/product';
-import { taskRelatedObjectType } from '../../../tasks/task.entity';
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -48,8 +47,7 @@ function normalizeRelationType(value: unknown): unknown {
   if (!normalized) {
     return undefined;
   }
-  // A stored object type (`spend_item`, or `capex_item` of before) names the budget line family.
-  return taskRelatedObjectType(normalized) === 'spend_item' ? 'budget_line' : normalized;
+  return normalized;
 }
 
 function textOrNull(value: unknown): string | null {

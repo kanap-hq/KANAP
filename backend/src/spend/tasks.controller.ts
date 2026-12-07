@@ -31,7 +31,6 @@ import { Public } from '../auth/public.decorator';
 import { TaskLinkedScopes, TasksService } from './tasks.service';
 import { TasksDeleteService } from '../tasks/tasks-delete.service';
 import { TasksUnifiedService, RelatedType } from '../tasks/tasks-unified.service';
-import { taskRelatedObjectType } from '../tasks/task.entity';
 import { TaskActivitiesService, ActivityBodyDto, postedActivityBody } from '../tasks/task-activities.service';
 import { TaskAttachmentsService } from '../tasks/task-attachments.service';
 import { TaskTimeEntriesService } from '../tasks/task-time-entries.service';
@@ -439,7 +438,7 @@ export class TasksController {
   @Patch(':id/move')
   async move(
     @Param('id') idOrRef: string,
-    @Body() body: { related_object_type: RelatedType | 'capex_item'; related_object_id: string | null },
+    @Body() body: { related_object_type: 'spend_item' | 'contract' | 'project' | 'incident' | null; related_object_id: string | null },
     @Req() req: any,
   ) {
     const id = await this.resolve(idOrRef, req);
@@ -449,8 +448,7 @@ export class TasksController {
       throw new BadRequestException('related_object_type and related_object_id are required');
     }
 
-    // `capex_item` (a CAPEX line, before one label covered both natures) is read as `spend_item`.
-    const nextType = taskRelatedObjectType(body?.related_object_type ?? null) as RelatedType;
+    const nextType = (body?.related_object_type ?? null) as RelatedType;
     const nextId = (body?.related_object_id ?? null) as string | null;
     const allowed: RelatedType[] = ['spend_item', 'contract', 'project', 'incident', null];
     if (!allowed.includes(nextType)) {

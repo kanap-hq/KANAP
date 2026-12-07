@@ -3,7 +3,7 @@ import { linkedModuleNotReadable, linkedParticipationScope, linksOutsideScope, l
 import { idsInScope } from '../portfolio/portfolio-linked-reads';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import { Task, TaskPriorityLevel, taskRelatedObjectType } from './task.entity';
+import { Task, TaskPriorityLevel } from './task.entity';
 import { TaskTimeEntry } from './task-time-entry.entity';
 import { AuditService } from '../audit/audit.service';
 import { ItemNumberService } from '../common/item-number.service';
@@ -758,6 +758,7 @@ export class TasksUnifiedService {
       incident: { table: 'incidents', label: 'Incident' },
     };
     const targetMeta = tableByType[target.type];
+    if (!targetMeta) throw new BadRequestException('Invalid related_object_type');
     const [row] = await manager.query(`SELECT id FROM ${targetMeta.table} WHERE id = $1 LIMIT 1${targetMeta.lock ?? ''}`, [target.id]);
     if (!row) throw new NotFoundException(`${targetMeta.label} not found`);
     return { type: target.type, id: target.id };
@@ -768,7 +769,6 @@ export class TasksUnifiedService {
     opts?: { manager?: EntityManager; tenantId?: string | null; viewer?: IncidentViewer | null },
   ) {
     const repo = (opts?.manager ?? this.repo.manager).getRepository(Task);
-    target = { ...target, type: taskRelatedObjectType(target.type) };
     // RLS already scopes the manager; the explicit tenant predicate is the
     // project-wide rule for every query (callers pass it when they have it).
     const qb = repo.createQueryBuilder('t');
@@ -792,7 +792,6 @@ export class TasksUnifiedService {
   }
 
   async createForTarget(target: { type: RelatedType; id: string | null; payload: TaskRelationPayload }, userId?: string, opts?: TaskMutationOptions) {
-    target = { ...target, type: taskRelatedObjectType(target.type) };
     const manager = opts?.manager ?? this.repo.manager;
     const repo = manager.getRepository(Task);
     const { payload } = target;
@@ -916,7 +915,6 @@ export class TasksUnifiedService {
   }
 
   async updateForTarget(target: { type: RelatedType; id: string | null; payload: TaskRelationPayload & { id: string } }, userId?: string, opts?: TaskMutationOptions) {
-    target = { ...target, type: taskRelatedObjectType(target.type) };
     const manager = opts?.manager ?? this.repo.manager;
     const tenantId = opts?.tenantId;
     const repo = manager.getRepository(Task);
@@ -1071,7 +1069,7 @@ export class TasksUnifiedService {
 
     const requestedTarget = hasRelatedType
       ? {
-          type: taskRelatedObjectType(nextPayload.related_object_type ?? null) as RelatedType,
+          type: (nextPayload.related_object_type ?? null) as RelatedType,
           id: (nextPayload.related_object_id ?? null) as string | null,
         }
       : { type: existing.related_object_type as RelatedType, id: existing.related_object_id };

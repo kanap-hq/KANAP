@@ -125,8 +125,8 @@ function unifiedService(runner: QueryRunner) {
   return new TasksUnifiedService(runner.manager.getRepository(Task), audit, none, timeTotals, notifications as any, new ItemNumberService(), activities, none, none);
 }
 
-/** The API: a `spend_item` target on a CAPEX line is valid; `capex_item` is read as `spend_item`. */
-async function testApiReadsFormerCapexType() {
+/** The API: a `spend_item` target on a CAPEX line is valid; `capex_item` is refused as any unknown type (400). */
+async function testApiRefusesFormerCapexType() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'task-bl-api');
     const opex = await seedItem(runner, 'opex', tenantId, 1, 'Opex Api Line');
@@ -140,23 +140,20 @@ async function testApiReadsFormerCapexType() {
 
     const onCapex: any = await tasks.createForTarget({ type: 'spend_item', id: capex, payload: { title: 'spend_item on CAPEX' } as any }, userId, opts);
     assert.deepEqual(await stored(onCapex.id), { type: 'spend_item', id: capex }, 'a spend_item target on a CAPEX line is accepted');
-    const former: any = await tasks.createForTarget({ type: 'capex_item' as any, id: capex, payload: { title: 'capex_item on CAPEX' } as any }, userId, opts);
-    assert.deepEqual(await stored(former.id), { type: 'spend_item', id: capex }, 'capex_item is saved as spend_item');
-    const onOpex: any = await tasks.createForTarget({ type: 'capex_item' as any, id: opex, payload: { title: 'capex_item on OPEX' } as any }, userId, opts);
-    assert.deepEqual(await stored(onOpex.id), { type: 'spend_item', id: opex }, 'capex_item names a line of either nature');
-
-    await tasks.updateById(onOpex.id, { related_object_type: 'capex_item', related_object_id: capex } as any, userId, opts);
-    assert.deepEqual(await stored(onOpex.id), { type: 'spend_item', id: capex }, 'a move to capex_item is saved as spend_item');
-    const listed = await tasks.listForTarget({ type: 'capex_item' as any, id: capex }, opts as any);
-    const listedIds = (Array.isArray(listed) ? listed : (listed as any).items).map((task: any) => task.id).sort();
-    assert.deepEqual(listedIds, [onCapex.id, former.id, onOpex.id].sort(), 'the line\'s tasks under the former type too');
+    const refused = (error: any) => error?.getStatus?.() === 400 && /Invalid related_object_type/.test(error.message);
+    // `PATCH /tasks/:id`; no route creates a task with a type from its body.
+    await assert.rejects(
+      () => tasks.updateById(onCapex.id, { related_object_type: 'capex_item', related_object_id: opex } as any, userId, opts),
+      refused, 'a move to capex_item is refused (400)',
+    );
+    assert.deepEqual(await stored(onCapex.id), { type: 'spend_item', id: capex }, 'the task keeps its line');
   });
 }
 
 void runSpecs('tasks-budget-line-related', [
   ['testCapexNameFilterAndFamilySort', testCapexNameFilterAndFamilySort],
   ['testOneContextForBothNatures', testOneContextForBothNatures],
-  ['testApiReadsFormerCapexType', testApiReadsFormerCapexType],
+  ['testApiRefusesFormerCapexType', testApiRefusesFormerCapexType],
 ]);
 
 void dataSource;

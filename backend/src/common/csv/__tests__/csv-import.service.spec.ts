@@ -1,5 +1,5 @@
 import * as assert from 'node:assert/strict';
-import { CsvImportService, parseCsvEnum } from '../csv-import.service';
+import { CsvImportService } from '../csv-import.service';
 import { CsvResolverService } from '../csv-resolver.service';
 import { CsvJsonValidators } from '../csv-json-validators';
 import {
@@ -833,11 +833,13 @@ async function testUnknownCellKeepsTheStoredList() {
 // Lot N2: the name of a list the screens name reads the way the common rule folds a name: a run of
 // inner spaces is one space, in any of the four languages, so `Pending  review` is `Pending review`.
 async function testEnumLabelsWithDoubledInnerSpaces() {
+  const resolver = new CsvResolverService();
+  const validators = new CsvJsonValidators();
+  const service = new CsvImportService(resolver, validators);
   const config = createTestConfig();
   const status = config.fields.find((f) => f.csvColumn === 'status')!;
   status.enumValues = ['pending_review', 'candidate', 'approved', 'on_hold', 'rejected', 'converted'];
-  // The rule every enum cell of an import reads through (`parseCsvEnum`, also the task import's).
-  const parse = (value: string) => parseCsvEnum(value, status, 'en');
+  const parse = (value: string) => (service as any).parseEnum(value, status, 'en');
 
   assert.equal(parse('Pending  review'), 'pending_review');
   assert.equal(parse('  On   hold '), 'on_hold');
