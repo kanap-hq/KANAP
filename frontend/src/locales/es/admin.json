@@ -3014,6 +3014,9 @@
       "loadFailed": "No se pudieron cargar los roles.",
       "saveFailed": "No se pudo guardar el rol."
     },
+    "resourceHints": {
+      "portfolio_costs": "Reader shows amounts by contract type, which with each person's days give a daily cost. To hide the costs, choose None."
+    },
     "resources": {
       "accounts": "Cuentas",
       "ai_agents": "Agentes IA",

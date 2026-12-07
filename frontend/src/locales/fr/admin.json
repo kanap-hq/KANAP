@@ -3014,6 +3014,9 @@
       "loadFailed": "Les rôles n’ont pas pu être chargés.",
       "saveFailed": "Le rôle n’a pas pu être enregistré."
     },
+    "resourceHints": {
+      "portfolio_costs": "Reader shows amounts by contract type, which with each person's days give a daily cost. To hide the costs, choose None."
+    },
     "resources": {
       "accounts": "Comptes",
       "ai_agents": "Agents IA",

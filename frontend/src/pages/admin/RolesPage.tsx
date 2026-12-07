@@ -358,6 +358,11 @@ export default function RolesPage() {
 
   const getGroupLabel = (groupName: string) => t(`roles.groups.${groupName}`, { defaultValue: groupName });
   const getResourceLabel = (resource: string) => t(`roles.resources.${resource}`, { defaultValue: RESOURCE_LABELS[resource] || resource });
+  // A right may carry a tooltip beside its name: present when its key exists in the locale file.
+  const getResourceHint = (resource: string) => {
+    const key = `roles.resourceHints.${resource}`;
+    return i18n.exists(key, { ns: 'admin' }) ? t(key) : undefined;
+  };
   // A level in the words of its right ("Detailed reader" for the contributor level of the costs).
   const getLevelLabel = (key: ConcretePermissionLevel, resource: string) => t(rightLevelKey(key, resource));
   const levelText = (resource: string) => {
@@ -503,7 +508,7 @@ export default function RolesPage() {
                                 const error = readOnly ? null : errorOf(`${selected.id}:perm:${r}`);
                                 return (
                                   <Grid item xs={12} sm={6} md={4} key={r}>
-                                    <SettingField label={label} error={error}>
+                                    <SettingField label={label} hint={getResourceHint(r)} error={error}>
                                       {({ aria }) => (readOnly ? (
                                         <TextField
                                           variant="standard"

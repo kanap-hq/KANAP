@@ -3014,6 +3014,9 @@
       "loadFailed": "Die Rollen konnten nicht geladen werden.",
       "saveFailed": "Die Rolle konnte nicht gespeichert werden."
     },
+    "resourceHints": {
+      "portfolio_costs": "Reader shows amounts by contract type, which with each person's days give a daily cost. To hide the costs, choose None."
+    },
     "resources": {
       "accounts": "Konten",
       "ai_agents": "KI-Agenten",

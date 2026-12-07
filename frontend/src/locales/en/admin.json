@@ -3014,6 +3014,9 @@
       "loadFailed": "The roles could not be loaded.",
       "saveFailed": "The role could not be saved."
     },
+    "resourceHints": {
+      "portfolio_costs": "Reader shows amounts by contract type, which with each person's days give a daily cost. To hide the costs, choose None."
+    },
     "resources": {
       "accounts": "Accounts",
       "ai_agents": "AI agents",

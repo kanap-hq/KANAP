@@ -23,7 +23,13 @@ configure({
 
 const api = vi.hoisted(() => ({ get: vi.fn(), delete: vi.fn(), post: vi.fn(), put: vi.fn() }));
 const roles = vi.hoisted(() => ({ items: [] as Array<Record<string, unknown>> }));
-const i18nState = vi.hoisted(() => ({ language: 'en', text: (_key: string): string | undefined => undefined }));
+const i18nState = vi.hoisted(() => ({
+  language: 'en',
+  text: (_key: string): string | undefined => undefined,
+  // Whether an admin key exists, read from the English locale file.
+  exists: (_key: string): boolean => false,
+}));
+i18nState.exists = (key) => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], enAdmin) !== undefined;
 
 // `t` names the key and the values it was given, so the test reads which sentence is shown.
 // In French, a built-in role key resolves to the locale file. Every other call keeps the key,
@@ -44,6 +50,7 @@ vi.mock('react-i18next', () => ({
     i18n: {
       get language() { return i18nState.language; },
       get resolvedLanguage() { return i18nState.language; },
+      exists: (key: string) => i18nState.exists(key),
     },
   }),
 }));
@@ -438,6 +445,14 @@ describe('RolesPage rights saved when chosen', () => {
       'roles.levels.member',
       'roles.levels.admin',
     ]);
+  });
+
+  it('puts a help icon on the portfolio costs right alone', async () => {
+    serve({ r1: { portfolio_costs: 'reader' } });
+    renderPage();
+    await screen.findByRole('combobox', { name: 'roles.resources.portfolio_costs' });
+    const hints = screen.queryAllByRole('img').map((icon) => icon.getAttribute('aria-label')).filter((name) => name?.startsWith('roles.resourceHints.'));
+    expect(hints).toEqual(['roles.resourceHints.portfolio_costs']);
   });
 });
 
