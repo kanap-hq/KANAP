@@ -360,11 +360,14 @@ uninstall() {
   say "Nothing of the release is left."
 }
 
-# Every 0.2 s, the answer of /api/health/ready through the ingress: "<epoch ms> <HTTP status>".
+# Every 0.2 s, the answer of /api/health/ready through the ingress: "<epoch ms> <HTTP status>",
+# the time being the request's start. Each request runs on its own: one that hangs until its
+# 2 s timeout while the API is down leaves no gap in which a short migration goes unseen. Stopped,
+# the poller waits for the requests in flight.
 start_poller() {
-  (trap - ERR; set +e
+  (trap - ERR; set +e; trap 'wait; exit 0' TERM
     while :; do
-      printf '%s %s\n' "$(date +%s%3N)" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$BASE_URL/api/health/ready")"
+      printf '%s %s\n' "$(date +%s%3N)" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$BASE_URL/api/health/ready")" &
       sleep 0.2
     done >> "$LOG_DIR/upgrade-requests.log") &
   POLLER=$!
@@ -386,7 +389,7 @@ check_no_service_during_migration() {
     $1 >= from && $1 < to { during++; if ($2 == 200) served++ }
     $1 >= to && $2 == 200 { after++; if (!first) first = $1 }
     END { printf "%d %d %d %d %.1f %.1f", before, during, served, after, (from - last) / 1000, (first - to) / 1000 }' \
-    "$LOG_DIR/upgrade-requests.log")"
+    < <(sort -n "$LOG_DIR/upgrade-requests.log"))"
   read -r before during served after GAP_BEFORE GAP_AFTER <<< "$counts"
   (( before > 0 && after > 0 && during > 0 )) \
     || fail "upgrade: requests not seen on both sides of the migrations ($before before, $during during, $after after; see $LOG_DIR/upgrade-requests.log)"

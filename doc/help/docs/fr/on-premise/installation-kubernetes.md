@@ -4,7 +4,7 @@ Kadratis fournit un chart Helm pour un cluster Kubernetes que vous exploitez. Il
 
 Le chart installe :
 
-- l'API, en **une seule instance**. Sa charge se règle avec `API_WORKERS`, le nombre de processus API dans cette instance (voir [Capacité et performance](configuration.md#facultatif-capacite-et-performance)) ;
+- l'API, en **une seule instance**. Sa charge se règle avec `API_WORKERS`, le nombre de processus API dans cette instance : deux pour une cinquantaine de personnes qui travaillent en même temps (voir [Dimensionner l'API](#size-the-api)) ;
 - le conteneur web, qui sert l'application et relaie `/api` vers l'API ;
 - une entrée (ingress), le point d'entrée unique : tous les chemins vont au conteneur web.
 
@@ -63,7 +63,7 @@ ingress:
 
 - **`config`** : les six variables requises qui ne sont pas secrètes. Chacune doit être renseignée : une variable vide arrête `helm install` avec `config.<name> is required`. `ADMIN_EMAIL` crée le premier administrateur, au premier démarrage seulement.
 - **Secrets** : `existingSecret` nomme un Secret à vous dans le namespace. Il contient `ADMIN_PASSWORD`, `JWT_SECRET`, `DATABASE_URL`, `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY`, plus toute autre variable secrète (`SMTP_PASSWORD`, par exemple). Sans `existingSecret`, renseignez les cinq mêmes clés sous `secrets` (et les autres sous `secretEnv`) : le chart écrit alors le Secret lui-même, et une valeur modifiée redémarre l'API.
-- **`env`** : toute autre variable, par son nom, en texte. `RATE_LIMIT_TRUST_PROXY: "true"` compte le contrôleur d'entrée comme l'unique proxy devant l'API. Ajoutez `API_WORKERS` ici, et augmentez `api.resources.limits.memory` en conséquence, comme l'explique `values.yaml`.
+- **`env`** : toute autre variable, par son nom, en texte. `RATE_LIMIT_TRUST_PROXY: "true"` compte le contrôleur d'entrée comme l'unique proxy devant l'API. Ajoutez `API_WORKERS` ici, et dimensionnez `api.resources` en conséquence (voir [Dimensionner l'API](#size-the-api)).
 - **`ingress`** : la classe, le nom d'hôte et le Secret TLS de votre cluster. Les annotations sont vides par défaut. Renseignez celles de votre contrôleur pour qu'il laisse passer des corps de 80 Mo (un chargement de fichier budgétaire envoie jusqu'à 72 Mo) et des requêtes de 300 secondes (exports et imports). Le nom de ces annotations dépend du contrôleur : voir sa documentation.
 
 Créez le Secret avant l'installation :
@@ -79,6 +79,38 @@ kubectl -n kadratis create secret generic kadratis-env \
 ```
 
 `DATABASE_URL` nomme le rôle applicatif dédié : voir [Requis : base de données](configuration.md#requis-base-de-donnees) pour le rôle et le `sslmode` à utiliser.
+
+## Dimensionner l'API { #size-the-api }
+
+Pour une cinquantaine de personnes qui travaillent en même temps, faites tourner deux processus API et donnez ces ressources au conteneur de l'API :
+
+```yaml
+env:
+  API_WORKERS: "2"
+
+api:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 1536Mi
+```
+
+Mesures avec 50 utilisateurs actifs sur 5 000 lignes de budget, sur une machine de 8 cœurs, avec PostgreSQL dans le même cluster :
+
+| `API_WORKERS` | Mémoire du conteneur au repos | En charge | Pic | Processeur moyen | Temps de réponse, médiane / 95e centile |
+|---|---|---|---|---|---|
+| 1 | 318 Mi | 419 Mi | 530 Mi | 0,32 cœur | 7 / 43 ms |
+| 2 | 644 Mi | 830 Mi | 896 Mi | 0,39 cœur | 5 / 39 ms |
+| 4 | 1 254 Mi | 1 556 Mi | 1 569 Mi | 0,47 cœur | 5 / 38 ms |
+
+- **Processus.** Chacun prend environ 0,3 Go au repos et 0,4 Go en charge. À partir de deux, le processus de supervision ajoute quelques Mo. Un processus tient cette charge. Le second sert aux requêtes longues (imports, exports, rapports) : pendant que l'une s'exécute, l'autre processus continue de répondre à tous les autres.
+- **Mémoire.** La limite par défaut du chart, `1536Mi`, laisse environ 640 Mi au-dessus du pic de deux processus pour les requêtes lourdes. Quatre processus demandent `limits.memory: 2Gi`. Les demandes par défaut du chart sont plus basses : `250m` est sous la moyenne d'un seul processus, et `512Mi` sous la mémoire de deux. Réglez-les comme ci-dessus.
+- **Processeur.** Un cœur suffit à l'API pour cette charge.
+- **`DB_POOL_MAX`.** La valeur par défaut (20) convient. Au plus 8 requêtes se sont exécutées à la fois, et au plus 22 connexions étaient ouvertes. Deux processus peuvent ouvrir 2 × 20 = 40 connexions, bien en dessous du `max_connections` de PostgreSQL, 100, moins 15 environ (voir [Capacité et performance](configuration.md#facultatif-capacite-et-performance)).
+
+La mesure ne couvre ni les requêtes lourdes (imports, exports, rapports, Kad), ni une base sur un autre serveur, ni plus de lignes de budget. Pour la refaire, lancez `KUBE_BENCH_WORKERS="1 2 4" scripts/onprem/kube-bench.sh` depuis le dépôt : il installe le chart sur un cluster kind jetable, charge les mêmes données de test et écrit ces chiffres dans `summary.md`.
 
 ## Installer
 

@@ -267,7 +267,7 @@ Mit BRAVE_SEARCH_API_KEY sendet jede Websuche ihre Suchbegriffe an Brave Search.
 
 | Variable | Beschreibung | Standardwert |
 |---|---|---|
-| `API_WORKERS` | API-Prozesse im API-Container, 1 bis 16. Jeder belegt unter Last bis zu etwa 300 MB. | `1` |
+| `API_WORKERS` | API-Prozesse im API-Container, 1 bis 16. Jeder belegt unter Last etwa 0,4 GB Arbeitsspeicher. | `1` |
 | `DB_POOL_MAX` | Datenbankverbindungen pro API-Prozess, mindestens 2. | `20` |
 | `SHUTDOWN_DRAIN_TIMEOUT_MS` | Millisekunden, die beim Stoppen den laufenden Anfragen, ihren Benachrichtigungen, laufenden Jobs und E-Mails in der Warteschlange bleiben (höchstens 120000). | `20000` |
 | `OPS_METRICS_TOKEN` (geheim) | Token, das GET /api/ops/metrics für ein Monitoring-Tool öffnet, mindestens 24 Zeichen. |  |

@@ -541,7 +541,7 @@ Les valeurs par défaut conviennent à quelques dizaines d'utilisateurs. Pour da
 | `SHUTDOWN_DRAIN_TIMEOUT_MS` | À l'arrêt ou lors d'une mise à jour, le temps que l'API laisse aux requêtes en cours, aux notifications qu'elles ont lancées, aux tâches de fond en cours et aux e-mails en file pour se terminer (en millisecondes, 120000 au maximum). Avec Docker Compose, le conteneur est arrêté au bout de 30 s quoi qu'il arrive. Avec le [chart Kubernetes](installation-kubernetes.md#probes-and-stops), le pod dispose de 35 s avec la valeur par défaut, et une valeur plus longue allonge ce délai. | `20000` |
 | `OPS_METRICS_TOKEN` | Active `GET /api/ops/metrics` pour votre outil de supervision (24 caractères ou plus, par exemple `openssl rand -hex 32` ; une valeur plus courte le laisse désactivé et l'API le signale au démarrage). Voir [Opérations](operations.md#metriques-de-lapi-pour-un-outil-de-supervision). | *non défini (désactivé)* |
 
-**Ce que chacun coûte.** Chaque processus API utilise environ 200 Mo de mémoire au démarrage et jusqu'à 300 Mo sous charge (mesuré avec 50 utilisateurs sur 5 000 lignes de budget) ; avec plusieurs processus, un petit processus de supervision ajoute environ 100 Mo. Chaque processus API peut ouvrir jusqu'à `DB_POOL_MAX` connexions vers PostgreSQL. Comptez :
+**Ce que chacun coûte.** Chaque processus API prend environ 0,3 Go de mémoire du conteneur au démarrage et environ 0,4 Go en charge (mesuré avec 50 utilisateurs actifs sur 5 000 lignes de budget). Avec plusieurs processus, le processus de supervision ajoute quelques Mo. Chaque processus API peut ouvrir jusqu'à `DB_POOL_MAX` connexions vers PostgreSQL. Comptez :
 
 - mémoire : `API_WORKERS` × 0,4 Go pour l'API, plus ce qu'utilise PostgreSQL s'il s'exécute sur le même serveur. 4 Go est le minimum pour tout serveur. Si vous [construisez les images vous-même](installation.md#build-the-images-yourself), comptez 6 Go : le build simultané des deux images a pris environ 3,2 Go à son maximum ;
 - connexions : `API_WORKERS` × `DB_POOL_MAX` doit rester inférieur au `max_connections` de PostgreSQL (100 par défaut) moins environ 15. L'API le vérifie au démarrage et écrit un avertissement dans son journal quand le compte n'y est pas, avec une valeur qui conviendrait.
@@ -554,7 +554,7 @@ Les valeurs par défaut conviennent à quelques dizaines d'utilisateurs. Pour da
 | De 20 à 50 | 2 | 15 | 8 Go |
 | 50 et plus | 4 | 10 | 8 à 16 Go |
 
-Mesures sur 5 000 lignes de budget : à 10 utilisateurs, un processus répond aussi vite que quatre. À 50 utilisateurs, l'ouverture d'une ligne a pris 237 ms (95e centile) avec un processus, 142 ms avec deux et 82 ms avec quatre, et un processus seul occupait toutes ses connexions à la base de données.
+Mesures avec 50 utilisateurs actifs sur 5 000 lignes de budget : l'ouverture d'une ligne a pris 100 ms (95e centile) avec un processus, 83 ms avec deux et 79 ms avec quatre, et au plus 8 requêtes à la base de données se sont exécutées à la fois. Un second processus permet à l'API de continuer à répondre à tous les autres pendant une requête longue (un import, un export, un rapport). [Dimensionner l'API](installation-kubernetes.md#size-the-api) donne tous les chiffres.
 
 Gardez `API_WORKERS` inférieur ou égal au nombre de cœurs CPU que le serveur attribue à Kadratis. Les modifications prennent effet quand le conteneur API est recréé (`docker compose -f infra/compose.onprem.yml up -d api`).
 
