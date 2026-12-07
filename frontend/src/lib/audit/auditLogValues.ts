@@ -345,6 +345,16 @@ const FREEZE_COLUMN_LABEL_KEYS: Record<string, string> = {
 /** The tables of a budget line's own rows and month amounts, whose `source` is the writer's origin. */
 const BUDGET_WRITE_TABLES = new Set(['spend_items', 'capex_items', 'spend_amounts', 'capex_amounts']);
 
+/**
+ * The context of a task (`related_object_type`) whose label is not `portfolio:context.<code>`: the
+ * stored `spend_item` (a budget line), and the natures the task list's filter sends.
+ */
+const TASK_CONTEXT_LABEL_KEYS: Record<string, string> = {
+  spend_item: 'auditLogs.fields.spend_item_id',
+  opex: 'portfolio:context.spend_item',
+  capex: 'portfolio:context.capex_item',
+};
+
 /** The operation a budget write records (`operation`), named as the page or the file that ran it. */
 const OPERATION_LABEL_KEYS: Record<string, string> = {
   budget_file_import: 'auditLogs.sources.budget_file',
@@ -1623,9 +1633,10 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
     return screenLabel(context, `portfolio:dialogs.logTime.categories.${code}`);
   }
   // The record a task belongs to, by its type, as the task list names its context. `spend_item`
-  // names a budget line of either nature (`capex_item`, CAPEX, in the rows written before).
+  // names a budget line of either nature (`capex_item`, CAPEX, in the rows written before); the
+  // list's filter and export send a line by its nature (`opex`, `capex`), in the column's words.
   if (field === 'related_object_type' && (context.table === 'tasks' || context.table === EXPORT_EVENT_TABLE)) {
-    return screenLabel(context, code === 'spend_item' ? 'auditLogs.fields.spend_item_id' : `portfolio:context.${code}`);
+    return screenLabel(context, own(TASK_CONTEXT_LABEL_KEYS, code) ?? `portfolio:context.${code}`);
   }
   if (context.table === 'onboarding' && (field === 'angle' || field === 'mode' || field === 'previous')) {
     return onboardingLabel(field, code, context);

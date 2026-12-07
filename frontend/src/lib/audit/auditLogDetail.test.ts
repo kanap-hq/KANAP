@@ -202,4 +202,16 @@ describe('audit log detail: the parameters of an operation export', () => {
     ]);
     expect(read({ scope: 'capex', year: '2027', column: 'actual' })).toEqual(['Scope: CAPEX', 'Year: 2027', 'Column: Actuals']);
   });
+
+  it('names the context of a task list export as the context column does', () => {
+    const contexts = (values: unknown) => read({ filters: JSON.stringify({ related_object_type: { filterType: 'set', values } }) });
+    expect(contexts(['opex'])).toEqual(read({ related_object_type: 'opex' }));
+    expect(read({ related_object_type: 'opex' })[0]).toMatch(/: OPEX$/);
+    expect(read({ related_object_type: 'capex' })[0]).toMatch(/: CAPEX$/);
+    expect(contexts(['opex', 'capex', 'contract', 'project', 'incident'])[0]).toMatch(/: OPEX, CAPEX, Contract, Project, Incident$/);
+    expect(read({ related_object_type: 'opex' }, tFr, 'fr')[0]).toMatch(/\s:\sOPEX$/);
+    // The values of before keep their reading.
+    expect(read({ related_object_type: 'spend_item' })[0]).toMatch(/: Budget line$/);
+    expect(read({ related_object_type: 'capex_item' })[0]).toMatch(/: CAPEX$/);
+  });
 });
