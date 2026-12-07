@@ -20,8 +20,8 @@ const FAMILIES = [
   ['list filter values', (n) => n.includes('/summary/filter-values')],
   ['list ordered ids', (n) => n.includes('/summary/ids')],
   ['writes (field, budget cell)', (n) => n.startsWith('PATCH') || n.startsWith('POST')],
-  ['line detail', (n) => n === 'GET /spend-items/:ref'],
-  ['line relations and tasks', (n) => n.includes('(relations badge)') || n.endsWith('/tasks')],
+  ['line detail', (n) => n === 'GET /budget-lines/:ref' || n === 'GET /spend-items/:ref'],
+  ['line badge count, tasks, linked values', (n) => /relation-counts|relations badge|\/tasks$|linked-values/.test(n)],
   ['budget tab reads', (n) => /versions|yearly-totals|amounts\?year|freeze-states|\/companies\/:id/.test(n)],
   ['lookups (settings, users, suppliers, companies, accounts, dimensions)', () => true],
 ];
