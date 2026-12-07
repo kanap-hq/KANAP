@@ -104,10 +104,10 @@ export default function TopOpexReport() {
       };
     }
     if (column.kind === 'percent') {
-      return { field: column.key, headerName: column.header, width: 160, type: 'rightAligned', valueFormatter: (p) => (p.value != null ? `${Math.round(p.value * 100)}%` : '') };
+      return { field: column.key, headerName: column.header, width: 160, type: 'rightAligned', valueFormatter: (p) => (p.value != null ? formatPercentPoints(Math.round(p.value * 100), locale, 0) : '') };
     }
     return { field: column.key, headerName: column.header, width: 160, type: 'rightAligned', valueFormatter: (p) => formatNumber(p.value) };
-  }), [table, scope, formatNumber]);
+  }), [table, scope, formatNumber, locale]);
 
   const chartRef = useRef<ChartCardHandle>(null);
 
@@ -139,7 +139,7 @@ export default function TopOpexReport() {
             calloutLabel: { offset: 20 },
             sectorLabel: {
               positionOffset: 30,
-              formatter: ({ datum, angleKey }: any) => pieSliceLabel(Number(datum[angleKey] || 0), drawnTotal),
+              formatter: ({ datum, angleKey }: any) => pieSliceLabel(Number(datum[angleKey] || 0), drawnTotal, locale),
             },
             strokeWidth: 1,
             tooltip: {

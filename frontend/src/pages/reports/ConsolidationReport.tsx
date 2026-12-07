@@ -188,7 +188,7 @@ export default function ConsolidationReport() {
                 const value = Number(datum[angleKey] || 0);
                 const pct = total > 0 ? (value / total) * 100 : 0;
                 const shown = Math.round(pct);
-                return shown >= 5 ? `${shown}%` : '';
+                return shown >= 5 ? formatPercentPoints(shown, locale, 0) : '';
               },
             },
             strokeWidth: 1,
@@ -224,7 +224,7 @@ export default function ConsolidationReport() {
       series,
       axes: [
         { type: 'category', position: 'bottom' },
-        { type: 'number', position: 'left', ...(measureText.axisTitle ? { title: measureText.axisTitle, label: { formatter: ({ value }: { value: number }) => formatNumber(value) } } : {}) },
+        { type: 'number', position: 'left', label: { formatter: ({ value }: { value: number }) => formatNumber(value) }, ...(measureText.axisTitle ? { title: measureText.axisTitle } : {}) },
       ],
       legend: { enabled: true },
     };

@@ -300,7 +300,7 @@ export default function OpexDeltaReport() {
                 const value = Number(datum[angleKey] || 0);
                 const pct = totalMagnitude > 0 ? (value / totalMagnitude) * 100 : 0;
                 const shown = Math.round(pct);
-                return shown >= 5 ? `${shown}%` : '';
+                return shown >= 5 ? formatPercentPoints(shown, locale, 0) : '';
               },
             },
             strokeWidth: 1,

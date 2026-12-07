@@ -308,7 +308,7 @@ export default function TimeLoggedReport() {
         {
           type: 'number',
           position: 'left',
-          label: { color: theme.palette.kanap.text.tertiary, fontSize: 11 },
+          label: { color: theme.palette.kanap.text.tertiary, fontSize: 11, formatter: ({ value }: { value: number }) => number.format(value) },
           line: { enabled: false },
           gridLine: { style: [{ stroke: theme.palette.kanap.border.soft, lineDash: [] }] },
         },
@@ -320,7 +320,7 @@ export default function TimeLoggedReport() {
       },
       padding: { top: 8, right: 12, bottom: 4, left: 16 },
     };
-  }, [colors, dark, data, days, monthLabel, t, theme]);
+  }, [colors, dark, data, days, monthLabel, number, t, theme]);
 
   /* ---------------------------------------------------------------- */
   /*  Exports                                                         */

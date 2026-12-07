@@ -100,7 +100,7 @@ export default function BudgetColumnsCompareReport() {
   const valueAxis = useMemo(() => ({
     type: 'number',
     position: 'left',
-    ...(measureText.axisTitle ? { title: measureText.axisTitle, label: { formatter: ({ value }: { value: number }) => formatNumber(value) } } : {}),
+    label: { formatter: ({ value }: { value: number }) => formatNumber(value) }, ...(measureText.axisTitle ? { title: measureText.axisTitle } : {}),
   }), [measureText, formatNumber]);
 
   const chartOptions = useMemo(() => {

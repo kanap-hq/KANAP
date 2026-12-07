@@ -88,7 +88,7 @@ export default function ComparisonReport() {
     series: chartSeries,
     axes: [
       { type: 'category', position: 'bottom' },
-      { type: 'number', position: 'left', ...(measureText.axisTitle ? { title: measureText.axisTitle, label: { formatter: ({ value }: { value: number }) => formatNumber(value) } } : {}) },
+      { type: 'number', position: 'left', label: { formatter: ({ value }: { value: number }) => formatNumber(value) }, ...(measureText.axisTitle ? { title: measureText.axisTitle } : {}) },
     ],
     legend: { enabled: true },
   }), [chartData, chartSeries, metrics, metricLabels, measureText, formatNumber, t]);
