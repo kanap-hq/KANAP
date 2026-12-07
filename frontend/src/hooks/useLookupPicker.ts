@@ -317,13 +317,14 @@ export function useLookupPicker<T extends LookupOption>({
 
   const searching = search.searchedText !== '';
   const resultIds = React.useMemo(() => new Set(search.items.map((item) => item.id)), [search.items]);
-  // The chosen options lead a blank search; a search shows its matches only (they stay in
-  // `options` so the Autocomplete always finds its value among them).
+  // The chosen options lead a blank search; a search shows its matches only. A chosen option
+  // stays in `options` while its label loads (its `…` row, never offered during a search), so
+  // the Autocomplete always finds its value among them: MUI warns on every render about a
+  // value no option matches.
   const options = React.useMemo(() => {
-    const chosen = selected.filter((option) => !pendingSet.has(option.id));
-    const chosenIds = new Set(chosen.map((option) => option.id));
-    return [...chosen, ...search.items.filter((item) => !chosenIds.has(item.id))];
-  }, [selected, pendingSet, search.items]);
+    const chosenIds = new Set(selected.map((option) => option.id));
+    return [...selected, ...search.items.filter((item) => !chosenIds.has(item.id))];
+  }, [selected, search.items]);
 
   const remember = React.useCallback((picked: Array<T | null | undefined>) => {
     const real = picked.filter((option): option is T => !!option?.id && Object.keys(option).length > 1);
