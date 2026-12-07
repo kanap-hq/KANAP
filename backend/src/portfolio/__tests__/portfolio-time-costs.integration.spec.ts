@@ -238,6 +238,30 @@ async function testRequest(seeded: Seeded) {
   assert.deepEqual(empty.blocks, [], 'no time estimation chosen: nothing');
   assert.deepEqual(empty.totals, figures([[2026, 0, 0, 0]]));
 
+  // Two built-in types in the same place: the one created first, then the smaller id (a stable choice).
+  const internalRate = async () => (await run(seeded.request, 'detailed')).blocks[0].employment_type_id;
+  await seed(seeded.tenantId, async (runner) => {
+    await runner.query(`UPDATE portfolio_cost_rates SET daily_rate = 700 WHERE tenant_id = $1 AND employment_type_id = $2`, [seeded.tenantId, seeded.external]);
+    await runner.query(
+      `UPDATE portfolio_employment_types SET display_order = 0, created_at = created_at - interval '1 day' WHERE tenant_id = $1 AND id = $2`,
+      [seeded.tenantId, seeded.external],
+    );
+  });
+  assert.equal(await internalRate(), seeded.external, 'the type created first');
+  await seed(seeded.tenantId, (runner) => runner.query(
+    `UPDATE portfolio_employment_types SET created_at = (SELECT created_at FROM portfolio_employment_types WHERE id = $2) WHERE tenant_id = $1 AND id = $3`,
+    [seeded.tenantId, seeded.internal, seeded.external],
+  ));
+  assert.equal(await internalRate(), [seeded.internal, seeded.external].sort()[0], 'then the smaller id');
+  await seed(seeded.tenantId, (runner) => runner.query(
+    `UPDATE portfolio_employment_types SET display_order = 1 WHERE tenant_id = $1 AND id = $2`,
+    [seeded.tenantId, seeded.external],
+  ));
+  await seed(seeded.tenantId, (runner) => runner.query(
+    `UPDATE portfolio_cost_rates SET daily_rate = 800 WHERE tenant_id = $1 AND employment_type_id = $2`,
+    [seeded.tenantId, seeded.external],
+  ));
+
   // A rate change shows at the next read: nothing is stored.
   await seed(seeded.tenantId, (runner) => runner.query(
     `UPDATE portfolio_cost_rates SET daily_rate = 450 WHERE tenant_id = $1 AND employment_type_id = $2`,

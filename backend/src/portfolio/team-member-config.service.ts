@@ -179,7 +179,7 @@ export class TeamMemberConfigService {
     const rows = await mg.query(
       `SELECT id FROM portfolio_employment_types
        WHERE tenant_id = $1 AND is_system = true AND is_active = true
-       ORDER BY display_order ASC LIMIT 1`,
+       ORDER BY display_order ASC, created_at ASC, id ASC LIMIT 1`,
       [tenantId],
     );
     return rows[0]?.id ?? null;

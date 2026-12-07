@@ -251,7 +251,7 @@ export class PortfolioTimeCostsService {
          FROM portfolio_employment_types et
          LEFT JOIN portfolio_cost_rates r ON r.tenant_id = et.tenant_id AND r.employment_type_id = et.id
         WHERE et.tenant_id = $1 AND et.is_system = true AND et.is_active = true
-        ORDER BY et.display_order ASC LIMIT 1`,
+        ORDER BY et.display_order ASC, et.created_at ASC, et.id ASC LIMIT 1`,
       [tenantId],
     );
     const rate = type?.daily_rate != null ? Number(type.daily_rate) : null;
