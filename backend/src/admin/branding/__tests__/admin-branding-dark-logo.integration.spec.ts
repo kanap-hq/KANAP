@@ -61,7 +61,6 @@ const storageStub = {
   },
   headObject: async () => null,
   deleteObject: async (key: string) => { deleted.push(key); objects.delete(key); },
-  getPresignedUrl: async () => '',
   listObjects: async function* listObjects() { /* unused */ },
 };
 
