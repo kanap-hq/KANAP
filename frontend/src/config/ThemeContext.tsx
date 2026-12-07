@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createTheme } from '@mui/material/styles';
-import type { ThemeOptions } from '@mui/material/styles';
+import type { Theme, ThemeOptions } from '@mui/material/styles';
 import { resolveKanapPalette } from '../pages/tasks/theme/taskDetailTokens';
 
 const THEME_MODE_STORAGE_KEY = 'themeMode';
@@ -60,6 +60,15 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
     borderColor: kanap.pill.border,
     color: kanap.text.tertiary,
   };
+  // The 2px ring on a control whose keyboard focus lands on a hidden native `input`
+  // of opacity 0: `:has()` reaches the element that paints from that input, and the
+  // outline keeps the radius the control already carries.
+  const focusRingOnKeyboardInput = ({ theme }: { theme: Theme }) => ({
+    '&:has(input:focus-visible)': {
+      outline: `2px solid ${theme.palette.primary.main}`,
+      outlineOffset: 2,
+    },
+  });
   return {
     MuiCssBaseline: {
       styleOverrides: (theme) => ({
@@ -354,6 +363,24 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
     // mouseup. KANAP uses a 2px focus ring instead (keyboard only).
     MuiButtonBase: {
       defaultProps: { disableRipple: true },
+    },
+    // A checkbox, a radio and a switch rest on ButtonBase and keep their control in
+    // that hidden input, so the ring goes on an element around it. The check and the
+    // radio take it on their root, whose round button base is the shape of the ring;
+    // the switch takes it on its track, because its root clips its overflow and
+    // follows the checked state. Native :focus-visible only, as for MuiButton:
+    // MUI's Mui-focusVisible is also set when a Menu/Popover restores focus.
+    MuiCheckbox: { styleOverrides: { root: focusRingOnKeyboardInput } },
+    MuiRadio: { styleOverrides: { root: focusRingOnKeyboardInput } },
+    MuiSwitch: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          '&:has(input:focus-visible) .MuiSwitch-track': {
+            outline: `2px solid ${theme.palette.primary.main}`,
+            outlineOffset: 2,
+          },
+        }),
+      },
     },
     MuiButton: {
       defaultProps: { disableElevation: true },
