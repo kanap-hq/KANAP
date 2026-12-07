@@ -10,16 +10,22 @@ const LINE_QUERIES = new Set(['budget-line-resolve', 'budget-line']);
 /**
  * After a change of type (lot M): every query about budget lines is marked stale without being
  * read again now, then the workspace of the line that carries the new type opens, by its BL
- * reference. A line changed in place keeps its id and reference: the workspace stays mounted on the
- * same route, so the queries that show that line (its type, read by the route, and its detail) are
- * read again at once. A successor opens on its own reference and reads its own.
+ * reference. A line changed in place keeps its id and reference: the workspace stays on its address
+ * (its tab, its list context) and the queries that show that line (its type, read by the route, and
+ * its detail) are read again at once. A successor opens on its own reference and reads its own.
  */
 export function openLineAfterTypeChange(
   queryClient: QueryClient,
   navigate: (to: string) => void,
   line: { id: string; reference: string | null; nature: LineType },
+  /** The line the workspace shows: what the change lands on is read against it. */
+  shown: { id: string | null; reference: string | null },
 ): void {
   void refreshAfterTypeChange(queryClient, line.id);
+  // In place the line is the one on screen, by its id or by the reference the workspace shows (the
+  // address may still carry an older reference of it): nothing to navigate to.
+  const inPlace = (!!shown.id && shown.id === line.id) || (!!line.reference && line.reference === shown.reference);
+  if (inPlace) return;
   navigate(budgetLinePath(line));
 }
 
