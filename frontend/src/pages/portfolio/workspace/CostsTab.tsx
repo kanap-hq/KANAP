@@ -1,6 +1,7 @@
 import React from 'react';
-import { Box, Stack, Typography } from '@mui/material';
+import { Box, Stack, Tooltip, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material';
+import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
@@ -20,6 +21,8 @@ type Person = {
   user_id: string;
   first_name: string;
   last_name: string;
+  /** Null for a person with time on the record but no contributor page. */
+  contributor_id: string | null;
   daily_rate: number | null;
   rate_origin: 'contributor' | 'employment_type' | 'none';
   years: Array<Figures & Days>;
@@ -51,6 +54,9 @@ const costsSx: SxProps<Theme> = (theme) => ({
   '& .kanap-cost-person td:first-of-type': { pl: '24px' },
   '& .kanap-cost-total td': { fontWeight: 500, borderBottom: 0 },
   '& .kanap-cost-meta': { fontSize: 12, color: theme.palette.kanap.text.tertiary, ml: '6px' },
+  '& .kanap-cost-missing': { borderRadius: '2px', outline: 'none' },
+  '& .kanap-cost-missing:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: '1px' },
+  '& .kanap-cost-missing svg': { fontSize: 12, color: theme.palette.kanap.orange, verticalAlign: '-2px', mr: '3px' },
 });
 
 const sumOf = (rows: Figures[], key: FigureKey) => rows.reduce((sum, row) => sum + row[key], 0);
@@ -109,6 +115,27 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
     const perDay = t('portfolio:workspace.costs.rate.perDay', { amount: formatDecimal(value, locale, 2), currency: data.currency });
     return origin === 'contributor' ? t('portfolio:workspace.costs.rate.own', { rate: perDay }) : perDay;
   };
+  /**
+   * A person's daily cost, or what they lack to have one: no contributor page, no contract type
+   * nor cost of their own, or a contract type without a cost. A short state with a warning, the
+   * gesture in a tooltip that opens on hover and on focus and describes the state.
+   */
+  const personRate = (person: Person, typeId: string | null) => {
+    if (person.rate_origin !== 'none' && person.daily_rate != null) return rate(person.daily_rate, person.rate_origin);
+    const [label, hint] = !person.contributor_id
+      ? [t('portfolio:workspace.costs.rate.notContributor'), t('portfolio:workspace.costs.rate.notContributorHint')]
+      : [t('portfolio:workspace.costs.rate.toSet'), typeId
+        ? t('portfolio:workspace.costs.rate.typeWithoutCostHint', { type: typeName(typeId) })
+        : t('portfolio:workspace.costs.rate.noTypeHint')];
+    return (
+      <Tooltip title={hint} describeChild placement="top">
+        <Box component="span" tabIndex={0} className="kanap-cost-missing">
+          <WarningAmberOutlinedIcon aria-hidden />
+          {label}
+        </Box>
+      </Tooltip>
+    );
+  };
 
   const unvalued = ofYear(data.unvalued);
   const unassigned = ofYear(data.unassigned);
@@ -166,16 +193,18 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
                     </tr>
                     {(block.people ?? []).filter((person) => columns.some((key) => (ofYear(person.years)?.[DAY_KEYS[key]] ?? 0) > 0)).map((person) => {
                       const row = ofYear(person.years);
+                      const name = `${person.first_name} ${person.last_name}`.trim();
                       return (
                         <tr key={person.user_id} className="kanap-cost-person">
                           <td>
-                            {`${person.first_name} ${person.last_name}`.trim()}
+                            {name}
                             <Box component="span" className="kanap-cost-meta">
-                              {t('portfolio:workspace.costs.personMeta', {
+                              {t('portfolio:workspace.costs.personDays', {
                                 estimate: days(row?.estimate_days),
                                 actual: days(row?.actual_days),
-                                rate: rate(person.daily_rate, person.rate_origin),
                               })}
+                              {' · '}
+                              {personRate(person, block.employment_type_id)}
                             </Box>
                           </td>
                           {columns.map((key) => <td key={key} className="r">{amount(row?.[key])}</td>)}

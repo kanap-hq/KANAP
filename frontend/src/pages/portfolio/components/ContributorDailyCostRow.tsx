@@ -41,8 +41,9 @@ export default function ContributorDailyCostRow({
   const type = employmentTypes.find((candidate) => candidate.id === employmentTypeId);
   const typeRate = rates.data.employment_types.find((rate) => rate.employment_type_id === employmentTypeId)?.daily_rate ?? null;
   const typeName = type ? employmentTypeLabel(type, catalogLocale, employmentTypes) : null;
-  // What an empty field means: the contract type's cost, named with it.
-  const inherited = !typeName ? t('workspace.costs.rate.none')
+  // What an empty field means: the contract type's cost, named with it; without a type, a cost to
+  // set, in the Costs tab's words.
+  const inherited = !typeName ? t('workspace.costs.rate.toSet')
     : typeRate != null ? t('workspace.costs.rate.inherited', { rate: `${formatDecimal(typeRate, locale, 2)} ${currency}`, type: typeName })
       : t('workspace.costs.rate.inheritedNone', { type: typeName });
 

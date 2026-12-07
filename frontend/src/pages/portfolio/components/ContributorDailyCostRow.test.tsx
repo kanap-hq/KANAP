@@ -18,7 +18,7 @@ vi.mock('../../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 
 const TYPES = [{ id: 'internal', name: 'Internal team', is_system: false }];
 
-function renderRow(own: number | null, canEdit = true) {
+function renderRow(own: number | null, canEdit = true, employmentTypeId: string | null = 'internal') {
   api.get.mockResolvedValue({
     data: {
       currency: 'EUR',
@@ -30,7 +30,7 @@ function renderRow(own: number | null, canEdit = true) {
   return render(
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <ContributorDailyCostRow contributorId="mem-1" employmentTypeId="internal" employmentTypes={TYPES} canEdit={canEdit} />
+        <ContributorDailyCostRow contributorId="mem-1" employmentTypeId={employmentTypeId} employmentTypes={TYPES} canEdit={canEdit} />
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -55,6 +55,11 @@ describe('ContributorDailyCostRow', () => {
     fireEvent.change(input, { target: { value: '520,5' } });
     fireEvent.blur(input);
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/portfolio/cost-rates/contributors/mem-1', { daily_rate: 520.5 }));
+  });
+
+  it('empty without a contract type: the cost is still to set, as the Costs tab says', async () => {
+    renderRow(null, true, null);
+    expect((await field()).placeholder).toBe('workspace.costs.rate.toSet');
   });
 
   it('an own cost: shown, and one gesture goes back to the contract type cost', async () => {

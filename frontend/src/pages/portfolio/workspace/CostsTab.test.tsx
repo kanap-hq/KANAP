@@ -1,7 +1,8 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 import CostsTab, { type TimeCosts } from './CostsTab';
@@ -15,6 +16,15 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('../../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
+const rights = vi.hoisted(() => ({ current: {} as Record<string, string> }));
+vi.mock('../../../auth/AuthContext', () => ({
+  useAuth: () => ({
+    hasLevel: (resource: string, level: string) => {
+      const rank: Record<string, number> = { reader: 1, contributor: 2, member: 3, admin: 4 };
+      return (rank[rights.current[resource]] ?? 0) >= (rank[level] ?? 9);
+    },
+  }),
+}));
 
 const YEAR = new Date().getFullYear();
 const TYPES = [{ id: 'internal', name: 'Internal team', is_system: false }, { id: 'external', name: 'Contractors', is_system: false }];
@@ -34,11 +44,11 @@ const READER: TimeCosts = {
   unvalued: days(10, 2.5, 10),
 };
 
-const person = (id: string, first: string, rate: number | null, origin: 'contributor' | 'employment_type' | 'none', row: [number, number, number, number, number, number]) => ({
+const person = (id: string, first: string, rate: number | null, origin: 'contributor' | 'employment_type' | 'none', row: [number, number, number, number, number, number], contributor: string | null = `c-${id}`) => ({
   user_id: id,
   first_name: first,
   last_name: 'Doe',
-  contributor_id: `c-${id}`,
+  contributor_id: contributor,
   daily_rate: rate,
   rate_origin: origin,
   years: [{ year: YEAR, estimate: row[0], actual: row[1], at_completion: row[2], estimate_days: row[3], actual_days: row[4], at_completion_days: row[5] }],
@@ -52,6 +62,20 @@ const DETAILED: TimeCosts = {
     { employment_type_id: 'external', years: figures(4000, 1200, 4200), people: [person('b', 'Bob', 800, 'employment_type', [4000, 1200, 4200, 5, 1.5, 3.75])] },
   ],
   unassigned: days(2, 1, 2.5),
+};
+
+// The three persons without a cost: no contributor page (a), a page without contract type nor
+// cost (b), a contract type without a cost (c).
+const MISSING: TimeCosts = {
+  ...READER,
+  view: 'detailed',
+  blocks: [
+    { employment_type_id: 'external', years: figures(0, 0, 0), people: [person('c3', 'Cyril', null, 'none', [0, 0, 0, 4, 1, 4])] },
+    { employment_type_id: null, years: figures(0, 0, 0), people: [person('a1', 'Anna', null, 'none', [0, 0, 0, 0, 1, 1], null), person('b2', 'Ben', null, 'none', [0, 0, 0, 2, 0, 2])] },
+  ],
+  totals: figures(0, 0, 0),
+  unvalued: days(6, 2, 7),
+  unassigned: days(0, 0, 0),
 };
 
 const REQUEST: TimeCosts = {
@@ -68,18 +92,23 @@ function renderTab(kind: 'projects' | 'requests', answer: TimeCosts) {
   get.mockResolvedValue({ data: answer });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={client}>
-      <ThemeProvider theme={createAppTheme('light')}>
-        <CostsTab kind={kind} id="rec-1" />
-      </ThemeProvider>
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <CostsTab kind={kind} id="rec-1" />
+        </ThemeProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 
 const rowOf = (text: string) => screen.getByText(text, { exact: false }).closest('tr') as HTMLElement;
 
 describe('CostsTab', () => {
-  beforeEach(() => get.mockReset());
+  beforeEach(() => {
+    get.mockReset();
+    rights.current = { portfolio_settings: 'reader' };
+  });
 
   it('shows a reader the amounts by contract type, the days not valued and the total, and no person', async () => {
     renderTab('projects', READER);
@@ -91,6 +120,7 @@ describe('CostsTab', () => {
     expect(within(rowOf('portfolio:workspace.costs.rows.total')).getAllByRole('cell').slice(1).map((cell) => cell.textContent)).toEqual(['10,000', '2,100', '9,600']);
     expect(screen.getByRole('img', { name: 'portfolio:workspace.costs.rows.unvaluedHint' })).toBeInTheDocument();
     expect(screen.queryByText(/Alice|Bob|Carol|perDay/)).toBeNull();
+    expect(screen.queryByTestId('WarningAmberOutlinedIcon')).toBeNull();
     // The whole project in the band.
     expect(screen.getByText('10,000 EUR')).toBeInTheDocument();
   });
@@ -106,7 +136,31 @@ describe('CostsTab', () => {
     expect(rowOf('Bob Doe').textContent).toMatch(/amount\\*":\\*"800/);
     expect(rowOf('Bob Doe').textContent).not.toContain('rate.own');
     expect(rowOf('Carol Doe').textContent).toContain('portfolio:workspace.costs.rate.zero');
+    // A cost of zero is a choice: no warning.
+    expect(within(rowOf('Carol Doe')).queryByTestId('WarningAmberOutlinedIcon')).toBeNull();
     expect(screen.getByRole('img', { name: /rows\.unvaluedWho .*Carol Doe, portfolio:workspace\.costs\.rows\.unassigned/ })).toBeInTheDocument();
+  });
+
+  it('says what a person without a cost lacks, in a short state whose tooltip opens on focus', async () => {
+    renderTab('projects', MISSING);
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    const cases: Array<[string, string, string]> = [
+      ['Anna Doe', 'portfolio:workspace.costs.rate.notContributor', 'portfolio:workspace.costs.rate.notContributorHint'],
+      ['Ben Doe', 'portfolio:workspace.costs.rate.toSet', 'portfolio:workspace.costs.rate.noTypeHint'],
+      ['Cyril Doe', 'portfolio:workspace.costs.rate.toSet', 'portfolio:workspace.costs.rate.typeWithoutCostHint {"type":"Contractors"}'],
+    ];
+    for (const [name, label, hint] of cases) {
+      const state = within(rowOf(name)).getByText(label);
+      expect(within(state).getByTestId('WarningAmberOutlinedIcon')).toBeInTheDocument();
+      expect(state).toHaveAttribute('tabindex', '0');
+      fireEvent.keyDown(document.body, { key: 'Tab' });
+      act(() => state.focus());
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(hint);
+      expect(state).toHaveAccessibleDescription(hint);
+      act(() => state.blur());
+      await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+    }
+    expect(screen.queryByText(/rate\.none/)).toBeNull();
   });
 
   it('shows a request its estimate only, its IT and business days at the daily cost for the detailed view', async () => {
