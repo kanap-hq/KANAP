@@ -111,17 +111,31 @@ function yearOfDay(day: number): number {
 }
 
 /**
- * Spreads days that carry no date (the estimate, the remaining work) over the fiscal years, in equal
- * parts per calendar day from the later of today and the planned start to the planned end (P21; a
- * fiscal year is a calendar year). With no planned end the window is its first day; an end before
- * that day leaves everything on it too: no dates at all means the current year.
+ * Spreads days that carry no date over the fiscal years, in equal parts per calendar day (P21; a
+ * fiscal year is a calendar year).
+ *
+ * - The estimate (`what = 'estimate'`) spreads over the planned dates, from the planned start to the
+ *   planned end, whatever the day: it moves only when the dates or the effort change.
+ * - The remaining work (`what = 'remaining'`) spreads from the later of today and the planned start to
+ *   the planned end: it is work to come.
+ *
+ * Without both planned dates, or with an end before the start, the estimate follows the remaining
+ * work's rule. There, with no planned end the window is its first day; an end before that day leaves
+ * everything on it too: no dates at all means the current year.
  */
-export function spreadOverYears(days: number, window: { today: string; start: string | null; end: string | null }): YearMap {
+export function spreadOverYears(
+  days: number,
+  window: { today: string; start: string | null; end: string | null },
+  what: 'estimate' | 'remaining',
+): YearMap {
   const out: YearMap = new Map();
   if (!days) return out;
   const today = dayNumber(window.today);
-  const from = Math.max(today, window.start ? dayNumber(window.start) : today);
-  const to = Math.max(from, window.end ? dayNumber(window.end) : from);
+  const start = window.start ? dayNumber(window.start) : null;
+  const end = window.end ? dayNumber(window.end) : null;
+  const planned = what === 'estimate' && start != null && end != null && end >= start;
+  const from = planned ? start! : Math.max(today, start ?? today);
+  const to = planned ? end! : Math.max(from, end ?? from);
   const total = to - from + 1;
   for (let year = yearOfDay(from); year <= yearOfDay(to); year += 1) {
     const first = Math.max(from, Math.floor(Date.UTC(year, 0, 1) / DAY_MS));
@@ -289,8 +303,8 @@ export class PortfolioTimeCostsService {
   }
 
   private addEstimate(target: PersonWork, days: number, remainingShare: number, window: { today: string; start: string | null; end: string | null }) {
-    for (const [year, value] of spreadOverYears(days, window)) add(target.estimate, year, value);
-    for (const [year, value] of spreadOverYears(days * remainingShare, window)) add(target.remaining, year, value);
+    for (const [year, value] of spreadOverYears(days, window, 'estimate')) add(target.estimate, year, value);
+    for (const [year, value] of spreadOverYears(days * remainingShare, window, 'remaining')) add(target.remaining, year, value);
   }
 
   /**

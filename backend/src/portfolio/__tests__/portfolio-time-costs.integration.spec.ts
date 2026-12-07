@@ -17,20 +17,23 @@ import { inTenant } from './cost-rates.fixtures';
 // Rates: Internal 500, External 800. Alice (Internal) has her own 600, Bob (External) takes 800,
 // Carol (Internal) has her own 0 (her days are counted, not valued), Dan has no contributor card
 // (his rate row of 999 values nothing). Today is 2026-10-01; the project is planned from
-// 2026-01-01 to 2027-04-02, so what has no date (estimate, remaining work) spreads from today to
-// the end: 92 days in 2026, 92 in 2027, half on each year. Estimate: IT 40 days shared 50/25/25 by
-// Alice, Bob and Carol (20, 10, 10), business 10 days of which Dan holds 60 % (6) and nobody 40 %
-// (4). Progress 25 %: the remaining work is 75 % of the estimate.
+// 2026-01-01 to 2027-04-02. The estimate spreads over the planned dates: 365 days in 2026, 92 in
+// 2027 (457), so 365/457 and 92/457 of it. The remaining work spreads from today to the end: 92
+// days in 2026, 92 in 2027, half on each year. Estimate: IT 40 days shared 50/25/25 by Alice, Bob
+// and Carol (20, 10, 10), business 10 days of which Dan holds 60 % (6) and nobody 40 % (4).
+// Progress 25 %: the remaining work is 75 % of the estimate.
 //
 // Logged: Alice 16 h on the project in 2025 (2 d) and 12 h on a task in 2026 (1.5 d), Bob 12 h on a
 // task in 2026 (1.5 d), Carol 8 h (1 d), Dan 4 h (0.5 d) and 8 h without a person (1 d) in 2026.
 //
-//            estimate (2026 = 2027)      actual 2025 / 2026      at completion 2025 / 2026 / 2027
-// Alice      10 d x 600 = 6 000          2 d = 1 200 / 1.5 d = 900   1 200 / 900 + 7.5 x 600 = 5 400 / 4 500
-// Bob         5 d x 800 = 4 000          - / 1.5 d = 1 200            - / 1 200 + 3.75 x 800 = 4 200 / 3 000
-// Carol       5 d x 0 (unvalued)         - / 1 d (unvalued)           - / 4.75 d / 3.75 d (unvalued)
-// Dan         3 d (unvalued)             - / 0.5 d (unvalued)         - / 2.75 d / 2.25 d (unvalued)
-// nobody      2 d (unvalued)             - / 1 d (unvalued)           - / 2.5 d / 1.5 d (unvalued)
+//            estimate 2026 / 2027 (days x 365/457, x 92/457)     actual 2025 / 2026      at completion 2025 / 2026 / 2027
+// Alice      20 d: 15.97 d x 600 = 9 584 / 4.03 d x 600 = 2 416   2 d = 1 200 / 1.5 d = 900   1 200 / 900 + 7.5 x 600 = 5 400 / 4 500
+// Bob        10 d: 7.99 d x 800 = 6 389 / 2.01 d x 800 = 1 611    - / 1.5 d = 1 200            - / 1 200 + 3.75 x 800 = 4 200 / 3 000
+// Carol      10 d: 7.99 d / 2.01 d (unvalued)                     - / 1 d (unvalued)           - / 4.75 d / 3.75 d (unvalued)
+// Dan         6 d: 4.79 d / 1.21 d (unvalued)                     - / 0.5 d (unvalued)         - / 2.75 d / 2.25 d (unvalued)
+// nobody      4 d: 3.19 d / 0.81 d (unvalued)                     - / 1 d (unvalued)           - / 2.5 d / 1.5 d (unvalued)
+// Alice: 12 000 x 365/457 = 9 584.25 and 12 000 x 92/457 = 2 415.75; Bob: 8 000 x 365/457 = 6 389.50
+// and 8 000 x 92/457 = 1 610.50, each rounded to whole units (exactly 6 389.4967 and 1 610.5033).
 //
 // The reader of the costs receives the same amounts by contract type, and nothing that names a
 // person or holds a rate: checked on the whole answer.
@@ -153,16 +156,18 @@ async function testProjectReader(seeded: Seeded) {
   assert.equal(answer.currency, 'EUR');
   assert.deepEqual(answer.years, [2025, 2026, 2027]);
   assert.deepEqual(answer.blocks, [
-    // Alice and Carol.
-    { employment_type_id: seeded.internal, years: figures([[2025, 0, 1200, 1200], [2026, 6000, 900, 5400], [2027, 6000, 0, 4500]]) },
-    // Bob.
-    { employment_type_id: seeded.external, years: figures([[2025, 0, 0, 0], [2026, 4000, 1200, 4200], [2027, 4000, 0, 3000]]) },
+    // Alice and Carol: estimate 12 000 x 365/457 = 9 584.25 -> 9 584, 12 000 x 92/457 = 2 415.75 -> 2 416.
+    { employment_type_id: seeded.internal, years: figures([[2025, 0, 1200, 1200], [2026, 9584, 900, 5400], [2027, 2416, 0, 4500]]) },
+    // Bob: estimate 8 000 x 365/457 = 6 389.4967 -> 6 389, 8 000 x 92/457 = 1 610.5033 -> 1 611.
+    { employment_type_id: seeded.external, years: figures([[2025, 0, 0, 0], [2026, 6389, 1200, 4200], [2027, 1611, 0, 3000]]) },
     // Dan, without a contributor card: his rate row values nothing.
     { employment_type_id: null, years: figures([[2025, 0, 0, 0], [2026, 0, 0, 0], [2027, 0, 0, 0]]) },
   ]);
-  assert.deepEqual(answer.totals, figures([[2025, 0, 1200, 1200], [2026, 10000, 2100, 9600], [2027, 10000, 0, 7500]]));
-  // Carol (rate 0), Dan (no rate) and the days of nobody.
-  assert.deepEqual(answer.unvalued, days([[2025, 0, 0, 0], [2026, 10, 2.5, 10], [2027, 10, 0, 7.5]]));
+  // Estimate 9 584 + 6 389 = 15 973 and 2 416 + 1 611 = 4 027.
+  assert.deepEqual(answer.totals, figures([[2025, 0, 1200, 1200], [2026, 15973, 2100, 9600], [2027, 4027, 0, 7500]]));
+  // Carol (rate 0), Dan (no rate) and the days of nobody: estimate (10 + 6 + 4) x 365/457 = 15.97 and
+  // 20 x 92/457 = 4.03 days.
+  assert.deepEqual(answer.unvalued, days([[2025, 0, 0, 0], [2026, 15.97, 2.5, 10], [2027, 4.03, 0, 7.5]]));
   assert.equal(answer.unassigned, undefined);
   assertNothingPersonal(answer, seeded);
 }
@@ -211,12 +216,15 @@ async function testProjectDetailed(seeded: Seeded) {
     ],
   );
   const row = (name: string, year: number) => people[name].years.find((entry) => entry.year === year);
-  assert.deepEqual(row('Alice', 2026), { year: 2026, estimate: 6000, actual: 900, at_completion: 5400, estimate_days: 10, actual_days: 1.5, at_completion_days: 9 });
+  // Alice: 20 x 365/457 = 15.97 days, x 600 = 9 584.
+  assert.deepEqual(row('Alice', 2026), { year: 2026, estimate: 9584, actual: 900, at_completion: 5400, estimate_days: 15.97, actual_days: 1.5, at_completion_days: 9 });
   assert.deepEqual(row('Alice', 2025), { year: 2025, estimate: 0, actual: 1200, at_completion: 1200, estimate_days: 0, actual_days: 2, at_completion_days: 2 });
-  assert.deepEqual(row('Bob', 2027), { year: 2027, estimate: 4000, actual: 0, at_completion: 3000, estimate_days: 5, actual_days: 0, at_completion_days: 3.75 });
-  assert.deepEqual(row('Carol', 2026), { year: 2026, estimate: 0, actual: 0, at_completion: 0, estimate_days: 5, actual_days: 1, at_completion_days: 4.75 });
-  assert.deepEqual(row('Dan', 2026), { year: 2026, estimate: 0, actual: 0, at_completion: 0, estimate_days: 3, actual_days: 0.5, at_completion_days: 2.75 });
-  assert.deepEqual(answer.unassigned, days([[2025, 0, 0, 0], [2026, 2, 1, 2.5], [2027, 2, 0, 1.5]]));
+  // Bob: 10 x 92/457 = 2.01 days, x 800 = 1 611. Carol: 10 x 365/457 = 7.99 days. Dan: 6 x 365/457 = 4.79 days.
+  assert.deepEqual(row('Bob', 2027), { year: 2027, estimate: 1611, actual: 0, at_completion: 3000, estimate_days: 2.01, actual_days: 0, at_completion_days: 3.75 });
+  assert.deepEqual(row('Carol', 2026), { year: 2026, estimate: 0, actual: 0, at_completion: 0, estimate_days: 7.99, actual_days: 1, at_completion_days: 4.75 });
+  assert.deepEqual(row('Dan', 2026), { year: 2026, estimate: 0, actual: 0, at_completion: 0, estimate_days: 4.79, actual_days: 0.5, at_completion_days: 2.75 });
+  // Nobody: 4 x 365/457 = 3.19 and 4 x 92/457 = 0.81 days.
+  assert.deepEqual(answer.unassigned, days([[2025, 0, 0, 0], [2026, 3.19, 1, 2.5], [2027, 0.81, 0, 1.5]]));
 }
 
 async function testRequest(seeded: Seeded) {

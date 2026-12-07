@@ -14,8 +14,9 @@ import { costsViewOf, spreadOverYears } from '../portfolio-time-costs.service';
 // - the two routes open from `portfolio_costs:reader`, on a project or request the person may open
 //   (a 403 MODULE_RIGHT_REQUIRED that names the right missing otherwise);
 // - the view: amounts by contract type for a reader, person by person from "Detailed reader";
-// - what has no date spreads in equal parts per day from the later of today and the planned start
-//   to the planned end, on the current year without dates;
+// - the estimate spreads in equal parts per day over the planned dates, from the planned start to
+//   the planned end; the remaining work from the later of today and the planned start to the planned
+//   end; without both dates (or an end before the start), both follow the second rule;
 // - nothing in `src/ai` imports the service: Kad and MCP never read a rate through it.
 
 type Rights = Array<[string, string]>;
@@ -101,15 +102,41 @@ function testTheView() {
 }
 
 function testTheSpread() {
-  const spread = (days: number, today: string, start: string | null, end: string | null) => Object.fromEntries(spreadOverYears(days, { today, start, end }));
-  // 92 days in 2026 (from today, after the start), 92 in 2027.
+  type What = 'estimate' | 'remaining';
+  const spread = (days: number, today: string, start: string | null, end: string | null, what: What = 'remaining') =>
+    Object.fromEntries(spreadOverYears(days, { today, start, end }, what));
+  const both = (days: number, today: string, start: string | null, end: string | null) =>
+    ({ estimate: spread(days, today, start, end, 'estimate'), remaining: spread(days, today, start, end, 'remaining') });
+
+  // The remaining work. 92 days in 2026 (from today, after the start), 92 in 2027.
   assert.deepEqual(spread(10, '2026-10-01', '2026-01-01', '2027-04-02'), { 2026: 5, 2027: 5 });
-  // A start after today: from the start. 2026-12-31 and 2027-01-01, one day each.
-  assert.deepEqual(spread(4, '2026-03-01', '2026-12-31', '2027-01-01'), { 2026: 2, 2027: 2 });
   // No dates, or an end already passed: everything on the current year.
   assert.deepEqual(spread(6, '2026-03-01', null, null), { 2026: 6 });
   assert.deepEqual(spread(6, '2026-03-01', '2024-01-01', '2025-06-30'), { 2026: 6 });
   assert.deepEqual(spread(0, '2026-03-01', null, null), {});
+
+  // A project under way, 2025-04-01 to 2027-03-31, read on 2026-12-07. The estimate over the planned
+  // dates: 275 days in 2025, 365 in 2026, 90 in 2027 (730). The remaining work from today: 25 days
+  // in 2026, 90 in 2027 (115).
+  assert.deepEqual(spread(730, '2026-12-07', '2025-04-01', '2027-03-31', 'estimate'), { 2025: 275, 2026: 365, 2027: 90 });
+  assert.deepEqual(spread(115, '2026-12-07', '2025-04-01', '2027-03-31', 'remaining'), { 2026: 25, 2027: 90 });
+  // Read on another day, the estimate gives the same figures.
+  for (const today of ['2024-06-01', '2025-04-01', '2027-03-31', '2028-01-01']) {
+    assert.deepEqual(spread(730, today, '2025-04-01', '2027-03-31', 'estimate'), { 2025: 275, 2026: 365, 2027: 90 }, today);
+  }
+  // An end already passed: the estimate stays on its planned years (366 days in 2024, 181 in 2025),
+  // the remaining work goes on the current year.
+  assert.deepEqual(spread(547, '2026-03-01', '2024-01-01', '2025-06-30', 'estimate'), { 2024: 366, 2025: 181 });
+  assert.deepEqual(spread(6, '2026-03-01', '2024-01-01', '2025-06-30', 'remaining'), { 2026: 6 });
+  // A project to come: the same window for both. 2026-12-31 and 2027-01-01, one day each.
+  assert.deepEqual(both(4, '2026-03-01', '2026-12-31', '2027-01-01'), { estimate: { 2026: 2, 2027: 2 }, remaining: { 2026: 2, 2027: 2 } });
+  // A single date, or an end before the start: the estimate follows the remaining work's rule.
+  assert.deepEqual(both(6, '2026-03-01', null, null), { estimate: { 2026: 6 }, remaining: { 2026: 6 } });
+  assert.deepEqual(both(6, '2026-03-01', '2025-01-01', null), { estimate: { 2026: 6 }, remaining: { 2026: 6 } });
+  // Only an end: from today, 30 days in 2026 and 30 in 2027.
+  assert.deepEqual(both(6, '2026-12-02', null, '2027-01-30'), { estimate: { 2026: 3, 2027: 3 }, remaining: { 2026: 3, 2027: 3 } });
+  // An end before the start: everything on the start's day.
+  assert.deepEqual(both(6, '2026-03-01', '2027-02-01', '2026-05-01'), { estimate: { 2027: 6 }, remaining: { 2027: 6 } });
 }
 
 /** Kad and MCP read nothing of the costs: no file of `src/ai` imports the service. */
