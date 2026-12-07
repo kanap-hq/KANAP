@@ -10,7 +10,7 @@ import { itemHref, useReportScope } from './useReportScope';
 import { LinkCellRenderer } from '../../components/grid/renderers';
 import { metricFileName, MetricKey, useReportMetric } from './reportMetrics';
 import { drawnSliceTotal, percentPoints, pieSliceLabel } from './pieSliceLabel';
-import { escapeTooltipText, tooltipContent } from './tooltipText';
+import { escapeTooltipText, tooltipContent, withTooltipContent } from './tooltipText';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { useTranslation } from 'react-i18next';
 import { formatPercentPoints } from '../../i18n/formatters';
@@ -161,6 +161,8 @@ export default function TopOpexReport() {
     }
     return {
       ...base,
+      // Room at the right for the last tick label, which is centred on the end of the axis.
+      padding: { right: 32 },
       axes: [
         { type: 'category', position: 'left', label: { padding: 8 } },
         {
@@ -187,13 +189,13 @@ export default function TopOpexReport() {
             renderer: ({ datum }: any) => {
               const value = Number(datum.value || 0);
               const pct = totalMetric > 0 ? (value / totalMetric) * 100 : 0;
-              return {
+              return withTooltipContent({
                 title: escapeTooltipText(datum.name),
                 data: [
                   { label: metricLabel, value: formatNumber(value) },
                   { label: t('reports.shared.share'), value: formatPercentPoints(pct, locale, 1) },
                 ],
-              };
+              });
             },
           },
         },

@@ -18,7 +18,7 @@ import { drawerMenuItemSx } from '../../theme/formSx';
 import ItemScopeTabs from '../operations/ItemScopeTabs';
 import { useReportScope } from './useReportScope';
 import { metricFileName, MetricKey, resolveMetric } from './reportMetrics';
-import { escapeTooltipText } from './tooltipText';
+import { escapeTooltipText, withTooltipContent } from './tooltipText';
 import {
   COST_PER_FTE_CHART_GROUPS,
   costPerFteRequests,
@@ -291,10 +291,10 @@ export default function CostPerFteReport() {
         strokeWidth: 0,
         tooltip: {
           enabled: true,
-          renderer: ({ datum }: any) => ({
+          renderer: ({ datum }: any) => withTooltipContent({
             title: escapeTooltipText(datum.label),
             data: [
-              { label: t('reports.filters.column'), value: escapeTooltipText(columnLabel(column)) },
+              { label: t('reports.filters.column'), value: columnLabel(column) },
               { label: valueHeaders[ratioKind], value: formats[ratioKind](datum[fieldOf(index, ratioKind)]) },
               { label: valueHeaders[countKind], value: formats[countKind](datum[fieldOf(index, countKind)]) },
               { label: valueHeaders[costKind], value: formats[costKind](datum[fieldOf(index, costKind)]) },

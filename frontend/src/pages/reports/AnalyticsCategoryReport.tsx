@@ -12,7 +12,7 @@ import { itemHref, useReportScope } from './useReportScope';
 import ItemScopeTabs from '../operations/ItemScopeTabs';
 import { BudgetReportFilters, useBudgetReportFilters } from '../../components/reports/BudgetReportFilters';
 import { MetricKey, horizontalBarChartHeight, useReportMetric } from './reportMetrics';
-import { escapeTooltipText } from './tooltipText';
+import { escapeTooltipText, withTooltipContent } from './tooltipText';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import type { AnalyticsAxes } from '../../hooks/useAnalyticsAxes';
 import type { AnalyticsAxis } from '../../services/analytics';
@@ -355,13 +355,13 @@ export default function AnalyticsCategoryReport() {
         tooltip: {
           renderer: ({ datum }: any) => {
             const share = datum[`${key}Share`];
-            return {
+            return withTooltipContent({
               title: escapeTooltipText(datum.label),
               data: [
                 { label: `${name} · ${metricLabel}`, value: formatNumber(datum[key]) },
                 { label: t('reports.shared.share'), value: share == null ? EMPTY_SHARE : formatPercentPoints(share, locale, 1) },
               ],
-            };
+            });
           },
         },
       });
@@ -369,6 +369,8 @@ export default function AnalyticsCategoryReport() {
         title: { text: measureText.chartTitle(t('reports.analyticsCategory.splitChartTitle', { dimension: dimensionInSentence, year })) },
         subtitle: { text: metricsCaption },
         data: splitData,
+        // Room at the right for the last tick label, which is centred on the end of the axis.
+        padding: { right: 32 },
         axes: [
           { type: 'category', position: 'left', label: { padding: 8 } },
           { type: 'number', position: 'bottom', label: { formatter: ({ value }: { value: number }) => formatPercentPoints(value, locale, 0) } },
@@ -391,9 +393,26 @@ export default function AnalyticsCategoryReport() {
         data: chartData,
         legend: { enabled: false },
       } as const;
+      // The slice and the bar tell the amount and the share in the language of the report.
+      const shareTooltip = {
+        enabled: true,
+        renderer: ({ datum }: any) => {
+          const value = Number(datum.value || 0);
+          const pct = total > 0 ? (value / total) * 100 : 0;
+          return withTooltipContent({
+            title: escapeTooltipText(datum.label),
+            data: [
+              { label: metricLabel, value: formatNumber(value) },
+              { label: t('reports.shared.share'), value: formatPercentPoints(pct, locale, 1) },
+            ],
+          });
+        },
+      };
       if (chartType === 'bar') {
         return {
           ...base,
+          // Room at the right for the last tick label, which is centred on the end of the axis.
+          padding: { right: 32 },
           axes: [
             { type: 'category', position: 'left', label: { padding: 8 } },
             {
@@ -415,20 +434,7 @@ export default function AnalyticsCategoryReport() {
               label: {
                 formatter: ({ value }: { value: number }) => formatNumber(value),
               },
-              tooltip: {
-                enabled: true,
-                renderer: ({ datum }: any) => {
-                  const value = Number(datum.value || 0);
-                  const pct = total > 0 ? (value / total) * 100 : 0;
-                  return {
-                    title: escapeTooltipText(datum.label),
-                    data: [
-                      { label: metricLabel, value: formatNumber(value) },
-                      { label: t('reports.shared.share'), value: formatPercentPoints(pct, locale, 1) },
-                    ],
-                  };
-                },
-              },
+              tooltip: shareTooltip,
             },
           ],
         };
@@ -452,6 +458,7 @@ export default function AnalyticsCategoryReport() {
               },
             },
             strokeWidth: 1,
+            tooltip: shareTooltip,
           },
         ],
       };
@@ -466,15 +473,13 @@ export default function AnalyticsCategoryReport() {
       xKey: 'year',
       yKey: group.key,
       yName: group.label,
-      // FTE: the tooltip names the measure and reads FTE; amounts keep the chart's own tooltip.
-      ...(measureText.fte ? {
-        tooltip: {
-          renderer: ({ datum, yKey }: any) => ({
-            title: escapeTooltipText(group.label),
-            data: [{ label: `${metricLabel} (${datum.year})`, value: formatNumber(datum[yKey]) }],
-          }),
-        },
-      } : {}),
+      // The tooltip names the measure and writes the value as the report does (FTE or amount).
+      tooltip: {
+        renderer: ({ datum, yKey }: any) => withTooltipContent({
+          title: escapeTooltipText(group.label),
+          data: [{ label: `${metricLabel} (${datum.year})`, value: formatNumber(datum[yKey]) }],
+        }),
+      },
     }));
     return {
       title: { text: measureText.chartTitle(t('reports.analyticsCategory.chartTitleRange', { type: scopeLabel, context: scope, dimension: dimensionInSentence, start: years[0], end: years[years.length - 1] })) },

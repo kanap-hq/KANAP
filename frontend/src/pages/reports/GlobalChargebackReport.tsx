@@ -24,7 +24,7 @@ import ReportLayout from '../../components/reports/ReportLayout';
 import ChartCard, { ChartCardHandle } from '../../components/reports/ChartCard';
 import api from '../../api';
 import { MetricKey, horizontalBarChartHeight, metricFileName, useReportMetric } from './reportMetrics';
-import { escapeTooltipText } from './tooltipText';
+import { escapeTooltipText, withTooltipContent } from './tooltipText';
 import { useReportScope } from './useReportScope';
 import ItemScopeTabs from '../operations/ItemScopeTabs';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
@@ -339,6 +339,8 @@ export default function GlobalChargebackReport() {
       subtitle: { text: t('reports.globalChargeback.chartSubtitle', { metric: metricLabel }), fontSize: 12 },
       footnote: { text: t('reports.globalChargeback.chartFootnote', { metric: metricLabel, total: formatCurrency(totalAmount) }), fontSize: 11 },
       data: chartData,
+      // Room at the right for the last tick label, which is centred on the end of the axis.
+      padding: { right: 32 },
       axes: [
         { type: 'category', position: 'left', label: { padding: 8 } },
         {
@@ -364,13 +366,13 @@ export default function GlobalChargebackReport() {
             renderer: ({ datum }: any) => {
               const value = Number(datum.value || 0);
               const pct = totalAmount > 0 ? (value / totalAmount) * 100 : 0;
-              return {
+              return withTooltipContent({
                 title: escapeTooltipText(datum.label),
                 data: [
                   { label: metricLabel, value: formatNumber(value) },
                   { label: t('reports.shared.share'), value: formatPercentPoints(pct, locale, 1) },
                 ],
-              };
+              });
             },
           },
         },

@@ -603,3 +603,94 @@ describe('Percents in the charts and the table of a report', () => {
     expect(chart.options.series[0].sectorLabel.formatter({ datum: { magnitude: 877 }, angleKey: 'magnitude' })).toBe(expected);
   });
 });
+
+async function pickChartType(option: string) {
+  fireEvent.mouseDown(combo('reports.filters.chartType'));
+  fireEvent.click(await screen.findByRole('option', { name: option }));
+}
+
+describe('Horizontal bar charts of the budget reports', () => {
+  const lines = [
+    { id: 'a', product_name: 'Large', versions: { y: slot(Y, { budget: 5, revision: 5, forecast: 5, follow_up: 5, landing: 5 }) } },
+    { id: 'b', product_name: 'Mid', versions: { y: slot(Y, { budget: 3, revision: 3, forecast: 3, follow_up: 3, landing: 3 }) } },
+  ];
+
+  it('leave room at the right of the chart for the last tick label of the value axis', async () => {
+    serverRows = lines;
+    const delta = renderReport(<OpexDeltaReport />);
+    await waitFor(() => expect(screen.getByTestId('grid').textContent).toContain('Large'));
+    expect(chart.options.axes[1].position).toBe('bottom');
+    expect(chart.options.padding.right).toBeGreaterThanOrEqual(32);
+    delta.unmount();
+
+    for (const Report of [TopOpexReport, ConsolidationReport, AnalyticsCategoryReport]) {
+      chart.options = null;
+      const view = renderReport(<Report />);
+      await waitFor(() => expect(chart.options?.data?.length).toBeGreaterThan(0));
+      await pickChartType('reports.filters.horizontalBarChart');
+      await waitFor(() => expect(chart.options.series[0].type).toBe('bar'));
+      expect(chart.options.padding.right).toBeGreaterThanOrEqual(32);
+      view.unmount();
+    }
+  });
+});
+
+describe.each([['en'], ['de']])('Chart tooltips in %s', (language) => {
+  const amount = formatAmount(2_521_399.48, language);
+  const lines = [
+    { id: 'a', product_name: 'Software', versions: { yMinus1: slot(Y - 1, { budget: 1, revision: 1, forecast: 1, follow_up: 1, landing: 1 }), y: slot(Y, { budget: 2_521_399.48, revision: 2_521_399.48, forecast: 2_521_399.48, follow_up: 2_521_399.48, landing: 2_521_399.48 }) } },
+  ];
+
+  /** AG Charts 9 draws `content` and ignores the `data` list: the text of the tooltip is the content. */
+  function textOf(tooltip: { content?: string }) {
+    expect(tooltip.content).toBeDefined();
+    return tooltip.content!;
+  }
+
+  it('write the amount and the share of a slice and a bar of the top, consolidation and analytics reports', async () => {
+    locale.value = language;
+    serverRows = lines;
+    for (const Report of [TopOpexReport, ConsolidationReport, AnalyticsCategoryReport]) {
+      chart.options = null;
+      const view = renderReport(<Report />);
+      await waitFor(() => expect(chart.options?.data?.length).toBeGreaterThan(0));
+      const pie = chart.options.series[0];
+      const tooltip = pie.tooltip.renderer({ datum: { name: 'Software', label: 'Software', value: 2_521_399.48 }, angleKey: 'value' });
+      expect(textOf(tooltip)).toContain(amount);
+      expect(textOf(tooltip)).toContain(formatPercentPoints(100, language, 1));
+      await pickChartType('reports.filters.horizontalBarChart');
+      await waitFor(() => expect(chart.options.series[0].type).toBe('bar'));
+      const bar = chart.options.series[0].tooltip.renderer({ datum: { name: 'Software', label: 'Software', value: 2_521_399.48 } });
+      expect(textOf(bar)).toContain(amount);
+      expect(textOf(bar)).toContain(formatPercentPoints(100, language, 1));
+      view.unmount();
+    }
+  });
+
+  it('write the amount and the share of an increase and decrease bar', async () => {
+    locale.value = language;
+    serverRows = lines;
+    renderReport(<OpexDeltaReport />);
+    await waitFor(() => expect(screen.getByTestId('grid').textContent).toContain('Software'));
+    const bar = chart.options.series[0].tooltip.renderer({ datum: { name: 'Software', magnitude: 2_521_399.48, delta: 2_521_399.48, direction: 'increase' } });
+    expect(textOf(bar)).toContain(amount);
+    expect(textOf(bar)).toContain(formatPercentPoints(100, language, 1));
+  });
+
+  it('write the amount of a point of a line chart over several years', async () => {
+    locale.value = language;
+    serverRows = lines;
+    const comparison = renderReport(<ComparisonReport />);
+    await waitFor(() => expect(chart.options?.series?.[0]?.tooltip).toBeDefined());
+    const point = chart.options.series[0].tooltip.renderer({ datum: { year: Y }, yKey: chart.options.series[0].yKey, yName: 'Budget' });
+    expect(point.title).toBe(String(Y));
+    expect(textOf({ content: point.content })).toContain('Budget');
+    comparison.unmount();
+
+    chart.options = null;
+    renderReport(<BudgetColumnsCompareReport />);
+    await waitFor(() => expect(chart.options?.series?.[0]?.tooltip).toBeDefined());
+    const total = chart.options.series[0].tooltip.renderer({ datum: { selection: 'Budget 2026', total: 2_521_399.48 }, xKey: 'selection', yKey: 'total', yName: 'Total' });
+    expect(textOf(total)).toContain(amount);
+  });
+});

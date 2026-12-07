@@ -16,6 +16,7 @@ import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { BudgetReportFilters, useBudgetReportFilters } from '../../components/reports/BudgetReportFilters';
 import { ReportFteNotice, ReportMeasureSelect, useMeasureText, useReportMeasure } from './reportMeasure';
 
+import { withTooltipContent } from './tooltipText';
 import ItemScopeTabs from '../operations/ItemScopeTabs';
 import { useReportScope } from './useReportScope';
 
@@ -76,8 +77,20 @@ export default function ComparisonReport() {
   }, [years, metrics, table]);
 
   const chartSeries = useMemo(
-    () => metrics.map((m) => ({ type: 'line', xKey: 'year', yKey: m, yName: measureText.column(metricLabels[m]) })),
-    [metrics, metricLabels, measureText],
+    () => metrics.map((m) => ({
+      type: 'line',
+      xKey: 'year',
+      yKey: m,
+      yName: measureText.column(metricLabels[m]),
+      // The value as the table writes it: the default tooltip prints the raw number.
+      tooltip: {
+        renderer: ({ datum, yKey, yName }: any) => withTooltipContent({
+          title: String(datum.year),
+          data: [{ label: yName, value: formatNumber(datum[yKey]) }],
+        }),
+      },
+    })),
+    [metrics, metricLabels, measureText, formatNumber],
   );
   const chartRef = useRef<ChartCardHandle>(null);
 
