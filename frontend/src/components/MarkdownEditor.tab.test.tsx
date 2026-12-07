@@ -1,8 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {
   $getRoot,
+  $getSelection,
   $isElementNode,
+  $isRangeSelection,
   $isTextNode,
   SKIP_SCROLL_INTO_VIEW_TAG,
   type LexicalEditor,
@@ -162,5 +165,142 @@ describe('MarkdownEditor: Tab in a table and in a code block', () => {
     expect(await pressTab(code)).toBe(true);
     expect(editor.lastChange()).toBe('Avant\n\n```js\n  const a = 1;\n```\n\nAprès');
     editor.unmount();
+  });
+});
+
+const PARAGRAPH = 'markdownEditor.mdx.toolbar.blockTypes.paragraph';
+const BOLD = 'markdownEditor.mdx.toolbar.bold';
+const EMOJI = 'markdownEditor.insertEmoji';
+const ADMONITION = 'markdownEditor.mdx.toolbar.admonition';
+
+function toolbarControl(name: string) {
+  const control = Array.from(document.querySelectorAll<HTMLElement>('[role="toolbar"] button'))
+    .find((button) => (button.getAttribute('aria-label') || button.textContent?.trim()) === name);
+  if (!control) throw new Error(`The toolbar shows no control "${name}"`);
+  return control;
+}
+
+/** The editor after a field of the page, as on a record page: the caret in its text. */
+async function mountAfterField({ fullToolbar = false } = {}) {
+  const editor = await mountEditor('Un paragraphe', { fullToolbar });
+  const field = document.createElement('input');
+  field.setAttribute('aria-label', 'field before');
+  editor.container.before(field);
+  const editable = await placeCaretIn(editor.content(), 'paragraphe', 3);
+  return {
+    editor,
+    field,
+    editable,
+    unmount: () => {
+      field.remove();
+      editor.unmount();
+    },
+  };
+}
+
+/** What has the focus: the field before the editor, the text, or a control of the toolbar by its name. */
+function focused(editable: HTMLElement) {
+  const active = document.activeElement as HTMLElement | null;
+  if (!active) return 'nothing';
+  if (active === editable) return 'text';
+  if (active.tagName === 'BUTTON') return active.getAttribute('aria-label') || active.textContent?.trim() || 'button';
+  return active.getAttribute('aria-label') || active.getAttribute('role') || `${active.tagName.toLowerCase()}.${active.className}`;
+}
+
+/** Shift+Tab until the focus reaches the field before the editor, six times at most: the stops on the way. */
+async function shiftTabStops(user: ReturnType<typeof userEvent.setup>, field: HTMLElement, editable: HTMLElement) {
+  const stops: string[] = [];
+  for (let press = 0; press < 6 && document.activeElement !== field; press += 1) {
+    await user.tab({ shift: true });
+    stops.push(focused(editable));
+  }
+  return stops;
+}
+
+/** A letter typed at the caret: the toolbar can then undo it. */
+async function typeLetter(editable: HTMLElement) {
+  const lexical = (editable as unknown as { __lexicalEditor: LexicalEditor }).__lexicalEditor;
+  await act(async () => {
+    lexical.update(() => {
+      const selection = $getSelection();
+      if ($isRangeSelection(selection)) selection.insertText('x');
+    }, { tag: SKIP_SCROLL_INTO_VIEW_TAG });
+  });
+  await settle();
+}
+
+// The toolbar shown on focus only (`hideToolbarUntilFocus`) is left to the browser: jsdom hides it as
+// soon as the text loses the focus, and drops the focus it then gives to one of its controls.
+describe('MarkdownEditor: Shift+Tab leaves the toolbar for the field before the editor', () => {
+  it('goes from the text to the block style, then out, with nothing to undo', async () => {
+    const user = userEvent.setup();
+    const { field, editable, unmount } = await mountAfterField();
+    expect(document.querySelector<HTMLButtonElement>('[role="toolbar"] button[disabled]')).not.toBeNull();
+
+    expect(await shiftTabStops(user, field, editable)).toEqual([PARAGRAPH, 'field before']);
+    unmount();
+  });
+
+  it('goes from the text to the block style, then out, with a letter to undo', async () => {
+    const user = userEvent.setup();
+    const { field, editable, unmount } = await mountAfterField();
+    await typeLetter(editable);
+
+    expect(await shiftTabStops(user, field, editable)).toEqual([PARAGRAPH, 'field before']);
+    unmount();
+  });
+
+  it('goes from the text to the last button used, to the block style, then out', async () => {
+    const user = userEvent.setup();
+    const { editor, field, unmount } = await mountAfterField();
+    // A button of the toolbar the person used last is the toolbar's own stop.
+    await act(async () => {
+      toolbarControl(BOLD).focus();
+    });
+    const editable = await placeCaretIn(editor.content(), 'paragraphe', 3);
+
+    expect(await shiftTabStops(user, field, editable)).toEqual([BOLD, PARAGRAPH, 'field before']);
+    unmount();
+  });
+
+  it('goes through the controls of the full toolbar once, then out, with or without a letter to undo', async () => {
+    const user = userEvent.setup();
+    const { field, editable, unmount } = await mountAfterField({ fullToolbar: true });
+
+    // The block style and the two drop-down menus are stops of their own, beside the toolbar's.
+    const stops = [ADMONITION, EMOJI, PARAGRAPH, 'field before'];
+    expect(await shiftTabStops(user, field, editable)).toEqual(stops);
+
+    await act(async () => {
+      editable.focus();
+    });
+    await typeLetter(editable);
+    expect(await shiftTabStops(user, field, editable)).toEqual(stops);
+    unmount();
+  });
+
+  it('goes forward from each stop of the toolbar to the text with Tab', async () => {
+    const user = userEvent.setup();
+    const { editor, field, unmount } = await mountAfterField();
+    await act(async () => {
+      toolbarControl(BOLD).focus();
+    });
+    const editable = await placeCaretIn(editor.content(), 'paragraphe', 3);
+    const stops = (await shiftTabStops(user, field, editable)).slice(0, -1);
+    expect(stops).toEqual([BOLD, PARAGRAPH]);
+
+    // The block style is a stop of its own, before the button used last: Tab passes by that button.
+    for (const [stop, path] of [[BOLD, ['text']], [PARAGRAPH, [BOLD, 'text']]] as const) {
+      await act(async () => {
+        toolbarControl(stop).focus();
+      });
+      const forward: string[] = [];
+      for (const _ of path) {
+        await user.tab();
+        forward.push(focused(editable));
+      }
+      expect(forward).toEqual(path);
+    }
+    unmount();
   });
 });

@@ -50,3 +50,20 @@ export const tabFocusPlugin = realmPlugin({
     });
   },
 });
+
+/**
+ * Shift+Tab from a control of the toolbar leaves the toolbar. The toolbar is a stop of its own that
+ * hands the focus to its current button, and its buttons step over that stop on Shift+Tab; its
+ * other controls (the block style, the drop-down menus) did not, so Shift+Tab from one of them landed
+ * on the toolbar, which sent the focus back to its current button, and so on round the toolbar.
+ * The toolbar leaves the order of the focus while the browser moves it.
+ */
+export function stepOverToolbarOnShiftTab(event: React.KeyboardEvent) {
+  if (event.key !== 'Tab' || !event.shiftKey || !(event.target instanceof Element)) return;
+  const toolbar = event.target.closest('[role="toolbar"]');
+  if (!(toolbar instanceof HTMLElement) || toolbar === event.target || toolbar.tabIndex < 0) return;
+  toolbar.tabIndex = -1;
+  window.setTimeout(() => {
+    toolbar.tabIndex = 0;
+  });
+}
