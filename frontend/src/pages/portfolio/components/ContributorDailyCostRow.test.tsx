@@ -1,0 +1,86 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAppTheme } from '../../../config/ThemeContext';
+import ContributorDailyCostRow from './ContributorDailyCostRow';
+
+const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), delete: vi.fn() }));
+vi.mock('../../../api', () => ({ default: api }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, unknown>) => (options && typeof options === 'object' ? `${key} ${JSON.stringify(options)}` : key),
+    i18n: { language: 'en', resolvedLanguage: 'en' },
+  }),
+}));
+vi.mock('../../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
+
+const TYPES = [{ id: 'internal', name: 'Internal team', is_system: false }];
+
+function renderRow(own: number | null, canEdit = true) {
+  api.get.mockResolvedValue({
+    data: {
+      currency: 'EUR',
+      employment_types: [{ employment_type_id: 'internal', daily_rate: 480 }],
+      contributors: own == null ? [] : [{ contributor_id: 'mem-1', user_id: 'u-1', daily_rate: own }],
+    },
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <ThemeProvider theme={createAppTheme('light')}>
+        <ContributorDailyCostRow contributorId="mem-1" employmentTypeId="internal" employmentTypes={TYPES} canEdit={canEdit} />
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const field = () => screen.findByRole('textbox', { name: 'workspace.contributor.fields.dailyCost' }) as Promise<HTMLInputElement>;
+
+describe('ContributorDailyCostRow', () => {
+  beforeEach(() => {
+    api.get.mockReset();
+    api.put.mockReset().mockResolvedValue({ data: {} });
+    api.delete.mockReset().mockResolvedValue({ data: {} });
+  });
+
+  it('empty: the person takes the contract type cost, named with it; typing a cost sets their own', async () => {
+    renderRow(null);
+    const input = await field();
+    expect(input.value).toBe('');
+    expect(input.placeholder).toContain('workspace.costs.rate.inherited');
+    expect(input.placeholder).toContain('"rate":"480 EUR","type":"Internal team"');
+    expect(screen.queryByRole('button', { name: 'workspace.costs.rate.useType' })).toBeNull();
+    fireEvent.change(input, { target: { value: '520,5' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/portfolio/cost-rates/contributors/mem-1', { daily_rate: 520.5 }));
+  });
+
+  it('an own cost: shown, and one gesture goes back to the contract type cost', async () => {
+    renderRow(650);
+    expect((await field()).value).toBe('650');
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.costs.rate.useType' }));
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/portfolio/cost-rates/contributors/mem-1'));
+  });
+
+  it('zero: the days are not valued, and the field says so', async () => {
+    renderRow(0);
+    expect((await field()).value).toBe('0');
+    expect(screen.getByText('workspace.costs.rate.zero')).toBeInTheDocument();
+  });
+
+  it('refuses a value that is not an amount without sending it, and reads only for a detailed reader', async () => {
+    const { unmount } = renderRow(null);
+    const input = await field();
+    fireEvent.change(input, { target: { value: '-3' } });
+    fireEvent.blur(input);
+    expect(await screen.findByText('workspace.costs.rate.invalid')).toBeInTheDocument();
+    expect(api.put).not.toHaveBeenCalled();
+    unmount();
+
+    renderRow(650, false);
+    expect((await field()).readOnly).toBe(true);
+    expect(screen.queryByRole('button', { name: 'workspace.costs.rate.useType' })).toBeNull();
+  });
+});
