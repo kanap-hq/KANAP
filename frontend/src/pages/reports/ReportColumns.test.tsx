@@ -693,4 +693,14 @@ describe.each([['en'], ['de']])('Chart tooltips in %s', (language) => {
     const total = chart.options.series[0].tooltip.renderer({ datum: { selection: 'Budget 2026', total: 2_521_399.48 }, xKey: 'selection', yKey: 'total', yName: 'Total' });
     expect(textOf(total)).toContain(amount);
   });
+
+  it('escape a selection name and a column name in the title and the content', async () => {
+    locale.value = language;
+    serverRows = lines;
+    renderReport(<BudgetColumnsCompareReport />);
+    await waitFor(() => expect(chart.options?.series?.[0]?.tooltip).toBeDefined());
+    const tip = chart.options.series[0].tooltip.renderer({ datum: { selection: '<b>2026</b> Budget', total: 1 }, xKey: 'selection', yKey: 'total', yName: '<i>Total</i>' });
+    expect(tip.title).toBe('&lt;b&gt;2026&lt;/b&gt; Budget');
+    expect(tip.content).toBe('<div>&lt;i&gt;Total&lt;/i&gt;: 1</div>');
+  });
 });

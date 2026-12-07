@@ -18,7 +18,7 @@ import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { BudgetReportFilters, useBudgetReportFilters } from '../../components/reports/BudgetReportFilters';
 import { useTranslation } from 'react-i18next';
 import { ReportFteNotice, ReportMeasureSelect, useMeasureText, useReportMeasure } from './reportMeasure';
-import { withTooltipContent } from './tooltipText';
+import { escapeTooltipText, withTooltipContent } from './tooltipText';
 
 type Selection = {
   year: number;
@@ -106,7 +106,7 @@ export default function BudgetColumnsCompareReport() {
 
   // The value as the table writes it: the default tooltip prints the raw number.
   const valueTooltip = useCallback(({ datum, xKey, yKey, yName }: any) => withTooltipContent({
-    title: String(datum[xKey]),
+    title: escapeTooltipText(String(datum[xKey])),
     data: [{ label: yName, value: formatNumber(datum[yKey]) }],
   }), [formatNumber]);
 
