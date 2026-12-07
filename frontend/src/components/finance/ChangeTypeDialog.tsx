@@ -254,7 +254,7 @@ export default function ChangeTypeDialog({ open, nature, lineId, lineReference, 
               label={t('ops:shared.changeType.accountLabel')}
               required={dated}
               missing={!!accountError}
-              helperText={accountError ?? (data.account && !(dated ? data.account.carried : data.account.fits)
+              helperText={accountError ?? (!accountId && data.account && !(dated ? data.account.carried : data.account.fits)
                 ? t(dated ? 'ops:shared.changeType.accountNotCopied' : 'ops:shared.changeType.accountUnfit', {
                   account: accountDisplayText(data.account.account_number, data.account.account_name),
                   type: typeLabel(nature),
@@ -276,12 +276,15 @@ export default function ChangeTypeDialog({ open, nature, lineId, lineReference, 
               />
             </PropertyRow>
 
+            {/* What the value the line carries says about the new type stops applying once another is
+            chosen: the account above and the dimensions below read it the same way. What a dimension
+            asks for stays, it is an instruction, not a constat. */}
             {data.dimensions.map((dimension) => (
               <PropertyRow
                 key={dimension.axis_id}
                 label={dimension.axis_name || t('ops:shared.changeType.dimensionFallback')}
                 required={dimension.required}
-                helperText={dimension.reason === 'value_other_type' && dimension.current
+                helperText={dimension.reason === 'value_other_type' && dimension.current && !values[dimension.axis_id]
                   ? t(dated ? 'ops:shared.changeType.valueOtherTypeDated' : 'ops:shared.changeType.valueOtherType', {
                     value: dimension.current.name,
                     type: typeLabel(nature),
