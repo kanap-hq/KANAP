@@ -85,15 +85,6 @@ export interface Connection {
 }
 
 /**
- * Connection summary for list views
- */
-export interface ConnectionSummary extends Connection {
-  source_server_name?: string | null;
-  destination_server_name?: string | null;
-  protocol_labels?: string[];
-}
-
-/**
  * Payload for creating an interface
  */
 export interface CreateInterfaceInput {
@@ -399,45 +390,4 @@ export const interfacesApi = {
    */
   deleteMappingRule: (ruleId: string): Promise<{ deleted: boolean }> =>
     api.delete<{ deleted: boolean }>(`/interfaces/mapping-rules/${ruleId}`),
-};
-
-/**
- * Connections API endpoints
- */
-export const connectionsApi = {
-  /**
-   * List connections with pagination and filtering
-   */
-  list: (params?: PaginationParams): Promise<PaginatedResponse<ConnectionSummary>> =>
-    api.paginated<ConnectionSummary>('/connections', params),
-
-  /**
-   * Get a single connection by ID
-   */
-  get: (id: string): Promise<Connection> =>
-    api.get<Connection>(`/connections/${id}`),
-
-  /**
-   * Create a new connection
-   */
-  create: (data: CreateConnectionInput): Promise<Connection> =>
-    api.post<Connection, CreateConnectionInput>('/connections', data),
-
-  /**
-   * Update an existing connection
-   */
-  update: (id: string, data: UpdateConnectionInput): Promise<Connection> =>
-    api.patch<Connection, UpdateConnectionInput>(`/connections/${id}`, data),
-
-  /**
-   * Delete a connection
-   */
-  delete: (id: string): Promise<void> =>
-    api.delete(`/connections/${id}`),
-
-  /**
-   * Get connections by server
-   */
-  byServer: (serverId: string): Promise<PaginatedResponse<ConnectionSummary>> =>
-    api.get(`/connections/by-server/${serverId}`),
 };

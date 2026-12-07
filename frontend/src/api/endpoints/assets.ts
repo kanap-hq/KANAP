@@ -146,14 +146,6 @@ export interface Location {
 }
 
 /**
- * Location summary for list views
- */
-export interface LocationSummary extends Location {
-  operating_company_name?: string | null;
-  servers_count?: number;
-}
-
-/**
  * Payload for creating an asset
  */
 export interface CreateAssetInput {
@@ -285,54 +277,4 @@ export const assetsApi = {
    */
   getConnections: (id: string): Promise<PaginatedResponse<ServerConnection>> =>
     api.get<PaginatedResponse<ServerConnection>>(`/connections/by-server/${id}`),
-};
-
-/**
- * Locations API endpoints
- */
-export const locationsApi = {
-  /**
-   * List locations with pagination and filtering
-   */
-  list: (params?: PaginationParams): Promise<PaginatedResponse<LocationSummary>> =>
-    api.paginated<LocationSummary>('/locations', params),
-
-  /**
-   * Get a single location by ID
-   */
-  get: (id: string): Promise<Location> =>
-    api.get<Location>(`/locations/${id}`),
-
-  /**
-   * Create a new location
-   */
-  create: (data: CreateLocationInput): Promise<Location> =>
-    api.post<Location, CreateLocationInput>('/locations', data),
-
-  /**
-   * Update an existing location
-   */
-  update: (id: string, data: UpdateLocationInput): Promise<Location> =>
-    api.patch<Location, UpdateLocationInput>(`/locations/${id}`, data),
-
-  /**
-   * Delete a location
-   */
-  delete: (id: string): Promise<void> =>
-    api.delete(`/locations/${id}`),
-
-  listSubItems: (id: string): Promise<LocationSubItem[]> =>
-    api.get<LocationSubItem[]>(`/locations/${id}/sub-items`),
-
-  createSubItem: (id: string, data: { name: string; description?: string | null }): Promise<LocationSubItem> =>
-    api.post<LocationSubItem>(`/locations/${id}/sub-items`, data),
-
-  updateSubItem: (id: string, subItemId: string, data: { name?: string; description?: string | null }): Promise<LocationSubItem> =>
-    api.patch<LocationSubItem>(`/locations/${id}/sub-items/${subItemId}`, data),
-
-  deleteSubItem: (id: string, subItemId: string): Promise<void> =>
-    api.delete(`/locations/${id}/sub-items/${subItemId}`),
-
-  reorderSubItems: (id: string, orderedIds: string[]): Promise<void> =>
-    api.patch(`/locations/${id}/sub-items/reorder`, { ordered_ids: orderedIds }),
 };

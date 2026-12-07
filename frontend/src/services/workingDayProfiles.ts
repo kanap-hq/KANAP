@@ -60,11 +60,6 @@ export type WorkingDayProfilePatch = Partial<Omit<WorkingDayProfileWrite, 'days_
   days_by_year?: Record<string, string[] | null>;
 };
 
-export type WorkingDayProfileBulkDeleteResult = {
-  deleted: string[];
-  failed: Array<{ id: string; name: string; reason: string }>;
-};
-
 export const WORKING_DAY_PROFILES_ENDPOINT = '/working-day-profiles';
 
 /** A public holiday of a year: `date` is `YYYY-MM-DD`; `weekend` when it falls on a Saturday or Sunday. */
@@ -160,9 +155,4 @@ export async function updateWorkingDayProfile(
 
 export async function deleteWorkingDayProfile(id: string): Promise<void> {
   await api.delete(`${WORKING_DAY_PROFILES_ENDPOINT}/${id}`);
-}
-
-export async function deleteWorkingDayProfiles(ids: string[]): Promise<WorkingDayProfileBulkDeleteResult> {
-  const res = await api.delete<WorkingDayProfileBulkDeleteResult>(`${WORKING_DAY_PROFILES_ENDPOINT}/bulk`, { data: { ids } });
-  return res.data;
 }
