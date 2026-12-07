@@ -541,7 +541,7 @@ The defaults suit a few dozen users. For more users at once, run several API pro
 | `SHUTDOWN_DRAIN_TIMEOUT_MS` | On stop or upgrade, how long the API lets requests in progress, the notifications they started, running background jobs and queued emails finish (milliseconds, at most 120000). With Docker Compose, the container is stopped after 30 s whatever happens. With the [Kubernetes chart](installation-kubernetes.md#probes-and-stops), the pod has 35 s with the default value, and a longer value lengthens that delay. | `20000` |
 | `OPS_METRICS_TOKEN` | Enables `GET /api/ops/metrics` for your monitoring tool (24 characters or more, for example `openssl rand -hex 32`; a shorter value leaves it disabled and the API says so at start). See [Operations](operations.md#api-metrics-for-a-monitoring-tool). | *unset (disabled)* |
 
-**What each costs.** Every API process uses about 200 MB of memory at start and up to 300 MB under load (measured with 50 users on 5,000 budget lines); with several, a small supervising process adds about 100 MB. Every API process can open up to `DB_POOL_MAX` connections to PostgreSQL. Count:
+**What each costs.** Every API process takes about 0.3 GB of container memory at start and about 0.4 GB under load (measured with 50 active users on 5,000 budget lines). With several, the supervising process adds a few MB. Every API process can open up to `DB_POOL_MAX` connections to PostgreSQL. Count:
 
 - memory: `API_WORKERS` × 0.4 GB for the API, plus what PostgreSQL uses if it runs on the same server. 4 GB is the minimum for any server. If you [build the images yourself](installation.md#build-the-images-yourself), count 6 GB: building both images at once took about 3.2 GB at its peak;
 - connections: `API_WORKERS` × `DB_POOL_MAX` must stay under PostgreSQL's `max_connections` (100 by default) minus about 15. The API checks this at start and writes a warning in its log when it does not fit, with a value that would.
@@ -554,7 +554,7 @@ The defaults suit a few dozen users. For more users at once, run several API pro
 | 20 to 50 | 2 | 15 | 8 GB |
 | 50 and more | 4 | 10 | 8 to 16 GB |
 
-Measured on 5,000 budget lines: at 10 users one process answers as fast as four. At 50 users, opening a line took 237 ms (95th percentile) with one process, 142 ms with two and 82 ms with four, and one process kept all its database connections busy.
+Measured with 50 active users on 5,000 budget lines: opening a line took 100 ms (95th percentile) with one process, 83 ms with two and 79 ms with four, and at most 8 database queries ran at once. A second process keeps the API answering everyone else during a long request (an import, an export, a report). [Size the API](installation-kubernetes.md#size-the-api) gives the full figures.
 
 Keep `API_WORKERS` at or below the number of CPU cores the server gives Kadratis. Changes take effect when the API container is created again (`docker compose -f infra/compose.onprem.yml up -d api`).
 

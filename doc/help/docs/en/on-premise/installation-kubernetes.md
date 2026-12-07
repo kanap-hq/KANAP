@@ -4,7 +4,7 @@ Kadratis ships a Helm chart for a Kubernetes cluster you run. It is in the repos
 
 The chart installs:
 
-- the API, as **one instance**. Its load is set with `API_WORKERS`, the number of API processes inside that instance (see [Capacity and performance](configuration.md#optional-capacity-and-performance));
+- the API, as **one instance**. Its load is set with `API_WORKERS`, the number of API processes inside that instance: two for about 50 people working at the same time (see [Size the API](#size-the-api));
 - the web container, which serves the application and relays `/api` to the API;
 - one ingress, the single entry point: every path goes to the web container.
 
@@ -63,7 +63,7 @@ ingress:
 
 - **`config`**: the six required settings that are not secret. Each one must be set: an empty one stops `helm install` with `config.<name> is required`. `ADMIN_EMAIL` creates the first administrator, at the first start only.
 - **Secrets**: `existingSecret` names a Secret of your own in the namespace. It holds `ADMIN_PASSWORD`, `JWT_SECRET`, `DATABASE_URL`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, plus any other secret variable (`SMTP_PASSWORD`, for example). Without `existingSecret`, set the same five keys under `secrets` (and the others under `secretEnv`): the chart then writes the Secret itself, and a changed value restarts the API.
-- **`env`**: any other variable, by name, as text. `RATE_LIMIT_TRUST_PROXY: "true"` counts the ingress controller as the one proxy in front of the API. Add `API_WORKERS` here, and raise `api.resources.limits.memory` with it, as `values.yaml` explains.
+- **`env`**: any other variable, by name, as text. `RATE_LIMIT_TRUST_PROXY: "true"` counts the ingress controller as the one proxy in front of the API. Add `API_WORKERS` here, and size `api.resources` with it (see [Size the API](#size-the-api)).
 - **`ingress`**: the class, the host name and the TLS Secret of your cluster. The annotations are empty by default. Set those of your controller so that it lets through bodies of 80 MB (a budget file load sends up to 72 MB) and requests of 300 seconds (exports and imports). The names of these annotations depend on the controller: see its documentation.
 
 Create the Secret before the installation:
@@ -79,6 +79,38 @@ kubectl -n kadratis create secret generic kadratis-env \
 ```
 
 `DATABASE_URL` names the dedicated application role: see [Required: database](configuration.md#required-database) for the role and the `sslmode` to use.
+
+## Size the API { #size-the-api }
+
+For about 50 people working at the same time, run two API processes and give the API container these resources:
+
+```yaml
+env:
+  API_WORKERS: "2"
+
+api:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 1536Mi
+```
+
+Measured with 50 active users on 5,000 budget lines, on one machine of 8 cores, with PostgreSQL in the same cluster:
+
+| `API_WORKERS` | Container memory at rest | Under load | Peak | Average CPU | Response time, median / 95th percentile |
+|---|---|---|---|---|---|
+| 1 | 318 Mi | 419 Mi | 530 Mi | 0.32 core | 7 / 43 ms |
+| 2 | 644 Mi | 830 Mi | 896 Mi | 0.39 core | 5 / 39 ms |
+| 4 | 1,254 Mi | 1,556 Mi | 1,569 Mi | 0.47 core | 5 / 38 ms |
+
+- **Processes.** Each one takes about 0.3 GB at rest and 0.4 GB under load. With two or more, the supervising process adds a few MB. One process carries this load. The second one is there for long requests (imports, exports, reports): while one runs, the other process keeps answering everyone else.
+- **Memory.** The default limit of the chart, `1536Mi`, leaves about 640 Mi above the peak of two processes for heavy requests. Four processes need `limits.memory: 2Gi`. The default requests of the chart are lower: `250m` is below the average of even one process, and `512Mi` below the memory of two. Set them as above.
+- **CPU.** One core is enough for the API at this load.
+- **`DB_POOL_MAX`.** The default (20) fits. At most 8 queries ran at once and at most 22 connections were open. Two processes can open 2 × 20 = 40 connections, well under PostgreSQL's `max_connections` of 100 minus about 15 (see [Capacity and performance](configuration.md#optional-capacity-and-performance)).
+
+The measure does not cover heavy requests (imports, exports, reports, Kad), a database on another server or more budget lines. To repeat it, run `KUBE_BENCH_WORKERS="1 2 4" scripts/onprem/kube-bench.sh` from the repository: it installs the chart on a throwaway kind cluster, loads the same test data and writes these figures in `summary.md`.
 
 ## Install
 

@@ -305,7 +305,7 @@ export const ENV_REGISTRY: readonly EnvVariable[] = [
   }),
   entry('API_WORKERS', {
     domain: 'process', modes: BOTH, kind: 'operator', reason: 'before-database', default: '1',
-    example: commented('capacity', '1', ['API processes in the API container (1 to 16). Each uses up to about 300 MB under load.']),
+    example: commented('capacity', '1', ['API processes in the API container (1 to 16). Each takes about 0.4 GB of memory under load.']),
   }),
   entry('DB_POOL_MAX', {
     domain: 'database', modes: BOTH, kind: 'operator', reason: 'before-database', default: '20',

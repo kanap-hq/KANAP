@@ -76,6 +76,9 @@ needs the whole server. Advisory locks are safe on a copy: PostgreSQL keys them 
   rollback) runs in the `kubernetes chart` job when `infra/helm/`, `scripts/onprem/kube-recette*`
   or `.github/` change, and `build (onprem)` fails when it was needed and did not pass. Each
   release runs it again on the published images (`release-images.yml`).
+- `scripts/onprem/kube-bench.sh` measures the chart under load on a throwaway kind cluster (memory
+  and CPU of the API container, response times, for each value of `API_WORKERS`). No CI job runs
+  it: run it by hand when the sizing of the Kubernetes installation page needs new figures.
 - The node tests of the sample data fixture (`backend/fixtures/fromage-co/__tests__/*.test.mjs`)
   and of `backend/scripts/lib` (`backend/scripts/lib/__tests__/*.test.mjs`) run in `build (onprem)`.
 - The backend check runs as three `backend tests (i/3)` shards in parallel, each with its own
