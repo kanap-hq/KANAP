@@ -2,7 +2,7 @@ import type { CsvLanguage } from '../common/csv-sheet';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
-import { Task, taskRelatedObjectType } from './task.entity';
+import { Task } from './task.entity';
 import {
   CsvExportService,
   CsvImportService,
@@ -24,7 +24,7 @@ import { shownTaskClassification } from './task-shown-classification';
 import { inIdOrder } from '../common/pagination';
 import { isLimitedTransaction } from '../data-access/line-write-checks';
 import type { LinkedReads } from '../common/relations/linked-reads';
-import { readableTaskRows, type TaskLinkedScopes } from '../spend/tasks.service';
+import { readableTaskRows, taskContextValue, type TaskLinkedScopes } from '../spend/tasks.service';
 import {
   IncidentViewer,
   taskIncidentVisibilityQueryBuilderClause,
@@ -82,8 +82,18 @@ export class TasksCsvService {
       .where('task.tenant_id = :tenantId', { tenantId });
 
     // Filter by related object if specified
-    if (relatedObjectType) {
-      queryBuilder = queryBuilder.andWhere('task.related_object_type = :relatedObjectType', { relatedObjectType: taskRelatedObjectType(relatedObjectType) });
+    // As the list's context filter: a budget line by its nature (`opex`, `capex`), and the labels
+    // the filter took before (`spend_item` for OPEX, `capex_item` for CAPEX) read as that nature.
+    const context = relatedObjectType ? taskContextValue(relatedObjectType) : undefined;
+    if (context === 'opex' || context === 'capex') {
+      queryBuilder = queryBuilder.andWhere(
+        `task.related_object_type = 'spend_item' AND COALESCE(
+           (SELECT si.nature FROM spend_items si WHERE si.id = task.related_object_id AND si.tenant_id = task.tenant_id),
+           data_access_reference('task_nature', task.id), 'opex') = :lineNature`,
+        { lineNature: context },
+      );
+    } else if (context) {
+      queryBuilder = queryBuilder.andWhere('task.related_object_type = :relatedObjectType', { relatedObjectType: context });
     }
     if (relatedObjectId) {
       queryBuilder = queryBuilder.andWhere('task.related_object_id = :relatedObjectId', { relatedObjectId });

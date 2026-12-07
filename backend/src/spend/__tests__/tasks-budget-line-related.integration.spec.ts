@@ -9,6 +9,11 @@ import { ItemNumberService } from '../../common/item-number.service';
 import { PortfolioActivity } from '../../portfolio/portfolio-activity.entity';
 import { Task } from '../../tasks/task.entity';
 import { TaskActivitiesService } from '../../tasks/task-activities.service';
+import { TasksCsvService } from '../../tasks/tasks-csv.service';
+import { CsvExportService } from '../../common/csv/csv-export.service';
+import { CsvImportService } from '../../common/csv/csv-import.service';
+import { CsvJsonValidators } from '../../common/csv/csv-json-validators';
+import { CsvResolverService } from '../../common/csv/csv-resolver.service';
 import { TasksUnifiedService } from '../../tasks/tasks-unified.service';
 import { TasksService } from '../tasks.service';
 import { seedUser } from './cost-center.fixtures';
@@ -108,6 +113,19 @@ async function testContextByNature() {
 
     const exported = await svc.listIds({ filters: JSON.stringify({ related_object_type: { filterType: 'set', values: ['capex'] } }), __export: true }, opts);
     assert.deepEqual(exported.ids, [capexTask], 'the list export follows the context filter');
+
+    // `GET /tasks/export?related_object_type=`: each value read as the list's filter reads it.
+    const csv = new TasksCsvService(runner.manager.getRepository(Task), new CsvExportService(new CsvResolverService()),
+      new CsvImportService(new CsvResolverService(), new CsvJsonValidators()));
+    const exportedBy = async (type: string) => {
+      const file = await csv.export({ manager: runner.manager, tenantId, language: 'en', fields: ['id'], relatedObjectType: type });
+      return file.content.replace(/^\uFEFF/, '').trim().split(/\r?\n/).slice(1).sort();
+    };
+    assert.deepEqual(await exportedBy('capex_item'), [capexTask], 'export: capex_item is the CAPEX lines, as the list filter reads it');
+    assert.deepEqual(await exportedBy('spend_item'), [opexTask], 'export: spend_item is the OPEX lines, as the list filter reads it');
+    assert.deepEqual(await exportedBy('capex'), [capexTask], 'export: capex');
+    assert.deepEqual(await exportedBy('opex'), [opexTask], 'export: opex');
+    assert.deepEqual(await exportedBy('contract'), [contractTask], 'export: another type as it is');
   });
 }
 
