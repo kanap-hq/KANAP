@@ -16,7 +16,7 @@ import {
   linkedAlignCardText,
 } from '../../ai-bulk-edit-texts';
 import { AiWriteLanguage, previewSummaryText } from '../../ai-write-texts';
-import { AiExecutionContextWithManager } from '../../ai.types';
+import { AiExecutionContextWithManager, AiLinesByOutcomeDto } from '../../ai.types';
 import { aiBudgetListAccess } from '../../query/ai-budget-list-access.util';
 import type { AiFilterValue } from '../../query/ai-filter.types';
 import { AI_BULK_FILTER_VALUE, withAiBulkEditWaits } from '../ai-bulk-edit';
@@ -41,13 +41,39 @@ const TOOL = 'align_budget_lines_linked_values';
 const CARD_FIELD = 'budget_line_linked_align';
 const RUN_BUILD_NAMES = new Set(['run_build', 'run or build', 'run ou build', 'run oder build', 'run o build']);
 const ACCEPTED_FILTERS = `${BUDGET_LINE_BULK_FILTER_FIELDS.join(', ')}, and analytics:<code> for another dimension`;
+/** The references of each outcome the model may name (`lines_by_outcome`): the first ones, in the order of the list. */
+export const LINES_BY_OUTCOME_LIMIT = 20;
+
 /**
  * The answer around the card. Unlike the change in bulk (`BULK_EDIT_ANSWER`), this card has no box
  * per line: it is approved or refused as a whole, so the answer never offers to leave a line out.
+ * Which lines change is known from the count only (browser pass of lot B5: the model, given counts
+ * alone, named the lines of a supplier and swapped the one without change with one that changes):
+ * the result names them, and the answer names no other.
  */
-export const LINKED_ALIGN_ANSWER = 'With this card, the answer repeats none of the lines it changes, in a table or a list: the card counts them. '
-  + 'One or two sentences give the fields aligned, the number of lines that change, the ones left out and why; '
-  + 'the card is approved or refused as a whole (no line can be left out of it: to leave lines out, describe the lines again).';
+export const LINKED_ALIGN_ANSWER = 'The result names the lines of the count in `lines_by_outcome`: `changing` (the lines that change), '
+  + '`without_change` (aligned already, or with no linked value for the fields) and `left` (with the reason), '
+  + `the first ${LINES_BY_OUTCOME_LIMIT} of each, and \`*_not_listed\` counts the others. `
+  + 'The answer names a line only when it is in these lists, under the outcome they give it; it never works out from another read which lines change, '
+  + 'and beyond the lists it gives the card\'s counts. One or two sentences, no table: the fields aligned, the number of lines that change, the ones left out and why. '
+  + 'The card is approved or refused as a whole (no line can be left out of it: to leave lines out, describe the lines again).';
+
+/** The references of a count by outcome, bounded (`LINES_BY_OUTCOME_LIMIT`). */
+export function linesByOutcome(dry: LinkedAlignResult): AiLinesByOutcomeDto {
+  const first = <T>(items: T[]) => items.slice(0, LINES_BY_OUTCOME_LIMIT);
+  const more = (items: unknown[]) => Math.max(0, items.length - LINES_BY_OUTCOME_LIMIT);
+  const changing = dry.lines ?? [];
+  const kept = dry.unchanged_lines ?? [];
+  const left = dry.left ?? [];
+  return {
+    changing: first(changing).map((line) => line.ref),
+    changing_not_listed: more(changing),
+    without_change: first(kept).map((line) => line.ref),
+    without_change_not_listed: more(kept),
+    left: first(left).map((line) => ({ ref: line.ref, reason: line.reason })),
+    left_not_listed: more(left),
+  };
+}
 
 export const AlignBudgetLinesLinkedValuesInputSchema = z.object({
   fields: z.array(z.string().trim().min(1).max(200)).min(1).max(50).optional()
@@ -140,7 +166,11 @@ export class AlignBudgetLinesLinkedValuesAiMutationOperation implements AiMutati
         expected_rows: dry.rows,
         fingerprint: dry.fingerprint,
       },
-      currentValues: { values: { rows: dry.rows, changes: dry.changes, unchanged: dry.unchanged, refused: dry.refused, fields: dry.fields } },
+      currentValues: {
+        values: { rows: dry.rows, changes: dry.changes, unchanged: dry.unchanged, refused: dry.refused, fields: dry.fields },
+        // For the model's answer only: the lines of the count it may name (never shown on the card).
+        lines_by_outcome: linesByOutcome(dry),
+      },
     };
   }
 
@@ -218,10 +248,13 @@ export class AlignBudgetLinesLinkedValuesAiMutationOperation implements AiMutati
     if (language !== 'en') {
       summary = previewSummaryText(language, preview.status, linkedAlignActionText(language, rows), { errorMessage: preview.error_message });
     }
+    const lines = preview.current_values?.lines_by_outcome as AiLinesByOutcomeDto | undefined;
     return {
       target: { entity_type: 'budget_lines', entity_id: null, ref: null, title: bulkEditCardTitleText('budget_lines', language, rows, refs, LINKED_ALIGN_CARD_LABEL) },
       changes: { [CARD_FIELD]: { label: LINKED_ALIGN_CARD_LABEL[language], from: null, to: card, format: 'markdown' } },
       summary,
+      // The count's lines, while the card waits: after the write, the card's counts are the write's.
+      ...(preview.status === 'pending' && lines ? { linesByOutcome: lines } : {}),
     };
   }
 

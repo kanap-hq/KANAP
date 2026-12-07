@@ -70,6 +70,7 @@ export type LinkedAlignChange = {
 
 export type LinkedAlignLine = { id: string; ref: string; name: string; nature: BudgetNature; changes: LinkedAlignChange[] };
 export type LinkedAlignLeft = { id: string; ref: string; name: string; nature: BudgetNature; reason: string };
+export type LinkedAlignKept = { id: string; ref: string; name: string; nature: BudgetNature };
 
 export type LinkedAlignResult = BulkEditResult & {
   /** Per linked field (its id), the lines whose field would change (the dry run) or changed (the write). */
@@ -78,6 +79,8 @@ export type LinkedAlignResult = BulkEditResult & {
   lines?: LinkedAlignLine[];
   /** The dry run's: the lines reached and left, by reference, with the code of the reason. */
   left?: LinkedAlignLeft[];
+  /** The dry run's: the lines reached that do not change (aligned already, or no linked value for the fields), by reference. */
+  unchanged_lines?: LinkedAlignKept[];
 };
 
 export type LinkedAlignDeps = Pick<BudgetLineBulkDeps, 'manager' | 'listIds' | 'updateLine' | 'options'>;
@@ -130,6 +133,7 @@ export async function alignBudgetLinesOnLinkedValues(body: unknown, deps: Linked
   let catalog: LinkedValuesCatalog = { fields: [], values: [] };
   const changed: AlignRow[] = [];
   const left: Array<{ row: AlignRow; reason: string }> = [];
+  const kept: AlignRow[] = [];
   const byField: Record<string, number> = {};
 
   const list: BulkEditList<AlignRow> = {
@@ -146,7 +150,10 @@ export async function alignBudgetLinesOnLinkedValues(body: unknown, deps: Linked
     rowChange: (row) => JSON.stringify(row.plan.map((entry) => [linkedTargetKey(entry), entry.actual, entry.expected])),
 
     async apply(row) {
-      if (row.plan.length === 0) return 'unchanged';
+      if (row.plan.length === 0) {
+        kept.push(row);
+        return 'unchanged';
+      }
       const update: Record<string, unknown> = {};
       const dimensions: Record<string, string> = {};
       for (const entry of row.plan) {
@@ -172,7 +179,7 @@ export async function alignBudgetLinesOnLinkedValues(body: unknown, deps: Linked
   };
   const result = await runBulkEdit(manager, list, selection, confirmation, { fields: fieldIds }, deps.options);
   if (!result.dry_run) return { ...result, fields: byField };
-  return { ...result, fields: byField, ...(await describe(manager, tenantId, catalog, changed, left)) };
+  return { ...result, fields: byField, ...(await describe(manager, tenantId, catalog, changed, left, kept)) };
 }
 
 /** The linked fields named are the workspace's: else a 400, nothing counted. */
@@ -194,7 +201,8 @@ async function describe(
   catalog: LinkedValuesCatalog,
   changed: AlignRow[],
   left: Array<{ row: AlignRow; reason: string }>,
-): Promise<{ lines: LinkedAlignLine[]; left: LinkedAlignLeft[] }> {
+  kept: AlignRow[],
+): Promise<{ lines: LinkedAlignLine[]; left: LinkedAlignLeft[]; unchanged_lines: LinkedAlignKept[] }> {
   const heldIds = Array.from(new Set(changed.flatMap((row) => row.plan.filter((entry) => entry.field === 'dimension' && entry.actual).map((entry) => entry.actual!))));
   const names = new Map<string, string>();
   if (heldIds.length > 0) {
@@ -222,5 +230,6 @@ async function describe(
       })),
     })),
     left: [...left].sort(byNumber).map(({ row, reason }) => ({ ...named(row), reason })),
+    unchanged_lines: kept.map((row) => ({ row })).sort(byNumber).map(({ row }) => named(row)),
   };
 }

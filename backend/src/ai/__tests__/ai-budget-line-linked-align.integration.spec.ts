@@ -121,6 +121,8 @@ async function testCardAndApproval(harness: Harness) {
     const hint: string = harness.app.get(AlignBudgetLinesLinkedValuesAiMutationOperation).writePreview.prompt_hint;
     assert.equal(/untick|leave out the ones/i.test(hint), false, 'no line to untick');
     assert.match(hint, /approved or refused as a whole/);
+    assert.match(hint, /names a line only when it is in these lists/);
+    assert.match(hint, /never works out from another read which lines change/);
     const card = await harness.tools.execute(s.context, TOOL, { rows: ['BL-1', 'BL-2'] }) as any;
     assert.equal(card.status, 'pending');
     assert.equal(card.requires_confirmation, true);
@@ -209,6 +211,11 @@ async function testLimitedPerson(harness: Harness) {
     // Every line of OI-100 the person reads: BL-1 and BL-2 change, BL-3 is read only, BL-4 is not seen.
     const card = await harness.tools.execute(ctx, TOOL, { filters: { 'analytics:orders': 'OI-100' }, fields: ['activity'] }) as any;
     const text: string = card.changes.budget_line_linked_align.to;
+    // What the model reads: the lines the person reads only.
+    assert.deepEqual((await harness.tools.resultForModel(ctx, card) as any).lines_by_outcome, {
+      changing: ['BL-1', 'BL-2'], changing_not_listed: 0, without_change: [], without_change_not_listed: 0,
+      left: [{ ref: 'BL-3', reason: 'read_only' }], left_not_listed: 0,
+    });
     assert.match(text, /- Activity: 2 lines/);
     assert.match(text, /2 lines to change/);
     assert.match(text, /Read only for you \(1\)/);
@@ -223,6 +230,38 @@ async function testLimitedPerson(harness: Harness) {
   });
 }
 
+/**
+ * The lines the model may name (browser pass of lot B5: given counts only, it named a supplier's lines
+ * and swapped the one without change with one that changes): the result names, by outcome, the first
+ * twenty lines of the count and counts the others.
+ */
+async function testLinesByOutcome(harness: Harness) {
+  await inSeed(harness, async (runner, s) => {
+    const [{ company }] = await runner.query(`SELECT paying_company_id::text AS company FROM spend_items WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.lines[1]]);
+    // BL-3 to BL-24 hold Projects on OI-100 (they change); BL-25 and BL-26 hold no order (no linked value: no change).
+    for (let n = 3; n <= 26; n += 1) {
+      s.lines[n] = await one(runner,
+        `INSERT INTO spend_items (tenant_id, nature, product_name, currency, effective_start, item_number, paying_company_id, run_build)
+         VALUES ($1, 'opex', $2, 'EUR', '2020-01-01', $3, $4, 'run') RETURNING id`, [s.tenantId, `Line ${n}`, n, company]);
+      const values = n <= 24 ? [[s.orders, s.order1], [s.activity, s.projects]] : [[s.activity, s.projects]];
+      for (const [axisId, categoryId] of values) {
+        await runner.query(`INSERT INTO spend_item_analytics_values (tenant_id, item_id, axis_id, category_id) VALUES ($1, $2, $3, $4)`, [s.tenantId, s.lines[n], axisId, categoryId]);
+      }
+    }
+    const refs = Array.from({ length: 26 }, (_, i) => `BL-${i + 1}`);
+    const card = await harness.tools.execute(s.context, TOOL, { rows: refs, fields: ['activity'] }) as any;
+    assert.match(card.changes.budget_line_linked_align.to, /24 lines to change, 2 lines without change$/);
+    assert.deepEqual((await harness.tools.resultForModel(s.context, card) as any).lines_by_outcome, {
+      changing: refs.slice(0, 20), changing_not_listed: 4,
+      without_change: ['BL-25', 'BL-26'], without_change_not_listed: 0,
+      left: [], left_not_listed: 0,
+    }, 'the first twenty of each outcome, in the order of the list, and the count of the others');
+    const executed = await harness.previews.executePreview(s.context, card.preview_id) as any;
+    assert.equal(executed.status, 'executed', executed.error_message);
+    assert.equal(executed.lines_by_outcome, undefined, 'after the write, the card\'s counts only');
+  });
+}
+
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for ai-budget-line-linked-align.integration.spec.ts.');
   const { AppModule } = require('../../app.module');
@@ -231,7 +270,7 @@ async function main() {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   const harness: Harness = { app, dataSource: app.get(DataSource), tools: app.get(AiToolRegistry), previews: app.get(AiMutationPreviewService) };
   try {
-    for (const test of [testCardAndApproval, testStaleAndUnknownField, testLimitedPerson]) {
+    for (const test of [testCardAndApproval, testStaleAndUnknownField, testLimitedPerson, testLinesByOutcome]) {
       await test(harness);
       console.log(`  ${test.name}: OK`);
     }
