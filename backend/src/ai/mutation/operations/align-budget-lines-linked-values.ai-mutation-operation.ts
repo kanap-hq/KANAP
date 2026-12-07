@@ -19,7 +19,7 @@ import { AiWriteLanguage, previewSummaryText } from '../../ai-write-texts';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { aiBudgetListAccess } from '../../query/ai-budget-list-access.util';
 import type { AiFilterValue } from '../../query/ai-filter.types';
-import { AI_BULK_FILTER_VALUE, BULK_EDIT_ANSWER, withAiBulkEditWaits } from '../ai-bulk-edit';
+import { AI_BULK_FILTER_VALUE, withAiBulkEditWaits } from '../ai-bulk-edit';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
 import { BUDGET_LINE_BULK_FILTER_FIELDS, BulkUpdateBudgetLinesAiMutationOperation, type StoredFilterPart } from './bulk-update-budget-lines.ai-mutation-operation';
@@ -41,6 +41,13 @@ const TOOL = 'align_budget_lines_linked_values';
 const CARD_FIELD = 'budget_line_linked_align';
 const RUN_BUILD_NAMES = new Set(['run_build', 'run or build', 'run ou build', 'run oder build', 'run o build']);
 const ACCEPTED_FILTERS = `${BUDGET_LINE_BULK_FILTER_FIELDS.join(', ')}, and analytics:<code> for another dimension`;
+/**
+ * The answer around the card. Unlike the change in bulk (`BULK_EDIT_ANSWER`), this card has no box
+ * per line: it is approved or refused as a whole, so the answer never offers to leave a line out.
+ */
+export const LINKED_ALIGN_ANSWER = 'With this card, the answer repeats none of the lines it changes, in a table or a list: the card counts them. '
+  + 'One or two sentences give the fields aligned, the number of lines that change, the ones left out and why; '
+  + 'the card is approved or refused as a whole (no line can be left out of it: to leave lines out, describe the lines again).';
 
 export const AlignBudgetLinesLinkedValuesInputSchema = z.object({
   fields: z.array(z.string().trim().min(1).max(200)).min(1).max(50).optional()
@@ -87,7 +94,7 @@ export class AlignBudgetLinesLinkedValuesAiMutationOperation implements AiMutati
     prompt_hint: 'Use `align_budget_lines_linked_values` when the person asks to align budget lines on their linked values (after a change of the linked values, or for lines created before them): '
       + 'each linked field the person names (`fields`: run_build, or the dimension filled; every linked field when none is named) takes the value the line\'s values expect, even over a value it holds. '
       + `Describe the lines as for bulk_update_budget_lines (\`filters\`: ${ACCEPTED_FILTERS}; or \`rows\`: BL-12), not both; at most ${BULK_MAX_ROWS} lines; never every line without a criterion. `
-      + 'The card counts per field the lines that change, the lines already aligned and the lines left with their reason; it cannot be undone. ' + BULK_EDIT_ANSWER,
+      + 'The card counts per field the lines that change, the lines without change and the lines left with their reason; it cannot be undone. ' + LINKED_ALIGN_ANSWER,
   };
 
   constructor(

@@ -119,7 +119,17 @@ async function testFieldRules() {
     const empty = await s.line('Empty', { run_build: null, analytics_values: { [s.orders.id]: s.order1.id, [s.activity.id]: null } });
     const held2 = await s.line('Held', { run_build: 'build', analytics_values: { [s.orders.id]: s.order1.id, [s.activity.id]: s.operations.id } });
     const noRunBuild = await s.line('No run or build', { run_build: 'run', analytics_values: { [s.orders.id]: s.order2.id, [s.activity.id]: s.projects.id } });
+    const version = async (id: string) => Number((await runner.query(`SELECT row_version FROM spend_items WHERE tenant_id = $1 AND id = $2`, [s.tenantId, id]))[0].row_version);
+    const before = { held: await version(held2), noRunBuild: await version(noRunBuild) };
     const done: any = await s.service.alignLinkedValues({ ids: [empty, held2, noRunBuild], fields: [s.runBuild.id, s.activityField.id] }, undefined, { manager: runner.manager });
+    // As the update of one line from its page: one more version per statement that changes it (the
+    // line's columns, then its dimension values).
+    const twin = await s.line('Twin', { run_build: 'build', analytics_values: { [s.orders.id]: s.order1.id, [s.activity.id]: s.operations.id } });
+    const twinBefore = await version(twin);
+    await s.service.update(twin, { run_build: 'run', analytics_values: { [s.activity.id]: s.projects.id } }, undefined, { manager: runner.manager });
+    assert.equal((await version(twin)) - twinBefore, 2, 'the update of one line: its columns, then its dimension values');
+    assert.equal((await version(held2)) - before.held, 2, 'run or build and a dimension: as the update of one line');
+    assert.equal((await version(noRunBuild)) - before.noRunBuild, 1, 'a dimension alone: one more version');
     assert.deepEqual([done.changed, done.fields], [3, { [s.runBuild.id]: 2, [s.activityField.id]: 3 }]);
     assert.deepEqual(await held(runner, s, empty), { run_build: 'run', activity: s.projects.id }, 'empty fields filled');
     assert.deepEqual(await held(runner, s, held2), { run_build: 'run', activity: s.projects.id }, 'held fields replaced');

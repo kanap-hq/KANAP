@@ -6,7 +6,7 @@ import { DataSource, QueryRunner } from 'typeorm';
 import { withFullDataAccess } from '../../data-access/full-data-access';
 
 // Kad's "Align on linked values" (`align_budget_lines_linked_values`, lot B5 of 26.12.2): the card
-// counts per linked field the lines that change, the lines already aligned and those left with their
+// counts per linked field the lines that change, the lines without change and those left with their
 // reason, by the screen's dry run under the person's access; its approval writes what it counted, by
 // Kad; lines that would take another value since the card refuse it; a field the workspace does not
 // link is refused by name.
@@ -116,6 +116,11 @@ async function inSeed(harness: Harness, test: (runner: QueryRunner, s: Seeded) =
 
 async function testCardAndApproval(harness: Harness) {
   await inSeed(harness, async (runner, s) => {
+    // The card has no box per line: the answer never offers to leave a line out of it.
+    const { AlignBudgetLinesLinkedValuesAiMutationOperation } = require('../mutation/operations/align-budget-lines-linked-values.ai-mutation-operation');
+    const hint: string = harness.app.get(AlignBudgetLinesLinkedValuesAiMutationOperation).writePreview.prompt_hint;
+    assert.equal(/untick|leave out the ones/i.test(hint), false, 'no line to untick');
+    assert.match(hint, /approved or refused as a whole/);
     const card = await harness.tools.execute(s.context, TOOL, { rows: ['BL-1', 'BL-2'] }) as any;
     assert.equal(card.status, 'pending');
     assert.equal(card.requires_confirmation, true);
@@ -129,15 +134,26 @@ async function testCardAndApproval(harness: Harness) {
     // Only Activity, as the person named it: run or build stays.
     const only = await harness.tools.execute(s.context, TOOL, { rows: ['BL-1', 'BL-2'], fields: ['activity'] }) as any;
     assert.equal(only.changes.budget_line_linked_align.to, 'Chosen lines: BL-1, BL-2\n\n- Activity: 2 lines\n\n2 lines to change');
+    const versions = async () => (await runner.query(`SELECT item_number, row_version FROM spend_items WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY item_number`,
+      [s.tenantId, [s.lines[1], s.lines[2]]])).map((row: any) => Number(row.row_version));
+    const before = await versions();
     const executed = await harness.previews.executePreview(s.context, only.preview_id) as any;
     assert.equal(executed.status, 'executed', executed.error_message);
     assert.equal(executed.summary, '2 budget lines aligned on their linked values.');
     assert.deepEqual(await held(runner, s, 2), { run_build: 'build', activity: s.operations });
+    assert.deepEqual(await versions(), before.map((version: number) => version + 1), 'one write per line: row_version + 1');
     const audit = await runner.query(
       `SELECT source, source_ref FROM audit_log WHERE tenant_id = $1 AND action = 'update' AND record_id = ANY($2::uuid[])`,
       [s.tenantId, [s.lines[1], s.lines[2]]]);
     assert.equal(audit.length, 2, 'one audit row per line');
     assert.ok(audit.every((row: any) => row.source === 'ai_chat' && row.source_ref === only.preview_id), 'by Kad, with the card');
+    // The lines that do not change, aligned already or with no linked value for the fields: one count, worded for both.
+    const { linkedAlignCardText } = require('../ai-bulk-edit-texts');
+    const counted = (language: string) => linkedAlignCardText({
+      selection: { kind: 'rows', refs: ['BL-1'] }, fields: [{ label: 'Activity', changes: 3 }], changes: 3, unchanged: 92, refused: {},
+    }, language);
+    assert.match(counted('en'), /3 lines to change, 92 lines without change$/);
+    assert.match(counted('fr'), /92 lignes sans changement$/);
 
   });
 }
