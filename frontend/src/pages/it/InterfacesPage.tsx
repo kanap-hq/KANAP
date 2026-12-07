@@ -132,7 +132,10 @@ export default function InterfacesPage() {
       const newInterface = response.data;
       notify({ message: t('it:pages.interfaces.duplicated', { name: newInterface.name }) });
       setRefreshKey((k) => k + 1);
-      gridApiRef.current?.deselectAll?.();
+      // The page may have left the list while the copy was on its way: a destroyed grid takes the
+      // call as a warning, it does not throw.
+      const gridApi = gridApiRef.current;
+      if (gridApi && !gridApi.isDestroyed?.()) gridApi.deselectAll?.();
       setDuplicateDialogOpen(false);
     } catch (error: any) {
       console.error('Duplicate error:', error);
