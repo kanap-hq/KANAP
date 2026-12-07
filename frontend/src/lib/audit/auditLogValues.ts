@@ -976,6 +976,8 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   'tenants.vlan_number': { key: 'it:pages.settings.columns.vlan', fallback: 'VLAN' },
   'tenants.network_zone': { key: 'it:pages.settings.columns.networkZone', fallback: 'Network zone' },
   'technologies.vendor': { key: 'auditLogs.fields.vendor_id', fallback: 'Vendor' },
+  // An asset's provider holds its hosting type (on premises, a cloud...), as the asset page labels it.
+  'assets.provider': { key: 'it:workspace.asset.overview.hostingType', fallback: 'Hosting type' },
   'installation_email_settings.provider': { key: 'admin:emailSettings.choice.label', fallback: 'Send through' },
   'scheduled_tasks.name': { key: 'admin:scheduledTasks.columns.name', fallback: 'Name' },
   'scheduled_tasks.cron_expression': { key: 'admin:scheduledTasks.columns.schedule', fallback: 'Schedule' },

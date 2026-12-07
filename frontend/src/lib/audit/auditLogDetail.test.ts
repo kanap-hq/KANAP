@@ -23,6 +23,17 @@ describe('audit log detail: a field label follows its table', () => {
     expect(auditFieldLabel('data_category', tEn, 'interfaces')).toBe('Data category');
   });
 
+  it('names an asset\'s fields as the asset page does, and leaves the same field of other tables alone', () => {
+    expect(auditFieldLabel('provider', tFr, 'assets')).toBe("Type d'hébergement");
+    expect(auditFieldLabel('provider', tEn, 'assets')).toBe('Hosting type');
+    expect(auditFieldLabel('provider', tFr, 'locations')).toBe('Fournisseur');
+    expect(auditFieldLabel('provider', tEn, 'locations')).toBe('Provider');
+    expect(auditFieldLabel('provider', tFr, 'ai_model_configs')).toBe('Fournisseur');
+    expect(auditFieldLabel('provider', tEn, 'platform_ai_config')).toBe('Provider');
+    expect(auditFieldLabel('is_cluster', tFr, 'assets')).toBe('Cluster');
+    expect(auditFieldLabel('cluster', tFr, 'assets')).toBe('Cluster (texte historique)');
+  });
+
   it('labels and sorts the rows of the detail by their table', () => {
     const fields = sortAuditFields(auditFields({
       action: 'update',
