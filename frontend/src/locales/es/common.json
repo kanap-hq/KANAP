@@ -1992,6 +1992,26 @@
     "updateLinked": "Actualizarlos",
     "willCheck": "De ellas, {{count}} por verificar"
   },
+  "linkedAlign": {
+    "title": "Alinear con los valores vinculados",
+    "fields": "Campos",
+    "counting": "Contando las líneas…",
+    "willChange_one": "{{count}} línea cambiará",
+    "willChange_other": "{{count}} líneas cambiarán",
+    "unchanged_one": "{{count}} ya corresponde a sus valores vinculados",
+    "unchanged_other": "{{count}} ya corresponden a sus valores vinculados",
+    "left_one": "{{count}} omitida:",
+    "left_other": "{{count}} omitidas:",
+    "line": "Línea",
+    "field": "Campo",
+    "before": "Antes",
+    "after": "Después",
+    "save_one": "Alinear {{count}} línea",
+    "save_other": "Alinear {{count}} líneas",
+    "saveIdle": "Alinear",
+    "done_one": "{{count}} línea alineada",
+    "done_other": "{{count}} líneas alineadas"
+  },
   "operationPanel": {
     "moreLines_one": "y {{count}} línea más",
     "moreLines_other": "y {{count}} líneas más"

@@ -1992,6 +1992,26 @@
     "updateLinked": "Aktualisieren",
     "willCheck": "Davon {{count}} zu prüfen"
   },
+  "linkedAlign": {
+    "title": "An verknüpften Werten ausrichten",
+    "fields": "Felder",
+    "counting": "Zeilen werden gezählt…",
+    "willChange_one": "{{count}} Zeile wird geändert",
+    "willChange_other": "{{count}} Zeilen werden geändert",
+    "unchanged_one": "{{count}} entspricht bereits ihren verknüpften Werten",
+    "unchanged_other": "{{count}} entsprechen bereits ihren verknüpften Werten",
+    "left_one": "{{count}} ausgelassen:",
+    "left_other": "{{count}} ausgelassen:",
+    "line": "Zeile",
+    "field": "Feld",
+    "before": "Vorher",
+    "after": "Nachher",
+    "save_one": "{{count}} Zeile ausrichten",
+    "save_other": "{{count}} Zeilen ausrichten",
+    "saveIdle": "Ausrichten",
+    "done_one": "{{count}} Zeile ausgerichtet",
+    "done_other": "{{count}} Zeilen ausgerichtet"
+  },
   "operationPanel": {
     "moreLines_one": "und {{count}} weitere Zeile",
     "moreLines_other": "und {{count}} weitere Zeilen"

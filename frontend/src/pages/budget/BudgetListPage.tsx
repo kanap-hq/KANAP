@@ -18,6 +18,10 @@ import BulkEditButton from '../../components/bulk-edit/BulkEditButton';
 import BulkEditDialog from '../../components/bulk-edit/BulkEditDialog';
 import { BulkSelectionScope, bulkSelectionGridSx, useBulkSelection } from '../../components/bulk-edit/bulkSelection';
 import { useBudgetLineBulkFields } from './budgetLineBulkFields';
+import LinkedAlignDialog from './LinkedAlignDialog';
+import LinkOutlined from '@mui/icons-material/LinkOutlined';
+import { ANALYTICS_LINKED_FIELDS_KEY, getAnalyticsLinkedFields } from '../../services/analytics';
+import { SUMMARY_QUERY_KEY } from '../reports/useBudgetAggregate';
 import { recordsInUseCheck } from '../../utils/deleteCheck';
 import { LinkCellRenderer, aboveCellLinkSx, wholeCellLinkSx } from '../../components/grid/renderers';
 import { formatItemRef } from '../../utils/item-ref';
@@ -281,6 +285,7 @@ function BudgetListPageView() {
   const [importOpen, setImportOpen] = useState(false);
   const [filteredCount, setFilteredCount] = useState<number | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [alignOpen, setAlignOpen] = useState(false);
   // The lines ticked, or every line of the filter less the unticked ones ("Change the selection").
   // A change of the search, the filters or the Show scope clears it; a sort or a column shown keeps it.
   const bulk = useBulkSelection<SummaryRow>({
@@ -426,6 +431,8 @@ function BudgetListPageView() {
   const canAdmin = hasLevel('budget', 'admin');
   // Changing lines in bulk: whoever may change a line, a limited person included (their lines only).
   const canEdit = hasLevel('budget', 'member');
+  // "Align on linked values": beside "Change the selection", when the workspace has a linked field.
+  const { data: linkedFields = [] } = useQuery({ queryKey: ANALYTICS_LINKED_FIELDS_KEY, queryFn: getAnalyticsLinkedFields, enabled: canEdit });
   // Deleting lines is reserved to people with access to all data (spec §2.7).
   const canDelete = canAdmin && !isDataAccessLimited(dataAccess);
   const actions = (
@@ -441,6 +448,9 @@ function BudgetListPageView() {
       {canAdmin && <Button variant="action" onClick={() => setImportOpen(true)}><ImportLabel csv={t('opex.importCsv')} /></Button>}
       {canAdmin && <Button variant="action" onClick={() => setExportOpen(true)}>{t('common:export.button')}</Button>}
       {canEdit && <BulkEditButton count={bulk.count} onClick={() => setBulkOpen(true)} />}
+      {canEdit && linkedFields.length > 0 && (
+        <BulkEditButton count={bulk.count} onClick={() => setAlignOpen(true)} label={t('common:linkedAlign.title')} icon={<LinkOutlined />} />
+      )}
       {canDelete && (
         <DeleteSelectedButton
           // The lines ticked, named; none while the whole filter is taken: the delete never takes
@@ -1210,6 +1220,20 @@ function BudgetListPageView() {
           onDone={() => {
             bulk.clear();
             setRefreshKey((k) => k + 1);
+          }}
+        />
+      )}
+      {canEdit && linkedFields.length > 0 && (
+        <LinkedAlignDialog
+          open={alignOpen}
+          onClose={() => setAlignOpen(false)}
+          selection={bulk.body}
+          linkedFields={linkedFields}
+          onDone={() => {
+            bulk.clear();
+            setRefreshKey((k) => k + 1);
+            // The "To check" counts of the dashboard's data hygiene tile, of either nature.
+            for (const key of Object.values(SUMMARY_QUERY_KEY)) queryClient.invalidateQueries({ queryKey: [key] });
           }}
         />
       )}

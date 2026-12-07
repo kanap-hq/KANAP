@@ -1992,6 +1992,26 @@
     "updateLinked": "Les mettre à jour",
     "willCheck": "Dont {{count}} à vérifier"
   },
+  "linkedAlign": {
+    "title": "Aligner sur les valeurs liées",
+    "fields": "Champs",
+    "counting": "Comptage des lignes…",
+    "willChange_one": "{{count}} ligne va changer",
+    "willChange_other": "{{count}} lignes vont changer",
+    "unchanged_one": "{{count}} correspond déjà à ses valeurs liées",
+    "unchanged_other": "{{count}} correspondent déjà à leurs valeurs liées",
+    "left_one": "{{count}} laissée :",
+    "left_other": "{{count}} laissées :",
+    "line": "Ligne",
+    "field": "Champ",
+    "before": "Avant",
+    "after": "Après",
+    "save_one": "Aligner {{count}} ligne",
+    "save_other": "Aligner {{count}} lignes",
+    "saveIdle": "Aligner",
+    "done_one": "{{count}} ligne alignée",
+    "done_other": "{{count}} lignes alignées"
+  },
   "operationPanel": {
     "moreLines_one": "et {{count}} autre ligne",
     "moreLines_other": "et {{count}} autres lignes"
