@@ -17,6 +17,7 @@ For portfolio-wide sequencing and roadmap work, use [Portfolio Planning](portfol
 - `portfolio_projects:contributor`: update the managed **Purpose** document, log time on the project (project-overhead entries and project task entries), and maintain linked records, links and files on the **Relations** tab (dependencies need `portfolio_projects:member`)
 - `portfolio_projects:member`: create projects and manage project data, status, team, relations, timeline, effort, tasks, scoring, comments, and decisions
 - `portfolio_projects:admin`: includes member capabilities and can also import and export, save priority overrides and maintain other users' project-overhead time entries
+- `portfolio_costs:reader`: see the [Costs](#costs) tab of the projects you can open
 - Knowledge viewing also requires Knowledge access
 - Creating or linking standalone knowledge also requires a Knowledge creation role
 
@@ -99,7 +100,7 @@ While the project is being created, its header shows **Create** and **Cancel**. 
 
 The project workspace has two layers:
 
-- The **main content area** for the operational tabs: **Summary**, **Tasks**, **Timeline**, **Effort**, **Scoring**, **Relations**, **Knowledge**, and **History** (the changes made to the project, see [Record history](record-history.md))
+- The **main content area** for the operational tabs: **Summary**, **Tasks**, **Timeline**, **Effort**, **Costs** (with the Portfolio costs right), **Scoring**, **Relations**, **Knowledge**, and **History** (the changes made to the project, see [Record history](record-history.md))
 - A persistent **Properties** panel on the right edge for core properties, team assignment, and source requests
 
 Open or close the Properties panel using the vertical tab on the right edge.
@@ -304,6 +305,22 @@ Important consequences:
 ### Baseline effort
 
 When the project moves to **In Progress**, Kadratis captures baseline effort values. Later changes are shown as variance against that baseline, which is useful for distinguishing normal delivery updates from quiet scope creep.
+
+## Costs { #costs }
+
+The **Costs** tab shows what the project's time costs, in the reporting currency. It shows for people with the **Portfolio costs** right (see [Roles](roles.md)). Three figures, per fiscal year:
+
+- **Estimate**: the estimated effort, shared among people as the **Effort** tab shares it, times each person's daily cost
+- **Actual**: the time logged on the project and its tasks, times the daily cost of whoever logged it. Eight hours count as one day
+- **At completion**: the actual cost, plus the remaining work (the share of the estimate that progress does not yet cover) at the same rates
+
+A person's daily cost is the one on their contributor card, or else the one of their contract type (see [Portfolio Settings](portfolio-settings.md#daily-cost)). The estimate and the remaining work carry no dates: they are spread evenly from the planned start (or today, if later) to the planned end.
+
+The table groups the amounts by contract type. The **Reader** level sees these groups only. From **Detailed reader** up, each group lists its people, with their days and their daily cost.
+
+**Days not valued** counts the days that add nothing to the amounts: those of a person with a daily cost of zero or without one, and time logged or estimated for no person.
+
+The costs are computed each time the tab opens. Change a daily rate and the figures follow, past years included.
 
 ## Scoring
 

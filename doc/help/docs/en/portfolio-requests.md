@@ -15,6 +15,7 @@ Portfolio Requests are the intake layer for proposed work. A request lets you ca
 | `portfolio_requests:contributor` | Link and unlink budget lines, applications, assets and business processes on the **Relations** tab |
 | `portfolio_requests:member` | Create requests, update request data, edit the managed documents (Purpose, Risks & Mitigations), maintain team and relations, add comments and decisions, change status, submit analysis recommendations, and edit scoring |
 | `portfolio_requests:admin` | Delete requests, use import and export and save priority overrides |
+| `portfolio_costs:reader` | See the [Costs](#costs) tab of the requests you can open |
 
 Converting a request into a project also needs `portfolio_projects:member`.
 
@@ -71,7 +72,7 @@ The standard grid highlights the fields that matter during intake and review:
 
 The workspace uses a split model:
 
-- The main area holds the operational tabs: **Summary**, **Analysis**, **Scoring**, **Relations**, **Knowledge**, and **History** (the changes made to the request, see [Record history](record-history.md)).
+- The main area holds the operational tabs: **Summary**, **Analysis**, **Scoring**, **Costs** (with the Portfolio costs right), **Relations**, **Knowledge**, and **History** (the changes made to the request, see [Record history](record-history.md)).
 - A persistent **Properties** panel on the right edge holds stable request metadata, team assignment, and resulting projects. Open or close it using the vertical tab on the right edge.
 
 This matters because not everything is saved the same way:
@@ -266,6 +267,14 @@ If priority override is used, it should be treated as an exception, not a lifest
 Where enabled by portfolio settings, mandatory bypass rules can force top priority for qualifying requests. This is typically used for work that cannot sensibly compete with discretionary demand.
 
 Once a request is **Converted**, scoring becomes read-only. At that point the request has already done its job as an intake and prioritization record.
+
+## Costs { #costs }
+
+The **Costs** tab shows the estimated cost of the request, in the reporting currency. It shows for people with the **Portfolio costs** right (see [Roles](roles.md)).
+
+The estimate takes the IT and business effort chosen in the time estimation criteria of the **Scoring** tab. It values these days at the daily cost of the first built-in contract type (normally **Internal**, see [Portfolio Settings](portfolio-settings.md#daily-cost)), on the current fiscal year. Until a time estimation is chosen, the tab says so.
+
+The **Reader** level sees the amount by contract type. From **Detailed reader** up, the tab also shows the IT and business lines, with their days and the daily cost applied. As on [projects](portfolio-projects.md#costs), the figures are computed each time the tab opens, so a new rate shows at once.
 
 ## Relations
 

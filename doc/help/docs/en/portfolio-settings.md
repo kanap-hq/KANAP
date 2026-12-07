@@ -265,6 +265,12 @@ Each person sees these four names in their own language while a type keeps its n
 
 Contract types are never imported from Microsoft Entra: they are yours to maintain.
 
+### Daily cost { #daily-cost }
+
+With the **Detailed reader** level or above on **Portfolio costs** (see [Roles](roles.md)), the tab shows a **Daily cost** column, in the reporting currency. The **Admin** level on that right sets it; the other levels read it.
+
+A type's daily cost values the time of every contributor on that type, unless a contributor has a daily cost of their own on their card (see [Contributors](portfolio-team-members.md#properties-panel)). A type with no daily cost leaves its contributors' days unvalued. The amounts show on the **Costs** tab of [projects](portfolio-projects.md#costs) and [requests](portfolio-requests.md#costs). They are computed each time they are read, so a new rate changes them at once, past years included.
+
 ---
 
 ## Tips

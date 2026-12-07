@@ -14,7 +14,7 @@ Define what each role can do across Kadratis.
 Each role has permission levels for different resources:
 - **None**: No access to this resource
 - **Reader**: View only
-- **Contributor**: View and edit existing items, add comments and attachments, but cannot create new top-level items. The role editor offers this level on most resources (not on Knowledge, AI settings, Kad chat, MCP access, Organization or IT landscape settings). Portfolio projects, incidents and AI agents use it today. On every other resource, changes need the Member level, so a Contributor there has Reader access.
+- **Contributor**: View and edit existing items, add comments and attachments, but cannot create new top-level items. The role editor offers this level on most resources (not on Knowledge, AI settings, Kad chat, MCP access, Organization or IT landscape settings). Portfolio projects, incidents and AI agents use it today. On Portfolio costs, this level is called **Detailed reader**. On every other resource, changes need the Member level, so a Contributor there has Reader access.
 - **Member**: View, create, and edit
 - **Admin**: Full access including delete
 
@@ -43,6 +43,16 @@ The names of the supplier, companies and departments carried by a budget line yo
 | `portfolio_planning` | Portfolio planning |
 | `portfolio_reports` | Portfolio reports |
 | `portfolio_settings` | Portfolio settings |
+| `portfolio_costs` | **Portfolio costs**: the cost of the time on projects and requests, and the daily rates |
+
+**Portfolio costs** turns the effort of projects and requests into amounts. Its levels:
+
+- **Reader**: the **Costs** tab of projects and requests, with amounts by contract type. No person and no daily rate.
+- **Detailed reader**: the same tab, person by person with each daily cost. The daily rates are readable in the portfolio settings, on contributor cards, in record history and in the Audit Log.
+- **Member**: the same views as Detailed reader.
+- **Admin**: also sets the daily rates of contract types and contributors.
+
+The right applies to the projects and requests you can already open. Without it, the **Costs** tab is hidden and effort shows in days. When a contract type has a single person, the amount a Reader sees for that type is that person's cost.
 
 **IT Landscape**
 | Resource | What it controls |
@@ -104,6 +114,9 @@ Kadratis ships with pre-configured roles organized by functional area:
 **IT Landscape**: IT Landscape Administrator, IT Landscape Member, IT Landscape Reader
 **Master Data**: Master Data Administrator, Master Data Member, Master Data Reader
 **Tasks**: Tasks Administrator, Tasks Member, Tasks Reader
+**Portfolio costs**: Portfolio Costs Administrator, Portfolio Costs Member, Portfolio Costs Detailed Reader, Portfolio Costs Reader
+
+No one receives a Portfolio costs role by default. The Administrator role has the Admin level on Portfolio costs.
 
 ### The Business Contributor Role
 

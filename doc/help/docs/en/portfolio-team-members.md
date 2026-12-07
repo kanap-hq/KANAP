@@ -142,6 +142,15 @@ Once set, the manager's name also appears in the workspace header, and clicking 
 **Contract type**
 How this person works with you. Every contributor starts as **Internal**; switch to **External**, **Apprentice** or **Other** when that is not the case. The list is yours to adapt in **Portfolio > Settings > Contract types**. Contract type is never imported from Microsoft Entra. This field is only visible when editing another contributor's profile (not your own).
 
+**Daily cost**
+What a day of this person's time costs, in the reporting currency, for the **Costs** tab of projects and requests. The field shows with the **Detailed reader** level or above on **Portfolio costs**, and the **Admin** level on that right sets it. It has three states:
+
+- **Empty**: the person takes the daily cost of their contract type, shown in the field.
+- **An amount**: it replaces the contract type's cost for this person.
+- **Zero**: the person's days are counted but not valued. The field says **Not valued**.
+
+**Use the contract type's cost** (the undo icon) empties the field. This field is only visible when editing another contributor's profile (not your own).
+
 **Project availability**
 Use the slider to set how many days per month this person can work on portfolio projects. Range is 0 to 20 days, with 0.5-day increments. Default is 5 days. The value is saved when you release the slider.
 
@@ -303,6 +312,7 @@ Contract types record how each person works with you: an employee, someone from 
 - Add your own types, rename any of them, or switch one off to keep it out of new assignments without losing the contributors already on it
 - The four built-in types can be renamed but not deleted
 - A type that is assigned to at least one contributor cannot be deleted; the tab shows how many contributors use each one
+- Each type can carry a daily cost, which values the time of its contributors (see [Portfolio Settings](portfolio-settings.md#daily-cost))
 
 ---
 
