@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { And, Equal, FindOperator } from 'typeorm';
 
 /**
  * The type of the value a filter target reads. `date`: a date or a timestamp, filtered with date
@@ -342,6 +343,17 @@ export function compileReferenceFilter(
  */
 export function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, '\\$&');
+}
+
+/**
+ * Both conditions on one column: `extra` added to what the where clause already holds. A list that
+ * composes a quick search with its column filters keeps them together this way, on the branch of
+ * the column the search reads as well as on the others.
+ */
+export function andCondition(existing: unknown, extra: FindOperator<any>): FindOperator<any> {
+  if (existing === undefined) return extra;
+  const current = existing instanceof FindOperator ? existing : Equal(existing);
+  return And(current, extra);
 }
 
 export function buildQuickSearchConditions(
