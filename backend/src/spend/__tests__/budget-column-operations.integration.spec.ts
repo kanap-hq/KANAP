@@ -891,9 +891,30 @@ async function testCopyLinesWithinValidity(kind: Kind) {
     // 90 000 000 000 000 + 20 % is over the unit price limit (below 100 000 000 000 000).
     const big = await seedLine(runner, kind, tenantId, YEAR, {}, 2);
     await writeLines(runner, kind, big.versionId, [licenceLine({ label: 'Mainframe', quantity: '0.001', unit_price: '90000000000000' })]);
+    /** A refused copy: the 400 and the English message as they were, with the code and the parameters. */
+    const says = (message: string, code: string, params: Record<string, unknown>) => (err: any) => {
+      assert.ok(err instanceof BadRequestException && err.getStatus() === 400, `${kind}: a 400`);
+      assert.strictEqual(err.message, message);
+      // `getResponse()` is typed `string | object`: a coded refusal answers with the object.
+      const body = err.getResponse() as { code?: unknown; params?: Record<string, unknown> };
+      assert.deepStrictEqual({ code: body.code, params: body.params }, { code, params });
+      return true;
+    };
     await assert.rejects(
       () => copy(kind, runner, { sourceYear: YEAR, sourceColumn: 'budget', destinationYear: YEAR + 2, destinationColumn: 'budget', percentageIncrease: 20, dryRun: true }),
-      (err: any) => err instanceof BadRequestException && err.message === 'Round inputs line, Mainframe: the unit price after the increase is too large.',
+      says('Round inputs line, Mainframe: the unit price after the increase is too large.',
+        'BUDGET_COLUMN_COPY_PRICE_TOO_LARGE', { item: 'Round inputs line', line: 'Mainframe' }),
+      `${kind}: the price over the limit`,
+    );
+    // The same line under the price limit: 800 000 a month is 9.6e17 cents over the year, and
+    // 20 % over it is 1.15e18, over the amount limit. The copy names the budget line, then the
+    // reason the line's own refusal gives, with its code.
+    await writeLines(runner, kind, big.versionId, [licenceLine({ label: 'Mainframe', quantity: '999999999', unit_price: '800000' })]);
+    await assert.rejects(
+      () => copy(kind, runner, { sourceYear: YEAR, sourceColumn: 'budget', destinationYear: YEAR + 2, destinationColumn: 'budget', percentageIncrease: 20, dryRun: true }),
+      says('Round inputs line: Line 1: the computed amount is too large.',
+        'BUDGET_COLUMN_COPY_LINE_REFUSED', { item: 'Round inputs line', code: 'BUDGET_LINE_COMPUTED_TOO_LARGE', params: { line: 1 } }),
+      `${kind}: the computed amount over the limit`,
     );
   });
 }

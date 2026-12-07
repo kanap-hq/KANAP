@@ -374,7 +374,7 @@ async function testRestoreFrozenColumn(kind: Kind) {
 
 /** Records that do not hold together are refused (400) before anything is written. */
 async function testRestoreRefusals(kind: Kind) {
-  await withLine(kind, async ({ runner, versionId }) => {
+  await withLine(kind, async ({ runner, tenantId, versionId }) => {
     await write(kind, runner, versionId, { kind: 'lines', year: YEAR, measure: 'planned', lines: [licences()] });
     const opening = await screenRead(kind, runner, versionId, 'planned');
     const months = opening.months;
@@ -405,7 +405,33 @@ async function testRestoreRefusals(kind: Kind) {
     await refused('FTE without lines', restoreBody('planned', { months: base, record: { ...record, method: 'manual', lines: [], last_calculation: null } }, base), /without lines has no FTE/);
     await refused('a negative FTE', restoreBody('planned', { months: base, record: { ...record, fte: '-1' } }, base), /FTE of the record cannot be below 0/);
     await refused('a line that is not one', restoreBody('planned', { months: base, record: { ...record, lines: [{ ...licences(), quantity_unit: 'weeks' }] } }, base), /^Line 1: unknown unit 'weeks'/);
-    await refused('a calendar not found', restoreBody('planned', { months: base, record: { ...record, method: 'manual', lines: [consultant('00000000-0000-4000-8000-000000000000')] } }, base), /^Line 1: the calendar was not found\./);
+    // A refusal keeps the code and the parameters of the error it caught, so the screen says the
+    // sentence in the language of the screen; the English message is unchanged.
+    const says = async (label: string, body: Record<string, unknown>, message: string, code: string, params: Record<string, unknown>) => {
+      await assert.rejects(
+        () => underSavepoint(runner, () => write(kind, runner, versionId, body)),
+        (err: any) => {
+          assert.ok(err instanceof BadRequestException && err.getStatus() === 400, `${kind}: ${label}`);
+          assert.strictEqual(err.message, message);
+          // `getResponse()` is typed `string | object`: a coded refusal answers with the object.
+          const body = err.getResponse() as { code?: unknown; params?: Record<string, unknown> };
+          assert.deepStrictEqual({ code: body.code, params: body.params }, { code, params });
+          return true;
+        },
+        `${kind}: ${label}`,
+      );
+    };
+    await says('a price over the limit', restoreBody('planned', { months: base, record: { ...record, lines: [{ ...licences(), unit_price: '100000000000000' }] } }, base),
+      'Line 1: unit price is too large.', 'BUDGET_LINE_VALUE_NOT_ACCEPTED', { line: 1, field: 'unit_price' });
+    // The calendar the lines were saved on was deleted since: the same code a lines write gives.
+    await says('a calendar not found', restoreBody('planned', { months: base, record: { ...record, method: 'manual', lines: [consultant('00000000-0000-4000-8000-000000000000')] } }, base),
+      'Line 1: the calendar was not found.', 'BUDGET_LINE_CALENDAR_NOT_FOUND', { line: 1 });
+    // The calendar's days for the year were taken out since the column was saved: the record is
+    // computed again from its lines, and the calendar refuses it.
+    const emptied = await seedCalendar(runner, tenantId, { code: 'EMPTY', name: 'Emptied', days_by_year: {} });
+    await says('a calendar with no days for the year', restoreBody('planned', { months: base, record: { ...record, method: 'manual', lines: [consultant(emptied)] } }, base),
+      `Line 1: Emptied has no working days for ${YEAR}. Add them on the Working-day calendars page.`,
+      'BUDGET_COPY_CALENDAR_NO_DAYS', { line: 1, calendar: 'Emptied', year: YEAR });
     await refused('an unknown calculation', restoreBody('planned', { months: base, record: { ...record, method: 'manual', last_calculation: { kind: 'guess' } } }, base), /last_calculation must be null or a calculation/);
     assert.deepEqual(await readMeasure(runner, kind, versionId, 'planned', YEAR), repeat('2000.00', 12), `${kind}: nothing written`);
   });

@@ -491,7 +491,13 @@ function planLinesCopy(
       parseLimitedDecimal(unit_price, UNIT_PRICE_LIMITS);
     } catch (err) {
       if (err instanceof DecimalLimitError) {
-        throw new BadRequestException(`${item.name}, ${name}: the unit price after the increase is too large.`);
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          code: 'BUDGET_COLUMN_COPY_PRICE_TOO_LARGE',
+          message: `${item.name}, ${name}: the unit price after the increase is too large.`,
+          params: { item: item.name, line: name },
+        });
       }
       throw err;
     }
@@ -502,7 +508,18 @@ function planLinesCopy(
   try {
     result = computeColumn(lines, year, lineCalendarDays(calendars, year));
   } catch (err) {
-    if (err instanceof CostingInputError) throw new BadRequestException(`${item.name}: ${err.message}`);
+    // The copy names the budget line, then the reason one of its lines gave. The reason keeps its own
+    // code and its parameters, so the screen words it in the language of the screen; the English
+    // `message` above stays as it was, for the readers that take the message alone.
+    if (err instanceof CostingInputError) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        code: 'BUDGET_COLUMN_COPY_LINE_REFUSED',
+        message: `${item.name}: ${err.message}`,
+        params: { item: item.name, code: err.code, params: err.params ?? {} },
+      });
+    }
     throw err;
   }
   return { kind: 'lines', lines, calendars, result, issues };

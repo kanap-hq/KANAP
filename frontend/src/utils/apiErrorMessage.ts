@@ -358,6 +358,19 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
         params.level = rightLevelLabel(t, params.level);
       }
     }
+    // A copy of a column names the budget line, then the reason one of its lines gave. The reason
+    // carries its own code and its own parameters, so it is worded first and the whole reads in the
+    // language of the screen. An error with no code of its own has no sentence to translate: the
+    // server's own, word for word.
+    if (code === 'BUDGET_COLUMN_COPY_LINE_REFUSED') {
+      const reason = getApiErrorMessage(
+        { response: { status: 400, data: { code: params.code, message: '', params: params.params } } },
+        t,
+        '',
+      );
+      if (!reason) return message || fallback;
+      params.reason = reason;
+    }
     // A retired catalog value (rule P7) is named as the field's selector names it, and the message
     // does not list the values allowed: the selector shows them. Plaid, the API and the import report
     // keep that list (`catalog_value_retired`).

@@ -799,6 +799,39 @@ describe('getApiErrorMessage', () => {
     }
   });
 
+  it('words the refusals of a column copy in the language of the screen', () => {
+    /** A refusal of a column copy, as the API answers it: a 400, its `code`, the English `message` and its parameters. */
+    const copyRefusal = (data: Record<string, unknown>) => ({
+      response: { status: 400, data: { statusCode: 400, error: 'Bad Request', message: 'English', ...data } },
+    });
+    // A copy names the budget line, then the reason. The reason of the second case is the line's own
+    // refusal, worded by its own code; the third has no code of its own, so the server's sentence is
+    // the only one there is, word for word.
+    const cases: Array<[Record<string, unknown>, Record<string, string>]> = [
+      [{ code: 'BUDGET_COLUMN_COPY_PRICE_TOO_LARGE', params: { item: 'Serveurs Dell', line: 'Mainframe' } }, {
+        fr: 'Serveurs Dell, Mainframe : le prix unitaire après la hausse est trop grand.',
+        de: 'Serveurs Dell, Mainframe: der Stückpreis nach der Erhöhung ist zu groß.',
+        es: 'Serveurs Dell, Mainframe: el precio unitario tras el incremento es demasiado grande.',
+      }],
+      [{ code: 'BUDGET_COLUMN_COPY_LINE_REFUSED', params: { item: 'Serveurs Dell', code: 'BUDGET_LINE_COMPUTED_TOO_LARGE', params: { line: 2 } } }, {
+        fr: 'Serveurs Dell : Ligne 2 : le montant calculé est trop grand.',
+        de: 'Serveurs Dell: Zeile 2: der berechnete Betrag ist zu groß.',
+        es: 'Serveurs Dell: Línea 2: el importe calculado es demasiado grande.',
+      }],
+      [{ code: 'BUDGET_COLUMN_COPY_LINE_REFUSED', message: 'Serveurs Dell: Line 2: choose a calendar for a price per day.', params: { item: 'Serveurs Dell', params: {} } }, {
+        fr: 'Serveurs Dell: Line 2: choose a calendar for a price per day.',
+        de: 'Serveurs Dell: Line 2: choose a calendar for a price per day.',
+        es: 'Serveurs Dell: Line 2: choose a calendar for a price per day.',
+      }],
+    ];
+    for (const [body, words] of cases) {
+      for (const [language, sentence] of Object.entries(words)) {
+        const code = String(body.code);
+        expect(getApiErrorMessage(copyRefusal(body), i18n.getFixedT(language), 'fallback'), `${code} in ${language}`).toBe(sentence);
+      }
+    }
+  });
+
   it('translates a refused company metric', () => {
     const refused = {
       response: {
