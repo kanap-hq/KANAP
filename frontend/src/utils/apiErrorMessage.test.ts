@@ -681,6 +681,50 @@ describe('getApiErrorMessage', () => {
     );
   });
 
+  it('words the copy of a budget line and an amount over its limit in the language of the screen', () => {
+    /** A refusal of the budget tab, as the API answers it: a 400, its `code`, the English `message` and its parameters. */
+    const refusal = (code: string, params: Record<string, unknown>) => ({
+      response: { status: 400, data: { statusCode: 400, error: 'Bad Request', code, message: 'English', params } },
+    });
+    // A column the server names by its key only is shown as the screen names it; a column the
+    // workspace gave a name keeps that name, as a frozen one does.
+    const cases: Array<[string, Record<string, unknown>, Record<string, string>]> = [
+      ['BUDGET_COPY_NO_MONTH', { year: 2026 }, {
+        fr: 'La ligne n’a aucun mois en 2026\u00a0: ses dates ne laissent rien à copier.',
+        de: 'Die Zeile hat keinen Monat in 2026: ihre Daten lassen nichts zum Kopieren.',
+        es: 'La línea no tiene ningún mes en 2026: sus fechas no dejan nada que copiar.',
+      }],
+      ['BUDGET_COPY_EMPTY_SOURCE', { column: 'Budget', columnKey: 'budget', year: 2026 }, {
+        fr: 'Rien à copier\u00a0: Budget 2026 est vide.',
+        de: 'Nichts zum Kopieren: Budget 2026 ist leer.',
+        es: 'Nada que copiar: Presupuesto 2026 está vacío.',
+      }],
+      ['BUDGET_COPY_SOURCE_OUTSIDE_DATES', { column: 'Actuals', columnKey: 'actual', year: 2026 }, {
+        fr: 'Rien à copier\u00a0: Réalisé 2026 n’a aucun montant dans les dates de la ligne.',
+        de: 'Nichts zum Kopieren: Ist-Werte 2026 hat keinen Betrag innerhalb der Daten der Zeile.',
+        es: 'Nada que copiar: Realizado 2026 no tiene ningún importe dentro de las fechas de la línea.',
+      }],
+      ['BUDGET_COPY_CALENDAR_NO_DAYS', { line: 2, calendar: 'France 218', year: 2026 }, {
+        fr: 'Ligne 2\u00a0: France 218 n’a aucun jour ouvré en 2026. Ajoutez-les sur la page Calendriers de jours ouvrés.',
+        de: 'Zeile 2: France 218 hat keine Arbeitstage für 2026. Ergänzen Sie sie auf der Seite Arbeitstagekalender.',
+        es: 'Línea 2: France 218 no tiene días laborables para 2026. Añádelos en la página Calendarios laborales.',
+      }],
+      ['BUDGET_AMOUNT_TOO_LARGE', { column: 'Budget', columnKey: 'budget' }, {
+        fr: 'Le montant de Budget est trop grand.',
+        de: 'Der Betrag für Budget ist zu groß.',
+        es: 'El importe de Presupuesto es demasiado grande.',
+      }],
+      ['BUDGET_COPY_EMPTY_SOURCE', { column: 'Budget v2', columnKey: 'budget', columnName: 'Budget v2', year: 2026 }, {
+        de: 'Nichts zum Kopieren: Budget v2 2026 ist leer.',
+      }],
+    ];
+    for (const [code, params, words] of cases) {
+      for (const [language, sentence] of Object.entries(words)) {
+        expect(getApiErrorMessage(refusal(code, params), i18n.getFixedT(language), 'fallback'), `${code} in ${language}`).toBe(sentence);
+      }
+    }
+  });
+
   it('translates a refused company metric', () => {
     const refused = {
       response: {
