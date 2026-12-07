@@ -1,7 +1,7 @@
 ---
 title: "Excel verlassen, ohne alles neu zu erfassen: Ihre Dateien in 15 Minuten in Kadratis"
 description: "Anwendungsbestand, Budget und Verträge der IT liegen in Excel-Arbeitsmappen. Kad, der KI-Agent von Kadratis, liest diese Dateien unverändert, ordnet mögliche Dubletten zu und zeigt Ihnen alles, bevor er schreibt. Die Anleitung Schritt für Schritt."
-date: 2026-12-09
+date: 2026-12-07
 topic: guides
 features: [ai, it-landscape, budget]
 author: Friedrich

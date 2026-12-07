@@ -1,7 +1,7 @@
 ---
 title: "Quitter Excel sans tout ressaisir : vos fichiers dans Kadratis en 15 minutes"
 description: "L'inventaire applicatif, le budget et les contrats de la DSI vivent dans des classeurs Excel. Kad, l'agent IA de Kadratis, lit ces fichiers sans modification, rapproche les éventuels doublons et vous montre tout avant d'écrire. Le guide pas à pas."
-date: 2026-12-09
+date: 2026-12-07
 topic: guides
 features: [ai, it-landscape, budget]
 author: Friedrich
