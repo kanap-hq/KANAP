@@ -30,9 +30,7 @@ export const DEFAULT_DAILY_RUNS = 25;
 export const DEFAULT_DAILY_TOKENS = 500000;
 export const DEFAULT_DAILY_COST = 10;
 export const DEFAULT_REVIEW_COOLDOWN_HOURS = 24;
-export const DEFAULT_PUBLIC_REPLY_TTL_HOURS = 8;
 export const DEFAULT_APPROVAL_TTL_HOURS = 24;
-export const DEFAULT_STALE_CLOSURE_TTL_DAYS = 7;
 
 const DEFAULT_STALE_HOURS = 72;
 // Targeting options are provider reference catalogs (statuses, priorities, types,

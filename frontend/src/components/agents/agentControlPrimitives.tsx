@@ -7,7 +7,6 @@ import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useTranslation } from 'react-i18next';
 import KanapDialog from '../design/KanapDialog';
-import { type AutosaveStatus } from '../../hooks/useAutosave';
 import {
   type AiAgentControlActionRequest,
   type AiAgentControlAgentDefinition,
@@ -467,11 +466,6 @@ export function actionUpdateSummary(action: AiAgentControlActionRequest): string
     ].filter(Boolean).join('\n');
   }
   return null;
-}
-
-export function actionUpdatesBody(actions: AiAgentControlActionRequest[]): string | null {
-  const body = actions.map(actionUpdateSummary).filter((entry): entry is string => !!entry).join('\n\n');
-  return body.length > 0 ? body : null;
 }
 
 export function actionCanReject(action: AiAgentControlActionRequest): boolean {
@@ -1043,24 +1037,6 @@ export function ReasonDialog({
         </SettingsField>
       </Stack>
     </KanapDialog>
-  );
-}
-
-// Subtle per-section autosave indicator for a Section header `actions` slot:
-// "Saving…" while the debounced PATCH is pending/in flight, "Saved" for ~1.5s
-// after success, then hidden. Replaces explicit Save buttons (KANAP charter).
-export function SaveIndicator({ status }: { status: AutosaveStatus }) {
-  const { t } = useTranslation(['agents']);
-  if (status === 'idle') return null;
-  const label = status === 'error'
-    ? t('settings.saveFailed')
-    : status === 'saved'
-      ? t('settings.saved')
-      : t('settings.saving');
-  return (
-    <Typography variant="caption" color={status === 'error' ? 'error' : 'text.secondary'} aria-live="polite">
-      {label}
-    </Typography>
   );
 }
 
