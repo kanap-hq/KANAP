@@ -441,7 +441,7 @@ Object.assign(VirtualUser.prototype, {
   },
 });
 
-// ── Workspace patterns (SpendItemPage.tsx and children) ────────────────────
+// ── Workspace patterns (BudgetLinePage.tsx and children) ───────────────────
 // React Query semantics: a query is sent when its key is not cached or is stale
 // (staleTime 30 s by default, 5 min for the settings-like hooks) at observer mount.
 // On "next" the page instance stays mounted, so only queries whose key changes are sent.
@@ -458,8 +458,12 @@ async function cached(vu, key, ttlMs, fn) {
 
 async function openWorkspace(vu, ref, { cold }) {
   const listKey = JSON.stringify(vu.list);
-  // Wave 1 (no dependency). On "next" only the detail key changes.
-  const wave1 = [vu.get('GET /spend-items/:ref', `/spend-items/${ref}`)];
+  // Wave 1 (no dependency): the detail and the tab badge count, both keyed on the route's
+  // reference. On "next" only these keys change.
+  const wave1 = [
+    vu.get('GET /budget-lines/:ref', `/budget-lines/${ref}`),
+    vu.get('GET /spend-items/:ref/relation-counts (tab badge)', `/spend-items/${ref}/relation-counts`),
+  ];
   if (cold) {
     wave1.push(
       cached(vu, 'currency-settings', 300_000, () => vu.get('GET /currency/settings', '/currency/settings')),
@@ -484,10 +488,11 @@ async function openWorkspace(vu, ref, { cold }) {
   vu.item = detail.data;
   const d = detail.data;
   const id = d.id;
-  // Wave 2: everything keyed on data.id or on detail fields.
-  const wave2 = ['contracts', 'applications', 'projects', 'links', 'attachments']
-    .map((rel) => vu.get(`GET /spend-items/:id/${rel} (relations badge)`, `/spend-items/${id}/${rel}`));
-  wave2.push(vu.get('GET /spend-items/:id/tasks', `/spend-items/${id}/tasks`));
+  // Wave 2: everything keyed on data.id or on detail fields: the tasks panel and the linked values.
+  const wave2 = [
+    vu.get('GET /budget-lines/:id/tasks', `/budget-lines/${id}/tasks`),
+    vu.get('GET /budget-lines/:id/linked-values', `/budget-lines/${id}/linked-values`),
+  ];
   if (cold) wave2.push(cached(vu, 'users-select', 30_000, () => vu.get('GET /users?status=enabled&limit=1000 (share dialog)', '/users?status=enabled&limit=1000')));
   for (const owner of new Set([d.owner_it_id, d.owner_business_id].filter(Boolean))) {
     wave2.push(cached(vu, `user:${owner}`, 300_000, () => vu.get('GET /users/:id (owner picker)', `/users/${owner}`)));
@@ -504,10 +509,14 @@ async function openWorkspace(vu, ref, { cold }) {
 }
 
 async function saveField(vu) {
-  // Autosave (700 ms debounce): PATCH with the typed field, then the detail refetch.
+  // Autosave (700 ms debounce): PATCH with the typed field, then the detail refetch and the linked
+  // values (their key holds the line's row_version).
   const d = vu.item;
-  await vu.req('PATCH /spend-items/:id', 'PATCH', `/spend-items/${d.id}`, { json: { notes: `Note perf ${Date.now()}` } });
-  await vu.get('GET /spend-items/:ref', `/spend-items/${vu.itemRef}`);
+  await vu.req('PATCH /budget-lines/:id', 'PATCH', `/budget-lines/${d.id}`, { json: { notes: `Note perf ${Date.now()}` } });
+  await Promise.all([
+    vu.get('GET /budget-lines/:ref', `/budget-lines/${vu.itemRef}`),
+    vu.get('GET /budget-lines/:id/linked-values', `/budget-lines/${d.id}/linked-values`),
+  ]);
 }
 
 async function saveBudgetCell(vu) {

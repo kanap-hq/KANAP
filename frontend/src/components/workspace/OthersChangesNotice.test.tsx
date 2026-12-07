@@ -13,7 +13,6 @@ void instance.init({
   resources: { fr: { common: frCommon }, en: { common: enCommon } },
   defaultNS: 'common',
   interpolation: { escapeValue: false },
-  initImmediate: false,
 });
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => instance.t(key, options), i18n: { language: instance.language, resolvedLanguage: instance.language } }),
