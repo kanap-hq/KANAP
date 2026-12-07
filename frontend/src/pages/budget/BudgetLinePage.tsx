@@ -341,6 +341,8 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
 
   // Resolved UUID — every child tab / nested request keys off this, never the route param.
   const uuid = (data?.id as string | undefined) || (isCreate ? idParam : undefined);
+  // The BL reference the workspace shows (`BL-7`), read from the detail alone.
+  const reference = data?.item_number ? formatItemRef('budget', data.item_number) : null;
 
   // The other tabs' code loads in the background once a line is shown, so a tab switch does not wait for it.
   const lineShown = !!data?.id;
@@ -1297,8 +1299,9 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
   }, [flushOrAsk]);
   const handleTypeChanged = React.useCallback((result: ChangeTypeResult) => {
     setChangeTypeOpen(false);
-    openLineAfterTypeChange(queryClient, navigate, result);
-  }, [navigate, queryClient]);
+    // The line on screen: a change in place of it leaves the address alone (tab, list context).
+    openLineAfterTypeChange(queryClient, navigate, result, { id: uuid ?? null, reference: reference ?? null });
+  }, [navigate, queryClient, uuid, reference]);
   // The line this one follows or is replaced by: left like any other move off the line.
   const openLineageLine = React.useCallback(async (line: LineageLine) => {
     if (!(await leaveLine())) return;
@@ -1395,7 +1398,6 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     if (incompleteLineId) setFieldDrawerRequest((n) => n + 1);
   }, [incompleteLineId]);
 
-  const reference = data?.item_number ? formatItemRef('budget', data.item_number) : null;
   useRecordTitle(!isCreate && !stale && reference && data?.product_name ? `${reference} · ${data.product_name}` : null);
   const { addToRecent } = useRecentlyViewed();
   React.useEffect(() => {
