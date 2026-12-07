@@ -23,6 +23,55 @@ describe('audit log detail: a field label follows its table', () => {
     expect(auditFieldLabel('data_category', tEn, 'interfaces')).toBe('Data category');
   });
 
+  it('names an asset\'s fields as the asset page does, and leaves the same field of other tables alone', () => {
+    expect(auditFieldLabel('provider', tFr, 'assets')).toBe("Type d'hébergement");
+    expect(auditFieldLabel('provider', tEn, 'assets')).toBe('Hosting type');
+    expect(auditFieldLabel('provider', tFr, 'locations')).toBe('Fournisseur');
+    expect(auditFieldLabel('provider', tEn, 'locations')).toBe('Provider');
+    expect(auditFieldLabel('provider', tFr, 'ai_model_configs')).toBe('Fournisseur');
+    expect(auditFieldLabel('provider', tEn, 'platform_ai_config')).toBe('Provider');
+    expect(auditFieldLabel('is_cluster', tFr, 'assets')).toBe('Cluster');
+    expect(auditFieldLabel('cluster', tFr, 'assets')).toBe('Cluster (texte historique)');
+  });
+
+  it('reads every other field of an asset by the key its page shows, in the four languages', () => {
+    // Field, audited table, key of the asset page's label.
+    const fields: ReadonlyArray<readonly [string, string, string]> = [
+      ['kind', 'assets', 'workspace.asset.overview.assetType'],
+      ['is_cluster', 'assets', 'workspace.asset.meta.cluster'],
+      ['status', 'assets', 'workspace.asset.overview.lifecycle'],
+      ['notes', 'assets', 'workspace.asset.overview.description'],
+      ['location_id', 'assets', 'workspace.asset.overview.location'],
+      ['sub_location_id', 'assets', 'workspace.asset.overview.subLocation'],
+      ['hostname', 'assets', 'workspace.asset.technical.hostname'],
+      ['go_live_date', 'assets', 'workspace.asset.overview.goLiveDate'],
+      ['end_of_life_date', 'assets', 'workspace.asset.overview.endOfLifeDate'],
+      ['rack_location', 'asset_hardware_info', 'workspace.asset.hardware.rackLocation'],
+      ['rack_unit', 'asset_hardware_info', 'workspace.asset.hardware.rackUnit'],
+      ['vendor_id', 'asset_support_info', 'workspace.asset.support.vendor'],
+      ['support_contract_id', 'asset_support_info', 'workspace.asset.support.supportContract'],
+      ['support_tier', 'asset_support_info', 'workspace.asset.support.supportTier'],
+      ['support_expiry', 'asset_support_info', 'workspace.asset.support.supportExpiry'],
+    ];
+    for (const locale of ['en', 'fr', 'de', 'es']) {
+      const tAdmin = i18n.getFixedT(locale, 'admin') as unknown as Translate;
+      const tIt = i18n.getFixedT(locale, 'it');
+      for (const [field, table, key] of fields) {
+        expect(i18n.exists(key, { lng: locale, ns: 'it', fallbackLng: false }), `${locale} it:${key}`).toBe(true);
+        expect(auditFieldLabel(field, tAdmin, table), `${locale} ${table}.${field}`).toBe(tIt(key));
+      }
+    }
+  });
+
+  it('keeps the label of the same column on other tables', () => {
+    expect(auditFieldLabel('status', tFr, 'applications')).toBe(auditFieldLabel('status', tFr));
+    expect(auditFieldLabel('status', tEn, 'applications')).toBe('Status');
+    expect(auditFieldLabel('notes', tEn, 'contracts')).toBe('Notes');
+    expect(auditFieldLabel('notes', tFr, 'locations')).toBe('Notes');
+    expect(auditFieldLabel('vendor_id', tEn, 'applications')).toBe('Vendor');
+    expect(auditFieldLabel('notes', tEn, 'asset_hardware_info')).toBe('Notes');
+  });
+
   it('labels and sorts the rows of the detail by their table', () => {
     const fields = sortAuditFields(auditFields({
       action: 'update',

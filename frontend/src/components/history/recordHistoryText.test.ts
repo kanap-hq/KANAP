@@ -781,3 +781,20 @@ describe('a writer\'s flag in the History tab', () => {
     expect(historyLines(entry, { t, locale: 'en', table: 'connections' })[0]).toEqual({ text: 'Protocols changed' });
   });
 });
+
+describe('history of an asset', () => {
+  it('names the asset\'s fields and those of its hardware and support sheets as the asset page does', () => {
+    const asset = { t, locale: 'en', table: 'assets' };
+    const label = (subject: RecordHistoryItem['subject'], field: string) =>
+      historyLines(item(subject, [{ field, before: 'a', after: 'b' }]), asset)[0]?.label;
+    expect(label({ kind: 'record' }, 'provider')).toBe('Hosting type');
+    expect(label({ kind: 'record' }, 'notes')).toBe('Description');
+    expect(label({ kind: 'hardware' }, 'notes')).toBe('Notes');
+    expect(label({ kind: 'support' }, 'notes')).toBe('Notes');
+    const tDe = i18n.getFixedT('de', ['admin', 'ops', 'common']) as unknown as Translate;
+    const lineDe = (subject: RecordHistoryItem['subject'], field: string) =>
+      historyLines(item(subject, [{ field, before: 'a', after: 'b' }]), { t: tDe, locale: 'de', table: 'assets' })[0]?.label;
+    expect(lineDe({ kind: 'hardware' }, 'rack_unit')).toBe('Höheneinheit');
+    expect(lineDe({ kind: 'support' }, 'support_expiry')).toBe('Ablauf des Supports');
+  });
+});
