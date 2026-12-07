@@ -24,7 +24,8 @@ vi.mock('react-i18next', () => {
   };
 });
 // An unscoped person: the classification deletes are offered.
-vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
+// The contract types' daily costs have their own tests (EmploymentTypesTab.rates.test.tsx).
+vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: (resource: string) => resource !== 'portfolio_costs' }) }));
 
 const duplicate = { response: { status: 409, data: { statusCode: 409, code: 'duplicate', message: 'taken' } } };
 const plainRefusal = { response: { status: 400, data: { statusCode: 400, message: 'name cannot be empty' } } };

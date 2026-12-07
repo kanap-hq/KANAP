@@ -28,6 +28,13 @@ export class PortfolioCostRatesController {
     return this.svc.setEmploymentTypeRate(ctx.tenantId, id, body, { manager: requestManager(ctx), userId: ctx.userId ?? null });
   }
 
+  /** Clears a contract type's daily rate: its contributors without a rate of their own are no longer valued. */
+  @RequireLevel('portfolio_costs', 'admin')
+  @Delete('employment-types/:id')
+  clearEmploymentTypeRate(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.svc.clearEmploymentTypeRate(ctx.tenantId, id, { manager: requestManager(ctx), userId: ctx.userId ?? null });
+  }
+
   /** Sets a contributor's own daily rate (`{ daily_rate }`, 0 included: their days are not valued). */
   @RequireLevel('portfolio_costs', 'admin')
   @Put('contributors/:id')

@@ -15,6 +15,7 @@ type Kind = 'read' | 'write';
 const ROUTES: Array<[string, string, Kind]> = [
   ['GET portfolio/cost-rates', 'list', 'read'],
   ['PUT portfolio/cost-rates/employment-types/:id', 'setEmploymentTypeRate', 'write'],
+  ['DELETE portfolio/cost-rates/employment-types/:id', 'clearEmploymentTypeRate', 'write'],
   ['PUT portfolio/cost-rates/contributors/:id', 'setContributorRate', 'write'],
   ['DELETE portfolio/cost-rates/contributors/:id', 'clearContributorRate', 'write'],
 ];

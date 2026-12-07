@@ -117,6 +117,23 @@ async function testContributorDelete(seeded: CostRatesSeed) {
   assert.deepEqual([last?.record_id, last?.action, last?.before_json, last?.after_json], [bob.contributor, 'delete', { user_id: bob.user, daily_rate: 321 }, null]);
 }
 
+/** Clearing a contract type's rate deletes it with its audit row; once gone, a clear writes nothing. */
+async function testEmploymentTypeClear(seeded: CostRatesSeed) {
+  const { tenantId, external, foreign } = seeded;
+  await write(seeded, (opts) => service.setEmploymentTypeRate(tenantId, external, { daily_rate: 300 }, opts));
+  const cleared = await write(seeded, (opts) => service.clearEmploymentTypeRate(tenantId, external, opts));
+  assert.deepEqual(cleared, { employment_type_id: external, daily_rate: null });
+  await write(seeded, (opts) => service.clearEmploymentTypeRate(tenantId, external, opts));
+  assert.ok(!(await list(seeded)).employment_types.some((row) => row.employment_type_id === external), 'External has no rate');
+  assert.deepEqual((await auditRows(seeded)).filter((row) => row.record_id === external).map((row) => [row.action, row.before_json, row.after_json]), [
+    ['create', null, { employment_type_id: external, daily_rate: 300 }],
+    ['delete', { employment_type_id: external, daily_rate: 300 }, null],
+  ]);
+  for (const id of [foreign.type, 'not-a-uuid']) {
+    assert.equal((await refusal(() => write(seeded, (opts) => service.clearEmploymentTypeRate(tenantId, id, opts)))).status, 404, `clear type ${id}`);
+  }
+}
+
 async function testEmploymentTypeDelete(seeded: CostRatesSeed) {
   const { tenantId } = seeded;
   const [{ id: freelance }] = await seed(tenantId, (runner) => runner.query(
@@ -205,6 +222,7 @@ async function run() {
     await testWrites(seeded);
     await testRefusals(seeded);
     await testContributorDelete(seeded);
+    await testEmploymentTypeClear(seeded);
     await testEmploymentTypeDelete(seeded);
     await testRacesWithDeletes(seeded);
     console.log('portfolio-cost-rates.integration.spec: ok');

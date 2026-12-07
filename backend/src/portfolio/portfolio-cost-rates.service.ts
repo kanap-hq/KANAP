@@ -118,6 +118,22 @@ export class PortfolioCostRatesService {
     return result;
   }
 
+  /** Clears the daily rate of a contract type of the tenant (404 for any other id). */
+  async clearEmploymentTypeRate(
+    tenantId: string,
+    employmentTypeId: string,
+    opts: { manager: EntityManager; userId: string | null },
+  ): Promise<{ employment_type_id: string; daily_rate: null }> {
+    const { manager } = opts;
+    const [type] = await manager.query(
+      `SELECT id::text AS id FROM portfolio_employment_types WHERE tenant_id = $1 AND id = $2::uuid FOR UPDATE`,
+      [tenantId, uuidOrNull(employmentTypeId)],
+    );
+    if (!type) throw new NotFoundException('Contract type not found');
+    await deleteEmploymentTypeRate(manager, tenantId, type.id, opts.userId);
+    return { employment_type_id: type.id, daily_rate: null };
+  }
+
   /** Sets the daily rate of a contributor of the tenant (404 for any other id): it replaces their type's. */
   async setContributorRate(
     tenantId: string,
