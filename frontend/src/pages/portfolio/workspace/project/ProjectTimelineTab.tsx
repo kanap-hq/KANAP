@@ -112,23 +112,14 @@ const PHASE_TABLE_COLUMN_COUNT = 8;
 // The title keeps 160px at any table width, cut with an ellipsis and its whole text in the link's
 // native tooltip. The three middle columns keep 140px while the table has the room, then give back
 // down to what their content needs: a name of some 96px (longer ones ellipsize, the tooltip carries
-// them), a date with its calendar button some 104px. Below that the sub-grid scrolls in its own
-// frame (TASK_SUBROW_SCROLL) instead of eating the title.
+// them), a date with its calendar button some 104px. Those minima, with the two indents, are the
+// table's own minimum width (908px): as before, a table narrower than that grows past the page and
+// the page scrolls sideways instead of the title being eaten.
 export const TASK_SUBROW_GRID = {
   display: 'grid',
   gridTemplateColumns: 'minmax(160px, 1fr) minmax(96px, 140px) minmax(104px, 140px) minmax(104px, 140px) 130px',
   alignItems: 'center',
   columnGap: 2,
-} as const;
-
-// The frame the task sub-grid scrolls in when the table is narrower than its columns' minimum
-// (658px of tracks and gaps). `width: 0` with a percentage `min-width` keeps that minimum out of
-// the table's own width: a table cell sizes the table from its content, so without it the phase
-// table would grow past the page and the whole table would scroll sideways.
-const TASK_SUBROW_SCROLL = {
-  overflowX: 'auto',
-  width: 0,
-  minWidth: '100%',
 } as const;
 
 function getDateVariance(planned: string | null, baseline: string | null): number | null {
@@ -881,7 +872,7 @@ function SortablePhaseRow({
                   {t('workspace.project.timeline.states.noPhaseTasks', { defaultValue: 'No tasks in this phase.' })}
                 </Typography>
               ) : (
-                <Box sx={TASK_SUBROW_SCROLL}>
+                <Box>
                   <Box
                     sx={(theme) => ({
                       ...TASK_SUBROW_GRID,
