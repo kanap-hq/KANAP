@@ -130,6 +130,45 @@ describe('MarkdownEditor: Tab in a list indents the item', () => {
     });
   }
 
+  // The lists module nested an item only from its start, and wrote a tab character anywhere else.
+  for (const { name, text, nested, word, offset } of [
+    { name: 'in the middle of the second item', text: '* premier\n* second', nested: '* premier\n  * second', word: 'second', offset: 3 },
+    { name: 'at the end of the second item', text: '* premier\n* second', nested: '* premier\n  * second', word: 'second', offset: 6 },
+    { name: 'in the middle of the second item of a numbered list', text: '1. premier\n2. second', nested: '1. premier\n   1. second', word: 'second', offset: 3 },
+    { name: 'in the middle of the second item of a task list', text: '* [ ] premier\n* [ ] second', nested: '* [ ] premier\n  * [ ] second', word: 'second', offset: 3 },
+  ]) {
+    it(`nests the item ${name} without writing a tab, and Shift+Tab brings it back`, async () => {
+      const editor = await mountEditor(text);
+      const editable = await placeCaretIn(editor.content(), word, offset);
+
+      expect(await pressTab(editable)).toBe(true);
+      expect(editor.lastChange()).toBe(nested);
+      expect(editor.content().textContent).not.toContain('\t');
+
+      expect(await pressTab(editable, { shift: true })).toBe(true);
+      expect(editor.lastChange()).toBe(text);
+      editor.unmount();
+    });
+  }
+
+  for (const { name, word, offset } of [
+    { name: 'at the start', word: 'premier', offset: 0 },
+    { name: 'in the middle', word: 'premier', offset: 3 },
+  ]) {
+    it(`writes nothing on Tab ${name} of the first item, and keeps the focus in the text`, async () => {
+      const editor = await mountEditor('* premier\n* second');
+      const editable = await placeCaretIn(editor.content(), word, offset);
+
+      // The first item has no item above it to go under: the lists module shows it one level down,
+      // under an empty item, and the text it writes does not change.
+      expect(await pressTab(editable)).toBe(true);
+      expect(editor.content().querySelector('li ul li')?.textContent).toBe('premier');
+      expect(editor.content().textContent).not.toContain('\t');
+      expect(editor.onChange).not.toHaveBeenCalled();
+      editor.unmount();
+    });
+  }
+
   it('keeps Shift+Tab in the editor on an item of the first level, which has nothing to outdent', async () => {
     const editor = await mountEditor('* premier\n* second');
     const editable = await placeCaretIn(editor.content(), 'premier', 0);

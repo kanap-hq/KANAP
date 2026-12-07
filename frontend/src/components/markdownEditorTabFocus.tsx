@@ -5,7 +5,9 @@ import {
   $getSelection,
   $isRangeSelection,
   COMMAND_PRIORITY_LOW,
+  INDENT_CONTENT_COMMAND,
   KEY_TAB_COMMAND,
+  OUTDENT_CONTENT_COMMAND,
   type LexicalNode,
 } from 'lexical';
 
@@ -18,12 +20,18 @@ function TabLeavesTextOutsideLists() {
     () =>
       editor.registerCommand(
         KEY_TAB_COMMAND,
-        (_event, fromEditor) => {
+        (event, fromEditor) => {
           // Each editor answers for its own text: a nested editor's Tab also reaches its parents.
           if (fromEditor !== editor) return false;
           const selection = $getSelection();
           if (!$isRangeSelection(selection)) return false;
-          if ($isInListItem(selection.anchor.getNode()) || $isInListItem(selection.focus.getNode())) return false;
+          if ($isInListItem(selection.anchor.getNode()) || $isInListItem(selection.focus.getNode())) {
+            // The lists module nests the item from its start only, and writes a tab character
+            // anywhere else: the item is nested or brought back wherever the caret is.
+            event.preventDefault();
+            editor.dispatchCommand(event.shiftKey ? OUTDENT_CONTENT_COMMAND : INDENT_CONTENT_COMMAND, undefined);
+            return true;
+          }
           // Handled without holding the event: the browser moves the focus to the next or previous field.
           return true;
         },
@@ -39,7 +47,8 @@ function TabLeavesTextOutsideLists() {
  * handler on the editor and its nested editors that holds every Tab and indents the block or inserts
  * a tab character, so a person at the keyboard could not leave the field.
  *
- * In a list item, Tab and Shift+Tab still indent and outdent the item. A table cell keeps its own
+ * In a list item, Tab and Shift+Tab indent and outdent the item wherever the caret is in it, and
+ * never write a tab character. A table cell keeps its own
  * handler (Tab goes to the next cell) and a code block its own (CodeMirror indents the line).
  */
 export const tabFocusPlugin = realmPlugin({
