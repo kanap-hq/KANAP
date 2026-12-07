@@ -910,7 +910,15 @@ function outsideLine(change: RecordHistoryChange, changes: RecordHistoryChange[]
 }
 
 /** Every line an entry shows, newest entry first as the service returns it. */
-export function historyLines(item: RecordHistoryItem, context: HistoryTextContext): HistoryLine[] {
+/** The sheets of a record whose fields the history reads by their own table, as the audit log detail does. */
+const CHILD_SHEET_TABLES: Readonly<Record<string, string>> = {
+  'assets.hardware': 'asset_hardware_info',
+  'assets.support': 'asset_support_info',
+};
+
+export function historyLines(item: RecordHistoryItem, entryContext: HistoryTextContext): HistoryLine[] {
+  const sheetTable = CHILD_SHEET_TABLES[`${entryContext.table ?? ''}.${item.subject.kind}`];
+  const context = sheetTable ? { ...entryContext, table: sheetTable } : entryContext;
   const changes = item.changes ?? [];
   if (changes.some((change) => change.field === 'budget_lines_outside')) {
     return changes
