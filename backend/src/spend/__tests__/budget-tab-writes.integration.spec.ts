@@ -500,14 +500,26 @@ async function testRestoreUntrustedCalculation(kind: Kind) {
     ));
     assert.deepEqual((await readRecords(runner, kind, versionId)).planned.period_start, `${YEAR}-03-03`, `${kind}: at a date, restored`);
 
-    // A computed record whose months are not what its lines give.
+    // A computed record whose months are not what its lines give: a 400 with its code, so the screen
+    // words it; the English message is unchanged.
     const now = await screenRead(kind, runner, versionId, 'planned');
-    await refused('computed months that its lines do not give', restoreBody(
-      'planned',
-      { months: repeat('1000', 12), record: { ...planned.record, last_calculation: { ...calc, total: '12000.00' } } },
-      now.months,
-      now.record.lines,
-    ), /The months are not what the record's lines give/);
+    await assert.rejects(
+      () => underSavepoint(runner, () => write(kind, runner, versionId, restoreBody(
+        'planned',
+        { months: repeat('1000', 12), record: { ...planned.record, last_calculation: { ...calc, total: '12000.00' } } },
+        now.months,
+        now.record.lines,
+      ))),
+      (err: any) => {
+        assert.ok(err instanceof BadRequestException && err.getStatus() === 400, `${kind}: a 400`);
+        assert.strictEqual(err.message, 'The months are not what the record\'s lines give: the column follows its lines.');
+        // `getResponse()` is typed `string | object`: a coded refusal answers with the object.
+        const body = err.getResponse() as { code?: string; params?: Record<string, unknown> };
+        assert.strictEqual(body.code, 'BUDGET_RESTORE_MONTHS_NOT_FROM_LINES');
+        return true;
+      },
+      `${kind}: computed months that its lines do not give`,
+    );
 
     // Probe 3: reference lines of one person whose result says 500 FTE: what the lines give is computed again.
     await write(kind, runner, versionId, { kind: 'lines', year: YEAR, measure: 'committed', lines: [consultant(calendarId)] });

@@ -528,7 +528,7 @@ function rebuildFromLines(
     throw err;
   }
   if (fields.method === 'computed' && !sameMonths(result.month_cents, months)) {
-    throw refused('The months are not what the record\'s lines give: the column follows its lines.');
+    throw refused('The months are not what the record\'s lines give: the column follows its lines.', 'BUDGET_RESTORE_MONTHS_NOT_FROM_LINES');
   }
   const calculation = fields.last_calculation;
   let rebuilt: LastCalculation | null = calculation;

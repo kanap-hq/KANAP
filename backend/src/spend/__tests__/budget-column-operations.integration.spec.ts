@@ -903,7 +903,7 @@ async function testCopyLinesWithinValidity(kind: Kind) {
     await assert.rejects(
       () => copy(kind, runner, { sourceYear: YEAR, sourceColumn: 'budget', destinationYear: YEAR + 2, destinationColumn: 'budget', percentageIncrease: 20, dryRun: true }),
       says('Round inputs line, Mainframe: the unit price after the increase is too large.',
-        'BUDGET_COLUMN_COPY_PRICE_TOO_LARGE', { item: 'Round inputs line', line: 'Mainframe' }),
+        'BUDGET_COLUMN_COPY_PRICE_TOO_LARGE', { item: 'Round inputs line', line: 'Mainframe', lineNumber: 1 }),
       `${kind}: the price over the limit`,
     );
     // The same line under the price limit: 800 000 a month is 9.6e17 cents over the year, and
