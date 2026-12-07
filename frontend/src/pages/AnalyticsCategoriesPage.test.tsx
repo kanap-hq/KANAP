@@ -242,6 +242,24 @@ describe('AnalyticsCategoriesPage', () => {
     expect(grid.props?.extraParams).toEqual({ axis_id: 'ax-default' });
   });
 
+  // Changing the dimension opens the grid again: the one it held is already destroyed by then.
+  it('leaves the selection of a grid the dimension change destroyed alone', () => {
+    renderPage('/master-data/analytics?axis=ax-nature');
+    const deselectAll = vi.fn();
+    grid.props?.onGridApiReady({ isDestroyed: () => true, deselectAll });
+    fireEvent.click(chips()[2]);
+    expect(grid.props?.extraParams).toEqual({ axis_id: 'ax-order' });
+    expect(deselectAll).not.toHaveBeenCalled();
+  });
+
+  it('clears the selection of a grid still there when the dimension changes', () => {
+    renderPage('/master-data/analytics?axis=ax-nature');
+    const deselectAll = vi.fn();
+    grid.props?.onGridApiReady({ isDestroyed: () => false, deselectAll });
+    fireEvent.click(chips()[2]);
+    expect(deselectAll).toHaveBeenCalledTimes(1);
+  });
+
   it('opens the selected dimension from its edit button, and a new value inside it', () => {
     renderPage('/master-data/analytics?axis=ax-nature');
     const edit = screen.getByRole('button', { name: 'analytics.editDimension:Nature' });
