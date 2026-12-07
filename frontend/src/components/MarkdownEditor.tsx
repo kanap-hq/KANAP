@@ -925,9 +925,12 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
           '& .kanap-mdx-root .mdxeditor-root-contenteditable': {
             ...(fillHeight ? { display: 'flex', flex: 1, minHeight: 0, height: '100%' } : {}),
           },
+          // The library wraps the text in one div. Chrome warns of the text, and moves the focus to
+          // it on a click outside, when that wrapper is a flex container: the text keeps the full
+          // height of its wrapper as a block, and still scrolls inside it.
           '& .kanap-mdx-root .mdxeditor-root-contenteditable > div': {
             ...(fillHeight
-              ? { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, height: '100%' }
+              ? { display: 'block', flex: 1, minHeight: 0, height: '100%' }
               : {}),
           },
           '& .kanap-mdx-root .mdxeditor-source-editor': {

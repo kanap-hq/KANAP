@@ -304,12 +304,14 @@ async function settle() {
 function Harness({
   initial,
   disabled,
+  fillHeight,
   onChange,
   setValueRef,
   onImageUpload,
 }: {
   initial: string;
   disabled: boolean;
+  fillHeight?: boolean;
   onChange: (markdown: string) => void;
   setValueRef: { current: (markdown: string, refresh?: boolean) => void };
   onImageUpload?: (file: File) => Promise<string>;
@@ -325,6 +327,7 @@ function Harness({
       <MarkdownEditor
         value={value}
         disabled={disabled}
+        fillHeight={fillHeight}
         refreshNonce={refreshNonce}
         onImageUpload={onImageUpload}
         onChange={(markdown) => {
@@ -351,8 +354,9 @@ export async function mountEditor(
   text: string,
   {
     disabled = false,
+    fillHeight = false,
     onImageUpload,
-  }: { disabled?: boolean; onImageUpload?: (file: File) => Promise<string> } = {},
+  }: { disabled?: boolean; fillHeight?: boolean; onImageUpload?: (file: File) => Promise<string> } = {},
 ) {
   const onChange = vi.fn<(markdown: string) => void>();
   const setValueRef = { current: (_markdown: string, _refresh?: boolean) => {} };
@@ -360,6 +364,7 @@ export async function mountEditor(
     <Harness
       initial={text}
       disabled={disabled}
+      fillHeight={fillHeight}
       onImageUpload={onImageUpload}
       onChange={onChange}
       setValueRef={setValueRef}
