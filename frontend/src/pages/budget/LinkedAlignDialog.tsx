@@ -32,6 +32,14 @@ const statusSx = { fontSize: 13, color: 'kanap.text.secondary' } as const;
 const quietSx = { fontSize: 12, color: 'kanap.text.tertiary' } as const;
 const cellSx = { fontSize: 12, py: 0.5, px: 1, borderBottom: '1px solid', borderColor: 'kanap.border.default', textAlign: 'left', verticalAlign: 'top' } as const;
 const refSx = { ...cellSx, fontFamily: 'monospace', fontVariantNumeric: 'tabular-nums', color: 'kanap.text.secondary', whiteSpace: 'nowrap' } as const;
+/**
+ * The column headings stay in view while the body of the dialog scrolls (the one scrolling area of
+ * `KanapDialog`): sticky at its top edge, 18 px above its content (the body's vertical padding).
+ */
+const headSx = {
+  ...cellSx, fontSize: 11, fontWeight: 500, color: 'kanap.text.secondary',
+  position: 'sticky', top: '-18px', zIndex: 1, bgcolor: 'kanap.bg.primary',
+} as const;
 
 const refusedTotal = (refused: Record<string, number>) => Object.values(refused).reduce((sum, n) => sum + n, 0);
 
@@ -197,12 +205,13 @@ export default function LinkedAlignDialog({ open, onClose, selection, linkedFiel
                   {refusedRows(result.refused ?? {})}
                 </Stack>
                 {(result.lines.length > 0 || result.left.length > 0) && (
-                  <Box sx={{ maxHeight: 260, overflowY: 'auto', border: '1px solid', borderColor: 'kanap.border.default', borderRadius: '6px' }} data-testid="linked-align-lines">
+                  // No height of its own: the body of the dialog is the one area that scrolls.
+                  <Box sx={{ border: '1px solid', borderColor: 'kanap.border.default', borderRadius: '6px' }} data-testid="linked-align-lines">
                     <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
                       <thead>
                         <tr>
                           {['line', 'field', 'before', 'after'].map((column) => (
-                            <Box component="th" key={column} colSpan={column === 'line' ? 2 : 1} sx={{ ...cellSx, fontSize: 11, fontWeight: 500, color: 'kanap.text.secondary' }}>
+                            <Box component="th" key={column} colSpan={column === 'line' ? 2 : 1} sx={headSx}>
                               {t(`linkedAlign.${column}`)}
                             </Box>
                           ))}

@@ -69,13 +69,28 @@ describe('LinkedAlignDialog', () => {
     expect(within(changed).getByText('Operations')).toBeTruthy();
     const left = within(lines).getByText('BL-9').closest('tr')!;
     expect(within(left).getByText('Read only for you')).toBeTruthy();
+    // Aligned already or without a linked value for the fields: one count, said as it is.
+    expect(screen.getByText('1 line without change')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Align 1 line' }));
     await screen.findByTestId('linked-align-done');
     expect(post.mock.calls[1][1]).toEqual({
       ids: ['l-1', 'l-2', 'l-3'], fields: ['f-rb', 'f-act'], as_of: COUNT.as_of, expected_rows: 3, fingerprint: COUNT.fingerprint,
     });
     expect(screen.getByText('1 line aligned')).toBeTruthy();
+    expect(screen.getByText('1 line without change')).toBeTruthy();
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the scrolling to the body of the dialog: one scrolling area, never the table of changes', async () => {
+    post.mockResolvedValue({ data: COUNT });
+    renderDialog();
+    const lines = await screen.findByTestId('linked-align-lines');
+    const scrolling = Array.from(screen.getByRole('dialog').querySelectorAll<HTMLElement>('*'))
+      .filter((element) => /auto|scroll/.test(getComputedStyle(element).overflowY));
+    expect(scrolling.length).toBeLessThanOrEqual(1);
+    expect(scrolling.some((element) => element === lines || lines.contains(element))).toBe(false);
+    // The headings stay in view while the body scrolls.
+    expect(getComputedStyle(within(lines).getByText('Before')).position).toBe('sticky');
   });
 
   it('says in plain words that the linked fields changed since the window opened', async () => {
