@@ -107,8 +107,21 @@ export type ColumnResult = {
 /** The calendar of a per-day line: its name (for messages) and its twelve days of the year, null when it has none. */
 export type LineCalendar = { name: string; days: string[] | null };
 
-/** An input the user must correct: the services answer 400 with this sentence. */
-export class CostingInputError extends Error {}
+/**
+ * An input the user must correct: the services answer 400 with this sentence.
+ *
+ * `code` and `params` ride along for the refusals a person can read on the lines table: the writer
+ * that catches this error (`round-inputs.util.ts`, `asBadRequest`) sends them beside the same status
+ * and the same English `message`, so the interface says the sentence in the language of the screen
+ * (`errors:<code>`, `getApiErrorMessage`). They stay empty for the refusals the table prevents before
+ * it sends and the ones only a malformed body produces, and for the readers that take the message
+ * alone (the column copy, the restore, the conflict probe, the migration).
+ */
+export class CostingInputError extends Error {
+  constructor(message: string, readonly code?: string, readonly params?: Record<string, unknown>) {
+    super(message);
+  }
+}
 
 // From the line columns: quantity numeric(12,3), unit_price numeric(18,4). A
 // line's refusals read "Line 2: quantity accepts at most 3 decimals.".
@@ -138,8 +151,13 @@ export function missingCalendarYearMessage(calendarName: string, year: number): 
   return `${calendarName} has no working days for ${year}. Add them on the Working-day calendars page.`;
 }
 
-function lineError(n: number, text: string): CostingInputError {
-  return new CostingInputError(`Line ${n}: ${text}`);
+/**
+ * A line's refusal, "Line n: text". `code` and `params` are set on the refusals a person can read on
+ * the lines table, one code per rule, with the line it names and whatever the sentence names beside
+ * it; the others carry neither (see `CostingInputError`).
+ */
+function lineError(n: number, text: string, code?: string, params?: Record<string, unknown>): CostingInputError {
+  return new CostingInputError(`Line ${n}: ${text}`, code, params);
 }
 
 /** A sentence that starts with a common word, continued after "Line N: ". */
@@ -147,11 +165,19 @@ const continued = (sentence: string) => sentence.charAt(0).toLowerCase() + sente
 
 const isBlank = (value: unknown) => value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
 
-function limited(value: unknown, limits: DecimalLimits, n: number): string {
+/**
+ * A field of the column's own limits, "Line n: <the limit's sentence>". `field` is the key of the
+ * column the value goes to (`quantity`, `unit_price`), which the caller knows and the sentence names:
+ * the two fields take any number of digits and a minus, so a negative or an over-wide value reaches
+ * the server, and the reader shows the column's label in the language of the screen.
+ */
+function limited(value: unknown, limits: DecimalLimits, n: number, field: string): string {
   try {
     return parseLimitedDecimal(value, limits).toString();
   } catch (err) {
-    if (err instanceof DecimalLimitError) throw lineError(n, err.message);
+    if (err instanceof DecimalLimitError) {
+      throw lineError(n, err.message, 'BUDGET_LINE_VALUE_NOT_ACCEPTED', { line: n, field });
+    }
     throw err;
   }
 }
@@ -188,7 +214,10 @@ function parseDaysPerMonth(value: unknown, n: number): string {
   }
   if (scale > 3) throw lineError(n, 'days per month accepts at most 3 decimals.');
   const days = Decimal.from(`${mantissa}e${-scale}`);
-  if (days.cmp(0) <= 0 || days.cmp(DAYS_PER_MONTH_MAX) > 0) throw lineError(n, 'days per month must be more than 0 and at most 31.');
+  // The field takes any number of digits and a minus: 32, or -5, reaches the server.
+  if (days.cmp(0) <= 0 || days.cmp(DAYS_PER_MONTH_MAX) > 0) {
+    throw lineError(n, 'days per month must be more than 0 and at most 31.', 'BUDGET_LINE_DAYS_PER_MONTH', { line: n });
+  }
   return days.toString();
 }
 
@@ -227,8 +256,8 @@ export function parseCostLine(raw: unknown, year: number, n: number): CostLine {
   }
 
   const quantity_unit = choice(line.quantity_unit, QUANTITY_UNITS, n, 'unit', 'choose a unit: days, people or pieces.');
-  const quantity = limited(line.quantity, QUANTITY_LIMITS, n);
-  const unit_price = limited(line.unit_price, UNIT_PRICE_LIMITS, n);
+  const quantity = limited(line.quantity, QUANTITY_LIMITS, n, 'quantity');
+  const unit_price = limited(line.unit_price, UNIT_PRICE_LIMITS, n, 'unit_price');
   const price_basis = choice(line.price_basis, PRICE_BASES, n, 'price basis', 'choose a price basis: per day, per month or per piece.');
   if (!BASES_BY_UNIT[quantity_unit].includes(price_basis)) throw lineError(n, BASIS_FOR_UNIT[quantity_unit]);
   const frequencies = FREQUENCIES_BY_UNIT[quantity_unit];
@@ -334,14 +363,24 @@ export function computeLine(line: CostLine, year: number, calendar: LineCalendar
   // Exact: quantity (3 decimals) × unit price (4) has 7 decimals.
   const perUnit = quantity.mul(line.unit_price);
   const inLimit = (cents: bigint) => {
-    if ((cents < 0n ? -cents : cents) >= CENTS_LIMIT) throw lineError(n, 'the computed amount is too large.');
+    // Quantity and unit price each take any number of digits: their product goes over the amount columns.
+    if ((cents < 0n ? -cents : cents) >= CENTS_LIMIT) {
+      throw lineError(n, 'the computed amount is too large.', 'BUDGET_LINE_COMPUTED_TOO_LARGE', { line: n });
+    }
     return cents;
   };
 
   let days: Decimal[] | null = null;
   if (line.price_basis === 'per_day') {
     if (!calendar) throw lineError(n, 'choose a calendar for a price per day.');
-    if (!calendar.days) throw lineError(n, missingCalendarYearMessage(calendar.name, year));
+    // Its days were never entered for this year, or taken out since the lines were saved: the screen
+    // says where to put them back. The same sentence and the same parameters as the copy of a column
+    // (`budget-line-copy.ts`, `BUDGET_COPY_CALENDAR_NO_DAYS`), word for word, so they share the code.
+    if (!calendar.days) {
+      throw lineError(n, missingCalendarYearMessage(calendar.name, year), 'BUDGET_COPY_CALENDAR_NO_DAYS', {
+        line: n, calendar: calendar.name, year,
+      });
+    }
     if (calendar.days.length !== 12) throw new Error(`Calendar ${calendar.name} has ${calendar.days.length} months for ${year}.`);
     days = calendar.days.map((d) => Decimal.from(d));
   }

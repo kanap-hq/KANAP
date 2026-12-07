@@ -54,6 +54,13 @@ const COLUMN_NAMED_REFUSALS = new Set([
 ]);
 
 /**
+ * The field a line's refused value names (`BUDGET_LINE_VALUE_NOT_ACCEPTED`), as the key of the lines
+ * table's own column header (`ops:budgetTab.lines.*`), which is where the screen reads those two
+ * column names from. The server sends the column's key (`quantity`, `unit_price`).
+ */
+const LINE_FIELD_LABEL_KEYS: Record<string, string> = { quantity: 'quantity', unit_price: 'unitPrice' };
+
+/**
  * A frozen budget column as the person reads it: the name the workspace gave it (`columnName`), else
  * its product name in the screen's language (`columnKey`), else the name the server sent (`column`).
  * Every refusal that names a frozen column goes through it: a frozen column, a line delete, a type change.
@@ -309,6 +316,12 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
     // A field the sentence names (`rto_minutes`) is shown as the screen names it (`errors:fields.*`).
     if (typeof params.field === 'string' && params.field) {
       params.field = t(`errors:fields.${params.field}`, { defaultValue: params.field });
+    }
+    // A line's quantity and unit price are named by the lines table's column header, which is where
+    // that screen reads those two names from (`errors:fields.*` has neither).
+    if (code === 'BUDGET_LINE_VALUE_NOT_ACCEPTED' && typeof params.field === 'string' && params.field) {
+      const labelKey = LINE_FIELD_LABEL_KEYS[params.field];
+      if (labelKey) params.field = t(`ops:budgetTab.lines.${labelKey}`, { defaultValue: params.field });
     }
     // An environment the sentence names (`pre_prod`) is shown by its name (Pre-production).
     if (typeof params.environment === 'string' && params.environment) {

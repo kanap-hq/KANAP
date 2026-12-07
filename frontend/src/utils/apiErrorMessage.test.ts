@@ -751,6 +751,54 @@ describe('getApiErrorMessage', () => {
     }
   });
 
+  it('words a quantity and price line refusal in the language of the screen', () => {
+    /** A refusal of the lines table, as the API answers it: a 400, its `code`, the English `message` and its parameters. */
+    const refusal = (code: string, params: Record<string, unknown>) => ({
+      response: { status: 400, data: { statusCode: 400, error: 'Bad Request', code, message: 'English', params } },
+    });
+    // Each names the line the server numbers among the lines it was sent; the disabled calendar
+    // names it too. `BUDGET_COPY_CALENDAR_NO_DAYS`, already above, is the same sentence the lines
+    // table sends when a calendar has no working days for the year.
+    const cases: Array<[string, Record<string, unknown>, Record<string, string>]> = [
+      ['BUDGET_LINE_DAYS_PER_MONTH', { line: 2 }, {
+        fr: 'Ligne 2\u00a0: les jours par mois doivent valoir plus de 0 et au plus 31.',
+        de: 'Zeile 2: Tage pro Monat müssen mehr als 0 und höchstens 31 sein.',
+        es: 'Línea 2: los días por mes deben ser mayores que 0 y como máximo 31.',
+      }],
+      ['BUDGET_LINE_COMPUTED_TOO_LARGE', { line: 1 }, {
+        fr: 'Ligne 1\u00a0: le montant calculé est trop grand.',
+        de: 'Zeile 1: der berechnete Betrag ist zu groß.',
+        es: 'Línea 1: el importe calculado es demasiado grande.',
+      }],
+      ['BUDGET_LINE_CALENDAR_NOT_FOUND', { line: 3 }, {
+        fr: 'Ligne 3\u00a0: le calendrier n’a pas été trouvé.',
+        de: 'Zeile 3: der Kalender wurde nicht gefunden.',
+        es: 'Línea 3: no se ha encontrado el calendario.',
+      }],
+      ['BUDGET_LINE_CALENDAR_DISABLED', { line: 2, calendar: 'Old calendar' }, {
+        fr: 'Ligne 2\u00a0: Old calendar est désactivé. Choisissez un calendrier activé.',
+        de: 'Zeile 2: Old calendar ist deaktiviert. Wählen Sie einen aktivierten Kalender.',
+        es: 'Línea 2: Old calendar está desactivado. Elija un calendario activado.',
+      }],
+      // One code for the field's whole limit, so the sentence names the column by its header.
+      ['BUDGET_LINE_VALUE_NOT_ACCEPTED', { line: 2, field: 'quantity' }, {
+        fr: 'Ligne 2\u00a0: valeur non acceptée pour Quantité.',
+        de: 'Zeile 2: Wert für Menge nicht akzeptiert.',
+        es: 'Línea 2: valor no aceptado para Cantidad.',
+      }],
+      ['BUDGET_LINE_VALUE_NOT_ACCEPTED', { line: 1, field: 'unit_price' }, {
+        fr: 'Ligne 1\u00a0: valeur non acceptée pour Prix unitaire.',
+        de: 'Zeile 1: Wert für Stückpreis nicht akzeptiert.',
+        es: 'Línea 1: valor no aceptado para Precio unitario.',
+      }],
+    ];
+    for (const [code, params, words] of cases) {
+      for (const [language, sentence] of Object.entries(words)) {
+        expect(getApiErrorMessage(refusal(code, params), i18n.getFixedT(language), 'fallback'), `${code} in ${language}`).toBe(sentence);
+      }
+    }
+  });
+
   it('translates a refused company metric', () => {
     const refused = {
       response: {
