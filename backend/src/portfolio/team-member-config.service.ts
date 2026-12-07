@@ -546,6 +546,9 @@ export class TeamMemberConfigService {
     const mg = opts?.manager ?? this.repo.manager;
     const repo = mg.getRepository(TeamMemberConfig);
 
+    // Locked first: a rate written meanwhile waits for the delete (then finds no contributor), or
+    // is committed before it and deleted here with its audit row; it never outlives the contributor.
+    await mg.query(`SELECT id FROM portfolio_team_member_configs WHERE id = $1 FOR UPDATE`, [id]);
     const existing = await repo.findOne({ where: { id } });
     if (!existing) throw new NotFoundException('Team member config not found');
 

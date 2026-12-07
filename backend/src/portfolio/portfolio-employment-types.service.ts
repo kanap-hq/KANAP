@@ -149,6 +149,9 @@ export class PortfolioEmploymentTypesService {
     const mg = opts?.manager ?? this.typeRepo.manager;
     const repo = mg.getRepository(PortfolioEmploymentType);
 
+    // Locked first, as the rate writer locks it: a rate written meanwhile is either refused (no
+    // type) or deleted below with its audit row, never by the cascade alone.
+    await mg.query(`SELECT id FROM portfolio_employment_types WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [tenantId, id]);
     const type = await repo.findOne({ where: { id, tenant_id: tenantId } });
     if (!type) {
       throw new NotFoundException('Contract type not found');

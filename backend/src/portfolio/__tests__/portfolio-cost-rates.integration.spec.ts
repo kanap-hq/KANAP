@@ -89,7 +89,7 @@ async function testRefusals(seeded: CostRatesSeed) {
   const { tenantId, internal, alice, foreign } = seeded;
   const before = (await auditRows(seeded)).length;
   const rates = await list(seeded);
-  for (const body of [{ daily_rate: -1 }, { daily_rate: 1.234 }, { daily_rate: '400' }, { daily_rate: null }, {}, null, { daily_rate: Number.NaN }, { daily_rate: 1e13 }]) {
+  for (const body of [{ daily_rate: -1 }, { daily_rate: 1.234 }, { daily_rate: '400' }, { daily_rate: null }, {}, null, { daily_rate: Number.NaN }, { daily_rate: 1e13 }, { daily_rate: 1e-10 }, { daily_rate: 0.004 }]) {
     assert.deepEqual(await refusal(() => write(seeded, (opts) => service.setEmploymentTypeRate(tenantId, internal, body, opts))), { status: 400, code: 'COST_RATE_INVALID' }, `type: ${JSON.stringify(body)}`);
     assert.deepEqual(await refusal(() => write(seeded, (opts) => service.setContributorRate(tenantId, alice.contributor, body, opts))), { status: 400, code: 'COST_RATE_INVALID' }, `person: ${JSON.stringify(body)}`);
   }
@@ -130,6 +130,73 @@ async function testEmploymentTypeDelete(seeded: CostRatesSeed) {
   assert.deepEqual([last?.record_id, last?.action, last?.before_json, last?.after_json], [freelance, 'delete', { employment_type_id: freelance, daily_rate: 555 }, null]);
 }
 
+/** A transaction of the tenant left open, for the races. */
+async function openTransaction(tenantId: string) {
+  const runner = dataSource.createQueryRunner();
+  await runner.connect();
+  await runner.startTransaction();
+  await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
+  return runner;
+}
+
+/**
+ * A rate written while its target is deleted, on two connections: the delete waits for the write,
+ * then deletes the rate with its audit row. No rate outlives its contributor or its type, and none
+ * goes without an audit row.
+ */
+async function testRacesWithDeletes(seeded: CostRatesSeed) {
+  const { tenantId } = seeded;
+  const ids = await seed(tenantId, async (runner) => {
+    const [user] = await runner.query(`SELECT id::text AS id FROM users WHERE id = $1`, [seeded.persons.costsMember.id]);
+    const [contributor] = await runner.query(
+      `INSERT INTO portfolio_team_member_configs (tenant_id, user_id, item_number) VALUES ($1, $2, 90) RETURNING id::text AS id`,
+      [tenantId, user.id],
+    );
+    const [type] = await runner.query(
+      `INSERT INTO portfolio_employment_types (tenant_id, name, display_order) VALUES ($1, 'Race', 90) RETURNING id::text AS id`,
+      [tenantId],
+    );
+    return { user: user.id as string, contributor: contributor.id as string, type: type.id as string };
+  });
+  const races: Array<[string, (manager: any) => Promise<unknown>, (manager: any) => Promise<unknown>, string]> = [
+    [
+      'contributor',
+      (manager) => service.setContributorRate(tenantId, ids.contributor, { daily_rate: 777 }, { manager, userId: null }),
+      (manager) => new TeamMemberConfigService(null as any, new AuditService(null as any), null as any, null as any).delete(ids.contributor, null, { manager }),
+      ids.contributor,
+    ],
+    [
+      'contract type',
+      (manager) => service.setEmploymentTypeRate(tenantId, ids.type, { daily_rate: 555 }, { manager, userId: null }),
+      (manager) => new PortfolioEmploymentTypesService(null as any).delete(ids.type, tenantId, { manager, userId: null }),
+      ids.type,
+    ],
+  ];
+  for (const [what, setRate, deleteTarget, recordId] of races) {
+    const writer = await openTransaction(tenantId);
+    const deleter = await openTransaction(tenantId);
+    try {
+      await setRate(writer.manager);
+      const deleting = deleteTarget(deleter.manager).then(() => deleter.commitTransaction());
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await writer.commitTransaction();
+      await deleting;
+    } finally {
+      if (writer.isTransactionActive) await writer.rollbackTransaction();
+      if (deleter.isTransactionActive) await deleter.rollbackTransaction();
+      await writer.release();
+      await deleter.release();
+    }
+    const [{ n }] = await inTenant(tenantId, (runner) => runner.query(
+      `SELECT count(*)::int AS n FROM portfolio_cost_rates WHERE tenant_id = $1 AND (user_id = $2 OR employment_type_id = $3)`,
+      [tenantId, ids.user, ids.type],
+    ));
+    assert.equal(n, 0, `${what}: no rate outlives its target`);
+    const rows = (await auditRows(seeded)).filter((row) => row.record_id === recordId).map((row) => row.action);
+    assert.deepEqual(rows, ['create', 'delete'], `${what}: the rate's creation and deletion are audited`);
+  }
+}
+
 async function run() {
   await dataSource.initialize();
   let seeded: CostRatesSeed | null = null;
@@ -139,6 +206,7 @@ async function run() {
     await testRefusals(seeded);
     await testContributorDelete(seeded);
     await testEmploymentTypeDelete(seeded);
+    await testRacesWithDeletes(seeded);
     console.log('portfolio-cost-rates.integration.spec: ok');
   } finally {
     if (seeded) {

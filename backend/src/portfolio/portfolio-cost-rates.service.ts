@@ -35,6 +35,8 @@ export function parseDailyRate(body: unknown): string {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > MAX_DAILY_RATE) throw invalidRate();
   const cents = Math.round(value * 100);
   if (Math.abs(cents / 100 - value) > 1e-9) throw invalidRate();
+  // A positive amount never becomes 0, which would mean "not valued".
+  if (value > 0 && cents === 0) throw invalidRate();
   return (cents / 100).toFixed(2);
 }
 
