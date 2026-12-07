@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
 import { ThemeModeProvider, createAppTheme } from '../../../config/ThemeContext';
 import TaskPropertiesDrawer from './TaskPropertiesDrawer';
@@ -21,11 +21,21 @@ const LOOKUP_PEOPLE = [
   { id: 'u-lea', first_name: 'Léa', last_name: 'Martin', email: null, status: 'enabled' },
 ];
 
+// The phase list of a project task arrives after the first render on screen. The holder lets a
+// test keep that query pending (`pending: true`) and settle it once; without it the query
+// answers `[]`, as the fallback below already did.
+const phasesState: { pending: boolean; data: Array<{ id: string; name: string }> } = { pending: false, data: [] };
+let settlePhases: ((response: { data: Array<{ id: string; name: string }> }) => void) | null = null;
+
 vi.mock('../../../api', () => ({
   default: {
     get: vi.fn((url: string) => {
       if (url === '/portfolio/classification/task-types') return Promise.resolve({ data: TASK_TYPES });
       if (url === '/users/lookup') return Promise.resolve({ data: { items: LOOKUP_PEOPLE, has_more: false } });
+      if (url.endsWith('/phases')) {
+        if (!phasesState.pending) return Promise.resolve({ data: phasesState.data });
+        return new Promise<{ data: Array<{ id: string; name: string }> }>((resolve) => { settlePhases = resolve; });
+      }
       return Promise.resolve({ data: [] });
     }),
   },
@@ -249,5 +259,72 @@ describe('TaskPropertiesDrawer labels', () => {
     expect(within(row).getByText('alpha, beta')).toBeTruthy();
     expect(within(row).queryByRole('combobox')).toBeNull();
     expect(container.querySelector('.MuiChip-root')).toBeNull();
+  });
+});
+
+describe('TaskPropertiesDrawer phase while its list loads', () => {
+  // MUI writes its out-of-range warning through console.warn (SelectInput); both channels are
+  // watched so the check holds whichever one the installed version uses.
+  let warn: ReturnType<typeof vi.spyOn>;
+  let error: ReturnType<typeof vi.spyOn>;
+  const outOfRange = () => [...warn.mock.calls, ...error.mock.calls]
+    .map((call) => String(call[0]))
+    .filter((text) => text.includes('out-of-range'));
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    warn.mockRestore();
+    error.mockRestore();
+    phasesState.pending = false;
+    phasesState.data = [];
+    settlePhases = null;
+  });
+
+  const projectTask = task({
+    related_object_type: 'project',
+    related_object_id: 'p-1',
+    related_object_name: 'ERP rollout',
+    phase_id: 'ph-1',
+    phase_name: 'Build',
+  });
+
+  it('keeps the held phase in the field while the list is empty, and warns nothing', async () => {
+    phasesState.pending = true;
+    const onPatch = vi.fn();
+    renderDrawer({ readOnly: false, onPatch, task: projectTask });
+
+    expect(outOfRange()).toEqual([]);
+    expect(within(fieldRow('Phase')).getByRole('combobox')).toHaveTextContent('Build');
+    expect(onPatch).not.toHaveBeenCalled();
+
+    // The list arrives with the phase the record holds: the field keeps its name, the value stays selected.
+    await act(async () => {
+      phasesState.data = [{ id: 'ph-1', name: 'Build' }, { id: 'ph-2', name: 'Verify' }];
+      settlePhases?.({ data: phasesState.data });
+    });
+    expect(outOfRange()).toEqual([]);
+    expect(onPatch).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(within(fieldRow('Phase')).getByRole('combobox'));
+    const listbox = await screen.findByRole('listbox');
+    expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual(['Project-level', 'Build', 'Verify']);
+    expect(within(listbox).getByRole('option', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
+    expect(onPatch).not.toHaveBeenCalled();
+  });
+
+  it('keeps a phase the list does not hold in the field and out of the list', async () => {
+    phasesState.data = [{ id: 'ph-2', name: 'Verify' }];
+    renderDrawer({ readOnly: false, task: projectTask });
+
+    expect(outOfRange()).toEqual([]);
+    expect(within(fieldRow('Phase')).getByRole('combobox')).toHaveTextContent('Build');
+
+    fireEvent.mouseDown(within(fieldRow('Phase')).getByRole('combobox'));
+    const listbox = await screen.findByRole('listbox');
+    await waitFor(() => expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual(['Project-level', 'Verify']));
+    expect(within(listbox).queryByText('Build')).toBeNull();
   });
 });
