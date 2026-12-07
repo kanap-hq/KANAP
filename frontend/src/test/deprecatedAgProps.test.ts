@@ -25,12 +25,15 @@ import { describe, expect, it } from 'vitest';
 //
 // AG Grid deprecated `suppressRowClickSelection` in 32.2 ("Use `rowSelection.enableClickSelection`
 // instead.", the deprecation table in dist/package/main.cjs.js:41633), and the validation service
-// warns once per grid open. No screen of this app sets `rowSelection`, and with it unset the
+// warns once per grid open. The two grids that dropped the option (the master data copy grid, the
+// interface mapping grid) set neither `rowSelection` nor a checkbox, and with it unset the
 // installed version (32.3.9) leaves row selection off: `_getRowSelectionMode` reads no mode, so
 // `_isRowSelection` is false, `isRowSelectionBlocked()` is true and `onRowClick` returns before
-// any selection work (:27030), the `rowClicked` event having been dispatched before that check.
-// The option only produced the warning; removing it keeps "a row click selects nothing", while
-// writing the modern form would switch the selection machinery on (Space selects, and so on).
+// any selection work (:27030), the `rowClicked` event having been dispatched before that check
+// (the mapping grid's edit dialog still opens on a click). A click and Space select nothing there;
+// the option only produced the warning, and removing it keeps that, while writing the modern form
+// would switch the selection machinery on. The other grids do set `rowSelection`
+// (`ServerDataGrid`): they select by checkbox, their click selection stays off.
 const sources = import.meta.glob<string>(
   ['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.test.tsx'],
   { query: '?raw', import: 'default', eager: true },
@@ -67,7 +70,7 @@ describe('deprecated AG Grid and AG Charts properties', () => {
     expect(filesUsing(AXIS_LINE_STROKE)).toEqual([]);
   });
 
-  it('leaves row click selection to the version defaults, no screen selects rows', () => {
+  it('leaves row click selection to the version defaults, no grid carries the deprecated option', () => {
     expect(filesUsing(OLD_ROW_CLICK_SELECTION)).toEqual([]);
   });
 });
