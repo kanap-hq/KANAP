@@ -4,6 +4,8 @@ import 'dotenv/config';
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { QueryRunner } from 'typeorm';
+import { DataAccessReferences1854800000000 } from '../../migrations/1854800000000-data-access-references';
+import { DataAccessEditByCentre1856250000000 } from '../../migrations/1856250000000-data-access-edit-by-centre';
 import { TaskBudgetLineSingleType1856480000000 } from '../../migrations/1856480000000-task-budget-line-single-type';
 import { APP_URL, LIMITED_ROLE, PgClient, connect, lockOwnTables, roleExists } from './data-access-test-helpers';
 
@@ -11,12 +13,20 @@ import { APP_URL, LIMITED_ROLE, PgClient, connect, lockOwnTables, roleExists } f
  * Migration 1856480000000 (a task of a budget line carries `spend_item` for both natures), on the
  * migrated database, inside a transaction always rolled back, as the application role:
  * - down() puts the database of before back; two tenants then hold tasks of both labels, a task
- *   labelled `spend_item` on a CAPEX line and one labelled `capex_item` on an OPEX line;
+ *   labelled `spend_item` on a CAPEX line and one labelled `capex_item` on an OPEX line. The bodies
+ *   down() writes are those of the previous migrations: 1856250000000 and 1854800000000, run again,
+ *   leave five of the nine unchanged (the four others were last written by migrations that cannot
+ *   be run again, 1853960000000, 1854500000000, 1855400000000);
+ * - the nine bodies up() writes are, byte for byte, those the first version of this migration
+ *   produced by replacing text in the bodies of before (`TEXT_PATCHES`, kept here as the oracle);
  * - up(): the tasks of each tenant relabelled under its own context (counts per tenant in the log,
  *   the contradicting labels counted), `updated_at` and the search entries' dates kept, the line's
  *   name indexed for the tasks of CAPEX lines; no function and no policy names `capex_item`;
  *   `data_access_reference('task_nature', ...)` gives the line's nature;
  * - a second up() changes no function, recreates no policy and relabels nothing;
+ *
+ * The state of before comes from down(): every spec runs on one database migrated to the last
+ * migration, and the four functions named above have no other source of their previous body.
  * - up() leaves a check on `tasks` that refuses `capex_item` (23514); down() drops it first;
  * - down() labels `capex_item` again the tasks of CAPEX lines, dates kept; up() again.
  */
@@ -24,6 +34,66 @@ import { APP_URL, LIMITED_ROLE, PgClient, connect, lockOwnTables, roleExists } f
 const MIGRATION_NAME = 'TaskBudgetLineSingleType1856480000000';
 const PAST = '2020-01-02T03:04:05.123456Z';
 const NAMES_FORMER = `capex_item(?![s_a-z])`;
+/**
+ * The first version of this migration replaced text in the deployed bodies. Kept as the oracle of the
+ * complete definitions that replaced it: each replacement is expected exactly `count` times.
+ */
+type Replacement = { from: string; to: string; count: number };
+const SCOPED_TYPES: Replacement = { from: `('spend_item', 'capex_item', 'contract')`, to: `('spend_item', 'contract')`, count: 0 };
+const LINE_TYPES: Replacement = { from: `('spend_item', 'capex_item')`, to: `('spend_item')`, count: 0 };
+const types = (scoped: number, line: number): Replacement[] => [
+  ...(scoped > 0 ? [{ ...SCOPED_TYPES, count: scoped }] : []),
+  { ...LINE_TYPES, count: line },
+];
+const REL_CT_JOIN = `LEFT JOIN contracts rel_ct ON rel_ct.id = t.related_object_id AND t.related_object_type = 'contract' AND rel_ct.tenant_id = t.tenant_id`;
+const REL_CX_JOIN = `LEFT JOIN spend_items rel_cx ON rel_cx.id = t.related_object_id AND t.related_object_type = 'capex_item' AND rel_cx.tenant_id = t.tenant_id AND rel_cx.nature = 'capex'`;
+const TEXT_PATCHES: Record<string, Replacement[]> = {
+  'search_index_refresh_tasks(uuid,uuid[])': [
+    { from: ` AND rel_si.tenant_id = t.tenant_id AND rel_si.nature = 'opex'`, to: ` AND rel_si.tenant_id = t.tenant_id`, count: 1 },
+    { from: `rel_ct.name, rel_cx.product_name, `, to: `rel_ct.name, `, count: 1 },
+    { from: `${REL_CT_JOIN}\n     ${REL_CX_JOIN}`, to: REL_CT_JOIN, count: 1 },
+  ],
+  'data_access_task_visible(uuid)': types(1, 1),
+  'data_access_task_modifiable(uuid)': types(1, 1),
+  'data_access_searchable_task_ids()': types(1, 1),
+  'data_access_can_read(uuid,text,uuid)': types(1, 1),
+  'data_access_tasks_placement()': types(0, 1),
+  'data_access_reference(text,uuid)': [
+    { from: `p_type NOT IN ('task', 'line_predecessor', 'line_successor')`, to: `p_type NOT IN ('task', 'task_nature', 'line_predecessor', 'line_successor')`, count: 1 },
+    { from: `IF p_type = 'task' THEN`, to: `IF p_type IN ('task', 'task_nature') THEN`, count: 1 },
+    { from: `IF v_type IN ('spend_item', 'capex_item') THEN`, to: `IF v_type = 'spend_item' THEN`, count: 1 },
+    {
+      from: `SELECT 'BL-' || i.item_number INTO v_reference`,
+      to: `SELECT CASE WHEN p_type = 'task_nature' THEN i.nature ELSE 'BL-' || i.item_number END INTO v_reference`,
+      count: 1,
+    },
+  ],
+  'data_access_expected_policies()': types(4, 4),
+  'data_access_sync_policies()': types(4, 4),
+};
+
+/** The definitions of the nine functions, by signature (pg_get_functiondef: body, mode, search path). */
+async function definitions(client: PgClient): Promise<Record<string, string>> {
+  const rows = (await client.query(
+    `SELECT s AS signature, pg_get_functiondef(to_regprocedure(s)) AS body FROM unnest($1::text[]) s ORDER BY 1`,
+    [Object.keys(TEXT_PATCHES)],
+  )).rows;
+  return Object.fromEntries(rows.map((row: any) => [row.signature, row.body]));
+}
+
+/** The definitions the text patches give from `bodies` (`reverse`: from the patched ones back). */
+function textPatched(bodies: Record<string, string>, reverse: boolean): Record<string, string> {
+  return Object.fromEntries(Object.entries(bodies).map(([signature, body]) => {
+    let next = body;
+    for (const { from, to, count } of TEXT_PATCHES[signature]) {
+      const [source, target] = reverse ? [to, from] : [from, to];
+      assert.equal(next.split(source).length - 1, count, `oracle: ${signature} holds ${JSON.stringify(source)} ${count} time(s)`);
+      next = next.split(source).join(target);
+    }
+    return [signature, next];
+  }));
+}
+
 const FUNCTIONS = [
   'search_index_refresh_tasks', 'data_access_can_read', 'data_access_expected_policies', 'data_access_tasks_placement',
   'data_access_sync_policies', 'data_access_task_visible', 'data_access_task_modifiable', 'data_access_searchable_task_ids',
@@ -111,7 +181,7 @@ async function catalogue(client: PgClient): Promise<{ functions: string[]; polic
 
 async function functionState(client: PgClient): Promise<Array<Record<string, unknown>>> {
   return (await client.query(
-    `SELECT p.oid::regprocedure::text AS fn, p.prosecdef AS definer, p.proconfig AS config, p.proacl::text AS acl, md5(p.prosrc) AS src
+    `SELECT p.oid::regprocedure::text AS fn, pg_get_userbyid(p.proowner) AS owner, p.prosecdef AS definer, p.proconfig AS config, p.proacl::text AS acl, md5(p.prosrc) AS src
        FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = ANY ($1::text[]) ORDER BY 1`,
     [FUNCTIONS],
   )).rows;
@@ -164,9 +234,18 @@ async function scenario(client: PgClient): Promise<void> {
   assert.equal(migrated, 1, 'the database is migrated with 1856480000000');
   const withRole = await roleExists(client);
   const migratedFunctions = await functionState(client);
+  const migratedDefinitions = await definitions(client);
 
   await logged(() => migration.down(runner));
   assert.equal(await refusesFormer(client), false, 'down(): the check is dropped');
+  const downDefinitions = await definitions(client);
+  assert.deepEqual(downDefinitions, textPatched(migratedDefinitions, true), 'down(): the bodies of before, byte for byte');
+  // The previous migrations that can run again write the same five bodies.
+  await logged(async () => {
+    await new DataAccessEditByCentre1856250000000().up(runner);
+    await new DataAccessReferences1854800000000().up(runner);
+  });
+  assert.deepEqual(await definitions(client), downDefinitions, 'down(): 1856250000000 and 1854800000000 run again change no body');
   const before = await catalogue(client);
   assert.deepEqual(before.functions, [...FUNCTIONS].sort(), 'down(): the nine functions name capex_item again');
   if (withRole) {
@@ -189,7 +268,9 @@ async function scenario(client: PgClient): Promise<void> {
 
   // up()
   const upLog = await logged(() => migration.up(runner));
-  assert.ok(upLog.some((line) => line.includes('9 of 9 functions patched')), 'up(): the nine functions patched');
+  assert.ok(upLog.some((line) => line.includes('9 functions written (one label for the tasks of a line)')), 'up(): the nine functions written');
+  assert.deepEqual(await definitions(client), textPatched(downDefinitions, false), 'up(): the bodies of the text patches, byte for byte');
+  assert.deepEqual(await definitions(client), migratedDefinitions, 'up(): the bodies of the migrated database');
   assert.ok(upLog.some((line) => line.includes(`tenant ${a.slug} (${a.id}): 2 task(s) relabelled spend_item; label contradicting the line before: 1 spend_item on a CAPEX line, 1 capex_item on an OPEX line`)),
     `up(): tenant A counted on its own (${upLog.join(' | ')})`);
   assert.ok(upLog.some((line) => line.includes(`tenant ${b.slug} (${b.id}): 1 task(s) relabelled spend_item; label contradicting the line before: 0 spend_item on a CAPEX line, 0 capex_item on an OPEX line`)),
@@ -224,7 +305,6 @@ async function scenario(client: PgClient): Promise<void> {
 
   // A second up(): nothing changes.
   const againLog = await logged(() => migration.up(runner));
-  assert.ok(againLog.some((line) => line.includes('0 of 9 functions patched')), 'second up(): no function patched');
   assert.ok(againLog.some((line) => line.includes('0 task(s) relabelled in 0 tenant(s)')), 'second up(): nothing relabelled');
   assert.deepEqual(await functionState(client), upFunctions, 'second up(): the functions are unchanged');
   assert.deepEqual(await policyOids(client), upPolicies, 'second up(): no policy recreated');
