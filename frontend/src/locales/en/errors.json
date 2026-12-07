@@ -338,6 +338,7 @@
   "BUDGET_LINE_VALUE_NOT_ACCEPTED": "Line {{line}}: value not accepted for {{field}}.",
   "BUDGET_COLUMN_COPY_LINE_REFUSED": "{{item}}: {{reason}}",
   "BUDGET_COLUMN_COPY_PRICE_TOO_LARGE": "{{item}}, {{line}}: the unit price after the increase is too large.",
+  "BUDGET_RESTORE_MONTHS_NOT_FROM_LINES": "The column's lines no longer give the opening amounts: the column follows its lines.",
   "BUDGET_LINE_FROZEN": "This line has amounts in {{column}} {{year}}, a frozen budget column. Unfreeze the column first, or set an end of validity date instead of deleting the line.",
   "budget_frozen": "This line has amounts in {{column}} {{year}}, a frozen {{nature}} column. Unfreeze the column first, or change the type from a later year.",
   "DATA_FROZEN": "{{scope}} {{column}} for {{year}} is frozen. A budget administrator can unfreeze it.",

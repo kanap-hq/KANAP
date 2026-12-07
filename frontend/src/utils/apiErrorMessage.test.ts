@@ -813,6 +813,12 @@ describe('getApiErrorMessage', () => {
         de: 'Serveurs Dell, Mainframe: der Stückpreis nach der Erhöhung ist zu groß.',
         es: 'Serveurs Dell, Mainframe: el precio unitario tras el incremento es demasiado grande.',
       }],
+      // A price line without a label: the server names it `Line 1`, the screen in its own words.
+      [{ code: 'BUDGET_COLUMN_COPY_PRICE_TOO_LARGE', params: { item: 'Serveurs Dell', line: 'Line 1', lineNumber: 1 } }, {
+        fr: 'Serveurs Dell, Ligne 1 : le prix unitaire après la hausse est trop grand.',
+        de: 'Serveurs Dell, Zeile 1: der Stückpreis nach der Erhöhung ist zu groß.',
+        es: 'Serveurs Dell, Línea 1: el precio unitario tras el incremento es demasiado grande.',
+      }],
       [{ code: 'BUDGET_COLUMN_COPY_LINE_REFUSED', params: { item: 'Serveurs Dell', code: 'BUDGET_LINE_COMPUTED_TOO_LARGE', params: { line: 2 } } }, {
         fr: 'Serveurs Dell : Ligne 2 : le montant calculé est trop grand.',
         de: 'Serveurs Dell: Zeile 2: der berechnete Betrag ist zu groß.',
@@ -830,6 +836,21 @@ describe('getApiErrorMessage', () => {
         expect(getApiErrorMessage(copyRefusal(body), i18n.getFixedT(language), 'fallback'), `${code} in ${language}`).toBe(sentence);
       }
     }
+  });
+
+  it('words the restore refused because the lines give other months', () => {
+    const refused = {
+      response: {
+        status: 400,
+        data: { statusCode: 400, error: 'Bad Request', code: 'BUDGET_RESTORE_MONTHS_NOT_FROM_LINES', message: 'English', params: {} },
+      },
+    };
+    expect(getApiErrorMessage(refused, i18n.getFixedT('fr'), 'fallback'))
+      .toBe('Les lignes de la colonne ne donnent plus les montants d’ouverture : la colonne suit ses lignes.');
+    expect(getApiErrorMessage(refused, i18n.getFixedT('de'), 'fallback'))
+      .toBe('Die Zeilen der Spalte ergeben nicht mehr die Beträge beim Öffnen: Die Spalte folgt ihren Zeilen.');
+    expect(getApiErrorMessage(refused, i18n.getFixedT('es'), 'fallback'))
+      .toBe('Las líneas de la columna ya no dan los importes de apertura: la columna sigue a sus líneas.');
   });
 
   it('translates a refused company metric', () => {

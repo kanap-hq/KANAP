@@ -338,6 +338,7 @@
   "BUDGET_LINE_VALUE_NOT_ACCEPTED": "Zeile {{line}}: Wert für {{field}} nicht akzeptiert.",
   "BUDGET_COLUMN_COPY_LINE_REFUSED": "{{item}}: {{reason}}",
   "BUDGET_COLUMN_COPY_PRICE_TOO_LARGE": "{{item}}, {{line}}: der Stückpreis nach der Erhöhung ist zu groß.",
+  "BUDGET_RESTORE_MONTHS_NOT_FROM_LINES": "Die Zeilen der Spalte ergeben nicht mehr die Beträge beim Öffnen: Die Spalte folgt ihren Zeilen.",
   "BUDGET_LINE_FROZEN": "Diese Zeile hat Beträge in {{column}} {{year}}, einer eingefrorenen Budgetspalte. Heben Sie zuerst das Einfrieren der Spalte auf, oder setzen Sie ein Gültigkeitsende, statt die Zeile zu löschen.",
   "budget_frozen": "Diese Zeile hat Beträge in {{column}} {{year}}, einer eingefrorenen {{nature}}-Spalte. Heben Sie zuerst das Einfrieren der Spalte auf, oder ändern Sie den Typ ab einem späteren Jahr.",
   "DATA_FROZEN": "{{scope}} {{column}} für {{year}} ist eingefroren. Ein Budgetadministrator kann die Sperre aufheben.",

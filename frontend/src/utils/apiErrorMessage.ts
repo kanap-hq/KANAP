@@ -358,6 +358,12 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
         params.level = rightLevelLabel(t, params.level);
       }
     }
+    // A price line without a label is named `Line 2` by the server: the screen names it in its own
+    // words, as the copy's preview does.
+    if (code === 'BUDGET_COLUMN_COPY_PRICE_TOO_LARGE' && typeof params.line === 'string' && typeof params.lineNumber === 'number'
+      && params.line === `Line ${params.lineNumber}`) {
+      params.line = t('ops:operations.copyBudget.lineNumber', { n: params.lineNumber, defaultValue: params.line });
+    }
     // A copy of a column names the budget line, then the reason one of its lines gave. The reason
     // carries its own code and its own parameters, so it is worded first and the whole reads in the
     // language of the screen. An error with no code of its own has no sentence to translate: the
