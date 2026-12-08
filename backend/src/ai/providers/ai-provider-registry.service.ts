@@ -51,8 +51,4 @@ export class AiProviderRegistry {
     }
     return adapter.validateConfiguration(this.toSnapshot(settings));
   }
-
-  isChatReady(settings: AiProviderSettingsSnapshot): boolean {
-    return this.validate(settings).length === 0;
-  }
 }
