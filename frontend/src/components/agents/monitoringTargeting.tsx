@@ -12,18 +12,15 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import { useTheme } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { aiAgentControlApi } from '../../ai/aiApi';
 import type { AiAgentControlRefItem, AiMonitoringTargetingModel, AiMonitoringTargetingPredicate } from '../../ai/aiApi';
 import { compactSelectMenuProps, drawerMenuItemSx, drawerFieldValueSx, pageSelectSx } from '../../theme/formSx';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
-import { getDotColor } from '../../utils/statusColors';
-import { StatusDot } from '../design';
 import MultiChoiceField from '../fields/MultiChoiceField';
 import { isRecord } from './agentControlPrimitives';
-import { actionLinkButtonSx, compactMultiChoiceSx } from './helpdeskTargeting';
+import { actionLinkButtonSx, compactMultiChoiceSx, DotOptionLabel, statusFilterValues as stringValues } from './helpdeskTargeting';
 
 // ---------------------------------------------------------------------------
 // Monitoring flavor of the 13.6 targeting filter builder (plan 37 §4.2 / WS-A5).
@@ -102,11 +99,6 @@ export function buildMonitoringFilter(
   amount = '10',
 ): MonitoringTargetingFilter {
   return { id: monitoringFilterId(field), field, value, amount };
-}
-
-function stringValues(value: unknown): string[] {
-  const rawValues = Array.isArray(value) ? value : [value];
-  return Array.from(new Set(rawValues.map((entry) => String(entry ?? '').trim()).filter(Boolean)));
 }
 
 function positiveMinutes(value: string): number | null {
@@ -279,18 +271,6 @@ export function monitoringSeveritySemanticColor(severity: string): string {
   if (severity === 'high') return 'warning';
   if (severity === 'medium') return 'info';
   return 'default';
-}
-
-// Mirrored from helpdeskTargeting.tsx (DotOptionLabel is not exported there).
-function DotOptionLabel({ color, label }: { color: string; label: React.ReactNode }) {
-  const theme = useTheme();
-  const dotColor = getDotColor(color, theme.palette.mode);
-  return (
-    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
-      <StatusDot size={7} color={dotColor} />
-      <Typography variant="body2" sx={{ color: dotColor, minWidth: 0 }}>{label}</Typography>
-    </Stack>
-  );
 }
 
 // Read-only fallback for provider-ref rows: stored ids + a plain-language hint.
