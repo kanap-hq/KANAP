@@ -67,7 +67,8 @@ export type RecordHistorySubject = {
     | 'relation' | 'member' | 'hardware' | 'support' | 'technology_version' | 'owner' | 'vulnerability'
     | 'supplier' | 'budget_line'
     | 'sub_item' | 'leg' | 'set' | 'binding' | 'person' | 'compliance_item' | 'instance' | 'assignment' | 'business_process'
-    | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate' | 'cost_share' | 'cost_item';
+    | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate' | 'cost_share' | 'cost_item'
+    | 'cost_baseline';
   label?: string | null;
 };
 export type RecordHistoryItem = {
@@ -286,6 +287,8 @@ export function historySubjectText(subject: RecordHistorySubject, t: Translate, 
   if (subject.kind === 'cost_item') {
     return subject.label ? t('auditLogs.history.costItem', { name: subject.label }) : t('auditLogs.history.costItemNoName');
   }
+  // A photo of a project's costs: its budget.
+  if (subject.kind === 'cost_baseline') return t('auditLogs.history.costBaseline');
   if (subject.kind === 'support') return t('auditLogs.history.support');
   if (subject.kind === 'vulnerability') {
     return subject.label
@@ -343,6 +346,13 @@ export function historyChildTitle(item: RecordHistoryItem, t: Translate, table?:
   if (item.subject.kind === 'cost_item') {
     const title = historySubjectText(item.subject, t, table);
     return t(item.action === 'create' ? 'auditLogs.history.costItemCreated' : 'auditLogs.history.costItemDeleted', { title });
+  }
+  // A photo of the budget is titled by its kind: at the first move to In progress, frozen by hand,
+  // taken again; its total follows.
+  if (item.subject.kind === 'cost_baseline') {
+    const kind = (item.changes ?? []).find((change) => change.field === 'cost_baseline_kind')?.after;
+    const generic = t('auditLogs.history.costBaseline');
+    return typeof kind === 'string' ? t(`auditLogs.history.costBaselineKinds.${kind}`, { defaultValue: generic }) : generic;
   }
   if ((item.changes ?? []).length > 0) return null;
   // A segment and a binding name their own gender in each language: the generic "{{title}} added"
@@ -948,6 +958,15 @@ function costLine(change: RecordHistoryChange, context: HistoryTextContext): His
   return fieldLine(change, context);
 }
 
+/** A photo of the budget: its kind is the entry's title (`historyChildTitle`), its total the one line. */
+function costBaselineLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine | null {
+  if (change.field === 'cost_baseline_kind') return null;
+  if (change.field === 'cost_baseline_total') {
+    return { label: context.t('auditLogs.history.costBaselineTotal'), ...(has(change, 'after') ? { after: amountText(change.after, context.locale) } : {}) };
+  }
+  return fieldLine(change, context);
+}
+
 /** The sheets of a record whose fields the history reads by their own table, as the audit log detail does. */
 const CHILD_SHEET_TABLES: Readonly<Record<string, string>> = {
   'assets.hardware': 'asset_hardware_info',
@@ -972,7 +991,9 @@ export function historyLines(item: RecordHistoryItem, entryContext: HistoryTextC
         ? changes.map((change) => roundInputLine(change, context))
         : item.subject.kind === 'cost_share' || item.subject.kind === 'cost_item'
           ? changes.map((change) => costLine(change, context))
-          : changes.map((change) => fieldLine(change, context));
+          : item.subject.kind === 'cost_baseline'
+            ? changes.map((change) => costBaselineLine(change, context))
+            : changes.map((change) => fieldLine(change, context));
   return lines.filter((line): line is HistoryLine => line !== null);
 }
 

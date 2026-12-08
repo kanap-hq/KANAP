@@ -1757,7 +1757,14 @@
       "costAmountYear": "Montant {{year}}",
       "wholeLine": "Ligne entière",
       "costItemCreated": "{{title}} ajouté",
-      "costItemDeleted": "{{title}} supprimé"
+      "costItemDeleted": "{{title}} supprimé",
+      "costBaseline": "Budget",
+      "costBaselineTotal": "Total",
+      "costBaselineKinds": {
+        "first": "Budget frozen at the first move to In progress",
+        "manual": "Budget frozen by hand",
+        "redone": "Budget taken again"
+      }
     },
     "messages": {
       "loadDetailsFailed": "Impossible de charger les détails de l'entrée d'audit."
@@ -2070,7 +2077,8 @@
       "portfolio_cost_rates": "Coûts journaliers",
       "portfolio_cost_shares": "Parts des lignes budgétaires dans les coûts",
       "portfolio_cost_coverage": "Membres couverts par une ligne budgétaire",
-      "portfolio_cost_items": "Coûts saisis"
+      "portfolio_cost_items": "Coûts saisis",
+      "portfolio_project_cost_baselines": "Budgets of projects"
     },
     "title": "Journal d'audit",
     "values": {
