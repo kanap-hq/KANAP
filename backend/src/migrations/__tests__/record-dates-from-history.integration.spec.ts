@@ -71,12 +71,13 @@ function codeDating(): Record<string, Dating> {
  * Labels the record history inventory declared after the three frozen copies. Their table was born
  * empty afterwards (lot N3: `portfolio_project_business_processes`, created by 1856430000000; the
  * contributors' daily costs: `portfolio_cost_rates`, created by 1856500000000; the shares, covered
- * members and entered costs of a project or a request, labels born with 1856510000000), so no
+ * members and entered costs of a project or a request, labels born with 1856510000000; the photos
+ * of a project's budget, created by 1856520000000), so no
  * migration dates its rows and no copy can name it: merged into the copy here, never in a migration.
  */
 const COSTS_LABELS = ['portfolio_cost_coverage', 'portfolio_cost_items', 'portfolio_cost_shares'];
 const BORN_EMPTY_AFTER_THE_COPIES: Record<string, string[]> = {
-  portfolio_projects: ['portfolio_project_business_processes', ...COSTS_LABELS],
+  portfolio_projects: ['portfolio_project_business_processes', ...COSTS_LABELS, 'portfolio_project_cost_baselines'],
   portfolio_requests: ['portfolio_cost_items', 'portfolio_cost_shares'],
   portfolio_team_member_configs: ['portfolio_cost_rates'],
 };

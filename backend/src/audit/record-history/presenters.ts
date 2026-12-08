@@ -198,6 +198,7 @@ const CHILD_KIND_LABELS: Record<RecordHistoryChildKind, string> = {
   cost_rate: 'cost_rate',
   cost_share: 'cost_share',
   cost_item: 'cost_item',
+  cost_baseline: 'cost_baseline',
 };
 
 /** The kinds whose row is one link to another record, named by a key of its payload. */
@@ -2331,6 +2332,8 @@ function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: Pag
       return costShareChanges(row, ctx);
     case 'cost_item':
       return costItemChanges(row, ctx);
+    case 'cost_baseline':
+      return costBaselineChanges(row);
     default:
       return [];
   }
@@ -2406,6 +2409,19 @@ function costItemChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[]
     if (was !== now) changes.push({ field: 'amount', year, ...(before ? { before: was } : {}), ...(after ? { after: now } : {}) });
   }
   return changes;
+}
+
+/**
+ * A photo of the project's costs, its budget: its kind (first move to In progress, frozen by hand,
+ * taken again) and its total. Its detail is never written to the log.
+ */
+function costBaselineChanges(row: AuditRow): RecordHistoryChange[] {
+  const after = isPlainObject(row.after_json) ? row.after_json : null;
+  if (!after) return [];
+  return [
+    { field: 'cost_baseline_kind', after: typeof after.kind === 'string' ? after.kind : null },
+    { field: 'cost_baseline_total', after: typeof after.total === 'number' ? after.total : null },
+  ];
 }
 
 /** A budget year stored as a number or as its four digits. */

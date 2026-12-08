@@ -109,7 +109,8 @@ export type RecordHistoryChildKind =
   | 'document'
   | 'cost_rate'
   | 'cost_share'
-  | 'cost_item';
+  | 'cost_item'
+  | 'cost_baseline';
 
 export type RecordHistoryExclusion = {
   /** The physical table of the data-access inventory. */
