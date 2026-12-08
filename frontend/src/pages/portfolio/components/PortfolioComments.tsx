@@ -31,14 +31,6 @@ import {
 
 const MarkdownEditor = React.lazy(() => import('../../../components/MarkdownEditor'));
 
-const DECISION_OUTCOME_COLORS: Record<string, 'success' | 'error' | 'warning' | 'info'> = {
-  go: 'success',
-  no_go: 'error',
-  defer: 'warning',
-  need_info: 'info',
-  analysis_complete: 'info',
-};
-
 interface Activity {
   id: string;
   type: 'comment' | 'change' | 'decision';

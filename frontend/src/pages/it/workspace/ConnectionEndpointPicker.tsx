@@ -1,5 +1,5 @@
 import React from 'react';
-import { Autocomplete, Box, MenuItem, TextField, Typography } from '@mui/material';
+import { Autocomplete, Box, MenuItem, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';

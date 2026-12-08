@@ -49,7 +49,7 @@ import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../theme/formSx';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
-import { CRITICALITY_COLORS, getDotColor, LIFECYCLE_COLORS } from '../../utils/statusColors';
+import { getDotColor, LIFECYCLE_COLORS } from '../../utils/statusColors';
 import { filterCountryOptions, useCountryOptions } from '../../i18n/countries';
 import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetailWorkspaceShell';
 import { APPLICATION_NAME_MAX } from './applicationLimits';

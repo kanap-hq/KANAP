@@ -7,7 +7,7 @@ import { useCountryOptions } from '../../../i18n/countries';
 import {
   PortfolioMetadataItem,
 } from '../../portfolio/workspace/PortfolioMetadataBar';
-import { drawerMenuItemSx, drawerFieldValueSx, drawerSelectSx } from '../../../theme/formSx';
+import { drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import CommitTextField from './CommitTextField';
