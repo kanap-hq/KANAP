@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Button, Checkbox, CircularProgress, MenuItem, MenuList, Popover, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
+import { snakeToCamel } from '../../../lib/snakeToCamel';
 import type { DeploymentServer } from './ApplicationRelationsTab';
 
 type Props = {
@@ -28,7 +29,6 @@ type Props = {
 };
 
 const itemSx = { minHeight: 32, py: 0.5, fontSize: 13, color: 'kanap.text.primary' } as const;
-const camel = (value: string) => value.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 
 /**
  * The deployment servers of an application, offered to record a technology on at the version just
@@ -56,7 +56,7 @@ export default function TechnologyServersProposal({ anchorEl, align = 'left', te
     setSaving(false);
   };
   const details = (server: DeploymentServer) => [
-    ...server.environments.map((env) => t(`enums.environment.${camel(env)}`, { defaultValue: env })),
+    ...server.environments.map((env) => t(`enums.environment.${snakeToCamel(env)}`, { defaultValue: env })),
     ...server.roles.map((role) => labelFor('serverRole', role) || role),
   ].join(', ');
 
