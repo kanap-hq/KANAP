@@ -7,6 +7,7 @@ import { drawerMenuItemSx } from '../../theme/formSx';
 import { downloadBlob, extractFilenameFromDisposition } from '../../utils/downloadBlob';
 import { ExportFormat, readExportFormat, writeExportFormat } from '../csv/exportFormat';
 import { screenLanguage } from '../csv/readings';
+import { browserTimeZone } from '../csv/serverExport';
 
 /**
  * The table export of a report: the server builds the file (`GET <url>?format=csv|xlsx&language=…`,
@@ -120,12 +121,4 @@ export default function ReportExportButton({
       </Menu>
     </>
   );
-}
-
-function browserTimeZone(): string | undefined {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
-  } catch {
-    return undefined;
-  }
 }
