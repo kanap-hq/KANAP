@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
@@ -88,9 +88,8 @@ const REQUEST: TimeCosts = {
   unvalued: days(0, 0, 0),
 };
 
-function renderTab(kind: 'projects' | 'requests', answer: TimeCosts) {
+function renderTab(kind: 'projects' | 'requests', answer: TimeCosts, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   get.mockResolvedValue({ data: answer });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <MemoryRouter>
       <QueryClientProvider client={client}>
@@ -190,6 +189,38 @@ describe('CostsTab', () => {
     expect(within(rowOf('effortTypes.it')).getAllByRole('cell').map((cell) => cell.textContent)[1]).toBe('7,500');
     expect(within(rowOf('effortTypes.business')).getAllByRole('cell').map((cell) => cell.textContent)[1]).toBe('2,500');
     expect(screen.queryByText('portfolio:workspace.costs.figures.actual')).toBeNull();
+  });
+
+  describe('with the app query defaults (30 s fresh, no refetch on focus)', () => {
+    const appClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000, refetchOnWindowFocus: false } } });
+    const LATER: TimeCosts = { ...READER, totals: figures(12000, 2100, 9600) };
+
+    it('reads the costs again each time the tab opens, within the 30 seconds', async () => {
+      const client = appClient();
+      const { unmount } = renderTab('projects', READER, client);
+      expect(await screen.findByText('10,000 EUR')).toBeInTheDocument();
+      unmount();
+      renderTab('projects', LATER, client);
+      expect(await screen.findByText('12,000 EUR', undefined, { timeout: 2_000 })).toBeInTheDocument();
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads the costs again when the window regains focus, the old amounts shown until the new ones come', async () => {
+      renderTab('projects', READER, appClient());
+      expect(await screen.findByText('10,000 EUR')).toBeInTheDocument();
+      let answer: (value: { data: TimeCosts }) => void = () => {};
+      get.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+      try {
+        act(() => { focusManager.setFocused(false); });
+        act(() => { focusManager.setFocused(true); });
+        await waitFor(() => expect(get).toHaveBeenCalledTimes(2), { timeout: 2_000 });
+        expect(screen.getByText('10,000 EUR')).toBeInTheDocument();
+        await act(async () => { answer({ data: LATER }); });
+        expect(await screen.findByText('12,000 EUR')).toBeInTheDocument();
+      } finally {
+        focusManager.setFocused(undefined);
+      }
+    });
   });
 
   it('says in one line that a request has no estimate yet', async () => {

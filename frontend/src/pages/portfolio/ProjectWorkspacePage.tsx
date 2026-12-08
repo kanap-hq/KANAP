@@ -404,6 +404,8 @@ export default function ProjectWorkspacePage() {
         old ? { ...old, ...patch } : old
       ));
       queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
+      // The planned dates and the IT lead change the costs, shown beside this panel on the Costs tab.
+      queryClient.invalidateQueries({ queryKey: ['portfolio-costs'] });
     } catch (error) {
       setSaveError(getApiErrorMessage(error, t, t('portfolio:workspace.project.messages.savePanelFailed')));
       await refetch();
