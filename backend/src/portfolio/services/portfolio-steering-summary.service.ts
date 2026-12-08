@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { normalizeReportTimeZone } from '../../common/report-period';
 import { SteeringFlow, SteeringSummaryResponse } from '../dto/steering-summary.dto';
+import { num, shiftDay, todayIn } from './portfolio-flow-report.service';
 
 /** Periods the strip offers. Anything else falls back to the middle one. */
 export const STEERING_DAYS = [7, 30, 90] as const;
@@ -33,34 +34,12 @@ type StaleRow = {
   last_activity_at: string | null;
 };
 
-const num = (value: unknown): number => {
-  const parsed = Number(value ?? 0);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-
 export type SteeringSummaryQuery = { days?: unknown; timeZone?: string | null };
 
 /** The requested period, or the default when it is missing or not one of the offered ones. */
 export function normalizeSteeringDays(value: unknown): number {
   const parsed = Number(String(value ?? '').trim());
   return (STEERING_DAYS as readonly number[]).includes(parsed) ? parsed : STEERING_DEFAULT_DAYS;
-}
-
-/** Today in the viewer's zone, as `YYYY-MM-DD`. */
-function todayIn(timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-}
-
-/** `day` shifted by a whole number of calendar days, both sides `YYYY-MM-DD`. */
-function shiftDay(day: string, offset: number): string {
-  const shifted = new Date(`${day}T00:00:00Z`);
-  shifted.setUTCDate(shifted.getUTCDate() + offset);
-  return shifted.toISOString().slice(0, 10);
 }
 
 /**
