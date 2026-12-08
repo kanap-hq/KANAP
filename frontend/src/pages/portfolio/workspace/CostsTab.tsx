@@ -10,6 +10,7 @@ import { useAuth } from '../../../auth/AuthContext';
 import YearTabs from '../../../components/navigation/YearTabs';
 import InfoHint from '../../../components/workspace/InfoHint';
 import { formatAmount, formatDecimal } from '../../../i18n/formatters';
+import { viewerTimeZone } from '../../../lib/viewerTimeZone';
 import { useLocale } from '../../../i18n/useLocale';
 import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
@@ -71,14 +72,6 @@ const costsSx: SxProps<Theme> = (theme) => ({
 });
 
 const sumOf = (rows: Figures[], key: FigureKey) => rows.reduce((sum, row) => sum + row[key], 0);
-
-const viewerTimeZone = (): string => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
-};
 
 /**
  * Every amount comes from the server in whole units (each person's rounded once, blocks and totals
