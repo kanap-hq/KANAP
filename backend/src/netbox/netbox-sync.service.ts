@@ -12,6 +12,7 @@ import { AiAdapterConfig } from '../ai/control-plane/providers/adapter-config.en
 import { AssetsService } from '../assets/services';
 import { assertPublicHttpUrl } from '../common/ssrf-guard';
 import { withTenantExecution } from '../common/tenant-runner';
+import { toIsoOrNull } from '../common/to-iso-or-null';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { AssetExternalLinkState } from './asset-external-link.entity';
 import { NetboxClient } from './netbox.client';
@@ -307,12 +308,6 @@ function emptyRecordCounts(): Record<AssetExternalLinkState, number> {
   return { linked: 0, ambiguous: 0, missing: 0, ignored: 0, error: 0 };
 }
 
-function isoOrNull(value: Date | string | null | undefined): string | null {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
 /** A message safe to show an administrator, whatever went wrong. */
 export function plainErrorMessage(error: unknown): string {
   if (error instanceof NetboxApiError) {
@@ -526,8 +521,8 @@ export class NetboxSyncService {
         .map((id: string) => candidateById.get(id))
         .filter((asset: unknown): asset is { id: string; name: string; asset_reference: string | null } => !!asset),
       message: netboxNoticeFromStore(row.message_code, row.message_params),
-      last_seen_at: isoOrNull(row.last_seen_at),
-      last_synced_at: isoOrNull(row.last_synced_at),
+      last_seen_at: toIsoOrNull(row.last_seen_at),
+      last_synced_at: toIsoOrNull(row.last_synced_at),
     }));
   }
 
