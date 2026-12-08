@@ -25,8 +25,6 @@ import { AiConversationService } from './ai-conversation.service';
 import { AiModelResolutionError, AiModelResolverService, ResolvedModel } from './ai-model-resolver.service';
 import { AiMutationPreviewService } from './ai-mutation-preview.service';
 import { AiPolicyService } from './ai-policy.service';
-import { AiSecretCipherService } from './ai-secret-cipher.service';
-import { AiSettingsService } from './ai-settings.service';
 import { AiSystemPromptService } from './ai-system-prompt.service';
 import {
   AiContextBudgetSectionBreakdown,
@@ -1231,8 +1229,6 @@ export class AiChatOrchestratorService {
   constructor(
     private readonly tenantExecutor: AiTenantExecutionService,
     private readonly policy: AiPolicyService,
-    private readonly settings: AiSettingsService,
-    private readonly cipher: AiSecretCipherService,
     private readonly modelResolver: AiModelResolverService,
     private readonly providerRegistry: AiProviderRegistry,
     private readonly builtinUsage: AiBuiltinUsageService,
