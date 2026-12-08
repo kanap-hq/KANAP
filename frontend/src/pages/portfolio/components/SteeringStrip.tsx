@@ -6,6 +6,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import api from '../../../api';
 import KanapDialog from '../../../components/design/KanapDialog';
 import { formatShortDate } from '../../../lib/dateFormat';
+import { viewerTimeZone } from '../../../lib/viewerTimeZone';
 import { getProjectStatusLabel } from '../../../utils/portfolioI18n';
 import { getDotColor, PROJECT_STATUS_COLORS } from '../../../utils/statusColors';
 import { textTabSx, textTabsSx } from '../../../theme/formSx';
@@ -69,14 +70,6 @@ const storeDays = (days: number) => {
     window.localStorage.setItem(STEERING_DAYS_STORAGE_KEY, String(days));
   } catch {
     // Remembering the period is a convenience, never a requirement.
-  }
-};
-
-const viewerTimeZone = (): string => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
   }
 };
 
