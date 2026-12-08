@@ -67,7 +67,7 @@ export type RecordHistorySubject = {
     | 'relation' | 'member' | 'hardware' | 'support' | 'technology_version' | 'owner' | 'vulnerability'
     | 'supplier' | 'budget_line'
     | 'sub_item' | 'leg' | 'set' | 'binding' | 'person' | 'compliance_item' | 'instance' | 'assignment' | 'business_process'
-    | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document';
+    | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate';
   label?: string | null;
 };
 export type RecordHistoryItem = {
@@ -279,6 +279,8 @@ export function historySubjectText(subject: RecordHistorySubject, t: Translate, 
   }
   if (subject.kind === 'hardware') return t('auditLogs.history.hardware');
   if (subject.kind === 'time_entry') return t('auditLogs.history.timeEntry');
+  // A contributor's own daily rate (read with the portfolio costs right only).
+  if (subject.kind === 'cost_rate') return t('auditLogs.history.costRate');
   if (subject.kind === 'support') return t('auditLogs.history.support');
   if (subject.kind === 'vulnerability') {
     return subject.label
@@ -500,7 +502,7 @@ function eventLabel(change: RecordHistoryChange, value: unknown, t: Translate): 
   if (change.field === 'role') return roleText(value, t);
   if (change.field === 'permission') {
     const right = rightText(change.resource, t);
-    return typeof value === 'string' && value ? `${right} (${rightLevelLabel(asTFunction(t), value)})` : right;
+    return typeof value === 'string' && value ? `${right} (${rightLevelLabel(asTFunction(t), value, change.resource)})` : right;
   }
   if (change.field === 'data_access_node') {
     const node = accessNodeText(change.node, t);
@@ -797,7 +799,7 @@ function peopleLine(change: RecordHistoryChange, context: HistoryTextContext): H
       return { label: t('dataAccess.accessLabel', { name: accessNodeText(change.node, t) }), ...sides(change, (value) => accessText(value, t)) };
     case 'permission':
       // No right reads as the roles page shows it: "None".
-      return { label: rightText(change.resource, t), ...sides(change, (value) => rightLevelLabel(asTFunction(t), typeof value === 'string' && value ? value : 'none')) };
+      return { label: rightText(change.resource, t), ...sides(change, (value) => rightLevelLabel(asTFunction(t), typeof value === 'string' && value ? value : 'none', change.resource)) };
     case 'duplicated_from':
       return typeof change.after === 'string' && change.after
         ? { text: t('auditLogs.history.duplicatedFrom', { name: roleText(change.after, t) }) }

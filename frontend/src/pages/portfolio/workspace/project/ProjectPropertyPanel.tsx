@@ -89,6 +89,8 @@ export default function ProjectPropertyPanel({
     }
     try {
       await action();
+      // The leads and contributors share the estimate: the Costs tab, shown beside this panel, follows.
+      void queryClient.invalidateQueries({ queryKey: ['portfolio-costs'] });
       if (refetchOnSuccess) {
         await onRefetch();
       }
@@ -98,7 +100,7 @@ export default function ProjectPropertyPanel({
       );
       await onRefetch();
     }
-  }, [onLocalUpdate, onRefetch, t]);
+  }, [onLocalUpdate, onRefetch, queryClient, t]);
 
   // An inactive source or category the record carries stays shown by its name.
   const sourceOptions = React.useMemo(() => withCarriedValue(sources, form?.source_id, classification?.sources), [classification?.sources, form?.source_id, sources]);

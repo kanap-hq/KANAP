@@ -40,7 +40,9 @@ function writePart(res: Response, part: string): Promise<void> {
 
 /**
  * Admin › Audit log: every route reads, at `organization:reader`, and every route is reserved to
- * people with access to all data (the log shows the before and after of every table).
+ * people with access to all data (the log shows the before and after of every table). The rows of
+ * a label closed by a right (`right-closed-labels.ts`: the daily rates) are left out of the four
+ * reads for whoever lacks that right.
  */
 @ReservedToUnscopedDataAccess()
 @UseGuards(JwtAuthGuard)
@@ -56,6 +58,7 @@ export class AuditLogsController {
       manager: ctx.manager,
       tenantId: ctx.tenantId,
       viewer: incidentViewerFromContext(ctx),
+      reader: { isAdmin: ctx.isAdmin, permissions: ctx.permissions },
     });
   }
 
@@ -67,6 +70,7 @@ export class AuditLogsController {
       manager: ctx.manager,
       tenantId: ctx.tenantId,
       viewer: incidentViewerFromContext(ctx),
+      reader: { isAdmin: ctx.isAdmin, permissions: ctx.permissions },
     });
   }
 
@@ -87,7 +91,12 @@ export class AuditLogsController {
   ): Promise<void> {
     if (!ctx.manager) throw new BadRequestException('The audit log export needs a tenant.');
     const format = parseExportFormat(query?.format);
-    const opts = { manager: ctx.manager, tenantId: ctx.tenantId, viewer: incidentViewerFromContext(ctx) };
+    const opts = {
+      manager: ctx.manager,
+      tenantId: ctx.tenantId,
+      viewer: incidentViewerFromContext(ctx),
+      reader: { isAdmin: ctx.isAdmin, permissions: ctx.permissions },
+    };
     if (format === 'xlsx') {
       const file = await this.svc.exportXlsx(query, opts);
       if (file.truncated) res.setHeader(AUDIT_LOG_EXPORT_TRUNCATED_HEADER, String(file.limit));

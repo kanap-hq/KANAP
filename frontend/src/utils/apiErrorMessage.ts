@@ -351,11 +351,10 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
     }
     // A missing module right names its module and level as the roles screen shows them.
     if (code === 'MODULE_RIGHT_REQUIRED') {
-      if (typeof params.resource === 'string' && params.resource) {
-        params.resource = moduleRightLabel(t, params.resource);
-      }
+      const right = typeof params.resource === 'string' && params.resource ? params.resource : null;
+      if (right) params.resource = moduleRightLabel(t, right);
       if (typeof params.level === 'string' && params.level) {
-        params.level = rightLevelLabel(t, params.level);
+        params.level = rightLevelLabel(t, params.level, right);
       }
     }
     // A price line without a label is named `Line 2` by the server: the screen names it in its own

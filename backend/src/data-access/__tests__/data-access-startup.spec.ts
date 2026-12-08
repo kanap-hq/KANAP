@@ -7,6 +7,7 @@ import { DataAccessContractPolicies1855400000000 } from '../../migrations/185540
 import { Onboarding1856010000000 } from '../../migrations/1856010000000-onboarding';
 import { DataAccessEditByCentre1856250000000 } from '../../migrations/1856250000000-data-access-edit-by-centre';
 import { TaskBudgetLineSingleType1856480000000 } from '../../migrations/1856480000000-task-budget-line-single-type';
+import { PortfolioCosts1856500000000 } from '../../migrations/1856500000000-portfolio-costs';
 import { dropUpdatedAtTriggers } from '../../common/updated-at-trigger';
 import {
   DataAccessSession,
@@ -233,14 +234,17 @@ async function testForeignRelations(admin: PgClient): Promise<void> {
     // keys on users (tenant_id, id): both are reverted first, as a real down chain would, then
     // migrated again after lot 1. The edit-by-centre rule (2026-11-21) redefines lot 5's
     // functions: it goes back first and comes again last, after the single label of the tasks of
-    // lines (2026-12-07), which patches functions of both.
+    // lines (2026-12-07), which patches functions of both. The daily rates of the portfolio costs
+    // (2026-12-08) also key on users (tenant_id, id): they go back first and come again last.
     const lotFive = new DataAccessContractPolicies1855400000000();
     const onboarding = new Onboarding1856010000000();
     const editByCentre = new DataAccessEditByCentre1856250000000();
     const singleType = new TaskBudgetLineSingleType1856480000000();
+    const portfolioCosts = new PortfolioCosts1856500000000();
     // The modification date triggers (1856270000000) came later: their WHEN clause names
     // contracts.cost_center_id, which lot 1's down() drops. The database of these migrations' time.
     await dropUpdatedAtTriggers(queryRunner);
+    await portfolioCosts.down(queryRunner);
     await singleType.down(queryRunner);
     await editByCentre.down(queryRunner);
     await onboarding.down(queryRunner);
@@ -257,6 +261,7 @@ async function testForeignRelations(admin: PgClient): Promise<void> {
     await onboarding.up(queryRunner);
     await editByCentre.up(queryRunner);
     await singleType.up(queryRunner);
+    await portfolioCosts.up(queryRunner);
     assert.equal(await granted(admin, 'companies'), true, 'up() granted again');
     assert.deepEqual(await checkDataAccessAvailability(savepointSession(admin)), { available: true, missing: [] });
     const { rows } = await admin.query(
