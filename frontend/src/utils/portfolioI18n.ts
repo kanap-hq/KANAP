@@ -32,26 +32,6 @@ export const DECISION_OUTCOME_ORDER = [
   'analysis_complete',
 ] as const;
 
-export const PHASE_STATUS_ORDER = [
-  'pending',
-  'in_progress',
-  'completed',
-] as const;
-
-export const MILESTONE_STATUS_ORDER = [
-  'pending',
-  'achieved',
-  'missed',
-] as const;
-
-export const FEASIBILITY_STATUS_ORDER = [
-  'blocker',
-  'major_concerns',
-  'minor_concerns',
-  'no_concerns',
-  'not_assessed',
-] as const;
-
 const humanize = (value: string) =>
   value
     .replace(/_/g, ' ')

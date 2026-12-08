@@ -64,11 +64,6 @@ export type CostCenterWrite = {
 
 export type CostCenterPatch = Partial<CostCenterWrite>;
 
-export type CostCenterBulkDeleteResult = {
-  deleted: string[];
-  failed: Array<{ id: string; name: string; reason: string }>;
-};
-
 export const COST_CENTERS_ENDPOINT = '/cost-centers';
 
 /** Separator of the list label, the same as the server's `cost_center_label`. */
@@ -107,9 +102,4 @@ export async function updateCostCenter(id: string, patch: CostCenterPatch): Prom
 
 export async function deleteCostCenter(id: string): Promise<void> {
   await api.delete(`${COST_CENTERS_ENDPOINT}/${id}`);
-}
-
-export async function deleteCostCenters(ids: string[]): Promise<CostCenterBulkDeleteResult> {
-  const res = await api.delete<CostCenterBulkDeleteResult>(`${COST_CENTERS_ENDPOINT}/bulk`, { data: { ids } });
-  return res.data;
 }

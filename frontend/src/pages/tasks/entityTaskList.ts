@@ -34,11 +34,6 @@ export type EntityTaskListNav = {
 
 export const ENTITY_TASK_LIST_QUERY_KEYS = ['taskStatus', 'taskPhase'] as const;
 
-export const DEFAULT_ENTITY_TASK_LIST_FILTERS: EntityTaskListFilters = {
-  statuses: [],
-  phases: [],
-};
-
 const TASK_STATUS_VALUES = new Set<string>(TASK_STATUS_OPTIONS.map((option) => option.value));
 
 // A budget line of either nature is read on the neutral route: the OPEX-only route answers 404 for
