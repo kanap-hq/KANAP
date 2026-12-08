@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PermissionGuard } from '../../auth/permission.guard';
@@ -19,7 +19,9 @@ import { costsViewOf, spreadOverYears } from '../portfolio-time-costs.service';
 // - the estimate spreads in equal parts per day over the planned dates, from the planned start to
 //   the planned end; the remaining work from the later of today and the planned start to the planned
 //   end; without both dates (or an end before the start), both follow the second rule;
-// - nothing in `src/ai` imports the services of the costs: Kad and MCP never read a rate through them.
+// - nothing in `src/ai` imports the services of the costs: Kad and MCP never read a rate through them;
+// - only the budget's service, its migration and the inventories name the table of its photos: their
+//   detail is read only through the masking of `portfolio-cost-baselines.service.ts` (E3-12).
 
 type Rights = Array<[string, string]>;
 
@@ -179,12 +181,44 @@ function testNoAiImport() {
   assert.deepEqual(offenders, []);
 }
 
+/**
+ * The photos of a project's budget keep every line, whoever may read it: only their service reads
+ * them, masked for the reader. Anything else naming the table (a query of Kad or MCP, a report) would
+ * read the detail whole. The tests are left out.
+ */
+const BASELINE_TABLE_NAMED_BY = [
+  'admin/tenants/tenant-purge.inventory.ts',
+  'audit/record-history/records/portfolio_projects.ts',
+  'audit/right-closed-labels.ts',
+  'common/tenant-isolation.inventory.ts',
+  'migrations/1856520000000-portfolio-project-cost-baselines.ts',
+  'portfolio/portfolio-cost-baselines.service.ts',
+];
+
+function testTheBaselineTableIsNamedByItsOwnersOnly() {
+  const root = join(__dirname, '..', '..');
+  const naming: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) {
+        if (name !== '__tests__') walk(path);
+      } else if (name.endsWith('.ts') && readFileSync(path, 'utf8').includes('portfolio_project_cost_baselines')) {
+        naming.push(relative(root, path).split(sep).join('/'));
+      }
+    }
+  };
+  walk(root);
+  assert.deepEqual(naming.sort(), BASELINE_TABLE_NAMED_BY);
+}
+
 async function run() {
   await testTheGuard();
   await testTheHandlers();
   testTheView();
   testTheSpread();
   testNoAiImport();
+  testTheBaselineTableIsNamedByItsOwnersOnly();
   console.log('portfolio-time-costs.spec: ok');
 }
 
