@@ -255,9 +255,9 @@ export class PortfolioCostBaselinesService {
   constructor(private readonly costs: PortfolioCostsService) {}
 
   /**
-   * The photo of the first move to In progress, by the two status writes (`crud.update`,
-   * `status.addComment`), after the project is saved, in the same transaction: a calculation that
-   * fails undoes the move. Nothing when a photo already exists.
+   * The photo taken at a move to In progress of a project without one (P42), by the two status
+   * writes (`crud.update`, `status.addComment`), after the project is saved, in the same
+   * transaction: a calculation that fails undoes the move. Nothing when a photo already exists.
    */
   async captureFirst(tenantId: string, projectId: string, opts: WriteOpts): Promise<boolean> {
     if (!(await lockProject(opts.manager, tenantId, projectId))) throw new NotFoundException('Project not found');

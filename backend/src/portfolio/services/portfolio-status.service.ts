@@ -54,7 +54,7 @@ export class PortfolioStatusService extends PortfolioProjectsBaseService {
     const normalizedContent = await normalizeMarkdownRichText(content, { fieldName: 'content' });
     let changedFields: Record<string, [unknown, unknown]> | null = null;
     let oldStatus: string | null = null;
-    let frozen = false;
+    let movedToInProgress = false;
 
     // Handle status change if requested (only for decisions)
     if (isDecision && opts?.newStatus) {
@@ -69,7 +69,8 @@ export class PortfolioStatusService extends PortfolioProjectsBaseService {
       if (newStatus === 'in_progress' && project.status !== 'in_progress') {
         this.validateInProgressRequirements(project, {});
 
-        frozen = captureBaselineOnce(project);
+        captureBaselineOnce(project);
+        movedToInProgress = true;
         // The actual start is set once, the first time the project moves to In progress.
         if (project.actual_start == null) {
           project.actual_start = new Date();
@@ -83,8 +84,8 @@ export class PortfolioStatusService extends PortfolioProjectsBaseService {
 
       project.status = newStatus;
       await repo.save(project);
-      // The budget: the photo of the costs, after the save, in the same transaction.
-      if (frozen) await this.baselines.captureFirst(tenantId, project.id, { manager: mg, userId });
+      // The budget: the photo of the costs when the project has none (P42), after the save, in the same transaction.
+      if (movedToInProgress) await this.baselines.captureFirst(tenantId, project.id, { manager: mg, userId });
       await this.audit.log({
         table: 'portfolio_projects',
         recordId: project.id,

@@ -37,17 +37,16 @@ export interface ServiceOpts {
  * Timeline uses to show it. The first move to In progress copies the current
  * plan into the four baseline fields. A later move leaves a stored baseline.
  *
- * True when it froze the baseline now: the caller then takes the photo of the
- * costs (`PortfolioCostBaselinesService.captureFirst`), after the project is
- * saved, in the same transaction.
+ * The photo of the costs is apart: the caller takes it at every move to In
+ * progress of a project without one (`PortfolioCostBaselinesService.captureFirst`,
+ * P42), after the project is saved, in the same transaction.
  */
-export function captureBaselineOnce(project: PortfolioProject): boolean {
-  if (project.baseline_start_date != null || project.baseline_end_date != null) return false;
+export function captureBaselineOnce(project: PortfolioProject): void {
+  if (project.baseline_start_date != null || project.baseline_end_date != null) return;
   project.baseline_start_date = project.planned_start;
   project.baseline_end_date = project.planned_end;
   project.baseline_effort_it = project.estimated_effort_it;
   project.baseline_effort_business = project.estimated_effort_business;
-  return true;
 }
 
 /**

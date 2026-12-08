@@ -517,6 +517,35 @@ async function testAHiddenLineReplaced(runner: QueryRunner, w: World) {
   });
 }
 
+/**
+ * P42: any move to In progress of a project without a photo takes it, whether the baseline dates were
+ * just stored or already there; a project with a photo never takes another by a status change.
+ */
+async function testAnyMoveWithoutAPhoto(runner: QueryRunner, w: World) {
+  const crud = crudFor(runner);
+  const move = (id: string, status: string) => crud.update(id, { status } as any, w.tenantId, w.ada, { manager: runner.manager });
+  const [planned] = await runner.query(
+    `INSERT INTO portfolio_projects (tenant_id, item_number, name, status, planned_start, planned_end, estimated_effort_it, baseline_start_date, baseline_end_date, baseline_effort_it)
+     VALUES ($1, 5, 'Imported planned with a baseline', 'planned', '2026-01-01', '2026-12-31', 0, '2025-06-01', '2025-12-31', 7) RETURNING id`,
+    [w.tenantId],
+  );
+  await move(planned.id, 'in_progress');
+  assert.deepEqual((await photos(runner, w, planned.id)).map((photo) => photo.kind), ['first'], 'the baseline dates were already there');
+
+  const [under] = await runner.query(
+    `INSERT INTO portfolio_projects (tenant_id, item_number, name, status, planned_start, planned_end, estimated_effort_it, baseline_start_date, baseline_end_date)
+     VALUES ($1, 6, 'Imported in progress', 'in_progress', '2026-01-01', '2026-12-31', 0, '2025-06-01', '2025-12-31') RETURNING id`,
+    [w.tenantId],
+  );
+  assert.equal((await read(runner, w, 'reader', under.id)).budget.state, 'not_frozen', 'imported under way: not frozen');
+  await move(under.id, 'on_hold');
+  assert.equal((await photos(runner, w, under.id)).length, 0);
+  await move(under.id, 'in_progress');
+  await move(under.id, 'on_hold');
+  await move(under.id, 'in_progress');
+  assert.deepEqual((await photos(runner, w, under.id)).map((photo) => photo.kind), ['first'], 'one photo, at the resumption');
+}
+
 /** The History: one entry per photo, its kind and total, never its detail; closed without the costs right. */
 async function testTheHistory(runner: QueryRunner, w: World) {
   const entries = async (permissions: Record<string, string>) => {
@@ -554,6 +583,7 @@ async function run() {
     await testADeletedPerson(runner, w);
     await testCoveredByAHiddenLine(runner, w);
     await testAHiddenLineReplaced(runner, w);
+    await testAnyMoveWithoutAPhoto(runner, w);
     await testTheHistory(runner, w);
   } finally {
     await runner.rollbackTransaction();

@@ -620,7 +620,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
       : undefined;
 
     // Status transition handling
-    let frozen = false;
+    let movedToInProgress = false;
     if (has('status')) {
       const newStatus = this.normalizeStatus(body.status);
       if (newStatus !== existing.status) {
@@ -636,7 +636,8 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
           existing.estimated_effort_business = 0;
         }
 
-        frozen = captureBaselineOnce(existing);
+        captureBaselineOnce(existing);
+        movedToInProgress = true;
         // The actual start is set once, the first time the project moves to In progress.
         if (existing.actual_start == null) {
           existing.actual_start = new Date();
@@ -699,8 +700,9 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     // The purpose lives in a bound document: its change writes the project's history entry
     // (portfolio_project_documents), which dates it (audit/record-dating.ts).
     const saved = await repo.save(existing);
-    // The budget: the photo of the costs, after the save (it reads the saved estimate), in the same transaction.
-    if (frozen) await this.baselines.captureFirst(tenantId, saved.id, { manager: mg, userId, audit: opts?.audit });
+    // The budget: the photo of the costs when the project has none (P42), after the save (it reads the saved
+    // estimate), in the same transaction.
+    if (movedToInProgress) await this.baselines.captureFirst(tenantId, saved.id, { manager: mg, userId, audit: opts?.audit });
     const sourceDescriptor = {
       id: saved.id,
       tenant_id: saved.tenant_id,
