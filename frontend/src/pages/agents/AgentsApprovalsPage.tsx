@@ -45,7 +45,6 @@ import {
 import {
   aiAgentControlApi,
   type AiAgentControlActionRequest,
-  type AiAgentControlWorkItem,
 } from '../../ai/aiApi';
 import RunTraceDialog from '../../components/agents/RunTraceDialog';
 import { useLocale } from '../../i18n/useLocale';
