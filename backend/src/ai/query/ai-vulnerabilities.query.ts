@@ -26,7 +26,7 @@ import {
   technologyInEstateSql,
   vulnerabilityCountsEnabled,
 } from '../../vulnerabilities/vulnerability-reach-counts';
-import { DATE_OPS, filterModels, day, finite } from './ai-filter-input';
+import { DATE_OPS, NUMBER_OPS, filterModels, day, finite } from './ai-filter-input';
 import type { AiVulnerabilityFeed } from './ai-filter.types';
 import type { AiApplicationsReach } from './ai-technologies.query';
 
@@ -163,15 +163,6 @@ const SORTS: Record<string, string> = {
   applications_reached: 'x.applications_reached',
   created_at: 'x.created_at',
   updated_at: 'x.updated_at',
-};
-
-const NUMBER_OPS: Record<string, string> = {
-  equals: '=',
-  notEqual: '<>',
-  greaterThan: '>',
-  greaterThanOrEqual: '>=',
-  lessThan: '<',
-  lessThanOrEqual: '<=',
 };
 
 /** A set filter's ticked values: the non-blank strings, trimmed, and whether `null` (blank) is ticked. */

@@ -5,6 +5,7 @@ import { AiSettingsService } from '../../ai-settings.service';
 import { GlpiService } from '../../glpi/glpi.service';
 import { GlpiAssignableGroup, GlpiCategory, GlpiConnectionOverrides, GlpiTechnician, GlpiTicket, GlpiTicketFollowup, GlpiTicketGroupAssociation, GlpiTicketUserAssociation } from '../../glpi/glpi.types';
 import { classificationContextWithoutCatalogue } from './ticket-classification';
+import { asRecord as objectOrNull } from '../../../common/object-guards';
 import { decodeHtmlEntities, decodeNumericHtmlEntities, HTML_TEXT_ENTITIES } from '../../../common/html-entities';
 import { GLPI_TICKETING_IMPLEMENTATION, LEGACY_GLPI_TICKETING_PROVIDER_KEY } from './provider-constants';
 import {
@@ -142,12 +143,6 @@ function textOrNull(value: unknown): string | null {
     ? String(value).trim()
     : '';
   return text.length > 0 ? text : null;
-}
-
-function objectOrNull(value: unknown): Record<string, unknown> | null {
-  return value != null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
 }
 
 function glpiStatusLabel(value: string | null): string {

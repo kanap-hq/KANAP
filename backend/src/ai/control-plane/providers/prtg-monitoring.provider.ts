@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { asRecord as objectOrNull } from '../../../common/object-guards';
 import { decodeHtmlEntities, HTML_TEXT_ENTITIES } from '../../../common/html-entities';
 import {
   PrtgService,
@@ -174,12 +175,6 @@ const PRTG_ACTION_PLANNER_PROFILE: ProviderActionPlannerProfile = {
 
 function nowIso(): string {
   return new Date().toISOString();
-}
-
-function objectOrNull(value: unknown): Record<string, unknown> | null {
-  return value != null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
 }
 
 // PRTG message columns carry HTML markup — alert text crosses the contract

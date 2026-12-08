@@ -7,7 +7,7 @@ import { versionInUseSql, versionSupportSql } from '../../technologies/reports/v
 import { countingRowSql, rowJoinsSql, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
 import { inServiceSql, technologyServerFiguresSql } from '../../technologies/technology-reach.service';
 import type { AiContextEntityType, AiExecutionContextWithManager, AiSearchEntityType } from '../ai.types';
-import { DATE_OPS, filterModels, day, finite } from './ai-filter-input';
+import { DATE_OPS, NUMBER_OPS, filterModels, day, finite } from './ai-filter-input';
 import { resolveAiParticipationAccessScope } from './ai-query-scope.util';
 
 /**
@@ -210,15 +210,6 @@ const SORTS: Record<string, string> = {
   open_vulnerabilities: 'r.open_vulnerabilities',
   created_at: 'r.created_at',
   updated_at: 'r.updated_at',
-};
-
-const NUMBER_OPS: Record<string, string> = {
-  equals: '=',
-  notEqual: '<>',
-  greaterThan: '>',
-  greaterThanOrEqual: '>=',
-  lessThan: '<',
-  lessThanOrEqual: '<=',
 };
 
 /** A set filter's ticked values: the strings, trimmed, and whether `null` (blank) is ticked. */
