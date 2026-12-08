@@ -1,14 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 import TableIcon from '@mui/icons-material/TableChartOutlined';
-
-/** Bytes as the chat shows them: "840 B", "12 KB", "1.4 MB". */
-export function formatAttachmentSize(size: number): string {
-  if (!Number.isFinite(size) || size <= 0) return '';
-  if (size >= 1024 * 1024) return `${Math.round((size / (1024 * 1024)) * 10) / 10} MB`;
-  if (size >= 1024) return `${Math.round(size / 1024)} KB`;
-  return `${size} B`;
-}
+import { formatAttachmentSize } from '../utils/chatShared';
 
 type AttachmentFileChipProps = {
   name: string;

@@ -14,6 +14,7 @@ import {
 } from './aiTypes';
 import i18n from '../i18n';
 import { latestOfChains } from './previewChains';
+import { extractMutationPreviews, formatAttachmentSize } from './utils/chatShared';
 import { getApiErrorMessage } from '../utils/apiErrorMessage';
 
 let msgCounter = 0;
@@ -204,20 +205,13 @@ function extractMentionContextItems(text: string): ChatContextItem[] {
   return items;
 }
 
-function formatBytes(size: number): string {
-  if (!Number.isFinite(size) || size <= 0) return '';
-  if (size >= 1024 * 1024) return `${Math.round((size / (1024 * 1024)) * 10) / 10} MB`;
-  if (size >= 1024) return `${Math.round(size / 1024)} KB`;
-  return `${size} B`;
-}
-
 function attachmentContextItems(attachments: ChatAttachment[]): ChatContextItem[] {
   return attachments.map((attachment, index) => ({
     kind: 'attachment',
     label: attachment.kind === 'image'
       ? `Image ${index + 1}`
       : attachment.original_filename || attachment.kind || `Attachment ${index + 1}`,
-    detail: formatBytes(attachment.size) || attachment.mime_type,
+    detail: formatAttachmentSize(attachment.size) || attachment.mime_type,
   }));
 }
 
@@ -267,31 +261,6 @@ function upsertPreview(prev: AiMutationPreview[], next: AiMutationPreview): AiMu
   const copy = [...prev];
   copy[index] = next;
   return copy;
-}
-
-function isMutationPreview(value: unknown): value is AiMutationPreview {
-  if (!value || typeof value !== 'object') {
-    return false;
-  }
-  const candidate = value as Record<string, unknown>;
-  return typeof candidate.preview_id === 'string'
-    && typeof candidate.status === 'string'
-    && typeof candidate.tool_name === 'string'
-    && candidate.target != null
-    && candidate.changes != null;
-}
-
-function extractMutationPreviews(value: unknown): AiMutationPreview[] {
-  if (isMutationPreview(value)) {
-    return [value];
-  }
-  if (!value || typeof value !== 'object') {
-    return [];
-  }
-  const previews = (value as Record<string, unknown>).previews;
-  return Array.isArray(previews)
-    ? previews.filter(isMutationPreview)
-    : [];
 }
 
 function appendPreviewId(current: string[] | undefined, previewId: string): string[] {

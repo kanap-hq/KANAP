@@ -13,6 +13,7 @@ import {
   ChatMessage,
 } from '../aiTypes';
 import { getToolResultSummary } from './ToolResultRenderer';
+import { formatAttachmentSize } from '../utils/chatShared';
 
 type PlaidActivityProps = {
   message: ChatMessage;
@@ -107,18 +108,11 @@ function extractMentions(text: string): ChatContextItem[] {
   return items;
 }
 
-function formatBytes(size: number): string {
-  if (!Number.isFinite(size) || size <= 0) return '';
-  if (size >= 1024 * 1024) return `${Math.round((size / (1024 * 1024)) * 10) / 10} MB`;
-  if (size >= 1024) return `${Math.round(size / 1024)} KB`;
-  return `${size} B`;
-}
-
 function attachmentItems(message?: ChatMessage | null): ChatContextItem[] {
   return (message?.attachments || []).map((attachment, index) => ({
     kind: 'attachment',
     label: attachment.kind === 'image' ? `Image ${index + 1}` : attachment.kind || `Attachment ${index + 1}`,
-    detail: formatBytes(attachment.size) || attachment.mime_type,
+    detail: formatAttachmentSize(attachment.size) || attachment.mime_type,
   }));
 }
 
