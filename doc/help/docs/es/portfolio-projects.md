@@ -62,7 +62,7 @@ La lista de proyectos está diseñada para responder rápidamente a dos pregunta
 **Comportamiento predeterminado**
 
 - Los proyectos se ordenan por puntuación de prioridad a menos que cambie la ordenación
-- Los proyectos en estado **Hecho** están ocultos por defecto
+- Los proyectos en estado **Completado** están ocultos por defecto
 - La búsqueda funciona en el contenido de texto
 - Los filtros de estado, origen, fuente, categoría, línea y empresa están disponibles directamente en la cuadrícula
 
@@ -126,12 +126,12 @@ Cambiar el estado desde la franja de metadatos abre un diálogo de cambio de est
 
 El flujo de trabajo está intencionalmente controlado:
 
-- **Lista de espera** puede pasar a **Planificado**, **En espera** o **Cancelado**
-- **Planificado** puede pasar a **En progreso**, **En espera** o **Cancelado**
-- **En progreso** puede pasar a **En pruebas**, **Hecho**, **En espera** o **Cancelado**
-- **En pruebas** puede volver a **En progreso**, o avanzar a **Hecho**, **En espera** o **Cancelado**
-- **En espera** puede volver a **Lista de espera**, **Planificado** o **En progreso**, o ser **Cancelado**
-- **Hecho** y **Cancelado** son estados terminales
+- **Lista de espera** puede pasar a **Planificado**, **En pausa** o **Cancelado**
+- **Planificado** puede pasar a **En curso**, **En pausa** o **Cancelado**
+- **En curso** puede pasar a **En pruebas**, **Completado**, **En pausa** o **Cancelado**
+- **En pruebas** puede volver a **En curso**, o avanzar a **Completado**, **En pausa** o **Cancelado**
+- **En pausa** puede volver a **Lista de espera**, **Planificado** o **En curso**, o ser **Cancelado**
+- **Completado** y **Cancelado** son estados terminales
 
 ## Panel de propiedades
 
@@ -231,9 +231,9 @@ La pestaña **Cronograma** es donde la estructura de entrega se hace explícita.
 
 La parte inferior de la pestaña muestra tres líneas:
 
-- **Real**: fechas capturadas por eventos de ejecución (cuando el proyecto pasó a En progreso y cuando alcanzó Hecho). Solo lectura en el espacio de trabajo.
+- **Real**: fechas capturadas por eventos de ejecución (cuando el proyecto pasó a En curso y cuando alcanzó Completado). Solo lectura en el espacio de trabajo.
 - **Planificado**: la ventana de entrega prevista. Edite esto en el panel de propiedades.
-- **Línea base**: una instantánea de las fechas planificadas capturada cuando el proyecto pasó a **En progreso**. La variación contra la línea base se muestra como `Nd tarde` o `Nd temprano`.
+- **Línea base**: una instantánea de las fechas planificadas capturada cuando el proyecto pasó a **En curso**. La variación contra la línea base se muestra como `Nd tarde` o `Nd temprano`.
 
 ### Fases
 
@@ -306,7 +306,7 @@ Consecuencias importantes:
 
 ### Esfuerzo de línea base
 
-Cuando el proyecto pasa a **En progreso**, Kadratis captura los valores de esfuerzo de línea base. Los cambios posteriores se muestran como variación contra esa línea base, lo cual es útil para distinguir las actualizaciones normales de entrega del aumento silencioso del alcance.
+Cuando el proyecto pasa a **En curso**, Kadratis captura los valores de esfuerzo de línea base. Los cambios posteriores se muestran como variación contra esa línea base, lo cual es útil para distinguir las actualizaciones normales de entrega del aumento silencioso del alcance.
 
 ## Costes { #costs }
 
@@ -322,17 +322,21 @@ Los importes se calculan cada vez que se abre la pestaña. Cambie un coste diari
 
 ### El presupuesto y la desviación { #cost-budget }
 
-El presupuesto congela la estimación cuando el proyecto pasa por primera vez a **En curso**, al mismo tiempo que el esfuerzo de línea base. Guarda cada importe de ese día: el tiempo de cada persona, cada línea con su parte, cada coste introducido. Un nuevo coste diario o una línea revisada mueven después el coste al finalizar, y el presupuesto se mantiene. El icono de información junto al presupuesto indica cuándo se congeló, quién lo hizo y cómo:
+El presupuesto se congela la primera vez que el proyecto pasa a **En curso**, al mismo tiempo que el esfuerzo de línea base. Guarda la estimación de ese día: el tiempo, las líneas presupuestarias con su parte y los costes introducidos. Un nuevo coste diario o una línea revisada mueven después el coste al finalizar, y el presupuesto se mantiene. El icono de información junto al presupuesto indica la fecha, quién lo congeló y cómo:
 
 - **Congelado al pasar por primera vez a En curso**: por el cambio de estado
 - **Congelado manualmente**: un proyecto ya iniciado no tenía presupuesto
 - **Congelado de nuevo**: un administrador de los costes lo sustituyó
 
-Un proyecto ya iniciado sin presupuesto congelado muestra **Presupuesto no congelado**: por ejemplo, un proyecto importado en curso o creado antes de esta función. Con el nivel **Miembro** en Costes del portafolio, **Congelar el presupuesto** congela la estimación de hoy. No se pierde nada, así que no se pide confirmación. El botón aparece en un proyecto en curso, en pruebas o en pausa. Un proyecto terminado o cancelado sin presupuesto congelado conserva **Presupuesto no congelado**.
+Un proyecto sin presupuesto lo congela en su próximo paso a **En curso**, sea cual sea su estado anterior. Un proyecto con presupuesto lo conserva en todos los cambios de estado posteriores.
 
-Con el nivel **Administrador**, la flecha junto al presupuesto lo vuelve a congelar, tras una breve confirmación, en los mismos estados. El nuevo presupuesto pasa a ser el vigente y los anteriores se quedan en el **Historial**. Las fechas y el esfuerzo de línea base no cambian.
+Un proyecto ya iniciado sin presupuesto muestra **Presupuesto no congelado**: por ejemplo, un proyecto importado en curso o creado antes de esta función. Con el nivel **Miembro** en Costes del portafolio, **Congelar el presupuesto** congela la estimación de hoy. No se pierde nada, así que no se pide confirmación. El botón aparece en un proyecto en curso, en pruebas o en pausa. Un proyecto completado o cancelado sin presupuesto conserva **Presupuesto no congelado**.
 
-La **Desviación** es el coste al finalizar menos el presupuesto, en importe y en porcentaje. Por encima del presupuesto se muestra en rojo; por debajo, en verde. Debajo aparecen sus dos causas principales, cada una con su importe con signo. Una causa compara una parte del coste de hoy con la misma parte en el presupuesto congelado:
+Con el nivel **Administrador**, la flecha junto al presupuesto lo vuelve a congelar, tras una breve confirmación, en los mismos estados. El nuevo presupuesto sustituye al anterior, que se queda en el **Historial**. Las fechas y el esfuerzo de línea base no cambian.
+
+Un icono de advertencia junto al presupuesto indica que no pudo contarlo todo el día en que se congeló: una línea presupuestaria sin tipo de cambio, o días estimados sin coste diario, contaron como 0. Su información emergente indica cuál. Vuelva a congelar el presupuesto cuando el tipo de cambio o el coste diario estén definidos.
+
+La **Desviación** es el coste al finalizar menos el presupuesto, en importe y en porcentaje. Por encima del presupuesto se muestra en rojo; por debajo, en verde. Debajo aparecen sus dos causas principales, cada una con su importe con signo. Una causa compara una parte del coste de hoy con la misma parte en el presupuesto:
 
 - una línea presupuestaria, por su referencia y su nombre
 - un coste introducido, por su etiqueta
@@ -340,7 +344,7 @@ La **Desviación** es el coste al finalizar menos el presupuesto, en importe y e
 - las líneas fuera de su acceso, reunidas en una sola causa con su número
 - una persona eliminada después aparece como **Persona eliminada**
 
-Una causa marcada como **nuevo** no estaba en el presupuesto congelado; una marcada como **retirado** ya no está en el coste. Las causas suman la desviación. **Todas las causas** las enumera todas, con su presupuesto y su coste al finalizar.
+Una causa marcada como **nuevo** no estaba en el presupuesto; una marcada como **retirado** ya no está en el coste. Las causas suman la desviación. **Todas las causas** las enumera todas, con su presupuesto y su coste al finalizar.
 
 El presupuesto conserva la moneda de reporting del día en que se congeló. Si su organización cambia después de moneda de reporting, el presupuesto se muestra en su propia moneda y un aviso ocupa el lugar de la desviación: nunca se comparan dos monedas. Vuelva a congelar el presupuesto para comparar en la nueva moneda.
 

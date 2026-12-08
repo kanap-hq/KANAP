@@ -126,12 +126,12 @@ Das Ändern des Status aus der Metadatenleiste öffnet einen Statusänderungs-Di
 
 Der Workflow ist absichtlich kontrolliert:
 
-- **Warteliste** kann zu **Geplant**, **Pausiert** oder **Storniert** wechseln
-- **Geplant** kann zu **In Bearbeitung**, **Pausiert** oder **Storniert** wechseln
-- **In Bearbeitung** kann zu **In Test**, **Erledigt**, **Pausiert** oder **Storniert** wechseln
-- **In Test** kann zurück zu **In Bearbeitung** oder vorwärts zu **Erledigt**, **Pausiert** oder **Storniert** wechseln
-- **Pausiert** kann zu **Warteliste**, **Geplant** oder **In Bearbeitung** zurückkehren oder **Storniert** werden
-- **Erledigt** und **Storniert** sind Endzustände
+- **Warteliste** kann zu **Geplant**, **Pausiert** oder **Abgebrochen** wechseln
+- **Geplant** kann zu **In Bearbeitung**, **Pausiert** oder **Abgebrochen** wechseln
+- **In Bearbeitung** kann zu **Im Test**, **Erledigt**, **Pausiert** oder **Abgebrochen** wechseln
+- **Im Test** kann zurück zu **In Bearbeitung** oder vorwärts zu **Erledigt**, **Pausiert** oder **Abgebrochen** wechseln
+- **Pausiert** kann zu **Warteliste**, **Geplant** oder **In Bearbeitung** zurückkehren oder **Abgebrochen** werden
+- **Erledigt** und **Abgebrochen** sind Endzustände
 
 ## Eigenschaftenbereich
 
@@ -322,17 +322,21 @@ Die Beträge werden bei jedem Öffnen des Reiters berechnet. Ändern Sie Tagesko
 
 ### Das Budget und die Abweichung { #cost-budget }
 
-Das Budget friert die Schätzung ein, wenn das Projekt zum ersten Mal zu **In Bearbeitung** wechselt, zugleich mit dem Baseline-Aufwand. Es behält jeden Betrag dieses Tages: die Zeit jeder Person, jede Zeile mit ihrem Anteil, jeden erfassten Kostenposten. Neue Tageskosten oder eine überarbeitete Zeile verändern danach die Kosten bei Abschluss, das Budget bleibt. Das Infosymbol neben dem Budget zeigt, wann, von wem und wie es eingefroren wurde:
+Das Budget wird eingefroren, wenn das Projekt zum ersten Mal zu **In Bearbeitung** wechselt, zugleich mit dem Baseline-Aufwand. Es behält die Schätzung dieses Tages: die Zeit, die Budgetzeilen mit ihrem Anteil und die erfassten Kosten. Neue Tageskosten oder eine überarbeitete Zeile verändern danach die Kosten bei Abschluss, das Budget bleibt. Das Infosymbol neben dem Budget zeigt das Datum, wer es eingefroren hat und wie:
 
 - **Beim ersten Wechsel zu In Bearbeitung eingefroren**: durch den Statuswechsel
 - **Manuell eingefroren**: ein bereits laufendes Projekt hatte kein Budget
 - **Neu eingefroren**: ein Administrator der Kosten hat es ersetzt
 
-Ein laufendes Projekt ohne eingefrorenes Budget zeigt **Budget nicht eingefroren**, zum Beispiel ein Projekt, das als laufend importiert oder vor dieser Funktion erstellt wurde. Mit der Stufe **Mitglied** bei Portfolio-Kosten friert **Budget einfrieren** die heutige Schätzung ein. Dabei geht nichts verloren, daher gibt es keine Rückfrage. Die Schaltfläche erscheint bei einem Projekt in Bearbeitung, im Test oder pausiert. Ein abgeschlossenes oder abgebrochenes Projekt ohne eingefrorenes Budget behält **Budget nicht eingefroren**.
+Ein Projekt ohne Budget friert es beim nächsten Wechsel zu **In Bearbeitung** ein, gleich aus welchem Status. Ein Projekt mit Budget behält es bei jedem späteren Statuswechsel.
 
-Mit der Stufe **Administrator** friert der Pfeil neben dem Budget es nach einer kurzen Bestätigung neu ein, bei denselben Status. Das neue Budget gilt, die früheren bleiben im **Verlauf**. Baseline-Daten und Baseline-Aufwand ändern sich nicht.
+Ein laufendes Projekt ohne Budget zeigt **Budget nicht eingefroren**, zum Beispiel ein Projekt, das als laufend importiert oder vor dieser Funktion erstellt wurde. Mit der Stufe **Mitglied** bei Portfolio-Kosten friert **Budget einfrieren** die heutige Schätzung ein. Dabei geht nichts verloren, daher gibt es keine Rückfrage. Die Schaltfläche erscheint bei einem Projekt in Bearbeitung, im Test oder pausiert. Ein erledigtes oder abgebrochenes Projekt ohne Budget behält **Budget nicht eingefroren**.
 
-Die **Abweichung** sind die Kosten bei Abschluss minus das Budget, als Betrag und in Prozent. Liegen die Kosten über dem Budget, erscheint sie rot, liegen sie darunter, grün. Darunter stehen ihre zwei größten Ursachen, jede mit ihrem Betrag samt Vorzeichen. Eine Ursache vergleicht einen Teil der heutigen Kosten mit demselben Teil im eingefrorenen Budget:
+Mit der Stufe **Administrator** friert der Pfeil neben dem Budget es nach einer kurzen Bestätigung neu ein, bei denselben Status. Das neue Budget ersetzt das alte, das im **Verlauf** bleibt. Baseline-Daten und Baseline-Aufwand ändern sich nicht.
+
+Ein Warnsymbol neben dem Budget bedeutet, dass es am Tag des Einfrierens nicht alles zählen konnte: Eine Budgetzeile ohne Wechselkurs oder geschätzte Tage ohne Tageskosten wurden mit 0 gezählt. Sein Tooltip sagt, was davon. Frieren Sie das Budget neu ein, sobald der Kurs oder die Tageskosten festgelegt sind.
+
+Die **Abweichung** sind die Kosten bei Abschluss minus das Budget, als Betrag und in Prozent. Liegen die Kosten über dem Budget, erscheint sie rot, liegen sie darunter, grün. Darunter stehen ihre zwei größten Ursachen, jede mit ihrem Betrag samt Vorzeichen. Eine Ursache vergleicht einen Teil der heutigen Kosten mit demselben Teil im Budget:
 
 - eine Budgetzeile, mit Referenz und Name
 - ein erfasster Kostenposten, mit seiner Bezeichnung
@@ -340,7 +344,7 @@ Die **Abweichung** sind die Kosten bei Abschluss minus das Budget, als Betrag un
 - die Zeilen außerhalb Ihres Zugriffs, zusammen in einer Ursache mit ihrer Anzahl
 - eine inzwischen gelöschte Person erscheint als **Gelöschte Person**
 
-Eine mit **neu** markierte Ursache war nicht im eingefrorenen Budget; eine mit **entfernt** markierte ist nicht mehr in den Kosten. Die Ursachen ergeben zusammen die Abweichung. **Alle Ursachen** listet sie alle auf, mit ihrem Budget und ihren Kosten bei Abschluss.
+Eine mit **neu** markierte Ursache war nicht im Budget; eine mit **entfernt** markierte ist nicht mehr in den Kosten. Die Ursachen ergeben zusammen die Abweichung. **Alle Ursachen** listet sie alle auf, mit ihrem Budget und ihren Kosten bei Abschluss.
 
 Das Budget behält die Berichtswährung des Tages, an dem es eingefroren wurde. Ändert Ihre Organisation später ihre Berichtswährung, erscheint das Budget in seiner eigenen Währung und ein Hinweis ersetzt die Abweichung: Zwei Währungen werden nie verglichen. Frieren Sie das Budget neu ein, um in der neuen Währung zu vergleichen.
 
