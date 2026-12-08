@@ -16,8 +16,12 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => ({ t: stableT, i18n: { language: 'en', resolvedLanguage: 'en' } }),
 }));
+const hasLevel = vi.hoisted(() => vi.fn((_resource: string, _level: string) => true));
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ hasLevel: () => true, profile: { id: 'u-1' } }),
+  useAuth: () => ({ hasLevel, profile: { id: 'u-1' } }),
+}));
+vi.mock('./workspace/CostsTab', () => ({
+  default: (props: { kind: string; id: string }) => <div data-testid="costs-tab">{`${props.kind}:${props.id}`}</div>,
 }));
 const patch = vi.hoisted(() => vi.fn());
 vi.mock('../../api', () => ({ default: { get, post: vi.fn(), patch, delete: vi.fn() } }));
@@ -50,10 +54,16 @@ vi.mock('./workspace/PortfolioDetailWorkspaceShell', () => ({
         ))}
       </div>
       <main>{props.children}</main>
+      <aside>{props.properties}</aside>
     </div>
   ),
 }));
-vi.mock('./workspace/project/ProjectPropertyPanel', () => ({ default: () => null }));
+// The panel is a button that moves the planned end: a panel save, for the costs read below.
+vi.mock('./workspace/project/ProjectPropertyPanel', () => ({
+  default: (props: { onPlannedEndChange: (value: string) => void }) => (
+    <button type="button" onClick={() => props.onPlannedEndChange('2027-06-30')}>planned end</button>
+  ),
+}));
 vi.mock('./workspace/project/ProjectSummaryTab', () => ({
   default: (props: { canEditManagedDocs: boolean }) => (
     <div data-testid="project-summary" data-edit-docs={String(props.canEditManagedDocs)} />
@@ -95,9 +105,8 @@ function BackButton() {
   return <button type="button" onClick={() => navigate(-1)}>step back</button>;
 }
 
-function renderPage(entry: string | string[]) {
+function renderPage(entry: string | string[], client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const entries = Array.isArray(entry) ? entry : [entry];
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
@@ -256,5 +265,46 @@ describe('ProjectWorkspacePage reads under the address PRJ-7', () => {
   it('hands the timeline the project uuid', async () => {
     renderPage('/portfolio/projects/PRJ-7/timeline');
     expect(await screen.findByTestId('project-timeline')).toHaveAttribute('data-project', 'proj-1');
+  });
+});
+
+describe('ProjectWorkspacePage costs', () => {
+  beforeEach(() => {
+    get.mockReset();
+    get.mockImplementation(async (url: string) => {
+      if (url === '/portfolio/projects/proj-1') return { data: PROJECT };
+      if (url === '/portfolio/classification/all') return { data: { sources: [], categories: [], streams: [] } };
+      return { data: {} };
+    });
+  });
+
+  it('shows the Costs tab after Effort to whoever holds the costs right', async () => {
+    hasLevel.mockImplementation(() => true);
+    renderPage('/portfolio/projects/proj-1/costs');
+    expect(await screen.findByTestId('costs-tab')).toHaveTextContent('projects:proj-1');
+    const names = screen.getAllByRole('tab').map((tab) => tab.textContent);
+    expect(names.indexOf('portfolio:labels.costs')).toBe(names.indexOf('portfolio:labels.progress') + 1);
+  });
+
+  it('hides the tab without the right, and leads its address to the summary', async () => {
+    hasLevel.mockImplementation((resource: string) => resource !== 'portfolio_costs');
+    renderPage('/portfolio/projects/proj-1/costs');
+    await waitFor(() => expect(location()).toBe('/portfolio/projects/proj-1/summary'));
+    expect(screen.queryByRole('tab', { name: 'portfolio:labels.costs' })).toBeNull();
+    expect(screen.queryByTestId('costs-tab')).toBeNull();
+    hasLevel.mockImplementation(() => true);
+  });
+
+  it('reads the costs again when the planned end is saved from the panel beside the tab', async () => {
+    hasLevel.mockImplementation(() => true);
+    patch.mockReset();
+    patch.mockResolvedValue({ data: {} });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    renderPage('/portfolio/projects/proj-1/costs', client);
+    await screen.findByTestId('costs-tab');
+    fireEvent.click(screen.getByRole('button', { name: 'planned end' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.any(String), { planned_end: '2027-06-30' }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio-costs'] }), { timeout: 2_000 });
   });
 });

@@ -196,6 +196,19 @@ export function rolesGroupValue(row: AiRoleRow | AiRolePermissionRow, groupBy: s
 }
 
 /** The count of each group of the filtered rows, largest first. */
+/**
+ * The right of each level of `rows`, when every row at that level is of one right, else null: a
+ * group of one right names its level in that right's words ("Detailed reader").
+ */
+export function levelResources(rows: readonly AiRolePermissionRow[]): Map<string, string | null> {
+  const out = new Map<string, string | null>();
+  for (const row of rows) {
+    const known = out.get(row.level);
+    out.set(row.level, known === undefined || known === row.resource ? row.resource : null);
+  }
+  return out;
+}
+
 export function aggregateRolesRows(rows: Array<AiRoleRow | AiRolePermissionRow>, groupBy: string): Array<{ key: string | null; count: number }> {
   const counts = new Map<string | null, number>();
   for (const row of rows) {
