@@ -245,10 +245,12 @@ export class RecordHistoryService {
 
     const limit = parseLimit(options.limit);
     const cursor = decodeCursor(options.cursor);
-    // A contract read through one of its lines: its documents stay closed, as on its page.
-    const closedLabels = entry.table === contractsRecord.table
-      ? await contractClosedLabels(manager, ctx.tenantId, recordId)
-      : [];
+    // A contract read through one of its lines: its documents stay closed, as on its page. A child
+    // closed by a right (`childRights`) stays closed to whoever lacks it.
+    const closedLabels = [
+      ...(entry.table === contractsRecord.table ? await contractClosedLabels(manager, ctx.tenantId, recordId) : []),
+      ...rightClosedChildLabels(ctx, entry),
+    ];
     const rows = await readAuditPage(manager, ctx.tenantId, entry, recordId, cursor, limit + 1, closedLabels);
     const page = rows.slice(0, limit);
     const pageContext = await loadPageContext(ctx, entry, recordId, page, reader);
@@ -264,4 +266,11 @@ export class RecordHistoryService {
       nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1]) : null,
     };
   }
+}
+
+/** The child labels of `entry` closed by a right the reader lacks (`childRights`). */
+export function rightClosedChildLabels(ctx: Pick<RecordHistoryContext, 'isAdmin' | 'permissions'>, entry: RecordHistoryRecord): string[] {
+  return Object.entries(entry.childRights ?? {})
+    .filter(([, right]) => !hasLevel(ctx, right.resource, right.level))
+    .map(([label]) => label);
 }

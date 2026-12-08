@@ -56,6 +56,8 @@ type Props = {
   onChange: (patch: Partial<ContributorDrawerValues>) => void;
   /** Carries the picked name so the metadata bar does not wait for a refetch. */
   onManagerPicked?: (userId: string | null, name: string | null) => void;
+  /** The daily cost row, below the contract type, for whoever reads the rates. */
+  dailyCost?: React.ReactNode;
 };
 
 const AVAILABILITY_MAX = 20;
@@ -129,6 +131,7 @@ export default function ContributorPropertiesDrawer({
   canReadCompanies,
   onChange,
   onManagerPicked,
+  dailyCost,
 }: Props) {
   const { t } = useTranslation(['portfolio', 'common', 'admin']);
   const locale = useLocale();
@@ -283,6 +286,7 @@ export default function ContributorPropertiesDrawer({
             </TextField>
           </PropertyRow>
         )}
+        {showTeam && dailyCost}
         <PropertyRow label={t('portfolio:workspace.contributor.fields.projectAvailability')}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px', pr: '4px' }}>
             <Slider

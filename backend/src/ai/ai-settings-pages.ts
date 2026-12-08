@@ -523,7 +523,7 @@ const quoted = (text: string) => `"${text}"`;
 
 function rightWords(resource: string, level: SettingsAccessLevel, language: AiScreenLanguage | null): string {
   const right = aiResourceLabel(resource as Resource, language) ?? resource;
-  return `the right ${quoted(right)} at the ${quoted(aiPermissionLevelLabel(level, language))} level`;
+  return `the right ${quoted(right)} at the ${quoted(aiPermissionLevelLabel(level, language, resource))} level`;
 }
 
 /** The Security tab of the account: no right gives it, the account signs in without a password of its own. */

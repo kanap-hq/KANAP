@@ -1,5 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { AUDIT_PARENT_RULES, auditParentRuleTables } from '../audit-parent-rules';
+import { RIGHT_CLOSED_AUDIT_LABELS } from '../right-closed-labels';
 import { DATA_ACCESS_TABLES } from '../../data-access/data-access-tables.inventory';
 import { RESOURCES } from '../../permissions/permissions.service';
 import {
@@ -56,6 +57,17 @@ function testEntries() {
         assert.match(mode.payloadKey, /^[a-z_]+$/, `${key}: childReads.${label} payload key is a plain identifier`);
       }
       childReads += 1;
+    }
+    // A child closed by a right is one of the entry's children, at the right that closes its
+    // label in the audit log; and a child label closed in the audit log is closed here too.
+    for (const [label, right] of Object.entries(entry.childRights ?? {})) {
+      assert.ok(recordHistoryChildKind(entry, label) !== null, `${key}: childRights.${label} is a child label`);
+      assert.deepEqual(right, RIGHT_CLOSED_AUDIT_LABELS[label], `${key}: childRights.${label} is the right of RIGHT_CLOSED_AUDIT_LABELS`);
+    }
+    for (const label of [...entry.auditLabels, ...Object.keys(entry.children)]) {
+      if (!RIGHT_CLOSED_AUDIT_LABELS[label]) continue;
+      assert.ok(!entry.auditLabels.includes(label), `${key}: ${label}, closed by a right, is not the record's own label`);
+      assert.deepEqual(entry.childRights?.[label], RIGHT_CLOSED_AUDIT_LABELS[label], `${key}: ${label} is closed by childRights`);
     }
   }
   assert.deepEqual(
