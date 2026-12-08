@@ -128,10 +128,6 @@ export default function CompaniesPage() {
     navigate(`/master-data/companies/${itemAddress('company', row)}/${tab}?${sp.toString()}`);
   }, [buildWorkspaceSearch, navigate]);
 
-  const handleMetricClick = useCallback((row: CompanyRow) => {
-    openWorkspace(row, 'details');
-  }, [openWorkspace]);
-
   const getWorkspaceHref = useCallback((row: unknown, tab: 'overview' | 'details') => {
     const company = row as CompanyRow | null | undefined;
     if (!company?.id) return null;
