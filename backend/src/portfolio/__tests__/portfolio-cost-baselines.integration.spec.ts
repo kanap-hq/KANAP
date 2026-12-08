@@ -292,7 +292,7 @@ async function testTheGestures(runner: QueryRunner, w: World) {
   state = await budget(imported.id, { member: true, admin: true });
   assert.ok(state.state === 'frozen' && state.can_redo);
   // A budget of 0: no percentage.
-  assert.ok(state.state === 'frozen' && state.variance.pct === null && state.variance.amount === 0);
+  assert.ok(state.state === 'frozen' && state.variance?.pct === null && state.variance.amount === 0);
 
   await runner.query(`UPDATE portfolio_projects SET estimated_effort_it = 4, it_lead_id = $2 WHERE id = $1`, [imported.id, w.people.alice]);
   const redone = await service.redo(w.tenantId, imported.id, opts);
@@ -338,7 +338,7 @@ async function testTheVariance(runner: QueryRunner, w: World) {
     assert.ok(detailed.budget.state === 'frozen');
     if (detailed.budget.state !== 'frozen') return;
     assert.equal(detailed.budget.baseline.total, 18200, 'a new rate does not move the budget (E3-1)');
-    const { causes, ...figures } = detailed.budget.variance;
+    const { causes, ...figures } = detailed.budget.variance!;
     assert.deepEqual(figures, { budget: 18200, at_completion: 21300, amount: 3100, pct: 17.03 });
     assert.deepEqual(causes, [
       { kind: 'item', item_id: licences.id, label: 'Licences', change: 'appeared', budget: 0, at_completion: 2500, amount: 2500 },
@@ -352,8 +352,8 @@ async function testTheVariance(runner: QueryRunner, w: World) {
     const reader = await read(runner, w, 'reader');
     assert.ok(reader.budget.state === 'frozen');
     if (reader.budget.state !== 'frozen') return;
-    assert.deepEqual(reader.budget.variance.causes.map((cause) => [cause.kind, cause.amount]), [['item', 2500], ['line', -1000], ['time', 1000], ['line', 600]]);
-    assert.deepEqual(reader.budget.variance.causes[2], { kind: 'time', employment_type_id: w.internal, employment_type_name: 'Internal', change: 'changed', budget: 5000, at_completion: 6000, amount: 1000 });
+    assert.deepEqual(reader.budget.variance!.causes.map((cause) => [cause.kind, cause.amount]), [['item', 2500], ['line', -1000], ['time', 1000], ['line', 600]]);
+    assert.deepEqual(reader.budget.variance!.causes[2], { kind: 'time', employment_type_id: w.internal, employment_type_name: 'Internal', change: 'changed', budget: 5000, at_completion: 6000, amount: 1000 });
     const text = JSON.stringify(reader.budget);
     for (const value of [w.people.alice, w.people.bob, 'Alice', 'Bob', 'people', 'user_id', 'covered_user_ids', 'rate']) {
       assert.ok(!text.includes(value), `the reader's budget never holds ${value}`);
@@ -368,9 +368,9 @@ async function testTheVariance(runner: QueryRunner, w: World) {
       const limited = await read(runner, w, 'detailed');
       assert.ok(limited.budget.state === 'frozen');
       if (limited.budget.state !== 'frozen') return;
-      assert.deepEqual(limited.budget.variance.causes.map((cause) => [cause.kind, cause.amount]), [['item', 2500], ['line', -1000], ['person', 1000], ['hidden_lines', 600]]);
-      assert.deepEqual(limited.budget.variance.causes[3], { kind: 'hidden_lines', count: 1, change: 'changed', budget: 3000, at_completion: 3600, amount: 600 });
-      assert.equal(limited.budget.variance.amount, 3100);
+      assert.deepEqual(limited.budget.variance!.causes.map((cause) => [cause.kind, cause.amount]), [['item', 2500], ['line', -1000], ['person', 1000], ['hidden_lines', 600]]);
+      assert.deepEqual(limited.budget.variance!.causes[3], { kind: 'hidden_lines', count: 1, change: 'changed', budget: 3000, at_completion: 3600, amount: 600 });
+      assert.equal(limited.budget.variance!.amount, 3100);
       const hidden = JSON.stringify(limited.budget);
       for (const value of [w.lines.B, 'Line B']) assert.ok(!hidden.includes(value), `never ${value}`);
     });
@@ -378,18 +378,40 @@ async function testTheVariance(runner: QueryRunner, w: World) {
     // A deleted since the photo: outside Lena's access; named for a person with access to all data.
     await runner.query(`DELETE FROM spend_items WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.lines.A]);
     const whole = await read(runner, w, 'detailed');
-    assert.ok(whole.budget.state === 'frozen' && whole.budget.variance.causes.some((cause) => cause.kind === 'line' && cause.product_name === 'Line A' && cause.amount === -1000));
+    assert.ok(whole.budget.state === 'frozen' && whole.budget.variance!.causes.some((cause) => cause.kind === 'line' && cause.product_name === 'Line A' && cause.amount === -1000));
     await asLena(runner, w, async () => {
       const limited = await read(runner, w, 'detailed');
       assert.ok(limited.budget.state === 'frozen');
       if (limited.budget.state !== 'frozen') return;
       assert.deepEqual(limited.budget.baseline.hidden_lines, { count: 2, years: [{ year: 2026, amount: 4000 }] });
-      assert.deepEqual(limited.budget.variance.causes.map((cause) => [cause.kind, cause.amount]), [['item', 2500], ['person', 1000], ['hidden_lines', -400]]);
-      assert.equal((limited.budget.variance.causes[2] as any).count, 2);
+      assert.deepEqual(limited.budget.variance!.causes.map((cause) => [cause.kind, cause.amount]), [['item', 2500], ['person', 1000], ['hidden_lines', -400]]);
+      assert.equal((limited.budget.variance!.causes[2] as any).count, 2);
       assert.ok(!JSON.stringify(limited.budget).includes('Line A'));
     });
   } finally {
     await runner.query('ROLLBACK TO SAVEPOINT variance');
+  }
+}
+
+/**
+ * The reporting currency changed since the photo (P38): the budget keeps its own currency and no
+ * variance is computed, amounts in two currencies being never compared.
+ */
+async function testACurrencyChangedSinceThePhoto(runner: QueryRunner, w: World) {
+  const before = await read(runner, w, 'reader');
+  assert.ok(before.budget.state === 'frozen' && before.budget.currency_changed === false && before.budget.variance !== null);
+  await runner.query('SAVEPOINT currency');
+  try {
+    await runner.query(`UPDATE tenants SET metadata = jsonb_set(metadata, '{reporting_currency}', '"USD"') WHERE id = $1`, [w.tenantId]);
+    const after = await read(runner, w, 'detailed');
+    assert.equal(after.currency, 'USD');
+    assert.ok(after.budget.state === 'frozen');
+    if (after.budget.state !== 'frozen') return;
+    assert.equal(after.budget.currency_changed, true);
+    assert.equal(after.budget.variance, null, 'no variance across two currencies');
+    assert.deepEqual([after.budget.baseline.currency, after.budget.baseline.total], ['EUR', 18200], 'the budget keeps its currency');
+  } finally {
+    await runner.query('ROLLBACK TO SAVEPOINT currency');
   }
 }
 
@@ -425,6 +447,7 @@ async function run() {
     await testOnePhotoAtTheFirstMove(runner, w);
     await testTheGestures(runner, w);
     await testTheVariance(runner, w);
+    await testACurrencyChangedSinceThePhoto(runner, w);
     await testTheHistory(runner, w);
   } finally {
     await runner.rollbackTransaction();

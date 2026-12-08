@@ -38,6 +38,8 @@ import { lockProject } from './project-budget-links.util';
  *   and come by decreasing amount, in absolute value. The `reader` view names no person and no rate.
  * - A request has no budget. Taking a photo again changes neither the baseline dates nor the
  *   baseline effort of the project.
+ * - The photo keeps its currency. Once the reporting currency differs from it, the budget reads in
+ *   its own currency and no variance is computed (P38).
  *
  * Audit rows `portfolio_project_cost_baselines`, `record_id` the project, `{ id, kind, total }`:
  * never the detail; closed to whoever lacks the costs right (`right-closed-labels.ts`).
@@ -127,7 +129,17 @@ export type CostVariance = {
 
 export type ProjectBudget =
   | { state: 'not_frozen'; can_freeze: boolean }
-  | { state: 'frozen'; can_redo: boolean; baseline: ProjectCostBaseline; variance: CostVariance };
+  | {
+    state: 'frozen';
+    can_redo: boolean;
+    /**
+     * The reporting currency is no longer the photo's (P38): the budget stays in its own currency,
+     * and no variance is computed (`variance: null`).
+     */
+    currency_changed: boolean;
+    baseline: ProjectCostBaseline;
+    variance: CostVariance | null;
+  };
 
 export type ProjectCosts = RecordCosts & { budget: ProjectBudget };
 
@@ -242,8 +254,13 @@ export class PortfolioCostBaselinesService {
     const photo = await this.latest(manager, tenantId, projectId);
     if (!photo) return { ...costs, budget: { state: 'not_frozen', can_freeze: rights.member && gesture } };
     const baseline = await this.masked(manager, tenantId, photo, view, costs);
-    const variance = this.variance(photo.detail, baseline, costs, hiddenLineIds, view);
-    return { ...costs, budget: { state: 'frozen', can_redo: rights.admin && gesture, baseline: baseline.view, variance } };
+    // Two currencies are never compared: no variance once the reporting currency changed (P38).
+    const currencyChanged = photo.detail.currency !== costs.currency;
+    const variance = currencyChanged ? null : this.variance(photo.detail, baseline, costs, hiddenLineIds, view);
+    return {
+      ...costs,
+      budget: { state: 'frozen', can_redo: rights.admin && gesture, currency_changed: currencyChanged, baseline: baseline.view, variance },
+    };
   }
 
   private async capture(tenantId: string, projectId: string, kind: CostBaselineKind, opts: WriteOpts) {
