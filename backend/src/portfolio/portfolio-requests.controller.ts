@@ -1088,7 +1088,9 @@ export class PortfolioRequestsController {
     const access = { isAdmin: req?.isAdmin === true, permissions: req?.permissions };
     if (!hasLevel(access, 'portfolio_requests', 'reader')) throw moduleRightRequired('portfolio_requests', 'reader', 'You cannot read requests.');
     const { id } = await this.resolveForAccess(idOrRef, req, 'reader');
-    return this.costs.requestCosts(req?.tenant?.id ?? '', id, costsViewOf(access), { manager: req?.queryRunner?.manager, timeZone: tz });
+    return this.costs.requestCosts(req?.tenant?.id ?? '', id, costsViewOf(access), {
+      manager: req?.queryRunner?.manager, timeZone: tz, readsBudget: hasLevel(access, 'budget', 'reader'),
+    });
   }
 
   /** The request a member of the costs writes on (D7, `portfolio_costs:member`): one they may open. */

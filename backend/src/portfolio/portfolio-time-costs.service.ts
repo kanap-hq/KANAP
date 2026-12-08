@@ -102,6 +102,8 @@ export type CostsReadOptions = {
    * nor to the cost at completion, which count the line instead; their actual stays.
    */
   covered?: ReadonlySet<string>;
+  /** The reader has `budget:reader`: the lines carry their supplier (the costs service; absent: not). */
+  readsBudget?: boolean;
 };
 
 type PersonWork = {

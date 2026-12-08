@@ -52,6 +52,7 @@ export type CostLine = {
   item_number: number | null;
   nature: BudgetNature;
   product_name: string;
+  /** Only for a reader of the budget (`budget:reader`); null otherwise. */
   supplier_name: string | null;
   /**
    * `link`: linked to the project or the request; `budget_file`: the line names the project (the
@@ -257,9 +258,13 @@ export class PortfolioCostsService {
       ...time,
       budget_column: column,
       nature_dimension: natureDimension,
-      lines: computed.lines.map((line) => (detailed && line.covered_user_ids
-        ? { ...line, covered_user_ids: (line.covered_user_ids ?? []).filter((userId) => inTeam.has(userId)) }
-        : (({ covered_user_ids: _covered, ...rest }) => rest)(line))),
+      lines: computed.lines
+        // The supplier is budget data: only a reader of the budget gets it; the line's reference,
+        // name and share go to every reader of the costs (E3-7).
+        .map((line) => (opts.readsBudget ? line : { ...line, supplier_name: null }))
+        .map((line) => (detailed && line.covered_user_ids
+          ? { ...line, covered_user_ids: (line.covered_user_ids ?? []).filter((userId) => inTeam.has(userId)) }
+          : (({ covered_user_ids: _covered, ...rest }) => rest)(line))),
       hidden_lines: computed.hidden
         ? { count: computed.hidden.count, years: asAmounts(computed.hidden.years, years), fx_missing: computed.hidden.fxMissing }
         : null,

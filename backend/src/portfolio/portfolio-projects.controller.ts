@@ -782,7 +782,9 @@ export class PortfolioProjectsController {
   async getCosts(@Param('id') idOrRef: string, @Tenant() ctx: TenantRequest, @Query('tz') tz?: string) {
     if (!hasLevel(ctx, 'portfolio_projects', 'reader')) throw moduleRightRequired('portfolio_projects', 'reader', 'You cannot read projects.');
     const { id } = await this.resolveForAccess(idOrRef, ctx, 'reader');
-    return this.costs.projectCosts(ctx.tenantId, id, costsViewOf(ctx), { manager: this.requireManager(ctx), timeZone: tz });
+    return this.costs.projectCosts(ctx.tenantId, id, costsViewOf(ctx), {
+      manager: this.requireManager(ctx), timeZone: tz, readsBudget: hasLevel(ctx, 'budget', 'reader'),
+    });
   }
 
   /**

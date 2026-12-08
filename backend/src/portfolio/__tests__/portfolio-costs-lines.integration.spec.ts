@@ -131,12 +131,13 @@ async function seedWorld(runner: QueryRunner): Promise<World> {
   const request = await one(runner, `INSERT INTO portfolio_requests (tenant_id, item_number, name) VALUES ($1, 1, 'Costed request') RETURNING id`, [tenantId]);
 
   let number = 1;
+  const supplier = await one(runner, `INSERT INTO suppliers (tenant_id, name) VALUES ($1, 'Acme Supplies') RETURNING id`, [tenantId]);
   const line = async (name: string, companyId: string, amounts: Record<number, number>, categoryId: string | null, projectId: string | null) => {
     const id = await one(
       runner,
-      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, project_id)
-       VALUES ('opex', $1, $2, 'EUR', '2026-01-01', $3, $4, $5) RETURNING id`,
-      [tenantId, name, number++, companyId, projectId],
+      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id, project_id, supplier_id)
+       VALUES ('opex', $1, $2, 'EUR', '2026-01-01', $3, $4, $5, $6) RETURNING id`,
+      [tenantId, name, number++, companyId, projectId, name === 'Line A' ? supplier : null],
     );
     for (const [year, amount] of Object.entries(amounts)) {
       const version = await one(
@@ -265,6 +266,16 @@ async function testTheProjectColumn(runner: QueryRunner, w: World) {
   await runner.query('ROLLBACK TO SAVEPOINT project_column');
 }
 
+/** The supplier of a line goes only to a reader of the budget (C9); the reference, the name and the share stay. */
+async function testTheSupplier(runner: QueryRunner, w: World) {
+  const read = (readsBudget: boolean) => service(runner).projectCosts(w.tenantId, w.project, 'detailed', { manager: runner.manager, today: TODAY, readsBudget });
+  const a = (answer: RecordCosts) => answer.lines.find((line) => line.id === w.lines.A)!;
+  assert.equal(a(await read(true)).supplier_name, 'Acme Supplies');
+  const without = await read(false);
+  assert.deepEqual([a(without).supplier_name, a(without).item_number, a(without).product_name, a(without).years[0].amount], [null, 1, 'Line A', 3000]);
+  assert.ok(!JSON.stringify(without).includes('Acme'), 'no supplier anywhere');
+}
+
 /** A project with an end and no start spans from today's year to its end's (E3-9 is the case without any date). */
 async function testOnlyAnEnd(runner: QueryRunner, w: World) {
   await runner.query('SAVEPOINT only_end');
@@ -359,6 +370,7 @@ async function run() {
     await testTheProjectColumn(runner, w);
     await testNoNatureDimension(runner, w);
     await testOnlyAnEnd(runner, w);
+    await testTheSupplier(runner, w);
     await testTheLimitedPerson(runner, w);
     await testCoveredByAHiddenLine(runner, w);
     await testTheRequest(runner, w);
