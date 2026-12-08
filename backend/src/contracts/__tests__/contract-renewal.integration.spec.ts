@@ -346,7 +346,6 @@ async function testRenewedContractKeepsRenewal() {
     );
     const id = row.id as string;
     const contractRow = async () => (await runner.query(`SELECT auto_renewal, disabled_at FROM contracts WHERE id = $1`, [id]))[0];
-    const auditCount = async () => Number((await runner.query(`SELECT count(*) AS n FROM audit_log WHERE tenant_id = $1 AND record_id = $2`, [tenantId, id]))[0].n);
 
     await expectRefusal(runner, BadRequestException, () => contracts.update(id, { auto_renewal: false }, ownerId, opts), 'renewal off on a renewed contract');
     await expectRefusal(runner, BadRequestException, () => contracts.update(id, { auto_renewal: null }, ownerId, opts), 'renewal null on a renewed contract');

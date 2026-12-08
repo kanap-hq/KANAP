@@ -4,7 +4,7 @@ import { catalogFromMetadata } from '../../it-ops-settings/classification-catalo
 import { classificationLabels, classificationReadState } from './application-classification';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, In, Repository, SelectQueryBuilder } from 'typeorm';
+import { Brackets, Repository, SelectQueryBuilder } from 'typeorm';
 import { Application } from '../application.entity';
 import { parsePagination } from '../../common/pagination';
 import {

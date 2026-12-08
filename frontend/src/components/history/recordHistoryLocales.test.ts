@@ -68,21 +68,6 @@ function item(overrides: Partial<RecordHistoryItem>): RecordHistoryItem {
   };
 }
 
-/** The strings a history entry can produce, all from the English source. */
-function englishStrings(): string[] {
-  const history = en.auditLogs.history as Record<string, any>;
-  const strings = Object.entries(history)
-    .filter(([, value]) => typeof value === 'string')
-    .map(([, value]) => value as string);
-  for (const actor of ACTORS) strings.push(history.actors[actor]);
-  for (const action of ACTIONS) strings.push(history.actions[action]);
-  for (const kind of EVENT_KINDS) {
-    strings.push(history.events[kind].added, history.events[kind].removed);
-  }
-  for (const kind of RECORD_HISTORY_UNNAMED_KINDS) strings.push(history.unnamed[kind], history.deleted[kind]);
-  return strings;
-}
-
 function valueAt(tree: any, path: string): unknown {
   return path.split('.').reduce((node, part) => node?.[part], tree);
 }

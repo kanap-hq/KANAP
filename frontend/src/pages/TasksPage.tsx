@@ -79,14 +79,6 @@ const CONTEXT_LABEL_MAP: Record<string, string> = {
   incident: 'Incident',
 };
 
-const PRIORITY_COLOR_MAP: Record<string, 'error' | 'warning' | 'default' | 'info' | 'success'> = {
-  blocker: 'error',
-  high: 'warning',
-  normal: 'default',
-  low: 'info',
-  optional: 'success',
-};
-
 const PRIORITY_LABEL_MAP: Record<string, string> = {
   blocker: 'Blocker',
   high: 'High',

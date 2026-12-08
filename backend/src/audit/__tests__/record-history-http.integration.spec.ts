@@ -28,7 +28,6 @@ import {
   seedHistoryData,
   seedPerson,
   seedPilotAudits,
-  type HistorySeed,
   type Person,
 } from './record-history.fixtures';
 

@@ -4,6 +4,8 @@ import { ScheduledTasksService } from '../../../admin/scheduled-tasks/scheduled-
 import { withTenantExecution } from '../../../common/tenant-runner';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiActionRequestService, agentActionWhere, isAgentAction } from '../action-request/ai-action-request.service';
+import { numberFromMetadata, withApprovedBatchContext } from '../agent-control/agent-control-constants.util';
+import { metadataObject } from '../agent-control/agent-control-util';
 import { AiAgentControlService } from '../agent-control/ai-agent-control.service';
 import { AiActionRequest } from '../entities/ai-action-request.entity';
 import { AiAgentWorkQueueService } from './ai-agent-work-queue.service';
@@ -48,32 +50,9 @@ function actionAgentDefinitionId(action: AiActionRequest): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value : null;
 }
 
-function metadataObject(value: unknown): Record<string, unknown> {
-  return isRecord(value) ? value : {};
-}
-
-function numberFromMetadata(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0;
-}
-
 function approvedBatchContext(action: AiActionRequest): Record<string, unknown> {
   const metadata = metadataObject(action.metadata_json);
   return metadataObject(metadata.approved_batch_context);
-}
-
-function withApprovedBatchContext(
-  metadata: unknown,
-  patch: Record<string, unknown>,
-): Record<string, unknown> {
-  const existing = metadataObject(metadata);
-  const batch = metadataObject(existing.approved_batch_context);
-  return {
-    ...existing,
-    approved_batch_context: {
-      ...batch,
-      ...patch,
-    },
-  };
 }
 
 function executionAttempts(action: AiActionRequest): number {

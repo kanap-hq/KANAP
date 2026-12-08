@@ -15,7 +15,7 @@ import BusinessProcessSelect from '../../../components/fields/BusinessProcessSel
 import EnumAutocomplete from '../../../components/fields/EnumAutocomplete';
 import TeamMemberMultiSelect from '../../../components/fields/TeamMemberMultiSelect';
 import { PropertyGroup, PropertyRow } from '../../../components/design';
-import OptionWithHint, { OptionLabel } from '../../../components/fields/OptionWithHint';
+import { OptionLabel } from '../../../components/fields/OptionWithHint';
 import MultiChoiceField, { lookupFieldProps } from '../../../components/fields/MultiChoiceField';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { formatItemRef } from '../../../utils/item-ref';
@@ -24,7 +24,7 @@ import { filterCountryOptions, useCountryOptions } from '../../../i18n/countries
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { drawerFieldValueSx } from '../../../theme/formSx';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
-import { catalogOptionLabel, isHeldUnknown, offeredCatalogOptions } from '../../../utils/catalogOffered';
+import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { formatShortInstantDate } from '../../../lib/dateFormat';
 import { useLocale } from '../../../i18n/useLocale';
 import type {

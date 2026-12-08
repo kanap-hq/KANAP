@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { validate as isUuid } from 'uuid';
 import { normalizeMarkdownRichText } from '../../../common/markdown-worker';
+import { textOrNull } from '../../../common/text-or-null';
 import { AiPolicyService } from '../../ai-policy.service';
 import { assertRecordInWriteScope } from '../ai-write-levels';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
@@ -48,14 +49,6 @@ function normalizeRelationType(value: unknown): unknown {
     return undefined;
   }
   return normalized;
-}
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) {
-    return null;
-  }
-  const normalized = String(value).trim();
-  return normalized || null;
 }
 
 function parseEntityList(value: unknown): string[] {

@@ -12,6 +12,7 @@ import { extractStatusFilterFromAgModel } from '../common/status-filter';
 import { SupplierUpsertDto } from './dto/supplier.dto';
 import { andCondition, assertSetFilterModes, compileReferenceFilter, createParamNameGenerator, escapeLikePattern } from '../common/ag-grid-filtering';
 import { parseReferenceNumber, parseReferenceSearch, type ReferenceSearch } from '../common/parse-item-number';
+import { parseFilters } from '../common/parse-filters';
 import { sortedFindQuery } from '../common/list-sort';
 import {
   cellOf,
@@ -220,18 +221,6 @@ export class SuppliersService {
     const allowed = new Set(['erp_supplier_id']);
     const fields = rawFields.filter((field) => allowed.has(field));
     if (fields.length === 0) return {};
-
-    const parseFilters = (value: any): Record<string, any> => {
-      if (!value) return {};
-      if (typeof value === 'string') {
-        try {
-          return JSON.parse(value);
-        } catch {
-          return {};
-        }
-      }
-      return typeof value === 'object' ? { ...value } : {};
-    };
 
     const baseFilters = parseFilters(query?.filters);
     const results: Record<string, Array<string | null>> = {};

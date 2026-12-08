@@ -13,6 +13,7 @@ import {
   writeActionText,
 } from '../../ai-write-texts';
 import { AiExecutionContextWithManager } from '../../ai.types';
+import { assertKnownKeys } from '../ai-known-keys';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
 import { AiTechnologyMutationSupportService } from '../ai-technology-mutation-support.service';
@@ -93,14 +94,6 @@ function linkRow(row: Record<string, unknown>): LinkRow {
     url: text(row.url),
     description: row.description == null ? null : text(row.description) || null,
   };
-}
-
-/** A plan step reaches `prepareCreatePreview` without the Zod schema: the keys are checked here too. */
-function assertKnownKeys(value: Record<string, unknown>, allowed: readonly string[], toolName: string): void {
-  const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
-  if (unknown.length) {
-    throw new BadRequestException(`Unknown field "${unknown[0]}" for ${toolName}. Allowed: ${allowed.join(', ')}.`);
-  }
 }
 
 @Injectable()

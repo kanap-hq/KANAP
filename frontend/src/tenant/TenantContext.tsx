@@ -3,11 +3,11 @@ import { Box, CircularProgress, Paper, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import api from '../api';
 import { PRODUCT_NAME } from '../config/product';
+import { normalizeHexColor } from '../lib/hexColor';
 import { setWorkspaceTitle } from './workspaceTitle';
 
 const DEFAULT_MARKETING_URL = 'https://kadratis.com';
 const DEFAULT_API_BASE = '/api';
-const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
 function trimTrailingSlash(value: string): string {
   return value.replace(/\/+$/, '');
@@ -20,13 +20,6 @@ function normalizeApiBase(value: string): string {
   }
   const withLeadingSlash = value.startsWith('/') ? value : `/${value}`;
   return trimTrailingSlash(withLeadingSlash) || DEFAULT_API_BASE;
-}
-
-function normalizeHex(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const text = value.trim();
-  if (!HEX_COLOR_RE.test(text)) return null;
-  return text.toUpperCase();
 }
 
 function normalizeLogoVersion(value: unknown): number {
@@ -107,8 +100,8 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         logoVersion: normalizeLogoVersion(data.logoVersion),
         useLogoInDark: data.useLogoInDark !== false,
         useWorkspaceName: data.useWorkspaceName === true,
-        primaryColorLight: normalizeHex(data.primaryColorLight),
-        primaryColorDark: normalizeHex(data.primaryColorDark),
+        primaryColorLight: normalizeHexColor(data.primaryColorLight),
+        primaryColorDark: normalizeHexColor(data.primaryColorDark),
         microsoftSignIn: data.microsoftSignIn !== false,
       };
     } catch (error: any) {
