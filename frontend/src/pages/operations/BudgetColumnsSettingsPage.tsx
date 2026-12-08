@@ -296,8 +296,9 @@ function ColumnRow({ column, draft, readOnly, autosave, requested, nameErrorOf, 
 
 /**
  * Budget columns: each change is saved on its own, a name as it is typed, a choice when it is
- * made. A change the page's checks refuse is never sent: it stays on screen with its reason, and the
- * stored setting stays, until another change. A change the server refuses shows the stored value
+ * made. A change the page's checks refuse is never sent: it stays on screen with its reason (a
+ * switch refused shows its stored value again, its reason under it), and the stored setting stays,
+ * until another change. A change the server refuses shows the stored value
  * again at once, its refusal under the field until that field changes again. While a busy server
  * makes a save wait, the value chosen stays on screen.
  */
@@ -356,7 +357,8 @@ export default function BudgetColumnsSettingsPage() {
     const next: Overlay = { ...base, [field]: value };
     const form = validateBudgetColumnsDraft(withOverlay(draftFromSettings(saved), next), t, englishName).form;
     if (form) {
-      setOverlay(next);
+      // A switch the checks refuse to turn off shows its stored value again, the refusal under it.
+      setOverlay(field.startsWith('enabled.') ? without(next, field) : next);
       setRefused({ field, error: form });
       autosave.choose(field, null);
       return;

@@ -312,7 +312,8 @@ describe('BudgetColumnsSettingsPage', () => {
 
     fireEvent.click(row(1).getByRole('checkbox', { name: 'Show Budget' }));
     expect(row(1).getByRole('alert')).toHaveTextContent('At least one column must stay shown.');
-    expect(row(1).getByRole('checkbox', { name: 'Show Budget' })).not.toBeChecked();
+    // The switch shows the stored value again, the refusal stays under it.
+    expect(row(1).getByRole('checkbox', { name: 'Show Budget' })).toBeChecked();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mocked.patch).not.toHaveBeenCalled();
   });
@@ -323,6 +324,8 @@ describe('BudgetColumnsSettingsPage', () => {
 
     fireEvent.click(row(1).getByRole('checkbox', { name: 'Show Budget' }));
     expect(row(1).getByRole('alert')).toHaveTextContent('The default column must be shown: choose another default column first.');
+    // The switch shows the stored value again, the refusal stays under it.
+    expect(row(1).getByRole('checkbox', { name: 'Show Budget' })).toBeChecked();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mocked.patch).not.toHaveBeenCalled();
 
@@ -363,8 +366,8 @@ describe('BudgetColumnsSettingsPage', () => {
 
     fireEvent.click(row(4).getByRole('checkbox', { name: 'Show Actuals' }));
     expect(row(4).getByRole('alert')).toHaveTextContent('Projects read this column: choose another column for the projects first.');
-    // The choice stays on screen with its refusal, as for the default column; nothing is sent.
-    expect(row(4).getByRole('checkbox', { name: 'Show Actuals' })).not.toBeChecked();
+    // The switch shows the stored value again, the refusal stays under it; nothing is sent.
+    expect(row(4).getByRole('checkbox', { name: 'Show Actuals' })).toBeChecked();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mocked.patch).not.toHaveBeenCalled();
   });
