@@ -7,7 +7,7 @@ import { Link as RouterLink, useLocation } from 'react-router-dom';
 import api from '../../../api';
 import { useFeatures } from '../../../config/FeaturesContext';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
-import { SEVERITIES, SeverityCell, versionText } from '../vulnerabilities/vulnerabilityTypes';
+import { SEVERITIES, versionText } from '../vulnerabilities/vulnerabilityTypes';
 import { TECHNOLOGY_VERSIONS_ANCHOR } from './TechnologyOverviewTab';
 import { numberSx, openSeverityColumns, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
 
