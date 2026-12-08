@@ -1,8 +1,5 @@
 import { AiMutationPreview } from '../aiTypes';
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+import { escapeRegExp } from '../../lib/escapeRegExp';
 
 /**
  * The title of a preview's target without its reference: the server names a record by its label,
