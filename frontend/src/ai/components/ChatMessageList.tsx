@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { MarkdownContent } from '../../components/MarkdownContent';
 import { AiMutationPreview, ChatMessage } from '../aiTypes';
 import { getPreviewLabel } from '../utils/previewClassification';
+import { extractMutationPreviews } from '../utils/chatShared';
 import { getPreviewStatusColorKey, getPreviewStatusDisplay, PreviewStatusDisplay } from '../utils/previewStatus';
 import { getDotColor } from '../../utils/statusColors';
 import ArtifactPreviewChip from './ArtifactPreviewChip';
@@ -57,31 +58,6 @@ type ChatMessageListProps = {
 // The post-stream refresh in useChat swaps local ids for real UUIDs.
 function isPersistedMessage(id: string): boolean {
   return !id.startsWith('local-');
-}
-
-function isMutationPreview(value: unknown): value is AiMutationPreview {
-  if (!value || typeof value !== 'object') {
-    return false;
-  }
-  const candidate = value as Record<string, unknown>;
-  return typeof candidate.preview_id === 'string'
-    && typeof candidate.status === 'string'
-    && typeof candidate.tool_name === 'string'
-    && candidate.target != null
-    && candidate.changes != null;
-}
-
-function extractMutationPreviews(value: unknown): AiMutationPreview[] {
-  if (isMutationPreview(value)) {
-    return [value];
-  }
-  if (!value || typeof value !== 'object') {
-    return [];
-  }
-  const previews = (value as Record<string, unknown>).previews;
-  return Array.isArray(previews)
-    ? previews.filter(isMutationPreview)
-    : [];
 }
 
 function ActionIconButton({
