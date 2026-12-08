@@ -86,6 +86,8 @@ export type BaselinePerson = {
   /** The person was deleted since the photo: the photo keeps their amounts, as a trace. */
   gone?: true;
   covered?: true;
+  /** Covered only by lines outside the reader's access, as the live costs say it. */
+  covered_by_hidden?: true;
   years: CostAmount[];
 };
 
@@ -377,6 +379,8 @@ export class PortfolioCostBaselinesService {
     const outside = detail.lines.filter((line) => readable && !readable.has(line.id));
     const detailed = view === 'detailed';
     const names = detailed ? await personNames(manager, tenantId, detail.time.flatMap((block) => block.people.map((person) => person.user_id))) : new Map();
+    // A person covered only by lines the reader does not read: said as the live costs say it.
+    const coveredByNamed = new Set(named.flatMap((line) => line.covered_user_ids ?? []));
 
     const totals = new Map<number, number>();
     const blocks: BaselineBlock[] = detail.time.map((block) => {
@@ -393,6 +397,7 @@ export class PortfolioCostBaselinesService {
               user_id: person.user_id,
               ...nameOf(names, person.user_id),
               ...(person.covered ? { covered: true as const } : {}),
+              ...(person.covered && !coveredByNamed.has(person.user_id) ? { covered_by_hidden: true as const } : {}),
               years: asAmounts(new Map(person.years.map((entry) => [entry.year, entry.amount])), detail.years),
             })),
           }

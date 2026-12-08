@@ -486,6 +486,24 @@ async function testADeletedPerson(runner: QueryRunner, w: World) {
   });
 }
 
+/** A person covered in the photo only by a line outside the reader's access reads `covered_by_hidden`, as live. */
+async function testCoveredByAHiddenLine(runner: QueryRunner, w: World) {
+  await inSavepoint(runner, 'covered', async () => {
+    await runner.query(
+      `UPDATE portfolio_project_opex SET covered_user_ids = jsonb_build_array($3::text) WHERE tenant_id = $1 AND opex_id = $2`,
+      [w.tenantId, w.lines.B, w.people.bob],
+    );
+    await freezeAfresh(runner, w);
+    const bobOf = (budget: ReturnType<typeof frozenBudget>) => budget.baseline.blocks.flatMap((block) => block.people ?? []).find((one) => one.user_id === w.people.bob)!;
+    const whole = bobOf(frozenBudget(await read(runner, w, 'detailed')));
+    assert.deepEqual([whole.covered, whole.covered_by_hidden], [true, undefined]);
+    await asLena(runner, w, async () => {
+      const limited = bobOf(frozenBudget(await read(runner, w, 'detailed')));
+      assert.deepEqual([limited.covered, limited.covered_by_hidden], [true, true]);
+    });
+  });
+}
+
 /** The History: one entry per photo, its kind and total, never its detail; closed without the costs right. */
 async function testTheHistory(runner: QueryRunner, w: World) {
   const entries = async (permissions: Record<string, string>) => {
@@ -521,6 +539,7 @@ async function run() {
     await testACurrencyChangedSinceThePhoto(runner, w);
     await testAnIncompletePhoto(runner, w);
     await testADeletedPerson(runner, w);
+    await testCoveredByAHiddenLine(runner, w);
     await testTheHistory(runner, w);
   } finally {
     await runner.rollbackTransaction();
