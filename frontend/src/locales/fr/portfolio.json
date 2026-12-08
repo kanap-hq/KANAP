@@ -933,16 +933,16 @@
         "kinds": {
           "first": "Figé au premier passage En cours",
           "manual": "Figé à la main",
-          "redone": "Refait"
+          "redone": "Figé de nouveau"
         },
-        "redo": "Refaire le budget",
-        "redoTitle": "Refaire le budget ?",
+        "redo": "Figer de nouveau le budget",
+        "redoTitle": "Figer de nouveau le budget ?",
         "redoBody": "Le budget reprend les coûts d'aujourd'hui. Les dates et la charge de référence ne changent pas.",
-        "redoConfirm": "Refaire",
+        "redoConfirm": "Figer de nouveau",
         "variance": "Écart",
         "currencyChanged": "La devise de reporting a changé depuis que le budget a été figé.",
-        "incompleteFx": "An exchange rate was missing: a budget line counted 0.",
-        "incompleteDays": "{{days}} estimated days had no daily cost and counted 0.",
+        "incompleteFx": "Un taux de change manquait : une ligne budgétaire a compté pour 0.",
+        "incompleteDays": "{{days}} jours estimés n'avaient pas de coût journalier et ont compté pour 0.",
         "deletedPerson": "Personne supprimée",
         "causeAppeared": "{{name}} (nouveau)",
         "causeDisappeared": "{{name}} (retiré)",

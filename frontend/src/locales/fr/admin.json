@@ -1763,7 +1763,7 @@
       "costBaselineKinds": {
         "first": "Budget figé au premier passage En cours",
         "manual": "Budget figé à la main",
-        "redone": "Budget refait"
+        "redone": "Budget figé de nouveau"
       }
     },
     "messages": {
