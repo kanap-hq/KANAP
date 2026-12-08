@@ -44,10 +44,6 @@ function ago(ts: number, t: (key: string, options?: Record<string, unknown>) => 
 
 type Severity = 'ok' | 'warn' | 'critical';
 
-function severityColor(s: Severity): 'success' | 'warning' | 'error' {
-  return s === 'ok' ? 'success' : s === 'warn' ? 'warning' : 'error';
-}
-
 // ---------------------------------------------------------------------------
 // Stat Card
 // ---------------------------------------------------------------------------
