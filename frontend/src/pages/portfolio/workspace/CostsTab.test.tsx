@@ -5,10 +5,16 @@ import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
-import CostsTab, { type TimeCosts } from './CostsTab';
+import CostsTab from './CostsTab';
+import type { RecordCosts } from './costsTypes';
 
+type TimeCosts = RecordCosts;
 const get = vi.hoisted(() => vi.fn());
-vi.mock('../../../api', () => ({ default: { get } }));
+const post = vi.hoisted(() => vi.fn());
+const put = vi.hoisted(() => vi.fn());
+const patch = vi.hoisted(() => vi.fn());
+const del = vi.hoisted(() => vi.fn());
+vi.mock('../../../api', () => ({ default: { get, post, put, patch, delete: del } }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => (options && typeof options === 'object' ? `${key} ${JSON.stringify(options)}` : key),
@@ -31,11 +37,23 @@ const TYPES = [{ id: 'internal', name: 'Internal team', is_system: false }, { id
 const figures = (estimate: number, actual: number, atCompletion: number) => [{ year: YEAR, estimate, actual, at_completion: atCompletion }];
 const days = (estimate: number, actual: number, atCompletion: number) => [{ year: YEAR, estimate_days: estimate, actual_days: actual, at_completion_days: atCompletion }];
 
+/** The budget lines and entered costs of a record without any. */
+const NO_LINES: Pick<TimeCosts, 'budget_column' | 'nature_dimension' | 'lines' | 'hidden_lines' | 'items' | 'natures'> = {
+  budget_column: { key: 'planned', label: 'Budget' },
+  nature_dimension: null,
+  lines: [],
+  hidden_lines: null,
+  items: [],
+  natures: [],
+};
+
 const READER: TimeCosts = {
+  ...NO_LINES,
   view: 'reader',
   currency: 'EUR',
   years: [YEAR],
   employment_types: TYPES,
+  time_totals: figures(10000, 2100, 9600),
   blocks: [
     { employment_type_id: 'internal', years: figures(6000, 900, 5400) },
     { employment_type_id: 'external', years: figures(4000, 1200, 4200) },
@@ -79,6 +97,8 @@ const MISSING: TimeCosts = {
 };
 
 const REQUEST: TimeCosts = {
+  ...NO_LINES,
+  time_totals: figures(10000, 0, 0),
   view: 'detailed',
   currency: 'EUR',
   years: [YEAR],
@@ -88,8 +108,16 @@ const REQUEST: TimeCosts = {
   unvalued: days(0, 0, 0),
 };
 
+const BUDGET_COLUMNS = {
+  labels: { planned: null, committed: null, forecast: null, actual: null, expected_landing: null },
+  enabled: { planned: true, committed: true, forecast: false, actual: true, expected_landing: true },
+  group_spread: { planned: true, committed: true, forecast: true, actual: true, expected_landing: true },
+  default_column: 'planned',
+};
+
 function renderTab(kind: 'projects' | 'requests', answer: TimeCosts, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
-  get.mockResolvedValue({ data: answer });
+  // The budget columns name the column read; every other read is the costs.
+  get.mockImplementation(async (url: string) => (url === '/budget-columns' ? { data: BUDGET_COLUMNS } : { data: answer }));
   return render(
     <MemoryRouter>
       <QueryClientProvider client={client}>
@@ -101,11 +129,15 @@ function renderTab(kind: 'projects' | 'requests', answer: TimeCosts, client = ne
   );
 }
 
+/** The reads of the costs, the budget columns' aside. */
+const costsReads = () => get.mock.calls.filter(([url]) => url !== '/budget-columns').length;
+
 const rowOf = (text: string) => screen.getByText(text, { exact: false }).closest('tr') as HTMLElement;
 
 describe('CostsTab', () => {
   beforeEach(() => {
-    get.mockReset();
+    for (const mock of [get, post, put, patch, del]) mock.mockReset();
+    for (const mock of [post, put, patch, del]) mock.mockResolvedValue({ data: {} });
     rights.current = { portfolio_settings: 'reader' };
   });
 
@@ -185,7 +217,7 @@ describe('CostsTab', () => {
     renderTab('requests', REQUEST);
     expect(await screen.findByRole('table')).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/portfolio/requests/rec-1/costs', { params: { tz: expect.any(String) } });
-    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['portfolio:workspace.costs.columns.type', 'portfolio:workspace.costs.figures.estimate']);
+    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['portfolio:workspace.costs.columns.nature', 'portfolio:workspace.costs.figures.estimate']);
     expect(within(rowOf('effortTypes.it')).getAllByRole('cell').map((cell) => cell.textContent)[1]).toBe('7,500');
     expect(within(rowOf('effortTypes.business')).getAllByRole('cell').map((cell) => cell.textContent)[1]).toBe('2,500');
     expect(screen.queryByText('portfolio:workspace.costs.figures.actual')).toBeNull();
@@ -202,18 +234,18 @@ describe('CostsTab', () => {
       unmount();
       renderTab('projects', LATER, client);
       expect(await screen.findByText('12,000 EUR', undefined, { timeout: 2_000 })).toBeInTheDocument();
-      expect(get).toHaveBeenCalledTimes(2);
+      expect(costsReads()).toBe(2);
     });
 
     it('reads the costs again when the window regains focus, the old amounts shown until the new ones come', async () => {
       renderTab('projects', READER, appClient());
       expect(await screen.findByText('10,000 EUR')).toBeInTheDocument();
       let answer: (value: { data: TimeCosts }) => void = () => {};
-      get.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+      get.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
       try {
         act(() => { focusManager.setFocused(false); });
         act(() => { focusManager.setFocused(true); });
-        await waitFor(() => expect(get).toHaveBeenCalledTimes(2), { timeout: 2_000 });
+        await waitFor(() => expect(costsReads()).toBe(2), { timeout: 2_000 });
         expect(screen.getByText('10,000 EUR')).toBeInTheDocument();
         await act(async () => { answer({ data: LATER }); });
         expect(await screen.findByText('12,000 EUR')).toBeInTheDocument();
@@ -227,5 +259,207 @@ describe('CostsTab', () => {
     renderTab('requests', { ...REQUEST, blocks: [], totals: figures(0, 0, 0) });
     expect(await screen.findByText('portfolio:workspace.costs.emptyRequest')).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
+  });
+});
+
+describe('CostsTab: budget lines, covered members and entered costs', () => {
+  const NATURES = { id: 'dim', name: 'Cost nature', values: [{ id: 'soft', name: 'Software', status: 'enabled' }, { id: 'serv', name: 'Services', status: 'enabled' }] };
+  const lineYear = (lineAmount: number | null, share: { pct: number } | { amount: number } | null, pct: number | null, amount: number, fxMissing = false) => ({
+    year: YEAR, line_amount: lineAmount, share, pct, amount, ...(fxMissing ? { fx_missing: true as const } : {}),
+  });
+  const LINES = [
+    { id: 'l1', item_number: 3, nature: 'opex' as const, product_name: 'Workday licence', supplier_name: 'Workday Inc', source: 'link' as const, category_id: 'soft', years: [lineYear(200000, null, 100, 200000)] },
+    { id: 'l2', item_number: 7, nature: 'opex' as const, product_name: 'IT staffing', supplier_name: null, source: 'link' as const, category_id: null, years: [lineYear(400000, { pct: 10 }, 10, 40000)] },
+    { id: 'l3', item_number: 9, nature: 'capex' as const, product_name: 'Hosting', supplier_name: null, source: 'budget_file' as const, category_id: null, years: [lineYear(null, null, 100, 0, true)] },
+  ];
+  const WITH_LINES: TimeCosts = {
+    ...READER,
+    nature_dimension: NATURES,
+    lines: LINES,
+    hidden_lines: { count: 2, years: [{ year: YEAR, amount: 30000 }], fx_missing: false },
+    items: [{ id: 'i1', label: 'Team training', category_id: 'serv', years: [{ year: YEAR, amount: 12000 }] }],
+    natures: [
+      { category_id: 'soft', years: [{ year: YEAR, amount: 200000 }] },
+      { category_id: 'serv', years: [{ year: YEAR, amount: 12000 }] },
+      { category_id: null, years: [{ year: YEAR, amount: 40000 }] },
+    ],
+    totals: figures(292000, 2100, 291600),
+  };
+  const TEAM = [
+    { user_id: 'a', first_name: 'Alice', last_name: 'Doe', employment_type_id: 'external' },
+    { user_id: 'b', first_name: 'Bob', last_name: 'Doe', employment_type_id: 'internal' },
+  ];
+  const DETAILED_LINES: TimeCosts = {
+    ...WITH_LINES,
+    view: 'detailed',
+    lines: LINES.map((line) => (line.source === 'link' ? { ...line, covered_user_ids: line.id === 'l1' ? ['a'] : [] } : line)),
+    team: TEAM,
+    blocks: [
+      { employment_type_id: 'external', years: figures(0, 900, 900), people: [{ ...person('a', 'Alice', 600, 'contributor', [0, 900, 900, 0, 1.5, 1.5]), covered: true as const }] },
+      { employment_type_id: 'internal', years: figures(0, 1200, 1200), people: [{ ...person('b', 'Bob', 800, 'employment_type', [0, 1200, 1200, 0, 1.5, 1.5]), covered: true as const, covered_by_hidden: true as const }] },
+    ],
+    unassigned: days(0, 0, 0),
+  };
+  const lineRow = (name: string) => screen.getByText(name).closest('tr') as HTMLElement;
+  const typeInto = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
+
+  it('shows a reader the lines with their share, the entered costs, the natures and the totals, and no write', async () => {
+    rights.current = { portfolio_costs: 'reader', budget: 'reader' };
+    renderTab('projects', WITH_LINES);
+    expect(await screen.findByText('Workday licence')).toBeInTheDocument();
+    // The column read, said once in the header of the line's amount.
+    expect(screen.getByRole('columnheader', { name: `portfolio:workspace.costs.lines.columns.line {"column":"ops:operations.budgetColumns.budget","year":${YEAR}}` })).toBeInTheDocument();
+    const staffing = within(lineRow('IT staffing')).getAllByRole('cell').map((cell) => cell.textContent);
+    expect(staffing).toEqual(expect.arrayContaining(['BL-7', '400,000', '10%', '40,000']));
+    expect(lineRow('Workday licence').textContent).toContain('Workday Inc');
+    // The natures, then the lines outside the reader's access, then the total.
+    expect(within(rowOf('Software')).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Software', '200,000', '—', '200,000']);
+    expect(rowOf('portfolio:workspace.costs.rows.unclassified')).toBeInTheDocument();
+    expect(within(rowOf('Team training')).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(expect.arrayContaining(['Team training', 'Services', '12,000']));
+    for (const label of ['lines.link', 'items.add']) expect(screen.queryByRole('button', { name: `portfolio:workspace.costs.${label}` })).toBeNull();
+    expect(screen.queryByRole('button', { name: /lines\.edit|lines\.unlink|items\.edit|items\.delete/ })).toBeNull();
+    // A reader of the costs sees no person: no covered member, no team.
+    expect(screen.queryByText(/Alice|lines\.covers/)).toBeNull();
+  });
+
+  it('puts the lines outside the reader\'s access on one row, with their amount and no name', async () => {
+    rights.current = { portfolio_costs: 'reader' };
+    renderTab('projects', WITH_LINES);
+    expect(await screen.findByText('Workday licence')).toBeInTheDocument();
+    const rows = screen.getAllByText('portfolio:workspace.costs.rows.hiddenLines {"count":2}').map((cell) => cell.closest('tr') as HTMLElement);
+    // In the lines and in the summary, so each adds up.
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.textContent).toContain('30,000');
+    expect(rows[1].textContent).not.toMatch(/BL-/);
+  });
+
+  it('shows no supplier when the answer has none, and a line of the budget file without a gesture', async () => {
+    rights.current = { portfolio_costs: 'member', budget: 'reader' };
+    renderTab('projects', WITH_LINES);
+    expect(await screen.findByText('IT staffing')).toBeInTheDocument();
+    expect(lineRow('IT staffing').textContent).not.toMatch(/·|null|—\s*$/);
+    const fromFile = lineRow('Hosting');
+    expect(within(fromFile).getByRole('img', { name: 'portfolio:workspace.costs.lines.fromBudgetFile' })).toBeInTheDocument();
+    expect(within(fromFile).getByRole('img', { name: `portfolio:workspace.costs.lines.fxMissing {"year":${YEAR}}` })).toBeInTheDocument();
+    expect(within(fromFile).queryByRole('button')).toBeNull();
+  });
+
+  it('offers to link and unlink a line only with a read of the budget', async () => {
+    rights.current = { portfolio_costs: 'member', budget: 'reader' };
+    const { unmount } = renderTab('projects', WITH_LINES);
+    expect(await screen.findByRole('button', { name: 'portfolio:workspace.costs.lines.link' })).toBeInTheDocument();
+    fireEvent.click(within(lineRow('IT staffing')).getByRole('button', { name: 'portfolio:workspace.costs.lines.unlink {"name":"IT staffing"}' }));
+    await waitFor(() => expect(del).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l2'));
+    unmount();
+
+    rights.current = { portfolio_costs: 'member' };
+    renderTab('projects', WITH_LINES);
+    expect(await screen.findByText('IT staffing')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'portfolio:workspace.costs.lines.link' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /lines\.unlink/ })).toBeNull();
+    // The share stays a gesture of the member of the costs.
+    expect(within(lineRow('IT staffing')).getByRole('button', { name: 'portfolio:workspace.costs.lines.edit {"name":"IT staffing"}' })).toBeInTheDocument();
+  });
+
+  it('sends the share in percent, then in amount: the value entered last', async () => {
+    rights.current = { portfolio_costs: 'member' };
+    renderTab('projects', WITH_LINES);
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.lines.edit {"name":"Workday licence"}' }));
+    const dialog = await screen.findByRole('dialog');
+    const pct = within(dialog).getByRole('textbox', { name: `portfolio:workspace.costs.lineDialog.pctOf {"year":${YEAR}}` });
+    const amount = within(dialog).getByRole('textbox', { name: `portfolio:workspace.costs.lineDialog.amountOf {"year":${YEAR},"currency":"EUR"}` });
+    typeInto(pct, '40');
+    // One recomputes the other.
+    expect(amount).toHaveValue('80,000');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'buttons.save' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/shares', { year: YEAR, pct: 40 }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    put.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'portfolio:workspace.costs.lines.edit {"name":"Workday licence"}' }));
+    const again = await screen.findByRole('dialog');
+    typeInto(within(again).getByRole('textbox', { name: /lineDialog\.pctOf/ }), '25');
+    typeInto(within(again).getByRole('textbox', { name: /lineDialog\.amountOf/ }), '1 234');
+    expect(within(again).getByRole('textbox', { name: /lineDialog\.pctOf/ })).toHaveValue('0.62');
+    fireEvent.click(within(again).getByRole('button', { name: 'buttons.save' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/shares', { year: YEAR, amount: 1234 }));
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks a person covered by a line the reader reads with its reference, and one covered out of view without a name', async () => {
+    rights.current = { portfolio_costs: 'contributor' };
+    renderTab('projects', DETAILED_LINES);
+    expect(await screen.findByText('Workday licence')).toBeInTheDocument();
+    // The person's row in the time (the line's row names them too).
+    const personRow = (name: string) => screen.getAllByText(name, { exact: false }).find((node) => node.tagName === 'TD')!.closest('tr') as HTMLElement;
+    expect(personRow('Alice Doe').textContent).toContain('portfolio:workspace.costs.rows.coveredBy {"lines":"BL-3"}');
+    expect(personRow('Bob Doe').textContent).toContain('portfolio:workspace.costs.rows.coveredByHidden');
+    expect(personRow('Bob Doe').textContent).not.toMatch(/BL-/);
+    // The detailed reader reads whom a line covers, and changes nothing.
+    expect(screen.getByText('portfolio:workspace.costs.lines.covers {"names":"Alice Doe"}')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /lines\.edit/ })).toBeNull();
+  });
+
+  it('lets a member tick the team members a project\'s line covers, with their contract type', async () => {
+    rights.current = { portfolio_costs: 'member' };
+    renderTab('projects', DETAILED_LINES);
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.lines.edit {"name":"Workday licence"}' }));
+    const dialog = await screen.findByRole('dialog');
+    const alice = within(dialog).getByRole('checkbox', { name: /Alice Doe/ });
+    expect(alice).toBeChecked();
+    expect(within(dialog).getByText('Contractors')).toBeInTheDocument();
+    fireEvent.click(alice);
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Bob Doe/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'buttons.save' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/covered', { user_ids: ['b'] }));
+    // No share changed: none sent.
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no covered member on a request', async () => {
+    rights.current = { portfolio_costs: 'member' };
+    renderTab('requests', { ...REQUEST, ...WITH_LINES, view: 'detailed', blocks: REQUEST.blocks });
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.lines.edit {"name":"Workday licence"}' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('textbox', { name: /lineDialog\.pctOf/ })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('checkbox')).toBeNull();
+    expect(within(dialog).queryByText('portfolio:workspace.costs.lineDialog.covered')).toBeNull();
+  });
+
+  it('adds, changes and deletes an entered cost', async () => {
+    rights.current = { portfolio_costs: 'member' };
+    renderTab('projects', WITH_LINES);
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.items.add' }));
+    let dialog = await screen.findByRole('dialog');
+    typeInto(within(dialog).getByRole('textbox', { name: 'portfolio:workspace.costs.itemDialog.label' }), 'Licences');
+    typeInto(within(dialog).getByRole('textbox', { name: `portfolio:workspace.costs.itemDialog.amountOf {"year":${YEAR}}` }), '500');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'buttons.save' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/items', { label: 'Licences', category_id: null, amounts: { [YEAR]: 500 } }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(within(rowOf('Team training')).getByRole('button', { name: 'portfolio:workspace.costs.items.edit {"name":"Team training"}' }));
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('textbox', { name: 'portfolio:workspace.costs.itemDialog.label' })).toHaveValue('Team training');
+    typeInto(within(dialog).getByRole('textbox', { name: /itemDialog\.amountOf/ }), '15000');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'buttons.save' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/items/i1', { label: 'Team training', category_id: 'serv', amounts: { [YEAR]: 15000 } }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const reads = costsReads();
+    fireEvent.click(within(rowOf('Team training')).getByRole('button', { name: 'portfolio:workspace.costs.items.delete {"name":"Team training"}' }));
+    await waitFor(() => expect(del).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/items/i1'));
+    // Every write reads the costs again.
+    await waitFor(() => expect(costsReads()).toBeGreaterThan(reads));
+  });
+
+  it('says a refusal in plain words', async () => {
+    rights.current = { portfolio_costs: 'member' };
+    put.mockRejectedValueOnce({ response: { status: 400, data: { code: 'COST_SHARE_INVALID', message: 'A share is ...' } } });
+    renderTab('projects', WITH_LINES);
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.lines.edit {"name":"Workday licence"}' }));
+    const dialog = await screen.findByRole('dialog');
+    typeInto(within(dialog).getByRole('textbox', { name: /lineDialog\.pctOf/ }), '40');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'buttons.save' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('COST_SHARE_INVALID');
   });
 });

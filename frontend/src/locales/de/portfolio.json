@@ -914,7 +914,6 @@
       }
     },
     "costs": {
-      "title": "Kosten des Zeitaufwands",
       "hint": "Tage mal die Tageskosten: die des Mitwirkenden selbst, sonst die seiner Vertragsart. Schätzung: der geschätzte Aufwand, verteilt wie im Reiter Aufwand. Ist: die erfasste Zeit. Bei Abschluss: die erfasste Zeit plus die Restarbeit. Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt; die Restarbeit von heute bis zum geplanten Ende.",
       "hintRequest": "Der in der Bewertung gewählte Aufwand mal die Tageskosten der ersten integrierten Vertragsart.",
       "loadError": "Die Kosten konnten nicht geladen werden.",
@@ -926,7 +925,7 @@
         "atCompletion": "Bei Abschluss"
       },
       "columns": {
-        "type": "Vertragsart"
+        "nature": "Art"
       },
       "rows": {
         "noType": "Keine Vertragsart",
@@ -934,7 +933,14 @@
         "unvalued": "Nicht bewertete Tage",
         "unvaluedHint": "Tage mit Tageskosten von null oder ohne Tageskosten und Zeit, die ohne Person erfasst oder geschätzt wurde.",
         "unvaluedWho": "Nicht bewertete Tage: {{names}}.",
-        "total": "Gesamt ({{currency}})"
+        "total": "Gesamt ({{currency}})",
+        "time": "Zeit",
+        "unclassified": "Nicht zugeordnet",
+        "linesAndItems": "Budgetzeilen und erfasste Kosten",
+        "hiddenLines_one": "{{count}} Zeile außerhalb Ihres Zugriffs",
+        "hiddenLines_other": "{{count}} Zeilen außerhalb Ihres Zugriffs",
+        "coveredBy": "abgedeckt durch {{lines}}",
+        "coveredByHidden": "abgedeckt durch eine Zeile außerhalb Ihres Zugriffs"
       },
       "personDays": "· {{estimate}} geschätzt, {{actual}} erfasst",
       "effortMeta": "· {{days}} · {{rate}}",
@@ -951,6 +957,57 @@
         "useType": "Kosten der Vertragsart verwenden",
         "invalid": "Geben Sie einen Betrag von 0 oder mehr ein, mit höchstens zwei Nachkommastellen.",
         "saveFailed": "Die Tageskosten konnten nicht gespeichert werden."
+      },
+      "writeFailed": "Die Änderung konnte nicht gespeichert werden.",
+      "lines": {
+        "title": "Budgetzeilen",
+        "empty": "Noch keine Budgetzeile verknüpft.",
+        "link": "Budgetzeile verknüpfen",
+        "columns": {
+          "ref": "Ref.",
+          "name": "Name",
+          "line": "{{column}} {{year}}",
+          "share": "Anteil",
+          "cost": "Kosten"
+        },
+        "fromBudgetFile": "Über die Budgetdatei verknüpft: zählt als ganze Zeile.",
+        "fxMissing": "Kein Wechselkurs für {{year}}: nicht gezählt.",
+        "fxMissingHidden": "Einige dieser Zeilen haben keinen Wechselkurs: nicht gezählt.",
+        "covers": "Deckt {{names}} ab",
+        "edit": "Anteil von {{name}} bearbeiten",
+        "unlink": "Verknüpfung mit {{name}} lösen"
+      },
+      "lineDialog": {
+        "year": "Jahr",
+        "pct": "Anteil (%)",
+        "amount": "Betrag ({{currency}})",
+        "pctOf": "Anteil {{year}} in Prozent",
+        "amountOf": "Anteil {{year}} in {{currency}}",
+        "covered": "Von dieser Zeile abgedeckte Mitglieder",
+        "saveFailed": "Der Anteil konnte nicht gespeichert werden."
+      },
+      "items": {
+        "title": "Erfasste Kosten",
+        "empty": "Noch keine Kosten erfasst.",
+        "add": "Kostenposten hinzufügen",
+        "columns": {
+          "label": "Bezeichnung",
+          "nature": "Kostenart",
+          "amount": "Betrag {{year}}"
+        },
+        "edit": "{{name}} bearbeiten",
+        "delete": "{{name}} löschen"
+      },
+      "itemDialog": {
+        "titleNew": "Neuer Kostenposten",
+        "titleEdit": "Kostenposten bearbeiten",
+        "label": "Bezeichnung",
+        "labelPlaceholder": "z. B. Schulung des Lohnbuchhaltungsteams",
+        "amounts": "Betrag pro Jahr ({{currency}})",
+        "amountOf": "Betrag für {{year}}",
+        "amountPlaceholder": "z. B. 12000",
+        "addYear": "{{year}} hinzufügen",
+        "saveFailed": "Der Kostenposten konnte nicht gespeichert werden."
       }
     }
   },

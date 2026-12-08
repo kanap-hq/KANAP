@@ -160,8 +160,10 @@ const CANCEL_CREATION_CALL = /\.\s*cancelCreation\b|\[\s*['"`]cancelCreation['"`
  * `readContractBudgetCoverage`), the record history's existence read, which returns ids only
  * so that a deleted reference never reads as a withheld one, the stored file reference check,
  * which returns only the paths its caller passed, so that a file another row still names is kept,
- * and the move of a department or a stream, which returns counts only, so that the refusal is the
- * same for everyone (`common/record-membership-moves.ts`).
+ * the move of a department or a stream, which returns counts only, so that the refusal is the
+ * same for everyone (`common/record-membership-moves.ts`), and the costs of a project or a request,
+ * which name only the lines the person reads and give the others as one count and one amount per
+ * year (`portfolio/portfolio-costs.service.ts`, E3-5).
  */
 const FULL_DATA_ACCESS_CALLS: Record<string, number> = {
   'spend/chargeback-report.service.ts': 1,
@@ -169,6 +171,7 @@ const FULL_DATA_ACCESS_CALLS: Record<string, number> = {
   'audit/record-history/families.ts': 1,
   'common/storage-path-refs.ts': 1,
   'common/record-membership-moves.ts': 1,
+  'portfolio/portfolio-costs.service.ts': 1,
 };
 
 /** A reference to the full-data-access module, whatever the binding it makes. */

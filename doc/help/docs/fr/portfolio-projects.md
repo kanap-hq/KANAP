@@ -18,6 +18,7 @@ Pour le séquencement à l'échelle du portefeuille et le travail de roadmap, ut
 - `portfolio_projects:member` : créer des projets et gérer les données du projet, statut, équipe, relations, planning, charge, tâches, évaluation, commentaires et décisions
 - `portfolio_projects:admin` : inclut les capacités du niveau membre et peut également importer et exporter, enregistrer les remplacements de priorité et maintenir les saisies de temps de gestion de projet d'autres utilisateurs
 - `portfolio_costs:reader` : voir l'onglet [Coûts](#costs) des projets que vous pouvez ouvrir
+- `portfolio_costs:member` : fixer la part des lignes budgétaires, les membres qu'elles couvrent et les coûts saisis dans l'onglet **Coûts**. Y lier et délier une ligne budgétaire demande aussi `budget:reader`
 - La consultation des connaissances nécessite également un accès Connaissances
 - Créer ou lier des connaissances autonomes nécessite également un rôle de création de connaissances
 
@@ -308,19 +309,70 @@ Lorsque le projet passe à **En cours**, Kadratis capture les valeurs de charge 
 
 ## Coûts { #costs }
 
-L'onglet **Coûts** montre ce que coûte le temps du projet, dans la devise de reporting. Il s'affiche pour les personnes qui ont le droit **Coûts du portefeuille** (voir [Rôles](roles.md)). Trois montants, par exercice :
+L'onglet **Coûts** montre ce que coûte le projet, dans la devise de reporting. Il s'affiche pour les personnes qui ont le droit **Coûts du portefeuille** (voir [Rôles](roles.md)). Le coût a trois sources : le temps de l'équipe, les lignes budgétaires liées au projet et les coûts saisis à la main. Trois montants, par exercice :
 
-- **Estimation** : la charge estimée, répartie entre les personnes comme l'onglet **Charge** la répartit, multipliée par le coût journalier de chacune
-- **Réalisé** : le temps saisi sur le projet et ses tâches, multiplié par le coût journalier de la personne qui l'a saisi. Huit heures comptent pour un jour
-- **À terminaison** : le réalisé, plus le reste à faire (la part de l'estimation que l'avancement ne couvre pas encore) aux mêmes coûts journaliers
+- **Estimation** : la charge estimée au coût journalier de chaque personne, plus la part des lignes budgétaires et les coûts saisis
+- **Réalisé** : le temps saisi sur le projet et ses tâches, multiplié par le coût journalier de la personne qui l'a saisi. Huit heures comptent pour un jour. Les achats ne sont pas suivis : les lignes budgétaires et les coûts saisis n'ajoutent rien ici
+- **À terminaison** : le coût réalisé du temps, plus le reste à faire aux mêmes coûts journaliers, plus la part des lignes budgétaires et les coûts saisis
+
+Le bandeau du haut donne les trois montants pour tout le projet. En dessous, un onglet par exercice. Les années sont celles des dates prévues (l'année en cours quand le projet n'en a pas), plus les années du temps, des parts et des coûts saisis.
+
+Les montants sont calculés à chaque ouverture de l'onglet. Changez un coût journalier ou révisez une ligne budgétaire, et les montants suivent, années passées comprises.
+
+### La synthèse
+
+Le premier tableau fait le total de l'année :
+
+- **Temps** : le coût du temps, regroupé par type de contrat. Le niveau **Lecteur** voit ces groupes seuls. À partir de **Lecteur détaillé**, chaque groupe liste ses personnes, avec leurs jours et leur coût journalier. Le nom d'une personne ouvre son profil de contributeur, et une icône d'avertissement signale un coût journalier manquant : son infobulle dit ce qui manque. **Jours non valorisés** compte les jours qui n'ajoutent rien aux montants : ceux d'une personne au coût journalier nul ou sans coût, et le temps saisi ou estimé sans personne
+- **Les lignes budgétaires et les coûts saisis**, une ligne du tableau par valeur de la dimension **Nature de coût**, sous le nom que votre organisation lui a donné (voir [Dimensions recommandées](analytics.md#dimensions-recommandees)). Une ligne budgétaire prend sa propre valeur de cette dimension ; un coût saisi, celle choisie pour lui. **Non classé** regroupe les autres. Sans cette dimension, une seule ligne du tableau les regroupe tous
+- **Lignes hors de votre accès** : les lignes budgétaires que vous ne pouvez pas lire, sur une seule ligne du tableau avec leur nombre et leur montant. Leur nom et leur référence ne s'affichent jamais
+- **Total**
 
 Le coût journalier d'une personne est celui de son profil de contributeur, sinon celui de son type de contrat (voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost)). L'estimation est répartie à parts égales sur les dates prévues, du début prévu à la fin prévue. Le reste à faire est réparti d'aujourd'hui (ou du début prévu, s'il est plus tard) à la fin prévue.
 
-Le tableau regroupe les montants par type de contrat. Le niveau **Lecteur** voit ces groupes seuls. À partir de **Lecteur détaillé**, chaque groupe liste ses personnes, avec leurs jours et leur coût journalier. Le nom d'une personne ouvre son profil de contributeur, et une icône d'avertissement signale un coût journalier manquant : son infobulle dit ce qui manque.
+### Lignes budgétaires
 
-**Jours non valorisés** compte les jours qui n'ajoutent rien aux montants : ceux d'une personne au coût journalier nul ou sans coût, et le temps saisi ou estimé sans personne.
+Le tableau **Lignes budgétaires** liste, pour l'année affichée, les lignes liées au projet et les lignes qui nomment le projet dans le fichier budgétaire. Pour chaque ligne : sa référence, son nom, son fournisseur (seulement pour les personnes qui lisent le budget), son montant dans la colonne lue, la part du projet en pourcentage et le coût retenu pour le projet.
 
-Les coûts sont calculés à chaque ouverture de l'onglet. Changez un coût journalier et les montants suivent, années passées comprises.
+La colonne lue se choisit dans [Colonnes budgétaires](budget-operations.md#colonnes-budgetaires). Par défaut, c'est la colonne par défaut du budget, et elle suit cette colonne quand elle change. Les montants sont dans la devise de reporting. Une icône d'avertissement signale une année sans taux de change pour la devise de la ligne : ce montant n'est pas compté.
+
+Une ligne compte en entier tant qu'aucune part n'est saisie. La part se saisit par année, en pourcentage ou en montant, et les deux s'affichent ensemble : saisir l'un calcule l'autre. La dernière valeur saisie est celle qui est retenue :
+
+- **Un pourcentage** suit la ligne : révisez la ligne, et le coût du projet change avec elle
+- **Un montant** reste fixe, quoi qu'il arrive à la ligne
+
+Videz le champ pour compter de nouveau la ligne entière. Une année où la ligne n'a pas de montant compte zéro, même avec une part en montant.
+
+Une ligne qui nomme le projet dans le fichier budgétaire compte en entier. Une icône d'information le dit, et sa part ne peut pas être changée ici : modifiez plutôt le fichier budgétaire.
+
+Avec le niveau **Membre** sur Coûts du portefeuille et une lecture du budget, **Lier une ligne budgétaire** ajoute une ligne que vous pouvez lire dans le budget, et la croix d'une ligne du tableau la retire. C'est le même lien que dans l'onglet **Relations**, qui affiche le changement aussitôt.
+
+### Membres couverts par une ligne
+
+Un prestataire externe est souvent payé par une ligne budgétaire, tout en saisissant du temps sur le projet. Pour ne pas compter cette personne deux fois, cochez les personnes qu'une ligne couvre dans la fenêtre de la part. La fenêtre liste chaque personne de l'équipe du projet (les responsables et les membres de l'équipe), avec son type de contrat.
+
+Pour une personne couverte :
+
+- l'estimation et le reste à faire de son temps n'ajoutent rien : la ligne compte à leur place
+- son temps saisi reste dans le réalisé, pour que vous puissiez le comparer à la ligne
+- les lignes de temps indiquent **couvert par** et la référence de la ligne, ou **couvert par une ligne hors de votre accès** quand seules des lignes que vous ne pouvez pas lire la couvrent
+
+Une personne qui quitte l'équipe compte de nouveau à son coût journalier. Les membres couverts s'affichent à partir du niveau **Lecteur détaillé**, sous chaque ligne.
+
+### Coûts saisis
+
+Un coût saisi sert à ce qui n'est ni du temps ni une ligne budgétaire, par exemple une formation payée par un autre service. Il a un libellé, une valeur de la dimension **Nature de coût** (quand votre organisation l'a) et un montant par exercice. La fenêtre propose les années du projet ; un bouton au nom de l'année suivante, par exemple **Ajouter 2028**, ajoute une année de plus. Un montant vide laisse son année de côté.
+
+### Qui voit et modifie quoi
+
+- **Lecteur** : la synthèse, les lignes budgétaires avec leur part, les coûts saisis et les totaux. Aucune personne, aucun coût journalier
+- **Lecteur détaillé** : en plus, les personnes, leurs coûts journaliers et les membres que couvre chaque ligne
+- **Membre** : modifie en plus les parts, les membres couverts et les coûts saisis. Lier et délier une ligne demande aussi une lecture du budget, et seules les lignes que vous pouvez lire sont proposées
+- **Administrateur** : fixe en plus les coûts journaliers (voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost))
+
+Vous n'avez besoin d'aucun droit sur le budget pour lire les lignes avec leur part : l'onglet **Coûts** les nomme pour chaque lecteur des coûts. Avec un accès aux données limité, les lignes hors de votre accès restent sur leur propre ligne du tableau, et le total reste complet.
+
+Les changements de parts, de membres couverts et de coûts saisis s'affichent dans l'onglet **Historique**, pour les personnes qui ont le niveau correspondant. Quand une demande devient un projet, ses liens avec leurs parts et ses coûts saisis passent dans le projet. Seuls les liens que la personne qui convertit peut lire sont repris.
 
 ## Évaluation
 

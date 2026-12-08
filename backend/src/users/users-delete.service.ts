@@ -97,6 +97,13 @@ export class UsersDeleteService extends BaseDeleteService<User> {
       // trigger would date the contributors: the person leaves them here first, with their dates.
       await this.leaveKeepingDates(manager, user.tenant_id, id, 'portfolio_team_member_configs',
         'manager_user_id = NULL', 'manager_user_id = $2::uuid');
+      // The team members a budget line covers in a project's costs: a list without a key. The link
+      // carries no modification date.
+      await manager.query(
+        `UPDATE portfolio_project_opex SET covered_user_ids = covered_user_ids - $2::text
+          WHERE tenant_id = $1 AND covered_user_ids @> to_jsonb($2::text)`,
+        [user.tenant_id, id],
+      );
       await repo.delete({ id } as any);
     } catch (error: any) {
       if (error?.code === '23503' || error?.message?.includes('foreign key constraint')) {

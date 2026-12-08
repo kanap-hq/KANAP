@@ -43,16 +43,16 @@ Die Namen des Lieferanten, der Unternehmen und der Abteilungen, die eine Budgetz
 | `portfolio_planning` | Portfolio-Planung |
 | `portfolio_reports` | Portfolio-Berichte |
 | `portfolio_settings` | Portfolio-Einstellungen |
-| `portfolio_costs` | **Portfolio-Kosten**: die Kosten der Zeit auf Projekten und Anfragen sowie die Tageskosten |
+| `portfolio_costs` | **Portfolio-Kosten**: die Kosten von Projekten und Anfragen (Zeit, Budgetzeilen, erfasste Kosten) sowie die Tageskosten |
 
-**Portfolio-Kosten** rechnet den Aufwand von Projekten und Anfragen in Beträge um. Die Stufen:
+**Portfolio-Kosten** zeigt die Kosten von Projekten und Anfragen: ihre Zeit, ihre Budgetzeilen und die von Hand erfassten Kosten. Die Stufen:
 
-- **Leser**: der Reiter **Kosten** von Projekten und Anfragen, mit Beträgen nach Vertragsart. Keine Person und keine Tageskosten.
-- **Detaillierter Leser**: derselbe Reiter, Person für Person mit den jeweiligen Tageskosten. Die Tageskosten sind in den Portfolio-Einstellungen, in den Mitwirkendenprofilen, im Verlauf der Datensätze und im Audit-Protokoll lesbar.
-- **Mitglied**: dieselben Ansichten wie Detaillierter Leser.
+- **Leser**: der Reiter **Kosten** von Projekten und Anfragen: die Zeit nach Vertragsart, die Budgetzeilen mit ihrem Anteil, die erfassten Kosten und die Summen. Keine Person und keine Tageskosten.
+- **Detaillierter Leser**: derselbe Reiter, Person für Person mit den jeweiligen Tageskosten, und die Mitglieder, die jede Budgetzeile abdeckt. Die Tageskosten sind in den Portfolio-Einstellungen, in den Mitwirkendenprofilen, im Verlauf der Datensätze und im Audit-Protokoll lesbar.
+- **Mitglied**: legt zusätzlich den Anteil der Budgetzeilen, die von ihnen abgedeckten Mitglieder und die erfassten Kosten fest. Eine Budgetzeile im Reiter **Kosten** zu verknüpfen oder die Verknüpfung zu lösen, erfordert zusätzlich ein Leserecht auf das Budget, für eine Zeile innerhalb Ihres Datenzugriffs.
 - **Administrator**: legt zusätzlich die Tageskosten der Vertragsarten und der Mitwirkenden fest.
 
-Das Recht gilt für die Projekte und Anfragen, die Sie bereits öffnen können. Ohne dieses Recht ist der Reiter **Kosten** ausgeblendet und der Aufwand erscheint in Tagen. **Leser** ist eine vereinfachte Ansicht: Mit den Tagen jeder Person, die im Reiter **Aufwand** lesbar sind, lassen sich aus seinen Beträgen Tageskosten ermitteln. Damit eine Person keine Kosten liest, geben Sie ihr keine Stufe dieses Rechts.
+Das Recht gilt für die Projekte und Anfragen, die Sie bereits öffnen können. Es nennt die Budgetzeilen mit ihrem Anteil ohne jedes Recht auf das Budget; ihr Lieferant erscheint nur für Personen, die das Budget lesen. Ohne dieses Recht ist der Reiter **Kosten** ausgeblendet und der Aufwand erscheint in Tagen. **Leser** ist eine vereinfachte Ansicht: Mit den Tagen jeder Person, die im Reiter **Aufwand** lesbar sind, lassen sich aus seinen Beträgen Tageskosten ermitteln. Damit eine Person keine Kosten liest, geben Sie ihr keine Stufe dieses Rechts.
 
 **IT-Landschaft**
 | Ressource | Was sie steuert |

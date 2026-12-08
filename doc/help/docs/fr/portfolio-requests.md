@@ -16,6 +16,7 @@ Les Demandes du portefeuille sont la couche d'intake pour les travaux proposés.
 | `portfolio_requests:member` | Créer des demandes, mettre à jour les données de demande, modifier les documents managés (Objectif, Risques et atténuations), maintenir l'équipe et les relations, ajouter commentaires et décisions, changer le statut, soumettre des recommandations d'analyse et modifier l'évaluation |
 | `portfolio_requests:admin` | Supprimer des demandes, utiliser l'import et l'export et enregistrer les remplacements de priorité |
 | `portfolio_costs:reader` | Voir l'onglet [Coûts](#costs) des demandes que vous pouvez ouvrir |
+| `portfolio_costs:member` | Fixer la part des lignes budgétaires et les coûts saisis dans l'onglet **Coûts**. Y lier et délier une ligne budgétaire demande aussi `budget:reader` |
 
 La conversion d'une demande en projet nécessite aussi `portfolio_projects:member`.
 
@@ -274,7 +275,13 @@ L'onglet **Coûts** montre le coût estimé de la demande, dans la devise de rep
 
 L'estimation reprend la charge IT et métier choisie dans les critères d'estimation de temps de l'onglet **Évaluation**. Elle valorise ces jours au coût journalier du premier type de contrat intégré (en général **Interne**, voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost)), sur l'exercice en cours. Tant qu'aucune estimation de temps n'est choisie, l'onglet le dit.
 
-Le niveau **Lecteur** voit le montant par type de contrat. À partir de **Lecteur détaillé**, l'onglet montre aussi les lignes IT et métier, avec leurs jours et le coût journalier appliqué. Comme sur les [projets](portfolio-projects.md#costs), les montants sont calculés à chaque ouverture de l'onglet : un nouveau coût journalier s'affiche aussitôt.
+Le niveau **Lecteur** voit le montant par type de contrat. À partir de **Lecteur détaillé**, l'onglet montre aussi les lignes IT et métier, avec leurs jours et le coût journalier appliqué.
+
+Les lignes budgétaires liées à la demande et les coûts saisis à la main s'ajoutent à l'estimation, comme sur un [projet](portfolio-projects.md#costs) : la part de chaque ligne par année, en pourcentage ou en montant, les lignes hors de votre accès sur une seule ligne du tableau, et les coûts saisis regroupés par la dimension **Nature de coût**. Ils comptent sur l'exercice en cours, et sur les années pour lesquelles une part ou un montant a été saisi. Une demande n'a pas de membres couverts par une ligne : sa charge est valorisée à un seul coût journalier.
+
+Quand la demande devient un projet, ses liens avec leurs parts et ses coûts saisis passent dans le projet, où ils comptent à partir des dates prévues. Seuls les liens que la personne qui convertit peut lire sont repris.
+
+Les montants sont calculés à chaque ouverture de l'onglet : un nouveau coût journalier ou une ligne révisée s'affiche aussitôt.
 
 ## Relations
 

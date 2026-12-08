@@ -3,7 +3,7 @@ import { linkedReadsFromContext, removableLinks } from '../common/relations/link
 import { assertApplicationsInScope } from './portfolio-linked-reads';
 import { languageOf } from '../common/csv-sheet';
 import {
-  Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res,
+  Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, Res,
   UploadedFile, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { requestContextMissing, codedForbidden, moduleRightRequired } from '../auth/module-right-required';
@@ -42,7 +42,9 @@ import { buildRelationsAccess, hasLevel } from '../common/relations/relations-ac
 import { budgetLineIdsByNature, joinReplacements } from '../spend/budget-line-links';
 import { cancelCreation, creationContextOf, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
 import { countEditedManagedDocuments, withChildCount, type CreationChanges } from '../common/creation/creation-changes';
-import { costsViewOf, PortfolioTimeCostsService } from './portfolio-time-costs.service';
+import { costsViewOf } from './portfolio-time-costs.service';
+import { PortfolioCostsService } from './portfolio-costs.service';
+import { PortfolioCostWritesService } from './portfolio-cost-writes.service';
 import {
   PortfolioRelationsService,
   REQUEST_RELATION_READS,
@@ -69,7 +71,8 @@ export class PortfolioRequestsController {
     private readonly integratedDocuments: IntegratedDocumentsService,
     private readonly dataSource: DataSource,
     private readonly relations: PortfolioRelationsService,
-    private readonly timeCosts: PortfolioTimeCostsService,
+    private readonly costs: PortfolioCostsService,
+    private readonly costWrites: PortfolioCostWritesService,
   ) {}
 
   private resolve(idOrRef: string, req: any): Promise<string> {
@@ -1077,7 +1080,7 @@ export class PortfolioRequestsController {
 
   // ==================== COSTS ====================
 
-  /** The cost of the request's estimated effort (`portfolio_costs`), on a request the person may open. */
+  /** The costs of the request (`portfolio_costs`), on a request the person may open: its estimated effort, its lines, its entered costs. */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_costs', 'reader')
   @Get(':id/costs')
@@ -1085,7 +1088,75 @@ export class PortfolioRequestsController {
     const access = { isAdmin: req?.isAdmin === true, permissions: req?.permissions };
     if (!hasLevel(access, 'portfolio_requests', 'reader')) throw moduleRightRequired('portfolio_requests', 'reader', 'You cannot read requests.');
     const { id } = await this.resolveForAccess(idOrRef, req, 'reader');
-    return this.timeCosts.requestCosts(req?.tenant?.id ?? '', id, costsViewOf(access), { manager: req?.queryRunner?.manager, timeZone: tz });
+    return this.costs.requestCosts(req?.tenant?.id ?? '', id, costsViewOf(access), {
+      manager: req?.queryRunner?.manager, timeZone: tz, readsBudget: hasLevel(access, 'budget', 'reader'),
+    });
+  }
+
+  /** The request a member of the costs writes on (D7, `portfolio_costs:member`): one they may open. */
+  private async costsOwner(idOrRef: string, req: any): Promise<{ id: string; tenantId: string; opts: { manager: any; userId: string | null } }> {
+    const access = { isAdmin: req?.isAdmin === true, permissions: req?.permissions };
+    if (!hasLevel(access, 'portfolio_requests', 'reader')) throw moduleRightRequired('portfolio_requests', 'reader', 'You cannot read requests.');
+    const { id } = await this.resolveForAccess(idOrRef, req, 'reader');
+    return { id, tenantId: String(req?.tenant?.id ?? ''), opts: { manager: req?.queryRunner?.manager, userId: req?.user?.sub ?? null } };
+  }
+
+  /** Link or unlink a budget line from the Costs tab: the Relations tab's write, on a line the person reads in the budget (D7). */
+  private writeCostsLine(idOrRef: string, lineId: string, add: boolean, req: any) {
+    const access = { isAdmin: req?.isAdmin === true, permissions: req?.permissions };
+    if (!hasLevel(access, 'portfolio_requests', 'reader')) throw moduleRightRequired('portfolio_requests', 'reader', 'You cannot read requests.');
+    return this.requestRelationsContext(req).then((relCtx) =>
+      this.relations.setRequestLink('budget_lines', lineId, add, relCtx, async () => {
+        const owner = await this.costsOwner(idOrRef, req);
+        return { id: owner.id, tenantId: owner.tenantId };
+      }),
+    );
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_costs', 'member')
+  @Post(':id/costs/lines')
+  linkCostsLine(@Param('id') idOrRef: string, @Body() body: { id?: string }, @Req() req: any) {
+    return this.writeCostsLine(idOrRef, String(body?.id ?? ''), true, req);
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_costs', 'member')
+  @Delete(':id/costs/lines/:lineId')
+  unlinkCostsLine(@Param('id') idOrRef: string, @Param('lineId') lineId: string, @Req() req: any) {
+    return this.writeCostsLine(idOrRef, lineId, false, req);
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_costs', 'member')
+  @Put(':id/costs/lines/:lineId/shares')
+  async setCostsShare(@Param('id') idOrRef: string, @Param('lineId') lineId: string, @Body() body: unknown, @Req() req: any) {
+    const owner = await this.costsOwner(idOrRef, req);
+    return this.costWrites.setShare('request', owner.tenantId, owner.id, lineId, body, owner.opts);
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_costs', 'member')
+  @Post(':id/costs/items')
+  async createCostsItem(@Param('id') idOrRef: string, @Body() body: unknown, @Req() req: any) {
+    const owner = await this.costsOwner(idOrRef, req);
+    return this.costWrites.createItem('request', owner.tenantId, owner.id, body, owner.opts);
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_costs', 'member')
+  @Patch(':id/costs/items/:itemId')
+  async updateCostsItem(@Param('id') idOrRef: string, @Param('itemId') itemId: string, @Body() body: unknown, @Req() req: any) {
+    const owner = await this.costsOwner(idOrRef, req);
+    return this.costWrites.updateItem('request', owner.tenantId, owner.id, itemId, body, owner.opts);
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_costs', 'member')
+  @Delete(':id/costs/items/:itemId')
+  async deleteCostsItem(@Param('id') idOrRef: string, @Param('itemId') itemId: string, @Req() req: any) {
+    const owner = await this.costsOwner(idOrRef, req);
+    return this.costWrites.deleteItem('request', owner.tenantId, owner.id, itemId, owner.opts);
   }
 
   // ==================== CONVERSION ====================

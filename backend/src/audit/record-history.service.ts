@@ -253,7 +253,7 @@ export class RecordHistoryService {
     ];
     const rows = await readAuditPage(manager, ctx.tenantId, entry, recordId, cursor, limit + 1, closedLabels);
     const page = rows.slice(0, limit);
-    const pageContext = await loadPageContext(ctx, entry, recordId, page, reader);
+    const pageContext = await loadPageContext(ctx, entry, recordId, page, reader, { costLinkNames: true });
     const items = page.map((row) => presentItem(row, entry, pageContext))
       // A write the reader cannot see as a change is not an entry: an update that presents nothing
       // (an import marker, a copied method that did not move) stays out. A creation and a deletion

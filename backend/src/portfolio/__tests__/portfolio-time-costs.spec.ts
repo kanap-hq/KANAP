@@ -12,12 +12,14 @@ import { costsViewOf, spreadOverYears } from '../portfolio-time-costs.service';
 // The cost of a project's and a request's time, around its computation (the figures are in
 // portfolio-time-costs.integration.spec.ts):
 // - the two routes open from `portfolio_costs:reader`, on a project or request the person may open
-//   (a 403 MODULE_RIGHT_REQUIRED that names the right missing otherwise);
+//   (a 403 MODULE_RIGHT_REQUIRED that names the right missing otherwise), without any right on the
+//   budget: the lines come with their share to whoever reads the costs (E3-7); their writes from
+//   `portfolio_costs:member`;
 // - the view: amounts by contract type for a reader, person by person from "Detailed reader";
 // - the estimate spreads in equal parts per day over the planned dates, from the planned start to
 //   the planned end; the remaining work from the later of today and the planned start to the planned
 //   end; without both dates (or an end before the start), both follow the second rule;
-// - nothing in `src/ai` imports the service: Kad and MCP never read a rate through it.
+// - nothing in `src/ai` imports the services of the costs: Kad and MCP never read a rate through them.
 
 type Rights = Array<[string, string]>;
 
@@ -32,9 +34,9 @@ function guardFor(rights: Rights): PermissionGuard {
   );
 }
 
-function contextFor(controller: any, req: any): ExecutionContext {
+function contextFor(controller: any, req: any, handler = 'getCosts'): ExecutionContext {
   return {
-    getHandler: () => controller.prototype.getCosts,
+    getHandler: () => controller.prototype[handler],
     getClass: () => controller,
     switchToHttp: () => ({ getRequest: () => req, getResponse: () => ({}), getNext: () => undefined }),
   } as unknown as ExecutionContext;
@@ -58,6 +60,17 @@ async function testTheGuard() {
     const without = await refusal(() => guardFor([['portfolio_projects', 'admin'], ['portfolio_requests', 'admin']]).canActivate(contextFor(controller, req())) as Promise<boolean>);
     assert.deepEqual(without, { resource: 'portfolio_costs', level: 'reader' }, `${controller.name}: the costs right is needed`);
     assert.equal(await guardFor([['portfolio_costs', 'reader']]).canActivate(contextFor(controller, req())), true, `${controller.name}: a reader of the costs passes the guard`);
+    // The writes of the costs (links, shares, covered members, entered costs): the member level (D7).
+    // A request covers no one: no `setCostsCovered` there.
+    const writes = ['linkCostsLine', 'unlinkCostsLine', 'setCostsShare', 'createCostsItem', 'updateCostsItem', 'deleteCostsItem',
+      ...(controller === PortfolioProjectsController ? ['setCostsCovered'] : [])];
+    if (controller === PortfolioRequestsController) assert.equal((controller.prototype as any).setCostsCovered, undefined);
+    for (const handler of writes) {
+      const post = () => ({ user: { sub: 'u-1' }, method: 'POST' });
+      const reader = await refusal(() => guardFor([['portfolio_costs', 'contributor']]).canActivate(contextFor(controller, post(), handler)) as Promise<boolean>);
+      assert.deepEqual(reader, { resource: 'portfolio_costs', level: 'member' }, `${controller.name}.${handler}: the member level is needed`);
+      assert.equal(await guardFor([['portfolio_costs', 'member']]).canActivate(contextFor(controller, post(), handler)), true, `${controller.name}.${handler}: a member passes`);
+    }
   }
 }
 
@@ -65,12 +78,12 @@ async function testTheGuard() {
 async function testTheHandlers() {
   const calls: unknown[] = [];
   const timeCosts = {
-    projectCosts: async (...args: unknown[]) => { calls.push(['project', ...args.slice(0, 3)]); return {}; },
-    requestCosts: async (...args: unknown[]) => { calls.push(['request', ...args.slice(0, 3)]); return {}; },
+    projectCosts: async (...args: any[]) => { calls.push(['project', ...args.slice(0, 3), args[3].readsBudget]); return {}; },
+    requestCosts: async (...args: any[]) => { calls.push(['request', ...args.slice(0, 3), args[3].readsBudget]); return {}; },
   };
   const none = undefined as any;
-  const projects: any = new PortfolioProjectsController(none, none, none, none, none, none, none, none, timeCosts as any);
-  const requests: any = new PortfolioRequestsController(none, none, none, none, none, none, none, none, none, timeCosts as any);
+  const projects: any = new PortfolioProjectsController(none, none, none, none, none, none, none, none, timeCosts as any, none);
+  const requests: any = new PortfolioRequestsController(none, none, none, none, none, none, none, none, none, timeCosts as any, none);
   const opened: string[] = [];
   projects.resolveForAccess = async (ref: string, _ctx: unknown, level: string) => { opened.push(`project ${ref} ${level}`); return { id: 'p-1' }; };
   requests.resolveForAccess = async (ref: string, _req: unknown, level: string) => { opened.push(`request ${ref} ${level}`); return { id: 'r-1' }; };
@@ -85,13 +98,14 @@ async function testTheHandlers() {
   await projects.getCosts('PRJ-1', ctx({ portfolio_costs: 'reader', portfolio_projects: 'reader' }));
   await projects.getCosts('PRJ-1', ctx({ portfolio_costs: 'contributor', portfolio_projects: 'reader' }));
   await requests.getCosts('REQ-1', req({ portfolio_costs: 'reader', portfolio_requests: 'reader' }));
-  await requests.getCosts('REQ-1', req({ portfolio_costs: 'member', portfolio_requests: 'reader' }));
+  await requests.getCosts('REQ-1', req({ portfolio_costs: 'member', portfolio_requests: 'reader', budget: 'reader' }));
   assert.deepEqual(opened, ['project PRJ-1 reader', 'project PRJ-1 reader', 'request REQ-1 reader', 'request REQ-1 reader']);
+  // The supplier of a line only for a reader of the budget (C9).
   assert.deepEqual(calls, [
-    ['project', 't-1', 'p-1', 'reader'],
-    ['project', 't-1', 'p-1', 'detailed'],
-    ['request', 't-1', 'r-1', 'reader'],
-    ['request', 't-1', 'r-1', 'detailed'],
+    ['project', 't-1', 'p-1', 'reader', false],
+    ['project', 't-1', 'p-1', 'detailed', false],
+    ['request', 't-1', 'r-1', 'reader', false],
+    ['request', 't-1', 'r-1', 'detailed', true],
   ]);
 }
 
@@ -139,7 +153,7 @@ function testTheSpread() {
   assert.deepEqual(both(6, '2026-03-01', '2027-02-01', '2026-05-01'), { estimate: { 2027: 6 }, remaining: { 2027: 6 } });
 }
 
-/** Kad and MCP read nothing of the costs: no file of `src/ai` imports the service. */
+/** Kad and MCP read nothing of the costs: no file of `src/ai` imports the services of the costs. */
 function testNoAiImport() {
   const root = join(__dirname, '..', '..', 'ai');
   const offenders: string[] = [];
@@ -147,7 +161,7 @@ function testNoAiImport() {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       if (statSync(path).isDirectory()) walk(path);
-      else if (name.endsWith('.ts') && readFileSync(path, 'utf8').includes('portfolio-time-costs')) offenders.push(path);
+      else if (name.endsWith('.ts') && /portfolio-(?:time-)?costs|portfolio-cost-writes/.test(readFileSync(path, 'utf8'))) offenders.push(path);
     }
   };
   walk(root);

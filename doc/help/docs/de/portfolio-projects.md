@@ -18,6 +18,7 @@ Für portfolio-weite Sequenzierung und Roadmap-Arbeit verwenden Sie [Portfolio-P
 - `portfolio_projects:member`: Projekte erstellen und Projektdaten, Status, Team, Beziehungen, Zeitleiste, Aufwand, Aufgaben, Bewertung, Kommentare und Entscheidungen verwalten
 - `portfolio_projects:admin`: enthält die Member-Funktionen und kann auch importieren und exportieren, Prioritäts-Überschreibungen speichern und Projekt-Overhead-Zeiteinträge anderer Benutzer pflegen
 - `portfolio_costs:reader`: den Reiter [Kosten](#costs) der Projekte sehen, die Sie öffnen können
+- `portfolio_costs:member`: den Anteil der Budgetzeilen, die von ihnen abgedeckten Mitglieder und die erfassten Kosten im Reiter **Kosten** festlegen. Eine Budgetzeile dort zu verknüpfen und die Verknüpfung zu lösen, erfordert zusätzlich `budget:reader`
 - Die Anzeige von Wissen erfordert auch Zugriff auf Wissen
 - Das Erstellen oder Verknüpfen von eigenständigem Wissen erfordert auch eine Wissens-Erstellungsrolle
 
@@ -308,19 +309,70 @@ Wenn das Projekt zu **In Bearbeitung** wechselt, erfasst Kadratis Baseline-Aufwa
 
 ## Kosten { #costs }
 
-Der Reiter **Kosten** zeigt, was die Zeit des Projekts kostet, in der Berichtswährung. Er erscheint für Personen mit dem Recht **Portfolio-Kosten** (siehe [Rollen](roles.md)). Drei Beträge je Geschäftsjahr:
+Der Reiter **Kosten** zeigt, was das Projekt kostet, in der Berichtswährung. Er erscheint für Personen mit dem Recht **Portfolio-Kosten** (siehe [Rollen](roles.md)). Die Kosten haben drei Quellen: die Zeit des Teams, die mit dem Projekt verknüpften Budgetzeilen und von Hand erfasste Kosten. Drei Beträge je Geschäftsjahr:
 
-- **Schätzung**: der geschätzte Aufwand, auf die Personen verteilt wie im Reiter **Aufwand**, mal die Tageskosten jeder Person
-- **Ist**: die auf dem Projekt und seinen Aufgaben erfasste Zeit, mal die Tageskosten der Person, die sie erfasst hat. Acht Stunden zählen als ein Tag
-- **Bei Abschluss**: die Ist-Kosten plus die Restarbeit (der Teil der Schätzung, den der Fortschritt noch nicht abdeckt) zu denselben Tageskosten
+- **Schätzung**: der geschätzte Aufwand zu den Tageskosten jeder Person, plus der Anteil der Budgetzeilen und die erfassten Kosten
+- **Ist**: die auf dem Projekt und seinen Aufgaben erfasste Zeit, mal die Tageskosten der Person, die sie erfasst hat. Acht Stunden zählen als ein Tag. Einkäufe werden nicht verfolgt: Die Budgetzeilen und die erfassten Kosten tragen hier nichts bei
+- **Bei Abschluss**: die Ist-Kosten der Zeit, plus die Restarbeit zu denselben Tageskosten, plus der Anteil der Budgetzeilen und die erfassten Kosten
+
+Das Band oben zeigt die drei Beträge für das ganze Projekt. Darunter gibt es einen Reiter pro Geschäftsjahr. Die Jahre sind die der geplanten Daten (das laufende Jahr, wenn das Projekt keine hat), plus die Jahre der Zeit, der Anteile und der erfassten Kosten.
+
+Die Beträge werden bei jedem Öffnen des Reiters berechnet. Ändern Sie Tageskosten oder überarbeiten Sie eine Budgetzeile, und die Beträge folgen, auch für vergangene Jahre.
+
+### Die Übersicht
+
+Die erste Tabelle summiert das Jahr:
+
+- **Zeit**: die Kosten der Zeit, gruppiert nach Vertragsart. Die Stufe **Leser** sieht nur diese Gruppen. Ab **Detaillierter Leser** listet jede Gruppe ihre Personen mit ihren Tagen und ihren Tageskosten. Der Name einer Person öffnet ihr Mitwirkendenprofil, und ein Warnsymbol markiert fehlende Tageskosten: Sein Tooltip sagt, was fehlt. **Nicht bewertete Tage** zählt die Tage, die nichts zu den Beträgen beitragen: die einer Person mit Tageskosten von null oder ohne Tageskosten und Zeit, die ohne Person erfasst oder geschätzt wurde
+- **Die Budgetzeilen und die erfassten Kosten**, eine Tabellenzeile pro Wert der Dimension **Kostenart**, unter dem Namen, den Ihre Organisation ihr gegeben hat (siehe [Empfohlene Dimensionen](analytics.md#empfohlene-dimensionen)). Eine Budgetzeile nimmt ihren eigenen Wert dieser Dimension, erfasste Kosten den für sie gewählten. **Nicht zugeordnet** fasst die übrigen zusammen. Ohne diese Dimension fasst eine einzige Tabellenzeile alle zusammen
+- **Zeilen außerhalb Ihres Zugriffs**: die Budgetzeilen, die Sie nicht lesen können, in einer einzigen Tabellenzeile mit ihrer Anzahl und ihrem Betrag. Ihr Name und ihre Referenz erscheinen nie
+- **Gesamt**
 
 Die Tageskosten einer Person sind die in ihrem Mitwirkendenprofil, sonst die ihrer Vertragsart (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost)). Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt, vom geplanten Start bis zum geplanten Ende. Die Restarbeit wird von heute (oder vom geplanten Start, falls später) bis zum geplanten Ende verteilt.
 
-Die Tabelle gruppiert die Beträge nach Vertragsart. Die Stufe **Leser** sieht nur diese Gruppen. Ab **Detaillierter Leser** listet jede Gruppe ihre Personen mit ihren Tagen und ihren Tageskosten. Der Name einer Person öffnet ihr Mitwirkendenprofil, und ein Warnsymbol markiert fehlende Tageskosten: Sein Tooltip sagt, was fehlt.
+### Budgetzeilen
 
-**Nicht bewertete Tage** zählt die Tage, die nichts zu den Beträgen beitragen: die einer Person mit Tageskosten von null oder ohne Tageskosten und Zeit, die ohne Person erfasst oder geschätzt wurde.
+Die Tabelle **Budgetzeilen** listet für das angezeigte Jahr die mit dem Projekt verknüpften Zeilen und die Zeilen, die das Projekt in der Budgetdatei nennen. Für jede Zeile: ihre Referenz, ihr Name, ihr Lieferant (nur für Personen, die das Budget lesen), ihr Betrag in der gelesenen Spalte, der Anteil des Projekts in Prozent und die für das Projekt angesetzten Kosten.
 
-Die Kosten werden bei jedem Öffnen des Reiters berechnet. Ändern Sie die Tageskosten, und die Beträge folgen, auch für vergangene Jahre.
+Die gelesene Spalte wird unter [Budgetspalten](budget-operations.md#budgetspalten) gewählt. Standardmäßig ist es die Standardspalte des Budgets, und sie folgt dieser Spalte, wenn sie sich ändert. Die Beträge sind in der Berichtswährung. Ein Warnsymbol markiert ein Jahr ohne Wechselkurs für die Währung der Zeile: Dieser Betrag wird nicht gezählt.
+
+Eine Zeile zählt ganz, solange kein Anteil erfasst ist. Der Anteil wird pro Jahr erfasst, in Prozent oder als Betrag, und beide werden zusammen angezeigt: Die Eingabe des einen berechnet den anderen. Der zuletzt eingegebene Wert gilt:
+
+- **Ein Prozentsatz** folgt der Zeile: Überarbeiten Sie die Zeile, und die Kosten des Projekts ändern sich mit ihr
+- **Ein Betrag** bleibt fest, was auch immer mit der Zeile geschieht
+
+Leeren Sie das Feld, um die Zeile wieder ganz zu zählen. Ein Jahr, in dem die Zeile keinen Betrag hat, zählt null, auch mit einem Anteil als Betrag.
+
+Eine Zeile, die das Projekt in der Budgetdatei nennt, zählt ganz. Ein Infosymbol sagt es, und ihr Anteil kann hier nicht geändert werden: Ändern Sie stattdessen die Budgetdatei.
+
+Mit der Stufe **Mitglied** bei Portfolio-Kosten und einem Leserecht auf das Budget fügt **Budgetzeile verknüpfen** eine Zeile hinzu, die Sie im Budget lesen können, und das Kreuz in einer Tabellenzeile entfernt sie. Es ist dieselbe Verknüpfung wie im Reiter **Beziehungen**, der die Änderung sofort zeigt.
+
+### Von einer Zeile abgedeckte Mitglieder
+
+Ein externer Dienstleister wird oft über eine Budgetzeile bezahlt und erfasst zugleich Zeit auf dem Projekt. Damit diese Person nicht doppelt gezählt wird, kreuzen Sie im Fenster des Anteils die Personen an, die eine Zeile abdeckt. Das Fenster listet jede Person des Projektteams (die Verantwortlichen und die Teammitglieder) mit ihrer Vertragsart.
+
+Für eine abgedeckte Person gilt:
+
+- Die Schätzung und die Restarbeit ihrer Zeit tragen nichts bei: Die Zeile zählt an ihrer Stelle
+- Ihre erfasste Zeit bleibt im Ist, damit Sie sie mit der Zeile vergleichen können
+- Die Zeitzeilen zeigen **abgedeckt durch** und die Referenz der Zeile, oder **abgedeckt durch eine Zeile außerhalb Ihres Zugriffs**, wenn nur Zeilen sie abdecken, die Sie nicht lesen können
+
+Eine Person, die das Team verlässt, zählt wieder zu ihren Tageskosten. Die abgedeckten Mitglieder erscheinen ab der Stufe **Detaillierter Leser**, unter jeder Zeile.
+
+### Erfasste Kosten
+
+Erfasste Kosten sind für das gedacht, was weder Zeit noch eine Budgetzeile ist, zum Beispiel eine Schulung, die eine andere Abteilung bezahlt. Ein Kostenposten hat eine Bezeichnung, einen Wert der Dimension **Kostenart** (wenn Ihre Organisation sie hat) und einen Betrag pro Geschäftsjahr. Das Fenster bietet die Jahre des Projekts an; eine Schaltfläche mit dem nächsten Jahr im Namen, zum Beispiel **2028 hinzufügen**, fügt ein weiteres Jahr hinzu. Ein leerer Betrag lässt sein Jahr weg.
+
+### Wer was sieht und ändert
+
+- **Leser**: die Übersicht, die Budgetzeilen mit ihrem Anteil, die erfassten Kosten und die Summen. Keine Person und keine Tageskosten
+- **Detaillierter Leser**: zusätzlich die Personen, ihre Tageskosten und die Mitglieder, die jede Zeile abdeckt
+- **Mitglied**: ändert zusätzlich die Anteile, die abgedeckten Mitglieder und die erfassten Kosten. Eine Zeile zu verknüpfen und die Verknüpfung zu lösen, erfordert zusätzlich ein Leserecht auf das Budget, und nur Zeilen, die Sie lesen können, werden angeboten
+- **Administrator**: legt zusätzlich die Tageskosten fest (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost))
+
+Sie brauchen kein Recht auf das Budget, um die Zeilen mit ihrem Anteil zu lesen: Der Reiter **Kosten** nennt sie für alle, die die Kosten lesen. Mit eingeschränktem Datenzugriff bleiben die Zeilen außerhalb Ihres Zugriffs in ihrer eigenen Tabellenzeile, und die Summe bleibt vollständig.
+
+Die Änderungen an Anteilen, abgedeckten Mitgliedern und erfassten Kosten erscheinen im Reiter **Verlauf**, für die Personen mit der passenden Stufe. Wenn eine Anfrage zu einem Projekt wird, gehen ihre Verknüpfungen mit ihren Anteilen und ihre erfassten Kosten in das Projekt über. Übernommen werden nur die Verknüpfungen, die die umwandelnde Person lesen kann.
 
 ## Bewertung
 

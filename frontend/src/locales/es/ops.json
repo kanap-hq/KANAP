@@ -1203,8 +1203,12 @@
         "duplicate": "Dos columnas no pueden llamarse ambas «{{name}}».",
         "tooLong": "Un nombre de columna puede tener como máximo {{max}} caracteres.",
         "saveFailed": "No se pudieron guardar las columnas presupuestarias.",
-        "controlCharacters": "Un nombre de columna no puede contener caracteres de control ni invisibles."
-      }
+        "controlCharacters": "Un nombre de columna no puede contener caracteres de control ni invisibles.",
+        "projectHidden": "Los proyectos leen esta columna: elija antes otra columna para los proyectos."
+      },
+      "projectColumn": "Columna leída por los proyectos",
+      "projectColumnDefault": "La columna por defecto ({{column}})",
+      "helpProjectColumn": "La pestaña Costes de los proyectos y las solicitudes lee los importes de las líneas presupuestarias en esta columna. Con la columna por defecto, sigue a la columna por defecto cuando usted la cambia."
     },
     "effects": {
       "label": "Efecto",

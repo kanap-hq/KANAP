@@ -119,7 +119,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
     { label: 'tenants', keys: ['reportingCurrency', 'defaultSpendCurrency', 'allowedCurrencies'] },
     { label: 'currency_rate_sets', keys: ['fiscal_year', 'currency', 'rate', 'source'], names: ['fiscal_year', 'currency'] },
   ] },
-  { page: 'budget.columns', sources: [{ label: 'tenants', keys: ['labels', 'enabled', 'group_spread', 'default_column'] }] },
+  { page: 'budget.columns', sources: [{ label: 'tenants', keys: ['labels', 'enabled', 'group_spread', 'default_column', 'project_column'] }] },
   { page: 'budget.allocation-default', sources: [{ label: 'allocation_rules', keys: ['fiscal_year', 'mode', 'method', 'company_ids', 'status'], names: ['fiscal_year'] }] },
   { page: 'budget.freeze', sources: [
     { label: 'freeze_states', keys: FREEZE, where: { key: 'scope', values: ['opex', 'capex'] }, names: FREEZE_NAMES },

@@ -554,6 +554,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     await this.copyContactsFromRequest(requestId, savedProject.id, tenantId, mg);
     await this.copyCapexFromRequest(requestId, savedProject.id, tenantId, mg, userId);
     await this.copyOpexFromRequest(requestId, savedProject.id, tenantId, mg, userId);
+    await this.copyCostsFromRequest(requestId, savedProject.id, tenantId, mg, userId);
     await this.copyDependenciesFromRequest(requestId, savedProject.id, tenantId, mg);
     await this.copyBusinessProcessesFromRequest(requestId, savedProject.id, tenantId, mg);
 
@@ -1468,10 +1469,11 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     userId: string | null,
   ) {
     // The request's links to CAPEX lines only (one table with the OPEX ones since lot Z1).
+    // With its share per year, which the costs read (a request's link covers no one).
     const capexItems = await mg.query(
-      `SELECT ro.opex_id FROM portfolio_request_opex ro
-        WHERE ro.request_id = $1${linkedLineOf('ro.tenant_id', 'ro.opex_id', 'capex')}`,
-      [requestId]
+      `SELECT ro.opex_id, ro.shares FROM portfolio_request_opex ro
+        WHERE ro.tenant_id = $2 AND ro.request_id = $1${linkedLineOf('ro.tenant_id', 'ro.opex_id', 'capex')}`,
+      [requestId, tenantId]
     );
 
     const projectOpexRepo = mg.getRepository(PortfolioProjectOpex);
@@ -1480,6 +1482,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
         tenant_id: tenantId,
         project_id: projectId,
         opex_id: item.opex_id,
+        shares: item.shares ?? {},
       }));
     }
     // The new project's lines, on its History and on each line's (`common/relations/linked-ends.ts`).
@@ -1495,10 +1498,11 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     userId: string | null,
   ) {
     // The request's links to OPEX lines only (`spend/budget-nature.ts`).
+    // With its share per year, which the costs read (a request's link covers no one).
     const opexItems = await mg.query(
-      `SELECT ro.opex_id FROM portfolio_request_opex ro
-        WHERE ro.request_id = $1${linkedLineOf('ro.tenant_id', 'ro.opex_id', 'opex')}`,
-      [requestId]
+      `SELECT ro.opex_id, ro.shares FROM portfolio_request_opex ro
+        WHERE ro.tenant_id = $2 AND ro.request_id = $1${linkedLineOf('ro.tenant_id', 'ro.opex_id', 'opex')}`,
+      [requestId, tenantId]
     );
 
     const projectOpexRepo = mg.getRepository(PortfolioProjectOpex);
@@ -1507,11 +1511,52 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
         tenant_id: tenantId,
         project_id: projectId,
         opex_id: item.opex_id,
+        shares: item.shares ?? {},
       }));
     }
     // The new project's lines, on its History and on each line's (`common/relations/linked-ends.ts`).
     const copied: string[] = Array.from(new Set<string>(opexItems.map((item: { opex_id: string }) => String(item.opex_id).toLowerCase()))).sort();
     if (copied.length > 0) await this.auditBudgetLines(mg, 'opex', projectId, [], copied, userId, undefined, tenantId);
+  }
+
+  /**
+   * The costs of the request follow into the project (E3-8): the shares already came with the links
+   * the person reads (`copyCapexFromRequest`, `copyOpexFromRequest`), and the costs entered by hand are
+   * copied. A request covers no team member (its effort is valued at one rate). The project's History
+   * tells each of them, under the labels of the costs (`portfolio-cost-writes.service.ts`).
+   */
+  private async copyCostsFromRequest(
+    requestId: string,
+    projectId: string,
+    tenantId: string,
+    mg: EntityManager,
+    userId: string | null,
+  ) {
+    const links: Array<{ opex_id: string; shares: Record<string, unknown> }> = await mg.query(
+      `SELECT opex_id::text AS opex_id, shares FROM portfolio_project_opex
+        WHERE tenant_id = $1 AND project_id = $2 ORDER BY opex_id`,
+      [tenantId, projectId],
+    );
+    for (const link of links) {
+      if (Object.keys(link.shares ?? {}).length > 0) {
+        await this.audit.log({
+          table: 'portfolio_cost_shares', recordId: projectId, action: 'update',
+          before: { opex_id: link.opex_id, shares: {} }, after: { opex_id: link.opex_id, shares: link.shares }, userId,
+        }, { manager: mg });
+      }
+    }
+    const items: Array<{ id: string; label: string; category_id: string | null; amounts: Record<string, number> }> = await mg.query(
+      `WITH copied AS (
+         INSERT INTO portfolio_cost_items (tenant_id, project_id, label, category_id, amounts, created_at)
+         SELECT tenant_id, $2, label, category_id, amounts, created_at FROM portfolio_cost_items
+          WHERE tenant_id = $1 AND request_id = $3
+         RETURNING id::text AS id, label, category_id::text AS category_id, amounts, created_at
+       ) SELECT id, label, category_id, amounts FROM copied ORDER BY created_at, lower(label), id`,
+      [tenantId, projectId, requestId],
+    );
+    for (const item of items) {
+      await this.audit.log({ table: 'portfolio_cost_items', recordId: projectId, action: 'create', before: null, after: item, userId }, { manager: mg });
+    }
   }
 
   private async copyDependenciesFromRequest(

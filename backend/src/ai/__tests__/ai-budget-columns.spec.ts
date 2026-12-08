@@ -28,19 +28,19 @@ function testFieldDescriptionsAreNeutral() {
 function testAiContext() {
   const defaults = normalizeBudgetColumns(undefined);
   assert.deepEqual(localizedBudgetColumnsAiContext(defaults, 'fr'), [
-    { column: 1, ai_field_suffix: 'budget', measure: 'planned', name: 'Budget', shown: true, default: true },
-    { column: 2, ai_field_suffix: 'review', measure: 'committed', name: 'Révision', shown: true, default: false },
-    { column: 3, ai_field_suffix: 'forecast', measure: 'forecast', name: 'Prévision', shown: false, default: false },
-    { column: 4, ai_field_suffix: 'actual', measure: 'actual', name: 'Réalisé', shown: true, default: false },
-    { column: 5, ai_field_suffix: 'landing', measure: 'expected_landing', name: 'Atterrissage prévu', shown: true, default: false },
+    { column: 1, ai_field_suffix: 'budget', measure: 'planned', name: 'Budget', shown: true, default: true, projects: true },
+    { column: 2, ai_field_suffix: 'review', measure: 'committed', name: 'Révision', shown: true, default: false, projects: false },
+    { column: 3, ai_field_suffix: 'forecast', measure: 'forecast', name: 'Prévision', shown: false, default: false, projects: false },
+    { column: 4, ai_field_suffix: 'actual', measure: 'actual', name: 'Réalisé', shown: true, default: false, projects: false },
+    { column: 5, ai_field_suffix: 'landing', measure: 'expected_landing', name: 'Atterrissage prévu', shown: true, default: false, projects: false },
   ]);
   assert.doesNotMatch(JSON.stringify(localizedBudgetColumnsAiContext(defaults, 'fr')), /Actuals|Expected landing/);
   assert.deepEqual(localizedBudgetColumnsAiContext(SETTINGS, 'fr'), [
-    { column: 1, ai_field_suffix: 'budget', measure: 'planned', name: 'A0', shown: true, default: false },
-    { column: 2, ai_field_suffix: 'review', measure: 'committed', name: 'A1', shown: true, default: true },
-    { column: 3, ai_field_suffix: 'forecast', measure: 'forecast', name: 'A2', shown: true, default: false },
-    { column: 4, ai_field_suffix: 'actual', measure: 'actual', name: 'A3', shown: true, default: false },
-    { column: 5, ai_field_suffix: 'landing', measure: 'expected_landing', name: 'Réel', shown: true, default: false },
+    { column: 1, ai_field_suffix: 'budget', measure: 'planned', name: 'A0', shown: true, default: false, projects: false },
+    { column: 2, ai_field_suffix: 'review', measure: 'committed', name: 'A1', shown: true, default: true, projects: true },
+    { column: 3, ai_field_suffix: 'forecast', measure: 'forecast', name: 'A2', shown: true, default: false, projects: false },
+    { column: 4, ai_field_suffix: 'actual', measure: 'actual', name: 'A3', shown: true, default: false, projects: false },
+    { column: 5, ai_field_suffix: 'landing', measure: 'expected_landing', name: 'Réel', shown: true, default: false, projects: false },
   ], 'a workspace name wins over the language');
   const open = localizedBudgetColumnsAiContext(defaults, null);
   assert.equal(open[3].name, undefined);
@@ -138,8 +138,8 @@ async function testDescribeEntityFiltersCarriesColumns() {
     const result = await describe.execute(context, { entity_type: entityType });
     assert.ok(result.fields.some((field: any) => field.field === 'y_plus1_review'), `${entityType}: fields kept`);
     assert.ok(result.fields.some((field: any) => field.field === 'analytics:nature' && field.groupable), `${entityType}: the tenant's dimension listed`);
-    assert.deepEqual(result.budget_columns[1], { column: 2, ai_field_suffix: 'review', measure: 'committed', name: 'A1', shown: true, default: false });
-    assert.deepEqual(result.budget_columns[3], { column: 4, ai_field_suffix: 'actual', measure: 'actual', name: 'Réalisé', shown: true, default: false });
+    assert.deepEqual(result.budget_columns[1], { column: 2, ai_field_suffix: 'review', measure: 'committed', name: 'A1', shown: true, default: false, projects: false });
+    assert.deepEqual(result.budget_columns[3], { column: 4, ai_field_suffix: 'actual', measure: 'actual', name: 'Réalisé', shown: true, default: false, projects: false });
     assert.equal(result.budget_columns[4].name, 'Atterrissage prévu');
     assert.doesNotMatch(JSON.stringify(result.budget_columns), /Actuals|Expected landing/);
     assert.equal(result.budget_columns.length, 5);
@@ -166,6 +166,7 @@ async function testDescribeEntityFiltersCarriesColumns() {
     names: { en: 'Actuals', fr: 'Réalisé', de: 'Ist-Werte', es: 'Realizado' },
     shown: true,
     default: false,
+    projects: false,
   }, 'no single name: the four product names');
   assert.equal(queries.length, 2, 'the open language reads the same settings');
 }

@@ -16,6 +16,7 @@ Portfolio Requests are the intake layer for proposed work. A request lets you ca
 | `portfolio_requests:member` | Create requests, update request data, edit the managed documents (Purpose, Risks & Mitigations), maintain team and relations, add comments and decisions, change status, submit analysis recommendations, and edit scoring |
 | `portfolio_requests:admin` | Delete requests, use import and export and save priority overrides |
 | `portfolio_costs:reader` | See the [Costs](#costs) tab of the requests you can open |
+| `portfolio_costs:member` | Set the share of the budget lines and the entered costs on the **Costs** tab. Linking and unlinking a budget line there also needs `budget:reader` |
 
 Converting a request into a project also needs `portfolio_projects:member`.
 
@@ -274,7 +275,13 @@ The **Costs** tab shows the estimated cost of the request, in the reporting curr
 
 The estimate takes the IT and business effort chosen in the time estimation criteria of the **Scoring** tab. It values these days at the daily cost of the first built-in contract type (normally **Internal**, see [Portfolio Settings](portfolio-settings.md#daily-cost)), on the current fiscal year. Until a time estimation is chosen, the tab says so.
 
-The **Reader** level sees the amount by contract type. From **Detailed reader** up, the tab also shows the IT and business lines, with their days and the daily cost applied. As on [projects](portfolio-projects.md#costs), the figures are computed each time the tab opens, so a new daily cost shows at once.
+The **Reader** level sees the amount by contract type. From **Detailed reader** up, the tab also shows the IT and business lines, with their days and the daily cost applied.
+
+The budget lines linked to the request and the costs entered by hand add to the estimate, as on a [project](portfolio-projects.md#costs): the share of each line per year, in percent or in amount, the lines outside your access on one row, and the entered costs grouped by the **Cost pool** dimension. They count on the current fiscal year, and on the years a share or an amount was entered for. A request has no members covered by a line: its effort is valued at a single daily cost.
+
+When the request becomes a project, its links with their shares and its entered costs follow into the project, where they count from the planned dates. Only the links that the person who converts can read are carried over.
+
+The figures are computed each time the tab opens, so a new daily cost or a revised line shows at once.
 
 ## Relations
 

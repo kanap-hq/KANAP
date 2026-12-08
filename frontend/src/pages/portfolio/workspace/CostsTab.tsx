@@ -16,35 +16,15 @@ import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { employmentTypeLabel } from '../../../utils/employmentTypeLocalization';
 import { getDotColor } from '../../../utils/statusColors';
+import { useBudgetColumns } from '../../../hooks/useBudgetColumns';
+import { DASH, refOf } from '../../../components/workspace/relations/helpers';
 import { formatFigure } from '../figures';
 import { effortTabSx } from './project/effortTabSx';
+import CostLinesSection, { FxMissingMark } from './CostLinesSection';
+import CostItemsSection from './CostItemsSection';
+import { COSTS_QUERY_KEY, personName, type CostPerson, type Days, type Figures, type RecordCosts } from './costsTypes';
 
-type Figures = { year: number; estimate: number; actual: number; at_completion: number };
-type Days = { year: number; estimate_days: number; actual_days: number; at_completion_days: number };
-type Person = {
-  user_id: string;
-  first_name: string;
-  last_name: string;
-  /** Null for a person with time on the record but no contributor page. */
-  contributor_id: string | null;
-  daily_rate: number | null;
-  rate_origin: 'contributor' | 'employment_type' | 'none';
-  years: Array<Figures & Days>;
-};
-type EffortLine = { category: 'it' | 'business'; days: number; amount: number; daily_rate: number | null };
-type Block = { employment_type_id: string | null; years: Figures[]; people?: Person[]; efforts?: EffortLine[] };
-
-/** `GET /portfolio/{projects|requests}/:id/costs`: a reader of the costs gets no `people`, `efforts` nor `unassigned`. */
-export type TimeCosts = {
-  view: 'reader' | 'detailed';
-  currency: string;
-  years: number[];
-  employment_types: Array<{ id: string; name: string; is_system: boolean }>;
-  blocks: Block[];
-  totals: Figures[];
-  unvalued: Days[];
-  unassigned?: Days[];
-};
+type Person = CostPerson;
 
 type FigureKey = 'estimate' | 'actual' | 'at_completion';
 const DAY_KEYS: Record<FigureKey, keyof Omit<Days, 'year'>> = {
@@ -55,7 +35,8 @@ const DAY_KEYS: Record<FigureKey, keyof Omit<Days, 'year'>> = {
 
 const costsSx: SxProps<Theme> = (theme) => ({
   '& .kanap-cost-group td': { fontWeight: 500 },
-  '& .kanap-cost-person td:first-of-type': { pl: '24px' },
+  '& .kanap-cost-block td:first-of-type': { pl: '16px' },
+  '& .kanap-cost-person td:first-of-type': { pl: '32px' },
   '& .kanap-cost-total td': { fontWeight: 500, borderBottom: 0 },
   '& .kanap-cost-meta': { fontSize: 12, color: theme.palette.kanap.text.tertiary, ml: '6px' },
   '& .kanap-cost-person a': { color: 'inherit', textDecoration: 'none' },
@@ -74,33 +55,45 @@ const costsSx: SxProps<Theme> = (theme) => ({
 const sumOf = (rows: Figures[], key: FigureKey) => rows.reduce((sum, row) => sum + row[key], 0);
 
 /**
- * Every amount comes from the server in whole units (each person's rounded once, blocks and totals
- * their sums), shown as such by `formatAmount`: the lines shown add up to the total shown.
+ * Every amount comes from the server in whole units (each person's rounded once, each line's part
+ * once, groups and totals their sums), shown as such by `formatAmount`: the rows shown add up to the
+ * total shown.
  *
- * The Costs tab of a project (`kind="projects"`) or a request (`kind="requests"`): the cost of the
- * time, by contract type, with the persons and their daily cost in the detailed view. A request
- * shows its estimate only. Shown to whoever holds `portfolio_costs` (the page hides the tab otherwise).
+ * The Costs tab of a project (`kind="projects"`) or a request (`kind="requests"`), year by year:
+ * - the summary: the cost of the time by contract type (the persons, their daily cost and whether a
+ *   budget line covers them, in the detailed view), then the budget lines and the entered costs by
+ *   cost nature, the linked lines outside the reader's access on one row, the total;
+ * - the budget lines with their share, and the entered costs, with their gestures for a member of the
+ *   costs (`CostLinesSection`, `CostItemsSection`).
+ * A request shows its estimate only, and no one is covered there. Shown to whoever holds
+ * `portfolio_costs` (the page hides the tab otherwise).
  */
 export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; id: string }) {
   const { t } = useTranslation(['portfolio', 'common']);
   const { hasLevel } = useAuth();
   // As the reports that name a contributor: a link only where the page will open.
   const canOpenContributor = hasLevel('portfolio_settings', 'reader');
+  // D7: a member of the costs writes; linking a line also needs to read it in the budget.
+  const canWrite = hasLevel('portfolio_costs', 'member');
+  const canLink = canWrite && hasLevel('budget', 'reader');
   const locale = useLocale();
   const catalogLocale = useCatalogLocale();
-  const { data, error, isLoading } = useQuery<TimeCosts>({
-    queryKey: ['portfolio-costs', kind, id],
+  const budgetColumns = useBudgetColumns();
+  const { data, error, isLoading } = useQuery<RecordCosts>({
+    queryKey: [...COSTS_QUERY_KEY, kind, id],
     // The hours logged are dated in the reader's time zone, as on the time logged report.
     queryFn: async () => (await api.get(`/portfolio/${kind}/${id}/costs`, { params: { tz: viewerTimeZone() } })).data,
     enabled: !!id,
-    // A daily cost, a contract type, time or an estimate changes elsewhere: read the costs again
-    // each time the tab shows and when the window regains focus. The amounts shown stay until then.
+    // A daily cost, a contract type, time, an estimate or a budget line changes elsewhere: read the
+    // costs again each time the tab shows and when the window regains focus. The amounts shown stay
+    // until then.
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
   });
   const currentYear = new Date().getFullYear();
   const [year, setYear] = React.useState(currentYear);
+  const [writeError, setWriteError] = React.useState<string | null>(null);
 
   if (isLoading) return null;
   if (error || !data) {
@@ -121,6 +114,9 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
     const type = data.employment_types.find((candidate) => candidate.id === typeId);
     return type ? employmentTypeLabel(type, catalogLocale, data.employment_types) : t('portfolio:workspace.costs.rows.noType');
   };
+  const natureName = (categoryId: string | null) => (categoryId == null
+    ? t('portfolio:workspace.costs.rows.unclassified')
+    : data.nature_dimension?.values.find((value) => value.id === categoryId)?.name ?? t('portfolio:workspace.costs.rows.unclassified'));
   const rate = (value: number | null, origin: Person['rate_origin']) => {
     if (value == null || origin === 'none') return t('portfolio:workspace.costs.rate.none');
     if (value === 0) return t('portfolio:workspace.costs.rate.zero');
@@ -144,19 +140,49 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
       </Tooltip>
     );
   };
+  /**
+   * A covered person (D9): the lines the reader reads that cover them, by reference; covered only by
+   * lines outside the reader's access, said without a name (P34).
+   */
+  const coverage = (person: Person) => {
+    if (!person.covered) return null;
+    if (person.covered_by_hidden) return t('portfolio:workspace.costs.rows.coveredByHidden');
+    const refs = data.lines
+      .filter((line) => line.covered_user_ids?.includes(person.user_id))
+      .map((line) => refOf('budget', line.item_number) ?? line.product_name);
+    return refs.length ? t('portfolio:workspace.costs.rows.coveredBy', { lines: refs.join(', ') }) : null;
+  };
 
   const unvalued = ofYear(data.unvalued);
   const unassigned = ofYear(data.unassigned);
   const hasUnvalued = columns.some((key) => (unvalued?.[DAY_KEYS[key]] ?? 0) > 0);
-  const empty = data.blocks.length === 0 && !hasUnvalued;
+  const hasTime = data.blocks.length > 0 || hasUnvalued;
+  // The lines and entered costs by cost nature, for the year (one row without the dimension).
+  const natureRows = data.natures
+    .map((group) => ({ categoryId: group.category_id, amount: ofYear(group.years)?.amount ?? 0 }))
+    .filter((row) => row.amount !== 0);
+  const hidden = data.hidden_lines;
+  const empty = !hasTime && natureRows.length === 0 && !hidden;
   // Who holds the days not valued, for the detailed view: the persons at zero or without a cost, and nobody.
   const unvaluedNames = data.blocks.flatMap((block) => block.people ?? [])
     .filter((person) => !person.daily_rate && columns.some((key) => (ofYear(person.years)?.[DAY_KEYS[key]] ?? 0) > 0))
-    .map((person) => `${person.first_name} ${person.last_name}`.trim());
+    .map((person) => personName(person));
   if (columns.some((key) => (unassigned?.[DAY_KEYS[key]] ?? 0) > 0)) unvaluedNames.push(t('portfolio:workspace.costs.rows.unassigned'));
   const unvaluedHint = data.view === 'detailed' && unvaluedNames.length
     ? t('portfolio:workspace.costs.rows.unvaluedWho', { names: unvaluedNames.join(', ') })
     : t('portfolio:workspace.costs.rows.unvaluedHint');
+  // The purchases are not followed (D8): no actual outside the time.
+  const otherCells = (value: number) => columns.map((key) => (
+    <td key={key} className="r">{key === 'actual' ? DASH : amount(value)}</td>
+  ));
+  const teamNames = new Map((data.team ?? []).map((member) => [member.user_id, personName(member)]));
+  const readColumn = (() => {
+    try {
+      return budgetColumns.label(data.budget_column.key);
+    } catch {
+      return data.budget_column.label;
+    }
+  })();
 
   return (
     <Box sx={[effortTabSx, costsSx] as SxProps<Theme>}>
@@ -173,13 +199,8 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
         </Box>
 
         <Box className="kanap-section">
-          <Box className="kanap-section-head">
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Typography component="h2" className="kanap-section-title">{t('portfolio:workspace.costs.title')}</Typography>
-              <InfoHint text={t(kind === 'requests' ? 'portfolio:workspace.costs.hintRequest' : 'portfolio:workspace.costs.hint')} placement="right" />
-            </Box>
-          </Box>
           {data.years.length > 1 && <YearTabs currentYear={shownYear} availableYears={data.years} onYearChange={setYear} />}
+          {writeError && <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger' }}>{writeError}</Typography>}
           {empty ? (
             <Typography className="kanap-text-tertiary" sx={{ fontSize: 13 }}>
               {t(kind === 'requests' ? 'portfolio:workspace.costs.emptyRequest' : 'portfolio:workspace.costs.empty')}
@@ -188,20 +209,32 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
             <table className="kanap-table">
               <thead>
                 <tr>
-                  <th>{t('portfolio:workspace.costs.columns.type')}</th>
+                  <th>{t('portfolio:workspace.costs.columns.nature')}</th>
                   {columns.map((key) => <th key={key} className="r">{columnLabel[key]}</th>)}
                 </tr>
               </thead>
               <tbody>
+                {hasTime && (
+                  <tr className="kanap-cost-group">
+                    <td>
+                      <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        {t('portfolio:workspace.costs.rows.time')}
+                        <InfoHint text={t(kind === 'requests' ? 'portfolio:workspace.costs.hintRequest' : 'portfolio:workspace.costs.hint')} placement="right" />
+                      </Box>
+                    </td>
+                    {columns.map((key) => <td key={key} className="r">{amount(ofYear(data.time_totals)?.[key])}</td>)}
+                  </tr>
+                )}
                 {data.blocks.map((block) => (
                   <React.Fragment key={block.employment_type_id ?? 'none'}>
-                    <tr className="kanap-cost-group">
+                    <tr className="kanap-cost-block">
                       <td>{typeName(block.employment_type_id)}</td>
                       {columns.map((key) => <td key={key} className="r">{amount(ofYear(block.years)?.[key])}</td>)}
                     </tr>
                     {(block.people ?? []).filter((person) => columns.some((key) => (ofYear(person.years)?.[DAY_KEYS[key]] ?? 0) > 0)).map((person) => {
                       const row = ofYear(person.years);
-                      const name = `${person.first_name} ${person.last_name}`.trim();
+                      const name = personName(person);
+                      const covered = coverage(person);
                       return (
                         <tr key={person.user_id} className="kanap-cost-person">
                           <td>
@@ -215,6 +248,7 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
                               })}
                               {' · '}
                               {personRate(person, block.employment_type_id)}
+                              {covered && ` · ${covered}`}
                             </Box>
                           </td>
                           {columns.map((key) => <td key={key} className="r">{amount(row?.[key])}</td>)}
@@ -238,7 +272,7 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
                   </React.Fragment>
                 ))}
                 {hasUnvalued && (
-                  <tr>
+                  <tr className="kanap-cost-block">
                     <td className="kanap-text-tertiary">
                       <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                         {t('portfolio:workspace.costs.rows.unvalued')}
@@ -246,6 +280,21 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
                       </Box>
                     </td>
                     {columns.map((key) => <td key={key} className="r kanap-text-tertiary">{days(unvalued?.[DAY_KEYS[key]])}</td>)}
+                  </tr>
+                )}
+                {natureRows.map((row) => (
+                  <tr key={row.categoryId ?? 'none'} className="kanap-cost-group">
+                    <td>{data.nature_dimension ? natureName(row.categoryId) : t('portfolio:workspace.costs.rows.linesAndItems')}</td>
+                    {otherCells(row.amount)}
+                  </tr>
+                ))}
+                {hidden && (
+                  <tr className="kanap-cost-group">
+                    <td>
+                      {t('portfolio:workspace.costs.rows.hiddenLines', { count: hidden.count })}
+                      {hidden.fx_missing && <>{' '}<FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissingHidden')} /></>}
+                    </td>
+                    {otherCells(ofYear(hidden.years)?.amount ?? 0)}
                   </tr>
                 )}
                 <tr className="kanap-cost-total">
@@ -256,6 +305,28 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
             </table>
           )}
         </Box>
+
+        <CostLinesSection
+          kind={kind}
+          id={id}
+          data={data}
+          year={shownYear}
+          columnLabel={readColumn}
+          canWrite={canWrite}
+          canLink={canLink}
+          teamNames={teamNames}
+          typeName={typeName}
+          onError={setWriteError}
+        />
+        <CostItemsSection
+          kind={kind}
+          id={id}
+          data={data}
+          year={shownYear}
+          canWrite={canWrite}
+          natureName={natureName}
+          onError={setWriteError}
+        />
       </Stack>
     </Box>
   );

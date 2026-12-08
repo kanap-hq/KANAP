@@ -8,7 +8,7 @@ import { FxIngestionService } from '../../currency/fx-ingestion.service';
 import { BudgetColumnsService } from '../budget-columns.service';
 import { BudgetColumnsController } from '../budget-columns.controller';
 import { REQUIRE_LEVEL_KEY } from '../../auth/require-level.decorator';
-import { applyBudgetColumnsPatch, DEFAULT_BUDGET_COLUMNS, normalizeBudgetColumns } from '../budget-columns.util';
+import { applyBudgetColumnsPatch, DEFAULT_BUDGET_COLUMNS, normalizeBudgetColumns, readProjectBudgetColumn } from '../budget-columns.util';
 import {
   assert,
   captureAudit,
@@ -160,6 +160,35 @@ async function testReadAndUpdate() {
 }
 
 /**
+ * The column the costs of projects read (`project_column`): kept by a save that does not name it,
+ * refused on a hidden column (as the default column is, so the setting never points at a column
+ * nobody sees), cleared by `null`, and then the projects follow the default column again.
+ */
+async function testProjectColumn() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'cols-projects');
+    const audit = captureAudit();
+    const svc = service(runner, audit);
+    const set = await svc.update(tenantId, { project_column: 'actual' }, 'user-1', runner.manager);
+    assert.equal(set.project_column, 'actual');
+    assert.deepEqual([audit.entries[0].before.project_column, audit.entries[0].after.project_column], [undefined, 'actual'], 'audited');
+    const kept = await svc.update(tenantId, { labels: { planned: 'Plan' } }, 'user-1', runner.manager);
+    assert.equal(kept.project_column, 'actual', 'a save that does not name it keeps it');
+    assert.equal((await metadata(runner, tenantId)).budget_columns.project_column, 'actual');
+    assert.deepEqual(await readProjectBudgetColumn(runner.manager, tenantId), { key: 'actual', label: 'Actuals' });
+    await assert.rejects(() => svc.update(tenantId, { project_column: 'forecast' }, 'user-1', runner.manager), refusedWith('The column of the projects must be shown: choose a shown column.'));
+    await assert.rejects(() => svc.update(tenantId, { enabled: { actual: false } }, 'user-1', runner.manager), refusedWith('The column of the projects must be shown: choose another column for the projects first.'));
+    await assert.rejects(() => svc.update(tenantId, { project_column: 'nope' }, 'user-1', runner.manager));
+    const cleared = await svc.update(tenantId, { project_column: null }, 'user-1', runner.manager);
+    assert.equal('project_column' in cleared, false, 'cleared');
+    assert.deepEqual(await readProjectBudgetColumn(runner.manager, tenantId), { key: 'planned', label: 'Plan' }, 'the default column again');
+    // A stored value on a hidden column is read as absent.
+    await setBudgetColumns(runner, tenantId, { project_column: 'forecast' });
+    assert.equal('project_column' in (await svc.get(tenantId, runner.manager)), false);
+  });
+}
+
+/**
  * `tenants` has no RLS: the settings are read and written by id, and the only
  * source of that id is the request's resolved tenant (never the body or query).
  */
@@ -212,6 +241,7 @@ async function testLoginFxRefreshKeepsSettings() {
 void runSpecs('budget-columns-settings.integration.spec', [
   ['testValidation', testValidation],
   ['testReadAndUpdate', testReadAndUpdate],
+  ['testProjectColumn', testProjectColumn],
   ['testControllerUsesTheRequestTenant', testControllerUsesTheRequestTenant],
   ['testLoginFxRefreshKeepsSettings', testLoginFxRefreshKeepsSettings],
 ]);

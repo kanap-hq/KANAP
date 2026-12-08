@@ -43,16 +43,16 @@ The names of the supplier, companies and departments carried by a budget line yo
 | `portfolio_planning` | Portfolio planning |
 | `portfolio_reports` | Portfolio reports |
 | `portfolio_settings` | Portfolio settings |
-| `portfolio_costs` | **Portfolio costs**: the cost of the time on projects and requests, and the daily costs |
+| `portfolio_costs` | **Portfolio costs**: the cost of projects and requests (time, budget lines, entered costs), and the daily costs |
 
-**Portfolio costs** turns the effort of projects and requests into amounts. Its levels:
+**Portfolio costs** gives the cost of projects and requests: their time, their budget lines and the costs entered by hand. Its levels:
 
-- **Reader**: the **Costs** tab of projects and requests, with amounts by contract type. No person and no daily cost.
-- **Detailed reader**: the same tab, person by person with each daily cost. The daily costs are readable in the portfolio settings, on contributor profiles, in record history and in the Audit Log.
-- **Member**: the same views as Detailed reader.
+- **Reader**: the **Costs** tab of projects and requests: the time by contract type, the budget lines with their share, the entered costs and the totals. No person and no daily cost.
+- **Detailed reader**: the same tab, person by person with each daily cost, and the members each budget line covers. The daily costs are readable in the portfolio settings, on contributor profiles, in record history and in the Audit Log.
+- **Member**: also sets the share of the budget lines, the members they cover and the entered costs. Linking or unlinking a budget line from the **Costs** tab also needs a read of the budget, on a line within your data access.
 - **Admin**: also sets the daily costs of contract types and contributors.
 
-The right applies to the projects and requests you can already open. Without it, the **Costs** tab is hidden and effort shows in days. **Reader** is a simplified view: with each person's days, readable on the **Effort** tab, its amounts let you work out a daily cost. To keep a person from reading any cost, give them no level on this right.
+The right applies to the projects and requests you can already open. It names the budget lines with their share without any right on the budget; their supplier shows only to people who read the budget. Without it, the **Costs** tab is hidden and effort shows in days. **Reader** is a simplified view: with each person's days, readable on the **Effort** tab, its amounts let you work out a daily cost. To keep a person from reading any cost, give them no level on this right.
 
 **IT Landscape**
 | Resource | What it controls |

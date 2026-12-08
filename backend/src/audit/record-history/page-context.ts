@@ -12,6 +12,8 @@ import {
   type ReferenceRow,
 } from './families';
 import { historyFields } from './fields';
+import { BUDGET_NATURES, naturesAnd } from '../../spend/budget-nature';
+import { hasLevel } from '../../common/relations/relations-access';
 import { linkReference, valueName, type AuditRow, type PageContext } from './presenters';
 import { taskRelatedFamily } from './records/tasks';
 import { requestAuditPayload } from './records/portfolio_requests';
@@ -84,6 +86,8 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
   const versions = new Set<string>();
   const axes = new Set<string>();
   const categories = new Set<string>();
+  const costLines = new Set<string>();
+  const linkLines = new Set<string>();
   const instances = new Set<string>();
   const criteria = new Set<string>();
   const criterionOptions = new Set<string>();
@@ -134,6 +138,15 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
       const addList = (family: FamilyKey, list: unknown) => {
         if (Array.isArray(list)) for (const value of list) addFamilyId({ ids }, family, value);
       };
+      // The costs of a project or a request: a share or the covered members name a line and persons,
+      // an entered cost a value of the cost nature dimension.
+      if (kind === 'cost_share' && isPlainObject(payload)) {
+        if (isUuid(payload.opex_id)) costLines.add(payload.opex_id.toLowerCase());
+        addList('user', payload.covered_user_ids);
+      }
+      if (kind === 'cost_item' && isPlainObject(payload) && isUuid(payload.category_id)) {
+        categories.add(String(payload.category_id).toLowerCase());
+      }
       if (kind === 'application') {
         if (Array.isArray(payload)) addList('application', linkSetIds(payload));
         else if (isPlainObject(payload)) {
@@ -172,7 +185,10 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
         }
       }
       if (kind === 'budget_line') {
-        for (const value of linkSetIds(payload)) addFamilyId({ ids }, 'budget_line', value);
+        for (const value of linkSetIds(payload)) {
+          addFamilyId({ ids }, 'budget_line', value);
+          if (isUuid(value)) linkLines.add(value.toLowerCase());
+        }
       }
       if (kind === 'relation' && isPlainObject(payload) && Array.isArray(payload.relations)) {
         for (const relation of payload.relations) {
@@ -260,7 +276,7 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
     const isRecord = entry.auditLabels.includes(row.table_name);
     collect(row.table_name, isRecord ? null : recordHistoryChildKind(entry, row.table_name), row);
   }
-  return { ids, versions, axes, categories, instances, criteria, criterionOptions };
+  return { ids, versions, axes, categories, instances, criteria, criterionOptions, costLines, linkLines };
 }
 
 /**
@@ -296,7 +312,7 @@ export async function loadPageContext(
   id: string,
   rows: AuditRow[],
   reader: ReferenceReader,
-  options: { recordReadable?: boolean } = {},
+  options: { recordReadable?: boolean; costLinkNames?: boolean } = {},
 ): Promise<PageContext> {
   const tenantId = ctx.tenantId;
   const collected = collectPageIds(rows, entry, id);
@@ -397,8 +413,33 @@ export async function loadPageContext(
     for (const row of optionRows) criterionOptions.set(row.id.toLowerCase(), row.label ?? '');
   }
 
+  // The lines a costs row names, read under the reader's own transaction (their data access), with
+  // or without a right on the budget (E3-7): the Costs tab names them so.
+  const costLines: PageContext['costLines'] = new Map();
+  // The History of a project or a request names its linked lines to a reader of the costs the same
+  // way (N3): the lines read under their data access, with or without a right on the budget. The
+  // audit log detail (`costLinkNames` absent) and a reader without the costs right keep the rule of
+  // the budget right.
+  const costLinkNames = options.costLinkNames === true
+    && (entry.table === 'portfolio_projects' || entry.table === 'portfolio_requests')
+    && hasLevel(ctx, 'portfolio_costs', 'reader');
+  if (costLinkNames) for (const lineId of collected.linkLines) collected.costLines.add(lineId);
+  if (collected.costLines.size > 0) {
+    const rows: Array<{ id: string; item_number: number | null; label: string | null }> = await reader.manager.query(
+      `SELECT id::text AS id, item_number, COALESCE(NULLIF(product_name, ''), NULLIF(description, '')) AS label
+         FROM spend_items
+        WHERE tenant_id = $1 AND id = ANY($2::uuid[])${naturesAnd(null, BUDGET_NATURES)}`,
+      [tenantId, Array.from(collected.costLines)],
+    );
+    for (const row of rows) {
+      costLines.set(row.id.toLowerCase(), {
+        kind: 'budget_line', id: row.id, label: row.label, reference: row.item_number == null ? null : `BL-${row.item_number}`,
+      });
+    }
+  }
+
   return {
     entry, recordId: id, users, versions, references, deleted, readable, dimensions, categories, entityLabels, instances,
-    criteria, criterionOptions,
+    criteria, criterionOptions, costLines, ...(costLinkNames ? { costLinkLines: costLines } : {}),
   };
 }

@@ -17,6 +17,10 @@ import { EntityManager } from 'typeorm';
  * It also counts the records that hold a department in its company or a stream in its category
  * before either moves (`common/record-membership-moves.ts`): only the counts come back.
  *
+ * It also computes the costs of a project or a request on all their budget lines
+ * (`portfolio/portfolio-costs.service.ts`): the total stays whole, the lines the person reads come
+ * back by name, the others as one count and one amount per year.
+ *
  * `withFullDataAccess` is that window, and the only code besides `data_access_apply` that changes
  * the role (inventory: `data-access-inventory.spec.ts`, which also checks its two callers: the
  * chargeback report and the contract coverage):

@@ -26,6 +26,11 @@ export interface BudgetColumnsSettings {
   enabled: ColumnFlags;
   group_spread: ColumnFlags;
   default_column: AmountMeasure;
+  /**
+   * The column the costs of projects and requests read (D6), when one is designated: always a shown
+   * column. Absent: they read the default column, and follow it.
+   */
+  project_column?: AmountMeasure;
 }
 
 export interface BudgetColumnsPatch {
@@ -33,6 +38,8 @@ export interface BudgetColumnsPatch {
   enabled?: Partial<ColumnFlags>;
   group_spread?: Partial<ColumnFlags>;
   default_column?: AmountMeasure;
+  /** `null` clears it: the projects follow the default column again. */
+  project_column?: AmountMeasure | null;
 }
 
 function byColumn<T>(value: (measure: AmountMeasure) => T): Record<AmountMeasure, T> {
@@ -53,6 +60,7 @@ function cloneSettings(settings: BudgetColumnsSettings): BudgetColumnsSettings {
     enabled: { ...settings.enabled },
     group_spread: { ...settings.group_spread },
     default_column: settings.default_column,
+    ...(settings.project_column ? { project_column: settings.project_column } : {}),
   };
 }
 
@@ -136,10 +144,12 @@ export function normalizeBudgetColumns(raw: unknown): BudgetColumnsSettings {
   if (!settings.enabled[settings.default_column]) {
     settings.default_column = BUDGET_COLUMN_ORDER.find((measure) => settings.enabled[measure])!;
   }
+  // The column of the projects, when it names a shown column; otherwise absent (the default column).
+  if (isColumn(raw.project_column) && settings.enabled[raw.project_column]) settings.project_column = raw.project_column;
   return settings;
 }
 
-const PATCH_KEYS = ['labels', 'enabled', 'group_spread', 'default_column'];
+const PATCH_KEYS = ['labels', 'enabled', 'group_spread', 'default_column', 'project_column'];
 
 function unknownColumn(key: string): BadRequestException {
   return new BadRequestException(`Unknown column '${key}'. Use ${BUDGET_COLUMN_ORDER.join(', ')}.`);
@@ -163,7 +173,8 @@ function patchFlags(patch: Record<string, unknown>, field: 'enabled' | 'group_sp
 /**
  * Merge a partial update onto the current settings, then validate the whole:
  * names distinct after case folding (custom or product), at least one shown
- * column, a shown default column. Unknown keys and non-boolean flags are refused.
+ * column, a shown default column, a shown column of the projects when one is
+ * designated (`null` clears it). Unknown keys and non-boolean flags are refused.
  */
 export function applyBudgetColumnsPatch(current: BudgetColumnsSettings, patch: unknown): BudgetColumnsSettings {
   if (!isRecord(patch)) throw new BadRequestException('The budget columns settings must be an object.');
@@ -182,6 +193,12 @@ export function applyBudgetColumnsPatch(current: BudgetColumnsSettings, patch: u
     if (!isColumn(patch.default_column)) throw unknownColumn(String(patch.default_column));
     next.default_column = patch.default_column;
   }
+  if (patch.project_column !== undefined) {
+    if (patch.project_column === null) delete next.project_column;
+    else if (!isColumn(patch.project_column)) throw unknownColumn(String(patch.project_column));
+    else if (!next.enabled[patch.project_column]) throw new BadRequestException('The column of the projects must be shown: choose a shown column.');
+    else next.project_column = patch.project_column;
+  }
 
   const duplicate = duplicateName(next);
   if (duplicate) throw new BadRequestException(`Two columns cannot both be named "${duplicate.name}".`);
@@ -190,6 +207,9 @@ export function applyBudgetColumnsPatch(current: BudgetColumnsSettings, patch: u
   }
   if (!next.enabled[next.default_column]) {
     throw new BadRequestException('The default column must be shown: choose another default column first.');
+  }
+  if (next.project_column && !next.enabled[next.project_column]) {
+    throw new BadRequestException('The column of the projects must be shown: choose another column for the projects first.');
   }
   return next;
 }
@@ -201,6 +221,20 @@ export async function readBudgetColumns(manager: EntityManager, tenantId: string
     [tenantId],
   );
   return normalizeBudgetColumns(rows[0]?.value);
+}
+
+/**
+ * The column the costs of projects and requests read (D6): the settings' `project_column` when one is
+ * designated, else the default column, which it then follows.
+ */
+export async function readProjectBudgetColumn(manager: EntityManager, tenantId: string): Promise<{ key: AmountMeasure; label: string }> {
+  const rows: Array<{ value: unknown }> = await manager.query(
+    `SELECT metadata->'budget_columns' AS value FROM tenants WHERE id = $1`,
+    [tenantId],
+  );
+  const settings = normalizeBudgetColumns(rows[0]?.value);
+  const key = settings.project_column ?? settings.default_column;
+  return { key, label: budgetColumnName(settings, key) };
 }
 
 /**
@@ -219,5 +253,7 @@ export function budgetColumnsAiContext(settings: BudgetColumnsSettings) {
     name: budgetColumnName(settings, column.measure),
     shown: settings.enabled[column.measure],
     default: settings.default_column === column.measure,
+    /** The column the costs of projects read: the one designated, else the default one. */
+    projects: (settings.project_column ?? settings.default_column) === column.measure,
   }));
 }

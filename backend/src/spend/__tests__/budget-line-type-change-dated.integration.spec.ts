@@ -21,6 +21,7 @@ import {
 } from './budget-line-type-change.fixtures';
 import { assert, captureAudit, freezeColumn, inRolledBackTransaction, runSpecs, setTenant } from './round-inputs.fixtures';
 import { itemService } from './cost-center.fixtures';
+import { costsService } from '../../portfolio/__tests__/costs.fixtures';
 
 // The change of type of a budget line from a later year (lot M, plan planning/budget-unifie.md,
 // decision U4; `budget-line-type-change.service.ts`), each test in a transaction rolled back. An
@@ -36,6 +37,8 @@ import { itemService } from './cost-center.fixtures';
 //   given) or a missing required dimension is refused; the account given is the new line's;
 //   a year without a version, a line ending or starting too late, a line already continued, a
 //   frozen column in the years that move are refused; the years before do not count;
+// - the project linked to the line counts its share once: the old line has no 2026 version any more,
+//   so its share of 2026, in amount or in percentage, counts 0 there and the new line's counts;
 // - a later end of validity moves to the new line; a budget file finds the new line by its BL number.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
@@ -172,7 +175,7 @@ async function testFromYear() {
     assert.deepEqual(await versionTotals(runner, tenantId, newId), totals.filter((t) => !t.startsWith('2025')), 'their totals');
     assert.equal(moved.size, 2);
     assert.deepEqual(newChildren.values, [`${w.requiredAxis.id}:${w.requiredAxis.first}`, `${w.sharedAxis.id}:${w.sharedAxis.both}`].sort(), 'the values given; the OPEX-only ones not copied');
-    for (const key of ['contacts', 'applications', 'assets', 'contracts', 'projects', 'requests'] as const) {
+    for (const key of ['contacts', 'applications', 'assets', 'contracts', 'projects', 'requests', 'costShares'] as const) {
       assert.deepEqual(newChildren[key], children[key], `the new line gets the ${key}`);
     }
     assert.deepEqual([newChildren.links, newChildren.attachments, newChildren.tasks], [[], [], []], 'web links, attachments and tasks stay behind');
@@ -211,6 +214,37 @@ async function testFromYear() {
     // A budget file names the new line by its BL number, as a CAPEX line.
     const file = await preflightBudgetFile(runner.manager, 'capex', tenantId, `nature,item_number,name\ncapex,${result.reference},Line ${NUMBER}\n`);
     assert.deepEqual([file.ok, file.changes.unchanged], [true, 1], JSON.stringify(file.errors));
+  });
+}
+
+/**
+ * The costs of the project linked to the line, read on 2026 (the project has no dates): the link is
+ * copied to the new line and stays on the old one, which keeps 2025 only. The new line's 2026 is
+ * twelve months of 100 = 1 200 on the planned column.
+ * - share 300 in amount: old line 0 (no version), new line 300; 300 in all, not 600;
+ * - share 40 %: old line 0, new line 40 % of 1 200 = 480.
+ */
+async function testCostsAfterTheChange() {
+  await inRolledBackTransaction(async (runner) => {
+    const { w, line, ctx, opex } = await seed(runner);
+    const tenantId = w.tenantId;
+    await runner.query(`UPDATE portfolio_project_opex SET shares = '{"2026":{"amount":300}}' WHERE tenant_id = $1 AND opex_id = $2`, [tenantId, line.id]);
+    const check = await opex.changeTypeCheck(line.id, '2026', ctx);
+    const result = await opex.changeType(line.id, {
+      row_version: check.row_version,
+      from_year: 2026,
+      account_id: w.accounts.capex,
+      analytics_values: { [w.requiredAxis.id]: w.requiredAxis.first, [w.sharedAxis.id]: w.sharedAxis.both },
+      reason: 'Capitalised from 2026',
+    }, ctx);
+    const parts = async () => {
+      const costs = await costsService(runner).projectCosts(tenantId, w.projectId, 'detailed', { manager: runner.manager, today: '2026-06-01' });
+      const byId = new Map(costs.lines.map((entry) => [entry.id, entry.years.find((year) => year.year === 2026)!.amount]));
+      return { old: byId.get(line.id), new: byId.get(result.id), lines: costs.totals[0].estimate };
+    };
+    assert.deepEqual(await parts(), { old: 0, new: 300, lines: 300 }, 'a share in amount counts once');
+    await runner.query(`UPDATE portfolio_project_opex SET shares = '{"2026":{"pct":40}}' WHERE tenant_id = $1 AND project_id = $2`, [tenantId, w.projectId]);
+    assert.deepEqual(await parts(), { old: 0, new: 480, lines: 480 }, 'a share in percentage counts once');
   });
 }
 
@@ -293,6 +327,7 @@ async function testLaterEndAndCapexSource() {
 
 runSpecs('budget-line-type-change-dated.integration.spec', [
   ['from a later year: the old line ends, a new line of the other type carries the later years', testFromYear],
+  ['from a later year: the project linked counts its share once', testCostsAfterTheChange],
   ['from a later year: years, ends, starts and freezes that refuse it', testRefusals],
   ['from a later year: a later end moves; a CAPEX line to OPEX', testLaterEndAndCapexSource],
 ]);

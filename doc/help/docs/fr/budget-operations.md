@@ -14,7 +14,7 @@ La page d'accueil affiche d'abord les paramètres, sous le titre de la page, pui
 | Outil | Objectif |
 |-------|----------|
 | **Devises** | Définir les devises de reporting et par défaut, et consulter les taux de change. Voir [Devises](currencies.md) |
-| **Colonnes budgétaires** | Nommer les cinq colonnes budgétaires, choisir celles qui sont affichées et la colonne par défaut |
+| **Colonnes budgétaires** | Nommer les cinq colonnes budgétaires, choisir celles qui sont affichées, la colonne par défaut et celle que lisent les projets |
 | **Méthode de ventilation par défaut** | Définir la méthode que les lignes OPEX et CAPEX suivent par défaut |
 | **Geler / dégeler les données** | Verrouiller les colonnes budgétaires d'une année pour empêcher les modifications |
 
@@ -344,7 +344,7 @@ Chaque modification inscrit sa propre entrée au journal d'audit.
 
 ## Colonnes budgétaires
 
-Nommez les cinq colonnes budgétaires, choisissez celles que tout le monde voit et celle dont partent les rapports et les listes. Le réglage s'applique à toute l'organisation, pour les OPEX comme pour les CAPEX.
+Nommez les cinq colonnes budgétaires, choisissez celles que tout le monde voit, celle dont partent les rapports et les listes, et celle que lisent les coûts des projets. Le réglage s'applique à toute l'organisation, pour les OPEX comme pour les CAPEX.
 
 ### Quand l'utiliser
 
@@ -369,6 +369,15 @@ Les en-têtes **Suit la répartition et les lignes** et **Par défaut** portent 
 
 Par défaut, Budget, Révision, Réalisé et Atterrissage prévu sont affichées et Prévision est masquée, toutes les colonnes suivent la répartition et les lignes, et Budget est la colonne par défaut.
 
+### Colonne lue par les projets
+
+Sous le tableau, **Colonne lue par les projets** fixe la colonne dans laquelle l'onglet **Coûts** des projets et des demandes lit les montants de leurs lignes budgétaires (voir [Coûts](portfolio-projects.md#costs)).
+
+- **La colonne par défaut** est le choix standard : les projets lisent la colonne par défaut, et la suivent quand vous la changez
+- **Une colonne affichée** garde les projets sur elle, quelle que soit la colonne par défaut
+
+Seules les colonnes affichées sont proposées. Pour masquer la colonne que lisent les projets, choisissez d'abord une autre colonne pour eux : le masquage est refusé avec le message « Les projets lisent cette colonne : choisissez d'abord une autre colonne pour les projets. » Aucune colonne ne compte comme un coût réalisé : le réalisé d'un projet est son temps saisi.
+
 ### Ce que changent les paramètres
 
 - **Les colonnes masquées** disparaissent des listes, du sélecteur de colonnes, de l'onglet Budget, des sélecteurs des rapports, des pages de copie et de vidage et de la vue d'ensemble. Elles gardent leurs montants : masquer une colonne n'efface jamais de données, et l'afficher de nouveau fait revenir les montants. Les colonnes masquées acceptent toujours les imports par le fichier budgétaire, et les gels s'appliquent toujours à elles. La page de gel liste aussi les colonnes masquées, avec la mention **Masquée** : vous pouvez les geler comme les autres
@@ -377,9 +386,9 @@ Par défaut, Budget, Révision, Réalisé et Atterrissage prévu sont affichées
 
 ### Enregistrement
 
-Chaque modification s'enregistre seule, sans bouton Enregistrer : un nom quand vous quittez son champ ou après une courte pause dans la saisie, un interrupteur ou la colonne par défaut dès que vous le changez. **Enregistrement…** puis **Enregistré** s'affichent à côté du titre. Chaque modification inscrit sa propre entrée au journal d'audit.
+Chaque modification s'enregistre seule, sans bouton Enregistrer : un nom quand vous quittez son champ ou après une courte pause dans la saisie, un interrupteur, la colonne par défaut ou la colonne lue par les projets dès que vous le changez. **Enregistrement…** puis **Enregistré** s'affichent à côté du titre. Chaque modification inscrit sa propre entrée au journal d'audit.
 
-Une valeur qui serait refusée n'est pas enregistrée. Elle reste à l'écran avec le motif en dessous, et la valeur enregistrée auparavant reste en vigueur : par exemple « Deux colonnes ne peuvent pas porter le même nom « Budget ». » sous un nom, ou « Au moins une colonne doit rester affichée. » sous un interrupteur. Pour masquer la colonne par défaut actuelle, choisissez d'abord une autre colonne par défaut, puis masquez-la : masquer la colonne par défaut est refusé avec « La colonne par défaut doit être affichée : choisissez d'abord une autre colonne par défaut. », et l'interrupteur revient à sa position enregistrée à votre modification suivante.
+Une valeur qui serait refusée n'est pas enregistrée, et le réglage enregistré auparavant reste en vigueur. Un nom reste à l'écran avec le motif en dessous, par exemple « Deux colonnes ne peuvent pas porter le même nom « Budget ». » Un interrupteur reprend sa position enregistrée, avec le motif en dessous, par exemple « Au moins une colonne doit rester affichée. » Pour masquer la colonne par défaut actuelle, choisissez d'abord une autre colonne par défaut, puis masquez-la : masquer la colonne par défaut est refusé avec « La colonne par défaut doit être affichée : choisissez d'abord une autre colonne par défaut. »
 
 Une modification que le serveur refuse est annulée aussitôt : le nom ou l'interrupteur affiche de nouveau sa valeur enregistrée, avec le motif donné par le serveur en dessous jusqu'à votre prochaine modification de ce champ, et **Non enregistré** s'affiche à côté du titre. Vos autres modifications restent enregistrées. Quand le serveur est occupé, la modification reste à l'écran et **Enregistrement…** s'affiche pendant qu'elle est renvoyée. Si elle ne peut toujours pas être enregistrée, **Non enregistré** s'affiche avec un message sous le tableau, et la modification est renvoyée avec votre modification suivante. Quitter la page juste après une modification refusée vous laisse sur la page, pour que vous puissiez lire le motif. Quitter la page pendant qu'une modification attend encore un serveur occupé demande d'abord confirmation.
 

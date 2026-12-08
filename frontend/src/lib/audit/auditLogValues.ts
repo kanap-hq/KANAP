@@ -1586,8 +1586,8 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
     const cause = providerValidationSentenceCode(code);
     return cause ? screenLabel(context, `${ENUM_GROUPS.provider_validation_codes}.${cause}`) : null;
   }
-  // The default budget column, named as the column is (`planned` → "Budget").
-  if (field === 'default_column') return screenLabel(context, `auditLogs.fields.${code}`);
+  // The default budget column and the projects' one, named as the column is (`planned` → "Budget").
+  if (field === 'default_column' || field === 'project_column') return screenLabel(context, `auditLogs.fields.${code}`);
   // The shipped labels of the IT settings lists the workspace catalog did not name.
   if (field === 'role' && context.table === 'app_asset_assignments') {
     return screenLabel(context, `it:catalogDefaults.serverRoles.${code}`);

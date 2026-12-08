@@ -748,5 +748,13 @@
   "entra_test_application_unknown": "Microsoft does not know this application ID in the directory of the authority.",
   "entra_test_directory_unknown": "Microsoft does not know the directory of the authority.",
   "entra_test_refused": "Microsoft refused the application.",
-  "COST_RATE_INVALID": "A daily cost is an amount of 0 or more, with two decimals at most."
+  "COST_RATE_INVALID": "A daily cost is an amount of 0 or more, with two decimals at most.",
+  "COST_SHARE_INVALID": "A share is a percentage from 0 to 100 or an amount of 0 or more, with two decimals at most, for one fiscal year.",
+  "COST_AMOUNTS_INVALID": "An amount is 0 or more, with two decimals at most, for a fiscal year from 2000 to 2100.",
+  "COST_ITEM_LABEL_INVALID": "Name the cost in 1 to 200 characters.",
+  "COST_NATURE_INVALID": "The cost pool must be a value of the Cost pool dimension.",
+  "COST_COVERED_INVALID": "Choose the people covered from the project team.",
+  "COST_COVERED_NOT_IN_TEAM": "{{count}} of these people are not in the team.",
+  "COST_LINE_NOT_LINKED": "This budget line is not linked here.",
+  "COST_ITEM_NOT_FOUND": "This cost no longer exists."
 }

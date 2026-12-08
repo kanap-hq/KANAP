@@ -73,6 +73,7 @@ export const UNKEYED_REFERENCE_COLUMNS: Readonly<Record<string, string>> = {
     'whose source is gone anyway is released by the daily cleanup (knowledge/integrated-document-orphans.ts).',
   'tasks.owner_ids': 'List of users (jsonb). Deleting a user removes it from the lists (UsersDeleteService).',
   'tasks.viewer_ids': 'List of users (jsonb). Deleting a user removes it from the lists (UsersDeleteService).',
+  'portfolio_project_opex.covered_user_ids': 'Team members a budget line covers in the project costs (jsonb list). Deleting a user removes it from the lists (UsersDeleteService).',
   'asset_external_links.candidate_asset_ids':
     'Match candidates (uuid[]) recomputed at every Netbox sync; the reader drops the ids of assets that are gone.',
   'allocation_rules.company_ids':

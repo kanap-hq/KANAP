@@ -1204,8 +1204,12 @@
         "duplicate": "Deux colonnes ne peuvent pas porter le même nom « {{name}} ».",
         "tooLong": "Un nom de colonne compte au plus {{max}} caractères.",
         "saveFailed": "Les colonnes budgétaires n'ont pas pu être enregistrées.",
-        "controlCharacters": "Un nom de colonne ne peut pas contenir de caractères de contrôle ou invisibles."
-      }
+        "controlCharacters": "Un nom de colonne ne peut pas contenir de caractères de contrôle ou invisibles.",
+        "projectHidden": "Les projets lisent cette colonne : choisissez d'abord une autre colonne pour les projets."
+      },
+      "projectColumn": "Colonne lue par les projets",
+      "projectColumnDefault": "La colonne par défaut ({{column}})",
+      "helpProjectColumn": "L'onglet Coûts des projets et des demandes lit les montants des lignes budgétaires dans cette colonne. Avec la colonne par défaut, il suit la colonne par défaut quand vous la changez."
     },
     "effects": {
       "label": "Effet",

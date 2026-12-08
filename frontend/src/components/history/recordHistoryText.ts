@@ -67,7 +67,7 @@ export type RecordHistorySubject = {
     | 'relation' | 'member' | 'hardware' | 'support' | 'technology_version' | 'owner' | 'vulnerability'
     | 'supplier' | 'budget_line'
     | 'sub_item' | 'leg' | 'set' | 'binding' | 'person' | 'compliance_item' | 'instance' | 'assignment' | 'business_process'
-    | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate';
+    | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate' | 'cost_share' | 'cost_item';
   label?: string | null;
 };
 export type RecordHistoryItem = {
@@ -117,7 +117,7 @@ const EVENT_KINDS = new Set([
   'sub_item', 'person', 'owner', 'company', 'dependency', 'country', 'key_identifier', 'interface_leg',
   'mapping_set', 'mapping_group', 'mapping_rule', 'middleware', 'renewal_task', 'instance', 'assignment', 'department', 'suite', 'business_process',
   'task_owner', 'task_viewer', 'phase', 'milestone', 'time_entry', 'it_team', 'business_team',
-  'role', 'permission', 'data_access_node',
+  'role', 'permission', 'data_access_node', 'covered_member',
 ]);
 
 /**
@@ -281,6 +281,11 @@ export function historySubjectText(subject: RecordHistorySubject, t: Translate, 
   if (subject.kind === 'time_entry') return t('auditLogs.history.timeEntry');
   // A contributor's own daily rate (read with the portfolio costs right only).
   if (subject.kind === 'cost_rate') return t('auditLogs.history.costRate');
+  // The share of a budget line in a project's or a request's costs, by its line ("BL-3: Workday").
+  if (subject.kind === 'cost_share') return subject.label ? t('auditLogs.history.costShare', { name: subject.label }) : null;
+  if (subject.kind === 'cost_item') {
+    return subject.label ? t('auditLogs.history.costItem', { name: subject.label }) : t('auditLogs.history.costItemNoName');
+  }
   if (subject.kind === 'support') return t('auditLogs.history.support');
   if (subject.kind === 'vulnerability') {
     return subject.label
@@ -332,6 +337,12 @@ export function historyChildTitle(item: RecordHistoryItem, t: Translate, table?:
   if (item.subject.kind === 'hardware' || item.subject.kind === 'support' || item.subject.kind === 'time_entry') {
     const kind = item.subject.kind === 'time_entry' ? 'timeEntry' : item.subject.kind;
     return t(item.action === 'create' ? `auditLogs.history.${kind}Created` : `auditLogs.history.${kind}Deleted`);
+  }
+  // An entered cost lists its fields at its creation as at its deletion: the title tells them apart
+  // (its own words, the gender of the noun differing by language).
+  if (item.subject.kind === 'cost_item') {
+    const title = historySubjectText(item.subject, t, table);
+    return t(item.action === 'create' ? 'auditLogs.history.costItemCreated' : 'auditLogs.history.costItemDeleted', { title });
   }
   if ((item.changes ?? []).length > 0) return null;
   // A segment and a binding name their own gender in each language: the generic "{{title}} added"
@@ -911,6 +922,32 @@ function outsideLine(change: RecordHistoryChange, changes: RecordHistoryChange[]
   };
 }
 
+/** A share as stored for a year: a percentage, an amount, or the whole line (null). */
+function costShareText(value: unknown, context: HistoryTextContext): string {
+  if (isPlainObject(value) && typeof value.pct === 'number') return percentText(value.pct, context.locale);
+  if (isPlainObject(value) && typeof value.amount === 'number') return amountText(value.amount, context.locale);
+  return context.t('auditLogs.history.wholeLine');
+}
+
+/** A change of the costs: a line's share or an entered cost's amount, per year; the others as any field. */
+function costLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine | null {
+  if (change.field === 'cost_share' && typeof change.year === 'number') {
+    return {
+      label: context.t('auditLogs.history.costShareYear', { year: change.year }),
+      ...(has(change, 'before') ? { before: costShareText(change.before, context) } : {}),
+      ...(has(change, 'after') ? { after: costShareText(change.after, context) } : {}),
+    };
+  }
+  if (change.field === 'amount' && typeof change.year === 'number') {
+    return {
+      label: context.t('auditLogs.history.costAmountYear', { year: change.year }),
+      ...(has(change, 'before') ? { before: amountText(change.before, context.locale) } : {}),
+      ...(has(change, 'after') ? { after: amountText(change.after, context.locale) } : {}),
+    };
+  }
+  return fieldLine(change, context);
+}
+
 /** The sheets of a record whose fields the history reads by their own table, as the audit log detail does. */
 const CHILD_SHEET_TABLES: Readonly<Record<string, string>> = {
   'assets.hardware': 'asset_hardware_info',
@@ -933,7 +970,9 @@ export function historyLines(item: RecordHistoryItem, entryContext: HistoryTextC
       ? changes.map((change) => allocationsLine(change, context))
       : item.subject.kind === 'round_input'
         ? changes.map((change) => roundInputLine(change, context))
-        : changes.map((change) => fieldLine(change, context));
+        : item.subject.kind === 'cost_share' || item.subject.kind === 'cost_item'
+          ? changes.map((change) => costLine(change, context))
+          : changes.map((change) => fieldLine(change, context));
   return lines.filter((line): line is HistoryLine => line !== null);
 }
 

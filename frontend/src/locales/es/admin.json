@@ -1279,7 +1279,9 @@
       "technology_catalog_sync_enabled": "Lectura del catálogo de tecnologías",
       "nvd_api_key_set": "Clave de API de la NVD definida",
       "nvd_api_key_replaced": "Clave de API de la NVD reemplazada",
-      "daily_rate": "Coste diario"
+      "daily_rate": "Coste diario",
+      "cost_nature": "Tipo de coste",
+      "project_column": "Columna leída por los proyectos"
     },
     "history": {
       "empty": "Todavía no hay historial",
@@ -1563,6 +1565,10 @@
         "data_access_node": {
           "added": "Acceso a los datos añadido: {{label}}",
           "removed": "Acceso a los datos eliminado: {{label}}"
+        },
+        "covered_member": {
+          "added": "Cubre a {{label}}",
+          "removed": "Ya no cubre a {{label}}"
         }
       },
       "unnamed": {
@@ -1743,7 +1749,15 @@
       "formerRight": "Permiso anterior",
       "dataAccessLimited": "Limitado",
       "duplicatedFrom": "Copiado de {{name}}",
-      "costRate": "Coste diario"
+      "costRate": "Coste diario",
+      "costShare": "Línea presupuestaria {{name}}",
+      "costItem": "Coste introducido {{name}}",
+      "costItemNoName": "Coste introducido",
+      "costShareYear": "Parte {{year}}",
+      "costAmountYear": "Importe {{year}}",
+      "wholeLine": "Línea completa",
+      "costItemCreated": "{{title}} añadido",
+      "costItemDeleted": "{{title}} eliminado"
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."
@@ -2053,7 +2067,10 @@
       "vulnerability_notifications": "Correos de vulnerabilidades enviados",
       "working_day_profiles": "Calendarios laborales",
       "installation_entra_settings": "Aplicación de Microsoft de la instalación",
-      "portfolio_cost_rates": "Costes diarios"
+      "portfolio_cost_rates": "Costes diarios",
+      "portfolio_cost_shares": "Partes de las líneas presupuestarias en los costes",
+      "portfolio_cost_coverage": "Miembros cubiertos por una línea presupuestaria",
+      "portfolio_cost_items": "Costes introducidos"
     },
     "title": "Registro de auditoría",
     "values": {

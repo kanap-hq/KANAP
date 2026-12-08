@@ -14,7 +14,7 @@ La página principal muestra primero la configuración, bajo el título de la p�
 | Herramienta | Propósito |
 |-------------|-----------|
 | **Monedas** | Definir las monedas de reporting y predeterminadas, y consultar los tipos de cambio. Consulte [Monedas](currencies.md) |
-| **Columnas presupuestarias** | Nombrar las cinco columnas presupuestarias, elegir cuáles se muestran y cuál es la columna por defecto |
+| **Columnas presupuestarias** | Nombrar las cinco columnas presupuestarias, elegir cuáles se muestran, cuál es la columna por defecto y cuál leen los proyectos |
 | **Método de asignación por defecto** | Definir el método que las líneas de OPEX y CAPEX siguen por defecto |
 | **Congelar / descongelar datos** | Bloquear columnas presupuestarias de un año para prevenir cambios |
 
@@ -344,7 +344,7 @@ Cada cambio escribe su propia entrada en el registro de auditoría.
 
 ## Columnas presupuestarias
 
-Dé nombre a las cinco columnas presupuestarias, elija cuáles ve todo el mundo y de cuál parten los informes y las listas. La configuración se aplica a toda la organización, tanto para OPEX como para CAPEX.
+Dé nombre a las cinco columnas presupuestarias, elija cuáles ve todo el mundo, de cuál parten los informes y las listas, y cuál leen los costes de los proyectos. La configuración se aplica a toda la organización, tanto para OPEX como para CAPEX.
 
 ### Cuándo usarla
 
@@ -369,6 +369,15 @@ Los encabezados **Sigue el reparto y las líneas** y **Por defecto** llevan un i
 
 Por defecto, Presupuesto, Revisión, Realizado y Aterrizaje previsto están visibles y Previsión está oculta, todas las columnas siguen el reparto y las líneas, y Presupuesto es la columna por defecto.
 
+### Columna leída por los proyectos
+
+Bajo la tabla, **Columna leída por los proyectos** fija la columna en la que la pestaña **Costes** de los proyectos y las solicitudes lee los importes de sus líneas presupuestarias (consulte [Costes](portfolio-projects.md#costs)).
+
+- **La columna por defecto** es la opción habitual: los proyectos leen la columna por defecto y la siguen cuando usted la cambia
+- **Una columna visible** mantiene los proyectos en ella, sea cual sea la columna por defecto
+
+Solo se ofrecen las columnas visibles. Para ocultar la columna que leen los proyectos, elija antes otra columna para ellos: ocultarla se rechaza con el mensaje «Los proyectos leen esta columna: elija antes otra columna para los proyectos.» Ninguna columna cuenta como coste realizado: el realizado de un proyecto es su tiempo registrado.
+
 ### Qué cambia la configuración
 
 - **Las columnas ocultas** desaparecen de las listas, del selector de columnas, de la pestaña Presupuesto, de los selectores de los informes, de las páginas de copia y de vaciado y del panel. Conservan sus importes: ocultar una columna nunca borra datos, y volver a mostrarla recupera los importes. Las columnas ocultas siguen aceptando importaciones mediante el archivo de presupuesto, y las congelaciones se les siguen aplicando. La página de congelación también muestra las columnas ocultas, con la marca **Oculta**, para que pueda congelarlas como las demás
@@ -377,9 +386,9 @@ Por defecto, Presupuesto, Revisión, Realizado y Aterrizaje previsto están visi
 
 ### Guardar
 
-Cada cambio se guarda solo, sin botón Guardar: un nombre cuando sale de su campo o tras una breve pausa al escribir, un interruptor o la columna por defecto en cuanto lo cambia. Junto al título aparece **Guardando…** y luego **Guardado**. Cada cambio escribe su propia entrada en el registro de auditoría.
+Cada cambio se guarda solo, sin botón Guardar: un nombre cuando sale de su campo o tras una breve pausa al escribir, un interruptor, la columna por defecto o la columna leída por los proyectos en cuanto lo cambia. Junto al título aparece **Guardando…** y luego **Guardado**. Cada cambio escribe su propia entrada en el registro de auditoría.
 
-Un valor que se rechazaría no se guarda. Se queda en pantalla con el motivo debajo, y el valor guardado antes sigue vigente: por ejemplo «Dos columnas no pueden llamarse ambas «Presupuesto».» bajo un nombre, o «Al menos una columna debe seguir visible.» bajo un interruptor. Para ocultar la columna por defecto actual, elija antes otra columna por defecto y después ocúltela: ocultar la columna por defecto se rechaza con «La columna por defecto debe estar visible: elija antes otra columna por defecto.», y el interruptor vuelve a su posición guardada en su siguiente cambio.
+Un valor que se rechazaría no se guarda, y la configuración guardada antes sigue vigente. Un nombre se queda en pantalla con el motivo debajo, por ejemplo «Dos columnas no pueden llamarse ambas «Presupuesto».» Un interruptor vuelve a mostrar su posición guardada, con el motivo debajo, por ejemplo «Al menos una columna debe seguir visible.» Para ocultar la columna por defecto actual, elija antes otra columna por defecto y después ocúltela: ocultar la columna por defecto se rechaza con «La columna por defecto debe estar visible: elija antes otra columna por defecto.»
 
 Un cambio que el servidor rechaza se deshace en el acto: el nombre o el interruptor vuelve a mostrar su valor guardado, con el motivo del servidor debajo hasta que vuelva a cambiar ese campo, y junto al título aparece **No guardado**. Sus demás cambios siguen guardados. Cuando el servidor está ocupado, el cambio se queda en pantalla y aparece **Guardando…** mientras se vuelve a enviar. Si sigue sin poder guardarse, aparece **No guardado** con un mensaje bajo la tabla, y el cambio se vuelve a enviar con su siguiente cambio. Salir de la página justo después de un cambio rechazado le mantiene en la página, para que pueda leer el motivo. Salir mientras un cambio sigue esperando a un servidor ocupado le pide confirmación antes.
 

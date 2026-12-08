@@ -35,6 +35,16 @@ export type CostPerson = {
   contributor_id: string | null;
   daily_rate: number | null;
   rate_origin: RateOrigin;
+  /**
+   * A budget line linked to the project covers the person (D9): their estimate and their cost at
+   * completion are the line's, not counted here (0); their actual stays.
+   */
+  covered?: true;
+  /**
+   * The person is covered by lines the reader does not read only (data-scoped access): their time
+   * stays out for everyone, and the reader learns where the cover comes from, never which line.
+   */
+  covered_by_hidden?: true;
   years: Array<CostFigures & CostDays>;
 };
 
@@ -81,7 +91,20 @@ type YearMap = Map<number, number>;
  * `timeZone`: the reader's (`?tz=`, as the time logged report takes it), which dates the hours logged
  * and today; UTC when absent or unknown. `today` (`YYYY-MM-DD`) replaces today for a spec.
  */
-export type CostsReadOptions = { manager: EntityManager; timeZone?: string | null; today?: string };
+export type CostsReadOptions = {
+  manager: EntityManager;
+  timeZone?: string | null;
+  today?: string;
+  /** Years the answer covers besides those of the time (the years of the lines and of the entered costs). */
+  years?: readonly number[];
+  /**
+   * The persons a budget line of the project covers (D9): their time adds nothing to the estimate
+   * nor to the cost at completion, which count the line instead; their actual stays.
+   */
+  covered?: ReadonlySet<string>;
+  /** The reader has `budget:reader`: the lines carry their supplier (the costs service; absent: not). */
+  readsBudget?: boolean;
+};
 
 type PersonWork = {
   estimate: YearMap;
@@ -147,14 +170,14 @@ export function spreadOverYears(
 
 const add = (map: YearMap, year: number, value: number) => map.set(year, (map.get(year) ?? 0) + value);
 const at = (map: YearMap, year: number) => map.get(year) ?? 0;
-const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+export const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 /**
  * An amount in whole units of the currency, rounded once (half up), on a person's figure of a year or
  * a request's IT or business line: blocks and totals are sums of these, so the lines a screen shows
  * add up to the total it shows. Whole units, as the Costs tab shows them: the days behind an amount
  * are an estimate or a share of a day, so its cents say nothing.
  */
-const roundAmount = (value: number) => Math.round(Number(value.toFixed(6)));
+export const roundAmount = (value: number) => Math.round(Number(value.toFixed(6)));
 
 function rateOf(row: PersonRateRow | undefined): { rate: number | null; origin: RateOrigin } {
   // A rate counts only for a person with a contributor card: their own first, zero included (D1).
@@ -246,7 +269,7 @@ export class PortfolioTimeCostsService {
     for (const row of hours) add(workOf(row.user_id).actual, Number(row.year), Number(row.hours) / HOURS_PER_DAY);
 
     const rates = await this.personRates(manager, tenantId, [...work.keys()]);
-    return this.assemble(manager, tenantId, view, today, work, unassigned, rates);
+    return this.assemble(manager, tenantId, view, today, work, unassigned, rates, { years: opts.years ?? [], covered: opts.covered ?? new Set() });
   }
 
   /**
@@ -263,6 +286,7 @@ export class PortfolioTimeCostsService {
     const { manager } = opts;
     const today = opts.today ?? todayIn(normalizeReportTimeZone(opts.timeZone));
     const year = Number(today.slice(0, 4));
+    const years = [...new Set([year, ...(opts.years ?? [])])].sort((a, b) => a - b);
     const [request] = await manager.query(
       `SELECT criteria_values FROM portfolio_requests WHERE tenant_id = $1 AND id = $2`,
       [tenantId, requestId],
@@ -287,18 +311,19 @@ export class PortfolioTimeCostsService {
     const days = efforts.reduce((sum, line) => sum + line.days, 0);
     const amount = efforts.reduce((sum, line) => sum + line.amount, 0);
     const valued = rate != null && rate > 0;
-    const figures = (estimate: number): CostFigures => ({ year, estimate, actual: 0, at_completion: 0 });
+    // The effort sits on the current year; the other years the answer covers hold nothing of it.
+    const figures = (estimate: number): CostFigures[] => years.map((y) => ({ year: y, estimate: y === year ? estimate : 0, actual: 0, at_completion: 0 }));
     const blocks: CostBlock[] = efforts.length
-      ? [{ employment_type_id: type?.id ?? null, years: [figures(amount)], ...(view === 'detailed' ? { efforts } : {}) }]
+      ? [{ employment_type_id: type?.id ?? null, years: figures(amount), ...(view === 'detailed' ? { efforts } : {}) }]
       : [];
     return {
       view,
       currency: await readReportingCurrency(manager, tenantId),
-      years: [year],
+      years,
       employment_types: await this.employmentTypes(manager, tenantId),
       blocks,
-      totals: [figures(amount)],
-      unvalued: [{ year, estimate_days: round2(valued ? 0 : days), actual_days: 0, at_completion_days: 0 }],
+      totals: figures(amount),
+      unvalued: years.map((y) => ({ year: y, estimate_days: y === year ? round2(valued ? 0 : days) : 0, actual_days: 0, at_completion_days: 0 })),
     };
   }
 
@@ -343,8 +368,9 @@ export class PortfolioTimeCostsService {
     work: Map<string, PersonWork>,
     unassigned: PersonWork,
     rates: Map<string, PersonRateRow>,
+    extra: { years: readonly number[]; covered: ReadonlySet<string> },
   ): Promise<TimeCosts> {
-    const yearSet = new Set<number>([Number(today.slice(0, 4))]);
+    const yearSet = new Set<number>([Number(today.slice(0, 4)), ...extra.years]);
     for (const entry of [...work.values(), unassigned]) {
       for (const map of [entry.estimate, entry.actual, entry.remaining]) for (const year of map.keys()) yearSet.add(year);
     }
@@ -363,19 +389,21 @@ export class PortfolioTimeCostsService {
     for (const [userId, entry] of work) {
       const row = rates.get(userId);
       const { rate, origin } = rateOf(row);
+      const covered = extra.covered.has(userId);
       const typeId = row?.contributor_id ? row.employment_type_id ?? null : null;
       let block = blocks.get(typeId);
       if (!block) blocks.set(typeId, (block = { amounts: [new Map(), new Map(), new Map()], people: [] }));
       const personYears: Array<CostFigures & CostDays> = [];
       for (const year of years) {
         const days = daysOf(entry, year);
-        // Each amount of the person rounded once; the block and the totals add these.
-        const amounts = days.map((value) => roundAmount(value * (rate ?? 0)));
+        // Each amount of the person rounded once; the block and the totals add these. A covered
+        // person's estimate and cost at completion are the line's (D9): nothing here, nor unvalued.
+        const amounts = days.map((value, index) => (covered && index !== 1 ? 0 : roundAmount(value * (rate ?? 0))));
         amounts.forEach((value, index) => {
           add(block!.amounts[index], year, value);
           add(totals[index], year, value);
         });
-        if (!rate) days.forEach((value, index) => add(unvalued[index], year, value));
+        if (!rate) days.forEach((value, index) => { if (!covered || index === 1) add(unvalued[index], year, value); });
         personYears.push({
           year,
           estimate: amounts[0],
@@ -393,6 +421,7 @@ export class PortfolioTimeCostsService {
         contributor_id: row?.contributor_id ?? null,
         daily_rate: rate,
         rate_origin: origin,
+        ...(covered ? { covered: true as const } : {}),
         years: personYears,
       });
     }

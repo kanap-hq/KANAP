@@ -1279,7 +1279,9 @@
       "technology_catalog_sync_enabled": "Abruf des Technologiekatalogs",
       "nvd_api_key_set": "NVD-API-Schlüssel festgelegt",
       "nvd_api_key_replaced": "NVD-API-Schlüssel ersetzt",
-      "daily_rate": "Tageskosten"
+      "daily_rate": "Tageskosten",
+      "cost_nature": "Kostenart",
+      "project_column": "Von Projekten gelesene Spalte"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -1563,6 +1565,10 @@
         "data_access_node": {
           "added": "Datenzugriff hinzugefügt: {{label}}",
           "removed": "Datenzugriff entfernt: {{label}}"
+        },
+        "covered_member": {
+          "added": "Deckt {{label}} ab",
+          "removed": "Deckt {{label}} nicht mehr ab"
         }
       },
       "unnamed": {
@@ -1743,7 +1749,15 @@
       "formerRight": "Frühere Berechtigung",
       "dataAccessLimited": "Begrenzt",
       "duplicatedFrom": "Kopiert von {{name}}",
-      "costRate": "Tageskosten"
+      "costRate": "Tageskosten",
+      "costShare": "Budgetzeile {{name}}",
+      "costItem": "Erfasster Kostenposten {{name}}",
+      "costItemNoName": "Erfasster Kostenposten",
+      "costShareYear": "Anteil {{year}}",
+      "costAmountYear": "Betrag {{year}}",
+      "wholeLine": "Ganze Zeile",
+      "costItemCreated": "{{title}} hinzugefügt",
+      "costItemDeleted": "{{title}} gelöscht"
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."
@@ -2053,7 +2067,10 @@
       "vulnerability_notifications": "Gesendete Schwachstellen-E-Mails",
       "working_day_profiles": "Arbeitstagekalender",
       "installation_entra_settings": "Microsoft-Anwendung der Installation",
-      "portfolio_cost_rates": "Tageskosten"
+      "portfolio_cost_rates": "Tageskosten",
+      "portfolio_cost_shares": "Anteile der Budgetzeilen an den Kosten",
+      "portfolio_cost_coverage": "Von einer Budgetzeile abgedeckte Mitglieder",
+      "portfolio_cost_items": "Erfasste Kosten"
     },
     "title": "Audit-Protokoll",
     "values": {

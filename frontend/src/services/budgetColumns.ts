@@ -12,6 +12,8 @@ export type BudgetColumnsSettings = {
   enabled: Record<AmountMeasure, boolean>;
   group_spread: Record<AmountMeasure, boolean>;
   default_column: AmountMeasure;
+  /** The column the costs of projects and requests read, when one is designated; absent: the default column. */
+  project_column?: AmountMeasure;
 };
 
 export type BudgetColumnsPatch = Partial<{
@@ -19,6 +21,8 @@ export type BudgetColumnsPatch = Partial<{
   enabled: Partial<Record<AmountMeasure, boolean>>;
   group_spread: Partial<Record<AmountMeasure, boolean>>;
   default_column: AmountMeasure;
+  /** `null`: the projects read the default column again. */
+  project_column: AmountMeasure | null;
 }>;
 
 /** Product defaults, the same as the server's for a tenant that never saved the setting. */

@@ -748,5 +748,13 @@
   "entra_test_application_unknown": "Microsoft no conoce este id. de aplicación en el directorio de la autoridad.",
   "entra_test_directory_unknown": "Microsoft no conoce el directorio de la autoridad.",
   "entra_test_refused": "Microsoft rechazó la aplicación.",
-  "COST_RATE_INVALID": "Un coste diario es un importe de 0 o más, con dos decimales como máximo."
+  "COST_RATE_INVALID": "Un coste diario es un importe de 0 o más, con dos decimales como máximo.",
+  "COST_SHARE_INVALID": "Una parte es un porcentaje de 0 a 100 o un importe de 0 o más, con dos decimales como máximo, para un ejercicio.",
+  "COST_AMOUNTS_INVALID": "Un importe es de 0 o más, con dos decimales como máximo, para un ejercicio de 2000 a 2100.",
+  "COST_ITEM_LABEL_INVALID": "Ponga al coste un nombre de 1 a 200 caracteres.",
+  "COST_NATURE_INVALID": "El tipo de coste debe ser un valor de la dimensión Tipo de coste.",
+  "COST_COVERED_INVALID": "Elija las personas cubiertas entre el equipo del proyecto.",
+  "COST_COVERED_NOT_IN_TEAM": "{{count}} de estas personas no forman parte del equipo.",
+  "COST_LINE_NOT_LINKED": "Esta línea presupuestaria no está vinculada aquí.",
+  "COST_ITEM_NOT_FOUND": "Este coste ya no existe."
 }

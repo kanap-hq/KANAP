@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Radio, Switch, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, MenuItem, Radio, Select, Switch, TextField, Tooltip, Typography } from '@mui/material';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { AMOUNT_COLUMNS } from '../../components/finance/amountColumns';
 import type { AmountMeasure } from '../../components/finance/roundPeriod';
 import { SettingsPage } from '../../components/settings/SettingsPage';
+import { SettingField } from '../../components/settings/SettingField';
 import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { useSettingsAutosave, type SettingsAutosave } from '../../components/settings/useSettingsAutosave';
 import { useRequestedValues, type RequestedValues } from '../../components/settings/useRequestedValues';
@@ -39,6 +40,8 @@ export type BudgetColumnsDraft = {
   enabled: Record<AmountMeasure, boolean>;
   group_spread: Record<AmountMeasure, boolean>;
   default_column: AmountMeasure;
+  /** The column the projects read; null: the default column, which they follow. */
+  project_column: AmountMeasure | null;
 };
 
 /** The name as the server stores it: trimmed, inner spaces collapsed, blank = the standard name. */
@@ -55,13 +58,14 @@ export function draftFromSettings(settings: BudgetColumnsSettings): BudgetColumn
     enabled: { ...settings.enabled },
     group_spread: { ...settings.group_spread },
     default_column: settings.default_column,
+    project_column: settings.project_column ?? null,
   };
 }
 
 export type DraftErrors = {
   /** Per column: a name problem, in plain words. */
   names: Partial<Record<AmountMeasure, string>>;
-  /** A problem with the whole set (nothing shown, hidden default). */
+  /** A problem with the whole set (nothing shown, hidden default, hidden column of the projects). */
   form: string | null;
 };
 
@@ -100,6 +104,7 @@ export function validateBudgetColumnsDraft(
   let form: string | null = null;
   if (!AMOUNT_COLUMNS.some(({ measure }) => draft.enabled[measure])) form = t(`${P}.errors.allHidden`);
   else if (!draft.enabled[draft.default_column]) form = t(`${P}.errors.defaultHidden`);
+  else if (draft.project_column && !draft.enabled[draft.project_column]) form = t(`${P}.errors.projectHidden`);
   return { names, form };
 }
 
@@ -122,15 +127,17 @@ function HeadWithInfo({ label, info }: { label: string; info: string }) {
 }
 
 
-/** A choice of the page: a flag of a column, or the default column. */
-type ChoiceField = `enabled.${AmountMeasure}` | `group_spread.${AmountMeasure}` | 'default_column';
+/** A choice of the page: a flag of a column, the default column, or the column of the projects. */
+type ChoiceField = `enabled.${AmountMeasure}` | `group_spread.${AmountMeasure}` | 'default_column' | 'project_column';
+type ChoiceValue = boolean | AmountMeasure | null;
 /** Choices shown before the server has them: being sent, or refused by the checks and kept with their error. */
-type Overlay = Partial<Record<ChoiceField, boolean | AmountMeasure>>;
+type Overlay = Partial<Record<ChoiceField, ChoiceValue>>;
 
 function withOverlay(draft: BudgetColumnsDraft, overlay: Overlay): BudgetColumnsDraft {
   const next: BudgetColumnsDraft = { ...draft, enabled: { ...draft.enabled }, group_spread: { ...draft.group_spread } };
-  for (const [field, value] of Object.entries(overlay) as Array<[ChoiceField, boolean | AmountMeasure]>) {
+  for (const [field, value] of Object.entries(overlay) as Array<[ChoiceField, ChoiceValue]>) {
     if (field === 'default_column') next.default_column = value as AmountMeasure;
+    else if (field === 'project_column') next.project_column = value as AmountMeasure | null;
     else {
       const [map, measure] = field.split('.') as ['enabled' | 'group_spread', AmountMeasure];
       next[map][measure] = value as boolean;
@@ -166,7 +173,7 @@ type ColumnRowProps = {
   choiceError: (field: ChoiceField) => string | null;
   /** The server's refusal of a field, in plain words, until that field changes again. */
   serverErrorOf: (field: string) => string | null;
-  choose: (field: ChoiceField, value: boolean | AmountMeasure) => void;
+  choose: (field: ChoiceField, value: ChoiceValue) => void;
   send: (patch: BudgetColumnsPatch) => Promise<void>;
   /** The id of the refusal of the default column: the radios of every row point to it. */
   defaultErrorId: string;
@@ -289,8 +296,9 @@ function ColumnRow({ column, draft, readOnly, autosave, requested, nameErrorOf, 
 
 /**
  * Budget columns: each change is saved on its own, a name as it is typed, a choice when it is
- * made. A change the page's checks refuse is never sent: it stays on screen with its reason, and the
- * stored setting stays, until another change. A change the server refuses shows the stored value
+ * made. A change the page's checks refuse is never sent: it stays on screen with its reason (a
+ * switch refused shows its stored value again, its reason under it), and the stored setting stays,
+ * until another change. A change the server refuses shows the stored value
  * again at once, its refusal under the field until that field changes again. While a busy server
  * makes a save wait, the value chosen stays on screen.
  */
@@ -343,13 +351,14 @@ export default function BudgetColumnsSettingsPage() {
     return after[measure] ?? Object.entries(after).find(([other]) => other !== measure && !before[other as AmountMeasure])?.[1] ?? null;
   }, [accepted, t, englishName]);
 
-  const choose = (field: ChoiceField, value: boolean | AmountMeasure) => {
+  const choose = (field: ChoiceField, value: ChoiceValue) => {
     // A choice refused before goes back to the stored value once another one changes.
     const base = refused && refused.field !== field ? without(overlay, refused.field) : overlay;
     const next: Overlay = { ...base, [field]: value };
     const form = validateBudgetColumnsDraft(withOverlay(draftFromSettings(saved), next), t, englishName).form;
     if (form) {
-      setOverlay(next);
+      // A switch the checks refuse to turn off shows its stored value again, the refusal under it.
+      setOverlay(field.startsWith('enabled.') ? without(next, field) : next);
       setRefused({ field, error: form });
       autosave.choose(field, null);
       return;
@@ -365,7 +374,9 @@ export default function BudgetColumnsSettingsPage() {
     setOverlay(next);
     const patch: BudgetColumnsPatch = field === 'default_column'
       ? { default_column: value as AmountMeasure }
-      : { [field.split('.')[0]]: { [field.split('.')[1]]: value } };
+      : field === 'project_column'
+        ? { project_column: value as AmountMeasure | null }
+        : { [field.split('.')[0]]: { [field.split('.')[1]]: value } };
     const settle = () => setOverlay((current) => (current[field] === value ? without(current, field) : current));
     autosave.choose(field, async () => {
       try {
@@ -436,6 +447,31 @@ export default function BudgetColumnsSettingsPage() {
           </Box>
         </Box>
       </Box>
+      <Box sx={{ mt: 3 }}>
+        <SettingField
+          label={t(`${P}.projectColumn`)}
+          hint={t(`${P}.helpProjectColumn`)}
+          error={refused?.field === 'project_column' ? refused.error : serverErrorOf('project_column')}
+        >
+          {({ readOnly: fieldReadOnly, aria }) => (
+            <Select
+              variant="standard"
+              displayEmpty
+              value={draft.project_column ?? ''}
+              onChange={(event) => choose('project_column', (event.target.value || null) as AmountMeasure | null)}
+              readOnly={fieldReadOnly}
+              SelectDisplayProps={{ 'aria-label': t(`${P}.projectColumn`), ...aria } as React.HTMLAttributes<HTMLDivElement>}
+              sx={{ width: 320 }}
+            >
+              <MenuItem value="">{t(`${P}.projectColumnDefault`, { column: budgetColumns.get(draft.default_column).label })}</MenuItem>
+              {/* The shown columns: the projects cannot read a hidden one. */}
+              {budgetColumns.all.filter((column) => draft.enabled[column.measure] || column.measure === draft.project_column).map((column) => (
+                <MenuItem key={column.measure} value={column.measure}>{column.label}</MenuItem>
+              ))}
+            </Select>
+          )}
+        </SettingField>
+      </Box>
       {serverError && (
         <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger', mt: 1.5 }}>{serverError}</Typography>
       )}
@@ -443,8 +479,9 @@ export default function BudgetColumnsSettingsPage() {
   );
 }
 
-function readChoice(draft: BudgetColumnsDraft, field: ChoiceField): boolean | AmountMeasure {
+function readChoice(draft: BudgetColumnsDraft, field: ChoiceField): ChoiceValue {
   if (field === 'default_column') return draft.default_column;
+  if (field === 'project_column') return draft.project_column;
   const [map, measure] = field.split('.') as ['enabled' | 'group_spread', AmountMeasure];
   return draft[map][measure];
 }

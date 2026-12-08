@@ -75,6 +75,10 @@ const echo = async (_url: string, body: any) => {
     enabled: { ...stored.enabled, ...(body.enabled ?? {}) },
     group_spread: { ...stored.group_spread, ...(body.group_spread ?? {}) },
     default_column: body.default_column ?? stored.default_column,
+    // `null` clears the column of the projects; left out, it stays.
+    ...(body.project_column === undefined
+      ? (stored.project_column ? { project_column: stored.project_column } : {})
+      : body.project_column ? { project_column: body.project_column } : {}),
   };
   stored = next;
   return { data: next };
@@ -308,7 +312,8 @@ describe('BudgetColumnsSettingsPage', () => {
 
     fireEvent.click(row(1).getByRole('checkbox', { name: 'Show Budget' }));
     expect(row(1).getByRole('alert')).toHaveTextContent('At least one column must stay shown.');
-    expect(row(1).getByRole('checkbox', { name: 'Show Budget' })).not.toBeChecked();
+    // The switch shows the stored value again, the refusal stays under it.
+    expect(row(1).getByRole('checkbox', { name: 'Show Budget' })).toBeChecked();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mocked.patch).not.toHaveBeenCalled();
   });
@@ -319,6 +324,8 @@ describe('BudgetColumnsSettingsPage', () => {
 
     fireEvent.click(row(1).getByRole('checkbox', { name: 'Show Budget' }));
     expect(row(1).getByRole('alert')).toHaveTextContent('The default column must be shown: choose another default column first.');
+    // The switch shows the stored value again, the refusal stays under it.
+    expect(row(1).getByRole('checkbox', { name: 'Show Budget' })).toBeChecked();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mocked.patch).not.toHaveBeenCalled();
 
@@ -331,6 +338,38 @@ describe('BudgetColumnsSettingsPage', () => {
     fireEvent.click(row(1).getByRole('checkbox', { name: 'Show Budget' }));
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(2));
     expect(sent()).toEqual([{ default_column: 'committed' }, { enabled: { planned: false } }]);
+  });
+
+  it('lets the projects read a shown column, then the default column again', async () => {
+    renderPage();
+    await waitForSetting();
+
+    const field = screen.getByRole('combobox', { name: 'Column read by projects' });
+    expect(field).toHaveTextContent('The default column (Budget)');
+    fireEvent.mouseDown(field);
+    const options = screen.getAllByRole('option').map((option) => option.textContent);
+    // The shown columns only: Forecast is hidden.
+    expect(options).toEqual(['The default column (Budget)', 'Budget', 'Revision', 'Actuals', 'Expected landing']);
+    fireEvent.click(screen.getByRole('option', { name: 'Actuals' }));
+    await waitFor(() => expect(sent()).toEqual([{ project_column: 'actual' }]));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Column read by projects' })).toHaveTextContent('Actuals'));
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Column read by projects' }));
+    fireEvent.click(screen.getByRole('option', { name: 'The default column (Budget)' }));
+    await waitFor(() => expect(sent()).toEqual([{ project_column: 'actual' }, { project_column: null }]));
+  });
+
+  it('refuses to hide the column the projects read, as the default column, and sends nothing', async () => {
+    stored = { ...DEFAULT_BUDGET_COLUMNS, project_column: 'actual' };
+    renderPage();
+    await waitForSetting();
+
+    fireEvent.click(row(4).getByRole('checkbox', { name: 'Show Actuals' }));
+    expect(row(4).getByRole('alert')).toHaveTextContent('Projects read this column: choose another column for the projects first.');
+    // The switch shows the stored value again, the refusal stays under it; nothing is sent.
+    expect(row(4).getByRole('checkbox', { name: 'Show Actuals' })).toBeChecked();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(mocked.patch).not.toHaveBeenCalled();
   });
 
   it('refuses two columns with the same name, whatever the case, and a name over 40 characters, and sends neither', async () => {

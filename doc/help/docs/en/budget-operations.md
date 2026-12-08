@@ -14,7 +14,7 @@ The landing page shows the settings first, under the page title, then the **Oper
 | Tool | Purpose |
 |------|---------|
 | **Currencies** | Set the reporting and default currencies, and review the FX rates. See [Currencies](currencies.md) |
-| **Budget columns** | Name the five budget columns, choose which ones are shown and which one is the default |
+| **Budget columns** | Name the five budget columns, choose which ones are shown, which one is the default and which one the projects read |
 | **Default allocation method** | Set the method OPEX and CAPEX lines follow by default |
 | **Freeze / unfreeze data** | Lock budget columns for a year to prevent changes |
 
@@ -344,7 +344,7 @@ Each change writes its own entry in the audit log.
 
 ## Budget columns
 
-Name the five budget columns, choose which ones everyone sees, and which one reports and lists start from. The setting applies to the whole organisation, for OPEX and CAPEX alike.
+Name the five budget columns, choose which ones everyone sees, which one reports and lists start from, and which one the costs of projects read. The setting applies to the whole organisation, for OPEX and CAPEX alike.
 
 ### When to use it
 
@@ -369,6 +369,15 @@ The **Follows the spread and the lines** and **Default** headers carry an info i
 
 By default, Budget, Revision, Actuals and Expected landing are shown and Forecast is hidden, every column follows the spread and the lines, and Budget is the default column.
 
+### Column read by projects
+
+Under the table, **Column read by projects** sets the column in which the **Costs** tab of projects and requests reads the amounts of their budget lines (see [Costs](portfolio-projects.md#costs)).
+
+- **The default column** is the standard choice: the projects read the default column, and follow it when you change it
+- **A shown column** keeps the projects on it, whatever the default column
+
+Only shown columns are offered. To hide the column the projects read, choose another one for them first: hiding it is refused with "Projects read this column: choose another column for the projects first." No column counts as an actual cost: the actual of a project is its logged time.
+
 ### What the settings change
 
 - **Hidden columns** leave the lists, the column chooser, the Budget tab, the report pickers, the copy and clear pages and the overview. They keep their amounts: hiding a column never clears data, and showing it again brings the amounts back. Hidden columns still accept imports through the budget file, and freezes still apply to them. The freeze page lists hidden columns too, marked **Hidden**, so you can freeze them like the others
@@ -377,9 +386,9 @@ By default, Budget, Revision, Actuals and Expected landing are shown and Forecas
 
 ### Saving
 
-Every change saves on its own, without a Save button: a name when you leave its field or after a short pause in typing, a switch or the default column as soon as you change it. **Saving…** then **Saved** shows beside the title. Each change writes its own entry in the audit log.
+Every change saves on its own, without a Save button: a name when you leave its field or after a short pause in typing, a switch, the default column or the column read by projects as soon as you change it. **Saving…** then **Saved** shows beside the title. Each change writes its own entry in the audit log.
 
-A value that would be refused is not saved. It stays on the screen with the reason under it, and the setting saved before stays in force: for example "Two columns cannot both be named "Budget"." under a name, or "At least one column must stay shown." under a switch. To hide the current default column, choose another default column first, then hide it: hiding the default column is refused with "The default column must be shown: choose another default column first.", and the switch goes back to its saved position at your next change.
+A value that would be refused is not saved, and the setting saved before stays in force. A name stays on the screen with the reason under it, for example "Two columns cannot both be named "Budget"." A switch shows its saved position again, with the reason under it, for example "At least one column must stay shown." To hide the current default column, choose another default column first, then hide it: hiding the default column is refused with "The default column must be shown: choose another default column first."
 
 A change the server refuses is undone at once: the name or the switch shows its saved value again, with the server's reason under it until you change that field again, and **Not saved** shows beside the title. Your other changes are still saved. When the server is busy, the change stays on the screen and **Saving…** shows while it is sent again. If it still cannot be saved, **Not saved** shows with a message under the table, and the change is sent again with your next change. Leaving the page right after a refused change keeps you on the page, so that you can read the reason. Leaving while a change still waits for a busy server asks first.
 
