@@ -441,14 +441,15 @@ async function testAuditLogFilter(tenantId: string, rows: Seeded[], admin: Perso
   ]);
   const listed = await inTenant(tenantId, async (runner) => new AuditLogsService(runner.manager.getRepository(AuditLog)).list(
     { limit: '1000', filters: JSON.stringify({ table_name: { filterType: 'set', values: [SETTINGS_TABLE_FILTER] } }) },
-    { manager: runner.manager, tenantId },
+    // An Administrator: the rows of a label closed by a right (the daily rates) are among them.
+    { manager: runner.manager, tenantId, reader: { isAdmin: true } },
   ));
   const ids = new Set(((listed as any).items as Array<{ id: string }>).map((item) => item.id));
   assert.ok(rows.every((row) => ids.has(row.id)), 'the Settings filter shows the rows of the settings pages');
   assert.ok(people.every((id) => !ids.has(id!)), 'and not those of users and roles');
   const values = await inTenant(tenantId, async (runner) => new AuditLogsService(runner.manager.getRepository(AuditLog)).listFilterValues(
     { fields: 'table_name' },
-    { manager: runner.manager, tenantId },
+    { manager: runner.manager, tenantId, reader: { isAdmin: true } },
   ));
   assert.equal(values.table_name?.[0], SETTINGS_TABLE_FILTER, 'the filter offers Settings first');
 }

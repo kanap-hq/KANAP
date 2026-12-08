@@ -22,6 +22,7 @@ import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { getDotColor } from '../../utils/statusColors';
 import { StatusDot } from '../design';
 import MultiChoiceField from '../fields/MultiChoiceField';
+import { isRecord } from './agentControlPrimitives';
 import { actionLinkButtonSx, compactMultiChoiceSx } from './helpdeskTargeting';
 
 // ---------------------------------------------------------------------------
@@ -111,10 +112,6 @@ function stringValues(value: unknown): string[] {
 function positiveMinutes(value: string): number | null {
   const parsed = Number(value.trim().replace(',', '.'));
   return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 // ---------------------------------------------------------------------------

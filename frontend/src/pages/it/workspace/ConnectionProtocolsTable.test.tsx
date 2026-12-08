@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../i18n';
 import { createAppTheme } from '../../../config/ThemeContext';
 
@@ -15,7 +15,7 @@ const PROTOCOLS: ConnectionProtocol[] = [
   { code: 'https', port_override: null },
   { code: 'ssh', port_override: '2222' },
 ];
-const pause = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+const pause = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const table = (props: Partial<React.ComponentProps<typeof ConnectionProtocolsTable>>) => (
   <ThemeProvider theme={createAppTheme('light')}>
     <ConnectionProtocolsTable protocols={PROTOCOLS} connectionKey="c1" editable {...props} />
@@ -25,7 +25,11 @@ const portInput = (code: string) => screen.getAllByRole('textbox')[code === 'htt
 
 describe('ConnectionProtocolsTable ports waiting to be saved', () => {
   const onProtocolsChange = vi.fn();
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => vi.useRealTimers());
 
   it('saves the typed port once, with the whole set, when the table goes before the delay', async () => {
     const view = render(table({ onProtocolsChange }));

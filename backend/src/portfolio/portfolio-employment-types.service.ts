@@ -6,6 +6,7 @@ import { checkIds, RecordInUseException, refusalsFrom, type DeleteRefusal } from
 import { duplicateNameException } from '../common/duplicate-name';
 import { writeAuditLog, writeAuditLogs } from '../audit/audit.service';
 import { assignFields } from './settings-fields';
+import { deleteEmploymentTypeRate } from './portfolio-cost-rates.service';
 import { isShippedLabelOf, shippedEmploymentTypeLabels, shippedValueTaken } from '../it-ops-settings/catalog-shipped-labels.data';
 
 interface CreateEmploymentTypeDto {
@@ -148,6 +149,9 @@ export class PortfolioEmploymentTypesService {
     const mg = opts?.manager ?? this.typeRepo.manager;
     const repo = mg.getRepository(PortfolioEmploymentType);
 
+    // Locked first, as the rate writer locks it: a rate written meanwhile is either refused (no
+    // type) or deleted below with its audit row, never by the cascade alone.
+    await mg.query(`SELECT id FROM portfolio_employment_types WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [tenantId, id]);
     const type = await repo.findOne({ where: { id, tenant_id: tenantId } });
     if (!type) {
       throw new NotFoundException('Contract type not found');
@@ -156,6 +160,8 @@ export class PortfolioEmploymentTypesService {
     const refusal = await this.refusalOf(type, tenantId, mg);
     if (refusal) throw refusal;
 
+    // Its daily rate goes with it, with its own audit row.
+    await deleteEmploymentTypeRate(mg, tenantId, type.id, opts?.userId ?? null);
     await repo.delete(id);
     await writeAuditLog(mg, { table: 'portfolio_employment_types', recordId: id, action: 'delete', before: type, after: null, userId: opts?.userId ?? null });
   }

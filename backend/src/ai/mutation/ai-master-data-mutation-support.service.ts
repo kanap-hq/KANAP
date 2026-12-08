@@ -30,6 +30,7 @@ import { ContactsService } from '../../contacts/contacts.service';
 import { DepartmentMetricsService } from '../../departments/department-metrics.service';
 import { DepartmentsService } from '../../departments/departments.service';
 import { LocationsService } from '../../locations/locations.service';
+import { textOrNull } from '../../common/text-or-null';
 import { SuppliersService } from '../../suppliers/suppliers.service';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto } from '../ai.types';
@@ -422,12 +423,6 @@ function coerceRecord(value: unknown, fieldName: string): Record<string, unknown
 
 function normalizeFieldKey(value: string): string {
   return String(value || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-}
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized || null;
 }
 
 function formatPlainValue(value: unknown, field?: FieldConfig): string | null {

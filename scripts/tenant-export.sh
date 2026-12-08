@@ -235,6 +235,7 @@ TENANT_TABLES=(
   onboarding_steps
   portfolio_activities
   portfolio_categories
+  portfolio_cost_rates
   portfolio_criteria
   portfolio_criterion_values
   portfolio_employment_types

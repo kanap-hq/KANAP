@@ -1,4 +1,5 @@
 import { formatShortDate } from '../../../lib/dateFormat';
+import { localTodayYmd } from '../../../lib/datetime';
 import { buildItemPath, formatItemRef } from '../../../utils/item-ref';
 
 /** Totals appear from this many rows on (fried, 2026-10-16). */
@@ -24,8 +25,7 @@ export function pathOf(
 }
 
 export function todayYmd(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return localTodayYmd();
 }
 
 export function relationDate(value: string | null, lang: string): string {

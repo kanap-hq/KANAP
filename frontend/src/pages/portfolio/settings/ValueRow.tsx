@@ -8,7 +8,8 @@ import { useTranslation } from 'react-i18next';
  * A value of a list of the portfolio settings (source, stream, task type, team, contract type):
  * its switch, its name and description, what it counts, then Edit and Delete, each named after
  * the value. A reader sees the switch disabled and no button. Without `onDelete`, no Delete (a
- * built-in contract type, marked by `builtIn`).
+ * built-in contract type, marked by `builtIn`). `trailing` closes the row, after the buttons, so
+ * that it lines up from row to row (a contract type's daily cost).
  */
 export function ValueRow({
   label,
@@ -20,6 +21,7 @@ export function ValueRow({
   onToggle,
   onEdit,
   onDelete,
+  trailing,
 }: {
   label: string;
   description?: string | null;
@@ -31,6 +33,7 @@ export function ValueRow({
   onToggle: () => void;
   onEdit: () => void;
   onDelete?: () => void;
+  trailing?: ReactNode;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
   return (
@@ -75,6 +78,7 @@ export function ValueRow({
           )}
         </>
       )}
+      {trailing}
     </Stack>
   );
 }
