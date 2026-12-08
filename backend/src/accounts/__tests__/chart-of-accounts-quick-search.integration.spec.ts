@@ -33,7 +33,7 @@ async function testSearchReadsCodeOrName() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'coa-search');
     const ids = await seedCharts(runner, tenantId, CHARTS);
-    const charts = new ChartOfAccountsService(undefined as any, undefined as any, undefined as any, undefined as any, undefined as any);
+    const charts = new ChartOfAccountsService(undefined as any, undefined as any, undefined as any);
     const opts = { manager: runner.manager };
     const codesOf = async (query: Record<string, unknown>) => {
       const list = await charts.list({ limit: '100', ...query }, opts);
@@ -66,7 +66,7 @@ async function testSearchReadsTheTypedTextAsItIs() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'coa-literal');
     await seedCharts(runner, tenantId, [['TVA-50%', 'Remise normale'], ['TVA-50x', 'Remise speciale']]);
-    const charts = new ChartOfAccountsService(undefined as any, undefined as any, undefined as any, undefined as any, undefined as any);
+    const charts = new ChartOfAccountsService(undefined as any, undefined as any, undefined as any);
     const codesOf = async (q: string) => {
       const list = await charts.list({ q, limit: '100' }, { manager: runner.manager });
       return list.items.map((chart: any) => chart.code).sort();

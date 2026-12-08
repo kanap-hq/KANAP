@@ -299,7 +299,7 @@ async function testAccounts() {
     );
     const a = audit(runner);
     const svc = new AccountsService(undefined as any, a);
-    const charts = new ChartOfAccountsService(undefined as any, undefined as any, undefined as any, a, svc);
+    const charts = new ChartOfAccountsService(undefined as any, a, svc);
     const run: Run = (lines, dryRun = false) =>
       svc.importCsv({ file: file(lines), dryRun, userId: null, language: 'en', mode: 'enrich' }, { manager: runner.manager, targetCoaId: chart.id }) as Promise<Report>;
     // The chart's own route.

@@ -241,7 +241,7 @@ async function testAccounts() {
     );
     const a = audit(runner);
     const svc = new AccountsService(undefined as any, a);
-    const charts = new ChartOfAccountsService(undefined as any, undefined as any, undefined as any, a, svc);
+    const charts = new ChartOfAccountsService(undefined as any, a, svc);
     const run = (lines: string[], mode?: CsvImportMode, dryRun = false) =>
       svc.importCsv({ file: file(lines), dryRun, userId: null, language: 'en', mode }, { manager: runner.manager, targetCoaId: chart.id }) as Promise<Report>;
     const read = async () => (await runner.query(

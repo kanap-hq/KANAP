@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { ChartOfAccounts } from './chart-of-accounts.entity';
 import { AuditService } from '../audit/audit.service';
-import { Company } from '../companies/company.entity';
 import { Account } from './account.entity';
 import { BaseDeleteService } from '../common/base-delete.service';
 import { BulkDeleteResult, DeleteOptions } from '../common/delete.types';
@@ -17,8 +16,6 @@ export class ChartOfAccountsDeleteService extends BaseDeleteService<ChartOfAccou
 
   constructor(
     @InjectRepository(ChartOfAccounts) repository: Repository<ChartOfAccounts>,
-    @InjectRepository(Company) private readonly companies: Repository<Company>,
-    @InjectRepository(Account) private readonly accounts: Repository<Account>,
     audit: AuditService,
   ) {
     super(repository, null, audit, {

@@ -110,7 +110,7 @@ export function buildServices(opts: { storage?: RecordingStorage; resetAudit?: A
   const permissions = new PermissionsService(repo(UserPageRole), repo(RolePermission));
   const tenants = new TenantsService(repo(Tenant), roles, permissions);
   const accounts = new AccountsService(repo(Account), audit);
-  const coas = new ChartOfAccountsService(repo(ChartOfAccounts), repo(Company), repo(Account), audit, accounts);
+  const coas = new ChartOfAccountsService(repo(ChartOfAccounts), audit, accounts);
   const companies = new CompaniesService(repo(Company), audit, {} as any);
   const users = new UsersService(
     repo(User), repo(Company), repo(Department), roles, {} as any, {} as any, audit, repo(PasswordResetToken),
