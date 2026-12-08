@@ -20,6 +20,7 @@ import {
   AiMutationPreviewPresentation,
   AiPreparedMutationPreview,
 } from '../ai-mutation-operation.types';
+import { previewTarget } from '../ai-preview-target';
 
 const ACTIONS = ['reopen', 'cancel'] as const;
 type ChangeIncidentStateAction = (typeof ACTIONS)[number];
@@ -32,16 +33,6 @@ type ChangeIncidentStateInput = {
 
 function actionOf(value: unknown): ChangeIncidentStateAction {
   return value === 'cancel' ? 'cancel' : 'reopen';
-}
-
-function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {
-  const current = preview.current_values ?? {};
-  return {
-    entity_type: 'incidents',
-    entity_id: preview.target_entity_id ?? null,
-    ref: typeof current.target_ref === 'string' ? current.target_ref : null,
-    title: typeof current.target_title === 'string' ? current.target_title : null,
-  };
 }
 
 /**
@@ -161,7 +152,7 @@ export class ChangeIncidentStateAiMutationOperation implements AiMutationOperati
     }
 
     return {
-      target: buildTarget(preview),
+      target: previewTarget(preview, 'incidents'),
       changes: {
         status: {
           label: 'Status',

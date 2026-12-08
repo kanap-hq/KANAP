@@ -1,13 +1,6 @@
-import React from 'react';
 import { Box } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
-
-function mergeSx(...items: Array<SxProps<Theme> | undefined>): SxProps<Theme> {
-  return items.flatMap((sx) => {
-    if (!sx) return [];
-    return Array.isArray(sx) ? sx : [sx];
-  }) as SxProps<Theme>;
-}
+import { mergeSx } from './FieldLabel';
 
 type StatusDotProps = {
   /** Resolved CSS color — typically `getDotColor(colorKey, theme.palette.mode)`. */

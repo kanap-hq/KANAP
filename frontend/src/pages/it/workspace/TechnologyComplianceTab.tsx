@@ -1,4 +1,3 @@
-import React from 'react';
 import { Box, Stack, Typography } from '@mui/material';
 import { PropertyRow } from '../../../components/design';
 import useApplicationClassificationCatalog from '../../../hooks/useApplicationClassificationCatalog';
