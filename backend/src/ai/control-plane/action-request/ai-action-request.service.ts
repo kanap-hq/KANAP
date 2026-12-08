@@ -207,10 +207,6 @@ export class AiActionRequestService {
     });
   }
 
-  providerActionInputHash(seed: Pick<ProviderActionRequestSeed, 'capabilityName' | 'capabilityVersion' | 'effect' | 'providerKind' | 'providerKey' | 'targetType' | 'targetId' | 'targetRef' | 'actionPayload' | 'idempotencyKey'>): string {
-    return this.inputHashForProviderAction(seed);
-  }
-
   private retryProviderActionSeed(seed: ProviderActionRequestSeed, previousAction: AiActionRequest): ProviderActionRequestSeed {
     return {
       ...seed,
