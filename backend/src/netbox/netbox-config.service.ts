@@ -15,6 +15,7 @@ import { ENVIRONMENTS } from '../assets/services/assets-base.service';
 import { writeAuditLog } from '../audit/audit.service';
 import { sameSecretDestination } from '../common/secret-destination';
 import { assertPublicHttpUrl } from '../common/ssrf-guard';
+import { textOrNull } from '../common/text-or-null';
 import {
   NETBOX_MAX_TIMEOUT_SECONDS,
   NETBOX_MIN_TIMEOUT_SECONDS,
@@ -146,12 +147,6 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown>
     : null;
-}
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized || null;
 }
 
 /** A stored code the page can translate. Anything else is treated as absent. */

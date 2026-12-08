@@ -16,6 +16,7 @@ import {
   taskIncidentVisibilitySql,
 } from '../../incidents/incident-visibility';
 import { parseItemNumber } from '../../common/parse-item-number';
+import { textOrNull } from '../../common/text-or-null';
 import { escapeLikePattern } from '../../common/ag-grid-filtering';
 import { budgetLineReferenceNumbers } from '../../common/resolve-item-id';
 import { BUDGET_LINE_PREFIX } from '../../spend/budget-nature';
@@ -130,14 +131,6 @@ function buildTaskRef(itemNumber: number | null | undefined): string | null {
 
 function buildProjectRef(itemNumber: number | null | undefined): string | null {
   return itemNumber ? `PRJ-${itemNumber}` : null;
-}
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) {
-    return null;
-  }
-  const normalized = String(value).trim();
-  return normalized || null;
 }
 
 function appendParticipationScopeSql(

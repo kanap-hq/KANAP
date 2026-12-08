@@ -5,7 +5,9 @@ import { PORTFOLIO_READER_REQUIREMENTS } from '../../../portfolio/portfolio-read
 
 /**
  * A contributor (Portfolio › Contributors, `MEM-n`): its page, its own audit label and its
- * allow-list. It has no child: the skills and the areas of expertise are columns of the same row.
+ * allow-list. The skills and the areas of expertise are columns of the same row. Its one child is
+ * the person's own daily rate (`portfolio_cost_rates`, written with the contributor as `record_id`),
+ * payroll data: closed to whoever lacks `portfolio_costs:contributor`, whatever opens the page.
  *
  * The page of another person's contributor opens with the portfolio settings at reader level; the
  * person's own page (`/portfolio/contributors/me`) opens with any right of the portfolio, and so
@@ -18,7 +20,9 @@ export const portfolioTeamMemberConfigsRecord = {
   ownRecord: { column: 'user_id', anyOf: PORTFOLIO_READER_REQUIREMENTS },
   auditLabels: ['portfolio_team_member_configs'],
   family: 'contributor',
-  children: {},
+  children: { portfolio_cost_rates: 'cost_rate' },
+  childReads: { portfolio_cost_rates: 'record' },
+  childRights: { portfolio_cost_rates: { resource: 'portfolio_costs', level: 'contributor' } },
   explicitParentLabels: [],
   exclusions: [],
 } as const satisfies RecordHistoryRecord;
@@ -48,7 +52,18 @@ const CONTRIBUTOR_FIELDS: HistoryFields = {
   updated_at: hidden('timestamp'),
 };
 
-/** The allow-list of the contributor. */
+/**
+ * A daily rate: the amount, and its target. A person's row names the person (the page already does);
+ * a contract type's row is not a child of a contributor and shows on the contract types page.
+ */
+const COST_RATE_FIELDS: HistoryFields = {
+  daily_rate: shown(),
+  employment_type_id: shown('portfolio_employment_type'),
+  user_id: hidden('the person the contributor is, named by the page', 'user'),
+};
+
+/** The allow-list of the contributor, and of its daily rate. */
 export const portfolioTeamMemberConfigsFields: Readonly<Record<string, HistoryFields>> = {
   portfolio_team_member_configs: CONTRIBUTOR_FIELDS,
+  portfolio_cost_rates: COST_RATE_FIELDS,
 };

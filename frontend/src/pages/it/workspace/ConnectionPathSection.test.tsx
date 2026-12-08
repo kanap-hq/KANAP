@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
 import { createAppTheme } from '../../../config/ThemeContext';
 import ConnectionPathSection, { type ConnectionPathHop } from './ConnectionPathSection';
@@ -161,7 +161,7 @@ describe('ConnectionPathSection', () => {
 
   describe('port and notes waiting to be saved', () => {
     const onChange = vi.fn();
-    const pause = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+    const pause = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
     // The page keeps the hops: what is typed comes back as the value shown.
     function Harness({ connectionId }: { connectionId: string }) {
       const [hops, setHops] = React.useState([HOP]);
@@ -184,7 +184,12 @@ describe('ConnectionPathSection', () => {
     const portInput = () => screen.getByPlaceholderText('e.g., 8443');
     const notesInput = () => screen.getByPlaceholderText(i18n.t('it:workspace.connection.path.notesPlaceholder'));
 
-    beforeEach(() => onChange.mockReset());
+    beforeEach(() => {
+      onChange.mockReset();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+
+    afterEach(() => vi.useRealTimers());
 
     it('writes what was typed in one request, with the last values, when the section goes before the delay', async () => {
       const view = render(section());

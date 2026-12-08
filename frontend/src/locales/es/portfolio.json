@@ -173,7 +173,8 @@
         "projectAvailability": "Disponibilidad para proyectos",
         "manager": "Responsable",
         "employmentType": "Tipo de contrato",
-        "jobTitle": "Puesto"
+        "jobTitle": "Puesto",
+        "dailyCost": "Coste diario"
       },
       "messages": {
         "deleteFailed": "Error al eliminar",
@@ -910,6 +911,46 @@
       },
       "creation": {
         "record": "La tarea"
+      }
+    },
+    "costs": {
+      "title": "Coste del tiempo",
+      "hint": "Días por el coste diario: el del propio colaborador o, si no tiene, el de su tipo de contrato. Estimación: el esfuerzo estimado, repartido como lo reparte la pestaña Esfuerzo. Realizado: el tiempo registrado. Al finalizar: el tiempo registrado más el trabajo restante. La estimación se reparte por igual entre las fechas previstas; el trabajo restante, desde hoy hasta el fin previsto.",
+      "hintRequest": "El esfuerzo elegido en la evaluación, por el coste diario del primer tipo de contrato integrado.",
+      "loadError": "No se pudieron cargar los costes.",
+      "empty": "Todavía no hay esfuerzo estimado ni registrado en este proyecto.",
+      "emptyRequest": "Todavía no se ha elegido ninguna estimación de tiempo en la evaluación.",
+      "figures": {
+        "estimate": "Estimación",
+        "actual": "Realizado",
+        "atCompletion": "Al finalizar"
+      },
+      "columns": {
+        "type": "Tipo de contrato"
+      },
+      "rows": {
+        "noType": "Sin tipo de contrato",
+        "unassigned": "Sin persona",
+        "unvalued": "Días no valorados",
+        "unvaluedHint": "Los días de una persona con un coste diario de cero o sin coste, y el tiempo registrado o estimado sin persona.",
+        "unvaluedWho": "Días no valorados: {{names}}.",
+        "total": "Total ({{currency}})"
+      },
+      "personDays": "· {{estimate}} estimados, {{actual}} registrados",
+      "effortMeta": "· {{days}} · {{rate}}",
+      "rate": {
+        "perDay": "{{amount}} {{currency}}/día",
+        "none": "Sin coste diario",
+        "zero": "No valorado",
+        "toSet": "Coste por definir",
+        "notContributorHint": "Sin perfil de colaborador.",
+        "noTypeHint": "Sin tipo de contrato ni coste diario.",
+        "typeWithoutCostHint": "El tipo de contrato {{type}} no tiene coste diario.",
+        "inherited": "{{rate}} · {{type}}",
+        "inheritedNone": "{{type}} · sin coste diario",
+        "useType": "Usar el coste del tipo de contrato",
+        "invalid": "Introduzca un importe de 0 o más, con dos decimales como máximo.",
+        "saveFailed": "No se pudo guardar el coste diario."
       }
     }
   },
@@ -2024,7 +2065,8 @@
     "scoring": "Evaluación",
     "summary": "Resumen",
     "tasks": "Tareas",
-    "timeline": "Cronograma"
+    "timeline": "Cronograma",
+    "costs": "Costes"
   },
   "activity": {
     "title": "Actividad",
@@ -2682,7 +2724,9 @@
         "deleteFailed": "Error al eliminar el tipo de contrato",
         "updateFailed": "Error al actualizar el tipo de contrato",
         "duplicateName": "Otro tipo de contrato ya tiene este nombre."
-      }
+      },
+      "dailyCostOf": "Coste diario de {{name}}",
+      "dailyCostColumn": "Coste diario ({{currency}})"
     }
   }
 }

@@ -25,6 +25,7 @@ import { BudgetLinesService } from '../../spend/budget-lines.service';
 import { lockBudgetLine } from '../../spend/budget-locks';
 import { BUDGET_LINE_PREFIX, BUDGET_NATURES, BudgetNature, naturesAnd } from '../../spend/budget-nature';
 import { parseItemNumber } from '../../common/parse-item-number';
+import { textOrNull } from '../../common/text-or-null';
 import { budgetLineReferenceNumbers, parseItemRef, resolveBudgetLine } from '../../common/resolve-item-id';
 import {
   DISABLED_VALUE_MESSAGE,
@@ -672,12 +673,6 @@ function coerceRecord(value: unknown, fieldName: string): Record<string, unknown
 
 function normalizeFieldKey(value: string): string {
   return String(value || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-}
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized || null;
 }
 
 function formatPlainValue(value: unknown): string | null {
