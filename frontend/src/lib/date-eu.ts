@@ -47,12 +47,6 @@ export function euDateToIsoEndOfDay(value?: string | null): string | null {
   return local.toISOString();
 }
 
-/** Returns today's date as dd/mm/yyyy */
-export function todayEu(): string {
-  const t = new Date();
-  return `${pad2(t.getDate())}/${pad2(t.getMonth() + 1)}/${t.getFullYear()}`;
-}
-
 /** Convert dd/mm/yyyy to YYYY-MM-DD (string), or '' if invalid/empty. */
 export function euToYmd(value?: string | null): string {
   if (!value) return '';
