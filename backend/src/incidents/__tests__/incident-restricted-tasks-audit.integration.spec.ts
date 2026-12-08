@@ -6,7 +6,6 @@ import { QueryRunner } from 'typeorm';
 import { AuditLog } from '../../audit/audit.entity';
 import { Company } from '../../companies/company.entity';
 import { CompaniesDeleteService } from '../../companies/companies-delete.service';
-import { Document } from '../../knowledge/document.entity';
 import { KnowledgeService } from '../../knowledge/knowledge.service';
 import { PortfolioRequest } from '../../portfolio/portfolio-request.entity';
 import { PortfolioRequestsService } from '../../portfolio/portfolio-requests.service';

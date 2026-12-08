@@ -97,10 +97,11 @@ function buttonsButHistory() {
   expect(history).toHaveLength(1);
   return buttons.filter((button) => !history.includes(button));
 }
-const wait = (ms: number) => act(() => new Promise((resolve) => { setTimeout(resolve, ms); }));
+const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   auth.rights = null;
   stored = { ...DEFAULTS };
   refreshTenantInfo.mockResolvedValue(undefined);
@@ -133,6 +134,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   auth.rights = null;
   tenantLogos.logoUrl = '/api/public/branding/logo?v=1';
 });

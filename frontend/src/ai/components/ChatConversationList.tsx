@@ -33,7 +33,6 @@ type DateBucket = 'today' | 'yesterday' | 'lastWeek' | 'older';
 function bucketFor(updatedAt: string): DateBucket {
   const ts = new Date(updatedAt).getTime();
   if (Number.isNaN(ts)) return 'older';
-  const now = Date.now();
   const startOfToday = (() => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);

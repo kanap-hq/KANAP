@@ -57,10 +57,6 @@ async function inTenant(fn: (ctx: Ctx) => Promise<void>) {
   });
 }
 
-async function names(result: { items: any[] }): Promise<string[]> {
-  return result.items.map((row) => row.name);
-}
-
 async function testDateFilters() {
   await inTenant(async ({ runner, list, tenantId, apps, dates }) => {
     const range = { filterType: 'date', type: 'inRange', dateFrom: dates.aEnd, dateTo: dates.aEnd };

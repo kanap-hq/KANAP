@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
@@ -11,7 +11,7 @@ import { useAuth } from '../auth/AuthContext';
 import DeleteSelectedButton from '../components/DeleteSelectedButton';
 import { recordsInUseCheck } from '../utils/deleteCheck';
 import { LinkCellRenderer } from '../components/grid/renderers';
-import CheckboxSetFilter, { type CheckboxSetFilterOption } from '../components/CheckboxSetFilter';
+import CheckboxSetFilter from '../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../components/CheckboxSetFloatingFilter';
 import { COST_CENTER_TREE_QUERY_KEY, useCostCenterTree } from '../hooks/useCostCenterTree';
 import {
@@ -23,6 +23,7 @@ import { COST_CENTER_KINDS } from './cost-centers/costCenterFields';
 import ForbiddenPage from './ForbiddenPage';
 import { statusColumnProps } from '../components/grid/statusColumn';
 import { setListFiltersParam } from '../lib/listContext';
+import { uniqueSorted } from '../lib/uniqueSortedOptions';
 import { ImportLabel } from '../components/csv/importFiles';
 
 const DEFAULT_SORT = 'path:ASC';
@@ -33,14 +34,6 @@ const CODE_CELL_STYLE = {
   color: 'var(--kanap-text-secondary)',
   fontVariantNumeric: 'tabular-nums',
 };
-
-function uniqueSorted(values: Array<string | null | undefined>): CheckboxSetFilterOption[] {
-  const set = new Set<string>();
-  for (const value of values) if (value) set.add(value);
-  return [...set]
-    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
-    .map((value) => ({ value, label: value }));
-}
 
 export default function CostCentersPage() {
   const { hasLevel } = useAuth();

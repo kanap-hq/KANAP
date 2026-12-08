@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import PageHeader from '../components/PageHeader';
 import ServerDataGrid, { EnhancedColDef, StatusScope, type ListRequest } from '../components/ServerDataGrid';
@@ -13,8 +13,9 @@ import { useAuth } from '../auth/AuthContext';
 import { LinkCellRenderer } from '../components/grid/renderers';
 import { useLocale } from '../i18n/useLocale';
 import { formatShortDateTime } from '../lib/dateFormat';
-import CheckboxSetFilter, { type CheckboxSetFilterOption } from '../components/CheckboxSetFilter';
+import CheckboxSetFilter from '../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../components/CheckboxSetFloatingFilter';
+import { uniqueSorted } from '../lib/uniqueSortedOptions';
 import { BUSINESS_PROCESS_TYPES, fetchBusinessProcessTree, type BusinessProcessType } from '../hooks/useBusinessProcessTree';
 import ForbiddenPage from './ForbiddenPage';
 import { statusColumnProps } from '../components/grid/statusColumn';
@@ -37,14 +38,6 @@ type BusinessProcessRow = {
 };
 
 const DEFAULT_SORT = 'path:ASC';
-
-function uniqueSorted(values: Array<string | null | undefined>): CheckboxSetFilterOption[] {
-  const set = new Set<string>();
-  for (const value of values) if (value) set.add(value);
-  return [...set]
-    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
-    .map((value) => ({ value, label: value }));
-}
 
 export default function BusinessProcessesPage() {
   const { t } = useTranslation(['master-data', 'common']);

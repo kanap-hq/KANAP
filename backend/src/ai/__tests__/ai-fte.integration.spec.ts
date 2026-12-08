@@ -19,7 +19,6 @@ import {
   seedVersion,
   TABLES,
 } from '../../spend/__tests__/round-inputs.fixtures';
-import { itemService } from '../../spend/__tests__/cost-center.fixtures';
 import { budgetReadService } from '../../spend/__tests__/budget-lines.fixtures';
 import { realAllocationCalculator } from '../../spend/__tests__/oracle/oracle-deps';
 
