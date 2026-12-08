@@ -9,7 +9,7 @@ import {
   AttentionCounts,
   TeamGroup,
 } from '../dto/assignee-attention.dto';
-import { shiftDay, todayIn } from './portfolio-flow-report.service';
+import { num, shiftDay, todayIn } from './portfolio-flow-report.service';
 import { andPredicates, taskProjectTeamPredicates } from './portfolio-report-filters';
 
 /**
@@ -34,11 +34,6 @@ type PersonRow = {
 };
 
 type CountsRow = { open: number | string; overdue: number | string; stale: number | string };
-
-const num = (value: unknown): number => {
-  const parsed = Number(value ?? 0);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
 
 /** The requested window, or the default when it is missing or not one of the offered ones. */
 export function normalizeStaleDays(value: unknown): number {

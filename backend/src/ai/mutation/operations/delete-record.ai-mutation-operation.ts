@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { textOrNull } from '../../../common/text-or-null';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import {
@@ -30,12 +31,6 @@ const NOUNS: Record<AiDeleteEntityType, string> = {
   interfaces: 'interface',
   documents: 'document',
 };
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) return null;
-  const text = String(value).trim();
-  return text.length > 0 ? text : null;
-}
 
 /** The record's name without the business reference the card already shows. */
 function displayTitle(current: Record<string, unknown>): string {

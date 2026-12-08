@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { z } from 'zod';
 import { validate as isUuid } from 'uuid';
 import { parseItemNumber } from '../../../common/parse-item-number';
+import { textOrNull } from '../../../common/text-or-null';
 import { taskIncidentVisibilitySql } from '../../../incidents/incident-visibility';
 import { Task, TASK_STATUSES, TaskStatus } from '../../../tasks/task.entity';
 import { RelatedType, TasksUnifiedService } from '../../../tasks/tasks-unified.service';
@@ -97,12 +98,6 @@ const UpdateTaskFieldsInputSchema = z.object({
   fields: z.record(z.string(), z.unknown())
     .describe('Task fields to change. Supported: title, description, status, assignee, priority_level, start_date, due_date, task_type, phase, labels, applications, assets, relation_type/relation_ref, source, category, stream, company.'),
 });
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) return null;
-  const text = String(value).trim();
-  return text || null;
-}
 
 function normalizeKey(value: string): string {
   return String(value || '').trim().toLowerCase().replace(/[\s-]+/g, '_');

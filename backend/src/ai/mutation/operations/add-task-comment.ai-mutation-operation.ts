@@ -6,6 +6,7 @@ import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
+import { previewTarget } from '../ai-preview-target';
 import { AiTaskMutationSupportService } from '../ai-task-mutation-support.service';
 import { AiWriteLanguage, previewSummaryText, writeActionText } from '../../ai-write-texts';
 
@@ -13,16 +14,6 @@ type AddTaskCommentInput = {
   ref: string;
   content: string;
 };
-
-function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {
-  const current = preview.current_values ?? {};
-  return {
-    entity_type: 'tasks',
-    entity_id: preview.target_entity_id ?? null,
-    ref: typeof current.target_ref === 'string' ? current.target_ref : null,
-    title: typeof current.target_title === 'string' ? current.target_title : null,
-  };
-}
 
 @Injectable()
 export class AddTaskCommentAiMutationOperation implements AiMutationOperation<AddTaskCommentInput> {
@@ -103,7 +94,7 @@ export class AddTaskCommentAiMutationOperation implements AiMutationOperation<Ad
     }
 
     return {
-      target: buildTarget(preview),
+      target: previewTarget(preview, 'tasks'),
       changes: {
         comment: {
           label: 'Comment',

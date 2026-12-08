@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import useApplicationClassificationCatalog from '../../../hooks/useApplicationClassificationCatalog';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
+import { snakeToCamel } from '../../../lib/snakeToCamel';
 import { StatusDot } from '../../../components/design';
 import { RelationRef, RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import { ASSET_IMPACT_CLUSTER_COLORS, getDotColor } from '../../../utils/statusColors';
@@ -36,8 +37,6 @@ type Props = {
   /** A physical server keeps the "server" sentences. Every other kind says "asset". */
   isServer?: boolean;
 };
-
-const camel = (value: string) => value.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 
 /**
  * "If this server goes down" (lot T5): what falls with the asset, in dense read-only tables. Empty
@@ -76,9 +75,9 @@ export default function AssetImpactSection({ assetId, isServer = true }: Props) 
     if (prefix) return others ? t(k(viaKey('via.onThisServerAnd')), { name: others }) : t(k(viaKey('via.onThisServer')));
     return others ? t(k(viaKey('via.thisServerAnd')), { name: others }) : t(k(viaKey('via.thisServer')));
   };
-  const environment = (value: string) => t(`enums.environment.${camel(value)}`, { defaultValue: value });
+  const environment = (value: string) => t(`enums.environment.${snakeToCamel(value)}`, { defaultValue: value });
   const criticality = (value: string | null) =>
-    value ? classification?.businessCriticalityLevels.find((item) => item.code === value)?.label ?? t(`enums.criticality.${camel(value)}`, { defaultValue: value }) : '';
+    value ? classification?.businessCriticalityLevels.find((item) => item.code === value)?.label ?? t(`enums.criticality.${snakeToCamel(value)}`, { defaultValue: value }) : '';
 
   const title = t(k(isServer ? 'title' : 'titleAsset'));
   if (!isSuccess && !isError) return null;

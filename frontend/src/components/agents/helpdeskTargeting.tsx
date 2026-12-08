@@ -20,6 +20,7 @@ import { COMPACT_SELECT_MAX_WIDTH, compactSelectMenuProps, drawerMenuItemSx, dra
 import { getDotColor } from '../../utils/statusColors';
 import { StatusDot } from '../design';
 import MultiChoiceField from '../fields/MultiChoiceField';
+import { isRecord } from './agentControlPrimitives';
 
 export const DEFAULT_MAX_TICKETS = 5;
 export const DEFAULT_MAX_REQUESTS = 10;
@@ -120,10 +121,6 @@ function numberField(value: string): number | null {
 
 function positiveNumber(value: string, fallback: number): number {
   return numberField(value) ?? fallback;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 function policyObject(value: unknown): Record<string, unknown> {

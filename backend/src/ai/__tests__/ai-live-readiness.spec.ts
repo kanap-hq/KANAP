@@ -6,12 +6,9 @@ import {
   TICKETING_INTERNAL_NOTE_ADD_APPROVED_CAPABILITY,
   TICKETING_INTERNAL_NOTE_PREPARE_CAPABILITY,
 } from '../control-plane/capability/capability-contract';
-import { AiActionRequest } from '../control-plane/entities/ai-action-request.entity';
 import { AiAdapterConfig } from '../control-plane/providers/adapter-config.entity';
 import { AiAdapterConfigService } from '../control-plane/providers/adapter-config.service';
-import { AiEvidence } from '../control-plane/entities/ai-evidence.entity';
 import { AiEvidenceService } from '../control-plane/evidence/ai-evidence.service';
-import { AiLiveTestTarget } from '../control-plane/entities/ai-live-test-target.entity';
 import { AiLiveContractHarnessService, LIVE_CONTRACT_SCENARIOS } from '../control-plane/live-readiness/ai-live-contract-harness.service';
 import { AiLiveTestTargetService } from '../control-plane/live-readiness/ai-live-test-target.service';
 import { AiProviderRegistryService } from '../control-plane/providers/provider-registry.service';

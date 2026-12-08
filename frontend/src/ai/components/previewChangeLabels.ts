@@ -5,6 +5,7 @@ import useApplicationClassificationCatalog from '../../hooks/useApplicationClass
 import useLocalizedTaskTypes from '../../hooks/useLocalizedTaskTypes';
 import { useLocale } from '../../i18n/useLocale';
 import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
+import { snakeToCamel } from '../../lib/snakeToCamel';
 import { formatCurrency, formatDecimal } from '../../i18n/formatters';
 import { AMOUNT_COLUMNS } from '../../components/finance/amountColumns';
 import { AiMutationPreview, AiPreviewAmounts, AiPreviewRelationItem } from '../aiTypes';
@@ -37,7 +38,6 @@ const RECORD_TOOLS = new Set([
 
 /** A stored code as the catalogs key it: `in progress` and `In_Progress` read as `in_progress`. */
 const codeOf = (value: string) => value.trim().toLowerCase().replace(/[\s-]+/g, '_');
-const camel = (code: string) => code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
 
 /** A date as the server sends it: a day, or a day and a time (a date field read back from a timestamp). */
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
@@ -73,10 +73,10 @@ const VALUE_RULES: ValueRule[] = [
   { entities: ['projects'], fields: ['scheduling_mode'], key: (code) => `portfolio:planning.roadmap.schedulingModes.${code}` },
   { entities: ['requests'], fields: ['status'], key: (code) => `portfolio:statuses.request.${code}` },
   { entities: ['chart_of_accounts'], fields: ['scope'], key: (code) => `ai:previewCard.values.coaScope.${code}` },
-  { fields: ['environment'], key: (code) => `it:enums.environment.${camel(code)}` },
-  { fields: ['topology'], key: (code) => `it:enums.topology.${camel(code)}` },
+  { fields: ['environment'], key: (code) => `it:enums.environment.${snakeToCamel(code)}` },
+  { fields: ['topology'], key: (code) => `it:enums.topology.${snakeToCamel(code)}` },
   { fields: ['risk_mode'], key: (code) => `it:enums.riskMode.${code}` },
-  { fields: ['integration_route_type'], key: (code) => `it:enums.routeType.${camel(code)}` },
+  { fields: ['integration_route_type'], key: (code) => `it:enums.routeType.${snakeToCamel(code)}` },
   { fields: ['billing_frequency'], key: (code) => `ops:contracts.billing.${code}` },
   { fields: ['run_build'], key: (code) => `ops:opex.runBuild.${code}` },
   { fields: ['supplier_role'], key: (code) => `master-data:contacts.roles.${code}` },
@@ -424,7 +424,7 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
 const RELATION_ROLE_KEYS: Record<'owner' | 'contact' | 'asset_relation', (code: string) => string> = {
   owner: (code) => (code === 'it' ? 'ops:opex.metadata.itOwner' : code === 'business' ? 'ops:opex.metadata.businessOwner' : ''),
   contact: (code) => `master-data:contacts.roles.${code}`,
-  asset_relation: (code) => `it:workspace.asset.relations.${camel(code)}`,
+  asset_relation: (code) => `it:workspace.asset.relations.${snakeToCamel(code)}`,
 };
 
 const CLASSIFICATION_REVIEW: Record<string, string> = {
@@ -576,7 +576,7 @@ export function usePreviewChangeLabels(preview?: AiMutationPreview) {
         if (!role) return item.name;
         if (role.kind === 'server_role') {
           const environment = item.environment
-            ? known([`it:enums.environment.${camel(codeOf(item.environment))}`]) ?? item.environment
+            ? known([`it:enums.environment.${snakeToCamel(codeOf(item.environment))}`]) ?? item.environment
             : null;
           const roleLabel = labelFor('serverRole', role.code) || role.code;
           return environment

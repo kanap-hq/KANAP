@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { createTheme } from '@mui/material/styles';
 import type { Theme, ThemeOptions } from '@mui/material/styles';
 import { resolveKanapPalette } from '../pages/tasks/theme/taskDetailTokens';
+import { normalizeHexColor } from '../lib/hexColor';
 
 const THEME_MODE_STORAGE_KEY = 'themeMode';
 
@@ -11,15 +12,6 @@ type BrandingPrimaryColors = {
   light?: string | null;
   dark?: string | null;
 };
-
-const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
-
-function normalizeHexColor(value: string | null | undefined): string | null {
-  if (typeof value !== 'string') return null;
-  const text = value.trim();
-  if (!HEX_COLOR_RE.test(text)) return null;
-  return text.toUpperCase();
-}
 
 type ThemeModeContextValue = {
   mode: ThemeModePreference;

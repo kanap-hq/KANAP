@@ -11,7 +11,7 @@ import { useHeldChoices } from '../../components/fields/useHeldChoices';
 import { useSettingsAutosave } from '../../components/settings/useSettingsAutosave';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
-import { compactSelectMenuProps, drawerMenuItemSx, pageSelectSx, selectPlaceholderSx } from '../../theme/formSx';
+import { compactSelectMenuProps, drawerMenuItemSx, pageSelectSx } from '../../theme/formSx';
 import { useAuth } from '../../auth/AuthContext';
 import api from '../../api';
 import {
