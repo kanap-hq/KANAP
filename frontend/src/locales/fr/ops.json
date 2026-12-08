@@ -1205,11 +1205,11 @@
         "tooLong": "Un nom de colonne compte au plus {{max}} caractères.",
         "saveFailed": "Les colonnes budgétaires n'ont pas pu être enregistrées.",
         "controlCharacters": "Un nom de colonne ne peut pas contenir de caractères de contrôle ou invisibles.",
-        "projectHidden": "Projects read this column: choose another column for the projects first."
+        "projectHidden": "Les projets lisent cette colonne : choisissez d'abord une autre colonne pour les projets."
       },
-      "projectColumn": "Column read by projects",
-      "projectColumnDefault": "The default column ({{column}})",
-      "helpProjectColumn": "The Costs tab of projects and requests reads the amounts of the budget lines in this column. With the default column, it follows the default column when you change it."
+      "projectColumn": "Colonne lue par les projets",
+      "projectColumnDefault": "La colonne par défaut ({{column}})",
+      "helpProjectColumn": "L'onglet Coûts des projets et des demandes lit les montants des lignes budgétaires dans cette colonne. Avec la colonne par défaut, il suit la colonne par défaut quand vous la changez."
     },
     "effects": {
       "label": "Effet",

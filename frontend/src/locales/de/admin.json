@@ -1280,8 +1280,8 @@
       "nvd_api_key_set": "NVD-API-Schlüssel festgelegt",
       "nvd_api_key_replaced": "NVD-API-Schlüssel ersetzt",
       "daily_rate": "Tageskosten",
-      "cost_nature": "Cost pool",
-      "project_column": "Column read by projects"
+      "cost_nature": "Kostenart",
+      "project_column": "Von Projekten gelesene Spalte"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -1567,8 +1567,8 @@
           "removed": "Datenzugriff entfernt: {{label}}"
         },
         "covered_member": {
-          "added": "Covers {{label}}",
-          "removed": "No longer covers {{label}}"
+          "added": "Deckt {{label}} ab",
+          "removed": "Deckt {{label}} nicht mehr ab"
         }
       },
       "unnamed": {
@@ -1750,12 +1750,12 @@
       "dataAccessLimited": "Begrenzt",
       "duplicatedFrom": "Kopiert von {{name}}",
       "costRate": "Tageskosten",
-      "costShare": "Budget line {{name}}",
-      "costItem": "Entered cost {{name}}",
-      "costItemNoName": "Entered cost",
-      "costShareYear": "Share {{year}}",
-      "costAmountYear": "Amount {{year}}",
-      "wholeLine": "Whole line"
+      "costShare": "Budgetzeile {{name}}",
+      "costItem": "Erfasster Kostenposten {{name}}",
+      "costItemNoName": "Erfasster Kostenposten",
+      "costShareYear": "Anteil {{year}}",
+      "costAmountYear": "Betrag {{year}}",
+      "wholeLine": "Ganze Zeile"
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."
@@ -2066,9 +2066,9 @@
       "working_day_profiles": "Arbeitstagekalender",
       "installation_entra_settings": "Microsoft-Anwendung der Installation",
       "portfolio_cost_rates": "Tageskosten",
-      "portfolio_cost_shares": "Shares of budget lines in costs",
-      "portfolio_cost_coverage": "Members covered by a budget line",
-      "portfolio_cost_items": "Entered costs"
+      "portfolio_cost_shares": "Anteile der Budgetzeilen an den Kosten",
+      "portfolio_cost_coverage": "Von einer Budgetzeile abgedeckte Mitglieder",
+      "portfolio_cost_items": "Erfasste Kosten"
     },
     "title": "Audit-Protokoll",
     "values": {

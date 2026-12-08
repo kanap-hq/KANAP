@@ -749,12 +749,12 @@
   "entra_test_directory_unknown": "Microsoft ne connaît pas l'annuaire de l'autorité.",
   "entra_test_refused": "Microsoft a refusé l'application.",
   "COST_RATE_INVALID": "Un coût journalier est un montant de 0 ou plus, avec deux décimales au plus.",
-  "COST_SHARE_INVALID": "A share is a percentage from 0 to 100 or an amount of 0 or more, with two decimals at most, for one fiscal year.",
-  "COST_AMOUNTS_INVALID": "An amount is 0 or more, with two decimals at most, for a fiscal year from 2000 to 2100.",
-  "COST_ITEM_LABEL_INVALID": "Name the cost in 1 to 200 characters.",
-  "COST_NATURE_INVALID": "The cost nature must be a value of the cost nature dimension.",
-  "COST_COVERED_INVALID": "Give the people the line covers as a list of user ids.",
-  "COST_COVERED_NOT_IN_TEAM": "{{count}} of these people are not in the team.",
-  "COST_LINE_NOT_LINKED": "This budget line is not linked here.",
-  "COST_ITEM_NOT_FOUND": "This cost no longer exists."
+  "COST_SHARE_INVALID": "Une part est un pourcentage de 0 à 100 ou un montant de 0 ou plus, avec deux décimales au plus, pour un exercice.",
+  "COST_AMOUNTS_INVALID": "Un montant est de 0 ou plus, avec deux décimales au plus, pour un exercice de 2000 à 2100.",
+  "COST_ITEM_LABEL_INVALID": "Nommez le coût en 1 à 200 caractères.",
+  "COST_NATURE_INVALID": "La nature de coût doit être une valeur de la dimension Nature de coût.",
+  "COST_COVERED_INVALID": "Indiquez les personnes que la ligne couvre sous la forme d'une liste d'identifiants d'utilisateurs.",
+  "COST_COVERED_NOT_IN_TEAM": "{{count}} de ces personnes ne font pas partie de l'équipe.",
+  "COST_LINE_NOT_LINKED": "Cette ligne budgétaire n'est pas liée ici.",
+  "COST_ITEM_NOT_FOUND": "Ce coût n'existe plus."
 }

@@ -1280,8 +1280,8 @@
       "nvd_api_key_set": "Clé d'API NVD définie",
       "nvd_api_key_replaced": "Clé d'API NVD remplacée",
       "daily_rate": "Coût journalier",
-      "cost_nature": "Cost pool",
-      "project_column": "Column read by projects"
+      "cost_nature": "Nature de coût",
+      "project_column": "Colonne lue par les projets"
     },
     "history": {
       "empty": "Aucun historique",
@@ -1567,8 +1567,8 @@
           "removed": "Accès aux données retiré : {{label}}"
         },
         "covered_member": {
-          "added": "Covers {{label}}",
-          "removed": "No longer covers {{label}}"
+          "added": "Couvre {{label}}",
+          "removed": "Ne couvre plus {{label}}"
         }
       },
       "unnamed": {
@@ -1750,12 +1750,12 @@
       "dataAccessLimited": "Limité",
       "duplicatedFrom": "Copié de {{name}}",
       "costRate": "Coût journalier",
-      "costShare": "Budget line {{name}}",
-      "costItem": "Entered cost {{name}}",
-      "costItemNoName": "Entered cost",
-      "costShareYear": "Share {{year}}",
-      "costAmountYear": "Amount {{year}}",
-      "wholeLine": "Whole line"
+      "costShare": "Ligne budgétaire {{name}}",
+      "costItem": "Coût saisi {{name}}",
+      "costItemNoName": "Coût saisi",
+      "costShareYear": "Part {{year}}",
+      "costAmountYear": "Montant {{year}}",
+      "wholeLine": "Ligne entière"
     },
     "messages": {
       "loadDetailsFailed": "Impossible de charger les détails de l'entrée d'audit."
@@ -2066,9 +2066,9 @@
       "working_day_profiles": "Calendriers de jours ouvrés",
       "installation_entra_settings": "Application Microsoft de l'installation",
       "portfolio_cost_rates": "Coûts journaliers",
-      "portfolio_cost_shares": "Shares of budget lines in costs",
-      "portfolio_cost_coverage": "Members covered by a budget line",
-      "portfolio_cost_items": "Entered costs"
+      "portfolio_cost_shares": "Parts des lignes budgétaires dans les coûts",
+      "portfolio_cost_coverage": "Membres couverts par une ligne budgétaire",
+      "portfolio_cost_items": "Coûts saisis"
     },
     "title": "Journal d'audit",
     "values": {

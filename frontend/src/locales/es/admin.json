@@ -1280,8 +1280,8 @@
       "nvd_api_key_set": "Clave de API de la NVD definida",
       "nvd_api_key_replaced": "Clave de API de la NVD reemplazada",
       "daily_rate": "Coste diario",
-      "cost_nature": "Cost pool",
-      "project_column": "Column read by projects"
+      "cost_nature": "Tipo de coste",
+      "project_column": "Columna leída por los proyectos"
     },
     "history": {
       "empty": "Todavía no hay historial",
@@ -1567,8 +1567,8 @@
           "removed": "Acceso a los datos eliminado: {{label}}"
         },
         "covered_member": {
-          "added": "Covers {{label}}",
-          "removed": "No longer covers {{label}}"
+          "added": "Cubre a {{label}}",
+          "removed": "Ya no cubre a {{label}}"
         }
       },
       "unnamed": {
@@ -1750,12 +1750,12 @@
       "dataAccessLimited": "Limitado",
       "duplicatedFrom": "Copiado de {{name}}",
       "costRate": "Coste diario",
-      "costShare": "Budget line {{name}}",
-      "costItem": "Entered cost {{name}}",
-      "costItemNoName": "Entered cost",
-      "costShareYear": "Share {{year}}",
-      "costAmountYear": "Amount {{year}}",
-      "wholeLine": "Whole line"
+      "costShare": "Línea presupuestaria {{name}}",
+      "costItem": "Coste introducido {{name}}",
+      "costItemNoName": "Coste introducido",
+      "costShareYear": "Parte {{year}}",
+      "costAmountYear": "Importe {{year}}",
+      "wholeLine": "Línea completa"
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."
@@ -2066,9 +2066,9 @@
       "working_day_profiles": "Calendarios laborales",
       "installation_entra_settings": "Aplicación de Microsoft de la instalación",
       "portfolio_cost_rates": "Costes diarios",
-      "portfolio_cost_shares": "Shares of budget lines in costs",
-      "portfolio_cost_coverage": "Members covered by a budget line",
-      "portfolio_cost_items": "Entered costs"
+      "portfolio_cost_shares": "Partes de las líneas presupuestarias en los costes",
+      "portfolio_cost_coverage": "Miembros cubiertos por una línea presupuestaria",
+      "portfolio_cost_items": "Costes introducidos"
     },
     "title": "Registro de auditoría",
     "values": {

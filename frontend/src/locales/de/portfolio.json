@@ -925,7 +925,7 @@
         "atCompletion": "Bei Abschluss"
       },
       "columns": {
-        "nature": "Nature"
+        "nature": "Art"
       },
       "rows": {
         "noType": "Keine Vertragsart",
@@ -934,13 +934,13 @@
         "unvaluedHint": "Tage mit Tageskosten von null oder ohne Tageskosten und Zeit, die ohne Person erfasst oder geschätzt wurde.",
         "unvaluedWho": "Nicht bewertete Tage: {{names}}.",
         "total": "Gesamt ({{currency}})",
-        "time": "Time",
-        "unclassified": "Unclassified",
-        "linesAndItems": "Budget lines and entered costs",
-        "hiddenLines_one": "{{count}} line outside your access",
-        "hiddenLines_other": "{{count}} lines outside your access",
-        "coveredBy": "covered by {{lines}}",
-        "coveredByHidden": "covered by a line outside your access"
+        "time": "Zeit",
+        "unclassified": "Nicht zugeordnet",
+        "linesAndItems": "Budgetzeilen und erfasste Kosten",
+        "hiddenLines_one": "{{count}} Zeile außerhalb Ihres Zugriffs",
+        "hiddenLines_other": "{{count}} Zeilen außerhalb Ihres Zugriffs",
+        "coveredBy": "abgedeckt durch {{lines}}",
+        "coveredByHidden": "abgedeckt durch eine Zeile außerhalb Ihres Zugriffs"
       },
       "personDays": "· {{estimate}} geschätzt, {{actual}} erfasst",
       "effortMeta": "· {{days}} · {{rate}}",
@@ -958,56 +958,56 @@
         "invalid": "Geben Sie einen Betrag von 0 oder mehr ein, mit höchstens zwei Nachkommastellen.",
         "saveFailed": "Die Tageskosten konnten nicht gespeichert werden."
       },
-      "writeFailed": "The change could not be saved.",
+      "writeFailed": "Die Änderung konnte nicht gespeichert werden.",
       "lines": {
-        "title": "Budget lines",
-        "empty": "No budget line is linked yet.",
-        "link": "Link a budget line",
+        "title": "Budgetzeilen",
+        "empty": "Noch keine Budgetzeile verknüpft.",
+        "link": "Budgetzeile verknüpfen",
         "columns": {
-          "ref": "Ref",
+          "ref": "Ref.",
           "name": "Name",
           "line": "{{column}} {{year}}",
-          "share": "Share",
-          "cost": "Cost"
+          "share": "Anteil",
+          "cost": "Kosten"
         },
-        "fromBudgetFile": "Linked by the budget file: counts as a whole line.",
-        "fxMissing": "No exchange rate for {{year}}: not counted.",
-        "fxMissingHidden": "Some of these lines have no exchange rate: not counted.",
-        "covers": "Covers {{names}}",
-        "edit": "Edit the share of {{name}}",
-        "unlink": "Unlink {{name}}"
+        "fromBudgetFile": "Über die Budgetdatei verknüpft: zählt als ganze Zeile.",
+        "fxMissing": "Kein Wechselkurs für {{year}}: nicht gezählt.",
+        "fxMissingHidden": "Einige dieser Zeilen haben keinen Wechselkurs: nicht gezählt.",
+        "covers": "Deckt {{names}} ab",
+        "edit": "Anteil von {{name}} bearbeiten",
+        "unlink": "Verknüpfung mit {{name}} lösen"
       },
       "lineDialog": {
-        "year": "Year",
-        "pct": "Share (%)",
-        "amount": "Amount ({{currency}})",
-        "pctOf": "Share of {{year}} in percent",
-        "amountOf": "Share of {{year}} in {{currency}}",
-        "covered": "Members covered by this line",
-        "saveFailed": "The share could not be saved."
+        "year": "Jahr",
+        "pct": "Anteil (%)",
+        "amount": "Betrag ({{currency}})",
+        "pctOf": "Anteil {{year}} in Prozent",
+        "amountOf": "Anteil {{year}} in {{currency}}",
+        "covered": "Von dieser Zeile abgedeckte Mitglieder",
+        "saveFailed": "Der Anteil konnte nicht gespeichert werden."
       },
       "items": {
-        "title": "Entered costs",
-        "empty": "No cost is entered yet.",
-        "add": "Add a cost",
+        "title": "Erfasste Kosten",
+        "empty": "Noch keine Kosten erfasst.",
+        "add": "Kostenposten hinzufügen",
         "columns": {
-          "label": "Label",
-          "nature": "Cost pool",
-          "amount": "Amount {{year}}"
+          "label": "Bezeichnung",
+          "nature": "Kostenart",
+          "amount": "Betrag {{year}}"
         },
-        "edit": "Edit {{name}}",
-        "delete": "Delete {{name}}"
+        "edit": "{{name}} bearbeiten",
+        "delete": "{{name}} löschen"
       },
       "itemDialog": {
-        "titleNew": "New cost",
-        "titleEdit": "Edit cost",
-        "label": "Label",
-        "labelPlaceholder": "e.g., Payroll team training",
-        "amounts": "Amount per year ({{currency}})",
-        "amountOf": "Amount for {{year}}",
-        "amountPlaceholder": "e.g., 12000",
-        "addYear": "Add {{year}}",
-        "saveFailed": "The cost could not be saved."
+        "titleNew": "Neuer Kostenposten",
+        "titleEdit": "Kostenposten bearbeiten",
+        "label": "Bezeichnung",
+        "labelPlaceholder": "z. B. Schulung des Lohnbuchhaltungsteams",
+        "amounts": "Betrag pro Jahr ({{currency}})",
+        "amountOf": "Betrag für {{year}}",
+        "amountPlaceholder": "z. B. 12000",
+        "addYear": "{{year}} hinzufügen",
+        "saveFailed": "Der Kostenposten konnte nicht gespeichert werden."
       }
     }
   },

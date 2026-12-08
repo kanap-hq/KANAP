@@ -934,13 +934,13 @@
         "unvaluedHint": "Les jours d'une personne au coût journalier nul ou sans coût, et le temps saisi ou estimé sans personne.",
         "unvaluedWho": "Jours non valorisés : {{names}}.",
         "total": "Total ({{currency}})",
-        "time": "Time",
-        "unclassified": "Unclassified",
-        "linesAndItems": "Budget lines and entered costs",
-        "hiddenLines_one": "{{count}} line outside your access",
-        "hiddenLines_other": "{{count}} lines outside your access",
-        "coveredBy": "covered by {{lines}}",
-        "coveredByHidden": "covered by a line outside your access"
+        "time": "Temps",
+        "unclassified": "Non classé",
+        "linesAndItems": "Lignes budgétaires et coûts saisis",
+        "hiddenLines_one": "{{count}} ligne hors de votre accès",
+        "hiddenLines_other": "{{count}} lignes hors de votre accès",
+        "coveredBy": "couvert par {{lines}}",
+        "coveredByHidden": "couvert par une ligne hors de votre accès"
       },
       "personDays": "· {{estimate}} estimés, {{actual}} saisis",
       "effortMeta": "· {{days}} · {{rate}}",
@@ -958,56 +958,56 @@
         "invalid": "Saisissez un montant de 0 ou plus, avec deux décimales au plus.",
         "saveFailed": "Le coût journalier n'a pas pu être enregistré."
       },
-      "writeFailed": "The change could not be saved.",
+      "writeFailed": "La modification n'a pas pu être enregistrée.",
       "lines": {
-        "title": "Budget lines",
-        "empty": "No budget line is linked yet.",
-        "link": "Link a budget line",
+        "title": "Lignes budgétaires",
+        "empty": "Aucune ligne budgétaire n'est liée pour le moment.",
+        "link": "Lier une ligne budgétaire",
         "columns": {
-          "ref": "Ref",
-          "name": "Name",
+          "ref": "Réf.",
+          "name": "Nom",
           "line": "{{column}} {{year}}",
-          "share": "Share",
-          "cost": "Cost"
+          "share": "Part",
+          "cost": "Coût"
         },
-        "fromBudgetFile": "Linked by the budget file: counts as a whole line.",
-        "fxMissing": "No exchange rate for {{year}}: not counted.",
-        "fxMissingHidden": "Some of these lines have no exchange rate: not counted.",
-        "covers": "Covers {{names}}",
-        "edit": "Edit the share of {{name}}",
-        "unlink": "Unlink {{name}}"
+        "fromBudgetFile": "Liée par le fichier budgétaire : compte comme une ligne entière.",
+        "fxMissing": "Aucun taux de change pour {{year}} : non comptée.",
+        "fxMissingHidden": "Certaines de ces lignes n'ont pas de taux de change : non comptées.",
+        "covers": "Couvre {{names}}",
+        "edit": "Modifier la part de {{name}}",
+        "unlink": "Délier {{name}}"
       },
       "lineDialog": {
-        "year": "Year",
-        "pct": "Share (%)",
-        "amount": "Amount ({{currency}})",
-        "pctOf": "Share of {{year}} in percent",
-        "amountOf": "Share of {{year}} in {{currency}}",
-        "covered": "Members covered by this line",
-        "saveFailed": "The share could not be saved."
+        "year": "Année",
+        "pct": "Part (%)",
+        "amount": "Montant ({{currency}})",
+        "pctOf": "Part de {{year}} en pourcentage",
+        "amountOf": "Part de {{year}} en {{currency}}",
+        "covered": "Membres couverts par cette ligne",
+        "saveFailed": "La part n'a pas pu être enregistrée."
       },
       "items": {
-        "title": "Entered costs",
-        "empty": "No cost is entered yet.",
-        "add": "Add a cost",
+        "title": "Coûts saisis",
+        "empty": "Aucun coût n'est saisi pour le moment.",
+        "add": "Ajouter un coût",
         "columns": {
-          "label": "Label",
-          "nature": "Cost pool",
-          "amount": "Amount {{year}}"
+          "label": "Libellé",
+          "nature": "Nature de coût",
+          "amount": "Montant {{year}}"
         },
-        "edit": "Edit {{name}}",
-        "delete": "Delete {{name}}"
+        "edit": "Modifier {{name}}",
+        "delete": "Supprimer {{name}}"
       },
       "itemDialog": {
-        "titleNew": "New cost",
-        "titleEdit": "Edit cost",
-        "label": "Label",
-        "labelPlaceholder": "e.g., Payroll team training",
-        "amounts": "Amount per year ({{currency}})",
-        "amountOf": "Amount for {{year}}",
-        "amountPlaceholder": "e.g., 12000",
-        "addYear": "Add {{year}}",
-        "saveFailed": "The cost could not be saved."
+        "titleNew": "Nouveau coût",
+        "titleEdit": "Modifier le coût",
+        "label": "Libellé",
+        "labelPlaceholder": "ex. : formation de l'équipe paie",
+        "amounts": "Montant par année ({{currency}})",
+        "amountOf": "Montant pour {{year}}",
+        "amountPlaceholder": "ex. : 12000",
+        "addYear": "Ajouter {{year}}",
+        "saveFailed": "Le coût n'a pas pu être enregistré."
       }
     }
   },
