@@ -1,4 +1,5 @@
 import { EntityManager } from 'typeorm';
+import { asRecord } from '../../../common/object-guards';
 
 /**
  * The last connection test of an external system kept on its `ai_adapter_configs` row
@@ -17,12 +18,6 @@ export type StoredConnectionTest = {
 };
 
 export const LAST_CONNECTION_TEST_KEY = 'last_connection_test';
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
 
 /** The last connection test stored in the configuration, or null when it is not usable. */
 export function readLastConnectionTest(metadata: Record<string, unknown> | null | undefined): StoredConnectionTest | null {
