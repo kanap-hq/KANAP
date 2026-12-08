@@ -15,13 +15,6 @@ export type ListInterfacesQueryInput = z.input<typeof ListInterfacesQuerySchema>
 export type ListInterfacesQuery = z.output<typeof ListInterfacesQuerySchema>;
 
 /**
- * Parse and validate list interfaces query parameters.
- */
-export function parseListInterfacesQuery(input: unknown): ListInterfacesQuery {
-  return ListInterfacesQuerySchema.parse(input);
-}
-
-/**
  * DTO class for list interfaces query.
  */
 export class ListInterfacesQueryDto implements ListInterfacesQuery {

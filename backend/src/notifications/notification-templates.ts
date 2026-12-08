@@ -8,6 +8,7 @@ import { DEFAULT_EMAIL_PRIMARY_COLOR, getDefaultEmailBranding } from '../email/e
 import { getEmailStrings, interpolate, resolveEmailLocale } from '../i18n/email-i18n';
 import { PRODUCT_NAME } from '../config/product';
 import type { EmailStrings } from '../i18n/email-locales/en';
+import { escapeHtml } from '../common/escape-html';
 
 export interface EmailContent {
   subject: string;
@@ -159,15 +160,6 @@ function quoted(strings: EmailStrings, value: string): string {
 /** The buttons of an e-mail in its text version, one per line. */
 function buttonsText(strings: EmailStrings, buttons: ActionButton[]): string {
   return buttons.map((button) => interpolate(strings.common.labels.linkText, { label: button.label, url: button.url })).join('\n');
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }
 
 function getBaseUrl(url: string): string {
