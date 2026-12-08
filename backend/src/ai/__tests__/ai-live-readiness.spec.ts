@@ -204,7 +204,7 @@ async function testNoResolvedSecretPersistenceByDefault() {
 async function testSafeLiveTargetValidationAndLookup() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
-  const service = new AiLiveTestTargetService({} as any);
+  const service = new AiLiveTestTargetService();
 
   await assert.rejects(
     () => service.saveTarget(context, {
@@ -373,7 +373,7 @@ async function testProviderRegistryResolvesCredentialsBeforeAdapterReadiness() {
 async function testLiveContractHarnessSkipsAndFailsClosed() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
-  const targets = new AiLiveTestTargetService({} as any);
+  const targets = new AiLiveTestTargetService();
   const adapterConfigs = new AiAdapterConfigService({} as any);
   const providers = new AiProviderRegistryService(adapterConfigs, new AiTenantSecretResolverService());
   const harness = new AiLiveContractHarnessService(
@@ -444,7 +444,7 @@ async function testLiveContractHarnessSkipsAndFailsClosed() {
 async function testTicketingSandboxWriteLiveContractUsesNeutralScenario() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
-  const targets = new AiLiveTestTargetService({} as any);
+  const targets = new AiLiveTestTargetService();
   await targets.saveTarget(context, {
     providerKind: 'ticketing',
     providerKey: 'ticketing-sandbox',
@@ -509,7 +509,7 @@ async function testTicketingSandboxWriteLiveContractUsesNeutralScenario() {
 async function testMonitoringReadLiveContractRunsBoundedProviderReads() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
-  const targets = new AiLiveTestTargetService({} as any);
+  const targets = new AiLiveTestTargetService();
   await targets.saveTarget(context, {
     providerKind: 'monitoring',
     providerKey: 'prtg-lab',

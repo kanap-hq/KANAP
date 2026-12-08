@@ -11,7 +11,6 @@ import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.serv
 import { Location } from '../../locations/location.entity';
 import { Tenant } from '../../tenants/tenant.entity';
 import { assert, assertSucceeded, progress, runRaceSpecs, settle, withRace } from '../../spend/__tests__/race-harness';
-import { Asset } from '../asset.entity';
 import { lockAssetNames } from '../asset-rules';
 import { AssetsCsvService } from '../assets-csv.service';
 
@@ -26,7 +25,7 @@ function settings(manager: EntityManager) {
 
 function importAssets(manager: EntityManager, tenantId: string) {
   const csv = new AssetsCsvService(
-    manager.getRepository(Asset), null as any, new CsvImportService(new CsvResolverService(), new CsvJsonValidators()), settings(manager), null as any, null as any,
+    null as any, new CsvImportService(new CsvResolverService(), new CsvJsonValidators()), settings(manager), null as any, null as any,
   );
   const text = '﻿name;kind;environment\nRace asset;vm;prod';
   const file = { buffer: Buffer.from(text, 'utf8'), originalname: 'assets.csv', mimetype: 'text/csv', size: text.length } as Express.Multer.File;

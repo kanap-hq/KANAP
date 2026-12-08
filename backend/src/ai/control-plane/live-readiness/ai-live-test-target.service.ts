@@ -1,5 +1,4 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiLiveTestTarget } from '../entities/ai-live-test-target.entity';
@@ -160,11 +159,6 @@ function safetyAllowsEffect(effect: LiveTestAllowedEffect, safetyLabel: LiveTest
 
 @Injectable()
 export class AiLiveTestTargetService {
-  constructor(
-    @InjectRepository(AiLiveTestTarget)
-    private readonly liveTargetRepo: Repository<AiLiveTestTarget>,
-  ) {}
-
   private repository(context: AiExecutionContextWithManager): Repository<AiLiveTestTarget> {
     return context.manager.getRepository(AiLiveTestTarget);
   }

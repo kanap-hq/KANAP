@@ -6,6 +6,15 @@ import { BadRequestException } from '@nestjs/common';
 
 export const DATE_OPS: Record<string, string> = { equals: '=', notEqual: '<>', greaterThan: '>', lessThan: '<' };
 
+export const NUMBER_OPS: Record<string, string> = {
+  equals: '=',
+  notEqual: '<>',
+  greaterThan: '>',
+  greaterThanOrEqual: '>=',
+  lessThan: '<',
+  lessThanOrEqual: '<=',
+};
+
 export function filterModels(raw: unknown): Record<string, any> {
   if (raw == null || raw === '') return {};
   if (typeof raw === 'string') {

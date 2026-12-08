@@ -3,6 +3,7 @@ import type { AnalyticsAxesService, AnalyticsAxisRow } from '../../analytics/ana
 import { ANALYTICS_CSV_PREFIX, axisRequiredFor, DEFAULT_ANALYTICS_AXIS_LABELS } from '../../analytics/analytics-axes.util';
 import { AXIS_APPLIES_TO, type AxisAppliesTo } from '../../analytics/analytics-axis.entity';
 import { listLinkedFields, type LinkedFieldRow } from '../../analytics/analytics-linked-values.service';
+import { toIsoOrNull as iso } from '../../common/to-iso-or-null';
 import { defaultColumnTitle } from '../import/ai-import-titles';
 import { AI_SCREEN_LANGUAGES, type AiScreenLanguage } from '../ai-unread-families';
 import { compareText, dateMatch, numberMatch, paged, setMatch, textMatch } from './ai-support.query';
@@ -70,12 +71,6 @@ export type AiAnalyticsAxesOpts = {
 };
 
 export const ANALYTICS_AXIS_SORTS = new Set(['code', 'name', 'sort_order', 'status', 'created_at', 'updated_at']);
-
-function iso(value: Date | string | null | undefined): string | null {
-  if (value == null) return null;
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
 
 /** The label the screens show for the unnamed default dimension, in the person's language (English when unknown). */
 export function defaultAxisLabel(language: AiScreenLanguage | null): string {

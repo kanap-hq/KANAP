@@ -100,7 +100,6 @@ async function testExport() {
     await runner.query(`UPDATE assets SET cluster = 'LEGACY' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, [lonely, beta]]);
 
     const service = new AssetsCsvService(
-      runner.manager.getRepository(Asset),
       new CsvExportService(resolver),
       importer,
       itOps as any,
@@ -246,7 +245,6 @@ async function testRoundTrip() {
     await runner.query(`UPDATE assets SET hostname = '-', aliases = ARRAY['-'] WHERE tenant_id = $1 AND id = $2`, [tenantId, dash]);
 
     const service = new AssetsCsvService(
-      runner.manager.getRepository(Asset),
       new CsvExportService(resolver),
       importer,
       itOps as any,

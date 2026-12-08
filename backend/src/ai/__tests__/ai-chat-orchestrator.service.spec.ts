@@ -102,16 +102,6 @@ function createOrchestrator(options?: {
     adminFamiliesGap: async () => 'right',
   };
 
-  const mockSettings = {
-    get: async () => ({
-      chat_enabled: true,
-    }),
-  };
-
-  const mockCipher = {
-    decrypt: () => 'real-api-key',
-  };
-
   // The included model comes resolved with the platform's runtime: the orchestrator calls
   // that model and reads no platform configuration of its own.
   const mockResolvedModel = () => (options?.resolvedSource === 'builtin'
@@ -357,8 +347,6 @@ function createOrchestrator(options?: {
   const orchestrator = new AiChatOrchestratorService(
     mockTenantExecutor as any,
     mockPolicy as any,
-    mockSettings as any,
-    mockCipher as any,
     mockModelResolver as any,
     mockProviderRegistry as any,
     mockBuiltinUsage as any,

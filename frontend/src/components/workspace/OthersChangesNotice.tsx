@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 import { StatusDot } from '../design/StatusDot';
 import { formatShortDate } from '../../lib/dateFormat';
 import type { OthersChange } from '../../hooks/othersChanges';
-import { formatTime, sameDay } from './EditConflictBanner';
+import { formatTime, sameDay, visuallyHiddenSx } from './EditConflictBanner';
 
 /**
  * What others changed on the record a workspace shows (plan planning/perf-scale, lot 3G), in the
@@ -17,10 +17,6 @@ import { formatTime, sameDay } from './EditConflictBanner';
  * - the item was deleted: "This item was deleted".
  * A polite live region, always present, so screen readers hear either when it appears.
  */
-
-const visuallyHiddenSx = {
-  border: 0, clip: 'rect(0 0 0 0)', height: '1px', m: '-1px', overflow: 'hidden', p: 0, position: 'absolute', whiteSpace: 'nowrap', width: '1px',
-} as const;
 
 /** "Changed by Marie Dupont at 14:02" and its variants (another day, nobody known, no time, the user's own). */
 export function othersChangeMessage(change: OthersChange, t: TFunction, locale: string, now = new Date(), currentUserId?: string | null): string {

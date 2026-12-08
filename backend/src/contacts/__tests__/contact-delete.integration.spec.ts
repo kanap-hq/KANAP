@@ -5,7 +5,6 @@ import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { ContactsDeleteService } from '../contacts-delete.service';
 import { ExternalContact } from '../external-contact.entity';
-import { SupplierContactLink } from '../supplier-contact.entity';
 
 // Nothing refuses a contact delete: every place that names a contact holds a link row, and the
 // delete removes the links with the contact while the linked records stay. So the list asks no
@@ -80,7 +79,7 @@ async function run() {
     }
 
     const m = runner.manager;
-    const svc = new ContactsDeleteService(m.getRepository(ExternalContact), m.getRepository(SupplierContactLink), noAudit);
+    const svc = new ContactsDeleteService(m.getRepository(ExternalContact), noAudit);
     const result = await svc.bulkDelete([contact], { manager: m });
 
     // Nothing refuses it.

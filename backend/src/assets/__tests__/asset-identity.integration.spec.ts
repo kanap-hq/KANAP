@@ -63,7 +63,6 @@ async function run() {
         { labelOf: async () => null } as any,
       );
       const csv = new AssetsCsvService(
-        runner.manager.getRepository(Asset),
         {} as any,
         new CsvImportService(new CsvResolverService(), new CsvJsonValidators()),
         itOps,

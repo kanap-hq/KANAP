@@ -6,8 +6,7 @@ import { exportCatalogLabelsIn } from '../it-ops-settings/catalog-resolve';
 import { shippedLabelIn } from '../it-ops-settings/catalog-shipped-labels';
 import { AssetsListService } from './services/assets-list.service';
 import { OperatingSystemService } from '../technologies/operating-system.service';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, EntityManager, SelectQueryBuilder } from 'typeorm';
+import { EntityManager, SelectQueryBuilder } from 'typeorm';
 import { Asset } from './asset.entity';
 import {
   CsvExportService,
@@ -36,7 +35,6 @@ import {
 @Injectable()
 export class AssetsCsvService {
   constructor(
-    @InjectRepository(Asset) private readonly assets: Repository<Asset>,
     private readonly exportSvc: CsvExportService,
     private readonly importSvc: CsvImportService,
     private readonly itOpsSettings: ItOpsSettingsService,

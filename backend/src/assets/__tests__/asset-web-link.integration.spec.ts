@@ -26,9 +26,6 @@ async function run() {
       const tenantId = await seedTenant(runner, 'asset-link');
       const links = new AssetsAttachmentsService(
         runner.manager.getRepository(Asset),
-        {} as any,
-        {} as any,
-        {} as any,
         { log: async () => undefined } as any,
         {} as any,
       );
