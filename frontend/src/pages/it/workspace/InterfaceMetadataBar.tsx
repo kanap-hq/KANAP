@@ -10,7 +10,7 @@ import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { drawerMenuItemSx } from '../../../theme/formSx';
 import { CRITICALITY_COLORS, getDotColor, LIFECYCLE_COLORS } from '../../../utils/statusColors';
 import { classificationText } from '../../../utils/applicationClassification';
-import { catalogOptionLabel, isHeldUnknown, offeredCatalogOptions } from '../../../utils/catalogOffered';
+import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 
 type Props = {
   lifecycle: string;

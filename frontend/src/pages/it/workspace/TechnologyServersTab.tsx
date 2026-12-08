@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { snakeToCamel } from '../../../lib/snakeToCamel';
 import { tableCellTextFieldSx } from '../../../theme/formSx';
 import { RelationRef, RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import RelationAddPicker, { type RelationOption } from '../../../components/workspace/RelationAddPicker';
@@ -51,8 +52,6 @@ export const countServers = (rows: TechnologyServerRow[]) =>
 /** Totals appear from this many rows on, as in the Relations tabs. */
 const TOTALS_FROM = 2;
 const PAGE = 30;
-
-const camel = (value: string) => value.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 
 type Props = {
   technologyId: string;
@@ -152,7 +151,7 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
       id: row.id,
       label: row.name,
       ref: row.asset_reference ?? null,
-      hint: row.environment ? t(`enums.environment.${camel(row.environment)}`, { defaultValue: row.environment }) : null,
+      hint: row.environment ? t(`enums.environment.${snakeToCamel(row.environment)}`, { defaultValue: row.environment }) : null,
     }));
   }, [t]);
 
@@ -184,7 +183,7 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
     },
     {
       key: 'environment', header: t('workspace.technology.servers.columns.environment'), width: 100, hideOrder: 4,
-      render: (row) => muted(row, row.environment ? t(`enums.environment.${camel(row.environment)}`, { defaultValue: row.environment }) : dash),
+      render: (row) => muted(row, row.environment ? t(`enums.environment.${snakeToCamel(row.environment)}`, { defaultValue: row.environment }) : dash),
     },
     {
       key: 'os', header: t('workspace.technology.servers.columns.operatingSystem'), width: 150, hideOrder: 3,

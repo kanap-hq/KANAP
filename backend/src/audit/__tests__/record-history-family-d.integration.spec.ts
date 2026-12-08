@@ -47,10 +47,6 @@ type Seeded = {
   noModules: Person;
 };
 
-function withManager(ctx: RecordHistoryContext, runner: QueryRunner): RecordHistoryContext {
-  return { ...ctx, manager: runner.manager };
-}
-
 async function withRunner<T>(tenantId: string, fn: (runner: QueryRunner) => Promise<T>): Promise<T> {
   const runner = dataSource.createQueryRunner();
   await runner.connect();

@@ -149,7 +149,8 @@ function messageCode(text: string): NetboxErrorCode | null {
   return null;
 }
 
-function httpExceptionMessage(error: HttpException): string | null {
+/** The message an HTTP exception carries, when it carries one. */
+export function httpExceptionMessage(error: HttpException): string | null {
   const response = error.getResponse();
   if (typeof response === 'string') return response;
   const message = (response as { message?: unknown })?.message;

@@ -41,7 +41,6 @@ import {
   writeApplicationDescription,
 } from '../application-description';
 import {
-  applicationBadRequest,
   applicationNameKey,
   assertApplicationDates,
   assertApplicationNameFree,

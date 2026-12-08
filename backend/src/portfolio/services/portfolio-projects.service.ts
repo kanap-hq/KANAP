@@ -2,7 +2,7 @@ import type { PortfolioLinkedReads } from '../portfolio-linked-reads';
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import type { AuditSourceOptions } from '../../audit/audit.service';
-import { PortfolioProject, ProjectStatus, ProjectOrigin } from '../portfolio-project.entity';
+import { PortfolioProject } from '../portfolio-project.entity';
 import { ShareItemDto } from '../../notifications/dto/share-item.dto';
 import { PhaseStatus } from '../portfolio-project-phase.entity';
 import { MilestoneStatus } from '../portfolio-project-milestone.entity';

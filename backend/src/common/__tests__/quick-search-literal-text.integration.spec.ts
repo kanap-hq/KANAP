@@ -1,8 +1,6 @@
 // @database-spec
 import 'dotenv/config';
 import * as assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { AccountsService } from '../../accounts/accounts.service';
 import { AiEntityService } from '../../ai/ai-entity.service';

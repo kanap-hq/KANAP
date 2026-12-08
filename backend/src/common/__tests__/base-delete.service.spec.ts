@@ -1,7 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { BaseDeleteService } from '../base-delete.service';
-import { DeleteConfig, DeleteOptions } from '../delete.types';
+import { DeleteConfig } from '../delete.types';
 
 // Mock entity type
 interface TestEntity {
