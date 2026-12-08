@@ -1,5 +1,5 @@
-export type RequestWorkspaceTabKey = 'summary' | 'analysis' | 'scoring' | 'relations' | 'knowledge' | 'history';
-export type ProjectWorkspaceTabKey = 'summary' | 'tasks' | 'timeline' | 'effort' | 'scoring' | 'relations' | 'knowledge' | 'history';
+export type RequestWorkspaceTabKey = 'summary' | 'analysis' | 'scoring' | 'costs' | 'relations' | 'knowledge' | 'history';
+export type ProjectWorkspaceTabKey = 'summary' | 'tasks' | 'timeline' | 'effort' | 'costs' | 'scoring' | 'relations' | 'knowledge' | 'history';
 
 const REQUEST_SHARED_INCLUDES = [
   'team',

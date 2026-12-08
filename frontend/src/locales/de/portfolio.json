@@ -173,7 +173,8 @@
         "projectAvailability": "Projektverfügbarkeit",
         "manager": "Vorgesetzter",
         "employmentType": "Vertragsart",
-        "jobTitle": "Position"
+        "jobTitle": "Position",
+        "dailyCost": "Tageskosten"
       },
       "messages": {
         "deleteFailed": "Löschen fehlgeschlagen",
@@ -910,6 +911,46 @@
       },
       "creation": {
         "record": "Die Aufgabe"
+      }
+    },
+    "costs": {
+      "title": "Kosten des Zeitaufwands",
+      "hint": "Tage mal die Tageskosten: die des Mitwirkenden selbst, sonst die seiner Vertragsart. Schätzung: der geschätzte Aufwand, verteilt wie im Reiter Aufwand. Ist: die erfasste Zeit. Bei Abschluss: die erfasste Zeit plus die Restarbeit. Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt; die Restarbeit von heute bis zum geplanten Ende.",
+      "hintRequest": "Der in der Bewertung gewählte Aufwand mal die Tageskosten der ersten integrierten Vertragsart.",
+      "loadError": "Die Kosten konnten nicht geladen werden.",
+      "empty": "Für dieses Projekt wurde noch kein Aufwand geschätzt oder erfasst.",
+      "emptyRequest": "In der Bewertung ist noch keine Zeitschätzung gewählt.",
+      "figures": {
+        "estimate": "Schätzung",
+        "actual": "Ist",
+        "atCompletion": "Bei Abschluss"
+      },
+      "columns": {
+        "type": "Vertragsart"
+      },
+      "rows": {
+        "noType": "Keine Vertragsart",
+        "unassigned": "Keine Person",
+        "unvalued": "Nicht bewertete Tage",
+        "unvaluedHint": "Tage mit Tageskosten von null oder ohne Tageskosten und Zeit, die ohne Person erfasst oder geschätzt wurde.",
+        "unvaluedWho": "Nicht bewertete Tage: {{names}}.",
+        "total": "Gesamt ({{currency}})"
+      },
+      "personDays": "· {{estimate}} geschätzt, {{actual}} erfasst",
+      "effortMeta": "· {{days}} · {{rate}}",
+      "rate": {
+        "perDay": "{{amount}} {{currency}}/Tag",
+        "none": "Keine Tageskosten",
+        "zero": "Nicht bewertet",
+        "toSet": "Kosten festlegen",
+        "notContributorHint": "Kein Mitwirkendenprofil.",
+        "noTypeHint": "Weder Vertragsart noch Tageskosten.",
+        "typeWithoutCostHint": "Die Vertragsart {{type}} hat keine Tageskosten.",
+        "inherited": "{{rate}} · {{type}}",
+        "inheritedNone": "{{type}} · keine Tageskosten",
+        "useType": "Kosten der Vertragsart verwenden",
+        "invalid": "Geben Sie einen Betrag von 0 oder mehr ein, mit höchstens zwei Nachkommastellen.",
+        "saveFailed": "Die Tageskosten konnten nicht gespeichert werden."
       }
     }
   },
@@ -2024,7 +2065,8 @@
     "scoring": "Bewertung",
     "summary": "Zusammenfassung",
     "tasks": "Aufgaben",
-    "timeline": "Zeitstrahl"
+    "timeline": "Zeitstrahl",
+    "costs": "Kosten"
   },
   "activity": {
     "title": "Aktivität",
@@ -2682,7 +2724,9 @@
         "deleteFailed": "Vertragsart konnte nicht gelöscht werden",
         "updateFailed": "Vertragsart konnte nicht aktualisiert werden",
         "duplicateName": "Eine andere Vertragsart hat bereits diesen Namen."
-      }
+      },
+      "dailyCostOf": "Tageskosten von {{name}}",
+      "dailyCostColumn": "Tageskosten ({{currency}})"
     }
   }
 }

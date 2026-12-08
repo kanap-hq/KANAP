@@ -59,12 +59,12 @@ import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/
 import { CreationActions, CreationPreview, useCreationReturn, useRecordCreation, useTitleCreation } from '../../components/workspace/creation';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 
-type TabKey = 'summary' | 'analysis' | 'scoring' | 'relations' | 'knowledge' | typeof RECORD_HISTORY_TAB_KEY;
+type TabKey = 'summary' | 'analysis' | 'scoring' | 'costs' | 'relations' | 'knowledge' | typeof RECORD_HISTORY_TAB_KEY;
 type LegacyPanelRoute = 'overview' | 'activity' | 'team';
 type RouteTabKey = TabKey | LegacyPanelRoute;
 type DependencyTarget = { type: 'request' | 'project'; id: string; name: string };
 
-const REQUEST_TAB_KEYS: TabKey[] = ['summary', 'analysis', 'scoring', 'relations', 'knowledge', RECORD_HISTORY_TAB_KEY];
+const REQUEST_TAB_KEYS: TabKey[] = ['summary', 'analysis', 'scoring', 'costs', 'relations', 'knowledge', RECORD_HISTORY_TAB_KEY];
 
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   pending_review: ['candidate', 'approved', 'rejected', 'on_hold'],
@@ -116,6 +116,7 @@ const RequestActivityTab = React.lazy(() => import('./workspace/request/RequestA
 const RequestScoringTab = React.lazy(() => import('./workspace/request/RequestScoringTab'));
 const PortfolioRelationsTab = React.lazy(() => import('./workspace/PortfolioRelationsTab'));
 const RequestKnowledgeTab = React.lazy(() => import('./workspace/request/RequestKnowledgeTab'));
+const CostsTab = React.lazy(() => import('./workspace/CostsTab'));
 const historyTab = retryableLazy(() => import('../../components/history/RecordHistoryTab'));
 const HistoryTab = historyTab.Component;
 
@@ -138,7 +139,9 @@ export default function RequestWorkspacePage() {
   const isCreate = idParam === 'new';
   const id = idParam;
   const rawRouteTab = (params.tab as RouteTabKey | undefined) || 'summary';
-  const routeTab: TabKey = REQUEST_TAB_KEYS.includes(rawRouteTab as TabKey)
+  // The Costs tab shows to whoever holds the costs right; its address leads others to the summary.
+  const canViewCosts = hasLevel('portfolio_costs', 'reader');
+  const routeTab: TabKey = REQUEST_TAB_KEYS.includes(rawRouteTab as TabKey) && (rawRouteTab !== 'costs' || canViewCosts)
     ? (rawRouteTab as TabKey)
     : 'summary';
   const propertyPanelFocusSection = rawRouteTab === 'team'
@@ -149,10 +152,11 @@ export default function RequestWorkspacePage() {
     { key: 'summary', label: t('portfolio:labels.summary') },
     { key: 'analysis', label: t('portfolio:labels.analysis') },
     { key: 'scoring', label: t('portfolio:labels.scoring') },
+    ...(canViewCosts ? [{ key: 'costs' as const, label: t('portfolio:labels.costs') }] : []),
     { key: 'relations', label: t('portfolio:labels.relations') },
     { key: 'knowledge', label: t('portfolio:labels.knowledge') },
     { key: RECORD_HISTORY_TAB_KEY, label: t('portfolio:labels.history') },
-  ], [t]);
+  ], [canViewCosts, t]);
   const statusOptions = React.useMemo(() => getRequestStatusOptions(t), [t]);
 
   React.useEffect(() => {
@@ -1321,6 +1325,12 @@ export default function RequestWorkspacePage() {
               readOnly={!canManage || form?.status === 'converted'}
               scoringEditorRef={scoringEditorRef}
             />
+          </React.Suspense>
+        )}
+
+        {routeTab === 'costs' && !isCreate && form?.id && (
+          <React.Suspense fallback={<WorkspaceTabLoadingFallback label={t('portfolio:labels.costs')} />}>
+            <CostsTab kind="requests" id={form.id} />
           </React.Suspense>
         )}
 

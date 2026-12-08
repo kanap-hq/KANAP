@@ -13,6 +13,8 @@ import { AuditService } from '../audit/audit.service';
 import { ItemNumberService } from '../common/item-number.service';
 import { UsersService } from '../users/users.service';
 import { givenMembership, type MembershipPair, settleRecordMembership } from '../common/record-membership';
+import { deletePersonRate } from './portfolio-cost-rates.service';
+import { hoursToDays } from './utils/time-units';
 
 /** A contributor's default stream belongs to their default category (`common/record-membership.ts`). */
 const DEFAULT_STREAM_PAIR: MembershipPair = { kind: 'stream', child: 'default_stream_id', parent: 'default_category_id' };
@@ -115,7 +117,7 @@ export class TeamMemberConfigService {
   }
 
   private roundDays(hours: number): number {
-    return Math.round((hours / 8) * 10) / 10;
+    return hoursToDays(hours);
   }
 
   // ==================== MANAGER / EMPLOYMENT TYPE VALIDATION ====================
@@ -177,7 +179,7 @@ export class TeamMemberConfigService {
     const rows = await mg.query(
       `SELECT id FROM portfolio_employment_types
        WHERE tenant_id = $1 AND is_system = true AND is_active = true
-       ORDER BY display_order ASC LIMIT 1`,
+       ORDER BY display_order ASC, created_at ASC, id ASC LIMIT 1`,
       [tenantId],
     );
     return rows[0]?.id ?? null;
@@ -545,9 +547,14 @@ export class TeamMemberConfigService {
     const mg = opts?.manager ?? this.repo.manager;
     const repo = mg.getRepository(TeamMemberConfig);
 
+    // Locked first: a rate written meanwhile waits for the delete (then finds no contributor), or
+    // is committed before it and deleted here with its audit row; it never outlives the contributor.
+    await mg.query(`SELECT id FROM portfolio_team_member_configs WHERE id = $1 FOR UPDATE`, [id]);
     const existing = await repo.findOne({ where: { id } });
     if (!existing) throw new NotFoundException('Team member config not found');
 
+    // The person's own daily rate is a value of the contributor: it goes with it.
+    await deletePersonRate(mg, existing.tenant_id, { id: existing.id, user_id: existing.user_id }, userId);
     await repo.delete({ id });
 
     await this.audit.log({

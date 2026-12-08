@@ -15,4 +15,16 @@ describe('permission labels', () => {
     expect(rightLevelLabel(i18n.getFixedT('en'), 'reader')).toBe('Reader');
     expect(rightLevelLabel(i18n.getFixedT('en'), 'unknown')).toBe('unknown');
   });
+
+  it('names a level in the words of its right when it has some', () => {
+    const en = i18n.getFixedT('en');
+    // The contributor level of the portfolio costs reads person by person: "Detailed reader".
+    expect(rightLevelLabel(en, 'contributor', 'portfolio_costs')).toBe('Detailed reader');
+    expect(rightLevelLabel(en, 'reader', 'portfolio_costs')).toBe('Reader');
+    expect(rightLevelLabel(en, 'admin', 'portfolio_costs')).toBe('Admin');
+    // Every other right keeps the common word.
+    expect(rightLevelLabel(en, 'contributor', 'portfolio_projects')).toBe('Contributor');
+    expect(rightLevelLabel(i18n.getFixedT('fr'), 'contributor', 'portfolio_projects')).toBe('Contributeur');
+    expect(moduleRightLabel(en, 'portfolio_costs')).toBe('Portfolio costs');
+  });
 });
