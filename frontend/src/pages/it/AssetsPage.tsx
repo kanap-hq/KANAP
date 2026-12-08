@@ -13,6 +13,7 @@ import ForbiddenPage from '../ForbiddenPage';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import DeleteSelectedButton from '../../components/DeleteSelectedButton';
 import { assetsDeleteCheck } from '../../utils/deleteCheck';
+import { APPLICATION_ENVIRONMENTS } from '../../utils/applicationEnvironments';
 import { CsvExportDialogV2, CsvImportDialogV2 } from '../../components/csv';
 import CheckboxSetFilter from '../../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilter';
@@ -70,15 +71,6 @@ function VulnerabilitiesCell({ data }: ICellRendererParams<AssetRow, any>) {
   );
 }
 
-const ENV_LABEL_KEYS: Record<string, string> = {
-  prod: 'enums.environment.prod',
-  pre_prod: 'enums.environment.preProd',
-  qa: 'enums.environment.qa',
-  test: 'enums.environment.test',
-  dev: 'enums.environment.dev',
-  sandbox: 'enums.environment.sandbox',
-};
-
 /** The server's filter value for "is a cluster" (`CLUSTER_FILTER_IS_CLUSTER`). */
 const CLUSTER_FILTER_IS_CLUSTER = '__cluster__';
 const ENV_ORDER = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'];
@@ -106,7 +98,7 @@ export default function AssetsPage() {
   const [addMenu, setAddMenu] = useState<HTMLElement | null>(null);
   const { labelFor } = useItOpsEnumOptions();
   const envLabelMap = useMemo(
-    () => Object.fromEntries(Object.entries(ENV_LABEL_KEYS).map(([code, key]) => [code, t(key)])) as Record<string, string>,
+    () => Object.fromEntries(APPLICATION_ENVIRONMENTS.map((env) => [env.value, t(env.labelKey)])) as Record<string, string>,
     [t],
   );
   const envLabel = useCallback((v?: string) => (v ? envLabelMap[v] || v : ''), [envLabelMap]);
