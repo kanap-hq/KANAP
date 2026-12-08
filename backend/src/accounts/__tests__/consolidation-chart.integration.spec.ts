@@ -35,7 +35,7 @@ const USER = randomUUID();
 function services() {
   const audit = new AuditService(undefined as any);
   const accounts = new AccountsService(undefined as any, audit);
-  const charts = new ChartOfAccountsService(undefined as any, undefined as any, undefined as any, audit, accounts);
+  const charts = new ChartOfAccountsService(undefined as any, audit, accounts);
   return { accounts, charts };
 }
 

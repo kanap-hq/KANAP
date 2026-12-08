@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { toCount as toNumber } from '../common/to-count';
 import { llmCostEur } from './ai-llm-cost.util';
 import { AiModelResolverService } from './ai-model-resolver.service';
 
@@ -61,12 +62,6 @@ export type AiAdminOverviewResponse = {
   agents: AiAdminOverviewAgentUsage[];
   costs: AiAdminOverviewCosts;
 };
-
-function toNumber(value: unknown): number {
-  if (value == null) return 0;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
 
 function roundCost(value: number): number {
   return Number(value.toFixed(6));

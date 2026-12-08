@@ -4,6 +4,7 @@ import { applicationDescriptionSql } from '../applications/application-descripti
 import { bilingualDocumentTsQuerySql } from '../common/document-search-tsquery';
 import { escapeLikePattern } from '../common/ag-grid-filtering';
 import { isPaddedReferenceNumber, parseItemNumber } from '../common/parse-item-number';
+import { toIsoOrNull as toIso } from '../common/to-iso-or-null';
 import { contractLabelSql } from '../contracts/contract-reference';
 import { resolveToUuid } from '../common/resolve-item-id';
 import { idsInScope } from '../portfolio/portfolio-linked-reads';
@@ -242,12 +243,6 @@ function buildApplicationOwnerNamesSql(alias: string, ownerType: 'business' | 'i
         AND ao.owner_type = '${ownerType}'
     ) owner
   ), '')`;
-}
-
-function toIso(value: Date | string | null | undefined): string | null {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 function toNullableNumber(value: unknown): number | null {

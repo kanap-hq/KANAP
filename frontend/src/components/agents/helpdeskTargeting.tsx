@@ -362,7 +362,7 @@ export function prioritySemanticColor(option: AiAgentControlRefItem): string {
   return 'default';
 }
 
-function DotOptionLabel({ color, label }: { color: string; label: React.ReactNode }) {
+export function DotOptionLabel({ color, label }: { color: string; label: React.ReactNode }) {
   const theme = useTheme();
   const dotColor = getDotColor(color, theme.palette.mode);
   return (

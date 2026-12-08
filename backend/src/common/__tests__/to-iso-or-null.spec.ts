@@ -8,8 +8,8 @@ import { toIsoOrNull } from '../to-iso-or-null';
 function testAbsentValuesAreNull() {
   assert.equal(toIsoOrNull(null), null);
   // The guard reads `== null`, so a column the driver leaves absent reads as `null` too. The
-  // parameter type is the one of the three trees, so `undefined` reaches it through a cast.
-  assert.equal(toIsoOrNull(undefined as unknown as Date), null, 'an absent column reads as null');
+  // parameter type admits `undefined`, so an optional field reaches it as it is.
+  assert.equal(toIsoOrNull(undefined), null, 'an absent column reads as null');
   assert.equal(toIsoOrNull(''), null, 'an empty column reads as null');
 }
 
