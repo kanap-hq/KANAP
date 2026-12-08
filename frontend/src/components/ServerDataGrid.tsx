@@ -768,7 +768,6 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   resetSortOnResetRef.current = resetSortOnReset;
 
   const gridApiRef = useRef<any>(null);
-  const columnApiRef = useRef<any>(null); // deprecated in AG Grid v32+, keep for backward compat (unused)
   const gridDivRef = useRef<HTMLDivElement | null>(null);
   const appliedInitialSortRef = useRef(false);
   const appliedInitialColumnStateRef = useRef(false);
