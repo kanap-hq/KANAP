@@ -428,6 +428,29 @@ describe('ContributorWorkspacePage manager and employment type', () => {
     expect(screen.queryByText('admin:auditLogs.history.unnamed.company')).toBeNull();
   });
 
+  it('shows no daily cost and reads no rate below the detailed level of the costs', async () => {
+    auth.levels = { portfolio_settings: 'admin', portfolio_costs: 'reader' };
+    mockGets();
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(await screen.findByText('Internal')).toBeInTheDocument();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/portfolio/employment-types'));
+    expect(screen.queryByRole('textbox', { name: /contributor\.fields\.dailyCost/ })).toBeNull();
+    expect(vi.mocked(api.get).mock.calls.some(([url]) => url === '/portfolio/cost-rates')).toBe(false);
+  });
+
+  it('shows the daily cost, read-only, to a detailed reader of the costs', async () => {
+    auth.levels = { portfolio_settings: 'admin', portfolio_costs: 'contributor' };
+    mockGets();
+    const base = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => (url === '/portfolio/cost-rates'
+      ? { data: { currency: 'EUR', employment_types: [], contributors: [{ contributor_id: CONTRIBUTOR_ID, user_id: 'u-x', daily_rate: 650 }] } }
+      : base(url, config)) as any);
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    const field = await screen.findByRole('textbox', { name: /contributor\.fields\.dailyCost/ }) as HTMLInputElement;
+    expect(field.value).toBe('650');
+    expect(field.readOnly).toBe(true);
+  });
+
   it('saves the employment type', async () => {
     mockGets();
     renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);

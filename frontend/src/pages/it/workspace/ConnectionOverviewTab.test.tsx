@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../i18n';
 import { createAppTheme } from '../../../config/ThemeContext';
 
@@ -86,7 +86,7 @@ describe('ConnectionOverviewTab risk derivation', () => {
 
 describe('ConnectionOverviewTab description waiting to be saved', () => {
   const patch = (api as unknown as { patch: ReturnType<typeof vi.fn> }).patch;
-  const pause = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+  const pause = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   const tab = (props: Partial<React.ComponentProps<typeof ConnectionOverviewTab>> = {}) => (
     <ThemeProvider theme={createAppTheme('light')}>
       <MemoryRouter>
@@ -118,7 +118,10 @@ describe('ConnectionOverviewTab description waiting to be saved', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     patch.mockResolvedValue({ data: {} });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
   });
+
+  afterEach(() => vi.useRealTimers());
 
   it('writes the description once, with the last text, when the tab goes before the delay', async () => {
     const onDescriptionSaved = vi.fn();

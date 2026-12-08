@@ -183,6 +183,7 @@ const CHILD_KIND_LABELS: Record<RecordHistoryChildKind, string> = {
   team: 'team',
   dependency: 'dependency',
   document: 'document',
+  cost_rate: 'cost_rate',
 };
 
 /** The kinds whose row is one link to another record, named by a key of its payload. */
@@ -2305,6 +2306,11 @@ function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: Pag
       return dependencyChanges(row, ctx);
     case 'document':
       return documentChanges(row);
+    case 'cost_rate': {
+      // A rate removed reads as a value cleared (its value, then empty), never as the rate set.
+      const changes = genericChanges(row, ctx, { label: row.table_name, numeric: ['daily_rate'] });
+      return row.action === 'delete' ? changes.map((change) => ({ ...change, after: null })) : changes;
+    }
     default:
       return [];
   }

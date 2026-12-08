@@ -143,7 +143,15 @@ function testTheWordsOfTheFourLanguages(mirror: SettingsPagesMirror) {
   assert.deepEqual(rules['admin:integrations.netbox.title'], { kind: 'level', resource: 'infrastructure', level: 'admin' });
   assert.deepEqual(rules['admin:aiAdmin.glpi.title'], rules['admin:aiAdmin.prtg.fields.apiKey']);
   assert.notEqual(rules['admin:aiAdmin.glpi.title'], null);
-  assert.ok(mirror.pages.filter((page) => page.id !== 'org.integrations').every((page) => page.settings.every((setting) => setting.open === null && setting.change === null)));
+  // The daily cost of the contract types: read from "Detailed reader" of the costs, set by their administrator.
+  const contractTypes = mirror.pages.find((page) => page.id === 'portfolio.settings-contract-types')!;
+  const dailyCost = contractTypes.settings.find((setting) => setting.key === 'portfolio:settings.employmentTypes.dailyCostColumn')!;
+  assert.match(JSON.stringify(dailyCost.open), /"resource":"portfolio_costs","level":"contributor"/);
+  assert.match(JSON.stringify(dailyCost.change), /"resource":"portfolio_costs","level":"admin"/);
+  // Its list keeps the portfolio settings' rule, and never the costs'.
+  assert.ok(contractTypes.settings.filter((setting) => setting !== dailyCost).every((setting) => setting.change !== null && !JSON.stringify(setting).includes('portfolio_costs')));
+  const withCards = new Set(['org.integrations', 'portfolio.settings-contract-types']);
+  assert.ok(mirror.pages.filter((page) => !withCards.has(page.id)).every((page) => page.settings.every((setting) => setting.open === null && setting.change === null)));
 }
 
 function run() {

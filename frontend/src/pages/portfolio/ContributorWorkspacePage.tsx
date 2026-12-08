@@ -29,6 +29,7 @@ import ContributorPropertiesDrawer, {
   type ContributorDrawerValues,
 } from './components/ContributorPropertiesDrawer';
 import { orderContributors } from './contributorsOrdering';
+import ContributorDailyCostRow from './components/ContributorDailyCostRow';
 import { buildItemPath, formatItemRef } from '../../utils/item-ref';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
@@ -194,6 +195,7 @@ export default function ContributorWorkspacePage() {
   const canViewTime = hasLevel('portfolio_settings', 'reader');
   const canListContributors = !isSelfRoute && hasLevel('portfolio_settings', 'reader');
   const canReadCompanies = canReadCompanyLookup(hasLevel);
+  const canReadRates = !isSelfRoute && hasLevel('portfolio_costs', 'contributor');
 
   // The self route renders before any contributor row exists. The signed-in
   // profile is the authority on one's own `users` columns, so the placeholder
@@ -669,6 +671,14 @@ export default function ContributorWorkspacePage() {
             canReadCompanies={canReadCompanies}
             onChange={(partial) => patch(partial)}
             onManagerPicked={(id, name) => setPickedManager(id && name ? { id, name } : null)}
+            dailyCost={canReadRates && member?.id ? (
+              <ContributorDailyCostRow
+                contributorId={String(member.id)}
+                employmentTypeId={drawerValues.employment_type_id}
+                employmentTypes={employmentTypes}
+                canEdit={hasLevel('portfolio_costs', 'admin')}
+              />
+            ) : undefined}
           />
         )}
       >

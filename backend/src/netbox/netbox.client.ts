@@ -17,6 +17,7 @@ import {
   NetboxReferenceOption,
 } from './netbox.types';
 import { isRecord } from '../common/object-guards';
+import { textOrNull } from '../common/text-or-null';
 
 // Read client for the Netbox REST API. No new npm dependency: plain
 // node:http / node:https so "ignore certificate" can be scoped to a single
@@ -88,12 +89,6 @@ const TLS_ERROR_CODES = new Set([
 
 const TLS_MESSAGE = 'The certificate of the Netbox server is not trusted. '
   + 'Install a trusted certificate, or turn on "Ignore certificate" for this connection.';
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized || null;
-}
 
 /** A count Netbox actually sent, or null when it sent none we can use. */
 function finiteCountOrNull(value: unknown): number | null {
