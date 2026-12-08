@@ -18,7 +18,8 @@ For portfolio-wide sequencing and roadmap work, use [Portfolio Planning](portfol
 - `portfolio_projects:member`: create projects and manage project data, status, team, relations, timeline, effort, tasks, scoring, comments, and decisions
 - `portfolio_projects:admin`: includes member capabilities and can also import and export, save priority overrides and maintain other users' project-overhead time entries
 - `portfolio_costs:reader`: see the [Costs](#costs) tab of the projects you can open
-- `portfolio_costs:member`: set the share of the budget lines, the members they cover and the entered costs on the **Costs** tab. Linking and unlinking a budget line there also needs `budget:reader`
+- `portfolio_costs:member`: set the share of the budget lines, the members they cover and the entered costs on the **Costs** tab, and freeze the budget of a project under way. Linking and unlinking a budget line there also needs `budget:reader`
+- `portfolio_costs:admin`: also take the budget of a project again
 - Knowledge viewing also requires Knowledge access
 - Creating or linking standalone knowledge also requires a Knowledge creation role
 
@@ -315,9 +316,35 @@ The **Costs** tab shows what the project costs, in the reporting currency. It sh
 - **Actual**: the time logged on the project and its tasks, times the daily cost of whoever logged it. Eight hours count as one day. Purchases are not followed: the budget lines and the entered costs add nothing here
 - **At completion**: the actual cost of the time, plus the remaining work at the same daily costs, plus the share of the budget lines and the entered costs
 
-The band at the top gives the three figures for the whole project. Below it, one tab per fiscal year. The years are those of the planned dates (the current year when the project has none), plus the years of the time, of the shares and of the entered costs.
+The band at the top gives the budget, the actual and the cost at completion for the whole project, then the variance (see [The budget and the variance](#cost-budget)). Below it, one tab per fiscal year. The years are those of the planned dates (the current year when the project has none), plus the years of the time, of the shares and of the entered costs.
 
 The figures are computed each time the tab opens. Change a daily cost or revise a budget line and the figures follow, past years included.
+
+### The budget and the variance { #cost-budget }
+
+The budget is a photo of the estimate, taken when the project first moves to **In Progress**, at the same time as the baseline effort. It keeps every amount of that day: the time of each person, each line with its share, each entered cost. A new daily cost or a revised line then moves the cost at completion, and the budget stays. The info icon beside the budget gives the date of the photo, who took it and how:
+
+- **Frozen at the first move to In progress**: taken by the status change
+- **Frozen by hand**: a project already under way had none
+- **Taken again**: an administrator of the costs replaced it
+
+A project already under way without a photo shows **Budget not frozen**: for example a project imported in progress, or one created before this feature. With the **Member** level on Portfolio costs, **Freeze the budget** takes the photo of today's estimate. Nothing is lost, so it asks nothing. The button shows on a project in progress, in testing or on hold. A project done or cancelled without a photo keeps **Budget not frozen**.
+
+With the **Admin** level, the arrow beside the budget takes it again, after a short confirmation, on the same statuses. The new photo becomes the budget and the earlier ones stay in the **History**. The baseline dates and the baseline effort do not change.
+
+The **Variance** is the cost at completion less the budget, in amount and in percent. Above the budget it reads in red, below it in green. Under it, its two largest causes, each with its signed amount. A cause compares one part of the cost today with the same part in the photo:
+
+- a budget line, by its reference and name
+- an entered cost, by its label
+- the time of a contract type, or of each person from the **Detailed reader** level. The **Reader** level never sees a person
+- the lines outside your access, on one cause with their count
+- a person deleted since reads **Deleted person**
+
+A cause marked **new** was not in the photo; one marked **removed** is no longer in the cost. The causes add up to the variance. **All causes** lists them all, with their budget and cost at completion.
+
+The budget keeps the reporting currency of its day. If your organisation changes its reporting currency later, the budget shows in its own currency and a warning takes the place of the variance: two currencies are never compared. Take the budget again to compare in the new currency.
+
+A request has no budget: its **Costs** tab shows the estimate only.
 
 ### The summary
 
@@ -367,12 +394,12 @@ An entered cost is for what is neither time nor a budget line, for example a tra
 
 - **Reader**: the summary, the budget lines with their share, the entered costs and the totals. No person and no daily cost
 - **Detailed reader**: also the people, their daily costs and the members each line covers
-- **Member**: also changes the shares, the members covered and the entered costs. Linking and unlinking a line also needs a read of the budget, and only lines you can read are offered
-- **Admin**: also sets the daily costs (see [Portfolio Settings](portfolio-settings.md#daily-cost))
+- **Member**: also changes the shares, the members covered and the entered costs, and freezes the budget of a project under way. Linking and unlinking a line also needs a read of the budget, and only lines you can read are offered
+- **Admin**: also takes the budget again and sets the daily costs (see [Portfolio Settings](portfolio-settings.md#daily-cost))
 
-You do not need a right on the budget to read the lines with their share: the **Costs** tab names them for every reader of the costs. With limited data access, the lines outside your access stay on their own row, and the total stays complete.
+You do not need a right on the budget to read the lines with their share: the **Costs** tab names them for every reader of the costs. With limited data access, the lines outside your access stay on their own row, and the total stays complete. The budget holds every line, even when a person with limited data access moves the project to **In Progress**, and each reader sees it masked the same way.
 
-The changes of shares, covered members and entered costs show on the **History** tab, for the people who hold the matching level. When a request becomes a project, its links with their shares and its entered costs follow into the project. Only the links that the person who converts can read are carried over.
+The changes of shares, covered members and entered costs show on the **History** tab, for the people who hold the matching level. Each photo of the budget shows there too, with how it was taken and its total. When a request becomes a project, its links with their shares and its entered costs follow into the project. Only the links that the person who converts can read are carried over.
 
 ## Scoring
 
