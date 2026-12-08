@@ -352,27 +352,6 @@ export type HelpdeskNewTicketsIngestionConfig = {
   maxProviderRequestsPerCycle: number;
 };
 
-export type HelpdeskTicketingIngestionSettingsView = {
-  agentDefinitionId: string;
-  ingestion: {
-    enabled: boolean;
-    enabledAt: string | null;
-    entityId: string | null;
-    categoryId: string | null;
-    maxTicketsPerCycle: number | null;
-    maxProviderRequestsPerCycle: number | null;
-    hardBackfillHorizonHours: number;
-    ready: boolean;
-    readyReason: string | null;
-    effectiveCreatedAfter: string | null;
-  };
-  guardrails: {
-    configured: boolean;
-    perRun: { maxEstimatedTokens: number | null; maxEstimatedCostEur: number | null };
-    daily: { maxAgentRuns: number | null; maxEstimatedTokens: number | null; maxEstimatedCostEur: number | null };
-  };
-};
-
 export type HelpdeskDailyUsageSummary = {
   windowStart: string;
   windowEnd: string;
@@ -550,38 +529,6 @@ function numberPolicyOrNull(value: unknown, min: number, max: number): number | 
 
 function positivePolicyNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
-}
-
-function defaultEconomicGuardrails(): Record<string, unknown> {
-  return {
-    configured: true,
-    per_run: {
-      max_estimated_tokens: DEFAULT_PER_RUN_TOKEN_CAP,
-      max_estimated_cost_eur: DEFAULT_PER_RUN_COST_CAP_EUR,
-    },
-    daily: {
-      max_agent_runs: DEFAULT_DAILY_RUN_CAP,
-      max_estimated_tokens: DEFAULT_DAILY_TOKEN_CAP,
-      max_estimated_cost_eur: DEFAULT_DAILY_COST_CAP_EUR,
-    },
-  };
-}
-
-function mergeEconomicGuardrails(current: unknown): Record<string, unknown> {
-  const currentRecord = policyObject(current);
-  const defaults = defaultEconomicGuardrails();
-  return {
-    ...defaults,
-    ...currentRecord,
-    per_run: {
-      ...policyObject(defaults.per_run),
-      ...policyObject(currentRecord.per_run),
-    },
-    daily: {
-      ...policyObject(defaults.daily),
-      ...policyObject(currentRecord.daily),
-    },
-  };
 }
 
 function runGuardrailsFromDefinition(definition: AiAgentDefinition): HelpdeskRunGuardrailSummary | null {
@@ -1179,57 +1126,6 @@ export class AiAgentWorkQueueService {
       throw codedForbidden('AGENT_GUARDRAILS_MISSING', 'Helpdesk ticket triage run guardrails are not configured.');
     }
     return guardrails;
-  }
-
-  private buildIngestionSettingsView(definition: AiAgentDefinition): HelpdeskTicketingIngestionSettingsView {
-    const triggerPolicy = policyObject(definition.trigger_policy_json);
-    const scopePolicy = policyObject(normalizeServiceDeskScopePolicy(definition.scope_policy_json));
-    const queuePolicy = policyObject(definition.queue_policy_json);
-    const ingestion = nestedPolicy(scopePolicy, 'new_tickets_only');
-    const guardrails = nestedPolicy(queuePolicy, 'economic_guardrails');
-    const perRun = policyObject(guardrails.per_run);
-    const daily = policyObject(guardrails.daily);
-
-    let ready = true;
-    let readyReason: string | null = null;
-    let effectiveCreatedAfter: string | null = null;
-    try {
-      this.assertHelpdeskTicketingDefinitionRunnable(definition, null);
-      const config = this.resolveScopeIngestionConfig(definition);
-      effectiveCreatedAfter = config.createdAfter;
-    } catch (error) {
-      ready = false;
-      readyReason = error instanceof Error ? error.message : String(error);
-    }
-
-    return {
-      agentDefinitionId: definition.id,
-      ingestion: {
-        enabled: hasEnabledFlag(triggerPolicy, 'scheduled_poll') && ingestion.enabled === true,
-        enabledAt: isoFromPolicy(ingestion.enabled_at),
-        entityId: stringFromPolicy(ingestion.entity_id ?? ingestion.entityId),
-        categoryId: stringFromPolicy(ingestion.category_id ?? ingestion.categoryId),
-        maxTicketsPerCycle: numberPolicyOrNull(ingestion.max_tickets_per_cycle, 1, 20),
-        maxProviderRequestsPerCycle: numberPolicyOrNull(ingestion.max_provider_requests_per_cycle, 1, 100),
-        hardBackfillHorizonHours: numberPolicyOrNull(ingestion.hard_backfill_horizon_hours, 1, 24 * 30)
-          ?? DEFAULT_BACKFILL_HORIZON_HOURS,
-        ready,
-        readyReason,
-        effectiveCreatedAfter,
-      },
-      guardrails: {
-        configured: guardrails.configured === true,
-        perRun: {
-          maxEstimatedTokens: positivePolicyNumber(perRun.max_estimated_tokens),
-          maxEstimatedCostEur: positivePolicyNumber(perRun.max_estimated_cost_eur),
-        },
-        daily: {
-          maxAgentRuns: positivePolicyNumber(daily.max_agent_runs),
-          maxEstimatedTokens: positivePolicyNumber(daily.max_estimated_tokens),
-          maxEstimatedCostEur: positivePolicyNumber(daily.max_estimated_cost_eur),
-        },
-      },
-    };
   }
 
   workItemDedupKey(input: {

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { normalizeMarkdownRichText } from '../../../common/markdown-worker';
+import { textOrNull } from '../../../common/text-or-null';
 import { KnowledgeService } from '../../../knowledge/knowledge.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../../ai.types';
@@ -82,14 +83,6 @@ function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation[
     ref: typeof current.target_ref === 'string' ? current.target_ref : null,
     title: typeof current.target_title === 'string' ? current.target_title : null,
   };
-}
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) {
-    return null;
-  }
-  const normalized = String(value).trim();
-  return normalized || null;
 }
 
 @Injectable()

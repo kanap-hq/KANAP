@@ -10,6 +10,7 @@ import {
 } from '../../ai-write-texts';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
+import { previewTarget } from '../ai-preview-target';
 import { AiIncidentMutationSupportService } from '../ai-incident-mutation-support.service';
 import {
   AiMutationOperation,
@@ -21,16 +22,6 @@ type SetIncidentConfidentialityInput = {
   ref: string;
   confidential: boolean;
 };
-
-function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {
-  const current = preview.current_values ?? {};
-  return {
-    entity_type: 'incidents',
-    entity_id: preview.target_entity_id ?? null,
-    ref: typeof current.target_ref === 'string' ? current.target_ref : null,
-    title: typeof current.target_title === 'string' ? current.target_title : null,
-  };
-}
 
 /**
  * A register administrator sets or lifts the confidentiality of one incident, through
@@ -136,7 +127,7 @@ export class SetIncidentConfidentialityAiMutationOperation implements AiMutation
     }
 
     return {
-      target: buildTarget(preview),
+      target: previewTarget(preview, 'incidents'),
       changes: {
         confidential: {
           label: 'Confidential',

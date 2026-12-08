@@ -1,5 +1,5 @@
 import { classificationSqlExpressions } from '../../../it-ops-settings/classification-sql';
-import { linkedLineOf, linkedLineOfAnyNature } from '../../../spend/budget-nature';
+import { linkedLineOfAnyNature } from '../../../spend/budget-nature';
 import { effectiveAssignmentsSql } from '../../../app-asset-assignments/effective-assignments';
 const classificationSql = classificationSqlExpressions('a');
 import { AiEntityFilterRegistry } from '../ai-filter.types';
