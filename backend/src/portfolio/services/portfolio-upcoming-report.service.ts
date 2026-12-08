@@ -13,7 +13,7 @@ import {
   UpcomingRequestRow,
   UpcomingTaskRow,
 } from '../dto/upcoming-report.dto';
-import { shiftDay, todayIn } from './portfolio-flow-report.service';
+import { num, shiftDay, todayIn } from './portfolio-flow-report.service';
 import {
   andPredicates,
   ProjectTeamFilters,
@@ -50,11 +50,6 @@ const pick = (allowed: readonly number[], fallback: number) => (value: unknown):
 export const normalizeTaskDays = pick(UPCOMING_TASK_DAYS, UPCOMING_TASK_DEFAULT_DAYS);
 export const normalizeProjectDays = pick(UPCOMING_PROJECT_DAYS, UPCOMING_PROJECT_DEFAULT_DAYS);
 export const normalizeRequestDays = pick(UPCOMING_REQUEST_DAYS, UPCOMING_REQUEST_DEFAULT_DAYS);
-
-const num = (value: unknown): number => {
-  const parsed = Number(value ?? 0);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
 
 const numOrNull = (value: unknown): number | null => {
   if (value == null) return null;
