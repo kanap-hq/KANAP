@@ -30,6 +30,7 @@ import {
   AiMutationPreviewPresentation,
   AiPreparedMutationPreview,
 } from '../ai-mutation-operation.types';
+import { previewTarget } from '../ai-preview-target';
 import { AiWriteLanguage, previewSummaryText, writeActionText } from '../../ai-write-texts';
 
 type UpdateDocumentRelationsInput = {
@@ -39,16 +40,6 @@ type UpdateDocumentRelationsInput = {
     remove: ReturnType<typeof extractAiDocumentRelationRemoveInput>;
   };
 };
-
-function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {
-  const current = preview.current_values ?? {};
-  return {
-    entity_type: 'documents',
-    entity_id: preview.target_entity_id ?? null,
-    ref: typeof current.target_ref === 'string' ? current.target_ref : null,
-    title: typeof current.target_title === 'string' ? current.target_title : null,
-  };
-}
 
 function sameRelationValues(left: string[] | undefined, right: string[] | undefined): boolean {
   const sortedLeft = [...(left || [])].sort();
@@ -268,7 +259,7 @@ export class UpdateDocumentRelationsAiMutationOperation implements AiMutationOpe
     }
 
     return {
-      target: buildTarget(preview),
+      target: previewTarget(preview, 'documents'),
       changes: this.support.buildRelationPreviewChanges(current.relation_snapshot, mutation.relation_labels),
       summary,
     };
