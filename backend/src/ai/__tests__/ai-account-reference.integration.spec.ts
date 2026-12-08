@@ -9,7 +9,7 @@ import { AiExecutionContextWithManager } from '../ai.types';
 import { AiQueryExecutor } from '../query/ai-query.executor';
 import { AccountsService } from '../../accounts/accounts.service';
 import { inRolledBackTransaction, Kind, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
-import { itemService, seedCompany } from '../../spend/__tests__/cost-center.fixtures';
+import { seedCompany } from '../../spend/__tests__/cost-center.fixtures';
 
 // The AI resolves an account reference by number, name, "number - name" or
 // id. `accounts.account_number` is an integer: compared to the text reference
