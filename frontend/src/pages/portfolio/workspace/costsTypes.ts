@@ -74,7 +74,40 @@ export type RecordCosts = {
   time_totals: Figures[];
   /** Detailed view, on a project: whom a line may cover. */
   team?: Array<{ user_id: string; first_name: string; last_name: string; employment_type_id: string | null }>;
+  /** A project's budget; a request has none. */
+  budget?: ProjectBudget;
 };
+
+/** `first`: the first move to In progress; `manual`: frozen by hand; `redone`: taken again. */
+export type CostBaselineKind = 'first' | 'manual' | 'redone';
+
+/** One cause of the variance: a block of today's cost at completion against itself in the budget. */
+export type CostCause = {
+  change: 'changed' | 'appeared' | 'disappeared';
+  budget: number;
+  at_completion: number;
+  /** At completion less budget. */
+  amount: number;
+} & (
+  | { kind: 'time'; employment_type_id: string | null; employment_type_name: string | null }
+  | { kind: 'person'; user_id: string; first_name: string; last_name: string; employment_type_id: string | null }
+  | { kind: 'line'; line_id: string; item_number: number | null; nature: 'opex' | 'capex'; product_name: string }
+  | { kind: 'hidden_lines'; count: number }
+  | { kind: 'item'; item_id: string; label: string }
+);
+
+/** The budget of a project: the latest photo of its costs, and today's variance against it. */
+export type ProjectBudget =
+  | { state: 'not_frozen'; can_freeze: boolean }
+  | {
+    state: 'frozen';
+    can_redo: boolean;
+    /** The reporting currency is no longer the photo's: no variance. */
+    currency_changed: boolean;
+    /** The fields of the photo the tab shows (the answer also holds its detail). */
+    baseline: { kind: CostBaselineKind; taken_at: string; taken_by: string | null; currency: string; total: number };
+    variance: { budget: number; at_completion: number; amount: number; pct: number | null; causes: CostCause[] } | null;
+  };
 
 export const COSTS_QUERY_KEY = ['portfolio-costs'] as const;
 

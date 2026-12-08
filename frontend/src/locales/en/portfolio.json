@@ -924,6 +924,30 @@
         "actual": "Actual",
         "atCompletion": "At completion"
       },
+      "budget": {
+        "label": "Budget",
+        "notFrozen": "Budget not frozen",
+        "freeze": "Freeze the budget",
+        "photo": "{{kind}} on {{date}} by {{name}}.",
+        "photoNoName": "{{kind}} on {{date}}.",
+        "kinds": {
+          "first": "Frozen at the first move to In progress",
+          "manual": "Frozen by hand",
+          "redone": "Taken again"
+        },
+        "redo": "Take the budget again",
+        "redoTitle": "Take the budget again?",
+        "redoBody": "The budget becomes today's costs. The baseline dates and effort do not change.",
+        "redoConfirm": "Take again",
+        "variance": "Variance",
+        "currencyChanged": "The reporting currency changed since the budget was frozen.",
+        "deletedPerson": "Deleted person",
+        "causeAppeared": "{{name}} (new)",
+        "causeDisappeared": "{{name}} (removed)",
+        "allCauses": "All causes ({{total}})",
+        "causesTitle": "Causes of the variance",
+        "cause": "Cause"
+      },
       "columns": {
         "nature": "Nature"
       },

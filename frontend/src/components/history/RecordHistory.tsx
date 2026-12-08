@@ -17,6 +17,7 @@ import {
   type RecordHistoryItem,
   type RecordHistoryPage,
 } from './recordHistoryText';
+import { RECORD_HISTORY_QUERY_ROOT, recordHistoryQueryKey } from './recordHistoryTabKey';
 import { settingsHistoryLines, type SettingsHistoryItem, type SettingsHistoryPage } from './settingsHistoryText';
 
 /**
@@ -45,7 +46,7 @@ function isSettingsItem(item: HistoryEntryItem): item is SettingsHistoryItem {
 }
 
 const PAGE_SIZE = 50;
-const QUERY_ROOT = 'record-history';
+const QUERY_ROOT = RECORD_HISTORY_QUERY_ROOT;
 
 function HistoryLineView({ line, separator }: { line: HistoryLine; separator: string }) {
   if (line.text) {
@@ -134,7 +135,7 @@ export default function RecordHistory(props: RecordHistoryProps) {
     : `/records/${encodeURIComponent(table)}/${encodeURIComponent(props.recordId)}/history`;
 
   const history = useInfiniteQuery({
-    queryKey: props.settingsPage !== undefined ? [QUERY_ROOT, 'settings-page', props.settingsPage] : [QUERY_ROOT, table, props.recordId],
+    queryKey: props.settingsPage !== undefined ? [QUERY_ROOT, 'settings-page', props.settingsPage] : recordHistoryQueryKey(table, props.recordId),
     queryFn: async ({ pageParam }) => {
       const res = await api.get<RecordHistoryPage | SettingsHistoryPage>(
         url,

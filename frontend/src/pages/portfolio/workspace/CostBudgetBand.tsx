@@ -1,0 +1,222 @@
+import React from 'react';
+import { Box, Button, IconButton, Link, Tooltip } from '@mui/material';
+import type { SxProps, Theme } from '@mui/material';
+import ReplayIcon from '@mui/icons-material/Replay';
+import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import api from '../../../api';
+import { KanapDialog, useKanapDialogs } from '../../../components/design';
+import { recordHistoryQueryKey } from '../../../components/history/recordHistoryTabKey';
+import InfoHint from '../../../components/workspace/InfoHint';
+import { refOf } from '../../../components/workspace/relations/helpers';
+import { formatAmount, formatNumber } from '../../../i18n/formatters';
+import { useLocale } from '../../../i18n/useLocale';
+import { formatShortInstantDate } from '../../../lib/dateFormat';
+import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { getDotColor } from '../../../utils/statusColors';
+import { effortTabSx } from './project/effortTabSx';
+import { COSTS_QUERY_KEY, personName, type CostCause, type Figures, type ProjectBudget, type RecordCosts } from './costsTypes';
+
+/** The causes under the variance; the others behind "All causes". */
+const SHOWN_CAUSES = 2;
+
+const bandSx: SxProps<Theme> = (theme) => ({
+  // Over the effort tab's primary colour of a figure (`.kanap-ov-val`): above budget, below budget.
+  '& .kanap-ov-val.kanap-variance-over': { color: theme.palette.kanap.danger },
+  '& .kanap-ov-val.kanap-variance-under': { color: getDotColor('success', theme.palette.mode) },
+  '& .kanap-cause': { display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: 12, color: theme.palette.kanap.text.secondary },
+});
+
+// A signed whole amount, grouped as `formatAmount` groups it.
+const SIGNED_OPTIONS = { maximumFractionDigits: 0, signDisplay: 'exceptZero', useGrouping: 'always' } as unknown as Intl.NumberFormatOptions;
+
+const sumOf = (rows: Figures[], key: 'actual' | 'at_completion') => rows.reduce((sum, row) => sum + row[key], 0);
+
+/**
+ * The band of a project's Costs tab: the budget (the latest photo of the costs, or "Budget not
+ * frozen" with the gesture that freezes it), the actual, the cost at completion, then the variance
+ * with its first two causes. The date, author and kind of the photo are in a tooltip; an
+ * administrator of the costs takes the photo again after a short confirmation. Once the reporting
+ * currency changed, the budget keeps its own and the variance gives way to a warning.
+ */
+export default function CostBudgetBand({ id, data, budget, typeName, onError }: {
+  id: string;
+  data: RecordCosts;
+  budget: ProjectBudget;
+  typeName: (typeId: string | null) => string;
+  onError: (message: string | null) => void;
+}) {
+  const { t } = useTranslation(['portfolio', 'common']);
+  const locale = useLocale();
+  const queryClient = useQueryClient();
+  const dialogs = useKanapDialogs();
+  const [busy, setBusy] = React.useState(false);
+  const [allCauses, setAllCauses] = React.useState(false);
+  const amount = (value: number) => formatAmount(value, locale);
+  const signed = (value: number) => formatNumber(Math.round(value), locale, SIGNED_OPTIONS);
+
+  const write = async (path: string) => {
+    onError(null);
+    setBusy(true);
+    try {
+      await api.post(`/portfolio/projects/${id}/costs/${path}`);
+    } catch (error) {
+      onError(getApiErrorMessage(error, t, t('portfolio:workspace.costs.writeFailed')));
+    } finally {
+      setBusy(false);
+    }
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: COSTS_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: recordHistoryQueryKey('portfolio_projects', id) }),
+    ]);
+  };
+  const redo = async () => {
+    const ok = await dialogs.confirm({
+      title: t('portfolio:workspace.costs.budget.redoTitle'),
+      message: t('portfolio:workspace.costs.budget.redoBody'),
+      confirmLabel: t('portfolio:workspace.costs.budget.redoConfirm'),
+    });
+    if (ok) await write('baseline/redo');
+  };
+
+  const causeName = (cause: CostCause): string => {
+    const name = (() => {
+      switch (cause.kind) {
+        case 'time':
+          // A contract type deleted since keeps the photo's name.
+          return data.employment_types.some((type) => type.id === cause.employment_type_id) || !cause.employment_type_name
+            ? typeName(cause.employment_type_id)
+            : cause.employment_type_name;
+        case 'person':
+          return personName(cause) || t('portfolio:workspace.costs.budget.deletedPerson');
+        case 'line': {
+          const ref = refOf('budget', cause.item_number);
+          return ref ? `${ref} ${cause.product_name}` : cause.product_name;
+        }
+        case 'hidden_lines':
+          return t('portfolio:workspace.costs.rows.hiddenLines', { count: cause.count });
+        default:
+          return cause.label;
+      }
+    })();
+    if (cause.change === 'appeared') return t('portfolio:workspace.costs.budget.causeAppeared', { name });
+    if (cause.change === 'disappeared') return t('portfolio:workspace.costs.budget.causeDisappeared', { name });
+    return name;
+  };
+
+  const figure = (label: string, value: React.ReactNode, extra?: React.ReactNode, below?: React.ReactNode) => (
+    <Box className="kanap-ov-group">
+      <Box className="kanap-ov-main">
+        <Box component="span" className="kanap-ov-label">{label}</Box>
+        {value}
+        {extra}
+      </Box>
+      {below}
+    </Box>
+  );
+
+  const budgetFigure = budget.state === 'frozen'
+    ? figure(
+      t('portfolio:workspace.costs.budget.label'),
+      <Box component="span" className="kanap-ov-val">{`${amount(budget.baseline.total)} ${budget.baseline.currency}`}</Box>,
+      <>
+        <InfoHint
+          text={t(budget.baseline.taken_by ? 'portfolio:workspace.costs.budget.photo' : 'portfolio:workspace.costs.budget.photoNoName', {
+            kind: t(`portfolio:workspace.costs.budget.kinds.${budget.baseline.kind}`),
+            date: formatShortInstantDate(budget.baseline.taken_at, locale, { year: 'always' }),
+            name: budget.baseline.taken_by,
+          })}
+        />
+        {budget.can_redo && (
+          <Tooltip title={t('portfolio:workspace.costs.budget.redo')}>
+            <IconButton size="small" aria-label={t('portfolio:workspace.costs.budget.redo')} disabled={busy} onClick={redo} sx={{ p: '2px', color: 'kanap.text.tertiary' }}>
+              <ReplayIcon sx={{ fontSize: 15 }} />
+            </IconButton>
+          </Tooltip>
+        )}
+      </>,
+    )
+    : figure(
+      t('portfolio:workspace.costs.budget.label'),
+      <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('portfolio:workspace.costs.budget.notFrozen')}</Box>,
+      budget.can_freeze && (
+        <Button variant="action" disabled={busy} onClick={() => write('baseline')}>{t('portfolio:workspace.costs.budget.freeze')}</Button>
+      ),
+    );
+
+  const variance = budget.state === 'frozen' ? budget.variance : null;
+  const tone = (value: number) => (value > 0 ? 'kanap-variance-over' : value < 0 ? 'kanap-variance-under' : undefined);
+  const varianceText = (value: NonNullable<typeof variance>) => [
+    `${signed(value.amount)} ${data.currency}`,
+    value.pct == null ? null : `(${formatNumber(value.pct / 100, locale, { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' })})`,
+  ].filter(Boolean).join(' ');
+  const causeRow = (cause: CostCause, index: number) => (
+    <Box key={index} className="kanap-cause">
+      <span>{causeName(cause)}</span>
+      <span>{signed(cause.amount)}</span>
+    </Box>
+  );
+
+  return (
+    <Box className="kanap-effort-overview" sx={bandSx}>
+      {budgetFigure}
+      {figure(t('portfolio:workspace.costs.figures.actual'), <Box component="span" className="kanap-ov-val">{`${amount(sumOf(data.totals, 'actual'))} ${data.currency}`}</Box>)}
+      {figure(t('portfolio:workspace.costs.figures.atCompletion'), <Box component="span" className="kanap-ov-val">{`${amount(sumOf(data.totals, 'at_completion'))} ${data.currency}`}</Box>)}
+      {budget.state === 'frozen' && budget.currency_changed && figure(
+        t('portfolio:workspace.costs.budget.variance'),
+        <Tooltip title={t('portfolio:workspace.costs.budget.currencyChanged')} placement="top">
+          <WarningAmberOutlinedIcon tabIndex={0} role="img" aria-hidden={false} aria-label={t('portfolio:workspace.costs.budget.currencyChanged')} className="kanap-cost-missing" />
+        </Tooltip>,
+      )}
+      {variance && figure(
+        t('portfolio:workspace.costs.budget.variance'),
+        <Box component="span" className={['kanap-ov-val', tone(variance.amount)].filter(Boolean).join(' ')}>{varianceText(variance)}</Box>,
+        undefined,
+        variance.causes.length > 0 && (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 220 }}>
+            {variance.causes.slice(0, SHOWN_CAUSES).map(causeRow)}
+            {variance.causes.length > SHOWN_CAUSES && (
+              <Link component="button" type="button" underline="hover" sx={{ fontSize: 12, alignSelf: 'flex-start' }} onClick={() => setAllCauses(true)}>
+                {t('portfolio:workspace.costs.budget.allCauses', { total: variance.causes.length })}
+              </Link>
+            )}
+          </Box>
+        ),
+      )}
+      {variance && (
+        <KanapDialog
+          open={allCauses}
+          title={t('portfolio:workspace.costs.budget.causesTitle')}
+          onClose={() => setAllCauses(false)}
+          onSave={() => undefined}
+          showSave={false}
+          cancelLabel={t('common:buttons.close')}
+        >
+          <Box sx={effortTabSx}>
+            <table className="kanap-table">
+              <thead>
+                <tr>
+                  <th>{t('portfolio:workspace.costs.budget.cause')}</th>
+                  <th className="r">{t('portfolio:workspace.costs.budget.label')}</th>
+                  <th className="r">{t('portfolio:workspace.costs.figures.atCompletion')}</th>
+                  <th className="r">{t('portfolio:workspace.costs.budget.variance')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {variance.causes.map((cause, index) => (
+                  <tr key={index}>
+                    <td>{causeName(cause)}</td>
+                    <td className="r">{amount(cause.budget)}</td>
+                    <td className="r">{amount(cause.at_completion)}</td>
+                    <td className="r">{signed(cause.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Box>
+        </KanapDialog>
+      )}
+    </Box>
+  );
+}
