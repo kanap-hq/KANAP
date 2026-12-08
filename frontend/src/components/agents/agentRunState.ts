@@ -2,6 +2,7 @@ import React from 'react';
 import { useAgentControlData } from '../../pages/agents/useAgentControlData';
 import {
   buildTicketGroups,
+  isRecord,
   lifecycleStatusKey,
   resolveAgentSummary,
 } from './agentControlPrimitives';
@@ -16,10 +17,6 @@ export const RUN_MODES: RunModeKey[] = ['off', 'manual', 'watching'];
 export const DEFAULT_CHECK_INTERVAL_MINUTES = 5;
 const MIN_CHECK_INTERVAL_MINUTES = 5;
 const MAX_CHECK_INTERVAL_MINUTES = 1440;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
 
 export function policyObject(value: unknown): Record<string, unknown> {
   return isRecord(value) ? value : {};

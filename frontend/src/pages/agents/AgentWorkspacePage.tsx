@@ -42,6 +42,7 @@ import {
   formatNumber,
   formatPercent,
   humanize,
+  isRecord,
   LEGACY_GLPI_TICKETING_PROVIDER_KEY,
   MetricBlock,
   providerBindingForDefinition,
@@ -151,10 +152,6 @@ const MAX_CHECK_INTERVAL_MINUTES = 1440;
 
 function positiveNumber(value: string, fallback: number): number {
   return numberField(value) ?? fallback;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 function policyObject(value: unknown): Record<string, unknown> {

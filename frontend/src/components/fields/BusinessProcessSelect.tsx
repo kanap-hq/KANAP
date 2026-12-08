@@ -6,6 +6,7 @@ import { useLookupPicker } from '../../hooks/useLookupPicker';
 import { FieldLabel } from '../design';
 import { drawerAutocompleteListboxSx } from '../../theme/formSx';
 import { businessProcessOptionLabel, businessProcessPathTitle, type BusinessProcessLookupOption } from './businessProcessOption';
+import { assignRef } from '../../utils/assignRef';
 
 type BusinessProcessOption = BusinessProcessLookupOption;
 
@@ -20,15 +21,6 @@ type BusinessProcessSelectProps = {
   placeholder?: string;
   textFieldSx?: SxProps<Theme>;
 };
-
-function assignRef<T>(target: React.Ref<T | null> | undefined, value: T | null) {
-  if (!target) return;
-  if (typeof target === 'function') {
-    target(value);
-  } else {
-    (target as React.MutableRefObject<T | null>).current = value;
-  }
-}
 
 const BusinessProcessSelect = React.forwardRef<HTMLInputElement, BusinessProcessSelectProps>(function BusinessProcessSelect(
   {
