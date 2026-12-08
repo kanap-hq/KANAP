@@ -54,10 +54,16 @@ vi.mock('./workspace/PortfolioDetailWorkspaceShell', () => ({
         ))}
       </div>
       <main>{props.children}</main>
+      <aside>{props.properties}</aside>
     </div>
   ),
 }));
-vi.mock('./workspace/project/ProjectPropertyPanel', () => ({ default: () => null }));
+// The panel is a button that moves the planned end: a panel save, for the costs read below.
+vi.mock('./workspace/project/ProjectPropertyPanel', () => ({
+  default: (props: { onPlannedEndChange: (value: string) => void }) => (
+    <button type="button" onClick={() => props.onPlannedEndChange('2027-06-30')}>planned end</button>
+  ),
+}));
 vi.mock('./workspace/project/ProjectSummaryTab', () => ({
   default: (props: { canEditManagedDocs: boolean }) => (
     <div data-testid="project-summary" data-edit-docs={String(props.canEditManagedDocs)} />
@@ -99,9 +105,8 @@ function BackButton() {
   return <button type="button" onClick={() => navigate(-1)}>step back</button>;
 }
 
-function renderPage(entry: string | string[]) {
+function renderPage(entry: string | string[], client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const entries = Array.isArray(entry) ? entry : [entry];
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
@@ -288,5 +293,18 @@ describe('ProjectWorkspacePage costs', () => {
     expect(screen.queryByRole('tab', { name: 'portfolio:labels.costs' })).toBeNull();
     expect(screen.queryByTestId('costs-tab')).toBeNull();
     hasLevel.mockImplementation(() => true);
+  });
+
+  it('reads the costs again when the planned end is saved from the panel beside the tab', async () => {
+    hasLevel.mockImplementation(() => true);
+    patch.mockReset();
+    patch.mockResolvedValue({ data: {} });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    renderPage('/portfolio/projects/proj-1/costs', client);
+    await screen.findByTestId('costs-tab');
+    fireEvent.click(screen.getByRole('button', { name: 'planned end' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.any(String), { planned_end: '2027-06-30' }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio-costs'] }), { timeout: 2_000 });
   });
 });

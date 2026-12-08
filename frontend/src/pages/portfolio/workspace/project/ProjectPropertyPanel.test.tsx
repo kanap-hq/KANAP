@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
@@ -12,8 +12,14 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => ({ t: stableT, i18n: { language: 'en', resolvedLanguage: 'en' } }),
 }));
-vi.mock('../../../../api', () => ({ default: { get: vi.fn(), patch: vi.fn(), post: vi.fn() } }));
-vi.mock('../../../../components/fields/UserSelect', () => ({ default: () => null }));
+const patch = vi.hoisted(() => vi.fn());
+vi.mock('../../../../api', () => ({ default: { get: vi.fn(), patch, post: vi.fn() } }));
+// A user field is a button, named by its label, that picks `u-2`.
+vi.mock('../../../../components/fields/UserSelect', () => ({
+  default: (props: { label: string; onChange: (value: string) => void }) => (
+    <button type="button" aria-label={props.label} onClick={() => props.onChange('u-2')} />
+  ),
+}));
 vi.mock('../../../../components/fields/CompanySelect', () => ({ default: () => null }));
 vi.mock('../../../../components/fields/DepartmentSelect', () => ({ default: () => null }));
 vi.mock('../../../../components/fields/DateEUField', () => ({ default: () => null }));
@@ -41,8 +47,11 @@ const CATALOG = {
   ],
 };
 
-function renderPanel(form: Record<string, unknown>, handlers: { onCategoryChange?: (v: string) => void; onStreamChange?: (v: string) => void } = {}) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderPanel(
+  form: Record<string, unknown>,
+  handlers: { onCategoryChange?: (v: string) => void; onStreamChange?: (v: string) => void } = {},
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
@@ -132,5 +141,17 @@ describe('ProjectPropertyPanel, a stream of another category kept from before th
     fireEvent.mouseDown(within(fieldRow('workspace.project.fields.category')).getByRole('combobox'));
     const options = within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent);
     expect(options).toEqual(['common:labels.none', 'Infrastructure', 'Business applications']);
+  });
+});
+
+describe('ProjectPropertyPanel, the costs beside it', () => {
+  it('reads the costs again when the IT lead is saved', async () => {
+    patch.mockResolvedValue({ data: {} });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    renderPanel({}, {}, client);
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.project.fields.itLead' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/portfolio/projects/proj-1', { it_lead_id: 'u-2' }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio-costs'] }), { timeout: 2_000 });
   });
 });
