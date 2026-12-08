@@ -47,6 +47,8 @@ function notFrozenWhy(status: string | undefined, canFreeze: boolean): string {
 
 export default function CostBudgetBand({ id, status, data, budget, typeName, onError }: {
   id: string;
+  /** The project's status, from its record. */
+  status?: string;
   data: RecordCosts;
   budget: ProjectBudget;
   typeName: (typeId: string | null) => string;
@@ -188,7 +190,6 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
       {variance && figure(
         t('portfolio:workspace.costs.budget.variance'),
         <Box component="span" className={['kanap-ov-val', tone(variance.amount)].filter(Boolean).join(' ')}>{varianceText(variance)}</Box>,
-        undefined,
         variance.causes.length > 0 && (
           <Link component="button" type="button" underline="hover" sx={{ fontSize: 12 }} onClick={() => setAllCauses(true)}>
             {t('portfolio:workspace.costs.budget.causes', { total: variance.causes.length })}
