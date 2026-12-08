@@ -7,6 +7,7 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 import { applyDataAccess } from '../../data-access/data-access';
 import { RecordHistoryService } from '../../audit/record-history.service';
+import { hiddenLineCount } from '../../data-access/hidden-links';
 
 // The writes of the costs of a project and of a request, through their routes' handlers, on a real
 // database (one transaction, rolled back; each person's write under a savepoint). Line A is paid by
@@ -122,14 +123,17 @@ const ctxOf = (w: World, runner: QueryRunner, who: 'mia' | 'nora' | 'lena') =>
 const reqOf = (w: World, runner: QueryRunner, who: 'mia' | 'nora' | 'lena') =>
   ({ tenant: { id: w.tenantId }, user: { sub: w.people[who] }, permissions: RIGHTS[who], isAdmin: false, queryRunner: { manager: runner.manager } });
 
-/** Runs `work` as `who` in a savepoint: kept on success, rolled back on a refusal, which it returns. */
+/**
+ * Runs `work` as `who` in a savepoint: kept on success, rolled back on a refusal, which it returns.
+ * Lena's work is always rolled back: the rollback is what gives the owner's role back (role changes
+ * stay in the data-access code, `data-access-inventory.spec.ts`).
+ */
 async function as(runner: QueryRunner, w: World, who: 'mia' | 'nora' | 'lena', work: () => Promise<unknown>): Promise<{ value?: any; error?: any }> {
   await runner.query('SAVEPOINT cost_write');
   try {
     if (who === 'lena') await applyDataAccess(runner, w.people.lena);
     const value = await work();
-    await runner.query('RESET ROLE');
-    await runner.query('RELEASE SAVEPOINT cost_write');
+    await runner.query(who === 'lena' ? 'ROLLBACK TO SAVEPOINT cost_write' : 'RELEASE SAVEPOINT cost_write');
     return { value };
   } catch (error) {
     await runner.query('ROLLBACK TO SAVEPOINT cost_write');
@@ -241,13 +245,15 @@ async function testTheRequest(h: Harness, runner: QueryRunner, w: World) {
   assert.equal(item.label, 'Study');
 }
 
-/** Converts the request as `who`, checks the project it gives with `check`, then undoes the conversion. */
+/**
+ * Converts the request as `who`, checks the project it gives with `check` (still as `who`: Lena reads
+ * only her lines, and counts the others through `data_access_hidden_count`), then undoes the conversion.
+ */
 async function convertAs(h: Harness, runner: QueryRunner, w: World, who: 'mia' | 'lena', check: (projectId: string) => Promise<void>) {
   await runner.query('SAVEPOINT conversion');
   try {
     if (who === 'lena') await applyDataAccess(runner, w.people.lena);
     const project = await h.crud.convertFromRequest(w.request, {}, w.tenantId, w.people[who], { manager: runner.manager });
-    await runner.query('RESET ROLE');
     await check(project.id);
   } finally {
     await runner.query('ROLLBACK TO SAVEPOINT conversion');
@@ -281,7 +287,8 @@ async function testTheConversion(h: Harness, runner: QueryRunner, w: World) {
     assert.equal(request.n, 1, 'the request keeps its own');
   });
   await convertAs(h, runner, w, 'lena', async (projectId) => {
-    assert.deepEqual(await projectLinks(projectId), [{ opex_id: w.lineA, shares: { 2026: { pct: 25 } }, covered_user_ids: [w.people.bob] }], 'D stays behind');
+    assert.deepEqual(await projectLinks(projectId), [{ opex_id: w.lineA, shares: { 2026: { pct: 25 } }, covered_user_ids: [w.people.bob] }]);
+    assert.equal(await hiddenLineCount(runner.manager, 'project', projectId), 0, 'D stays behind: no hidden link on the project');
     assert.deepEqual(await projectItems(projectId), [{ label: 'Study', amounts: { 2026: 700 } }]);
   });
 }
