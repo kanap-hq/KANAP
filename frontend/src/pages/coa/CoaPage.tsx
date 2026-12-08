@@ -20,7 +20,7 @@ import ManageCoAsDialog from './ManageCoAsDialog';
 import { CoaListItem, useCoaList } from './useCoaList';
 import { coaCoverage, coaRoleLabels } from './coaRoles';
 import { useCountryName } from '../../i18n/countries';
-import { neutralLinkSx, tealLinkSx } from '../../theme/formSx';
+import { attentionDotSx, neutralLinkSx, tealLinkSx } from '../../theme/formSx';
 import { statusColumnProps } from '../../components/grid/statusColumn';
 import { lineTypeUsageColumnProps } from '../../components/grid/lineTypeUsageColumn';
 import type { AccountNature } from '../../constants/accountNature';
@@ -59,15 +59,6 @@ type ConsolidationFilter = 'outside' | 'unmapped';
 function parseConsolidationFilter(raw: string | null): ConsolidationFilter | undefined {
   return raw === 'outside' || raw === 'unmapped' ? raw : undefined;
 }
-
-const attentionDotSx = {
-  display: 'inline-block',
-  width: 6,
-  height: 6,
-  borderRadius: '50%',
-  bgcolor: 'kanap.orange',
-  flexShrink: 0,
-} as const;
 
 function pickFallbackCoaId(coas: CoaListItem[]): string | undefined {
   return (

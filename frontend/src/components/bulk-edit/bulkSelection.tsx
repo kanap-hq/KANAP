@@ -35,7 +35,7 @@ const SelectionContext = createContext<SelectionApi | null>(null);
 /** The column of the row boxes: its header takes every row of the filter. */
 export const BULK_SELECTION_COLUMN = 'select';
 /** The box alone, centred: the cell's padding would push it past 44 px and cut it ("…"). */
-const SELECT_CELL_STYLE: CellStyle = { padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', textOverflow: 'clip' };
+export const SELECT_CELL_STYLE: CellStyle = { padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', textOverflow: 'clip' };
 const checkboxSx = { p: 0.25 } as const;
 
 /** Around the grid: the header of the box column, the box alone and centred. */

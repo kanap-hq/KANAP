@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, Link as MLink, MenuItem, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import type { CellStyle, ICellRendererParams } from 'ag-grid-community';
+import type { ICellRendererParams } from 'ag-grid-community';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
@@ -15,6 +15,7 @@ import { useNotify } from '../../components/notify/NotifyProvider';
 import ReportDataStatus from '../../components/reports/ReportDataStatus';
 import { reportFilterMenuProps } from '../../components/reports/ReportLayout';
 import ServerDataGrid, { type EnhancedColDef, type ListRequest } from '../../components/ServerDataGrid';
+import { SELECT_CELL_STYLE } from '../../components/bulk-edit/bulkSelection';
 import { KanapDialog, PropertyRow, StatusDot } from '../../components/design';
 import { RelationRef, RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../components/workspace/RelationsTable';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
@@ -198,8 +199,6 @@ const ZoneNameContext = createContext<(code: string | null) => string>((code) =>
 const isSelected = (selection: Selection, id: string) => (selection.all ? !selection.ids.has(id) : selection.ids.has(id));
 const checkboxSx = { p: 0.25 } as const;
 const SELECTION_COLUMN = 'select';
-/** The box alone, centred: the cell's padding would push it past 44 px and cut it. */
-const SELECT_CELL_STYLE: CellStyle = { padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', textOverflow: 'clip' };
 /** Stable: a new function would have AG Grid draw its rows again. */
 const rowId = (row: AdministrationAssetRow) => row.id;
 /** Names shown in a cell before "+n". */

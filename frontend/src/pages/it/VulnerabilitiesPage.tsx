@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import WarningAmberOutlined from '@mui/icons-material/WarningAmberOutlined';
-import type { CellStyle, ICellRendererParams } from 'ag-grid-community';
+import type { ICellRendererParams } from 'ag-grid-community';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
@@ -17,6 +17,7 @@ import PageHeader from '../../components/PageHeader';
 import ReportDataStatus from '../../components/reports/ReportDataStatus';
 import { reportFilterMenuProps } from '../../components/reports/ReportLayout';
 import ServerDataGrid, { EnhancedColDef, type ListRequest } from '../../components/ServerDataGrid';
+import { SELECT_CELL_STYLE } from '../../components/bulk-edit/bulkSelection';
 import { KanapDialog, PropertyRow } from '../../components/design';
 import { RelationRef } from '../../components/workspace/RelationsTable';
 import { useFeatures } from '../../config/FeaturesContext';
@@ -1136,8 +1137,6 @@ function BulkStateDialog({ open, onClose, selection, request, onDone }: {
 
 /** The column of the row boxes: its header ticks every row of the filter. */
 const SELECTION_COLUMN = 'select';
-/** The box alone, centred: the cell's padding would push it past 44 px and cut it ("…"). */
-const SELECT_CELL_STYLE: CellStyle = { padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', textOverflow: 'clip' };
 /** Stable: a new function would have AG Grid draw its rows again. */
 const rowId = (row: VulnerabilityRow) => row.id;
 
