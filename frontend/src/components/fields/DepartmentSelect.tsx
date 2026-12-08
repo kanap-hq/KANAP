@@ -8,6 +8,7 @@ import { formatItemRef } from '../../utils/item-ref';
 import { FieldLabel } from '../design';
 import { drawerAutocompleteListboxSx } from '../../theme/formSx';
 import OptionWithHint from './OptionWithHint';
+import { assignRef } from '../../utils/assignRef';
 
 type Department = { id: string; name: string; company_id?: string | null; item_number?: number | null };
 
@@ -27,15 +28,6 @@ type DepartmentSelectProps = {
   hideLabel?: boolean;
   textFieldSx?: SxProps<Theme>;
 };
-
-function assignRef<T>(target: React.Ref<T | null> | undefined, value: T | null) {
-  if (!target) return;
-  if (typeof target === 'function') {
-    target(value);
-  } else {
-    (target as React.MutableRefObject<T | null>).current = value;
-  }
-}
 
 const DepartmentSelect = React.forwardRef<HTMLInputElement, DepartmentSelectProps>(function DepartmentSelect(
   {
