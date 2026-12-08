@@ -9,6 +9,7 @@ import { FxIngestionService } from './fx-ingestion.service';
 import { FxRateService } from './fx-rate.service';
 import { ISO_CURRENCIES } from './iso-currencies';
 import { lockRateSetWrite } from './rate-set-lock';
+import { isUsableRate } from './usable-rate';
 
 export type ManualRateInput = { currency: string; year: number; rate: number };
 export type ManualRateTarget = { currency: string; year: number };
@@ -74,11 +75,6 @@ function codedError(status: 400 | 404, code: string, message: string): never {
   const body = { code, message };
   if (status === 404) throw new NotFoundException(body);
   throw new BadRequestException(body);
-}
-
-/** A usable cross rate: finite and strictly positive. Same rule as the ingestion. */
-function isUsableRate(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
 function roundRate(rate: number): number {
