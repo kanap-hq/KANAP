@@ -188,7 +188,6 @@ Shared abstractions for consistency and maintainability:
 Shared hooks and components for consistency:
 - **useModuleItemNav**: Generic prev/next navigation inside a workspace, behind the module-specific `use*Nav` hooks
 - **useVirtualRows**: Virtual scrolling for large lists
-- **WorkspaceLayout**: Reusable workspace page layout with tabs
 - **EnumEditor**: Generic settings editor with virtual scrolling
 
 **See**: [frontend-architecture.md](frontend-architecture.md)

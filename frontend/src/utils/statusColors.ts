@@ -125,15 +125,6 @@ export const KNOWLEDGE_STATUS_COLORS: Record<string, string> = {
   obsolete: 'default',
 };
 
-/** Priority levels (shared across tasks/requests/projects) */
-export const PRIORITY_COLORS: Record<string, string> = {
-  blocker: 'error',
-  high: 'warning',
-  normal: 'default',
-  low: 'default',
-  optional: 'default',
-};
-
 /** Lifecycle statuses (interfaces, applications, connections) */
 export const LIFECYCLE_COLORS: Record<string, string> = {
   proposed: 'info',
