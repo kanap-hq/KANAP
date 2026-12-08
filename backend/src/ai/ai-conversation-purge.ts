@@ -1,17 +1,12 @@
 import { EntityManager } from 'typeorm';
 import { deleteStorageObjects } from '../admin/tenants/tenant-data-purge';
 import { StorageService } from '../common/storage/storage.service';
+import { toCount } from '../common/to-count';
 
 export type AiConversationPurgeResult = {
   messages: number;
   storagePaths: string[];
 };
-
-function toCount(value: unknown): number {
-  if (value == null) return 0;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
 
 /**
  * Deletes the given conversations of one tenant, and returns the storage keys

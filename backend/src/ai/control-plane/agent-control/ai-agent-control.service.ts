@@ -4,14 +4,12 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { PRODUCT_NAME } from '../../../config/product';
 import { FindOptionsWhere, In, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { Features } from '../../../config/features';
-import { decodeNumericHtmlEntities } from '../../../common/html-entities';
 import { escapeLikePattern } from '../../../common/ag-grid-filtering';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiPolicyService } from '../../ai-policy.service';
 import {
   AGENT_AUTONOMY_POLICY_SOURCE,
   AgentAutonomyMode,
-  actionClassForCapabilityName,
   agentAutonomyPolicyKey,
   approvedCapabilityForAutonomyActionClass,
   autonomyGrantRequiresAcknowledgement,
@@ -44,14 +42,12 @@ import {
   markWorkItemAttemptFailure,
   monitoringAlertDedupKey,
   resolveAuditEventLinks,
-  SRE_MONITORING_ALLOWED_CAPABILITIES,
   withOrphanedAuditLinks,
 } from '../agent/ai-agent-work-queue.service';
 import { AttentionScope, countAttention, stampAttentionAcknowledged } from './ai-agent-attention.util';
 import { helpdeskAgentDefaults, sreAgentDefaults } from '../agent/agent-definition-defaults';
 import { LEGACY_GLPI_TICKETING_PROVIDER_KEY } from '../providers/provider-constants';
 import { AiAdapterConfig } from '../providers/adapter-config.entity';
-import { normalizeMonitoringScopePolicy } from '../agent/monitoring-targeting';
 import { requireMonitoringBinding } from '../agent/provider-binding';
 import { requireTicketingBinding, resolveTicketingBinding } from '../agent/ticketing-binding';
 import {
@@ -88,9 +84,6 @@ import {
 } from '../capability/capability-contract';
 import {
   AiCapabilityRegistry,
-  KANAP_ENTITY_FAMILIES,
-  KanapEntityFamily,
-  providerCapabilityContracts,
 } from '../capability/ai-capability.registry';
 import { AiAgentBuiltinQuotaService } from '../agent/ai-agent-builtin-quota.service';
 import { AiCapabilityDispatcherService } from '../dispatcher/ai-capability-dispatcher.service';
@@ -119,7 +112,6 @@ import { AiRunStep } from '../entities/ai-run-step.entity';
 import { AiToolExecution } from '../entities/ai-tool-execution.entity';
 import { AiLiveTestTargetService } from '../live-readiness/ai-live-test-target.service';
 import { AiProviderRegistryService } from '../providers/provider-registry.service';
-import { MAX_INTERNAL_NOTE_CHARS, MAX_PUBLIC_REPLY_CHARS } from '../providers/ticket-safety';
 import {
   MonitoringReferenceCatalogKind,
   ProviderActionExecutionReadiness,
@@ -129,7 +121,6 @@ import {
   TicketAttachmentRef,
   TicketRecord,
   TicketReferenceCatalogKind,
-  ticketActorRoleFromResponsePolicy,
 } from '../providers/provider.types';
 import {
   AiAgentPromptCompilerService,
@@ -144,7 +135,6 @@ import {
   RUNTIME_SAFETY_FLOOR_SYNTHESIS,
   RUNTIME_SAFETY_FLOOR_ADMINISTRATIVE_REPLY,
   RUNTIME_SAFETY_FLOOR_TECHNICIAN_BRIEF,
-  VerbatimCandidate,
 } from './ai-agent-prompt-compiler.service';
 import {
   AiDiagnosticBriefSynthesisService,
@@ -152,7 +142,6 @@ import {
   DiagnosticBriefAlertEvidence,
   DiagnosticBriefResult,
   DiagnosticBriefSynthesisInput,
-  DiagnosticHistorySummary,
   estimateDiagnosticBriefUsage,
 } from './ai-diagnostic-brief-synthesis.service';
 import {
@@ -161,7 +150,6 @@ import {
 } from './ai-kanap-entity-context.service';
 import {
   ActionPlannerResult,
-  ActionPlannerPromptInput,
   AiAgentActionPlannerService,
   estimateActionPlannerUsage,
   PlannerAction,
@@ -169,7 +157,6 @@ import {
 } from './ai-agent-action-planner.service';
 import {
   AiKnowledgeSearchPlannerService,
-  KnowledgePlannerCandidate,
   KnowledgeResultInterpretation,
   KnowledgeSearchPlan,
   MAX_INTERPRETER_PASSAGE_CANDIDATES,
@@ -182,9 +169,7 @@ import {
   operatingContextLeakDetected,
   estimateReplySynthesisUsage,
   ReplySynthesisEntitySource,
-  ReplySynthesisRejectedSource,
   ReplySynthesisResult,
-  ReplySynthesisSource,
 } from './ai-reply-synthesis.service';
 import { conversationGateTheAgentReads, imageEvidenceOfPublicItems, ticketItemsTheAgentReads } from './agent-ticket-sources';
 import {
@@ -211,31 +196,18 @@ import { decideAutomaticPreparedAction, orderAutomaticPreparedActions } from './
 import { Tenant } from '../../../tenants/tenant.entity';
 import { tenantSeedLanguage } from '../../../analytics/recommended-dimensions.seed';
 import {
-  normalizeKnowledgeText,
-  cleanKnowledgeCandidate,
   uniqueKnowledgeCandidates,
-  extractKnowledgePhrases,
-  extractKnowledgeTokens,
-  buildKnowledgeQuery,
-  buildKnowledgeQueryCandidates,
   buildShortKnowledgeQueryCandidates,
   buildWebSearchQueryCandidates,
-  stripKnowledgeAccents,
-  latestRequesterBody,
   extractKnowledgePreferenceTerms,
   buildFallbackKnowledgeSearchPlan,
   knowledgeItemsFromOutput,
-  stripWebText,
   webSearchItemsFromOutput,
   knowledgeDocumentFromOutput,
   knowledgeDocumentRef,
-  knowledgeCandidateKey,
-  knowledgeScoreSortValue,
   mergeKnowledgeAttempts,
   plannerCandidatesFromKnowledge,
   applyKnowledgeInterpretation,
-  knowledgeRelevanceTerms,
-  knowledgeItemLexicalOverlap,
   filterKnowledgeItemsByRelevance,
   plannerKnowledgeSummary,
   plannerWebSummary,
@@ -247,7 +219,6 @@ import {
   serializeTicketImageExtraction,
   serializeKnowledgeInterpretation,
   knowledgeInterpretationWithoutTexts,
-  ticketLooksFrench,
   knowledgePassagesFromOutput,
   knowledgePassageQuery,
   MAX_KNOWLEDGE_DOCUMENTS_FOR_REPLY,
@@ -283,13 +254,10 @@ import {
   serializeAgentAuditEvent,
 } from './agent-control-serializers.util';
 import {
-  readKanapDataBlock,
   addEstimatedUsage,
   dateKey,
   withinDateRange,
   cleanSingleLine,
-  requireBoundedLine,
-  hasOwn,
   uniqueBoundsApplied,
   cleanAgentKey,
   slugAgentKey,
@@ -299,19 +267,12 @@ import {
   normalizedPolicyObject,
   normalizePersona,
   normalizeResponsePolicyForConfig,
-  autonomyLevelRank,
-  capabilityNameFromEntry,
   normalizeAllowedCapabilitiesForConfig,
   normalizeScopePolicyForAgentType,
   definitionAllowsCapability,
   allowedCapabilityNames,
-  lifecycleAllowedTransitions,
-  lifecycleTransitionKey,
   normalizePlannerStatusTransitionKey,
-  lifecycleTransitionByKey,
   lifecycleTransitionIsTerminal,
-  preferredTerminalLifecycleTransition,
-  plannerStatusTransitionIsTerminal,
   resolvePlannerStatusTransition,
   plannerActionKindKey,
   resolvePlannerAssignmentTarget,
@@ -328,12 +289,10 @@ import {
   proposalHash,
 } from './agent-control-definition.util';
 import {
-  possibleCapabilityCapsForAgentType,
   proposalStillBlocksRegeneration,
   actionSortTime,
   actionIsActivePending,
   definitionIdFromMetadata,
-  numberFromMetadata,
   withApprovedBatchContext,
   approvedBatchExecutionAttempts,
   actionExecutionSkipReason,
@@ -357,47 +316,20 @@ import {
   TARGETING_CATALOG_OPTIONS_TTL_MS,
   TARGETING_ENUM_OPTIONS_TTL_MS,
   TARGETING_OPTIONS_STALE_SERVE_MS,
-  UUID_RE,
 } from './agent-control-constants.util';
 
 import {
   actionRequestIdsFromCapabilityOutput,
-  parseTime,
-  isoFromTime,
   actionPayloadBody,
-  actionPayloadVisibility,
-  actionProviderResultNoteId,
-  actionExecutedTime,
   normalizeTimelineBody,
-  ticketNoteTime,
-  ticketNoteFingerprint,
-  latestTicketNote,
-  resolveActionProviderNote,
-  actionConversationTime,
-  actionConversationTimeOrNull,
-  latestExecutedAction,
-  isKanapMarkedBody,
   buildTicketTimeline,
   evaluateConversationGate,
-  timelineSummaryLines,
   buildTriageNote,
-  configuredReplyLanguage,
   resolveReplyLanguage,
   withdrawnReplySentence,
   type WithdrawnReplyKind,
   withNoteNotice,
-  normalizeKnowledgeReplyText,
   sanitizeForProvider,
-  sanitizeInlineForProvider,
-  renderProviderBody,
-  latestRequesterExcerpt,
-  replyLocale,
-  sourceLineFromKnowledge,
-  sourceLineFromWeb,
-  fallbackSourceLines,
-  synthesisSourceLine,
-  rejectedSynthesisSourceLine,
-  limitedSourceLines,
   renderSynthesizedRequesterReply,
   citedSourceCount,
   renderSynthesizedTriageNote,
@@ -545,7 +477,6 @@ import {
   cleanAgentPriority,
   metadataObject,
   stringFromMetadata,
-  toIso,
   trimmedString,
   manualTicketRef,
   approvalDecisionReason,
@@ -558,7 +489,6 @@ import {
   adapterFailureMessage,
   safeLimit,
   clampText,
-  stripHeadlineTags,
 } from './agent-control-util';
 import { codedForbidden } from '../../../auth/module-right-required';
 

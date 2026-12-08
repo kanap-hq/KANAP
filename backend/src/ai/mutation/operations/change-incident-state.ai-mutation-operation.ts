@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { textOrNull } from '../../../common/text-or-null';
 import { IncidentsService } from '../../../incidents/services/incidents.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import {
@@ -28,12 +29,6 @@ type ChangeIncidentStateInput = {
   action: ChangeIncidentStateAction;
   reason: string;
 };
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized || null;
-}
 
 function actionOf(value: unknown): ChangeIncidentStateAction {
   return value === 'cancel' ? 'cancel' : 'reopen';

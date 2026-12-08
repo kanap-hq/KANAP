@@ -73,7 +73,6 @@ import {
   AiToolName,
 } from './ai.types';
 
-const QUERY_ENTITY_TYPE_SUMMARY = AI_QUERY_ENTITY_TYPES.join(', ');
 const CONTEXT_ENTITY_TYPE_SUMMARY = AI_CONTEXT_ENTITY_TYPES.join(', ');
 /** The families with a history whose page asks more than their read (a person's, a role's), with what it asks. */
 const STRICTER_RECORD_HISTORY = AI_RECORD_HISTORY_ENTITY_TYPES.flatMap((entityType) => {

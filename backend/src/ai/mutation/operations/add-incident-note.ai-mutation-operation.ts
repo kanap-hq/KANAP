@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { textOrNull } from '../../../common/text-or-null';
 import { IncidentEntriesService } from '../../../incidents/services/incident-entries.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import {
@@ -25,12 +26,6 @@ type AddIncidentNoteInput = {
   content: string;
   occurred_at?: string | null;
 };
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized || null;
-}
 
 function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {
   const current = preview.current_values ?? {};

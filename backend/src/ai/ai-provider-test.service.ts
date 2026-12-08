@@ -1,6 +1,7 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import { modelKeyDestination } from '../common/secret-destination';
 import { assertPublicHttpTarget } from '../common/ssrf-guard';
+import { textOrNull } from '../common/text-or-null';
 import { AiSecretCipherService } from './ai-secret-cipher.service';
 import {
   PROVIDER_TEST_MAX_RETRIES,
@@ -47,12 +48,6 @@ export type AiModelTestStoredEntry = {
 
 export const MODEL_KEY_NEEDED_FOR_ADDRESS = 'The address changed: enter the API key again.';
 
-function normalizeNullableString(value: unknown): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized === '' ? null : normalized;
-}
-
 @Injectable()
 export class AiProviderTestService {
   constructor(
@@ -63,10 +58,10 @@ export class AiProviderTestService {
   /** Tests the provider settings exactly as given: the caller brings the key (`testModelDraft`). */
   async testProvider(input: AiProviderTestInput): Promise<AiProviderTestResult> {
     const startedAt = Date.now();
-    const provider = normalizeNullableString(input.llm_provider);
-    const model = normalizeNullableString(input.llm_model);
-    const endpointUrl = normalizeNullableString(input.llm_endpoint_url);
-    const apiKey = normalizeNullableString(input.llm_api_key);
+    const provider = textOrNull(input.llm_provider);
+    const model = textOrNull(input.llm_model);
+    const endpointUrl = textOrNull(input.llm_endpoint_url);
+    const apiKey = textOrNull(input.llm_api_key);
 
     if (endpointUrl) {
       try {
@@ -205,10 +200,10 @@ export class AiProviderTestService {
   ): Promise<AiProviderTestResult> {
     const pick = <K extends keyof AiModelTestDraft & keyof AiModelTestStoredEntry>(key: K) =>
       (draft[key] !== undefined ? draft[key] : stored?.[key] ?? null) as AiModelTestStoredEntry[K];
-    const provider = normalizeNullableString(pick('provider'));
-    const model = normalizeNullableString(pick('model'));
-    const endpointUrl = normalizeNullableString(pick('endpoint_url'));
-    let apiKey = normalizeNullableString(draft.api_key);
+    const provider = textOrNull(pick('provider'));
+    const model = textOrNull(pick('model'));
+    const endpointUrl = textOrNull(pick('endpoint_url'));
+    let apiKey = textOrNull(draft.api_key);
     if (!apiKey && stored?.api_key_encrypted) {
       const sameDestination = modelKeyDestination(provider, endpointUrl)
         === modelKeyDestination(stored.provider, stored.endpoint_url);

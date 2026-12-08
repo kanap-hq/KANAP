@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { decodeHtmlEntities } from '../../../common/html-entities';
 import type { ImportedImageReference } from '../../../common/document-import-markdown';
 import { assertMarkdownSize } from '../../../common/markdown-limits';
+import { textOrNull } from '../../../common/text-or-null';
 import {
   findImportedImageReferences,
   htmlToMarkdown,
@@ -87,14 +88,6 @@ function normalizeRelationType(value: unknown): unknown {
     return undefined;
   }
   return normalized;
-}
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) {
-    return null;
-  }
-  const normalized = String(value).trim();
-  return normalized || null;
 }
 
 /** The task screens' label. An empty value is the stored default `normal`, shown as Medium. */

@@ -8,7 +8,6 @@ import { codedForbidden, requestContextMissing } from '../../../auth/module-righ
 
 const ENV_REF_RE = /^[A-Z][A-Z0-9_]{1,127}$/;
 const SECRET_REF_RE = /^[A-Za-z0-9][A-Za-z0-9_./:@-]{0,255}$/;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SECRET_KEY_RE = /(api[-_]?key|token|secret|password|authorization|cookie|session|client_secret|credential)/i;
 const SECRET_VALUE_RE = /\b(Bearer\s+[A-Za-z0-9._~+/=-]{12,}|(?:password|token|secret|api[-_]?key)\s*[:=]\s*[^ \n\r\t]+)/i;
 const BANNED_REF_VALUES = new Set(['', '*', 'all', 'any', 'none', 'null', 'undefined']);
