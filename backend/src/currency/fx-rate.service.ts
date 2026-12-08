@@ -75,12 +75,6 @@ export class FxRateService {
     return manager ? manager.getRepository(CurrencyRateSet) : this.rateSets;
   }
 
-  async getRateSetById(id: string, opts?: { manager?: EntityManager }) {
-    if (!id) return null;
-    const repo = this.repo(opts?.manager);
-    return repo.findOne({ where: { id } });
-  }
-
   async getLatestRateSet(
     tenantId: string,
     fiscalYear: number,
