@@ -7,6 +7,7 @@ import { Reflector } from '@nestjs/core';
 import { PermissionGuard } from '../../auth/permission.guard';
 import { PortfolioProjectsController } from '../portfolio-projects.controller';
 import { PortfolioRequestsController } from '../portfolio-requests.controller';
+import { backendPath } from '../../common/__tests__/backend-root';
 import { costsViewOf, spreadOverYears } from '../portfolio-time-costs.service';
 
 // The cost of a project's and a request's time, around its computation (the figures are in
@@ -166,18 +167,34 @@ function testTheSpread() {
   assert.deepEqual(both(6, '2026-03-01', '2027-02-01', '2026-05-01'), { estimate: { 2027: 6 }, remaining: { 2027: 6 } });
 }
 
-/** Kad and MCP read nothing of the costs: no file of `src/ai` imports the services of the costs. */
-function testNoAiImport() {
-  const root = join(__dirname, '..', '..', 'ai');
-  const offenders: string[] = [];
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const path = join(dir, name);
-      if (statSync(path).isDirectory()) walk(path);
-      else if (name.endsWith('.ts') && /portfolio-(?:time-)?costs|portfolio-cost-writes|portfolio-cost-baselines/.test(readFileSync(path, 'utf8'))) offenders.push(path);
+/**
+ * The `.ts` sources under `src/<dir>`, test folders left out, read from the backend directory: under
+ * ts-node as from the compiled suite (`ci-dist/`, where no `.ts` file is copied). Fails when it read
+ * none, so that a guard never passes on an empty tree.
+ */
+function sourcesUnder(dir: string): Array<{ rel: string; text: string }> {
+  const src = backendPath('src');
+  const files: Array<{ rel: string; text: string }> = [];
+  const walk = (path: string) => {
+    for (const name of readdirSync(path)) {
+      const child = join(path, name);
+      if (statSync(child).isDirectory()) {
+        if (name !== '__tests__') walk(child);
+      } else if (name.endsWith('.ts')) {
+        files.push({ rel: relative(src, child).split(sep).join('/'), text: readFileSync(child, 'utf8') });
+      }
     }
   };
-  walk(root);
+  walk(join(src, dir));
+  assert.ok(files.length > 0, `no source read under src/${dir}`);
+  return files;
+}
+
+/** Kad and MCP read nothing of the costs: no file of `src/ai` imports the services of the costs. */
+function testNoAiImport() {
+  const offenders = sourcesUnder('ai')
+    .filter((file) => /portfolio-(?:time-)?costs|portfolio-cost-writes|portfolio-cost-baselines/.test(file.text))
+    .map((file) => file.rel);
   assert.deepEqual(offenders, []);
 }
 
@@ -196,19 +213,7 @@ const BASELINE_TABLE_NAMED_BY = [
 ];
 
 function testTheBaselineTableIsNamedByItsOwnersOnly() {
-  const root = join(__dirname, '..', '..');
-  const naming: string[] = [];
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const path = join(dir, name);
-      if (statSync(path).isDirectory()) {
-        if (name !== '__tests__') walk(path);
-      } else if (name.endsWith('.ts') && readFileSync(path, 'utf8').includes('portfolio_project_cost_baselines')) {
-        naming.push(relative(root, path).split(sep).join('/'));
-      }
-    }
-  };
-  walk(root);
+  const naming = sourcesUnder('').filter((file) => file.text.includes('portfolio_project_cost_baselines')).map((file) => file.rel);
   assert.deepEqual(naming.sort(), BASELINE_TABLE_NAMED_BY);
 }
 
