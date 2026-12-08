@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { isActiveAt, isDisabled } from '../common/status';
 import { generateWorkingDays, isKnownCountry, isKnownRegion } from './public-holidays';
 import { trailingRun } from '../common/text-scan';
+import { isRecord } from '../common/object-guards';
 
 /**
  * Working-day calendars: the one validation of `days_by_year` shared by the
@@ -56,10 +57,6 @@ function refusal(message: string, where: { year?: string; month?: number } = {})
   return new BadRequestException({ statusCode: 400, error: 'Bad Request', message, field: 'days_by_year', ...where });
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /** One month's days as a normalised decimal string ("18", "19.083333"), or a refusal naming the month. */
 function normalizeDay(raw: unknown, year: string, month: number): string {
   const label = `${MONTH_NAMES[month - 1]} ${year}`;
@@ -103,7 +100,7 @@ function normalizeDay(raw: unknown, year: string, month: number): string {
  * BadRequestException whose message is a sentence for the user.
  */
 export function normalizeDaysByYear(raw: unknown, opts: { partial?: boolean } = {}): Record<string, string[] | null> {
-  if (!isPlainObject(raw)) throw refusal('Give the working days per year.');
+  if (!isRecord(raw)) throw refusal('Give the working days per year.');
   const result: Record<string, string[] | null> = {};
   for (const [rawKey, value] of Object.entries(raw)) {
     const year = rawKey.trim();
@@ -130,7 +127,7 @@ export function normalizeDaysByYear(raw: unknown, opts: { partial?: boolean } = 
  * year, a year sent as null is removed, the other years are kept as stored.
  */
 export function mergeDaysByYear(stored: CalendarDays | null | undefined, patch: Record<string, string[] | null>): CalendarDays {
-  const merged: CalendarDays = { ...(isPlainObject(stored) ? (stored as CalendarDays) : {}) };
+  const merged: CalendarDays = { ...(isRecord(stored) ? (stored as CalendarDays) : {}) };
   for (const [year, months] of Object.entries(patch)) {
     if (months === null) delete merged[year];
     else merged[year] = [...months];
@@ -156,7 +153,7 @@ function toInfo(row: any): WorkingDayProfileInfo {
     name: row.name,
     status: isDisabled(row.status) ? 'disabled' : 'enabled',
     disabled_at: disabledAt,
-    days_by_year: isPlainObject(row.days_by_year) ? (row.days_by_year as CalendarDays) : {},
+    days_by_year: isRecord(row.days_by_year) ? (row.days_by_year as CalendarDays) : {},
     country_iso: row.country_iso ?? null,
     region_code: row.region_code ?? null,
   };
@@ -171,7 +168,7 @@ const PROFILE_COLUMNS = 'w.id, w.code, w.name, w.status, w.disabled_at, w.days_b
  * year, naming it).
  */
 export function calendarDaysFor(info: WorkingDayProfileInfo, year: number): string[] | null {
-  const stored = isPlainObject(info.days_by_year) ? info.days_by_year[String(year)] : undefined;
+  const stored = isRecord(info.days_by_year) ? info.days_by_year[String(year)] : undefined;
   if (Array.isArray(stored)) return stored;
   const country = info.country_iso;
   if (!country || !Number.isInteger(year) || year < CALENDAR_YEAR_MIN || year > CALENDAR_YEAR_MAX) return null;

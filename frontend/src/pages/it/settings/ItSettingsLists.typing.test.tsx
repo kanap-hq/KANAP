@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 import { KanapDialogProvider } from '../../../components/design';
 import ItOperationsSettingsPage from '../ItOperationsSettingsPage';
@@ -42,7 +42,7 @@ const settings = {
   lockedCodes: {}, protectedCodes: {},
 } as unknown as ItOpsSettings;
 
-const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 /** Runs `step` outside `act`, as a keystroke or a server answer in the browser: React renders it on its own schedule. */
 async function outsideAct(step: () => void) {
@@ -64,7 +64,14 @@ function typeInto(field: HTMLInputElement, value: string) {
 }
 
 describe('A save answered while another field of the list is typed', () => {
+  // The pause of a typed text is a timer: the clock is the test's, `shouldAdvanceTime` leaves the
+  // queries of Testing Library running on the wall.
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     get.mockReset();
     patch.mockReset();
     handed.subnets.length = 0;
@@ -128,7 +135,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(patch).toHaveBeenCalledTimes(2);
     expect(vlanOf(1)).toBe(125);
     expect(vlan.value).toBe('125');
-  }, 20000);
+  });
 
   it('puts the refused CIDR back and keeps the VLAN typed meanwhile, which goes with the stored CIDR', async () => {
     const { section } = await openSubnets();
@@ -156,7 +163,7 @@ describe('A save answered while another field of the list is typed', () => {
     const second = (patch.mock.calls[1][1] as { subnets: Array<{ cidr: string; vlan_number: unknown }> }).subnets[0];
     expect([second.cidr, second.vlan_number]).toEqual(['10.1.0.0/24', 125]);
     expect(vlan.value).toBe('125');
-  }, 20000);
+  });
 
   it('shows the stored subnets again when the CIDR is refused and nothing was typed since', async () => {
     const { section, refuse } = await openSubnets();
@@ -169,7 +176,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(within(section).getByDisplayValue('10.1.0.0/24')).toBeTruthy();
     expect(shownReasons(section, 'CIDR refused.')).toHaveLength(1);
     expect(patch).toHaveBeenCalledTimes(1);
-  }, 20000);
+  });
 
   /** The reasons written under the cells (the list reads them out apart, out of sight). */
   const shownReasons = (scope: HTMLElement, text: string) => within(scope).queryAllByText(text).filter((node) => !node.closest('[role="alert"]'));
@@ -192,7 +199,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(shownReasons(section, 'CIDR refused.')).toHaveLength(1);
     const vlan = within(section).getByRole('spinbutton', { name: 'VLAN 10.1.0.0/24' });
     expect(vlan.getAttribute('aria-invalid')).not.toBe('true');
-  }, 20000);
+  });
 
   it('keeps the mark and the reason while another cell is saved, and drops them once the cell is changed', async () => {
     const { section, answer, refuse } = await openSubnets();
@@ -215,7 +222,7 @@ describe('A save answered while another field of the list is typed', () => {
     await wait(50);
     expect(within(section).getByRole('textbox', { name: 'CIDR 10.4.0.0/24' }).getAttribute('aria-invalid')).not.toBe('true');
     expect(within(section).queryByText('CIDR refused.')).toBeNull();
-  }, 20000);
+  });
 
   it('marks two refused cells, each with its own reason written once', async () => {
     const { section, refuse } = await openSubnets();
@@ -239,7 +246,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(describedText(office)).toContain('Description refused.');
     expect(shownReasons(section, 'CIDR refused.')).toHaveLength(1);
     expect(shownReasons(section, 'Description refused.')).toHaveLength(1);
-  }, 20000);
+  });
 
   const twoSubnets = {
     ...settings,
@@ -287,7 +294,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
     await wait(800);
     expect(patch).toHaveBeenCalledTimes(2);
-  }, 20000);
+  });
 
   it('puts back a description refused after its pause while the field keeps the focus, with no other refusal', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
@@ -301,7 +308,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(lab.value).toBe('Lab');
     expect(lab.getAttribute('aria-invalid')).toBe('true');
     expect(describedText(lab)).toContain('Description refused.');
-  }, 20000);
+  });
 
   it('puts back a description refused after its pause in the row whose CIDR was refused before', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
@@ -317,7 +324,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(office.getAttribute('aria-invalid')).toBe('true');
     expect(describedText(office)).toContain('Description refused.');
     expect(describedText(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }))).toContain('CIDR refused.');
-  }, 20000);
+  });
 
   it('puts back a refused box and a refused zone of another row while another refusal stands', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
@@ -340,7 +347,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(zone.getAttribute('aria-invalid')).toBe('true');
     expect(describedText(zone)).toContain('Zone refused.');
     expect(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
-  }, 20000);
+  });
 
   // The server stores a description without its outer spaces.
   const trimmed = (body: any) => ({ ...body, subnets: body.subnets.map((row: any) => ({ ...row, description: row.description.trim() })) });
@@ -365,7 +372,7 @@ describe('A save answered while another field of the list is typed', () => {
     await act(async () => { answer(trimmed); });
     await wait(50);
     expect(lab.value).toBe('Lab x');
-  }, 20000);
+  });
 
   it('shows the stored form of a text answered while the cursor stayed once the field is left', async () => {
     const { section, answer } = await openSubnets(twoSubnets);
@@ -381,7 +388,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(lab.value).toBe('Lab');
     await wait(800);
     expect(patch).toHaveBeenCalledTimes(1);
-  }, 20000);
+  });
 
   it('keeps the text typed since when the answer of an earlier save of the same cell comes back', async () => {
     const { section, answer } = await openSubnets(twoSubnets);
@@ -398,7 +405,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(patch).toHaveBeenCalledTimes(2);
     expect(descriptionsSent(1)).toEqual(['Office', 'Lab x']);
     expect(lab.value).toBe('Lab x');
-  }, 20000);
+  });
 
   it('keeps the text under the cursor when the list is loaded again while it is typed, or as stored once its save is answered', async () => {
     const { section, answer, queryClient } = await openSubnets(twoSubnets);
@@ -433,7 +440,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(lab.value).toBe('Lab ');
     await typeKeys(lab, 'x');
     expect(lab.value).toBe('Lab x');
-  }, 20000);
+  });
 
   it('says nothing of a refused value typed over since, and sends the value typed since', async () => {
     const { section, answer, refuse } = await openSubnets();
@@ -455,7 +462,7 @@ describe('A save answered while another field of the list is typed', () => {
     await wait(50);
     expect(within(section).queryByText('CIDR refused.')).toBeNull();
     expect(cidr.value).toBe('10.4.0.0/24');
-  }, 20000);
+  });
 
   it('never says Saved when a refused value was typed over since with a value that cannot go', async () => {
     const { section, refuse } = await openSubnets();
@@ -475,7 +482,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(patch).toHaveBeenCalledTimes(1);
     expect(within(section).queryByText('CIDR refused.')).toBeNull();
     expect(shown).not.toContain('Saved');
-  }, 20000);
+  });
 
   it('writes the reason under every cell a refusal marks, read out once', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
@@ -502,7 +509,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(shownReasons(section, 'Descriptions refused.')).toHaveLength(1);
     expect(screen.queryAllByRole('alert').filter((one) => one.textContent === 'Descriptions refused.')).toHaveLength(0);
     expect(describedText(lab)).toContain('Descriptions refused.');
-  }, 20000);
+  });
 
   it('reads out the refusal of a row a long list does not render, once, also when the row comes back into view', async () => {
     const many = {
@@ -533,7 +540,7 @@ describe('A save answered while another field of the list is typed', () => {
     const back = within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' });
     expect(describedText(back)).toContain('CIDR refused.');
     expect(alerts()).toEqual([first]);
-  }, 20000);
+  });
 
   it('reads out a second refusal with the same reason as one still marked, without reading the first again', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
@@ -551,7 +558,7 @@ describe('A save answered while another field of the list is typed', () => {
     // One announcement per refusal: the first stays as it was, the second is a node of its own.
     expect(alerts()).toHaveLength(2);
     expect(alerts()[0]).toBe(first);
-  }, 20000);
+  });
 
   it('keeps a row added and still empty, with the cursor, when a save is refused', async () => {
     const { section, refuse } = await openSubnets();
@@ -569,7 +576,7 @@ describe('A save answered while another field of the list is typed', () => {
     await wait(50);
     expect(cidrs().map((field) => field.value)).toEqual(['10.1.0.0/24', '']);
     expect(document.activeElement).toBe(cidrs()[1]);
-  }, 20000);
+  });
 
   const header = () => screen.getByRole('status');
 
@@ -587,7 +594,7 @@ describe('A save answered while another field of the list is typed', () => {
     await fold();
     expect(header()).toHaveTextContent('Not saved');
     expect(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
-  }, 20000);
+  });
 
   it('does not say Not saved while the section of a reason under its list is folded, and says it again once it is open', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
@@ -602,7 +609,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(header()).not.toHaveTextContent('Not saved');
     await fold();
     expect(header()).toHaveTextContent('Not saved');
-  }, 20000);
+  });
 
   const subnetsOpen = () => screen.getByRole('button', { name: /^Subnets/ }).getAttribute('aria-expanded') === 'true';
 
@@ -626,7 +633,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(header()).not.toHaveTextContent('Not saved');
     await fold();
     expect(header()).toHaveTextContent('Not saved');
-  }, 20000);
+  });
 
   it('opens a folded section when its whole list is refused, says it under the list once and says Not saved', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
@@ -642,7 +649,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(shownReasons(section, 'Failed to update settings')).toHaveLength(1);
     expect(screen.queryAllByRole('alert').filter((one) => one.textContent === 'Failed to update settings')).toHaveLength(1);
     expect(header()).toHaveTextContent('Not saved');
-  }, 20000);
+  });
 
   it('keeps a section folded by the person after a whole-list refusal, with nothing in the header, when the page renders again', async () => {
     const { section, refuse, queryClient } = await openSubnets(twoSubnets);
@@ -659,7 +666,7 @@ describe('A save answered while another field of the list is typed', () => {
     await wait(600);
     expect(subnetsOpen()).toBe(false);
     expect(header().textContent).toBe('');
-  }, 20000);
+  });
 
   it('opens the folded section of a list refused while the other tab shows, for the return to the lists', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
@@ -678,7 +685,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(subnetsOpen()).toBe(true);
     expect(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
     expect(header()).toHaveTextContent('Not saved');
-  }, 20000);
+  });
 
   it('says Not saved while a refused cell stays marked, after another cell is saved, until the cell is accepted', async () => {
     const { section, answer, refuse } = await openSubnets(twoSubnets);
@@ -703,7 +710,7 @@ describe('A save answered while another field of the list is typed', () => {
     await wait(50);
     expect(within(section).queryByText('CIDR refused.')).toBeNull();
     expect(header()).toHaveTextContent('Saved');
-  }, 20000);
+  });
 
   const notSaved = () => screen.queryAllByRole('status').some((node) => node.textContent === 'Not saved');
 
@@ -722,7 +729,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(within(section).getByDisplayValue('10.8.0.0/24')).toBeTruthy();
     expect(shownReasons(section, 'CIDR refused.')).toHaveLength(0);
     expect(notSaved()).toBe(false);
-  }, 20000);
+  });
 
   it('says Not saved while the lists tab shows a refusal, not on the other tab', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
@@ -734,7 +741,7 @@ describe('A save answered while another field of the list is typed', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Lists' }));
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Lists', selected: true })).toBeTruthy());
     expect(notSaved()).toBe(true);
-  }, 20000);
+  });
 
   it('says Not saved while a refusal of the whole list shows under it, a change typed back included', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
@@ -754,7 +761,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(patch).toHaveBeenCalledTimes(1);
     expect(within(section).getByText('Failed to update settings')).toBeTruthy();
     expect(header()).toHaveTextContent('Not saved');
-  }, 20000);
+  });
 
   it('says a refusal of the whole save under the list, marks no cell, and drops it at the next save that goes through', async () => {
     const { section, answer, refuse } = await openSubnets();
@@ -776,7 +783,7 @@ describe('A save answered while another field of the list is typed', () => {
     await act(async () => { answer(); });
     await wait(50);
     expect(within(section).queryByText('Failed to update settings')).toBeNull();
-  }, 20000);
+  });
 
   it('sends the stored VLAN again when it is typed back while the VLAN before is on its way', async () => {
     const { section, answer } = await openSubnets();
@@ -792,7 +799,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(patch).toHaveBeenCalledTimes(2);
     expect(vlanOf(1)).toBe(20);
     expect(vlan.value).toBe('20');
-  }, 20000);
+  });
 
   it('never hands the editor rows older than the value just typed', async () => {
     get.mockImplementation(async (url: string) => {
@@ -835,5 +842,5 @@ describe('A save answered while another field of the list is typed', () => {
     expect(after.length).toBeGreaterThan(0);
     expect(after.map((rows) => rows[0].vlan_number)).toEqual(after.map(() => 7));
     expect(vlan.value).toBe('7');
-  }, 20000);
+  });
 });

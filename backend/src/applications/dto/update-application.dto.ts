@@ -114,10 +114,3 @@ export const UpdateApplicationSchema = z.object({
 
 export type UpdateApplicationInput = z.input<typeof UpdateApplicationSchema>;
 export type UpdateApplicationDto = z.output<typeof UpdateApplicationSchema>;
-
-/**
- * Parse and validate update application input.
- */
-export function parseUpdateApplication(input: unknown): UpdateApplicationDto {
-  return UpdateApplicationSchema.parse(input);
-}
