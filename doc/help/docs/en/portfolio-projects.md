@@ -336,7 +336,7 @@ With the **Admin** level, the arrow beside the budget freezes it again, after a 
 
 A warning icon beside the budget means it could not count everything on the day it was frozen: a budget line without an exchange rate, or estimated days without a daily cost, counted 0. Its tooltip says which. Freeze the budget again once the rate or the daily cost is set.
 
-The **Variance** is the cost at completion less the budget, in amount and in percent. Above the budget it reads in red, below it in green. Under it, its two largest causes, each with its signed amount. A cause compares one part of the cost today with the same part in the budget:
+The **Variance** is the cost at completion less the budget, in amount and in percent. Above the budget it reads in red, below it in green. **Causes**, beside it, opens the list of its causes. A cause compares one part of the cost today with the same part in the budget:
 
 - a budget line, by its reference and name
 - an entered cost, by its label
@@ -344,7 +344,7 @@ The **Variance** is the cost at completion less the budget, in amount and in per
 - the lines outside your access, on one cause with their count
 - a person deleted since reads **Deleted person**
 
-A cause marked **new** was not in the budget; one marked **removed** is no longer in the cost. The causes add up to the variance. **All causes** lists them all, with their budget and cost at completion.
+A cause marked **new** was not in the budget; one marked **removed** is no longer in the cost. The causes add up to the variance. The list gives each one with its budget, its cost at completion and its signed amount, the largest first.
 
 The budget keeps the reporting currency of its day. If your organisation changes its reporting currency later, the budget shows in its own currency and a warning takes the place of the variance: two currencies are never compared. Freeze the budget again to compare in the new currency.
 

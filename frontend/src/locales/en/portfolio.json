@@ -952,7 +952,7 @@
         "deletedPerson": "Deleted person",
         "causeAppeared": "{{name}} (new)",
         "causeDisappeared": "{{name}} (removed)",
-        "allCauses": "All causes ({{total}})",
+        "causes": "Causes ({{total}})",
         "causesTitle": "Causes of the variance",
         "cause": "Cause"
       },

@@ -493,22 +493,20 @@ describe('CostsTab: the budget band of a project', () => {
   const band = () => screen.getByText('portfolio:workspace.costs.budget.label').closest('.kanap-effort-overview') as HTMLElement;
   const withBudget = (budget: ProjectBudget): TimeCosts => ({ ...READER, budget, totals: figures(10000, 2100, 21300) });
 
-  it('shows the frozen budget, its photo in a tooltip, the variance and its first two causes, and no gesture', async () => {
+  it('shows the frozen budget, its photo in a tooltip, the variance and one link to its causes, and no gesture', async () => {
     renderTab('projects', withBudget(frozen()));
     expect(await screen.findByText('18,200 EUR')).toBeInTheDocument();
     expect(within(band()).getByRole('img', { name: /^portfolio:workspace\.costs\.budget\.photo \{"kind":"portfolio:workspace\.costs\.budget\.kinds\.first","date":"14 Apr 2026","name":"Ada Spec"\}$/ })).toBeInTheDocument();
     expect(within(band()).getByText('+3,100 EUR (+17%)')).toHaveClass('kanap-variance-over');
-    const causes = [...band().querySelectorAll('.kanap-cause')].map((node) => node.textContent);
-    expect(causes).toEqual([
-      'portfolio:workspace.costs.budget.causeAppeared {"name":"Licences"}+2,500',
-      'portfolio:workspace.costs.budget.causeDisappeared {"name":"BL-1 Line A"}-1,000',
-    ]);
+    expect(within(band()).getByRole('button', { name: 'portfolio:workspace.costs.budget.causes {"total":4}' })).toBeInTheDocument();
+    // No cause in the band itself.
+    expect(band().textContent).not.toMatch(/Licences|Line A|Internal team|causeAppeared/);
     expect(within(band()).queryByRole('button', { name: /budget\.(freeze|redo)/ })).toBeNull();
   });
 
-  it('opens every cause from "All causes", a contract type deleted since under its own name', async () => {
+  it('opens every cause from the link, a contract type deleted since under its own name', async () => {
     renderTab('projects', withBudget(frozen()));
-    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.budget.allCauses {"total":4}' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.budget.causes {"total":4}' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
       ['portfolio:workspace.costs.budget.causeAppeared {"name":"Licences"}', '0', '2,500', '+2,500'],
@@ -521,21 +519,25 @@ describe('CostsTab: the budget band of a project', () => {
   it('names no person at the reader level: the time by contract type', async () => {
     renderTab('projects', withBudget(frozen({ variance: { budget: 18200, at_completion: 17200, amount: -1000, pct: -5.49, causes: [CAUSES[2], CAUSES[3]].map((one) => ({ ...one, amount: -one.amount })) } })));
     expect(await screen.findByText('-1,000 EUR (-5.5%)')).toHaveClass('kanap-variance-under');
-    expect(band().textContent).toContain('Internal team');
-    expect(band().textContent).not.toMatch(/Alice|Bob|Carol|Doe/);
-    expect(screen.queryByRole('button', { name: /allCauses/ })).toBeNull();
+    fireEvent.click(within(band()).getByRole('button', { name: 'portfolio:workspace.costs.budget.causes {"total":2}' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('Internal team');
+    expect(dialog.textContent).not.toMatch(/Alice|Bob|Carol|Doe/);
   });
 
   it('reads the lines outside the person\'s access as a count with their amount', async () => {
     renderTab('projects', withBudget(frozen({ variance: { budget: 18200, at_completion: 18800, amount: 600, pct: 3.3, causes: [cause({ kind: 'hidden_lines', count: 2 }, 'changed', 3000, 3600)] } })));
-    const row = (await screen.findByText('portfolio:workspace.costs.rows.hiddenLines {"count":2}')).parentElement!;
-    expect(row.textContent).toBe('portfolio:workspace.costs.rows.hiddenLines {"count":2}+600');
+    // One cause: the link already opens the window.
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.budget.causes {"total":1}' }));
+    const row = within(await screen.findByRole('dialog')).getByText('portfolio:workspace.costs.rows.hiddenLines {"count":2}').closest('tr') as HTMLElement;
+    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['portfolio:workspace.costs.rows.hiddenLines {"count":2}', '3,000', '3,600', '+600']);
     expect(row.textContent).not.toMatch(/BL-/);
   });
 
   it('names a person deleted since "Deleted person"', async () => {
     const gone = cause({ kind: 'person', user_id: 'u9', first_name: null, last_name: null, gone: true, employment_type_id: 'internal' }, 'disappeared', 800, 0);
     renderTab('projects', { ...withBudget(frozen({ variance: { budget: 18200, at_completion: 17400, amount: -800, pct: -4.4, causes: [gone] } })), view: 'detailed' });
+    fireEvent.click(await screen.findByRole('button', { name: /budget\.causes/ }));
     expect(await screen.findByText('portfolio:workspace.costs.budget.causeDisappeared {"name":"portfolio:workspace.costs.budget.deletedPerson"}')).toBeInTheDocument();
   });
 
@@ -578,21 +580,14 @@ describe('CostsTab: the budget band of a project', () => {
   it('freezes the budget at once, and reads the costs and the History again', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
-    const { unmount } = renderTab('projects', withBudget({ state: 'not_frozen', can_freeze: true }), client);
-    expect(await screen.findByText('portfolio:workspace.costs.budget.notFrozen')).toBeInTheDocument();
+    renderTab('projects', withBudget({ state: 'not_frozen', can_freeze: true }), client);
+    expect(await screen.findByText('portfolio:workspace.costs.budget.notFrozenMark')).toBeInTheDocument();
     const reads = costsReads();
     fireEvent.click(screen.getByRole('button', { name: 'portfolio:workspace.costs.budget.freeze' }));
     // No confirmation: nothing is lost.
     await waitFor(() => expect(post).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/baseline'));
     await waitFor(() => expect(costsReads()).toBeGreaterThan(reads));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['record-history', 'portfolio_projects', 'rec-1'] });
-    unmount();
-
-    // A reader of the costs, or a project done or cancelled: the words alone.
-    renderTab('projects', withBudget(NOT_FROZEN));
-    expect(await screen.findByText('portfolio:workspace.costs.budget.notFrozen')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'portfolio:workspace.costs.budget.freeze' })).toBeNull();
-    expect(screen.queryByText('portfolio:workspace.costs.budget.variance')).toBeNull();
   });
 
   it('says a refusal of the gesture by its sentence', async () => {

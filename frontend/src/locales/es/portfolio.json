@@ -952,7 +952,7 @@
         "deletedPerson": "Persona eliminada",
         "causeAppeared": "{{name}} (nuevo)",
         "causeDisappeared": "{{name}} (retirado)",
-        "allCauses": "Todas las causas ({{total}})",
+        "causes": "Causes ({{total}})",
         "causesTitle": "Causas de la desviación",
         "cause": "Causa"
       },

@@ -19,14 +19,10 @@ import { formatFigure } from '../figures';
 import { effortTabSx } from './project/effortTabSx';
 import { COSTS_QUERY_KEY, personName, type CostCause, type Figures, type ProjectBudget, type RecordCosts } from './costsTypes';
 
-/** The causes under the variance; the others behind "All causes". */
-const SHOWN_CAUSES = 2;
-
 const bandSx: SxProps<Theme> = (theme) => ({
   // Over the effort tab's primary colour of a figure (`.kanap-ov-val`): above budget, below budget.
   '& .kanap-ov-val.kanap-variance-over': { color: theme.palette.kanap.danger },
   '& .kanap-ov-val.kanap-variance-under': { color: getDotColor('success', theme.palette.mode) },
-  '& .kanap-cause': { display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: 12, color: theme.palette.kanap.text.secondary },
 });
 
 // A signed whole amount, grouped as `formatAmount` groups it.
@@ -179,12 +175,6 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
     `${signed(value.amount)} ${data.currency}`,
     value.pct == null ? null : `(${formatNumber(value.pct / 100, locale, { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' })})`,
   ].filter(Boolean).join(' ');
-  const causeRow = (cause: CostCause, index: number) => (
-    <Box key={index} className="kanap-cause">
-      <span>{causeName(cause)}</span>
-      <span>{signed(cause.amount)}</span>
-    </Box>
-  );
 
   return (
     <Box className="kanap-effort-overview" sx={bandSx}>
@@ -200,14 +190,9 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
         <Box component="span" className={['kanap-ov-val', tone(variance.amount)].filter(Boolean).join(' ')}>{varianceText(variance)}</Box>,
         undefined,
         variance.causes.length > 0 && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 220 }}>
-            {variance.causes.slice(0, SHOWN_CAUSES).map(causeRow)}
-            {variance.causes.length > SHOWN_CAUSES && (
-              <Link component="button" type="button" underline="hover" sx={{ fontSize: 12, alignSelf: 'flex-start' }} onClick={() => setAllCauses(true)}>
-                {t('portfolio:workspace.costs.budget.allCauses', { total: variance.causes.length })}
-              </Link>
-            )}
-          </Box>
+          <Link component="button" type="button" underline="hover" sx={{ fontSize: 12 }} onClick={() => setAllCauses(true)}>
+            {t('portfolio:workspace.costs.budget.causes', { total: variance.causes.length })}
+          </Link>
         ),
       )}
       {variance && (

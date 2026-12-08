@@ -952,7 +952,7 @@
         "deletedPerson": "Gelöschte Person",
         "causeAppeared": "{{name}} (neu)",
         "causeDisappeared": "{{name}} (entfernt)",
-        "allCauses": "Alle Ursachen ({{total}})",
+        "causes": "Causes ({{total}})",
         "causesTitle": "Ursachen der Abweichung",
         "cause": "Ursache"
       },
