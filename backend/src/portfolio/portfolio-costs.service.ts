@@ -335,8 +335,8 @@ export class PortfolioCostsService {
     const readable: Array<{ id: string }> = await manager.query(
       `SELECT l.opex_id::text AS id FROM ${owner.links} l
          JOIN spend_items i ON i.tenant_id = l.tenant_id AND i.id = l.opex_id
-        WHERE l.tenant_id = $1 AND l.${owner.column} = $2
-       ${family === 'project' ? 'UNION SELECT id::text FROM spend_items WHERE tenant_id = $1 AND project_id = $2' : ''}`,
+        WHERE l.tenant_id = $1 AND l.${owner.column} = $2${naturesAnd('i', BUDGET_NATURES)}
+       ${family === 'project' ? `UNION SELECT id::text FROM spend_items WHERE tenant_id = $1 AND project_id = $2${naturesAnd(null, BUDGET_NATURES)}` : ''}`,
       [tenantId, ownerId],
     );
     const visible = new Set(readable.map((row) => row.id));

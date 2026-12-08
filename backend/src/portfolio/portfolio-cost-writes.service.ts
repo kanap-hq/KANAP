@@ -5,6 +5,7 @@ import { findRecommendedDimensions } from '../analytics/recommended-dimensions.s
 import { isDeepStrictEqual as deepEqual } from 'node:util';
 import { COST_OWNERS, storedShare, type CostFamily, type CostShare } from './portfolio-costs.service';
 import { lockProject } from './project-budget-links.util';
+import { BUDGET_NATURES, naturesAnd } from '../spend/budget-nature';
 
 /**
  * The writes of the costs of a project or a request (D7, from `portfolio_costs:member`): the share of
@@ -240,7 +241,7 @@ async function lockLink(manager: EntityManager, family: CostFamily, tenantId: st
             ${family === 'project' ? 'l.covered_user_ids' : `'[]'::jsonb AS covered_user_ids`}
        FROM ${owner.links} l
        JOIN spend_items i ON i.tenant_id = l.tenant_id AND i.id = l.opex_id
-      WHERE l.tenant_id = $1 AND l.${owner.column} = $2 AND l.opex_id = $3
+      WHERE l.tenant_id = $1 AND l.${owner.column} = $2 AND l.opex_id = $3${naturesAnd('i', BUDGET_NATURES)}
       FOR UPDATE OF l`,
     [tenantId, ownerId, lineId.toLowerCase()],
   );
