@@ -926,12 +926,12 @@
       },
       "budget": {
         "label": "Budget",
-        "notFrozenMark": "(not frozen)",
+        "notFrozenMark": "(nicht eingefroren)",
         "notFrozenWhy": {
-          "notStarted": "The budget is frozen when the project moves to In progress.",
-          "started": "The budget was not frozen when the project started.",
-          "startedCanFreeze": "The budget was not frozen when the project started. You can freeze it now.",
-          "ended": "The project ended without a frozen budget."
+          "notStarted": "Das Budget wird eingefroren, wenn das Projekt zu In Bearbeitung wechselt.",
+          "started": "Das Budget wurde beim Start des Projekts nicht eingefroren.",
+          "startedCanFreeze": "Das Budget wurde beim Start des Projekts nicht eingefroren. Sie können es jetzt einfrieren.",
+          "ended": "Das Projekt wurde ohne eingefrorenes Budget beendet."
         },
         "freeze": "Budget einfrieren",
         "photo": "{{kind}} am {{date}} von {{name}}.",
@@ -952,7 +952,7 @@
         "deletedPerson": "Gelöschte Person",
         "causeAppeared": "{{name}} (neu)",
         "causeDisappeared": "{{name}} (entfernt)",
-        "causes": "Causes ({{total}})",
+        "causes": "Ursachen ({{total}})",
         "causesTitle": "Ursachen der Abweichung",
         "cause": "Ursache"
       },

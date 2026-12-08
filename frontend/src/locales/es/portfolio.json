@@ -926,12 +926,12 @@
       },
       "budget": {
         "label": "Presupuesto",
-        "notFrozenMark": "(not frozen)",
+        "notFrozenMark": "(no congelado)",
         "notFrozenWhy": {
-          "notStarted": "The budget is frozen when the project moves to In progress.",
-          "started": "The budget was not frozen when the project started.",
-          "startedCanFreeze": "The budget was not frozen when the project started. You can freeze it now.",
-          "ended": "The project ended without a frozen budget."
+          "notStarted": "El presupuesto se congela cuando el proyecto pasa a En curso.",
+          "started": "El presupuesto no se congeló cuando empezó el proyecto.",
+          "startedCanFreeze": "El presupuesto no se congeló cuando empezó el proyecto. Puede congelarlo ahora.",
+          "ended": "El proyecto terminó sin un presupuesto congelado."
         },
         "freeze": "Congelar el presupuesto",
         "photo": "{{kind}} el {{date}} por {{name}}.",
@@ -952,7 +952,7 @@
         "deletedPerson": "Persona eliminada",
         "causeAppeared": "{{name}} (nuevo)",
         "causeDisappeared": "{{name}} (retirado)",
-        "causes": "Causes ({{total}})",
+        "causes": "Causas ({{total}})",
         "causesTitle": "Causas de la desviación",
         "cause": "Causa"
       },

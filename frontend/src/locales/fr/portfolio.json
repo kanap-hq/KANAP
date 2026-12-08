@@ -926,12 +926,12 @@
       },
       "budget": {
         "label": "Budget",
-        "notFrozenMark": "(not frozen)",
+        "notFrozenMark": "(non figé)",
         "notFrozenWhy": {
-          "notStarted": "The budget is frozen when the project moves to In progress.",
-          "started": "The budget was not frozen when the project started.",
-          "startedCanFreeze": "The budget was not frozen when the project started. You can freeze it now.",
-          "ended": "The project ended without a frozen budget."
+          "notStarted": "Le budget se fige quand le projet passe En cours.",
+          "started": "Le budget n'a pas été figé au démarrage du projet.",
+          "startedCanFreeze": "Le budget n'a pas été figé au démarrage du projet. Vous pouvez le figer maintenant.",
+          "ended": "Le projet s'est terminé sans budget figé."
         },
         "freeze": "Figer le budget",
         "photo": "{{kind}} le {{date}} par {{name}}.",
