@@ -316,6 +316,25 @@ async function testTheLimitedPerson(runner: QueryRunner, w: World) {
   }
 }
 
+/**
+ * Alice covered by D, which Lena does not read (C8): the total still leaves Alice's time out for
+ * everyone, and Lena's answer says the cover comes from a line she does not see; Bob, covered by B,
+ * which she reads, does not. A person with access to all data sees no such mark.
+ */
+async function testCoveredByAHiddenLine(runner: QueryRunner, w: World) {
+  await runner.query('SAVEPOINT covered_hidden');
+  try {
+    await runner.query(`UPDATE portfolio_project_opex SET covered_user_ids = $3 WHERE tenant_id = $1 AND opex_id = $2`, [w.tenantId, w.lines.D, JSON.stringify([w.people.alice])]);
+    const covers = async () => (await projectCosts(runner, w, 'detailed')).blocks.flatMap((block) => block.people ?? [])
+      .map((person) => [person.first_name, person.covered ?? false, person.covered_by_hidden ?? false]);
+    assert.deepEqual(await covers(), [['Alice', true, false], ['Bob', true, false]]);
+    await applyDataAccess(runner, w.lena);
+    assert.deepEqual(await covers(), [['Alice', true, true], ['Bob', true, false]]);
+  } finally {
+    await runner.query('ROLLBACK TO SAVEPOINT covered_hidden');
+  }
+}
+
 /** A request: its lines and entered costs on the current year and on the years entered by hand. */
 async function testTheRequest(runner: QueryRunner, w: World) {
   await runner.query(`INSERT INTO portfolio_request_opex (tenant_id, request_id, opex_id, shares) VALUES ($1, $2, $3, '{"2027":{"pct":25}}')`, [w.tenantId, w.request, w.lines.A]);
@@ -341,6 +360,7 @@ async function run() {
     await testNoNatureDimension(runner, w);
     await testOnlyAnEnd(runner, w);
     await testTheLimitedPerson(runner, w);
+    await testCoveredByAHiddenLine(runner, w);
     await testTheRequest(runner, w);
   } finally {
     await runner.rollbackTransaction();

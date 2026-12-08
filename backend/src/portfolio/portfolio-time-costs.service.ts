@@ -40,6 +40,11 @@ export type CostPerson = {
    * completion are the line's, not counted here (0); their actual stays.
    */
   covered?: true;
+  /**
+   * The person is covered by lines the reader does not read only (data-scoped access): their time
+   * stays out for everyone, and the reader learns where the cover comes from, never which line.
+   */
+  covered_by_hidden?: true;
   years: Array<CostFigures & CostDays>;
 };
 

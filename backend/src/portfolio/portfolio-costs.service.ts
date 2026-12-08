@@ -148,7 +148,14 @@ type OwnerLine = {
 type ComputedLines = { lines: CostLine[]; covered: Set<string> };
 
 /** What leaves the window of a limited person: the lines they read, one aggregate of the others, the covered members. */
-type SplitLines = { lines: CostLine[]; hidden: { count: number; years: YearMap; fxMissing: boolean } | null; covered: Set<string> };
+type SplitLines = {
+  lines: CostLine[];
+  hidden: { count: number; years: YearMap; fxMissing: boolean } | null;
+  /** The members every line covers, hidden lines included. */
+  covered: Set<string>;
+  /** The members the lines the reader reads cover. */
+  coveredVisible: Set<string>;
+};
 
 /**
  * The costs of a project or a request (D8): the cost of its time (`PortfolioTimeCostsService`), its
@@ -240,6 +247,12 @@ export class PortfolioCostsService {
     const rank = (id: string | null) => (id == null ? Number.MAX_SAFE_INTEGER : valueOrder.get(id) ?? Number.MAX_SAFE_INTEGER - 1);
 
     const detailed = view === 'detailed';
+    // A person covered only by lines the reader does not read says so (C8), and nothing more.
+    for (const block of time.blocks) {
+      for (const person of block.people ?? []) {
+        if (person.covered && !computed.coveredVisible.has(person.user_id)) person.covered_by_hidden = true;
+      }
+    }
     return {
       ...time,
       budget_column: column,
@@ -329,7 +342,7 @@ export class PortfolioCostsService {
   ): Promise<SplitLines> {
     if (!(await isLimitedTransaction(manager))) {
       const all = await this.computeLines(family, manager, tenantId, ownerId, ownerYears, measure, natureAxisId);
-      return { lines: all.lines, hidden: null, covered: all.covered };
+      return { lines: all.lines, hidden: null, covered: all.covered, coveredVisible: all.covered };
     }
     const owner = COST_OWNERS[family];
     const readable: Array<{ id: string }> = await manager.query(
@@ -343,14 +356,16 @@ export class PortfolioCostsService {
     return withFullDataAccess(manager, async (full) => {
       const all = await this.computeLines(family, full, tenantId, ownerId, ownerYears, measure, natureAxisId);
       const outside = all.lines.filter((line) => !visible.has(line.id));
+      const named = all.lines.filter((line) => visible.has(line.id));
       const years: YearMap = new Map();
       for (const line of outside) for (const entry of line.years) add(years, entry.year, entry.amount);
       return {
-        lines: all.lines.filter((line) => visible.has(line.id)),
+        lines: named,
         hidden: outside.length === 0
           ? null
           : { count: outside.length, years, fxMissing: outside.some((line) => line.years.some((entry) => entry.fx_missing)) },
         covered: all.covered,
+        coveredVisible: new Set(named.flatMap((line) => line.covered_user_ids ?? [])),
       };
     });
   }
