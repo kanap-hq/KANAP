@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { TFunction } from 'i18next';
-import { STATUS_DISABLED, STATUS_ENABLED, STATUS_VALUES, StatusValue, deriveStatusFromDisabledAt, normalizeDisabledAtInput } from '../../constants/status';
+import { STATUS_ENABLED, STATUS_VALUES, StatusValue } from '../../constants/status';
 import { ACCOUNT_NATURES, type AccountNature } from '../../constants/accountNature';
 import { ACCOUNT_NUMBER_MAX, ACCOUNT_NUMBER_MAX_DIGITS } from '../../constants/accountNumber';
 

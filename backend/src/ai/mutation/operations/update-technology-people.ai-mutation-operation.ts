@@ -163,7 +163,6 @@ export class UpdateTechnologyPeopleAiMutationOperation implements AiMutationOper
   ): Promise<AiPreparedMutationPreview> {
     const request = this.normalizeRequest(input);
     const technology = await this.support.resolveTechnology(context, request.technology);
-    const opts = { manager: context.manager, tenantId: context.tenantId };
     const currentOwners = await this.readOwners(context, technology.id);
     const currentContacts = await this.readContacts(context, technology.id);
     const stored = await this.normalizeChanges(context, request, currentOwners, currentContacts);
