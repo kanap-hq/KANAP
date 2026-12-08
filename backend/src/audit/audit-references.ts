@@ -1,4 +1,5 @@
 import { hasLevel } from '../common/relations/relations-access';
+import { isRecord } from '../common/object-guards';
 import { BUDGET_LINE_TABLE, BUDGET_NATURES, naturesAnd } from '../spend/budget-nature';
 import { RECORD_HISTORY, recordHistoryChildKind, recordHistoryEntry, type RecordHistoryRecord } from './record-history.inventory';
 import { historyFields } from './record-history/fields';
@@ -64,8 +65,8 @@ const OBJECT_ID_FIELDS: Readonly<Record<string, string>> = {
 /** The ids of a field outside the history: an id, a list of ids, a map's values, or the id field of an object or of a list of objects. */
 function outsideIds(table: string, field: string, value: unknown): string[] {
   const idField = OBJECT_ID_FIELDS[`${table}.${field}`];
-  if (idField) return (Array.isArray(value) ? value : [value]).flatMap((item) => (isObject(item) ? uuidsOf(item[idField]) : []));
-  return uuidsOf(isObject(value) ? Object.values(value) : value);
+  if (idField) return (Array.isArray(value) ? value : [value]).flatMap((item) => (isRecord(item) ? uuidsOf(item[idField]) : []));
+  return uuidsOf(isRecord(value) ? Object.values(value) : value);
 }
 
 /**
@@ -88,11 +89,11 @@ const LINE_TABLES = ['spend_items', 'capex_items'] as const;
 
 /** The ids of the copied links of a side, per family. */
 function copiedLinkIds(table: string, side: Record<string, unknown>): Array<[FamilyKey, string[]]> {
-  if (!(LINE_TABLES as readonly string[]).includes(table) || !isObject(side.copied)) return [];
+  if (!(LINE_TABLES as readonly string[]).includes(table) || !isRecord(side.copied)) return [];
   return Object.entries(side.copied).flatMap(([key, copied]) => {
     const family = COPIED_LINK_FAMILIES[key];
-    if (!family || !isObject(copied) || !Array.isArray(copied.items)) return [];
-    return [[family, copied.items.flatMap((item) => (isObject(item) ? uuidsOf(item.id) : []))] as [FamilyKey, string[]]];
+    if (!family || !isRecord(copied) || !Array.isArray(copied.items)) return [];
+    return [[family, copied.items.flatMap((item) => (isRecord(item) ? uuidsOf(item.id) : []))] as [FamilyKey, string[]]];
   });
 }
 
@@ -138,11 +139,11 @@ function idsIn(value: unknown): string[] {
 }
 
 function parsedObject(value: unknown): Record<string, unknown> | null {
-  if (isObject(value)) return value;
+  if (isRecord(value)) return value;
   if (typeof value !== 'string' || !value.trim().startsWith('{')) return null;
   try {
     const parsed: unknown = JSON.parse(value);
-    return isObject(parsed) ? parsed : null;
+    return isRecord(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -151,7 +152,7 @@ function parsedObject(value: unknown): Record<string, unknown> | null {
 /** The ids an export's parameters name, by family and by setting table. */
 function exportQueryIds(entry: AuditEntryPayload): { families: Array<[FamilyKey, string[]]>; settings: Array<[SettingName, string[]]> } {
   const out = { families: [] as Array<[FamilyKey, string[]]>, settings: [] as Array<[SettingName, string[]]> };
-  const query = entry.table_name === EXPORT_TABLE && isObject(entry.after_json) ? parsedObject(entry.after_json.query) : null;
+  const query = entry.table_name === EXPORT_TABLE && isRecord(entry.after_json) ? parsedObject(entry.after_json.query) : null;
   if (!query) return out;
   for (const [key, value] of Object.entries(query)) {
     const reference = Object.prototype.hasOwnProperty.call(EXPORT_QUERY_REFERENCES, key) ? EXPORT_QUERY_REFERENCES[key] : undefined;
@@ -159,7 +160,7 @@ function exportQueryIds(entry: AuditEntryPayload): { families: Array<[FamilyKey,
       for (const [field, filter] of Object.entries(parsedObject(value) ?? {})) {
         const family = field.endsWith('_id') ? field.slice(0, -3) : '';
         if (Object.prototype.hasOwnProperty.call(REFERENCE_FAMILIES, family)) {
-          out.families.push([family as FamilyKey, idsIn(isObject(filter) ? [filter.filter, ...(Array.isArray(filter.values) ? filter.values : [])] : filter)]);
+          out.families.push([family as FamilyKey, idsIn(isRecord(filter) ? [filter.filter, ...(Array.isArray(filter.values) ? filter.values : [])] : filter)]);
         }
       }
     } else if (!reference) continue;
@@ -259,12 +260,8 @@ function derivedIds(entry: AuditEntryPayload): Array<{ reference: DerivedReferen
   if (!fields) return [];
   return Object.entries(fields).map(([field, reference]) => ({
     reference,
-    ids: Array.from(new Set([entry.before_json, entry.after_json].flatMap((side) => (isObject(side) ? uuidsOf(side[field]) : [])))),
+    ids: Array.from(new Set([entry.before_json, entry.after_json].flatMap((side) => (isRecord(side) ? uuidsOf(side[field]) : [])))),
   })).filter((wanted) => wanted.ids.length > 0);
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 /**
@@ -326,7 +323,7 @@ export function auditParentCandidates(entry: AuditEntryPayload): AuditRecordKey[
     if (read === 'record') add(record, entry.record_id);
     else if (read) {
       for (const side of [entry.after_json, entry.before_json]) {
-        if (isObject(side)) add(record, side[read.payloadKey]);
+        if (isRecord(side)) add(record, side[read.payloadKey]);
       }
     }
   }
@@ -402,7 +399,7 @@ function settingIds(entry: AuditEntryPayload): Map<string, { parent: FamilyKey; 
   const fields = SETTING_NAMES[entry.table_name];
   if (!fields) return out;
   for (const side of [entry.before_json, entry.after_json]) {
-    if (!isObject(side)) continue;
+    if (!isRecord(side)) continue;
     for (const [field, setting] of Object.entries(fields)) {
       const values = uuidsOf(side[field]);
       if (values.length === 0) continue;
@@ -430,7 +427,7 @@ export function auditReferenceIds(entry: AuditEntryPayload): Map<FamilyKey, Set<
   const rules = historyFields(entry.table_name);
   const outside = OUTSIDE_HISTORY_FAMILIES[entry.table_name] ?? {};
   for (const side of [entry.before_json, entry.after_json]) {
-    if (!isObject(side)) continue;
+    if (!isRecord(side)) continue;
     for (const [field, value] of Object.entries(side)) {
       const rule = Object.prototype.hasOwnProperty.call(rules, field) ? rules[field] : undefined;
       // A field the History tab hides still shows here: its declared family names it.
@@ -446,7 +443,7 @@ export function auditReferenceIds(entry: AuditEntryPayload): Map<FamilyKey, Set<
     for (const [family, values] of copiedLinkIds(entry.table_name, side)) add(family, values);
     // A budget line's dimensions (`analytics_values`): the dimension by its key, its value by the
     // category, as the line's history names them.
-    if (isObject(side.analytics_values)) {
+    if (isRecord(side.analytics_values)) {
       for (const [axisId, categoryId] of Object.entries(side.analytics_values)) {
         add('analytics_axis', uuidsOf(axisId));
         add('analytics_category', uuidsOf(categoryId));
@@ -580,7 +577,7 @@ const ID_SET_KEYS = ['ids', 'members'] as const;
 /** A side the field table cannot read: a list or another value that is not an object, or a set of ids. */
 function unreadableSide(value: unknown): boolean {
   if (value === null || value === undefined) return false;
-  if (!isObject(value)) return true;
+  if (!isRecord(value)) return true;
   return ID_SET_KEYS.some((key) => Array.isArray(value[key]));
 }
 
@@ -607,7 +604,7 @@ async function recordExists(reader: ReferenceReader, candidate: AuditRecordKey):
 function payloadSetIds(entry: Pick<AuditEntryPayload, 'before_json' | 'after_json'>): string[] {
   const ids = new Set<string>();
   for (const side of [entry.before_json, entry.after_json]) {
-    const lists = Array.isArray(side) ? [side] : isObject(side) ? ID_SET_KEYS.map((key) => side[key]) : [];
+    const lists = Array.isArray(side) ? [side] : isRecord(side) ? ID_SET_KEYS.map((key) => side[key]) : [];
     for (const list of lists) for (const id of uuidsOf(list)) ids.add(id);
   }
   return Array.from(ids);
