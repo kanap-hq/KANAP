@@ -138,10 +138,3 @@ export const CreateApplicationSchema = z.object({
 
 export type CreateApplicationInput = z.input<typeof CreateApplicationSchema>;
 export type CreateApplicationDto = z.output<typeof CreateApplicationSchema>;
-
-/**
- * Parse and validate create application input.
- */
-export function parseCreateApplication(input: unknown): CreateApplicationDto {
-  return CreateApplicationSchema.parse(input);
-}

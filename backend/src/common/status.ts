@@ -11,10 +11,6 @@ export const STATUS_STATES = [StatusState.ENABLED, StatusState.DISABLED] as cons
 export type StatusStateValue = (typeof STATUS_STATES)[number];
 export type DisabledAtInput = Date | string | number | null | undefined;
 
-export function isEnabled(status: unknown): status is StatusState.ENABLED {
-  return String(status).toLowerCase() === StatusState.ENABLED;
-}
-
 export function isDisabled(status: unknown): status is StatusState.DISABLED {
   return String(status).toLowerCase() === StatusState.DISABLED;
 }

@@ -206,11 +206,3 @@ function declaresForeignFamily(payload: Record<string, unknown>): boolean {
 function declaresForeignType(payload: Record<string, unknown>): boolean {
   return payload.type !== undefined;
 }
-
-export function isAccessTokenPayload(
-  payload: Record<string, unknown>,
-  policy: AccessTokenPolicy,
-  now: number = Date.now(),
-): boolean {
-  return checkAccessTokenPurpose(payload, policy, now).ok;
-}
