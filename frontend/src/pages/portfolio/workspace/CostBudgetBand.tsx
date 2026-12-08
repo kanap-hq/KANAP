@@ -32,17 +32,24 @@ const bandSx: SxProps<Theme> = (theme) => ({
 // A signed whole amount, grouped as `formatAmount` groups it.
 const SIGNED_OPTIONS = { maximumFractionDigits: 0, signDisplay: 'exceptZero', useGrouping: 'always' } as unknown as Intl.NumberFormatOptions;
 
-const sumOf = (rows: Figures[], key: 'actual' | 'at_completion') => rows.reduce((sum, row) => sum + row[key], 0);
+const sumOf = (rows: Figures[], key: 'estimate' | 'actual' | 'at_completion') => rows.reduce((sum, row) => sum + row[key], 0);
 
 /**
- * The band of a project's Costs tab: the budget (the latest photo of the costs, or "Budget not
- * frozen" with the gesture that freezes it), the actual, the cost at completion, then the variance
- * with its first two causes. The date, author and kind of the photo are in a tooltip; an
+ * The band of a project's Costs tab: the budget (the latest photo of the costs; before one, today's
+ * estimate "(not frozen)", why in a tooltip, with the gesture that freezes it), the actual, the cost
+ * at completion, then the variance with a link to the window of its causes. The date, author and kind of the photo are in a tooltip; an
  * administrator of the costs freezes it again after a short confirmation. A warning beside the
  * budget says what it could not count (a missing exchange rate, days without a daily cost). Once the reporting
  * currency changed, the budget keeps its own and the variance gives way to a warning.
  */
-export default function CostBudgetBand({ id, data, budget, typeName, onError }: {
+/** Why a budget is not frozen, by the project's status (the record's, already loaded by the page). */
+function notFrozenWhy(status: string | undefined, canFreeze: boolean): string {
+  if (status === 'in_progress' || status === 'in_testing' || status === 'on_hold') return canFreeze ? 'startedCanFreeze' : 'started';
+  if (status === 'done' || status === 'cancelled') return 'ended';
+  return 'notStarted';
+}
+
+export default function CostBudgetBand({ id, status, data, budget, typeName, onError }: {
   id: string;
   data: RecordCosts;
   budget: ProjectBudget;
@@ -156,10 +163,14 @@ export default function CostBudgetBand({ id, data, budget, typeName, onError }: 
     )
     : figure(
       t('portfolio:workspace.costs.budget.label'),
-      <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('portfolio:workspace.costs.budget.notFrozen')}</Box>,
-      budget.can_freeze && (
-        <Button variant="action" disabled={busy} onClick={() => write('baseline')}>{t('portfolio:workspace.costs.budget.freeze')}</Button>
-      ),
+      <Box component="span" className="kanap-ov-val">{`${amount(sumOf(data.totals, 'estimate'))} ${data.currency}`}</Box>,
+      <>
+        <Box component="span" sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t('portfolio:workspace.costs.budget.notFrozenMark')}</Box>
+        <InfoHint text={t(`portfolio:workspace.costs.budget.notFrozenWhy.${notFrozenWhy(status, budget.can_freeze)}`)} />
+        {budget.can_freeze && (
+          <Button variant="action" disabled={busy} onClick={() => write('baseline')}>{t('portfolio:workspace.costs.budget.freeze')}</Button>
+        )}
+      </>,
     );
 
   const variance = budget.state === 'frozen' ? budget.variance : null;

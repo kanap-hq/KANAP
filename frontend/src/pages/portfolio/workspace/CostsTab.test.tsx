@@ -119,7 +119,7 @@ const BUDGET_COLUMNS = {
   default_column: 'planned',
 };
 
-function renderTab(kind: 'projects' | 'requests', answer: TimeCosts, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+function renderTab(kind: 'projects' | 'requests', answer: TimeCosts, client = new QueryClient({ defaultOptions: { queries: { retry: false } } }), status = 'in_progress') {
   // The budget columns name the column read; every other read is the costs.
   get.mockImplementation(async (url: string) => (url === '/budget-columns' ? { data: BUDGET_COLUMNS } : { data: answer }));
   return render(
@@ -127,7 +127,7 @@ function renderTab(kind: 'projects' | 'requests', answer: TimeCosts, client = ne
       <QueryClientProvider client={client}>
         <ThemeProvider theme={createAppTheme('light')}>
           <KanapDialogProvider>
-            <CostsTab kind={kind} id="rec-1" />
+            <CostsTab kind={kind} id="rec-1" status={status} />
           </KanapDialogProvider>
         </ThemeProvider>
       </QueryClientProvider>
@@ -558,7 +558,24 @@ describe('CostsTab: the budget band of a project', () => {
     expect(within(band()).queryByText(/^[+-]\d/)).toBeNull();
   });
 
-  it('says "Budget not frozen", with the gesture for a member on a project under way only', async () => {
+  it('shows the estimate "(not frozen)" with why in a tooltip, the gesture for a member on a project under way, no variance', async () => {
+    const notFrozenBand = async (status: string, canFreeze: boolean) => {
+      const view = renderTab('projects', withBudget({ state: 'not_frozen', can_freeze: canFreeze }), undefined, status);
+      expect(await screen.findByText('10,000 EUR')).toBeInTheDocument();
+      expect(within(band()).getByText('portfolio:workspace.costs.budget.notFrozenMark')).toBeInTheDocument();
+      expect(within(band()).queryByText('portfolio:workspace.costs.budget.variance')).toBeNull();
+      const why = within(band()).getByRole('img', { name: /budget\.notFrozenWhy\./ }).getAttribute('aria-label');
+      const button = !!within(band()).queryByRole('button', { name: 'portfolio:workspace.costs.budget.freeze' });
+      view.unmount();
+      return [why, button];
+    };
+    expect(await notFrozenBand('planned', false)).toEqual(['portfolio:workspace.costs.budget.notFrozenWhy.notStarted', false]);
+    expect(await notFrozenBand('in_progress', true)).toEqual(['portfolio:workspace.costs.budget.notFrozenWhy.startedCanFreeze', true]);
+    expect(await notFrozenBand('on_hold', false)).toEqual(['portfolio:workspace.costs.budget.notFrozenWhy.started', false]);
+    expect(await notFrozenBand('done', false)).toEqual(['portfolio:workspace.costs.budget.notFrozenWhy.ended', false]);
+  });
+
+  it('freezes the budget at once, and reads the costs and the History again', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const { unmount } = renderTab('projects', withBudget({ state: 'not_frozen', can_freeze: true }), client);

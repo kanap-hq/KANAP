@@ -926,7 +926,13 @@
       },
       "budget": {
         "label": "Budget",
-        "notFrozen": "Budget nicht eingefroren",
+        "notFrozenMark": "(not frozen)",
+        "notFrozenWhy": {
+          "notStarted": "The budget is frozen when the project moves to In progress.",
+          "started": "The budget was not frozen when the project started.",
+          "startedCanFreeze": "The budget was not frozen when the project started. You can freeze it now.",
+          "ended": "The project ended without a frozen budget."
+        },
         "freeze": "Budget einfrieren",
         "photo": "{{kind}} am {{date}} von {{name}}.",
         "photoNoName": "{{kind}} am {{date}}.",

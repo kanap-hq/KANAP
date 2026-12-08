@@ -70,7 +70,12 @@ const sumOf = (rows: Figures[], key: FigureKey) => rows.reduce((sum, row) => sum
  * A request shows its estimate only, and no one is covered there. Shown to whoever holds
  * `portfolio_costs` (the page hides the tab otherwise).
  */
-export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; id: string }) {
+export default function CostsTab({ kind, id, status }: {
+  kind: 'projects' | 'requests';
+  id: string;
+  /** A project's status, from its record: why its budget is not frozen yet. */
+  status?: string;
+}) {
   const { t } = useTranslation(['portfolio', 'common']);
   const { hasLevel } = useAuth();
   // As the reports that name a contributor: a link only where the page will open.
@@ -190,7 +195,7 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
     <Box sx={[effortTabSx, costsSx] as SxProps<Theme>}>
       <Stack spacing={3}>
         {kind === 'projects' && data.budget ? (
-          <CostBudgetBand id={id} data={data} budget={data.budget} typeName={typeName} onError={setWriteError} />
+          <CostBudgetBand id={id} status={status} data={data} budget={data.budget} typeName={typeName} onError={setWriteError} />
         ) : (
           <Box className="kanap-effort-overview">
             {columns.map((key) => (

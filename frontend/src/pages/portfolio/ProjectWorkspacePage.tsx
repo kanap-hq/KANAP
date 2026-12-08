@@ -1241,7 +1241,7 @@ export default function ProjectWorkspacePage() {
 
         {routeTab === 'costs' && !isCreate && loadedProjectId && (
           <React.Suspense fallback={<WorkspaceTabLoadingFallback label={t('portfolio:labels.costs')} />}>
-            <CostsTab kind="projects" id={loadedProjectId} />
+            <CostsTab kind="projects" id={loadedProjectId} status={form?.status} />
           </React.Suspense>
         )}
 
