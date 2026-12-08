@@ -357,6 +357,49 @@ async function testUnlink(h: Harness, runner: QueryRunner, w: World) {
   assert.equal(await link(runner, w, 'project_id', w.project, w.lineA), null, 'the link goes with its share and covered members');
 }
 
+/**
+ * The links of the budget lines in the History, read by Lena (limited to the French company), after
+ * Mia linked A and D to the project and the request and unlinked A from the project (N3). A reader of
+ * the costs reads the lines under her own data access, whatever her right on the budget, as the
+ * costs rows (C2): A by its reference, D counted, never named. Without the costs right the budget
+ * right decides, as before: without it, every line is counted.
+ */
+async function testTheLimitedLinkHistory(runner: QueryRunner, w: World) {
+  const links = async (permissions: Record<string, string>, table: string, recordId: string) => {
+    await runner.query('SAVEPOINT limited_links');
+    try {
+      await applyDataAccess(runner, w.people.lena);
+      const page = await new RecordHistoryService().list(
+        { tenantId: w.tenantId, userId: w.people.lena, isAdmin: false, permissions, manager: runner.manager } as any,
+        table, recordId, { limit: '100' },
+      );
+      const text = JSON.stringify(page);
+      assert.ok(!text.includes(w.lineD) && !text.includes('Line D'), `${table}, ${JSON.stringify(permissions)}: D never named`);
+      // Newest first: the change, then the line's reference, or the count of the lines outside.
+      return page.items.flatMap((item: any) => item.changes)
+        .filter((change: any) => change.field === 'budget_line' || change.field === 'budget_lines_outside')
+        .map((change: any) => (change.field === 'budget_lines_outside'
+          ? `${change.event} outside ${change.after ?? change.before}`
+          : `${change.event} ${(change.after ?? change.before)?.reference ?? 'hidden'}`));
+    } finally {
+      await runner.query('ROLLBACK TO SAVEPOINT limited_links');
+    }
+  };
+  const base = { portfolio_projects: 'reader', portfolio_requests: 'reader' };
+  const named = { project: ['removed BL-1', 'added outside 1', 'added BL-1'], request: ['added outside 1', 'added BL-1'] };
+  for (const costs of ['reader', 'contributor']) {
+    const permissions = { ...base, portfolio_costs: costs };
+    assert.deepEqual(await links(permissions, 'portfolio_projects', w.project), named.project, `project, costs ${costs}`);
+    assert.deepEqual(await links(permissions, 'portfolio_requests', w.request), named.request, `request, costs ${costs}`);
+  }
+  // Without the costs right nor the budget right: every line counted, as before.
+  assert.deepEqual(await links(base, 'portfolio_projects', w.project), ['removed outside 1', 'added outside 1', 'added outside 1']);
+  assert.deepEqual(await links(base, 'portfolio_requests', w.request), ['added outside 1', 'added outside 1']);
+  // A reader of the budget without the costs right: unchanged, her data access decides.
+  assert.deepEqual(await links({ ...base, budget: 'reader' }, 'portfolio_projects', w.project), named.project);
+  assert.deepEqual(await links({ ...base, budget: 'reader' }, 'portfolio_requests', w.request), named.request);
+}
+
 async function run() {
   const h = await createHarness();
   try {
@@ -374,6 +417,7 @@ async function run() {
       await testTheHistory(runner, w);
       await testTheLimitedHistory(runner, w);
       await testUnlink(h, runner, w);
+      await testTheLimitedLinkHistory(runner, w);
     } finally {
       await runner.rollbackTransaction();
       await runner.release();

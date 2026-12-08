@@ -144,6 +144,12 @@ export type PageContext = {
    * shown: its row is not an entry.
    */
   costLines?: Map<string, RecordHistoryReference>;
+  /**
+   * In the History of a project or a request read by a reader of the costs: the linked lines read the
+   * same way (`costLines`), which name a link of a line the budget right would hide (N3). Absent
+   * otherwise: the budget right, then the data access, decide.
+   */
+  costLinkLines?: Map<string, RecordHistoryReference>;
 };
 
 const AMOUNT_MEASURES = ['planned', 'committed', 'forecast', 'actual', 'expected_landing'] as const;
@@ -1078,7 +1084,9 @@ function budgetLineChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange
   const changes: RecordHistoryChange[] = [];
   const outside = { added: 0, removed: 0 };
   const push = (event: 'added' | 'removed', id: string) => {
-    const value = referenceValue(ctx, 'budget_line', id);
+    const reference = referenceValue(ctx, 'budget_line', id);
+    // A reader of the costs reads a project's or a request's line under their data access (N3).
+    const value = reference && 'hidden' in reference && !reference.deleted ? ctx.costLinkLines?.get(id) ?? reference : reference;
     if (counted && value && 'hidden' in value && !value.deleted) {
       outside[event] += 1;
       return;
