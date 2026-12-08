@@ -15,6 +15,7 @@ import { useLocale } from '../../../i18n/useLocale';
 import { formatShortInstantDate } from '../../../lib/dateFormat';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { getDotColor } from '../../../utils/statusColors';
+import { formatFigure } from '../figures';
 import { effortTabSx } from './project/effortTabSx';
 import { COSTS_QUERY_KEY, personName, type CostCause, type Figures, type ProjectBudget, type RecordCosts } from './costsTypes';
 
@@ -37,7 +38,8 @@ const sumOf = (rows: Figures[], key: 'actual' | 'at_completion') => rows.reduce(
  * The band of a project's Costs tab: the budget (the latest photo of the costs, or "Budget not
  * frozen" with the gesture that freezes it), the actual, the cost at completion, then the variance
  * with its first two causes. The date, author and kind of the photo are in a tooltip; an
- * administrator of the costs takes the photo again after a short confirmation. Once the reporting
+ * administrator of the costs freezes it again after a short confirmation. A warning beside the
+ * budget says what it could not count (a missing exchange rate, days without a daily cost). Once the reporting
  * currency changed, the budget keeps its own and the variance gives way to a warning.
  */
 export default function CostBudgetBand({ id, data, budget, typeName, onError }: {
@@ -116,6 +118,13 @@ export default function CostBudgetBand({ id, data, budget, typeName, onError }: 
     </Box>
   );
 
+  /** A warning alone, its tooltip as its accessible name: the incomplete budget, the currency changed. */
+  const warning = (text: string) => (
+    <Tooltip title={text} placement="top">
+      <WarningAmberOutlinedIcon tabIndex={0} role="img" aria-hidden={false} aria-label={text} className="kanap-cost-missing" />
+    </Tooltip>
+  );
+
   const budgetFigure = budget.state === 'frozen'
     ? figure(
       t('portfolio:workspace.costs.budget.label'),
@@ -128,6 +137,12 @@ export default function CostBudgetBand({ id, data, budget, typeName, onError }: 
             name: budget.baseline.taken_by,
           })}
         />
+        {budget.incomplete && warning([
+          budget.incomplete.fx_missing ? t('portfolio:workspace.costs.budget.incompleteFx') : null,
+          budget.incomplete.unrated_days > 0
+            ? t('portfolio:workspace.costs.budget.incompleteDays', { days: formatFigure(budget.incomplete.unrated_days, locale, 1) })
+            : null,
+        ].filter(Boolean).join(' '))}
         {budget.can_redo && (
           <Tooltip title={t('portfolio:workspace.costs.budget.redo')}>
             <IconButton size="small" aria-label={t('portfolio:workspace.costs.budget.redo')} disabled={busy} onClick={redo} sx={{ p: '2px', color: 'kanap.text.tertiary' }}>
@@ -165,9 +180,7 @@ export default function CostBudgetBand({ id, data, budget, typeName, onError }: 
       {figure(t('portfolio:workspace.costs.figures.atCompletion'), <Box component="span" className="kanap-ov-val">{`${amount(sumOf(data.totals, 'at_completion'))} ${data.currency}`}</Box>)}
       {budget.state === 'frozen' && budget.currency_changed && figure(
         t('portfolio:workspace.costs.budget.variance'),
-        <Tooltip title={t('portfolio:workspace.costs.budget.currencyChanged')} placement="top">
-          <WarningAmberOutlinedIcon tabIndex={0} role="img" aria-hidden={false} aria-label={t('portfolio:workspace.costs.budget.currencyChanged')} className="kanap-cost-missing" />
-        </Tooltip>,
+        warning(t('portfolio:workspace.costs.budget.currencyChanged')),
       )}
       {variance && figure(
         t('portfolio:workspace.costs.budget.variance'),

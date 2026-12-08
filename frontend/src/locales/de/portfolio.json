@@ -941,6 +941,8 @@
         "redoConfirm": "Neu einfrieren",
         "variance": "Abweichung",
         "currencyChanged": "Die Berichtswährung hat sich geändert, seit das Budget eingefroren wurde.",
+        "incompleteFx": "An exchange rate was missing: a budget line counted 0.",
+        "incompleteDays": "{{days}} estimated days had no daily cost and counted 0.",
         "deletedPerson": "Gelöschte Person",
         "causeAppeared": "{{name}} (neu)",
         "causeDisappeared": "{{name}} (entfernt)",

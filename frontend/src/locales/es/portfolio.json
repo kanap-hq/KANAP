@@ -941,6 +941,8 @@
         "redoConfirm": "Volver a congelar",
         "variance": "Desviación",
         "currencyChanged": "La moneda de reporting ha cambiado desde que se congeló el presupuesto.",
+        "incompleteFx": "An exchange rate was missing: a budget line counted 0.",
+        "incompleteDays": "{{days}} estimated days had no daily cost and counted 0.",
         "deletedPerson": "Persona eliminada",
         "causeAppeared": "{{name}} (nuevo)",
         "causeDisappeared": "{{name}} (retirado)",

@@ -484,6 +484,7 @@ describe('CostsTab: the budget band of a project', () => {
   const frozen = (over: Partial<Extract<ProjectBudget, { state: 'frozen' }>> = {}): ProjectBudget => ({
     state: 'frozen',
     can_redo: false,
+    incomplete: null,
     currency_changed: false,
     baseline: { kind: 'first', taken_at: '2026-04-14T09:00:00Z', taken_by: 'Ada Spec', currency: 'EUR', total: 18200 },
     variance: { budget: 18200, at_completion: 21300, amount: 3100, pct: 17.03, causes: CAUSES },
@@ -536,6 +537,17 @@ describe('CostsTab: the budget band of a project', () => {
     const gone = cause({ kind: 'person', user_id: 'u9', first_name: '', last_name: '', employment_type_id: 'internal' }, 'disappeared', 800, 0);
     renderTab('projects', { ...withBudget(frozen({ variance: { budget: 18200, at_completion: 17400, amount: -800, pct: -4.4, causes: [gone] } })), view: 'detailed' });
     expect(await screen.findByText('portfolio:workspace.costs.budget.causeDisappeared {"name":"portfolio:workspace.costs.budget.deletedPerson"}')).toBeInTheDocument();
+  });
+
+  it('marks an incomplete budget with a warning whose tooltip gives each reason', async () => {
+    const { unmount } = renderTab('projects', withBudget(frozen({ incomplete: { fx_missing: true, unrated_days: 4.5 } })));
+    expect(await screen.findByText('18,200 EUR')).toBeInTheDocument();
+    const mark = within(band()).getByRole('img', { name: 'portfolio:workspace.costs.budget.incompleteFx portfolio:workspace.costs.budget.incompleteDays {"days":"4.5"}' });
+    expect(mark).toHaveAttribute('data-testid', 'WarningAmberOutlinedIcon');
+    unmount();
+    renderTab('projects', withBudget(frozen()));
+    expect(await screen.findByText('18,200 EUR')).toBeInTheDocument();
+    expect(within(band()).queryByTestId('WarningAmberOutlinedIcon')).toBeNull();
   });
 
   it('keeps the budget in its own currency and shows no variance once the reporting currency changed', async () => {

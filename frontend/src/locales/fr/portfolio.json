@@ -941,6 +941,8 @@
         "redoConfirm": "Refaire",
         "variance": "Écart",
         "currencyChanged": "La devise de reporting a changé depuis que le budget a été figé.",
+        "incompleteFx": "An exchange rate was missing: a budget line counted 0.",
+        "incompleteDays": "{{days}} estimated days had no daily cost and counted 0.",
         "deletedPerson": "Personne supprimée",
         "causeAppeared": "{{name}} (nouveau)",
         "causeDisappeared": "{{name}} (retiré)",

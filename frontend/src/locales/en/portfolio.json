@@ -941,6 +941,8 @@
         "redoConfirm": "Take again",
         "variance": "Variance",
         "currencyChanged": "The reporting currency changed since the budget was frozen.",
+        "incompleteFx": "An exchange rate was missing: a budget line counted 0.",
+        "incompleteDays": "{{days}} estimated days had no daily cost and counted 0.",
         "deletedPerson": "Deleted person",
         "causeAppeared": "{{name}} (new)",
         "causeDisappeared": "{{name}} (removed)",

@@ -57,11 +57,29 @@ type World = {
   lena: string;
   internal: string;
   roleId: string;
+  companies: Record<'fr' | 'es', string>;
 };
 
 async function one(runner: QueryRunner, sql: string, params: unknown[]): Promise<string> {
   const [row] = await runner.query(sql, params);
   return row.id as string;
+}
+
+/** A budget line of 2026, on the budget column, paid by `companyId`. */
+async function insertLine(runner: QueryRunner, tenantId: string, name: string, companyId: string, amount: number, itemNumber: number, currency = 'EUR'): Promise<string> {
+  const id = await one(
+    runner,
+    `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
+     VALUES ('opex', $1, $2, $3, '2026-01-01', $4, $5) RETURNING id`,
+    [tenantId, name, currency, itemNumber, companyId],
+  );
+  const version = await one(
+    runner,
+    `INSERT INTO spend_versions (tenant_id, spend_item_id, version_name, as_of_date, budget_year) VALUES ($1, $2, 'Budget 2026', '2026-01-01', 2026) RETURNING id`,
+    [tenantId, id],
+  );
+  await runner.query(`INSERT INTO spend_amounts (tenant_id, version_id, period, planned) VALUES ($1, $2, '2026-01-01', $3)`, [tenantId, version, amount]);
+  return id;
 }
 
 async function seedWorld(runner: QueryRunner): Promise<World> {
@@ -113,30 +131,14 @@ async function seedWorld(runner: QueryRunner): Promise<World> {
       [tenantId, project, user],
     );
   }
-  let number = 1;
-  const line = async (name: string, companyId: string, amount: number) => {
-    const id = await one(
-      runner,
-      `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
-       VALUES ('opex', $1, $2, 'EUR', '2026-01-01', $3, $4) RETURNING id`,
-      [tenantId, name, number++, companyId],
-    );
-    const version = await one(
-      runner,
-      `INSERT INTO spend_versions (tenant_id, spend_item_id, version_name, as_of_date, budget_year) VALUES ($1, $2, 'Budget 2026', '2026-01-01', 2026) RETURNING id`,
-      [tenantId, id],
-    );
-    await runner.query(`INSERT INTO spend_amounts (tenant_id, version_id, period, planned) VALUES ($1, $2, '2026-01-01', $3)`, [tenantId, version, amount]);
-    return id;
-  };
-  const lines = { A: await line('Line A', fr, 10000), B: await line('Line B', es, 6000) };
+  const lines = { A: await insertLine(runner, tenantId, 'Line A', fr, 10000, 1), B: await insertLine(runner, tenantId, 'Line B', es, 6000, 2) };
   await runner.query(`INSERT INTO spend_item_analytics_values (tenant_id, item_id, axis_id, category_id) VALUES ($1, $2, $3, $4)`, [tenantId, lines.A, axis, software]);
   await runner.query(
     `INSERT INTO portfolio_project_opex (tenant_id, project_id, opex_id, shares) VALUES ($1, $2, $3, '{"2026":{"pct":10}}'), ($1, $2, $4, '{"2026":{"pct":50}}')`,
     [tenantId, project, lines.A, lines.B],
   );
   await runner.query(`INSERT INTO portfolio_cost_items (tenant_id, project_id, label, amounts) VALUES ($1, $2, 'Training', '{"2026":1200}')`, [tenantId, project]);
-  return { tenantId, project, lines, people, ada, lena, internal, roleId };
+  return { tenantId, project, lines, people, ada, lena, internal, roleId, companies: { fr, es } };
 }
 
 const notifications = { getProjectRecipients: async () => [], notifyStatusChange: () => undefined, notifyComment: () => undefined, notifyTeamAdded: () => undefined } as any;
@@ -226,7 +228,7 @@ async function testTheLimitedPersonTakesAWholePhoto(runner: QueryRunner, w: Worl
     if (answer.budget.state !== 'frozen') return;
     assert.equal(answer.budget.baseline.total, 18200);
     assert.deepEqual(answer.budget.baseline.lines.map((line) => line.product_name), ['Line A']);
-    assert.deepEqual(answer.budget.baseline.hidden_lines, { count: 1, years: [{ year: 2026, amount: 3000 }] });
+    assert.deepEqual(answer.budget.baseline.hidden_lines, { count: 1, years: [{ year: 2026, amount: 3000 }], fx_missing: false });
     assert.deepEqual(answer.budget.baseline.years, [{ year: 2026, amount: 18200 }], 'the budget stays whole');
     const text = JSON.stringify(answer.budget);
     for (const value of [w.lines.B, 'Line B', '"item_number":2']) assert.ok(!text.includes(value), `never ${value}`);
@@ -246,8 +248,10 @@ async function testOnePhotoAtTheFirstMove(runner: QueryRunner, w: World) {
   await crud.update(w.project, { status: 'in_progress' } as any, w.tenantId, w.ada, { manager: runner.manager });
   const stored = await photos(runner, w);
   assert.deepEqual(stored.map((photo) => [photo.kind, photo.total, photo.created_by]), [['first', 18200, w.ada]]);
-  // Amounts only: no rate, no day.
-  const detail = JSON.stringify(stored[0].detail);
+  // Amounts only: no rate, no person's day; the days without a rate as one total (P41).
+  const { unrated_days: unrated, ...rest } = stored[0].detail;
+  assert.equal(unrated, 0);
+  const detail = JSON.stringify(rest);
   for (const key of ['daily_rate', 'rate_origin', '_days', 'supplier_name']) assert.ok(!detail.includes(key), `the photo holds no ${key}`);
 
   // The decision path alone: a project of its own, moved by a decision.
@@ -383,7 +387,7 @@ async function testTheVariance(runner: QueryRunner, w: World) {
       const limited = await read(runner, w, 'detailed');
       assert.ok(limited.budget.state === 'frozen');
       if (limited.budget.state !== 'frozen') return;
-      assert.deepEqual(limited.budget.baseline.hidden_lines, { count: 2, years: [{ year: 2026, amount: 4000 }] });
+      assert.deepEqual(limited.budget.baseline.hidden_lines, { count: 2, years: [{ year: 2026, amount: 4000 }], fx_missing: false });
       assert.deepEqual(limited.budget.variance!.causes.map((cause) => [cause.kind, cause.amount]), [['item', 2500], ['person', 1000], ['hidden_lines', -400]]);
       assert.equal((limited.budget.variance!.causes[2] as any).count, 2);
       assert.ok(!JSON.stringify(limited.budget).includes('Line A'));
@@ -413,6 +417,59 @@ async function testACurrencyChangedSinceThePhoto(runner: QueryRunner, w: World) 
   } finally {
     await runner.query('ROLLBACK TO SAVEPOINT currency');
   }
+}
+
+async function inSavepoint(runner: QueryRunner, name: string, work: () => Promise<void>) {
+  await runner.query(`SAVEPOINT ${name}`);
+  try {
+    await work();
+  } finally {
+    await runner.query(`ROLLBACK TO SAVEPOINT ${name}`);
+  }
+}
+
+/** Takes the project's photo again from scratch, frozen by hand by Ada. */
+async function freezeAfresh(runner: QueryRunner, w: World) {
+  await runner.query(`DELETE FROM portfolio_project_cost_baselines WHERE tenant_id = $1 AND project_id = $2`, [w.tenantId, w.project]);
+  await baselines(runner).freeze(w.tenantId, w.project, { manager: runner.manager, userId: w.ada });
+}
+
+const frozenBudget = (answer: ProjectCosts) => {
+  assert.equal(answer.budget.state, 'frozen');
+  return answer.budget as Extract<ProjectCosts['budget'], { state: 'frozen' }>;
+};
+
+/**
+ * An incomplete photo (P41): a line in a currency without an exchange rate counts 0, the days of a
+ * person without a daily cost too. The budget says so, at the same grain for every level; the row
+ * outside a limited person's access carries the missing rate as the live costs do.
+ */
+async function testAnIncompletePhoto(runner: QueryRunner, w: World) {
+  assert.equal(frozenBudget(await read(runner, w, 'reader')).incomplete, null, 'a complete photo');
+  await inSavepoint(runner, 'incomplete', async () => {
+    const usd = await insertLine(runner, w.tenantId, 'Line C', w.companies.es, 3000, 3, 'USD');
+    await runner.query(`INSERT INTO portfolio_project_opex (tenant_id, project_id, opex_id, shares) VALUES ($1, $2, $3, '{}')`, [w.tenantId, w.project, usd]);
+    const carl = await one(
+      runner,
+      `INSERT INTO users (tenant_id, email, role_id, status, first_name, last_name) VALUES ($1, $2, $3, 'enabled', 'Carl', 'Spec') RETURNING id`,
+      [w.tenantId, `carl-${w.tenantId.slice(0, 8)}@example.invalid`, w.roleId],
+    );
+    await runner.query(`INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, 'it_team')`, [w.tenantId, w.project, carl]);
+    await runner.query(`UPDATE portfolio_project_effort_allocations SET allocation_pct = 40 WHERE tenant_id = $1 AND project_id = $2`, [w.tenantId, w.project]);
+    await runner.query(
+      `INSERT INTO portfolio_project_effort_allocations (tenant_id, project_id, user_id, effort_type, allocation_pct) VALUES ($1, $2, $3, 'it', 20)`,
+      [w.tenantId, w.project, carl],
+    );
+    await freezeAfresh(runner, w);
+    // Carl: 20 % of 20 days, without a daily cost.
+    const incomplete = { fx_missing: true, unrated_days: 4 };
+    assert.deepEqual(frozenBudget(await read(runner, w, 'reader')).incomplete, incomplete);
+    await asLena(runner, w, async () => {
+      const limited = frozenBudget(await read(runner, w, 'detailed'));
+      assert.deepEqual(limited.incomplete, incomplete, 'the same grain for every reader');
+      assert.deepEqual(limited.baseline.hidden_lines, { count: 2, years: [{ year: 2026, amount: 3000 }], fx_missing: true });
+    });
+  });
 }
 
 /** The History: one entry per photo, its kind and total, never its detail; closed without the costs right. */
@@ -448,6 +505,7 @@ async function run() {
     await testTheGestures(runner, w);
     await testTheVariance(runner, w);
     await testACurrencyChangedSinceThePhoto(runner, w);
+    await testAnIncompletePhoto(runner, w);
     await testTheHistory(runner, w);
   } finally {
     await runner.rollbackTransaction();

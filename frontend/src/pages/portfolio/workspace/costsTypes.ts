@@ -102,6 +102,8 @@ export type ProjectBudget =
   | {
     state: 'frozen';
     can_redo: boolean;
+    /** What the budget could not count: a missing exchange rate, days without a daily cost. Null: complete. */
+    incomplete: { fx_missing: boolean; unrated_days: number } | null;
     /** The reporting currency is no longer the photo's: no variance. */
     currency_changed: boolean;
     /** The fields of the photo the tab shows (the answer also holds its detail). */

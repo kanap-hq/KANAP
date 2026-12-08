@@ -38,6 +38,8 @@ import { lockProject } from './project-budget-links.util';
  *   and come by decreasing amount, in absolute value. The `reader` view names no person and no rate.
  * - A request has no budget. Taking a photo again changes neither the baseline dates nor the
  *   baseline effort of the project.
+ * - A photo that could not count everything says so (P41): a line without an exchange rate, days
+ *   without a daily cost (`incomplete`); the move to In progress is never refused for it.
  * - The photo keeps its currency. Once the reporting currency differs from it, the budget reads in
  *   its own currency and no variance is computed (P38).
  *
@@ -69,6 +71,11 @@ export type CostBaselineDetail = {
   time: StoredBlock[];
   lines: StoredLine[];
   items: CostItem[];
+  /**
+   * The estimated days counted 0 for want of a daily cost: a person without one (not covered by a
+   * line), and the effort no one is allocated. Days, never a rate; absent from the first photos.
+   */
+  unrated_days?: number;
 };
 
 export type BaselinePerson = {
@@ -100,8 +107,11 @@ export type ProjectCostBaseline = {
   years: CostAmount[];
   blocks: BaselineBlock[];
   lines: StoredLine[];
-  /** The photo's lines outside the reader's access (deleted ones included): how many, and their amounts. */
-  hidden_lines: { count: number; years: CostAmount[] } | null;
+  /**
+   * The photo's lines outside the reader's access (deleted ones included): how many, their amounts,
+   * and whether one of them lacked an exchange rate, as the live costs say it.
+   */
+  hidden_lines: { count: number; years: CostAmount[]; fx_missing: boolean } | null;
   items: CostItem[];
   natures: CostNatureGroup[];
 };
@@ -127,11 +137,19 @@ export type CostVariance = {
   causes: CostCause[];
 };
 
+/**
+ * Why a photo is incomplete (P41): a line counted 0 for want of an exchange rate, days counted 0 for
+ * want of a daily cost. The same for every reader: no line nor person is named.
+ */
+export type BaselineIncomplete = { fx_missing: boolean; unrated_days: number };
+
 export type ProjectBudget =
   | { state: 'not_frozen'; can_freeze: boolean }
   | {
     state: 'frozen';
     can_redo: boolean;
+    /** Null when the photo counted everything. */
+    incomplete: BaselineIncomplete | null;
     /**
      * The reporting currency is no longer the photo's (P38): the budget stays in its own currency,
      * and no variance is computed (`variance: null`).
@@ -202,7 +220,22 @@ export function baselineDetail(costs: RecordCosts): CostBaselineDetail {
     })),
     lines: costs.lines.map(({ supplier_name: _supplier, ...line }) => line),
     items: costs.items,
+    unrated_days: unratedDays(costs),
   };
+}
+
+/** The estimated days without a daily cost: the persons without one (a covered person's are the line's), and no one's. */
+function unratedDays(costs: RecordCosts): number {
+  const people = costs.blocks.flatMap((block) => block.people ?? []).filter((person) => person.daily_rate == null && !person.covered);
+  return round2(sum(people.flatMap((person) => person.years.map((entry) => entry.estimate_days)))
+    + sum((costs.unassigned ?? []).map((entry) => entry.estimate_days)));
+}
+
+/** What the photo could not count (P41), whoever reads it; null when it counted everything. */
+function incompleteOf(detail: CostBaselineDetail): BaselineIncomplete | null {
+  const fxMissing = detail.lines.some((line) => line.years.some((entry) => entry.fx_missing));
+  const unrated = detail.unrated_days ?? 0;
+  return fxMissing || unrated > 0 ? { fx_missing: fxMissing, unrated_days: unrated } : null;
 }
 
 /** The sum of the detail: the photo's total. */
@@ -259,7 +292,14 @@ export class PortfolioCostBaselinesService {
     const variance = currencyChanged ? null : this.variance(photo.detail, baseline, costs, hiddenLineIds, view);
     return {
       ...costs,
-      budget: { state: 'frozen', can_redo: rights.admin && gesture, currency_changed: currencyChanged, baseline: baseline.view, variance },
+      budget: {
+        state: 'frozen',
+        can_redo: rights.admin && gesture,
+        incomplete: incompleteOf(photo.detail),
+        currency_changed: currencyChanged,
+        baseline: baseline.view,
+        variance,
+      },
     };
   }
 
@@ -388,7 +428,13 @@ export class PortfolioCostBaselinesService {
       blocks,
       // The members a line covers are persons: from the detailed view only.
       lines: named.map((line) => (detailed ? line : (({ covered_user_ids: _covered, ...rest }) => rest)(line))),
-      hidden_lines: outside.length ? { count: outside.length, years: asAmounts(hiddenYears, detail.years) } : null,
+      hidden_lines: outside.length
+        ? {
+          count: outside.length,
+          years: asAmounts(hiddenYears, detail.years),
+          fx_missing: outside.some((line) => line.years.some((entry) => entry.fx_missing)),
+        }
+        : null,
       items: detail.items,
       natures: [...natures.entries()]
         .sort(([a], [b]) => rank(a) - rank(b))
