@@ -458,16 +458,6 @@ export default function InterfaceBindingsMatrix({
     return envList;
   }, [usedEnvs]);
 
-  const instancesById = React.useMemo(() => {
-    const map: Record<string, AppInstanceOption> = {};
-    for (const list of Object.values(instancesByAppId)) {
-      for (const inst of list) {
-        map[inst.id] = inst;
-      }
-    }
-    return map;
-  }, [instancesByAppId]);
-
   const bindingsByLegEnv = React.useMemo(() => {
     const map: Record<string, Record<string, BindingRow>> = {};
     for (const b of bindings) {
