@@ -8,6 +8,7 @@ import api from '../../api';
 import { useRelationLabels } from '../workspace/relations/labels';
 import { FieldLabel } from '../design';
 import { drawerAutocompleteListboxSx } from '../../theme/formSx';
+import { assignRef } from '../../utils/assignRef';
 
 type ApplicationOption = {
   id: string;
@@ -29,15 +30,6 @@ type ApplicationSelectProps = {
   // When true, only applications with Data Integration / ETL enabled are listed.
   onlyEtl?: boolean;
 };
-
-function assignRef<T>(target: React.Ref<T | null> | undefined, value: T | null) {
-  if (!target) return;
-  if (typeof target === 'function') {
-    target(value);
-  } else {
-    (target as React.MutableRefObject<T | null>).current = value;
-  }
-}
 
 const ApplicationSelect = React.forwardRef<HTMLInputElement, ApplicationSelectProps>(function ApplicationSelect(
   {

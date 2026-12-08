@@ -7,6 +7,7 @@ import { useOwnerSuggestions } from '../../hooks/useOwnerSuggestions';
 import { formatUserOption, USERS_LOOKUP_ENDPOINT, useMeOption, withMeFirst, type UserOption } from './userLookup';
 import { FieldLabel } from '../design';
 import { drawerAutocompleteListboxSx } from '../../theme/formSx';
+import { assignRef } from '../../utils/assignRef';
 
 type User = UserOption;
 
@@ -37,15 +38,6 @@ type UserSelectProps = {
    */
   suggestedFirst?: { costCenterId: string | null; lineRef?: string | null } | null;
 };
-
-function assignRef<T>(target: React.Ref<T | null> | undefined, value: T | null) {
-  if (!target) return;
-  if (typeof target === 'function') {
-    target(value);
-  } else {
-    (target as React.MutableRefObject<T | null>).current = value;
-  }
-}
 
 const UserSelect = React.forwardRef<HTMLInputElement, UserSelectProps>(function UserSelect(
   {
