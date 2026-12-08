@@ -36,7 +36,7 @@ import {
   suggestOperatingSystem,
 } from './netbox-mapper';
 import { ExistingAsset } from './netbox-matcher';
-import { NETBOX_ERROR_MESSAGES, netboxBadRequest, netboxFailureOf, syncFailureOf } from './netbox-errors';
+import { httpExceptionMessage, NETBOX_ERROR_MESSAGES, netboxBadRequest, netboxFailureOf, syncFailureOf } from './netbox-errors';
 import { NetboxNotice, netboxNotice, netboxNoticeFromStore, primaryNotice } from './netbox-notice';
 import {
   ExistingLink,
@@ -311,16 +311,6 @@ function isoOrNull(value: Date | string | null | undefined): string | null {
   if (!value) return null;
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
-/** The message an HTTP exception carries, when it carries one. */
-function httpExceptionMessage(error: HttpException): string | null {
-  const response = error.getResponse();
-  if (typeof response === 'string') return response;
-  const message = (response as { message?: unknown })?.message;
-  if (typeof message === 'string') return message;
-  if (Array.isArray(message) && typeof message[0] === 'string') return message[0];
-  return null;
 }
 
 /** A message safe to show an administrator, whatever went wrong. */

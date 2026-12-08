@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import MultiChoiceField from '../fields/MultiChoiceField';
 import { reportFilterSelectSx } from './ReportLayout';

@@ -4,6 +4,7 @@ import { ScheduledTasksService } from '../admin/scheduled-tasks/scheduled-tasks.
 import { deleteAiConversationFiles, purgeAiConversations } from '../ai/ai-conversation-purge';
 import { StorageService } from '../common/storage/storage.service';
 import { withTenantExecution } from '../common/tenant-runner';
+import { toCount } from '../common/to-count';
 
 const DEFAULT_PURGE_GRACE_DAYS = 30;
 
@@ -12,12 +13,6 @@ function resolvePurgeGraceDays(): number {
   if (!raw) return DEFAULT_PURGE_GRACE_DAYS;
   const parsed = Number.parseInt(raw, 10);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : DEFAULT_PURGE_GRACE_DAYS;
-}
-
-function toCount(value: unknown): number {
-  if (value == null) return 0;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 export type AiConversationRetentionSummary = {
