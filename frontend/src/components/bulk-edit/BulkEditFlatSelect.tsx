@@ -1,4 +1,3 @@
-import React from 'react';
 import { MenuItem, TextField } from '@mui/material';
 import { reportFilterMenuProps } from '../reports/ReportLayout';
 import { drawerMenuItemSx, drawerSelectSx } from '../../theme/formSx';

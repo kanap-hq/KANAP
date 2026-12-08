@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
 import { resetCreationStore } from '../../components/workspace/creation/creationStore';
@@ -69,7 +69,7 @@ async function until(check: () => void, ms = 1500) {
   for (;;) {
     try { check(); return; } catch (error) {
       if (Date.now() > end) throw error;
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 25)); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(25); });
     }
   }
 }
@@ -97,6 +97,7 @@ function renderNew(path = '/it/locations/new/overview') {
 
 describe('LocationWorkspacePage typing while the site is created', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.clearAllMocks();
     resetCreationStore();
     server = { ...STORED };
@@ -109,6 +110,8 @@ describe('LocationWorkspacePage typing while the site is created', () => {
       return { data: server };
     });
   });
+
+  afterEach(() => vi.useRealTimers());
 
   /** A new site with its name committed and its write pending: `finish` ends the write. */
   async function startWrite() {
@@ -126,7 +129,7 @@ describe('LocationWorkspacePage typing while the site is created', () => {
       await act(async () => { answer({ data: { ...STORED, creation_token: 'tok' } }); });
       await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/locations/LOC-9/overview'));
       // Let the page settle: it must not read the site again and replace what is typed.
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(50); });
     };
     return { drawer: screen.getByRole('complementary'), finish };
   }
@@ -154,7 +157,7 @@ describe('LocationWorkspacePage typing while the site is created', () => {
     // The rest of the word is typed after the move, one letter at a time: nothing interrupts it.
     for (const typed of ['Lor', 'Lori', 'Lorie', 'Lorien', 'Lorient']) {
       fireEvent.change(shown, { target: { value: typed } });
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(30); });
       expect(document.activeElement === shown).toBe(true);
       expect(shown.disabled).toBe(false);
       expect(shown.value).toBe(typed);
@@ -201,7 +204,7 @@ describe('LocationWorkspacePage typing while the site is created', () => {
     expect(patchesWith('additional_info', 'Rack 4')).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.done' }));
     await until(() => { if (patchesWith('additional_info', 'Rack 4').length === 0) throw new Error(`patches: ${JSON.stringify(mocked.patch.mock.calls)}`); });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1100)); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
     expect(patchesWith('additional_info', 'Rack 4')).toHaveLength(1);
     expect(server.additional_info).toBe('Rack 4');
   });
@@ -223,7 +226,7 @@ describe('LocationWorkspacePage typing while the site is created', () => {
     expect(mocked.delete).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.delete' }));
     await waitFor(() => expect(mocked.delete).toHaveBeenCalledTimes(1));
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1100)); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
     expect(patchesWith('additional_info', 'Rack 4')).toHaveLength(1);
   });
 
@@ -238,7 +241,7 @@ describe('LocationWorkspacePage typing while the site is created', () => {
     const back = (await screen.findByLabelText('markdown-editor')) as HTMLTextAreaElement;
     expect(back.value).toBe('Rack 4');
     fireEvent.change(back, { target: { value: 'Rack 4, row B' } });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1100)); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
     expect(patchesWith('additional_info', 'Rack 4, row B')).toHaveLength(1);
   });
 });

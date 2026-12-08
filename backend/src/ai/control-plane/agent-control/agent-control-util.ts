@@ -116,10 +116,6 @@ export function clampText(value: string | null | undefined, max: number): string
   return normalized.length > max ? `${normalized.slice(0, max - 3)}...` : normalized;
 }
 
-export function stripHeadlineTags(value: string | null | undefined): string {
-  return clampText(String(value ?? '').replace(/<\/?b>/g, ''), 280);
-}
-
 export function stringFromMetadata(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }

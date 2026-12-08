@@ -216,10 +216,3 @@ export function integratedDocumentSlotLabels(definition: IntegratedDocumentSlotD
   const labels = INTEGRATED_DOCUMENT_SLOT_LABELS[`${definition.sourceEntityType}:${definition.slotKey}`];
   return [...new Set([definition.displayName, ...(labels ? Object.values(labels) : [])])];
 }
-
-export function getIntegratedDocumentSlotKey(
-  sourceEntityType: IntegratedDocumentSlottedEntityType,
-  slotKey: IntegratedDocumentSlotKey,
-): string {
-  return `${sourceEntityType}:${slotKey}`;
-}
