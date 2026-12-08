@@ -1,4 +1,3 @@
-import React from 'react';
 import i18n from '../../i18n';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';

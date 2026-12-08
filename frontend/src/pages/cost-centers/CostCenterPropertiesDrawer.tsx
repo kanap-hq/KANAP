@@ -1,4 +1,3 @@
-import React from 'react';
 import { Box, MenuItem, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { PropertyGroup, PropertyRow } from '../../components/design';
