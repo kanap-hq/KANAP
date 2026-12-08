@@ -1472,8 +1472,8 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     // With its share per year, which the costs read (a request's link covers no one).
     const capexItems = await mg.query(
       `SELECT ro.opex_id, ro.shares FROM portfolio_request_opex ro
-        WHERE ro.request_id = $1${linkedLineOf('ro.tenant_id', 'ro.opex_id', 'capex')}`,
-      [requestId]
+        WHERE ro.tenant_id = $2 AND ro.request_id = $1${linkedLineOf('ro.tenant_id', 'ro.opex_id', 'capex')}`,
+      [requestId, tenantId]
     );
 
     const projectOpexRepo = mg.getRepository(PortfolioProjectOpex);
@@ -1501,8 +1501,8 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     // With its share per year, which the costs read (a request's link covers no one).
     const opexItems = await mg.query(
       `SELECT ro.opex_id, ro.shares FROM portfolio_request_opex ro
-        WHERE ro.request_id = $1${linkedLineOf('ro.tenant_id', 'ro.opex_id', 'opex')}`,
-      [requestId]
+        WHERE ro.tenant_id = $2 AND ro.request_id = $1${linkedLineOf('ro.tenant_id', 'ro.opex_id', 'opex')}`,
+      [requestId, tenantId]
     );
 
     const projectOpexRepo = mg.getRepository(PortfolioProjectOpex);
