@@ -12,6 +12,7 @@ import {
   type TechnologyVersionEditUpdate,
 } from '../../ai-write-texts';
 import { AiExecutionContextWithManager } from '../../ai.types';
+import { assertKnownKeys } from '../ai-known-keys';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
 import { AiTechnologyMutationSupportService, AiTechnologyTarget } from '../ai-technology-mutation-support.service';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
@@ -82,14 +83,6 @@ function dayOf(value: unknown, field: string): string | null {
     throw new BadRequestException(`${field} must be a date (YYYY-MM-DD).`);
   }
   return text;
-}
-
-/** A plan step reaches `prepareCreatePreview` without the Zod schema: the keys are checked here too. */
-function assertKnownKeys(value: Record<string, unknown>, allowed: readonly string[], toolName: string): void {
-  const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
-  if (unknown.length) {
-    throw new BadRequestException(`Unknown field "${unknown[0]}" for ${toolName}. Allowed: ${allowed.join(', ')}.`);
-  }
 }
 
 const VERSION_UNSUPPORTED_MESSAGES: Record<string, string> = {

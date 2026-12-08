@@ -11,6 +11,7 @@ import { ChartOfAccounts } from '../accounts/chart-of-accounts.entity';
 import { parseExportPagination, parsePagination, type Sort } from '../common/pagination';
 import { orderListQuery } from '../common/list-sort';
 import { parseReferenceNumber, parseReferenceSearch } from '../common/parse-item-number';
+import { parseFilters } from '../common/parse-filters';
 
 const COMPANY_SORT_COLUMNS = new Set(['id', 'item_number', 'name', 'country_iso', 'city', 'postal_code', 'address1', 'address2', 'state', 'notes', 'reg_number', 'vat_number', 'base_currency', 'status', 'created_at', 'updated_at']);
 const COMPANY_TEXT_SORTS = new Set(['name', 'country_iso', 'city', 'postal_code', 'address1', 'address2', 'state', 'notes', 'reg_number', 'vat_number', 'base_currency']);
@@ -524,18 +525,6 @@ export class CompaniesService {
     const allowed = new Set(['country_iso', 'city', 'state', 'base_currency']);
     const fields = rawFields.filter((field) => allowed.has(field));
     if (fields.length === 0) return {};
-
-    const parseFilters = (value: any): Record<string, any> => {
-      if (!value) return {};
-      if (typeof value === 'string') {
-        try {
-          return JSON.parse(value);
-        } catch {
-          return {};
-        }
-      }
-      return typeof value === 'object' ? { ...value } : {};
-    };
 
     const baseFilters = parseFilters(query?.filters);
     const results: Record<string, Array<string | null>> = {};

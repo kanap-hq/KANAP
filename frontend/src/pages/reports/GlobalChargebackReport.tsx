@@ -23,6 +23,7 @@ import type { ColDef } from 'ag-grid-community';
 import ReportLayout from '../../components/reports/ReportLayout';
 import ChartCard, { ChartCardHandle } from '../../components/reports/ChartCard';
 import api from '../../api';
+import { baseFormatCount, baseFormatCurrency, baseFormatNumber, formatPercent } from './chargebackFormat';
 import { MetricKey, horizontalBarChartHeight, metricFileName, useReportMetric } from './reportMetrics';
 import { escapeTooltipText, withTooltipContent } from './tooltipText';
 import { useReportScope } from './useReportScope';
@@ -35,32 +36,6 @@ import { useTranslation } from 'react-i18next';
 import { chargebackDepartmentLabel } from '../../utils/allocationLabels';
 import { allocationWarningKey, allocationWarningText, amountFxMissingOf, isAmountFxMissingWarning, type ReportWarning } from '../../utils/allocationWarnings';
 import InfoHint from '../../components/workspace/InfoHint';
-
-function baseFormatNumber(value: number | null | undefined, locale: string): string {
-  const n = Number(value ?? 0);
-  if (!Number.isFinite(n)) return '';
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.round(n));
-}
-
-function baseFormatCurrency(value: number | null | undefined, locale: string): string {
-  const n = Number(value ?? 0);
-  if (!Number.isFinite(n)) return '—';
-  const formatter = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  });
-  return formatter.format(n);
-}
-
-function formatPercent(value: number | null | undefined, locale: string): string {
-  if (value == null || !Number.isFinite(value)) return '—';
-  return formatPercentPoints(value, locale, 2);
-}
-
-function baseFormatCount(value: number | null | undefined, locale: string): string {
-  if (value == null || !Number.isFinite(value)) return '—';
-  return baseFormatNumber(value, locale);
-}
 
 type GlobalChargebackDetailedRow = {
   companyId: string;

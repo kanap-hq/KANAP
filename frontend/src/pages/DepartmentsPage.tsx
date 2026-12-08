@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Stack, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
@@ -58,12 +58,6 @@ export default function DepartmentsPage() {
     sp.set('year', String(year));
     return sp;
   }, [year]);
-
-  const openWorkspace = useCallback((row: any, tab: 'overview' | 'details') => {
-    if (!row?.id) return;
-    const sp = buildWorkspaceSearch();
-    navigate(`/master-data/departments/${itemAddress('department', row)}/${tab}?${sp.toString()}`);
-  }, [buildWorkspaceSearch, navigate]);
 
   const getWorkspaceHref = useCallback((row: any, tab: 'overview' | 'details') => {
     if (!row?.id) return null;

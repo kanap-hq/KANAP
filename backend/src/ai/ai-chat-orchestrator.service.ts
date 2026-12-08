@@ -47,7 +47,6 @@ import {
   AiProviderMessage,
   AiProviderToolDef,
   AiProviderToolCall,
-  AiStreamEvent,
 } from './providers/ai-provider.types';
 import { addUsage, cloneUsage, isAbortError, StreamUsage, tryParseToolCallArguments } from './providers/streaming.util';
 import { AiMessageUsageModel, buildMessageUsageJson, USAGE_ONLY_MESSAGE_ROLE } from './ai-message-usage.util';
@@ -69,6 +68,8 @@ import {
 import { buildStructuredToolResultValidation } from './ai-tool-result-validation.util';
 import { formatToolResultDateTimes } from './ai-tool-result-date-times.util';
 import { AiBuiltinUsageService } from './platform/ai-builtin-usage.service';
+import { mutationPreviewDtosFromCapabilityResult } from './control-plane/action-request/ai-action-request.service';
+import { parsePositiveIntEnv } from './control-plane/agent-control/ai-agent-llm-client';
 import { AiApprovalService } from './control-plane/approval/ai-approval.service';
 import { AiCapabilityRegistry, EXECUTE_APPROVED_PREVIEW_CAPABILITY } from './control-plane/capability/ai-capability.registry';
 import { AiCapabilityDispatcherService } from './control-plane/dispatcher/ai-capability-dispatcher.service';
@@ -111,12 +112,6 @@ const MAX_TOOL_ITERATIONS = parsePositiveIntEnv(process.env.AI_CHAT_MAX_TOOL_ITE
 // The longest answer is an installation setting (AI_CHAT_MAX_TOKENS, else the AI page of the
 // installation, else 16 384), read at each call: installation/ai-installation-settings.ts.
 
-function parsePositiveIntEnv(value: string | undefined, fallback: number): number {
-  const trimmed = String(value ?? '').trim();
-  if (!trimmed) return fallback;
-  const parsed = Number.parseInt(trimmed, 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
 const DEFAULT_CHAT_PROVIDER_TIMEOUT_MS = 300_000;
 const AI_CHAT_DEBUG_TRACE_ENABLED = isAiChatDebugTraceEnabled();
 const MAX_UNSAFE_WRITE_RESPONSE_RETRIES = 2;
@@ -590,31 +585,6 @@ function previewContextItems(previews: AiMutationPreviewDto[]): AiChatContextIte
   });
 }
 
-function isMutationPreviewDto(value: unknown): value is AiMutationPreviewDto {
-  if (!value || typeof value !== 'object') {
-    return false;
-  }
-  const candidate = value as Record<string, unknown>;
-  return typeof candidate.preview_id === 'string'
-    && typeof candidate.tool_name === 'string'
-    && typeof candidate.status === 'string'
-    && candidate.target != null
-    && candidate.changes != null;
-}
-
-function mutationPreviewDtosFromResult(result: unknown): AiMutationPreviewDto[] {
-  if (isMutationPreviewDto(result)) {
-    return [result];
-  }
-  if (!result || typeof result !== 'object') {
-    return [];
-  }
-  const previews = (result as Record<string, unknown>).previews;
-  return Array.isArray(previews)
-    ? previews.filter(isMutationPreviewDto)
-    : [];
-}
-
 function previewIndex(previews: AiMutationPreviewDto[] | undefined): Map<string, AiMutationPreviewDto> | null {
   if (!previews) {
     return null;
@@ -730,7 +700,7 @@ function extractExplicitBulkTargetSet(toolName: string, result: unknown): BulkTa
   if (refs.length === 0 && (expectedCount == null || expectedCount <= 1)) {
     return null;
   }
-  const previews = mutationPreviewDtosFromResult(result);
+  const previews = mutationPreviewDtosFromCapabilityResult(result);
   const entityTypes = Array.from(new Set(previews
     .map((preview) => preview.target?.entity_type)
     .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)));
@@ -1177,7 +1147,7 @@ function toolResultContextItems(toolName: string, result: unknown): AiChatContex
     return [];
   }
   const data = result as Record<string, unknown>;
-  const previews = mutationPreviewDtosFromResult(result);
+  const previews = mutationPreviewDtosFromCapabilityResult(result);
   if (previews.length > 0) {
     return previewContextItems(previews);
   }
@@ -3335,7 +3305,7 @@ export class AiChatOrchestratorService {
               };
             }
 
-            const mutationPreviews = shownPreviews ?? mutationPreviewDtosFromResult(result);
+            const mutationPreviews = shownPreviews ?? mutationPreviewDtosFromCapabilityResult(result);
             mutationPreviewCountThisTurn += mutationPreviews.length;
             if (
               writePreviewToolNames.some((name) => name === tc.name)

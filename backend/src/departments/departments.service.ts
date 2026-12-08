@@ -6,6 +6,7 @@ import { sameStoredLifecycle, sameStoredValues } from '../common/csv-sheet/uncha
 import { parseExportPagination, parsePagination, type Sort } from '../common/pagination';
 import { orderListQuery } from '../common/list-sort';
 import { parseReferenceNumber, parseReferenceSearch } from '../common/parse-item-number';
+import { parseFilters } from '../common/parse-filters';
 
 const DEPARTMENT_SORT_COLUMNS = new Set(['id', 'item_number', 'company_id', 'name', 'description', 'status', 'created_at', 'updated_at']);
 const DEPARTMENT_TEXT_SORTS = new Set(['name', 'description']);
@@ -503,18 +504,6 @@ export class DepartmentsService {
     const allowed = new Set(['company_name']);
     const fields = rawFields.filter((field) => allowed.has(field));
     if (fields.length === 0) return {};
-
-    const parseFilters = (value: any): Record<string, any> => {
-      if (!value) return {};
-      if (typeof value === 'string') {
-        try {
-          return JSON.parse(value);
-        } catch {
-          return {};
-        }
-      }
-      return typeof value === 'object' ? { ...value } : {};
-    };
 
     const baseFilters = parseFilters(query?.filters);
     const results: Record<string, Array<string | null>> = {};

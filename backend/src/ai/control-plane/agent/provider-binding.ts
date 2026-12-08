@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { trimmedString } from '../agent-control/agent-control-util';
 import { AiAgentDefinition } from '../entities/ai-agent-definition.entity';
 import { isRecord } from '../../../common/object-guards';
 
@@ -16,10 +17,6 @@ export type MonitoringBinding = {
 
 export type ProviderBindingSource = Pick<AiAgentDefinition, 'provider_bindings_json'>;
 
-function stringValue(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
-}
-
 // Keep in sync with the frontend mirror in
 // frontend/src/components/agents/agentControlPrimitives.tsx
 // (providerBindingForDefinition) — same rejection semantics: a binding only
@@ -31,10 +28,10 @@ export function resolveProviderBinding(definition: ProviderBindingSource, kind: 
   const bindings = isRecord(definition.provider_bindings_json) ? definition.provider_bindings_json : {};
   const rawBinding = bindings[kind];
   const binding = isRecord(rawBinding) ? rawBinding : {};
-  const providerKind = stringValue(binding.provider_kind) ?? kind;
-  const providerKey = stringValue(binding.provider_key);
+  const providerKind = trimmedString(binding.provider_kind) ?? kind;
+  const providerKey = trimmedString(binding.provider_key);
   if (providerKind === kind && providerKey) {
-    const connectionKey = stringValue(binding.connection_id ?? binding.connectionId) ?? providerKey;
+    const connectionKey = trimmedString(binding.connection_id ?? binding.connectionId) ?? providerKey;
     return { providerKind, providerKey, connectionKey };
   }
   return null;

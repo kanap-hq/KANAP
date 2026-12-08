@@ -9,16 +9,11 @@ import {
   ProviderCredentialRef,
   ProviderKind,
 } from './provider.types';
+import { asRecord } from '../../../common/object-guards';
 
 const SECRET_KEY_RE = /(api[-_]?key|token|secret|password|authorization|cookie|session|client_secret)/i;
 const SECRET_VALUE_RE = /\b(Bearer\s+[A-Za-z0-9._~+/=-]{12,}|(?:password|token|secret|api[-_]?key)\s*[:=]\s*[^ \n\r\t]+)/i;
 const VALID_CREDENTIAL_KINDS = new Set(['none', 'secret_ref', 'environment', 'encrypted']);
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
 
 function containsPlaintextSecret(value: unknown): boolean {
   if (typeof value === 'string') {
