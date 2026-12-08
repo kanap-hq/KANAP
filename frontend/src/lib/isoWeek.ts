@@ -11,13 +11,6 @@ export function getIsoWeek(date: Date): { week: number; year: number } {
   return { week, year };
 }
 
-/** ISO week of a "YYYY-MM-DD" date string. */
-export function getIsoWeekOfYmd(ymd: string): { week: number; year: number } {
-  const [year, month, day] = ymd.split('-').map(Number);
-  if (!year || !month || !day) return { week: 0, year: 0 };
-  return getIsoWeek(new Date(year, month - 1, day));
-}
-
 /** Short week label in the reader's language: "W05" in English, "S05" in French and Spanish, "KW05" in German. */
 export function formatWeekLabel(t: TFunction, date: Date): string {
   const { week } = getIsoWeek(date);

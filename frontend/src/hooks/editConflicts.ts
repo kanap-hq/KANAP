@@ -85,10 +85,6 @@ export function editConflictsOf(error: unknown): EditConflict[] | null {
   return conflicts.length > 0 ? conflicts : null;
 }
 
-export function isEditConflict(error: unknown): boolean {
-  return editConflictsOf(error) !== null;
-}
-
 /* ---- Paths in a patch: `notes`, or one nested level, `analytics_values.<id>` ---- */
 
 type AnyRecord = Record<string, unknown>;

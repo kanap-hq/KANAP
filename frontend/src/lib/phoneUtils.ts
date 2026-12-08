@@ -30,12 +30,6 @@ export function combineDialCode(code: string | null | undefined, rest: string | 
   return local;
 }
 
-// Replace any existing dial prefix in the current value with the provided code
-export function replaceDialCode(currentValue: string | null | undefined, code: string | null | undefined): string {
-  const { rest } = splitPhone(currentValue);
-  return combineDialCode(code, rest);
-}
-
 const DIAL_CODE_TO_ISO: Record<string, string> = {
   '+1': 'US',
   '+20': 'EG',

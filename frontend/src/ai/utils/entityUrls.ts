@@ -141,8 +141,3 @@ export function parseAtMentionQuery(query: string): { entityType: string | null;
 
   return { entityType: null, searchTerm: trimmed };
 }
-
-/** @deprecated kept for backwards compatibility — prefer parseAtMentionQuery. */
-export function detectEntityTypeFromQuery(query: string): string | null {
-  return parseAtMentionQuery(query).entityType;
-}
