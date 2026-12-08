@@ -607,34 +607,6 @@ type WorkingDayProfiles = {
 </SettingsSection>
 ```
 
-### Workspace Components
-
-**Location:** `frontend/src/components/workspace/`
-
-- `WorkspaceLayout` - Reusable layout for workspace pages with vertical tabs
-  - Props: `title`, `subtitle?`, `tabs`, `currentTab`, `onTabChange`, `actions?`, `sidebar?`, `error?`, `loading?`
-  - Consistent layout pattern with tab navigation, title, and actions header
-  - Support for optional sidebar area
-
-- `WorkspaceActions` - Standard save/reset/close button group
-  - Props: `onSave?`, `onReset?`, `onClose?`, `saving?`, `dirty?`, `disableSave?`
-
-**Usage:**
-```typescript
-<WorkspaceLayout
-  title={<>Interface: <strong>{data.name}</strong></>}
-  subtitle={data.interface_id}
-  tabs={[
-    { id: 'overview', label: 'Overview', content: <OverviewTab /> },
-    { id: 'technical', label: 'Technical', content: <TechnicalTab /> },
-    // ...
-  ]}
-  currentTab={tab}
-  onTabChange={setTab}
-  actions={<WorkspaceActions onSave={handleSave} onClose={handleClose} dirty={isDirty} />}
-/>
-```
-
 ### Grid Cell Renderers
 
 **Location:** `frontend/src/components/grid/renderers/`
