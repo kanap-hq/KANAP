@@ -52,10 +52,6 @@ export class SqlStatement {
     return this.shared.get(key) as T;
   }
 
-  hasCte(name: string): boolean {
-    return this.ctes.has(name);
-  }
-
   /** Registers a join once (after its dependencies); returns its key. */
   join(key: string, build: () => string, deps: string[] = []): string {
     if (!this.joins.has(key)) {
