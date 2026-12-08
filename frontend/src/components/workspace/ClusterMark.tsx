@@ -1,4 +1,3 @@
-import React from 'react';
 import { Tooltip } from '@mui/material';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import { useTranslation } from 'react-i18next';
