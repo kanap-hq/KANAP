@@ -136,6 +136,7 @@ function service(): PortfolioTimeCostsService {
   // The real effort allocation and criteria reads: no third copy of their rules.
   const crud = new PortfolioProjectsCrudService(
     undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any,
+    undefined as any,
   );
   const projects = new PortfolioProjectsService(
     undefined as any, crud, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any,

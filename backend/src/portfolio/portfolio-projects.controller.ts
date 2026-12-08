@@ -51,6 +51,7 @@ import { PortfolioProjectCreationService } from './services/portfolio-project-cr
 import { costsViewOf } from './portfolio-time-costs.service';
 import { PortfolioCostsService } from './portfolio-costs.service';
 import { PortfolioCostWritesService } from './portfolio-cost-writes.service';
+import { PortfolioCostBaselinesService } from './portfolio-cost-baselines.service';
 import {
   PortfolioRelationsService,
   PROJECT_RELATION_READS,
@@ -96,6 +97,7 @@ export class PortfolioProjectsController {
     private readonly creationSvc: PortfolioProjectCreationService,
     private readonly costs: PortfolioCostsService,
     private readonly costWrites: PortfolioCostWritesService,
+    private readonly baselines: PortfolioCostBaselinesService,
   ) {}
 
   /**
@@ -774,7 +776,9 @@ export class PortfolioProjectsController {
    * The costs of the project (`portfolio_costs`), on a project the person may open: its time, its
    * budget lines with their share and its entered costs (`PortfolioCostsService`). A reader of the
    * costs receives the time by contract type; the detailed view (`contributor` and above) each person
-   * with their rate, the team and the members a line covers.
+   * with their rate, the team and the members a line covers. With the budget (its frozen photo,
+   * masked as the live costs are, or "not frozen") and the variance with its causes
+   * (`PortfolioCostBaselinesService`).
    */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_costs', 'reader')
@@ -782,9 +786,27 @@ export class PortfolioProjectsController {
   async getCosts(@Param('id') idOrRef: string, @Tenant() ctx: TenantRequest, @Query('tz') tz?: string) {
     if (!hasLevel(ctx, 'portfolio_projects', 'reader')) throw moduleRightRequired('portfolio_projects', 'reader', 'You cannot read projects.');
     const { id } = await this.resolveForAccess(idOrRef, ctx, 'reader');
-    return this.costs.projectCosts(ctx.tenantId, id, costsViewOf(ctx), {
+    return this.baselines.projectCosts(ctx.tenantId, id, costsViewOf(ctx), {
       manager: this.requireManager(ctx), timeZone: tz, readsBudget: hasLevel(ctx, 'budget', 'reader'),
-    });
+    }, { member: hasLevel(ctx, 'portfolio_costs', 'member'), admin: hasLevel(ctx, 'portfolio_costs', 'admin') });
+  }
+
+  /** Freezes the budget of a project in progress, in testing or on hold that has none (E3-11). */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_costs', 'member')
+  @Post(':id/costs/baseline')
+  async freezeCostsBaseline(@Param('id') idOrRef: string, @Tenant() ctx: TenantRequest) {
+    const id = await this.costsOwner(idOrRef, ctx);
+    return this.baselines.freeze(ctx.tenantId, id, { manager: this.requireManager(ctx), userId: ctx.userId ?? null });
+  }
+
+  /** Takes the budget again (E3-11): an administrator of the costs, on the same statuses. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_costs', 'admin')
+  @Post(':id/costs/baseline/redo')
+  async redoCostsBaseline(@Param('id') idOrRef: string, @Tenant() ctx: TenantRequest) {
+    const id = await this.costsOwner(idOrRef, ctx);
+    return this.baselines.redo(ctx.tenantId, id, { manager: this.requireManager(ctx), userId: ctx.userId ?? null });
   }
 
   /**

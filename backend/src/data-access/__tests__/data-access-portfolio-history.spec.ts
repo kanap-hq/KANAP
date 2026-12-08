@@ -94,7 +94,7 @@ async function run() {
       const L5 = await label(s.lines.L5);
       const audit = new AuditService(dataSource.getRepository(AuditLog));
       const services = {
-        projects: new PortfolioProjectsCrudService(dataSource.getRepository(PortfolioProject), dataSource.getRepository(PortfolioRequest), audit, stub(), stub(), stub(), stub()),
+        projects: new PortfolioProjectsCrudService(dataSource.getRepository(PortfolioProject), dataSource.getRepository(PortfolioRequest), audit, stub(), stub(), stub(), stub(), undefined as any),
         requests: new PortfolioRequestsService(dataSource.getRepository(PortfolioRequest), audit, stub(), stub(), stub(), stub(), stub(), stub(), stub()),
       };
       const ids: Record<Owner, string> = {

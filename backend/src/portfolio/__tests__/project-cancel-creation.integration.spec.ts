@@ -48,6 +48,7 @@ function controllerFor(runner: QueryRunner) {
     { getProjectRecipients: async () => [], notifyStatusChange: () => undefined } as any,
     new ItemNumberService() as any,
     integrated,
+    undefined as any,
   );
   const storage = recordingStorage();
   const creationSvc = new PortfolioProjectCreationService(audit, storage as any, integrated, new UserTimeAggregateService());

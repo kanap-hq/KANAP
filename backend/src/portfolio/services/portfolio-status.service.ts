@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
 import { codedForbidden } from '../../auth/module-right-required';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -10,6 +10,7 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import { AuditService } from '../../audit/audit.service';
 import { displayName } from '../../common/display-name';
 import { normalizeMarkdownRichText } from '../../common/markdown-worker';
+import { PortfolioCostBaselinesService } from '../portfolio-cost-baselines.service';
 
 /**
  * Service for managing comments and status transitions.
@@ -21,6 +22,8 @@ export class PortfolioStatusService extends PortfolioProjectsBaseService {
     private readonly attachmentsService: PortfolioAttachmentsService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
+    @Inject(forwardRef(() => PortfolioCostBaselinesService))
+    private readonly baselines: PortfolioCostBaselinesService,
   ) {
     super(projectRepo);
   }
@@ -51,6 +54,7 @@ export class PortfolioStatusService extends PortfolioProjectsBaseService {
     const normalizedContent = await normalizeMarkdownRichText(content, { fieldName: 'content' });
     let changedFields: Record<string, [unknown, unknown]> | null = null;
     let oldStatus: string | null = null;
+    let frozen = false;
 
     // Handle status change if requested (only for decisions)
     if (isDecision && opts?.newStatus) {
@@ -65,7 +69,7 @@ export class PortfolioStatusService extends PortfolioProjectsBaseService {
       if (newStatus === 'in_progress' && project.status !== 'in_progress') {
         this.validateInProgressRequirements(project, {});
 
-        captureBaselineOnce(project);
+        frozen = captureBaselineOnce(project);
         // The actual start is set once, the first time the project moves to In progress.
         if (project.actual_start == null) {
           project.actual_start = new Date();
@@ -79,6 +83,8 @@ export class PortfolioStatusService extends PortfolioProjectsBaseService {
 
       project.status = newStatus;
       await repo.save(project);
+      // The budget: the photo of the costs, after the save, in the same transaction.
+      if (frozen) await this.baselines.captureFirst(tenantId, project.id, { manager: mg, userId });
       await this.audit.log({
         table: 'portfolio_projects',
         recordId: project.id,

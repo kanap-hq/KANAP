@@ -72,6 +72,16 @@ async function testTheGuard() {
       assert.equal(await guardFor([['portfolio_costs', 'member']]).canActivate(contextFor(controller, post(), handler)), true, `${controller.name}.${handler}: a member passes`);
     }
   }
+  // The budget of a project (E3-11): frozen by a member of the costs, taken again by an administrator.
+  // A request has no budget.
+  const post = () => ({ user: { sub: 'u-1' }, method: 'POST' });
+  const freeze = (rights: Rights) => guardFor(rights).canActivate(contextFor(PortfolioProjectsController, post(), 'freezeCostsBaseline')) as Promise<boolean>;
+  const redo = (rights: Rights) => guardFor(rights).canActivate(contextFor(PortfolioProjectsController, post(), 'redoCostsBaseline')) as Promise<boolean>;
+  assert.deepEqual(await refusal(() => freeze([['portfolio_costs', 'contributor']])), { resource: 'portfolio_costs', level: 'member' });
+  assert.equal(await freeze([['portfolio_costs', 'member']]), true);
+  assert.deepEqual(await refusal(() => redo([['portfolio_costs', 'member']])), { resource: 'portfolio_costs', level: 'admin' });
+  assert.equal(await redo([['portfolio_costs', 'admin']]), true);
+  assert.equal((PortfolioRequestsController.prototype as any).freezeCostsBaseline, undefined);
 }
 
 /** The handlers: the right on the record's module, the record opened, the view of the person. */
@@ -82,7 +92,8 @@ async function testTheHandlers() {
     requestCosts: async (...args: any[]) => { calls.push(['request', ...args.slice(0, 3), args[3].readsBudget]); return {}; },
   };
   const none = undefined as any;
-  const projects: any = new PortfolioProjectsController(none, none, none, none, none, none, none, none, timeCosts as any, none);
+  // A project's costs come with its budget (`PortfolioCostBaselinesService`), which reads them.
+  const projects: any = new PortfolioProjectsController(none, none, none, none, none, none, none, none, none, none, timeCosts as any);
   const requests: any = new PortfolioRequestsController(none, none, none, none, none, none, none, none, none, timeCosts as any, none);
   const opened: string[] = [];
   projects.resolveForAccess = async (ref: string, _ctx: unknown, level: string) => { opened.push(`project ${ref} ${level}`); return { id: 'p-1' }; };
@@ -161,7 +172,7 @@ function testNoAiImport() {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       if (statSync(path).isDirectory()) walk(path);
-      else if (name.endsWith('.ts') && /portfolio-(?:time-)?costs|portfolio-cost-writes/.test(readFileSync(path, 'utf8'))) offenders.push(path);
+      else if (name.endsWith('.ts') && /portfolio-(?:time-)?costs|portfolio-cost-writes|portfolio-cost-baselines/.test(readFileSync(path, 'utf8'))) offenders.push(path);
     }
   };
   walk(root);

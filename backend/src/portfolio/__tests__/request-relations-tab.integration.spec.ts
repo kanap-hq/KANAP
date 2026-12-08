@@ -55,6 +55,7 @@ function projectsService() {
   const crud = new PortfolioProjectsCrudService(
     undefined as any, undefined as any, captureAudit() as any, undefined as any,
     undefined as any, undefined as any, undefined as any,
+    undefined as any,
   );
   const dependencies = new PortfolioDependenciesService(undefined as any, captureAudit() as any);
   return new PortfolioProjectsService(

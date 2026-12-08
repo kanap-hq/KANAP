@@ -16,6 +16,7 @@ import { PortfolioCriteriaService } from '../portfolio-criteria.service';
 export function costsService(runner: QueryRunner): PortfolioCostsService {
   const crud = new PortfolioProjectsCrudService(
     undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any,
+    undefined as any,
   );
   const projects = new PortfolioProjectsService(
     undefined as any, crud, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any,

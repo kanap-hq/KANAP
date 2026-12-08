@@ -756,5 +756,8 @@
   "COST_COVERED_INVALID": "Elija las personas cubiertas entre el equipo del proyecto.",
   "COST_COVERED_NOT_IN_TEAM": "{{count}} de estas personas no forman parte del equipo.",
   "COST_LINE_NOT_LINKED": "Esta línea presupuestaria no está vinculada aquí.",
-  "COST_ITEM_NOT_FOUND": "Este coste ya no existe."
+  "COST_ITEM_NOT_FOUND": "Este coste ya no existe.",
+  "COST_BASELINE_STATUS": "The budget is frozen on a project in progress, in testing or on hold only.",
+  "COST_BASELINE_EXISTS": "The budget of this project is already frozen.",
+  "COST_BASELINE_MISSING": "This project has no frozen budget to take again."
 }

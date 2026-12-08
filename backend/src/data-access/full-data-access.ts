@@ -21,6 +21,10 @@ import { EntityManager } from 'typeorm';
  * (`portfolio/portfolio-costs.service.ts`): the total stays whole, the lines the person reads come
  * back by name, the others as one count and one amount per year.
  *
+ * It also takes the photo of a project's budget on all its lines
+ * (`portfolio/portfolio-cost-baselines.service.ts`): the photo is written after the window, whole,
+ * and every reading masks the lines the person does not read.
+ *
  * `withFullDataAccess` is that window, and the only code besides `data_access_apply` that changes
  * the role (inventory: `data-access-inventory.spec.ts`, which also checks its two callers: the
  * chargeback report and the contract coverage):

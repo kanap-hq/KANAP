@@ -156,7 +156,12 @@ type SplitLines = {
   covered: Set<string>;
   /** The members the lines the reader reads cover. */
   coveredVisible: Set<string>;
+  /** The ids of the lines outside the reader's access: never in an answer, only for the baseline's causes. */
+  hiddenIds: string[];
 };
+
+/** A read of the costs and the ids of the lines it left on the row outside the reader's access. */
+export type CostsWithHiddenLines = { costs: RecordCosts; hiddenLineIds: string[] };
 
 /**
  * The costs of a project or a request (D8): the cost of its time (`PortfolioTimeCostsService`), its
@@ -184,15 +189,39 @@ export class PortfolioCostsService {
     private readonly fxRates: FxRateService,
   ) {}
 
-  projectCosts(tenantId: string, projectId: string, view: CostsView, opts: CostsReadOptions): Promise<RecordCosts> {
+  async projectCosts(tenantId: string, projectId: string, view: CostsView, opts: CostsReadOptions): Promise<RecordCosts> {
+    return (await this.read('project', tenantId, projectId, view, opts)).costs;
+  }
+
+  async requestCosts(tenantId: string, requestId: string, view: CostsView, opts: CostsReadOptions): Promise<RecordCosts> {
+    return (await this.read('request', tenantId, requestId, view, opts)).costs;
+  }
+
+  /**
+   * A project's costs as the reader may see them, with the ids of the lines left on the row outside
+   * their access: the baseline compares that row with its own (`portfolio-cost-baselines.service.ts`).
+   * The ids never leave the server.
+   */
+  projectCostsWithHiddenLines(tenantId: string, projectId: string, view: CostsView, opts: CostsReadOptions): Promise<CostsWithHiddenLines> {
     return this.read('project', tenantId, projectId, view, opts);
   }
 
-  requestCosts(tenantId: string, requestId: string, view: CostsView, opts: CostsReadOptions): Promise<RecordCosts> {
-    return this.read('request', tenantId, requestId, view, opts);
+  /**
+   * The whole calculation of a project, every line named and no supplier, for its baseline: the
+   * caller runs it where every line is read (`withFullDataAccess`), so the lines are not split.
+   */
+  async wholeProjectCosts(tenantId: string, projectId: string, opts: CostsReadOptions): Promise<RecordCosts> {
+    return (await this.read('project', tenantId, projectId, 'detailed', { ...opts, readsBudget: false }, true)).costs;
   }
 
-  private async read(family: CostFamily, tenantId: string, ownerId: string, view: CostsView, opts: CostsReadOptions): Promise<RecordCosts> {
+  private async read(
+    family: CostFamily,
+    tenantId: string,
+    ownerId: string,
+    view: CostsView,
+    opts: CostsReadOptions,
+    whole = false,
+  ): Promise<CostsWithHiddenLines> {
     const { manager } = opts;
     const today = opts.today ?? todayIn(normalizeReportTimeZone(opts.timeZone));
     const ownerYears = await this.ownerYears(family, manager, tenantId, ownerId, Number(today.slice(0, 4)));
@@ -202,7 +231,7 @@ export class PortfolioCostsService {
     const team = await this.team(family, manager, tenantId, ownerId);
     const inTeam = new Set(team.map((member) => member.user_id));
 
-    const computed = await this.splitLines(family, manager, tenantId, ownerId, ownerYears, column.key, natureDimension?.id ?? null);
+    const computed = await this.splitLines(family, manager, tenantId, ownerId, ownerYears, column.key, natureDimension?.id ?? null, whole);
     const items = await this.readItems(family, manager, tenantId, ownerId, natureValues);
     // A covered person counts only while in the team (X5b §5).
     const covered = new Set([...computed.covered].filter((userId) => inTeam.has(userId)));
@@ -254,7 +283,7 @@ export class PortfolioCostsService {
         if (person.covered && !computed.coveredVisible.has(person.user_id)) person.covered_by_hidden = true;
       }
     }
-    return {
+    const costs: RecordCosts = {
       ...time,
       budget_column: column,
       nature_dimension: natureDimension,
@@ -276,6 +305,7 @@ export class PortfolioCostsService {
       totals,
       ...(detailed && family === 'project' ? { team } : {}),
     };
+    return { costs, hiddenLineIds: computed.hiddenIds };
   }
 
   /**
@@ -344,10 +374,11 @@ export class PortfolioCostsService {
     ownerYears: number[],
     measure: string,
     natureAxisId: string | null,
+    whole: boolean,
   ): Promise<SplitLines> {
-    if (!(await isLimitedTransaction(manager))) {
+    if (whole || !(await isLimitedTransaction(manager))) {
       const all = await this.computeLines(family, manager, tenantId, ownerId, ownerYears, measure, natureAxisId);
-      return { lines: all.lines, hidden: null, covered: all.covered, coveredVisible: all.covered };
+      return { lines: all.lines, hidden: null, covered: all.covered, coveredVisible: all.covered, hiddenIds: [] };
     }
     const owner = COST_OWNERS[family];
     const readable: Array<{ id: string }> = await manager.query(
@@ -371,6 +402,7 @@ export class PortfolioCostsService {
           : { count: outside.length, years, fxMissing: outside.some((line) => line.years.some((entry) => entry.fx_missing)) },
         covered: all.covered,
         coveredVisible: new Set(named.flatMap((line) => line.covered_user_ids ?? [])),
+        hiddenIds: outside.map((line) => line.id),
       };
     });
   }

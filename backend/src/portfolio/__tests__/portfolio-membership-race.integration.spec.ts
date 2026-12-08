@@ -70,6 +70,7 @@ function writer(family: 'request' | 'project' | 'task', tenantId: string, userId
         manager.getRepository(PortfolioProject), manager.getRepository(PortfolioRequest), audit,
         { calculateEffortFromCriteria: async () => ({ estimated_effort_it: null, estimated_effort_business: null }) } as any,
         quiet as any, new ItemNumberService(), managedDocumentServices(manager),
+        undefined as any,
       );
       return service.update(id, body as any, tenantId, null, { manager });
     }

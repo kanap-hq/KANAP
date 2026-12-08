@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { readReportingCurrency } from '../currency/currency-settings.service';
 import { PortfolioCriteriaService } from './portfolio-criteria.service';
@@ -204,6 +204,9 @@ function rateOf(row: PersonRateRow | undefined): { rate: number | null; origin: 
 @Injectable()
 export class PortfolioTimeCostsService {
   constructor(
+    // The status writes of the projects take the photo of the budget through this service's
+    // reads (`portfolio-cost-baselines.service.ts`): the projects' services load after it.
+    @Inject(forwardRef(() => PortfolioProjectsService))
     private readonly projects: PortfolioProjectsService,
     private readonly criteria: PortfolioCriteriaService,
   ) {}

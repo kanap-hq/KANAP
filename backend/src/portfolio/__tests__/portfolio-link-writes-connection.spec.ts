@@ -128,6 +128,7 @@ function projectsOf(manager: object) {
     quiet as any,
     stub(),
     stub(),
+    undefined as any,
   );
 }
 

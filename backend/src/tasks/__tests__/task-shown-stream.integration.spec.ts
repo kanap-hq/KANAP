@@ -44,6 +44,7 @@ function services(runner: QueryRunner) {
     manager.getRepository(PortfolioProject), manager.getRepository(PortfolioRequest), audit,
     { calculateEffortFromCriteria: async () => ({ estimated_effort_it: null, estimated_effort_business: null }) } as any,
     quiet as any, new ItemNumberService(), managedDocumentServices(manager),
+    undefined as any,
   );
   const tasks = new TasksUnifiedService(
     manager.getRepository(Task), audit, undefined as any, { recalculateForTask: async () => undefined } as any, quiet as any, new ItemNumberService(),

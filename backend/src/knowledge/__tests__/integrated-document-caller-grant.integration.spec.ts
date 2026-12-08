@@ -92,6 +92,7 @@ function createServices(manager: any) {
     { getProjectRecipients: async () => [], notifyStatusChange: () => undefined } as any,
     new ItemNumberService() as any,
     integrated,
+    undefined as any,
   );
   const requests = new PortfolioRequestsService(
     manager.getRepository(PortfolioRequest),

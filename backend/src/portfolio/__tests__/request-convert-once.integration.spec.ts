@@ -57,6 +57,7 @@ function crudFor(runner: QueryRunner, audit = captureAudit()) {
     { notifyTeamAdded: () => undefined, notifyItLeadOfTeamChange: () => undefined } as any,
     new ItemNumberService(),
     { createProjectPurposeFromRequest: async () => undefined } as any,
+    undefined as any,
   );
 }
 

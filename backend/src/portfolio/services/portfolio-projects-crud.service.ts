@@ -35,6 +35,7 @@ import { singleChangedId } from '../../audit/audit-parent-rules';
 import { budgetLineIdsOfKind, CAPEX_ITEMS_NOT_FOUND, insertProjectBudgetLinks, lockProject, OPEX_ITEMS_NOT_FOUND } from '../project-budget-links.util';
 import { givenMembership, membershipReadLock, PORTFOLIO_PAIRS, settleRecordMembership } from '../../common/record-membership';
 import { appliedLinks, wroteLinks } from '../portfolio-link-writes.util';
+import { PortfolioCostBaselinesService } from '../portfolio-cost-baselines.service';
 
 const ACTUAL_DATE_FIELDS = ['actual_start', 'actual_end'] as const;
 
@@ -66,6 +67,8 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     private readonly notifications: NotificationsService,
     private readonly itemNumberService: ItemNumberService,
     private readonly integratedDocuments: IntegratedDocumentsService,
+    @Inject(forwardRef(() => PortfolioCostBaselinesService))
+    private readonly baselines: PortfolioCostBaselinesService,
   ) {
     super(projectRepo);
   }
@@ -617,6 +620,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
       : undefined;
 
     // Status transition handling
+    let frozen = false;
     if (has('status')) {
       const newStatus = this.normalizeStatus(body.status);
       if (newStatus !== existing.status) {
@@ -632,7 +636,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
           existing.estimated_effort_business = 0;
         }
 
-        captureBaselineOnce(existing);
+        frozen = captureBaselineOnce(existing);
         // The actual start is set once, the first time the project moves to In progress.
         if (existing.actual_start == null) {
           existing.actual_start = new Date();
@@ -695,6 +699,8 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     // The purpose lives in a bound document: its change writes the project's history entry
     // (portfolio_project_documents), which dates it (audit/record-dating.ts).
     const saved = await repo.save(existing);
+    // The budget: the photo of the costs, after the save (it reads the saved estimate), in the same transaction.
+    if (frozen) await this.baselines.captureFirst(tenantId, saved.id, { manager: mg, userId, audit: opts?.audit });
     const sourceDescriptor = {
       id: saved.id,
       tenant_id: saved.tenant_id,
