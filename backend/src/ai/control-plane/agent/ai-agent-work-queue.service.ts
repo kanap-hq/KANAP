@@ -1,11 +1,10 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { In, Not } from 'typeorm';
+import { In } from 'typeorm';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiSettings } from '../../ai-settings.entity';
 import {
   TICKETING_ASSIGNMENT_UPDATE_APPROVED_CAPABILITY,
   TICKETING_CLASSIFICATION_UPDATE_APPROVED_CAPABILITY,
-  TICKETING_CLASSIFICATION_UPDATE_PREPARE_CAPABILITY,
   TICKETING_INTERNAL_NOTE_ADD_APPROVED_CAPABILITY,
   TICKETING_INTERNAL_NOTE_PREPARE_CAPABILITY,
   TICKETING_PARTICIPANT_UPDATE_APPROVED_CAPABILITY,
@@ -30,9 +29,6 @@ import {
   deriveServiceDeskTargetingFetchConfig,
   normalizeServiceDeskScopePolicy,
   normalizeServiceDeskTargeting,
-  OPEN_TICKET_STATUS_VALUES,
-  TargetingPreviewSummary,
-  ticketMatchesServiceDeskTargeting,
 } from './service-desk-targeting';
 import { MONITORING_SEVERITY_VALUES } from '../providers/provider-constants';
 import { MonitoringTargetingModel, normalizeMonitoringTargeting } from './monitoring-targeting';
@@ -45,6 +41,7 @@ import {
   SRE_MONITORING_FORBIDDEN_CAPABILITIES,
 } from './agent-definition-defaults';
 import { isRecord } from '../../../common/object-guards';
+import { metadataObject as policyObject, stringFromMetadata as stringFromPolicy } from '../agent-control/agent-control-util';
 import { actionClassForCapabilityName } from './ai-agent-autonomy';
 import { codedForbidden } from '../../../auth/module-right-required';
 
@@ -60,7 +57,6 @@ export const HELP_DESK_TICKETING_TRIAGE_AGENT_KEY = 'helpdesk.glpi.triage';
 export const SRE_MONITORING_DIAGNOSIS_AGENT_KEY = 'sre.monitoring.diagnosis';
 
 export const HELP_DESK_TICKETING_TRIAGE_MANUAL_TRIGGER_KEY = 'manual.safe_target';
-export const HELP_DESK_TICKETING_TRIAGE_NEW_TICKETS_TRIGGER_KEY = 'scheduled.new_tickets_only';
 export const HELP_DESK_TICKETING_TRIAGE_WORK_KIND = 'ticket_triage';
 // EXACT value allowed by the phase-10 CHECK constraint on ai_agent_work_items
 // for monitoring work — any other monitoring work kind needs a migration.
@@ -191,11 +187,6 @@ const DEFAULT_NEW_TICKET_RATE_LIMIT_PER_CYCLE = 10;
 const DEFAULT_MONITORING_ALERTS_PER_CYCLE = 5;
 const DEFAULT_MONITORING_REQUESTS_PER_CYCLE = 10;
 const DEFAULT_BACKFILL_HORIZON_HOURS = 24;
-const DEFAULT_PER_RUN_TOKEN_CAP = 40_000;
-const DEFAULT_PER_RUN_COST_CAP_EUR = 1;
-const DEFAULT_DAILY_RUN_CAP = 25;
-const DEFAULT_DAILY_TOKEN_CAP = 500_000;
-const DEFAULT_DAILY_COST_CAP_EUR = 10;
 const DEFAULT_REVIEW_COOLDOWN_SECONDS = 24 * 60 * 60;
 const DEFAULT_TARGET_CLAIM_LEASE_SECONDS = 10 * 60;
 // A single approval window applies to every proposal an agent prepares, so all proposals for
@@ -464,10 +455,6 @@ function capabilityNames(value: unknown): Set<string> {
   return names;
 }
 
-function policyObject(value: unknown): Record<string, unknown> {
-  return isRecord(value) ? value : {};
-}
-
 function monitoringDiagnosisCardFromObservation(observation: AiObservation): MonitoringDiagnosisCard {
   const metadata = policyObject(observation.metadata_json);
   const alert = policyObject(metadata.alert);
@@ -505,10 +492,6 @@ function hasEnabledFlag(value: unknown, key: string): boolean {
     return direct.enabled === true;
   }
   return direct === true;
-}
-
-function stringFromPolicy(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
 
 function isoFromPolicy(value: unknown): string | null {
@@ -788,10 +771,6 @@ export class AiAgentWorkQueueService {
     return context.manager.getRepository(AiAgentDefinition);
   }
 
-  private triggerRepo(context: AiExecutionContextWithManager) {
-    return context.manager.getRepository(AiAgentTrigger);
-  }
-
   private workItemRepo(context: AiExecutionContextWithManager) {
     return context.manager.getRepository(AiAgentWorkItem);
   }
@@ -990,14 +969,6 @@ export class AiAgentWorkQueueService {
         ?? DEFAULT_MONITORING_REQUESTS_PER_CYCLE,
       targeting,
     };
-  }
-
-  resolveNewTicketsIngestionConfig(definition: AiAgentDefinition): HelpdeskNewTicketsIngestionConfig {
-    const config = this.resolveScopeIngestionConfig(definition);
-    if (config.mode !== 'new_tickets_only') {
-      throw codedForbidden('AGENT_SETTINGS_INVALID', 'Helpdesk ticket new-ticket ingestion requires a created-at targeting predicate.');
-    }
-    return config;
   }
 
   // Resolve the configured ticket-selection scope for an agent. Canonical
@@ -2728,25 +2699,6 @@ export class AiAgentWorkQueueService {
       const ids = item.last_action_request_ids ?? [];
       return ids.some((id) => input.actionIds.has(id));
     }) ?? null;
-  }
-
-  async recordManualGlpiTriageOutcome(
-    context: AiExecutionContextWithManager,
-    input: {
-      definition: AiAgentDefinition;
-      workItem: AiAgentWorkItem;
-      runId: string;
-      actionRequestIds: string[];
-      ticket: {
-        id: string;
-        updatedAt?: string | null;
-        updated_at?: string | null;
-      };
-      knowledgeResultCount: number;
-      metadata?: Record<string, unknown> | null;
-    },
-  ): Promise<{ workItem: AiAgentWorkItem; targetState: AiAgentTargetState }> {
-    return this.recordManualTicketingTriageOutcome(context, input);
   }
 
   async recordAuditEvent(
