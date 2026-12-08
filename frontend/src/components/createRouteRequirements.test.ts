@@ -42,6 +42,7 @@ const PAGE_EXCLUSIONS: Record<string, string> = {
   'pages/budget/BudgetLinePage.tsx': 'Rendered by BudgetLineRoute, which holds the /ops/budget address.',
   'pages/budget/LegacyBudgetLineRedirect.tsx': 'Redirects /ops/opex/new and /ops/capex/new to /ops/budget/new.',
   'pages/it/workspace/TechnologyOverviewTab.tsx': "`editing === 'new'` adds a version row, not a page.",
+  'pages/portfolio/workspace/CostItemsSection.tsx': "`editing === 'new'` opens the window of an entered cost, not a page.",
 };
 
 /** App.tsx addresses that hold `new` without being a creation screen. */
