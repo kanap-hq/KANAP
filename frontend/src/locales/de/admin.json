@@ -1756,8 +1756,8 @@
       "costShareYear": "Anteil {{year}}",
       "costAmountYear": "Betrag {{year}}",
       "wholeLine": "Ganze Zeile",
-      "costItemCreated": "{{title}} added",
-      "costItemDeleted": "{{title}} deleted"
+      "costItemCreated": "{{title}} hinzugefügt",
+      "costItemDeleted": "{{title}} gelöscht"
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."

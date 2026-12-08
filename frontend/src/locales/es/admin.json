@@ -1756,8 +1756,8 @@
       "costShareYear": "Parte {{year}}",
       "costAmountYear": "Importe {{year}}",
       "wholeLine": "Línea completa",
-      "costItemCreated": "{{title}} added",
-      "costItemDeleted": "{{title}} deleted"
+      "costItemCreated": "{{title}} añadido",
+      "costItemDeleted": "{{title}} eliminado"
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."
