@@ -62,7 +62,7 @@ export type CostLine = {
   category_id: string | null;
   /** The years the line counts: the years of the project or the request, and those a share was entered for. */
   years: CostLineYear[];
-  /** `detailed` only, on a link: the team members the line covers (D9). */
+  /** `detailed` only, on a project's link: the team members the line covers (D9). */
   covered_user_ids?: string[];
 };
 
@@ -91,7 +91,7 @@ export type RecordCosts = TimeCosts & {
   natures: CostNatureGroup[];
   /** The cost of the time alone (the blocks); `totals` adds the lines and the entered costs to it. */
   time_totals: CostFigures[];
-  /** `detailed` only: the team, whom a line may cover (E3-10). */
+  /** `detailed` only, on a project: the team, whom a line may cover (E3-10). */
   team?: CostTeamMember[];
 };
 
@@ -240,7 +240,7 @@ export class PortfolioCostsService {
       ...time,
       budget_column: column,
       nature_dimension: natureDimension,
-      lines: computed.lines.map((line) => (detailed && line.source === 'link'
+      lines: computed.lines.map((line) => (detailed && line.covered_user_ids
         ? { ...line, covered_user_ids: (line.covered_user_ids ?? []).filter((userId) => inTeam.has(userId)) }
         : (({ covered_user_ids: _covered, ...rest }) => rest)(line))),
       hidden_lines: computed.hidden
@@ -252,7 +252,7 @@ export class PortfolioCostsService {
         .map(([categoryId, map]) => ({ category_id: categoryId, years: asAmounts(map, years) })),
       time_totals: time.totals,
       totals,
-      ...(detailed ? { team } : {}),
+      ...(detailed && family === 'project' ? { team } : {}),
     };
   }
 
@@ -363,7 +363,7 @@ export class PortfolioCostsService {
     const rows: OwnerLine[] = await manager.query(
       `SELECT i.id::text AS id, i.item_number, i.nature, i.product_name, s.name AS supplier_name, i.currency,
               (l.id IS NOT NULL) AS linked, coalesce(l.shares, '{}'::jsonb) AS shares,
-              coalesce(l.covered_user_ids, '[]'::jsonb) AS covered_user_ids
+              ${family === 'project' ? "coalesce(l.covered_user_ids, '[]'::jsonb)" : "'[]'::jsonb"} AS covered_user_ids
          FROM spend_items i
          LEFT JOIN ${owner.links} l ON l.tenant_id = i.tenant_id AND l.opex_id = i.id AND l.${owner.column} = $2
          LEFT JOIN suppliers s ON s.tenant_id = i.tenant_id AND s.id = i.supplier_id
@@ -401,6 +401,8 @@ export class PortfolioCostsService {
       });
       const coveredIds = row.linked && Array.isArray(row.covered_user_ids) ? row.covered_user_ids.map(String) : [];
       for (const userId of coveredIds) covered.add(userId);
+      // Only a project's link covers anyone (D9): a request has no time per person.
+      const coverable = row.linked && family === 'project';
       return {
         id: row.id,
         item_number: row.item_number ?? null,
@@ -410,7 +412,7 @@ export class PortfolioCostsService {
         source: row.linked ? 'link' : 'budget_file',
         category_id: categories.get(row.id) ?? null,
         years,
-        ...(row.linked ? { covered_user_ids: coveredIds } : {}),
+        ...(coverable ? { covered_user_ids: coveredIds } : {}),
       };
     });
     return { lines, covered };

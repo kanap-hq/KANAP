@@ -834,7 +834,7 @@ export class PortfolioProjectsController {
   @Put(':id/costs/lines/:lineId/covered')
   async setCostsCovered(@Param('id') idOrRef: string, @Param('lineId') lineId: string, @Body() body: unknown, @Tenant() ctx: TenantRequest) {
     const id = await this.costsOwner(idOrRef, ctx);
-    return this.costWrites.setCovered('project', ctx.tenantId, id, lineId, body, { manager: this.requireManager(ctx), userId: ctx.userId ?? null });
+    return this.costWrites.setCovered(ctx.tenantId, id, lineId, body, { manager: this.requireManager(ctx), userId: ctx.userId ?? null });
   }
 
   /** A cost entered by hand: `{ label, category_id, amounts: { "2026": 12000 } }`. */

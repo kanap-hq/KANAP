@@ -8,7 +8,7 @@ import { lockProject } from './project-budget-links.util';
 
 /**
  * The writes of the costs of a project or a request (D7, from `portfolio_costs:member`): the share of
- * a linked line per fiscal year, the team members a linked line covers, and the costs entered by
+ * a linked line per fiscal year, the team members a line linked to a project covers, and the costs entered by
  * hand. Linking and unlinking a line is the Relations tab's write (`PortfolioRelationsService`).
  *
  * Each write locks the project or the request first (`lockProject`, the request alike), so it takes
@@ -18,7 +18,7 @@ import { lockProject } from './project-budget-links.util';
  *
  * Audit rows, `record_id` the project or the request, closed to whoever lacks the costs right
  * (`right-closed-labels.ts`): `portfolio_cost_shares` (`{ opex_id, shares }`),
- * `portfolio_cost_coverage` (`{ opex_id, covered_user_ids }`, persons: from the detailed level) and
+ * `portfolio_cost_coverage` (`{ opex_id, covered_user_ids }`, a project's only; persons: from the detailed level) and
  * `portfolio_cost_items` (`{ id, label, category_id, amounts }`).
  */
 
@@ -132,8 +132,12 @@ export class PortfolioCostWritesService {
     return { line_id: link.opex_id, shares: sorted };
   }
 
-  /** Sets the team members a linked line covers (D9, E3-10): persons of the record's team only. */
-  async setCovered(family: CostFamily, tenantId: string, ownerId: string, lineId: string, body: unknown, opts: WriteOpts) {
+  /**
+   * Sets the team members a line linked to a project covers (D9, E3-10): persons of the project's
+   * team only. A request has no time per person, so no covered member.
+   */
+  async setCovered(tenantId: string, ownerId: string, lineId: string, body: unknown, opts: WriteOpts) {
+    const family: CostFamily = 'project';
     const raw = (body && typeof body === 'object' ? (body as Record<string, unknown>).user_ids : undefined);
     if (!Array.isArray(raw) || raw.some((id) => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
       throw badRequest({ code: 'COST_COVERED_INVALID', message: 'Give the people the line covers as a list of user ids.' });
@@ -232,7 +236,8 @@ async function lockLink(manager: EntityManager, family: CostFamily, tenantId: st
   if (!UUID_PATTERN.test(String(lineId ?? ''))) throw notLinked();
   const owner = COST_OWNERS[family];
   const [link]: Array<{ id: string; opex_id: string; shares: Record<string, unknown>; covered_user_ids: unknown[] }> = await manager.query(
-    `SELECT l.id::text AS id, l.opex_id::text AS opex_id, l.shares, l.covered_user_ids
+    `SELECT l.id::text AS id, l.opex_id::text AS opex_id, l.shares,
+            ${family === 'project' ? 'l.covered_user_ids' : `'[]'::jsonb AS covered_user_ids`}
        FROM ${owner.links} l
        JOIN spend_items i ON i.tenant_id = l.tenant_id AND i.id = l.opex_id
       WHERE l.tenant_id = $1 AND l.${owner.column} = $2 AND l.opex_id = $3

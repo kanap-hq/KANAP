@@ -17,8 +17,8 @@ import { hiddenLineCount } from '../../data-access/hidden-links';
 // - Nora (costs member, no right on the budget) cannot link a line (403 on the budget).
 // - Lena (costs member, budget reader, data access limited to the French company) cannot link D (it
 //   reads as missing), nor set the share of D once linked by Mia: the link is not hers to see (404).
-// - The conversion of the request carries its shares, covered members and entered costs to the
-//   project; by Lena, the link to D, which she does not read, stays behind (E3-8), as today.
+// - A request covers no team member (no route). The conversion of the request carries its shares
+//   and entered costs to the project; by Lena, the link to D, which she does not read, stays behind (E3-8), as today.
 // - The History of the project shows the shares and entered costs to a reader of the costs, the
 //   covered members from the detailed level, and none of them without the costs right.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
@@ -151,7 +151,8 @@ function refused(result: { error?: any }, status: number, code: string, label: s
 
 async function link(runner: QueryRunner, w: World, ownerColumn: 'project_id' | 'request_id', ownerId: string, lineId: string) {
   const table = ownerColumn === 'project_id' ? 'portfolio_project_opex' : 'portfolio_request_opex';
-  const [row] = await runner.query(`SELECT shares, covered_user_ids FROM ${table} WHERE tenant_id = $1 AND ${ownerColumn} = $2 AND opex_id = $3`, [w.tenantId, ownerId, lineId]);
+  const columns = ownerColumn === 'project_id' ? 'shares, covered_user_ids' : 'shares';
+  const [row] = await runner.query(`SELECT ${columns} FROM ${table} WHERE tenant_id = $1 AND ${ownerColumn} = $2 AND opex_id = $3`, [w.tenantId, ownerId, lineId]);
   return row ?? null;
 }
 
@@ -240,7 +241,8 @@ async function testTheRequest(h: Harness, runner: QueryRunner, w: World) {
   const req = reqOf(w, runner, 'mia');
   assert.deepEqual((await as(runner, w, 'mia', () => h.requests.linkCostsLine(w.request, { id: w.lineA }, req))).value, { ok: true, changed: true });
   assert.deepEqual((await as(runner, w, 'mia', () => h.requests.setCostsShare(w.request, w.lineA, { year: 2026, pct: 25 }, req))).value?.shares, { 2026: { pct: 25 } });
-  assert.deepEqual((await as(runner, w, 'mia', () => h.requests.setCostsCovered(w.request, w.lineA, { user_ids: [w.people.bob] }, req))).value?.covered_user_ids, [w.people.bob]);
+  // A request's effort is valued at one rate: a line covers no one there (D9, D11).
+  assert.equal(h.requests.setCostsCovered, undefined, 'no covered members on a request');
   const item = (await as(runner, w, 'mia', () => h.requests.createCostsItem(w.request, { label: 'Study', amounts: { 2026: 700 } }, req))).value as any;
   assert.equal(item.label, 'Study');
 }
@@ -260,9 +262,9 @@ async function convertAs(h: Harness, runner: QueryRunner, w: World, who: 'mia' |
   }
 }
 
-/** The conversion: the request's shares, covered members and entered costs follow (E3-8 for a limited person). */
+/** The conversion: the request's shares and entered costs follow (E3-8 for a limited person). */
 async function testTheConversion(h: Harness, runner: QueryRunner, w: World) {
-  // The request has A (25 % in 2026, covers Bob) and D (Mia's, 40 % in 2026), and one entered cost.
+  // The request has A (25 % in 2026) and D (Mia's, 40 % in 2026), and one entered cost.
   await as(runner, w, 'mia', () => h.requests.linkCostsLine(w.request, { id: w.lineD }, reqOf(w, runner, 'mia')));
   await as(runner, w, 'mia', () => h.requests.setCostsShare(w.request, w.lineD, { year: 2026, pct: 40 }, reqOf(w, runner, 'mia')));
   const projectLinks = async (projectId: string) => runner.query(
@@ -275,19 +277,19 @@ async function testTheConversion(h: Harness, runner: QueryRunner, w: World) {
   );
   await convertAs(h, runner, w, 'mia', async (projectId) => {
     assert.deepEqual(await projectLinks(projectId), [
-      { opex_id: w.lineA, shares: { 2026: { pct: 25 } }, covered_user_ids: [w.people.bob] },
+      { opex_id: w.lineA, shares: { 2026: { pct: 25 } }, covered_user_ids: [] },
       { opex_id: w.lineD, shares: { 2026: { pct: 40 } }, covered_user_ids: [] },
     ]);
     assert.deepEqual(await projectItems(projectId), [{ label: 'Study', amounts: { 2026: 700 } }]);
-    // The project's History tells what came: the share of each line, Bob covered, the entered cost.
+    // The project's History tells what came: the share of each line and the entered cost.
     assert.equal((await auditRows(runner, w, 'portfolio_cost_shares', projectId)).length, 2);
-    assert.deepEqual((await auditRows(runner, w, 'portfolio_cost_coverage', projectId)).map((row: any) => row.after_json.covered_user_ids), [[w.people.bob]]);
+    assert.deepEqual(await auditRows(runner, w, 'portfolio_cost_coverage', projectId), []);
     assert.deepEqual((await auditRows(runner, w, 'portfolio_cost_items', projectId)).map((row: any) => [row.action, row.after_json.label]), [['create', 'Study']]);
     const [request] = await runner.query(`SELECT count(*)::int AS n FROM portfolio_cost_items WHERE tenant_id = $1 AND request_id = $2`, [w.tenantId, w.request]);
     assert.equal(request.n, 1, 'the request keeps its own');
   });
   await convertAs(h, runner, w, 'lena', async (projectId) => {
-    assert.deepEqual(await projectLinks(projectId), [{ opex_id: w.lineA, shares: { 2026: { pct: 25 } }, covered_user_ids: [w.people.bob] }]);
+    assert.deepEqual(await projectLinks(projectId), [{ opex_id: w.lineA, shares: { 2026: { pct: 25 } }, covered_user_ids: [] }]);
     assert.equal(await hiddenLineCount(runner.manager, 'project', projectId), 0, 'D stays behind: no hidden link on the project');
     assert.deepEqual(await projectItems(projectId), [{ label: 'Study', amounts: { 2026: 700 } }]);
   });

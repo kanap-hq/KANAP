@@ -77,7 +77,7 @@ function codeDating(): Record<string, Dating> {
 const COSTS_LABELS = ['portfolio_cost_coverage', 'portfolio_cost_items', 'portfolio_cost_shares'];
 const BORN_EMPTY_AFTER_THE_COPIES: Record<string, string[]> = {
   portfolio_projects: ['portfolio_project_business_processes', ...COSTS_LABELS],
-  portfolio_requests: COSTS_LABELS,
+  portfolio_requests: ['portfolio_cost_items', 'portfolio_cost_shares'],
   portfolio_team_member_configs: ['portfolio_cost_rates'],
 };
 

@@ -1469,9 +1469,9 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     userId: string | null,
   ) {
     // The request's links to CAPEX lines only (one table with the OPEX ones since lot Z1).
-    // With its share per year and the members it covers, which the costs read.
+    // With its share per year, which the costs read (a request's link covers no one).
     const capexItems = await mg.query(
-      `SELECT ro.opex_id, ro.shares, ro.covered_user_ids FROM portfolio_request_opex ro
+      `SELECT ro.opex_id, ro.shares FROM portfolio_request_opex ro
         WHERE ro.request_id = $1${linkedLineOf('ro.tenant_id', 'ro.opex_id', 'capex')}`,
       [requestId]
     );
@@ -1483,7 +1483,6 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
         project_id: projectId,
         opex_id: item.opex_id,
         shares: item.shares ?? {},
-        covered_user_ids: item.covered_user_ids ?? [],
       }));
     }
     // The new project's lines, on its History and on each line's (`common/relations/linked-ends.ts`).
@@ -1499,9 +1498,9 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     userId: string | null,
   ) {
     // The request's links to OPEX lines only (`spend/budget-nature.ts`).
-    // With its share per year and the members it covers, which the costs read.
+    // With its share per year, which the costs read (a request's link covers no one).
     const opexItems = await mg.query(
-      `SELECT ro.opex_id, ro.shares, ro.covered_user_ids FROM portfolio_request_opex ro
+      `SELECT ro.opex_id, ro.shares FROM portfolio_request_opex ro
         WHERE ro.request_id = $1${linkedLineOf('ro.tenant_id', 'ro.opex_id', 'opex')}`,
       [requestId]
     );
@@ -1513,7 +1512,6 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
         project_id: projectId,
         opex_id: item.opex_id,
         shares: item.shares ?? {},
-        covered_user_ids: item.covered_user_ids ?? [],
       }));
     }
     // The new project's lines, on its History and on each line's (`common/relations/linked-ends.ts`).
@@ -1522,10 +1520,10 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
   }
 
   /**
-   * The costs of the request follow into the project (E3-8): the shares and covered members already
-   * came with the links the person reads (`copyCapexFromRequest`, `copyOpexFromRequest`), and the costs
-   * entered by hand are copied. The project's History tells each of them, under the labels of the costs
-   * (`portfolio-cost-writes.service.ts`).
+   * The costs of the request follow into the project (E3-8): the shares already came with the links
+   * the person reads (`copyCapexFromRequest`, `copyOpexFromRequest`), and the costs entered by hand are
+   * copied. A request covers no team member (its effort is valued at one rate). The project's History
+   * tells each of them, under the labels of the costs (`portfolio-cost-writes.service.ts`).
    */
   private async copyCostsFromRequest(
     requestId: string,
@@ -1534,8 +1532,8 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     mg: EntityManager,
     userId: string | null,
   ) {
-    const links: Array<{ opex_id: string; shares: Record<string, unknown>; covered_user_ids: string[] }> = await mg.query(
-      `SELECT opex_id::text AS opex_id, shares, covered_user_ids FROM portfolio_project_opex
+    const links: Array<{ opex_id: string; shares: Record<string, unknown> }> = await mg.query(
+      `SELECT opex_id::text AS opex_id, shares FROM portfolio_project_opex
         WHERE tenant_id = $1 AND project_id = $2 ORDER BY opex_id`,
       [tenantId, projectId],
     );
@@ -1544,12 +1542,6 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
         await this.audit.log({
           table: 'portfolio_cost_shares', recordId: projectId, action: 'update',
           before: { opex_id: link.opex_id, shares: {} }, after: { opex_id: link.opex_id, shares: link.shares }, userId,
-        }, { manager: mg });
-      }
-      if ((link.covered_user_ids ?? []).length > 0) {
-        await this.audit.log({
-          table: 'portfolio_cost_coverage', recordId: projectId, action: 'update',
-          before: { opex_id: link.opex_id, covered_user_ids: [] }, after: { opex_id: link.opex_id, covered_user_ids: link.covered_user_ids }, userId,
         }, { manager: mg });
       }
     }

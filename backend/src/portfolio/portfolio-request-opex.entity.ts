@@ -22,10 +22,6 @@ export class PortfolioRequestOpex {
   @Column('jsonb', { default: () => "'{}'::jsonb" })
   shares!: Record<string, { pct: number } | { amount: number }>;
 
-  /** The team members the line covers: their time is not counted again (user ids, no key). */
-  @Column('jsonb', { default: () => "'[]'::jsonb" })
-  covered_user_ids!: string[];
-
   @Column('timestamptz', { default: () => 'now()' })
   created_at!: Date;
 }

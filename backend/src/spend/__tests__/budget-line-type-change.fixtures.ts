@@ -258,7 +258,7 @@ export async function lineChildren(runner: QueryRunner, tenantId: string, itemId
     costShares: await ids(
       `SELECT project_id || ':' || shares::text || ':' || covered_user_ids::text AS id FROM portfolio_project_opex WHERE tenant_id = $1 AND opex_id = $2
        UNION ALL
-       SELECT request_id || ':' || shares::text || ':' || covered_user_ids::text FROM portfolio_request_opex WHERE tenant_id = $1 AND opex_id = $2`,
+       SELECT request_id || ':' || shares::text FROM portfolio_request_opex WHERE tenant_id = $1 AND opex_id = $2`,
     ),
     tasks: await ids(`SELECT id || ':' || related_object_type AS id FROM tasks WHERE tenant_id = $1 AND related_object_id = $2`),
   };

@@ -6,13 +6,14 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * No table of shares: the links to a line (`portfolio_project_opex`, `portfolio_request_opex`) are
  * under the data-access policies of their line, so a child table would show the ids of the lines a
- * limited person cannot read. Two columns on each link instead, covered by those policies:
- * - `shares`: the share of the line per fiscal year, `{ "2026": { "pct": 10 } }` or
+ * limited person cannot read. Columns on the links instead, covered by those policies:
+ * - `shares`, on both links: the share of the line per fiscal year, `{ "2026": { "pct": 10 } }` or
  *   `{ "2026": { "amount": 3000 } }` (the last value entered wins); a year absent counts the whole
  *   line. Always an object.
- * - `covered_user_ids`: the team members the line covers (their time is not counted twice), as a
- *   list of user ids without a key, like `tasks.viewer_ids`: deleting a person removes them
- *   (`UsersDeleteService`). Always an array.
+ * - `covered_user_ids`, on a project's link only: the team members the line covers (their time is
+ *   not counted twice), as a list of user ids without a key, like `tasks.viewer_ids`: deleting a
+ *   person removes them (`UsersDeleteService`). Always an array. A request has no time per person
+ *   (its effort is valued at one rate): nothing to cover.
  *
  * `portfolio_cost_items`: a cost entered by hand on a project or on a request (exactly one, CHECK),
  * with a label, an optional value of the cost nature dimension and an amount per fiscal year in the
@@ -49,14 +50,15 @@ export class PortfolioCostLines1856510000000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     const started = Date.now();
     for (const table of LINK_TABLES) {
+      const covered = table === 'portfolio_project_opex';
       await queryRunner.query(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS shares jsonb NOT NULL DEFAULT '{}'::jsonb`);
-      await queryRunner.query(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS covered_user_ids jsonb NOT NULL DEFAULT '[]'::jsonb`);
+      if (covered) await queryRunner.query(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS covered_user_ids jsonb NOT NULL DEFAULT '[]'::jsonb`);
+      const check = covered ? `jsonb_typeof(shares) = 'object' AND jsonb_typeof(covered_user_ids) = 'array'` : `jsonb_typeof(shares) = 'object'`;
       await queryRunner.query(`
         DO $$
         BEGIN
           IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = '${table}_cost_columns_check') THEN
-            ALTER TABLE ${table} ADD CONSTRAINT ${table}_cost_columns_check
-              CHECK (jsonb_typeof(shares) = 'object' AND jsonb_typeof(covered_user_ids) = 'array');
+            ALTER TABLE ${table} ADD CONSTRAINT ${table}_cost_columns_check CHECK (${check});
           END IF;
         END $$`);
     }
@@ -95,7 +97,7 @@ export class PortfolioCostLines1856510000000 implements MigrationInterface {
         USING (tenant_id = app_current_tenant())
         WITH CHECK (tenant_id = app_current_tenant())
     `);
-    console.log(`${LOG_PREFIX} done in ${Date.now() - started} ms: shares and covered members on the links to a line, portfolio_cost_items ready`);
+    console.log(`${LOG_PREFIX} done in ${Date.now() - started} ms: shares on the links to a line, covered members on a project's, portfolio_cost_items ready`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
