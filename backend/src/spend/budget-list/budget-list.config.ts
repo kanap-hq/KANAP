@@ -12,7 +12,6 @@ import {
   type FteVariant,
   isMoneyVariant,
   type LineTotalVariant,
-  PROJECT_LIST_FIELDS,
   resolveAmountField,
   resolveFteField,
   resolveFteVariantField,
@@ -1036,6 +1035,3 @@ export function budgetRuntimeNeeds(currentYear: number, keys: string[], hasQuick
   }
   return { fxYears: Array.from(fxYears), ruleYears: Array.from(ruleYears), axes, costCenters, ...(checks ? { checks } : {}) };
 }
-
-/** Project fields are lists of names; the others one value. */
-export const MULTI_FIELDS = PROJECT_LIST_FIELDS;

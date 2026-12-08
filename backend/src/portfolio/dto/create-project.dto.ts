@@ -116,10 +116,3 @@ export const CreateProjectSchema = z.object({
 
 export type CreateProjectInput = z.input<typeof CreateProjectSchema>;
 export type CreateProjectDto = z.output<typeof CreateProjectSchema>;
-
-/**
- * Parse and validate create project input.
- */
-export function parseCreateProject(input: unknown): CreateProjectDto {
-  return CreateProjectSchema.parse(input);
-}
