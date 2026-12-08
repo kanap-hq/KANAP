@@ -1203,8 +1203,12 @@
         "duplicate": "Two columns cannot both be named \"{{name}}\".",
         "tooLong": "A column name can have at most {{max}} characters.",
         "saveFailed": "The budget columns could not be saved.",
-        "controlCharacters": "A column name cannot contain control or invisible characters."
-      }
+        "controlCharacters": "A column name cannot contain control or invisible characters.",
+        "projectHidden": "Projects read this column: choose another column for the projects first."
+      },
+      "projectColumn": "Column read by projects",
+      "projectColumnDefault": "The default column ({{column}})",
+      "helpProjectColumn": "The Costs tab of projects and requests reads the amounts of the budget lines in this column. With the default column, it follows the default column when you change it."
     },
     "effects": {
       "label": "Effect",

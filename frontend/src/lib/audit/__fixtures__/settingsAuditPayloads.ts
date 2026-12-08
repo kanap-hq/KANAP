@@ -58,6 +58,7 @@ export const SETTINGS_AUDIT_PAYLOADS: Record<string, Record<string, unknown>> = 
     enabled: { planned: true, committed: true, forecast: false, actual: true, expected_landing: true },
     group_spread: { planned: true, committed: true, forecast: true, actual: true, expected_landing: true },
     default_column: 'planned',
+    project_column: 'actual',
   },
   currencies: {
     reportingCurrency: 'EUR',

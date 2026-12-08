@@ -1203,8 +1203,12 @@
         "duplicate": "Zwei Spalten können nicht beide „{{name}}“ heißen.",
         "tooLong": "Ein Spaltenname darf höchstens {{max}} Zeichen haben.",
         "saveFailed": "Die Budgetspalten konnten nicht gespeichert werden.",
-        "controlCharacters": "Ein Spaltenname darf keine Steuerzeichen oder unsichtbaren Zeichen enthalten."
-      }
+        "controlCharacters": "Ein Spaltenname darf keine Steuerzeichen oder unsichtbaren Zeichen enthalten.",
+        "projectHidden": "Projects read this column: choose another column for the projects first."
+      },
+      "projectColumn": "Column read by projects",
+      "projectColumnDefault": "The default column ({{column}})",
+      "helpProjectColumn": "The Costs tab of projects and requests reads the amounts of the budget lines in this column. With the default column, it follows the default column when you change it."
     },
     "effects": {
       "label": "Wirkung",
