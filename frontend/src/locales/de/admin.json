@@ -1755,7 +1755,9 @@
       "costItemNoName": "Erfasster Kostenposten",
       "costShareYear": "Anteil {{year}}",
       "costAmountYear": "Betrag {{year}}",
-      "wholeLine": "Ganze Zeile"
+      "wholeLine": "Ganze Zeile",
+      "costItemCreated": "{{title}} added",
+      "costItemDeleted": "{{title}} deleted"
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."

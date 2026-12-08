@@ -1755,7 +1755,9 @@
       "costItemNoName": "Coût saisi",
       "costShareYear": "Part {{year}}",
       "costAmountYear": "Montant {{year}}",
-      "wholeLine": "Ligne entière"
+      "wholeLine": "Ligne entière",
+      "costItemCreated": "{{title}} added",
+      "costItemDeleted": "{{title}} deleted"
     },
     "messages": {
       "loadDetailsFailed": "Impossible de charger les détails de l'entrée d'audit."

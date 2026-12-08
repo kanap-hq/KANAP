@@ -338,6 +338,12 @@ export function historyChildTitle(item: RecordHistoryItem, t: Translate, table?:
     const kind = item.subject.kind === 'time_entry' ? 'timeEntry' : item.subject.kind;
     return t(item.action === 'create' ? `auditLogs.history.${kind}Created` : `auditLogs.history.${kind}Deleted`);
   }
+  // An entered cost lists its fields at its creation as at its deletion: the title tells them apart
+  // (its own words, the gender of the noun differing by language).
+  if (item.subject.kind === 'cost_item') {
+    const title = historySubjectText(item.subject, t, table);
+    return t(item.action === 'create' ? 'auditLogs.history.costItemCreated' : 'auditLogs.history.costItemDeleted', { title });
+  }
   if ((item.changes ?? []).length > 0) return null;
   // A segment and a binding name their own gender in each language: the generic "{{title}} added"
   // would read "Segment 2 ajoutée" in French.

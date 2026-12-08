@@ -502,6 +502,13 @@ describe('costs entries of a project or a request', () => {
       ['Amount 2026', '10,000', '12,000'],
     ]);
   });
+
+  it('tells the creation of an entered cost from its deletion', () => {
+    const entry = (action: string, change: RecordHistoryChange) => ({ ...item({ kind: 'cost_item', label: 'Passage' }, [change]), action });
+    expect(historyChildTitle(entry('create', { field: 'amount', year: 2026, after: 500 }), t)).toBe('Entered cost Passage added');
+    expect(historyChildTitle(entry('delete', { field: 'amount', year: 2026, before: 500 }), t)).toBe('Entered cost Passage deleted');
+    expect(historyChildTitle(entry('update', { field: 'amount', year: 2026, before: 400, after: 500 }), t)).toBeNull();
+  });
 });
 
 describe('project history entries', () => {

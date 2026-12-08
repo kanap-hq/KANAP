@@ -1755,7 +1755,9 @@
       "costItemNoName": "Entered cost",
       "costShareYear": "Share {{year}}",
       "costAmountYear": "Amount {{year}}",
-      "wholeLine": "Whole line"
+      "wholeLine": "Whole line",
+      "costItemCreated": "{{title}} added",
+      "costItemDeleted": "{{title}} deleted"
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."
