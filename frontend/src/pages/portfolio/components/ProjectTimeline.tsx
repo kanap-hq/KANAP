@@ -26,6 +26,7 @@ import { useKanapDialogs } from '../../../components/design';
 import { getDotColor, MILESTONE_STATUS_COLORS, PHASE_STATUS_COLORS } from '../../../utils/statusColors';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatQuarterLabel, formatWeekLabel } from '../../../lib/isoWeek';
+import { localTodayYmd } from '../../../lib/datetime';
 import { exportProjectTimelineGanttAsPng } from './project-timeline-png';
 
 interface ProjectPhase {
@@ -106,14 +107,6 @@ const formatMonthShort = (date: Date, locale: string): string =>
 const formatYearOnly = (date: Date): string => String(date.getFullYear());
 
 const formatDayNumber = (date: Date): string => String(date.getDate());
-
-// Timezone-safe date formatting
-const formatLocalDate = (date: Date): string => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
 
 // Range-snapping helpers — snap to the top scale unit so the chart frames the data cleanly.
 const startOfWeekMonday = (date: Date): Date => {
@@ -289,8 +282,8 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
     }
     try {
       await api.patch(`/portfolio/projects/${projectId}/phases/${id}`, {
-        planned_start: formatLocalDate(task.start),
-        planned_end: formatLocalDate(task.end),
+        planned_start: localTodayYmd(task.start),
+        planned_end: localTodayYmd(task.end),
       });
       onUpdate();
     } catch (e: any) {

@@ -1543,8 +1543,4 @@ export class AiFinancialPlanMutationSupportService {
     return 'budget line';
   }
 
-  private itemLabelPlural(): string {
-    return 'budget lines';
-  }
-
 }

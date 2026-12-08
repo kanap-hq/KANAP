@@ -412,16 +412,6 @@ export class WorldBankClient {
     });
   }
 
-  private parseArrayResponse(payload: any): Array<{ date: string; value: number | null }> {
-    if (!Array.isArray(payload) || payload.length < 2) return [];
-    const data = payload[1];
-    if (!Array.isArray(data)) return [];
-    return data.map((entry) => ({
-      date: entry?.date,
-      value: entry?.value ?? null,
-    }));
-  }
-
   private async requestWithRetry(
     url: string,
     options: { timeoutMs?: number; retries?: number; retryDelayMs?: number; skipCache?: boolean },

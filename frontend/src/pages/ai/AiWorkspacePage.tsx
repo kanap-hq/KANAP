@@ -15,6 +15,7 @@ import { useAiCapabilities } from '../../ai/useAiCapabilities';
 import { AiMutationPreview, ChatConversation, ChatMessage } from '../../ai/aiTypes';
 import { previewChainId } from '../../ai/previewChains';
 import { conversationNameInText } from '../../ai/utils/conversationTitle';
+import { extractMutationPreviews } from '../../ai/utils/chatShared';
 import ArtifactPanel from '../../ai/components/ArtifactPanel';
 import BuiltinUsageIndicator from '../../ai/components/BuiltinUsageIndicator';
 import ChatMessageList from '../../ai/components/ChatMessageList';
@@ -42,31 +43,6 @@ function uniquePreviewIds(ids: string[] | undefined): string[] {
     }
   }
   return result;
-}
-
-function isMutationPreview(value: unknown): value is AiMutationPreview {
-  if (!value || typeof value !== 'object') {
-    return false;
-  }
-  const candidate = value as Record<string, unknown>;
-  return typeof candidate.preview_id === 'string'
-    && typeof candidate.status === 'string'
-    && typeof candidate.tool_name === 'string'
-    && candidate.target != null
-    && candidate.changes != null;
-}
-
-function extractMutationPreviews(value: unknown): AiMutationPreview[] {
-  if (isMutationPreview(value)) {
-    return [value];
-  }
-  if (!value || typeof value !== 'object') {
-    return [];
-  }
-  const previews = (value as Record<string, unknown>).previews;
-  return Array.isArray(previews)
-    ? previews.filter(isMutationPreview)
-    : [];
 }
 
 function previewIdsForMessage(message: ChatMessage): string[] {
