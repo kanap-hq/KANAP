@@ -7,6 +7,7 @@ import { FieldLabel } from '../design';
 import { drawerAutocompleteListboxSx } from '../../theme/formSx';
 import type { AccountNature } from '../../constants/accountNature';
 import { accountDisplayText } from '../../utils/accountDisplay';
+import { assignRef } from '../../utils/assignRef';
 
 export type AccountOption = {
   id: string;
@@ -35,15 +36,6 @@ type AccountSelectProps = {
   /** Offers only the accounts this kind of line may use. A stored account of the other kind still shows. */
   nature?: AccountNature;
 };
-
-function assignRef<T>(target: React.Ref<T | null> | undefined, value: T | null) {
-  if (!target) return;
-  if (typeof target === 'function') {
-    target(value);
-  } else {
-    (target as React.MutableRefObject<T | null>).current = value;
-  }
-}
 
 const AccountSelect = React.forwardRef<HTMLInputElement, AccountSelectProps>(function AccountSelect(
   {
