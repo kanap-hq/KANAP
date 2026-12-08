@@ -9426,6 +9426,7 @@
     "password_reset_tokens",
     "portfolio_activities",
     "portfolio_categories",
+    "portfolio_cost_items",
     "portfolio_cost_rates",
     "portfolio_criteria",
     "portfolio_criterion_values",

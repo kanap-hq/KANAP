@@ -172,7 +172,7 @@ async function testFromYear() {
     assert.deepEqual(await versionTotals(runner, tenantId, newId), totals.filter((t) => !t.startsWith('2025')), 'their totals');
     assert.equal(moved.size, 2);
     assert.deepEqual(newChildren.values, [`${w.requiredAxis.id}:${w.requiredAxis.first}`, `${w.sharedAxis.id}:${w.sharedAxis.both}`].sort(), 'the values given; the OPEX-only ones not copied');
-    for (const key of ['contacts', 'applications', 'assets', 'contracts', 'projects', 'requests'] as const) {
+    for (const key of ['contacts', 'applications', 'assets', 'contracts', 'projects', 'requests', 'costShares'] as const) {
       assert.deepEqual(newChildren[key], children[key], `the new line gets the ${key}`);
     }
     assert.deepEqual([newChildren.links, newChildren.attachments, newChildren.tasks], [[], [], []], 'web links, attachments and tasks stay behind');

@@ -197,8 +197,16 @@ export async function seedTypeChangeLine(
   ] as const) {
     await runner.query(`INSERT INTO ${table} (tenant_id, ${column}, spend_item_id) VALUES ($1, $2, $3)`, [w.tenantId, owner, id]);
   }
-  await runner.query(`INSERT INTO portfolio_project_opex (tenant_id, project_id, opex_id) VALUES ($1, $2, $3)`, [w.tenantId, w.projectId, id]);
-  await runner.query(`INSERT INTO portfolio_request_opex (tenant_id, request_id, opex_id) VALUES ($1, $2, $3)`, [w.tenantId, w.requestId, id]);
+  // The project's link carries a share and a covered member, the request's a share in amount: the
+  // costs read them on whichever line continues this one.
+  await runner.query(
+    `INSERT INTO portfolio_project_opex (tenant_id, project_id, opex_id, shares, covered_user_ids) VALUES ($1, $2, $3, '{"2026":{"pct":40}}', $4)`,
+    [w.tenantId, w.projectId, id, JSON.stringify([w.ownerId])],
+  );
+  await runner.query(
+    `INSERT INTO portfolio_request_opex (tenant_id, request_id, opex_id, shares) VALUES ($1, $2, $3, '{"2027":{"amount":1500}}')`,
+    [w.tenantId, w.requestId, id],
+  );
   const linkId = await one(runner, `INSERT INTO spend_links (tenant_id, spend_item_id, url) VALUES ($1, $2, 'https://example.invalid/tc') RETURNING id`, [w.tenantId, id]);
   const contactLinkId = await one(
     runner,
@@ -246,6 +254,12 @@ export async function lineChildren(runner: QueryRunner, tenantId: string, itemId
     contracts: await ids(`SELECT contract_id AS id FROM contract_spend_items WHERE tenant_id = $1 AND spend_item_id = $2`),
     projects: await ids(`SELECT project_id AS id FROM portfolio_project_opex WHERE tenant_id = $1 AND opex_id = $2`),
     requests: await ids(`SELECT request_id AS id FROM portfolio_request_opex WHERE tenant_id = $1 AND opex_id = $2`),
+    // The shares and covered members of each link, which the costs read.
+    costShares: await ids(
+      `SELECT project_id || ':' || shares::text || ':' || covered_user_ids::text AS id FROM portfolio_project_opex WHERE tenant_id = $1 AND opex_id = $2
+       UNION ALL
+       SELECT request_id || ':' || shares::text || ':' || covered_user_ids::text FROM portfolio_request_opex WHERE tenant_id = $1 AND opex_id = $2`,
+    ),
     tasks: await ids(`SELECT id || ':' || related_object_type AS id FROM tasks WHERE tenant_id = $1 AND related_object_id = $2`),
   };
 }
