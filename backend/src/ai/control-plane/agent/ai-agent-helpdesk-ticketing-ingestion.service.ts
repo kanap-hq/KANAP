@@ -32,6 +32,7 @@ import {
   checkIntervalMinutesForDefinition,
   scheduledCheckDue,
 } from './ai-agent-check-interval';
+import { parseDateMs, workItemReady } from './ai-agent-ingestion-time';
 import { isRecord } from '../../../common/object-guards';
 import { codedForbidden } from '../../../auth/module-right-required';
 
@@ -57,14 +58,6 @@ export type HelpdeskTicketingIngestionRunSummary = {
   ticketsProcessed: number;
   errors: string[];
 };
-
-function parseDateMs(value: unknown): number | null {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    return null;
-  }
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
 
 function normalizedStatusSet(values: string[] | undefined): Set<string> {
   const source = values && values.length > 0 ? values : OPEN_TICKET_STATUS_VALUES;
@@ -116,14 +109,6 @@ function inScope(ticket: TicketRecord, config: HelpdeskNewTicketsIngestionConfig
     }
   }
   return true;
-}
-
-function workItemReady(item: AiAgentWorkItem, now: Date): boolean {
-  if (!item.next_attempt_at) {
-    return true;
-  }
-  const nextAttempt = item.next_attempt_at instanceof Date ? item.next_attempt_at : new Date(item.next_attempt_at);
-  return !Number.isFinite(nextAttempt.getTime()) || nextAttempt.getTime() <= now.getTime();
 }
 
 const SCHEDULED_POLL_BACKOFF_BASE_MINUTES = 5;
