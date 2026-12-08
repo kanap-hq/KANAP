@@ -43,13 +43,6 @@ export type ListSpendQueryInput = z.input<typeof ListSpendQuerySchema>;
 export type ListSpendQuery = z.output<typeof ListSpendQuerySchema>;
 
 /**
- * Parse and validate list spend query parameters.
- */
-export function parseListSpendQuery(input: unknown): ListSpendQuery {
-  return ListSpendQuerySchema.parse(input);
-}
-
-/**
  * DTO class for list spend query.
  */
 export class ListSpendQueryDto implements ListSpendQuery {
