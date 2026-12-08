@@ -13,6 +13,7 @@ import api from '../../../api';
 import { KanapDialog, PropertyRow } from '../../../components/design';
 import { drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { knowledgeLibraryName, localizeKnowledgeFolderTree } from '../../../utils/knowledgeNames';
+import { flattenFolders, type FolderNode } from './folderTree';
 
 type DocumentLibrary = {
   id: string;
@@ -31,19 +32,6 @@ type DocumentSelectionRow = {
   library_name: string | null;
   library_slug?: string | null;
   folder_id: string | null;
-};
-
-type FolderNode = {
-  id: string;
-  name: string;
-  system_key?: string | null;
-  children?: FolderNode[];
-};
-
-type FlatFolder = {
-  id: string;
-  name: string;
-  depth: number;
 };
 
 const UNFILED_OPTION_VALUE = '__unfiled__';
@@ -65,17 +53,6 @@ interface KnowledgeMoveDialogProps {
   initialTargetLibraryId?: string | null;
   templateLibraryId?: string | null;
   error?: string | null;
-}
-
-function flattenFolders(nodes: FolderNode[], depth = 0): FlatFolder[] {
-  const out: FlatFolder[] = [];
-  nodes.forEach((node) => {
-    out.push({ id: node.id, name: node.name, depth });
-    if (Array.isArray(node.children) && node.children.length > 0) {
-      out.push(...flattenFolders(node.children, depth + 1));
-    }
-  });
-  return out;
 }
 
 function getSharedFolderId(rows: DocumentSelectionRow[]): string | null {
