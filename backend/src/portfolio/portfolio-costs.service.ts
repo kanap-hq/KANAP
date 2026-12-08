@@ -112,11 +112,15 @@ export function storedShare(value: unknown): CostShare | null {
  * One year of a line: a percentage applies to the line's amount (it follows the revisions of the
  * line); an amount stays as entered, its percentage worked out from the line (D2). No share: the
  * whole line. The part is rounded once, to whole units, as the time's amounts are.
+ *
+ * A year the line has no version counts 0, whatever the share: after a change of type from a later
+ * year, the link stays on the old line and is copied to the new one, which holds the year.
  */
 export function costLineYear(year: number, lineAmount: number | null, share: CostShare | null, fxMissing: boolean): CostLineYear {
   const base = { year, line_amount: lineAmount, share, ...(fxMissing ? { fx_missing: true as const } : {}) };
   if (share && 'amount' in share) {
-    return { ...base, pct: lineAmount ? round2((share.amount / lineAmount) * 100) : null, amount: roundAmount(share.amount) };
+    const noVersion = lineAmount == null && !fxMissing;
+    return { ...base, pct: lineAmount ? round2((share.amount / lineAmount) * 100) : null, amount: noVersion ? 0 : roundAmount(share.amount) };
   }
   const pct = share ? share.pct : 100;
   return { ...base, pct, amount: lineAmount == null ? 0 : roundAmount((lineAmount * pct) / 100) };

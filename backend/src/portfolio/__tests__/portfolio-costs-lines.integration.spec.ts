@@ -5,15 +5,8 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
-import { CurrencyRateSet } from '../../currency/currency-rate-set.entity';
-import { CurrencySettingsService } from '../../currency/currency-settings.service';
-import { FxRateService } from '../../currency/fx-rate.service';
-import { Tenant } from '../../tenants/tenant.entity';
-import { PortfolioTimeCostsService } from '../portfolio-time-costs.service';
-import { PortfolioCostsService, type RecordCosts } from '../portfolio-costs.service';
-import { PortfolioProjectsService } from '../services';
-import { PortfolioProjectsCrudService } from '../services/portfolio-projects-crud.service';
-import { PortfolioCriteriaService } from '../portfolio-criteria.service';
+import { type RecordCosts } from '../portfolio-costs.service';
+import { costsService } from './costs.fixtures';
 import { applyDataAccess } from '../../data-access/data-access';
 
 // The costs of a project beyond its time, on a real database, every figure set by hand.
@@ -178,18 +171,7 @@ async function seedWorld(runner: QueryRunner): Promise<World> {
   return { tenantId, fr, es, project, request, lines, software, services, people, lena, external, internal, roleId };
 }
 
-function service(runner: QueryRunner): PortfolioCostsService {
-  // The real effort allocation and criteria reads, as the time costs spec builds them.
-  const crud = new PortfolioProjectsCrudService(
-    undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any,
-  );
-  const projects = new PortfolioProjectsService(
-    undefined as any, crud, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any,
-  );
-  const time = new PortfolioTimeCostsService(projects, new PortfolioCriteriaService(undefined as any, undefined as any, undefined as any, undefined as any, undefined as any));
-  const settings = new CurrencySettingsService(runner.manager.getRepository(Tenant), { log: async () => undefined } as any);
-  return new PortfolioCostsService(time, new FxRateService(runner.manager.getRepository(CurrencyRateSet), settings));
-}
+const service = costsService;
 
 const figures = (rows: Array<[number, number, number, number]>) => rows.map(([year, estimate, actual, at_completion]) => ({ year, estimate, actual, at_completion }));
 const amounts = (rows: Array<[number, number]>) => rows.map(([year, amount]) => ({ year, amount }));
