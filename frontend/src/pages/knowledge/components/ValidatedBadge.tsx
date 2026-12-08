@@ -1,4 +1,3 @@
-import React from 'react';
 import { Box, Tooltip, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import VerifiedIcon from '@mui/icons-material/Verified';

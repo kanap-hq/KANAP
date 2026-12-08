@@ -103,7 +103,6 @@ import {
   AiAggregateResult,
   AiBudgetMetricsRow,
   AiBudgetStaffFigures,
-  AiDateFilterValue,
   AiEntityFilterRegistry,
   AiFilterFieldDef,
   AiFilterValue,

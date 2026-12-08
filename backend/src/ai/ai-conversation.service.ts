@@ -158,23 +158,6 @@ export class AiConversationService {
     });
   }
 
-  async getConversationForTenant(
-    id: string,
-    tenantId: string,
-    opts?: { manager?: EntityManager },
-  ) {
-    const conversation = await this.getConversationRepo(opts?.manager).findOne({
-      where: {
-        id,
-        tenant_id: tenantId,
-      },
-    });
-    if (!conversation) {
-      throw new NotFoundException('AI conversation not found.');
-    }
-    return conversation;
-  }
-
   async getConversationForUser(
     id: string,
     tenantId: string,
