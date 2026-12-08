@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 import { KanapDialogProvider } from '../../../components/design';
 import ItOperationsSettingsPage from '../ItOperationsSettingsPage';
@@ -46,7 +46,7 @@ const settings = {
 } as unknown as ItOpsSettings;
 
 const it_ = (key: string, options?: Record<string, unknown>) => i18n.t(key, { ns: 'it', ...options }) as string;
-const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const sent = (id: string) => patch.mock.calls.map((call) => call[1]).filter((body) => Array.isArray(body?.[id]));
 
 function renderPage(stored: ItOpsSettings = settings) {
@@ -103,7 +103,14 @@ async function keyboardMove(handle: HTMLElement, arrow: 'ArrowUp' | 'ArrowDown')
 const names = (section: HTMLElement) => within(section).getAllByRole('textbox', { name: 'Name' }).map((field) => (field as HTMLInputElement).value);
 
 describe('The IT landscape lists on the shared editor', () => {
+  // The pause of a typed text is a timer: the clock is the test's, `shouldAdvanceTime` leaves the
+  // queries of Testing Library running on the wall.
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+
   afterEach(async () => {
+    vi.useRealTimers();
     get.mockReset();
     patch.mockReset();
     vi.restoreAllMocks();
@@ -117,7 +124,7 @@ describe('The IT landscape lists on the shared editor', () => {
     await screen.findByRole('button', { name: new RegExp(titles[0]) });
     const nodes = [screen.getByText(it_('pages.settings.groups.classification.title')), ...titles.map((title) => screen.getByRole('button', { name: new RegExp(title) }))];
     nodes.slice(1).forEach((node, index) => expect(nodes[index].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
-  }, 20000);
+  });
 
   it('shows the shipped values in the person\'s language, and a port to specify as empty', async () => {
     await i18n.changeLanguage('fr');
@@ -144,7 +151,7 @@ describe('The IT landscape lists on the shared editor', () => {
     fireEvent.blur(ports);
     await wait(900);
     expect(sent('connectionTypes')[sent('connectionTypes').length - 1].connectionTypes[1].typicalPorts).toBe('multiple');
-  }, 20000);
+  });
 
   it('keeps a typed connection type category under the cursor, and stores a shipped one as shipped', async () => {
     await i18n.changeLanguage('fr');
@@ -160,7 +167,7 @@ describe('The IT landscape lists on the shared editor', () => {
     expect(category).toHaveValue('Base de données');
     await wait(900);
     expect(sent('connectionTypes')[sent('connectionTypes').length - 1].connectionTypes[0].category).toBe('Database');
-  }, 20000);
+  });
 
   it('sends the untouched translation again when a description retyped is refused while the name is retyped', async () => {
     await i18n.changeLanguage('fr');
@@ -186,7 +193,7 @@ describe('The IT landscape lists on the shared editor', () => {
     const zone = sent('adminZones')[1].adminZones[0];
     expect([zone.label, zone.description, zone.translations]).toEqual(['Zone Y', 'Desc', { fr: { description: 'Desc FR' } }]);
     expect(description).toHaveValue('Desc FR');
-  }, 20000);
+  });
 
   it('says nothing of a refused description typed over since on a zone stored without one', async () => {
     renderPage();
@@ -208,7 +215,7 @@ describe('The IT landscape lists on the shared editor', () => {
     await wait(800);
     expect(sent('adminZones')).toHaveLength(2);
     expect(sent('adminZones')[1].adminZones.find((zone: { code: string }) => zone.code === 'zone_a').description).toBe('Core 2');
-  }, 20000);
+  });
 
   it('says Not saved while a refused order shows under its list, after another list is saved', async () => {
     renderPage();
@@ -231,7 +238,7 @@ describe('The IT landscape lists on the shared editor', () => {
     await wait(100);
     expect(within(zones).getByText('Order refused.')).toBeTruthy();
     expect(notSaved()).toBe(true);
-  }, 20000);
+  });
 
   it('keeps the zones in their order after an edit, and saves a drag as shown', async () => {
     renderPage();
@@ -250,7 +257,7 @@ describe('The IT landscape lists on the shared editor', () => {
     await waitFor(() => expect(sent('adminZones')).toHaveLength(2));
     expect(sent('adminZones')[1].adminZones.map((zone: { label: string }) => zone.label)).toEqual(['Zone B', 'Zone A', 'Zone C']);
     expect(sent('adminZones')[1].adminZones[0].description).toBe('Identity core');
-  }, 20000);
+  });
 
   it('saves a reordered classification catalog alone, and refreshes what shows its levels', async () => {
     const { invalidate } = renderPage();
@@ -266,7 +273,7 @@ describe('The IT landscape lists on the shared editor', () => {
     expect(refreshed?.({ queryKey: ['applications', 'list'] } as never)).toBe(true);
     expect(refreshed?.({ queryKey: ['connections'] } as never)).toBe(true);
     expect(refreshed?.({ queryKey: ['contracts'] } as never)).toBe(false);
-  }, 20000);
+  });
 
   it('says a wrong subnet under its column and sends the list once it is right', async () => {
     renderPage();
@@ -299,7 +306,7 @@ describe('The IT landscape lists on the shared editor', () => {
     expect(vlan).toHaveAttribute('aria-invalid', 'false');
     expect(sent('subnets')).toHaveLength(1);
     expect(sent('subnets')[0].subnets[1]).toMatchObject({ location_id: 'loc-1', cidr: '10.2.0.0/24', vlan_number: 30, network_zone: 'lan' });
-  }, 20000);
+  });
 
   it('reads the usage of a subnet under its stored site and CIDR when they were just changed', async () => {
     renderPage();
@@ -314,7 +321,7 @@ describe('The IT landscape lists on the shared editor', () => {
     fireEvent.click(within(section).getByRole('button', { name: 'Delete 10.9.0.0/24' }));
     expect(await screen.findByRole('button', { name: 'Stop offering' })).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/it-ops/settings/usage', { params: { list: 'subnets', location_id: 'loc-1', cidr: '10.1.0.0/24' } });
-  }, 20000);
+  });
 
   it('keeps one level offered in a catalog', async () => {
     renderPage();
@@ -324,7 +331,7 @@ describe('The IT landscape lists on the shared editor', () => {
     expect(await within(section).findByText('Keep at least one value offered.')).toBeInTheDocument();
     await wait(900);
     expect(patch).not.toHaveBeenCalled();
-  }, 20000);
+  });
 
   it('takes the maximum downtime as whole minutes, and an emptied one as no limit', async () => {
     renderPage();
@@ -340,7 +347,7 @@ describe('The IT landscape lists on the shared editor', () => {
     await wait(900);
     expect(sent('businessCriticalityLevels')).toHaveLength(1);
     expect(sent('businessCriticalityLevels')[0].businessCriticalityLevels[0]).toMatchObject({ code: 'critical', maxMtdMinutes: null });
-  }, 20000);
+  });
 
   it('names the domain counts plainly, says where to find each value, and shows a system domain as text', async () => {
     renderPage();
@@ -363,7 +370,7 @@ describe('The IT landscape lists on the shared editor', () => {
     expect(within(section).queryByRole('button', { name: 'Delete Workgroup' })).not.toBeInTheDocument();
     fireEvent.click(within(section).getByRole('button', { name: `${it_('pages.settings.columns.trusts')} Corp` }));
     expect(await screen.findByText(it_('pages.settings.trusts.title', { name: 'Corp' }))).toBeInTheDocument();
-  }, 20000);
+  });
 
   it('fills the DNS suffix of a new domain from its name', async () => {
     renderPage();
@@ -372,5 +379,5 @@ describe('The IT landscape lists on the shared editor', () => {
     await waitFor(() => expect(within(section).getAllByRole('textbox', { name: 'Name' })).toHaveLength(2));
     fireEvent.change(within(section).getAllByRole('textbox', { name: 'Name' })[1], { target: { value: 'Lab Net' } });
     expect(within(section).getByRole('textbox', { name: `${it_('pages.settings.columns.dnsSuffix')} Lab Net` })).toHaveValue('labnet');
-  }, 20000);
+  });
 });
