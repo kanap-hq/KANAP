@@ -99,10 +99,3 @@ export const UpdateProjectSchema = z.object({
 
 export type UpdateProjectInput = z.input<typeof UpdateProjectSchema>;
 export type UpdateProjectDto = z.output<typeof UpdateProjectSchema>;
-
-/**
- * Parse and validate update project input.
- */
-export function parseUpdateProject(input: unknown): UpdateProjectDto {
-  return UpdateProjectSchema.parse(input);
-}

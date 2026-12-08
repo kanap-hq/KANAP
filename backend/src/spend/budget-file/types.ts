@@ -1,5 +1,5 @@
 import type { LinkedValuesCatalog } from '../../analytics/linked-values';
-import { AmountMeasure, AMOUNT_MEASURES } from '../amounts-write.util';
+import { AmountMeasure } from '../amounts-write.util';
 import { budgetLineReference, type BudgetNature } from '../budget-nature';
 import type { ImportNameMatch, ImportRefusedProposal } from '../../common/name-matching';
 
@@ -561,8 +561,6 @@ export interface BudgetFileMatching {
   /** The "Create missing suppliers" option: `allowed` when the person may create suppliers, `value` the one followed. */
   createSuppliers: { allowed: boolean; value: boolean };
 }
-
-export const AMOUNT_MEASURE_LIST: readonly AmountMeasure[] = AMOUNT_MEASURES;
 
 /** One amount the load writes. `month` null is a yearly total. */
 export interface BudgetFileAmountChange {

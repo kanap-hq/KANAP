@@ -6,11 +6,6 @@ import { z } from 'zod';
 export const IntegrationRouteTypes = ['direct', 'via_middleware'] as const;
 
 /**
- * Valid interface lifecycle stages.
- */
-export const InterfaceLifecycles = ['proposed', 'planned', 'active', 'deprecated', 'retired'] as const;
-
-/**
  * Zod schema for creating an interface.
  */
 export const CreateInterfaceSchema = z.object({
@@ -89,10 +84,3 @@ export const CreateInterfaceSchema = z.object({
 
 export type CreateInterfaceInput = z.input<typeof CreateInterfaceSchema>;
 export type CreateInterfaceDto = z.output<typeof CreateInterfaceSchema>;
-
-/**
- * Parse and validate create interface input.
- */
-export function parseCreateInterface(input: unknown): CreateInterfaceDto {
-  return CreateInterfaceSchema.parse(input);
-}

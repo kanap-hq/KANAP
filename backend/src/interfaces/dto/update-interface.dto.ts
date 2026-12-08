@@ -80,10 +80,3 @@ export const UpdateInterfaceSchema = z.object({
 
 export type UpdateInterfaceInput = z.input<typeof UpdateInterfaceSchema>;
 export type UpdateInterfaceDto = z.output<typeof UpdateInterfaceSchema>;
-
-/**
- * Parse and validate update interface input.
- */
-export function parseUpdateInterface(input: unknown): UpdateInterfaceDto {
-  return UpdateInterfaceSchema.parse(input);
-}
