@@ -23,7 +23,7 @@ import LocationOverviewTab from './LocationOverviewTab';
 import { findCreatedRecordField } from '../../../components/workspace/creation/creationFieldFocus';
 
 const patch = (api as unknown as { patch: ReturnType<typeof vi.fn> }).patch;
-const pause = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+const pause = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 type Props = React.ComponentProps<typeof LocationOverviewTab>;
 const wrap = (props: Partial<Props>) => (
@@ -36,7 +36,10 @@ describe('LocationOverviewTab notes waiting to be saved', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     patch.mockResolvedValue({ data: {} });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
   });
+
+  afterEach(() => vi.useRealTimers());
 
   it('writes the notes once, with the last value, when the tab goes before the delay', async () => {
     const onNotesSaved = vi.fn();
