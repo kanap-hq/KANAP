@@ -881,24 +881,6 @@ export default function InterfaceBindingsMatrix({
     void autosaveBindingPatch(dialogState.bindingId, { [field]: value } as BindingAutosavePatch);
   };
 
-  const formatInstance = React.useCallback((id: string | null | undefined): string => {
-    if (!id) return '—';
-    const inst = instancesById[id];
-    if (!inst) return id;
-    let appLabel = t('it:workspace.interface.flow.middleware');
-    if (inst.application_id === sourceApplicationId) appLabel = sourceApplicationName || t('it:workspace.interface.flow.source');
-    else if (inst.application_id === targetApplicationId) appLabel = targetApplicationName || t('it:workspace.interface.flow.target');
-    const envLabel = environmentLabel(t, inst.environment);
-    return `${appLabel} · ${envLabel}`;
-  }, [
-    instancesById,
-    sourceApplicationId,
-    sourceApplicationName,
-    t,
-    targetApplicationId,
-    targetApplicationName,
-  ]);
-
   const openBindingCell = (env: string, leg: InterfaceLeg, binding: BindingRow | undefined) => {
     if (binding) {
       openEdit(env, leg, binding);
