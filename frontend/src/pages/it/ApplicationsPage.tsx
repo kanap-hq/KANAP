@@ -393,7 +393,6 @@ export default function ApplicationsPage() {
   const ClickToOverview = useMemo(() => makeClickableCell('overview'), [makeClickableCell]);
   const ClickToOwnership = useMemo(() => makeClickableCell('ownership'), [makeClickableCell]);
   const ClickToTechnical = useMemo(() => makeClickableCell('technical'), [makeClickableCell]);
-  const ClickToRelations = useMemo(() => makeClickableCell('relations'), [makeClickableCell]);
   const ClickToCompliance = useMemo(() => makeClickableCell('compliance'), [makeClickableCell]);
 
   const lifecycleLabel = useCallback((v?: string) => {
@@ -412,15 +411,6 @@ export default function ApplicationsPage() {
     const options = axis === 'cyber' ? classificationCatalog?.cyberCriticalityLevels : classificationCatalog?.recoveryWaves;
     return options?.find((item) => item.code === value)?.label || value;
   }, [classificationCatalog]);
-  const hostingModelLabel = useCallback((v?: string) => {
-    switch (String(v || '')) {
-      case 'on_premise': return t('enums.hostingModel.onPremise');
-      case 'saas': return t('enums.hostingModel.saas');
-      case 'public_cloud': return t('enums.hostingModel.publicCloud');
-      case 'private_cloud': return t('enums.hostingModel.privateCloud');
-      default: return String(v || '');
-    }
-  }, []);
   const environmentLabel = useCallback((v?: string) => {
     const env = ENV_SUMMARY.find((item) => item.value === v);
     return env ? t(`pages.applications.environments.${env.value}.name`) : String(v || '');

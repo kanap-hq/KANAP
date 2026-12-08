@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Stack } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';

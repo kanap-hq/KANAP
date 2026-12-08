@@ -3,6 +3,7 @@ import { writeAuditLog } from '../../../audit/audit.service';
 import { sameSecretDestination } from '../../../common/secret-destination';
 import { assertPublicHttpUrl } from '../../../common/ssrf-guard';
 import { asRecord } from '../../../common/object-guards';
+import { textOrNull } from '../../../common/text-or-null';
 import { AiSecretCipherService } from '../../ai-secret-cipher.service';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { PrtgService, sanitizePrtgText } from '../../prtg/prtg.service';
@@ -128,14 +129,6 @@ const CREDENTIAL_PAIR_MESSAGE = 'Enter both the PRTG user name and the passhash 
   + 'The passhash is shown in PRTG under Setup > Account Settings > My Account.';
 const TIMEOUT_MESSAGE = 'The request timeout must be a whole number of seconds between '
   + `${PRTG_MIN_TIMEOUT_SECONDS} and ${PRTG_MAX_TIMEOUT_SECONDS}, or empty to use the default.`;
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) {
-    return null;
-  }
-  const normalized = String(value).trim();
-  return normalized || null;
-}
 
 export function normalizePrtgBaseUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, '');

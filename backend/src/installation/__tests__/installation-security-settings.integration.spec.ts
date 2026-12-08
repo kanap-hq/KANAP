@@ -308,8 +308,11 @@ async function testSecondProcessFollowsAtItsRefresh(seeded: Seeded) {
     for (let round = 0; round < 20; round += 1) await new Promise((resolve) => setImmediate(resolve));
     assert.equal(other.snapshot.value(SECURITY_INSTALLATION_DOMAIN, 'session_idle_seconds'), 4 * HOUR, 'not before 30 seconds');
     mock.timers.tick(1);
-    for (let round = 0; round < 200 && other.snapshot.value(SECURITY_INSTALLATION_DOMAIN, 'session_idle_seconds') !== HOUR; round += 1) {
-      await new Promise((resolve) => setImmediate(resolve));
+    // The refresh asks the database: wait on the real clock, which the mocked timers leave alone
+    // (they cover setInterval only), bounded so a refresh that never comes fails on the assertion.
+    const deadline = Date.now() + 10_000;
+    while (other.snapshot.value(SECURITY_INSTALLATION_DOMAIN, 'session_idle_seconds') !== HOUR && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
     }
     assert.equal(other.snapshot.value(SECURITY_INSTALLATION_DOMAIN, 'session_idle_seconds'), HOUR, 'at its refresh');
   } finally {

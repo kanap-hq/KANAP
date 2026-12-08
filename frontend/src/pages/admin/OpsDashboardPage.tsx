@@ -154,7 +154,6 @@ function SnapshotView({
   t: (key: string, options?: Record<string, unknown>) => string;
 }) {
   const w1 = data.windows['1m'];
-  const w5 = data.windows['5m'];
   const pool = data.db.pool;
   const dbAct = data.db.activity;
   const proc = data.process;
