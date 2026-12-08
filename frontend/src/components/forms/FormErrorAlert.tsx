@@ -1,4 +1,3 @@
-import React from 'react';
 import { Alert } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';

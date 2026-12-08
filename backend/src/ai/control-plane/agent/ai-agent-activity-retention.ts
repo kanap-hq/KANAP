@@ -12,6 +12,8 @@
  * the performance metrics incoherent.
  */
 
+import { metadataObject } from '../agent-control/agent-control-util';
+
 export const ACTIVITY_RETENTION_DEFAULT_DAYS = 30;
 export const ACTIVITY_RETENTION_MIN_DAYS = 7;
 export const ACTIVITY_RETENTION_MAX_DAYS = 90;
@@ -47,12 +49,6 @@ export function clampActivityRetentionDays(value: unknown): number {
   return whole;
 }
 
-function policyRecord(value: unknown): Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {};
-}
-
 /**
  * Retention configured on an agent. An absent key means "never configured" and
  * resolves to the default — not to the clamp of `undefined`.
@@ -60,7 +56,7 @@ function policyRecord(value: unknown): Record<string, unknown> {
 export function activityRetentionDaysForDefinition(
   definition: { queue_policy_json?: Record<string, unknown> | null } | null | undefined,
 ): number {
-  const raw = policyRecord(definition?.queue_policy_json)[ACTIVITY_RETENTION_POLICY_KEY];
+  const raw = metadataObject(definition?.queue_policy_json)[ACTIVITY_RETENTION_POLICY_KEY];
   if (raw == null || raw === '') return ACTIVITY_RETENTION_DEFAULT_DAYS;
   return clampActivityRetentionDays(raw);
 }

@@ -26,6 +26,7 @@ import {
   technologyInEstateSql,
   vulnerabilityCountsEnabled,
 } from '../../vulnerabilities/vulnerability-reach-counts';
+import { DATE_OPS, filterModels, day, finite } from './ai-filter-input';
 import type { AiVulnerabilityFeed } from './ai-filter.types';
 import type { AiApplicationsReach } from './ai-technologies.query';
 
@@ -172,35 +173,6 @@ const NUMBER_OPS: Record<string, string> = {
   lessThan: '<',
   lessThanOrEqual: '<=',
 };
-
-const DATE_OPS: Record<string, string> = { equals: '=', notEqual: '<>', greaterThan: '>', lessThan: '<' };
-
-function filterModels(raw: unknown): Record<string, any> {
-  if (raw == null || raw === '') return {};
-  if (typeof raw === 'string') {
-    try {
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch {
-      throw new BadRequestException('filters must be valid JSON.');
-    }
-  }
-  return typeof raw === 'object' ? raw as Record<string, any> : {};
-}
-
-function day(value: unknown): string {
-  const text = String(value ?? '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}/.test(text) || Number.isNaN(Date.parse(text.slice(0, 10)))) {
-    throw new BadRequestException(`"${text}" is not a date (YYYY-MM-DD).`);
-  }
-  return text.slice(0, 10);
-}
-
-function finite(value: unknown): number {
-  const n = Number(value);
-  if (!Number.isFinite(n)) throw new BadRequestException(`"${String(value)}" is not a number.`);
-  return n;
-}
 
 /** A set filter's ticked values: the non-blank strings, trimmed, and whether `null` (blank) is ticked. */
 function setModel(column: string, model: any): { values: string[]; blank: boolean } {

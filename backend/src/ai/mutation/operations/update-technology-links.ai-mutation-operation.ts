@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
 import { linkProvenance } from '../../../common/link-provenance';
+import { textOrNull } from '../../../common/text-or-null';
 import { TechnologyLinksService } from '../../../technologies/technology-links.service';
 import type { LinkWriteOptions } from '../../../technologies/technology-links.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
@@ -118,12 +119,6 @@ type Applied = {
   };
   versions_created: Array<{ id: string; label: string }>;
 };
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized || null;
-}
 
 function versionKey(version: AiTechnologyVersion | null): string {
   if (!version) return 'unknown';

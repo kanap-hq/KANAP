@@ -245,7 +245,6 @@ async function testExactLinkFilters(harness: Harness, runner: QueryRunner, s: Se
 
 async function testLinkedGroups(harness: Harness, runner: QueryRunner, s: Seed) {
   const ctx = context(runner, s);
-  const r = s.records;
   await inSavepoint(runner, async () => {
     const byAsset = await harness.aggregates.execute(ctx, { entity_type: 'incidents', group_by: 'asset' });
     assert.equal(byAsset.total, 7, 'every visible incident is in the total');

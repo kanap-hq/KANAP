@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ListQuerySchema, ListQuery } from '../../common/dto/list-query.dto';
+import { ListQuerySchema } from '../../common/dto/list-query.dto';
 
 /**
  * Query for listing interfaces: the common list query plus `filters`, the grid's filter model

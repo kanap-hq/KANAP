@@ -13,6 +13,7 @@ import api from '../../../api';
 import { KanapDialog, PropertyRow } from '../../../components/design';
 import { drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { localizeKnowledgeFolderTree } from '../../../utils/knowledgeNames';
+import { flattenFolders, type FolderNode } from './folderTree';
 
 type DocumentLibrary = {
   id: string;
@@ -21,19 +22,6 @@ type DocumentLibrary = {
   is_system: boolean;
   display_order: number;
   can_write?: boolean;
-};
-
-type FolderNode = {
-  id: string;
-  name: string;
-  system_key?: string | null;
-  children?: FolderNode[];
-};
-
-type FlatFolder = {
-  id: string;
-  name: string;
-  depth: number;
 };
 
 export type KnowledgeFolderMoveRequest = {
@@ -60,17 +48,6 @@ interface KnowledgeFolderMoveDialogProps {
   initialTargetLibraryId?: string | null;
   templateLibraryId?: string | null;
   error?: string | null;
-}
-
-function flattenFolders(nodes: FolderNode[], depth = 0): FlatFolder[] {
-  const out: FlatFolder[] = [];
-  nodes.forEach((node) => {
-    out.push({ id: node.id, name: node.name, depth });
-    if (Array.isArray(node.children) && node.children.length > 0) {
-      out.push(...flattenFolders(node.children, depth + 1));
-    }
-  });
-  return out;
 }
 
 function collectNodeIds(node: FolderNode, out: Set<string> = new Set<string>()): Set<string> {
