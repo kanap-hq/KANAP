@@ -56,8 +56,6 @@ export function CsvFieldSelector({
     <Box>
       {Object.entries(groupedFields).map(([groupName, groupFields]) => {
         const selectedCount = getGroupSelectedCount(groupFields);
-        const allSelected = selectedCount === groupFields.length;
-        const noneSelected = selectedCount === 0;
 
         return (
           <Accordion key={groupName} defaultExpanded={groupBy === 'none'} disableGutters>

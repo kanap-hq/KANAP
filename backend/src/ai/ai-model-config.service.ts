@@ -5,6 +5,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { modelKeyDestination } from '../common/secret-destination';
 import { assertPublicHttpUrl } from '../common/ssrf-guard';
+import { textOrNull } from '../common/text-or-null';
 import { AiModelConfig, AiModelProvider } from './ai-model-config.entity';
 import { AiSecretCipherService } from './ai-secret-cipher.service';
 import { AiSettings } from './ai-settings.entity';
@@ -59,12 +60,6 @@ export type CreateAiModelConfigInput = {
 export type UpdateAiModelConfigInput = Partial<CreateAiModelConfigInput>;
 
 const SUPPORTED_PROVIDERS: AiModelProvider[] = ['anthropic', 'openai', 'ollama', 'custom'];
-
-function normalizeNullableString(value: string | null | undefined): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized === '' ? null : normalized;
-}
 
 function normalizePrice(value: number | null | undefined, fieldName: string): string | null {
   if (value == null) return null;
@@ -174,7 +169,7 @@ export class AiModelConfigService {
     }
     const before = this.toView(config, { chat: false, agents: [] });
     // A stored key replaced by a typed one leaves both sides of the entry alike: the entry says so.
-    const apiKeyReplaced = !!config.api_key_encrypted && !!normalizeNullableString(input.api_key);
+    const apiKeyReplaced = !!config.api_key_encrypted && !!textOrNull(input.api_key);
     this.applyInput(config, input, { isCreate: false });
     config.updated_by = opts?.userId ?? null;
     config.updated_at = new Date();
@@ -419,7 +414,7 @@ export class AiModelConfigService {
   ): void {
     const previousDestination = opts.isCreate ? null : modelKeyDestination(config.provider, config.endpoint_url);
     if (opts.isCreate || Object.prototype.hasOwnProperty.call(input, 'name')) {
-      const name = normalizeNullableString(input.name);
+      const name = textOrNull(input.name);
       if (!name) {
         throw new BadRequestException('name is required.');
       }
@@ -429,7 +424,7 @@ export class AiModelConfigService {
       config.name = name;
     }
     if (opts.isCreate || Object.prototype.hasOwnProperty.call(input, 'provider')) {
-      const provider = normalizeNullableString(input.provider) as AiModelProvider | null;
+      const provider = textOrNull(input.provider) as AiModelProvider | null;
       if (!provider || !SUPPORTED_PROVIDERS.includes(provider)) {
         throw new BadRequestException('Unsupported AI provider.');
       }
@@ -439,7 +434,7 @@ export class AiModelConfigService {
       config.provider = provider;
     }
     if (opts.isCreate || Object.prototype.hasOwnProperty.call(input, 'model')) {
-      const model = normalizeNullableString(input.model);
+      const model = textOrNull(input.model);
       if (!model) {
         throw new BadRequestException('model is required.');
       }
@@ -449,7 +444,7 @@ export class AiModelConfigService {
       config.model = model;
     }
     if (Object.prototype.hasOwnProperty.call(input, 'endpoint_url')) {
-      const normalized = normalizeNullableString(input.endpoint_url);
+      const normalized = textOrNull(input.endpoint_url);
       if (normalized) {
         let parsed: URL;
         try {
@@ -465,7 +460,7 @@ export class AiModelConfigService {
       config.endpoint_url = normalized;
     }
     if (Object.prototype.hasOwnProperty.call(input, 'api_key')) {
-      const raw = normalizeNullableString(input.api_key);
+      const raw = textOrNull(input.api_key);
       config.api_key_encrypted = raw ? this.cipher.encrypt(raw) : null;
     }
     // A stored key only goes to the destination it was entered for: a new provider
@@ -473,7 +468,7 @@ export class AiModelConfigService {
     if (
       !opts.isCreate
       && previousDestination !== modelKeyDestination(config.provider, config.endpoint_url)
-      && !normalizeNullableString(input.api_key)
+      && !textOrNull(input.api_key)
     ) {
       config.api_key_encrypted = null;
     }

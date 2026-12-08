@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { trimmedString } from '../agent-control/agent-control-util';
 import {
   MONITORING_ACK_STATES,
   MONITORING_ALERT_STATUS_VALUES,
@@ -67,10 +68,6 @@ const PUSHED_DOWN_REASON = 'Translated to the bound monitoring provider\'s alert
 const LOCAL_FILTER_REASON = 'Applied after a bounded provider fetch.';
 const CONTROL_PLANE_REASON = 'Resolved from the workspace target state, not provider search.';
 
-function stringValue(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
-}
-
 function numericValue(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return value;
@@ -107,7 +104,7 @@ function vocabularyValues(value: unknown): string[] | null {
   const entries = Array.isArray(value) ? value : [value];
   const result: string[] = [];
   for (const entry of entries) {
-    const canonical = stringValue(entry)?.toLowerCase();
+    const canonical = trimmedString(entry)?.toLowerCase();
     if (!canonical) {
       return null;
     }
@@ -123,7 +120,7 @@ function refIdValues(value: unknown): string[] | null {
   const entries = Array.isArray(value) ? value : [value];
   const result: string[] = [];
   for (const entry of entries) {
-    const ref = stringValue(entry) ?? (typeof entry === 'number' && Number.isFinite(entry) ? String(entry) : null);
+    const ref = trimmedString(entry) ?? (typeof entry === 'number' && Number.isFinite(entry) ? String(entry) : null);
     if (!ref) {
       return null;
     }
@@ -156,18 +153,18 @@ function dedupePredicates(predicates: MonitoringTargetPredicate[]): MonitoringTa
 function normalizePredicateValue(field: string, value: unknown): unknown {
   if (field === 'status' || field === 'severity' || field === 'ack_state' || field === 'touched_by') {
     if (Array.isArray(value)) {
-      return value.map((entry) => stringValue(entry)?.toLowerCase() ?? entry);
+      return value.map((entry) => trimmedString(entry)?.toLowerCase() ?? entry);
     }
-    return stringValue(value)?.toLowerCase() ?? value;
+    return trimmedString(value)?.toLowerCase() ?? value;
   }
   if (field === 'age_minutes') {
     return numericValue(value) ?? value;
   }
   if (field === 'group' || field === 'device' || field === 'check_type') {
     if (Array.isArray(value)) {
-      return value.map((entry) => stringValue(entry) ?? entry);
+      return value.map((entry) => trimmedString(entry) ?? entry);
     }
-    return stringValue(value) ?? value;
+    return trimmedString(value) ?? value;
   }
   return value;
 }
@@ -176,8 +173,8 @@ function normalizedMonitoringPredicate(raw: unknown): MonitoringTargetPredicate 
   if (!isRecord(raw)) {
     throw new BadRequestException('Targeting predicates must be objects.');
   }
-  const field = stringValue(raw.field)?.toLowerCase();
-  const operator = stringValue(raw.operator)?.toLowerCase();
+  const field = trimmedString(raw.field)?.toLowerCase();
+  const operator = trimmedString(raw.operator)?.toLowerCase();
   if (!field || !/^[a-z][a-z0-9_]*$/.test(field)) {
     throw new BadRequestException('Targeting predicate field is invalid.');
   }
@@ -368,7 +365,7 @@ export function deriveMonitoringTargetingFetchConfig(
       continue;
     }
     if (predicate.field === 'severity' && predicate.operator === 'gte') {
-      const floor = stringValue(predicate.value)?.toLowerCase() ?? null;
+      const floor = trimmedString(predicate.value)?.toLowerCase() ?? null;
       const floorIndex = floor ? SEVERITY_LADDER.indexOf(floor) : -1;
       if (floorIndex >= 0 && (severityFloor == null || floorIndex > SEVERITY_LADDER.indexOf(severityFloor))) {
         severityFloor = floor;
@@ -377,7 +374,7 @@ export function deriveMonitoringTargetingFetchConfig(
       continue;
     }
     if (predicate.field === 'ack_state' && predicate.operator === 'eq') {
-      ackState = stringValue(predicate.value)?.toLowerCase() ?? ackState;
+      ackState = trimmedString(predicate.value)?.toLowerCase() ?? ackState;
       continue;
     }
     if (predicate.field === 'group') {
@@ -476,7 +473,7 @@ export function alertMatchesMonitoringTargeting(
     if (predicate.field === 'severity') {
       const alertRank = SEVERITY_LADDER.indexOf(String(alert.severity ?? '').trim().toLowerCase());
       if (predicate.operator === 'gte') {
-        const floor = stringValue(predicate.value)?.toLowerCase() ?? '';
+        const floor = trimmedString(predicate.value)?.toLowerCase() ?? '';
         const floorRank = SEVERITY_LADDER.indexOf(floor);
         if (alertRank < 0 || floorRank < 0 || alertRank < floorRank) return false;
         continue;

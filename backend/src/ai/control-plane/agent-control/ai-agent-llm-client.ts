@@ -10,7 +10,6 @@ import {
   AiProviderId,
   AiProviderImageAttachment,
   AiReasoningEffort,
-  AiStreamEvent,
 } from '../../providers/ai-provider.types';
 import { StreamUsage } from '../../providers/streaming.util';
 

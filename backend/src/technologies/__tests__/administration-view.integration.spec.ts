@@ -318,8 +318,8 @@ async function testControls() {
     const plain = await place('plain', 'tier_1');
     await installed(runner, a, plain, database);
     await hostApp('Side', plain);
-    const bare = await place('bare', null);
-    const gap = await place('gap', '   ');
+    await place('bare', null);
+    await place('gap', '   ');
 
     // The finding is the asset to raise. host runs guest and guest3: one asset, two pairs. host-b
     // runs guest as well: guest is the reason on two rows, and no finding itself.

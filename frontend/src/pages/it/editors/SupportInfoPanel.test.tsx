@@ -1,7 +1,7 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 import SupportInfoPanel, { clearSupportInfoDrafts } from './SupportInfoPanel';
 
@@ -21,7 +21,7 @@ vi.mock('../../../hooks/useLookupPicker', () => ({
 vi.mock('../../../components/fields/ContactSelect', () => ({ default: () => null }));
 vi.mock('../../../components/fields/DateEUField', () => ({ default: () => null }));
 
-const wait = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 function renderPanel() {
   return render(
@@ -38,7 +38,10 @@ describe('SupportInfoPanel', () => {
     post.mockReset();
     get.mockImplementation(async (url: string) => (url.endsWith('/support-contacts') ? { data: [] } : { data: null }));
     post.mockResolvedValue({ data: {} });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
   });
+
+  afterEach(() => vi.useRealTimers());
 
   it('saves a pending change once when it leaves the page before the autosave', async () => {
     const view = renderPanel();
