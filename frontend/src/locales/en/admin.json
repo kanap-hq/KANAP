@@ -1763,7 +1763,7 @@
       "costBaselineKinds": {
         "first": "Budget frozen at the first move to In progress",
         "manual": "Budget frozen by hand",
-        "redone": "Budget taken again"
+        "redone": "Budget frozen again"
       }
     },
     "messages": {

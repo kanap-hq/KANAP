@@ -78,7 +78,7 @@ export type RecordCosts = {
   budget?: ProjectBudget;
 };
 
-/** `first`: the first move to In progress; `manual`: frozen by hand; `redone`: taken again. */
+/** `first`: the first move to In progress; `manual`: frozen by hand; `redone`: frozen again. */
 export type CostBaselineKind = 'first' | 'manual' | 'redone';
 
 /** One cause of the variance: a block of today's cost at completion against itself in the budget. */

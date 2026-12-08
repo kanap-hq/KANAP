@@ -518,7 +518,7 @@ describe('costs entries of a project or a request', () => {
     expect(['first', 'manual', 'redone'].map((kind) => historyChildTitle(photo(kind), t))).toEqual([
       'Budget frozen at the first move to In progress',
       'Budget frozen by hand',
-      'Budget taken again',
+      'Budget frozen again',
     ]);
     expect(historyLines(photo('manual'), context).map((line) => [line.label, line.before, line.after])).toEqual([['Total', undefined, '18,200']]);
     expect(historySubjectText({ kind: 'cost_baseline' }, t)).toBe('Budget');

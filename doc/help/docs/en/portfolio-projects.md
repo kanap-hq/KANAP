@@ -19,7 +19,7 @@ For portfolio-wide sequencing and roadmap work, use [Portfolio Planning](portfol
 - `portfolio_projects:admin`: includes member capabilities and can also import and export, save priority overrides and maintain other users' project-overhead time entries
 - `portfolio_costs:reader`: see the [Costs](#costs) tab of the projects you can open
 - `portfolio_costs:member`: set the share of the budget lines, the members they cover and the entered costs on the **Costs** tab, and freeze the budget of a project under way. Linking and unlinking a budget line there also needs `budget:reader`
-- `portfolio_costs:admin`: also take the budget of a project again
+- `portfolio_costs:admin`: also freeze the budget of a project again
 - Knowledge viewing also requires Knowledge access
 - Creating or linking standalone knowledge also requires a Knowledge creation role
 
@@ -127,10 +127,10 @@ Changing the status from the metadata strip opens a status-change dialog so the 
 The workflow is intentionally controlled:
 
 - **Waiting List** can move to **Planned**, **On Hold**, or **Cancelled**
-- **Planned** can move to **In Progress**, **On Hold**, or **Cancelled**
-- **In Progress** can move to **In Testing**, **Done**, **On Hold**, or **Cancelled**
-- **In Testing** can move back to **In Progress**, or forward to **Done**, **On Hold**, or **Cancelled**
-- **On Hold** can return to **Waiting List**, **Planned**, or **In Progress**, or be **Cancelled**
+- **Planned** can move to **In progress**, **On hold**, or **Cancelled**
+- **In progress** can move to **In testing**, **Done**, **On hold**, or **Cancelled**
+- **In testing** can move back to **In progress**, or forward to **Done**, **On hold**, or **Cancelled**
+- **On hold** can return to **Waiting list**, **Planned**, or **In progress**, or be **Cancelled**
 - **Done** and **Cancelled** are terminal states
 
 ## Properties panel
@@ -231,9 +231,9 @@ The **Timeline** tab is where the delivery structure becomes explicit.
 
 The bottom of the tab shows three lines:
 
-- **Actual**: dates captured by execution events (when the project moved to In Progress and when it reached Done). Read-only in the workspace.
+- **Actual**: dates captured by execution events (when the project moved to In progress and when it reached Done). Read-only in the workspace.
 - **Planned**: the intended delivery window. Edit these in the Properties panel.
-- **Baseline**: a snapshot of planned dates captured when the project moved to **In Progress**. Variance against the baseline is displayed as `Nd late` or `Nd early`.
+- **Baseline**: a snapshot of planned dates captured when the project moved to **In progress**. Variance against the baseline is displayed as `Nd late` or `Nd early`.
 
 ### Phases
 
@@ -306,7 +306,7 @@ Important consequences:
 
 ### Baseline effort
 
-When the project moves to **In Progress**, Kadratis captures baseline effort values. Later changes are shown as variance against that baseline, which is useful for distinguishing normal delivery updates from quiet scope creep.
+When the project moves to **In progress**, Kadratis captures baseline effort values. Later changes are shown as variance against that baseline, which is useful for distinguishing normal delivery updates from quiet scope creep.
 
 ## Costs { #costs }
 
@@ -322,17 +322,21 @@ The figures are computed each time the tab opens. Change a daily cost or revise 
 
 ### The budget and the variance { #cost-budget }
 
-The budget is a photo of the estimate, taken when the project first moves to **In Progress**, at the same time as the baseline effort. It keeps every amount of that day: the time of each person, each line with its share, each entered cost. A new daily cost or a revised line then moves the cost at completion, and the budget stays. The info icon beside the budget gives the date of the photo, who took it and how:
+The budget is frozen the first time the project moves to **In progress**, at the same time as the baseline effort. It keeps the estimate of that day: the time, the budget lines with their share, and the entered costs. A new daily cost or a revised line then moves the cost at completion, and the budget stays. The info icon beside the budget gives the date, who froze it and how:
 
-- **Frozen at the first move to In progress**: taken by the status change
-- **Frozen by hand**: a project already under way had none
-- **Taken again**: an administrator of the costs replaced it
+- **Frozen at the first move to In progress**: by the status change
+- **Frozen by hand**: a project already under way had no budget
+- **Frozen again**: an administrator of the costs replaced it
 
-A project already under way without a photo shows **Budget not frozen**: for example a project imported in progress, or one created before this feature. With the **Member** level on Portfolio costs, **Freeze the budget** takes the photo of today's estimate. Nothing is lost, so it asks nothing. The button shows on a project in progress, in testing or on hold. A project done or cancelled without a photo keeps **Budget not frozen**.
+A project without a budget freezes it at its next move to **In progress**, whatever its status before. A project with a budget keeps it through every later status change.
 
-With the **Admin** level, the arrow beside the budget takes it again, after a short confirmation, on the same statuses. The new photo becomes the budget and the earlier ones stay in the **History**. The baseline dates and the baseline effort do not change.
+A project under way without a budget shows **Budget not frozen**: for example a project imported in progress, or one created before this feature. With the **Member** level on Portfolio costs, **Freeze the budget** freezes today's estimate. Nothing is lost, so it asks nothing. The button shows on a project in progress, in testing or on hold. A project done or cancelled without a budget keeps **Budget not frozen**.
 
-The **Variance** is the cost at completion less the budget, in amount and in percent. Above the budget it reads in red, below it in green. Under it, its two largest causes, each with its signed amount. A cause compares one part of the cost today with the same part in the photo:
+With the **Admin** level, the arrow beside the budget freezes it again, after a short confirmation, on the same statuses. The new budget replaces the old one, which stays in the **History**. The baseline dates and the baseline effort do not change.
+
+A warning icon beside the budget means it could not count everything on the day it was frozen: a budget line without an exchange rate, or estimated days without a daily cost, counted 0. Its tooltip says which. Freeze the budget again once the rate or the daily cost is set.
+
+The **Variance** is the cost at completion less the budget, in amount and in percent. Above the budget it reads in red, below it in green. Under it, its two largest causes, each with its signed amount. A cause compares one part of the cost today with the same part in the budget:
 
 - a budget line, by its reference and name
 - an entered cost, by its label
@@ -340,9 +344,9 @@ The **Variance** is the cost at completion less the budget, in amount and in per
 - the lines outside your access, on one cause with their count
 - a person deleted since reads **Deleted person**
 
-A cause marked **new** was not in the photo; one marked **removed** is no longer in the cost. The causes add up to the variance. **All causes** lists them all, with their budget and cost at completion.
+A cause marked **new** was not in the budget; one marked **removed** is no longer in the cost. The causes add up to the variance. **All causes** lists them all, with their budget and cost at completion.
 
-The budget keeps the reporting currency of its day. If your organisation changes its reporting currency later, the budget shows in its own currency and a warning takes the place of the variance: two currencies are never compared. Take the budget again to compare in the new currency.
+The budget keeps the reporting currency of its day. If your organisation changes its reporting currency later, the budget shows in its own currency and a warning takes the place of the variance: two currencies are never compared. Freeze the budget again to compare in the new currency.
 
 A request has no budget: its **Costs** tab shows the estimate only.
 
@@ -395,11 +399,11 @@ An entered cost is for what is neither time nor a budget line, for example a tra
 - **Reader**: the summary, the budget lines with their share, the entered costs and the totals. No person and no daily cost
 - **Detailed reader**: also the people, their daily costs and the members each line covers
 - **Member**: also changes the shares, the members covered and the entered costs, and freezes the budget of a project under way. Linking and unlinking a line also needs a read of the budget, and only lines you can read are offered
-- **Admin**: also takes the budget again and sets the daily costs (see [Portfolio Settings](portfolio-settings.md#daily-cost))
+- **Admin**: also freezes the budget again and sets the daily costs (see [Portfolio Settings](portfolio-settings.md#daily-cost))
 
-You do not need a right on the budget to read the lines with their share: the **Costs** tab names them for every reader of the costs. With limited data access, the lines outside your access stay on their own row, and the total stays complete. The budget holds every line, even when a person with limited data access moves the project to **In Progress**, and each reader sees it masked the same way.
+You do not need a right on the budget to read the lines with their share: the **Costs** tab names them for every reader of the costs. With limited data access, the lines outside your access stay on their own row, and the total stays complete. The budget holds every line, even when a person with limited data access moves the project to **In progress**, and each reader sees it masked the same way.
 
-The changes of shares, covered members and entered costs show on the **History** tab, for the people who hold the matching level. Each photo of the budget shows there too, with how it was taken and its total. When a request becomes a project, its links with their shares and its entered costs follow into the project. Only the links that the person who converts can read are carried over.
+The changes of shares, covered members and entered costs show on the **History** tab, for the people who hold the matching level. Each freeze of the budget shows there too, with how it was frozen and its total. When a request becomes a project, its links with their shares and its entered costs follow into the project. Only the links that the person who converts can read are carried over.
 
 ## Scoring
 

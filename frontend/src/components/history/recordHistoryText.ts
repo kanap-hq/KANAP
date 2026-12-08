@@ -348,7 +348,7 @@ export function historyChildTitle(item: RecordHistoryItem, t: Translate, table?:
     return t(item.action === 'create' ? 'auditLogs.history.costItemCreated' : 'auditLogs.history.costItemDeleted', { title });
   }
   // A photo of the budget is titled by its kind: at the first move to In progress, frozen by hand,
-  // taken again; its total follows.
+  // frozen again; its total follows.
   if (item.subject.kind === 'cost_baseline') {
     const kind = (item.changes ?? []).find((change) => change.field === 'cost_baseline_kind')?.after;
     const generic = t('auditLogs.history.costBaseline');
