@@ -85,9 +85,6 @@ let departmentWrites = 0;
 function service() {
   return new MasterDataOperationsService(
     { manager } as never,
-    {} as never,
-    {} as never,
-    {} as never,
     {
       upsertForCompany: async () => {
         companyWrites += 1;

@@ -12,7 +12,6 @@ import { Connection } from '../../connections/connection.entity';
 import { ConnectionsCrudService } from '../../connections/services/connections-crud.service';
 import { ExternalContact } from '../../contacts/external-contact.entity';
 import { ContactsDeleteService } from '../../contacts/contacts-delete.service';
-import { SupplierContactLink } from '../../contacts/supplier-contact.entity';
 import { Role } from '../../roles/role.entity';
 import { RolesController } from '../../roles/roles.controller';
 import { UserRole } from '../../users/user-role.entity';
@@ -63,7 +62,7 @@ async function testBulkFailuresCarryNotFound() {
     const gone = randomUUID();
     const services: Array<[string, () => Promise<{ failed: Array<{ id: string; code?: string }> }>]> = [
       ['applications', () => new ApplicationsDeleteService(m.getRepository(Application), noAudit, null as any, { deleteForEntity: async () => 0 } as any).bulkDelete([gone], null, { manager: m })],
-      ['contacts', () => new ContactsDeleteService(m.getRepository(ExternalContact), m.getRepository(SupplierContactLink), noAudit).bulkDelete([gone], { manager: m })],
+      ['contacts', () => new ContactsDeleteService(m.getRepository(ExternalContact), noAudit).bulkDelete([gone], { manager: m })],
       ['business processes', () => new BusinessProcessesDeleteService(m.getRepository(BusinessProcess), noAudit).bulkDelete([gone], null, { manager: m })],
     ];
     for (const [name, run] of services) {
@@ -85,7 +84,7 @@ async function testContactFailureNamedByName() {
       `INSERT INTO contacts (tenant_id, email) VALUES ($1, 'nobody@example.com') RETURNING id`,
       [t],
     );
-    const svc = new ContactsDeleteService(m.getRepository(ExternalContact), m.getRepository(SupplierContactLink), noAudit);
+    const svc = new ContactsDeleteService(m.getRepository(ExternalContact), noAudit);
     (svc as any).delete = async () => {
       throw new Error('refused');
     };

@@ -37,7 +37,7 @@ type World = { tenantId: string; userId: string };
 
 function controller() {
   const svc = new MasterDataOperationsService(
-    undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, realFreeze() as any,
+    undefined as any, undefined as any, undefined as any, realFreeze() as any,
   );
   return { svc, http: new MasterDataOperationsController(svc) };
 }
@@ -270,7 +270,7 @@ async function testThePreviewCountsWhatTheCopyWrites() {
     // The copy writes through the company metrics service (its audit entries left out here).
     const companyMetrics = new CompanyMetricsService(undefined as any, { log: async () => undefined } as any, realFreeze() as any);
     const svc = new MasterDataOperationsService(
-      undefined as any, undefined as any, undefined as any, undefined as any, companyMetrics, undefined as any, realFreeze() as any,
+      undefined as any, companyMetrics, undefined as any, realFreeze() as any,
     );
     const copy = (dryRun: boolean) => svc.copyMasterData({
       sourceYear: SOURCE,
