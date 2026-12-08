@@ -387,15 +387,4 @@ export class AiApprovalService {
     }
     return this.approveActionRequestByPolicy(context, action, decision);
   }
-
-  async expireStaleApprovals(context: AiExecutionContextWithManager): Promise<number> {
-    const result = await this.repo(context).createQueryBuilder()
-      .update(AiApproval)
-      .set({ status: 'expired' })
-      .where('tenant_id = :tenantId', { tenantId: context.tenantId })
-      .andWhere('status = :status', { status: 'approved' })
-      .andWhere('expires_at < now()')
-      .execute();
-    return result.affected ?? 0;
-  }
 }
