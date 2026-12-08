@@ -260,7 +260,11 @@ export class PortfolioCostsService {
     };
   }
 
-  /** The years the record spans (E3-9): a project's planned dates, else the current year; a request: the current year. */
+  /**
+   * The years the record spans: a project's, from its planned start (else today) to its planned end
+   * (else its start, else today), as the time spreads (E3-9 is the case without any date: the
+   * current year); an end before the start, the start's year. A request: the current year.
+   */
   private async ownerYears(family: CostFamily, manager: EntityManager, tenantId: string, ownerId: string, current: number): Promise<number[]> {
     const owner = COST_OWNERS[family];
     const [row] = await manager.query(
@@ -270,9 +274,8 @@ export class PortfolioCostsService {
       [tenantId, ownerId],
     );
     if (!row) throw new NotFoundException(family === 'project' ? 'Project not found' : 'Request not found');
-    const start = row.start ? Number(String(row.start).slice(0, 4)) : null;
-    const end = row.end ? Number(String(row.end).slice(0, 4)) : null;
-    if (start == null || end == null || end < start) return [current];
+    const start = row.start ? Number(String(row.start).slice(0, 4)) : current;
+    const end = Math.max(start, row.end ? Number(String(row.end).slice(0, 4)) : start);
     return Array.from({ length: end - start + 1 }, (_, index) => start + index);
   }
 

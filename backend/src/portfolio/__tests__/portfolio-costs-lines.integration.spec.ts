@@ -265,6 +265,17 @@ async function testTheProjectColumn(runner: QueryRunner, w: World) {
   await runner.query('ROLLBACK TO SAVEPOINT project_column');
 }
 
+/** A project with an end and no start spans from today's year to its end's (E3-9 is the case without any date). */
+async function testOnlyAnEnd(runner: QueryRunner, w: World) {
+  await runner.query('SAVEPOINT only_end');
+  await runner.query(`UPDATE portfolio_projects SET planned_start = NULL WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.project]);
+  const answer = await projectCosts(runner, w, 'detailed');
+  // A counts in 2026 (its 3 000) and in 2027 (the whole 12 000), as with both dates.
+  const a = answer.lines.find((line) => line.id === w.lines.A)!;
+  assert.deepEqual(a.years.map((entry) => [entry.year, entry.amount]), [[2026, 3000], [2027, 12000]]);
+  await runner.query('ROLLBACK TO SAVEPOINT only_end');
+}
+
 /** Without the cost nature dimension, everything is unclassified. */
 async function testNoNatureDimension(runner: QueryRunner, w: World) {
   await runner.query('SAVEPOINT nature');
@@ -328,6 +339,7 @@ async function run() {
     await testCoveredLeavesTheTeam(runner, w);
     await testTheProjectColumn(runner, w);
     await testNoNatureDimension(runner, w);
+    await testOnlyAnEnd(runner, w);
     await testTheLimitedPerson(runner, w);
     await testTheRequest(runner, w);
   } finally {
