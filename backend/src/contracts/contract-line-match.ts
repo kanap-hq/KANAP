@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { costCenterLabel } from '../cost-centers/cost-center-tree.util';
 import { resolveBudgetLine } from '../common/resolve-item-id';
+import { textOrNull } from '../common/text-or-null';
 import { loadAccessTree, subtreeIds, type AccessTree } from '../data-access/data-access-tree';
 import { BUDGET_NATURES, naturesAnd } from '../spend/budget-nature';
 
@@ -74,12 +75,6 @@ function normId(value: string | null | undefined): string | null {
 
 function sameId(left: string | null | undefined, right: string | null | undefined): boolean {
   return normId(left) === normId(right);
-}
-
-function textOrNull(value: string | null | undefined): string | null {
-  if (value == null) return null;
-  const text = String(value).trim();
-  return text || null;
 }
 
 /** The code shown for a mismatch. Blank is null. `eur` and `EUR ` are both `EUR`. */
