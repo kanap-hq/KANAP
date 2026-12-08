@@ -238,9 +238,8 @@ async function testForeignRelations(admin: PgClient): Promise<void> {
     // functions: it goes back first and comes again last, after the single label of the tasks of
     // lines (2026-12-07), which patches functions of both. The daily rates of the portfolio costs
     // (2026-12-08) also key on users (tenant_id, id): they go back first and come again last. The
-    // photos of a project's budget (2026-12-08) key on users (tenant_id, id) too, by their author:
-    // they go back before the daily rates and come again after them, with the shares of the lines
-    // between the two (it names no user), in the order of the real chain.
+    // shares of the lines and the photos of a project's budget (2026-12-08) come after them in the
+    // real chain: they go back before them and come again after them, in that order.
     const lotFive = new DataAccessContractPolicies1855400000000();
     const onboarding = new Onboarding1856010000000();
     const editByCentre = new DataAccessEditByCentre1856250000000();
