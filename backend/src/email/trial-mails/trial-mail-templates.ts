@@ -3,6 +3,7 @@ import { getEmailStrings, interpolate, resolveEmailLocale, type SupportedEmailLo
 import type { EmailStrings } from '../../i18n/email-locales/en';
 import { DEFAULT_EMAIL_PRIMARY_COLOR } from '../email-branding';
 import { PLANS } from '../../billing/plans.config';
+import { escapeHtml } from '../../common/escape-html';
 
 /**
  * The trial e-mails (`doc/trial-mails.md`), in the style of the KANAP e-mails (`emailWrapper`):
@@ -35,15 +36,6 @@ type Link = { link: ActionButton; bare?: boolean; line?: boolean };
 type Strong = { strong: string };
 type Value = string | Link | Strong;
 type Block = { text: string; values?: Record<string, Value> } | { list: Block[] } | { button: ActionButton };
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
 
 /** An address as a reader sees it: no scheme, no trailing slash. */
 export function displayUrl(url: string): string {
