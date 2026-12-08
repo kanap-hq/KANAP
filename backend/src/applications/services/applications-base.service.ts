@@ -59,11 +59,6 @@ export abstract class ApplicationsBaseService {
     return normalized;
   }
 
-  protected parseBool(v: unknown): boolean {
-    const s = String(v ?? '').trim().toLowerCase();
-    return ['yes', 'true', '1', 'y', 't'].includes(s);
-  }
-
   async ensureApp(
     id: string,
     manager?: EntityManager,

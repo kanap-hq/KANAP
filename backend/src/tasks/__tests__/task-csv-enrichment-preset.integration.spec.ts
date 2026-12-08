@@ -19,11 +19,6 @@ import { inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tes
 // which keeps the stored value.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
-/** The header line of a file, as cells (the BOM off). */
-function headerCells(content: string, language: 'fr' | 'en'): string[] {
-  return content.replace(/^﻿/, '').split(/\r?\n/)[0].split(csvProfile(language).separator);
-}
-
 async function seedTask(runner: QueryRunner, tenantId: string, projectId: string): Promise<string> {
   const [company] = await runner.query(
     `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Fromage & Co SA', 'FR', 'Parme') RETURNING id`,

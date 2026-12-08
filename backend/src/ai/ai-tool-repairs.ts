@@ -1,5 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { dataAccessRefusalMessage } from '../common/filters/database-error.mapping';
+import { asRecord } from '../common/object-guards';
 
 /**
  * A failed tool call that a later call of the same tool repairs, in the same turn, is part of the
@@ -41,9 +42,6 @@ const normalized = (value: unknown): string | null => {
   const text = String(value).trim().toLowerCase();
   return text || null;
 };
-
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 
 /**
  * The record a call is about: its reference or id, else the title or name of the record it

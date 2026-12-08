@@ -6,7 +6,7 @@ import { getAiEntityRegistry } from '../query/registries';
 import { AiBusinessRecordMutationSupportService } from '../mutation/ai-business-record-mutation-support.service';
 import { AiExecutionContextWithManager } from '../ai.types';
 import { inRolledBackTransaction, Kind, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
-import { disableCostCenter, itemService, seedCompany, seedCostCenter } from '../../spend/__tests__/cost-center.fixtures';
+import { disableCostCenter, seedCompany, seedCostCenter } from '../../spend/__tests__/cost-center.fixtures';
 import { ContractsService } from '../../contracts/contracts.service';
 import { budgetService } from '../../spend/__tests__/budget-lines.fixtures';
 import { Contract } from '../../contracts/contract.entity';
