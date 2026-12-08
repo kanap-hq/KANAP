@@ -130,11 +130,6 @@ export async function dateRecordMarkedMeanwhile(manager: EntityManager, end: Lin
   if (shown.get(table)?.includes(id.toLowerCase())) await touchUpdatedAt(manager, table, id);
 }
 
-/** The end of `table` stored in `column`'s record, for a writer that knows only its own column. */
-export function ownerEndOf(table: string, ownerColumn: string): LinkedEnd | null {
-  return linkedEndOf(table, ownerColumn)?.end ?? null;
-}
-
 /**
  * Writes the rows of the other end of the links `from` gained (`written.added`) or lost
  * (`written.removed`): `end` is the family of those records, `from` the record the gesture was
