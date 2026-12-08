@@ -1,5 +1,4 @@
-import React from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -64,19 +63,6 @@ vi.mock('../../hooks/useItOpsEnumOptions', async () => {
   const { useSyncExternalStore } = await import('react');
   return { default: () => useSyncExternalStore(settingsStore.subscribe, settingsStore.get) ?? enumOptions };
 });
-// The provider catalog of a workspace created in 26.11: no `on_prem`.
-const cloudCatalog = {
-  ...enumOptions,
-  byField: {
-    ...enumOptions.byField,
-    serverProvider: ['aws', 'azure', 'gcp', 'other'].map((code) => ({ code, label: code })),
-  },
-};
-const loadingSettings = {
-  settings: null,
-  byField: {},
-  labelFor: (_field: string, code: string) => code,
-};
 vi.mock('../../hooks/useAssetNav', () => ({
   useAssetNav: () => ({ total: 0, index: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null }),
 }));

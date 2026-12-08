@@ -927,7 +927,6 @@ export default function ConnectionMapPage() {
     </Stack>
   );
 
-  const renderLifecycleChip = (value?: string) => labelFor('lifecycleStatus', value) || (value || '-');
   const renderCriticality = businessLabel;
 
   return (
