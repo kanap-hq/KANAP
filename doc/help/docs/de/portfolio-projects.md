@@ -18,7 +18,8 @@ Für portfolio-weite Sequenzierung und Roadmap-Arbeit verwenden Sie [Portfolio-P
 - `portfolio_projects:member`: Projekte erstellen und Projektdaten, Status, Team, Beziehungen, Zeitleiste, Aufwand, Aufgaben, Bewertung, Kommentare und Entscheidungen verwalten
 - `portfolio_projects:admin`: enthält die Member-Funktionen und kann auch importieren und exportieren, Prioritäts-Überschreibungen speichern und Projekt-Overhead-Zeiteinträge anderer Benutzer pflegen
 - `portfolio_costs:reader`: den Reiter [Kosten](#costs) der Projekte sehen, die Sie öffnen können
-- `portfolio_costs:member`: den Anteil der Budgetzeilen, die von ihnen abgedeckten Mitglieder und die erfassten Kosten im Reiter **Kosten** festlegen. Eine Budgetzeile dort zu verknüpfen und die Verknüpfung zu lösen, erfordert zusätzlich `budget:reader`
+- `portfolio_costs:member`: den Anteil der Budgetzeilen, die von ihnen abgedeckten Mitglieder und die erfassten Kosten im Reiter **Kosten** festlegen und das Budget eines laufenden Projekts einfrieren. Eine Budgetzeile dort zu verknüpfen und die Verknüpfung zu lösen, erfordert zusätzlich `budget:reader`
+- `portfolio_costs:admin`: zusätzlich das Budget eines Projekts neu einfrieren
 - Die Anzeige von Wissen erfordert auch Zugriff auf Wissen
 - Das Erstellen oder Verknüpfen von eigenständigem Wissen erfordert auch eine Wissens-Erstellungsrolle
 
@@ -315,9 +316,35 @@ Der Reiter **Kosten** zeigt, was das Projekt kostet, in der Berichtswährung. Er
 - **Ist**: die auf dem Projekt und seinen Aufgaben erfasste Zeit, mal die Tageskosten der Person, die sie erfasst hat. Acht Stunden zählen als ein Tag. Einkäufe werden nicht verfolgt: Die Budgetzeilen und die erfassten Kosten tragen hier nichts bei
 - **Bei Abschluss**: die Ist-Kosten der Zeit, plus die Restarbeit zu denselben Tageskosten, plus der Anteil der Budgetzeilen und die erfassten Kosten
 
-Das Band oben zeigt die drei Beträge für das ganze Projekt. Darunter gibt es einen Reiter pro Geschäftsjahr. Die Jahre sind die der geplanten Daten (das laufende Jahr, wenn das Projekt keine hat), plus die Jahre der Zeit, der Anteile und der erfassten Kosten.
+Das Band oben zeigt das Budget, die Ist-Kosten und die Kosten bei Abschluss für das ganze Projekt, dann die Abweichung (siehe [Das Budget und die Abweichung](#cost-budget)). Darunter gibt es einen Reiter pro Geschäftsjahr. Die Jahre sind die der geplanten Daten (das laufende Jahr, wenn das Projekt keine hat), plus die Jahre der Zeit, der Anteile und der erfassten Kosten.
 
 Die Beträge werden bei jedem Öffnen des Reiters berechnet. Ändern Sie Tageskosten oder überarbeiten Sie eine Budgetzeile, und die Beträge folgen, auch für vergangene Jahre.
+
+### Das Budget und die Abweichung { #cost-budget }
+
+Das Budget friert die Schätzung ein, wenn das Projekt zum ersten Mal zu **In Bearbeitung** wechselt, zugleich mit dem Baseline-Aufwand. Es behält jeden Betrag dieses Tages: die Zeit jeder Person, jede Zeile mit ihrem Anteil, jeden erfassten Kostenposten. Neue Tageskosten oder eine überarbeitete Zeile verändern danach die Kosten bei Abschluss, das Budget bleibt. Das Infosymbol neben dem Budget zeigt, wann, von wem und wie es eingefroren wurde:
+
+- **Beim ersten Wechsel zu In Bearbeitung eingefroren**: durch den Statuswechsel
+- **Manuell eingefroren**: ein bereits laufendes Projekt hatte kein Budget
+- **Neu eingefroren**: ein Administrator der Kosten hat es ersetzt
+
+Ein laufendes Projekt ohne eingefrorenes Budget zeigt **Budget nicht eingefroren**, zum Beispiel ein Projekt, das als laufend importiert oder vor dieser Funktion erstellt wurde. Mit der Stufe **Mitglied** bei Portfolio-Kosten friert **Budget einfrieren** die heutige Schätzung ein. Dabei geht nichts verloren, daher gibt es keine Rückfrage. Die Schaltfläche erscheint bei einem Projekt in Bearbeitung, im Test oder pausiert. Ein abgeschlossenes oder abgebrochenes Projekt ohne eingefrorenes Budget behält **Budget nicht eingefroren**.
+
+Mit der Stufe **Administrator** friert der Pfeil neben dem Budget es nach einer kurzen Bestätigung neu ein, bei denselben Status. Das neue Budget gilt, die früheren bleiben im **Verlauf**. Baseline-Daten und Baseline-Aufwand ändern sich nicht.
+
+Die **Abweichung** sind die Kosten bei Abschluss minus das Budget, als Betrag und in Prozent. Liegen die Kosten über dem Budget, erscheint sie rot, liegen sie darunter, grün. Darunter stehen ihre zwei größten Ursachen, jede mit ihrem Betrag samt Vorzeichen. Eine Ursache vergleicht einen Teil der heutigen Kosten mit demselben Teil im eingefrorenen Budget:
+
+- eine Budgetzeile, mit Referenz und Name
+- ein erfasster Kostenposten, mit seiner Bezeichnung
+- die Zeit einer Vertragsart, oder ab der Stufe **Detaillierter Leser** die Zeit jeder Person. Die Stufe **Leser** sieht nie eine Person
+- die Zeilen außerhalb Ihres Zugriffs, zusammen in einer Ursache mit ihrer Anzahl
+- eine inzwischen gelöschte Person erscheint als **Gelöschte Person**
+
+Eine mit **neu** markierte Ursache war nicht im eingefrorenen Budget; eine mit **entfernt** markierte ist nicht mehr in den Kosten. Die Ursachen ergeben zusammen die Abweichung. **Alle Ursachen** listet sie alle auf, mit ihrem Budget und ihren Kosten bei Abschluss.
+
+Das Budget behält die Berichtswährung des Tages, an dem es eingefroren wurde. Ändert Ihre Organisation später ihre Berichtswährung, erscheint das Budget in seiner eigenen Währung und ein Hinweis ersetzt die Abweichung: Zwei Währungen werden nie verglichen. Frieren Sie das Budget neu ein, um in der neuen Währung zu vergleichen.
+
+Eine Anfrage hat kein Budget: Ihr Reiter **Kosten** zeigt nur die Schätzung.
 
 ### Die Übersicht
 
@@ -367,12 +394,12 @@ Erfasste Kosten sind für das gedacht, was weder Zeit noch eine Budgetzeile ist,
 
 - **Leser**: die Übersicht, die Budgetzeilen mit ihrem Anteil, die erfassten Kosten und die Summen. Keine Person und keine Tageskosten
 - **Detaillierter Leser**: zusätzlich die Personen, ihre Tageskosten und die Mitglieder, die jede Zeile abdeckt
-- **Mitglied**: ändert zusätzlich die Anteile, die abgedeckten Mitglieder und die erfassten Kosten. Eine Zeile zu verknüpfen und die Verknüpfung zu lösen, erfordert zusätzlich ein Leserecht auf das Budget, und nur Zeilen, die Sie lesen können, werden angeboten
-- **Administrator**: legt zusätzlich die Tageskosten fest (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost))
+- **Mitglied**: ändert zusätzlich die Anteile, die abgedeckten Mitglieder und die erfassten Kosten und friert das Budget eines laufenden Projekts ein. Eine Zeile zu verknüpfen und die Verknüpfung zu lösen, erfordert zusätzlich ein Leserecht auf das Budget, und nur Zeilen, die Sie lesen können, werden angeboten
+- **Administrator**: friert zusätzlich das Budget neu ein und legt die Tageskosten fest (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost))
 
-Sie brauchen kein Recht auf das Budget, um die Zeilen mit ihrem Anteil zu lesen: Der Reiter **Kosten** nennt sie für alle, die die Kosten lesen. Mit eingeschränktem Datenzugriff bleiben die Zeilen außerhalb Ihres Zugriffs in ihrer eigenen Tabellenzeile, und die Summe bleibt vollständig.
+Sie brauchen kein Recht auf das Budget, um die Zeilen mit ihrem Anteil zu lesen: Der Reiter **Kosten** nennt sie für alle, die die Kosten lesen. Mit eingeschränktem Datenzugriff bleiben die Zeilen außerhalb Ihres Zugriffs in ihrer eigenen Tabellenzeile, und die Summe bleibt vollständig. Das Budget enthält jede Zeile, auch wenn eine Person mit eingeschränktem Datenzugriff das Projekt zu **In Bearbeitung** wechselt, und alle Leser sehen es auf dieselbe Weise maskiert.
 
-Die Änderungen an Anteilen, abgedeckten Mitgliedern und erfassten Kosten erscheinen im Reiter **Verlauf**, für die Personen mit der passenden Stufe. Wenn eine Anfrage zu einem Projekt wird, gehen ihre Verknüpfungen mit ihren Anteilen und ihre erfassten Kosten in das Projekt über. Übernommen werden nur die Verknüpfungen, die die umwandelnde Person lesen kann.
+Die Änderungen an Anteilen, abgedeckten Mitgliedern und erfassten Kosten erscheinen im Reiter **Verlauf**, für die Personen mit der passenden Stufe. Jedes eingefrorene Budget erscheint dort ebenfalls, mit der Art, wie es eingefroren wurde, und seiner Summe. Wenn eine Anfrage zu einem Projekt wird, gehen ihre Verknüpfungen mit ihren Anteilen und ihre erfassten Kosten in das Projekt über. Übernommen werden nur die Verknüpfungen, die die umwandelnde Person lesen kann.
 
 ## Bewertung
 

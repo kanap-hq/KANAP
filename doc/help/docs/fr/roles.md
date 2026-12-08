@@ -47,10 +47,10 @@ Les noms du fournisseur, des sociétés et des départements portés par une lig
 
 **Coûts du portefeuille** donne le coût des projets et des demandes : leur temps, leurs lignes budgétaires et les coûts saisis à la main. Ses niveaux :
 
-- **Lecteur** : l'onglet **Coûts** des projets et des demandes : le temps par type de contrat, les lignes budgétaires avec leur part, les coûts saisis et les totaux. Aucune personne, aucun coût journalier.
+- **Lecteur** : l'onglet **Coûts** des projets et des demandes : le temps par type de contrat, les lignes budgétaires avec leur part, les coûts saisis et les totaux, et sur un projet son budget et l'écart. Aucune personne, aucun coût journalier.
 - **Lecteur détaillé** : le même onglet, personne par personne avec le coût journalier de chacune, et les membres que couvre chaque ligne budgétaire. Les coûts journaliers se lisent dans les paramètres du portefeuille, sur les profils des contributeurs, dans l'historique des fiches et dans le journal d'audit.
-- **Membre** : fixe en plus la part des lignes budgétaires, les membres qu'elles couvrent et les coûts saisis. Lier ou délier une ligne budgétaire depuis l'onglet **Coûts** demande aussi une lecture du budget, sur une ligne de votre accès aux données.
-- **Administrateur** : fixe en plus les coûts journaliers des types de contrat et des contributeurs.
+- **Membre** : fixe en plus la part des lignes budgétaires, les membres qu'elles couvrent et les coûts saisis, et fige le budget d'un projet déjà lancé. Lier ou délier une ligne budgétaire depuis l'onglet **Coûts** demande aussi une lecture du budget, sur une ligne de votre accès aux données.
+- **Administrateur** : refait en plus le budget d'un projet, et fixe les coûts journaliers des types de contrat et des contributeurs.
 
 Le droit s'applique aux projets et aux demandes que vous pouvez déjà ouvrir. Il nomme les lignes budgétaires avec leur part sans aucun droit sur le budget ; leur fournisseur ne s'affiche qu'aux personnes qui lisent le budget. Sans lui, l'onglet **Coûts** est masqué et la charge s'affiche en jours. **Lecteur** est une vue simplifiée : avec les jours de chacun, lisibles dans l'onglet **Charge**, ses montants permettent de retrouver un coût journalier. Pour qu'une personne ne lise aucun coût, ne lui donnez aucun niveau de ce droit.
 

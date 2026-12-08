@@ -18,7 +18,8 @@ Para la secuenciación a nivel de portafolio y el trabajo de hoja de ruta, use [
 - `portfolio_projects:member`: crear proyectos y gestionar datos del proyecto, estado, equipo, relaciones, cronograma, esfuerzo, tareas, evaluación, comentarios y decisiones
 - `portfolio_projects:admin`: incluye las capacidades del nivel miembro y también puede importar y exportar, guardar sobrescrituras de prioridad y mantener entradas de tiempo de gastos generales de otros usuarios
 - `portfolio_costs:reader`: ver la pestaña [Costes](#costs) de los proyectos que puede abrir
-- `portfolio_costs:member`: fijar la parte de las líneas presupuestarias, los miembros que cubren y los costes introducidos en la pestaña **Costes**. Vincular y desvincular allí una línea presupuestaria requiere además `budget:reader`
+- `portfolio_costs:member`: fijar la parte de las líneas presupuestarias, los miembros que cubren y los costes introducidos en la pestaña **Costes**, y congelar el presupuesto de un proyecto ya iniciado. Vincular y desvincular allí una línea presupuestaria requiere además `budget:reader`
+- `portfolio_costs:admin`: además, volver a congelar el presupuesto de un proyecto
 - La visualización del conocimiento también requiere acceso a Conocimiento
 - Crear o vincular conocimiento independiente también requiere un rol de creación en Conocimiento
 
@@ -315,9 +316,35 @@ La pestaña **Costes** muestra lo que cuesta el proyecto, en la moneda de report
 - **Realizado**: el tiempo registrado en el proyecto y sus tareas, por el coste diario de quien lo registró. Ocho horas cuentan como un día. Las compras no se siguen: las líneas presupuestarias y los costes introducidos no suman nada aquí
 - **Al finalizar**: el coste realizado del tiempo, más el trabajo restante con los mismos costes diarios, más la parte de las líneas presupuestarias y los costes introducidos
 
-La banda superior da los tres importes de todo el proyecto. Debajo, una pestaña por ejercicio fiscal. Los años son los de las fechas previstas (el año en curso cuando el proyecto no tiene), más los años del tiempo, de las partes y de los costes introducidos.
+La banda superior da el presupuesto, el realizado y el coste al finalizar de todo el proyecto, y luego la desviación (vea [El presupuesto y la desviación](#cost-budget)). Debajo, una pestaña por ejercicio fiscal. Los años son los de las fechas previstas (el año en curso cuando el proyecto no tiene), más los años del tiempo, de las partes y de los costes introducidos.
 
 Los importes se calculan cada vez que se abre la pestaña. Cambie un coste diario o revise una línea presupuestaria y los importes lo siguen, años anteriores incluidos.
+
+### El presupuesto y la desviación { #cost-budget }
+
+El presupuesto congela la estimación cuando el proyecto pasa por primera vez a **En curso**, al mismo tiempo que el esfuerzo de línea base. Guarda cada importe de ese día: el tiempo de cada persona, cada línea con su parte, cada coste introducido. Un nuevo coste diario o una línea revisada mueven después el coste al finalizar, y el presupuesto se mantiene. El icono de información junto al presupuesto indica cuándo se congeló, quién lo hizo y cómo:
+
+- **Congelado al pasar por primera vez a En curso**: por el cambio de estado
+- **Congelado manualmente**: un proyecto ya iniciado no tenía presupuesto
+- **Congelado de nuevo**: un administrador de los costes lo sustituyó
+
+Un proyecto ya iniciado sin presupuesto congelado muestra **Presupuesto no congelado**: por ejemplo, un proyecto importado en curso o creado antes de esta función. Con el nivel **Miembro** en Costes del portafolio, **Congelar el presupuesto** congela la estimación de hoy. No se pierde nada, así que no se pide confirmación. El botón aparece en un proyecto en curso, en pruebas o en pausa. Un proyecto terminado o cancelado sin presupuesto congelado conserva **Presupuesto no congelado**.
+
+Con el nivel **Administrador**, la flecha junto al presupuesto lo vuelve a congelar, tras una breve confirmación, en los mismos estados. El nuevo presupuesto pasa a ser el vigente y los anteriores se quedan en el **Historial**. Las fechas y el esfuerzo de línea base no cambian.
+
+La **Desviación** es el coste al finalizar menos el presupuesto, en importe y en porcentaje. Por encima del presupuesto se muestra en rojo; por debajo, en verde. Debajo aparecen sus dos causas principales, cada una con su importe con signo. Una causa compara una parte del coste de hoy con la misma parte en el presupuesto congelado:
+
+- una línea presupuestaria, por su referencia y su nombre
+- un coste introducido, por su etiqueta
+- el tiempo de un tipo de contrato, o de cada persona a partir del nivel **Lector detallado**. El nivel **Lector** nunca ve a una persona
+- las líneas fuera de su acceso, reunidas en una sola causa con su número
+- una persona eliminada después aparece como **Persona eliminada**
+
+Una causa marcada como **nuevo** no estaba en el presupuesto congelado; una marcada como **retirado** ya no está en el coste. Las causas suman la desviación. **Todas las causas** las enumera todas, con su presupuesto y su coste al finalizar.
+
+El presupuesto conserva la moneda de reporting del día en que se congeló. Si su organización cambia después de moneda de reporting, el presupuesto se muestra en su propia moneda y un aviso ocupa el lugar de la desviación: nunca se comparan dos monedas. Vuelva a congelar el presupuesto para comparar en la nueva moneda.
+
+Una solicitud no tiene presupuesto: su pestaña **Costes** muestra solo la estimación.
 
 ### El resumen
 
@@ -367,12 +394,12 @@ Un coste introducido sirve para lo que no es ni tiempo ni una línea presupuesta
 
 - **Lector**: el resumen, las líneas presupuestarias con su parte, los costes introducidos y los totales. Ninguna persona y ningún coste diario
 - **Lector detallado**: además, las personas, sus costes diarios y los miembros que cubre cada línea
-- **Miembro**: además cambia las partes, los miembros cubiertos y los costes introducidos. Vincular y desvincular una línea requiere además una lectura del presupuesto, y solo se ofrecen las líneas que usted puede leer
-- **Administrador**: además fija los costes diarios (vea [Configuración del portafolio](portfolio-settings.md#daily-cost))
+- **Miembro**: además cambia las partes, los miembros cubiertos y los costes introducidos, y congela el presupuesto de un proyecto ya iniciado. Vincular y desvincular una línea requiere además una lectura del presupuesto, y solo se ofrecen las líneas que usted puede leer
+- **Administrador**: además vuelve a congelar el presupuesto y fija los costes diarios (vea [Configuración del portafolio](portfolio-settings.md#daily-cost))
 
-No necesita ningún derecho sobre el presupuesto para leer las líneas con su parte: la pestaña **Costes** las nombra para cada lector de los costes. Con un acceso a los datos limitado, las líneas fuera de su acceso se quedan en su propia fila, y el total sigue completo.
+No necesita ningún derecho sobre el presupuesto para leer las líneas con su parte: la pestaña **Costes** las nombra para cada lector de los costes. Con un acceso a los datos limitado, las líneas fuera de su acceso se quedan en su propia fila, y el total sigue completo. El presupuesto contiene todas las líneas, incluso cuando una persona con acceso a los datos limitado pasa el proyecto a **En curso**, y cada lector lo ve enmascarado de la misma forma.
 
-Los cambios de partes, de miembros cubiertos y de costes introducidos aparecen en la pestaña **Historial**, para las personas que tienen el nivel correspondiente. Cuando una solicitud se convierte en proyecto, sus vínculos con sus partes y sus costes introducidos pasan al proyecto. Solo se trasladan los vínculos que puede leer la persona que convierte.
+Los cambios de partes, de miembros cubiertos y de costes introducidos aparecen en la pestaña **Historial**, para las personas que tienen el nivel correspondiente. Cada presupuesto congelado aparece también allí, con la forma en que se congeló y su total. Cuando una solicitud se convierte en proyecto, sus vínculos con sus partes y sus costes introducidos pasan al proyecto. Solo se trasladan los vínculos que puede leer la persona que convierte.
 
 ## Evaluación
 
