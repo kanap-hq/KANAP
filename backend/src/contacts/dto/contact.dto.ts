@@ -54,16 +54,3 @@ export class ContactUpsertDto {
   @IsIn(Object.values(SupplierContactRole))
   supplier_role?: SupplierContactRole | null;
 }
-
-export class SupplierContactAttachDto {
-  @IsString()
-  contactId!: string;
-
-  @IsString()
-  @IsIn(['commercial','technical','support','other'])
-  role!: 'commercial'|'technical'|'support'|'other';
-
-  @IsOptional()
-  @IsBoolean()
-  isPrimary?: boolean;
-}
