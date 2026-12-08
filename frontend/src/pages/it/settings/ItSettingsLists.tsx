@@ -239,7 +239,6 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox, netbo
   const { t } = useTranslation(['it', 'common']);
   const { t: tc } = useTranslation('common');
   const locale = useCatalogLocale();
-  const listHint = (id: ListId) => (HINTED_LISTS.has(id) ? t(listDescriptionKey(id)) : undefined);
   const { hasLevel } = useAuth();
   const readOnly = !hasLevel('settings', 'admin');
   const queryClient = useQueryClient();
