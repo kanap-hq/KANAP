@@ -925,28 +925,28 @@
         "atCompletion": "Al finalizar"
       },
       "budget": {
-        "label": "Budget",
-        "notFrozen": "Budget not frozen",
-        "freeze": "Freeze the budget",
-        "photo": "{{kind}} on {{date}} by {{name}}.",
-        "photoNoName": "{{kind}} on {{date}}.",
+        "label": "Presupuesto",
+        "notFrozen": "Presupuesto no congelado",
+        "freeze": "Congelar el presupuesto",
+        "photo": "{{kind}} el {{date}} por {{name}}.",
+        "photoNoName": "{{kind}} el {{date}}.",
         "kinds": {
-          "first": "Frozen at the first move to In progress",
-          "manual": "Frozen by hand",
-          "redone": "Taken again"
+          "first": "Congelado al pasar por primera vez a En curso",
+          "manual": "Congelado manualmente",
+          "redone": "Congelado de nuevo"
         },
-        "redo": "Take the budget again",
-        "redoTitle": "Take the budget again?",
-        "redoBody": "The budget becomes today's costs. The baseline dates and effort do not change.",
-        "redoConfirm": "Take again",
-        "variance": "Variance",
-        "currencyChanged": "The reporting currency changed since the budget was frozen.",
-        "deletedPerson": "Deleted person",
-        "causeAppeared": "{{name}} (new)",
-        "causeDisappeared": "{{name}} (removed)",
-        "allCauses": "All causes ({{total}})",
-        "causesTitle": "Causes of the variance",
-        "cause": "Cause"
+        "redo": "Volver a congelar el presupuesto",
+        "redoTitle": "¿Volver a congelar el presupuesto?",
+        "redoBody": "El presupuesto pasa a ser los costes de hoy. Las fechas y el esfuerzo de línea base no cambian.",
+        "redoConfirm": "Volver a congelar",
+        "variance": "Desviación",
+        "currencyChanged": "La moneda de reporting ha cambiado desde que se congeló el presupuesto.",
+        "deletedPerson": "Persona eliminada",
+        "causeAppeared": "{{name}} (nuevo)",
+        "causeDisappeared": "{{name}} (retirado)",
+        "allCauses": "Todas las causas ({{total}})",
+        "causesTitle": "Causas de la desviación",
+        "cause": "Causa"
       },
       "columns": {
         "nature": "Naturaleza"

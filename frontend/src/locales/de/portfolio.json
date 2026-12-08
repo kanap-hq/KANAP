@@ -926,27 +926,27 @@
       },
       "budget": {
         "label": "Budget",
-        "notFrozen": "Budget not frozen",
-        "freeze": "Freeze the budget",
-        "photo": "{{kind}} on {{date}} by {{name}}.",
-        "photoNoName": "{{kind}} on {{date}}.",
+        "notFrozen": "Budget nicht eingefroren",
+        "freeze": "Budget einfrieren",
+        "photo": "{{kind}} am {{date}} von {{name}}.",
+        "photoNoName": "{{kind}} am {{date}}.",
         "kinds": {
-          "first": "Frozen at the first move to In progress",
-          "manual": "Frozen by hand",
-          "redone": "Taken again"
+          "first": "Beim ersten Wechsel zu In Bearbeitung eingefroren",
+          "manual": "Manuell eingefroren",
+          "redone": "Neu eingefroren"
         },
-        "redo": "Take the budget again",
-        "redoTitle": "Take the budget again?",
-        "redoBody": "The budget becomes today's costs. The baseline dates and effort do not change.",
-        "redoConfirm": "Take again",
-        "variance": "Variance",
-        "currencyChanged": "The reporting currency changed since the budget was frozen.",
-        "deletedPerson": "Deleted person",
-        "causeAppeared": "{{name}} (new)",
-        "causeDisappeared": "{{name}} (removed)",
-        "allCauses": "All causes ({{total}})",
-        "causesTitle": "Causes of the variance",
-        "cause": "Cause"
+        "redo": "Budget neu einfrieren",
+        "redoTitle": "Budget neu einfrieren?",
+        "redoBody": "Das Budget übernimmt die heutigen Kosten. Baseline-Daten und Baseline-Aufwand ändern sich nicht.",
+        "redoConfirm": "Neu einfrieren",
+        "variance": "Abweichung",
+        "currencyChanged": "Die Berichtswährung hat sich geändert, seit das Budget eingefroren wurde.",
+        "deletedPerson": "Gelöschte Person",
+        "causeAppeared": "{{name}} (neu)",
+        "causeDisappeared": "{{name}} (entfernt)",
+        "allCauses": "Alle Ursachen ({{total}})",
+        "causesTitle": "Ursachen der Abweichung",
+        "cause": "Ursache"
       },
       "columns": {
         "nature": "Art"

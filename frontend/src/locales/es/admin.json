@@ -1758,12 +1758,12 @@
       "wholeLine": "Línea completa",
       "costItemCreated": "{{title}} añadido",
       "costItemDeleted": "{{title}} eliminado",
-      "costBaseline": "Budget",
+      "costBaseline": "Presupuesto",
       "costBaselineTotal": "Total",
       "costBaselineKinds": {
-        "first": "Budget frozen at the first move to In progress",
-        "manual": "Budget frozen by hand",
-        "redone": "Budget taken again"
+        "first": "Presupuesto congelado al pasar por primera vez a En curso",
+        "manual": "Presupuesto congelado manualmente",
+        "redone": "Presupuesto congelado de nuevo"
       }
     },
     "messages": {
@@ -2078,7 +2078,7 @@
       "portfolio_cost_shares": "Partes de las líneas presupuestarias en los costes",
       "portfolio_cost_coverage": "Miembros cubiertos por una línea presupuestaria",
       "portfolio_cost_items": "Costes introducidos",
-      "portfolio_project_cost_baselines": "Budgets of projects"
+      "portfolio_project_cost_baselines": "Presupuestos de proyectos"
     },
     "title": "Registro de auditoría",
     "values": {

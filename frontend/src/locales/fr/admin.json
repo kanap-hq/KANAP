@@ -1761,9 +1761,9 @@
       "costBaseline": "Budget",
       "costBaselineTotal": "Total",
       "costBaselineKinds": {
-        "first": "Budget frozen at the first move to In progress",
-        "manual": "Budget frozen by hand",
-        "redone": "Budget taken again"
+        "first": "Budget figé au premier passage En cours",
+        "manual": "Budget figé à la main",
+        "redone": "Budget refait"
       }
     },
     "messages": {
@@ -2078,7 +2078,7 @@
       "portfolio_cost_shares": "Parts des lignes budgétaires dans les coûts",
       "portfolio_cost_coverage": "Membres couverts par une ligne budgétaire",
       "portfolio_cost_items": "Coûts saisis",
-      "portfolio_project_cost_baselines": "Budgets of projects"
+      "portfolio_project_cost_baselines": "Budgets des projets"
     },
     "title": "Journal d'audit",
     "values": {

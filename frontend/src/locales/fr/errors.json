@@ -757,7 +757,7 @@
   "COST_COVERED_NOT_IN_TEAM": "{{count}} de ces personnes ne font pas partie de l'équipe.",
   "COST_LINE_NOT_LINKED": "Cette ligne budgétaire n'est pas liée ici.",
   "COST_ITEM_NOT_FOUND": "Ce coût n'existe plus.",
-  "COST_BASELINE_STATUS": "The budget is frozen on a project in progress, in testing or on hold only.",
-  "COST_BASELINE_EXISTS": "The budget of this project is already frozen.",
-  "COST_BASELINE_MISSING": "This project has no frozen budget to take again."
+  "COST_BASELINE_STATUS": "Le budget se fige uniquement sur un projet en cours, en test ou suspendu.",
+  "COST_BASELINE_EXISTS": "Le budget de ce projet est déjà figé.",
+  "COST_BASELINE_MISSING": "Ce projet n'a pas de budget figé à refaire."
 }

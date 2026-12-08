@@ -1759,11 +1759,11 @@
       "costItemCreated": "{{title}} hinzugefügt",
       "costItemDeleted": "{{title}} gelöscht",
       "costBaseline": "Budget",
-      "costBaselineTotal": "Total",
+      "costBaselineTotal": "Gesamt",
       "costBaselineKinds": {
-        "first": "Budget frozen at the first move to In progress",
-        "manual": "Budget frozen by hand",
-        "redone": "Budget taken again"
+        "first": "Budget beim ersten Wechsel zu In Bearbeitung eingefroren",
+        "manual": "Budget manuell eingefroren",
+        "redone": "Budget neu eingefroren"
       }
     },
     "messages": {
@@ -2078,7 +2078,7 @@
       "portfolio_cost_shares": "Anteile der Budgetzeilen an den Kosten",
       "portfolio_cost_coverage": "Von einer Budgetzeile abgedeckte Mitglieder",
       "portfolio_cost_items": "Erfasste Kosten",
-      "portfolio_project_cost_baselines": "Budgets of projects"
+      "portfolio_project_cost_baselines": "Projektbudgets"
     },
     "title": "Audit-Protokoll",
     "values": {
