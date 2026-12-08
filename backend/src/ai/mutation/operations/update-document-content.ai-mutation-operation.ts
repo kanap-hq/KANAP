@@ -25,6 +25,7 @@ import {
   AiMutationPreviewPresentation,
   AiPreparedMutationPreview,
 } from '../ai-mutation-operation.types';
+import { previewTarget } from '../ai-preview-target';
 import { AiWriteLanguage, previewSummaryText, writeActionText } from '../../ai-write-texts';
 
 type UpdateDocumentContentInput = {
@@ -34,16 +35,6 @@ type UpdateDocumentContentInput = {
 };
 
 const NullableStringSchema = z.union([z.string(), z.null()]);
-
-function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {
-  const current = preview.current_values ?? {};
-  return {
-    entity_type: 'documents',
-    entity_id: preview.target_entity_id ?? null,
-    ref: typeof current.target_ref === 'string' ? current.target_ref : null,
-    title: typeof current.target_title === 'string' ? current.target_title : null,
-  };
-}
 
 const UpdateDocumentContentInputSchema = z.object({
   document_id: NullableStringSchema.optional()
@@ -213,7 +204,7 @@ export class UpdateDocumentContentAiMutationOperation implements AiMutationOpera
     }
 
     return {
-      target: buildTarget(preview),
+      target: previewTarget(preview, 'documents'),
       changes: {
         ...(Object.prototype.hasOwnProperty.call(mutation, 'content_markdown')
           ? {

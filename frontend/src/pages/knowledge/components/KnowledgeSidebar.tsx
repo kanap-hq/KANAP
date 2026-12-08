@@ -375,7 +375,6 @@ const KnowledgeSidebar = React.memo(function KnowledgeSidebar({
   const approverParticipants = Array.isArray(workflow?.participants)
     ? workflow.participants.filter((row: any) => row?.stage === 'approver')
     : [];
-  const hasReviewerStage = reviewerParticipants.length > 0;
   const hasApproverStage = approverParticipants.length > 0;
   const currentStage = workflow?.current_stage || null;
   const lastApprovedRevision = latestApprovedWorkflow?.requested_revision

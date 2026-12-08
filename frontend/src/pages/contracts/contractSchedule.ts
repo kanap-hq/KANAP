@@ -1,4 +1,4 @@
-import { addMonthsYmd, computeContractTerms, type ContractTerms, type ContractTermsInput } from './contractTerms';
+import { addMonthsYmd, computeContractTerms, endOfValidityYmd, wholeMonths, type ContractTerms, type ContractTermsInput } from './contractTerms';
 
 /**
  * What the contract page says about a contract's deadlines, from the term rule of
@@ -27,17 +27,6 @@ function addDays(ymd: string, days: number): string {
 /** Whole days from `from` to `to` (negative when `to` is earlier). */
 export function daysBetween(from: string, to: string): number {
   return dayNumber(to) - dayNumber(from);
-}
-
-function wholeMonths(value: number | null | undefined): number {
-  const n = Math.trunc(Number(value ?? 0));
-  return Number.isFinite(n) && n > 0 ? n : 0;
-}
-
-function endOfValidityYmd(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
 }
 
 export type DeadlineState =
