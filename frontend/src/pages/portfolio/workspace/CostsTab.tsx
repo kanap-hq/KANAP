@@ -42,6 +42,8 @@ const costsSx: SxProps<Theme> = (theme) => ({
   '& .kanap-cost-meta': { fontSize: 12, color: theme.palette.kanap.text.tertiary, ml: '6px' },
   '& .kanap-cost-person a': { color: 'inherit', textDecoration: 'none' },
   '& .kanap-cost-person a:hover': { textDecoration: 'underline' },
+  '& a.kanap-cost-link': { color: 'inherit', textDecoration: 'none' },
+  '& a.kanap-cost-link:hover': { textDecoration: 'underline' },
   // The size and colour of the warning beside a name in the dependencies table of an asset.
   '& .kanap-cost-missing': {
     fontSize: 14,
@@ -83,6 +85,8 @@ export default function CostsTab({ kind, id, status }: {
   // D7: a member of the costs writes; linking a line also needs to read it in the budget.
   const canWrite = hasLevel('portfolio_costs', 'member');
   const canLink = canWrite && hasLevel('budget', 'reader');
+  // As a contributor's name: a line opens only for whoever may open it in the budget.
+  const canOpenLines = hasLevel('budget', 'reader');
   const locale = useLocale();
   const catalogLocale = useCatalogLocale();
   const budgetColumns = useBudgetColumns();
@@ -325,6 +329,7 @@ export default function CostsTab({ kind, id, status }: {
           columnLabel={readColumn}
           canWrite={canWrite}
           canLink={canLink}
+          canOpenLines={canOpenLines}
           teamNames={teamNames}
           typeName={typeName}
           onError={setWriteError}

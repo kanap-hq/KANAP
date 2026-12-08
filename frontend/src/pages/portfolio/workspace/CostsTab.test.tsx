@@ -340,6 +340,25 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(rows[1].textContent).not.toMatch(/BL-/);
   });
 
+  it('opens a line from its reference and its name with a read of the budget, never the row outside the access', async () => {
+    rights.current = { portfolio_costs: 'reader', budget: 'reader' };
+    const { unmount } = renderTab('projects', WITH_LINES);
+    expect(await screen.findByRole('link', { name: 'IT staffing' })).toHaveAttribute('href', '/ops/budget/BL-7');
+    expect(screen.getByRole('link', { name: 'BL-7' })).toHaveAttribute('href', '/ops/budget/BL-7');
+    // A line the budget file attaches opens as well.
+    expect(screen.getByRole('link', { name: 'Hosting' })).toHaveAttribute('href', '/ops/budget/BL-9');
+    for (const node of screen.getAllByText('portfolio:workspace.costs.rows.hiddenLines {"count":2}')) {
+      expect(within(node.closest('tr') as HTMLElement).queryByRole('link')).toBeNull();
+    }
+    unmount();
+
+    // The costs right alone: the line is named, not opened.
+    rights.current = { portfolio_costs: 'member' };
+    renderTab('projects', WITH_LINES);
+    expect(await screen.findByText('IT staffing')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /IT staffing|BL-7/ })).toBeNull();
+  });
+
   it('shows no supplier when the answer has none, and a line of the budget file without a gesture', async () => {
     rights.current = { portfolio_costs: 'member', budget: 'reader' };
     renderTab('projects', WITH_LINES);

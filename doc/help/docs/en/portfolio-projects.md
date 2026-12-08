@@ -363,7 +363,7 @@ A person's daily cost is the one on their contributor profile, or else the one o
 
 ### Budget lines
 
-The **Budget lines** table lists, for the year shown, the lines linked to the project and the lines that name the project in the budget file. For each line: its reference, its name, its supplier (only for people who read the budget), its amount in the column read, the share of the project in percent and the cost kept for the project.
+The **Budget lines** table lists, for the year shown, the lines linked to the project and the lines that name the project in the budget file. For each line: its reference and its name, which open the line for people who read the budget, its supplier (only for them), its amount in the column read, the share of the project in percent and the cost kept for the project.
 
 The column read is chosen in [Budget columns](budget-operations.md#budget-columns). By default it is the default column of the budget, and it follows that column when it changes. The amounts are in the reporting currency. A warning icon marks a year without an exchange rate for the line's currency: that amount is not counted.
 
