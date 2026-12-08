@@ -3,6 +3,7 @@ import { useAuth } from '../../../auth/AuthContext';
 import useApplicationClassificationCatalog from '../../../hooks/useApplicationClassificationCatalog';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { snakeToCamel } from '../../../lib/snakeToCamel';
+import { environmentLabelKey } from '../../../utils/applicationEnvironments';
 import { DASH } from './helpers';
 
 /** Same text as the throw in `useAuth` (`AuthContext.tsx`). */
@@ -23,16 +24,6 @@ function useCanReadClassificationCatalog(): boolean {
     throw error;
   }
 }
-
-/** The same environment keys as the assets list (`AssetsPage`). */
-const ENV_LABEL_KEYS: Record<string, string> = {
-  prod: 'enums.environment.prod',
-  pre_prod: 'enums.environment.preProd',
-  qa: 'enums.environment.qa',
-  test: 'enums.environment.test',
-  dev: 'enums.environment.dev',
-  sandbox: 'enums.environment.sandbox',
-};
 
 /**
  * The labels of the application, asset and technology sections, from the same helpers as the lists.
@@ -61,7 +52,7 @@ export function useRelationLabels() {
     family: (code: string | null) => text(code, labelFor('technologyFamily', code)),
     environment: (code: string | null) => {
       if (!code) return DASH;
-      const key = ENV_LABEL_KEYS[code];
+      const key = environmentLabelKey(code);
       return key ? t(key) : code;
     },
   };
