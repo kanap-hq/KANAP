@@ -372,7 +372,7 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     // One recomputes the other.
     expect(amount).toHaveValue('80,000');
     fireEvent.click(within(dialog).getByRole('button', { name: 'buttons.save' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/share', { year: YEAR, pct: 40 }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/shares', { year: YEAR, pct: 40 }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     put.mockClear();
@@ -382,7 +382,7 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     typeInto(within(again).getByRole('textbox', { name: /lineDialog\.amountOf/ }), '1 234');
     expect(within(again).getByRole('textbox', { name: /lineDialog\.pctOf/ })).toHaveValue('0.62');
     fireEvent.click(within(again).getByRole('button', { name: 'buttons.save' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/share', { year: YEAR, amount: 1234 }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/shares', { year: YEAR, amount: 1234 }));
     expect(put).toHaveBeenCalledTimes(1);
   });
 

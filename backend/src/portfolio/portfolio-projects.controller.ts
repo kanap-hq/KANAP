@@ -824,7 +824,7 @@ export class PortfolioProjectsController {
   /** The share of a linked line for one fiscal year: `{ year, pct }`, `{ year, amount }`, or `{ year }` for the whole line. */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_costs', 'member')
-  @Put(':id/costs/lines/:lineId/share')
+  @Put(':id/costs/lines/:lineId/shares')
   async setCostsShare(@Param('id') idOrRef: string, @Param('lineId') lineId: string, @Body() body: unknown, @Tenant() ctx: TenantRequest) {
     const id = await this.costsOwner(idOrRef, ctx);
     return this.costWrites.setShare('project', ctx.tenantId, id, lineId, body, { manager: this.requireManager(ctx), userId: ctx.userId ?? null });

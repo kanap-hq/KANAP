@@ -259,7 +259,7 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
     const coveredChanged = !!team && [...covered].sort().join() !== initialCovered.join();
     setSaving(true);
     try {
-      for (const body of shares) await api.put(`${base}/${line.id}/share`, body);
+      for (const body of shares) await api.put(`${base}/${line.id}/shares`, body);
       if (coveredChanged) await api.put(`${base}/${line.id}/covered`, { user_ids: covered });
       await onSaved();
     } catch (failure) {

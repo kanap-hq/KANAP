@@ -1129,7 +1129,7 @@ export class PortfolioRequestsController {
 
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_costs', 'member')
-  @Put(':id/costs/lines/:lineId/share')
+  @Put(':id/costs/lines/:lineId/shares')
   async setCostsShare(@Param('id') idOrRef: string, @Param('lineId') lineId: string, @Body() body: unknown, @Req() req: any) {
     const owner = await this.costsOwner(idOrRef, req);
     return this.costWrites.setShare('request', owner.tenantId, owner.id, lineId, body, owner.opts);
