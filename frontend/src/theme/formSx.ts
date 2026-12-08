@@ -23,16 +23,6 @@ export const nakedEditableHoverSx = {
   },
 } as const;
 
-export const nakedInputHoverSx = {
-  ...nakedEditableHoverSx,
-  cursor: 'text',
-} as const;
-
-export const nakedControlHoverSx = {
-  ...nakedEditableHoverSx,
-  cursor: 'pointer',
-} as const;
-
 /**
  * Pure reset for an input that lives inside a custom surface (chat composer,
  * journal composer, picker search boxes): the surrounding surface draws the

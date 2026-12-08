@@ -3,7 +3,6 @@ type HasLevel = (resource: string, level: Level) => boolean;
 
 /** Budget administration belongs to the budget module: budget line or budget administration readers. */
 const hasBudgetAccess = (hasLevel: HasLevel) => ['budget', 'budget_ops'].some((resource) => hasLevel(resource, 'reader'));
-const budgetAdmin = (hasLevel: HasLevel) => hasLevel('budget_ops', 'admin');
 /**
  * A settings page of the budget: it opens to every reader of budget
  * administration (the shipped Budget Member, not the Budget Reader), read-only. Changing it stays
