@@ -10,6 +10,7 @@ import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { useLocale } from '../../../i18n/useLocale';
 import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
 import { employmentTypeLabel } from '../../../utils/employmentTypeLocalization';
+import { withCarriedStream, withCarriedValue } from '../../../utils/carriedStream';
 import { formatFigure } from '../figures';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 
@@ -156,6 +157,21 @@ export default function ContributorPropertiesDrawer({
       ? streams.filter((s) => s.is_active && s.category_id === values.default_category_id)
       : []),
     [streams, values.default_category_id],
+  );
+  // A default deactivated after the profile held it stays in its field, shown by its name as on a
+  // project, and stays out of the list another profile is offered. A name the person cannot read
+  // leaves the field blank, never its id.
+  const sourceOptions = React.useMemo(
+    () => withCarriedValue(activeSources, values.default_source_id, sources),
+    [activeSources, sources, values.default_source_id],
+  );
+  const categoryOptions = React.useMemo(
+    () => withCarriedValue(activeCategories, values.default_category_id, categories),
+    [activeCategories, categories, values.default_category_id],
+  );
+  const streamOptions = React.useMemo(
+    () => withCarriedStream(categoryStreams, values.default_stream_id, values.default_category_id, { sources, categories, streams }),
+    [categoryStreams, sources, categories, streams, values.default_category_id, values.default_stream_id],
   );
 
   const handleCategoryChange = (nextCategoryId: string) => {
@@ -312,7 +328,7 @@ export default function ContributorPropertiesDrawer({
             hideLabel
             value={values.default_source_id ?? ''}
             onChange={(value) => onChange({ default_source_id: value || null })}
-            options={activeSources.map((source) => ({ value: source.id, label: source.name }))}
+            options={sourceOptions.map((source) => ({ value: source.id, label: source.name }))}
             disabled={!canEdit}
             textFieldSx={drawerFieldValueSx}
           />
@@ -323,7 +339,7 @@ export default function ContributorPropertiesDrawer({
             hideLabel
             value={values.default_category_id ?? ''}
             onChange={handleCategoryChange}
-            options={activeCategories.map((category) => ({ value: category.id, label: category.name }))}
+            options={categoryOptions.map((category) => ({ value: category.id, label: category.name }))}
             disabled={!canEdit}
             textFieldSx={drawerFieldValueSx}
           />
@@ -334,7 +350,7 @@ export default function ContributorPropertiesDrawer({
             hideLabel
             value={values.default_stream_id ?? ''}
             onChange={(value) => onChange({ default_stream_id: value || null })}
-            options={categoryStreams.map((stream) => ({ value: stream.id, label: stream.name }))}
+            options={streamOptions.map((stream) => ({ value: stream.id, label: stream.name }))}
             disabled={!canEdit || !values.default_category_id}
             textFieldSx={drawerFieldValueSx}
           />

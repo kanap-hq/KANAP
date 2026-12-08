@@ -416,10 +416,6 @@ export function withNoteNotice(body: string, notice: string | null): string {
   return sanitizeForProvider([...lines.slice(0, firstGap + 1), notice, '', ...lines.slice(firstGap + 1)].join('\n'), MAX_INTERNAL_NOTE_CHARS);
 }
 
-/** The header and the closing line of a triage note the agent posts in a ticket (English). */
-export const TRIAGE_NOTE_HEADER = TRIAGE_NOTE_TEXTS.en.header;
-export const TRIAGE_NOTE_FOOTER = TRIAGE_NOTE_TEXTS.en.footer;
-
 /**
  * Marks of a body the agent wrote. The literals are those of tickets written before the product
  * name became a constant: they stay recognised after a rename, as the current marks are.
