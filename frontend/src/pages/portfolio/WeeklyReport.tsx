@@ -34,6 +34,7 @@ import { useLocale } from '../../i18n/useLocale';
 import { screenLanguage } from '../../components/csv/readings';
 import { useTaskTypeLabel } from '../../hooks/useLocalizedTaskTypes';
 import { formatShortDate } from '../../lib/dateFormat';
+import { localTodayYmd } from '../../lib/datetime';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import {
   PROJECT_STATUS_COLORS,
@@ -277,17 +278,10 @@ const MONO_CELL_STYLE = {
   fontVariantNumeric: 'tabular-nums',
 } as const;
 
-const toIsoDate = (date: Date): string => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
 const getDefaultStartDate = (): string => {
   const date = new Date();
   date.setDate(date.getDate() - 7);
-  return toIsoDate(date);
+  return localTodayYmd(date);
 };
 
 /** True for a real `YYYY-MM-DD` day: `2026-02-31` has the right shape but does not exist. */
@@ -590,7 +584,7 @@ export default function WeeklyReport() {
   const typeLabel = useTaskTypeLabel();
   const theme = useTheme();
   const mode = theme.palette.mode;
-  const today = useMemo(() => toIsoDate(new Date()), []);
+  const today = useMemo(() => localTodayYmd(), []);
 
   const [searchParams] = useSearchParams();
   const [startDate, setStartDate] = useState<string>(() =>

@@ -13,6 +13,7 @@ import type { InactiveSegment } from './roadmap-inactive-segments';
 import { useLocale } from '../../../i18n/useLocale';
 import { buildItemPath, itemAddress } from '../../../utils/item-ref';
 import { formatQuarterLabel, formatWeekLabel } from '../../../lib/isoWeek';
+import { localTodayYmd } from '../../../lib/datetime';
 import { useKanapDialogs } from '../../../components/design';
 
 interface GanttProject {
@@ -110,14 +111,6 @@ const dayStyle = (date: Date): string => {
 
   const day = date.getDay();
   return day === 0 || day === 6 ? 'weekend-day' : '';
-};
-
-// Timezone-safe date formatting
-const formatLocalDate = (date: Date): string => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
 };
 
 const getWeekStartMondayLocal = (date: Date): Date => {
@@ -492,9 +485,9 @@ export function PortfolioGantt({
           resetRenderedChart();
           return;
         }
-        const startWeek = formatLocalDate(getWeekStartMondayLocal(new Date(task.start)));
+        const startWeek = localTodayYmd(getWeekStartMondayLocal(new Date(task.start)));
         const currentStartWeek = currentTask?.start
-          ? formatLocalDate(getWeekStartMondayLocal(new Date(currentTask.start)))
+          ? localTodayYmd(getWeekStartMondayLocal(new Date(currentTask.start)))
           : null;
         if (currentStartWeek === startWeek) {
           resetRenderedChart();
@@ -519,8 +512,8 @@ export function PortfolioGantt({
 
       try {
         await api.patch(`/portfolio/projects/${taskId}`, {
-          planned_start: formatLocalDate(new Date(task.start)),
-          planned_end: formatLocalDate(new Date(task.end)),
+          planned_start: localTodayYmd(new Date(task.start)),
+          planned_end: localTodayYmd(new Date(task.end)),
         });
         onUpdateRef.current?.();
       } catch (e: any) {

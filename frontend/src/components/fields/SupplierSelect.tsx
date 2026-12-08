@@ -14,6 +14,7 @@ import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import OptionWithHint from './OptionWithHint';
 import { drawerAutocompleteListboxSx } from '../../theme/formSx';
 import { formatItemRef } from '../../utils/item-ref';
+import { assignRef } from '../../utils/assignRef';
 
 const SUPPLIER_LOOKUP = '/suppliers/lookup';
 
@@ -189,15 +190,6 @@ function CreateSupplierDialog({
       {serverError ? <Alert severity="error" sx={{ mt: 1 }}>{serverError}</Alert> : null}
     </KanapDialog>
   );
-}
-
-function assignRef<T>(target: React.Ref<T | null> | undefined, value: T | null) {
-  if (!target) return;
-  if (typeof target === 'function') {
-    target(value);
-  } else {
-    (target as React.MutableRefObject<T | null>).current = value;
-  }
 }
 
 const SupplierSelect = React.forwardRef<HTMLInputElement, SupplierSelectProps>(function SupplierSelect(

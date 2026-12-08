@@ -71,6 +71,7 @@ import {
 } from '../../../../utils/portfolioI18n';
 import { getDotColor, TASK_STATUS_COLORS } from '../../../../utils/statusColors';
 import { computePhaseAnomalies, type PhaseAnomaly } from '../../../../utils/phaseAnomalies';
+import { localTodayYmd } from '../../../../lib/datetime';
 import { formatItemRef } from '../../../../utils/item-ref';
 import { ProjectTimeline } from '../../components/ProjectTimeline';
 import { useDoneRequiresTime } from '../../../tasks/hooks/useDoneRequiresTime';
@@ -1021,10 +1022,7 @@ export default function ProjectTimelineTab({
     [form?.phases],
   );
 
-  const todayYmd = React.useMemo(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  }, []);
+  const todayYmd = React.useMemo(() => localTodayYmd(), []);
 
   const anomaliesByPhase = React.useMemo(() => {
     const map = new Map<string, PhaseAnomaly[]>();

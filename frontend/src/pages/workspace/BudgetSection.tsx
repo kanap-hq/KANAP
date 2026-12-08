@@ -13,6 +13,7 @@ import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatCompactAmount, formatThousandsAmount } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
+import { localTodayYmd } from '../../lib/datetime';
 import DashboardTile from './tiles/DashboardTile';
 import { AmountColumnKey, amountFieldKey, slotYear, YearSlot, yearSlotLabel } from '../../components/finance/amountColumns';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
@@ -111,19 +112,13 @@ function useMyTasksSummary(userId: string | null | undefined, enabled: boolean) 
   });
 }
 
-/** Today as `YYYY-MM-DD`, in the user's time zone. */
-function localToday(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
-
 /**
  * The five contracts due next, today included (the server filters and sorts): a renewing contract on
  * its next cancellation deadline, any other on its end (`next_due_date`, the contract list's order).
  * A contract that stops before its deadline shows its end, not that deadline.
  */
 function useNextContractRenewal(enabled: boolean) {
-  const today = localToday();
+  const today = localTodayYmd();
   return useQuery({
     queryKey: ['dashboard', 'next-contract-renewal', today],
     enabled,
