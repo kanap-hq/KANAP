@@ -1,4 +1,3 @@
-import React from 'react';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
