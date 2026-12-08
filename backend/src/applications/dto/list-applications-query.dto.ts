@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { ListQuerySchema, ListQuery } from '../../common/dto/list-query.dto';
-import { ApplicationLifecycles, CriticalityLevels } from './create-application.dto';
+import { ListQuerySchema } from '../../common/dto/list-query.dto';
 
 /**
  * Extended query schema for listing applications.

@@ -9,7 +9,6 @@ import { getAiEntityRegistry, resolveAiEntityRegistry } from '../query/registrie
 import { SUMMARY_SCOPES } from '../../spend/spend-summary.builder';
 import { budgetReadService } from '../../spend/__tests__/budget-lines.fixtures';
 import { CAPEX_NUMBER_OFFSET, captureAudit, assert, inRolledBackTransaction, Kind, runSpecs, seedItem, seedTenant, setTenant, TABLES } from '../../spend/__tests__/round-inputs.fixtures';
-import { itemService } from '../../spend/__tests__/cost-center.fixtures';
 
 // Analytics dimensions in the AI layer, on OPEX and CAPEX, against the database:
 // - the registry resolved for a tenant lists one `analytics:<code>` field per

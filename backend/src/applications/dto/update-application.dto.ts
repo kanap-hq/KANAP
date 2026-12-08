@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import {
-  CriticalityLevels,
-  DataClassifications,
   EnvironmentTypes,
   HostingModels,
   UsersModes,
