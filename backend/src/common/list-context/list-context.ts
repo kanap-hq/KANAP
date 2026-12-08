@@ -1,5 +1,6 @@
 import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import { createHash } from 'crypto';
+import { isRecord } from '../object-guards';
 
 /**
  * A list context: the column filters of a list saved under a short id, so a
@@ -65,10 +66,6 @@ export function isListContextId(value: unknown): value is string {
   return typeof value === 'string' && LIST_CONTEXT_ID_PATTERN.test(value);
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
 /** True when objects and arrays nest deeper than `max` levels (walked without recursion). */
 function nestsDeeperThan(value: unknown, max: number): boolean {
   const stack: Array<[unknown, number]> = [[value, 1]];
@@ -94,7 +91,7 @@ function sortedSetValues(values: unknown[]): unknown[] {
 function canonicalFilters(filters: ListContextFilters): ListContextFilters {
   const out: ListContextFilters = {};
   for (const [column, model] of Object.entries(filters)) {
-    out[column] = isPlainObject(model) && model.filterType === 'set' && Array.isArray(model.values)
+    out[column] = isRecord(model) && model.filterType === 'set' && Array.isArray(model.values)
       ? { ...model, values: sortedSetValues(model.values) }
       : model;
   }
@@ -118,7 +115,7 @@ export function normalizeListKey(raw: unknown): string {
  * empty state. Nested too deep: 400. Too large: 413.
  */
 export function normalizeListContextState(raw: unknown): ListContextState {
-  if (!isPlainObject(raw)) throw new BadRequestException('A list context state must be an object: { filters }.');
+  if (!isRecord(raw)) throw new BadRequestException('A list context state must be an object: { filters }.');
   for (const key of Object.keys(raw)) {
     if (key !== 'filters') {
       throw new BadRequestException(`"${key}" cannot be saved in a list context: it holds the column filters only.`);
@@ -134,7 +131,7 @@ export function normalizeListContextState(raw: unknown): ListContextState {
     }
   }
   if (filters === undefined || filters === null) return {};
-  if (!isPlainObject(filters)) throw new BadRequestException('The filters of a list context must be a JSON object.');
+  if (!isRecord(filters)) throw new BadRequestException('The filters of a list context must be a JSON object.');
   if (nestsDeeperThan(filters, MAX_LIST_CONTEXT_FILTER_DEPTH)) {
     throw new BadRequestException(`The filters of a list context nest at most ${MAX_LIST_CONTEXT_FILTER_DEPTH} levels deep.`);
   }
@@ -162,7 +159,7 @@ export function mergeListContextQuery(state: Record<string, unknown> | null | un
     merged[key] = value;
   }
   const saved = state?.filters;
-  if (merged.filters === undefined && isPlainObject(saved) && Object.keys(saved).length) {
+  if (merged.filters === undefined && isRecord(saved) && Object.keys(saved).length) {
     merged.filters = JSON.stringify(saved);
   }
   return merged;

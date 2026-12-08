@@ -1,3 +1,5 @@
+import { escapeRegExp } from './escapeRegExp';
+
 /**
  * Shared display formatters for dates (Refined Density charter).
  *
@@ -130,9 +132,8 @@ function abbreviatedMonthPattern(locale: string): RegExp | null {
     .formatToParts(new Date(2001, month, 15))
     .find((part) => part.type === 'month')?.value ?? '')
     .filter((month) => month.endsWith('.'));
-  const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pattern = months.length > 0
-    ? new RegExp(`(^|[\\s\\u00a0])(${months.map(escape).join('|')})\\.(?=$|[\\s\\u00a0)»”"])`, 'g')
+    ? new RegExp(`(^|[\\s\\u00a0])(${months.map(escapeRegExp).join('|')})\\.(?=$|[\\s\\u00a0)»”"])`, 'g')
     : null;
   abbreviatedMonths.set(language, pattern);
   return pattern;
