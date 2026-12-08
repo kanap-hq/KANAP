@@ -6,6 +6,7 @@ import {
   MONITORING_SEVERITY_VALUES,
 } from '../providers/provider-constants';
 import { MonitoringAlert, MonitoringAlertListScope } from '../providers/provider.types';
+import { comparableValues, dateMs, intersectValues, numericValue } from './targeting-values';
 import { isRecord } from '../../../common/object-guards';
 
 export const MONITORING_TARGETING_SCHEMA_VERSION = 1;
@@ -67,35 +68,6 @@ const SEVERITY_LADDER = MONITORING_SEVERITY_VALUES as readonly string[];
 const PUSHED_DOWN_REASON = 'Translated to the bound monitoring provider\'s alert scope and re-checked locally after the bounded fetch.';
 const LOCAL_FILTER_REASON = 'Applied after a bounded provider fetch.';
 const CONTROL_PLANE_REASON = 'Resolved from the workspace target state, not provider search.';
-
-function numericValue(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === 'string' && value.trim().length > 0) {
-    const parsed = Number(value.trim().replace(',', '.'));
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  return null;
-}
-
-function dateMs(value: unknown): number | null {
-  if (value instanceof Date && Number.isFinite(value.getTime())) {
-    return value.getTime();
-  }
-  if (typeof value !== 'string' || !value.trim()) {
-    return null;
-  }
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function comparableValues(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value.map((entry) => String(entry).trim().toLowerCase()).filter(Boolean);
-  }
-  return [String(value ?? '').trim().toLowerCase()].filter(Boolean);
-}
 
 // Vocabulary predicate values: every entry must be a non-empty string; the
 // canonical form is lowercase. Returns null when any entry is malformed or the
@@ -309,11 +281,6 @@ export function normalizeMonitoringScopePolicy(scopePolicy: unknown): Record<str
     ...scope,
     targeting,
   };
-}
-
-function intersectValues(left: string[], right: string[]): string[] {
-  const rightSet = new Set(right);
-  return left.filter((value) => rightSet.has(value));
 }
 
 function accumulateRefIds(current: string[] | null, predicate: MonitoringTargetPredicate): string[] | null {

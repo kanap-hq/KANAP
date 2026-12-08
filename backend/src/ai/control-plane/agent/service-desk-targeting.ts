@@ -1,6 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { OPEN_TICKET_STATUS_VALUES } from '../providers/provider-constants';
 import { ProviderContext, TicketReferenceCatalogKind, TicketRecord, TicketingProvider } from '../providers/provider.types';
+import { trimmedString as stringValue } from '../agent-control/agent-control-util';
+import { comparableValues, dateMs, intersectValues as intersectStatusValues, numericValue } from './targeting-values';
 import { isRecord } from '../../../common/object-guards';
 
 export const SERVICE_DESK_TARGETING_SCHEMA_VERSION = 1;
@@ -64,23 +66,8 @@ const PUSHED_DOWN_FIELDS = new Set<string>();
 const LOCAL_FILTER_FIELDS = new Set(['status', 'category', 'entity', 'created_at', 'updated_at', 'inactivity_age', 'priority', 'type']);
 const CONTROL_PLANE_FIELDS = new Set(['touched_by']);
 
-function stringValue(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
-}
-
 function numberValue(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
-function numericValue(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === 'string' && value.trim().length > 0) {
-    const parsed = Number(value.trim().replace(',', '.'));
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  return null;
 }
 
 function numberInRange(value: unknown, fallback: number, min: number, max: number): number {
@@ -265,24 +252,6 @@ export function normalizeServiceDeskScopePolicy(scopePolicy: unknown): Record<st
   };
 }
 
-function comparableValues(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value.map((entry) => String(entry).trim().toLowerCase()).filter(Boolean);
-  }
-  return [String(value ?? '').trim().toLowerCase()].filter(Boolean);
-}
-
-function dateMs(value: unknown): number | null {
-  if (value instanceof Date && Number.isFinite(value.getTime())) {
-    return value.getTime();
-  }
-  if (typeof value !== 'string' || !value.trim()) {
-    return null;
-  }
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
 function predicateThresholdMs(value: unknown, now: Date): number | null {
   if (isRecord(value) && typeof value.relative_hours === 'number') {
     return now.getTime() - value.relative_hours * 60 * 60 * 1000;
@@ -336,11 +305,6 @@ function predicateStatusValues(predicate: ServiceDeskTargetPredicate): string[] 
     return null;
   }
   return comparableValues(predicate.value);
-}
-
-function intersectStatusValues(left: string[], right: string[]): string[] {
-  const rightSet = new Set(right);
-  return left.filter((value) => rightSet.has(value));
 }
 
 function priorityRank(value: unknown): number | null {
