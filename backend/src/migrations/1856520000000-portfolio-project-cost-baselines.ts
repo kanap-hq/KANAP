@@ -14,8 +14,11 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * table stays outside the data-access policies (no line is a column of it), and the reading masks
  * the lines a person does not read, as the live costs do.
  *
- * Every key is composite with `tenant_id`: deleting the project deletes its photos; deleting the
- * author leaves the photo without one (`ON DELETE SET NULL (created_by)`). `created_at` takes the
+ * The project's key is composite with `tenant_id`: deleting the project deletes its photos. The
+ * author's key is the one of the onboarding answers (`chosen_by`): `users (id) ON DELETE SET NULL`,
+ * so that deleting a person is never refused by a photo, which stays without an author (a composite
+ * key would set `tenant_id` to null too, or need a column list the delete check does not read).
+ * The service writes only the person of the request. `created_at` takes the
  * clock, so two photos of one transaction keep their order. RLS enabled and forced, policy
  * `portfolio_project_cost_baselines_tenant_isolation` (USING and WITH CHECK). The table is new: no
  * backfill (a project already under way has no photo and reads "not frozen").
@@ -37,20 +40,18 @@ export class PortfolioProjectCostBaselines1856520000000 implements MigrationInte
         tenant_id uuid NOT NULL DEFAULT app_current_tenant() REFERENCES tenants(id) ON DELETE CASCADE,
         project_id uuid NOT NULL,
         kind text NOT NULL,
-        created_by uuid NULL,
+        created_by uuid NULL REFERENCES users (id) ON DELETE SET NULL,
         created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
         total numeric(18,2) NOT NULL,
         detail jsonb NOT NULL,
         CONSTRAINT ${TABLE}_kind_check CHECK (kind IN ('first', 'manual', 'redone')),
         CONSTRAINT ${TABLE}_detail_check CHECK (jsonb_typeof(detail) = 'object'),
         CONSTRAINT ${TABLE}_project_fk FOREIGN KEY (tenant_id, project_id)
-          REFERENCES portfolio_projects (tenant_id, id) ON DELETE CASCADE,
-        CONSTRAINT ${TABLE}_created_by_fk FOREIGN KEY (tenant_id, created_by)
-          REFERENCES users (tenant_id, id) ON DELETE SET NULL (created_by)
+          REFERENCES portfolio_projects (tenant_id, id) ON DELETE CASCADE
       )`);
     // The latest photo of a project; one index per key that deletes or clears rows.
     await queryRunner.query(`CREATE INDEX IF NOT EXISTS ${TABLE}_project_idx ON ${TABLE} (tenant_id, project_id, created_at DESC)`);
-    await queryRunner.query(`CREATE INDEX IF NOT EXISTS ${TABLE}_created_by_idx ON ${TABLE} (tenant_id, created_by)`);
+    await queryRunner.query(`CREATE INDEX IF NOT EXISTS ${TABLE}_created_by_idx ON ${TABLE} (created_by)`);
     await queryRunner.query(`ALTER TABLE ${TABLE} ENABLE ROW LEVEL SECURITY`);
     await queryRunner.query(`ALTER TABLE ${TABLE} FORCE ROW LEVEL SECURITY`);
     await queryRunner.query(`DROP POLICY IF EXISTS ${TABLE}_tenant_isolation ON ${TABLE}`);

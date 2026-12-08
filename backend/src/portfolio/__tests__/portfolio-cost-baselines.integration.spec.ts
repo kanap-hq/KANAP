@@ -546,6 +546,17 @@ async function testAnyMoveWithoutAPhoto(runner: QueryRunner, w: World) {
   assert.deepEqual((await photos(runner, w, under.id)).map((photo) => photo.kind), ['first'], 'one photo, at the resumption');
 }
 
+/** Deleting the person who froze the budget is never refused: the budget stays, without an author. */
+async function testTheAuthorDeleted(runner: QueryRunner, w: World) {
+  await inSavepoint(runner, 'author', async () => {
+    await freezeAfresh(runner, w);
+    await runner.query(`DELETE FROM users WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.ada]);
+    assert.deepEqual((await photos(runner, w)).map((photo) => [photo.kind, photo.total, photo.created_by]), [['manual', 18200, null]]);
+    const budget = frozenBudget(await read(runner, w, 'reader'));
+    assert.deepEqual([budget.baseline.taken_by, budget.baseline.total], [null, 18200]);
+  });
+}
+
 /** The History: one entry per photo, its kind and total, never its detail; closed without the costs right. */
 async function testTheHistory(runner: QueryRunner, w: World) {
   const entries = async (permissions: Record<string, string>) => {
@@ -584,6 +595,7 @@ async function run() {
     await testCoveredByAHiddenLine(runner, w);
     await testAHiddenLineReplaced(runner, w);
     await testAnyMoveWithoutAPhoto(runner, w);
+    await testTheAuthorDeleted(runner, w);
     await testTheHistory(runner, w);
   } finally {
     await runner.rollbackTransaction();
