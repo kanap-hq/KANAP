@@ -38,7 +38,7 @@ const pageSettings = {
 
 const LOCATIONS = [{ id: 'loc-1', location_reference: 'LOC-1', name: 'Site' }];
 
-const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 function renderPage() {
   return render(
@@ -87,7 +87,10 @@ async function typeOutsideAct(field: HTMLElement, value: string) {
 const sentLists = (id: string) => patch.mock.calls.map((call) => call[1]).filter((body) => Array.isArray(body?.[id]));
 
 describe('Saving the IT landscape lists', () => {
+  // The pause of a typed text is a timer: the clock is the test's, `shouldAdvanceTime` leaves the
+  // queries of Testing Library running on the wall.
   beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     get.mockImplementation(async (url: string) => {
       if (url === '/it-ops/settings') return { data: pageSettings };
       if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
@@ -97,6 +100,7 @@ describe('Saving the IT landscape lists', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     get.mockReset();
     patch.mockReset();
     post.mockReset();
@@ -122,7 +126,7 @@ describe('Saving the IT landscape lists', () => {
     expect(sent[0][listId][0][key]).toBe(value);
     await wait(900);
     expect(sentLists(listId)).toHaveLength(1);
-  }, 20000);
+  });
 
   it('keeps the value typed last when a row is added right after', async () => {
     renderPage();
@@ -132,7 +136,7 @@ describe('Saving the IT landscape lists', () => {
     await wait(50);
     const names = within(section).getAllByRole('textbox', { name: 'enumEditor.name' }).map((node) => (node as HTMLInputElement).value);
     expect(names).toEqual(['HTTPS', '']);
-  }, 20000);
+  });
 
   it.each([
     ['connectionTypes', { code: 'ssh', label: 'SSH', category: 'Remote', typicalPorts: '22', deprecated: false }, 'enumEditor.name', 'SSH'],
@@ -153,7 +157,7 @@ describe('Saving the IT landscape lists', () => {
     await waitFor(() => expect(fields()).toHaveLength(2));
     expect(fields().map((node) => node.value)).toEqual([storedValue, '']);
     await waitFor(() => expect(document.activeElement).toBe(fields()[1]));
-  }, 20000);
+  });
 
   it.each([
     ['sends the value typed during a save in flight once that save returns, with the code it brought', 'HTTPS', 2],
@@ -183,7 +187,7 @@ describe('Saving the IT landscape lists', () => {
     if (further) expect(sent[1].connectionTypes[0]).toMatchObject({ code: 'http', label: further });
     await wait(900);
     expect(sentLists('connectionTypes')).toHaveLength(expectedCalls);
-  }, 20000);
+  });
 
   it('holds an in-app move while a typed value waits, and sends it first', async () => {
     renderPage();
@@ -195,7 +199,7 @@ describe('Saving the IT landscape lists', () => {
     expect(allowed).toBe(true);
     expect(sentLists('accessMethods')).toHaveLength(1);
     expect(sentLists('accessMethods')[0].accessMethods.map((row: { label: string }) => row.label)).toEqual(['Kiosk']);
-  }, 20000);
+  });
 
   it('sends a list in its stored order, unsorted', async () => {
     const stored = { ...pageSettings, connectionTypes: [{ code: 'ssh', label: 'SSH', category: 'Remote', deprecated: false }, { code: 'http', label: 'HTTP', category: 'Application', deprecated: false }] };
@@ -216,7 +220,7 @@ describe('Saving the IT landscape lists', () => {
     fireEvent.blur(names[1]);
     await wait(50);
     expect(sentLists('connectionTypes')[0].connectionTypes.map((row: { code: string }) => row.code)).toEqual(['ssh', 'http']);
-  }, 20000);
+  });
 
   it('shows the stored rows again and the refusal under the list when the server refuses a save', async () => {
     const stored = { ...pageSettings, accessMethods: [{ code: 'web', label: 'Web', deprecated: false }] };
@@ -239,7 +243,7 @@ describe('Saving the IT landscape lists', () => {
     expect(screen.getByRole('status')).toHaveTextContent('common:status.notSaved');
     fireEvent.change(within(section).getByRole('textbox', { name: 'enumEditor.name' }), { target: { value: 'Web app' } });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  }, 20000);
+  });
 
   it('clears a refusal once the default lists are restored', async () => {
     const stored = { ...pageSettings, accessMethods: [{ code: 'web', label: 'Web', deprecated: false }] };
@@ -267,7 +271,7 @@ describe('Saving the IT landscape lists', () => {
     expect(within(section).queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).not.toHaveTextContent('common:status.notSaved');
-  }, 20000);
+  });
 
   it('restores the default lists: sends what waits, then shows every list as the server answers', async () => {
     const stored = { ...pageSettings, accessMethods: [{ code: 'web', label: 'Web', deprecated: false }, { code: 'kiosk', label: 'Kiosk', deprecated: false }] };
@@ -307,7 +311,7 @@ describe('Saving the IT landscape lists', () => {
     expect(client.getQueryData(['it-ops-settings'])).toEqual(restored);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['it-ops-catalog-labels'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['application-classification-catalog'] });
-  }, 20000);
+  });
 
   it('restores nothing when the confirmation is cancelled', async () => {
     renderPage();
@@ -317,7 +321,7 @@ describe('Saving the IT landscape lists', () => {
     fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
     await wait(50);
     expect(post).not.toHaveBeenCalled();
-  }, 20000);
+  });
 
   it('sends nothing when nothing was changed', async () => {
     const view = renderPage();
@@ -346,7 +350,7 @@ describe('Saving the IT landscape lists', () => {
     const sent = sentLists(listId);
     expect(sent).toHaveLength(1);
     expect(sent[0][listId].map((row: Record<string, unknown>) => row[key])).toEqual([value]);
-  }, 20000);
+  });
 
   it('still keeps a partly filled row from being saved on leaving', async () => {
     const view = renderPage();
@@ -356,5 +360,5 @@ describe('Saving the IT landscape lists', () => {
     view.unmount();
     await wait(900);
     expect(patch).not.toHaveBeenCalled();
-  }, 20000);
+  });
 });
