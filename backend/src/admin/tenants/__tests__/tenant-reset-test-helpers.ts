@@ -97,7 +97,6 @@ export class RecordingStorage {
   async putObject(): Promise<void> { throw new Error('storage double: putObject not expected'); }
   async getObjectStream(): Promise<never> { throw new Error('storage double: getObjectStream not expected'); }
   async headObject(): Promise<null> { return null; }
-  async getPresignedUrl(): Promise<string> { throw new Error('storage double: getPresignedUrl not expected'); }
   async *listObjects(): AsyncGenerator<{ key: string; lastModified: Date | null; size: number }> { /* empty */ }
 }
 

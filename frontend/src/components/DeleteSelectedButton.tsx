@@ -201,8 +201,9 @@ export default function DeleteSelectedButton<T>({
           : t('delete.partialResult', { deleted: done, failed: t('delete.partialFailed', { count: failed.length, reasons }) }));
       }
 
-      // Clear grid selection
-      if (gridApi) {
+      // Clear grid selection. The list may have left while the delete was on its way: a destroyed
+      // grid takes the call as a warning, it does not throw.
+      if (gridApi && !gridApi.isDestroyed?.()) {
         try {
           gridApi.deselectAll?.();
         } catch (e) {

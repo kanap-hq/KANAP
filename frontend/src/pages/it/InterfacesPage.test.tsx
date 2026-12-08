@@ -137,4 +137,29 @@ describe('InterfacesPage', () => {
     fireEvent.keyDown(screen.getByRole('dialog', dialogName), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', dialogName)).toBeNull());
   });
+
+  // The copy comes back after the await: the page may have left the list in the meantime.
+  const duplicate = async (gridApi: unknown) => {
+    const apiPost = (api as unknown as { post: ReturnType<typeof vi.fn> }).post;
+    apiPost.mockResolvedValue({ data: { id: 'i-2', name: 'Payslips copy' } });
+    render(<MemoryRouter><ThemeProvider theme={createAppTheme('light')}><InterfacesPage /></ThemeProvider></MemoryRouter>);
+    act(() => { (lastProps() as any).onSelectionChanged([{ id: 'i-1', name: 'Payslips' }]); });
+    act(() => { (lastProps() as any).onGridApiReady(gridApi); });
+    fireEvent.click(screen.getByRole('button', { name: 'pages.interfaces.duplicateInterface' }));
+    fireEvent.click(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' }));
+    // The list asks for its rows again: the copy came back, and the grid is touched after that.
+    await waitFor(() => expect((lastProps() as any).refreshKey).toBe(1));
+  };
+
+  it('leaves the selection of a grid the page left while the copy was on its way alone', async () => {
+    const deselectAll = vi.fn();
+    await duplicate({ isDestroyed: () => true, deselectAll });
+    expect(deselectAll).not.toHaveBeenCalled();
+  });
+
+  it('clears the selection of a grid still there when the copy comes back', async () => {
+    const deselectAll = vi.fn();
+    await duplicate({ isDestroyed: () => false, deselectAll });
+    expect(deselectAll).toHaveBeenCalledTimes(1);
+  });
 });

@@ -109,7 +109,10 @@ function AnalyticsValuesList() {
   useEffect(() => {
     setSelectedRows([]);
     setValueTotal(null);
-    gridApiRef.current?.deselectAll?.();
+    // Changing the dimension opens the grid again: the one it held is destroyed by the time this
+    // runs, and a destroyed grid takes the call as a warning, it does not throw.
+    const gridApi = gridApiRef.current;
+    if (gridApi && !gridApi.isDestroyed?.()) gridApi.deselectAll?.();
   }, [selectedAxisId]);
 
   // Every value of the dimension, disabled ones included: Reorder needs two.

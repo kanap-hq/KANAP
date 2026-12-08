@@ -3,6 +3,7 @@ import { codedForbidden } from '../auth/module-right-required';
 import { DataSource, EntityManager } from 'typeorm';
 import { resolveBudgetLine } from '../common/resolve-item-id';
 import { trackBackgroundWork } from '../common/background-work';
+import { escapeRegExp } from '../common/escape-regexp';
 import { analyzeTables } from '../spend/budget-import-statistics';
 import { importTablesToAnalyze } from './import/ai-import-statistics';
 import { timeZoneOf } from '../common/csv-sheet';
@@ -453,10 +454,6 @@ function recordSearchAllProgress(params: {
   }
 
   return intervention;
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 const ENTITY_TYPE_FROM_URL_PREFIX: Array<{ prefix: string; entityType: string }> = [

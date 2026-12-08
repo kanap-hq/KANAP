@@ -10,6 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { DocumentImportService } from '../common/document-import.service';
 import { extractInlineImageUrls } from '../common/content-image-urls';
+import { escapeRegExp } from '../common/escape-regexp';
 import { ImportExecutionOptions, readUploadedFileBuffer } from '../common/import-connection';
 import {
   containsInlineDataImage,
@@ -1222,7 +1223,7 @@ export class IntegratedDocumentsService {
     }
     const { routePrefix } = this.getLegacyAttachmentTable(sourceEntityType);
     const match = normalized.match(
-      new RegExp(`${this.escapeRegExp(routePrefix)}[^/]+/([a-f0-9-]+)(?=[/?#]|$)`, 'i'),
+      new RegExp(`${escapeRegExp(routePrefix)}[^/]+/([a-f0-9-]+)(?=[/?#]|$)`, 'i'),
     );
     return match?.[1] || null;
   }
@@ -1551,7 +1552,7 @@ export class IntegratedDocumentsService {
     const attachmentIds = new Set<string>();
     for (const url of extractInlineImageUrls(content)) {
       const match = url.match(
-        new RegExp(`${this.escapeRegExp(routePrefix)}[^/]+/([a-f0-9-]+)(?=[/?#]|$)`, 'i'),
+        new RegExp(`${escapeRegExp(routePrefix)}[^/]+/([a-f0-9-]+)(?=[/?#]|$)`, 'i'),
       );
       if (match?.[1]) {
         attachmentIds.add(match[1]);
@@ -1577,7 +1578,7 @@ export class IntegratedDocumentsService {
   ): string {
     let rewritten = content;
     for (const mapping of mappings) {
-      const escaped = this.escapeRegExp(mapping.sourceAttachmentId);
+      const escaped = escapeRegExp(mapping.sourceAttachmentId);
       const pattern = new RegExp(
         `([^"'\\s)]*?/knowledge/inline/[^/]+/)${escaped}(?=(?:[/?#)"'\\s]|$))`,
         'g',
@@ -1596,9 +1597,9 @@ export class IntegratedDocumentsService {
     const { routePrefix } = this.getLegacyAttachmentTable(sourceEntityType);
     let rewritten = content;
     for (const mapping of mappings) {
-      const escaped = this.escapeRegExp(mapping.sourceAttachmentId);
+      const escaped = escapeRegExp(mapping.sourceAttachmentId);
       const pattern = new RegExp(
-        `${this.escapeRegExp(routePrefix)}[^/]+/${escaped}(?=(?:[/?#)"'\\s]|$))`,
+        `${escapeRegExp(routePrefix)}[^/]+/${escaped}(?=(?:[/?#)"'\\s]|$))`,
         'g',
       );
       rewritten = rewritten.replace(
@@ -1611,10 +1612,6 @@ export class IntegratedDocumentsService {
 
   private buildManagedInlineAttachmentPath(tenantSlug: string, attachmentId: string): string {
     return `/api/knowledge/inline/${tenantSlug}/${attachmentId}`;
-  }
-
-  private escapeRegExp(value: string): string {
-    return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
   private async loadLegacyAttachmentRows(

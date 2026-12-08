@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Features } from '../config/features';
 import { PRODUCT_NAME } from '../config/product';
+import { escapeRegExp } from '../common/escape-regexp';
 import { AI_SCREEN_LANGUAGES, type AiScreenLanguage } from './ai-unread-families';
 
 /**
@@ -274,7 +275,7 @@ function queryWords(query: string): string[] {
 }
 
 function wordPattern(word: string): RegExp {
-  return new RegExp(`(?:^|[^a-z0-9])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+  return new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(word)}`);
 }
 
 @Injectable()

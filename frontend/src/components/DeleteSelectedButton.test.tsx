@@ -38,7 +38,7 @@ function renderIdle(selectedRows: Row[]) {
   );
 }
 
-function renderButton() {
+function renderButton(gridApi?: unknown) {
   const onDeleteSuccess = vi.fn();
   render(
     <ThemeProvider theme={createAppTheme('light')}>
@@ -48,6 +48,7 @@ function renderButton() {
         getItemId={(row) => row.id}
         getItemName={(row) => row.name}
         onDeleteSuccess={onDeleteSuccess}
+        gridApi={gridApi}
       />
     </ThemeProvider>,
   );
@@ -159,6 +160,22 @@ describe('DeleteSelectedButton', () => {
     expect(message).toHaveTextContent(`Frozen: ${FROZEN}`);
     // Each count drives its own plural forms: the deleted ones, then the failed ones.
     await waitFor(() => expect(onDeleteSuccess).toHaveBeenCalled());
+  });
+
+  it('does not clear the selection of a grid the list left while the delete was on its way', async () => {
+    vi.mocked(api.delete).mockResolvedValue({ data: { deleted: ['a', 'b'], failed: [] } } as any);
+    const deselectAll = vi.fn();
+    const { onDeleteSuccess } = renderButton({ isDestroyed: () => true, deselectAll });
+    await waitFor(() => expect(onDeleteSuccess).toHaveBeenCalled());
+    expect(deselectAll).not.toHaveBeenCalled();
+  });
+
+  it('clears the selection of a grid still there when the delete comes back', async () => {
+    vi.mocked(api.delete).mockResolvedValue({ data: { deleted: ['a', 'b'], failed: [] } } as any);
+    const deselectAll = vi.fn();
+    const { onDeleteSuccess } = renderButton({ isDestroyed: () => false, deselectAll });
+    await waitFor(() => expect(deselectAll).toHaveBeenCalledTimes(1));
+    expect(onDeleteSuccess).toHaveBeenCalled();
   });
 
   it('translates a refusal that has a code, with what uses the item', async () => {

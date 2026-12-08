@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { escapeRegExp } from '../../common/escape-regexp';
 import { AiEntityFilterRegistry, AiQueryEntityType } from './ai-filter.types';
 import { getAiEntityRegistry } from './registries';
 
@@ -9,10 +10,6 @@ type SuspiciousQuickSearchClause = {
 };
 
 const RESERVED_QUERY_KEYS = ['scope', 'group_by', 'groupBy', 'metric', 'sort', 'page', 'limit'];
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 function normalizeClauseValue(value: string): string {
   const trimmed = value.trim();

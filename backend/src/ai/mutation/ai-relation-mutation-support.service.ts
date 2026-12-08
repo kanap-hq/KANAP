@@ -7,6 +7,7 @@ import { dateRecordMarkedMeanwhile, linkedEndOf } from '../../common/relations/l
 import { assertLinesEditable } from '../../data-access/line-write-checks';
 import { assertContractReadable, assertContractsEditable } from '../../data-access/contract-write-checks';
 import { parseItemNumber } from '../../common/parse-item-number';
+import { escapeRegExp } from '../../common/escape-regexp';
 import { budgetLineReferenceNumbers } from '../../common/resolve-item-id';
 import { AiPolicyService } from '../ai-policy.service';
 import {
@@ -333,7 +334,7 @@ async function personSaidContactRole(context: AiExecutionContextWithManager, cod
   const said = plainWords(rows.map((row) => row.content ?? '').join('\n'));
   const stems = [code, ...Object.values(SUPPLIER_CONTACT_ROLE_LABELS).map((labels) => labels[code])]
     .filter((word): word is string => !!word)
-    .map((word) => plainWords(word).slice(0, 6).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    .map((word) => escapeRegExp(plainWords(word).slice(0, 6)));
   return stems.some((stem) => new RegExp(`(^|[^\\p{L}\\p{N}])${stem}`, 'u').test(said));
 }
 
