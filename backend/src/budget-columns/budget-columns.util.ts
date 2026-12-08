@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { AmountMeasure } from '../spend/amounts-write.util';
 import { SUMMARY_COLUMNS } from '../spend/spend-summary.builder';
+import { isRecord } from '../common/object-guards';
 
 /**
  * The tenant's budget column settings (`tenants.metadata.budget_columns`):
@@ -57,10 +58,6 @@ function cloneSettings(settings: BudgetColumnsSettings): BudgetColumnsSettings {
 
 function isColumn(value: unknown): value is AmountMeasure {
   return typeof value === 'string' && (BUDGET_COLUMN_ORDER as readonly string[]).includes(value);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 /** The product name of a column (English), used when the tenant set none. */
