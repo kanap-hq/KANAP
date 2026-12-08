@@ -36,6 +36,7 @@ import {
   RefItem,
 } from './provider.types';
 import { HTML_TAGS } from '../../../common/text-scan';
+import { textOrNull } from '../../../common/text-or-null';
 
 // PRTG monitoring adapter — READS ONLY (Phase 15.A). The optional 15.B
 // acknowledge/pause pairs are deliberately NOT implemented: the control plane
@@ -173,14 +174,6 @@ const PRTG_ACTION_PLANNER_PROFILE: ProviderActionPlannerProfile = {
 
 function nowIso(): string {
   return new Date().toISOString();
-}
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) {
-    return null;
-  }
-  const normalized = String(value).trim();
-  return normalized || null;
 }
 
 function objectOrNull(value: unknown): Record<string, unknown> | null {
