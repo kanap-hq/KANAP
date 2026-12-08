@@ -1,0 +1,379 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
+import { FxRateService } from '../currency/fx-rate.service';
+import { readProjectBudgetColumn } from '../budget-columns/budget-columns.util';
+import { loadVersionTotals, SUMMARY_COLUMNS, SUMMARY_SCOPES } from '../spend/spend-summary.builder';
+import { BUDGET_NATURES, naturesAnd, type BudgetNature } from '../spend/budget-nature';
+import { findRecommendedDimensions } from '../analytics/recommended-dimensions.seed';
+import { normalizeReportTimeZone } from '../common/report-period';
+import { todayIn } from './services/portfolio-flow-report.service';
+import {
+  PortfolioTimeCostsService,
+  round2,
+  roundAmount,
+  type CostFigures,
+  type CostsReadOptions,
+  type CostsView,
+  type TimeCosts,
+} from './portfolio-time-costs.service';
+
+/** A project's or a request's costs: the record family and its tables. */
+export type CostFamily = 'project' | 'request';
+
+export const COST_OWNERS: Readonly<Record<CostFamily, { table: string; links: string; column: string; team: string }>> = {
+  project: { table: 'portfolio_projects', links: 'portfolio_project_opex', column: 'project_id', team: 'portfolio_project_team' },
+  request: { table: 'portfolio_requests', links: 'portfolio_request_opex', column: 'request_id', team: 'portfolio_request_team' },
+};
+
+/** The share of a line entered for one fiscal year (D2): a percentage or an amount, the last value entered. */
+export type CostShare = { pct: number } | { amount: number };
+
+/** An amount of one fiscal year, in whole units of the reporting currency. */
+export type CostAmount = { year: number; amount: number };
+
+export type CostLineYear = {
+  year: number;
+  /** The line's amount on the column the costs read, in the reporting currency; null without a version that year or without a rate. */
+  line_amount: number | null;
+  /** What was entered for the year; null when the whole line counts. */
+  share: CostShare | null;
+  /** The percentage and the amount shown together (D2): the one entered, the other worked out. */
+  pct: number | null;
+  /** The part of the line in the costs, rounded once to whole units. */
+  amount: number;
+  /** The line's version has amounts in a currency without a rate that year: its amount is not counted. */
+  fx_missing?: true;
+};
+
+export type CostLine = {
+  id: string;
+  item_number: number | null;
+  nature: BudgetNature;
+  product_name: string;
+  supplier_name: string | null;
+  /**
+   * `link`: linked to the project or the request; `budget_file`: the line names the project (the
+   * budget file's project column), counted whole (E3-6).
+   */
+  source: 'link' | 'budget_file';
+  /** The line's value of the cost nature dimension; null: unclassified. */
+  category_id: string | null;
+  /** The years the line counts: the years of the project or the request, and those a share was entered for. */
+  years: CostLineYear[];
+  /** `detailed` only, on a link: the team members the line covers (D9). */
+  covered_user_ids?: string[];
+};
+
+export type CostItem = {
+  id: string;
+  label: string;
+  /** A value of the cost nature dimension; null: unclassified. */
+  category_id: string | null;
+  years: CostAmount[];
+};
+
+/** The lines and entered costs by value of the cost nature dimension (`category_id` null: unclassified). */
+export type CostNatureGroup = { category_id: string | null; years: CostAmount[] };
+
+export type CostTeamMember = { user_id: string; first_name: string; last_name: string; employment_type_id: string | null };
+
+export type RecordCosts = TimeCosts & {
+  /** The budget column the lines are read on (D6). */
+  budget_column: { key: string; label: string };
+  /** The cost nature dimension (`findRecommendedDimensions`) and its values; null when the organisation has none. */
+  nature_dimension: { id: string; name: string | null; values: Array<{ id: string; name: string; status: string }> } | null;
+  lines: CostLine[];
+  /** The linked lines outside the reader's data access (E3-5): how many, and their amounts. Never a name nor a reference. */
+  hidden_lines: { count: number; years: CostAmount[]; fx_missing: boolean } | null;
+  items: CostItem[];
+  natures: CostNatureGroup[];
+  /** The cost of the time alone (the blocks); `totals` adds the lines and the entered costs to it. */
+  time_totals: CostFigures[];
+  /** `detailed` only: the team, whom a line may cover (E3-10). */
+  team?: CostTeamMember[];
+};
+
+type YearMap = Map<number, number>;
+const add = (map: YearMap, year: number, value: number) => map.set(year, (map.get(year) ?? 0) + value);
+const asAmounts = (map: YearMap, years: readonly number[]): CostAmount[] => years.map((year) => ({ year, amount: map.get(year) ?? 0 }));
+
+/** A stored share as the costs read it; anything else counts the whole line. */
+export function storedShare(value: unknown): CostShare | null {
+  if (!value || typeof value !== 'object') return null;
+  const share = value as Record<string, unknown>;
+  if (typeof share.amount === 'number' && Number.isFinite(share.amount)) return { amount: share.amount };
+  if (typeof share.pct === 'number' && Number.isFinite(share.pct)) return { pct: share.pct };
+  return null;
+}
+
+/**
+ * One year of a line: a percentage applies to the line's amount (it follows the revisions of the
+ * line); an amount stays as entered, its percentage worked out from the line (D2). No share: the
+ * whole line. The part is rounded once, to whole units, as the time's amounts are.
+ */
+export function costLineYear(year: number, lineAmount: number | null, share: CostShare | null, fxMissing: boolean): CostLineYear {
+  const base = { year, line_amount: lineAmount, share, ...(fxMissing ? { fx_missing: true as const } : {}) };
+  if (share && 'amount' in share) {
+    return { ...base, pct: lineAmount ? round2((share.amount / lineAmount) * 100) : null, amount: roundAmount(share.amount) };
+  }
+  const pct = share ? share.pct : 100;
+  return { ...base, pct, amount: lineAmount == null ? 0 : roundAmount((lineAmount * pct) / 100) };
+}
+
+/** The years of a stored `{ "2026": ... }` object, as numbers. */
+function yearKeys(value: unknown): number[] {
+  if (!value || typeof value !== 'object') return [];
+  return Object.keys(value).map(Number).filter((year) => Number.isInteger(year));
+}
+
+/** Every line of the owner, before the reader's access splits them. */
+type OwnerLine = {
+  id: string;
+  item_number: number | null;
+  nature: BudgetNature;
+  product_name: string;
+  supplier_name: string | null;
+  currency: string | null;
+  linked: boolean;
+  shares: Record<string, unknown>;
+  covered_user_ids: string[];
+};
+
+type ComputedLines = { lines: CostLine[]; covered: Set<string> };
+
+/**
+ * The costs of a project or a request (D8): the cost of its time (`PortfolioTimeCostsService`), its
+ * budget lines with their share (D2, E3-6) and the costs entered by hand, by fiscal year, in the
+ * reporting currency, recomputed at each read.
+ *
+ * - The lines: those linked to the record and, on a project, those that name it (`spend_items.project_id`,
+ *   the budget file), counted whole. Each counts on the years of the record (its planned dates, else
+ *   the current year, E3-9) and on the years a share was entered for, on the budget column of the
+ *   projects (`readProjectBudgetColumn`, D6), converted as the budget list converts (`loadVersionTotals`).
+ * - The team members a line covers (D9) add no estimate nor cost at completion of their time: the
+ *   line counts instead; their logged time stays in the actual. A covered person who left the team
+ *   counts again.
+ * - Lines and entered costs are grouped by their value of the cost nature dimension
+ *   (`findRecommendedDimensions`), unclassified without it.
+ * - `totals`: estimate = time estimate + lines + entered costs; actual = the time's (the purchases
+ *   are not followed, D8); at completion = time at completion + lines + entered costs.
+ *
+ * The `reader` view receives neither a person nor a rate: no covered members, no team.
+ */
+@Injectable()
+export class PortfolioCostsService {
+  constructor(
+    private readonly time: PortfolioTimeCostsService,
+    private readonly fxRates: FxRateService,
+  ) {}
+
+  projectCosts(tenantId: string, projectId: string, view: CostsView, opts: CostsReadOptions): Promise<RecordCosts> {
+    return this.read('project', tenantId, projectId, view, opts);
+  }
+
+  requestCosts(tenantId: string, requestId: string, view: CostsView, opts: CostsReadOptions): Promise<RecordCosts> {
+    return this.read('request', tenantId, requestId, view, opts);
+  }
+
+  private async read(family: CostFamily, tenantId: string, ownerId: string, view: CostsView, opts: CostsReadOptions): Promise<RecordCosts> {
+    const { manager } = opts;
+    const today = opts.today ?? todayIn(normalizeReportTimeZone(opts.timeZone));
+    const ownerYears = await this.ownerYears(family, manager, tenantId, ownerId, Number(today.slice(0, 4)));
+    const column = await readProjectBudgetColumn(manager, tenantId);
+    const natureDimension = await this.natureDimension(manager, tenantId);
+    const natureValues = new Set((natureDimension?.values ?? []).map((value) => value.id));
+    const team = await this.team(family, manager, tenantId, ownerId);
+    const inTeam = new Set(team.map((member) => member.user_id));
+
+    const computed = await this.computeLines(family, manager, tenantId, ownerId, ownerYears, column.key, natureDimension?.id ?? null);
+    const items = await this.readItems(family, manager, tenantId, ownerId, natureValues);
+    // A covered person counts only while in the team (X5b §5).
+    const covered = new Set([...computed.covered].filter((userId) => inTeam.has(userId)));
+
+    const extraYears = [
+      ...ownerYears,
+      ...computed.lines.flatMap((line) => line.years.map((entry) => entry.year)),
+      ...items.flatMap((item) => item.years.map((entry) => entry.year)),
+    ];
+    const timeOpts = { ...opts, today, years: extraYears, covered };
+    const time = family === 'project'
+      ? await this.time.projectCosts(tenantId, ownerId, view, timeOpts)
+      : await this.time.requestCosts(tenantId, ownerId, view, timeOpts);
+    const years = time.years;
+
+    const linesByYear: YearMap = new Map();
+    const natures = new Map<string | null, YearMap>();
+    const natureOf = (categoryId: string | null) => {
+      let map = natures.get(categoryId);
+      if (!map) natures.set(categoryId, (map = new Map()));
+      return map;
+    };
+    for (const line of computed.lines) {
+      for (const entry of line.years) {
+        add(linesByYear, entry.year, entry.amount);
+        add(natureOf(line.category_id), entry.year, entry.amount);
+      }
+    }
+    const itemsByYear: YearMap = new Map();
+    for (const item of items) {
+      for (const entry of item.years) {
+        add(itemsByYear, entry.year, entry.amount);
+        add(natureOf(item.category_id), entry.year, entry.amount);
+      }
+    }
+    const totals: CostFigures[] = time.totals.map((figures) => {
+      const others = (linesByYear.get(figures.year) ?? 0) + (itemsByYear.get(figures.year) ?? 0);
+      return { year: figures.year, estimate: figures.estimate + others, actual: figures.actual, at_completion: figures.at_completion + others };
+    });
+    const valueOrder = new Map((natureDimension?.values ?? []).map((value, index) => [value.id, index]));
+    const rank = (id: string | null) => (id == null ? Number.MAX_SAFE_INTEGER : valueOrder.get(id) ?? Number.MAX_SAFE_INTEGER - 1);
+
+    const detailed = view === 'detailed';
+    return {
+      ...time,
+      budget_column: column,
+      nature_dimension: natureDimension,
+      lines: computed.lines.map((line) => (detailed && line.source === 'link'
+        ? { ...line, covered_user_ids: (line.covered_user_ids ?? []).filter((userId) => inTeam.has(userId)) }
+        : (({ covered_user_ids: _covered, ...rest }) => rest)(line))),
+      hidden_lines: null,
+      items,
+      natures: [...natures.entries()]
+        .sort(([a], [b]) => rank(a) - rank(b))
+        .map(([categoryId, map]) => ({ category_id: categoryId, years: asAmounts(map, years) })),
+      time_totals: time.totals,
+      totals,
+      ...(detailed ? { team } : {}),
+    };
+  }
+
+  /** The years the record spans (E3-9): a project's planned dates, else the current year; a request: the current year. */
+  private async ownerYears(family: CostFamily, manager: EntityManager, tenantId: string, ownerId: string, current: number): Promise<number[]> {
+    const owner = COST_OWNERS[family];
+    const [row] = await manager.query(
+      family === 'project'
+        ? `SELECT planned_start::text AS start, planned_end::text AS "end" FROM portfolio_projects WHERE tenant_id = $1 AND id = $2`
+        : `SELECT NULL AS start, NULL AS "end" FROM ${owner.table} WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, ownerId],
+    );
+    if (!row) throw new NotFoundException(family === 'project' ? 'Project not found' : 'Request not found');
+    const start = row.start ? Number(String(row.start).slice(0, 4)) : null;
+    const end = row.end ? Number(String(row.end).slice(0, 4)) : null;
+    if (start == null || end == null || end < start) return [current];
+    return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+  }
+
+  private async natureDimension(manager: EntityManager, tenantId: string): Promise<RecordCosts['nature_dimension']> {
+    const found = (await findRecommendedDimensions(manager, tenantId)).find((entry) => entry.key === 'cost_pool')?.axis ?? null;
+    if (!found) return null;
+    const values: Array<{ id: string; name: string; status: string }> = await manager.query(
+      `SELECT id::text AS id, name, status::text AS status FROM analytics_categories
+        WHERE tenant_id = $1 AND axis_id = $2 ORDER BY sort_order ASC, lower(name) ASC, id ASC`,
+      [tenantId, found.id],
+    );
+    return { id: found.id, name: found.name, values };
+  }
+
+  /** The record's team: its leads and its team members, whom a line may cover (E3-10). */
+  private team(family: CostFamily, manager: EntityManager, tenantId: string, ownerId: string): Promise<CostTeamMember[]> {
+    const owner = COST_OWNERS[family];
+    return manager.query(
+      `WITH members AS (
+         SELECT user_id FROM ${owner.team} WHERE tenant_id = $1 AND ${owner.column} = $2
+         UNION SELECT it_lead_id FROM ${owner.table} WHERE tenant_id = $1 AND id = $2
+         UNION SELECT business_lead_id FROM ${owner.table} WHERE tenant_id = $1 AND id = $2
+       )
+       SELECT u.id::text AS user_id, coalesce(u.first_name, '') AS first_name, coalesce(u.last_name, '') AS last_name,
+              tmc.employment_type_id::text AS employment_type_id
+         FROM users u
+         JOIN members m ON m.user_id = u.id
+         LEFT JOIN portfolio_team_member_configs tmc ON tmc.tenant_id = u.tenant_id AND tmc.user_id = u.id
+        WHERE u.tenant_id = $1
+        ORDER BY lower(coalesce(u.first_name, '')), lower(coalesce(u.last_name, '')), u.id`,
+      [tenantId, ownerId],
+    );
+  }
+
+  /** The lines of the record and their parts, computed on `manager`. */
+  private async computeLines(
+    family: CostFamily,
+    manager: EntityManager,
+    tenantId: string,
+    ownerId: string,
+    ownerYears: number[],
+    measure: string,
+    natureAxisId: string | null,
+  ): Promise<ComputedLines> {
+    const owner = COST_OWNERS[family];
+    // A line linked and naming the project is one line, with its link's share.
+    const rows: OwnerLine[] = await manager.query(
+      `SELECT i.id::text AS id, i.item_number, i.nature, i.product_name, s.name AS supplier_name, i.currency,
+              (l.id IS NOT NULL) AS linked, coalesce(l.shares, '{}'::jsonb) AS shares,
+              coalesce(l.covered_user_ids, '[]'::jsonb) AS covered_user_ids
+         FROM spend_items i
+         LEFT JOIN ${owner.links} l ON l.tenant_id = i.tenant_id AND l.opex_id = i.id AND l.${owner.column} = $2
+         LEFT JOIN suppliers s ON s.tenant_id = i.tenant_id AND s.id = i.supplier_id
+        WHERE i.tenant_id = $1${naturesAnd('i', BUDGET_NATURES)}
+          AND (l.id IS NOT NULL${family === 'project' ? ' OR i.project_id = $2' : ''})
+        ORDER BY lower(i.product_name), i.id`,
+      [tenantId, ownerId],
+    );
+    if (rows.length === 0) return { lines: [], covered: new Set() };
+
+    const yearsOf = (row: OwnerLine) => [...new Set([...ownerYears, ...(row.linked ? yearKeys(row.shares) : [])])].sort((a, b) => a - b);
+    const allYears = [...new Set(rows.flatMap(yearsOf))];
+    const totals = await loadVersionTotals(SUMMARY_SCOPES.all, { fxRates: this.fxRates }, manager, tenantId, rows, allYears, { reporting: true });
+    const key = SUMMARY_COLUMNS.find((column) => column.measure === measure)!.key;
+    const categories = new Map<string, string>();
+    if (natureAxisId) {
+      const values: Array<{ item_id: string; category_id: string }> = await manager.query(
+        `SELECT item_id::text AS item_id, category_id::text AS category_id FROM spend_item_analytics_values
+          WHERE tenant_id = $1 AND axis_id = $2 AND item_id = ANY($3::uuid[])`,
+        [tenantId, natureAxisId, rows.map((row) => row.id)],
+      );
+      for (const value of values) categories.set(value.item_id, value.category_id);
+    }
+
+    const covered = new Set<string>();
+    const lines = rows.map((row): CostLine => {
+      const shares = row.linked && row.shares && typeof row.shares === 'object' ? row.shares : {};
+      const years = yearsOf(row).map((year) => {
+        const version = totals.versionsByItemYear.get(row.id)?.get(year);
+        const reporting = version ? totals.reporting.get(version.id) : undefined;
+        // A version whose totals row is missing holds nothing: 0, as the Relations tab reads it.
+        const lineAmount = !version ? null : reporting ? (reporting.cents ? Number(reporting.cents[key as keyof typeof reporting.cents]) / 100 : null) : 0;
+        const fxMissing = !!version && !!reporting && !reporting.cents;
+        return costLineYear(year, lineAmount, storedShare(shares[String(year)]), fxMissing);
+      });
+      const coveredIds = row.linked && Array.isArray(row.covered_user_ids) ? row.covered_user_ids.map(String) : [];
+      for (const userId of coveredIds) covered.add(userId);
+      return {
+        id: row.id,
+        item_number: row.item_number ?? null,
+        nature: row.nature,
+        product_name: row.product_name,
+        supplier_name: row.supplier_name ?? null,
+        source: row.linked ? 'link' : 'budget_file',
+        category_id: categories.get(row.id) ?? null,
+        years,
+        ...(row.linked ? { covered_user_ids: coveredIds } : {}),
+      };
+    });
+    return { lines, covered };
+  }
+
+  /** The costs entered by hand; a value that is not of the cost nature dimension reads as unclassified. */
+  private async readItems(family: CostFamily, manager: EntityManager, tenantId: string, ownerId: string, natureValues: Set<string>): Promise<CostItem[]> {
+    const rows: Array<{ id: string; label: string; category_id: string | null; amounts: Record<string, unknown> }> = await manager.query(
+      `SELECT id::text AS id, label, category_id::text AS category_id, amounts FROM portfolio_cost_items
+        WHERE tenant_id = $1 AND ${COST_OWNERS[family].column} = $2 ORDER BY created_at ASC, lower(label) ASC, id ASC`,
+      [tenantId, ownerId],
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      label: row.label,
+      category_id: row.category_id && natureValues.has(row.category_id) ? row.category_id : null,
+      years: yearKeys(row.amounts).sort((a, b) => a - b).map((year) => ({ year, amount: roundAmount(Number(row.amounts[String(year)]) || 0) })),
+    }));
+  }
+}

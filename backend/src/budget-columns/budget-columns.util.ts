@@ -204,6 +204,23 @@ export async function readBudgetColumns(manager: EntityManager, tenantId: string
 }
 
 /**
+ * The column the costs of projects and requests read (D6): the one stored as `project_column` when
+ * it names a shown column, else the default column, which it then follows. The setting is read
+ * tolerantly, as the other settings are.
+ */
+export async function readProjectBudgetColumn(manager: EntityManager, tenantId: string): Promise<{ key: AmountMeasure; label: string }> {
+  const rows: Array<{ value: unknown }> = await manager.query(
+    `SELECT metadata->'budget_columns' AS value FROM tenants WHERE id = $1`,
+    [tenantId],
+  );
+  const raw = rows[0]?.value;
+  const settings = normalizeBudgetColumns(raw);
+  const stored = isRecord(raw) ? raw.project_column : undefined;
+  const key = isColumn(stored) && settings.enabled[stored] ? stored : settings.default_column;
+  return { key, label: budgetColumnName(settings, key) };
+}
+
+/**
  * The columns in the fixed order: position, AI field suffix (`y_plus1_<suffix>`),
  * financial-plan measure key, the workspace name or the English product name,
  * shown, default. The assistant does not send this `name` as it stands: it uses

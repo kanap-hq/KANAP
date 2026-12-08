@@ -48,7 +48,8 @@ import { assertApplicationsInScope, idsInScope, PortfolioLinkedReads } from './p
 import { cancelCreation, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
 import { countEditedManagedDocuments, withChildCount, type CreationChanges } from '../common/creation/creation-changes';
 import { PortfolioProjectCreationService } from './services/portfolio-project-creation.service';
-import { costsViewOf, PortfolioTimeCostsService } from './portfolio-time-costs.service';
+import { costsViewOf } from './portfolio-time-costs.service';
+import { PortfolioCostsService } from './portfolio-costs.service';
 import {
   PortfolioRelationsService,
   PROJECT_RELATION_READS,
@@ -92,7 +93,7 @@ export class PortfolioProjectsController {
     private readonly dataSource: DataSource,
     private readonly relations: PortfolioRelationsService,
     private readonly creationSvc: PortfolioProjectCreationService,
-    private readonly timeCosts: PortfolioTimeCostsService,
+    private readonly costs: PortfolioCostsService,
   ) {}
 
   /**
@@ -768,9 +769,10 @@ export class PortfolioProjectsController {
   // ==================== COSTS ====================
 
   /**
-   * The cost of the project's time (`portfolio_costs`), on a project the person may open. A reader of
-   * the costs receives amounts by contract type; the detailed view (`contributor` and above) each
-   * person with their rate.
+   * The costs of the project (`portfolio_costs`), on a project the person may open: its time, its
+   * budget lines with their share and its entered costs (`PortfolioCostsService`). A reader of the
+   * costs receives the time by contract type; the detailed view (`contributor` and above) each person
+   * with their rate, the team and the members a line covers.
    */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_costs', 'reader')
@@ -778,7 +780,7 @@ export class PortfolioProjectsController {
   async getCosts(@Param('id') idOrRef: string, @Tenant() ctx: TenantRequest, @Query('tz') tz?: string) {
     if (!hasLevel(ctx, 'portfolio_projects', 'reader')) throw moduleRightRequired('portfolio_projects', 'reader', 'You cannot read projects.');
     const { id } = await this.resolveForAccess(idOrRef, ctx, 'reader');
-    return this.timeCosts.projectCosts(ctx.tenantId, id, costsViewOf(ctx), { manager: this.requireManager(ctx), timeZone: tz });
+    return this.costs.projectCosts(ctx.tenantId, id, costsViewOf(ctx), { manager: this.requireManager(ctx), timeZone: tz });
   }
 
   // ==================== EFFORT ALLOCATIONS ====================

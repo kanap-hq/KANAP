@@ -42,7 +42,8 @@ import { buildRelationsAccess, hasLevel } from '../common/relations/relations-ac
 import { budgetLineIdsByNature, joinReplacements } from '../spend/budget-line-links';
 import { cancelCreation, creationContextOf, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
 import { countEditedManagedDocuments, withChildCount, type CreationChanges } from '../common/creation/creation-changes';
-import { costsViewOf, PortfolioTimeCostsService } from './portfolio-time-costs.service';
+import { costsViewOf } from './portfolio-time-costs.service';
+import { PortfolioCostsService } from './portfolio-costs.service';
 import {
   PortfolioRelationsService,
   REQUEST_RELATION_READS,
@@ -69,7 +70,7 @@ export class PortfolioRequestsController {
     private readonly integratedDocuments: IntegratedDocumentsService,
     private readonly dataSource: DataSource,
     private readonly relations: PortfolioRelationsService,
-    private readonly timeCosts: PortfolioTimeCostsService,
+    private readonly costs: PortfolioCostsService,
   ) {}
 
   private resolve(idOrRef: string, req: any): Promise<string> {
@@ -1077,7 +1078,7 @@ export class PortfolioRequestsController {
 
   // ==================== COSTS ====================
 
-  /** The cost of the request's estimated effort (`portfolio_costs`), on a request the person may open. */
+  /** The costs of the request (`portfolio_costs`), on a request the person may open: its estimated effort, its lines, its entered costs. */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_costs', 'reader')
   @Get(':id/costs')
@@ -1085,7 +1086,7 @@ export class PortfolioRequestsController {
     const access = { isAdmin: req?.isAdmin === true, permissions: req?.permissions };
     if (!hasLevel(access, 'portfolio_requests', 'reader')) throw moduleRightRequired('portfolio_requests', 'reader', 'You cannot read requests.');
     const { id } = await this.resolveForAccess(idOrRef, req, 'reader');
-    return this.timeCosts.requestCosts(req?.tenant?.id ?? '', id, costsViewOf(access), { manager: req?.queryRunner?.manager, timeZone: tz });
+    return this.costs.requestCosts(req?.tenant?.id ?? '', id, costsViewOf(access), { manager: req?.queryRunner?.manager, timeZone: tz });
   }
 
   // ==================== CONVERSION ====================

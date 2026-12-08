@@ -17,7 +17,7 @@ import { costsViewOf, spreadOverYears } from '../portfolio-time-costs.service';
 // - the estimate spreads in equal parts per day over the planned dates, from the planned start to
 //   the planned end; the remaining work from the later of today and the planned start to the planned
 //   end; without both dates (or an end before the start), both follow the second rule;
-// - nothing in `src/ai` imports the service: Kad and MCP never read a rate through it.
+// - nothing in `src/ai` imports the services of the costs: Kad and MCP never read a rate through them.
 
 type Rights = Array<[string, string]>;
 
@@ -139,7 +139,7 @@ function testTheSpread() {
   assert.deepEqual(both(6, '2026-03-01', '2027-02-01', '2026-05-01'), { estimate: { 2027: 6 }, remaining: { 2027: 6 } });
 }
 
-/** Kad and MCP read nothing of the costs: no file of `src/ai` imports the service. */
+/** Kad and MCP read nothing of the costs: no file of `src/ai` imports the services of the costs. */
 function testNoAiImport() {
   const root = join(__dirname, '..', '..', 'ai');
   const offenders: string[] = [];
@@ -147,7 +147,7 @@ function testNoAiImport() {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       if (statSync(path).isDirectory()) walk(path);
-      else if (name.endsWith('.ts') && readFileSync(path, 'utf8').includes('portfolio-time-costs')) offenders.push(path);
+      else if (name.endsWith('.ts') && /portfolio-(?:time-)?costs|portfolio-cost-writes/.test(readFileSync(path, 'utf8'))) offenders.push(path);
     }
   };
   walk(root);
