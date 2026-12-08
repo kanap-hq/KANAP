@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { AMOUNT_COLUMNS, formatFte } from '../../components/finance/amountColumns';
 import type { AnalyticsAxis } from '../../services/analytics';
+import { axis } from '../../test/analyticsAxis';
 
 vi.mock('react-i18next', () => {
   const t = (key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key);
@@ -92,9 +93,6 @@ const Y = new Date().getFullYear();
 const everyColumn = <T,>(value: T) => Object.fromEntries(AMOUNT_COLUMNS.map((column) => [column.key, value]));
 const flat = (value: number) => Array.from({ length: 12 }, () => value);
 
-function axis(id: string, patch: Partial<AnalyticsAxis>): AnalyticsAxis {
-  return { id, code: id, name: null, description: null, sort_order: 0, is_default: false, applies_to: null, required: false, status: 'enabled', disabled_at: null, ...patch };
-}
 const DEFAULT_AXIS = axis('ax-def', { is_default: true });
 const NATURE = axis('ax-nat', { name: 'Nature', sort_order: 1 });
 

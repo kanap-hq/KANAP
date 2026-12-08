@@ -1,24 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCostCenterTree } from './useCostCenterTree';
 import type { CostCenterNode } from '../services/costCenters';
-
-function node(partial: Partial<CostCenterNode> & Pick<CostCenterNode, 'id' | 'code' | 'name'>): CostCenterNode {
-  return {
-    kind: 'cost_center',
-    parent_id: null,
-    company_id: 'company-1',
-    company_name: 'Company one',
-    owner_user_id: null,
-    owner_name: null,
-    status: 'enabled',
-    disabled_at: null,
-    sort_order: 0,
-    depth: 0,
-    path: partial.name,
-    path_ids: [partial.id],
-    ...partial,
-  };
-}
+import { node } from '../test/costCenterNode';
 
 // IT (group) > Apps (group, disabled) > IT-200 ; IT > IT-100 (disabled) ; LG-10 standalone
 const NODES: CostCenterNode[] = [

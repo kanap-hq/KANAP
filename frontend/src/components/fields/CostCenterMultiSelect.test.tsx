@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
 import type { CostCenterNode } from '../../services/costCenters';
+import { node } from '../../test/costCenterNode';
 
 // `requested`: the `enabled` of every read of the tree; a disabled or pending read gets nothing, as a tree never loaded.
 const treeState = vi.hoisted(() => ({ nodes: [] as unknown[], isError: false, pending: false, requested: [] as boolean[] }));
@@ -24,24 +25,6 @@ vi.mock('../../hooks/useCostCenterTree', async (importOriginal) => {
 });
 
 import CostCenterMultiSelect from './CostCenterMultiSelect';
-
-function node(partial: Partial<CostCenterNode> & Pick<CostCenterNode, 'id' | 'code' | 'name'>): CostCenterNode {
-  return {
-    kind: 'cost_center',
-    parent_id: null,
-    company_id: 'company-1',
-    company_name: 'Company one',
-    owner_user_id: null,
-    owner_name: null,
-    status: 'enabled',
-    disabled_at: null,
-    sort_order: 0,
-    depth: 0,
-    path: partial.name,
-    path_ids: [partial.id],
-    ...partial,
-  };
-}
 
 // IT › (Infrastructure, Applications disabled, Europe › Paris); Logistics stands alone.
 const NODES: CostCenterNode[] = [

@@ -5,6 +5,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import type { CostCenterNode } from '../../services/costCenters';
+import { node } from '../../test/costCenterNode';
 
 // `requested`: the `enabled` of every read of the tree; a disabled read gets nothing, as a tree never loaded.
 const treeState = vi.hoisted(() => ({ nodes: [] as unknown[], isError: false, pending: false, requested: [] as boolean[] }));
@@ -31,24 +32,6 @@ vi.mock('../../hooks/useCostCenterTree', async (importOriginal) => {
 });
 
 import CostCenterSelect from './CostCenterSelect';
-
-function node(partial: Partial<CostCenterNode> & Pick<CostCenterNode, 'id' | 'code' | 'name'>): CostCenterNode {
-  return {
-    kind: 'cost_center',
-    parent_id: null,
-    company_id: 'company-1',
-    company_name: 'Company one',
-    owner_user_id: null,
-    owner_name: null,
-    status: 'enabled',
-    disabled_at: null,
-    sort_order: 0,
-    depth: 0,
-    path: partial.name,
-    path_ids: [partial.id],
-    ...partial,
-  };
-}
 
 // Group IT > IT-100, IT-200 (disabled) ; group GRP > GRP-FR ; LG-10 standalone
 const NODES: CostCenterNode[] = [
