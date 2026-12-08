@@ -12,7 +12,6 @@ import { Asset } from '../../assets/asset.entity';
 import { AssetsDeleteService } from '../../assets/assets-delete.service';
 import { BusinessProcess } from '../../business-processes/business-process.entity';
 import { BusinessProcessesDeleteService } from '../../business-processes/business-processes-delete.service';
-import { Company } from '../../companies/company.entity';
 import { Department } from '../../departments/department.entity';
 import { DepartmentsDeleteService } from '../../departments/departments-delete.service';
 import { User } from '../../users/user.entity';
@@ -228,8 +227,6 @@ async function testAccountsAndCharts() {
     const accounts = new AccountsDeleteService(runner.manager.getRepository(Account), noAudit, new ReferenceCheckService());
     const charts = new ChartOfAccountsDeleteService(
       runner.manager.getRepository(ChartOfAccounts),
-      runner.manager.getRepository(Company),
-      runner.manager.getRepository(Account),
       noAudit,
     );
     const chart = (code: string) =>

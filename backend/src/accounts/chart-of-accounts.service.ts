@@ -47,8 +47,6 @@ function chartCodeTaken(): ConflictException {
 export class ChartOfAccountsService {
   constructor(
     @InjectRepository(ChartOfAccounts) private readonly repo: Repository<ChartOfAccounts>,
-    @InjectRepository(Company) private readonly companies: Repository<Company>,
-    @InjectRepository(Account) private readonly accounts: Repository<Account>,
     private readonly audit: AuditService,
     private readonly accountsSvc: AccountsService,
   ) {}
