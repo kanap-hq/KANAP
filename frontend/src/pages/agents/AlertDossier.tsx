@@ -15,6 +15,7 @@ import {
   EmptyState,
   formatDateTime,
   humanize,
+  isRecord,
   TargetLabel,
   type TicketWorkGroup,
 } from '../../components/agents/agentControlPrimitives';
@@ -29,10 +30,6 @@ import { getDotColor } from '../../utils/statusColors';
 // the stored diagnosis — summary, ranked causes, suggested next steps,
 // evidence. The Actions section is the container 15.B/C proposals land in.
 // ---------------------------------------------------------------------------
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
 
 function recordOf(value: unknown): Record<string, unknown> {
   return isRecord(value) ? value : {};
