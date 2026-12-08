@@ -1279,7 +1279,8 @@
       "technology_catalog_sync_enabled": "Lecture du catalogue des technologies",
       "nvd_api_key_set": "Clé d'API NVD définie",
       "nvd_api_key_replaced": "Clé d'API NVD remplacée",
-      "daily_rate": "Coût journalier"
+      "daily_rate": "Coût journalier",
+      "cost_nature": "Cost nature"
     },
     "history": {
       "empty": "Aucun historique",
@@ -1563,6 +1564,10 @@
         "data_access_node": {
           "added": "Accès aux données ajouté : {{label}}",
           "removed": "Accès aux données retiré : {{label}}"
+        },
+        "covered_member": {
+          "added": "Covers {{label}}",
+          "removed": "No longer covers {{label}}"
         }
       },
       "unnamed": {
@@ -1743,7 +1748,13 @@
       "formerRight": "Ancienne permission",
       "dataAccessLimited": "Limité",
       "duplicatedFrom": "Copié de {{name}}",
-      "costRate": "Coût journalier"
+      "costRate": "Coût journalier",
+      "costShare": "Budget line {{name}}",
+      "costItem": "Entered cost {{name}}",
+      "costItemNoName": "Entered cost",
+      "costShareYear": "Share {{year}}",
+      "costAmountYear": "Amount {{year}}",
+      "wholeLine": "Whole line"
     },
     "messages": {
       "loadDetailsFailed": "Impossible de charger les détails de l'entrée d'audit."

@@ -914,7 +914,6 @@
       }
     },
     "costs": {
-      "title": "Coût du temps",
       "hint": "Le nombre de jours multiplié par le coût journalier : celui du contributeur, sinon celui de son type de contrat. Estimation : la charge estimée, répartie comme l'onglet Charge la répartit. Réalisé : le temps saisi. À terminaison : le réalisé plus le reste à faire. L'estimation est répartie à parts égales sur les dates prévues ; le reste à faire, d'aujourd'hui à la fin prévue.",
       "hintRequest": "La charge choisie dans l'évaluation, multipliée par le coût journalier du premier type de contrat intégré.",
       "loadError": "Les coûts n'ont pas pu être chargés.",
@@ -926,7 +925,7 @@
         "atCompletion": "À terminaison"
       },
       "columns": {
-        "type": "Type de contrat"
+        "nature": "Nature"
       },
       "rows": {
         "noType": "Sans type de contrat",
@@ -934,7 +933,14 @@
         "unvalued": "Jours non valorisés",
         "unvaluedHint": "Les jours d'une personne au coût journalier nul ou sans coût, et le temps saisi ou estimé sans personne.",
         "unvaluedWho": "Jours non valorisés : {{names}}.",
-        "total": "Total ({{currency}})"
+        "total": "Total ({{currency}})",
+        "time": "Time",
+        "unclassified": "Unclassified",
+        "linesAndItems": "Budget lines and entered costs",
+        "hiddenLines_one": "{{count}} line outside your access",
+        "hiddenLines_other": "{{count}} lines outside your access",
+        "coveredBy": "covered by {{lines}}",
+        "coveredByHidden": "covered by a line outside your access"
       },
       "personDays": "· {{estimate}} estimés, {{actual}} saisis",
       "effortMeta": "· {{days}} · {{rate}}",
@@ -951,6 +957,58 @@
         "useType": "Reprendre le coût du type de contrat",
         "invalid": "Saisissez un montant de 0 ou plus, avec deux décimales au plus.",
         "saveFailed": "Le coût journalier n'a pas pu être enregistré."
+      },
+      "writeFailed": "The change could not be saved.",
+      "lines": {
+        "title": "Budget lines",
+        "empty": "No budget line is linked yet.",
+        "link": "Link a budget line",
+        "columns": {
+          "ref": "Ref",
+          "name": "Name",
+          "line": "{{column}} {{year}}",
+          "share": "Share",
+          "cost": "Cost"
+        },
+        "fromBudgetFile": "Linked by the budget file: counts as a whole line.",
+        "fxMissing": "No exchange rate for {{year}}: not counted.",
+        "fxMissingHidden": "Some of these lines have no exchange rate: not counted.",
+        "covers": "Covers {{names}}",
+        "edit": "Edit the share of {{name}}",
+        "unlink": "Unlink {{name}}"
+      },
+      "lineDialog": {
+        "year": "Year",
+        "pct": "Share (%)",
+        "amount": "Amount ({{currency}})",
+        "pctOf": "Share of {{year}} in percent",
+        "amountOf": "Share of {{year}} in {{currency}}",
+        "covered": "Members covered by this line",
+        "saveFailed": "The share could not be saved."
+      },
+      "items": {
+        "title": "Entered costs",
+        "empty": "No cost is entered yet.",
+        "add": "Add a cost",
+        "columns": {
+          "label": "Label",
+          "nature": "Cost nature",
+          "amount": "Amount {{year}}"
+        },
+        "edit": "Edit {{name}}",
+        "delete": "Delete {{name}}"
+      },
+      "itemDialog": {
+        "titleNew": "New cost",
+        "titleEdit": "Edit cost",
+        "label": "Label",
+        "labelPlaceholder": "e.g., Payroll team training",
+        "nature": "Cost nature",
+        "amounts": "Amount per year ({{currency}})",
+        "amountOf": "Amount for {{year}}",
+        "amountPlaceholder": "e.g., 12000",
+        "addYear": "Add {{year}}",
+        "saveFailed": "The cost could not be saved."
       }
     }
   },

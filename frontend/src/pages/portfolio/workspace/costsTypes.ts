@@ -1,0 +1,81 @@
+/**
+ * `GET /portfolio/{projects|requests}/:id/costs` (`doc/api-reference.md`, "Costs"): the cost of the
+ * time, the budget lines with their share, the costs entered by hand. Every amount is in whole units
+ * of the reporting currency.
+ */
+export type Figures = { year: number; estimate: number; actual: number; at_completion: number };
+export type Days = { year: number; estimate_days: number; actual_days: number; at_completion_days: number };
+export type YearAmount = { year: number; amount: number };
+
+export type CostPerson = {
+  user_id: string;
+  first_name: string;
+  last_name: string;
+  /** Null for a person with time on the record but no contributor page. */
+  contributor_id: string | null;
+  daily_rate: number | null;
+  rate_origin: 'contributor' | 'employment_type' | 'none';
+  /** A budget line linked to the project covers the person: their time adds no estimate. */
+  covered?: true;
+  /** Only lines outside the reader's data access cover them. */
+  covered_by_hidden?: true;
+  years: Array<Figures & Days>;
+};
+export type CostEffortLine = { category: 'it' | 'business'; days: number; amount: number; daily_rate: number | null };
+export type CostBlock = { employment_type_id: string | null; years: Figures[]; people?: CostPerson[]; efforts?: CostEffortLine[] };
+
+/** What was entered for a year: a percentage or an amount, the last value entered; null: the whole line. */
+export type CostShare = { pct: number } | { amount: number };
+
+export type CostLineYear = {
+  year: number;
+  /** The line's amount on the column read; null without a version that year or without a rate. */
+  line_amount: number | null;
+  share: CostShare | null;
+  pct: number | null;
+  amount: number;
+  fx_missing?: true;
+};
+
+export type CostLine = {
+  id: string;
+  item_number: number | null;
+  nature: 'opex' | 'capex';
+  product_name: string;
+  /** Null without a right on the budget. */
+  supplier_name: string | null;
+  /** `budget_file`: the line names the project in the budget file, and counts whole. */
+  source: 'link' | 'budget_file';
+  category_id: string | null;
+  years: CostLineYear[];
+  /** Detailed view, on a project's link: the team members the line covers. */
+  covered_user_ids?: string[];
+};
+
+export type CostItem = { id: string; label: string; category_id: string | null; years: YearAmount[] };
+
+export type RecordCosts = {
+  view: 'reader' | 'detailed';
+  currency: string;
+  years: number[];
+  employment_types: Array<{ id: string; name: string; is_system: boolean }>;
+  blocks: CostBlock[];
+  /** Time, lines and entered costs. */
+  totals: Figures[];
+  unvalued: Days[];
+  unassigned?: Days[];
+  budget_column: { key: string; label: string };
+  nature_dimension: { id: string; name: string | null; values: Array<{ id: string; name: string; status: string }> } | null;
+  lines: CostLine[];
+  hidden_lines: { count: number; years: YearAmount[]; fx_missing: boolean } | null;
+  items: CostItem[];
+  natures: Array<{ category_id: string | null; years: YearAmount[] }>;
+  /** The time alone (the blocks' sum). */
+  time_totals: Figures[];
+  /** Detailed view, on a project: whom a line may cover. */
+  team?: Array<{ user_id: string; first_name: string; last_name: string; employment_type_id: string | null }>;
+};
+
+export const COSTS_QUERY_KEY = ['portfolio-costs'] as const;
+
+export const personName = (person: { first_name: string; last_name: string }) => `${person.first_name} ${person.last_name}`.trim();

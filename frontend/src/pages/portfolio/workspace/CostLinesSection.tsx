@@ -1,0 +1,352 @@
+import React from 'react';
+import { Box, Checkbox, FormControlLabel, IconButton, TextField, Tooltip, Typography } from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import api from '../../../api';
+import KanapDialog from '../../../components/design/KanapDialog';
+import InfoHint from '../../../components/workspace/InfoHint';
+import RelationAddPicker from '../../../components/workspace/RelationAddPicker';
+import { RelationRef, RelationsEmpty, RelationsSection } from '../../../components/workspace/RelationsTable';
+import { DASH, refOf } from '../../../components/workspace/relations/helpers';
+import { searchBudgetLines } from '../../../components/workspace/relations/sections';
+import { formatAmount, formatDecimal } from '../../../i18n/formatters';
+import { useLocale } from '../../../i18n/useLocale';
+import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { parseAmount } from '../../contracts/contractForm';
+import { effortTabSx } from './project/effortTabSx';
+import { portfolioRelationsKey } from './portfolioRelations';
+import { COSTS_QUERY_KEY, personName, type CostLine, type RecordCosts } from './costsTypes';
+
+/** A percentage as the tab shows it ("12.5%", "12,5 %"). */
+export function percentText(value: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(value / 100);
+}
+
+const round2 = (value: number) => Math.round(value * 100) / 100;
+
+/** The warning of an amount without an exchange rate: the icon alone, its sentence in a tooltip and as its name. */
+export function FxMissingMark({ text }: { text: string }) {
+  return (
+    <Tooltip title={text} placement="top">
+      <WarningAmberOutlinedIcon tabIndex={0} role="img" aria-hidden={false} aria-label={text} className="kanap-cost-missing" />
+    </Tooltip>
+  );
+}
+
+type Props = {
+  kind: 'projects' | 'requests';
+  id: string;
+  data: RecordCosts;
+  year: number;
+  /** The column read, in the reader's words. */
+  columnLabel: string;
+  canWrite: boolean;
+  /** Linking and unlinking also need a read of the budget (D7). */
+  canLink: boolean;
+  /** Who covers what, by user id: the names of the team. */
+  teamNames: Map<string, string>;
+  typeName: (typeId: string | null) => string;
+  onError: (message: string | null) => void;
+};
+
+/**
+ * The budget lines of the costs, for the year shown: the line's amount in the column read, its share
+ * in percent and in amount, the cost kept. The lines outside the reader's access on one row (E3-5).
+ * A member of the costs changes a linked line's share (and, on a project, the members it covers) in a
+ * dialog; with a read of the budget, links and unlinks a line.
+ */
+export default function CostLinesSection({ kind, id, data, year, columnLabel, canWrite, canLink, teamNames, typeName, onError }: Props) {
+  const { t } = useTranslation(['portfolio', 'common']);
+  const locale = useLocale();
+  const queryClient = useQueryClient();
+  const [picker, setPicker] = React.useState<HTMLElement | null>(null);
+  const [editing, setEditing] = React.useState<CostLine | null>(null);
+  const base = `/portfolio/${kind}/${id}/costs/lines`;
+  const amount = (value: number) => formatAmount(value, locale);
+
+  const refresh = async (relations: boolean) => {
+    await queryClient.invalidateQueries({ queryKey: COSTS_QUERY_KEY });
+    // The link is the Relations tab's: its list and its count follow.
+    if (relations) await queryClient.invalidateQueries({ queryKey: portfolioRelationsKey(kind === 'projects' ? 'project' : 'request', id) });
+  };
+  const write = async (gesture: () => Promise<unknown>) => {
+    onError(null);
+    try {
+      await gesture();
+    } catch (error) {
+      onError(getApiErrorMessage(error, t, t('portfolio:workspace.costs.writeFailed')));
+    }
+    await refresh(true);
+  };
+
+  const hidden = data.hidden_lines;
+  const hiddenYear = hidden?.years.find((entry) => entry.year === year);
+  const empty = data.lines.length === 0 && !hidden;
+  return (
+    <RelationsSection
+      title={t('portfolio:workspace.costs.lines.title')}
+      onAdd={canLink ? setPicker : undefined}
+      adding={!!picker}
+      addLabel={t('portfolio:workspace.costs.lines.link')}
+    >
+      {empty ? (
+        <RelationsEmpty>{t('portfolio:workspace.costs.lines.empty')}</RelationsEmpty>
+      ) : (
+        <table className="kanap-table">
+          <thead>
+            <tr>
+              <th>{t('portfolio:workspace.costs.lines.columns.ref')}</th>
+              <th>{t('portfolio:workspace.costs.lines.columns.name')}</th>
+              <th className="r">{t('portfolio:workspace.costs.lines.columns.line', { column: columnLabel, year })}</th>
+              <th className="r">{t('portfolio:workspace.costs.lines.columns.share')}</th>
+              <th className="r">{t('portfolio:workspace.costs.lines.columns.cost')}</th>
+              {canWrite && <th aria-hidden />}
+            </tr>
+          </thead>
+          <tbody>
+            {data.lines.map((line) => {
+              const entry = line.years.find((candidate) => candidate.year === year);
+              const covers = (line.covered_user_ids ?? []).map((userId) => teamNames.get(userId)).filter(Boolean);
+              return (
+                <tr key={line.id}>
+                  <td><RelationRef>{refOf('budget', line.item_number) ?? DASH}</RelationRef></td>
+                  <td>
+                    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      {line.product_name}
+                      {line.supplier_name && <Box component="span" className="kanap-cost-meta">{`· ${line.supplier_name}`}</Box>}
+                      {line.source === 'budget_file' && <InfoHint text={t('portfolio:workspace.costs.lines.fromBudgetFile')} placement="right" />}
+                    </Box>
+                    {covers.length > 0 && (
+                      <Box className="kanap-cost-meta" sx={{ ml: '0 !important' }}>
+                        {t('portfolio:workspace.costs.lines.covers', { names: covers.join(', ') })}
+                      </Box>
+                    )}
+                  </td>
+                  <td className="r">
+                    {entry?.line_amount != null
+                      ? amount(entry.line_amount)
+                      : entry?.fx_missing ? <FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissing', { year })} /> : DASH}
+                  </td>
+                  <td className="r">{entry?.pct != null ? percentText(entry.pct, locale) : DASH}</td>
+                  <td className="r">{entry ? amount(entry.amount) : DASH}</td>
+                  {canWrite && (
+                    <td className="r" style={{ whiteSpace: 'nowrap' }}>
+                      {line.source === 'link' && (
+                        <IconButton size="small" aria-label={t('portfolio:workspace.costs.lines.edit', { name: line.product_name })} onClick={() => setEditing(line)} sx={{ p: '2px', color: 'kanap.text.tertiary' }}>
+                          <EditOutlinedIcon sx={{ fontSize: 16 }} />
+                        </IconButton>
+                      )}
+                      {line.source === 'link' && canLink && (
+                        <IconButton
+                          size="small"
+                          aria-label={t('portfolio:workspace.costs.lines.unlink', { name: line.product_name })}
+                          onClick={() => write(() => api.delete(`${base}/${line.id}`))}
+                          sx={{ p: '2px', color: 'kanap.text.tertiary' }}
+                        >
+                          <CloseIcon sx={{ fontSize: 16 }} />
+                        </IconButton>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+            {hidden && (
+              <tr>
+                <td colSpan={2} className="kanap-text-tertiary">{t('portfolio:workspace.costs.rows.hiddenLines', { count: hidden.count })}</td>
+                <td />
+                <td />
+                <td className="r">
+                  {hidden.fx_missing && <FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissingHidden')} />}
+                  {' '}
+                  {amount(hiddenYear?.amount ?? 0)}
+                </td>
+                {canWrite && <td />}
+              </tr>
+            )}
+          </tbody>
+        </table>
+      )}
+      {picker && (
+        <RelationAddPicker
+          anchorEl={picker}
+          searchKey={`costs-lines-${id}`}
+          search={searchBudgetLines(t)}
+          excludeIds={new Set(data.lines.map((line) => line.id))}
+          placeholder={t('common:selects.searchBudgetLines')}
+          ariaLabel={t('portfolio:workspace.costs.lines.link')}
+          onPick={(option) => {
+            setPicker(null);
+            void write(() => api.post(base, { id: option.id }));
+          }}
+          onClose={() => setPicker(null)}
+        />
+      )}
+      {editing && (
+        <LineShareDialog
+          kind={kind}
+          base={base}
+          line={editing}
+          data={data}
+          columnLabel={columnLabel}
+          typeName={typeName}
+          onClose={() => setEditing(null)}
+          onSaved={async () => {
+            setEditing(null);
+            await refresh(false);
+          }}
+        />
+      )}
+    </RelationsSection>
+  );
+}
+
+type ShareDraft = { pct: string; amount: string; last: 'pct' | 'amount' | null };
+
+/**
+ * The share of a linked line, year by year: a percentage or an amount, the two shown together, one
+ * worked out from the other; the value typed last is the one saved (D2), an emptied one counts the
+ * whole line again. On a project, the team members the line covers (D9, E3-10), with their contract
+ * type. A request covers no one (P33).
+ */
+function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClose, onSaved }: {
+  kind: 'projects' | 'requests';
+  base: string;
+  line: CostLine;
+  data: RecordCosts;
+  columnLabel: string;
+  typeName: (typeId: string | null) => string;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const { t } = useTranslation(['portfolio', 'common']);
+  const locale = useLocale();
+  const shown = (value: number | null) => (value == null ? '' : formatDecimal(value, locale, 2));
+  const [drafts, setDrafts] = React.useState<Record<number, ShareDraft>>(() => Object.fromEntries(
+    line.years.map((entry) => [entry.year, { pct: shown(entry.pct), amount: shown(entry.amount), last: null }]),
+  ));
+  const team = kind === 'projects' ? data.team : undefined;
+  const initialCovered = React.useMemo(() => [...(line.covered_user_ids ?? [])].sort(), [line]);
+  const [covered, setCovered] = React.useState<string[]>(initialCovered);
+  const [error, setError] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+
+  const type = (year: number, field: 'pct' | 'amount', text: string) => {
+    const lineAmount = line.years.find((entry) => entry.year === year)?.line_amount ?? null;
+    const value = parseAmount(text);
+    const other = value == null || !lineAmount
+      ? ''
+      : shown(field === 'pct' ? round2((lineAmount * value) / 100) : round2((value / lineAmount) * 100));
+    setDrafts((current) => ({ ...current, [year]: field === 'pct' ? { pct: text, amount: other, last: 'pct' } : { pct: other, amount: text, last: 'amount' } }));
+  };
+
+  const save = async () => {
+    setError(null);
+    const shares: Array<{ year: number; pct?: number; amount?: number }> = [];
+    for (const [key, draft] of Object.entries(drafts)) {
+      if (!draft.last) continue;
+      const text = draft[draft.last].trim();
+      const value = text ? parseAmount(text) : null;
+      if (text && value == null) {
+        setError(t('errors:COST_SHARE_INVALID'));
+        return;
+      }
+      shares.push(value == null ? { year: Number(key) } : { year: Number(key), [draft.last]: value });
+    }
+    const coveredChanged = !!team && [...covered].sort().join() !== initialCovered.join();
+    setSaving(true);
+    try {
+      for (const body of shares) await api.put(`${base}/${line.id}/share`, body);
+      if (coveredChanged) await api.put(`${base}/${line.id}/covered`, { user_ids: covered });
+      await onSaved();
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, t, t('portfolio:workspace.costs.lineDialog.saveFailed')));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const fieldSx = { width: 110, '& input': { textAlign: 'right' } } as const;
+  return (
+    <KanapDialog
+      open
+      title={[refOf('budget', line.item_number), line.product_name].filter(Boolean).join(' · ')}
+      onClose={onClose}
+      onSave={save}
+      saveLoading={saving}
+    >
+      <Box sx={effortTabSx}>
+        <table className="kanap-table">
+          <thead>
+            <tr>
+              <th>{t('portfolio:workspace.costs.lineDialog.year')}</th>
+              <th className="r">{columnLabel}</th>
+              <th className="r">{t('portfolio:workspace.costs.lineDialog.pct')}</th>
+              <th className="r">{t('portfolio:workspace.costs.lineDialog.amount', { currency: data.currency })}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {line.years.map((entry) => (
+              <tr key={entry.year}>
+                <td>{entry.year}</td>
+                <td className="r">{entry.line_amount != null ? formatAmount(entry.line_amount, locale) : DASH}</td>
+                <td className="r">
+                  <TextField
+                    variant="standard"
+                    size="small"
+                    value={drafts[entry.year]?.pct ?? ''}
+                    onChange={(event) => type(entry.year, 'pct', event.target.value)}
+                    inputProps={{ 'aria-label': t('portfolio:workspace.costs.lineDialog.pctOf', { year: entry.year }), inputMode: 'decimal' }}
+                    sx={fieldSx}
+                  />
+                </td>
+                <td className="r">
+                  <TextField
+                    variant="standard"
+                    size="small"
+                    value={drafts[entry.year]?.amount ?? ''}
+                    onChange={(event) => type(entry.year, 'amount', event.target.value)}
+                    inputProps={{ 'aria-label': t('portfolio:workspace.costs.lineDialog.amountOf', { year: entry.year, currency: data.currency }), inputMode: 'decimal' }}
+                    sx={fieldSx}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {team && team.length > 0 && (
+          <Box sx={{ mt: 2 }}>
+            <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary', mb: 0.5 }}>{t('portfolio:workspace.costs.lineDialog.covered')}</Typography>
+            {team.map((member) => (
+              <FormControlLabel
+                key={member.user_id}
+                sx={{ display: 'flex', ml: 0, '& .MuiFormControlLabel-label': { fontSize: 13 } }}
+                control={(
+                  <Checkbox
+                    size="small"
+                    checked={covered.includes(member.user_id)}
+                    onChange={(event) => setCovered((current) => (event.target.checked
+                      ? [...current, member.user_id]
+                      : current.filter((userId) => userId !== member.user_id)))}
+                  />
+                )}
+                label={(
+                  <>
+                    {personName(member)}
+                    <Box component="span" className="kanap-cost-meta" sx={{ ml: '6px', fontSize: 12, color: 'kanap.text.tertiary' }}>
+                      {typeName(member.employment_type_id)}
+                    </Box>
+                  </>
+                )}
+              />
+            ))}
+          </Box>
+        )}
+        {error && <Typography role="alert" sx={{ fontSize: 12, color: 'kanap.danger', mt: 1.5 }}>{error}</Typography>}
+      </Box>
+    </KanapDialog>
+  );
+}

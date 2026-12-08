@@ -69,6 +69,22 @@ export function relationRefColumn<T extends { item_number?: number | null }>(
 
 const columnsT = (t: TFunction, name: string) => t(`workspace.application.relations.columns.${name}`);
 
+/** One page of the enabled budget lines the person reads, as picker options (the Relations and Costs tabs). */
+export function searchBudgetLines(t: TFunction): (q: string, signal?: AbortSignal) => Promise<RelationOption[]> {
+  return async (q, signal) => {
+    const res = await api.get<{ items: Array<{ id: string; item_number: number | null; product_name: string; nature: 'opex' | 'capex' }> }>('/budget-lines/summary', {
+      params: { page: 1, limit: PAGE, status: 'enabled', sort: 'product_name:ASC', q: q || undefined },
+      signal,
+    });
+    return (res.data?.items || []).map((row) => ({
+      id: row.id,
+      label: row.product_name,
+      ref: refOf('budget', row.item_number ?? null),
+      hint: t(`ops:budget.${row.nature}`),
+    }));
+  };
+}
+
 /**
  * Budget lines linked to the owner. Every amount is in the reporting currency, so the total is one
  * sum. A line without a rate for the year is shown in its own currency and left out of it.
@@ -120,18 +136,7 @@ export function budgetLinesSection({
           : row.fx_missing ? <FxMissingLocalAmount amount={row.fx_missing.amount} currency={row.fx_missing.currency} year={year} /> : DASH),
       },
     ],
-    search: async (q, signal) => {
-      const res = await api.get<{ items: Array<{ id: string; item_number: number | null; product_name: string; nature: 'opex' | 'capex' }> }>('/budget-lines/summary', {
-        params: { page: 1, limit: PAGE, status: 'enabled', sort: 'product_name:ASC', q: q || undefined },
-        signal,
-      });
-      return (res.data?.items || []).map((row) => ({
-        id: row.id,
-        label: row.product_name,
-        ref: refOf('budget', row.item_number ?? null),
-        hint: t(`ops:budget.${row.nature}`),
-      }));
-    },
+    search: searchBudgetLines(t),
     // A disabled line stays listed, muted, and is left out of the total, which says so below it.
     // No total when no line has an amount, counted or left out: a "0" would add nothing.
     totals: (lines) => {

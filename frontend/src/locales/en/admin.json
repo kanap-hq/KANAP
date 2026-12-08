@@ -1279,7 +1279,8 @@
       "technology_catalog_sync_enabled": "Technology catalog read",
       "nvd_api_key_set": "NVD API key set",
       "nvd_api_key_replaced": "NVD API key replaced",
-      "daily_rate": "Daily cost"
+      "daily_rate": "Daily cost",
+      "cost_nature": "Cost nature"
     },
     "history": {
       "empty": "No history yet",
@@ -1563,6 +1564,10 @@
         "data_access_node": {
           "added": "Data access added: {{label}}",
           "removed": "Data access removed: {{label}}"
+        },
+        "covered_member": {
+          "added": "Covers {{label}}",
+          "removed": "No longer covers {{label}}"
         }
       },
       "unnamed": {
@@ -1743,7 +1748,13 @@
       "formerRight": "Former permission",
       "dataAccessLimited": "Limited",
       "duplicatedFrom": "Copied from {{name}}",
-      "costRate": "Daily cost"
+      "costRate": "Daily cost",
+      "costShare": "Budget line {{name}}",
+      "costItem": "Entered cost {{name}}",
+      "costItemNoName": "Entered cost",
+      "costShareYear": "Share {{year}}",
+      "costAmountYear": "Amount {{year}}",
+      "wholeLine": "Whole line"
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."
