@@ -498,7 +498,7 @@ describe('costs entries of a project or a request', () => {
     ]), context);
     expect(lines.map((line) => [line.label, line.before, line.after])).toEqual([
       ['Label', 'Trainig', 'Training'],
-      ['Cost nature', '—', 'Software'],
+      ['Cost pool', '—', 'Software'],
       ['Amount 2026', '10,000', '12,000'],
     ]);
   });

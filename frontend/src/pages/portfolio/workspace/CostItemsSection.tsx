@@ -38,6 +38,8 @@ export default function CostItemsSection({ kind, id, data, year, canWrite, natur
   const [editing, setEditing] = React.useState<CostItem | 'new' | null>(null);
   const base = `/portfolio/${kind}/${id}/costs/items`;
   const withNature = !!data.nature_dimension;
+  // The dimension under its own name: an organisation may rename it.
+  const natureLabel = data.nature_dimension?.name || t('portfolio:workspace.costs.items.columns.nature');
 
   const remove = async (item: CostItem) => {
     onError(null);
@@ -62,7 +64,7 @@ export default function CostItemsSection({ kind, id, data, year, canWrite, natur
           <thead>
             <tr>
               <th>{t('portfolio:workspace.costs.items.columns.label')}</th>
-              {withNature && <th>{t('portfolio:workspace.costs.items.columns.nature')}</th>}
+              {withNature && <th>{natureLabel}</th>}
               <th className="r">{t('portfolio:workspace.costs.items.columns.amount', { year })}</th>
               {canWrite && <th aria-hidden />}
             </tr>
@@ -96,6 +98,7 @@ export default function CostItemsSection({ kind, id, data, year, canWrite, natur
           base={base}
           item={editing === 'new' ? null : editing}
           data={data}
+          natureLabel={natureLabel}
           onClose={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null);
@@ -112,10 +115,11 @@ export default function CostItemsSection({ kind, id, data, year, canWrite, natur
  * amount per year: the years of the record, those it already holds, and the next ones added here
  * (E3-9). An emptied amount leaves the year out.
  */
-function CostItemDialog({ base, item, data, onClose, onSaved }: {
+function CostItemDialog({ base, item, data, natureLabel, onClose, onSaved }: {
   base: string;
   item: CostItem | null;
   data: RecordCosts;
+  natureLabel: string;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -179,14 +183,14 @@ function CostItemDialog({ base, item, data, onClose, onSaved }: {
         />
       </PropertyRow>
       {data.nature_dimension && (
-        <PropertyRow label={t('portfolio:workspace.costs.itemDialog.nature')}>
+        <PropertyRow label={natureLabel}>
           <Select
             variant="standard"
             fullWidth
             displayEmpty
             value={categoryId}
             onChange={(event) => setCategoryId(String(event.target.value))}
-            SelectDisplayProps={{ 'aria-label': t('portfolio:workspace.costs.itemDialog.nature') } as React.HTMLAttributes<HTMLDivElement>}
+            SelectDisplayProps={{ 'aria-label': natureLabel } as React.HTMLAttributes<HTMLDivElement>}
           >
             <MenuItem value="">{t('portfolio:workspace.costs.rows.unclassified')}</MenuItem>
             {values.map((value) => <MenuItem key={value.id} value={value.id}>{value.name}</MenuItem>)}

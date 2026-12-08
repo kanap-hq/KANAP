@@ -992,7 +992,7 @@
         "add": "Add a cost",
         "columns": {
           "label": "Label",
-          "nature": "Cost nature",
+          "nature": "Cost pool",
           "amount": "Amount {{year}}"
         },
         "edit": "Edit {{name}}",
@@ -1003,7 +1003,6 @@
         "titleEdit": "Edit cost",
         "label": "Label",
         "labelPlaceholder": "e.g., Payroll team training",
-        "nature": "Cost nature",
         "amounts": "Amount per year ({{currency}})",
         "amountOf": "Amount for {{year}}",
         "amountPlaceholder": "e.g., 12000",

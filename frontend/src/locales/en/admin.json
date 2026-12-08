@@ -1280,7 +1280,7 @@
       "nvd_api_key_set": "NVD API key set",
       "nvd_api_key_replaced": "NVD API key replaced",
       "daily_rate": "Daily cost",
-      "cost_nature": "Cost nature",
+      "cost_nature": "Cost pool",
       "project_column": "Column read by projects"
     },
     "history": {
