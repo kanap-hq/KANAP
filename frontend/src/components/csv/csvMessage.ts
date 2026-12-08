@@ -1,5 +1,6 @@
 import i18next, { type TFunction } from 'i18next';
 import { refusalUsages, usageTotal } from '../../utils/deleteRefusal';
+import { escapeRegExp } from '../../lib/escapeRegExp';
 
 /**
  * An error or warning of a CSV import report. `code` is the key the interface
@@ -58,6 +59,6 @@ export function csvMessageText(item: CsvReportMessage, t: TFunction, columnName?
  */
 export function csvMessageColumn(item: CsvReportMessage, text: string): string | null {
   if (!item.column || namedColumns(item).includes(item.column)) return null;
-  const column = item.column.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const column = escapeRegExp(item.column);
   return new RegExp(`(^|\\W)${column}(\\W|$)`).test(text) ? null : item.column;
 }
