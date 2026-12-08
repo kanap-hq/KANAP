@@ -33,7 +33,7 @@ describe('useSettingsAutosave', () => {
 
   const flushPromises = async () => {
     await act(async () => {
-      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(0);
     });
   };
 
