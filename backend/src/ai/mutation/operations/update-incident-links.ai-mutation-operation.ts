@@ -1,10 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { validate as isUuid } from 'uuid';
 import { z } from 'zod';
-import {
-  applicationParticipantCondition,
-  type ParticipationAccessScope,
-} from '../../../auth/business-contributor-scope';
+import { applicationParticipantCondition } from '../../../auth/business-contributor-scope';
 import { binder } from '../../../common/relations/related-objects';
 import { textOrNull } from '../../../common/text-or-null';
 import { IncidentRelationsService } from '../../../incidents/services/incident-relations.service';
@@ -28,6 +25,7 @@ import {
   AiMutationPreviewPresentation,
   AiPreparedMutationPreview,
 } from '../ai-mutation-operation.types';
+import { previewTarget } from '../ai-preview-target';
 
 type LinkKind = 'assets' | 'applications' | 'technologies';
 const LINK_KINDS: LinkKind[] = ['assets', 'applications', 'technologies'];
@@ -70,16 +68,6 @@ function uniqueRefs(values: unknown): string[] {
 
 function labelOf(ref: string | null, name: string | null, fallback: string): string {
   return [ref, name].map((part) => String(part ?? '').trim()).filter(Boolean).join(' - ') || fallback;
-}
-
-function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {
-  const current = preview.current_values ?? {};
-  return {
-    entity_type: 'incidents',
-    entity_id: preview.target_entity_id ?? null,
-    ref: typeof current.target_ref === 'string' ? current.target_ref : null,
-    title: typeof current.target_title === 'string' ? current.target_title : null,
-  };
 }
 
 function emptyChanges(): StoredLinkChanges {
@@ -271,7 +259,7 @@ export class UpdateIncidentLinksAiMutationOperation implements AiMutationOperati
     }
 
     return {
-      target: buildTarget(preview),
+      target: previewTarget(preview, 'incidents'),
       changes: cardChanges,
       summary,
     };
