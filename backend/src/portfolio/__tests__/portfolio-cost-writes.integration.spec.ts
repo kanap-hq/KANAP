@@ -319,6 +319,38 @@ async function testTheHistory(runner: QueryRunner, w: World) {
   assert.ok(shares.some((item: any) => item.changes.some((change: any) => change.field === 'covered_member' && change.event === 'added')), 'Bob covered');
 }
 
+/**
+ * The History for Lena (limited to the French company), detailed reader of the costs, with and
+ * without the budget right: the decision is her data access (C2). The entries of A, which she
+ * reads, name it by reference and name; those of D, paid by the Spanish company, never come out.
+ */
+async function testTheLimitedHistory(runner: QueryRunner, w: World) {
+  for (const budget of [{}, { budget: 'reader' }]) {
+    const permissions = { portfolio_projects: 'reader', portfolio_requests: 'reader', portfolio_costs: 'contributor', ...budget };
+    await runner.query('SAVEPOINT limited_history');
+    try {
+      await applyDataAccess(runner, w.people.lena);
+      for (const [table, recordId, expected] of [
+        // A: 10 %, then 3 000, then Bob covered.
+        ['portfolio_projects', w.project, ['BL-1: Line A', 'BL-1: Line A', 'BL-1: Line A']],
+        // A: 25 % (D's 40 % is hers to not see).
+        ['portfolio_requests', w.request, ['BL-1: Line A']],
+      ] as const) {
+        const page = await new RecordHistoryService().list(
+          { tenantId: w.tenantId, userId: w.people.lena, isAdmin: false, permissions, manager: runner.manager } as any,
+          table, recordId, { limit: '100' },
+        );
+        const shares = page.items.filter((item: any) => item.subject.kind === 'cost_share');
+        assert.deepEqual(shares.map((item: any) => item.subject.label), expected, `${table}, ${JSON.stringify(budget)}`);
+        const text = JSON.stringify(page);
+        assert.ok(!text.includes(w.lineD) && !text.includes('Line D'), `${table}: D never named`);
+      }
+    } finally {
+      await runner.query('ROLLBACK TO SAVEPOINT limited_history');
+    }
+  }
+}
+
 async function testUnlink(h: Harness, runner: QueryRunner, w: World) {
   const result = await as(runner, w, 'mia', () => h.projects.unlinkCostsLine(w.project, w.lineA, ctxOf(w, runner, 'mia')));
   assert.deepEqual(result.value, { ok: true, changed: true });
@@ -340,6 +372,7 @@ async function run() {
       await testTheRequest(h, runner, w);
       await testTheConversion(h, runner, w);
       await testTheHistory(runner, w);
+      await testTheLimitedHistory(runner, w);
       await testUnlink(h, runner, w);
     } finally {
       await runner.rollbackTransaction();

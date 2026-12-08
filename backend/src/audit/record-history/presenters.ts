@@ -138,6 +138,12 @@ export type PageContext = {
   /** The scoring criteria a project's or a request's rows name: criterion names and option labels, by id. */
   criteria?: Map<string, string>;
   criterionOptions?: Map<string, string>;
+  /**
+   * The budget lines a costs row names (a share, covered members) that the reader reads under their
+   * own data access, whatever their right on the budget (E3-7), by id. A line absent here is never
+   * shown: its row is not an entry.
+   */
+  costLines?: Map<string, RecordHistoryReference>;
 };
 
 const AMOUNT_MEASURES = ['planned', 'committed', 'forecast', 'actual', 'expected_landing'] as const;
@@ -2330,14 +2336,14 @@ function costShareValue(value: unknown): { pct: number } | { amount: number } | 
   return null;
 }
 
-/** The budget line a costs row names; null when the line is outside the reader's data access (never shown). */
-function costShareLine(row: AuditRow, ctx: PageContext): { value: ReturnType<typeof referenceValue> } | null {
+/**
+ * The budget line a costs row names, as the Costs tab names it: decided by the reader's data access
+ * (the lines they read under their own transaction, `costLines`), never by their right on the budget
+ * (E3-7). A line they do not read, or a line deleted since, leaves null: the row is not shown.
+ */
+function costShareLine(row: AuditRow, ctx: PageContext): RecordHistoryReference | null {
   const payload = isPlainObject(row.after_json) ? row.after_json : isPlainObject(row.before_json) ? row.before_json : {};
-  const value = referenceValue(ctx, 'budget_line', payload.opex_id);
-  // A reader of the budget for whom the line is withheld: a line outside their data access, whose
-  // share would describe it. Without the budget right, the line is withheld by its kind alone.
-  if (value && 'hidden' in value && !value.deleted && ctx.readable.budget_line) return null;
-  return { value };
+  return isUuid(payload.opex_id) ? ctx.costLines?.get(payload.opex_id.toLowerCase()) ?? null : null;
 }
 
 /**
@@ -2472,9 +2478,9 @@ function subjectLabel(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: P
       // The requirement code: the page names it as the Compliance tab does.
       return labelOf(row, ['requirement']);
     case 'cost_share': {
-      // The line, by its reference and name, when the reader may name it.
-      const line = costShareLine(row, ctx)?.value;
-      return line && !('hidden' in line) && typeof line.label === 'string' ? line.label : null;
+      // The line, by its reference and its name, as the Costs tab names it.
+      const line = costShareLine(row, ctx);
+      return line ? [line.reference, line.label].filter(Boolean).join(': ') || null : null;
     }
     case 'cost_item':
       return labelOf(row, ['label']);
