@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link as MLink, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 
