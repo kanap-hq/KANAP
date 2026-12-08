@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import {
   COMPACT_SELECT_MAX_WIDTH,
-  COMPACT_SELECT_MIN_WIDTH,
 } from '../../theme/formSx';
 import { HelpdeskTargetingFilterBuilder, buildFilter } from './helpdeskTargeting';
 

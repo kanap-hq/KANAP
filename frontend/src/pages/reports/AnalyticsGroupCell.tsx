@@ -1,4 +1,3 @@
-import React from 'react';
 import { Box } from '@mui/material';
 import type { ICellRendererParams } from 'ag-grid-community';
 import ReportGroupLinkCell, { type ReportGroupLinkParams } from './ReportGroupLinkCell';

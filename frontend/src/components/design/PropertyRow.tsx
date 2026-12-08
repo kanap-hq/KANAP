@@ -2,7 +2,7 @@ import React from 'react';
 import { Box } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { drawerFieldValueSx } from '../../theme/formSx';
-import { FieldLabel } from './FieldLabel';
+import { FieldLabel, mergeSx } from './FieldLabel';
 import { MissingDescription, useInvalidControls } from './invalidControls';
 import InfoHint from '../workspace/InfoHint';
 
@@ -27,13 +27,6 @@ type PropertyGroupProps = {
   children: React.ReactNode;
   sx?: SxProps<Theme>;
 };
-
-function mergeSx(...items: Array<SxProps<Theme> | undefined>): SxProps<Theme> {
-  return items.flatMap((sx) => {
-    if (!sx) return [];
-    return Array.isArray(sx) ? sx : [sx];
-  }) as SxProps<Theme>;
-}
 
 export function PropertyRow({
   children,
