@@ -41,7 +41,6 @@ import { sameStoredValues } from '../common/csv-sheet/unchanged';
 import { assertSetFilterModes, compileAgFilterCondition, compileReferenceFilter, createParamNameGenerator, escapeLikePattern, type FilterTargetConfig } from '../common/ag-grid-filtering';
 import { parseReferenceNumber, parseReferenceSearch } from '../common/parse-item-number';
 import {
-  accentFreeKey,
   findRecordByName,
   ImportMatchState,
   ImportProposals,
