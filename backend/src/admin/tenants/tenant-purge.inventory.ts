@@ -44,6 +44,8 @@ export const TENANT_PURGE_TABLES = [
   'portfolio_activities',
   // Before the projects, the requests and the dimension values its entered costs reference
   'portfolio_cost_items',
+  // Before the projects and the persons its photos reference
+  'portfolio_project_cost_baselines',
   'portfolio_projects',
   'portfolio_requests',
   'portfolio_criterion_values',

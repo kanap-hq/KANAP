@@ -245,6 +245,7 @@ TENANT_TABLES=(
   portfolio_project_attachments
   portfolio_project_business_processes
   portfolio_project_contacts
+  portfolio_project_cost_baselines
   portfolio_project_dependencies
   portfolio_project_effort_allocations
   portfolio_project_milestones
