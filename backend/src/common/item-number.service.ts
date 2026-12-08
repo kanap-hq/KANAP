@@ -62,13 +62,4 @@ export class ItemNumberService {
   ): Promise<number> {
     return allocateSingle(entityType, tenantId, manager);
   }
-
-  async nextItemNumbers(
-    entityType: SequenceEntityType,
-    tenantId: string,
-    count: number,
-    manager: EntityManager,
-  ): Promise<number> {
-    return allocateItemNumbers(entityType, tenantId, count, manager);
-  }
 }

@@ -724,15 +724,6 @@ export class AppAssetAssignmentsService {
     return { items: rows };
   }
 
-  // Backwards compatibility alias
-  async listServersByApps(
-    applicationIds: string[],
-    environments: string[],
-    opts?: ServiceOpts,
-  ) {
-    return this.listAssetsByApps(applicationIds, environments, opts);
-  }
-
   private normalizeNullableId(value: unknown): string | null {
     if (value == null) return null;
     const text = String(value).trim();
