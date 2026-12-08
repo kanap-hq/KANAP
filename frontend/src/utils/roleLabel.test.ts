@@ -51,7 +51,7 @@ describe('roleLabel', () => {
   it('has a name and a description for every shipped role in the four languages', () => {
     const bundles = { en, fr, de, es };
     const english = en.roles.builtIn;
-    expect(Object.keys(english)).toHaveLength(28);
+    expect(Object.keys(english)).toHaveLength(32);
     for (const [slug, copy] of Object.entries(english)) {
       const role = { role_name: copy.name, role_description: copy.description, is_built_in: true };
       for (const lang of ['en', 'fr', 'de', 'es'] as const) {

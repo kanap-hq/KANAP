@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, CardContent, Stack, Typography } from '@mui/material';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Alert, Box, Button, Card, CardContent, Stack, Typography } from '@mui/material';
+import { useQueryClient } from '@tanstack/react-query';
 import AddIcon from '@mui/icons-material/Add';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
+import { useAuth } from '../../../auth/AuthContext';
+import DailyCostField, { COST_RATES_QUERY_KEY, useCostRates } from '../components/DailyCostField';
 import { SettingsSaveStatus } from '../../../components/settings';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { employmentTypeLabel, keepsShippedEmploymentTypeName } from '../../../utils/employmentTypeLocalization';
@@ -16,7 +19,10 @@ import { useSettingsDelete } from './useSettingsDelete';
 import { useSettingSwitches } from './useSettingSwitches';
 import { ValueRow } from './ValueRow';
 
-/** The contract types tab: the contract types of the contributors. */
+/**
+ * The contract types tab: the contract types of the contributors, and their daily cost for whoever
+ * reads the rates (`portfolio_costs:contributor`), written by `portfolio_costs:admin`.
+ */
 export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
   const { t } = useTranslation(['portfolio', 'common']);
   const invalidate = useInvalidateSharedLists();
@@ -72,6 +78,34 @@ export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
   }), [deleteItem, employmentTypes, locale, t]);
 
   const switches = useSettingSwitches();
+  const { hasLevel } = useAuth();
+  const queryClient = useQueryClient();
+  const rates = useCostRates(hasLevel('portfolio_costs', 'contributor'));
+  const canEditRates = hasLevel('portfolio_costs', 'admin');
+  // A daily cost saves on leaving its field, through the page's one autosave.
+  const saveRate = (typeId: string, next: number | null) => {
+    switches.autosave.choose(`rate:${typeId}`, async () => {
+      if (next == null) await api.delete(`/portfolio/cost-rates/employment-types/${typeId}`);
+      else await api.put(`/portfolio/cost-rates/employment-types/${typeId}`, { daily_rate: next });
+      await queryClient.invalidateQueries({ queryKey: COST_RATES_QUERY_KEY });
+    });
+  };
+  const rateField = rates.data ? (type: EmploymentType) => {
+    const label = employmentTypeLabel(type, locale, employmentTypes);
+    const refusal = switches.autosave.errorOf(`rate:${type.id}`);
+    return (
+      <Box sx={{ width: 140, flexShrink: 0 }}>
+        <DailyCostField
+          value={rates.data.employment_types.find((rate) => rate.employment_type_id === type.id)?.daily_rate ?? null}
+          currency={rates.data.currency}
+          readOnly={!canEditRates}
+          ariaLabel={t('settings.employmentTypes.dailyCostOf', { name: label })}
+          error={refusal ? getApiErrorMessage(refusal, t, t('settings.employmentTypes.messages.updateFailed')) : null}
+          onCommit={(next) => saveRate(type.id, next)}
+        />
+      </Box>
+    );
+  } : undefined;
   const handleToggleEmploymentType = (type: EmploymentType) => {
     if (!canEdit) return;
     switches.toggle(type.id, type.is_active, async (is_active) => {
@@ -97,18 +131,20 @@ export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
 
   return (
     <>
-      {canEdit && (
+      {(canEdit || canEditRates) && (
         <TabActions>
           <Stack direction="row" spacing={1} alignItems="center">
             <SettingsSaveStatus status={switches.autosave.status} />
-            {employmentTypes.length === 0 && (
+            {canEdit && employmentTypes.length === 0 && (
               <Button variant="action" startIcon={<PlaylistAddIcon sx={{ fontSize: '14px !important' }} />} onClick={handleSeedEmploymentTypes}>
                 {t('settings.actions.seedDefaults')}
               </Button>
             )}
-            <Button variant="action-primary" startIcon={<AddIcon sx={{ fontSize: '14px !important' }} />} onClick={handleCreateEmploymentType}>
-              {t('settings.actions.addEmploymentType')}
-            </Button>
+            {canEdit && (
+              <Button variant="action-primary" startIcon={<AddIcon sx={{ fontSize: '14px !important' }} />} onClick={handleCreateEmploymentType}>
+                {t('settings.actions.addEmploymentType')}
+              </Button>
+            )}
           </Stack>
         </TabActions>
       )}
@@ -130,6 +166,8 @@ export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
         onEdit={handleEditEmploymentType}
         onDelete={handleDeleteEmploymentType}
         onToggle={handleToggleEmploymentType}
+        rateField={rateField}
+        currency={rates.data?.currency}
       />
 
       <NameDescriptionDialog
@@ -161,12 +199,17 @@ function EmploymentTypesSection({
   onEdit,
   onDelete,
   onToggle,
+  rateField,
+  currency,
 }: {
   employmentTypes: EmploymentType[];
   canEdit: boolean;
   onEdit: (type: EmploymentType) => void;
   onDelete: (id: string) => void;
   onToggle: (type: EmploymentType) => void;
+  /** The daily cost of a type, for whoever reads the rates. */
+  rateField?: (type: EmploymentType) => ReactNode;
+  currency?: string;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
   const locale = useCatalogLocale();
@@ -184,6 +227,11 @@ function EmploymentTypesSection({
       <Card>
         <CardContent sx={{ p: 2 }}>
           <Stack spacing={1}>
+            {rateField && (
+              <Typography sx={{ alignSelf: 'flex-end', width: 140, mr: 1, fontSize: 12, color: 'kanap.text.tertiary' }}>
+                {t('settings.employmentTypes.dailyCostColumn', { currency })}
+              </Typography>
+            )}
             {employmentTypes.map((type) => (
               <ValueRow
                 key={type.id}
@@ -196,6 +244,7 @@ function EmploymentTypesSection({
                 onEdit={() => onEdit(type)}
                 // The server refuses the delete of a built-in type: no Delete.
                 onDelete={type.is_system ? undefined : () => onDelete(type.id)}
+                trailing={rateField?.(type)}
               />
             ))}
           </Stack>

@@ -73,7 +73,7 @@ function controllers() {
     projects: new PortfolioProjectsController(
       projects, undefined as any, undefined as any, undefined as any, {
         acquireLockBySource: async () => ({ acquired: true }),
-      } as any, undefined as any, undefined as any, undefined as any,
+      } as any, undefined as any, undefined as any, undefined as any, undefined as any,
     ),
     tasks: new PortfolioProjectTasksController(undefined as any, undefined as any, undefined as any, projects, undefined as any),
   };

@@ -1278,7 +1278,8 @@
       "cve_list_feed_enabled": "Lectura de la lista de CVE.org",
       "technology_catalog_sync_enabled": "Lectura del catálogo de tecnologías",
       "nvd_api_key_set": "Clave de API de la NVD definida",
-      "nvd_api_key_replaced": "Clave de API de la NVD reemplazada"
+      "nvd_api_key_replaced": "Clave de API de la NVD reemplazada",
+      "daily_rate": "Coste diario"
     },
     "history": {
       "empty": "Todavía no hay historial",
@@ -1741,7 +1742,8 @@
       "primaryRole": "Rol principal",
       "formerRight": "Permiso anterior",
       "dataAccessLimited": "Limitado",
-      "duplicatedFrom": "Copiado de {{name}}"
+      "duplicatedFrom": "Copiado de {{name}}",
+      "costRate": "Coste diario"
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."
@@ -2050,7 +2052,8 @@
       "users": "Usuarios",
       "vulnerability_notifications": "Correos de vulnerabilidades enviados",
       "working_day_profiles": "Calendarios laborales",
-      "installation_entra_settings": "Aplicación de Microsoft de la instalación"
+      "installation_entra_settings": "Aplicación de Microsoft de la instalación",
+      "portfolio_cost_rates": "Costes diarios"
     },
     "title": "Registro de auditoría",
     "values": {
@@ -2931,6 +2934,22 @@
         "name": "Administrador de portafolio",
         "description": "Control total de la gestión de portafolio: solicitudes, proyectos y planificación"
       },
+      "portfolioCostsAdministrator": {
+        "name": "Administrador de costes del portafolio",
+        "description": "Control total de los costes del portafolio, incluidos los costes diarios de los tipos de contrato y de las personas"
+      },
+      "portfolioCostsDetailedReader": {
+        "name": "Lector detallado de costes del portafolio",
+        "description": "Acceso de solo lectura a los costes del portafolio, persona por persona, costes diarios incluidos"
+      },
+      "portfolioCostsMember": {
+        "name": "Miembro de costes del portafolio",
+        "description": "Puede leer los costes del portafolio persona por persona y gestionar los costes de los proyectos y de las solicitudes"
+      },
+      "portfolioCostsReader": {
+        "name": "Lector de costes del portafolio",
+        "description": "Acceso de solo lectura a los resúmenes de los costes del portafolio, por tipo de contrato"
+      },
       "portfolioMember": {
         "name": "Miembro de portafolio",
         "description": "Puede gestionar las solicitudes, los proyectos y la planificación del portafolio"
@@ -2980,6 +2999,11 @@
       "none": "Ninguno",
       "reader": "Lector"
     },
+    "levelsByResource": {
+      "portfolio_costs": {
+        "contributor": "Lector detallado"
+      }
+    },
     "messages": {
       "administratorLocked": "El administrador tiene acceso completo y no puede ser modificado.",
       "builtInLocked": "Los roles integrados proporcionan patrones de acceso estándar y no pueden ser modificados. Use Duplicar para crear una copia personalizable.",
@@ -2989,6 +3013,9 @@
       "deleteFailed": "No se pudo eliminar el rol.",
       "loadFailed": "No se pudieron cargar los roles.",
       "saveFailed": "No se pudo guardar el rol."
+    },
+    "resourceHints": {
+      "portfolio_costs": "El nivel Lector muestra importes por tipo de contrato que, con los días de cada persona, permiten deducir un coste diario. Para ocultar los costes, elija el nivel Ninguno."
     },
     "resources": {
       "accounts": "Cuentas",
@@ -3012,6 +3039,7 @@
       "knowledge": "Conocimiento",
       "locations": "Ubicaciones",
       "organization": "Organización",
+      "portfolio_costs": "Costes del portafolio",
       "portfolio_planning": "Planificación de portafolio",
       "portfolio_projects": "Proyectos de portafolio",
       "portfolio_reports": "Informes de portafolio",
