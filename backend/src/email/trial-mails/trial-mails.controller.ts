@@ -1,6 +1,7 @@
 import { Controller, Get, Header, Headers, HttpCode, HttpStatus, NotFoundException, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { Public } from '../../auth/public.decorator';
+import { escapeHtml } from '../../common/escape-html';
 import { MultiTenantOnlyGuard } from '../../common/feature-gates';
 import { discoveryCallConfig } from '../../discovery-call/discovery-call.config';
 import type { DiscoveryCallPlacement } from '../../discovery-call/discovery-call.service';
@@ -10,10 +11,6 @@ import { PRODUCT_NAME } from '../../config/product';
 
 /** The placements of the call links in the e-mails. */
 const MAIL_PLACEMENTS = new Set<string>(['mail_j0', 'mail_j5']);
-
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
-}
 
 /** A small page in the style of the e-mails: one sentence, optionally one button. */
 function page(locale: string, title: string, message: string, form?: { action: string; label: string }): string {

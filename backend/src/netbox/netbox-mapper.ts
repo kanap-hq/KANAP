@@ -3,6 +3,7 @@ import { NetboxNotice, netboxNotice } from './netbox-notice';
 import { NetboxLocation, NetboxLocationIndex, NetboxObject, NetboxObjectType } from './netbox.types';
 import { isRecord } from '../common/object-guards';
 import { isValidHostname } from '../assets/hostname.util';
+import { textOrNull } from '../common/text-or-null';
 
 // Pure normalisation and mapping: Netbox JSON in, a KANAP asset/hardware patch
 // out. No database, no HTTP, so the whole matrix is unit-testable.
@@ -128,12 +129,6 @@ const NETBOX_STATUS_MAP: Record<string, string> = {
  * an administrator wants to see on the asset.
  */
 const NETBOX_ATTENTION_STATUSES = new Set(['offline', 'failed', 'paused']);
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized || null;
-}
 
 function nestedText(value: unknown, key: string): string | null {
   return isRecord(value) ? textOrNull(value[key]) : null;
