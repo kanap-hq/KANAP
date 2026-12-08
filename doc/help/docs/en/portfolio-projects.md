@@ -18,6 +18,7 @@ For portfolio-wide sequencing and roadmap work, use [Portfolio Planning](portfol
 - `portfolio_projects:member`: create projects and manage project data, status, team, relations, timeline, effort, tasks, scoring, comments, and decisions
 - `portfolio_projects:admin`: includes member capabilities and can also import and export, save priority overrides and maintain other users' project-overhead time entries
 - `portfolio_costs:reader`: see the [Costs](#costs) tab of the projects you can open
+- `portfolio_costs:member`: set the share of the budget lines, the members they cover and the entered costs on the **Costs** tab. Linking and unlinking a budget line there also needs `budget:reader`
 - Knowledge viewing also requires Knowledge access
 - Creating or linking standalone knowledge also requires a Knowledge creation role
 
@@ -308,19 +309,70 @@ When the project moves to **In Progress**, Kadratis captures baseline effort val
 
 ## Costs { #costs }
 
-The **Costs** tab shows what the project's time costs, in the reporting currency. It shows for people with the **Portfolio costs** right (see [Roles](roles.md)). Three figures, per fiscal year:
+The **Costs** tab shows what the project costs, in the reporting currency. It shows for people with the **Portfolio costs** right (see [Roles](roles.md)). The cost has three sources: the time of the team, the budget lines linked to the project, and costs entered by hand. Three figures, per fiscal year:
 
-- **Estimate**: the estimated effort, shared among people as the **Effort** tab shares it, times each person's daily cost
-- **Actual**: the time logged on the project and its tasks, times the daily cost of whoever logged it. Eight hours count as one day
-- **At completion**: the actual cost, plus the remaining work (the share of the estimate that progress does not yet cover) at the same daily costs
+- **Estimate**: the estimated effort at each person's daily cost, plus the share of the budget lines and the entered costs
+- **Actual**: the time logged on the project and its tasks, times the daily cost of whoever logged it. Eight hours count as one day. Purchases are not followed: the budget lines and the entered costs add nothing here
+- **At completion**: the actual cost of the time, plus the remaining work at the same daily costs, plus the share of the budget lines and the entered costs
+
+The band at the top gives the three figures for the whole project. Below it, one tab per fiscal year. The years are those of the planned dates (the current year when the project has none), plus the years of the time, of the shares and of the entered costs.
+
+The figures are computed each time the tab opens. Change a daily cost or revise a budget line and the figures follow, past years included.
+
+### The summary
+
+The first table adds up the year:
+
+- **Time**: the cost of the time, grouped by contract type. The **Reader** level sees these groups only. From **Detailed reader** up, each group lists its people, with their days and their daily cost. A person's name opens their contributor profile, and a warning icon marks a missing daily cost: its tooltip says what is missing. **Days not valued** counts the days that add nothing to the amounts: those of a person with a daily cost of zero or without one, and time logged or estimated for no person
+- **The budget lines and the entered costs**, one row per value of the **Cost pool** dimension, under the name your organisation gave it (see [Recommended dimensions](analytics.md#recommended-dimensions)). A line takes its own value of that dimension; an entered cost, the one chosen for it. **Unclassified** holds the others. Without that dimension, a single row holds them all
+- **Lines outside your access**: the lines you cannot read, on one row with their count and their amount. Their name and reference never show
+- **Total**
 
 A person's daily cost is the one on their contributor profile, or else the one of their contract type (see [Portfolio Settings](portfolio-settings.md#daily-cost)). The estimate is spread evenly over the planned dates, from the planned start to the planned end. The remaining work is spread from today (or the planned start, if later) to the planned end.
 
-The table groups the amounts by contract type. The **Reader** level sees these groups only. From **Detailed reader** up, each group lists its people, with their days and their daily cost. A person's name opens their contributor profile, and a warning icon marks a missing daily cost: its tooltip says what is missing.
+### Budget lines
 
-**Days not valued** counts the days that add nothing to the amounts: those of a person with a daily cost of zero or without one, and time logged or estimated for no person.
+The **Budget lines** table lists, for the year shown, the lines linked to the project and the lines that name the project in the budget file. For each line: its reference, its name, its supplier (only for people who read the budget), its amount in the column read, the share of the project in percent and the cost kept for the project.
 
-The costs are computed each time the tab opens. Change a daily cost and the figures follow, past years included.
+The column read is chosen in [Budget columns](budget-operations.md#budget-columns). By default it is the default column of the budget, and it follows that column when it changes. The amounts are in the reporting currency. A warning icon marks a year without an exchange rate for the line's currency: that amount is not counted.
+
+A line counts whole until a share is entered. The share is entered per year, in percent or in amount, and the two show together: typing one works out the other. The value you typed last is the one kept:
+
+- **A percentage** follows the line: revise the line, and the project's cost changes with it
+- **An amount** stays fixed, whatever happens to the line
+
+Empty the field to count the whole line again. A year in which the line has no amount counts zero, even with a share in amount.
+
+A line that names the project in the budget file counts whole. An info icon says so, and its share cannot be changed here: change the budget file instead.
+
+With the **Member** level on Portfolio costs and a read of the budget, **Link a budget line** adds a line you can read in the budget, and the cross on a row removes it. It is the same link as on the **Relations** tab, which shows the change at once.
+
+### Members covered by a line
+
+An external contractor is often paid through a budget line, while logging time on the project. To avoid counting that person twice, tick the people a line covers in the share window. The window lists every person of the project team (the leads and the team members), with their contract type.
+
+For a covered person:
+
+- the estimate and the remaining work of their time add nothing: the line counts instead
+- their logged time stays in the actual, so you can compare it with the line
+- the time rows say **covered by** and the line's reference, or **covered by a line outside your access** when only lines you cannot read cover them
+
+A person who leaves the team counts again at their daily cost. The covered members show from the **Detailed reader** level, under each line.
+
+### Entered costs
+
+An entered cost is for what is neither time nor a budget line, for example a training paid by another department. It has a label, a value of the **Cost pool** dimension (when your organisation has it) and an amount per fiscal year. The window offers the years of the project; **Add** and the next year adds a year after them. An empty amount leaves its year out.
+
+### Who sees and changes what
+
+- **Reader**: the summary, the budget lines with their share, the entered costs and the totals. No person and no daily cost
+- **Detailed reader**: also the people, their daily costs and the members each line covers
+- **Member**: also changes the shares, the members covered and the entered costs. Linking and unlinking a line also needs a read of the budget, and only lines you can read are offered
+- **Admin**: also sets the daily costs (see [Portfolio Settings](portfolio-settings.md#daily-cost))
+
+You do not need a right on the budget to read the lines with their share: the **Costs** tab names them for every reader of the costs. With limited data access, the lines outside your access stay on their own row, and the total stays complete.
+
+The changes of shares, covered members and entered costs show on the **History** tab, for the people who hold the matching level. When a request becomes a project, its links with their shares and its entered costs follow into the project. Only the links that the person who converts can read are carried over.
 
 ## Scoring
 
