@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, EntityManager, DataSource } from 'typeorm';
+import { EntityManager, DataSource } from 'typeorm';
 import { NotificationPreferences } from './notification-preferences.entity';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
@@ -13,8 +12,6 @@ import { withTenant } from '../common/tenant-runner';
 @Injectable()
 export class NotificationPreferencesService {
   constructor(
-    @InjectRepository(NotificationPreferences)
-    private readonly repo: Repository<NotificationPreferences>,
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
   ) {}
