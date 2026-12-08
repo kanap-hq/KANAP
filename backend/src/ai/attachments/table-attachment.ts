@@ -382,7 +382,6 @@ const CLOSING_ROOM = 360;
  */
 export function tableSummaryText(input: { attachmentId: string; filename: string; summary: TableSummary }): string {
   const { summary } = input;
-  const columns = summary.columns.slice(0, TABLE_SUMMARY_MAX_COLUMNS);
   const sampleCount = Math.min(summary.sampleRows.length, TABLE_SUMMARY_SAMPLE_ROWS);
   const distinct = summary.distinct && summary.distinct.columns.length > 0 ? summary.distinct : null;
   const length = (lines: string[]) => lines.reduce((sum, line) => sum + line.length + 1, 0);
