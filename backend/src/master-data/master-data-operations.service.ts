@@ -116,9 +116,6 @@ export function companyCopyName(
 export class MasterDataOperationsService {
   constructor(
     @InjectRepository(Company) private readonly companyRepo: Repository<Company>,
-    @InjectRepository(CompanyMetric) private readonly companyMetricRepo: Repository<CompanyMetric>,
-    @InjectRepository(Department) private readonly departmentRepo: Repository<Department>,
-    @InjectRepository(DepartmentMetric) private readonly departmentMetricRepo: Repository<DepartmentMetric>,
     private readonly companyMetricsService: CompanyMetricsService,
     private readonly departmentMetricsService: DepartmentMetricsService,
     private readonly freeze: FreezeService,

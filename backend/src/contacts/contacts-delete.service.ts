@@ -15,7 +15,6 @@ export class ContactsDeleteService extends BaseDeleteService<ExternalContact> {
 
   constructor(
     @InjectRepository(ExternalContact) repository: Repository<ExternalContact>,
-    @InjectRepository(SupplierContactLink) private readonly linksRepo: Repository<SupplierContactLink>,
     audit: AuditService,
   ) {
     super(repository, null, audit, {
