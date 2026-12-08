@@ -64,6 +64,7 @@ export function localizedBudgetColumnsAiContext(
       measure: entry.measure,
       shown: entry.shown,
       default: entry.default,
+      projects: entry.projects,
     };
     const custom = settings.labels[entry.measure]?.trim();
     if (custom) return { ...base, name: custom };
