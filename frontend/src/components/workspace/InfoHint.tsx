@@ -1,4 +1,3 @@
-import React from 'react';
 import { Tooltip, type TooltipProps } from '@mui/material';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 

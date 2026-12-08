@@ -13,6 +13,7 @@ import {
 } from './prtg.types';
 import { isRecord } from '../../common/object-guards';
 import { readStreamWithCaps, StreamLimitError } from '../../common/bounded-stream';
+import { textOrNull } from '../../common/text-or-null';
 
 // Sessionless HTTP client for the PRTG classic API (v1). Auth material rides
 // in the query string (apitoken, or username+passhash fallback), so NO error
@@ -124,14 +125,6 @@ function connectionTimeoutMs(connection: PrtgConnection): number {
 // Optional DI token so specs can inject a fake transport; production leaves
 // it unbound and the client uses the fetch bound to the validated target.
 export const PRTG_FETCH_IMPLEMENTATION = 'PRTG_FETCH_IMPLEMENTATION';
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) {
-    return null;
-  }
-  const normalized = String(value).trim();
-  return normalized || null;
-}
 
 export function finiteNumberOrNull(value: unknown): number | null {
   if (typeof value === 'number') {

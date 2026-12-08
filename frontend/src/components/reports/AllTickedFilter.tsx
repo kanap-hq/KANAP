@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import MultiChoiceField from '../fields/MultiChoiceField';
 import { ReportFilter, reportFilterSelectSx } from './ReportLayout';
 import { useHeldChoices } from '../fields/useHeldChoices';

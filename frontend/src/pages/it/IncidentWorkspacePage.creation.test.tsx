@@ -1,4 +1,3 @@
-import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
@@ -66,7 +65,6 @@ vi.mock('./incidents/IncidentDeleteButton', () => ({ default: () => null }));
 
 const mocked = vi.mocked(api);
 const incidents = vi.mocked(incidentsApi);
-const TITLE = 'common:buttons.editTitle';
 
 const created: Incident = {
   id: 'inc-new', item_number: 4, title: 'Mail outage', description: null, status: 'open', severity: 'minor', category: null,

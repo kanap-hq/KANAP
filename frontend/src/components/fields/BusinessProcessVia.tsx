@@ -1,4 +1,3 @@
-import React from 'react';
 import { businessProcessPathTitle } from './businessProcessOption';
 import TextTooltip from '../workspace/TextTooltip';
 

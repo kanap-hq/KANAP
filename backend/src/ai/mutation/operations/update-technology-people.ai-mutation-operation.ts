@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { escapeMarkdownLabel, previewSummaryText, quoted, technologyContactCardText, technologyContactLine, technologyOwnerCardText, technologyOwnerLine, technologyPeopleRestoreCardText, writeActionText, type AiWriteLanguage } from '../../ai-write-texts';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../../ai.types';
+import { assertKnownKeys } from '../ai-known-keys';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
 import { AiTechnologyMutationSupportService } from '../ai-technology-mutation-support.service';
@@ -114,14 +115,6 @@ function contactLabel(row: { first_name?: string | null; last_name?: string | nu
   return contactName(row) || text(row.email) || 'Unnamed contact';
 }
 
-/** A plan step reaches `prepareCreatePreview` without the Zod schema: the keys are checked here too. */
-function assertKnownKeys(value: Record<string, unknown>, allowed: readonly string[], toolName: string): void {
-  const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
-  if (unknown.length) {
-    throw new BadRequestException(`Unknown field "${unknown[0]}" for ${toolName}. Allowed: ${allowed.join(', ')}.`);
-  }
-}
-
 function groupEntries(value: unknown, allowed: readonly string[], toolName: string): Record<string, unknown> {
   if (value === undefined || value === null) return {};
   if (typeof value !== 'object' || Array.isArray(value)) {
@@ -170,7 +163,6 @@ export class UpdateTechnologyPeopleAiMutationOperation implements AiMutationOper
   ): Promise<AiPreparedMutationPreview> {
     const request = this.normalizeRequest(input);
     const technology = await this.support.resolveTechnology(context, request.technology);
-    const opts = { manager: context.manager, tenantId: context.tenantId };
     const currentOwners = await this.readOwners(context, technology.id);
     const currentContacts = await this.readContacts(context, technology.id);
     const stored = await this.normalizeChanges(context, request, currentOwners, currentContacts);

@@ -15,6 +15,7 @@ import { parseCredentialRef } from '../providers/adapter-config.service';
 import { AdapterErrorCode, AdapterEvidenceSeed, AdapterResult } from '../providers/provider.types';
 import { AiExternalMcpMockTransport, ExternalMcpMockToolDefinition } from './ai-external-mcp-mock-transport.service';
 import { codedForbidden, requestContextMissing } from '../../../auth/module-right-required';
+import { asRecord } from '../../../common/object-guards';
 
 const SECRET_KEY_RE = /(api[-_]?key|token|secret|password|authorization|cookie|session|client_secret)/i;
 const SERVER_KEY_RE = /^[a-z0-9][a-z0-9_.-]{1,126}$/;
@@ -68,12 +69,6 @@ export type SaveExternalMcpToolSnapshotInput = {
   redactionPolicy?: Record<string, unknown> | null;
   metadata?: Record<string, unknown> | null;
 };
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
 
 function containsPlaintextSecret(value: unknown): boolean {
   if (!value || typeof value !== 'object') {

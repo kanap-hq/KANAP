@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { Features } from '../config/features';
 import { sameSecretDestination } from '../common/secret-destination';
 import { assertPublicHttpUrl } from '../common/ssrf-guard';
+import { textOrNull } from '../common/text-or-null';
 import { AiModelConfig } from './ai-model-config.entity';
 import { AiModelReadiness, AiModelResolverService } from './ai-model-resolver.service';
 import { AiSettings } from './ai-settings.entity';
@@ -80,14 +81,8 @@ export type UpdateAiSettingsInput = {
   accept_builtin_provider_key?: string | null;
 };
 
-function normalizeNullableString(value: string | null | undefined): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized === '' ? null : normalized;
-}
-
 function normalizeHttpUrl(value: string | null | undefined, fieldName: string): string | null {
-  const normalized = normalizeNullableString(value);
+  const normalized = textOrNull(value);
   if (!normalized) {
     return null;
   }
@@ -325,7 +320,7 @@ export class AiSettingsService {
       settings.mcp_enabled = input.mcp_enabled === true;
     }
     if (Object.prototype.hasOwnProperty.call(input, 'chat_model_config_id')) {
-      const configId = normalizeNullableString(input.chat_model_config_id);
+      const configId = textOrNull(input.chat_model_config_id);
       if (configId) {
         const config = await (opts?.manager ?? this.repo.manager)
           .getRepository(AiModelConfig)
@@ -367,11 +362,11 @@ export class AiSettingsService {
       settings.glpi_url = normalizedGlpi;
     }
     if (Object.prototype.hasOwnProperty.call(input, 'glpi_user_token')) {
-      const raw = normalizeNullableString(input.glpi_user_token);
+      const raw = textOrNull(input.glpi_user_token);
       settings.glpi_user_token_encrypted = raw ? this.cipher.encrypt(raw) : null;
     }
     if (Object.prototype.hasOwnProperty.call(input, 'glpi_app_token')) {
-      const raw = normalizeNullableString(input.glpi_app_token);
+      const raw = textOrNull(input.glpi_app_token);
       settings.glpi_app_token_encrypted = raw ? this.cipher.encrypt(raw) : null;
     }
 
@@ -379,14 +374,14 @@ export class AiSettingsService {
     // empties every secret the same request does not bring again.
     const glpiAddressChanged = !sameSecretDestination(previousGlpiUrl, settings.glpi_url);
     if (glpiAddressChanged) {
-      if (!normalizeNullableString(input.glpi_user_token)) settings.glpi_user_token_encrypted = null;
-      if (!normalizeNullableString(input.glpi_app_token)) settings.glpi_app_token_encrypted = null;
+      if (!textOrNull(input.glpi_user_token)) settings.glpi_user_token_encrypted = null;
+      if (!textOrNull(input.glpi_app_token)) settings.glpi_app_token_encrypted = null;
     }
     // A token replaced at the same address leaves both sides of the entry alike: the entry says which.
     const glpiUserTokenReplaced = !glpiAddressChanged
-      && !!normalizeNullableString(input.glpi_user_token) && !!previousGlpiSecrets[1];
+      && !!textOrNull(input.glpi_user_token) && !!previousGlpiSecrets[1];
     const glpiAppTokenReplaced = !glpiAddressChanged
-      && !!normalizeNullableString(input.glpi_app_token) && !!previousGlpiSecrets[2];
+      && !!textOrNull(input.glpi_app_token) && !!previousGlpiSecrets[2];
 
     if (Object.prototype.hasOwnProperty.call(input, 'accept_builtin_provider_key')) {
       const requestedKey = input.accept_builtin_provider_key;

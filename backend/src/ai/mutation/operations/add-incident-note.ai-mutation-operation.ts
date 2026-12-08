@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { textOrNull } from '../../../common/text-or-null';
 import { IncidentEntriesService } from '../../../incidents/services/incident-entries.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import {
@@ -17,6 +18,7 @@ import {
   AiMutationPreviewPresentation,
   AiPreparedMutationPreview,
 } from '../ai-mutation-operation.types';
+import { previewTarget } from '../ai-preview-target';
 
 const ISO_WITH_ZONE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 
@@ -25,22 +27,6 @@ type AddIncidentNoteInput = {
   content: string;
   occurred_at?: string | null;
 };
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized || null;
-}
-
-function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {
-  const current = preview.current_values ?? {};
-  return {
-    entity_type: 'incidents',
-    entity_id: preview.target_entity_id ?? null,
-    ref: typeof current.target_ref === 'string' ? current.target_ref : null,
-    title: typeof current.target_title === 'string' ? current.target_title : null,
-  };
-}
 
 /**
  * A note in the journal of one incident, through `IncidentEntriesService.createNote`: the service
@@ -145,7 +131,7 @@ export class AddIncidentNoteAiMutationOperation implements AiMutationOperation<A
     }
 
     return {
-      target: buildTarget(preview),
+      target: previewTarget(preview, 'incidents'),
       changes: {
         note: {
           label: incidentNoteLabel(language),

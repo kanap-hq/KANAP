@@ -265,10 +265,6 @@ function recordValue(value: unknown): Record<string, unknown> | null {
   return isRecord(value) ? value : null;
 }
 
-function nonEmptyString(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
-}
-
 // Keep in sync with the backend resolution in
 // backend/src/ai/control-plane/agent/ticketing-binding.ts (resolveTicketingBinding):
 // same fallback chain (provider_bindings_json.ticketing -> scope_policy_json)
@@ -278,16 +274,16 @@ export function ticketingProviderKeyForDefinition(
 ): string | null {
   const bindings = recordValue(definition?.provider_bindings_json);
   const ticketing = recordValue(bindings?.ticketing);
-  const boundProviderKind = nonEmptyString(ticketing?.provider_kind) ?? 'ticketing';
-  const boundProviderKey = nonEmptyString(ticketing?.provider_key);
+  const boundProviderKind = stringValue(ticketing?.provider_kind) ?? 'ticketing';
+  const boundProviderKey = stringValue(ticketing?.provider_key);
   if (boundProviderKind === 'ticketing' && boundProviderKey) {
     return boundProviderKey;
   }
 
   const scope = recordValue(definition?.scope_policy_json);
-  const scopeProviderKind = nonEmptyString(scope?.provider_kind) ?? 'ticketing';
-  const scopeProviderKey = nonEmptyString(scope?.provider_key);
-  const scopeTargetKind = nonEmptyString(scope?.target_kind);
+  const scopeProviderKind = stringValue(scope?.provider_kind) ?? 'ticketing';
+  const scopeProviderKey = stringValue(scope?.provider_key);
+  const scopeTargetKind = stringValue(scope?.target_kind);
   if (scopeProviderKind !== 'ticketing' || (scopeTargetKind && scopeTargetKind !== 'ticket')) {
     return null;
   }
@@ -306,8 +302,8 @@ export function providerBindingForDefinition(
 ): { providerKind: string; providerKey: string } | null {
   const bindings = recordValue(definition?.provider_bindings_json);
   const binding = recordValue(bindings ? bindings[kind] : null);
-  const boundProviderKind = nonEmptyString(binding?.provider_kind) ?? kind;
-  const boundProviderKey = nonEmptyString(binding?.provider_key);
+  const boundProviderKind = stringValue(binding?.provider_kind) ?? kind;
+  const boundProviderKey = stringValue(binding?.provider_key);
   if (boundProviderKind === kind && boundProviderKey) {
     return { providerKind: boundProviderKind, providerKey: boundProviderKey };
   }

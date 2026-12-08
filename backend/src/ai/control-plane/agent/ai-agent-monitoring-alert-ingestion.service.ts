@@ -4,6 +4,7 @@ import { ScheduledTasksService } from '../../../admin/scheduled-tasks/scheduled-
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { withTenantExecution } from '../../../common/tenant-runner';
 import { AiAgentControlService } from '../agent-control/ai-agent-control.service';
+import { parsePositiveIntEnv } from '../agent-control/ai-agent-llm-client';
 import { AiAgentBuiltinQuotaService } from './ai-agent-builtin-quota.service';
 import { AiAgentDefinition } from '../entities/ai-agent-definition.entity';
 import { AiAgentTargetState } from '../entities/ai-agent-target-state.entity';
@@ -95,11 +96,6 @@ type MonitoringDefinitionPollState = {
   // already queued is still drained (see detectDefinition).
   detectionSkipped?: boolean;
 };
-
-function parsePositiveIntEnv(value: string | undefined, fallback: number): number {
-  const parsed = Number.parseInt(String(value ?? '').trim(), 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
 
 function ingestionState(definition: AiAgentDefinition): Record<string, unknown> | null {
   const metadata = definition.metadata_json;

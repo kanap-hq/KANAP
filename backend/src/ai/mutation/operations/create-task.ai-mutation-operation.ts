@@ -2,11 +2,13 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { validate as isUuid } from 'uuid';
 import { normalizeMarkdownRichText } from '../../../common/markdown-worker';
+import { textOrNull } from '../../../common/text-or-null';
 import { AiPolicyService } from '../../ai-policy.service';
 import { assertRecordInWriteScope } from '../ai-write-levels';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
+import { previewTarget } from '../ai-preview-target';
 import {
   AiTaskCreateTarget,
   AiTaskMutationSupportService,
@@ -50,28 +52,10 @@ function normalizeRelationType(value: unknown): unknown {
   return normalized;
 }
 
-function textOrNull(value: unknown): string | null {
-  if (value == null) {
-    return null;
-  }
-  const normalized = String(value).trim();
-  return normalized || null;
-}
-
 function parseEntityList(value: unknown): string[] {
   if (value == null) return [];
   const raw = Array.isArray(value) ? value : String(value).split(',');
   return Array.from(new Set(raw.map((item) => String(item || '').trim()).filter(Boolean)));
-}
-
-function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {
-  const current = preview.current_values ?? {};
-  return {
-    entity_type: 'tasks',
-    entity_id: preview.target_entity_id ?? null,
-    ref: typeof current.target_ref === 'string' ? current.target_ref : null,
-    title: typeof current.target_title === 'string' ? current.target_title : null,
-  };
 }
 
 /** The task screens' label. An empty value is the stored default `normal`, shown as Medium. */
@@ -345,7 +329,7 @@ export class CreateTaskAiMutationOperation implements AiMutationOperation<Create
     }
 
     return {
-      target: buildTarget(preview),
+      target: previewTarget(preview, 'tasks'),
       changes: {
         relation: {
           label: 'Relation',

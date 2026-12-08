@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { normalizeMarkdownRichText } from '../../../common/markdown-worker';
+import { textOrNull } from '../../../common/text-or-null';
 import { KnowledgeService } from '../../../knowledge/knowledge.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../../ai.types';
@@ -18,6 +19,7 @@ import {
   AiMutationPreviewPresentation,
   AiPreparedMutationPreview,
 } from '../ai-mutation-operation.types';
+import { previewTarget } from '../ai-preview-target';
 import { AiWriteLanguage, previewSummaryText, quoted, writeActionText } from '../../ai-write-texts';
 
 type CreateDocumentInput = {
@@ -73,24 +75,6 @@ const CreateDocumentInputSchema = z.object({
   template_document: value.template_document ?? value.template ?? null,
   relations: extractAiDocumentRelationInput(value),
 }));
-
-function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {
-  const current = preview.current_values ?? {};
-  return {
-    entity_type: 'documents',
-    entity_id: preview.target_entity_id ?? null,
-    ref: typeof current.target_ref === 'string' ? current.target_ref : null,
-    title: typeof current.target_title === 'string' ? current.target_title : null,
-  };
-}
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) {
-    return null;
-  }
-  const normalized = String(value).trim();
-  return normalized || null;
-}
 
 @Injectable()
 export class CreateDocumentAiMutationOperation implements AiMutationOperation<CreateDocumentInput> {
@@ -285,7 +269,7 @@ export class CreateDocumentAiMutationOperation implements AiMutationOperation<Cr
     );
 
     return {
-      target: buildTarget(preview),
+      target: previewTarget(preview, 'documents'),
       changes,
       summary,
     };

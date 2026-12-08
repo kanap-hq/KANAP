@@ -6,7 +6,7 @@ import { CATALOG_USAGE, CatalogUsageItem, UsageKey, countCatalogUsage, subnetUsa
 import { Injectable } from '@nestjs/common';
 import { englishList, RecordInUseException } from '../common/record-in-use';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { Tenant } from '../tenants/tenant.entity';
 import { Location } from '../locations/location.entity';
 
@@ -234,20 +234,6 @@ type ItOpsMetadataShape = {
   technology_families?: ItOpsEnumOption[];
   admin_zones?: AdminZoneOption[];
 };
-
-/**
- * Active catalog entries as `code (label)`, the list a refusal names (`allowed`).
- * A retired entry is left out: the screen no longer offers it to a new record.
- */
-export function formatApplicationCategoryOptions(options: Array<{ code: string; label?: string | null; deprecated?: boolean }>): string {
-  return options
-    .filter((option) => !option.deprecated)
-    .map((option) => {
-      const label = String(option.label || '').trim();
-      return label && label !== option.code ? `${option.code} (${label})` : option.code;
-    })
-    .join(', ');
-}
 
 /** The English names of the own columns of the lists, for the refusals' messages (the screens name them from the code). */
 const FIELD_NAMES = {

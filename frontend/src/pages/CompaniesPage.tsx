@@ -122,16 +122,6 @@ export default function CompaniesPage() {
     return sp;
   }, [year]);
 
-  const openWorkspace = useCallback((row: CompanyRow, tab: 'overview' | 'details') => {
-    if (!row?.id) return;
-    const sp = buildWorkspaceSearch();
-    navigate(`/master-data/companies/${itemAddress('company', row)}/${tab}?${sp.toString()}`);
-  }, [buildWorkspaceSearch, navigate]);
-
-  const handleMetricClick = useCallback((row: CompanyRow) => {
-    openWorkspace(row, 'details');
-  }, [openWorkspace]);
-
   const getWorkspaceHref = useCallback((row: unknown, tab: 'overview' | 'details') => {
     const company = row as CompanyRow | null | undefined;
     if (!company?.id) return null;

@@ -30,13 +30,7 @@ import { deleteFailureReason } from '../../../utils/deleteRefusal';
 import { KanapDialog, PropertyRow, useKanapDialogs } from '../../../components/design';
 import { drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { STEP_LINE_HEIGHT } from '../../../components/onboarding/stepLineHeight';
-
-type FolderNode = {
-  id: string;
-  name: string;
-  system_key?: string | null;
-  children?: FolderNode[];
-};
+import { flattenFolders, type FolderNode } from './folderTree';
 
 interface FolderTreePanelProps {
   libraryId: string;
@@ -65,17 +59,6 @@ export type DraggedFolderState = {
   parentId: string | null;
   libraryId: string;
 };
-
-function flattenFolders(nodes: FolderNode[], depth = 0): Array<{ id: string; name: string; depth: number }> {
-  const out: Array<{ id: string; name: string; depth: number }> = [];
-  nodes.forEach((node) => {
-    out.push({ id: node.id, name: node.name, depth });
-    if (Array.isArray(node.children) && node.children.length > 0) {
-      out.push(...flattenFolders(node.children, depth + 1));
-    }
-  });
-  return out;
-}
 
 function collectFolderMetadata(
   nodes: FolderNode[],

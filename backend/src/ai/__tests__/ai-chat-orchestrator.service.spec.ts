@@ -51,7 +51,6 @@ function createOrchestrator(options?: {
   conversationPreviews?: any[];
 }) {
   const persistedMessages: any[] = [];
-  let conversationCreated = false;
   let messageIndex = 0;
   const recordedRequests: any[] = [];
   const systemPromptParams: any[] = [];
@@ -208,7 +207,6 @@ function createOrchestrator(options?: {
 
   const mockConversations = {
     createConversation: async (input: any) => {
-      conversationCreated = true;
       return { id: 'conv-1', ...input };
     },
     getConversationForUser: async () => ({

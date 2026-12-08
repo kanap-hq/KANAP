@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { screenLanguage } from '../../../components/csv/readings';
 import useApplicationClassificationCatalog from '../../../hooks/useApplicationClassificationCatalog';
+import { snakeToCamel } from '../../../lib/snakeToCamel';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { downloadBlob, extractFilenameFromDisposition } from '../../../utils/downloadBlob';
 import ExportFormatButton from '../../../components/csv/ExportFormatButton';
@@ -42,8 +43,6 @@ export const technologyApplicationsKey = (id: string) => ['technology-applicatio
 export const countApplications = (rows: TechnologyApplicationRow[]) => new Set(rows.map((row) => row.application_id)).size;
 
 const PAGE = 30;
-
-const camel = (value: string) => value.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 
 /** What an add holds so far: the applications ticked, then their version. */
 type Adding =
@@ -150,7 +149,7 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
   const dash = '—';
   const tertiary = (text: string, title?: string) => <Box component="span" title={title} sx={{ color: 'kanap.text.tertiary' }}>{text}</Box>;
   const criticality = (code: string | null) => (code
-    ? catalog?.businessCriticalityLevels?.find((level) => level.code === code)?.label ?? t(`enums.criticality.${camel(code)}`, { defaultValue: code })
+    ? catalog?.businessCriticalityLevels?.find((level) => level.code === code)?.label ?? t(`enums.criticality.${snakeToCamel(code)}`, { defaultValue: code })
     : dash);
   const server = (row: TechnologyApplicationRow) => {
     if (row.kind === 'declared') return t('workspace.technology.applications.declared');
@@ -174,7 +173,7 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
     { key: 'name', header: t('workspace.technology.applications.columns.application'), render: (row) => <span title={row.application_name ?? undefined}>{row.application_name ?? dash}</span> },
     {
       key: 'environment', header: t('workspace.technology.applications.columns.environment'), width: 110, hideOrder: 4,
-      render: (row) => (row.environment ? t(`enums.environment.${camel(row.environment)}`, { defaultValue: row.environment }) : dash),
+      render: (row) => (row.environment ? t(`enums.environment.${snakeToCamel(row.environment)}`, { defaultValue: row.environment }) : dash),
     },
     { key: 'criticality', header: t('workspace.technology.applications.columns.criticality'), width: 100, render: (row) => criticality(row.criticality) },
     {
