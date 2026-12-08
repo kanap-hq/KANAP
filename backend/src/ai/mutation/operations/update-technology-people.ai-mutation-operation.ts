@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { escapeMarkdownLabel, previewSummaryText, quoted, technologyContactCardText, technologyContactLine, technologyOwnerCardText, technologyOwnerLine, technologyPeopleRestoreCardText, writeActionText, type AiWriteLanguage } from '../../ai-write-texts';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../../ai.types';
+import { assertKnownKeys } from '../ai-known-keys';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
 import { AiTechnologyMutationSupportService } from '../ai-technology-mutation-support.service';
@@ -112,14 +113,6 @@ function contactName(row: { first_name?: string | null; last_name?: string | nul
 /** The label the Operations tab shows for a contact: its name, its email when unnamed, else "Unnamed contact". */
 function contactLabel(row: { first_name?: string | null; last_name?: string | null; email?: string | null }): string {
   return contactName(row) || text(row.email) || 'Unnamed contact';
-}
-
-/** A plan step reaches `prepareCreatePreview` without the Zod schema: the keys are checked here too. */
-function assertKnownKeys(value: Record<string, unknown>, allowed: readonly string[], toolName: string): void {
-  const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
-  if (unknown.length) {
-    throw new BadRequestException(`Unknown field "${unknown[0]}" for ${toolName}. Allowed: ${allowed.join(', ')}.`);
-  }
 }
 
 function groupEntries(value: unknown, allowed: readonly string[], toolName: string): Record<string, unknown> {

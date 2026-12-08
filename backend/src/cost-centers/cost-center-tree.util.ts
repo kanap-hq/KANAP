@@ -1,5 +1,6 @@
 import { EntityManager } from 'typeorm';
 import { deriveStatusFromDisabledAt, StatusState } from '../common/status';
+import { toIsoOrNull } from '../common/to-iso-or-null';
 import type { CostCenterKind } from './cost-center.entity';
 
 export interface CostCenterTreeNode {
@@ -52,12 +53,6 @@ const compareSiblings = (a: CostCenterTreeRow, b: CostCenterTreeRow): number => 
   return codeCollator.compare(a.code, b.code);
 };
 
-function toIso(value: Date | string | null): string | null {
-  if (value == null) return null;
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
 /**
  * Orders stored rows as a tree (siblings by sort order, then code) and fills
  * depth and path. The status is the effective one: a node whose end of
@@ -92,7 +87,7 @@ export function buildCostCenterTree(rows: CostCenterTreeRow[], now: Date = new D
       owner_user_id: row.owner_user_id ?? null,
       owner_name: row.owner_name ?? null,
       status: deriveStatusFromDisabledAt(row.disabled_at, now) === StatusState.DISABLED ? 'disabled' : 'enabled',
-      disabled_at: toIso(row.disabled_at),
+      disabled_at: toIsoOrNull(row.disabled_at),
       sort_order: Number(row.sort_order ?? 0),
       depth: parent ? parent.depth + 1 : 0,
       path: parent ? `${parent.path}${COST_CENTER_PATH_SEPARATOR}${row.name}` : row.name,

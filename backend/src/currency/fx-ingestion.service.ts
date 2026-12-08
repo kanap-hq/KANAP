@@ -9,6 +9,7 @@ import { WorldBankClient } from './world-bank-client';
 import { withTenantExecution } from '../common/tenant-runner';
 import { trackBackgroundWork } from '../common/background-work';
 import { lockRateSetWrite } from './rate-set-lock';
+import { isUsableRate } from './usable-rate';
 
 type RateSnapshot = Record<string, number | null>;
 
@@ -26,11 +27,6 @@ export const MANUAL_REFRESH_WAIT_MS = 20_000;
  * the pairs already stored. Past that, the run starts on its own.
  */
 const RATE_SNAPSHOT_HOLD_MS = 15_000;
-
-/** A usable cross rate: finite and strictly positive. */
-function isUsableRate(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0;
-}
 
 /**
  * Precedence of one currency's rate. A stored manual value outranks every

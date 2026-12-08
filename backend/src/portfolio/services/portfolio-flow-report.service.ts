@@ -161,7 +161,7 @@ const ENTITIES: Record<EntityKey, EntitySpec> = {
   },
 };
 
-const num = (value: unknown): number => {
+export const num = (value: unknown): number => {
   const parsed = Number(value ?? 0);
   return Number.isFinite(parsed) ? parsed : 0;
 };

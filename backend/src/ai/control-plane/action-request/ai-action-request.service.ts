@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, FindOptionsWhere, IsNull, Not, ObjectLiteral, Repository, SelectQueryBuilder } from 'typeorm';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewDto } from '../../ai.types';
+import { trimmedString } from '../agent-control/agent-control-util';
 import { EXECUTE_APPROVED_PREVIEW_CAPABILITY } from '../capability/capability-contract';
 import { AiActionRequest } from '../entities/ai-action-request.entity';
 import { AiEvaluation } from '../entities/ai-evaluation.entity';
@@ -62,10 +63,6 @@ export type ProviderActionRequestSeed = {
   expiresAt?: Date | null;
   retryAfterStatuses?: string[] | null;
 };
-
-function stringMetadata(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
-}
 
 function isUniqueViolation(error: unknown): boolean {
   return !!error
@@ -644,7 +641,7 @@ export class AiActionRequestService {
     status: string,
     errorMessage: string | null,
   ): Promise<void> {
-    const evaluationId = stringMetadata(action.metadata_json?.evaluation_id);
+    const evaluationId = trimmedString(action.metadata_json?.evaluation_id);
     if (!evaluationId) {
       return;
     }

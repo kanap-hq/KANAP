@@ -5,6 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { textOrNull } from '../../../common/text-or-null';
 import { KnowledgeService } from '../../../knowledge/knowledge.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../../ai.types';
@@ -35,14 +36,6 @@ type UpdateDocumentMetadataInput = {
 };
 
 const NullableStringSchema = z.union([z.string(), z.null()]);
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) {
-    return null;
-  }
-  const normalized = String(value).trim();
-  return normalized || null;
-}
 
 function normalizeDateInput(
   value: string | null | undefined,

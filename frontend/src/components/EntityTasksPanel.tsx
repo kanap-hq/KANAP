@@ -18,7 +18,7 @@ import {
   ACTIVE_TASK_STATUSES, TASK_STATUS_COLORS, TASK_STATUS_LABELS, TASK_STATUS_OPTIONS, type TaskStatus,
 } from '../pages/tasks/task.constants';
 import { getApiErrorMessage } from '../utils/apiErrorMessage';
-import { getDotColor, PRIORITY_COLORS } from '../utils/statusColors';
+import { getDotColor } from '../utils/statusColors';
 import { StatusDot, useKanapDialogs } from './design';
 import { useTheme } from '@mui/material/styles';
 import {

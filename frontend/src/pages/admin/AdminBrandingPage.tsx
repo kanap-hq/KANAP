@@ -33,6 +33,7 @@ import { formatDecimal } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
 import { headerLogo } from '../../tenant/headerLogo';
 import { PRODUCT_NAME, productLogoUrl } from '../../config/product';
+import { HEX_COLOR_RE, normalizeHexColor } from '../../lib/hexColor';
 import InfoHint from '../../components/workspace/InfoHint';
 
 const ORGANIZATION_NAME_MAX = 120;
@@ -60,7 +61,6 @@ type BrandingSettings = {
 /** What the text fields show: the stored value, or what is being typed. */
 type Drafts = { name: string } & Record<ColorField, string>;
 
-const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 const LIGHT_COLOR_PRESETS = ['#0D47A1', '#1A6B7A', '#1E88E5', '#00897B', '#2E7D32', '#F57C00', '#EF6C00', '#D32F2F', '#6A1B9A', '#37474F'];
 const DARK_COLOR_PRESETS = ['#90CAF9', '#64B5F6', '#4DD0E1', '#80CBC4', '#81C784', '#FFCC80', '#FFAB91', '#EF9A9A', '#CE93D8', '#B0BEC5'];
 
@@ -70,13 +70,6 @@ const pairSx = {
   columnGap: 2,
   '@media (max-width: 760px)': { gridTemplateColumns: 'minmax(0, 1fr)' },
 } as const;
-
-function normalizeServerHex(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const text = value.trim();
-  if (!HEX_COLOR_RE.test(text)) return null;
-  return text.toUpperCase();
-}
 
 /** A typed colour: empty is no colour; anything but `#RRGGBB` is refused. */
 function parseColor(text: string): { ok: true; value: string | null } | { ok: false } {
@@ -110,8 +103,8 @@ function normalizeSettings(data: any): BrandingSettings {
     logo_version: Number.isFinite(logoVersion) && logoVersion >= 0 ? logoVersion : 0,
     use_logo_in_dark: data?.use_logo_in_dark !== false,
     use_workspace_name: data?.use_workspace_name === true,
-    primary_color_light: normalizeServerHex(data?.primary_color_light),
-    primary_color_dark: normalizeServerHex(data?.primary_color_dark),
+    primary_color_light: normalizeHexColor(data?.primary_color_light),
+    primary_color_dark: normalizeHexColor(data?.primary_color_dark),
   };
 }
 
@@ -126,7 +119,7 @@ function mergeSettings(current: BrandingSettings, data: any): BrandingSettings {
   const version = Number(data.logo_version);
   if ('logo_version' in data && Number.isFinite(version)) next.logo_version = version;
   for (const key of ['primary_color_light', 'primary_color_dark'] as const) {
-    if (key in data) next[key] = normalizeServerHex(data[key]);
+    if (key in data) next[key] = normalizeHexColor(data[key]);
   }
   return next;
 }

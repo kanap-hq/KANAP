@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../auth/AuthContext';
 import useApplicationClassificationCatalog from '../../../hooks/useApplicationClassificationCatalog';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
+import { snakeToCamel } from '../../../lib/snakeToCamel';
 import { DASH } from './helpers';
 
 /** Same text as the throw in `useAuth` (`AuthContext.tsx`). */
@@ -33,8 +34,6 @@ const ENV_LABEL_KEYS: Record<string, string> = {
   sandbox: 'enums.environment.sandbox',
 };
 
-const camel = (code: string) => code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
-
 /**
  * The labels of the application, asset and technology sections, from the same helpers as the lists.
  * An empty value is "—". The factories stay free of hooks and receive these functions.
@@ -56,7 +55,7 @@ export function useRelationLabels() {
       if (!code) return DASH;
       const fromCatalog = catalog?.businessCriticalityLevels?.find((level) => level.code === code)?.label;
       if (fromCatalog) return fromCatalog;
-      return t(`enums.criticality.${camel(code)}`, { defaultValue: code });
+      return t(`enums.criticality.${snakeToCamel(code)}`, { defaultValue: code });
     },
     assetKind: (code: string | null) => text(code, labelFor('serverKind', code)),
     family: (code: string | null) => text(code, labelFor('technologyFamily', code)),

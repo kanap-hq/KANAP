@@ -116,14 +116,6 @@ export abstract class AssetsBaseService {
     return asset;
   }
 
-  protected async ensureAssetIsNode(id: string, manager?: EntityManager, tenantId?: string): Promise<Asset> {
-    const asset = await this.ensureAsset(id, manager, tenantId);
-    if (asset.is_cluster) {
-      throw new BadRequestException('Select a host asset, not a cluster');
-    }
-    return asset;
-  }
-
   protected async resolveLocationId(
     value: unknown,
     tenantId: string,

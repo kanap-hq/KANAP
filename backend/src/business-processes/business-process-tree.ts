@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import { toIsoOrNull } from '../common/to-iso-or-null';
 
 /** The ISO 9001 types of a process: management (pilotage), core (réalisation), support. */
 export const BUSINESS_PROCESS_TYPES = ['management', 'core', 'support'] as const;
@@ -105,12 +106,6 @@ export interface BusinessProcessTreeNode {
 
 const nameCollator = new Intl.Collator('en', { usage: 'sort', sensitivity: 'base', numeric: true });
 
-function toIso(value: Date | string | null): string | null {
-  if (value == null) return null;
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
 /**
  * Orders the processes as a tree (siblings by name) and fills depth and path. A process whose
  * parent is missing is shown as a root, and one caught in a cycle still comes out once, at the end.
@@ -137,7 +132,7 @@ export function buildBusinessProcessTree(rows: BusinessProcessTreeRow[]): Busine
       parent_id: row.parent_id,
       process_type: row.process_type,
       status: row.status,
-      disabled_at: toIso(row.disabled_at),
+      disabled_at: toIsoOrNull(row.disabled_at),
       depth,
       path: names.join(BUSINESS_PROCESS_PATH_SEPARATOR),
       path_ids: ids,
