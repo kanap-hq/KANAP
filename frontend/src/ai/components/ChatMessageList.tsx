@@ -637,7 +637,6 @@ function AssistantMessage({
   onRegenerate?: () => void;
   onReplacePreview?: (previous: AiMutationPreview, next: AiMutationPreview) => void;
 }) {
-  const toolCalls = message.toolCalls || [];
   const toolResults = message.toolResults || [];
   const referenceLinkPlugins = useReferenceLinkPlugins();
 
