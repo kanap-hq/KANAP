@@ -748,5 +748,13 @@
   "entra_test_application_unknown": "Microsoft kennt diese Anwendungs-ID im Verzeichnis der Autorität nicht.",
   "entra_test_directory_unknown": "Microsoft kennt das Verzeichnis der Autorität nicht.",
   "entra_test_refused": "Microsoft hat die Anwendung abgelehnt.",
-  "COST_RATE_INVALID": "Tageskosten sind ein Betrag von 0 oder mehr, mit höchstens zwei Nachkommastellen."
+  "COST_RATE_INVALID": "Tageskosten sind ein Betrag von 0 oder mehr, mit höchstens zwei Nachkommastellen.",
+  "COST_SHARE_INVALID": "A share is a percentage from 0 to 100 or an amount of 0 or more, with two decimals at most, for one fiscal year.",
+  "COST_AMOUNTS_INVALID": "An amount is 0 or more, with two decimals at most, for a fiscal year from 2000 to 2100.",
+  "COST_ITEM_LABEL_INVALID": "Name the cost in 1 to 200 characters.",
+  "COST_NATURE_INVALID": "The cost nature must be a value of the cost nature dimension.",
+  "COST_COVERED_INVALID": "Give the people the line covers as a list of user ids.",
+  "COST_COVERED_NOT_IN_TEAM": "{{count}} of these people are not in the team.",
+  "COST_LINE_NOT_LINKED": "This budget line is not linked here.",
+  "COST_ITEM_NOT_FOUND": "This cost no longer exists."
 }

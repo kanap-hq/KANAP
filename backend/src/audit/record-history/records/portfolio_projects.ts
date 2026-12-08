@@ -52,6 +52,10 @@ export const portfolioProjectsRecord = {
     portfolio_project_contacts: 'contact',
     portfolio_project_urls: 'link',
     portfolio_project_documents: 'document',
+    // The costs (`portfolio-cost-writes.service.ts`): `record_id` is the project.
+    portfolio_cost_shares: 'cost_share',
+    portfolio_cost_coverage: 'cost_share',
+    portfolio_cost_items: 'cost_item',
   },
   childReads: {
     technology_projects: 'record',
@@ -66,6 +70,15 @@ export const portfolioProjectsRecord = {
     portfolio_project_contacts: 'record',
     portfolio_project_urls: 'record',
     portfolio_project_documents: 'record',
+    portfolio_cost_shares: 'record',
+    portfolio_cost_coverage: 'record',
+    portfolio_cost_items: 'record',
+  },
+  // Closed to whoever lacks the costs right, as in the audit log (`right-closed-labels.ts`).
+  childRights: {
+    portfolio_cost_shares: { resource: 'portfolio_costs', level: 'reader' },
+    portfolio_cost_items: { resource: 'portfolio_costs', level: 'reader' },
+    portfolio_cost_coverage: { resource: 'portfolio_costs', level: 'contributor' },
   },
   explicitParentLabels: [],
   exclusions: [],

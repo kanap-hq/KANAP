@@ -134,6 +134,15 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
       const addList = (family: FamilyKey, list: unknown) => {
         if (Array.isArray(list)) for (const value of list) addFamilyId({ ids }, family, value);
       };
+      // The costs of a project or a request: a share or the covered members name a line and persons,
+      // an entered cost a value of the cost nature dimension.
+      if (kind === 'cost_share' && isPlainObject(payload)) {
+        addFamilyId({ ids }, 'budget_line', payload.opex_id);
+        addList('user', payload.covered_user_ids);
+      }
+      if (kind === 'cost_item' && isPlainObject(payload) && isUuid(payload.category_id)) {
+        categories.add(String(payload.category_id).toLowerCase());
+      }
       if (kind === 'application') {
         if (Array.isArray(payload)) addList('application', linkSetIds(payload));
         else if (isPlainObject(payload)) {

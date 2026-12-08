@@ -184,6 +184,8 @@ const CHILD_KIND_LABELS: Record<RecordHistoryChildKind, string> = {
   dependency: 'dependency',
   document: 'document',
   cost_rate: 'cost_rate',
+  cost_share: 'cost_share',
+  cost_item: 'cost_item',
 };
 
 /** The kinds whose row is one link to another record, named by a key of its payload. */
@@ -2311,9 +2313,85 @@ function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: Pag
       const changes = genericChanges(row, ctx, { label: row.table_name, numeric: ['daily_rate'] });
       return row.action === 'delete' ? changes.map((change) => ({ ...change, after: null })) : changes;
     }
+    case 'cost_share':
+      return costShareChanges(row, ctx);
+    case 'cost_item':
+      return costItemChanges(row, ctx);
     default:
       return [];
   }
+}
+
+/** A share entered for a year, as stored: `{ pct }` or `{ amount }`; null for the whole line. */
+function costShareValue(value: unknown): { pct: number } | { amount: number } | null {
+  if (!isPlainObject(value)) return null;
+  if (typeof value.amount === 'number') return { amount: value.amount };
+  if (typeof value.pct === 'number') return { pct: value.pct };
+  return null;
+}
+
+/** The budget line a costs row names; null when the line is outside the reader's data access (never shown). */
+function costShareLine(row: AuditRow, ctx: PageContext): { value: ReturnType<typeof referenceValue> } | null {
+  const payload = isPlainObject(row.after_json) ? row.after_json : isPlainObject(row.before_json) ? row.before_json : {};
+  const value = referenceValue(ctx, 'budget_line', payload.opex_id);
+  // A reader of the budget for whom the line is withheld: a line outside their data access, whose
+  // share would describe it. Without the budget right, the line is withheld by its kind alone.
+  if (value && 'hidden' in value && !value.deleted && ctx.readable.budget_line) return null;
+  return { value };
+}
+
+/**
+ * The share of a line per year (`portfolio_cost_shares`), or the team members it covers
+ * (`portfolio_cost_coverage`), on a project or a request. A line outside the reader's data access
+ * leaves no change, so the row is not an entry.
+ */
+function costShareChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
+  if (!costShareLine(row, ctx)) return [];
+  const before = isPlainObject(row.before_json) ? row.before_json : {};
+  const after = isPlainObject(row.after_json) ? row.after_json : {};
+  const changes: RecordHistoryChange[] = [];
+  if (row.table_name === 'portfolio_cost_coverage') {
+    const was = new Set(linkSetIds(before.covered_user_ids));
+    const now = new Set(linkSetIds(after.covered_user_ids));
+    for (const id of now) if (!was.has(id)) changes.push({ field: 'covered_member', event: 'added', after: userValue(ctx, id) });
+    for (const id of was) if (!now.has(id)) changes.push({ field: 'covered_member', event: 'removed', before: userValue(ctx, id) });
+    return changes;
+  }
+  const b = isPlainObject(before.shares) ? before.shares : {};
+  const a = isPlainObject(after.shares) ? after.shares : {};
+  const years = [...new Set([...Object.keys(b), ...Object.keys(a)])].map(Number).filter(Number.isInteger).sort((x, y) => x - y);
+  for (const year of years) {
+    const was = costShareValue(b[String(year)]);
+    const now = costShareValue(a[String(year)]);
+    if (!deepEqual(was, now)) changes.push({ field: 'cost_share', year, before: was, after: now });
+  }
+  return changes;
+}
+
+/** A cost entered by hand: its label, its cost nature and its amount per year. */
+function costItemChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
+  const before = isPlainObject(row.before_json) ? row.before_json : null;
+  const after = isPlainObject(row.after_json) ? row.after_json : null;
+  const changes: RecordHistoryChange[] = [];
+  const nature = (id: unknown) => {
+    if (!isUuid(id)) return null;
+    const name = ctx.categories.get(id.toLowerCase());
+    if (name !== undefined) return name;
+    return ctx.deleted.get('analytics_category')?.has(id.toLowerCase()) ? { hidden: true as const, kind: 'analytics_category' as const, deleted: true as const } : null;
+  };
+  if (before && after && before.label !== after.label) changes.push({ field: 'label', before: before.label ?? null, after: after.label ?? null });
+  if (!deepEqual(before?.category_id ?? null, after?.category_id ?? null)) {
+    changes.push({ field: 'cost_nature', ...(before ? { before: nature(before.category_id) } : {}), ...(after ? { after: nature(after.category_id) } : {}) });
+  }
+  const b = isPlainObject(before?.amounts) ? before!.amounts as Record<string, unknown> : {};
+  const a = isPlainObject(after?.amounts) ? after!.amounts as Record<string, unknown> : {};
+  const years = [...new Set([...Object.keys(b), ...Object.keys(a)])].map(Number).filter(Number.isInteger).sort((x, y) => x - y);
+  for (const year of years) {
+    const was = typeof b[String(year)] === 'number' ? b[String(year)] : null;
+    const now = typeof a[String(year)] === 'number' ? a[String(year)] : null;
+    if (was !== now) changes.push({ field: 'amount', year, ...(before ? { before: was } : {}), ...(after ? { after: now } : {}) });
+  }
+  return changes;
 }
 
 /** A budget year stored as a number or as its four digits. */
@@ -2393,6 +2471,13 @@ function subjectLabel(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: P
     case 'compliance_item':
       // The requirement code: the page names it as the Compliance tab does.
       return labelOf(row, ['requirement']);
+    case 'cost_share': {
+      // The line, by its reference and name, when the reader may name it.
+      const line = costShareLine(row, ctx)?.value;
+      return line && !('hidden' in line) && typeof line.label === 'string' ? line.label : null;
+    }
+    case 'cost_item':
+      return labelOf(row, ['label']);
     case 'phase':
     case 'milestone':
       // A creation or a removal names it in its event line; an update in its title.

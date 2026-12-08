@@ -2053,7 +2053,10 @@
       "vulnerability_notifications": "Vulnerability emails sent",
       "working_day_profiles": "Working-day calendars",
       "installation_entra_settings": "Installation Microsoft application",
-      "portfolio_cost_rates": "Daily costs"
+      "portfolio_cost_rates": "Daily costs",
+      "portfolio_cost_shares": "Shares of budget lines in costs",
+      "portfolio_cost_coverage": "Members covered by a budget line",
+      "portfolio_cost_items": "Entered costs"
     },
     "title": "Audit log",
     "values": {

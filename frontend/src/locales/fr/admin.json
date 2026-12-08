@@ -2053,7 +2053,10 @@
       "vulnerability_notifications": "E-mails de vulnérabilités envoyés",
       "working_day_profiles": "Calendriers de jours ouvrés",
       "installation_entra_settings": "Application Microsoft de l'installation",
-      "portfolio_cost_rates": "Coûts journaliers"
+      "portfolio_cost_rates": "Coûts journaliers",
+      "portfolio_cost_shares": "Shares of budget lines in costs",
+      "portfolio_cost_coverage": "Members covered by a budget line",
+      "portfolio_cost_items": "Entered costs"
     },
     "title": "Journal d'audit",
     "values": {

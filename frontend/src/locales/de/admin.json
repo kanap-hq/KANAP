@@ -2053,7 +2053,10 @@
       "vulnerability_notifications": "Gesendete Schwachstellen-E-Mails",
       "working_day_profiles": "Arbeitstagekalender",
       "installation_entra_settings": "Microsoft-Anwendung der Installation",
-      "portfolio_cost_rates": "Tageskosten"
+      "portfolio_cost_rates": "Tageskosten",
+      "portfolio_cost_shares": "Shares of budget lines in costs",
+      "portfolio_cost_coverage": "Members covered by a budget line",
+      "portfolio_cost_items": "Entered costs"
     },
     "title": "Audit-Protokoll",
     "values": {

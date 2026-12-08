@@ -13,7 +13,8 @@ import { costsViewOf, spreadOverYears } from '../portfolio-time-costs.service';
 // portfolio-time-costs.integration.spec.ts):
 // - the two routes open from `portfolio_costs:reader`, on a project or request the person may open
 //   (a 403 MODULE_RIGHT_REQUIRED that names the right missing otherwise), without any right on the
-//   budget: the lines come with their share to whoever reads the costs (E3-7);
+//   budget: the lines come with their share to whoever reads the costs (E3-7); their writes from
+//   `portfolio_costs:member`;
 // - the view: amounts by contract type for a reader, person by person from "Detailed reader";
 // - the estimate spreads in equal parts per day over the planned dates, from the planned start to
 //   the planned end; the remaining work from the later of today and the planned start to the planned
@@ -33,9 +34,9 @@ function guardFor(rights: Rights): PermissionGuard {
   );
 }
 
-function contextFor(controller: any, req: any): ExecutionContext {
+function contextFor(controller: any, req: any, handler = 'getCosts'): ExecutionContext {
   return {
-    getHandler: () => controller.prototype.getCosts,
+    getHandler: () => controller.prototype[handler],
     getClass: () => controller,
     switchToHttp: () => ({ getRequest: () => req, getResponse: () => ({}), getNext: () => undefined }),
   } as unknown as ExecutionContext;
@@ -59,6 +60,14 @@ async function testTheGuard() {
     const without = await refusal(() => guardFor([['portfolio_projects', 'admin'], ['portfolio_requests', 'admin']]).canActivate(contextFor(controller, req())) as Promise<boolean>);
     assert.deepEqual(without, { resource: 'portfolio_costs', level: 'reader' }, `${controller.name}: the costs right is needed`);
     assert.equal(await guardFor([['portfolio_costs', 'reader']]).canActivate(contextFor(controller, req())), true, `${controller.name}: a reader of the costs passes the guard`);
+    // The writes of the costs (links, shares, covered members, entered costs): the member level (D7).
+    const writes = ['linkCostsLine', 'unlinkCostsLine', 'setCostsShare', 'setCostsCovered', 'createCostsItem', 'updateCostsItem', 'deleteCostsItem'];
+    for (const handler of writes) {
+      const post = () => ({ user: { sub: 'u-1' }, method: 'POST' });
+      const reader = await refusal(() => guardFor([['portfolio_costs', 'contributor']]).canActivate(contextFor(controller, post(), handler)) as Promise<boolean>);
+      assert.deepEqual(reader, { resource: 'portfolio_costs', level: 'member' }, `${controller.name}.${handler}: the member level is needed`);
+      assert.equal(await guardFor([['portfolio_costs', 'member']]).canActivate(contextFor(controller, post(), handler)), true, `${controller.name}.${handler}: a member passes`);
+    }
   }
 }
 
@@ -70,8 +79,8 @@ async function testTheHandlers() {
     requestCosts: async (...args: unknown[]) => { calls.push(['request', ...args.slice(0, 3)]); return {}; },
   };
   const none = undefined as any;
-  const projects: any = new PortfolioProjectsController(none, none, none, none, none, none, none, none, timeCosts as any);
-  const requests: any = new PortfolioRequestsController(none, none, none, none, none, none, none, none, none, timeCosts as any);
+  const projects: any = new PortfolioProjectsController(none, none, none, none, none, none, none, none, timeCosts as any, none);
+  const requests: any = new PortfolioRequestsController(none, none, none, none, none, none, none, none, none, timeCosts as any, none);
   const opened: string[] = [];
   projects.resolveForAccess = async (ref: string, _ctx: unknown, level: string) => { opened.push(`project ${ref} ${level}`); return { id: 'p-1' }; };
   requests.resolveForAccess = async (ref: string, _req: unknown, level: string) => { opened.push(`request ${ref} ${level}`); return { id: 'r-1' }; };

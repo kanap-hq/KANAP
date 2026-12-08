@@ -2053,7 +2053,10 @@
       "vulnerability_notifications": "Correos de vulnerabilidades enviados",
       "working_day_profiles": "Calendarios laborales",
       "installation_entra_settings": "Aplicación de Microsoft de la instalación",
-      "portfolio_cost_rates": "Costes diarios"
+      "portfolio_cost_rates": "Costes diarios",
+      "portfolio_cost_shares": "Shares of budget lines in costs",
+      "portfolio_cost_coverage": "Members covered by a budget line",
+      "portfolio_cost_items": "Entered costs"
     },
     "title": "Registro de auditoría",
     "values": {

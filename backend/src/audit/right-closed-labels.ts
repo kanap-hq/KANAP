@@ -13,9 +13,16 @@ import type { TenantRequest } from '../common/decorators/tenant.decorator';
  *
  * - `portfolio_cost_rates`: the daily rates of the portfolio costs, payroll data, read from
  *   `portfolio_costs:contributor` (the level the Roles screen names "Detailed reader").
+ * - `portfolio_cost_shares` and `portfolio_cost_items`: the shares of a project's or a request's
+ *   budget lines and its costs entered by hand, read from `portfolio_costs:reader`.
+ * - `portfolio_cost_coverage`: the team members a line covers, persons, read from
+ *   `portfolio_costs:contributor` as the persons of the costs are.
  */
 export const RIGHT_CLOSED_AUDIT_LABELS: Readonly<Record<string, { resource: string; level: PermissionLevel }>> = Object.freeze({
   portfolio_cost_rates: { resource: 'portfolio_costs', level: 'contributor' },
+  portfolio_cost_shares: { resource: 'portfolio_costs', level: 'reader' },
+  portfolio_cost_items: { resource: 'portfolio_costs', level: 'reader' },
+  portfolio_cost_coverage: { resource: 'portfolio_costs', level: 'contributor' },
 });
 
 /** The person reading, as the guard leaves them on the request. */
