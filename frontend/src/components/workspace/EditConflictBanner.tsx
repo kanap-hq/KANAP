@@ -107,7 +107,7 @@ export function conflictMessage(
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const visuallyHiddenSx = {
+export const visuallyHiddenSx = {
   border: 0, clip: 'rect(0 0 0 0)', height: '1px', m: '-1px', overflow: 'hidden', p: 0, position: 'absolute', whiteSpace: 'nowrap', width: '1px',
 } as const;
 const valueSx = { fontSize: 13, lineHeight: 1.5, color: 'kanap.text.primary', minWidth: 0, overflowWrap: 'anywhere' } as const;

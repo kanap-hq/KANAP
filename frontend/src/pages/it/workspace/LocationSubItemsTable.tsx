@@ -35,7 +35,7 @@ type Props = {
   onCountChange?: (count: number) => void;
 };
 
-const headerSx = {
+export const headerSx = {
   fontSize: 12,
   fontWeight: 500,
   color: 'kanap.text.tertiary',

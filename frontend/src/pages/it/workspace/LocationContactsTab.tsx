@@ -13,6 +13,7 @@ import api from '../../../api';
 import MetadataUserPicker from '../../../components/workspace/MetadataUserPicker';
 import ContactSelect from '../../../components/fields/ContactSelect';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { headerSx } from './LocationSubItemsTable';
 
 type InternalContact = {
   id: string;
@@ -43,15 +44,6 @@ type Props = {
   locationId: string;
   canManage: boolean;
 };
-
-const headerSx = {
-  fontSize: 12,
-  fontWeight: 500,
-  color: 'kanap.text.tertiary',
-  textTransform: 'none',
-  letterSpacing: 0,
-  pb: 1,
-} as const;
 
 const cellSx = {
   fontSize: 13,
