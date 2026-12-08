@@ -4,6 +4,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { resolveBudgetLine } from '../common/resolve-item-id';
 import { trackBackgroundWork } from '../common/background-work';
 import { escapeRegExp } from '../common/escape-regexp';
+import { isRecord } from '../common/object-guards';
 import { analyzeTables } from '../spend/budget-import-statistics';
 import { importTablesToAnalyze } from './import/ai-import-statistics';
 import { timeZoneOf } from '../common/csv-sheet';
@@ -373,19 +374,15 @@ type SearchAllNoProgressIntervention = {
   truncated: boolean | null;
 };
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
 function stringArrayField(value: unknown, field: string): string[] {
-  if (!isPlainRecord(value) || !Array.isArray(value[field])) {
+  if (!isRecord(value) || !Array.isArray(value[field])) {
     return [];
   }
   return value[field].filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0);
 }
 
 function stringToolArg(args: unknown, field: string): string | null {
-  if (!isPlainRecord(args)) {
+  if (!isRecord(args)) {
     return null;
   }
   const value = args[field];
@@ -393,7 +390,7 @@ function stringToolArg(args: unknown, field: string): string | null {
 }
 
 function searchResultItemKey(item: unknown): string | null {
-  if (!isPlainRecord(item)) {
+  if (!isRecord(item)) {
     return null;
   }
   const type = typeof item.type === 'string'
@@ -419,7 +416,7 @@ function recordSearchAllProgress(params: {
     return null;
   }
 
-  const result = isPlainRecord(params.result) ? params.result : {};
+  const result = isRecord(params.result) ? params.result : {};
   const items = Array.isArray(result.items) ? result.items : [];
   const itemKeys = items.map(searchResultItemKey).filter((key): key is string => !!key);
   const newKeys = itemKeys.filter((key) => !params.state.seenItemKeys.has(key));
