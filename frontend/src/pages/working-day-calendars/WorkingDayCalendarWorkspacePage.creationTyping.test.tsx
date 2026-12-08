@@ -37,6 +37,7 @@ import * as service from '../../services/workingDayProfiles';
 import WorkingDayCalendarWorkspacePage from './WorkingDayCalendarWorkspacePage';
 import { TITLE_FIELD } from '../../test/titleField';
 import { PAGE_FIELD, pressInto } from '../../test/creationHold';
+import { until } from '../../test/untilShown';
 
 const mocked = service as unknown as {
   getWorkingDayProfile: ReturnType<typeof vi.fn>;
@@ -56,17 +57,6 @@ const STORED: WorkingDayProfileDetail = {
 
 /** The server's copy of the calendar: an update changes what a read returns. */
 let server: WorkingDayProfileDetail;
-
-/** Polls like waitFor, with a short failure message (a failed DOM matcher prints the whole page). */
-async function until(check: () => void, ms = 1500) {
-  const end = Date.now() + ms;
-  for (;;) {
-    try { check(); return; } catch (error) {
-      if (Date.now() > end) throw error;
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 25)); });
-    }
-  }
-}
 
 function Where() {
   const location = useLocation();
