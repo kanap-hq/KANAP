@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { codedForbidden } from '../../auth/module-right-required';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -22,7 +22,6 @@ export class PortfolioStatusService extends PortfolioProjectsBaseService {
     private readonly attachmentsService: PortfolioAttachmentsService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
-    @Inject(forwardRef(() => PortfolioCostBaselinesService))
     private readonly baselines: PortfolioCostBaselinesService,
   ) {
     super(projectRepo);
