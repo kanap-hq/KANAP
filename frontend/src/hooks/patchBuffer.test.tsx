@@ -16,14 +16,13 @@ function apiError(status: number, code?: string) {
 
 async function settle() {
   await act(async () => {
-    for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
   });
 }
 
 async function advance(ms: number) {
   await act(async () => {
-    vi.advanceTimersByTime(ms);
-    for (let i = 0; i < 4; i += 1) await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(ms);
   });
 }
 
