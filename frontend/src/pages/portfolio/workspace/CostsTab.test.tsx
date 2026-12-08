@@ -142,26 +142,28 @@ describe('CostsTab', () => {
     expect(screen.getByRole('img', { name: /rows\.unvaluedWho .*Carol Doe, portfolio:workspace\.costs\.rows\.unassigned/ })).toBeInTheDocument();
   });
 
-  it('says what a person without a cost lacks, in a short state whose tooltip opens on focus', async () => {
+  it('marks a person without a cost with a warning alone, whose name and tooltip say what is missing', async () => {
     renderTab('projects', MISSING);
     expect(await screen.findByRole('table')).toBeInTheDocument();
-    const cases: Array<[string, string, string]> = [
-      ['Anna Doe', 'portfolio:workspace.costs.rate.notContributor', 'portfolio:workspace.costs.rate.notContributorHint'],
-      ['Ben Doe', 'portfolio:workspace.costs.rate.toSet', 'portfolio:workspace.costs.rate.noTypeHint'],
-      ['Cyril Doe', 'portfolio:workspace.costs.rate.toSet', 'portfolio:workspace.costs.rate.typeWithoutCostHint {"type":"Contractors"}'],
+    const cases: Array<[string, string]> = [
+      ['Anna Doe', 'portfolio:workspace.costs.rate.notContributorHint'],
+      ['Ben Doe', 'portfolio:workspace.costs.rate.noTypeHint'],
+      ['Cyril Doe', 'portfolio:workspace.costs.rate.typeWithoutCostHint {"type":"Contractors"}'],
     ];
-    for (const [name, label, hint] of cases) {
-      const state = within(rowOf(name)).getByText(label);
-      expect(within(state).getByTestId('WarningAmberOutlinedIcon')).toBeInTheDocument();
-      expect(state).toHaveAttribute('tabindex', '0');
+    for (const [name, hint] of cases) {
+      const row = rowOf(name);
+      // No text after the days: the warning stands alone.
+      expect(within(row).getAllByRole('cell')[0].textContent).toMatch(/ · $/);
+      const mark = within(row).getByRole('img', { name: hint });
+      expect(mark).toHaveAttribute('data-testid', 'WarningAmberOutlinedIcon');
+      expect(mark).toHaveAttribute('tabindex', '0');
       fireEvent.keyDown(document.body, { key: 'Tab' });
-      act(() => state.focus());
+      act(() => mark.focus());
       expect(await screen.findByRole('tooltip')).toHaveTextContent(hint);
-      expect(state).toHaveAccessibleDescription(hint);
-      act(() => state.blur());
+      act(() => mark.blur());
       await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
     }
-    expect(screen.queryByText(/rate\.none/)).toBeNull();
+    expect(screen.queryByText(/rate\.(none|toSet|notContributor$)/)).toBeNull();
   });
 
   it('opens a contributor page from the name, only for a person who has one and a reader who may open it', async () => {

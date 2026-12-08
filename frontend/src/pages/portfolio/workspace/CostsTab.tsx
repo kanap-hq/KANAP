@@ -14,6 +14,7 @@ import { useLocale } from '../../../i18n/useLocale';
 import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { employmentTypeLabel } from '../../../utils/employmentTypeLocalization';
+import { getDotColor } from '../../../utils/statusColors';
 import { formatFigure } from '../figures';
 import { effortTabSx } from './project/effortTabSx';
 
@@ -58,9 +59,15 @@ const costsSx: SxProps<Theme> = (theme) => ({
   '& .kanap-cost-meta': { fontSize: 12, color: theme.palette.kanap.text.tertiary, ml: '6px' },
   '& .kanap-cost-person a': { color: 'inherit', textDecoration: 'none' },
   '& .kanap-cost-person a:hover': { textDecoration: 'underline' },
-  '& .kanap-cost-missing': { borderRadius: '2px', outline: 'none' },
+  // The size and colour of the warning beside a name in the dependencies table of an asset.
+  '& .kanap-cost-missing': {
+    fontSize: 14,
+    color: getDotColor('warning', theme.palette.mode),
+    verticalAlign: 'text-bottom',
+    borderRadius: '2px',
+    outline: 'none',
+  },
   '& .kanap-cost-missing:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: '1px' },
-  '& .kanap-cost-missing svg': { fontSize: 12, color: theme.palette.kanap.orange, verticalAlign: '-2px', mr: '3px' },
 });
 
 const sumOf = (rows: Figures[], key: FigureKey) => rows.reduce((sum, row) => sum + row[key], 0);
@@ -123,23 +130,20 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
     return origin === 'contributor' ? t('portfolio:workspace.costs.rate.own', { rate: perDay }) : perDay;
   };
   /**
-   * A person's daily cost, or what they lack to have one: no contributor page, no contract type
-   * nor cost of their own, or a contract type without a cost. A short state with a warning, the
-   * gesture in a tooltip that opens on hover and on focus and describes the state.
+   * A person's daily cost, or a warning alone when they lack one: no contributor page, no contract
+   * type nor cost of their own, or a contract type without a cost. Its tooltip, opened on hover and
+   * on focus, says what is missing and is its accessible name.
    */
   const personRate = (person: Person, typeId: string | null) => {
     if (person.rate_origin !== 'none' && person.daily_rate != null) return rate(person.daily_rate, person.rate_origin);
-    const [label, hint] = !person.contributor_id
-      ? [t('portfolio:workspace.costs.rate.notContributor'), t('portfolio:workspace.costs.rate.notContributorHint')]
-      : [t('portfolio:workspace.costs.rate.toSet'), typeId
+    const hint = !person.contributor_id
+      ? t('portfolio:workspace.costs.rate.notContributorHint')
+      : typeId
         ? t('portfolio:workspace.costs.rate.typeWithoutCostHint', { type: typeName(typeId) })
-        : t('portfolio:workspace.costs.rate.noTypeHint')];
+        : t('portfolio:workspace.costs.rate.noTypeHint');
     return (
-      <Tooltip title={hint} describeChild placement="top">
-        <Box component="span" tabIndex={0} className="kanap-cost-missing">
-          <WarningAmberOutlinedIcon aria-hidden />
-          {label}
-        </Box>
+      <Tooltip title={hint} placement="top">
+        <WarningAmberOutlinedIcon tabIndex={0} role="img" aria-hidden={false} className="kanap-cost-missing" />
       </Tooltip>
     );
   };
