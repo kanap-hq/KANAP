@@ -228,14 +228,6 @@ function applyProjectQuickSearch(
   }));
 }
 
-const applyExplicitTenantConstraint = (
-  qb: SelectQueryBuilder<PortfolioProject>,
-  tenantId?: string,
-) => {
-  if (!tenantId) return;
-  qb.andWhere('p.tenant_id = :tenantId', { tenantId });
-};
-
 /**
  * The project lists' column filters (the list, its ids and its filter values): one map, so the
  * three read the same columns.

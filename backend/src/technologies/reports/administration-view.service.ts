@@ -96,9 +96,6 @@ const CONTROL_TITLES_BY_LANGUAGE: Record<CsvLanguage, Record<ControlKey, string>
   },
 };
 
-/** English titles of the controls. The export writes `CONTROL_TITLES_BY_LANGUAGE`. */
-export const CONTROL_TITLES: Record<ControlKey, string> = CONTROL_TITLES_BY_LANGUAGE.en;
-
 /** An empty zone, in the words of the grid (`pages.administrationView.noZone`). */
 const NO_ZONE_LABEL: Record<CsvLanguage, string> = {
   en: 'No zone',
