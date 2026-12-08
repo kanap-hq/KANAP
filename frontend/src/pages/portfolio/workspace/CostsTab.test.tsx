@@ -534,7 +534,7 @@ describe('CostsTab: the budget band of a project', () => {
   });
 
   it('names a person deleted since "Deleted person"', async () => {
-    const gone = cause({ kind: 'person', user_id: 'u9', first_name: '', last_name: '', employment_type_id: 'internal' }, 'disappeared', 800, 0);
+    const gone = cause({ kind: 'person', user_id: 'u9', first_name: null, last_name: null, gone: true, employment_type_id: 'internal' }, 'disappeared', 800, 0);
     renderTab('projects', { ...withBudget(frozen({ variance: { budget: 18200, at_completion: 17400, amount: -800, pct: -4.4, causes: [gone] } })), view: 'detailed' });
     expect(await screen.findByText('portfolio:workspace.costs.budget.causeDisappeared {"name":"portfolio:workspace.costs.budget.deletedPerson"}')).toBeInTheDocument();
   });

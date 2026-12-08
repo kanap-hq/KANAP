@@ -80,8 +80,11 @@ export type CostBaselineDetail = {
 
 export type BaselinePerson = {
   user_id: string;
-  first_name: string;
-  last_name: string;
+  /** Null once the person is deleted (`gone`). */
+  first_name: string | null;
+  last_name: string | null;
+  /** The person was deleted since the photo: the photo keeps their amounts, as a trace. */
+  gone?: true;
   covered?: true;
   years: CostAmount[];
 };
@@ -121,7 +124,7 @@ type CauseFigures = { change: CauseChange; budget: number; at_completion: number
 
 export type CostCause = CauseFigures & (
   | { kind: 'time'; employment_type_id: string | null; employment_type_name: string | null }
-  | { kind: 'person'; user_id: string; first_name: string; last_name: string; employment_type_id: string | null }
+  | { kind: 'person'; user_id: string; first_name: string | null; last_name: string | null; gone?: true; employment_type_id: string | null }
   | { kind: 'line'; line_id: string; item_number: number | null; nature: string; product_name: string }
   | { kind: 'hidden_lines'; count: number }
   | { kind: 'item'; item_id: string; label: string }
@@ -386,10 +389,9 @@ export class PortfolioCostBaselinesService {
         years: asAmounts(byYear, detail.years),
         ...(detailed
           ? {
-            people: block.people.map((person) => ({
+            people: block.people.map((person): BaselinePerson => ({
               user_id: person.user_id,
-              first_name: names.get(person.user_id)?.first_name ?? '',
-              last_name: names.get(person.user_id)?.last_name ?? '',
+              ...nameOf(names, person.user_id),
               ...(person.covered ? { covered: true as const } : {}),
               years: asAmounts(new Map(person.years.map((entry) => [entry.year, entry.amount])), detail.years),
             })),
@@ -495,10 +497,7 @@ export class PortfolioCostBaselinesService {
       }
       for (const userId of photoOnly) {
         const found = entries.get(`person:${userId}`)!;
-        if (found.identity.first_name === undefined) {
-          const name = baseline.names.get(userId);
-          found.identity = { ...found.identity, first_name: name?.first_name ?? '', last_name: name?.last_name ?? '' };
-        }
+        if (found.identity.first_name === undefined) found.identity = { ...found.identity, ...nameOf(baseline.names, userId) };
       }
     } else {
       // By contract type: never a person (E3-3).
@@ -572,7 +571,13 @@ async function readableLines(manager: EntityManager, tenantId: string, ids: stri
   return new Set(rows.map((row) => row.id));
 }
 
-/** The persons of the photo, named as they are today; a person gone has no name. */
+/** A person of the photo named as today, or marked gone, without a name, once deleted. */
+function nameOf(names: Map<string, { first_name: string; last_name: string }>, userId: string) {
+  const name = names.get(userId);
+  return name ? { first_name: name.first_name, last_name: name.last_name } : { first_name: null, last_name: null, gone: true as const };
+}
+
+/** The persons of the photo, named as they are today; a person gone has no row. */
 async function personNames(manager: EntityManager, tenantId: string, ids: string[]): Promise<Map<string, { first_name: string; last_name: string }>> {
   if (ids.length === 0) return new Map();
   const rows: Array<{ id: string; first_name: string | null; last_name: string | null }> = await manager.query(

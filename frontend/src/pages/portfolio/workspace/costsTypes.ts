@@ -90,7 +90,8 @@ export type CostCause = {
   amount: number;
 } & (
   | { kind: 'time'; employment_type_id: string | null; employment_type_name: string | null }
-  | { kind: 'person'; user_id: string; first_name: string; last_name: string; employment_type_id: string | null }
+  /** `gone`: deleted since the budget was frozen, without a name. */
+  | { kind: 'person'; user_id: string; first_name: string | null; last_name: string | null; gone?: true; employment_type_id: string | null }
   | { kind: 'line'; line_id: string; item_number: number | null; nature: 'opex' | 'capex'; product_name: string }
   | { kind: 'hidden_lines'; count: number }
   | { kind: 'item'; item_id: string; label: string }

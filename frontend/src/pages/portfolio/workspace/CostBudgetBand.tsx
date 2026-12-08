@@ -91,7 +91,9 @@ export default function CostBudgetBand({ id, data, budget, typeName, onError }: 
             ? typeName(cause.employment_type_id)
             : cause.employment_type_name;
         case 'person':
-          return personName(cause) || t('portfolio:workspace.costs.budget.deletedPerson');
+          return cause.gone
+            ? t('portfolio:workspace.costs.budget.deletedPerson')
+            : personName({ first_name: cause.first_name ?? '', last_name: cause.last_name ?? '' });
         case 'line': {
           const ref = refOf('budget', cause.item_number);
           return ref ? `${ref} ${cause.product_name}` : cause.product_name;

@@ -472,6 +472,20 @@ async function testAnIncompletePhoto(runner: QueryRunner, w: World) {
   });
 }
 
+/** A person deleted since the photo: marked gone, without a name, in the photo and in the causes. */
+async function testADeletedPerson(runner: QueryRunner, w: World) {
+  await inSavepoint(runner, 'gone', async () => {
+    await runner.query(`DELETE FROM users WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.people.bob]);
+    const budget = frozenBudget(await read(runner, w, 'detailed'));
+    const person = budget.baseline.blocks.flatMap((block) => block.people ?? []).find((one) => one.user_id === w.people.bob)!;
+    assert.deepEqual([person.gone, person.first_name, person.last_name], [true, null, null]);
+    const cause = budget.variance!.causes.find((one) => one.kind === 'person' && one.user_id === w.people.bob) as any;
+    assert.deepEqual([cause.gone, cause.first_name, cause.last_name, cause.change], [true, null, null, 'disappeared']);
+    const alice = budget.baseline.blocks.flatMap((block) => block.people ?? []).find((one) => one.user_id === w.people.alice)!;
+    assert.equal(alice.gone, undefined);
+  });
+}
+
 /** The History: one entry per photo, its kind and total, never its detail; closed without the costs right. */
 async function testTheHistory(runner: QueryRunner, w: World) {
   const entries = async (permissions: Record<string, string>) => {
@@ -506,6 +520,7 @@ async function run() {
     await testTheVariance(runner, w);
     await testACurrencyChangedSinceThePhoto(runner, w);
     await testAnIncompletePhoto(runner, w);
+    await testADeletedPerson(runner, w);
     await testTheHistory(runner, w);
   } finally {
     await runner.rollbackTransaction();
