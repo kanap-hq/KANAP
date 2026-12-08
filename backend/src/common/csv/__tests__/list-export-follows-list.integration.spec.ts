@@ -428,7 +428,7 @@ async function run() {
 
       const assetsList = new AssetsListService(manager.getRepository(Asset));
       const assetsCsv = new AssetsCsvService(
-        manager.getRepository(Asset), engine, importer, itOps, { labelsOf: async () => new Map() } as any, assetsList,
+        engine, importer, itOps, { labelsOf: async () => new Map() } as any, assetsList,
       );
       for (const sort of ['name:DESC', 'created_at:ASC']) {
         const query = screenQuery({ name: { filterType: 'text', type: 'contains', filter: 'a' } }, 'alpha', sort);

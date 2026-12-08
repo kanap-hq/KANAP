@@ -71,7 +71,6 @@ async function run() {
       const itOps = { getSettingsForWrite: async () => settings, getSettings: async () => settings } as any;
       const resolver = new CsvResolverService();
       const csv = new AssetsCsvService(
-        runner.manager.getRepository(Asset),
         new CsvExportService(resolver),
         new CsvImportService(resolver, new CsvJsonValidators()),
         itOps,

@@ -6,7 +6,6 @@ import * as path from 'path';
 import { Asset } from '../asset.entity';
 import { AssetLink } from '../asset-link.entity';
 import { AssetAttachment } from '../asset-attachment.entity';
-import { AssetProject } from '../asset-project.entity';
 import { PortfolioProject } from '../../portfolio/portfolio-project.entity';
 import { AuditService } from '../../audit/audit.service';
 import { StorageService } from '../../common/storage/storage.service';
@@ -29,9 +28,6 @@ const ASSET_PROJECT_LINKS = { table: 'asset_projects', owner: 'asset_id', target
 export class AssetsAttachmentsService extends AssetsBaseService {
   constructor(
     @InjectRepository(Asset) assetRepo: Repository<Asset>,
-    @InjectRepository(AssetLink) private readonly linksRepo: Repository<AssetLink>,
-    @InjectRepository(AssetAttachment) private readonly attachmentsRepo: Repository<AssetAttachment>,
-    @InjectRepository(AssetProject) private readonly projectsRepo: Repository<AssetProject>,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
   ) {
