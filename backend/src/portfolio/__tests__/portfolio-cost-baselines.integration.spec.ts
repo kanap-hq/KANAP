@@ -504,6 +504,19 @@ async function testCoveredByAHiddenLine(runner: QueryRunner, w: World) {
   });
 }
 
+/** A hidden line replaced by another: one line on each side, so the cause counts 1, never 2. */
+async function testAHiddenLineReplaced(runner: QueryRunner, w: World) {
+  await inSavepoint(runner, 'replaced', async () => {
+    const c = await insertLine(runner, w.tenantId, 'Line C', w.companies.es, 6000, 3);
+    await runner.query(`INSERT INTO portfolio_project_opex (tenant_id, project_id, opex_id, shares) VALUES ($1, $2, $3, '{"2026":{"pct":60}}')`, [w.tenantId, w.project, c]);
+    await runner.query(`DELETE FROM portfolio_project_opex WHERE tenant_id = $1 AND opex_id = $2`, [w.tenantId, w.lines.B]);
+    await asLena(runner, w, async () => {
+      const hidden = frozenBudget(await read(runner, w, 'detailed')).variance!.causes.find((one) => one.kind === 'hidden_lines');
+      assert.deepEqual(hidden, { kind: 'hidden_lines', count: 1, change: 'changed', budget: 3000, at_completion: 3600, amount: 600 });
+    });
+  });
+}
+
 /** The History: one entry per photo, its kind and total, never its detail; closed without the costs right. */
 async function testTheHistory(runner: QueryRunner, w: World) {
   const entries = async (permissions: Record<string, string>) => {
@@ -540,6 +553,7 @@ async function run() {
     await testAnIncompletePhoto(runner, w);
     await testADeletedPerson(runner, w);
     await testCoveredByAHiddenLine(runner, w);
+    await testAHiddenLineReplaced(runner, w);
     await testTheHistory(runner, w);
   } finally {
     await runner.rollbackTransaction();

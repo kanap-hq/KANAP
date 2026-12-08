@@ -527,7 +527,8 @@ export class PortfolioCostBaselinesService {
     for (const line of baseline.view.lines) inBudget(`line:${line.id}`, lineIdentity(line), yearsSum(line.years));
     for (const line of live.lines) inLive(`line:${line.id}`, lineIdentity(line), yearsSum(line.years));
     const outsidePhoto = new Set(baseline.outsideIds);
-    const hiddenCount = new Set([...outsidePhoto, ...liveHiddenIds]).size;
+    // The larger of the two rows: a hidden line replaced by another stays one line (never "2").
+    const hiddenCount = Math.max(outsidePhoto.size, liveHiddenIds.length);
     if (outsidePhoto.size > 0) inBudget('hidden', { kind: 'hidden_lines', count: hiddenCount }, yearsSum(baseline.view.hidden_lines?.years ?? []));
     if (live.hidden_lines) inLive('hidden', { kind: 'hidden_lines', count: hiddenCount }, yearsSum(live.hidden_lines.years));
 
