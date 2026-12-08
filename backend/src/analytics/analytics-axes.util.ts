@@ -1,6 +1,7 @@
 import { EntityManager } from 'typeorm';
 import { ICU_COLLATION } from '../common/list-engine/sql-fragments';
 import { isActiveAt } from '../common/status';
+import { toIsoOrNull } from '../common/to-iso-or-null';
 import { AxisAppliesTo } from './analytics-axis.entity';
 
 /**
@@ -86,12 +87,6 @@ export function isAxisActive(
   return String(axis.status ?? '').toLowerCase() !== 'disabled' && isActiveAt(axis.disabled_at, now);
 }
 
-function toIso(value: Date | string | null): string | null {
-  if (value == null) return null;
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
 /** The tenant's dimensions, disabled included, in display order. */
 export async function loadAnalyticsAxes(manager: EntityManager, tenantId: string): Promise<AnalyticsAxisInfo[]> {
   const rows: Array<{
@@ -122,7 +117,7 @@ export async function loadAnalyticsAxes(manager: EntityManager, tenantId: string
     required: row.required === true,
     open_values: row.open_values === true,
     status: isAxisActive(row, now) ? 'enabled' : 'disabled',
-    disabled_at: toIso(row.disabled_at),
+    disabled_at: toIsoOrNull(row.disabled_at),
     sort_order: Number(row.sort_order ?? 0),
   }));
 }

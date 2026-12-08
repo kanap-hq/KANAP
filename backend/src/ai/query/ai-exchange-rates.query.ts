@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { CurrencySettingsService } from '../../currency/currency-settings.service';
 import type { CurrencyRateMatrix, ManualRatesService, MissingRatePair } from '../../currency/manual-rates.service';
+import { isUsableRate } from '../../currency/usable-rate';
 import { isLimitedTransaction } from '../../data-access/line-write-checks';
 import type { AiPolicyService } from '../ai-policy.service';
 import type { AiExecutionContextWithManager } from '../ai.types';
@@ -91,10 +92,6 @@ function round6(value: number): number {
   return Number(value.toFixed(6));
 }
 
-function usable(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0;
-}
-
 function toIsoText(value: Date | string | null | undefined): string | null {
   if (value == null) return null;
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
@@ -153,7 +150,7 @@ function matrixRows(matrix: CurrencyRateMatrix, missing: MissingRatePair[], repo
     const set = setByYear.get(year);
     for (const currency of currencies) {
       const stored = set?.rates?.[currency];
-      const rate = usable(stored) ? stored : null;
+      const rate = isUsableRate(stored) ? stored : null;
       // A set captured before per-rate sources lends its own source to its rates, as the ingestion.
       const source = set?.rateSources?.[currency] ?? (rate != null ? set?.source ?? null : null);
       rows.push({

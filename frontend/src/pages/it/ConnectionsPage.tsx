@@ -122,22 +122,6 @@ export default function ConnectionsPage() {
     return Cell;
   }, [getConnectionHref, navigate]);
 
-  const DotCellRenderer = useMemo(() => {
-    const Cell: React.FC<ICellRendererParams<ConnectionRow, any> & { colorMap: Record<string, string>; labelFn: (v: string) => string }> = (
-      params: any,
-    ) => {
-      const value = String(params.value || '');
-      const color = params.colorMap[value] || '#9CA3AF';
-      return (
-        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, height: '100%' }}>
-          <StatusDot color={color} />
-          <Box component="span" sx={{ fontSize: 13 }}>{params.labelFn(value)}</Box>
-        </Box>
-      );
-    };
-    return Cell;
-  }, []);
-
   if (!hasLevel('infrastructure', 'reader')) {
     return <ForbiddenPage resource="infrastructure" level="reader" />;
   }

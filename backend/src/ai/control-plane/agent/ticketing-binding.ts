@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { trimmedString } from '../agent-control/agent-control-util';
 import { AiAgentDefinition } from '../entities/ai-agent-definition.entity';
 import { resolveProviderBinding } from './provider-binding';
 import { isRecord } from '../../../common/object-guards';
@@ -10,10 +11,6 @@ export type TicketingBinding = {
 };
 
 type TicketingBindingSource = Pick<AiAgentDefinition, 'provider_bindings_json'> & Partial<Pick<AiAgentDefinition, 'scope_policy_json'>>;
-
-function stringValue(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
-}
 
 // Keep in sync with the frontend mirror in
 // frontend/src/components/agents/agentControlPrimitives.tsx
@@ -28,9 +25,9 @@ export function resolveTicketingBinding(definition: TicketingBindingSource): Tic
   }
 
   const scopePolicy = isRecord(definition.scope_policy_json) ? definition.scope_policy_json : {};
-  const scopeProviderKind = stringValue(scopePolicy.provider_kind) ?? 'ticketing';
-  const scopeProviderKey = stringValue(scopePolicy.provider_key);
-  const targetKind = stringValue(scopePolicy.target_kind);
+  const scopeProviderKind = trimmedString(scopePolicy.provider_kind) ?? 'ticketing';
+  const scopeProviderKey = trimmedString(scopePolicy.provider_key);
+  const targetKind = trimmedString(scopePolicy.target_kind);
   if (scopeProviderKind !== 'ticketing' || !scopeProviderKey || (targetKind && targetKind !== 'ticket')) {
     return null;
   }

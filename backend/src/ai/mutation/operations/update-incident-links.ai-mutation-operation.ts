@@ -6,6 +6,7 @@ import {
   type ParticipationAccessScope,
 } from '../../../auth/business-contributor-scope';
 import { binder } from '../../../common/relations/related-objects';
+import { textOrNull } from '../../../common/text-or-null';
 import { IncidentRelationsService } from '../../../incidents/services/incident-relations.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import {
@@ -61,12 +62,6 @@ const DESCRIPTION_BY_KIND: Record<LinkKind, { subject: string; plural: string }>
   applications: { subject: 'Application', plural: 'applications' },
   technologies: { subject: 'Technology', plural: 'technologies' },
 };
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized || null;
-}
 
 function uniqueRefs(values: unknown): string[] {
   if (!Array.isArray(values)) return [];

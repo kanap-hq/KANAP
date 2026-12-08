@@ -174,10 +174,6 @@ export default function CoaPage() {
     return params;
   }, [consolidationFilter, selectedCoaId]);
 
-  const navigateToAccount = useCallback((accountId: string) => {
-    const params = buildWorkspaceSearch();
-    navigate(`/master-data/accounts/${accountId}/overview?${params.toString()}`);
-  }, [buildWorkspaceSearch, navigate]);
   const getAccountHref = useCallback((row: AccountRow) => {
     const params = buildWorkspaceSearch();
     return `/master-data/accounts/${row.id}/overview?${params.toString()}`;

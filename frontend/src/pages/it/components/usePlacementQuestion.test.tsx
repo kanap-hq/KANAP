@@ -41,8 +41,6 @@ function ask(input: PlacementInput = { hostId: 'host-1', excludeClusterIds: [] }
   fireEvent.click(screen.getByRole('button', { name: 'ask' }));
 }
 
-const outcome = () => screen.getByTestId('outcome').textContent;
-
 describe('usePlacementQuestion', () => {
   beforeEach(() => {
     mocked.get.mockReset();

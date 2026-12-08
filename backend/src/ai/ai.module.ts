@@ -59,7 +59,6 @@ import { AiMutationPreview } from './ai-mutation-preview.entity';
 import { AiMutationPreviewService } from './ai-mutation-preview.service';
 import { AiPolicyService } from './ai-policy.service';
 import { AiProviderTestService } from './ai-provider-test.service';
-import { AiSecretCipherService } from './ai-secret-cipher.service';
 import { AiAdminOverviewController } from './ai-admin-overview.controller';
 import { AiAdminOverviewService } from './ai-admin-overview.service';
 import { AiAdminSearchIndexController } from './search-index/ai-admin-search-index.controller';

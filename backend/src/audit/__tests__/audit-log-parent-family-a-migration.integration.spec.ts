@@ -4,7 +4,7 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
-import { createRaceTenant, dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
+import { createRaceTenant, dropRaceTenant } from '../../spend/__tests__/race-harness';
 import { AuditLogParentFamilyA1855700000000 as Migration } from '../../migrations/1855700000000-audit-log-parent-family-a';
 
 // Migration 1855700000000 (audit rows linked to their family A parent), against a real database,

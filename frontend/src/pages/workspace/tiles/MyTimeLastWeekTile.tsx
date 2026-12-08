@@ -7,7 +7,6 @@ import {
   LinearProgress,
   List,
   ListItem,
-  ListItemText,
 } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import api from '../../../api';

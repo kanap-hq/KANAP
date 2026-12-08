@@ -2,6 +2,7 @@ import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import { writeAuditLog } from '../../../audit/audit.service';
 import { sameSecretDestination } from '../../../common/secret-destination';
 import { assertPublicHttpUrl } from '../../../common/ssrf-guard';
+import { asRecord } from '../../../common/object-guards';
 import { AiSecretCipherService } from '../../ai-secret-cipher.service';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { PrtgService, sanitizePrtgText } from '../../prtg/prtg.service';
@@ -134,12 +135,6 @@ function textOrNull(value: unknown): string | null {
   }
   const normalized = String(value).trim();
   return normalized || null;
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
 }
 
 export function normalizePrtgBaseUrl(raw: string): string {
