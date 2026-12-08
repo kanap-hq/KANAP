@@ -59,13 +59,13 @@ export function utcTodayYmd(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function endOfValidityYmd(value: string | null | undefined): string | null {
+export function endOfValidityYmd(value: string | null | undefined): string | null {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
 }
 
-function wholeMonths(value: number | null | undefined): number {
+export function wholeMonths(value: number | null | undefined): number {
   const n = Math.trunc(Number(value ?? 0));
   return Number.isFinite(n) && n > 0 ? n : 0;
 }

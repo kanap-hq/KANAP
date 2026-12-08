@@ -24,6 +24,7 @@ import {
   AiMutationPreviewPresentation,
   AiPreparedMutationPreview,
 } from '../ai-mutation-operation.types';
+import { previewTarget } from '../ai-preview-target';
 import { AiWriteLanguage, previewSummaryText, writeActionText } from '../../ai-write-texts';
 
 type UpdateDocumentMetadataInput = {
@@ -56,16 +57,6 @@ function normalizeDateInput(
     throw new BadRequestException(`${fieldName} must be a valid date.`);
   }
   return parsed.toISOString().slice(0, 10);
-}
-
-function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {
-  const current = preview.current_values ?? {};
-  return {
-    entity_type: 'documents',
-    entity_id: preview.target_entity_id ?? null,
-    ref: typeof current.target_ref === 'string' ? current.target_ref : null,
-    title: typeof current.target_title === 'string' ? current.target_title : null,
-  };
 }
 
 @Injectable()
@@ -272,7 +263,7 @@ export class UpdateDocumentMetadataAiMutationOperation implements AiMutationOper
     }
 
     return {
-      target: buildTarget(preview),
+      target: previewTarget(preview, 'documents'),
       changes,
       summary,
     };
