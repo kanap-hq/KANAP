@@ -330,13 +330,13 @@ El presupuesto se congela la primera vez que el proyecto pasa a **En curso**, al
 
 Un proyecto sin presupuesto lo congela en su próximo paso a **En curso**, sea cual sea su estado anterior. Un proyecto con presupuesto lo conserva en todos los cambios de estado posteriores.
 
-Un proyecto ya iniciado sin presupuesto muestra **Presupuesto no congelado**: por ejemplo, un proyecto importado en curso o creado antes de esta función. Con el nivel **Miembro** en Costes del portafolio, **Congelar el presupuesto** congela la estimación de hoy. No se pierde nada, así que no se pide confirmación. El botón aparece en un proyecto en curso, en pruebas o en pausa. Un proyecto completado o cancelado sin presupuesto conserva **Presupuesto no congelado**.
+Mientras el presupuesto no esté congelado, la banda muestra la estimación de hoy seguida de **(no congelado)**, y ninguna desviación. El icono de información junto a ella indica por qué: el proyecto aún no ha pasado a **En curso**, ya estaba iniciado antes de que el presupuesto pudiera congelarse (por ejemplo, un proyecto importado en curso) o terminó sin presupuesto. Con el nivel **Miembro** en Costes del portafolio, **Congelar el presupuesto** congela la estimación de hoy. No se pierde nada, así que no se pide confirmación. El botón aparece en un proyecto en curso, en pruebas o en pausa.
 
 Con el nivel **Administrador**, la flecha junto al presupuesto lo vuelve a congelar, tras una breve confirmación, en los mismos estados. El nuevo presupuesto sustituye al anterior, que se queda en el **Historial**. Las fechas y el esfuerzo de línea base no cambian.
 
 Un icono de advertencia junto al presupuesto indica que no pudo contarlo todo el día en que se congeló: una línea presupuestaria sin tipo de cambio, o días estimados sin coste diario, contaron como 0. Su información emergente indica cuál. Vuelva a congelar el presupuesto cuando el tipo de cambio o el coste diario estén definidos.
 
-La **Desviación** es el coste al finalizar menos el presupuesto, en importe y en porcentaje. Por encima del presupuesto se muestra en rojo; por debajo, en verde. Debajo aparecen sus dos causas principales, cada una con su importe con signo. Una causa compara una parte del coste de hoy con la misma parte en el presupuesto:
+La **Desviación** es el coste al finalizar menos el presupuesto, en importe y en porcentaje. Por encima del presupuesto se muestra en rojo; por debajo, en verde. **Causas**, a su lado, abre la lista de sus causas. Una causa compara una parte del coste de hoy con la misma parte en el presupuesto:
 
 - una línea presupuestaria, por su referencia y su nombre
 - un coste introducido, por su etiqueta
@@ -344,7 +344,7 @@ La **Desviación** es el coste al finalizar menos el presupuesto, en importe y e
 - las líneas fuera de su acceso, reunidas en una sola causa con su número
 - una persona eliminada después aparece como **Persona eliminada**
 
-Una causa marcada como **nuevo** no estaba en el presupuesto; una marcada como **retirado** ya no está en el coste. Las causas suman la desviación. **Todas las causas** las enumera todas, con su presupuesto y su coste al finalizar.
+Una causa marcada como **nuevo** no estaba en el presupuesto; una marcada como **retirado** ya no está en el coste. Las causas suman la desviación. La lista muestra cada una con su presupuesto, su coste al finalizar y su importe con signo, de mayor a menor.
 
 El presupuesto conserva la moneda de reporting del día en que se congeló. Si su organización cambia después de moneda de reporting, el presupuesto se muestra en su propia moneda y un aviso ocupa el lugar de la desviación: nunca se comparan dos monedas. Vuelva a congelar el presupuesto para comparar en la nueva moneda.
 
@@ -363,7 +363,7 @@ El coste diario de una persona es el que figura en su perfil de colaborador o, s
 
 ### Líneas presupuestarias
 
-La tabla **Líneas presupuestarias** lista, para el año mostrado, las líneas vinculadas al proyecto y las líneas que nombran el proyecto en el archivo de presupuesto. Para cada línea: su referencia, su nombre, su proveedor (solo para las personas que leen el presupuesto), su importe en la columna leída, la parte del proyecto en porcentaje y el coste que se retiene para el proyecto.
+La tabla **Líneas presupuestarias** lista, para el año mostrado, las líneas vinculadas al proyecto y las líneas que nombran el proyecto en el archivo de presupuesto. Para cada línea: su referencia y su nombre, que abren la línea para las personas que leen el presupuesto, su proveedor (solo para ellas), su importe en la columna leída, la parte del proyecto en porcentaje y el coste que se retiene para el proyecto.
 
 La columna leída se elige en [Columnas presupuestarias](budget-operations.md#columnas-presupuestarias). Por defecto es la columna por defecto del presupuesto, y sigue a esa columna cuando cambia. Los importes están en la moneda de reporting. Un icono de advertencia señala un año sin tipo de cambio para la moneda de la línea: ese importe no se cuenta.
 

@@ -330,13 +330,13 @@ Le budget est figé au premier passage du projet à **En cours**, en même temps
 
 Un projet sans budget le fige à son prochain passage à **En cours**, quel que soit son statut d'avant. Un projet qui a un budget le garde à chaque changement de statut suivant.
 
-Un projet déjà lancé sans budget affiche **Budget non figé** : par exemple un projet importé en cours, ou créé avant cette fonction. Avec le niveau **Membre** sur Coûts du portefeuille, **Figer le budget** fige l'estimation du jour. Rien n'est perdu, donc aucune confirmation n'est demandée. Le bouton s'affiche sur un projet en cours, en test ou suspendu. Un projet terminé ou annulé sans budget garde **Budget non figé**.
+Tant que le budget n'est pas figé, le bandeau montre l'estimation du jour suivie de **(non figé)**, et aucun écart. L'icône d'information à côté dit pourquoi : le projet n'est pas encore passé **En cours**, il était déjà lancé avant que le budget puisse être figé (par exemple un projet importé en cours), ou il s'est terminé sans budget. Avec le niveau **Membre** sur Coûts du portefeuille, **Figer le budget** fige l'estimation du jour. Rien n'est perdu, donc aucune confirmation n'est demandée. Le bouton s'affiche sur un projet en cours, en test ou suspendu.
 
 Avec le niveau **Administrateur**, la flèche à côté du budget le fige de nouveau, après une courte confirmation, sur les mêmes statuts. Le nouveau budget remplace l'ancien, qui reste dans l'**Historique**. Les dates et la charge de référence ne changent pas.
 
 Une icône d'avertissement à côté du budget signale qu'il n'a pas pu tout compter le jour où il a été figé : une ligne budgétaire sans taux de change, ou des jours estimés sans coût journalier, ont compté pour 0. Son infobulle dit lequel. Figez de nouveau le budget une fois le taux ou le coût journalier renseigné.
 
-L'**Écart** est le coût à terminaison moins le budget, en montant et en pourcentage. Au-dessus du budget, il s'affiche en rouge ; en dessous, en vert. Sous l'écart figurent ses deux plus grandes causes, chacune avec son montant signé. Une cause compare une partie du coût d'aujourd'hui avec la même partie dans le budget :
+L'**Écart** est le coût à terminaison moins le budget, en montant et en pourcentage. Au-dessus du budget, il s'affiche en rouge ; en dessous, en vert. **Causes**, à côté, ouvre la liste de ses causes. Une cause compare une partie du coût d'aujourd'hui avec la même partie dans le budget :
 
 - une ligne budgétaire, par sa référence et son nom
 - un coût saisi, par son libellé
@@ -344,7 +344,7 @@ L'**Écart** est le coût à terminaison moins le budget, en montant et en pourc
 - les lignes hors de votre accès, réunies dans une seule cause avec leur nombre
 - une personne supprimée depuis s'affiche **Personne supprimée**
 
-Une cause marquée **nouveau** n'était pas dans le budget ; une cause marquée **retiré** n'est plus dans le coût. Les causes s'additionnent pour donner l'écart. **Toutes les causes** les liste toutes, avec leur budget et leur coût à terminaison.
+Une cause marquée **nouveau** n'était pas dans le budget ; une cause marquée **retiré** n'est plus dans le coût. Les causes s'additionnent pour donner l'écart. La liste donne chacune avec son budget, son coût à terminaison et son montant signé, la plus grande d'abord.
 
 Le budget garde la devise de reporting du jour où il a été figé. Si votre organisation change ensuite de devise de reporting, le budget s'affiche dans sa propre devise et un avertissement remplace l'écart : deux devises ne sont jamais comparées. Figez de nouveau le budget pour comparer dans la nouvelle devise.
 
@@ -363,7 +363,7 @@ Le coût journalier d'une personne est celui de son profil de contributeur, sino
 
 ### Lignes budgétaires
 
-Le tableau **Lignes budgétaires** liste, pour l'année affichée, les lignes liées au projet et les lignes qui nomment le projet dans le fichier budgétaire. Pour chaque ligne : sa référence, son nom, son fournisseur (seulement pour les personnes qui lisent le budget), son montant dans la colonne lue, la part du projet en pourcentage et le coût retenu pour le projet.
+Le tableau **Lignes budgétaires** liste, pour l'année affichée, les lignes liées au projet et les lignes qui nomment le projet dans le fichier budgétaire. Pour chaque ligne : sa référence et son nom, qui ouvrent la ligne pour les personnes qui lisent le budget, son fournisseur (seulement pour elles), son montant dans la colonne lue, la part du projet en pourcentage et le coût retenu pour le projet.
 
 La colonne lue se choisit dans [Colonnes budgétaires](budget-operations.md#colonnes-budgetaires). Par défaut, c'est la colonne par défaut du budget, et elle suit cette colonne quand elle change. Les montants sont dans la devise de reporting. Une icône d'avertissement signale une année sans taux de change pour la devise de la ligne : ce montant n'est pas compté.
 
