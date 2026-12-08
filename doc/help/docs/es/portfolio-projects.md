@@ -18,6 +18,7 @@ Para la secuenciación a nivel de portafolio y el trabajo de hoja de ruta, use [
 - `portfolio_projects:member`: crear proyectos y gestionar datos del proyecto, estado, equipo, relaciones, cronograma, esfuerzo, tareas, evaluación, comentarios y decisiones
 - `portfolio_projects:admin`: incluye las capacidades del nivel miembro y también puede importar y exportar, guardar sobrescrituras de prioridad y mantener entradas de tiempo de gastos generales de otros usuarios
 - `portfolio_costs:reader`: ver la pestaña [Costes](#costs) de los proyectos que puede abrir
+- `portfolio_costs:member`: fijar la parte de las líneas presupuestarias, los miembros que cubren y los costes introducidos en la pestaña **Costes**. Vincular y desvincular allí una línea presupuestaria requiere además `budget:reader`
 - La visualización del conocimiento también requiere acceso a Conocimiento
 - Crear o vincular conocimiento independiente también requiere un rol de creación en Conocimiento
 
@@ -308,19 +309,70 @@ Cuando el proyecto pasa a **En progreso**, Kadratis captura los valores de esfue
 
 ## Costes { #costs }
 
-La pestaña **Costes** muestra lo que cuesta el tiempo del proyecto, en la moneda de reporting. Aparece para las personas con el derecho **Costes del portafolio** (vea [Roles](roles.md)). Tres importes, por ejercicio fiscal:
+La pestaña **Costes** muestra lo que cuesta el proyecto, en la moneda de reporting. Aparece para las personas con el derecho **Costes del portafolio** (vea [Roles](roles.md)). El coste tiene tres fuentes: el tiempo del equipo, las líneas presupuestarias vinculadas al proyecto y los costes introducidos a mano. Tres importes, por ejercicio fiscal:
 
-- **Estimación**: el esfuerzo estimado, repartido entre las personas como lo reparte la pestaña **Esfuerzo**, por el coste diario de cada una
-- **Realizado**: el tiempo registrado en el proyecto y sus tareas, por el coste diario de quien lo registró. Ocho horas cuentan como un día
-- **Al finalizar**: el coste realizado, más el trabajo restante (la parte de la estimación que el avance aún no cubre) con los mismos costes diarios
+- **Estimación**: el esfuerzo estimado al coste diario de cada persona, más la parte de las líneas presupuestarias y los costes introducidos
+- **Realizado**: el tiempo registrado en el proyecto y sus tareas, por el coste diario de quien lo registró. Ocho horas cuentan como un día. Las compras no se siguen: las líneas presupuestarias y los costes introducidos no suman nada aquí
+- **Al finalizar**: el coste realizado del tiempo, más el trabajo restante con los mismos costes diarios, más la parte de las líneas presupuestarias y los costes introducidos
+
+La banda superior da los tres importes de todo el proyecto. Debajo, una pestaña por ejercicio fiscal. Los años son los de las fechas previstas (el año en curso cuando el proyecto no tiene), más los años del tiempo, de las partes y de los costes introducidos.
+
+Los importes se calculan cada vez que se abre la pestaña. Cambie un coste diario o revise una línea presupuestaria y los importes lo siguen, años anteriores incluidos.
+
+### El resumen
+
+La primera tabla suma el año:
+
+- **Tiempo**: el coste del tiempo, agrupado por tipo de contrato. El nivel **Lector** ve solo estos grupos. A partir de **Lector detallado**, cada grupo lista sus personas, con sus días y su coste diario. El nombre de una persona abre su perfil de colaborador, y un icono de advertencia señala un coste diario que falta: su información emergente indica qué falta. **Días no valorados** cuenta los días que no suman nada a los importes: los de una persona con un coste diario de cero o sin coste, y el tiempo registrado o estimado sin persona
+- **Las líneas presupuestarias y los costes introducidos**, una fila por valor de la dimensión **Tipo de coste**, con el nombre que le dio su organización (vea [Dimensiones recomendadas](analytics.md#dimensiones-recomendadas)). Una línea presupuestaria toma su propio valor de esa dimensión; un coste introducido, el elegido para él. **Sin clasificar** agrupa los demás. Sin esa dimensión, una sola fila los agrupa todos
+- **Líneas fuera de su acceso**: las líneas presupuestarias que usted no puede leer, en una sola fila con su número y su importe. Su nombre y su referencia nunca se muestran
+- **Total**
 
 El coste diario de una persona es el que figura en su perfil de colaborador o, si no tiene, el de su tipo de contrato (vea [Configuración del portafolio](portfolio-settings.md#daily-cost)). La estimación se reparte por igual entre las fechas previstas, desde el inicio previsto hasta el fin previsto. El trabajo restante se reparte desde hoy (o desde el inicio previsto, si es posterior) hasta el fin previsto.
 
-La tabla agrupa los importes por tipo de contrato. El nivel **Lector** ve solo estos grupos. A partir de **Lector detallado**, cada grupo lista sus personas, con sus días y su coste diario. El nombre de una persona abre su perfil de colaborador, y un icono de advertencia señala un coste diario que falta: su información emergente indica qué falta.
+### Líneas presupuestarias
 
-**Días no valorados** cuenta los días que no suman nada a los importes: los de una persona con un coste diario de cero o sin coste, y el tiempo registrado o estimado sin persona.
+La tabla **Líneas presupuestarias** lista, para el año mostrado, las líneas vinculadas al proyecto y las líneas que nombran el proyecto en el archivo de presupuesto. Para cada línea: su referencia, su nombre, su proveedor (solo para las personas que leen el presupuesto), su importe en la columna leída, la parte del proyecto en porcentaje y el coste que se retiene para el proyecto.
 
-Los costes se calculan cada vez que se abre la pestaña. Cambie un coste diario y los importes lo siguen, años anteriores incluidos.
+La columna leída se elige en [Columnas presupuestarias](budget-operations.md#columnas-presupuestarias). Por defecto es la columna por defecto del presupuesto, y sigue a esa columna cuando cambia. Los importes están en la moneda de reporting. Un icono de advertencia señala un año sin tipo de cambio para la moneda de la línea: ese importe no se cuenta.
+
+Una línea cuenta entera mientras no se introduzca una parte. La parte se introduce por año, en porcentaje o en importe, y ambos se muestran juntos: escribir uno calcula el otro. Se conserva el último valor que usted escribió:
+
+- **Un porcentaje** sigue a la línea: revise la línea y el coste del proyecto cambia con ella
+- **Un importe** queda fijo, pase lo que pase con la línea
+
+Vacíe el campo para volver a contar la línea entera. Un año en el que la línea no tiene importe cuenta cero, incluso con una parte en importe.
+
+Una línea que nombra el proyecto en el archivo de presupuesto cuenta entera. Un icono de información lo indica, y su parte no se puede cambiar aquí: cambie el archivo de presupuesto.
+
+Con el nivel **Miembro** en Costes del portafolio y una lectura del presupuesto, **Vincular una línea presupuestaria** añade una línea que usted puede leer en el presupuesto, y la cruz de una fila la quita. Es el mismo vínculo que en la pestaña **Relaciones**, que muestra el cambio al instante.
+
+### Miembros cubiertos por una línea
+
+Un contratista externo a menudo se paga mediante una línea presupuestaria, mientras registra tiempo en el proyecto. Para no contar a esa persona dos veces, marque en la ventana de la parte las personas que cubre una línea. La ventana lista cada persona del equipo del proyecto (los responsables y los miembros del equipo), con su tipo de contrato.
+
+Para una persona cubierta:
+
+- la estimación y el trabajo restante de su tiempo no suman nada: la línea cuenta en su lugar
+- su tiempo registrado se queda en el realizado, para que pueda compararlo con la línea
+- las filas de tiempo indican **cubierto por** y la referencia de la línea, o **cubierto por una línea fuera de su acceso** cuando solo la cubren líneas que usted no puede leer
+
+Una persona que deja el equipo vuelve a contar a su coste diario. Los miembros cubiertos se muestran a partir del nivel **Lector detallado**, bajo cada línea.
+
+### Costes introducidos
+
+Un coste introducido sirve para lo que no es ni tiempo ni una línea presupuestaria, por ejemplo una formación pagada por otro departamento. Tiene una etiqueta, un valor de la dimensión **Tipo de coste** (cuando su organización la tiene) y un importe por ejercicio fiscal. La ventana ofrece los años del proyecto; **Añadir** seguido del año siguiente añade un año tras ellos. Un importe vacío deja fuera su año.
+
+### Quién ve y cambia qué
+
+- **Lector**: el resumen, las líneas presupuestarias con su parte, los costes introducidos y los totales. Ninguna persona y ningún coste diario
+- **Lector detallado**: además, las personas, sus costes diarios y los miembros que cubre cada línea
+- **Miembro**: además cambia las partes, los miembros cubiertos y los costes introducidos. Vincular y desvincular una línea requiere además una lectura del presupuesto, y solo se ofrecen las líneas que usted puede leer
+- **Administrador**: además fija los costes diarios (vea [Configuración del portafolio](portfolio-settings.md#daily-cost))
+
+No necesita ningún derecho sobre el presupuesto para leer las líneas con su parte: la pestaña **Costes** las nombra para cada lector de los costes. Con un acceso a los datos limitado, las líneas fuera de su acceso se quedan en su propia fila, y el total sigue completo.
+
+Los cambios de partes, de miembros cubiertos y de costes introducidos aparecen en la pestaña **Historial**, para las personas que tienen el nivel correspondiente. Cuando una solicitud se convierte en proyecto, sus vínculos con sus partes y sus costes introducidos pasan al proyecto. Solo se trasladan los vínculos que puede leer la persona que convierte.
 
 ## Evaluación
 

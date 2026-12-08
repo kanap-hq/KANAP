@@ -43,16 +43,16 @@ Los nombres del proveedor, de las empresas y de los departamentos que lleva una 
 | `portfolio_planning` | Planificación del portafolio |
 | `portfolio_reports` | Informes del portafolio |
 | `portfolio_settings` | Configuración del portafolio |
-| `portfolio_costs` | **Costes del portafolio**: el coste del tiempo dedicado a proyectos y solicitudes, y los costes diarios |
+| `portfolio_costs` | **Costes del portafolio**: el coste de los proyectos y las solicitudes (tiempo, líneas presupuestarias, costes introducidos), y los costes diarios |
 
-**Costes del portafolio** convierte en importes el esfuerzo de los proyectos y las solicitudes. Sus niveles:
+**Costes del portafolio** da el coste de los proyectos y las solicitudes: su tiempo, sus líneas presupuestarias y los costes introducidos a mano. Sus niveles:
 
-- **Lector**: la pestaña **Costes** de proyectos y solicitudes, con importes por tipo de contrato. Ninguna persona y ningún coste diario.
-- **Lector detallado**: la misma pestaña, persona por persona con el coste diario de cada una. Los costes diarios se pueden leer en la configuración del portafolio, en los perfiles de colaborador, en el historial de los registros y en el registro de auditoría.
-- **Miembro**: las mismas vistas que Lector detallado.
+- **Lector**: la pestaña **Costes** de proyectos y solicitudes: el tiempo por tipo de contrato, las líneas presupuestarias con su parte, los costes introducidos y los totales. Ninguna persona y ningún coste diario.
+- **Lector detallado**: la misma pestaña, persona por persona con el coste diario de cada una, y los miembros que cubre cada línea presupuestaria. Los costes diarios se pueden leer en la configuración del portafolio, en los perfiles de colaborador, en el historial de los registros y en el registro de auditoría.
+- **Miembro**: además fija la parte de las líneas presupuestarias, los miembros que cubren y los costes introducidos. Vincular o desvincular una línea presupuestaria desde la pestaña **Costes** requiere además una lectura del presupuesto, sobre una línea dentro de su acceso a los datos.
 - **Administrador**: además fija los costes diarios de los tipos de contrato y de los colaboradores.
 
-El derecho se aplica a los proyectos y solicitudes que usted ya puede abrir. Sin él, la pestaña **Costes** está oculta y el esfuerzo se muestra en días. **Lector** es una vista simplificada: con los días de cada persona, legibles en la pestaña **Esfuerzo**, sus importes permiten deducir un coste diario. Para que una persona no lea ningún coste, no le dé ningún nivel de este derecho.
+El derecho se aplica a los proyectos y solicitudes que usted ya puede abrir. Nombra las líneas presupuestarias con su parte sin ningún derecho sobre el presupuesto; su proveedor solo se muestra a las personas que leen el presupuesto. Sin él, la pestaña **Costes** está oculta y el esfuerzo se muestra en días. **Lector** es una vista simplificada: con los días de cada persona, legibles en la pestaña **Esfuerzo**, sus importes permiten deducir un coste diario. Para que una persona no lea ningún coste, no le dé ningún nivel de este derecho.
 
 **Panorama IT**
 | Recurso | Qué controla |

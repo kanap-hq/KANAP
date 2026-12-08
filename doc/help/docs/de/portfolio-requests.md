@@ -16,6 +16,7 @@ Portfolio-Anfragen sind die Erfassungsebene für vorgeschlagene Arbeit. Eine Anf
 | `portfolio_requests:member` | Anfragen erstellen, Anfragendaten aktualisieren, die verwalteten Dokumente (Zweck, Risiken & Mitigationen) bearbeiten, Team und Beziehungen pflegen, Kommentare und Entscheidungen hinzufügen, Status ändern, Analyseempfehlungen einreichen und Bewertung bearbeiten |
 | `portfolio_requests:admin` | Anfragen löschen, Import und Export verwenden und Prioritäts-Überschreibungen speichern |
 | `portfolio_costs:reader` | Den Reiter [Kosten](#costs) der Anfragen sehen, die Sie öffnen können |
+| `portfolio_costs:member` | Den Anteil der Budgetzeilen und die erfassten Kosten im Reiter **Kosten** festlegen. Eine Budgetzeile dort zu verknüpfen und die Verknüpfung zu lösen, erfordert zusätzlich `budget:reader` |
 
 Die Umwandlung einer Anfrage in ein Projekt erfordert zusätzlich `portfolio_projects:member`.
 
@@ -274,7 +275,13 @@ Der Reiter **Kosten** zeigt die geschätzten Kosten der Anfrage, in der Berichts
 
 Die Schätzung übernimmt den IT- und Fachbereichsaufwand, der in den Zeitschätzungskriterien des Reiters **Bewertung** gewählt ist. Sie bewertet diese Tage mit den Tageskosten der ersten integrierten Vertragsart (in der Regel **Intern**, siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost)), im laufenden Geschäftsjahr. Solange keine Zeitschätzung gewählt ist, sagt der Reiter das.
 
-Die Stufe **Leser** sieht den Betrag nach Vertragsart. Ab **Detaillierter Leser** zeigt der Reiter auch die Zeilen IT und Fachbereich, mit ihren Tagen und den angewandten Tageskosten. Wie bei [Projekten](portfolio-projects.md#costs) werden die Beträge bei jedem Öffnen des Reiters berechnet: Neue Tageskosten erscheinen sofort.
+Die Stufe **Leser** sieht den Betrag nach Vertragsart. Ab **Detaillierter Leser** zeigt der Reiter auch die Zeilen IT und Fachbereich, mit ihren Tagen und den angewandten Tageskosten.
+
+Die mit der Anfrage verknüpften Budgetzeilen und die von Hand erfassten Kosten kommen zur Schätzung hinzu, wie bei einem [Projekt](portfolio-projects.md#costs): der Anteil jeder Zeile pro Jahr, in Prozent oder als Betrag, die Zeilen außerhalb Ihres Zugriffs in einer einzigen Tabellenzeile und die erfassten Kosten, gruppiert nach der Dimension **Kostenart**. Sie zählen im laufenden Geschäftsjahr und in den Jahren, für die ein Anteil oder ein Betrag erfasst wurde. Eine Anfrage hat keine von einer Zeile abgedeckten Mitglieder: Ihr Aufwand wird mit einheitlichen Tageskosten bewertet.
+
+Wenn die Anfrage zu einem Projekt wird, gehen ihre Verknüpfungen mit ihren Anteilen und ihre erfassten Kosten in das Projekt über, wo sie ab den geplanten Daten zählen. Übernommen werden nur die Verknüpfungen, die die umwandelnde Person lesen kann.
+
+Die Beträge werden bei jedem Öffnen des Reiters berechnet: Neue Tageskosten oder eine überarbeitete Zeile erscheinen sofort.
 
 ## Beziehungen
 

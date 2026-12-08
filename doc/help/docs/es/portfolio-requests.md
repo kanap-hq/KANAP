@@ -16,6 +16,7 @@ Las Solicitudes del portafolio son la capa de recepción para el trabajo propues
 | `portfolio_requests:member` | Crear solicitudes, actualizar datos de solicitud, editar los documentos gestionados (Propósito, Riesgos y mitigaciones), mantener equipo y relaciones, añadir comentarios y decisiones, cambiar el estado, enviar recomendaciones de análisis y editar la evaluación |
 | `portfolio_requests:admin` | Eliminar solicitudes, usar la importación y exportación y guardar sobrescrituras de prioridad |
 | `portfolio_costs:reader` | Ver la pestaña [Costes](#costs) de las solicitudes que puede abrir |
+| `portfolio_costs:member` | Fijar la parte de las líneas presupuestarias y los costes introducidos en la pestaña **Costes**. Vincular y desvincular allí una línea presupuestaria requiere además `budget:reader` |
 
 Convertir una solicitud en proyecto también requiere `portfolio_projects:member`.
 
@@ -274,7 +275,13 @@ La pestaña **Costes** muestra el coste estimado de la solicitud, en la moneda d
 
 La estimación toma el esfuerzo IT y de negocio elegido en los criterios de estimación de tiempo de la pestaña **Evaluación**. Valora esos días al coste diario del primer tipo de contrato integrado (normalmente **Interno**, vea [Configuración del portafolio](portfolio-settings.md#daily-cost)), en el ejercicio fiscal en curso. Mientras no se elija ninguna estimación de tiempo, la pestaña lo indica.
 
-El nivel **Lector** ve el importe por tipo de contrato. A partir de **Lector detallado**, la pestaña muestra también las líneas IT y de negocio, con sus días y el coste diario aplicado. Como en los [proyectos](portfolio-projects.md#costs), los importes se calculan cada vez que se abre la pestaña, así que un nuevo coste diario se ve al instante.
+El nivel **Lector** ve el importe por tipo de contrato. A partir de **Lector detallado**, la pestaña muestra también las líneas IT y de negocio, con sus días y el coste diario aplicado.
+
+Las líneas presupuestarias vinculadas a la solicitud y los costes introducidos a mano se suman a la estimación, como en un [proyecto](portfolio-projects.md#costs): la parte de cada línea por año, en porcentaje o en importe, las líneas fuera de su acceso en una sola fila, y los costes introducidos agrupados por la dimensión **Tipo de coste**. Cuentan en el ejercicio fiscal en curso, y en los años para los que se introdujo una parte o un importe. Una solicitud no tiene miembros cubiertos por una línea: su esfuerzo se valora a un único coste diario.
+
+Cuando la solicitud se convierte en proyecto, sus vínculos con sus partes y sus costes introducidos pasan al proyecto, donde cuentan a partir de las fechas previstas. Solo se trasladan los vínculos que puede leer la persona que convierte.
+
+Los importes se calculan cada vez que se abre la pestaña, así que un nuevo coste diario o una línea revisada se ve al instante.
 
 ## Relaciones
 

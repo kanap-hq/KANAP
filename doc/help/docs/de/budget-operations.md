@@ -14,7 +14,7 @@ Die Startseite zeigt zuerst die Einstellungen, unter dem Seitentitel, dann den A
 | Werkzeug | Zweck |
 |----------|-------|
 | **Währungen** | Die Reporting- und Standardwährungen festlegen und die Wechselkurse prüfen. Siehe [Währungen](currencies.md) |
-| **Budgetspalten** | Die fünf Budgetspalten benennen, die angezeigten Spalten und die Standardspalte wählen |
+| **Budgetspalten** | Die fünf Budgetspalten benennen, die angezeigten Spalten, die Standardspalte und die von Projekten gelesene Spalte wählen |
 | **Standard-Zuordnungsmethode** | Die Methode festlegen, der OPEX- und CAPEX-Zeilen standardmäßig folgen |
 | **Daten einfrieren / auftauen** | Budgetspalten für ein Jahr sperren, um Änderungen zu verhindern |
 
@@ -344,7 +344,7 @@ Jede Änderung schreibt einen eigenen Eintrag in das Audit-Protokoll.
 
 ## Budgetspalten
 
-Benennen Sie die fünf Budgetspalten, wählen Sie, welche alle sehen, und von welcher Berichte und Listen ausgehen. Die Einstellung gilt für die ganze Organisation, für OPEX und CAPEX gleichermaßen.
+Benennen Sie die fünf Budgetspalten, wählen Sie, welche alle sehen, von welcher Berichte und Listen ausgehen und welche die Kosten der Projekte lesen. Die Einstellung gilt für die ganze Organisation, für OPEX und CAPEX gleichermaßen.
 
 ### Wann verwenden
 
@@ -369,6 +369,15 @@ Die Überschriften **Folgt Verteilung und Zeilen** und **Standard** tragen ein I
 
 Standardmäßig sind Budget, Revision, Ist-Werte und Erwarteter Endwert angezeigt und Prognose ist ausgeblendet. Jede Spalte folgt Verteilung und Zeilen, und Budget ist die Standardspalte.
 
+### Von Projekten gelesene Spalte
+
+Unter der Tabelle legt **Von Projekten gelesene Spalte** fest, in welcher Spalte der Reiter **Kosten** der Projekte und Anfragen die Beträge ihrer Budgetzeilen liest (siehe [Kosten](portfolio-projects.md#costs)).
+
+- **Die Standardspalte** ist die übliche Wahl: Die Projekte lesen die Standardspalte und folgen ihr, wenn Sie sie ändern
+- **Eine angezeigte Spalte** hält die Projekte auf dieser Spalte, unabhängig von der Standardspalte
+
+Nur angezeigte Spalten werden angeboten. Um die Spalte auszublenden, die die Projekte lesen, wählen Sie zuerst eine andere Spalte für sie: Das Ausblenden wird mit „Projekte lesen diese Spalte: Wählen Sie zuerst eine andere Spalte für die Projekte.“ abgelehnt. Keine Spalte zählt als Ist-Kosten: Das Ist eines Projekts ist seine erfasste Zeit.
+
 ### Was die Einstellungen ändern
 
 - **Ausgeblendete Spalten** verschwinden aus den Listen, der Spaltenauswahl, dem Budget-Tab, den Auswahlfeldern der Berichte, den Seiten zum Kopieren und Leeren und der Übersicht. Sie behalten ihre Beträge: Das Ausblenden einer Spalte löscht nie Daten, und wenn Sie sie wieder anzeigen, sind die Beträge wieder da. Ausgeblendete Spalten nehmen weiterhin Importe über die Budgetdatei an, und Einfrierungen gelten weiterhin für sie. Die Seite zum Einfrieren listet ausgeblendete Spalten ebenfalls auf, mit **Ausgeblendet** gekennzeichnet, sodass Sie sie wie die anderen einfrieren können
@@ -377,7 +386,7 @@ Standardmäßig sind Budget, Revision, Ist-Werte und Erwarteter Endwert angezeig
 
 ### Speichern
 
-Jede Änderung wird von selbst gespeichert, ohne Schaltfläche zum Speichern: ein Name, wenn Sie sein Feld verlassen oder nach einer kurzen Pause beim Tippen, ein Schalter oder die Standardspalte, sobald Sie ihn oder sie ändern. Neben dem Titel erscheint **Wird gespeichert…**, dann **Gespeichert**. Jede Änderung schreibt einen eigenen Eintrag in das Audit-Protokoll.
+Jede Änderung wird von selbst gespeichert, ohne Schaltfläche zum Speichern: ein Name, wenn Sie sein Feld verlassen oder nach einer kurzen Pause beim Tippen, ein Schalter, die Standardspalte oder die von Projekten gelesene Spalte, sobald Sie sie ändern. Neben dem Titel erscheint **Wird gespeichert…**, dann **Gespeichert**. Jede Änderung schreibt einen eigenen Eintrag in das Audit-Protokoll.
 
 Ein Wert, der abgelehnt würde, wird nicht gespeichert. Er bleibt mit dem Grund darunter auf dem Bildschirm, und die zuvor gespeicherte Einstellung bleibt in Kraft: zum Beispiel „Zwei Spalten können nicht beide „Budget“ heißen.“ unter einem Namen oder „Mindestens eine Spalte muss angezeigt bleiben.“ unter einem Schalter. Um die aktuelle Standardspalte auszublenden, wählen Sie zuerst eine andere Standardspalte und blenden sie dann aus: Das Ausblenden der Standardspalte wird mit „Die Standardspalte muss angezeigt werden: Wählen Sie zuerst eine andere Standardspalte.“ abgelehnt, und der Schalter kehrt bei Ihrer nächsten Änderung in seine gespeicherte Stellung zurück.
 
