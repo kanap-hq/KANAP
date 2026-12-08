@@ -753,7 +753,7 @@
   "COST_AMOUNTS_INVALID": "Un montant est de 0 ou plus, avec deux décimales au plus, pour un exercice de 2000 à 2100.",
   "COST_ITEM_LABEL_INVALID": "Nommez le coût en 1 à 200 caractères.",
   "COST_NATURE_INVALID": "La nature de coût doit être une valeur de la dimension Nature de coût.",
-  "COST_COVERED_INVALID": "Indiquez les personnes que la ligne couvre sous la forme d'une liste d'identifiants d'utilisateurs.",
+  "COST_COVERED_INVALID": "Choisissez les personnes couvertes parmi l'équipe du projet.",
   "COST_COVERED_NOT_IN_TEAM": "{{count}} de ces personnes ne font pas partie de l'équipe.",
   "COST_LINE_NOT_LINKED": "Cette ligne budgétaire n'est pas liée ici.",
   "COST_ITEM_NOT_FOUND": "Ce coût n'existe plus."

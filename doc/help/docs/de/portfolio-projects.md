@@ -361,7 +361,7 @@ Eine Person, die das Team verlässt, zählt wieder zu ihren Tageskosten. Die abg
 
 ### Erfasste Kosten
 
-Erfasste Kosten sind für das gedacht, was weder Zeit noch eine Budgetzeile ist, zum Beispiel eine Schulung, die eine andere Abteilung bezahlt. Ein Kostenposten hat eine Bezeichnung, einen Wert der Dimension **Kostenart** (wenn Ihre Organisation sie hat) und einen Betrag pro Geschäftsjahr. Das Fenster bietet die Jahre des Projekts an; die Schaltfläche **… hinzufügen** mit dem nächsten Jahr fügt ein Jahr danach hinzu. Ein leerer Betrag lässt sein Jahr weg.
+Erfasste Kosten sind für das gedacht, was weder Zeit noch eine Budgetzeile ist, zum Beispiel eine Schulung, die eine andere Abteilung bezahlt. Ein Kostenposten hat eine Bezeichnung, einen Wert der Dimension **Kostenart** (wenn Ihre Organisation sie hat) und einen Betrag pro Geschäftsjahr. Das Fenster bietet die Jahre des Projekts an; eine Schaltfläche mit dem nächsten Jahr im Namen, zum Beispiel **2028 hinzufügen**, fügt ein weiteres Jahr hinzu. Ein leerer Betrag lässt sein Jahr weg.
 
 ### Wer was sieht und ändert
 

@@ -753,7 +753,7 @@
   "COST_AMOUNTS_INVALID": "Ein Betrag ist 0 oder mehr, mit höchstens zwei Nachkommastellen, für ein Geschäftsjahr von 2000 bis 2100.",
   "COST_ITEM_LABEL_INVALID": "Benennen Sie den Kostenposten mit 1 bis 200 Zeichen.",
   "COST_NATURE_INVALID": "Die Kostenart muss ein Wert der Dimension Kostenart sein.",
-  "COST_COVERED_INVALID": "Geben Sie die von der Zeile abgedeckten Personen als Liste von Benutzer-IDs an.",
+  "COST_COVERED_INVALID": "Wählen Sie die abgedeckten Personen aus dem Projektteam.",
   "COST_COVERED_NOT_IN_TEAM": "{{count}} dieser Personen gehören nicht zum Team.",
   "COST_LINE_NOT_LINKED": "Diese Budgetzeile ist hier nicht verknüpft.",
   "COST_ITEM_NOT_FOUND": "Dieser Kostenposten existiert nicht mehr."

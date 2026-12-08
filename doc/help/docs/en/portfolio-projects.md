@@ -361,7 +361,7 @@ A person who leaves the team counts again at their daily cost. The covered membe
 
 ### Entered costs
 
-An entered cost is for what is neither time nor a budget line, for example a training paid by another department. It has a label, a value of the **Cost pool** dimension (when your organisation has it) and an amount per fiscal year. The window offers the years of the project; **Add** and the next year adds a year after them. An empty amount leaves its year out.
+An entered cost is for what is neither time nor a budget line, for example a training paid by another department. It has a label, a value of the **Cost pool** dimension (when your organisation has it) and an amount per fiscal year. The window offers the years of the project; a button named with the next year, such as **Add 2028**, adds one more year. An empty amount leaves its year out.
 
 ### Who sees and changes what
 

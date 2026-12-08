@@ -361,7 +361,7 @@ Une personne qui quitte l'équipe compte de nouveau à son coût journalier. Les
 
 ### Coûts saisis
 
-Un coût saisi sert à ce qui n'est ni du temps ni une ligne budgétaire, par exemple une formation payée par un autre service. Il a un libellé, une valeur de la dimension **Nature de coût** (quand votre organisation l'a) et un montant par exercice. La fenêtre propose les années du projet ; **Ajouter** suivi de l'année suivante ajoute une année après elles. Un montant vide laisse son année de côté.
+Un coût saisi sert à ce qui n'est ni du temps ni une ligne budgétaire, par exemple une formation payée par un autre service. Il a un libellé, une valeur de la dimension **Nature de coût** (quand votre organisation l'a) et un montant par exercice. La fenêtre propose les années du projet ; un bouton au nom de l'année suivante, par exemple **Ajouter 2028**, ajoute une année de plus. Un montant vide laisse son année de côté.
 
 ### Qui voit et modifie quoi
 

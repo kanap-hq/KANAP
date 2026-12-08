@@ -361,7 +361,7 @@ Una persona que deja el equipo vuelve a contar a su coste diario. Los miembros c
 
 ### Costes introducidos
 
-Un coste introducido sirve para lo que no es ni tiempo ni una línea presupuestaria, por ejemplo una formación pagada por otro departamento. Tiene una etiqueta, un valor de la dimensión **Tipo de coste** (cuando su organización la tiene) y un importe por ejercicio fiscal. La ventana ofrece los años del proyecto; **Añadir** seguido del año siguiente añade un año tras ellos. Un importe vacío deja fuera su año.
+Un coste introducido sirve para lo que no es ni tiempo ni una línea presupuestaria, por ejemplo una formación pagada por otro departamento. Tiene una etiqueta, un valor de la dimensión **Tipo de coste** (cuando su organización la tiene) y un importe por ejercicio fiscal. La ventana ofrece los años del proyecto; un botón con el año siguiente en su nombre, por ejemplo **Añadir 2028**, añade un año más. Un importe vacío deja fuera su año.
 
 ### Quién ve y cambia qué
 
