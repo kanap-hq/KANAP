@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import { normalizeMarkdownRichText } from '../../../common/markdown-worker';
+import { textOrNull } from '../../../common/text-or-null';
 import { KnowledgeService } from '../../../knowledge/knowledge.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../../ai.types';
@@ -33,14 +34,6 @@ type UpdateDocumentContentInput = {
 };
 
 const NullableStringSchema = z.union([z.string(), z.null()]);
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) {
-    return null;
-  }
-  const normalized = String(value).trim();
-  return normalized || null;
-}
 
 function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {
   const current = preview.current_values ?? {};

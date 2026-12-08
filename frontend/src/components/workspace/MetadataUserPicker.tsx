@@ -18,7 +18,7 @@ import { narrowToText, useLookupHydration, useLookupSearch } from '../../hooks/u
 import { useOwnerSuggestions } from '../../hooks/useOwnerSuggestions';
 import { MoreResultsHint } from '../fields/LookupListPaper';
 import { formatUserOption, USERS_LOOKUP_ENDPOINT, useMeOption, withMeFirst } from '../fields/userLookup';
-import { taskDetailAvatarSizes, taskDetailTypography, metaItemSx, metaLabelSx } from '../../pages/tasks/theme/taskDetailTokens';
+import { taskDetailAvatarSizes, metaItemSx, metaLabelSx } from '../../pages/tasks/theme/taskDetailTokens';
 import { formatUserName, getInitials } from '../../utils/userDisplay';
 
 export type MetadataUserOption = {

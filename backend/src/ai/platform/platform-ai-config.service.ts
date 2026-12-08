@@ -7,6 +7,7 @@ import { DEFAULT_FREE_MONTHLY_MESSAGE_LIMIT, FREE_MESSAGE_LIMIT_KEY } from './ai
 import { PlatformAiConfig } from './platform-ai-config.entity';
 import { PlatformAiPlanLimit } from './platform-ai-plan-limit.entity';
 import { assertPlatformAiLimit } from './platform-ai-limits';
+import { textOrNull } from '../../common/text-or-null';
 
 export type PlatformAiConfigView = {
   id: string;
@@ -139,12 +140,6 @@ const CACHE_TTL_MS = 60_000;
 // models send their own setting instead, if any. Medium since the Plaid model bench of
 // 2026-11-01: Haiku 5.5 at medium matched Sonnet 5.5 at low, with a p90 of about 21 s.
 export const BUILTIN_REASONING_EFFORT = 'medium' as const;
-
-function normalizeNullableString(value: string | null | undefined): string | null {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return normalized === '' ? null : normalized;
-}
 
 @Injectable()
 export class PlatformAiConfigService {
@@ -290,10 +285,10 @@ export class PlatformAiConfigService {
     assertPlatformAiLimit('rate_limit_user_per_hour', input.rate_limit_user_per_hour);
     const manager = opts?.manager;
     const existing = await this.loadRecord(true, manager);
-    const provider = normalizeNullableString(input.provider) ?? existing?.provider ?? null;
-    const model = normalizeNullableString(input.model) ?? existing?.model ?? null;
-    const endpointUrl = normalizeNullableString(input.endpoint_url) ?? existing?.endpoint_url ?? null;
-    const apiKey = normalizeNullableString(input.api_key);
+    const provider = textOrNull(input.provider) ?? existing?.provider ?? null;
+    const model = textOrNull(input.model) ?? existing?.model ?? null;
+    const endpointUrl = textOrNull(input.endpoint_url) ?? existing?.endpoint_url ?? null;
+    const apiKey = textOrNull(input.api_key);
     const apiKeyEncrypted = apiKey
       ? this.cipher.encrypt(apiKey)
       : existing?.api_key_encrypted ?? null;

@@ -5,6 +5,7 @@ import {
   KANAP_ENTITY_SEARCH_CAPABILITY,
   KanapEntityFamily,
 } from '../capability/ai-capability.registry';
+import { trimmedString } from './agent-control-util';
 import { isRecord } from '../../../common/object-guards';
 
 // Bounded KANAP entity resolution for monitoring diagnosis (plan 37 §4.5).
@@ -90,10 +91,6 @@ export type KanapAlertContextResolution = {
   notes: string[];
 };
 
-function stringOrNull(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
-}
-
 const IPV4_RE = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 function isIpLiteral(value: string): boolean {
@@ -133,10 +130,10 @@ function parseEntitySummary(entityType: KanapEntityFamily, value: unknown): Kana
   return {
     entityType,
     id: value.id,
-    ref: stringOrNull(value.ref),
-    label: stringOrNull(value.label) ?? value.id,
-    status: stringOrNull(value.status),
-    summary: stringOrNull(value.summary),
+    ref: trimmedString(value.ref),
+    label: trimmedString(value.label) ?? value.id,
+    status: trimmedString(value.status),
+    summary: trimmedString(value.summary),
     metadata: isRecord(value.metadata) ? value.metadata : null,
   };
 }
@@ -173,8 +170,8 @@ function candidateMatches(candidate: KanapResolvedEntity, targets: string[]): bo
   const metadata = candidate.metadata ?? {};
   const fields = [
     candidate.label,
-    stringOrNull(metadata.hostname),
-    stringOrNull(metadata.fqdn),
+    trimmedString(metadata.hostname),
+    trimmedString(metadata.fqdn),
   ];
   return fields.some((field) => {
     if (!field) {
@@ -211,7 +208,7 @@ function ownersFromApplicationMetadata(metadata: Record<string, unknown> | null)
   }
   const owners: string[] = [];
   for (const key of ['business_owner', 'it_owner']) {
-    const value = stringOrNull(metadata[key]);
+    const value = trimmedString(metadata[key]);
     if (value) {
       owners.push(value);
     }
@@ -421,7 +418,7 @@ export class KanapEntityContextResolver {
 
     // 5. Location, from the asset summary's location name.
     if (input.kanapData.domains.locations) {
-      const locationName = matched.metadata ? stringOrNull(matched.metadata.location) : null;
+      const locationName = matched.metadata ? trimmedString(matched.metadata.location) : null;
       if (locationName) {
         const locationSearch = await this.dispatchBounded(state, KANAP_ENTITY_SEARCH_CAPABILITY, {
           entity_type: 'locations',

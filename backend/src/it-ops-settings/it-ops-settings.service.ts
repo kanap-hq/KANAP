@@ -281,13 +281,6 @@ export class ItOpsSettingsService {
     { code: 'infrastructure', label: 'Infrastructure' },
   ];
 
-  private readonly defaultDataClasses: ItOpsEnumOption[] = [
-    { code: 'public', label: 'Public' },
-    { code: 'internal', label: 'Internal' },
-    { code: 'confidential', label: 'Confidential' },
-    { code: 'restricted', label: 'Restricted' },
-  ];
-
   private readonly defaultNetworkSegments: ItOpsEnumOption[] = [
     { code: 'lan', label: 'LAN' },
     { code: 'dmz', label: 'DMZ' },

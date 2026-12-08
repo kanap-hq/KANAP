@@ -11,7 +11,6 @@ import { InterfaceKeyIdentifier } from '../interface-key-identifier.entity';
 import { InterfaceLink } from '../interface-link.entity';
 import { InterfaceDataResidency } from '../interface-data-residency.entity';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
-import { InterfaceConnectionLink } from '../../interface-connection-links/interface-connection-link.entity';
 import { Application } from '../../applications/application.entity';
 import { AuditService } from '../../audit/audit.service';
 import { assertWebLinkUrl } from '../../common/web-link-url';
