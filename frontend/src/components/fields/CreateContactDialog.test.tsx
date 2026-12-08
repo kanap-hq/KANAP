@@ -1,5 +1,4 @@
 import '../../i18n';
-import React from 'react';
 import i18n from 'i18next';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

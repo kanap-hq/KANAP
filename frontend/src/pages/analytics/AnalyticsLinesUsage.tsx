@@ -1,4 +1,3 @@
-import React from 'react';
 import { useTranslation } from 'react-i18next';
 import ListLinkAnchor from '../reports/ListLinkAnchor';
 import { oneOffListLink } from '../reports/reportListLink';
