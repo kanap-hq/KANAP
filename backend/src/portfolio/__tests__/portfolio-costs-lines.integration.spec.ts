@@ -14,6 +14,7 @@ import { PortfolioCostsService, type RecordCosts } from '../portfolio-costs.serv
 import { PortfolioProjectsService } from '../services';
 import { PortfolioProjectsCrudService } from '../services/portfolio-projects-crud.service';
 import { PortfolioCriteriaService } from '../portfolio-criteria.service';
+import { applyDataAccess } from '../../data-access/data-access';
 
 // The costs of a project beyond its time, on a real database, every figure set by hand.
 // One transaction, rolled back.
@@ -46,6 +47,11 @@ import { PortfolioCriteriaService } from '../portfolio-criteria.service';
 //   total actual         2026: 2 100                  2027: 0
 //   total at completion  2026: 500 + 13 200 = 13 700  2027: 12 800
 //   by nature: Software 3 000 / 12 000; Services 2 000 + 1 200 = 3 200 / 0; unclassified 4 000 + 3 000 = 7 000 / 800.
+//
+// Lena reads the lines paid by the French company only (data access limited to it, E3-5): A and B
+// are named; C (budget file) and D go on one row "2 lines outside your access", 2026: 2 000 + 3 000
+// = 5 000, 2027: 0, without a name nor a reference. The totals stay whole; by nature she gets
+// Software 3 000 / 12 000, Services 1 200 / 0 (the entered cost), unclassified 4 000 / 800.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
 const TODAY = '2026-10-01';
@@ -60,6 +66,8 @@ type World = {
   software: string;
   services: string;
   people: Record<'alice' | 'bob', string>;
+  /** Limited to the French company, read and edit. */
+  lena: string;
   external: string;
   internal: string;
   roleId: string;
@@ -89,6 +97,12 @@ async function seedWorld(runner: QueryRunner): Promise<World> {
     [tenantId, `${first.toLowerCase()}-${tag}@example.invalid`, roleId, first],
   );
   const people = { alice: await person('Alice'), bob: await person('Bob') };
+  const lena = await person('Lena');
+  await runner.query(`UPDATE users SET data_access_mode = 'limited' WHERE id = $1`, [lena]);
+  await runner.query(
+    `INSERT INTO user_data_access_nodes (tenant_id, user_id, node_type, company_id, access) VALUES ($1, $2, 'company', $3, 'edit')`,
+    [tenantId, lena, fr],
+  );
   const internal = await one(runner, `INSERT INTO portfolio_employment_types (tenant_id, name, display_order, is_system) VALUES ($1, 'Internal', 0, true) RETURNING id`, [tenantId]);
   const external = await one(runner, `INSERT INTO portfolio_employment_types (tenant_id, name, display_order, is_system) VALUES ($1, 'External', 1, true) RETURNING id`, [tenantId]);
   await runner.query(`INSERT INTO portfolio_cost_rates (tenant_id, employment_type_id, daily_rate) VALUES ($1, $2, 500), ($1, $3, 800)`, [tenantId, internal, external]);
@@ -161,7 +175,7 @@ async function seedWorld(runner: QueryRunner): Promise<World> {
     `INSERT INTO portfolio_cost_items (tenant_id, project_id, label, category_id, amounts) VALUES ($1, $2, 'Training', $3, '{"2026":1200}'), ($1, $2, 'Travel', NULL, '{"2027":800}')`,
     [tenantId, project, services],
   );
-  return { tenantId, fr, es, project, request, lines, software, services, people, external, internal, roleId };
+  return { tenantId, fr, es, project, request, lines, software, services, people, lena, external, internal, roleId };
 }
 
 function service(runner: QueryRunner): PortfolioCostsService {
@@ -280,6 +294,35 @@ async function testNoNatureDimension(runner: QueryRunner, w: World) {
   await runner.query('ROLLBACK TO SAVEPOINT nature');
 }
 
+/**
+ * A person limited to the French company (E3-5): the total stays whole, the lines outside her access
+ * go on one row with their amount, and nothing in the answer names them.
+ */
+async function testTheLimitedPerson(runner: QueryRunner, w: World) {
+  await runner.query('SAVEPOINT limited');
+  try {
+    assert.equal(await applyDataAccess(runner, w.lena), 'limited');
+    const answer = await projectCosts(runner, w, 'detailed');
+    assert.deepEqual(answer.lines.map((line) => line.product_name), ['Line A', 'Line B']);
+    assert.deepEqual(answer.hidden_lines, { count: 2, years: amounts([[2026, 5000], [2027, 0]]), fx_missing: false });
+    assert.deepEqual(answer.totals, figures([[2026, 15700, 2100, 13700], [2027, 15300, 0, 12800]]), 'the total stays whole');
+    assert.deepEqual(answer.natures, [
+      { category_id: w.software, years: amounts([[2026, 3000], [2027, 12000]]) },
+      { category_id: w.services, years: amounts([[2026, 1200], [2027, 0]]) },
+      { category_id: null, years: amounts([[2026, 4000], [2027, 800]]) },
+    ]);
+    const text = JSON.stringify(answer);
+    for (const value of [w.lines.C, w.lines.D, 'Line C', 'Line D', '"item_number":3', '"item_number":4']) {
+      assert.ok(!text.includes(value), `the answer never names a hidden line (${value})`);
+    }
+    // Her role is back: a line outside her access stays unreadable after the read.
+    const [row] = await runner.query(`SELECT count(*)::int AS n FROM spend_items WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [w.tenantId, [w.lines.C, w.lines.D]]);
+    assert.equal(row.n, 0);
+  } finally {
+    await runner.query('ROLLBACK TO SAVEPOINT limited');
+  }
+}
+
 /** A request: its lines and entered costs on the current year and on the years entered by hand. */
 async function testTheRequest(runner: QueryRunner, w: World) {
   await runner.query(`INSERT INTO portfolio_request_opex (tenant_id, request_id, opex_id, shares) VALUES ($1, $2, $3, '{"2027":{"pct":25}}')`, [w.tenantId, w.request, w.lines.A]);
@@ -303,6 +346,7 @@ async function run() {
     await testCoveredLeavesTheTeam(runner, w);
     await testTheProjectColumn(runner, w);
     await testNoNatureDimension(runner, w);
+    await testTheLimitedPerson(runner, w);
     await testTheRequest(runner, w);
   } finally {
     await runner.rollbackTransaction();

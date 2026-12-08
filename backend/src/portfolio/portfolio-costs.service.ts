@@ -7,6 +7,8 @@ import { BUDGET_NATURES, naturesAnd, type BudgetNature } from '../spend/budget-n
 import { findRecommendedDimensions } from '../analytics/recommended-dimensions.seed';
 import { normalizeReportTimeZone } from '../common/report-period';
 import { todayIn } from './services/portfolio-flow-report.service';
+import { withFullDataAccess } from '../data-access/full-data-access';
+import { isLimitedTransaction } from '../data-access/line-write-checks';
 import {
   PortfolioTimeCostsService,
   round2,
@@ -141,6 +143,9 @@ type OwnerLine = {
 
 type ComputedLines = { lines: CostLine[]; covered: Set<string> };
 
+/** What leaves the window of a limited person: the lines they read, one aggregate of the others, the covered members. */
+type SplitLines = { lines: CostLine[]; hidden: { count: number; years: YearMap; fxMissing: boolean } | null; covered: Set<string> };
+
 /**
  * The costs of a project or a request (D8): the cost of its time (`PortfolioTimeCostsService`), its
  * budget lines with their share (D2, E3-6) and the costs entered by hand, by fiscal year, in the
@@ -185,7 +190,7 @@ export class PortfolioCostsService {
     const team = await this.team(family, manager, tenantId, ownerId);
     const inTeam = new Set(team.map((member) => member.user_id));
 
-    const computed = await this.computeLines(family, manager, tenantId, ownerId, ownerYears, column.key, natureDimension?.id ?? null);
+    const computed = await this.splitLines(family, manager, tenantId, ownerId, ownerYears, column.key, natureDimension?.id ?? null);
     const items = await this.readItems(family, manager, tenantId, ownerId, natureValues);
     // A covered person counts only while in the team (X5b §5).
     const covered = new Set([...computed.covered].filter((userId) => inTeam.has(userId)));
@@ -193,6 +198,7 @@ export class PortfolioCostsService {
     const extraYears = [
       ...ownerYears,
       ...computed.lines.flatMap((line) => line.years.map((entry) => entry.year)),
+      ...(computed.hidden ? computed.hidden.years.keys() : []),
       ...items.flatMap((item) => item.years.map((entry) => entry.year)),
     ];
     const timeOpts = { ...opts, today, years: extraYears, covered };
@@ -214,6 +220,7 @@ export class PortfolioCostsService {
         add(natureOf(line.category_id), entry.year, entry.amount);
       }
     }
+    for (const [year, amount] of computed.hidden?.years ?? []) add(linesByYear, year, amount);
     const itemsByYear: YearMap = new Map();
     for (const item of items) {
       for (const entry of item.years) {
@@ -236,7 +243,9 @@ export class PortfolioCostsService {
       lines: computed.lines.map((line) => (detailed && line.source === 'link'
         ? { ...line, covered_user_ids: (line.covered_user_ids ?? []).filter((userId) => inTeam.has(userId)) }
         : (({ covered_user_ids: _covered, ...rest }) => rest)(line))),
-      hidden_lines: null,
+      hidden_lines: computed.hidden
+        ? { count: computed.hidden.count, years: asAmounts(computed.hidden.years, years), fx_missing: computed.hidden.fxMissing }
+        : null,
       items,
       natures: [...natures.entries()]
         .sort(([a], [b]) => rank(a) - rank(b))
@@ -292,6 +301,51 @@ export class PortfolioCostsService {
         ORDER BY lower(coalesce(u.first_name, '')), lower(coalesce(u.last_name, '')), u.id`,
       [tenantId, ownerId],
     );
+  }
+
+  /**
+   * The lines of the record as the reader may see them (E3-5). A person with access to all data reads
+   * them all. A limited person: the ids of the lines they read first, under their access; then every
+   * line of the record, its links and the lines of the budget file included, in one read-only window
+   * outside the limited role (`withFullDataAccess`, as the contract coverage reads its lines). Only
+   * the lines they read leave the window by name; the others leave as one count and one amount per
+   * year, with the members they cover (who then count no time), never an id, a name or a reference.
+   */
+  private async splitLines(
+    family: CostFamily,
+    manager: EntityManager,
+    tenantId: string,
+    ownerId: string,
+    ownerYears: number[],
+    measure: string,
+    natureAxisId: string | null,
+  ): Promise<SplitLines> {
+    if (!(await isLimitedTransaction(manager))) {
+      const all = await this.computeLines(family, manager, tenantId, ownerId, ownerYears, measure, natureAxisId);
+      return { lines: all.lines, hidden: null, covered: all.covered };
+    }
+    const owner = COST_OWNERS[family];
+    const readable: Array<{ id: string }> = await manager.query(
+      `SELECT l.opex_id::text AS id FROM ${owner.links} l
+         JOIN spend_items i ON i.tenant_id = l.tenant_id AND i.id = l.opex_id
+        WHERE l.tenant_id = $1 AND l.${owner.column} = $2
+       ${family === 'project' ? 'UNION SELECT id::text FROM spend_items WHERE tenant_id = $1 AND project_id = $2' : ''}`,
+      [tenantId, ownerId],
+    );
+    const visible = new Set(readable.map((row) => row.id));
+    return withFullDataAccess(manager, async (full) => {
+      const all = await this.computeLines(family, full, tenantId, ownerId, ownerYears, measure, natureAxisId);
+      const outside = all.lines.filter((line) => !visible.has(line.id));
+      const years: YearMap = new Map();
+      for (const line of outside) for (const entry of line.years) add(years, entry.year, entry.amount);
+      return {
+        lines: all.lines.filter((line) => visible.has(line.id)),
+        hidden: outside.length === 0
+          ? null
+          : { count: outside.length, years, fxMissing: outside.some((line) => line.years.some((entry) => entry.fx_missing)) },
+        covered: all.covered,
+      };
+    });
   }
 
   /** The lines of the record and their parts, computed on `manager`. */

@@ -12,7 +12,8 @@ import { costsViewOf, spreadOverYears } from '../portfolio-time-costs.service';
 // The cost of a project's and a request's time, around its computation (the figures are in
 // portfolio-time-costs.integration.spec.ts):
 // - the two routes open from `portfolio_costs:reader`, on a project or request the person may open
-//   (a 403 MODULE_RIGHT_REQUIRED that names the right missing otherwise);
+//   (a 403 MODULE_RIGHT_REQUIRED that names the right missing otherwise), without any right on the
+//   budget: the lines come with their share to whoever reads the costs (E3-7);
 // - the view: amounts by contract type for a reader, person by person from "Detailed reader";
 // - the estimate spreads in equal parts per day over the planned dates, from the planned start to
 //   the planned end; the remaining work from the later of today and the planned start to the planned
