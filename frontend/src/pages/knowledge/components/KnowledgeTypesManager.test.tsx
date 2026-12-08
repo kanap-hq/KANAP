@@ -87,6 +87,7 @@ const refused = (message: string, status = 400, data: Record<string, unknown> = 
 
 describe('KnowledgeTypesManager', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     stored = [
       type('doc', 'Document', { is_system: true, is_default: true }),
       type('policy', 'Policy', { description: 'Rules' }),
@@ -105,6 +106,7 @@ describe('KnowledgeTypesManager', () => {
     });
   });
   afterEach(() => {
+    vi.useRealTimers();
     vi.clearAllMocks();
     language.current = 'en';
   });
@@ -130,7 +132,7 @@ describe('KnowledgeTypesManager', () => {
     const name = field('Name of the new type');
     await waitFor(() => expect(document.activeElement).toBe(name));
     fireEvent.blur(name);
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(mocked.post).not.toHaveBeenCalled();
 
     fireEvent.focus(name);
@@ -157,7 +159,7 @@ describe('KnowledgeTypesManager', () => {
     fireEvent.blur(name);
     expect(await screen.findByText('This name already exists')).toBeTruthy();
     expect(name.getAttribute('aria-invalid')).toBe('true');
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(800); });
     expect(mocked.patch).not.toHaveBeenCalled();
   });
 
@@ -218,7 +220,7 @@ describe('KnowledgeTypesManager', () => {
     const name = await screen.findByLabelText('Name of Policy');
     fireEvent.focus(name);
     fireEvent.change(name, { target: { value: 'Guide' } });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(800); });
     expect(mocked.patch).toHaveBeenCalledWith('/knowledge-types/policy', { name: 'Guide' });
     expect(await screen.findByText('Name refused by the server.')).toBeTruthy();
     expect(field('Name of Policy').value).toBe('Policy');
@@ -229,7 +231,7 @@ describe('KnowledgeTypesManager', () => {
     const name = await screen.findByLabelText('Name of Policy');
     fireEvent.focus(name);
     fireEvent.change(name, { target: { value: 'Guide ' } });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(800); });
     expect(mocked.patch).toHaveBeenCalledWith('/knowledge-types/policy', { name: 'Guide' });
     await waitFor(() => expect(screen.getByLabelText('Name of Guide')).toBeTruthy());
     fireEvent.blur(field('Name of Guide'));
@@ -278,7 +280,7 @@ describe('KnowledgeTypesManager', () => {
     // Left as it is, nothing is sent.
     fireEvent.focus(overview);
     fireEvent.blur(overview);
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(mocked.patch).not.toHaveBeenCalled();
 
     // Retyped, the text typed is stored; typing the shipped text back gives the type its shipped description.
