@@ -17,6 +17,8 @@
  * for a check is an explicit decision, exactly like the failure-backoff bypass.
  */
 
+import { metadataObject } from '../agent-control/agent-control-util';
+
 export const CHECK_INTERVAL_DEFAULT_MINUTES = 5;
 export const CHECK_INTERVAL_MIN_MINUTES = 5;
 /** One day. Time-of-day windows are a separate, later feature. */
@@ -32,12 +34,6 @@ export const CHECK_INTERVAL_POLICY_KEY = 'interval_minutes';
  * every check to 10 minutes.
  */
 export const SCHEDULED_CHECK_TICK_SECONDS = 300;
-
-function policyRecord(value: unknown): Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {};
-}
 
 /** Clamp to [5, 1440] whole minutes; anything unusable falls back to the default. */
 export function clampCheckIntervalMinutes(value: unknown): number {
@@ -56,7 +52,7 @@ export function clampCheckIntervalMinutes(value: unknown): number {
 export function checkIntervalMinutesForDefinition(
   definition: { trigger_policy_json?: Record<string, unknown> | null } | null | undefined,
 ): number {
-  const scheduledPoll = policyRecord(policyRecord(definition?.trigger_policy_json).scheduled_poll);
+  const scheduledPoll = metadataObject(metadataObject(definition?.trigger_policy_json).scheduled_poll);
   const raw = scheduledPoll[CHECK_INTERVAL_POLICY_KEY];
   if (raw == null || raw === '') return CHECK_INTERVAL_DEFAULT_MINUTES;
   return clampCheckIntervalMinutes(raw);
