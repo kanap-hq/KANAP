@@ -361,34 +361,6 @@ export class TasksUnifiedService {
     return this.dataSource.transaction(run);
   }
 
-  async listApplicationsForTask(taskId: string, opts?: { manager?: EntityManager; tenantId?: string }) {
-    const manager = opts?.manager ?? this.repo.manager;
-    const tenantId = opts?.tenantId || await this.getTaskTenant(taskId, manager);
-    return manager.query(
-      `SELECT a.id, a.name, a.sequential_id, a.lifecycle, a.criticality
-       FROM task_applications ta
-       JOIN applications a ON a.id = ta.application_id AND a.tenant_id = ta.tenant_id
-       WHERE ta.tenant_id = $1
-         AND ta.task_id = $2
-       ORDER BY a.name ASC, a.id ASC`,
-      [tenantId, taskId],
-    );
-  }
-
-  async listAssetsForTask(taskId: string, opts?: { manager?: EntityManager; tenantId?: string }) {
-    const manager = opts?.manager ?? this.repo.manager;
-    const tenantId = opts?.tenantId || await this.getTaskTenant(taskId, manager);
-    return manager.query(
-      `SELECT a.id, a.name, a.asset_reference, a.hostname, a.environment, a.status
-       FROM task_assets ta
-       JOIN assets a ON a.id = ta.asset_id AND a.tenant_id = ta.tenant_id
-       WHERE ta.tenant_id = $1
-         AND ta.task_id = $2
-       ORDER BY a.name ASC, a.id ASC`,
-      [tenantId, taskId],
-    );
-  }
-
   async listRelatedTasksForApplication(
     applicationId: string,
     query?: any,

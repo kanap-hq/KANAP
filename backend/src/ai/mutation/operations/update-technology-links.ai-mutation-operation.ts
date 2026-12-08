@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { linkProvenance } from '../../../common/link-provenance';
 import { textOrNull } from '../../../common/text-or-null';
@@ -25,6 +25,7 @@ import {
   AiTechnologyWriteOptions,
 } from '../ai-technology-mutation-support.service';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
+import { previewTarget } from '../ai-preview-target';
 
 const OPERATING_SYSTEM_MESSAGE =
   "An operating system is recorded from the server's page, in its operating system field, not as a technology link.";
@@ -289,16 +290,6 @@ function coerceApplied(value: unknown): Applied | null {
   return applied;
 }
 
-function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {
-  const current = preview.current_values ?? {};
-  return {
-    entity_type: 'technologies',
-    entity_id: preview.target_entity_id ?? null,
-    ref: typeof current.target_ref === 'string' ? current.target_ref : null,
-    title: typeof current.target_title === 'string' ? current.target_title : null,
-  };
-}
-
 function linkedNotes(changes: StoredChanges): string[] {
   const notes: string[] = [];
   for (const entry of changes.applications.already) notes.push(`${entry.application.label} is already linked`);
@@ -464,7 +455,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
         format: 'markdown',
       };
     }
-    return { target: buildTarget(preview), changes: cardChanges, summary };
+    return { target: previewTarget(preview, 'technologies'), changes: cardChanges, summary };
   }
 
   async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {

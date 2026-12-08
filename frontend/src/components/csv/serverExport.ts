@@ -46,7 +46,7 @@ export async function downloadServerExport({
   downloadBlob(res.data instanceof Blob ? res.data : new Blob([res.data as BlobPart]), name);
 }
 
-function browserTimeZone(): string | undefined {
+export function browserTimeZone(): string | undefined {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
   } catch {
