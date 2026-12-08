@@ -5,6 +5,7 @@ import { markdownWorkBudget, resolveHtmlContentSource, resolveHtmlContentSources
 import { isRedirectStatus, sameOriginRedirectFetch } from '../../common/outbound-redirects';
 import { openValidatedFetch } from '../../common/pinned-fetch';
 import { sameSecretDestination } from '../../common/secret-destination';
+import { textOrNull } from '../../common/text-or-null';
 import { AiSecretCipherService } from '../ai-secret-cipher.service';
 import { AiSettings } from '../ai-settings.entity';
 import { AiSettingsService } from '../ai-settings.service';
@@ -60,14 +61,6 @@ type ResolvedGlpiSettings = {
   userToken: string;
   appToken: string | null;
 };
-
-function textOrNull(value: unknown): string | null {
-  if (value == null) {
-    return null;
-  }
-  const normalized = String(value).trim();
-  return normalized || null;
-}
 
 function decodeGlpiPlainTextField(value: string | null): string | null {
   return value == null ? null : decodeNumericHtmlEntities(value);

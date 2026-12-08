@@ -1,4 +1,3 @@
-import React from 'react';
 import { Box } from '@mui/material';
 import ConnectionPathSection, { ConnectionPathHop } from './ConnectionPathSection';
 import { type ConnectionProtocol } from './ConnectionProtocolsTable';

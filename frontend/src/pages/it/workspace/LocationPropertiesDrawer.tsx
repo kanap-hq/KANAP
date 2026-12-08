@@ -1,4 +1,3 @@
-import React from 'react';
 import { Autocomplete, MenuItem, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { PropertyGroup, PropertyRow } from '../../../components/design/PropertyRow';
