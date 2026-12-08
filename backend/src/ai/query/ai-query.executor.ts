@@ -78,6 +78,7 @@ import { evaluateLinkedValuesOfLines } from '../../analytics/linked-values';
 import { describeLinkedValuesForAi } from './ai-linked-values-detail';
 import { describeEntryCheckForAi } from './ai-entry-check-detail';
 import { compareNullableText } from '../../common/list-engine/sql-fragments';
+import { toIsoOrNull } from '../../common/to-iso-or-null';
 import type { BudgetListAccess } from '../../spend/budget-list/budget-list.runtime';
 import { coveredRecordsText, loadContractCoverage } from './ai-contract-coverage';
 import { hiddenContractLineCount } from '../../contracts/contract-relations';
@@ -194,17 +195,10 @@ import {
   type AiScreenLanguage,
 } from '../ai-unread-families';
 
-function toIso(value: Date | string | null | undefined): string | null {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
-
 function scalar(value: unknown): string | number | null {
   if (value === null || value === undefined || value === '') return null;
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  if (value instanceof Date) return toIso(value);
+  if (value instanceof Date) return toIsoOrNull(value);
   return String(value);
 }
 
@@ -548,7 +542,7 @@ const DETAIL_OMITTED_KEYS = new Set([
 
 function sanitizeDetailValue(value: unknown): unknown {
   if (value === null || value === undefined) return null;
-  if (value instanceof Date) return toIso(value);
+  if (value instanceof Date) return toIsoOrNull(value);
   if (typeof value === 'bigint') return value.toString();
   if (typeof value !== 'object') return value;
   if (Array.isArray(value)) return value.map((entry) => sanitizeDetailValue(entry));
@@ -586,8 +580,8 @@ function toEntitySummary(
     label: row.label,
     status: row.status ?? null,
     summary: clipSummary(row.summary),
-    created_at: toIso(row.created_at),
-    updated_at: toIso(row.updated_at),
+    created_at: toIsoOrNull(row.created_at),
+    updated_at: toIsoOrNull(row.updated_at),
     metadata: row.metadata ?? null,
   };
 }
@@ -3329,8 +3323,8 @@ export class AiQueryExecutor {
       it_users: row.it_users == null ? null : Number(row.it_users),
       turnover: row.turnover == null ? null : Number(row.turnover),
       is_frozen: row.is_frozen === true,
-      frozen_at: toIso(row.frozen_at),
-      updated_at: toIso(row.updated_at),
+      frozen_at: toIsoOrNull(row.frozen_at),
+      updated_at: toIsoOrNull(row.updated_at),
     }));
   }
 
@@ -3363,8 +3357,8 @@ export class AiQueryExecutor {
       fiscal_year: Number(row.fiscal_year),
       headcount: Number(row.headcount ?? 0),
       is_frozen: row.is_frozen === true,
-      frozen_at: toIso(row.frozen_at),
-      updated_at: toIso(row.updated_at),
+      frozen_at: toIsoOrNull(row.frozen_at),
+      updated_at: toIsoOrNull(row.updated_at),
     }));
   }
 
