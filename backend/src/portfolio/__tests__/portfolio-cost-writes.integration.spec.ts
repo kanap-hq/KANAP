@@ -16,6 +16,8 @@ import { RecordHistoryService } from '../../audit/record-history.service';
 // - Nora (costs member, no right on the budget) cannot link a line (403 on the budget).
 // - Lena (costs member, budget reader, data access limited to the French company) cannot link D (it
 //   reads as missing), nor set the share of D once linked by Mia: the link is not hers to see (404).
+// - The conversion of the request carries its shares, covered members and entered costs to the
+//   project; by Lena, the link to D, which she does not read, stays behind (E3-8), as today.
 // - The History of the project shows the shares and entered costs to a reader of the costs, the
 //   covered members from the detailed level, and none of them without the costs right.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
@@ -54,6 +56,8 @@ async function createHarness(): Promise<Harness> {
   const { PortfolioRequestsController } = require('../portfolio-requests.controller');
   const { PortfolioProjectsCrudService } = require('../services/portfolio-projects-crud.service');
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
+  // The request's purpose document is not seeded: the conversion skips its copy (as request-convert-once does).
+  app.get(PortfolioProjectsCrudService).integratedDocuments = { createProjectPurposeFromRequest: async () => undefined };
   return {
     app,
     dataSource: app.get(DataSource),
@@ -95,7 +99,7 @@ async function seedWorld(runner: QueryRunner): Promise<World> {
   const otherAxis = await one(runner, `INSERT INTO analytics_axes (tenant_id, code, name) VALUES ($1, 'other', 'Other') RETURNING id`, [tenantId]);
   const foreignValue = await one(runner, `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES ($1, $2, 'Elsewhere') RETURNING id`, [tenantId, otherAxis]);
 
-  const project = await one(runner, `INSERT INTO portfolio_projects (tenant_id, item_number, name, planned_start, planned_end) VALUES ($1, 1, 'Written project', '2026-01-01', '2026-12-31') RETURNING id`, [tenantId]);
+  const project = await one(runner, `INSERT INTO portfolio_projects (tenant_id, item_number, name, planned_start, planned_end) VALUES ($1, 9001, 'Written project', '2026-01-01', '2026-12-31') RETURNING id`, [tenantId]);
   await runner.query(`INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, 'it_team')`, [tenantId, project, people.bob]);
   const request = await one(runner, `INSERT INTO portfolio_requests (tenant_id, item_number, name, status) VALUES ($1, 1, 'Written request', 'approved') RETURNING id`, [tenantId]);
   await runner.query(`INSERT INTO portfolio_request_team (tenant_id, request_id, user_id, role) VALUES ($1, $2, $3, 'it_team')`, [tenantId, request, people.bob]);
@@ -237,6 +241,51 @@ async function testTheRequest(h: Harness, runner: QueryRunner, w: World) {
   assert.equal(item.label, 'Study');
 }
 
+/** Converts the request as `who`, checks the project it gives with `check`, then undoes the conversion. */
+async function convertAs(h: Harness, runner: QueryRunner, w: World, who: 'mia' | 'lena', check: (projectId: string) => Promise<void>) {
+  await runner.query('SAVEPOINT conversion');
+  try {
+    if (who === 'lena') await applyDataAccess(runner, w.people.lena);
+    const project = await h.crud.convertFromRequest(w.request, {}, w.tenantId, w.people[who], { manager: runner.manager });
+    await runner.query('RESET ROLE');
+    await check(project.id);
+  } finally {
+    await runner.query('ROLLBACK TO SAVEPOINT conversion');
+  }
+}
+
+/** The conversion: the request's shares, covered members and entered costs follow (E3-8 for a limited person). */
+async function testTheConversion(h: Harness, runner: QueryRunner, w: World) {
+  // The request has A (25 % in 2026, covers Bob) and D (Mia's, 40 % in 2026), and one entered cost.
+  await as(runner, w, 'mia', () => h.requests.linkCostsLine(w.request, { id: w.lineD }, reqOf(w, runner, 'mia')));
+  await as(runner, w, 'mia', () => h.requests.setCostsShare(w.request, w.lineD, { year: 2026, pct: 40 }, reqOf(w, runner, 'mia')));
+  const projectLinks = async (projectId: string) => runner.query(
+    `SELECT opex_id::text AS opex_id, shares, covered_user_ids FROM portfolio_project_opex WHERE tenant_id = $1 AND project_id = $2 ORDER BY opex_id = $3 DESC`,
+    [w.tenantId, projectId, w.lineA],
+  );
+  const projectItems = async (projectId: string) => runner.query(
+    `SELECT label, amounts FROM portfolio_cost_items WHERE tenant_id = $1 AND project_id = $2`,
+    [w.tenantId, projectId],
+  );
+  await convertAs(h, runner, w, 'mia', async (projectId) => {
+    assert.deepEqual(await projectLinks(projectId), [
+      { opex_id: w.lineA, shares: { 2026: { pct: 25 } }, covered_user_ids: [w.people.bob] },
+      { opex_id: w.lineD, shares: { 2026: { pct: 40 } }, covered_user_ids: [] },
+    ]);
+    assert.deepEqual(await projectItems(projectId), [{ label: 'Study', amounts: { 2026: 700 } }]);
+    // The project's History tells what came: the share of each line, Bob covered, the entered cost.
+    assert.equal((await auditRows(runner, w, 'portfolio_cost_shares', projectId)).length, 2);
+    assert.deepEqual((await auditRows(runner, w, 'portfolio_cost_coverage', projectId)).map((row: any) => row.after_json.covered_user_ids), [[w.people.bob]]);
+    assert.deepEqual((await auditRows(runner, w, 'portfolio_cost_items', projectId)).map((row: any) => [row.action, row.after_json.label]), [['create', 'Study']]);
+    const [request] = await runner.query(`SELECT count(*)::int AS n FROM portfolio_cost_items WHERE tenant_id = $1 AND request_id = $2`, [w.tenantId, w.request]);
+    assert.equal(request.n, 1, 'the request keeps its own');
+  });
+  await convertAs(h, runner, w, 'lena', async (projectId) => {
+    assert.deepEqual(await projectLinks(projectId), [{ opex_id: w.lineA, shares: { 2026: { pct: 25 } }, covered_user_ids: [w.people.bob] }], 'D stays behind');
+    assert.deepEqual(await projectItems(projectId), [{ label: 'Study', amounts: { 2026: 700 } }]);
+  });
+}
+
 /** The History of the project: the costs rows open with the costs right, the covered members from the detailed level. */
 async function testTheHistory(runner: QueryRunner, w: World) {
   const kinds = async (permissions: Record<string, string>) => {
@@ -280,6 +329,7 @@ async function run() {
       await testCovered(h, runner, w);
       await testItems(h, runner, w);
       await testTheRequest(h, runner, w);
+      await testTheConversion(h, runner, w);
       await testTheHistory(runner, w);
       await testUnlink(h, runner, w);
     } finally {
