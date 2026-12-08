@@ -16,6 +16,7 @@ import { getEmailStrings, interpolate } from '../i18n/email-i18n';
 import type { EmailStrings } from '../i18n/email-locales/en';
 import { DEFAULT_EMAIL_PRIMARY_COLOR, loadTenantEmailBranding, type EmailBranding } from './email-branding';
 import { chooseEmailTransport, type EmailTransportChoice, resolvedEmailSettings, workspaceEmailSender } from './email-config';
+import { escapeHtml } from '../common/escape-html';
 import { StorageService } from '../common/storage/storage.service';
 import { INSTALLATION_SETTINGS_SNAPSHOT, installationSettingsSnapshot, InstallationSettingsSnapshot } from '../installation/installation-settings.snapshot';
 import type { ResolvedDomain } from '../installation/installation-settings';
@@ -68,15 +69,6 @@ function greetingOf(strings: EmailStrings, firstName: string | null | undefined)
 /** How many recipient entries an e-mail names. A log line prints this count, never the addresses. */
 function recipientCount(to: Recipient): number {
   return Array.isArray(to) ? to.length : 1;
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }
 
 /** What a transport is built from, kept in memory only (it covers the secrets). */
