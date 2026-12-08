@@ -940,7 +940,6 @@
       "effortMeta": "· {{days}} · {{rate}}",
       "rate": {
         "perDay": "{{amount}} {{currency}}/jour",
-        "own": "{{rate}}, coût propre",
         "none": "Aucun coût journalier",
         "zero": "Non valorisé",
         "toSet": "Coût à renseigner",

@@ -119,8 +119,7 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
   const rate = (value: number | null, origin: Person['rate_origin']) => {
     if (value == null || origin === 'none') return t('portfolio:workspace.costs.rate.none');
     if (value === 0) return t('portfolio:workspace.costs.rate.zero');
-    const perDay = t('portfolio:workspace.costs.rate.perDay', { amount: formatDecimal(value, locale, 2), currency: data.currency });
-    return origin === 'contributor' ? t('portfolio:workspace.costs.rate.own', { rate: perDay }) : perDay;
+    return t('portfolio:workspace.costs.rate.perDay', { amount: formatDecimal(value, locale, 2), currency: data.currency });
   };
   /**
    * A person's daily cost, or a warning alone when they lack one: no contributor page, no contract

@@ -132,10 +132,10 @@ describe('CostsTab', () => {
     const alice = rowOf('Alice Doe');
     // The daily cost sits inside the person's line (its quotes escaped by the test's t).
     expect(alice.textContent).toMatch(/amount\\*":\\*"600\\*",\\*"currency\\*":\\*"EUR/);
-    expect(alice.textContent).toContain('rate.own');
+    // A cost of their own reads as any other: the amount per day, no mention.
+    expect(within(alice).getAllByRole('cell')[0].textContent).toMatch(/ · portfolio:workspace\.costs\.rate\.perDay \{"amount":"600","currency":"EUR"\}$/);
     expect(within(alice).getAllByRole('cell').slice(1).map((cell) => cell.textContent)).toEqual(['6,000', '900', '5,400']);
     expect(rowOf('Bob Doe').textContent).toMatch(/amount\\*":\\*"800/);
-    expect(rowOf('Bob Doe').textContent).not.toContain('rate.own');
     expect(rowOf('Carol Doe').textContent).toContain('portfolio:workspace.costs.rate.zero');
     // A cost of zero is a choice: no warning.
     expect(within(rowOf('Carol Doe')).queryByTestId('WarningAmberOutlinedIcon')).toBeNull();
