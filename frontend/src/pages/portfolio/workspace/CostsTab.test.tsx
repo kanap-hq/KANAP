@@ -442,6 +442,38 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(put).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the price of a row whole beside a long label, in the value and in the choices', async () => {
+    rights.current = { portfolio_costs: 'member' };
+    const long = 'Consultant SAP senior '.repeat(10).slice(0, 200);
+    renderTab('projects', {
+      ...DETAILED_LINES,
+      lines: DETAILED_LINES.lines.map((line) => (line.id === 'l1'
+        ? {
+          ...line,
+          covered_rate_rows: { a: { row_key: 'k1', label: long } },
+          day_rates: [{ row_key: 'k1', position: 1, label: long, year: YEAR, daily_rate: 850 }],
+        }
+        : line)),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.lines.edit {"name":"Workday licence"}' }));
+    const dialog = await screen.findByRole('dialog');
+    const value = within(dialog).getByRole('combobox', { name: /Alice Doe/ });
+    const check = (scope: HTMLElement) => {
+      const label = within(scope).getByText(long.trim());
+      const price = within(scope).getByText(/rate\.perDay/);
+      // The label alone is clipped; the price is beside it, outside it, whole.
+      expect(getComputedStyle(label).textOverflow).toBe('ellipsis');
+      expect(label.contains(price)).toBe(false);
+      expect(getComputedStyle(price).flexShrink).toBe('0');
+      // The whole text stays in the DOM, for the accessible name and a screen reader.
+      expect(scope.textContent).toContain(long.trim());
+      expect(scope.textContent).toMatch(/rate\.perDay.*850/);
+    };
+    check(value);
+    fireEvent.mouseDown(value);
+    check((await screen.findAllByRole('option'))[1]);
+  });
+
   it('offers each ticked member the rate of the profile or a row priced per day of the line, and sends the choices', async () => {
     rights.current = { portfolio_costs: 'member' };
     const rated = {
