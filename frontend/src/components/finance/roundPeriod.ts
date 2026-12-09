@@ -68,6 +68,8 @@ export function isDateLine(line: { quantity_unit: QuantityUnit; frequency: Frequ
 /** A stored line of a column, in `sort` order. Decimals are plain strings. */
 export type RoundLine = {
   id: string;
+  /** The row's durable key: sent back with the row so every save keeps it (a budget line's cost reads it). */
+  row_key?: string;
   sort: number;
   label: string;
   quantity_unit: QuantityUnit;
@@ -179,6 +181,8 @@ export type LinePayload = {
   period_start: string;
   period_end: string;
   working_day_profile_id: string | null;
+  /** The stored row's durable key, sent back for a row loaded from the server; none for a new or duplicated row. */
+  row_key?: string;
 };
 
 /** Body of `bulk-upsert` with `kind: 'lines'`: the column's lines, replaced wholesale ([] removes them). */
@@ -215,7 +219,7 @@ export function trimDecimal(value: string | number | null | undefined): string {
   return `${sign}${digits}${decimals ? `.${decimals}` : ''}`;
 }
 
-/** A stored line (or a line of the explanation) as it would be sent again. */
+/** A stored line (or a line of the explanation) as it would be sent again, without its key: what lines compare on. */
 export function linePayloadOf(line: LinePayload): LinePayload {
   return {
     label: line.label.trim(),

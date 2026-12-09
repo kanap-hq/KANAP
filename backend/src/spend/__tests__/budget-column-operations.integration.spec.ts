@@ -115,7 +115,7 @@ async function testCopyArithmetic() {
   assert.deepEqual(shiftPeriod({ period_start: '2031-04-01', period_end: '2031-12-31' }, -1), { period_start: '2030-04-01', period_end: '2030-12-31' });
   // Lines: each period shifted to the destination year the same way; quantity, price, how often, days per month and calendar kept.
   const stored = (period_start: string, period_end: string) => ({
-    id: 'x', sort: 1, label: 'Licences', quantity_unit: 'pieces' as const, quantity: '10', unit_price: '200', price_basis: 'per_piece' as const,
+    id: 'x', row_key: '00000000-0000-4000-8000-000000000001', sort: 1, label: 'Licences', quantity_unit: 'pieces' as const, quantity: '10', unit_price: '200', price_basis: 'per_piece' as const,
     frequency: 'per_month' as const, days_per_month: null,
     period_start, period_end, working_day_profile_id: null, working_day_profile_code: null, working_day_profile_name: null,
   });
@@ -127,6 +127,8 @@ async function testCopyArithmetic() {
   assert.deepEqual(shiftLines(leap, 2033)[0], {
     label: 'Licences', quantity_unit: 'pieces', quantity: '10', unit_price: '200', price_basis: 'per_piece', frequency: 'per_month',
     days_per_month: null, period_start: '2033-02-28', period_end: '2033-03-31', working_day_profile_id: null,
+    // The row's key travels with the copy (the write keeps it on the same budget line).
+    row_key: '00000000-0000-4000-8000-000000000001',
   });
   // A person 5 days a month and a laptop on one date: how often and the days per month travel; one date stays one date.
   const person = {

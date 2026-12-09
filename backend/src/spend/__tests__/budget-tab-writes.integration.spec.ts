@@ -112,7 +112,8 @@ async function screenRead(kind: Kind, runner: QueryRunner, versionId: string, me
 function comparable(record: any) {
   if (!record) return null;
   const { updated_at: _at, updated_by: _by, lines, ...rest } = record;
-  return { ...rest, lines: lines.map(({ id: _id, ...line }: any) => line) };
+  // A row's key is checked on its own (`testRestoreLinesColumns`).
+  return { ...rest, lines: lines.map(({ id: _id, row_key: _key, ...line }: any) => line) };
 }
 
 /** A restore of `measure` to `opening`; the base is the column as the screen last knew it, months and lines. */
@@ -233,6 +234,14 @@ async function testRestoreLinesColumns(kind: Kind) {
       const after = await screenRead(kind, runner, versionId, measure);
       assert.deepEqual(after.months, opening.months, `${kind} ${measure}: the months of the opening`);
       assert.deepEqual(comparable(after.record), comparable(opening.record), `${kind} ${measure}: the record of the opening, lines included`);
+      // The keys follow the restore where their row is still on the line: every row of Budget, the
+      // Licences of Revision; its Consultant, removed meanwhile, comes back with a new key.
+      const keys = (record: any) => record.lines.map((line: any) => line.row_key);
+      if (measure === 'planned') assert.deepEqual(keys(after.record), keys(opening.record), `${kind} planned: the keys`);
+      else {
+        assert.equal(keys(after.record)[1], keys(opening.record)[1], `${kind} committed: the key of Licences`);
+        assert.notEqual(keys(after.record)[0], keys(opening.record)[0], `${kind} committed: a new key for the Consultant`);
+      }
     }
     assert.deepEqual(await readMeasure(runner, kind, versionId, 'planned', YEAR), CONSULTANT_MONTHS.map((m) => (Number(m) + 2000).toFixed(2)));
     assert.deepEqual(

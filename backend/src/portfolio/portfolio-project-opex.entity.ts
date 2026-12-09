@@ -26,6 +26,14 @@ export class PortfolioProjectOpex {
   @Column('jsonb', { default: () => "'[]'::jsonb" })
   covered_user_ids!: string[];
 
+  /**
+   * The row of the line each covered member's time is valued at, by user id:
+   * `{ "<user id>": { "row_key": "...", "label": "Senior consultant" } }`; a member without one takes
+   * the cost of their contributor profile (`portfolio-cost-rate-rows.ts`).
+   */
+  @Column('jsonb', { default: () => "'{}'::jsonb" })
+  covered_rate_rows!: Record<string, { row_key: string; label: string }>;
+
   @Column('timestamptz', { default: () => 'now()' })
   created_at!: Date;
 }
