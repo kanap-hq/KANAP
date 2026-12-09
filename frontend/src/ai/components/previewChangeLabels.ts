@@ -86,6 +86,8 @@ const VALUE_RULES: ValueRule[] = [
   { fields: ['allocation_method', 'allocation_driver'], key: (code) => `ai:previewCard.values.allocationMethod.${code}` },
   // A version leaving a manual split: the stored split the card removes.
   { tools: new Set(['write_financial_plan']), fields: ['allocations'], key: (code) => (code === 'removed' ? 'ai:previewCard.values.allocationsRemoved' : '') },
+  // A line counted whole on a project's or a request's costs, before its share is set (lot E3c-2).
+  { tools: new Set(['set_cost_share']), fields: ['cost_share'], key: (code) => (code === 'whole_line' ? 'ai:previewCard.values.costWholeLine' : '') },
   { fields: ['status'], key: (code) => `common:statuses.${code}` },
 ];
 

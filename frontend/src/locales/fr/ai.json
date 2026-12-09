@@ -204,6 +204,10 @@
       "business_objects": "Objets métier",
       "business_purpose": "Finalité métier",
       "classification_review_state": "Revue de la classification",
+      "cost_amounts": "Amounts by fiscal year",
+      "cost_item": "Entered cost",
+      "cost_nature": "Cost nature",
+      "cost_share": "Share",
       "access_warning": "Accès",
       "linked_values_filled": "Champs liés remplis",
       "linked_values_different": "Champs liés différents",
@@ -325,6 +329,7 @@
         "turnover": "Chiffre d'affaires"
       },
       "allocationsRemoved": "Supprimées",
+      "costWholeLine": "Whole line",
       "classificationReview": {
         "reviewed": "Revue faite",
         "stale": "À revoir après cette modification"

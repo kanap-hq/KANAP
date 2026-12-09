@@ -887,6 +887,32 @@ describe('PreviewCard in French', () => {
     expect(screen.getByText(byText('A0 2026 : T1 1 000 CHF, T2 0 CHF, T3 0 CHF, T4 0 CHF'))).toBeInTheDocument();
   });
 
+  it('shows the share of a line and an entered cost of a project with the card labels of the locale', () => {
+    // The French texts of these cards repeat the English ones until they are translated (lot E3c-2).
+    renderCard(preview({
+      tool_name: 'set_cost_share',
+      target: { entity_type: 'projects', entity_id: 'project-1', ref: 'PRJ-5', title: 'Zero trust' },
+      changes: { cost_share: { label: 'Share 2026', from: 'Whole line', to: '30 %', format: 'text' } },
+    }));
+    expect(screen.getByText(i18n.t('ai:previewCard.fields.cost_share'))).toBeInTheDocument();
+    expect(screen.queryByText('Share 2026')).not.toBeInTheDocument();
+    expect(screen.getByText(i18n.t('ai:previewCard.values.costWholeLine'))).toBeInTheDocument();
+    expect(screen.getByText('30 %')).toBeInTheDocument();
+    cleanup();
+
+    renderCard(preview({
+      tool_name: 'add_cost_item',
+      target: { entity_type: 'requests', entity_id: 'request-1', ref: 'REQ-1', title: 'Inventory' },
+      changes: {
+        cost_item: { label: 'Entered cost', from: null, to: 'Training', format: 'text' },
+        cost_amounts: { label: 'Amounts', from: null, to: '2026: 16000 EUR', format: 'text' },
+      },
+    }));
+    expect(screen.getByText(i18n.t('ai:previewCard.fields.cost_item'))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('ai:previewCard.fields.cost_amounts'))).toBeInTheDocument();
+    expect(screen.getByText('Training')).toBeInTheDocument();
+  });
+
   it('shows the reference of the target once, in the card, its tab and its chip', () => {
     const app = preview({
       tool_name: 'update_business_record',
