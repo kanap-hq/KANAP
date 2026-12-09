@@ -322,7 +322,7 @@ The figures are computed each time the tab opens. Change a daily cost or revise 
 
 ### The budget and the variance { #cost-budget }
 
-The budget is frozen the first time the project moves to **In progress**, at the same time as the baseline effort. It keeps the estimate of that day: the time, the budget lines with their share, and the entered costs. A new daily cost or a revised line then moves the cost at completion, and the budget stays. The info icon beside the budget gives the date, who froze it and how:
+The budget is frozen the first time the project moves to **In progress**, at the same time as the baseline effort. It keeps the estimate of that day: the time, the budget lines with their share, and the entered costs. A new daily cost or a revised line then moves the expected landing, and the budget stays. The info icon beside the budget gives the date, who froze it and how:
 
 - **Frozen at the first move to In progress**: by the status change
 - **Frozen by hand**: a project already under way had no budget
