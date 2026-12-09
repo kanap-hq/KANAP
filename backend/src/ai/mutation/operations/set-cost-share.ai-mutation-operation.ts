@@ -35,7 +35,7 @@ type SetCostShareInput = {
 const LINE_REF = /^(?:BL|OPX|CPX)-?(\d+)$/i;
 
 /** What the Kad cost writes do not do, said to the model with each of them. */
-export const AI_COST_WRITES_LIMITS = 'Kad does not freeze the budget or take it again, does not link or unlink a budget line with the cost tools (`update_entity_relations` links a line), does not change or delete an entered cost, and never reads or writes a daily rate: for these, point the person to the Costs tab of the project or the request.';
+export const AI_COST_WRITES_LIMITS = 'Kad does not freeze the budget or take it again, does not link or unlink a budget line with the cost tools (`update_entity_relations` links a line), does not change or delete an entered cost, and never reads or writes the daily rate settings (the Costs tab shows each rate to a detailed reader, as the cost block does): for these, point the person to the Costs tab of the project or the request.';
 
 /**
  * Kad sets the share of a budget line linked to a project or a request for one fiscal year, under
