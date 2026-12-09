@@ -304,23 +304,17 @@ export const writeActionText = {
   /** The share of a line linked to a project or a request for one fiscal year (lot E3c-2). */
   setCostShare(language: AiTranslatedWriteLanguage, line: string, year: number, subject: string, from: string, to: string): string {
     switch (language) {
-      // E3c-2: locale
-      case 'fr': return `set the share of ${line} for ${year} on ${subject}: ${from} → ${to}`;
-      // E3c-2: locale
-      case 'de': return `set the share of ${line} for ${year} on ${subject}: ${from} → ${to}`;
-      // E3c-2: locale
-      case 'es': return `set the share of ${line} for ${year} on ${subject}: ${from} → ${to}`;
+      case 'fr': return `modification de la part de ${line} pour ${year} sur ${subject} (${from} → ${to})`;
+      case 'de': return `Anteil von ${line} für ${year} an ${subject} ändern (${from} → ${to})`;
+      case 'es': return `cambio de la parte de ${line} para ${year} en ${subject} (${from} → ${to})`;
     }
   },
   /** A cost entered by hand on a project or a request (lot E3c-2). */
   addCostItem(language: AiTranslatedWriteLanguage, label: string, subject: string, amounts: string): string {
     switch (language) {
-      // E3c-2: locale
-      case 'fr': return `add the entered cost ${quoted(language, label)} to ${subject}: ${amounts}`;
-      // E3c-2: locale
-      case 'de': return `add the entered cost ${quoted(language, label)} to ${subject}: ${amounts}`;
-      // E3c-2: locale
-      case 'es': return `add the entered cost ${quoted(language, label)} to ${subject}: ${amounts}`;
+      case 'fr': return `ajout du coût saisi ${quoted(language, label)} à ${subject} (${amounts})`;
+      case 'de': return `Erfasste Kosten ${quoted(language, label)} zu ${subject} hinzufügen (${amounts})`;
+      case 'es': return `adición del coste introducido ${quoted(language, label)} a ${subject} (${amounts})`;
     }
   },
   updateRelations(language: AiTranslatedWriteLanguage, subject: string): string {

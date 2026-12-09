@@ -1133,7 +1133,7 @@ function testFinancialPlanAndRelations() {
 }
 
 // The two cost cards of a project or a request (lot E3c-2): the line or the label, the fiscal year,
-// the value before and after. French, German and Spanish keep the English action until translated.
+// the value before and after, in the person's language.
 function testCostCards() {
   const share = make(SetCostShareAiMutationOperation);
   const card = preview({
@@ -1153,7 +1153,7 @@ function testCostCards() {
   assert.equal(summary(share, { ...card, current_values: { ...card.current_values, share: null } } as AiMutationPreview, 'en'),
     'Set the share of BL-111 "Licences" for 2026 on PRJ-5 "Zero trust": Whole line → 2500 EUR.');
   assert.equal(summary(share, { ...card, status: 'executed' } as AiMutationPreview, 'fr'),
-    'Appliqué : set the share of BL-111 "Licences" for 2026 on PRJ-5 "Zero trust": 25 % → 2500 EUR.');
+    'Appliqué : modification de la part de BL-111 "Licences" pour 2026 sur PRJ-5 "Zero trust" (25 % → 2500 EUR).');
 
   const item = make(AddCostItemAiMutationOperation);
   const added = preview({
@@ -1174,7 +1174,7 @@ function testCostCards() {
     },
   });
   assert.equal(summary(item, { ...added, status: 'executed' } as AiMutationPreview, 'en'), 'Entered cost "Training" added to REQ-1 "Inventory".');
-  assert.equal(summary(item, added, 'de'), 'Add the entered cost „Training“ to REQ-1 "Inventory": 2026: 16000 EUR, 2027: 3000 EUR.');
+  assert.equal(summary(item, added, 'de'), 'Erfasste Kosten „Training“ zu REQ-1 "Inventory" hinzufügen (2026: 16000 EUR, 2027: 3000 EUR).');
 }
 
 // The roles of a relation reach the card by code (A7): the card names them as the screens do; the
