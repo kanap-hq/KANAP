@@ -13,8 +13,8 @@
     "og": "node scripts/og.mjs"
   },
   "dependencies": {
-    "@astrojs/sitemap": "^3.7.6",
-    "astro": "^7.4.13"
+    "@astrojs/sitemap": "^3.7.7",
+    "astro": "^7.4.14"
   },
   "devDependencies": {
     "puppeteer-core": "^25.19.0",
