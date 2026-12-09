@@ -384,8 +384,9 @@ Un contratista externo a menudo se paga mediante una línea presupuestaria, mien
 
 Para una persona cubierta:
 
-- la estimación y el trabajo restante de su tiempo no suman nada: la línea cuenta en su lugar
-- su tiempo registrado se queda en el realizado, para que pueda compararlo con la línea
+- cuando tiene un coste diario para el ejercicio, su tiempo se valora en su propia fila de tiempo como el de cualquier otra persona (estimación, realizado y al finalizar), y la línea presupuestaria solo cuenta el resto de su parte: su parte menos la estimación de la persona, nunca por debajo de cero. La tabla **Líneas presupuestarias** sigue mostrando la parte entera
+- sin coste diario para el ejercicio, su estimación y su trabajo restante no suman nada: la línea cuenta en su lugar, y su tiempo registrado se queda en el realizado
+- cuando varias líneas cubren a la misma persona, su tiempo se descuenta de una sola: la línea de su tarifa elegida o, si no, la primera línea vinculada
 - las filas de tiempo indican **cubierto por** y la referencia de la línea, o **cubierto por una línea fuera de su acceso** cuando solo la cubren líneas que usted no puede leer
 
 En la ventana de la parte, cada miembro cubierto recibe también una lista **Tarifa**. Conserve el coste de su perfil de colaborador, o elija una línea de cantidad y precio de la línea presupuestaria con precio por día (vea [Cantidad y precio](budget-lines.md#cantidad-y-precio)). Su tiempo registrado se valora entonces al precio de esa línea, para cada ejercicio. Si esa línea no se encuentra en un ejercicio, su tiempo toma su propio coste diario, después el de su tipo de contrato, y la pestaña Costes muestra un aviso sobre la persona. Un miembro solo tiene una tarifa elegida por proyecto: otra línea vinculada no puede darle una segunda. Si la línea se encuentra pero su moneda no tiene tipo de cambio para el ejercicio, su tiempo no se valora.

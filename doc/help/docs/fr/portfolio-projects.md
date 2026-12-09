@@ -384,8 +384,9 @@ Un prestataire externe est souvent payé par une ligne budgétaire, tout en sais
 
 Pour une personne couverte :
 
-- l'estimation et le reste à faire de son temps n'ajoutent rien : la ligne compte à leur place
-- son temps saisi reste dans le réalisé, pour que vous puissiez le comparer à la ligne
+- quand elle a un coût journalier pour l'exercice, son temps est valorisé sur sa propre ligne de temps comme pour tout le monde (estimation, réalisé et à terminaison), et la ligne budgétaire ne compte que le reste de sa part : sa part moins l'estimation de la personne, jamais en dessous de zéro. Le tableau **Lignes budgétaires** montre toujours la part entière
+- sans coût journalier pour l'exercice, son estimation et son reste à faire n'ajoutent rien : la ligne compte à leur place, et son temps saisi reste dans le réalisé
+- quand plusieurs lignes couvrent la même personne, son temps n'est déduit que d'une seule : la ligne de son tarif choisi, sinon la première ligne liée
 - les lignes de temps indiquent **couvert par** et la référence de la ligne, ou **couvert par une ligne hors de votre accès** quand seules des lignes que vous ne pouvez pas lire la couvrent
 
 Dans la fenêtre de la part, chaque membre couvert reçoit aussi une liste **Tarif**. Gardez le coût de son profil de contributeur, ou choisissez une ligne en quantité et prix de la ligne budgétaire au prix par jour (voir [Quantité et prix](budget-lines.md#quantite-et-prix)). Son temps saisi est alors valorisé au prix de cette ligne, pour chaque exercice. Si cette ligne est introuvable sur un exercice, son temps prend son propre coût journalier, puis celui de son type de contrat, et l'onglet Coûts affiche un avertissement sur la personne. Un membre n'a qu'un tarif choisi par projet : une autre ligne liée ne peut pas lui en donner un second. Si la ligne est trouvée mais que sa devise n'a pas de taux de change pour l'exercice, son temps n'est pas valorisé.
