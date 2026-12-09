@@ -387,7 +387,7 @@ export class AiMutationPreviewService {
     const fields = level === 'member' ? undefined : this.writtenFields(change.mutationInput);
     await this.assertModuleRight(context, operation.toolName, resource, level, { level, toolName: operation.toolName, family, fields });
     await this.assertRelationTargetRights(context, operation, family, params, change.mutationInput);
-    await assertRecordInWriteScope(context, change.targetEntityType, change.targetId, level);
+    await assertRecordInWriteScope(context, change.targetEntityType, change.targetId, operation.recordScopeLevel ?? level);
   }
 
   /**

@@ -43,6 +43,11 @@ type Seed = {
   unfrozen: string;
   request: string;
   lines: { A: string; B: string };
+  /**
+   * Two Business Contributors outside PRJ-1's team: `bcReader` also reads every project and
+   * modifies the costs through another role; `bcOnly` has no other role.
+   */
+  contributors: { bcReader: string; bcOnly: string };
   conversations: Record<string, string>;
 };
 
@@ -129,6 +134,20 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     [tenantId, request, lines.A, lines.B, JSON.stringify({ [Y]: { amount: 2000 } })]);
   await runner.query(`INSERT INTO portfolio_cost_items (tenant_id, request_id, label, amounts) VALUES ($1, $2, 'Study', $3::jsonb)`, [tenantId, request, JSON.stringify({ [Y]: 700 })]);
 
+  const role = async (name: string, rights: Record<string, string>) => {
+    const id = await one(runner, `INSERT INTO roles (tenant_id, role_name, role_description) VALUES ($1, $2, 'spec') RETURNING id`, [tenantId, name]);
+    for (const [resource, level] of Object.entries(rights)) {
+      await runner.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, $3, $4)`, [tenantId, id, resource, level]);
+    }
+    return id;
+  };
+  const businessContributor = await role('Business Contributor', {
+    portfolio_projects: 'contributor', portfolio_requests: 'contributor', portfolio_costs: 'member', ai_chat: 'member',
+  });
+  const projectsAndCosts = await role('Projects reader and costs member', { portfolio_projects: 'reader', portfolio_requests: 'reader', portfolio_costs: 'member' });
+  const contributors = { bcReader: await person('Bcreader', businessContributor), bcOnly: await person('Bconly', businessContributor) };
+  await runner.query(`INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)`, [tenantId, contributors.bcReader, projectsAndCosts]);
+
   // The budget of PRJ-1, frozen by the member (all data), then B's share moves to 60 %.
   const { applyDataAccess } = require('../../data-access/data-access');
   const { PortfolioCostBaselinesService } = require('../../portfolio/portfolio-cost-baselines.service');
@@ -136,7 +155,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   await app.get(PortfolioCostBaselinesService).freeze(tenantId, project, { manager: runner.manager, userId: users.member });
   await runner.query(`UPDATE portfolio_project_opex SET shares = $3::jsonb WHERE tenant_id = $1 AND opex_id = $2 AND project_id = $4`,
     [tenantId, lines.B, JSON.stringify({ [Y]: { pct: 60 } }), project]);
-  return { tenantId, users, permissions: RIGHTS, project, unfrozen, request, lines, conversations: {} };
+  return { tenantId, users, permissions: RIGHTS, project, unfrozen, request, lines, contributors, conversations: {} };
 }
 
 async function inTransaction(fn: (runner: QueryRunner, s: Seed) => Promise<void>): Promise<void> {
@@ -164,11 +183,12 @@ async function as<T>(runner: QueryRunner, s: Seed, account: Account, work: () =>
   }
 }
 
-function aiContext(runner: QueryRunner, s: Seed, account: Account, surface: 'chat' | 'mcp' = 'chat') {
+function aiContext(runner: QueryRunner, s: Seed, account: Account | 'bcReader' | 'bcOnly', surface: 'chat' | 'mcp' = 'chat') {
   const key = `${account}:${surface}`;
   s.conversations[key] ||= randomUUID();
+  const userId = account === 'bcReader' || account === 'bcOnly' ? s.contributors[account] : s.users[account];
   return {
-    tenantId: s.tenantId, userId: s.users[account], isPlatformHost: false, surface,
+    tenantId: s.tenantId, userId, isPlatformHost: false, surface,
     authMethod: surface === 'chat' ? 'jwt' as const : 'api_key' as const, conversationId: s.conversations[key], manager: runner.manager,
   };
 }
@@ -356,6 +376,43 @@ async function testTheTwoWrites(): Promise<void> {
   console.log('ok - the share and the entered cost under approval, as the screen, from ai_chat; refusals');
 }
 
+/**
+ * A Business Contributor outside the project's team: with another role that reads every project and
+ * modifies the costs, Kad writes what the Costs tab's route writes (it opens the project at reader
+ * level); without it, the project is not read: no card, no cost block, no reason that confirms it.
+ */
+async function testTheBusinessContributors(): Promise<void> {
+  const { AiMutationPreviewService } = require('../ai-mutation-preview.service');
+  const { AiEntityService } = require('../ai-entity.service');
+  const { AiQueryExecutor } = require('../query/ai-query.executor');
+  const { PortfolioProjectsController } = require('../../portfolio/portfolio-projects.controller');
+  await inTransaction(async (runner, s) => {
+    const route = { tenantId: s.tenantId, userId: s.contributors.bcReader, userRoles: [], isAdmin: false, queryRunner: runner, manager: runner.manager,
+      permissions: { portfolio_projects: 'reader', portfolio_requests: 'reader', portfolio_costs: 'member', ai_chat: 'member' } };
+    await app.get(PortfolioProjectsController).setCostsShare('PRJ-1', s.lines.A, { year: Y, pct: 20 }, route);
+    const ctx = aiContext(runner, s, 'bcReader');
+    const share = await card(ctx, 'set_cost_share', { entity_type: 'projects', ref: 'PRJ-1', line: 'BL-1', year: Y, pct: 25 });
+    const executed = await app.get(AiMutationPreviewService).executePreview(ctx, share.preview_id);
+    assert.equal(executed.status, 'executed', executed.error_message);
+    const [link] = await runner.query(`SELECT shares FROM portfolio_project_opex WHERE tenant_id = $1 AND project_id = $2 AND opex_id = $3`, [s.tenantId, s.project, s.lines.A]);
+    assert.deepEqual(link.shares, { [Y]: { pct: 25 } }, 'the route wrote, Kad writes the same');
+
+    const count = await previews(runner, s);
+    const only = aiContext(runner, s, 'bcOnly');
+    assert.equal(await refusal(() => card(only, 'set_cost_share', { entity_type: 'projects', ref: 'PRJ-1', line: 'BL-1', year: Y, pct: 30 })), 'Project not found.');
+    assert.equal(await previews(runner, s), count, 'no card on a project the person does not read');
+    for (const read of [
+      () => app.get(AiEntityService).getEntityContext(only, { entity_type: 'projects', entity_id: 'PRJ-1' }),
+      () => app.get(AiQueryExecutor).executeDetail(only, { entity_type: 'projects', entity_id: 'PRJ-1' }),
+    ]) {
+      const refused = await refusal(read);
+      assert.match(refused, /not found/i);
+      assert.ok(!/Budgeted project|cost|18200/i.test(refused), `nothing of the project: ${refused}`);
+    }
+  });
+  console.log('ok - a Business Contributor writes as the route; a project they do not read gives nothing');
+}
+
 /** The real MCP controller, dispatcher and tools, on the transaction, with the person's data access. */
 async function mcp(runner: QueryRunner, s: Seed, account: Account) {
   const { AiMcpController } = require('../ai-mcp.controller');
@@ -473,6 +530,7 @@ async function run(): Promise<void> {
       ['five accounts', testTheBlockForFiveAccounts],
       ['time zone', testTheTimeZoneOfThePerson],
       ['two writes', testTheTwoWrites],
+      ['business contributors', testTheBusinessContributors],
       ['mcp', testTheMcpServer],
     ] as Array<[string, () => Promise<void>]>) {
       try {

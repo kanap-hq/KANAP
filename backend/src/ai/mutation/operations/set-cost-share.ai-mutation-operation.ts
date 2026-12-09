@@ -65,6 +65,8 @@ export class SetCostShareAiMutationOperation implements AiMutationOperation<SetC
     amount: 'The share as an amount in the reporting currency; or `pct`.',
   };
   readonly businessResource = 'portfolio_costs';
+  /** The Costs tab's routes open the record at reader level (`costsOwner`), then ask the costs right. */
+  readonly recordScopeLevel = 'reader' as const;
   readonly writePreview = {
     entity_type: 'project_costs',
     fields: ['cost_share'],
