@@ -47,22 +47,6 @@ function notFrozen(status: string): AiWithheldField {
   return { field: 'cost.budget', reason: `${why} There is no budget and no variance, which is not a budget of 0. Kad does not freeze the budget.` };
 }
 
-/** The buttons of the Costs tab, which the model would read as the person's rights: not in Kad's block. */
-const SCREEN_FLAGS: ReadonlySet<string> = new Set(['can_freeze', 'can_redo']);
-
-/**
- * The block as Kad and the MCP server read it: the Costs tab's answer, its figures untouched; the
- * screen's flags left out.
- */
-function kadCostView(cost: ProjectCosts | RecordCosts): Record<string, unknown> {
-  const shape = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(shape);
-    if (!value || typeof value !== 'object') return value;
-    return Object.fromEntries(Object.entries(value).filter(([key]) => !SCREEN_FLAGS.has(key)).map(([key, entry]) => [key, shape(entry)]));
-  };
-  return shape(cost) as Record<string, unknown>;
-}
-
 const HIDDEN_LINES: AiWithheldField = {
   field: 'cost.lines',
   reason: 'Some linked budget lines are outside your data access: `hidden_lines` gives them on one row ("n lines outside your access"), with their count and amounts, counted in the totals, never with a name or a reference.',
@@ -72,6 +56,49 @@ const CURRENCY_CHANGED: AiWithheldField = {
   field: 'cost.budget.variance',
   reason: 'The reporting currency changed since the budget was frozen: the budget stays in its own currency and no variance is computed, which is not a variance of 0.',
 };
+
+/** The buttons of the Costs tab, which the model would read as the person's rights: not in Kad's block. */
+const SCREEN_FLAGS: ReadonlySet<string> = new Set(['can_freeze', 'can_redo']);
+
+/** The amounts the route names by their figure alone, named with their unit for the model. */
+const AMOUNT_KEYS: Readonly<Record<string, string>> = {
+  estimate: 'estimate_amount',
+  actual: 'actual_amount',
+  at_completion: 'at_completion_amount',
+  budget: 'budget_amount',
+};
+
+/** The blocks of the route, named by what they hold. */
+const BLOCK_KEYS: Readonly<Record<string, string>> = {
+  blocks: 'time_by_contract_type',
+};
+
+/**
+ * The block as Kad and the MCP server read it: the Costs tab's answer with its figures untouched,
+ * renamed so that no figure reads in the wrong unit. The reporting currency comes first; an amount
+ * is named `..._amount` (or `amount`, `line_amount`, `daily_rate`), a number of days `..._days`;
+ * each contract type of the time is named; the screen's buttons are left out.
+ */
+function kadCostView(cost: ProjectCosts | RecordCosts): Record<string, unknown> {
+  const shape = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(shape);
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.entries(value)
+      .filter(([key]) => !SCREEN_FLAGS.has(key))
+      .map(([key, entry]) => [typeof entry === 'number' ? AMOUNT_KEYS[key] ?? key : key, shape(entry)]));
+  };
+  const typeNames = new Map(cost.employment_types.map((type) => [type.id, type.name]));
+  const { currency, employment_types: _types, blocks, ...rest } = cost;
+  const named = {
+    currency,
+    ...rest,
+    [BLOCK_KEYS.blocks]: blocks.map((block) => ({
+      contract_type: block.employment_type_id ? typeNames.get(block.employment_type_id) ?? null : null,
+      ...block,
+    })),
+  };
+  return shape(named) as Record<string, unknown>;
+}
 
 /**
  * The one builder of the `cost` block that get_entity_context and get_entity_detail give on a

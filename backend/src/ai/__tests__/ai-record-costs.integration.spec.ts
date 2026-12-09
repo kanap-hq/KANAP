@@ -221,7 +221,33 @@ const json = (value: unknown) => JSON.parse(JSON.stringify(value));
  * The keys of Kad's block that the Costs tab's route names otherwise (block key -> route key):
  * renamed so that the model reads every figure in its unit; the figures are the route's.
  */
-const BLOCK_TO_ROUTE_KEYS: Readonly<Record<string, string>> = {};
+const BLOCK_TO_ROUTE_KEYS: Readonly<Record<string, string>> = {
+  time_by_contract_type: 'blocks',
+  estimate_amount: 'estimate',
+  actual_amount: 'actual',
+  at_completion_amount: 'at_completion',
+  budget_amount: 'budget',
+};
+
+/**
+ * Every figure says its unit: the reporting currency first in the block, an amount never under a
+ * bare `estimate`, `actual`, `at_completion` or `budget`, the days under `..._days`.
+ */
+function assertUnitsReadable(block: any, where: string): void {
+  assert.equal(Object.keys(block)[0], 'currency', `${where}: the currency first`);
+  const bare = new Set(['estimate', 'actual', 'at_completion', 'budget']);
+  const walk = (value: unknown, path: string) => {
+    if (Array.isArray(value)) value.forEach((entry, index) => walk(entry, `${path}.${index}`));
+    else if (value && typeof value === 'object') {
+      for (const [key, entry] of Object.entries(value)) {
+        assert.ok(!(bare.has(key) && typeof entry === 'number'), `${where}: ${path}.${key} is an amount without its unit`);
+        walk(entry, `${path}.${key}`);
+      }
+    }
+  };
+  walk(block, 'cost');
+  assert.equal('blocks' in block, false, `${where}: the time by contract type is named so`);
+}
 
 /** Every amount and every number of days of Kad's block is the route's, at the same place. */
 function assertSameFigures(block: unknown, route: unknown, where: string): void {
@@ -272,12 +298,13 @@ async function testTheBlockForFiveAccounts(): Promise<void> {
           assertSameFigures(detail.cost, screen, `${where}, detail`);
           assertNoScreenFlags(context.cost, `${where}, context`);
           assertNoScreenFlags(detail.cost, `${where}, detail`);
+          assertUnitsReadable(context.cost, `${where}, context`);
           assert.deepEqual(withheld(context), withheld(detail), `${where}: the same notes`);
           const cost: any = context.cost;
           const total = (cost.totals as any[]).find((entry) => entry.year === Y);
-          assert.equal(total.estimate, family === 'projects' ? 18800 : 8700, `${where}: the estimate`);
+          assert.equal(total.estimate_amount, family === 'projects' ? 18800 : 8700, `${where}: the estimate`);
           if (family === 'projects') {
-            assert.equal(total.at_completion, 18800, `${where}: at completion`);
+            assert.equal(total.at_completion_amount, 18800, `${where}: at completion`);
             assert.equal(cost.budget.state, 'frozen');
             assert.equal(cost.budget.baseline.total, 18200, `${where}: the frozen budget`);
             assert.equal(cost.budget.variance.amount, 600, `${where}: the variance`);
@@ -292,9 +319,15 @@ async function testTheBlockForFiveAccounts(): Promise<void> {
             // `budget.baseline.taken_by` names who froze the budget, as the Costs tab shows it to a
             // reader: a name, not a cost by person; the seed's member froze it, Alice and Bob did not.
             for (const forbidden of ['Alice', 'Bob', 'daily_rate', 'rate_origin', '"people"', '"team"']) assert.ok(!costText.includes(forbidden), `${where}: no ${forbidden}`);
-            if (family === 'projects') assert.deepEqual(cost.blocks.map((block: any) => block.years.find((e: any) => e.year === Y).estimate).sort(), [5000, 8000]);
+            if (family === 'projects') {
+              assert.deepEqual(cost.time_by_contract_type.map((block: any) => [block.contract_type, block.years.find((e: any) => e.year === Y).estimate_amount]),
+                [['Internal', 5000], ['External', 8000]], `${where}: each contract type named, with its amount`);
+            }
           } else if (family === 'projects') {
-            const rates = cost.blocks.flatMap((block: any) => block.people ?? []).map((p: any) => [p.first_name, p.daily_rate]).sort();
+            const rates = cost.time_by_contract_type.flatMap((block: any) => block.people ?? []).map((p: any) => [p.first_name, p.daily_rate]).sort();
+            // A person's year holds amounts and days, each under its unit.
+            assert.deepEqual(Object.keys(cost.time_by_contract_type[0].people[0].years[0]).sort(),
+              ['actual_amount', 'actual_days', 'at_completion_amount', 'at_completion_days', 'estimate_amount', 'estimate_days', 'year'], `${where}: units`);
             assert.deepEqual(rates, [['Alice', 500], ['Bob', 800]], `${where}: each person with the rate the Costs tab shows`);
           }
           if (account === 'limited') {
@@ -548,7 +581,7 @@ async function testTheMcpServer(): Promise<void> {
         }
         const context = await server.call('get_entity_context', { entity_type: 'requests', entity_id: 'REQ-1' });
         assert.equal(context.isError, false, context.text);
-        assert.equal(context.json.cost?.totals?.[0]?.estimate, account === 'none' ? undefined : 8700, `${account}: the request's estimate`);
+        assert.equal(context.json.cost?.totals?.[0]?.estimate_amount, account === 'none' ? undefined : 8700, `${account}: the request's estimate`);
       } finally {
         await server.close();
         await runner.query('ROLLBACK TO SAVEPOINT mcp_account');

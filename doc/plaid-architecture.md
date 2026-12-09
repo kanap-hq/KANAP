@@ -771,7 +771,13 @@ which calls the services of the Costs tab (`PortfolioCostsService.requestCosts`,
 `PortfolioCostBaselinesService.projectCosts`) with the person's level of
 `portfolio_costs`, their data access (the context's transaction) and their time
 zone: the same view and the same figures as `GET .../:id/costs`. It computes,
-rounds and masks nothing of its own. The block holds the estimate, the actual
+rounds and masks nothing of its own. It renames so that no figure reads in the
+wrong unit: the reporting currency comes first (`currency`), an amount is named
+`..._amount` (`estimate_amount`, `actual_amount`, `at_completion_amount`,
+`budget_amount`; or `amount`, `line_amount`, `daily_rate`), a number of days
+`..._days`, and the time by contract type is `time_by_contract_type`, each row
+with its `contract_type`. The Costs tab's buttons (`can_freeze`, `can_redo`)
+are left out. The block holds the estimate, the actual
 and the cost at completion by fiscal year, by contract type and by cost nature,
 the linked budget lines with their share, the entered costs, and for a project
 the budget, frozen or not, with the variance and its causes.
