@@ -105,7 +105,12 @@ export type CostItem = {
  * unclassified): `amount` for the estimate, `at_completion` when it differs (a covered member's time
  * counts less at completion than estimated, or more).
  */
-export type CostNatureGroup = { category_id: string | null; years: Array<CostAmount & { at_completion?: number }> };
+export type CostNatureGroup = {
+  /** Where the amounts come from: the budget lines the reader reads (what they count), or the costs entered by hand. */
+  origin: 'lines' | 'items';
+  category_id: string | null;
+  years: Array<CostAmount & { at_completion?: number }>;
+};
 
 export type CostTeamMember = { user_id: string; first_name: string; last_name: string; employment_type_id: string | null };
 
@@ -385,10 +390,11 @@ export class PortfolioCostsService {
 
     const linesEstimate: YearMap = new Map();
     const linesAtCompletion: YearMap = new Map();
-    const natures = new Map<string | null, { estimate: YearMap; atCompletion: YearMap }>();
-    const natureOf = (categoryId: string | null) => {
-      let maps = natures.get(categoryId);
-      if (!maps) natures.set(categoryId, (maps = { estimate: new Map(), atCompletion: new Map() }));
+    // By origin, then by value of the cost nature dimension: the lines and the entered costs apart.
+    const natures = { lines: new Map<string | null, { estimate: YearMap; atCompletion: YearMap }>(), items: new Map<string | null, { estimate: YearMap; atCompletion: YearMap }>() };
+    const natureOf = (origin: 'lines' | 'items', categoryId: string | null) => {
+      let maps = natures[origin].get(categoryId);
+      if (!maps) natures[origin].set(categoryId, (maps = { estimate: new Map(), atCompletion: new Map() }));
       return maps;
     };
     for (const line of [...named, ...outside]) {
@@ -401,16 +407,16 @@ export class PortfolioCostsService {
     for (const line of named) {
       for (const entry of line.years) {
         const counted = countedOf(entry);
-        add(natureOf(line.category_id).estimate, entry.year, counted.estimate);
-        add(natureOf(line.category_id).atCompletion, entry.year, counted.at_completion);
+        add(natureOf('lines', line.category_id).estimate, entry.year, counted.estimate);
+        add(natureOf('lines', line.category_id).atCompletion, entry.year, counted.at_completion);
       }
     }
     const itemsByYear: YearMap = new Map();
     for (const item of items) {
       for (const entry of item.years) {
         add(itemsByYear, entry.year, entry.amount);
-        add(natureOf(item.category_id).estimate, entry.year, entry.amount);
-        add(natureOf(item.category_id).atCompletion, entry.year, entry.amount);
+        add(natureOf('items', item.category_id).estimate, entry.year, entry.amount);
+        add(natureOf('items', item.category_id).atCompletion, entry.year, entry.amount);
       }
     }
     const totals: CostFigures[] = time.totals.map((figures) => {
@@ -491,15 +497,16 @@ export class PortfolioCostsService {
           : line)),
       hidden_lines: hidden,
       items,
-      natures: [...natures.entries()]
+      natures: (['lines', 'items'] as const).flatMap((origin) => [...natures[origin].entries()]
         .sort(([a], [b]) => rank(a) - rank(b))
         .map(([categoryId, maps]) => ({
+          origin,
           category_id: categoryId,
           years: asAmounts(maps.estimate, years).map((entry) => {
             const atCompletion = maps.atCompletion.get(entry.year) ?? 0;
             return atCompletion === entry.amount ? entry : { ...entry, at_completion: atCompletion };
           }),
-        })),
+        }))),
       time_totals: time.totals,
       totals,
       ...(detailed && family === 'project' ? { team } : {}),

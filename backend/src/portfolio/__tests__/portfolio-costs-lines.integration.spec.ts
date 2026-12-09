@@ -14,13 +14,12 @@ import { applyDataAccess } from '../../data-access/data-access';
 //
 // Today is 2026-10-01; the project is planned from 2026-01-01 to 2027-12-31: it spans 2026 and 2027
 // (E3-9). Rates: Internal 500, External 800. IT estimate 20 days, shared 50/50 by Alice (Internal)
-// and Bob (External): 10 days each, half on each year (365 + 365 days). Progress 100 %: nothing
-// remains, the cost at completion is the actual. Logged in 2026: Alice 8 h (1 d), Bob 16 h (2 d).
+// and Bob (External): 10 days each, half on each year (365 + 365 days). Logged in 2026: Alice 8 h
+// (1 d), Bob 16 h (2 d). The logged time uses up the estimate first, whatever the progress (P45,
+// R29): Alice has 9 days left, Bob 8, spread from today to the end, 92 days of 457 in 2026.
 //
-// Time, without any line covering Bob:
-//             estimate 2026 / 2027     actual 2026     at completion 2026
-//   Alice     5 d x 500 = 2 500 / 2 500  1 d = 500       500
-//   Bob       5 d x 800 = 4 000 / 4 000  2 d = 1 600     1 600
+// Expected landing (at_completion): Alice (1 + 9 x 92/457) x 500 = 1 406 / 9 x 365/457 x 500 = 3 594;
+// Bob (2 + 8 x 92/457) x 800 = 2 888 / 8 x 365/457 x 800 = 5 112.
 //
 // Lines, on the planned column (the default), in EUR, the reporting currency:
 //   A (France)   2026: 10 000, 2027: 12 000; linked, share 2026: 10 % -> 1 000, then 3 000 entered -> 30 %;
@@ -31,25 +30,24 @@ import { applyDataAccess } from '../../data-access/data-access';
 // Entered costs: "Training", "Services", 2026: 1 200; "Travel", unclassified, 2027: 800.
 //
 // B covers Bob (D9). Bob has a daily cost (his contract type's, 800): he is valued on his own row,
-// and B counts only the rest of its part (R27): 2026 estimate 4 000 - 4 000 = 0, at completion
-// 4 000 - 1 600 = 2 400; 2027, B has no version (0) and Bob's 4 000 make the total go up.
+// and B counts only the rest of its part (R27), what a year cannot take off coming off its other
+// years (P44): estimate 4 000 + 4 000 and landing 2 888 + 5 112 against a part of 4 000: B counts 0.
 //   time estimate        2026: 2 500 + 4 000 = 6 500     2027: 6 500
 //   time actual          2026: 500 + 1 600 = 2 100       2027: 0
-//   time at completion   2026: 500 + 1 600 = 2 100       2027: 0
-//   lines (estimate)     2026: 3 000 + 0 + 2 000 + 3 000 = 8 000      2027: 12 000
-//   lines (at compl.)    2026: 3 000 + 2 400 + 2 000 + 3 000 = 10 400  2027: 12 000
+//   time landing         2026: 1 406 + 2 888 = 4 294     2027: 3 594 + 5 112 = 8 706
+//   lines                2026: 3 000 + 0 + 2 000 + 3 000 = 8 000      2027: 12 000
 //   entered costs        2026: 1 200                  2027: 800
 //   total estimate       2026: 6 500 + 8 000 + 1 200 = 15 700    2027: 6 500 + 12 000 + 800 = 19 300
 //   total actual         2026: 2 100                  2027: 0
-//   total at completion  2026: 2 100 + 10 400 + 1 200 = 13 700   2027: 12 800
-//   by nature: Software 3 000 / 12 000; Services 2 000 + 1 200 = 3 200 / 0; unclassified 0 + 3 000 = 3 000
-//   (at completion 2 400 + 3 000 = 5 400) / 800.
+//   total landing        2026: 4 294 + 8 000 + 1 200 = 13 494    2027: 8 706 + 12 800 = 21 506
+//   by origin and nature: lines Software 3 000 / 12 000, Services 2 000 / 0, unclassified 3 000 / 0;
+//   entered costs Services 1 200 / 0, unclassified 0 / 800.
 //
 // Lena reads the lines paid by the French company only (data access limited to it, E3-5): A and B
 // are named; C (budget file) and D go on one row "2 lines outside your access", 2026: 2 000 + 3 000
 // = 5 000, 2027: 0, without a name nor a reference. The totals stay whole; by nature she gets
-// Software 3 000 / 12 000, Services 1 200 / 0 (the entered cost), unclassified 0 (at completion
-// 2 400) / 800.
+// lines Software 3 000 / 12 000, unclassified (B) 0 / 0; entered costs Services 1 200 / 0,
+// unclassified 0 / 800.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
 const TODAY = '2026-10-01';
@@ -203,7 +201,7 @@ async function testTheFigures(runner: QueryRunner, w: World) {
   ]);
   // B's part stays whole; it counts its part less Bob's estimate, and less his cost at completion (R27).
   assert.deepEqual(byName.get('Line B')!.years, [
-    { year: 2026, line_amount: 4000, share: null, pct: 100, amount: 4000, counted: { estimate: 0, at_completion: 2400 } },
+    { year: 2026, line_amount: 4000, share: null, pct: 100, amount: 4000, counted: { estimate: 0, at_completion: 0 } },
     { year: 2027, line_amount: null, share: null, pct: 100, amount: 0, counted: { estimate: 0, at_completion: 0 } },
   ]);
   assert.equal(byName.get('Line C')!.source, 'budget_file', 'C names the project');
@@ -220,13 +218,16 @@ async function testTheFigures(runner: QueryRunner, w: World) {
   // Bob covered, with a daily cost: valued on his own row (R27).
   const bob = answer.blocks.flatMap((block) => block.people ?? []).find((person) => person.user_id === w.people.bob)!;
   assert.equal(bob.covered, true);
-  assert.deepEqual(bob.years.map((entry) => [entry.year, entry.estimate, entry.actual, entry.at_completion]), [[2026, 4000, 1600, 1600], [2027, 4000, 0, 0]]);
-  assert.deepEqual(answer.time_totals, figures([[2026, 6500, 2100, 2100], [2027, 6500, 0, 0]]));
-  assert.deepEqual(answer.totals, figures([[2026, 15700, 2100, 13700], [2027, 19300, 0, 12800]]));
+  assert.deepEqual(bob.years.map((entry) => [entry.year, entry.estimate, entry.actual, entry.at_completion]), [[2026, 4000, 1600, 2888], [2027, 4000, 0, 5112]]);
+  assert.deepEqual(answer.time_totals, figures([[2026, 6500, 2100, 4294], [2027, 6500, 0, 8706]]));
+  assert.deepEqual(answer.totals, figures([[2026, 15700, 2100, 13494], [2027, 19300, 0, 21506]]));
+  // The lines and the entered costs apart, each by cost nature.
   assert.deepEqual(answer.natures, [
-    { category_id: w.software, years: amounts([[2026, 3000], [2027, 12000]]) },
-    { category_id: w.services, years: amounts([[2026, 3200], [2027, 0]]) },
-    { category_id: null, years: [{ year: 2026, amount: 3000, at_completion: 5400 }, { year: 2027, amount: 800 }] },
+    { origin: 'lines', category_id: w.software, years: amounts([[2026, 3000], [2027, 12000]]) },
+    { origin: 'lines', category_id: w.services, years: amounts([[2026, 2000], [2027, 0]]) },
+    { origin: 'lines', category_id: null, years: amounts([[2026, 3000], [2027, 0]]) },
+    { origin: 'items', category_id: w.services, years: amounts([[2026, 1200], [2027, 0]]) },
+    { origin: 'items', category_id: null, years: amounts([[2026, 0], [2027, 800]]) },
   ]);
   assert.deepEqual(answer.nature_dimension?.values.map((value) => value.name), ['Software', 'Services']);
   assert.equal(answer.hidden_lines, null, 'nothing hidden from a person with access to all data');
@@ -236,7 +237,7 @@ async function testTheFigures(runner: QueryRunner, w: World) {
 /** The reader of the costs: lines, shares and entered costs, never a person (no team, no covered members). */
 async function testTheReader(runner: QueryRunner, w: World) {
   const answer = await projectCosts(runner, w, 'reader');
-  assert.deepEqual(answer.totals, figures([[2026, 15700, 2100, 13700], [2027, 19300, 0, 12800]]));
+  assert.deepEqual(answer.totals, figures([[2026, 15700, 2100, 13494], [2027, 19300, 0, 21506]]));
   const text = JSON.stringify(answer);
   for (const value of [w.people.alice, w.people.bob, 'Alice', 'Bob', 'covered_user_ids', '"team"', 'people']) {
     assert.ok(!text.includes(value), `the reader's answer never holds ${value}`);
@@ -249,7 +250,7 @@ async function testCoveredLeavesTheTeam(runner: QueryRunner, w: World) {
   await runner.query(`DELETE FROM portfolio_project_team WHERE tenant_id = $1 AND project_id = $2 AND user_id = $3`, [w.tenantId, w.project, w.people.bob]);
   const answer = await projectCosts(runner, w, 'detailed');
   // Bob's time stays on his row; B no longer gives up anything for him.
-  assert.deepEqual(answer.time_totals, figures([[2026, 6500, 2100, 2100], [2027, 6500, 0, 0]]));
+  assert.deepEqual(answer.time_totals, figures([[2026, 6500, 2100, 4294], [2027, 6500, 0, 8706]]));
   const b = answer.lines.find((line) => line.id === w.lines.B)!;
   assert.deepEqual(b.covered_user_ids, [], 'the stored id no longer counts');
   assert.ok(b.years.every((entry) => entry.counted === undefined), 'B counts whole');
@@ -301,8 +302,8 @@ async function testNoNatureDimension(runner: QueryRunner, w: World) {
   await runner.query(`UPDATE analytics_axes SET code = 'other' WHERE tenant_id = $1 AND code = 'cost_pool'`, [w.tenantId]);
   const answer = await projectCosts(runner, w, 'detailed');
   assert.equal(answer.nature_dimension, null);
-  assert.deepEqual(answer.natures.map((group) => group.category_id), [null]);
-  assert.deepEqual(answer.natures[0].years, [{ year: 2026, amount: 9200, at_completion: 11600 }, { year: 2027, amount: 12800 }]);
+  assert.deepEqual(answer.natures.map((group) => [group.origin, group.category_id]), [['lines', null], ['items', null]]);
+  assert.deepEqual(answer.natures.map((group) => group.years), [amounts([[2026, 8000], [2027, 12000]]), amounts([[2026, 1200], [2027, 800]])]);
   await runner.query('ROLLBACK TO SAVEPOINT nature');
 }
 
@@ -317,11 +318,12 @@ async function testTheLimitedPerson(runner: QueryRunner, w: World) {
     const answer = await projectCosts(runner, w, 'detailed');
     assert.deepEqual(answer.lines.map((line) => line.product_name), ['Line A', 'Line B']);
     assert.deepEqual(answer.hidden_lines, { count: 2, years: amounts([[2026, 5000], [2027, 0]]), fx_missing: false });
-    assert.deepEqual(answer.totals, figures([[2026, 15700, 2100, 13700], [2027, 19300, 0, 12800]]), 'the total stays whole');
+    assert.deepEqual(answer.totals, figures([[2026, 15700, 2100, 13494], [2027, 19300, 0, 21506]]), 'the total stays whole');
     assert.deepEqual(answer.natures, [
-      { category_id: w.software, years: amounts([[2026, 3000], [2027, 12000]]) },
-      { category_id: w.services, years: amounts([[2026, 1200], [2027, 0]]) },
-      { category_id: null, years: [{ year: 2026, amount: 0, at_completion: 2400 }, { year: 2027, amount: 800 }] },
+      { origin: 'lines', category_id: w.software, years: amounts([[2026, 3000], [2027, 12000]]) },
+      { origin: 'lines', category_id: null, years: amounts([[2026, 0], [2027, 0]]) },
+      { origin: 'items', category_id: w.services, years: amounts([[2026, 1200], [2027, 0]]) },
+      { origin: 'items', category_id: null, years: amounts([[2026, 0], [2027, 800]]) },
     ]);
     const text = JSON.stringify(answer);
     for (const value of [w.lines.C, w.lines.D, 'Line C', 'Line D', '"item_number":3', '"item_number":4']) {

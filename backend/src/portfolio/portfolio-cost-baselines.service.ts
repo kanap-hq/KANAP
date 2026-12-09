@@ -409,22 +409,23 @@ export class PortfolioCostBaselinesService {
           : {}),
       };
     });
-    const natures = new Map<string | null, Map<number, number>>();
-    const natureOf = (id: string | null) => {
-      let map = natures.get(id);
-      if (!map) natures.set(id, (map = new Map()));
+    // The lines and the entered costs apart, each by value of the cost nature dimension.
+    const natures = { lines: new Map<string | null, Map<number, number>>(), items: new Map<string | null, Map<number, number>>() };
+    const natureOf = (origin: 'lines' | 'items', id: string | null) => {
+      let map = natures[origin].get(id);
+      if (!map) natures[origin].set(id, (map = new Map()));
       return map;
     };
     for (const line of named) {
       addYears(totals, line.years);
-      addYears(natureOf(line.category_id), line.years);
+      addYears(natureOf('lines', line.category_id), line.years);
     }
     const hiddenYears = new Map<number, number>();
     for (const line of outside) addYears(hiddenYears, line.years);
     addYears(totals, [...hiddenYears].map(([year, amount]) => ({ year, amount })));
     for (const item of detail.items) {
       addYears(totals, item.years);
-      addYears(natureOf(item.category_id), item.years);
+      addYears(natureOf('items', item.category_id), item.years);
     }
     const order = new Map((live.nature_dimension?.values ?? []).map((value, index) => [value.id, index]));
     const rank = (id: string | null) => (id == null ? Number.MAX_SAFE_INTEGER : order.get(id) ?? Number.MAX_SAFE_INTEGER - 1);
@@ -448,9 +449,9 @@ export class PortfolioCostBaselinesService {
         }
         : null,
       items: detail.items,
-      natures: [...natures.entries()]
+      natures: (['lines', 'items'] as const).flatMap((origin) => [...natures[origin].entries()]
         .sort(([a], [b]) => rank(a) - rank(b))
-        .map(([categoryId, map]) => ({ category_id: categoryId, years: asAmounts(map, detail.years) })),
+        .map(([categoryId, map]) => ({ origin, category_id: categoryId, years: asAmounts(map, detail.years) }))),
     };
     return { view: masked, outsideIds: outside.map((line) => line.id), names };
   }

@@ -87,7 +87,7 @@ const SCREEN_FLAGS: ReadonlySet<string> = new Set([
 
 /**
  * What a request's Costs tab does not show, which the route gives at 0: a request has an estimate
- * only, no actual, no cost at completion, no budget.
+ * only, no actual, no expected landing, no budget.
  */
 const REQUEST_LEFT_OUT: ReadonlySet<string> = new Set(['actual', 'at_completion', 'actual_days', 'at_completion_days', 'budget']);
 
@@ -115,7 +115,7 @@ const BLOCK_KEYS: Readonly<Record<string, string>> = {
  * renamed so that no figure reads in the wrong unit. The reporting currency comes first; an amount
  * is named `..._amount` (or `amount`, `line_amount`, `daily_rate`), a number of days `..._days`;
  * each contract type of the time is named; the screen's buttons are left out, and a request's
- * actual, cost at completion and budget, which its Costs tab does not show.
+ * actual, expected landing and budget, which its Costs tab does not show.
  */
 function kadCostView(cost: ProjectCosts | RecordCosts, family: AiCostFamily): Record<string, unknown> {
   const shape = (value: unknown): unknown => {
