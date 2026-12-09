@@ -16,6 +16,7 @@ import { RecordHistoryService } from '../../audit/record-history.service';
 import { SettingsHistoryService } from '../../audit/settings-history/settings-history.service';
 import { PortfolioEmploymentTypesService } from '../portfolio-employment-types.service';
 import { TeamMemberConfigService } from '../team-member-config.service';
+import { AI_COST_IMPORTERS } from './ai-cost-importers';
 import { ALICE_RATE, INTERNAL_RATE, inTenant, PERSON_RIGHTS, seedCostRates, settingsPolicy, writeRates, type CostRatesSeed } from './cost-rates.fixtures';
 
 // A daily rate is payroll data: only `portfolio_costs:contributor` and above read it. Two rates are
@@ -30,7 +31,8 @@ import { ALICE_RATE, INTERNAL_RATE, inTenant, PERSON_RIGHTS, seedCostRates, sett
 // - the contract types page's history: the type's rate only with the right, never a person's;
 // - the contributor list and detail (the skills matrix export reads the list), the contract types,
 //   the assistant's contributors (Kad and the MCP server), the search index: no rate at all, to
-//   anyone; and no assistant or MCP source names the table or imports the rates' code;
+//   anyone; no assistant or MCP source names the table or imports the rates' service, and only the
+//   cost block's builder and Kad's two cost writes import the other services of the costs;
 // - writing a person's rate leaves the date of their contributor, which everyone reads.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
@@ -179,7 +181,12 @@ async function testSettingsHistory(seeded: CostRatesSeed) {
   }
 }
 
-/** The outputs that never carry a rate, to anyone: the contributors, the contract types, the assistant, the search. */
+/**
+ * The outputs that never carry a rate, to anyone: the contributors, the contract types, the
+ * assistant's contributors, the search. The assistant and the MCP server read neither the rates
+ * table nor the rates' service: they give a project's and a request's cost through the services of
+ * the costs, as the Costs tab gives it to the same person (`AI_COST_IMPORTERS`).
+ */
 async function testNoOtherOutput(seeded: CostRatesSeed) {
   const { tenantId } = seeded;
   await inTenant(tenantId, async (runner) => {
@@ -201,9 +208,12 @@ async function testNoOtherOutput(seeded: CostRatesSeed) {
     const indexed = await runner.query(`SELECT label, summary, extra_json FROM search_index WHERE tenant_id = $1`, [tenantId]);
     assertNoRate(indexed, 'search index');
   });
-  // No source of the assistant or of the MCP server reads the table: a new reader comes with a test.
+  // No source of the assistant or of the MCP server reads the table or the rates' service; the
+  // other services of the costs are imported by the files of `AI_COST_IMPORTERS` only, whose test
+  // is ai-record-costs.integration.spec.ts. A new importer comes with a test.
   const aiRoot = backendPath('src', 'ai');
   const readers: string[] = [];
+  const importers: string[] = [];
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const file = path.join(dir, entry.name);
@@ -211,15 +221,19 @@ async function testNoOtherOutput(seeded: CostRatesSeed) {
         if (entry.name !== '__tests__') walk(file);
       } else if (entry.name.endsWith('.ts')) {
         const source = fs.readFileSync(file, 'utf8');
-        // The table by its name, or the rates' code by an import (`portfolio-cost-*`).
-        if (source.includes('portfolio_cost_rates') || /(?:from|import|require)\s*\(?\s*['"][^'"]*portfolio-cost-[^'"]*['"]/.test(source)) {
-          readers.push(path.relative(aiRoot, file));
+        const rel = path.relative(aiRoot, file).split(path.sep).join('/');
+        // The table by its name, or the rates' service by an import (`portfolio-cost-rates*`).
+        if (source.includes('portfolio_cost_rates') || /(?:from|import|require)\s*\(?\s*['"][^'"]*portfolio-cost-rates[^'"]*['"]/.test(source)) {
+          readers.push(rel);
+        } else if (/(?:from|import|require)\s*\(?\s*['"][^'"]*portfolio-(?:time-)?costs?[-.][^'"]*['"]/.test(source)) {
+          importers.push(`ai/${rel}`);
         }
       }
     }
   };
   walk(aiRoot);
-  assert.deepEqual(readers, [], 'assistant and MCP sources that name portfolio_cost_rates or import the rates\' code');
+  assert.deepEqual(readers, [], 'assistant and MCP sources that name portfolio_cost_rates or import the rates\' service');
+  assert.deepEqual(importers.sort(), [...AI_COST_IMPORTERS], 'assistant and MCP sources that import the services of the costs');
 }
 
 async function run() {

@@ -9,6 +9,7 @@ import { PortfolioProjectsController } from '../portfolio-projects.controller';
 import { PortfolioRequestsController } from '../portfolio-requests.controller';
 import { backendPath } from '../../common/__tests__/backend-root';
 import { costsViewOf, spreadOverYears } from '../portfolio-time-costs.service';
+import { AI_COST_IMPORTERS } from './ai-cost-importers';
 
 // The cost of a project's and a request's time, around its computation (the figures are in
 // portfolio-time-costs.integration.spec.ts):
@@ -195,17 +196,12 @@ function sourcesUnder(dir: string): Array<{ rel: string; text: string }> {
  * Kad and MCP read the costs through one builder, the `cost` block, and Kad writes them through two
  * operations under approval: no other file of `src/ai` imports the services of the costs.
  */
-const AI_COST_IMPORTERS = [
-  'ai/ai-record-costs.service.ts',
-  'ai/mutation/operations/add-cost-item.ai-mutation-operation.ts',
-  'ai/mutation/operations/set-cost-share.ai-mutation-operation.ts',
-];
 
 function testNoAiImport() {
   const importers = sourcesUnder('ai')
     .filter((file) => /portfolio-(?:time-)?costs|portfolio-cost-(?:writes|baselines|rates)/.test(file.text))
     .map((file) => file.rel);
-  assert.deepEqual(importers.sort(), AI_COST_IMPORTERS);
+  assert.deepEqual(importers.sort(), [...AI_COST_IMPORTERS]);
 }
 
 /**
