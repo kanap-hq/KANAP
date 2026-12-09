@@ -68,7 +68,8 @@ export class AiRecordCostsService {
     const access = await this.policy.effectiveAccess(context, context.manager);
     if (!hasLevel(access, 'portfolio_costs', 'reader')) return { fields_withheld: [NO_RIGHT] };
     const view = costsViewOf(access);
-    const opts = { manager: context.manager, readsBudget: hasLevel(access, 'budget', 'reader') };
+    // The person's time zone dates the hours logged and today, as the Costs tab's `?tz=` does.
+    const opts = { manager: context.manager, timeZone: context.timeZone, readsBudget: hasLevel(access, 'budget', 'reader') };
     const cost = family === 'projects'
       ? await this.baselines.projectCosts(context.tenantId, recordId, view, opts, {
         member: hasLevel(access, 'portfolio_costs', 'member'),
@@ -135,7 +136,7 @@ export function costShareText(share: CostShare | null, currency: string): string
  * lines, the cost nature dimension and the currency only), for the card of a cost write.
  */
 export async function readAiCostOwnerCosts(costs: PortfolioCostsService, context: AiExecutionContextWithManager, owner: AiCostOwner): Promise<RecordCosts> {
-  const opts = { manager: context.manager, readsBudget: false };
+  const opts = { manager: context.manager, timeZone: context.timeZone, readsBudget: false };
   return owner.family === 'projects'
     ? costs.projectCosts(context.tenantId, owner.id, 'reader', opts)
     : costs.requestCosts(context.tenantId, owner.id, 'reader', opts);

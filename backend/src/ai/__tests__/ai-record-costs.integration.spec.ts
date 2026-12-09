@@ -174,18 +174,18 @@ function aiContext(runner: QueryRunner, s: Seed, account: Account, surface: 'cha
 }
 
 /** What `GET /portfolio/{projects,requests}/:id/costs` returns to the account, through the real controller. */
-async function routeCosts(runner: QueryRunner, s: Seed, account: Account, family: 'projects' | 'requests', id: string): Promise<unknown> {
+async function routeCosts(runner: QueryRunner, s: Seed, account: Account, family: 'projects' | 'requests', id: string, tz?: string): Promise<unknown> {
   const { PortfolioProjectsController } = require('../../portfolio/portfolio-projects.controller');
   const { PortfolioRequestsController } = require('../../portfolio/portfolio-requests.controller');
   const permissions = s.permissions[account];
   if (family === 'projects') {
     return app.get(PortfolioProjectsController).getCosts(id, {
       tenantId: s.tenantId, userId: s.users[account], userRoles: [], isAdmin: false, permissions, queryRunner: runner, manager: runner.manager,
-    });
+    }, tz);
   }
   return app.get(PortfolioRequestsController).getCosts(id, {
     isAdmin: false, permissions, tenant: { id: s.tenantId }, queryRunner: runner, user: { sub: s.users[account] },
-  });
+  }, tz);
 }
 
 const json = (value: unknown) => JSON.parse(JSON.stringify(value));
@@ -255,6 +255,28 @@ async function testTheBlockForFiveAccounts(): Promise<void> {
     assert.match(open.fields_withheld!.find((entry: any) => entry.field === 'cost.budget')!.reason, /not frozen.*not a budget of 0.*Costs tab/);
   });
   console.log('ok - the cost block of five accounts, context and detail, project and request, as the screen');
+}
+
+/**
+ * The person's time zone, as the Costs tab sends it (`?tz=`): 8 hours Alice logged on 31 December
+ * of Y-1 at 23:30 UTC are 1 January of Y in Paris, so the actual (8 h = 1 day x 500) counts in Y.
+ */
+async function testTheTimeZoneOfThePerson(): Promise<void> {
+  const { AiEntityService } = require('../ai-entity.service');
+  const { AiQueryExecutor } = require('../query/ai-query.executor');
+  await inTransaction(async (runner, s) => {
+    const [alice] = await runner.query(`SELECT id FROM users WHERE tenant_id = $1 AND first_name = 'Alice'`, [s.tenantId]);
+    await runner.query(`INSERT INTO portfolio_project_time_entries (tenant_id, project_id, category, user_id, hours, logged_at) VALUES ($1, $2, 'it', $3, 8, $4)`,
+      [s.tenantId, s.project, alice.id, `${Y - 1}-12-31T23:30:00Z`]);
+    const ctx = { ...aiContext(runner, s, 'member', 'mcp'), timeZone: 'Europe/Paris' };
+    const screen: any = json(await routeCosts(runner, s, 'member', 'projects', s.project, 'Europe/Paris'));
+    const detail = await app.get(AiQueryExecutor).executeDetail(ctx, { entity_type: 'projects', entity_id: 'PRJ-1' });
+    const context = await app.get(AiEntityService).getEntityContext(ctx, { entity_type: 'projects', entity_id: 'PRJ-1' });
+    assert.deepEqual(screen.totals.map((entry: any) => [entry.year, entry.actual]), [[Y, 500]], 'the screen counts the hours in Y');
+    assert.deepEqual(json(detail.cost), screen, 'the detail reads in the person\'s time zone');
+    assert.deepEqual(json(context.cost), screen, 'the context reads in the person\'s time zone');
+  });
+  console.log('ok - the cost block reads in the person\'s time zone, as the Costs tab');
 }
 
 async function card(ctx: any, tool: string, input: Record<string, unknown>): Promise<any> {
@@ -449,6 +471,7 @@ async function run(): Promise<void> {
   try {
     for (const [name, test] of [
       ['five accounts', testTheBlockForFiveAccounts],
+      ['time zone', testTheTimeZoneOfThePerson],
       ['two writes', testTheTwoWrites],
       ['mcp', testTheMcpServer],
     ] as Array<[string, () => Promise<void>]>) {
