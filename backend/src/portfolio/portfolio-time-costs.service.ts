@@ -42,8 +42,9 @@ export type CostPerson = {
   daily_rate: number | null;
   rate_origin: RateOrigin;
   /**
-   * A budget line linked to the project covers the person (D9): their estimate and their cost at
-   * completion are the line's, not counted here (0); their actual stays.
+   * A budget line linked to the project covers the person (D9). A year they have a daily rate, they
+   * are valued here as anyone and the line counts the rest of its part (R27); a year without one,
+   * their estimate and cost at completion are the line's (0 here); their actual stays.
    */
   covered?: true;
   /**
@@ -109,8 +110,9 @@ export type CostsReadOptions = {
   /** Years the answer covers besides those of the time (the years of the lines and of the entered costs). */
   years?: readonly number[];
   /**
-   * The persons a budget line of the project covers (D9): their time adds nothing to the estimate
-   * nor to the cost at completion, which count the line instead; their actual stays.
+   * The persons a budget line of the project covers (D9): a year without a daily rate, their time adds
+   * nothing to the estimate nor to the cost at completion, which count the line instead; a year with
+   * one, they are valued here (R27) and `coveredAmounts` says how much. Their actual stays.
    */
   covered?: ReadonlySet<string>;
   /**
@@ -120,6 +122,12 @@ export type CostsReadOptions = {
   lineRates?: ReadonlyMap<string, ReadonlyMap<number, number | null>>;
   /** The covered persons who have a row chosen, found or not. */
   chosen?: ReadonlySet<string>;
+  /**
+   * Filled here: the estimate and cost at completion of each covered person on each year they are
+   * valued on their own (a daily rate above 0), which the costs service takes off the line that
+   * covers them (R27). Never in the answer.
+   */
+  coveredAmounts?: Map<string, Map<number, { estimate: number; at_completion: number }>>;
   /**
    * The reader may save the dialog of a project's link (`portfolio_costs:member`, the right of its
    * write, E3b): the lines carry their rows priced per day and the rows chosen (absent: not).
@@ -297,6 +305,7 @@ export class PortfolioTimeCostsService {
       covered: opts.covered ?? new Set(),
       lineRates: opts.lineRates ?? new Map(),
       chosen: opts.chosen ?? new Set(),
+      coveredAmounts: opts.coveredAmounts ?? new Map(),
     });
   }
 
@@ -401,6 +410,7 @@ export class PortfolioTimeCostsService {
       covered: ReadonlySet<string>;
       lineRates: ReadonlyMap<string, ReadonlyMap<number, number | null>>;
       chosen: ReadonlySet<string>;
+      coveredAmounts: Map<string, Map<number, { estimate: number; at_completion: number }>>;
     },
   ): Promise<TimeCosts> {
     const yearSet = new Set<number>([Number(today.slice(0, 4)), ...extra.years]);
@@ -442,14 +452,21 @@ export class PortfolioTimeCostsService {
         const days = daysOf(entry, year);
         const yearRate = rateIn(year);
         if (extra.chosen.has(userId) && days[1] > 0 && !byLine?.has(year)) missing.push(year);
-        // Each amount of the person rounded once; the block and the totals add these. A covered
-        // person's estimate and cost at completion are the line's (D9): nothing here, nor unvalued.
-        const amounts = days.map((value, index) => (covered && index !== 1 ? 0 : roundAmount(value * (yearRate ?? 0))));
+        // Each amount of the person rounded once; the block and the totals add these. A covered person
+        // with a daily rate that year is valued as any other, and the line gives up as much (R27);
+        // without one, their estimate and cost at completion are the line's (D9): nothing here, nor unvalued.
+        const byTheLine = covered && !yearRate;
+        const amounts = days.map((value, index) => (byTheLine && index !== 1 ? 0 : roundAmount(value * (yearRate ?? 0))));
         amounts.forEach((value, index) => {
           add(block!.amounts[index], year, value);
           add(totals[index], year, value);
         });
-        if (!yearRate) days.forEach((value, index) => { if (!covered || index === 1) add(unvalued[index], year, value); });
+        if (!yearRate) days.forEach((value, index) => { if (!byTheLine || index === 1) add(unvalued[index], year, value); });
+        if (covered && yearRate) {
+          let valued = extra.coveredAmounts.get(userId);
+          if (!valued) extra.coveredAmounts.set(userId, (valued = new Map()));
+          valued.set(year, { estimate: amounts[0], at_completion: amounts[2] });
+        }
         personYears.push({
           year,
           estimate: amounts[0],

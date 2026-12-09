@@ -46,7 +46,16 @@ export type CostLineYear = {
   amount: number;
   /** The line's version has amounts in a currency without a rate that year: its amount is not counted. */
   fx_missing?: true;
+  /**
+   * On a project, what the line counts in the totals once the members it covers are valued on their
+   * own (R27): its part less their estimate, and less their cost at completion, each at least 0.
+   * Absent: no covered member is valued that year, the whole part counts.
+   */
+  counted?: CostCounted;
 };
+
+/** A part of a line counted in the totals: for the estimate, and for the cost at completion. */
+export type CostCounted = { estimate: number; at_completion: number };
 
 export type CostLine = {
   id: string;
@@ -91,8 +100,12 @@ export type CostItem = {
   years: CostAmount[];
 };
 
-/** The lines and entered costs by value of the cost nature dimension (`category_id` null: unclassified). */
-export type CostNatureGroup = { category_id: string | null; years: CostAmount[] };
+/**
+ * The lines and entered costs by value of the cost nature dimension (`category_id` null:
+ * unclassified): `amount` for the estimate, `at_completion` when it differs (a covered member's time
+ * counts less at completion than estimated, or more).
+ */
+export type CostNatureGroup = { category_id: string | null; years: Array<CostAmount & { at_completion?: number }> };
 
 export type CostTeamMember = { user_id: string; first_name: string; last_name: string; employment_type_id: string | null };
 
@@ -102,8 +115,11 @@ export type RecordCosts = TimeCosts & {
   /** The cost nature dimension (`findRecommendedDimensions`) and its values; null when the organisation has none. */
   nature_dimension: { id: string; name: string | null; values: Array<{ id: string; name: string; status: string }> } | null;
   lines: CostLine[];
-  /** The linked lines outside the reader's data access (E3-5): how many, and their amounts. Never a name nor a reference. */
-  hidden_lines: { count: number; years: CostAmount[]; fx_missing: boolean } | null;
+  /**
+   * The linked lines outside the reader's data access (E3-5): how many, their parts, and what they
+   * count in the totals when they cover a member valued on their own. Never a name nor a reference.
+   */
+  hidden_lines: { count: number; years: Array<CostAmount & { counted?: CostCounted }>; fx_missing: boolean } | null;
   items: CostItem[];
   natures: CostNatureGroup[];
   /** The cost of the time alone (the blocks); `totals` adds the lines and the entered costs to it. */
@@ -161,6 +177,8 @@ type OwnerLine = {
   shares: Record<string, unknown>;
   covered_user_ids: string[];
   covered_rate_rows: Record<string, unknown>;
+  /** When the project's link was made: the oldest link covering a member is the one their time comes off. */
+  linked_at: number | null;
 };
 
 /**
@@ -176,12 +194,18 @@ type ComputedLines = {
   chosen: Set<string>;
   /** The line each member's row comes from. */
   rateLine: Map<string, string>;
+  /**
+   * The line a covered member's valued time is taken from (R27): the line of their row, else the
+   * oldest link that covers them.
+   */
+  deductLine: Map<string, string>;
 };
 
 /** What leaves the window of a limited person: the lines they read, one aggregate of the others, the covered members. */
 type SplitLines = {
   lines: CostLine[];
-  hidden: { count: number; years: YearMap; fxMissing: boolean } | null;
+  /** The lines outside the reader's access: never in an answer, only as one aggregate. */
+  outside: CostLine[];
   /** The members every line covers, hidden lines included. */
   covered: Set<string>;
   /** The members the lines the reader reads cover. */
@@ -192,6 +216,7 @@ type SplitLines = {
   lineRates: Map<string, Map<number, number | null>>;
   chosen: Set<string>;
   rateLine: Map<string, string>;
+  deductLine: Map<string, string>;
 };
 
 /** A read of the costs and the ids of the lines it left on the row outside the reader's access. */
@@ -206,9 +231,13 @@ export type CostsWithHiddenLines = { costs: RecordCosts; hiddenLineIds: string[]
  *   the budget file), counted whole. Each counts on the years of the record (its planned dates, else
  *   the current year, E3-9) and on the years a share was entered for, on the budget column of the
  *   projects (`readProjectBudgetColumn`, D6), converted as the budget list converts (`loadVersionTotals`).
- * - The team members a line covers (D9) add no estimate nor cost at completion of their time: the
- *   line counts instead; their logged time stays in the actual. A covered person who left the team
- *   counts again.
+ * - A team member a line covers (D9) is valued on their own row of the time on each fiscal year
+ *   they have a daily rate (the row chosen on the line, else their own, else their contract type's):
+ *   the line then counts only the rest of its part, its part less their estimate (and less their
+ *   cost at completion), at least 0, on one line per member (the line of their row, else the oldest
+ *   link covering them; R27). A year without a rate, the line counts whole and their estimate and
+ *   cost at completion are 0; their logged time stays in the actual. A covered person who left the
+ *   team counts again.
  * - Lines and entered costs are grouped by their value of the cost nature dimension
  *   (`findRecommendedDimensions`), unclassified without it.
  * - `totals`: estimate = time estimate + lines + entered costs; actual = the time's (the purchases
@@ -276,41 +305,107 @@ export class PortfolioCostsService {
 
     const extraYears = [
       ...ownerYears,
-      ...computed.lines.flatMap((line) => line.years.map((entry) => entry.year)),
-      ...(computed.hidden ? computed.hidden.years.keys() : []),
+      ...[...computed.lines, ...computed.outside].flatMap((line) => line.years.map((entry) => entry.year)),
       ...items.flatMap((item) => item.years.map((entry) => entry.year)),
     ];
-    const timeOpts = { ...opts, today, years: extraYears, covered, lineRates, chosen };
+    // The estimate and cost at completion of each covered member valued on their own, by year.
+    const coveredAmounts = new Map<string, Map<number, CostCounted>>();
+    const timeOpts = { ...opts, today, years: extraYears, covered, lineRates, chosen, coveredAmounts };
     const time = family === 'project'
       ? await this.time.projectCosts(tenantId, ownerId, view, timeOpts)
       : await this.time.requestCosts(tenantId, ownerId, view, timeOpts);
     const years = time.years;
 
-    const linesByYear: YearMap = new Map();
-    const natures = new Map<string | null, YearMap>();
-    const natureOf = (categoryId: string | null) => {
-      let map = natures.get(categoryId);
-      if (!map) natures.set(categoryId, (map = new Map()));
-      return map;
-    };
-    for (const line of computed.lines) {
-      for (const entry of line.years) {
-        add(linesByYear, entry.year, entry.amount);
-        add(natureOf(line.category_id), entry.year, entry.amount);
+    // R27: what each line gives up to the covered members valued on their own, by year.
+    const taken = new Map<string, Map<number, CostCounted>>();
+    for (const [userId, byYear] of coveredAmounts) {
+      const lineId = computed.deductLine.get(userId);
+      if (!lineId) continue;
+      let perYear = taken.get(lineId);
+      if (!perYear) taken.set(lineId, (perYear = new Map()));
+      for (const [year, amounts] of byYear) {
+        const sum = perYear.get(year) ?? { estimate: 0, at_completion: 0 };
+        perYear.set(year, { estimate: sum.estimate + amounts.estimate, at_completion: sum.at_completion + amounts.at_completion });
       }
     }
-    for (const [year, amount] of computed.hidden?.years ?? []) add(linesByYear, year, amount);
+    const withCounted = (line: CostLine): CostLine => {
+      const perYear = taken.get(line.id);
+      if (!perYear) return line;
+      return {
+        ...line,
+        years: line.years.map((entry) => {
+          const less = perYear.get(entry.year);
+          return less
+            ? { ...entry, counted: { estimate: Math.max(0, entry.amount - less.estimate), at_completion: Math.max(0, entry.amount - less.at_completion) } }
+            : entry;
+        }),
+      };
+    };
+    const countedOf = (entry: CostLineYear): CostCounted => entry.counted ?? { estimate: entry.amount, at_completion: entry.amount };
+    const named = computed.lines.map(withCounted);
+    const outside = computed.outside.map(withCounted);
+
+    const linesEstimate: YearMap = new Map();
+    const linesAtCompletion: YearMap = new Map();
+    const natures = new Map<string | null, { estimate: YearMap; atCompletion: YearMap }>();
+    const natureOf = (categoryId: string | null) => {
+      let maps = natures.get(categoryId);
+      if (!maps) natures.set(categoryId, (maps = { estimate: new Map(), atCompletion: new Map() }));
+      return maps;
+    };
+    for (const line of [...named, ...outside]) {
+      for (const entry of line.years) {
+        const counted = countedOf(entry);
+        add(linesEstimate, entry.year, counted.estimate);
+        add(linesAtCompletion, entry.year, counted.at_completion);
+      }
+    }
+    for (const line of named) {
+      for (const entry of line.years) {
+        const counted = countedOf(entry);
+        add(natureOf(line.category_id).estimate, entry.year, counted.estimate);
+        add(natureOf(line.category_id).atCompletion, entry.year, counted.at_completion);
+      }
+    }
     const itemsByYear: YearMap = new Map();
     for (const item of items) {
       for (const entry of item.years) {
         add(itemsByYear, entry.year, entry.amount);
-        add(natureOf(item.category_id), entry.year, entry.amount);
+        add(natureOf(item.category_id).estimate, entry.year, entry.amount);
+        add(natureOf(item.category_id).atCompletion, entry.year, entry.amount);
       }
     }
     const totals: CostFigures[] = time.totals.map((figures) => {
-      const others = (linesByYear.get(figures.year) ?? 0) + (itemsByYear.get(figures.year) ?? 0);
-      return { year: figures.year, estimate: figures.estimate + others, actual: figures.actual, at_completion: figures.at_completion + others };
+      const items = itemsByYear.get(figures.year) ?? 0;
+      return {
+        year: figures.year,
+        estimate: figures.estimate + (linesEstimate.get(figures.year) ?? 0) + items,
+        actual: figures.actual,
+        at_completion: figures.at_completion + (linesAtCompletion.get(figures.year) ?? 0) + items,
+      };
     });
+    // The lines outside the reader's access: one row, their parts, and what they count.
+    let hidden: RecordCosts['hidden_lines'] = null;
+    if (outside.length > 0) {
+      const parts: YearMap = new Map();
+      const estimates: YearMap = new Map();
+      const atCompletions: YearMap = new Map();
+      for (const line of outside) {
+        for (const entry of line.years) {
+          add(parts, entry.year, entry.amount);
+          add(estimates, entry.year, countedOf(entry).estimate);
+          add(atCompletions, entry.year, countedOf(entry).at_completion);
+        }
+      }
+      hidden = {
+        count: outside.length,
+        years: asAmounts(parts, years).map((entry) => {
+          const counted = { estimate: estimates.get(entry.year) ?? 0, at_completion: atCompletions.get(entry.year) ?? 0 };
+          return counted.estimate === entry.amount && counted.at_completion === entry.amount ? entry : { ...entry, counted };
+        }),
+        fx_missing: outside.some((line) => line.years.some((entry) => entry.fx_missing)),
+      };
+    }
     const valueOrder = new Map((natureDimension?.values ?? []).map((value, index) => [value.id, index]));
     const rank = (id: string | null) => (id == null ? Number.MAX_SAFE_INTEGER : valueOrder.get(id) ?? Number.MAX_SAFE_INTEGER - 1);
 
@@ -337,7 +432,7 @@ export class PortfolioCostsService {
       ...time,
       budget_column: column,
       nature_dimension: natureDimension,
-      lines: computed.lines
+      lines: named
         // The supplier is budget data: only a reader of the budget gets it; the line's reference,
         // name and share go to every reader of the costs (E3-7).
         .map((line) => (opts.readsBudget ? line : { ...line, supplier_name: null }))
@@ -350,13 +445,17 @@ export class PortfolioCostsService {
               : {}),
           }
           : line)),
-      hidden_lines: computed.hidden
-        ? { count: computed.hidden.count, years: asAmounts(computed.hidden.years, years), fx_missing: computed.hidden.fxMissing }
-        : null,
+      hidden_lines: hidden,
       items,
       natures: [...natures.entries()]
         .sort(([a], [b]) => rank(a) - rank(b))
-        .map(([categoryId, map]) => ({ category_id: categoryId, years: asAmounts(map, years) })),
+        .map(([categoryId, maps]) => ({
+          category_id: categoryId,
+          years: asAmounts(maps.estimate, years).map((entry) => {
+            const atCompletion = maps.atCompletion.get(entry.year) ?? 0;
+            return atCompletion === entry.amount ? entry : { ...entry, at_completion: atCompletion };
+          }),
+        })),
       time_totals: time.totals,
       totals,
       ...(detailed && family === 'project' ? { team } : {}),
@@ -435,7 +534,10 @@ export class PortfolioCostsService {
   ): Promise<SplitLines> {
     if (whole || !(await isLimitedTransaction(manager))) {
       const all = await this.computeLines(family, manager, tenantId, ownerId, ownerYears, currentYear, measure, natureAxisId);
-      return { lines: all.lines, hidden: null, covered: all.covered, coveredVisible: all.covered, hiddenIds: [], lineRates: all.lineRates, chosen: all.chosen, rateLine: all.rateLine };
+      return {
+        lines: all.lines, outside: [], covered: all.covered, coveredVisible: all.covered, hiddenIds: [],
+        lineRates: all.lineRates, chosen: all.chosen, rateLine: all.rateLine, deductLine: all.deductLine,
+      };
     }
     const owner = COST_OWNERS[family];
     const readable: Array<{ id: string }> = await manager.query(
@@ -450,19 +552,16 @@ export class PortfolioCostsService {
       const all = await this.computeLines(family, full, tenantId, ownerId, ownerYears, currentYear, measure, natureAxisId);
       const outside = all.lines.filter((line) => !visible.has(line.id));
       const named = all.lines.filter((line) => visible.has(line.id));
-      const years: YearMap = new Map();
-      for (const line of outside) for (const entry of line.years) add(years, entry.year, entry.amount);
       return {
         lines: named,
-        hidden: outside.length === 0
-          ? null
-          : { count: outside.length, years, fxMissing: outside.some((line) => line.years.some((entry) => entry.fx_missing)) },
+        outside,
         covered: all.covered,
         coveredVisible: new Set(named.flatMap((line) => line.covered_user_ids ?? [])),
         hiddenIds: outside.map((line) => line.id),
         lineRates: all.lineRates,
         chosen: all.chosen,
         rateLine: all.rateLine,
+        deductLine: all.deductLine,
       };
     });
   }
@@ -482,7 +581,7 @@ export class PortfolioCostsService {
     // A line linked and naming the project is one line, with its link's share.
     const rows: OwnerLine[] = await manager.query(
       `SELECT i.id::text AS id, i.item_number, i.nature, i.product_name, s.name AS supplier_name, i.currency,
-              (l.id IS NOT NULL) AS linked, coalesce(l.shares, '{}'::jsonb) AS shares,
+              (l.id IS NOT NULL) AS linked, coalesce(l.shares, '{}'::jsonb) AS shares, extract(epoch FROM l.created_at)::float8 AS linked_at,
               ${family === 'project' ? "coalesce(l.covered_user_ids, '[]'::jsonb)" : "'[]'::jsonb"} AS covered_user_ids,
               ${family === 'project' ? "coalesce(l.covered_rate_rows, '{}'::jsonb)" : "'{}'::jsonb"} AS covered_rate_rows
          FROM spend_items i
@@ -493,7 +592,7 @@ export class PortfolioCostsService {
         ORDER BY lower(i.product_name), i.id`,
       [tenantId, ownerId],
     );
-    if (rows.length === 0) return { lines: [], covered: new Set(), lineRates: new Map(), chosen: new Set(), rateLine: new Map() };
+    if (rows.length === 0) return { lines: [], covered: new Set(), lineRates: new Map(), chosen: new Set(), rateLine: new Map(), deductLine: new Map() };
 
     const yearsOf = (row: OwnerLine) => [...new Set([...ownerYears, ...(row.linked ? yearKeys(row.shares) : [])])].sort((a, b) => a - b);
     const allYears = [...new Set(rows.flatMap(yearsOf))];
@@ -567,7 +666,17 @@ export class PortfolioCostsService {
           : {}),
       };
     });
-    return { lines, covered, lineRates, chosen, rateLine };
+    // The line a covered member's valued time comes off (R27): the line of their row, else the oldest
+    // link that covers them (then the line's id, for a tie).
+    const deductLine = new Map(rateLine);
+    const byAge = rows.filter((row) => row.linked)
+      .sort((a, b) => Number(a.linked_at ?? 0) - Number(b.linked_at ?? 0) || a.id.localeCompare(b.id));
+    for (const row of byAge) {
+      for (const userId of Array.isArray(row.covered_user_ids) ? row.covered_user_ids.map(String) : []) {
+        if (!deductLine.has(userId)) deductLine.set(userId, row.id);
+      }
+    }
+    return { lines, covered, lineRates, chosen, rateLine, deductLine };
   }
 
   /**

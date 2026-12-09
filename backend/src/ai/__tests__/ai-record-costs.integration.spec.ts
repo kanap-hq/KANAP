@@ -423,6 +423,10 @@ async function testTheRowOfACoveredMember(): Promise<void> {
       assert.equal(person.rate_origin, 'line', `${surface}: Bob's rate is the row's`);
       assert.equal(person.daily_rate, 1000, `${surface}: the row's price`);
       assert.equal(person.years.find((entry: any) => entry.year === Y).actual_amount, 1000, `${surface}: his day valued at the row`);
+      // R27: his 10 estimated days are on his row; line A (1 000, 10 %) gives them up, down to 0.
+      assert.equal(person.years.find((entry: any) => entry.year === Y).estimate_amount, 10000, `${surface}: his estimate on his row`);
+      const lineA = (context.cost.lines as any[]).find((line) => line.product_name === 'Line A');
+      assert.deepEqual(lineA.years.find((entry: any) => entry.year === Y).counted, { estimate_amount: 0, at_completion_amount: 0 }, `${surface}: line A counts the rest`);
       assertSameFigures(context.cost, json(await routeCosts(runner, s, 'member', 'projects', s.project)), `${surface}: the Costs tab's figures`);
     }
     // Neither the rows of a line, nor the row chosen for a member, nor a row's key: at no level.

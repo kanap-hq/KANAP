@@ -246,9 +246,13 @@ async function testTheFallbacks() {
     assert.equal(actual(personOf(await costs(runner, w), w.people.bob), 2027), 720, 'found by its label');
     // The row deleted from 2026: Bob's own cost, and the signal.
     await column(runner, w, w.versions.a2026, 2026, [{ label: 'Licences', unit: 'pieces', basis: 'per_piece', price: 200 }]);
-    let bob = personOf(await costs(runner, w), w.people.bob);
+    const afterDelete = await costs(runner, w);
+    let bob = personOf(afterDelete, w.people.bob);
     assert.equal(actual(bob, 2026), 650, 'his own cost');
     assert.deepEqual(bob.rate_row_missing_years, [2026]);
+    // Valued on his row either way (R27): A gives up his cost at completion, at the rate of each year.
+    assert.deepEqual(afterDelete.lines.find((line) => line.id === w.lineA)!.years.map((entry) => entry.counted),
+      [{ estimate: 10000, at_completion: 10000 - 650 }, { estimate: 10000, at_completion: 10000 - 720 }]);
     assert.equal(bob.daily_rate, 720, 'the rate shown: the nearest year the row is found');
     // Without his own cost: his contract type's.
     await runner.query(`DELETE FROM portfolio_cost_rates WHERE tenant_id = $1 AND user_id = $2`, [w.tenantId, w.people.bob]);

@@ -223,8 +223,12 @@ export function baselineDetail(costs: RecordCosts): CostBaselineDetail {
         years: person.years.filter((entry) => entry.estimate !== 0).map((entry) => ({ year: entry.year, amount: entry.estimate })),
       })),
     })),
-    // No rate in the photo: neither the rows of a line nor the row chosen for a member.
-    lines: costs.lines.map(({ supplier_name: _supplier, covered_rate_rows: _rows, day_rates: _rates, ...line }) => line),
+    // No rate in the photo: neither the rows of a line nor the row chosen for a member. A line keeps
+    // what it counts in the estimate: its part less the members it covers valued on their own (R27).
+    lines: costs.lines.map(({ supplier_name: _supplier, covered_rate_rows: _rows, day_rates: _rates, ...line }) => ({
+      ...line,
+      years: line.years.map(({ counted, ...entry }) => (counted ? { ...entry, amount: counted.estimate } : entry)),
+    })),
     items: costs.items,
     unrated_days: unratedDays(costs),
   };
@@ -526,12 +530,15 @@ export class PortfolioCostBaselinesService {
       kind: 'line', line_id: line.id, item_number: line.item_number, nature: line.nature, product_name: line.product_name,
     });
     for (const line of baseline.view.lines) inBudget(`line:${line.id}`, lineIdentity(line), yearsSum(line.years));
-    for (const line of live.lines) inLive(`line:${line.id}`, lineIdentity(line), yearsSum(line.years));
+    // Today's line counts its part less the members it covers valued on their own (R27).
+    const atCompletionOf = (years: ReadonlyArray<{ amount: number; counted?: { at_completion: number } }>) =>
+      sum(years.map((entry) => entry.counted?.at_completion ?? entry.amount));
+    for (const line of live.lines) inLive(`line:${line.id}`, lineIdentity(line), atCompletionOf(line.years));
     const outsidePhoto = new Set(baseline.outsideIds);
     // The larger of the two rows: a hidden line replaced by another stays one line (never "2").
     const hiddenCount = Math.max(outsidePhoto.size, liveHiddenIds.length);
     if (outsidePhoto.size > 0) inBudget('hidden', { kind: 'hidden_lines', count: hiddenCount }, yearsSum(baseline.view.hidden_lines?.years ?? []));
-    if (live.hidden_lines) inLive('hidden', { kind: 'hidden_lines', count: hiddenCount }, yearsSum(live.hidden_lines.years));
+    if (live.hidden_lines) inLive('hidden', { kind: 'hidden_lines', count: hiddenCount }, atCompletionOf(live.hidden_lines.years));
 
     for (const item of detail.items) inBudget(`item:${item.id}`, { kind: 'item', item_id: item.id, label: item.label }, yearsSum(item.years));
     for (const item of live.items) inLive(`item:${item.id}`, { kind: 'item', item_id: item.id, label: item.label }, yearsSum(item.years));
