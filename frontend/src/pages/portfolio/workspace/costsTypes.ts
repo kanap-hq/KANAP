@@ -39,7 +39,12 @@ export type CostLineYear = {
   pct: number | null;
   amount: number;
   fx_missing?: true;
+  /** What the line counts in the totals once the members it covers are valued on their own; absent: its whole part. */
+  counted?: Counted;
 };
+
+/** The part of a line counted in the totals, for the estimate and for the cost at completion. */
+export type Counted = { estimate: number; at_completion: number };
 
 export type CostLine = {
   id: string;
@@ -78,9 +83,10 @@ export type RecordCosts = {
   budget_column: { key: string; label: string };
   nature_dimension: { id: string; name: string | null; values: Array<{ id: string; name: string; status: string }> } | null;
   lines: CostLine[];
-  hidden_lines: { count: number; years: YearAmount[]; fx_missing: boolean } | null;
+  hidden_lines: { count: number; years: Array<YearAmount & { counted?: Counted }>; fx_missing: boolean } | null;
   items: CostItem[];
-  natures: Array<{ category_id: string | null; years: YearAmount[] }>;
+  /** `amount`: the estimate; `at_completion` when it differs. */
+  natures: Array<{ category_id: string | null; years: Array<YearAmount & { at_completion?: number }> }>;
   /** The time alone (the blocks' sum). */
   time_totals: Figures[];
   /** Detailed view, on a project: whom a line may cover. */

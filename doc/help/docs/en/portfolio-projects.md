@@ -384,8 +384,9 @@ An external contractor is often paid through a budget line, while logging time o
 
 For a covered person:
 
-- the estimate and the remaining work of their time add nothing: the line counts instead
-- their logged time stays in the actual, so you can compare it with the line
+- when they have a daily cost for the year, their time is valued on their own row like anyone's (estimate, actual and at completion), and the line counts only the rest of its share: its share less their estimate, never below zero. The **Budget lines** table still shows the full share
+- without a daily cost for the year, their estimate and remaining work add nothing: the line counts instead, and their logged time stays in the actual
+- when several lines cover the same person, their time comes off one line only: the line of their chosen rate, or else the line linked first
 - the time rows say **covered by** and the line's reference, or **covered by a line outside your access** when only lines you cannot read cover them
 
 In the share window, each covered member also gets a **Rate** list. Keep the cost of their contributor profile, or pick a quantity and price line of the budget line priced per day (see [Quantity and price](budget-lines.md#quantity-and-price)). Their logged time is then valued at that line's price, for each fiscal year. If that line cannot be found in a year, their time takes their own daily cost, then their contract type's, and the Costs tab shows a warning on the person. A member has one chosen rate per project: another linked line cannot give them a second one. If the line is found but its currency has no exchange rate for the year, their time is not valued.

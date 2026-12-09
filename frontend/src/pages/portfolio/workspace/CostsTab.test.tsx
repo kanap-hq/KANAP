@@ -340,6 +340,25 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(rows[1].textContent).not.toMatch(/BL-/);
   });
 
+  it('counts in the summary what the lines keep once their covered members are valued, the lines table keeping the whole part', async () => {
+    rights.current = { portfolio_costs: 'reader' };
+    renderTab('projects', {
+      ...WITH_LINES,
+      hidden_lines: { count: 2, years: [{ year: YEAR, amount: 30000, counted: { estimate: 21000, at_completion: 25000 } }], fx_missing: false },
+      natures: [
+        { category_id: 'soft', years: [{ year: YEAR, amount: 150000, at_completion: 170000 }] },
+        { category_id: 'serv', years: [{ year: YEAR, amount: 12000 }] },
+        { category_id: null, years: [{ year: YEAR, amount: 40000 }] },
+      ],
+    });
+    expect(await screen.findByText('Workday licence')).toBeInTheDocument();
+    const rowOf = (text: string) => screen.getAllByText(text).map((cell) => cell.closest('tr') as HTMLElement);
+    expect(within(rowOf('Software')[0]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Software', '150,000', '—', '170,000']);
+    const [inSummary, inLines] = rowOf('portfolio:workspace.costs.rows.hiddenLines {"count":2}');
+    expect(inLines.textContent).toContain('30,000');
+    expect(within(inSummary).getAllByRole('cell').map((cell) => cell.textContent).slice(1)).toEqual(['21,000', '—', '25,000']);
+  });
+
   it('opens a line from its reference and its name with a read of the budget, never the row outside the access', async () => {
     rights.current = { portfolio_costs: 'reader', budget: 'reader' };
     const { unmount } = renderTab('projects', WITH_LINES);

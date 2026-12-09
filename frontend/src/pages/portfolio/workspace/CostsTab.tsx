@@ -174,8 +174,11 @@ export default function CostsTab({ kind, id, status }: {
   const hasTime = data.blocks.length > 0 || hasUnvalued;
   // The lines and entered costs by cost nature, for the year (one row without the dimension).
   const natureRows = data.natures
-    .map((group) => ({ categoryId: group.category_id, amount: ofYear(group.years)?.amount ?? 0 }))
-    .filter((row) => row.amount !== 0);
+    .map((group) => {
+      const entry = ofYear(group.years);
+      return { categoryId: group.category_id, amount: entry?.amount ?? 0, atCompletion: entry?.at_completion ?? entry?.amount ?? 0 };
+    })
+    .filter((row) => row.amount !== 0 || row.atCompletion !== 0);
   const hidden = data.hidden_lines;
   const empty = !hasTime && natureRows.length === 0 && !hidden;
   // Who holds the days not valued, for the detailed view: the persons at zero or without a cost, and nobody.
@@ -190,8 +193,8 @@ export default function CostsTab({ kind, id, status }: {
     ? t('portfolio:workspace.costs.rows.unvaluedWho', { names: unvaluedNames.join(', ') })
     : t('portfolio:workspace.costs.rows.unvaluedHint');
   // The purchases are not followed (D8): no actual outside the time.
-  const otherCells = (value: number) => columns.map((key) => (
-    <td key={key} className="r">{key === 'actual' ? DASH : amount(value)}</td>
+  const otherCells = (estimate: number, atCompletion = estimate) => columns.map((key) => (
+    <td key={key} className="r">{key === 'actual' ? DASH : amount(key === 'at_completion' ? atCompletion : estimate)}</td>
   ));
   const teamNames = new Map((data.team ?? []).map((member) => [member.user_id, personName(member)]));
   const readColumn = (() => {
@@ -328,7 +331,7 @@ export default function CostsTab({ kind, id, status }: {
                 {natureRows.map((row) => (
                   <tr key={row.categoryId ?? 'none'} className="kanap-cost-group">
                     <td>{data.nature_dimension ? natureName(row.categoryId) : t('portfolio:workspace.costs.rows.linesAndItems')}</td>
-                    {otherCells(row.amount)}
+                    {otherCells(row.amount, row.atCompletion)}
                   </tr>
                 ))}
                 {hidden && (
@@ -337,7 +340,11 @@ export default function CostsTab({ kind, id, status }: {
                       {t('portfolio:workspace.costs.rows.hiddenLines', { count: hidden.count })}
                       {hidden.fx_missing && <>{' '}<FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissingHidden')} /></>}
                     </td>
-                    {otherCells(ofYear(hidden.years)?.amount ?? 0)}
+                    {(() => {
+                      // What the lines count, once the members they cover are valued on their own.
+                      const entry = ofYear(hidden.years);
+                      return otherCells(entry?.counted?.estimate ?? entry?.amount ?? 0, entry?.counted?.at_completion ?? entry?.amount ?? 0);
+                    })()}
                   </tr>
                 )}
                 <tr className="kanap-cost-total">
