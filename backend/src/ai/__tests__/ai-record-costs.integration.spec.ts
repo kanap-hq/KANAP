@@ -10,6 +10,9 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 
 process.env.STRIPE_SECRET_KEY = '';
+process.env.AI_CHAT_ENABLED = 'true';
+process.env.AI_MCP_ENABLED = 'true';
+process.env.AI_SETTINGS_ENABLED = 'true';
 process.env.JWT_SECRET ||= 'test-jwt-secret-of-thirty-two-chars-min';
 process.env.SETTINGS_ENCRYPTION_SECRET ||= process.env.AI_SETTINGS_ENCRYPTION_SECRET || 'test-ai-secret';
 process.env.S3_ENDPOINT ||= 'http://127.0.0.1:9';
@@ -53,6 +56,8 @@ type Seed = {
 
 let app: INestApplicationContext;
 let dataSource: DataSource;
+/** The real surface checks of the policy, which every test but the frozen workspace stubs. */
+let realSurfaceAccess: (context: unknown, manager: unknown) => Promise<void>;
 
 const RIGHTS: Record<Account, Record<string, string>> = {
   member: { portfolio_projects: 'reader', portfolio_requests: 'reader', portfolio_costs: 'member', budget: 'reader', ai_chat: 'member' },
@@ -250,6 +255,8 @@ async function testTheBlockForFiveAccounts(): Promise<void> {
           if (account === 'reader') {
             assert.ok(withheld(context).includes('cost.people'), `${where}: the detail by person is withheld`);
             assert.match(context.fields_withheld.find((entry: any) => entry.field === 'cost.people').reason, /Detailed reader/);
+            // `budget.baseline.taken_by` names who froze the budget, as the Costs tab shows it to a
+            // reader: a name, not a cost by person; the seed's member froze it, Alice and Bob did not.
             for (const forbidden of ['Alice', 'Bob', 'daily_rate', 'rate_origin', '"people"', '"team"']) assert.ok(!costText.includes(forbidden), `${where}: no ${forbidden}`);
             if (family === 'projects') assert.deepEqual(cost.blocks.map((block: any) => block.years.find((e: any) => e.year === Y).estimate).sort(), [5000, 8000]);
           } else if (family === 'projects') {
@@ -482,8 +489,6 @@ async function mcp(runner: QueryRunner, s: Seed, account: Account) {
 }
 
 async function testTheMcpServer(): Promise<void> {
-  const { AiPolicyService } = require('../ai-policy.service');
-  const policy = app.get(AiPolicyService);
   await inTransaction(async (runner, s) => {
     for (const account of ['member', 'reader', 'none'] as const) {
       await runner.query('SAVEPOINT mcp_account');
@@ -507,28 +512,85 @@ async function testTheMcpServer(): Promise<void> {
       }
     }
 
-    // A frozen workspace: the subscription check every tool makes, MCP included, refuses the read.
+    // The MCP server writes nothing: the real controller refuses both writes, no card is made.
+    const count = await previews(runner, s);
+    const server = await mcp(runner, s, 'member');
+    try {
+      for (const [tool, args] of [
+        ['set_cost_share', { entity_type: 'projects', ref: 'PRJ-1', line: 'BL-1', year: Y, pct: 30 }],
+        ['add_cost_item', { entity_type: 'projects', ref: 'PRJ-1', label: 'X', amounts: { [Y]: 1 } }],
+      ] as const) {
+        const refused = await server.call(tool, args);
+        assert.equal(refused.isError, true, `${tool} is refused`);
+        assert.match(refused.text, /read only/, refused.text);
+      }
+    } finally {
+      await server.close();
+    }
+    assert.equal(await previews(runner, s), count, 'no card through MCP');
+  });
+  console.log('ok - the MCP server reads the block by account and writes nothing');
+}
+
+/**
+ * A frozen workspace and an expired trial, through the real surface checks (cloud billing on): the
+ * cost block is read neither by Kad nor by MCP, no cost card is made, and a card made before is not
+ * approved. The same calls pass while the subscription is active.
+ */
+async function testAFrozenWorkspaceOrAnExpiredTrial(): Promise<void> {
+  const { AiPolicyService } = require('../ai-policy.service');
+  const { AiToolRegistry } = require('../ai-tool.registry');
+  const { AiMutationPreviewService } = require('../ai-mutation-preview.service');
+  const policy = app.get(AiPolicyService);
+  await inTransaction(async (runner, s) => {
+    const model = await one(runner,
+      `INSERT INTO ai_model_configs (tenant_id, name, provider, model, endpoint_url, api_key_encrypted, supports_vision, is_default, created_at, updated_at)
+       VALUES ($1, 'costs-model', 'custom', 'costs-model', 'https://llm.example.test/v1', 'test-secret', true, true, now(), now()) RETURNING id`, [s.tenantId]);
+    await runner.query(
+      `INSERT INTO ai_settings (tenant_id, chat_enabled, mcp_enabled, web_search_enabled, glpi_enabled, chat_model_config_id, created_at, updated_at)
+       VALUES ($1, true, true, false, false, $2, now(), now())`, [s.tenantId, model]);
+    await runner.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level) SELECT tenant_id, role_id, 'ai_mcp', 'reader' FROM users WHERE id = $1`, [s.users.member]);
     await runner.query(
       `INSERT INTO subscriptions (tenant_id, status, stripe_subscription_id, stripe_customer_id, plan_name, seat_limit, active_seats,
                                   collection_method, latest_invoice_status, latest_invoice_created)
-       VALUES ($1, 'past_due', $2, $3, 'Kadratis Cloud', NULL, 1, 'charge_automatically', 'open', now() - interval '60 days')`,
+       VALUES ($1, 'active', $2, $3, 'Kadratis Cloud', NULL, 1, 'charge_automatically', 'paid', now() - interval '10 days')`,
       [s.tenantId, `sub_${s.tenantId.slice(0, 8)}`, `cus_${s.tenantId.slice(0, 8)}`]);
-    const surface = policy.assertSurfaceAccess;
+    const stubbed = policy.assertSurfaceAccess;
     const configured = policy.stripeConfig.isConfigured;
-    policy.assertSurfaceAccess = (ctx: any, manager: any) => policy.assertSubscriptionAllowsAi(ctx.tenantId, manager);
+    policy.assertSurfaceAccess = realSurfaceAccess;
     policy.stripeConfig.isConfigured = () => true;
     const server = await mcp(runner, s, 'member');
     try {
-      const frozen = await server.call('get_entity_detail', { entity_type: 'projects', entity_id: 'PRJ-1' });
-      assert.equal(frozen.isError, true, 'a frozen workspace reads nothing');
-      assert.ok(!frozen.text.includes('18200') && !frozen.text.includes('Line A'), 'no cost leaves');
+      const chat = aiContext(runner, s, 'member');
+      const tools = app.get(AiToolRegistry);
+      const read = () => tools.execute(chat, 'get_entity_detail', { entity_type: 'projects', entity_id: 'PRJ-1' });
+      const write = () => card(chat, 'add_cost_item', { entity_type: 'projects', ref: 'PRJ-1', label: 'Frozen', amounts: { [Y]: 1 } });
+      // Active: the real checks pass.
+      assert.equal(((await read()) as any).cost.budget.baseline.total, 18200, 'active: Kad reads the cost');
+      assert.equal((await server.call('get_entity_detail', { entity_type: 'projects', entity_id: 'PRJ-1' })).json?.cost?.budget?.baseline?.total, 18200, 'active: MCP reads the cost');
+      const pending = await write();
+      assert.equal(pending.status, 'pending');
+
+      for (const [state, sql, reason] of [
+        ['frozen', `UPDATE subscriptions SET status = 'past_due', latest_invoice_status = 'open', latest_invoice_created = now() - interval '60 days' WHERE tenant_id = $1`, 'SUBSCRIPTION_FROZEN'],
+        ['trial expired', `UPDATE subscriptions SET status = 'trialing', trial_end = now() - interval '1 day', stripe_subscription_id = NULL WHERE tenant_id = $1`, 'TRIAL_EXPIRED'],
+      ] as const) {
+        await runner.query(sql, [s.tenantId]);
+        const refused = (error: any) => error?.getResponse?.()?.error === reason;
+        await assert.rejects(read(), refused, `${state}: Kad reads no cost`);
+        await assert.rejects(write(), refused, `${state}: no cost card`);
+        await assert.rejects(app.get(AiMutationPreviewService).executePreview(chat, pending.preview_id), refused, `${state}: the card made before is not approved`);
+        const mcpRead = await server.call('get_entity_detail', { entity_type: 'projects', entity_id: 'PRJ-1' });
+        assert.equal(mcpRead.isError, true, `${state}: MCP reads nothing`);
+        assert.ok(!mcpRead.text.includes('18200') && !mcpRead.text.includes('Line A'), `${state}: no cost leaves`);
+      }
     } finally {
       await server.close();
-      policy.assertSurfaceAccess = surface;
+      policy.assertSurfaceAccess = stubbed;
       policy.stripeConfig.isConfigured = configured;
     }
   });
-  console.log('ok - the MCP server reads the block by account, and nothing in a frozen workspace');
+  console.log('ok - a frozen workspace and an expired trial: no cost read by Kad or MCP, no cost card, through the real checks');
 }
 
 async function run(): Promise<void> {
@@ -537,8 +599,10 @@ async function run(): Promise<void> {
   app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   dataSource = app.get(DataSource);
   const { AiPolicyService } = require('../ai-policy.service');
-  // The surface checks (tenant AI settings, provider) are not what this spec tests.
-  app.get(AiPolicyService).assertSurfaceAccess = async () => undefined;
+  // The surface checks (tenant AI settings, provider) are tested by the frozen workspace only.
+  const policy = app.get(AiPolicyService);
+  realSurfaceAccess = policy.assertSurfaceAccess.bind(policy);
+  policy.assertSurfaceAccess = async () => undefined;
   const failures: string[] = [];
   try {
     for (const [name, test] of [
@@ -547,6 +611,7 @@ async function run(): Promise<void> {
       ['two writes', testTheTwoWrites],
       ['business contributors', testTheBusinessContributors],
       ['mcp', testTheMcpServer],
+      ['frozen', testAFrozenWorkspaceOrAnExpiredTrial],
     ] as Array<[string, () => Promise<void>]>) {
       try {
         await test();
