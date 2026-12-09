@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
@@ -210,7 +211,7 @@ async function testBudgetFileOneDayValidity(kind: Kind) {
  * same), audited `restored`.
  */
 async function testRestoreLinesColumns(kind: Kind) {
-  await withLine(kind, async ({ runner, versionId, calendarId }) => {
+  await withLine(kind, async ({ runner, tenantId, itemId, versionId, calendarId }) => {
     const lines = [consultant(calendarId), licences()];
     await write(kind, runner, versionId, { kind: 'lines', year: YEAR, measure: 'planned', also_measures: ['committed'], lines });
     await write(kind, runner, versionId, { kind: 'annual', year: YEAR, totals: { committed: 50000 }, period_start: `${YEAR}-04-01`, period_end: `${YEAR}-12-31` });
@@ -222,6 +223,16 @@ async function testRestoreLinesColumns(kind: Kind) {
     // The user's edits during the visit.
     const typed = await write(kind, runner, versionId, { kind: 'annual', year: YEAR, totals: { planned: 1200 } });
     const relined = await write(kind, runner, versionId, { kind: 'lines', year: YEAR, measure: 'committed', lines: [licences({ quantity: '3' })] });
+    // On OPEX, a project's link to the line names Revision's Consultant as a member's row: its key
+    // comes back with the restore; on CAPEX nothing names it, and it comes back with a new key.
+    const consultantKey = committed.record.lines[0].row_key;
+    if (kind === 'opex') {
+      const [project] = await runner.query(`INSERT INTO portfolio_projects (tenant_id, item_number, name) VALUES ($1, 1, 'Restore') RETURNING id`, [tenantId]);
+      await runner.query(
+        `INSERT INTO portfolio_project_opex (tenant_id, project_id, opex_id, covered_rate_rows) VALUES ($1, $2, $3, $4::jsonb)`,
+        [tenantId, project.id, itemId, JSON.stringify({ [randomUUID()]: { row_key: consultantKey, label: 'Consultant' } })],
+      );
+    }
     const now = (response: any, measure: Measure) => Array.from({ length: 12 }, (_, i) => response.items.find((r: any) => r.period === period(i + 1, YEAR))[measure]);
 
     const audit = captureAudit();
@@ -234,13 +245,14 @@ async function testRestoreLinesColumns(kind: Kind) {
       const after = await screenRead(kind, runner, versionId, measure);
       assert.deepEqual(after.months, opening.months, `${kind} ${measure}: the months of the opening`);
       assert.deepEqual(comparable(after.record), comparable(opening.record), `${kind} ${measure}: the record of the opening, lines included`);
-      // The keys follow the restore where their row is still on the line: every row of Budget, the
-      // Licences of Revision; its Consultant, removed meanwhile, comes back with a new key.
+      // The keys follow the restore where their row is still on the line (every row of Budget, the
+      // Licences of Revision), or where a link names it; Revision's Consultant, removed meanwhile.
       const keys = (record: any) => record.lines.map((line: any) => line.row_key);
       if (measure === 'planned') assert.deepEqual(keys(after.record), keys(opening.record), `${kind} planned: the keys`);
       else {
         assert.equal(keys(after.record)[1], keys(opening.record)[1], `${kind} committed: the key of Licences`);
-        assert.notEqual(keys(after.record)[0], keys(opening.record)[0], `${kind} committed: a new key for the Consultant`);
+        if (kind === 'opex') assert.equal(keys(after.record)[0], consultantKey, 'opex committed: the Consultant\'s key, named by a link');
+        else assert.notEqual(keys(after.record)[0], consultantKey, 'capex committed: a new key for the Consultant');
       }
     }
     assert.deepEqual(await readMeasure(runner, kind, versionId, 'planned', YEAR), CONSULTANT_MONTHS.map((m) => (Number(m) + 2000).toFixed(2)));

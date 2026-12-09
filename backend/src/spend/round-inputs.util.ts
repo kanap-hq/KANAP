@@ -318,7 +318,7 @@ const MEASURE_ORDER = new Map(ROUND_MEASURES.map((m, i) => [m as string, i]));
 /**
  * The lines of several records in one query, keyed by record id, in `sort`
  * order; each with its calendar's code and name (the composite key keeps the
- * calendar in the line's tenant). Also read by the backfill 1853880000000.
+ * calendar in the line's tenant).
  */
 export async function readLines(manager: EntityManager, scope: AmountScope, tenantId: string, roundIds: string[]): Promise<Map<string, RoundLine[]>> {
   const result = new Map<string, RoundLine[]>(roundIds.map((id) => [id, []]));
@@ -434,8 +434,11 @@ const labelOf = (label: string) => label.trim().toLowerCase();
 /**
  * The durable key of each new line (`row_key`), in order:
  * 1. the key the caller sent, when a row of the same budget line already holds it (any column, any
- *    fiscal year); a key unknown here, or of another line, is left out without an error;
- * 2. without one, the key of the record's stored row of the same label (the first not taken yet);
+ *    fiscal year), or, for a row deleted since (a restore), when a project's link to the line names
+ *    it as a member's row (`portfolio_project_opex.covered_rate_rows`, read only for a key unknown
+ *    among the rows); any other key is left out without an error;
+ * 2. without one, the key of the record's stored row of the same label not taken yet: of the same
+ *    unit and price when there is one, else the first;
  * 3. else a new key (null here, the column's default).
  * Two rows of one record never share a key: the second gets a new one.
  */
@@ -454,6 +457,19 @@ async function lineKeys(ctx: RoundInputsContext, stored: readonly RoundLine[], l
       [ctx.version.tenant_id, ctx.version.id, sent],
     );
     for (const row of rows) known.add(row.row_key);
+    const unknown = sent.filter((key) => !known.has(key));
+    if (unknown.length > 0) {
+      const named: Array<{ row_key: string }> = await ctx.manager.query(
+        `SELECT DISTINCT c.value->>'row_key' AS row_key
+           FROM spend_versions me
+           JOIN spend_items i ON i.tenant_id = me.tenant_id AND i.id = me.spend_item_id
+           JOIN portfolio_project_opex l ON l.tenant_id = me.tenant_id AND l.opex_id = me.spend_item_id
+           CROSS JOIN LATERAL jsonb_each(l.covered_rate_rows) c
+          WHERE me.tenant_id = $1 AND me.id = $2${naturesAnd('i', BUDGET_NATURES)} AND c.value->>'row_key' = ANY($3::text[])`,
+        [ctx.version.tenant_id, ctx.version.id, unknown],
+      );
+      for (const row of named) known.add(row.row_key);
+    }
   }
   const taken = new Set<string>();
   // A key held by an earlier row of the request: a new one (`duplicate`); a key unknown here: as none.
@@ -469,7 +485,8 @@ async function lineKeys(ctx: RoundInputsContext, stored: readonly RoundLine[], l
   });
   return lines.map((line, index) => {
     if (keys[index] || duplicate.has(index)) return keys[index];
-    const same = stored.find((row) => !taken.has(row.row_key) && labelOf(row.label) === labelOf(line.label));
+    const free = stored.filter((row) => !taken.has(row.row_key) && labelOf(row.label) === labelOf(line.label));
+    const same = free.find((row) => row.quantity_unit === line.quantity_unit && Decimal.from(row.unit_price).cmp(line.unit_price) === 0) ?? free[0];
     if (!same) return null;
     taken.add(same.row_key);
     return same.row_key;
