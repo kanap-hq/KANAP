@@ -384,7 +384,7 @@ Ein externer Dienstleister wird oft über eine Budgetzeile bezahlt und erfasst z
 
 Für eine abgedeckte Person gilt:
 
-- Hat sie für das Jahr Tageskosten, wird ihre Zeit wie bei allen anderen in ihrer eigenen Zeitzeile bewertet (Schätzung, Ist und bei Abschluss), und die Budgetzeile zählt nur den Rest ihres Anteils: ihren Anteil abzüglich der Schätzung der Person, nie unter null. Die Tabelle **Budgetzeilen** zeigt weiterhin den vollen Anteil
+- Hat sie für das Jahr Tageskosten, wird ihre Zeit wie bei allen anderen in ihrer eigenen Zeitzeile bewertet (Schätzung, Ist und bei Abschluss), und die Budgetzeile zählt nur den Rest ihres Anteils: ihren Anteil abzüglich der Schätzung der Person, nie unter null. Was ein Jahr der Zeile nicht abziehen kann, wird von ihren anderen Jahren abgezogen, das nächstgelegene zuerst. Die Tabelle **Budgetzeilen** zeigt weiterhin den vollen Anteil
 - Ohne Tageskosten für das Jahr tragen ihre Schätzung und ihre Restarbeit nichts bei: Die Zeile zählt an ihrer Stelle, und ihre erfasste Zeit bleibt im Ist
 - Decken mehrere Zeilen dieselbe Person ab, wird ihre Zeit nur von einer Zeile abgezogen: der Zeile ihres gewählten Tagessatzes, sonst der zuerst verknüpften Zeile
 - Die Zeitzeilen zeigen **abgedeckt durch** und die Referenz der Zeile, oder **abgedeckt durch eine Zeile außerhalb Ihres Zugriffs**, wenn nur Zeilen sie abdecken, die Sie nicht lesen können

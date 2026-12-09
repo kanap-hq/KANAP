@@ -1005,6 +1005,7 @@
         },
         "fromBudgetFile": "Liée par le fichier budgétaire : compte comme une ligne entière.",
         "fxMissing": "Aucun taux de change pour {{year}} : non comptée.",
+        "counted": "Compté dans les totaux : {{estimate}} en estimation, {{atCompletion}} à terminaison. Le reste est sur les lignes de temps des membres que cette ligne couvre.",
         "fxMissingHidden": "Certaines de ces lignes n'ont pas de taux de change : non comptées.",
         "covers": "Couvre {{names}}",
         "edit": "Modifier la part de {{name}}",

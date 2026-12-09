@@ -384,7 +384,7 @@ Un prestataire externe est souvent payé par une ligne budgétaire, tout en sais
 
 Pour une personne couverte :
 
-- quand elle a un coût journalier pour l'exercice, son temps est valorisé sur sa propre ligne de temps comme pour tout le monde (estimation, réalisé et à terminaison), et la ligne budgétaire ne compte que le reste de sa part : sa part moins l'estimation de la personne, jamais en dessous de zéro. Le tableau **Lignes budgétaires** montre toujours la part entière
+- quand elle a un coût journalier pour l'exercice, son temps est valorisé sur sa propre ligne de temps comme pour tout le monde (estimation, réalisé et à terminaison), et la ligne budgétaire ne compte que le reste de sa part : sa part moins l'estimation de la personne, jamais en dessous de zéro. Ce qu'un exercice de la ligne ne peut pas déduire est déduit de ses autres exercices, le plus proche d'abord. Le tableau **Lignes budgétaires** montre toujours la part entière
 - sans coût journalier pour l'exercice, son estimation et son reste à faire n'ajoutent rien : la ligne compte à leur place, et son temps saisi reste dans le réalisé
 - quand plusieurs lignes couvrent la même personne, son temps n'est déduit que d'une seule : la ligne de son tarif choisi, sinon la première ligne liée
 - les lignes de temps indiquent **couvert par** et la référence de la ligne, ou **couvert par une ligne hors de votre accès** quand seules des lignes que vous ne pouvez pas lire la couvrent

@@ -1005,6 +1005,7 @@
         },
         "fromBudgetFile": "Über die Budgetdatei verknüpft: zählt als ganze Zeile.",
         "fxMissing": "Kein Wechselkurs für {{year}}: nicht gezählt.",
+        "counted": "In den Summen gezählt: {{estimate}} in der Schätzung, {{atCompletion}} bei Abschluss. Der Rest steht in den Zeitzeilen der Mitglieder, die diese Zeile abdeckt.",
         "fxMissingHidden": "Einige dieser Zeilen haben keinen Wechselkurs: nicht gezählt.",
         "covers": "Deckt {{names}} ab",
         "edit": "Anteil von {{name}} bearbeiten",

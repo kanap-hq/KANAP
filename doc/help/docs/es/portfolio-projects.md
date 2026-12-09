@@ -384,7 +384,7 @@ Un contratista externo a menudo se paga mediante una línea presupuestaria, mien
 
 Para una persona cubierta:
 
-- cuando tiene un coste diario para el ejercicio, su tiempo se valora en su propia fila de tiempo como el de cualquier otra persona (estimación, realizado y al finalizar), y la línea presupuestaria solo cuenta el resto de su parte: su parte menos la estimación de la persona, nunca por debajo de cero. La tabla **Líneas presupuestarias** sigue mostrando la parte entera
+- cuando tiene un coste diario para el ejercicio, su tiempo se valora en su propia fila de tiempo como el de cualquier otra persona (estimación, realizado y al finalizar), y la línea presupuestaria solo cuenta el resto de su parte: su parte menos la estimación de la persona, nunca por debajo de cero. Lo que un ejercicio de la línea no puede descontar se descuenta de sus otros ejercicios, empezando por el más cercano. La tabla **Líneas presupuestarias** sigue mostrando la parte entera
 - sin coste diario para el ejercicio, su estimación y su trabajo restante no suman nada: la línea cuenta en su lugar, y su tiempo registrado se queda en el realizado
 - cuando varias líneas cubren a la misma persona, su tiempo se descuenta de una sola: la línea de su tarifa elegida o, si no, la primera línea vinculada
 - las filas de tiempo indican **cubierto por** y la referencia de la línea, o **cubierto por una línea fuera de su acceso** cuando solo la cubren líneas que usted no puede leer
