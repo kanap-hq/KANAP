@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { Decimal } from '../common/decimal';
-import { CostingInputError } from '../spend/costing.util';
-import { computeLinesResult, costLine, LinesResult, readLines } from '../spend/round-inputs.util';
+import { CostingInputError, type CostLine } from '../spend/costing.util';
+import { computeLinesResult, LinesResult } from '../spend/round-inputs.util';
 import { loadWorkingDayProfiles } from '../working-day-profiles/working-day-profiles.util';
 
 const LOG_PREFIX = '[Migration] RoundInputsLinesResult:';
@@ -18,6 +18,38 @@ const TARGETS = [
 ] as const;
 
 type Target = (typeof TARGETS)[number];
+
+/**
+ * The lines of several rounds, keyed by round id, in `sort` order, as this migration's table held
+ * them: its own read, frozen, so that a later column of the lines (`row_key`, 1856530000000) or a
+ * later home of the CAPEX lines never reaches it.
+ */
+async function readRoundLines(queryRunner: QueryRunner, target: Target, tenantId: string, roundIds: string[]): Promise<Map<string, CostLine[]>> {
+  const result = new Map<string, CostLine[]>(roundIds.map((id) => [id, []]));
+  if (roundIds.length === 0) return result;
+  const rows: Array<CostLine & { round_input_id: string }> = await queryRunner.query(
+    `SELECT l.round_input_id, l.label, l.quantity_unit::text AS quantity_unit, l.quantity::text AS quantity,
+            l.unit_price::text AS unit_price, l.price_basis::text AS price_basis, l.frequency::text AS frequency,
+            l.days_per_month::text AS days_per_month,
+            to_char(l.period_start, 'YYYY-MM-DD') AS period_start, to_char(l.period_end, 'YYYY-MM-DD') AS period_end,
+            l.working_day_profile_id
+     FROM ${target.lines} l
+     WHERE l.tenant_id = $1 AND l.round_input_id = ANY($2::uuid[])
+     ORDER BY l.round_input_id, l.sort`,
+    [tenantId, roundIds],
+  );
+  const plain = (value: string | null) => (value == null ? null : Decimal.from(value).toString());
+  for (const { round_input_id: roundId, ...line } of rows) {
+    result.get(roundId)?.push({
+      ...line,
+      quantity: plain(line.quantity)!,
+      unit_price: plain(line.unit_price)!,
+      days_per_month: plain(line.days_per_month),
+      working_day_profile_id: line.working_day_profile_id ?? null,
+    });
+  }
+  return result;
+}
 
 /**
  * The rounds to fill: an FTE from their lines, amounts that do not follow
@@ -123,7 +155,7 @@ async function fill(queryRunner: QueryRunner, target: Target): Promise<Report> {
       if (rounds.length === 0) break;
       after = rounds[rounds.length - 1].id;
 
-      const lines = await readLines(queryRunner.manager, target.scope, tenantId, rounds.map((round) => round.id));
+      const lines = await readRoundLines(queryRunner, target, tenantId, rounds.map((round) => round.id));
       const calendarIds = [...lines.values()].flat().flatMap((line) => (line.working_day_profile_id ? [line.working_day_profile_id] : []));
       const calendars = await loadWorkingDayProfiles(queryRunner, tenantId, calendarIds);
 
@@ -136,7 +168,7 @@ async function fill(queryRunner: QueryRunner, target: Target): Promise<Report> {
         }
         try {
           // The round's period lies in its version's year (`saveRoundInput` checks it), as do its lines.
-          const result = computeLinesResult(own.map(costLine), Number(round.period_start.slice(0, 4)), calendars);
+          const result = computeLinesResult(own, Number(round.period_start.slice(0, 4)), calendars);
           results[round.id] = result;
           if (Decimal.from(result.fte).cmp(round.fte) !== 0) report.fteDiffers++;
         } catch (err) {
