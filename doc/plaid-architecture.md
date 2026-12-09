@@ -779,7 +779,8 @@ wrong unit: the reporting currency comes first (`currency`), an amount is named
 with its `contract_type`. The days whose cost is not counted (no daily cost, a
 daily cost of 0, or no person), all contract types together, are
 `days_not_costed`; the days of no person (detailed view) `days_without_person`. The Costs tab's buttons (`can_freeze`, `can_redo`)
-are left out. The block holds the estimate, the actual
+are left out, and so are a request's actual, cost at completion and budget,
+which its Costs tab does not show: a request has an estimate only. The block holds the estimate, the actual
 and the cost at completion by fiscal year, by contract type and by cost nature,
 the linked budget lines with their share, the entered costs, and for a project
 the budget, frozen or not, with the variance and its causes.
