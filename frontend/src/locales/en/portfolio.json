@@ -914,7 +914,7 @@
       }
     },
     "costs": {
-      "hint": "Days times the daily cost: the contributor's own, else their contract type's. Estimate: the estimated effort as the Effort tab shares it. Actual: the time logged. At completion: the time logged plus the remaining work. The estimate is spread evenly over the planned dates; the remaining work, from today to the planned end.",
+      "hint": "Days times the daily cost: the contributor's own, else their contract type's. Estimate: the estimated effort as the Effort tab shares it. Actual: the time logged. Expected landing: the time logged uses up the estimate first, and goes above it only when the time logged does. The estimate is spread evenly over the planned dates; what is left, from today to the planned end.",
       "hintRequest": "The effort chosen in the evaluation, times the daily cost of the first built-in contract type.",
       "loadError": "The costs could not be loaded.",
       "empty": "No effort is estimated or logged on this project yet.",
@@ -922,7 +922,7 @@
       "figures": {
         "estimate": "Estimate",
         "actual": "Actual",
-        "atCompletion": "At completion"
+        "atCompletion": "Expected landing"
       },
       "budget": {
         "label": "Budget",
@@ -968,7 +968,6 @@
         "total": "Total ({{currency}})",
         "time": "Time",
         "unclassified": "Unclassified",
-        "linesAndItems": "Budget lines and entered costs",
         "hiddenLines_one": "{{count}} line outside your access",
         "hiddenLines_other": "{{count}} lines outside your access",
         "coveredBy": "covered by {{lines}}",
@@ -1005,7 +1004,7 @@
         },
         "fromBudgetFile": "Linked by the budget file: counts as a whole line.",
         "fxMissing": "No exchange rate for {{year}}: not counted.",
-        "counted": "Counted in the totals: {{estimate}} estimated, {{atCompletion}} at completion. The rest is on the rows of the members this line covers.",
+        "counted": "Counted in the totals: {{estimate}} in the estimate, {{atCompletion}} in the expected landing. The rest is on the rows of the members this line covers.",
         "fxMissingHidden": "Some of these lines have no exchange rate: not counted.",
         "covers": "Covers {{names}}",
         "edit": "Edit the share of {{name}}",

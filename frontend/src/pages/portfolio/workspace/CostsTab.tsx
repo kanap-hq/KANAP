@@ -180,15 +180,29 @@ export default function CostsTab({ kind, id, status }: {
   const unassigned = ofYear(data.unassigned);
   const hasUnvalued = columns.some((key) => (unvalued?.[DAY_KEYS[key]] ?? 0) > 0);
   const hasTime = data.blocks.length > 0 || hasUnvalued;
-  // The lines and entered costs by cost nature, for the year (one row without the dimension).
-  const natureRows = data.natures
+  // The budget lines (what they count) and the entered costs apart, each by cost nature, for the year.
+  const natureRows = (origin: 'lines' | 'items') => data.natures
+    .filter((group) => group.origin === origin)
     .map((group) => {
       const entry = ofYear(group.years);
       return { categoryId: group.category_id, amount: entry?.amount ?? 0, atCompletion: entry?.at_completion ?? entry?.amount ?? 0 };
     })
     .filter((row) => row.amount !== 0 || row.atCompletion !== 0);
+  const lineRows = natureRows('lines');
+  const itemRows = natureRows('items');
   const hidden = data.hidden_lines;
-  const empty = !hasTime && natureRows.length === 0 && !hidden;
+  // What the lines outside the reader's access count, once the members they cover are valued on their own.
+  const hiddenEntry = ofYear(hidden?.years);
+  const hiddenCounted = { amount: hiddenEntry?.counted?.estimate ?? hiddenEntry?.amount ?? 0, atCompletion: hiddenEntry?.counted?.at_completion ?? hiddenEntry?.amount ?? 0 };
+  const sumOfRows = (rows: Array<{ amount: number; atCompletion: number }>) => rows.reduce(
+    (acc, row) => ({ amount: acc.amount + row.amount, atCompletion: acc.atCompletion + row.atCompletion }),
+    { amount: 0, atCompletion: 0 },
+  );
+  const linesSum = sumOfRows([...lineRows, ...(hidden ? [hiddenCounted] : [])]);
+  const itemsSum = sumOfRows(itemRows);
+  const hasLines = lineRows.length > 0 || !!hidden;
+  const hasItems = itemRows.length > 0;
+  const empty = !hasTime && !hasLines && !hasItems;
   // Who holds the days not valued, for the detailed view: the persons at zero or without a cost, and nobody.
   const unvaluedNames = data.blocks.flatMap((block) => block.people ?? [])
     .filter((person) => (person.covered_by_hidden && rateOfYear(person).dailyRate == null
@@ -336,25 +350,39 @@ export default function CostsTab({ kind, id, status }: {
                     {columns.map((key) => <td key={key} className="r kanap-text-tertiary">{days(unvalued?.[DAY_KEYS[key]])}</td>)}
                   </tr>
                 )}
-                {natureRows.map((row) => (
-                  <tr key={row.categoryId ?? 'none'} className="kanap-cost-group">
-                    <td>{data.nature_dimension ? natureName(row.categoryId) : t('portfolio:workspace.costs.rows.linesAndItems')}</td>
+                {hasLines && (
+                  <tr className="kanap-cost-group">
+                    <td>{t('portfolio:workspace.costs.lines.title')}</td>
+                    {otherCells(linesSum.amount, linesSum.atCompletion)}
+                  </tr>
+                )}
+                {data.nature_dimension && lineRows.map((row) => (
+                  <tr key={`lines-${row.categoryId ?? 'none'}`} className="kanap-cost-block">
+                    <td>{natureName(row.categoryId)}</td>
                     {otherCells(row.amount, row.atCompletion)}
                   </tr>
                 ))}
                 {hidden && (
-                  <tr className="kanap-cost-group">
+                  <tr className="kanap-cost-block">
                     <td>
                       {t('portfolio:workspace.costs.rows.hiddenLines', { count: hidden.count })}
                       {hidden.fx_missing && <>{' '}<FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissingHidden')} /></>}
                     </td>
-                    {(() => {
-                      // What the lines count, once the members they cover are valued on their own.
-                      const entry = ofYear(hidden.years);
-                      return otherCells(entry?.counted?.estimate ?? entry?.amount ?? 0, entry?.counted?.at_completion ?? entry?.amount ?? 0);
-                    })()}
+                    {otherCells(hiddenCounted.amount, hiddenCounted.atCompletion)}
                   </tr>
                 )}
+                {hasItems && (
+                  <tr className="kanap-cost-group">
+                    <td>{t('portfolio:workspace.costs.items.title')}</td>
+                    {otherCells(itemsSum.amount, itemsSum.atCompletion)}
+                  </tr>
+                )}
+                {data.nature_dimension && itemRows.map((row) => (
+                  <tr key={`items-${row.categoryId ?? 'none'}`} className="kanap-cost-block">
+                    <td>{natureName(row.categoryId)}</td>
+                    {otherCells(row.amount, row.atCompletion)}
+                  </tr>
+                ))}
                 <tr className="kanap-cost-total">
                   <td>{t('portfolio:workspace.costs.rows.total', { currency: data.currency })}</td>
                   {columns.map((key) => <td key={key} className="r">{amount(ofYear(data.totals)?.[key])}</td>)}

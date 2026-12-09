@@ -88,8 +88,8 @@ export type RecordCosts = {
   lines: CostLine[];
   hidden_lines: { count: number; years: Array<YearAmount & { counted?: Counted }>; fx_missing: boolean } | null;
   items: CostItem[];
-  /** `amount`: the estimate; `at_completion` when it differs. */
-  natures: Array<{ category_id: string | null; years: Array<YearAmount & { at_completion?: number }> }>;
+  /** By origin (the budget lines, what they count; the entered costs), then cost nature. `amount`: the estimate; `at_completion` when it differs. */
+  natures: Array<{ origin: 'lines' | 'items'; category_id: string | null; years: Array<YearAmount & { at_completion?: number }> }>;
   /** The time alone (the blocks' sum). */
   time_totals: Figures[];
   /** Detailed view, on a project: whom a line may cover. */

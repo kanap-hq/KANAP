@@ -286,9 +286,9 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     hidden_lines: { count: 2, years: [{ year: YEAR, amount: 30000 }], fx_missing: false },
     items: [{ id: 'i1', label: 'Team training', category_id: 'serv', years: [{ year: YEAR, amount: 12000 }] }],
     natures: [
-      { category_id: 'soft', years: [{ year: YEAR, amount: 200000 }] },
-      { category_id: 'serv', years: [{ year: YEAR, amount: 12000 }] },
-      { category_id: null, years: [{ year: YEAR, amount: 40000 }] },
+      { origin: 'lines', category_id: 'soft', years: [{ year: YEAR, amount: 200000 }] },
+      { origin: 'lines', category_id: null, years: [{ year: YEAR, amount: 40000 }] },
+      { origin: 'items', category_id: 'serv', years: [{ year: YEAR, amount: 12000 }] },
     ],
     totals: figures(292000, 2100, 291600),
   };
@@ -340,15 +340,42 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(rows[1].textContent).not.toMatch(/BL-/);
   });
 
+  it('keeps the budget lines and the entered costs apart in the summary, each by cost nature under its own total', async () => {
+    rights.current = { portfolio_costs: 'reader' };
+    renderTab('projects', WITH_LINES);
+    expect(await screen.findByText('Workday licence')).toBeInTheDocument();
+    const rows = screen.getAllByRole('row').map((row) => within(row).queryAllByRole('cell').map((cell) => cell.textContent));
+    const at = (label: string) => rows.findIndex((cells) => cells[0] === label);
+    // Lines: Software 200 000 + unclassified 40 000 + 30 000 outside the access; entered costs: Services 12 000.
+    const lines = at('portfolio:workspace.costs.lines.title');
+    expect(rows[lines]).toEqual(['portfolio:workspace.costs.lines.title', '270,000', '—', '270,000']);
+    expect(rows.slice(lines + 1, lines + 4).map((cells) => cells[0])).toEqual([
+      'Software', 'portfolio:workspace.costs.rows.unclassified', 'portfolio:workspace.costs.rows.hiddenLines {"count":2}',
+    ]);
+    const items = at('portfolio:workspace.costs.items.title');
+    expect(rows[items]).toEqual(['portfolio:workspace.costs.items.title', '12,000', '—', '12,000']);
+    expect(rows[items + 1]).toEqual(['Services', '12,000', '—', '12,000']);
+  });
+
+  it('shows the two totals alone without the cost nature dimension', async () => {
+    rights.current = { portfolio_costs: 'reader' };
+    renderTab('projects', { ...WITH_LINES, nature_dimension: null, hidden_lines: null });
+    expect(await screen.findByText('Workday licence')).toBeInTheDocument();
+    const rows = screen.getAllByRole('row').map((row) => within(row).queryAllByRole('cell').map((cell) => cell.textContent));
+    const lines = rows.findIndex((cells) => cells[0] === 'portfolio:workspace.costs.lines.title');
+    expect(rows[lines + 1][0]).toBe('portfolio:workspace.costs.items.title');
+    expect(rows.some((cells) => cells[0] === 'portfolio:workspace.costs.rows.unclassified')).toBe(false);
+  });
+
   it('counts in the summary what the lines keep once their covered members are valued, the lines table keeping the whole part', async () => {
     rights.current = { portfolio_costs: 'reader' };
     renderTab('projects', {
       ...WITH_LINES,
       hidden_lines: { count: 2, years: [{ year: YEAR, amount: 30000, counted: { estimate: 21000, at_completion: 25000 } }], fx_missing: false },
       natures: [
-        { category_id: 'soft', years: [{ year: YEAR, amount: 150000, at_completion: 170000 }] },
-        { category_id: 'serv', years: [{ year: YEAR, amount: 12000 }] },
-        { category_id: null, years: [{ year: YEAR, amount: 40000 }] },
+        { origin: 'lines', category_id: 'soft', years: [{ year: YEAR, amount: 150000, at_completion: 170000 }] },
+        { origin: 'lines', category_id: null, years: [{ year: YEAR, amount: 40000 }] },
+        { origin: 'items', category_id: 'serv', years: [{ year: YEAR, amount: 12000 }] },
       ],
     });
     expect(await screen.findByText('Workday licence')).toBeInTheDocument();
