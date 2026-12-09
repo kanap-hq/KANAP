@@ -359,7 +359,7 @@ Le premier tableau fait le total de l'année :
 - **Lignes hors de votre accès** : les lignes budgétaires que vous ne pouvez pas lire, sur une seule ligne du tableau avec leur nombre et leur montant. Leur nom et leur référence ne s'affichent jamais
 - **Total**
 
-Le coût journalier d'une personne est celui de son profil de contributeur, sinon celui de son type de contrat (voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost)). L'estimation est répartie à parts égales sur les dates prévues, du début prévu à la fin prévue. Le reste à faire est réparti d'aujourd'hui (ou du début prévu, s'il est plus tard) à la fin prévue.
+Le coût journalier d'une personne est celui de son profil de contributeur, sinon celui de son type de contrat (voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost)). Pour le temps saisi d'un membre couvert, le prix de la ligne choisie dans sa liste **Tarif** passe en premier (voir [Membres couverts par une ligne](#membres-couverts-par-une-ligne)). L'estimation est répartie à parts égales sur les dates prévues, du début prévu à la fin prévue. Le reste à faire est réparti d'aujourd'hui (ou du début prévu, s'il est plus tard) à la fin prévue.
 
 ### Lignes budgétaires
 
@@ -387,6 +387,8 @@ Pour une personne couverte :
 - l'estimation et le reste à faire de son temps n'ajoutent rien : la ligne compte à leur place
 - son temps saisi reste dans le réalisé, pour que vous puissiez le comparer à la ligne
 - les lignes de temps indiquent **couvert par** et la référence de la ligne, ou **couvert par une ligne hors de votre accès** quand seules des lignes que vous ne pouvez pas lire la couvrent
+
+Dans la fenêtre de la part, chaque membre couvert reçoit aussi une liste **Tarif**. Gardez le coût de son profil de contributeur, ou choisissez une ligne en quantité et prix de la ligne budgétaire au prix par jour (voir [Quantité et prix](budget-lines.md#quantite-et-prix)). Son temps saisi est alors valorisé au prix de cette ligne, pour chaque exercice. Si cette ligne est introuvable sur un exercice, son temps prend son propre coût journalier, puis celui de son type de contrat, et l'onglet Coûts affiche un avertissement sur la personne.
 
 Une personne qui quitte l'équipe compte de nouveau à son coût journalier. Les membres couverts s'affichent à partir du niveau **Lecteur détaillé**, sous chaque ligne.
 

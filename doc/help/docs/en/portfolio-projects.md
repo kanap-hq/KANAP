@@ -359,7 +359,7 @@ The first table adds up the year:
 - **Lines outside your access**: the lines you cannot read, on one row with their count and their amount. Their name and reference never show
 - **Total**
 
-A person's daily cost is the one on their contributor profile, or else the one of their contract type (see [Portfolio Settings](portfolio-settings.md#daily-cost)). The estimate is spread evenly over the planned dates, from the planned start to the planned end. The remaining work is spread from today (or the planned start, if later) to the planned end.
+A person's daily cost is the one on their contributor profile, or else the one of their contract type (see [Portfolio Settings](portfolio-settings.md#daily-cost)). For the logged time of a covered member, the line's price chosen in their **Rate** list comes first (see [Members covered by a line](#members-covered-by-a-line)). The estimate is spread evenly over the planned dates, from the planned start to the planned end. The remaining work is spread from today (or the planned start, if later) to the planned end.
 
 ### Budget lines
 
@@ -387,6 +387,8 @@ For a covered person:
 - the estimate and the remaining work of their time add nothing: the line counts instead
 - their logged time stays in the actual, so you can compare it with the line
 - the time rows say **covered by** and the line's reference, or **covered by a line outside your access** when only lines you cannot read cover them
+
+In the share window, each covered member also gets a **Rate** list. Keep the cost of their contributor profile, or pick a quantity and price line of the budget line priced per day (see [Quantity and price](budget-lines.md#quantity-and-price)). Their logged time is then valued at that line's price, for each fiscal year. If that line cannot be found in a year, their time takes their own daily cost, then their contract type's, and the Costs tab shows a warning on the person.
 
 A person who leaves the team counts again at their daily cost. The covered members show from the **Detailed reader** level, under each line.
 

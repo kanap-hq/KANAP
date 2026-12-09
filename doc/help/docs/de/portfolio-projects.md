@@ -359,7 +359,7 @@ Die erste Tabelle summiert das Jahr:
 - **Zeilen außerhalb Ihres Zugriffs**: die Budgetzeilen, die Sie nicht lesen können, in einer einzigen Tabellenzeile mit ihrer Anzahl und ihrem Betrag. Ihr Name und ihre Referenz erscheinen nie
 - **Gesamt**
 
-Die Tageskosten einer Person sind die in ihrem Mitwirkendenprofil, sonst die ihrer Vertragsart (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost)). Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt, vom geplanten Start bis zum geplanten Ende. Die Restarbeit wird von heute (oder vom geplanten Start, falls später) bis zum geplanten Ende verteilt.
+Die Tageskosten einer Person sind die in ihrem Mitwirkendenprofil, sonst die ihrer Vertragsart (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost)). Für die erfasste Zeit eines abgedeckten Mitglieds hat der Preis der in seiner Liste **Tagessatz** gewählten Zeile Vorrang (siehe [Von einer Zeile abgedeckte Mitglieder](#von-einer-zeile-abgedeckte-mitglieder)). Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt, vom geplanten Start bis zum geplanten Ende. Die Restarbeit wird von heute (oder vom geplanten Start, falls später) bis zum geplanten Ende verteilt.
 
 ### Budgetzeilen
 
@@ -387,6 +387,8 @@ Für eine abgedeckte Person gilt:
 - Die Schätzung und die Restarbeit ihrer Zeit tragen nichts bei: Die Zeile zählt an ihrer Stelle
 - Ihre erfasste Zeit bleibt im Ist, damit Sie sie mit der Zeile vergleichen können
 - Die Zeitzeilen zeigen **abgedeckt durch** und die Referenz der Zeile, oder **abgedeckt durch eine Zeile außerhalb Ihres Zugriffs**, wenn nur Zeilen sie abdecken, die Sie nicht lesen können
+
+Im Fenster des Anteils erhält jedes abgedeckte Mitglied außerdem eine Liste **Tagessatz**. Behalten Sie die Kosten seines Mitwirkendenprofils, oder wählen Sie eine Zeile nach Menge und Preis der Budgetzeile mit Preis pro Tag (siehe [Menge und Preis](budget-lines.md#menge-und-preis)). Seine erfasste Zeit wird dann für jedes Geschäftsjahr zum Preis dieser Zeile bewertet. Ist diese Zeile in einem Jahr nicht vorhanden, nimmt seine Zeit seine eigenen Tageskosten, dann die seiner Vertragsart, und der Reiter Kosten zeigt eine Warnung bei der Person.
 
 Eine Person, die das Team verlässt, zählt wieder zu ihren Tageskosten. Die abgedeckten Mitglieder erscheinen ab der Stufe **Detaillierter Leser**, unter jeder Zeile.
 

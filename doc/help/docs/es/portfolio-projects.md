@@ -359,7 +359,7 @@ La primera tabla suma el año:
 - **Líneas fuera de su acceso**: las líneas presupuestarias que usted no puede leer, en una sola fila con su número y su importe. Su nombre y su referencia nunca se muestran
 - **Total**
 
-El coste diario de una persona es el que figura en su perfil de colaborador o, si no tiene, el de su tipo de contrato (vea [Configuración del portafolio](portfolio-settings.md#daily-cost)). La estimación se reparte por igual entre las fechas previstas, desde el inicio previsto hasta el fin previsto. El trabajo restante se reparte desde hoy (o desde el inicio previsto, si es posterior) hasta el fin previsto.
+El coste diario de una persona es el que figura en su perfil de colaborador o, si no tiene, el de su tipo de contrato (vea [Configuración del portafolio](portfolio-settings.md#daily-cost)). Para el tiempo registrado de un miembro cubierto, el precio de la línea elegida en su lista **Tarifa** va primero (vea [Miembros cubiertos por una línea](#miembros-cubiertos-por-una-linea)). La estimación se reparte por igual entre las fechas previstas, desde el inicio previsto hasta el fin previsto. El trabajo restante se reparte desde hoy (o desde el inicio previsto, si es posterior) hasta el fin previsto.
 
 ### Líneas presupuestarias
 
@@ -387,6 +387,8 @@ Para una persona cubierta:
 - la estimación y el trabajo restante de su tiempo no suman nada: la línea cuenta en su lugar
 - su tiempo registrado se queda en el realizado, para que pueda compararlo con la línea
 - las filas de tiempo indican **cubierto por** y la referencia de la línea, o **cubierto por una línea fuera de su acceso** cuando solo la cubren líneas que usted no puede leer
+
+En la ventana de la parte, cada miembro cubierto recibe también una lista **Tarifa**. Conserve el coste de su perfil de colaborador, o elija una línea de cantidad y precio de la línea presupuestaria con precio por día (vea [Cantidad y precio](budget-lines.md#cantidad-y-precio)). Su tiempo registrado se valora entonces al precio de esa línea, para cada ejercicio. Si esa línea no se encuentra en un ejercicio, su tiempo toma su propio coste diario, después el de su tipo de contrato, y la pestaña Costes muestra un aviso sobre la persona.
 
 Una persona que deja el equipo vuelve a contar a su coste diario. Los miembros cubiertos se muestran a partir del nivel **Lector detallado**, bajo cada línea.
 
