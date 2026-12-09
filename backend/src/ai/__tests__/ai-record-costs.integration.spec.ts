@@ -319,7 +319,7 @@ async function testTheBlockForFiveAccounts(): Promise<void> {
             assert.equal(cost.budget.variance.amount, 600, `${where}: the variance`);
           } else {
             // A request has an estimate only, as its Costs tab: no actual, no cost at completion, no budget.
-            const keys = JSON.stringify(cost).match(/"[a-z_]+":/g) ?? [];
+            const keys: string[] = JSON.stringify(cost).match(/"[a-z_]+":/g) ?? [];
             for (const key of ['"budget":', '"actual_amount":', '"at_completion_amount":', '"actual_days":', '"at_completion_days":', '"actual":', '"at_completion":']) {
               assert.ok(!keys.includes(key), `${where}: a request has an estimate only, no ${key}`);
             }
