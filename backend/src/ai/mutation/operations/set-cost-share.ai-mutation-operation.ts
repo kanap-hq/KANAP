@@ -14,7 +14,7 @@ import {
   resolveAiCostOwner,
   type AiCostFamily,
 } from '../../ai-record-costs.service';
-import { AiWriteLanguage, previewSummaryText, quoted, writeActionText } from '../../ai-write-texts';
+import { AiWriteLanguage, costShareWords, previewSummaryText, quoted, writeActionText } from '../../ai-write-texts';
 import { AiExecutionContextWithManager, AiPreviewAmounts } from '../../ai.types';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
 import { previewTarget } from '../ai-preview-target';
@@ -144,7 +144,11 @@ export class SetCostShareAiMutationOperation implements AiMutationOperation<SetC
       case 'failed': summary = preview.error_message || `Share preview for ${line} on ${record} failed.`; break;
     }
     if (language !== 'en') {
-      summary = previewSummaryText(language, preview.status, writeActionText.setCostShare(language, line, year, record, from, to), {
+      // The names in the language's quotation marks, its word for the whole line, its way of writing an amount.
+      const named = `${current.target_ref ?? ''} ${quoted(language, String(current.target_title ?? ''))}`.trim();
+      const lineNamed = [current.line_ref, current.line_name ? quoted(language, String(current.line_name)) : null].filter(Boolean).join(' ');
+      const action = writeActionText.setCostShare(language, lineNamed, year, named, costShareWords(language, before, currency), costShareWords(language, after, currency));
+      summary = previewSummaryText(language, preview.status, action, {
         errorMessage: preview.error_message,
       });
     }

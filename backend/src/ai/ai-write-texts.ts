@@ -131,6 +131,32 @@ export function writePreviewMissingText(language: AiWriteLanguage): string {
   return WRITE_PREVIEW_MISSING[language];
 }
 
+/** The whole line on a project's or a request's costs, as the cost cards name it (`costWholeLine`). */
+const COST_WHOLE_LINE: Record<AiWriteLanguage, string> = { en: 'Whole line', fr: 'Ligne entière', de: 'Ganze Zeile', es: 'Línea completa' };
+
+/**
+ * An amount of a project's or a request's costs in the reporting currency: "2500 EUR" in English
+ * (the text the model reads), with the separators and the currency of the language otherwise.
+ */
+export function costMoneyText(language: AiWriteLanguage, amount: number, currency: string): string {
+  if (language === 'en' || !currency) return `${amount} ${currency}`.trim();
+  const digits = Number.isInteger(amount) ? 0 : 2;
+  return new Intl.NumberFormat(language, { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
+}
+
+/** The share of a line on the cost card: a percentage, an amount, or the whole line. */
+export function costShareWords(language: AiWriteLanguage, share: { pct: number } | { amount: number } | null, currency: string): string {
+  if (!share) return COST_WHOLE_LINE[language];
+  if ('amount' in share) return costMoneyText(language, share.amount, currency);
+  return `${language === 'en' ? share.pct : new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(share.pct)} %`;
+}
+
+/** The amounts of an entered cost by fiscal year: "2026: 16000 EUR, 2027: 3000 EUR"; "2026 : 16 000 €" in French. */
+export function costAmountsWords(language: AiWriteLanguage, amounts: Record<string, number>, currency: string): string {
+  const colon = language === 'fr' ? ' : ' : ': ';
+  return Object.entries(amounts).map(([year, amount]) => `${year}${colon}${costMoneyText(language, amount, currency)}`).join(', ');
+}
+
 // ---------------------------------------------------------------------------------------------
 // Preview summaries
 // ---------------------------------------------------------------------------------------------

@@ -8,6 +8,7 @@ import type { AiExecutionContextWithManager } from './ai.types';
 import type { AiWithheldField } from './query/ai-filter.types';
 import { entityNotFound, resolveAiEntityReference } from './ai-entity-reference.util';
 import { assertRecordInWriteScope } from './mutation/ai-write-levels';
+import { costShareWords } from './ai-write-texts';
 
 /** The families whose record carries a `cost` block. */
 export type AiCostFamily = 'projects' | 'requests';
@@ -127,8 +128,7 @@ export const COST_LINE_NOT_LINKED = { code: 'COST_LINE_NOT_LINKED', message: 'Th
 
 /** A share as the card shows it: "30 %", "3000 EUR", or the whole line. */
 export function costShareText(share: CostShare | null, currency: string): string {
-  if (!share) return 'Whole line';
-  return 'pct' in share ? `${share.pct} %` : `${share.amount} ${currency}`;
+  return costShareWords('en', share, currency);
 }
 
 /**

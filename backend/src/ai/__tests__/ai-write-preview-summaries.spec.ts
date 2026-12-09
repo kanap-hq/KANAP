@@ -1152,8 +1152,17 @@ function testCostCards() {
   assert.deepEqual(shown.target, { entity_type: 'projects', entity_id: 'project-1', ref: 'PRJ-5', title: 'Zero trust' });
   assert.equal(summary(share, { ...card, current_values: { ...card.current_values, share: null } } as AiMutationPreview, 'en'),
     'Set the share of BL-111 "Licences" for 2026 on PRJ-5 "Zero trust": Whole line → 2500 EUR.');
+  // French, German and Spanish: their quotation marks, their word for the whole line, the amount
+  // with the language's separators and the currency (Intl: a narrow no-break space in French groups).
+  const whole = { ...card, current_values: { ...card.current_values, share: null } } as AiMutationPreview;
   assert.equal(summary(share, { ...card, status: 'executed' } as AiMutationPreview, 'fr'),
-    'Appliqué : modification de la part de BL-111 "Licences" pour 2026 sur PRJ-5 "Zero trust" (25 % → 2500 EUR).');
+    'Appliqué : modification de la part de BL-111 « Licences » pour 2026 sur PRJ-5 « Zero trust » (25 % → 2\u202f500\u00a0€).');
+  assert.equal(summary(share, whole, 'fr'),
+    'Modification de la part de BL-111 « Licences » pour 2026 sur PRJ-5 « Zero trust » (Ligne entière → 2\u202f500\u00a0€).');
+  assert.equal(summary(share, whole, 'de'),
+    'Anteil von BL-111 „Licences“ für 2026 an PRJ-5 „Zero trust“ ändern (Ganze Zeile → 2.500\u00a0€).');
+  assert.equal(summary(share, whole, 'es'),
+    'Cambio de la parte de BL-111 «Licences» para 2026 en PRJ-5 «Zero trust» (Línea completa → 2500\u00a0€).');
 
   const item = make(AddCostItemAiMutationOperation);
   const added = preview({
@@ -1169,12 +1178,14 @@ function testCostCards() {
     cost_item: { label: 'Entered cost', from: null, to: 'Training', format: 'text' },
     cost_nature: { label: 'Cost nature', from: null, to: 'Services', format: 'text' },
     cost_amounts: {
-      label: 'Amounts', from: null, to: '2026: 16000 EUR, 2027: 3000 EUR', format: 'text',
+      label: 'Amounts by fiscal year', from: null, to: '2026: 16000 EUR, 2027: 3000 EUR', format: 'text',
       amounts: { from: null, to: { year: null, currency: 'EUR', column_names: {}, by_year: [{ year: 2026, amount: 16000 }, { year: 2027, amount: 3000 }] } },
     },
   });
   assert.equal(summary(item, { ...added, status: 'executed' } as AiMutationPreview, 'en'), 'Entered cost "Training" added to REQ-1 "Inventory".');
-  assert.equal(summary(item, added, 'de'), 'Erfasste Kosten „Training“ zu REQ-1 "Inventory" hinzufügen (2026: 16000 EUR, 2027: 3000 EUR).');
+  assert.equal(summary(item, added, 'fr'), 'Ajout du coût saisi « Training » à REQ-1 « Inventory » (2026 : 16\u202f000\u00a0€, 2027 : 3\u202f000\u00a0€).');
+  assert.equal(summary(item, added, 'de'), 'Erfasste Kosten „Training“ zu REQ-1 „Inventory“ hinzufügen (2026: 16.000\u00a0€, 2027: 3.000\u00a0€).');
+  assert.equal(summary(item, added, 'es'), 'Adición del coste introducido «Training» a REQ-1 «Inventory» (2026: 16.000\u00a0€, 2027: 3000\u00a0€).');
 }
 
 // The roles of a relation reach the card by code (A7): the card names them as the screens do; the

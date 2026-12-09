@@ -5,7 +5,7 @@ import { parseAmounts, parseLabel, PortfolioCostWritesService } from '../../../p
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiPolicyService } from '../../ai-policy.service';
 import { readAiCostOwnerCosts, resolveAiCostOwner, type AiCostFamily } from '../../ai-record-costs.service';
-import { AiWriteLanguage, previewSummaryText, quoted, writeActionText } from '../../ai-write-texts';
+import { AiWriteLanguage, costAmountsWords, previewSummaryText, quoted, writeActionText } from '../../ai-write-texts';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto } from '../../ai.types';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
 import { previewTarget } from '../ai-preview-target';
@@ -19,11 +19,6 @@ type AddCostItemInput = {
   cost_nature?: string | null;
   amounts: Record<string, number>;
 };
-
-/** "2026: 16000 EUR, 2027: 3000 EUR", in the order of the years. */
-function amountsText(amounts: Record<string, number>, currency: string): string {
-  return Object.entries(amounts).map(([year, amount]) => `${year}: ${amount} ${currency}`).join(', ');
-}
 
 /**
  * Kad adds a cost entered by hand to a project or a request, under approval, by the write of the
@@ -95,7 +90,9 @@ export class AddCostItemAiMutationOperation implements AiMutationOperation<AddCo
     const mutation = preview.mutation_input ?? {};
     const record = `${current.target_ref ?? ''} ${quoted('en', String(current.target_title ?? ''))}`.trim();
     const label = String(mutation.label ?? '');
-    const amounts = amountsText((mutation.amounts ?? {}) as Record<string, number>, String(current.currency ?? ''));
+    const byYear = (mutation.amounts ?? {}) as Record<string, number>;
+    const currency = String(current.currency ?? '');
+    const amounts = costAmountsWords('en', byYear, currency);
     let summary = `Preview ${preview.id} ${preview.status}.`;
     switch (preview.status) {
       case 'pending': summary = `Add the entered cost ${quoted('en', label)} to ${record}: ${amounts}.`; break;
@@ -105,7 +102,8 @@ export class AddCostItemAiMutationOperation implements AiMutationOperation<AddCo
       case 'failed': summary = preview.error_message || `Entered cost preview for ${record} failed.`; break;
     }
     if (language !== 'en') {
-      summary = previewSummaryText(language, preview.status, writeActionText.addCostItem(language, label, record, amounts), {
+      const named = `${current.target_ref ?? ''} ${quoted(language, String(current.target_title ?? ''))}`.trim();
+      summary = previewSummaryText(language, preview.status, writeActionText.addCostItem(language, label, named, costAmountsWords(language, byYear, currency)), {
         errorMessage: preview.error_message,
       });
     }
@@ -113,7 +111,7 @@ export class AddCostItemAiMutationOperation implements AiMutationOperation<AddCo
       cost_item: { label: 'Entered cost', from: null, to: label, format: 'text' },
       ...(current.cost_nature ? { cost_nature: { label: 'Cost nature', from: null, to: String(current.cost_nature), format: 'text' as const } } : {}),
       cost_amounts: {
-        label: 'Amounts',
+        label: 'Amounts by fiscal year',
         from: null,
         to: amounts,
         format: 'text',
@@ -122,9 +120,9 @@ export class AddCostItemAiMutationOperation implements AiMutationOperation<AddCo
           from: null,
           to: {
             year: null,
-            currency: current.currency ? String(current.currency) : null,
+            currency: currency || null,
             column_names: {},
-            by_year: Object.entries((mutation.amounts ?? {}) as Record<string, number>).map(([year, amount]) => ({ year: Number(year), amount })),
+            by_year: Object.entries(byYear).map(([year, amount]) => ({ year: Number(year), amount })),
           },
         },
       },
