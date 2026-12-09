@@ -18,10 +18,10 @@ import { costsService } from './costs.fixtures';
 // The example of the maintainer (PRJ-11 of the demo data): line BL-87, 89 380 in 2026, linked at
 // 10 %: a part of 8 938. It covers Hugo and Amélie.
 //   Hugo     6 days estimated, 2 logged, at 410 (the row "Consultant" of the line)
-//            estimate 2 460, actual 820, at completion (2 + 6) x 410 = 3 280
+//            estimate 2 460, actual 820, expected landing 2 460: the 2 logged days use up the estimate first (P45)
 //   Amélie   10.5 days estimated, at 410 (her own daily cost): 4 305 / 0 / 4 305
 //   Clara    4.5 days, not covered, at 400 (her contract type): 1 800 / 0 / 1 800
-//   BL-87    counts 8 938 - 2 460 - 4 305 = 2 173 in the estimate, 8 938 - 3 280 - 4 305 = 1 353 at completion
+//   BL-87    counts 8 938 - 2 460 - 4 305 = 2 173, in the estimate and the expected landing
 //   entered  10 000
 //   total    estimate 20 738, actual 820, at completion 20 738: as before, when the line carried them.
 
@@ -138,22 +138,23 @@ const lineYear = (answer: RecordCosts, lineId: string) => answer.lines.find((lin
 async function testTheExample() {
   await inTransaction(async (runner, w) => {
     const answer = await costs(runner, w);
-    assert.deepEqual(figuresOf(person(answer, w.people.hugo)), [2460, 820, 3280], 'Hugo on his row');
+    assert.deepEqual(figuresOf(person(answer, w.people.hugo)), [2460, 820, 2460], 'Hugo on his row');
     assert.deepEqual(figuresOf(person(answer, w.people.amelie)), [4305, 0, 4305], 'Amélie on her row');
     assert.deepEqual(figuresOf(person(answer, w.people.clara)), [1800, 0, 1800]);
     const bl87 = lineYear(answer, w.line);
     assert.equal(bl87.amount, 8938, 'the Budget lines table keeps the whole part');
-    assert.deepEqual(bl87.counted, { estimate: 2173, at_completion: 1353 }, 'the line counts the rest');
+    assert.deepEqual(bl87.counted, { estimate: 2173, at_completion: 2173 }, 'the line counts the rest');
     assert.deepEqual(total(answer), { year: Y, estimate: 20738, actual: 820, at_completion: 20738 }, 'the total does not move');
     assert.deepEqual(answer.natures, [
-      { category_id: null, years: [{ year: Y, amount: 2173 + 10000, at_completion: 1353 + 10000 }] },
+      { origin: 'lines', category_id: null, years: [{ year: Y, amount: 2173 }] },
+      { origin: 'items', category_id: null, years: [{ year: Y, amount: 10000 }] },
     ]);
     // The reader: the same totals, no person.
     const reader = await costs(runner, w, 'reader');
     assert.deepEqual(total(reader), total(answer));
     assert.ok(!JSON.stringify(reader).includes('Hugo'));
   });
-  console.log('ok - the example: Hugo 2 460 / 820 / 3 280, Amélie 4 305, BL-87 counts 2 173 (1 353 at completion), the total stays 20 738');
+  console.log('ok - the example: Hugo 2 460 / 820 / 2 460, Amélie 4 305, BL-87 counts 2 173, the total stays 20 738');
 }
 
 async function testAMemberWithoutARate() {
@@ -161,7 +162,7 @@ async function testAMemberWithoutARate() {
     await runner.query(`DELETE FROM portfolio_cost_rates WHERE tenant_id = $1 AND user_id = $2`, [w.tenantId, w.people.amelie]);
     const answer = await costs(runner, w);
     assert.deepEqual(figuresOf(person(answer, w.people.amelie)), [0, 0, 0], 'Amélie carried by the line, as before');
-    assert.deepEqual(lineYear(answer, w.line).counted, { estimate: 8938 - 2460, at_completion: 8938 - 3280 }, 'only Hugo comes off');
+    assert.deepEqual(lineYear(answer, w.line).counted, { estimate: 8938 - 2460, at_completion: 8938 - 2460 }, 'only Hugo comes off');
     assert.equal(answer.unvalued.find((entry) => entry.year === Y)!.estimate_days, 0, 'her estimate is not "not valued"');
   });
   console.log('ok - a covered member without a daily cost: estimate and at completion carried by the line, nothing taken off');
@@ -173,7 +174,7 @@ async function testMembersAboveThePart() {
     const answer = await costs(runner, w);
     // 5 %: 4 469, less than Hugo and Amélie's 6 765: the line counts 0, and the total goes up.
     assert.deepEqual(lineYear(answer, w.line).counted, { estimate: 0, at_completion: 0 });
-    assert.deepEqual(total(answer), { year: Y, estimate: 1800 + 2460 + 4305 + 10000, actual: 820, at_completion: 1800 + 3280 + 4305 + 10000 });
+    assert.deepEqual(total(answer), { year: Y, estimate: 1800 + 2460 + 4305 + 10000, actual: 820, at_completion: 1800 + 2460 + 4305 + 10000 });
   });
   console.log('ok - members above the part: the line counts 0, the total goes up');
 }
@@ -185,7 +186,7 @@ async function testTwoLinesCoverOneMember() {
       `INSERT INTO portfolio_project_opex (tenant_id, project_id, opex_id, covered_user_ids) VALUES ($1, $2, $3, $4::jsonb)`,
       [w.tenantId, w.project, w.other, JSON.stringify([w.people.hugo, w.people.amelie])]);
     let answer = await costs(runner, w);
-    assert.deepEqual(lineYear(answer, w.line).counted, { estimate: 2173, at_completion: 1353 });
+    assert.deepEqual(lineYear(answer, w.line).counted, { estimate: 2173, at_completion: 2173 });
     assert.equal(lineYear(answer, w.other).counted, undefined, 'BL-88 counts whole');
     // Hugo's row moved to BL-88 (the write allows one row per member): he comes off BL-88.
     await runner.query(`UPDATE portfolio_project_opex SET covered_rate_rows = '{}' WHERE tenant_id = $1 AND opex_id = $2`, [w.tenantId, w.line]);
@@ -199,7 +200,7 @@ async function testTwoLinesCoverOneMember() {
     // With a daily cost of his own, Hugo comes off BL-88, the line of his row.
     await runner.query(`INSERT INTO portfolio_cost_rates (tenant_id, user_id, daily_rate) VALUES ($1, $2, 410)`, [w.tenantId, w.people.hugo]);
     answer = await costs(runner, w);
-    assert.deepEqual(lineYear(answer, w.other).counted, { estimate: 50000 - 2460, at_completion: 50000 - 3280 });
+    assert.deepEqual(lineYear(answer, w.other).counted, { estimate: 50000 - 2460, at_completion: 50000 - 2460 });
     assert.deepEqual(lineYear(answer, w.line).counted, { estimate: 8938 - 4305, at_completion: 8938 - 4305 });
   });
   console.log('ok - two lines cover one member: the line of the row, else the oldest link; one line each');
@@ -213,9 +214,9 @@ async function testTheLimitedReader() {
     const answer = await costs(runner, w);
     await runner.query('ROLLBACK TO SAVEPOINT lena');
     assert.deepEqual(answer.totals, whole.totals, 'the same totals');
-    assert.deepEqual(answer.hidden_lines, { count: 1, years: [{ year: Y, amount: 8938, counted: { estimate: 2173, at_completion: 1353 } }], fx_missing: false });
+    assert.deepEqual(answer.hidden_lines, { count: 1, years: [{ year: Y, amount: 8938, counted: { estimate: 2173, at_completion: 2173 } }], fx_missing: false });
     const hugo = person(answer, w.people.hugo);
-    assert.deepEqual(figuresOf(hugo), [2460, 820, 3280], 'his amounts show');
+    assert.deepEqual(figuresOf(hugo), [2460, 820, 2460], 'his amounts show');
     assert.equal(hugo.daily_rate, null, 'the price of a line she does not read stays hidden');
     assert.notEqual(hugo.rate_origin, 'line');
     // Amélie's own cost is not the line's: it shows.
@@ -237,9 +238,8 @@ async function testThePhoto() {
     const budget = read.budget as Extract<typeof read.budget, { state: 'frozen' }>;
     assert.deepEqual(budget.baseline.lines.map((line) => line.years.map((entry) => entry.amount)), [[2173]], 'the photo keeps what the line counted');
     assert.equal(budget.variance!.amount, 0);
-    // Hugo's logged days move his cost at completion above his estimate, and the line's below: the
-    // two causes cancel out.
-    assert.deepEqual(budget.variance!.causes.map((cause) => [cause.kind, cause.amount]), [['line', -820], ['person', 820]]);
+    // Hugo's 2 logged days use up his estimate (P45): no cause.
+    assert.deepEqual(budget.variance!.causes, []);
   });
   console.log('ok - a budget frozen now follows R27: the same total, the line kept for what it counted');
 }
@@ -319,6 +319,28 @@ async function testTheLimitedReaderAfterTheCarry() {
   console.log('ok - after the carry: a limited reader gets the same totals and the hidden row counts the line; a photo taken now has no variance');
 }
 
+/**
+ * P45 for the effort no one is allocated: a project of 20 days no one holds, where Amélie and Clara
+ * log 3 days each (and Hugo his 2), progress 0: their time uses up that effort first, and the
+ * project lands at 20 days, not 28.
+ */
+async function testTheEffortOfNobody() {
+  await inTransaction(async (runner, w) => {
+    await runner.query(`UPDATE portfolio_projects SET estimated_effort_it = 20, estimated_effort_business = 0 WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.project]);
+    await runner.query(`DELETE FROM portfolio_project_effort_allocations WHERE tenant_id = $1 AND project_id = $2`, [w.tenantId, w.project]);
+    for (const user of [w.people.amelie, w.people.clara]) {
+      await runner.query(`INSERT INTO portfolio_project_time_entries (tenant_id, project_id, category, user_id, hours, logged_at) VALUES ($1, $2, 'it', $3, 24, '2026-04-01T10:00:00Z')`,
+        [w.tenantId, w.project, user]);
+    }
+    const answer = await costs(runner, w);
+    const people = answer.blocks.flatMap((block) => block.people ?? []).reduce((acc, entry) => acc + entry.years.reduce((inner, year) => inner + year.at_completion_days, 0), 0);
+    const nobody = (answer.unassigned ?? []).reduce((acc, entry) => acc + entry.at_completion_days, 0);
+    assert.equal(people, 8, 'each lands at the time logged');
+    assert.equal(people + nobody, 20, 'the project lands at its 20 days');
+  });
+  console.log('ok - the effort no one holds is used up first by the time logged beyond each one\'s estimate');
+}
+
 async function run() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for portfolio-costs-covered-estimate.integration.spec.ts.');
   await dataSource.initialize();
@@ -332,6 +354,7 @@ async function run() {
     await testTheDeductionCarriesOver();
     await testATrueExcess();
     await testTheLimitedReaderAfterTheCarry();
+    await testTheEffortOfNobody();
   } finally {
     await dataSource.destroy();
   }

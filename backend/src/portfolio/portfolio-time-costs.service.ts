@@ -205,6 +205,17 @@ export function spreadOverYears(
 }
 
 const add = (map: YearMap, year: number, value: number) => map.set(year, (map.get(year) ?? 0) + value);
+const total = (map: YearMap) => [...map.values()].reduce((sum, value) => sum + value, 0);
+
+/**
+ * The days left to do of a person (P45, R29), over all years: what their logged days `actual` have
+ * not used of their estimated days `estimate`. The logged time uses up the estimate first; the
+ * expected landing (logged + left) is the larger of the estimate and the actual. The project's
+ * progress plays no part.
+ */
+export function remainingDays(estimate: number, actual: number): number {
+  return Math.max(0, estimate - actual);
+}
 const at = (map: YearMap, year: number) => map.get(year) ?? 0;
 export const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 /**
@@ -231,7 +242,10 @@ function rateOf(row: PersonRateRow | undefined): { rate: number | null; origin: 
  *   (`readEffortAllocations`), times each person's rate;
  * - actual: the hours logged on the project and on its tasks, as days (`HOURS_PER_DAY`), times the
  *   rate of whoever logged them; hours without a person are not valued;
- * - at completion: the actual, plus the remaining work (estimate × (1 − progress)) times the rate.
+ * - expected landing (`at_completion`): the actual, plus the remaining work times the rate. The
+ *   logged time uses up the estimate first (P45, R29, `remainingDays`), per person over all years,
+ *   whatever the project's progress; the time logged beyond a person's estimate (and all the time of
+ *   someone without a share) uses up the effort no one is allocated first.
  *
  * The rates are read here, for the people concerned only, and leave this service only in the
  * `detailed` view. Reads run on the request's manager (its data scope applies) and name the tenant.
@@ -254,7 +268,7 @@ export class PortfolioTimeCostsService {
     const timeZone = normalizeReportTimeZone(opts.timeZone);
     const today = opts.today ?? todayIn(timeZone);
     const [project] = await manager.query(
-      `SELECT estimated_effort_it, estimated_effort_business, execution_progress,
+      `SELECT estimated_effort_it, estimated_effort_business,
               planned_start::text AS planned_start, planned_end::text AS planned_end
          FROM portfolio_projects WHERE tenant_id = $1 AND id = $2`,
       [tenantId, projectId],
@@ -262,7 +276,6 @@ export class PortfolioTimeCostsService {
     if (!project) throw new NotFoundException('Project not found');
 
     const window = { today, start: project.planned_start ?? null, end: project.planned_end ?? null };
-    const remainingShare = 1 - Math.min(100, Math.max(0, Number(project.execution_progress) || 0)) / 100;
     const work = new Map<string, PersonWork>();
     const unassigned: PersonWork = { estimate: new Map(), actual: new Map(), remaining: new Map() };
     const workOf = (userId: string | null) => {
@@ -282,9 +295,9 @@ export class PortfolioTimeCostsService {
         const pct = Number(row.allocation_pct) || 0;
         if (pct <= 0) continue;
         allocated += pct;
-        this.addEstimate(workOf(String(row.user_id)), (estimated * pct) / 100, remainingShare, window);
+        this.addEstimate(workOf(String(row.user_id)), (estimated * pct) / 100, window);
       }
-      if (allocated < 100) this.addEstimate(unassigned, (estimated * (100 - allocated)) / 100, remainingShare, window);
+      if (allocated < 100) this.addEstimate(unassigned, (estimated * (100 - allocated)) / 100, window);
     }
 
     // The hours logged on the project and on its tasks, by person and year: the year of the day in the
@@ -303,6 +316,17 @@ export class PortfolioTimeCostsService {
       [tenantId, projectId, timeZone],
     );
     for (const row of hours) add(workOf(row.user_id).actual, Number(row.year), Number(row.hours) / HOURS_PER_DAY);
+
+    // The remaining work, spread from today to the planned end (P45): each person's logged time uses
+    // up their estimate first; what goes beyond it uses up the effort no one is allocated.
+    let beyond = 0;
+    for (const entry of work.values()) {
+      const estimate = total(entry.estimate);
+      const actual = total(entry.actual);
+      beyond += Math.max(0, actual - estimate);
+      this.addRemaining(entry, remainingDays(estimate, actual), window);
+    }
+    this.addRemaining(unassigned, remainingDays(total(unassigned.estimate), total(unassigned.actual) + beyond), window);
 
     const rates = await this.personRates(manager, tenantId, [...work.keys()]);
     return this.assemble(manager, tenantId, view, today, work, unassigned, rates, {
@@ -369,9 +393,12 @@ export class PortfolioTimeCostsService {
     };
   }
 
-  private addEstimate(target: PersonWork, days: number, remainingShare: number, window: { today: string; start: string | null; end: string | null }) {
+  private addEstimate(target: PersonWork, days: number, window: { today: string; start: string | null; end: string | null }) {
     for (const [year, value] of spreadOverYears(days, window, 'estimate')) add(target.estimate, year, value);
-    for (const [year, value] of spreadOverYears(days * remainingShare, window, 'remaining')) add(target.remaining, year, value);
+  }
+
+  private addRemaining(target: PersonWork, days: number, window: { today: string; start: string | null; end: string | null }) {
+    for (const [year, value] of spreadOverYears(days, window, 'remaining')) add(target.remaining, year, value);
   }
 
   /**
