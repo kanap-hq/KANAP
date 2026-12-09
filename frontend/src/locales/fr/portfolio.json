@@ -988,7 +988,8 @@
         "inheritedNone": "{{type}} · aucun coût journalier",
         "useType": "Reprendre le coût du type de contrat",
         "invalid": "Saisissez un montant de 0 ou plus, avec deux décimales au plus.",
-        "saveFailed": "Le coût journalier n'a pas pu être enregistré."
+        "saveFailed": "Le coût journalier n'a pas pu être enregistré.",
+        "rowMissingHint": "La ligne chiffrée choisie pour cette personne est introuvable cette année : son temps prend le coût de son profil de contributeur."
       },
       "writeFailed": "La modification n'a pas pu être enregistrée.",
       "lines": {
@@ -1016,6 +1017,12 @@
         "pctOf": "Part de {{year}} en pourcentage",
         "amountOf": "Part de {{year}} en {{currency}}",
         "covered": "Membres couverts par cette ligne",
+        "rateOf": "Tarif de {{name}}",
+        "cardRate": "Coût du profil de contributeur",
+        "rateOption": "{{label}} · {{rate}}",
+        "rateRow": "Ligne chiffrée {{position}}",
+        "rateRowUnnamed": "Ligne chiffrée sans description",
+        "rateMissing": "{{label}} (n'est plus sur la ligne)",
         "saveFailed": "La part n'a pas pu être enregistrée."
       },
       "items": {

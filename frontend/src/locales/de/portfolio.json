@@ -988,7 +988,8 @@
         "inheritedNone": "{{type}} · keine Tageskosten",
         "useType": "Kosten der Vertragsart verwenden",
         "invalid": "Geben Sie einen Betrag von 0 oder mehr ein, mit höchstens zwei Nachkommastellen.",
-        "saveFailed": "Die Tageskosten konnten nicht gespeichert werden."
+        "saveFailed": "Die Tageskosten konnten nicht gespeichert werden.",
+        "rowMissingHint": "Die für diese Person gewählte bepreiste Zeile ist in diesem Jahr nicht vorhanden: Ihre Zeit wird mit den Kosten ihres Mitwirkendenprofils bewertet."
       },
       "writeFailed": "Die Änderung konnte nicht gespeichert werden.",
       "lines": {
@@ -1016,6 +1017,12 @@
         "pctOf": "Anteil {{year}} in Prozent",
         "amountOf": "Anteil {{year}} in {{currency}}",
         "covered": "Von dieser Zeile abgedeckte Mitglieder",
+        "rateOf": "Tagessatz von {{name}}",
+        "cardRate": "Kosten des Mitwirkendenprofils",
+        "rateOption": "{{label}} · {{rate}}",
+        "rateRow": "Bepreiste Zeile {{position}}",
+        "rateRowUnnamed": "Bepreiste Zeile ohne Beschreibung",
+        "rateMissing": "{{label}} (nicht mehr in der Zeile)",
         "saveFailed": "Der Anteil konnte nicht gespeichert werden."
       },
       "items": {
