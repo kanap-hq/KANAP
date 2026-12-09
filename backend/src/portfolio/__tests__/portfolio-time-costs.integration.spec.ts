@@ -7,8 +7,6 @@ import dataSource from '../../data-source';
 import { createRaceTenant, dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { PortfolioTimeCostsService, type TimeCosts } from '../portfolio-time-costs.service';
-import { PortfolioProjectsService } from '../services';
-import { PortfolioProjectsCrudService } from '../services/portfolio-projects-crud.service';
 import { PortfolioCriteriaService } from '../portfolio-criteria.service';
 import { inTenant } from './cost-rates.fixtures';
 
@@ -134,13 +132,7 @@ async function seedProject(tenantId: string): Promise<Seeded> {
 
 function service(): PortfolioTimeCostsService {
   // The real effort allocation and criteria reads: no third copy of their rules.
-  const crud = new PortfolioProjectsCrudService(
-    undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any,
-  );
-  const projects = new PortfolioProjectsService(
-    undefined as any, crud, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any,
-  );
-  return new PortfolioTimeCostsService(projects, new PortfolioCriteriaService(undefined as any, undefined as any, undefined as any, undefined as any, undefined as any));
+  return new PortfolioTimeCostsService(new PortfolioCriteriaService(undefined as any, undefined as any, undefined as any, undefined as any, undefined as any));
 }
 
 const figures = (rows: Array<[number, number, number, number]>) => rows.map(([year, estimate, actual, at_completion]) => ({ year, estimate, actual, at_completion }));

@@ -1757,7 +1757,14 @@
       "costAmountYear": "Importe {{year}}",
       "wholeLine": "Línea completa",
       "costItemCreated": "{{title}} añadido",
-      "costItemDeleted": "{{title}} eliminado"
+      "costItemDeleted": "{{title}} eliminado",
+      "costBaseline": "Presupuesto",
+      "costBaselineTotal": "Total",
+      "costBaselineKinds": {
+        "first": "Presupuesto congelado al pasar por primera vez a En curso",
+        "manual": "Presupuesto congelado manualmente",
+        "redone": "Presupuesto congelado de nuevo"
+      }
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."
@@ -2070,7 +2077,8 @@
       "portfolio_cost_rates": "Costes diarios",
       "portfolio_cost_shares": "Partes de las líneas presupuestarias en los costes",
       "portfolio_cost_coverage": "Miembros cubiertos por una línea presupuestaria",
-      "portfolio_cost_items": "Costes introducidos"
+      "portfolio_cost_items": "Costes introducidos",
+      "portfolio_project_cost_baselines": "Presupuestos de proyectos"
     },
     "title": "Registro de auditoría",
     "values": {

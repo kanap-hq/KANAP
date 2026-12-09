@@ -1,12 +1,13 @@
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PermissionGuard } from '../../auth/permission.guard';
 import { PortfolioProjectsController } from '../portfolio-projects.controller';
 import { PortfolioRequestsController } from '../portfolio-requests.controller';
+import { backendPath } from '../../common/__tests__/backend-root';
 import { costsViewOf, spreadOverYears } from '../portfolio-time-costs.service';
 
 // The cost of a project's and a request's time, around its computation (the figures are in
@@ -19,7 +20,9 @@ import { costsViewOf, spreadOverYears } from '../portfolio-time-costs.service';
 // - the estimate spreads in equal parts per day over the planned dates, from the planned start to
 //   the planned end; the remaining work from the later of today and the planned start to the planned
 //   end; without both dates (or an end before the start), both follow the second rule;
-// - nothing in `src/ai` imports the services of the costs: Kad and MCP never read a rate through them.
+// - nothing in `src/ai` imports the services of the costs: Kad and MCP never read a rate through them;
+// - only the budget's service, its migration and the inventories name the table of its photos: their
+//   detail is read only through the masking of `portfolio-cost-baselines.service.ts` (E3-12).
 
 type Rights = Array<[string, string]>;
 
@@ -72,6 +75,16 @@ async function testTheGuard() {
       assert.equal(await guardFor([['portfolio_costs', 'member']]).canActivate(contextFor(controller, post(), handler)), true, `${controller.name}.${handler}: a member passes`);
     }
   }
+  // The budget of a project (E3-11): frozen by a member of the costs, taken again by an administrator.
+  // A request has no budget.
+  const post = () => ({ user: { sub: 'u-1' }, method: 'POST' });
+  const freeze = (rights: Rights) => guardFor(rights).canActivate(contextFor(PortfolioProjectsController, post(), 'freezeCostsBaseline')) as Promise<boolean>;
+  const redo = (rights: Rights) => guardFor(rights).canActivate(contextFor(PortfolioProjectsController, post(), 'redoCostsBaseline')) as Promise<boolean>;
+  assert.deepEqual(await refusal(() => freeze([['portfolio_costs', 'contributor']])), { resource: 'portfolio_costs', level: 'member' });
+  assert.equal(await freeze([['portfolio_costs', 'member']]), true);
+  assert.deepEqual(await refusal(() => redo([['portfolio_costs', 'member']])), { resource: 'portfolio_costs', level: 'admin' });
+  assert.equal(await redo([['portfolio_costs', 'admin']]), true);
+  assert.equal((PortfolioRequestsController.prototype as any).freezeCostsBaseline, undefined);
 }
 
 /** The handlers: the right on the record's module, the record opened, the view of the person. */
@@ -82,7 +95,8 @@ async function testTheHandlers() {
     requestCosts: async (...args: any[]) => { calls.push(['request', ...args.slice(0, 3), args[3].readsBudget]); return {}; },
   };
   const none = undefined as any;
-  const projects: any = new PortfolioProjectsController(none, none, none, none, none, none, none, none, timeCosts as any, none);
+  // A project's costs come with its budget (`PortfolioCostBaselinesService`), which reads them.
+  const projects: any = new PortfolioProjectsController(none, none, none, none, none, none, none, none, none, none, timeCosts as any);
   const requests: any = new PortfolioRequestsController(none, none, none, none, none, none, none, none, none, timeCosts as any, none);
   const opened: string[] = [];
   projects.resolveForAccess = async (ref: string, _ctx: unknown, level: string) => { opened.push(`project ${ref} ${level}`); return { id: 'p-1' }; };
@@ -153,19 +167,54 @@ function testTheSpread() {
   assert.deepEqual(both(6, '2026-03-01', '2027-02-01', '2026-05-01'), { estimate: { 2027: 6 }, remaining: { 2027: 6 } });
 }
 
-/** Kad and MCP read nothing of the costs: no file of `src/ai` imports the services of the costs. */
-function testNoAiImport() {
-  const root = join(__dirname, '..', '..', 'ai');
-  const offenders: string[] = [];
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const path = join(dir, name);
-      if (statSync(path).isDirectory()) walk(path);
-      else if (name.endsWith('.ts') && /portfolio-(?:time-)?costs|portfolio-cost-writes/.test(readFileSync(path, 'utf8'))) offenders.push(path);
+/**
+ * The `.ts` sources under `src/<dir>`, test folders left out, read from the backend directory: under
+ * ts-node as from the compiled suite (`ci-dist/`, where no `.ts` file is copied). Fails when it read
+ * none, so that a guard never passes on an empty tree.
+ */
+function sourcesUnder(dir: string): Array<{ rel: string; text: string }> {
+  const src = backendPath('src');
+  const files: Array<{ rel: string; text: string }> = [];
+  const walk = (path: string) => {
+    for (const name of readdirSync(path)) {
+      const child = join(path, name);
+      if (statSync(child).isDirectory()) {
+        if (name !== '__tests__') walk(child);
+      } else if (name.endsWith('.ts')) {
+        files.push({ rel: relative(src, child).split(sep).join('/'), text: readFileSync(child, 'utf8') });
+      }
     }
   };
-  walk(root);
+  walk(join(src, dir));
+  assert.ok(files.length > 0, `no source read under src/${dir}`);
+  return files;
+}
+
+/** Kad and MCP read nothing of the costs: no file of `src/ai` imports the services of the costs. */
+function testNoAiImport() {
+  const offenders = sourcesUnder('ai')
+    .filter((file) => /portfolio-(?:time-)?costs|portfolio-cost-writes|portfolio-cost-baselines/.test(file.text))
+    .map((file) => file.rel);
   assert.deepEqual(offenders, []);
+}
+
+/**
+ * The photos of a project's budget keep every line, whoever may read it: only their service reads
+ * them, masked for the reader. Anything else naming the table (a query of Kad or MCP, a report) would
+ * read the detail whole. The tests are left out.
+ */
+const BASELINE_TABLE_NAMED_BY = [
+  'admin/tenants/tenant-purge.inventory.ts',
+  'audit/record-history/records/portfolio_projects.ts',
+  'audit/right-closed-labels.ts',
+  'common/tenant-isolation.inventory.ts',
+  'migrations/1856520000000-portfolio-project-cost-baselines.ts',
+  'portfolio/portfolio-cost-baselines.service.ts',
+];
+
+function testTheBaselineTableIsNamedByItsOwnersOnly() {
+  const naming = sourcesUnder('').filter((file) => file.text.includes('portfolio_project_cost_baselines')).map((file) => file.rel);
+  assert.deepEqual(naming.sort(), BASELINE_TABLE_NAMED_BY);
 }
 
 async function run() {
@@ -174,6 +223,7 @@ async function run() {
   testTheView();
   testTheSpread();
   testNoAiImport();
+  testTheBaselineTableIsNamedByItsOwnersOnly();
   console.log('portfolio-time-costs.spec: ok');
 }
 

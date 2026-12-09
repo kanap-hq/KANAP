@@ -64,6 +64,7 @@ function controllers() {
   const crud = new PortfolioProjectsCrudService(
     undefined as any, undefined as any, captureAudit() as any, undefined as any,
     undefined as any, undefined as any, undefined as any,
+    undefined as any,
   );
   const projects = new PortfolioProjectsService(
     undefined as any, crud, new PortfolioDependenciesService(undefined as any, captureAudit() as any),
@@ -74,6 +75,7 @@ function controllers() {
       projects, undefined as any, undefined as any, undefined as any, {
         acquireLockBySource: async () => ({ acquired: true }),
       } as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any,
+      undefined as any,
     ),
     tasks: new PortfolioProjectTasksController(undefined as any, undefined as any, undefined as any, projects, undefined as any),
   };

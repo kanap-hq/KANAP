@@ -163,7 +163,8 @@ const CANCEL_CREATION_CALL = /\.\s*cancelCreation\b|\[\s*['"`]cancelCreation['"`
  * the move of a department or a stream, which returns counts only, so that the refusal is the
  * same for everyone (`common/record-membership-moves.ts`), and the costs of a project or a request,
  * which name only the lines the person reads and give the others as one count and one amount per
- * year (`portfolio/portfolio-costs.service.ts`, E3-5).
+ * year (`portfolio/portfolio-costs.service.ts`, E3-5), and the photo of a project's budget, kept
+ * whole and masked at each reading as the live costs are (`portfolio/portfolio-cost-baselines.service.ts`, E3-12).
  */
 const FULL_DATA_ACCESS_CALLS: Record<string, number> = {
   'spend/chargeback-report.service.ts': 1,
@@ -172,6 +173,7 @@ const FULL_DATA_ACCESS_CALLS: Record<string, number> = {
   'common/storage-path-refs.ts': 1,
   'common/record-membership-moves.ts': 1,
   'portfolio/portfolio-costs.service.ts': 1,
+  'portfolio/portfolio-cost-baselines.service.ts': 1,
 };
 
 /** A reference to the full-data-access module, whatever the binding it makes. */

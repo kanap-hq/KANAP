@@ -924,6 +924,38 @@
         "actual": "Réalisé",
         "atCompletion": "À terminaison"
       },
+      "budget": {
+        "label": "Budget",
+        "notFrozenMark": "(non figé)",
+        "notFrozenWhy": {
+          "notStarted": "Le budget se fige quand le projet passe En cours.",
+          "started": "Le budget n'a pas été figé au démarrage du projet.",
+          "startedCanFreeze": "Le budget n'a pas été figé au démarrage du projet. Vous pouvez le figer maintenant.",
+          "ended": "Le projet s'est terminé sans budget figé."
+        },
+        "freeze": "Figer le budget",
+        "photo": "{{kind}} le {{date}} par {{name}}.",
+        "photoNoName": "{{kind}} le {{date}}.",
+        "kinds": {
+          "first": "Figé au premier passage En cours",
+          "manual": "Figé à la main",
+          "redone": "Figé de nouveau"
+        },
+        "redo": "Figer de nouveau le budget",
+        "redoTitle": "Figer de nouveau le budget ?",
+        "redoBody": "Le budget reprend les coûts d'aujourd'hui. Les dates et la charge de référence ne changent pas.",
+        "redoConfirm": "Figer de nouveau",
+        "variance": "Écart",
+        "currencyChanged": "La devise de reporting a changé depuis que le budget a été figé.",
+        "incompleteFx": "Un taux de change manquait : une ligne budgétaire a compté pour 0.",
+        "incompleteDays": "{{days}} jours estimés n'avaient pas de coût journalier et ont compté pour 0.",
+        "deletedPerson": "Personne supprimée",
+        "causeAppeared": "{{name}} (nouveau)",
+        "causeDisappeared": "{{name}} (retiré)",
+        "causes": "Causes ({{total}})",
+        "causesTitle": "Causes de l'écart",
+        "cause": "Cause"
+      },
       "columns": {
         "nature": "Nature"
       },

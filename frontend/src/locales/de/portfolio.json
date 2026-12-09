@@ -924,6 +924,38 @@
         "actual": "Ist",
         "atCompletion": "Bei Abschluss"
       },
+      "budget": {
+        "label": "Budget",
+        "notFrozenMark": "(nicht eingefroren)",
+        "notFrozenWhy": {
+          "notStarted": "Das Budget wird eingefroren, wenn das Projekt zu In Bearbeitung wechselt.",
+          "started": "Das Budget wurde beim Start des Projekts nicht eingefroren.",
+          "startedCanFreeze": "Das Budget wurde beim Start des Projekts nicht eingefroren. Sie können es jetzt einfrieren.",
+          "ended": "Das Projekt wurde ohne eingefrorenes Budget beendet."
+        },
+        "freeze": "Budget einfrieren",
+        "photo": "{{kind}} am {{date}} von {{name}}.",
+        "photoNoName": "{{kind}} am {{date}}.",
+        "kinds": {
+          "first": "Beim ersten Wechsel zu In Bearbeitung eingefroren",
+          "manual": "Manuell eingefroren",
+          "redone": "Neu eingefroren"
+        },
+        "redo": "Budget neu einfrieren",
+        "redoTitle": "Budget neu einfrieren?",
+        "redoBody": "Das Budget übernimmt die heutigen Kosten. Baseline-Daten und Baseline-Aufwand ändern sich nicht.",
+        "redoConfirm": "Neu einfrieren",
+        "variance": "Abweichung",
+        "currencyChanged": "Die Berichtswährung hat sich geändert, seit das Budget eingefroren wurde.",
+        "incompleteFx": "Ein Wechselkurs fehlte: Eine Budgetzeile wurde mit 0 gezählt.",
+        "incompleteDays": "{{days}} geschätzte Tage hatten keine Tageskosten und wurden mit 0 gezählt.",
+        "deletedPerson": "Gelöschte Person",
+        "causeAppeared": "{{name}} (neu)",
+        "causeDisappeared": "{{name}} (entfernt)",
+        "causes": "Ursachen ({{total}})",
+        "causesTitle": "Ursachen der Abweichung",
+        "cause": "Ursache"
+      },
       "columns": {
         "nature": "Art"
       },

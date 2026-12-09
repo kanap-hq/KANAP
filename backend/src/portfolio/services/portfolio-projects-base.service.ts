@@ -36,6 +36,10 @@ export interface ServiceOpts {
  * A baseline is stored when its start or end date is present, the signal the
  * Timeline uses to show it. The first move to In progress copies the current
  * plan into the four baseline fields. A later move leaves a stored baseline.
+ *
+ * The photo of the costs is apart: the caller takes it at every move to In
+ * progress of a project without one (`PortfolioCostBaselinesService.captureFirst`,
+ * P42), after the project is saved, in the same transaction.
  */
 export function captureBaselineOnce(project: PortfolioProject): void {
   if (project.baseline_start_date != null || project.baseline_end_date != null) return;

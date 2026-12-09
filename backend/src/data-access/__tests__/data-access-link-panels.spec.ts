@@ -286,7 +286,7 @@ async function testReplacements(runner: QueryRunner, s: Seed, o: Objects): Promi
     dataSource.getRepository(Asset), dataSource.getRepository(AssetRelation), dataSource.getRepository(AssetSpendItemLink),
     dataSource.getRepository(AssetContractLink), audit,
   );
-  const projects = new PortfolioProjectsCrudService(dataSource.getRepository(PortfolioProject), dataSource.getRepository(PortfolioRequest), audit, stub(), stub(), stub(), stub());
+  const projects = new PortfolioProjectsCrudService(dataSource.getRepository(PortfolioProject), dataSource.getRepository(PortfolioRequest), audit, stub(), stub(), stub(), stub(), undefined as any);
   const requests = new PortfolioRequestsService(dataSource.getRepository(PortfolioRequest), audit, stub(), stub(), stub(), stub(), stub(), stub(), stub());
   const contracts = new ContractsService(
     dataSource.getRepository(Contract), dataSource.getRepository(ContractSpendItem), stub(), stub(), audit, stub(), stub(), stub(), stub(), fxRates,

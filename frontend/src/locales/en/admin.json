@@ -1757,7 +1757,14 @@
       "costAmountYear": "Amount {{year}}",
       "wholeLine": "Whole line",
       "costItemCreated": "{{title}} added",
-      "costItemDeleted": "{{title}} deleted"
+      "costItemDeleted": "{{title}} deleted",
+      "costBaseline": "Budget",
+      "costBaselineTotal": "Total",
+      "costBaselineKinds": {
+        "first": "Budget frozen at the first move to In progress",
+        "manual": "Budget frozen by hand",
+        "redone": "Budget frozen again"
+      }
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."
@@ -2070,7 +2077,8 @@
       "portfolio_cost_rates": "Daily costs",
       "portfolio_cost_shares": "Shares of budget lines in costs",
       "portfolio_cost_coverage": "Members covered by a budget line",
-      "portfolio_cost_items": "Entered costs"
+      "portfolio_cost_items": "Entered costs",
+      "portfolio_project_cost_baselines": "Budgets of projects"
     },
     "title": "Audit log",
     "values": {

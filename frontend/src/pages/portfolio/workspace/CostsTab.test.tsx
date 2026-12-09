@@ -4,9 +4,10 @@ import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { KanapDialogProvider } from '../../../components/design';
 import { createAppTheme } from '../../../config/ThemeContext';
 import CostsTab from './CostsTab';
-import type { RecordCosts } from './costsTypes';
+import type { CostCause, ProjectBudget, RecordCosts } from './costsTypes';
 
 type TimeCosts = RecordCosts;
 const get = vi.hoisted(() => vi.fn());
@@ -47,8 +48,11 @@ const NO_LINES: Pick<TimeCosts, 'budget_column' | 'nature_dimension' | 'lines' |
   natures: [],
 };
 
+const NOT_FROZEN: ProjectBudget = { state: 'not_frozen', can_freeze: false };
+
 const READER: TimeCosts = {
   ...NO_LINES,
+  budget: NOT_FROZEN,
   view: 'reader',
   currency: 'EUR',
   years: [YEAR],
@@ -115,14 +119,16 @@ const BUDGET_COLUMNS = {
   default_column: 'planned',
 };
 
-function renderTab(kind: 'projects' | 'requests', answer: TimeCosts, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+function renderTab(kind: 'projects' | 'requests', answer: TimeCosts, client = new QueryClient({ defaultOptions: { queries: { retry: false } } }), status = 'in_progress') {
   // The budget columns name the column read; every other read is the costs.
   get.mockImplementation(async (url: string) => (url === '/budget-columns' ? { data: BUDGET_COLUMNS } : { data: answer }));
   return render(
     <MemoryRouter>
       <QueryClientProvider client={client}>
         <ThemeProvider theme={createAppTheme('light')}>
-          <CostsTab kind={kind} id="rec-1" />
+          <KanapDialogProvider>
+            <CostsTab kind={kind} id="rec-1" status={status} />
+          </KanapDialogProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </MemoryRouter>,
@@ -153,8 +159,9 @@ describe('CostsTab', () => {
     expect(screen.queryByText(/Alice|Bob|Carol|perDay/)).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.queryByTestId('WarningAmberOutlinedIcon')).toBeNull();
-    // The whole project in the band.
-    expect(screen.getByText('10,000 EUR')).toBeInTheDocument();
+    // The whole project in the band: the actual and the cost at completion.
+    expect(screen.getByText('2,100 EUR')).toBeInTheDocument();
+    expect(screen.getByText('9,600 EUR')).toBeInTheDocument();
   });
 
   it('shows the detailed view each person with their days and daily cost, and who holds the days not valued', async () => {
@@ -225,30 +232,30 @@ describe('CostsTab', () => {
 
   describe('with the app query defaults (30 s fresh, no refetch on focus)', () => {
     const appClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000, refetchOnWindowFocus: false } } });
-    const LATER: TimeCosts = { ...READER, totals: figures(12000, 2100, 9600) };
+    const LATER: TimeCosts = { ...READER, totals: figures(10000, 2100, 9900) };
 
     it('reads the costs again each time the tab opens, within the 30 seconds', async () => {
       const client = appClient();
       const { unmount } = renderTab('projects', READER, client);
-      expect(await screen.findByText('10,000 EUR')).toBeInTheDocument();
+      expect(await screen.findByText('9,600 EUR')).toBeInTheDocument();
       unmount();
       renderTab('projects', LATER, client);
-      expect(await screen.findByText('12,000 EUR', undefined, { timeout: 2_000 })).toBeInTheDocument();
+      expect(await screen.findByText('9,900 EUR', undefined, { timeout: 2_000 })).toBeInTheDocument();
       expect(costsReads()).toBe(2);
     });
 
     it('reads the costs again when the window regains focus, the old amounts shown until the new ones come', async () => {
       renderTab('projects', READER, appClient());
-      expect(await screen.findByText('10,000 EUR')).toBeInTheDocument();
+      expect(await screen.findByText('9,600 EUR')).toBeInTheDocument();
       let answer: (value: { data: TimeCosts }) => void = () => {};
       get.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
       try {
         act(() => { focusManager.setFocused(false); });
         act(() => { focusManager.setFocused(true); });
         await waitFor(() => expect(costsReads()).toBe(2), { timeout: 2_000 });
-        expect(screen.getByText('10,000 EUR')).toBeInTheDocument();
+        expect(screen.getByText('9,600 EUR')).toBeInTheDocument();
         await act(async () => { answer({ data: LATER }); });
-        expect(await screen.findByText('12,000 EUR')).toBeInTheDocument();
+        expect(await screen.findByText('9,900 EUR')).toBeInTheDocument();
       } finally {
         focusManager.setFocused(undefined);
       }
@@ -331,6 +338,25 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(rows).toHaveLength(2);
     for (const row of rows) expect(row.textContent).toContain('30,000');
     expect(rows[1].textContent).not.toMatch(/BL-/);
+  });
+
+  it('opens a line from its reference and its name with a read of the budget, never the row outside the access', async () => {
+    rights.current = { portfolio_costs: 'reader', budget: 'reader' };
+    const { unmount } = renderTab('projects', WITH_LINES);
+    expect(await screen.findByRole('link', { name: 'IT staffing' })).toHaveAttribute('href', '/ops/budget/BL-7');
+    expect(screen.getByRole('link', { name: 'BL-7' })).toHaveAttribute('href', '/ops/budget/BL-7');
+    // A line the budget file attaches opens as well.
+    expect(screen.getByRole('link', { name: 'Hosting' })).toHaveAttribute('href', '/ops/budget/BL-9');
+    for (const node of screen.getAllByText('portfolio:workspace.costs.rows.hiddenLines {"count":2}')) {
+      expect(within(node.closest('tr') as HTMLElement).queryByRole('link')).toBeNull();
+    }
+    unmount();
+
+    // The costs right alone: the line is named, not opened.
+    rights.current = { portfolio_costs: 'member' };
+    renderTab('projects', WITH_LINES);
+    expect(await screen.findByText('IT staffing')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /IT staffing|BL-7/ })).toBeNull();
   });
 
   it('shows no supplier when the answer has none, and a line of the budget file without a gesture', async () => {
@@ -461,5 +487,155 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     typeInto(within(dialog).getByRole('textbox', { name: /lineDialog\.pctOf/ }), '40');
     fireEvent.click(within(dialog).getByRole('button', { name: 'buttons.save' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('COST_SHARE_INVALID');
+  });
+});
+
+describe('CostsTab: the budget band of a project', () => {
+  const cause = (identity: Record<string, unknown>, change: CostCause['change'], budget: number, atCompletion: number) => (
+    { ...identity, change, budget, at_completion: atCompletion, amount: atCompletion - budget } as CostCause
+  );
+  const CAUSES: CostCause[] = [
+    cause({ kind: 'item', item_id: 'i9', label: 'Licences' }, 'appeared', 0, 2500),
+    cause({ kind: 'line', line_id: 'l9', item_number: 1, nature: 'opex', product_name: 'Line A' }, 'disappeared', 1000, 0),
+    cause({ kind: 'time', employment_type_id: 'internal', employment_type_name: 'Internal' }, 'changed', 5000, 6000),
+    cause({ kind: 'time', employment_type_id: 'gone', employment_type_name: 'Interns' }, 'changed', 1000, 1600),
+  ];
+  const frozen = (over: Partial<Extract<ProjectBudget, { state: 'frozen' }>> = {}): ProjectBudget => ({
+    state: 'frozen',
+    can_redo: false,
+    incomplete: null,
+    currency_changed: false,
+    baseline: { kind: 'first', taken_at: '2026-04-14T09:00:00Z', taken_by: 'Ada Spec', currency: 'EUR', total: 18200 },
+    variance: { budget: 18200, at_completion: 21300, amount: 3100, pct: 17.03, causes: CAUSES },
+    ...over,
+  });
+  const band = () => screen.getByText('portfolio:workspace.costs.budget.label').closest('.kanap-effort-overview') as HTMLElement;
+  const withBudget = (budget: ProjectBudget): TimeCosts => ({ ...READER, budget, totals: figures(10000, 2100, 21300) });
+
+  it('shows the frozen budget, its photo in a tooltip, the variance and one link to its causes, and no gesture', async () => {
+    renderTab('projects', withBudget(frozen()));
+    expect(await screen.findByText('18,200 EUR')).toBeInTheDocument();
+    expect(within(band()).getByRole('img', { name: /^portfolio:workspace\.costs\.budget\.photo \{"kind":"portfolio:workspace\.costs\.budget\.kinds\.first","date":"14 Apr 2026","name":"Ada Spec"\}$/ })).toBeInTheDocument();
+    expect(within(band()).getByText('+3,100 EUR (+17%)')).toHaveClass('kanap-variance-over');
+    expect(within(band()).getByRole('button', { name: 'portfolio:workspace.costs.budget.causes {"total":4}' })).toBeInTheDocument();
+    // No cause in the band itself.
+    expect(band().textContent).not.toMatch(/Licences|Line A|Internal team|causeAppeared/);
+    expect(within(band()).queryByRole('button', { name: /budget\.(freeze|redo)/ })).toBeNull();
+  });
+
+  it('opens every cause from the link, a contract type deleted since under its own name', async () => {
+    renderTab('projects', withBudget(frozen()));
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.budget.causes {"total":4}' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
+      ['portfolio:workspace.costs.budget.causeAppeared {"name":"Licences"}', '0', '2,500', '+2,500'],
+      ['portfolio:workspace.costs.budget.causeDisappeared {"name":"BL-1 Line A"}', '1,000', '0', '-1,000'],
+      ['Internal team', '5,000', '6,000', '+1,000'],
+      ['Interns', '1,000', '1,600', '+600'],
+    ]);
+  });
+
+  it('names no person at the reader level: the time by contract type', async () => {
+    renderTab('projects', withBudget(frozen({ variance: { budget: 18200, at_completion: 17200, amount: -1000, pct: -5.49, causes: [CAUSES[2], CAUSES[3]].map((one) => ({ ...one, amount: -one.amount })) } })));
+    expect(await screen.findByText('-1,000 EUR (-5.5%)')).toHaveClass('kanap-variance-under');
+    fireEvent.click(within(band()).getByRole('button', { name: 'portfolio:workspace.costs.budget.causes {"total":2}' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('Internal team');
+    expect(dialog.textContent).not.toMatch(/Alice|Bob|Carol|Doe/);
+  });
+
+  it('reads the lines outside the person\'s access as a count with their amount', async () => {
+    renderTab('projects', withBudget(frozen({ variance: { budget: 18200, at_completion: 18800, amount: 600, pct: 3.3, causes: [cause({ kind: 'hidden_lines', count: 2 }, 'changed', 3000, 3600)] } })));
+    // One cause: the link already opens the window.
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.budget.causes {"total":1}' }));
+    const row = within(await screen.findByRole('dialog')).getByText('portfolio:workspace.costs.rows.hiddenLines {"count":2}').closest('tr') as HTMLElement;
+    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['portfolio:workspace.costs.rows.hiddenLines {"count":2}', '3,000', '3,600', '+600']);
+    expect(row.textContent).not.toMatch(/BL-/);
+  });
+
+  it('names a person deleted since "Deleted person"', async () => {
+    const gone = cause({ kind: 'person', user_id: 'u9', first_name: null, last_name: null, gone: true, employment_type_id: 'internal' }, 'disappeared', 800, 0);
+    renderTab('projects', { ...withBudget(frozen({ variance: { budget: 18200, at_completion: 17400, amount: -800, pct: -4.4, causes: [gone] } })), view: 'detailed' });
+    fireEvent.click(await screen.findByRole('button', { name: /budget\.causes/ }));
+    expect(await screen.findByText('portfolio:workspace.costs.budget.causeDisappeared {"name":"portfolio:workspace.costs.budget.deletedPerson"}')).toBeInTheDocument();
+  });
+
+  it('marks an incomplete budget with a warning whose tooltip gives each reason', async () => {
+    const { unmount } = renderTab('projects', withBudget(frozen({ incomplete: { fx_missing: true, unrated_days: 4.5 } })));
+    expect(await screen.findByText('18,200 EUR')).toBeInTheDocument();
+    const mark = within(band()).getByRole('img', { name: 'portfolio:workspace.costs.budget.incompleteFx portfolio:workspace.costs.budget.incompleteDays {"days":"4.5"}' });
+    expect(mark).toHaveAttribute('data-testid', 'WarningAmberOutlinedIcon');
+    unmount();
+    renderTab('projects', withBudget(frozen()));
+    expect(await screen.findByText('18,200 EUR')).toBeInTheDocument();
+    expect(within(band()).queryByTestId('WarningAmberOutlinedIcon')).toBeNull();
+  });
+
+  it('keeps the budget in its own currency and shows no variance once the reporting currency changed', async () => {
+    renderTab('projects', withBudget(frozen({ currency_changed: true, variance: null, baseline: { kind: 'manual', taken_at: '2026-04-14T09:00:00Z', taken_by: null, currency: 'USD', total: 18200 } })));
+    expect(await screen.findByText('18,200 USD')).toBeInTheDocument();
+    expect(within(band()).getByRole('img', { name: 'portfolio:workspace.costs.budget.currencyChanged' })).toBeInTheDocument();
+    expect(within(band()).getByRole('img', { name: /budget\.photoNoName .*kinds\.manual/ })).toBeInTheDocument();
+    expect(within(band()).queryByText(/^[+-]\d/)).toBeNull();
+  });
+
+  it('shows the estimate "(not frozen)" with why in a tooltip, the gesture for a member on a project under way, no variance', async () => {
+    const notFrozenBand = async (status: string, canFreeze: boolean) => {
+      const view = renderTab('projects', withBudget({ state: 'not_frozen', can_freeze: canFreeze }), undefined, status);
+      expect(await screen.findByText('10,000 EUR')).toBeInTheDocument();
+      expect(within(band()).getByText('portfolio:workspace.costs.budget.notFrozenMark')).toBeInTheDocument();
+      expect(within(band()).queryByText('portfolio:workspace.costs.budget.variance')).toBeNull();
+      const why = within(band()).getByRole('img', { name: /budget\.notFrozenWhy\./ }).getAttribute('aria-label');
+      const button = !!within(band()).queryByRole('button', { name: 'portfolio:workspace.costs.budget.freeze' });
+      view.unmount();
+      return [why, button];
+    };
+    expect(await notFrozenBand('planned', false)).toEqual(['portfolio:workspace.costs.budget.notFrozenWhy.notStarted', false]);
+    expect(await notFrozenBand('in_progress', true)).toEqual(['portfolio:workspace.costs.budget.notFrozenWhy.startedCanFreeze', true]);
+    expect(await notFrozenBand('on_hold', false)).toEqual(['portfolio:workspace.costs.budget.notFrozenWhy.started', false]);
+    expect(await notFrozenBand('done', false)).toEqual(['portfolio:workspace.costs.budget.notFrozenWhy.ended', false]);
+  });
+
+  it('freezes the budget at once, and reads the costs and the History again', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    renderTab('projects', withBudget({ state: 'not_frozen', can_freeze: true }), client);
+    expect(await screen.findByText('portfolio:workspace.costs.budget.notFrozenMark')).toBeInTheDocument();
+    const reads = costsReads();
+    fireEvent.click(screen.getByRole('button', { name: 'portfolio:workspace.costs.budget.freeze' }));
+    // No confirmation: nothing is lost.
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/baseline'));
+    await waitFor(() => expect(costsReads()).toBeGreaterThan(reads));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['record-history', 'portfolio_projects', 'rec-1'] });
+  });
+
+  it('says a refusal of the gesture by its sentence', async () => {
+    post.mockRejectedValueOnce({ response: { status: 409, data: { code: 'COST_BASELINE_EXISTS', message: 'The budget of this project is already frozen.' } } });
+    renderTab('projects', withBudget({ state: 'not_frozen', can_freeze: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.budget.freeze' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('COST_BASELINE_EXISTS');
+  });
+
+  it('takes the budget again after a short confirmation, which Escape closes as Cancel', async () => {
+    renderTab('projects', withBudget(frozen({ can_redo: true })));
+    const redo = await screen.findByRole('button', { name: 'portfolio:workspace.costs.budget.redo' });
+    fireEvent.click(redo);
+    let dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('portfolio:workspace.costs.budget.redoBody');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(post).not.toHaveBeenCalled();
+
+    fireEvent.click(redo);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'portfolio:workspace.costs.budget.redoConfirm' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/baseline/redo'));
+  });
+
+  it('leaves a request\'s band as it was: its estimate, no budget', async () => {
+    renderTab('requests', { ...REQUEST, budget: frozen() });
+    expect(await screen.findByText('10,000 EUR')).toBeInTheDocument();
+    expect(screen.queryByText('portfolio:workspace.costs.budget.label')).toBeNull();
+    expect(screen.queryByText('18,200 EUR')).toBeNull();
   });
 });

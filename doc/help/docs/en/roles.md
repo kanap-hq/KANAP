@@ -47,10 +47,10 @@ The names of the supplier, companies and departments carried by a budget line yo
 
 **Portfolio costs** gives the cost of projects and requests: their time, their budget lines and the costs entered by hand. Its levels:
 
-- **Reader**: the **Costs** tab of projects and requests: the time by contract type, the budget lines with their share, the entered costs and the totals. No person and no daily cost.
+- **Reader**: the **Costs** tab of projects and requests: the time by contract type, the budget lines with their share, the entered costs and the totals, and on a project its budget and the variance. No person and no daily cost.
 - **Detailed reader**: the same tab, person by person with each daily cost, and the members each budget line covers. The daily costs are readable in the portfolio settings, on contributor profiles, in record history and in the Audit Log.
-- **Member**: also sets the share of the budget lines, the members they cover and the entered costs. Linking or unlinking a budget line from the **Costs** tab also needs a read of the budget, on a line within your data access.
-- **Admin**: also sets the daily costs of contract types and contributors.
+- **Member**: also sets the share of the budget lines, the members they cover and the entered costs, and freezes the budget of a project under way. Linking or unlinking a budget line from the **Costs** tab also needs a read of the budget, on a line within your data access.
+- **Admin**: also freezes the budget of a project again, and sets the daily costs of contract types and contributors.
 
 The right applies to the projects and requests you can already open. It names the budget lines with their share without any right on the budget; their supplier shows only to people who read the budget. Without it, the **Costs** tab is hidden and effort shows in days. **Reader** is a simplified view: with each person's days, readable on the **Effort** tab, its amounts let you work out a daily cost. To keep a person from reading any cost, give them no level on this right.
 

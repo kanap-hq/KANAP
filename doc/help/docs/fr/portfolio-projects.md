@@ -18,7 +18,8 @@ Pour le séquencement à l'échelle du portefeuille et le travail de roadmap, ut
 - `portfolio_projects:member` : créer des projets et gérer les données du projet, statut, équipe, relations, planning, charge, tâches, évaluation, commentaires et décisions
 - `portfolio_projects:admin` : inclut les capacités du niveau membre et peut également importer et exporter, enregistrer les remplacements de priorité et maintenir les saisies de temps de gestion de projet d'autres utilisateurs
 - `portfolio_costs:reader` : voir l'onglet [Coûts](#costs) des projets que vous pouvez ouvrir
-- `portfolio_costs:member` : fixer la part des lignes budgétaires, les membres qu'elles couvrent et les coûts saisis dans l'onglet **Coûts**. Y lier et délier une ligne budgétaire demande aussi `budget:reader`
+- `portfolio_costs:member` : fixer la part des lignes budgétaires, les membres qu'elles couvrent et les coûts saisis dans l'onglet **Coûts**, et figer le budget d'un projet déjà lancé. Y lier et délier une ligne budgétaire demande aussi `budget:reader`
+- `portfolio_costs:admin` : figer aussi de nouveau le budget d'un projet
 - La consultation des connaissances nécessite également un accès Connaissances
 - Créer ou lier des connaissances autonomes nécessite également un rôle de création de connaissances
 
@@ -125,11 +126,11 @@ Changer le statut depuis la bande de métadonnées ouvre une boîte de dialogue 
 
 Le workflow est intentionnellement contrôlé :
 
-- **Liste d'attente** peut passer à **Planifié**, **En pause** ou **Annulé**
-- **Planifié** peut passer à **En cours**, **En pause** ou **Annulé**
-- **En cours** peut passer à **En test**, **Terminé**, **En pause** ou **Annulé**
-- **En test** peut revenir à **En cours**, ou avancer à **Terminé**, **En pause** ou **Annulé**
-- **En pause** peut revenir à **Liste d'attente**, **Planifié** ou **En cours**, ou être **Annulé**
+- **Liste d'attente** peut passer à **Planifié**, **Suspendu** ou **Annulé**
+- **Planifié** peut passer à **En cours**, **Suspendu** ou **Annulé**
+- **En cours** peut passer à **En test**, **Terminé**, **Suspendu** ou **Annulé**
+- **En test** peut revenir à **En cours**, ou avancer à **Terminé**, **Suspendu** ou **Annulé**
+- **Suspendu** peut revenir à **Liste d'attente**, **Planifié** ou **En cours**, ou être **Annulé**
 - **Terminé** et **Annulé** sont des états terminaux
 
 ## Panneau Propriétés
@@ -315,9 +316,39 @@ L'onglet **Coûts** montre ce que coûte le projet, dans la devise de reporting.
 - **Réalisé** : le temps saisi sur le projet et ses tâches, multiplié par le coût journalier de la personne qui l'a saisi. Huit heures comptent pour un jour. Les achats ne sont pas suivis : les lignes budgétaires et les coûts saisis n'ajoutent rien ici
 - **À terminaison** : le coût réalisé du temps, plus le reste à faire aux mêmes coûts journaliers, plus la part des lignes budgétaires et les coûts saisis
 
-Le bandeau du haut donne les trois montants pour tout le projet. En dessous, un onglet par exercice. Les années sont celles des dates prévues (l'année en cours quand le projet n'en a pas), plus les années du temps, des parts et des coûts saisis.
+Le bandeau du haut donne le budget, le réalisé et le coût à terminaison pour tout le projet, puis l'écart (voir [Le budget et l'écart](#cost-budget)). En dessous, un onglet par exercice. Les années sont celles des dates prévues (l'année en cours quand le projet n'en a pas), plus les années du temps, des parts et des coûts saisis.
 
 Les montants sont calculés à chaque ouverture de l'onglet. Changez un coût journalier ou révisez une ligne budgétaire, et les montants suivent, années passées comprises.
+
+### Le budget et l'écart { #cost-budget }
+
+Le budget est figé au premier passage du projet à **En cours**, en même temps que la charge de référence. Il garde l'estimation de ce jour-là : le temps, les lignes budgétaires avec leur part et les coûts saisis. Un nouveau coût journalier ou une ligne révisée font ensuite bouger le coût à terminaison, et le budget reste. L'icône d'information à côté du budget donne la date, qui l'a figé et comment :
+
+- **Figé au premier passage En cours** : par le changement de statut
+- **Figé à la main** : un projet déjà lancé n'avait pas de budget
+- **Figé de nouveau** : un administrateur des coûts l'a remplacé
+
+Un projet sans budget le fige à son prochain passage à **En cours**, quel que soit son statut d'avant. Un projet qui a un budget le garde à chaque changement de statut suivant.
+
+Tant que le budget n'est pas figé, le bandeau montre l'estimation du jour suivie de **(non figé)**, et aucun écart. L'icône d'information à côté dit pourquoi : le projet n'est pas encore passé **En cours**, il était déjà lancé avant que le budget puisse être figé (par exemple un projet importé en cours), ou il s'est terminé sans budget. Avec le niveau **Membre** sur Coûts du portefeuille, **Figer le budget** fige l'estimation du jour. Rien n'est perdu, donc aucune confirmation n'est demandée. Le bouton s'affiche sur un projet en cours, en test ou suspendu.
+
+Avec le niveau **Administrateur**, la flèche à côté du budget le fige de nouveau, après une courte confirmation, sur les mêmes statuts. Le nouveau budget remplace l'ancien, qui reste dans l'**Historique**. Les dates et la charge de référence ne changent pas.
+
+Une icône d'avertissement à côté du budget signale qu'il n'a pas pu tout compter le jour où il a été figé : une ligne budgétaire sans taux de change, ou des jours estimés sans coût journalier, ont compté pour 0. Son infobulle dit lequel. Figez de nouveau le budget une fois le taux ou le coût journalier renseigné.
+
+L'**Écart** est le coût à terminaison moins le budget, en montant et en pourcentage. Au-dessus du budget, il s'affiche en rouge ; en dessous, en vert. **Causes**, à côté, ouvre la liste de ses causes. Une cause compare une partie du coût d'aujourd'hui avec la même partie dans le budget :
+
+- une ligne budgétaire, par sa référence et son nom
+- un coût saisi, par son libellé
+- le temps d'un type de contrat, ou de chaque personne à partir du niveau **Lecteur détaillé**. Le niveau **Lecteur** ne voit jamais une personne
+- les lignes hors de votre accès, réunies dans une seule cause avec leur nombre
+- une personne supprimée depuis s'affiche **Personne supprimée**
+
+Une cause marquée **nouveau** n'était pas dans le budget ; une cause marquée **retiré** n'est plus dans le coût. Les causes s'additionnent pour donner l'écart. La liste donne chacune avec son budget, son coût à terminaison et son montant signé, la plus grande d'abord.
+
+Le budget garde la devise de reporting du jour où il a été figé. Si votre organisation change ensuite de devise de reporting, le budget s'affiche dans sa propre devise et un avertissement remplace l'écart : deux devises ne sont jamais comparées. Figez de nouveau le budget pour comparer dans la nouvelle devise.
+
+Une demande n'a pas de budget : son onglet **Coûts** montre seulement l'estimation.
 
 ### La synthèse
 
@@ -332,7 +363,7 @@ Le coût journalier d'une personne est celui de son profil de contributeur, sino
 
 ### Lignes budgétaires
 
-Le tableau **Lignes budgétaires** liste, pour l'année affichée, les lignes liées au projet et les lignes qui nomment le projet dans le fichier budgétaire. Pour chaque ligne : sa référence, son nom, son fournisseur (seulement pour les personnes qui lisent le budget), son montant dans la colonne lue, la part du projet en pourcentage et le coût retenu pour le projet.
+Le tableau **Lignes budgétaires** liste, pour l'année affichée, les lignes liées au projet et les lignes qui nomment le projet dans le fichier budgétaire. Pour chaque ligne : sa référence et son nom, qui ouvrent la ligne pour les personnes qui lisent le budget, son fournisseur (seulement pour elles), son montant dans la colonne lue, la part du projet en pourcentage et le coût retenu pour le projet.
 
 La colonne lue se choisit dans [Colonnes budgétaires](budget-operations.md#colonnes-budgetaires). Par défaut, c'est la colonne par défaut du budget, et elle suit cette colonne quand elle change. Les montants sont dans la devise de reporting. Une icône d'avertissement signale une année sans taux de change pour la devise de la ligne : ce montant n'est pas compté.
 
@@ -367,12 +398,12 @@ Un coût saisi sert à ce qui n'est ni du temps ni une ligne budgétaire, par ex
 
 - **Lecteur** : la synthèse, les lignes budgétaires avec leur part, les coûts saisis et les totaux. Aucune personne, aucun coût journalier
 - **Lecteur détaillé** : en plus, les personnes, leurs coûts journaliers et les membres que couvre chaque ligne
-- **Membre** : modifie en plus les parts, les membres couverts et les coûts saisis. Lier et délier une ligne demande aussi une lecture du budget, et seules les lignes que vous pouvez lire sont proposées
-- **Administrateur** : fixe en plus les coûts journaliers (voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost))
+- **Membre** : modifie en plus les parts, les membres couverts et les coûts saisis, et fige le budget d'un projet déjà lancé. Lier et délier une ligne demande aussi une lecture du budget, et seules les lignes que vous pouvez lire sont proposées
+- **Administrateur** : fige en plus de nouveau le budget et fixe les coûts journaliers (voir [Paramètres du portefeuille](portfolio-settings.md#daily-cost))
 
-Vous n'avez besoin d'aucun droit sur le budget pour lire les lignes avec leur part : l'onglet **Coûts** les nomme pour chaque lecteur des coûts. Avec un accès aux données limité, les lignes hors de votre accès restent sur leur propre ligne du tableau, et le total reste complet.
+Vous n'avez besoin d'aucun droit sur le budget pour lire les lignes avec leur part : l'onglet **Coûts** les nomme pour chaque lecteur des coûts. Avec un accès aux données limité, les lignes hors de votre accès restent sur leur propre ligne du tableau, et le total reste complet. Le budget contient toutes les lignes, même quand une personne à l'accès aux données limité fait passer le projet à **En cours**, et chaque lecteur le voit masqué de la même façon.
 
-Les changements de parts, de membres couverts et de coûts saisis s'affichent dans l'onglet **Historique**, pour les personnes qui ont le niveau correspondant. Quand une demande devient un projet, ses liens avec leurs parts et ses coûts saisis passent dans le projet. Seuls les liens que la personne qui convertit peut lire sont repris.
+Les changements de parts, de membres couverts et de coûts saisis s'affichent dans l'onglet **Historique**, pour les personnes qui ont le niveau correspondant. Chaque budget figé s'y affiche aussi, avec la façon dont il a été figé et son total. Quand une demande devient un projet, ses liens avec leurs parts et ses coûts saisis passent dans le projet. Seuls les liens que la personne qui convertit peut lire sont repris.
 
 ## Évaluation
 

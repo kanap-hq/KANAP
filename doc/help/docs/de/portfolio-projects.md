@@ -18,7 +18,8 @@ Für portfolio-weite Sequenzierung und Roadmap-Arbeit verwenden Sie [Portfolio-P
 - `portfolio_projects:member`: Projekte erstellen und Projektdaten, Status, Team, Beziehungen, Zeitleiste, Aufwand, Aufgaben, Bewertung, Kommentare und Entscheidungen verwalten
 - `portfolio_projects:admin`: enthält die Member-Funktionen und kann auch importieren und exportieren, Prioritäts-Überschreibungen speichern und Projekt-Overhead-Zeiteinträge anderer Benutzer pflegen
 - `portfolio_costs:reader`: den Reiter [Kosten](#costs) der Projekte sehen, die Sie öffnen können
-- `portfolio_costs:member`: den Anteil der Budgetzeilen, die von ihnen abgedeckten Mitglieder und die erfassten Kosten im Reiter **Kosten** festlegen. Eine Budgetzeile dort zu verknüpfen und die Verknüpfung zu lösen, erfordert zusätzlich `budget:reader`
+- `portfolio_costs:member`: den Anteil der Budgetzeilen, die von ihnen abgedeckten Mitglieder und die erfassten Kosten im Reiter **Kosten** festlegen und das Budget eines laufenden Projekts einfrieren. Eine Budgetzeile dort zu verknüpfen und die Verknüpfung zu lösen, erfordert zusätzlich `budget:reader`
+- `portfolio_costs:admin`: zusätzlich das Budget eines Projekts neu einfrieren
 - Die Anzeige von Wissen erfordert auch Zugriff auf Wissen
 - Das Erstellen oder Verknüpfen von eigenständigem Wissen erfordert auch eine Wissens-Erstellungsrolle
 
@@ -125,12 +126,12 @@ Das Ändern des Status aus der Metadatenleiste öffnet einen Statusänderungs-Di
 
 Der Workflow ist absichtlich kontrolliert:
 
-- **Warteliste** kann zu **Geplant**, **Pausiert** oder **Storniert** wechseln
-- **Geplant** kann zu **In Bearbeitung**, **Pausiert** oder **Storniert** wechseln
-- **In Bearbeitung** kann zu **In Test**, **Erledigt**, **Pausiert** oder **Storniert** wechseln
-- **In Test** kann zurück zu **In Bearbeitung** oder vorwärts zu **Erledigt**, **Pausiert** oder **Storniert** wechseln
-- **Pausiert** kann zu **Warteliste**, **Geplant** oder **In Bearbeitung** zurückkehren oder **Storniert** werden
-- **Erledigt** und **Storniert** sind Endzustände
+- **Warteliste** kann zu **Geplant**, **Pausiert** oder **Abgebrochen** wechseln
+- **Geplant** kann zu **In Bearbeitung**, **Pausiert** oder **Abgebrochen** wechseln
+- **In Bearbeitung** kann zu **Im Test**, **Erledigt**, **Pausiert** oder **Abgebrochen** wechseln
+- **Im Test** kann zurück zu **In Bearbeitung** oder vorwärts zu **Erledigt**, **Pausiert** oder **Abgebrochen** wechseln
+- **Pausiert** kann zu **Warteliste**, **Geplant** oder **In Bearbeitung** zurückkehren oder **Abgebrochen** werden
+- **Erledigt** und **Abgebrochen** sind Endzustände
 
 ## Eigenschaftenbereich
 
@@ -315,9 +316,39 @@ Der Reiter **Kosten** zeigt, was das Projekt kostet, in der Berichtswährung. Er
 - **Ist**: die auf dem Projekt und seinen Aufgaben erfasste Zeit, mal die Tageskosten der Person, die sie erfasst hat. Acht Stunden zählen als ein Tag. Einkäufe werden nicht verfolgt: Die Budgetzeilen und die erfassten Kosten tragen hier nichts bei
 - **Bei Abschluss**: die Ist-Kosten der Zeit, plus die Restarbeit zu denselben Tageskosten, plus der Anteil der Budgetzeilen und die erfassten Kosten
 
-Das Band oben zeigt die drei Beträge für das ganze Projekt. Darunter gibt es einen Reiter pro Geschäftsjahr. Die Jahre sind die der geplanten Daten (das laufende Jahr, wenn das Projekt keine hat), plus die Jahre der Zeit, der Anteile und der erfassten Kosten.
+Das Band oben zeigt das Budget, die Ist-Kosten und die Kosten bei Abschluss für das ganze Projekt, dann die Abweichung (siehe [Das Budget und die Abweichung](#cost-budget)). Darunter gibt es einen Reiter pro Geschäftsjahr. Die Jahre sind die der geplanten Daten (das laufende Jahr, wenn das Projekt keine hat), plus die Jahre der Zeit, der Anteile und der erfassten Kosten.
 
 Die Beträge werden bei jedem Öffnen des Reiters berechnet. Ändern Sie Tageskosten oder überarbeiten Sie eine Budgetzeile, und die Beträge folgen, auch für vergangene Jahre.
+
+### Das Budget und die Abweichung { #cost-budget }
+
+Das Budget wird eingefroren, wenn das Projekt zum ersten Mal zu **In Bearbeitung** wechselt, zugleich mit dem Baseline-Aufwand. Es behält die Schätzung dieses Tages: die Zeit, die Budgetzeilen mit ihrem Anteil und die erfassten Kosten. Neue Tageskosten oder eine überarbeitete Zeile verändern danach die Kosten bei Abschluss, das Budget bleibt. Das Infosymbol neben dem Budget zeigt das Datum, wer es eingefroren hat und wie:
+
+- **Beim ersten Wechsel zu In Bearbeitung eingefroren**: durch den Statuswechsel
+- **Manuell eingefroren**: ein bereits laufendes Projekt hatte kein Budget
+- **Neu eingefroren**: ein Administrator der Kosten hat es ersetzt
+
+Ein Projekt ohne Budget friert es beim nächsten Wechsel zu **In Bearbeitung** ein, gleich aus welchem Status. Ein Projekt mit Budget behält es bei jedem späteren Statuswechsel.
+
+Solange das Budget nicht eingefroren ist, zeigt das Band die heutige Schätzung, gefolgt von **(nicht eingefroren)**, und keine Abweichung. Das Infosymbol daneben sagt, warum: Das Projekt ist noch nicht zu **In Bearbeitung** gewechselt, es lief schon, bevor das Budget eingefroren werden konnte (zum Beispiel ein als laufend importiertes Projekt), oder es wurde ohne Budget beendet. Mit der Stufe **Mitglied** bei Portfolio-Kosten friert **Budget einfrieren** die heutige Schätzung ein. Dabei geht nichts verloren, daher gibt es keine Rückfrage. Die Schaltfläche erscheint bei einem Projekt in Bearbeitung, im Test oder pausiert.
+
+Mit der Stufe **Administrator** friert der Pfeil neben dem Budget es nach einer kurzen Bestätigung neu ein, bei denselben Status. Das neue Budget ersetzt das alte, das im **Verlauf** bleibt. Baseline-Daten und Baseline-Aufwand ändern sich nicht.
+
+Ein Warnsymbol neben dem Budget bedeutet, dass es am Tag des Einfrierens nicht alles zählen konnte: Eine Budgetzeile ohne Wechselkurs oder geschätzte Tage ohne Tageskosten wurden mit 0 gezählt. Sein Tooltip sagt, was davon. Frieren Sie das Budget neu ein, sobald der Kurs oder die Tageskosten festgelegt sind.
+
+Die **Abweichung** sind die Kosten bei Abschluss minus das Budget, als Betrag und in Prozent. Liegen die Kosten über dem Budget, erscheint sie rot, liegen sie darunter, grün. **Ursachen** daneben öffnet die Liste ihrer Ursachen. Eine Ursache vergleicht einen Teil der heutigen Kosten mit demselben Teil im Budget:
+
+- eine Budgetzeile, mit Referenz und Name
+- ein erfasster Kostenposten, mit seiner Bezeichnung
+- die Zeit einer Vertragsart, oder ab der Stufe **Detaillierter Leser** die Zeit jeder Person. Die Stufe **Leser** sieht nie eine Person
+- die Zeilen außerhalb Ihres Zugriffs, zusammen in einer Ursache mit ihrer Anzahl
+- eine inzwischen gelöschte Person erscheint als **Gelöschte Person**
+
+Eine mit **neu** markierte Ursache war nicht im Budget; eine mit **entfernt** markierte ist nicht mehr in den Kosten. Die Ursachen ergeben zusammen die Abweichung. Die Liste zeigt jede mit ihrem Budget, ihren Kosten bei Abschluss und ihrem Betrag samt Vorzeichen, die größte zuerst.
+
+Das Budget behält die Berichtswährung des Tages, an dem es eingefroren wurde. Ändert Ihre Organisation später ihre Berichtswährung, erscheint das Budget in seiner eigenen Währung und ein Hinweis ersetzt die Abweichung: Zwei Währungen werden nie verglichen. Frieren Sie das Budget neu ein, um in der neuen Währung zu vergleichen.
+
+Eine Anfrage hat kein Budget: Ihr Reiter **Kosten** zeigt nur die Schätzung.
 
 ### Die Übersicht
 
@@ -332,7 +363,7 @@ Die Tageskosten einer Person sind die in ihrem Mitwirkendenprofil, sonst die ihr
 
 ### Budgetzeilen
 
-Die Tabelle **Budgetzeilen** listet für das angezeigte Jahr die mit dem Projekt verknüpften Zeilen und die Zeilen, die das Projekt in der Budgetdatei nennen. Für jede Zeile: ihre Referenz, ihr Name, ihr Lieferant (nur für Personen, die das Budget lesen), ihr Betrag in der gelesenen Spalte, der Anteil des Projekts in Prozent und die für das Projekt angesetzten Kosten.
+Die Tabelle **Budgetzeilen** listet für das angezeigte Jahr die mit dem Projekt verknüpften Zeilen und die Zeilen, die das Projekt in der Budgetdatei nennen. Für jede Zeile: ihre Referenz und ihr Name, die für Personen, die das Budget lesen, die Zeile öffnen, ihr Lieferant (nur für diese Personen), ihr Betrag in der gelesenen Spalte, der Anteil des Projekts in Prozent und die für das Projekt angesetzten Kosten.
 
 Die gelesene Spalte wird unter [Budgetspalten](budget-operations.md#budgetspalten) gewählt. Standardmäßig ist es die Standardspalte des Budgets, und sie folgt dieser Spalte, wenn sie sich ändert. Die Beträge sind in der Berichtswährung. Ein Warnsymbol markiert ein Jahr ohne Wechselkurs für die Währung der Zeile: Dieser Betrag wird nicht gezählt.
 
@@ -367,12 +398,12 @@ Erfasste Kosten sind für das gedacht, was weder Zeit noch eine Budgetzeile ist,
 
 - **Leser**: die Übersicht, die Budgetzeilen mit ihrem Anteil, die erfassten Kosten und die Summen. Keine Person und keine Tageskosten
 - **Detaillierter Leser**: zusätzlich die Personen, ihre Tageskosten und die Mitglieder, die jede Zeile abdeckt
-- **Mitglied**: ändert zusätzlich die Anteile, die abgedeckten Mitglieder und die erfassten Kosten. Eine Zeile zu verknüpfen und die Verknüpfung zu lösen, erfordert zusätzlich ein Leserecht auf das Budget, und nur Zeilen, die Sie lesen können, werden angeboten
-- **Administrator**: legt zusätzlich die Tageskosten fest (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost))
+- **Mitglied**: ändert zusätzlich die Anteile, die abgedeckten Mitglieder und die erfassten Kosten und friert das Budget eines laufenden Projekts ein. Eine Zeile zu verknüpfen und die Verknüpfung zu lösen, erfordert zusätzlich ein Leserecht auf das Budget, und nur Zeilen, die Sie lesen können, werden angeboten
+- **Administrator**: friert zusätzlich das Budget neu ein und legt die Tageskosten fest (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost))
 
-Sie brauchen kein Recht auf das Budget, um die Zeilen mit ihrem Anteil zu lesen: Der Reiter **Kosten** nennt sie für alle, die die Kosten lesen. Mit eingeschränktem Datenzugriff bleiben die Zeilen außerhalb Ihres Zugriffs in ihrer eigenen Tabellenzeile, und die Summe bleibt vollständig.
+Sie brauchen kein Recht auf das Budget, um die Zeilen mit ihrem Anteil zu lesen: Der Reiter **Kosten** nennt sie für alle, die die Kosten lesen. Mit eingeschränktem Datenzugriff bleiben die Zeilen außerhalb Ihres Zugriffs in ihrer eigenen Tabellenzeile, und die Summe bleibt vollständig. Das Budget enthält jede Zeile, auch wenn eine Person mit eingeschränktem Datenzugriff das Projekt zu **In Bearbeitung** wechselt, und alle Leser sehen es auf dieselbe Weise maskiert.
 
-Die Änderungen an Anteilen, abgedeckten Mitgliedern und erfassten Kosten erscheinen im Reiter **Verlauf**, für die Personen mit der passenden Stufe. Wenn eine Anfrage zu einem Projekt wird, gehen ihre Verknüpfungen mit ihren Anteilen und ihre erfassten Kosten in das Projekt über. Übernommen werden nur die Verknüpfungen, die die umwandelnde Person lesen kann.
+Die Änderungen an Anteilen, abgedeckten Mitgliedern und erfassten Kosten erscheinen im Reiter **Verlauf**, für die Personen mit der passenden Stufe. Jedes eingefrorene Budget erscheint dort ebenfalls, mit der Art, wie es eingefroren wurde, und seiner Summe. Wenn eine Anfrage zu einem Projekt wird, gehen ihre Verknüpfungen mit ihren Anteilen und ihre erfassten Kosten in das Projekt über. Übernommen werden nur die Verknüpfungen, die die umwandelnde Person lesen kann.
 
 ## Bewertung
 

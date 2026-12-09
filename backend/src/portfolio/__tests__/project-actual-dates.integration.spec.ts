@@ -21,6 +21,8 @@ import {
 import { portfolioProjectCsvConfig } from '../portfolio-project-csv.config';
 import { PortfolioProjectsCrudService } from '../services/portfolio-projects-crud.service';
 import { PortfolioStatusService } from '../services/portfolio-status.service';
+import { PortfolioCostBaselinesService } from '../portfolio-cost-baselines.service';
+import { costsService } from './costs.fixtures';
 
 // Actual start and actual end come from the status (In progress, Done) and from the projects
 // import. Creation and update refuse both fields. The actual start is written once, the first
@@ -42,6 +44,7 @@ function crudFor(runner: QueryRunner) {
     { getProjectRecipients: async () => [], notifyStatusChange: () => undefined, notifyTeamAdded: () => undefined } as any,
     new ItemNumberService() as any,
     managedDocumentServices(manager),
+    new PortfolioCostBaselinesService(costsService(runner)),
   );
 }
 
@@ -51,6 +54,7 @@ function statusFor(runner: QueryRunner) {
     undefined as any,
     { getProjectRecipients: async () => [], notifyStatusChange: () => undefined, notifyComment: () => undefined } as any,
     new AuditService(runner.manager.getRepository(AuditLog)),
+    new PortfolioCostBaselinesService(costsService(runner)),
   );
 }
 

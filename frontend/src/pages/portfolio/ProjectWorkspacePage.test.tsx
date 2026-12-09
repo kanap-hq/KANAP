@@ -60,8 +60,17 @@ vi.mock('./workspace/PortfolioDetailWorkspaceShell', () => ({
 }));
 // The panel is a button that moves the planned end: a panel save, for the costs read below.
 vi.mock('./workspace/project/ProjectPropertyPanel', () => ({
-  default: (props: { onPlannedEndChange: (value: string) => void }) => (
-    <button type="button" onClick={() => props.onPlannedEndChange('2027-06-30')}>planned end</button>
+  default: (props: { onPlannedEndChange: (value: string) => void; onStatusChange: (value: string) => void }) => (
+    <>
+      <button type="button" onClick={() => props.onPlannedEndChange('2027-06-30')}>planned end</button>
+      <button type="button" onClick={() => props.onStatusChange('in_progress')}>start</button>
+    </>
+  ),
+}));
+// The status dialog confirms at once: the status change, for the costs read below.
+vi.mock('./components/StatusChangeDialog', () => ({
+  default: (props: { open: boolean; onConfirm: (options: { isDecision: boolean }) => void }) => (
+    props.open ? <button type="button" onClick={() => props.onConfirm({ isDecision: false })}>confirm status</button> : null
   ),
 }));
 vi.mock('./workspace/project/ProjectSummaryTab', () => ({
@@ -306,5 +315,26 @@ describe('ProjectWorkspacePage costs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'planned end' }));
     await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.any(String), { planned_end: '2027-06-30' }));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio-costs'] }), { timeout: 2_000 });
+  });
+
+  it('reads the costs and the History again after a status change, which may freeze the budget', async () => {
+    hasLevel.mockImplementation(() => true);
+    patch.mockReset();
+    patch.mockResolvedValue({ data: {} });
+    // The page reads the project by its address, the uuid then the reference.
+    get.mockImplementation(async (url: string) => {
+      if (url === '/portfolio/projects/proj-1' || url === '/portfolio/projects/PRJ-7') return { data: PROJECT };
+      if (url === '/portfolio/classification/all') return { data: { sources: [], categories: [], streams: [] } };
+      return { data: {} };
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    renderPage('/portfolio/projects/proj-1/costs', client);
+    await screen.findByTestId('costs-tab');
+    fireEvent.click(screen.getByRole('button', { name: 'start' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'confirm status' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ status: 'in_progress' })));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio-costs'] }), { timeout: 2_000 });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['record-history', 'portfolio_projects', 'proj-1'] });
   });
 });

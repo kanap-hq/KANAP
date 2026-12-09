@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { readReportingCurrency } from '../currency/currency-settings.service';
 import { PortfolioCriteriaService } from './portfolio-criteria.service';
-import { PortfolioProjectsService } from './services';
+import { readEffortAllocations } from './services/portfolio-effort-allocations';
 import { HOURS_PER_DAY } from './utils/time-units';
 import { hasLevel } from '../common/relations/relations-access';
 import { normalizeReportTimeZone } from '../common/report-period';
@@ -192,7 +192,7 @@ function rateOf(row: PersonRateRow | undefined): { rate: number | null; origin: 
  * nothing is stored. Three figures per fiscal year:
  *
  * - estimate: the estimated effort, shared among the people as the Effort tab shares it
- *   (`getEffortAllocations`), times each person's rate;
+ *   (`readEffortAllocations`), times each person's rate;
  * - actual: the hours logged on the project and on its tasks, as days (`HOURS_PER_DAY`), times the
  *   rate of whoever logged them; hours without a person are not valued;
  * - at completion: the actual, plus the remaining work (estimate × (1 − progress)) times the rate.
@@ -203,10 +203,10 @@ function rateOf(row: PersonRateRow | undefined): { rate: number | null; origin: 
  */
 @Injectable()
 export class PortfolioTimeCostsService {
-  constructor(
-    private readonly projects: PortfolioProjectsService,
-    private readonly criteria: PortfolioCriteriaService,
-  ) {}
+  // No service of the projects here: their status writes freeze the budget through this calculation
+  // (`portfolio-cost-baselines.service.ts`), and the Effort tab's shares are read from a file of
+  // their own (`readEffortAllocations`).
+  constructor(private readonly criteria: PortfolioCriteriaService) {}
 
   async projectCosts(
     tenantId: string,
@@ -240,7 +240,7 @@ export class PortfolioTimeCostsService {
     for (const kind of ['it', 'business'] as const) {
       const estimated = Number(kind === 'it' ? project.estimated_effort_it : project.estimated_effort_business) || 0;
       if (estimated <= 0) continue;
-      const allocation = await this.projects.getEffortAllocations(projectId, kind, { manager });
+      const allocation = await readEffortAllocations(manager, projectId, kind);
       let allocated = 0;
       for (const row of allocation.allocations as Array<{ user_id: string; allocation_pct: number | string }>) {
         const pct = Number(row.allocation_pct) || 0;

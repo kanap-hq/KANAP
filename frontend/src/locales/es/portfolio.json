@@ -924,6 +924,38 @@
         "actual": "Realizado",
         "atCompletion": "Al finalizar"
       },
+      "budget": {
+        "label": "Presupuesto",
+        "notFrozenMark": "(no congelado)",
+        "notFrozenWhy": {
+          "notStarted": "El presupuesto se congela cuando el proyecto pasa a En curso.",
+          "started": "El presupuesto no se congeló cuando empezó el proyecto.",
+          "startedCanFreeze": "El presupuesto no se congeló cuando empezó el proyecto. Puede congelarlo ahora.",
+          "ended": "El proyecto terminó sin un presupuesto congelado."
+        },
+        "freeze": "Congelar el presupuesto",
+        "photo": "{{kind}} el {{date}} por {{name}}.",
+        "photoNoName": "{{kind}} el {{date}}.",
+        "kinds": {
+          "first": "Congelado al pasar por primera vez a En curso",
+          "manual": "Congelado manualmente",
+          "redone": "Congelado de nuevo"
+        },
+        "redo": "Volver a congelar el presupuesto",
+        "redoTitle": "¿Volver a congelar el presupuesto?",
+        "redoBody": "El presupuesto pasa a ser los costes de hoy. Las fechas y el esfuerzo de línea base no cambian.",
+        "redoConfirm": "Volver a congelar",
+        "variance": "Desviación",
+        "currencyChanged": "La moneda de reporting ha cambiado desde que se congeló el presupuesto.",
+        "incompleteFx": "Faltaba un tipo de cambio: una línea presupuestaria contó como 0.",
+        "incompleteDays": "{{days}} días estimados no tenían coste diario y contaron como 0.",
+        "deletedPerson": "Persona eliminada",
+        "causeAppeared": "{{name}} (nuevo)",
+        "causeDisappeared": "{{name}} (retirado)",
+        "causes": "Causas ({{total}})",
+        "causesTitle": "Causas de la desviación",
+        "cause": "Causa"
+      },
       "columns": {
         "nature": "Naturaleza"
       },

@@ -91,6 +91,7 @@ function services(runner: QueryRunner, audit = captureAudit()) {
     quiet as any,
     { nextItemNumber: async () => 9 } as any,
     { createProjectPurposeFromRequest: async () => undefined } as any,
+    undefined as any,
   );
   const dependencies = new PortfolioDependenciesService(runner.manager.getRepository(PortfolioProject), audit as any);
   return { crud, dependencies, audit };

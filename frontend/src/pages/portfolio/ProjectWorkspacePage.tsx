@@ -50,7 +50,7 @@ import { unsavedConfirm, useKanapDialogs } from '../../components/design';
 import { carryListFilters } from '../../lib/listContext';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { CreationActions, CreationPreview, useCreationReturn, useRecordCreation, useTitleCreation } from '../../components/workspace/creation';
-import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
+import { RECORD_HISTORY_TAB_KEY, recordHistoryQueryKey } from '../../components/history/recordHistoryTabKey';
 
 type TabKey = 'summary' | 'tasks' | 'timeline' | 'effort' | 'costs' | 'scoring' | 'relations' | 'knowledge' | typeof RECORD_HISTORY_TAB_KEY;
 type LegacyPanelRoute = 'overview' | 'activity' | 'team';
@@ -412,6 +412,16 @@ export default function ProjectWorkspacePage() {
     }
   }, [canManage, id, isCreate, queryClient, refetch, t]);
 
+  /**
+   * The costs and the History after a write that moves the status, the dates, the effort or the
+   * progress: the move to In progress may freeze the budget, which both show.
+   */
+  const refreshCosts = React.useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ['portfolio-costs'] });
+    // The History tab reads the project by its uuid.
+    if (loadedProjectId) void queryClient.invalidateQueries({ queryKey: recordHistoryQueryKey('portfolio_projects', loadedProjectId) });
+  }, [loadedProjectId, queryClient]);
+
   const handleAddDependency = React.useCallback(async (target: DependencyTarget) => {
     const projectId = form?.id;
     if (!projectId) return;
@@ -551,6 +561,8 @@ export default function ProjectWorkspacePage() {
       setPurposeDirty(false);
       await refetch();
       queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
+      // The dates, the effort and the progress saved here change the costs.
+      refreshCosts();
       return true;
     } catch (error) {
       setSaveError(getApiErrorMessage(error, t, t('portfolio:workspace.project.messages.saveFailed')));
@@ -661,12 +673,13 @@ export default function ProjectWorkspacePage() {
       });
       await refetch();
       queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
+      refreshCosts();
     } catch (error) {
       setSaveError(getApiErrorMessage(error, t, t('portfolio:workspace.project.messages.updateStatusFailed')));
     } finally {
       setPendingStatus(null);
     }
-  }, [id, pendingStatus, refetch, queryClient, t]);
+  }, [id, pendingStatus, refetch, queryClient, t, refreshCosts]);
 
   const handleStatusDialogCancel = React.useCallback(() => {
     setStatusDialogOpen(false);
@@ -683,7 +696,9 @@ export default function ProjectWorkspacePage() {
     await api.post(`/portfolio/projects/${id}/comments`, data);
     await refetch();
     queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
-  }, [id, refetch, queryClient]);
+    // A decision may carry a new status.
+    if (data.new_status) refreshCosts();
+  }, [id, refetch, queryClient, refreshCosts]);
 
   const handleUpdateComment = React.useCallback(async (activityId: string, content: string) => {
     await api.patch(`/portfolio/projects/${id}/comments/${activityId}`, { content });
@@ -1241,7 +1256,7 @@ export default function ProjectWorkspacePage() {
 
         {routeTab === 'costs' && !isCreate && loadedProjectId && (
           <React.Suspense fallback={<WorkspaceTabLoadingFallback label={t('portfolio:labels.costs')} />}>
-            <CostsTab kind="projects" id={loadedProjectId} />
+            <CostsTab kind="projects" id={loadedProjectId} status={form?.status} />
           </React.Suspense>
         )}
 

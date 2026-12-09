@@ -924,6 +924,38 @@
         "actual": "Actual",
         "atCompletion": "At completion"
       },
+      "budget": {
+        "label": "Budget",
+        "notFrozenMark": "(not frozen)",
+        "notFrozenWhy": {
+          "notStarted": "The budget is frozen when the project moves to In progress.",
+          "started": "The budget was not frozen when the project started.",
+          "startedCanFreeze": "The budget was not frozen when the project started. You can freeze it now.",
+          "ended": "The project ended without a frozen budget."
+        },
+        "freeze": "Freeze the budget",
+        "photo": "{{kind}} on {{date}} by {{name}}.",
+        "photoNoName": "{{kind}} on {{date}}.",
+        "kinds": {
+          "first": "Frozen at the first move to In progress",
+          "manual": "Frozen by hand",
+          "redone": "Frozen again"
+        },
+        "redo": "Freeze the budget again",
+        "redoTitle": "Freeze the budget again?",
+        "redoBody": "The budget becomes today's costs. The baseline dates and effort do not change.",
+        "redoConfirm": "Freeze again",
+        "variance": "Variance",
+        "currencyChanged": "The reporting currency changed since the budget was frozen.",
+        "incompleteFx": "An exchange rate was missing: a budget line counted 0.",
+        "incompleteDays": "{{days}} estimated days had no daily cost and counted 0.",
+        "deletedPerson": "Deleted person",
+        "causeAppeared": "{{name}} (new)",
+        "causeDisappeared": "{{name}} (removed)",
+        "causes": "Causes ({{total}})",
+        "causesTitle": "Causes of the variance",
+        "cause": "Cause"
+      },
       "columns": {
         "nature": "Nature"
       },

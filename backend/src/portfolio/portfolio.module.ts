@@ -64,6 +64,7 @@ import { PortfolioEmploymentTypesService } from './portfolio-employment-types.se
 import { PortfolioCostRatesService } from './portfolio-cost-rates.service';
 import { PortfolioTimeCostsService } from './portfolio-time-costs.service';
 import { PortfolioCostsService } from './portfolio-costs.service';
+import { PortfolioCostBaselinesService } from './portfolio-cost-baselines.service';
 import { PortfolioCostWritesService } from './portfolio-cost-writes.service';
 import { PortfolioCapacityReportService } from './services/portfolio-capacity-report.service';
 import { PortfolioClassificationGapsService } from './services/portfolio-classification-gaps.service';
@@ -199,6 +200,7 @@ const entities = [
     PortfolioCostRatesService,
     PortfolioTimeCostsService,
     PortfolioCostsService,
+    PortfolioCostBaselinesService,
     PortfolioCostWritesService,
     PortfolioCapacityReportService,
     PortfolioClassificationGapsService,

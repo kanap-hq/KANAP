@@ -55,6 +55,7 @@ function projectsService() {
   const crud = new PortfolioProjectsCrudService(
     undefined as any, undefined as any, captureAudit() as any, undefined as any,
     undefined as any, undefined as any, undefined as any,
+    undefined as any,
   );
   const dependencies = new PortfolioDependenciesService(undefined as any, captureAudit() as any);
   return new PortfolioProjectsService(
@@ -74,6 +75,7 @@ function httpOf(audit = captureAudit()) {
     audit,
     http: new PortfolioProjectsController(
       projects, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, relations, undefined as any, undefined as any, undefined as any,
+      undefined as any,
     ),
   };
 }

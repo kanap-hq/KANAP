@@ -67,6 +67,7 @@ function services(runner: QueryRunner) {
     quiet as any,
     new ItemNumberService(),
     documents,
+    undefined as any,
   );
   const tasks = new TasksUnifiedService(
     manager.getRepository(Task), audit, undefined as any, { recalculateForTask: async () => undefined } as any, quiet as any, new ItemNumberService(),

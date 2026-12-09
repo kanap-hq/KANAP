@@ -509,6 +509,20 @@ describe('costs entries of a project or a request', () => {
     expect(historyChildTitle(entry('delete', { field: 'amount', year: 2026, before: 500 }), t)).toBe('Entered cost Passage deleted');
     expect(historyChildTitle(entry('update', { field: 'amount', year: 2026, before: 400, after: 500 }), t)).toBeNull();
   });
+
+  it('titles a photo of the budget by its kind in plain words, and gives its total', () => {
+    const photo = (kind: string) => ({
+      ...item({ kind: 'cost_baseline' }, [{ field: 'cost_baseline_kind', after: kind }, { field: 'cost_baseline_total', after: 18200 }]),
+      action: 'create',
+    });
+    expect(['first', 'manual', 'redone'].map((kind) => historyChildTitle(photo(kind), t))).toEqual([
+      'Budget frozen at the first move to In progress',
+      'Budget frozen by hand',
+      'Budget frozen again',
+    ]);
+    expect(historyLines(photo('manual'), context).map((line) => [line.label, line.before, line.after])).toEqual([['Total', undefined, '18,200']]);
+    expect(historySubjectText({ kind: 'cost_baseline' }, t)).toBe('Budget');
+  });
 });
 
 describe('project history entries', () => {

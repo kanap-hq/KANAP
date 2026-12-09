@@ -25,6 +25,7 @@ function makeController() {
   };
   const controller = new PortfolioProjectsController(
     svc as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any,
+    undefined as any,
   );
   const ctx = {
     userId: USER_ID,

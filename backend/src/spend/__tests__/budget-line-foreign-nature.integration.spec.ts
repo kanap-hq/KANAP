@@ -610,7 +610,7 @@ async function testBulkReplacements() {
     const contracts = new ContractsService(none, none, none, none, audit, none, none, none, none, none);
     assert.deepEqual((await contracts.listLinkedSpendItems(w.contractId, { manager: mg })).items.map((i: any) => i.id), [w.opex.id], 'a contract lists its OPEX line only');
     await contracts.bulkReplaceLinkedSpendItems(w.contractId, [], { manager: mg });
-    const projects = new PortfolioProjectsCrudService(mg.getRepository('PortfolioProject') as any, none, audit, none, none, none, none);
+    const projects = new PortfolioProjectsCrudService(mg.getRepository('PortfolioProject') as any, none, audit, none, none, none, none, undefined as any);
     await projects.bulkReplaceOpex(w.projectId, [], { manager: mg, userId: w.budgetUser });
     const requests = new PortfolioRequestsService(none, audit, none, none, none, none, none, none, none);
     await requests.bulkReplaceOpex(w.requestId, [], { manager: mg, userId: w.budgetUser });

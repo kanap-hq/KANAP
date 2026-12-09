@@ -5,12 +5,13 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Link as RouterLink } from 'react-router-dom';
 import api from '../../../api';
 import KanapDialog from '../../../components/design/KanapDialog';
 import InfoHint from '../../../components/workspace/InfoHint';
 import RelationAddPicker from '../../../components/workspace/RelationAddPicker';
 import { RelationRef, RelationsEmpty, RelationsSection } from '../../../components/workspace/RelationsTable';
-import { DASH, refOf } from '../../../components/workspace/relations/helpers';
+import { DASH, pathOf, refOf } from '../../../components/workspace/relations/helpers';
 import { searchBudgetLines } from '../../../components/workspace/relations/sections';
 import { formatAmount, formatDecimal } from '../../../i18n/formatters';
 import { useLocale } from '../../../i18n/useLocale';
@@ -46,6 +47,8 @@ type Props = {
   canWrite: boolean;
   /** Linking and unlinking also need a read of the budget (D7). */
   canLink: boolean;
+  /** A read of the budget: a line's reference and name open its page. */
+  canOpenLines: boolean;
   /** Who covers what, by user id: the names of the team. */
   teamNames: Map<string, string>;
   typeName: (typeId: string | null) => string;
@@ -58,7 +61,7 @@ type Props = {
  * A member of the costs changes a linked line's share (and, on a project, the members it covers) in a
  * dialog; with a read of the budget, links and unlinks a line.
  */
-export default function CostLinesSection({ kind, id, data, year, columnLabel, canWrite, canLink, teamNames, typeName, onError }: Props) {
+export default function CostLinesSection({ kind, id, data, year, columnLabel, canWrite, canLink, canOpenLines, teamNames, typeName, onError }: Props) {
   const { t } = useTranslation(['portfolio', 'common']);
   const locale = useLocale();
   const queryClient = useQueryClient();
@@ -110,12 +113,16 @@ export default function CostLinesSection({ kind, id, data, year, columnLabel, ca
             {data.lines.map((line) => {
               const entry = line.years.find((candidate) => candidate.year === year);
               const covers = (line.covered_user_ids ?? []).map((userId) => teamNames.get(userId)).filter(Boolean);
+              // The address the Relations tab opens a line at; the share window keeps its own button.
+              const opened = (text: React.ReactNode) => (canOpenLines
+                ? <RouterLink to={pathOf('budget', line)} className="kanap-cost-link">{text}</RouterLink>
+                : text);
               return (
                 <tr key={line.id}>
-                  <td><RelationRef>{refOf('budget', line.item_number) ?? DASH}</RelationRef></td>
+                  <td><RelationRef>{line.item_number != null ? opened(refOf('budget', line.item_number)) : DASH}</RelationRef></td>
                   <td>
                     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      {line.product_name}
+                      {opened(line.product_name)}
                       {line.supplier_name && <Box component="span" className="kanap-cost-meta">{`· ${line.supplier_name}`}</Box>}
                       {line.source === 'budget_file' && <InfoHint text={t('portfolio:workspace.costs.lines.fromBudgetFile')} placement="right" />}
                     </Box>

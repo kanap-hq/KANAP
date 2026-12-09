@@ -8,6 +8,8 @@ import { Onboarding1856010000000 } from '../../migrations/1856010000000-onboardi
 import { DataAccessEditByCentre1856250000000 } from '../../migrations/1856250000000-data-access-edit-by-centre';
 import { TaskBudgetLineSingleType1856480000000 } from '../../migrations/1856480000000-task-budget-line-single-type';
 import { PortfolioCosts1856500000000 } from '../../migrations/1856500000000-portfolio-costs';
+import { PortfolioCostLines1856510000000 } from '../../migrations/1856510000000-portfolio-cost-lines';
+import { PortfolioProjectCostBaselines1856520000000 } from '../../migrations/1856520000000-portfolio-project-cost-baselines';
 import { dropUpdatedAtTriggers } from '../../common/updated-at-trigger';
 import {
   DataAccessSession,
@@ -235,15 +237,21 @@ async function testForeignRelations(admin: PgClient): Promise<void> {
     // migrated again after lot 1. The edit-by-centre rule (2026-11-21) redefines lot 5's
     // functions: it goes back first and comes again last, after the single label of the tasks of
     // lines (2026-12-07), which patches functions of both. The daily rates of the portfolio costs
-    // (2026-12-08) also key on users (tenant_id, id): they go back first and come again last.
+    // (2026-12-08) also key on users (tenant_id, id): they go back first and come again last. The
+    // shares of the lines and the photos of a project's budget (2026-12-08) come after them in the
+    // real chain: they go back before them and come again after them, in that order.
     const lotFive = new DataAccessContractPolicies1855400000000();
     const onboarding = new Onboarding1856010000000();
     const editByCentre = new DataAccessEditByCentre1856250000000();
     const singleType = new TaskBudgetLineSingleType1856480000000();
     const portfolioCosts = new PortfolioCosts1856500000000();
+    const costLines = new PortfolioCostLines1856510000000();
+    const costBaselines = new PortfolioProjectCostBaselines1856520000000();
     // The modification date triggers (1856270000000) came later: their WHEN clause names
     // contracts.cost_center_id, which lot 1's down() drops. The database of these migrations' time.
     await dropUpdatedAtTriggers(queryRunner);
+    await costBaselines.down(queryRunner);
+    await costLines.down(queryRunner);
     await portfolioCosts.down(queryRunner);
     await singleType.down(queryRunner);
     await editByCentre.down(queryRunner);
@@ -262,6 +270,8 @@ async function testForeignRelations(admin: PgClient): Promise<void> {
     await editByCentre.up(queryRunner);
     await singleType.up(queryRunner);
     await portfolioCosts.up(queryRunner);
+    await costLines.up(queryRunner);
+    await costBaselines.up(queryRunner);
     assert.equal(await granted(admin, 'companies'), true, 'up() granted again');
     assert.deepEqual(await checkDataAccessAvailability(savepointSession(admin)), { available: true, missing: [] });
     const { rows } = await admin.query(

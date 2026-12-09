@@ -22,6 +22,7 @@ import { formatFigure } from '../figures';
 import { effortTabSx } from './project/effortTabSx';
 import CostLinesSection, { FxMissingMark } from './CostLinesSection';
 import CostItemsSection from './CostItemsSection';
+import CostBudgetBand from './CostBudgetBand';
 import { COSTS_QUERY_KEY, personName, type CostPerson, type Days, type Figures, type RecordCosts } from './costsTypes';
 
 type Person = CostPerson;
@@ -41,6 +42,8 @@ const costsSx: SxProps<Theme> = (theme) => ({
   '& .kanap-cost-meta': { fontSize: 12, color: theme.palette.kanap.text.tertiary, ml: '6px' },
   '& .kanap-cost-person a': { color: 'inherit', textDecoration: 'none' },
   '& .kanap-cost-person a:hover': { textDecoration: 'underline' },
+  '& a.kanap-cost-link': { color: 'inherit', textDecoration: 'none' },
+  '& a.kanap-cost-link:hover': { textDecoration: 'underline' },
   // The size and colour of the warning beside a name in the dependencies table of an asset.
   '& .kanap-cost-missing': {
     fontSize: 14,
@@ -65,10 +68,16 @@ const sumOf = (rows: Figures[], key: FigureKey) => rows.reduce((sum, row) => sum
  *   cost nature, the linked lines outside the reader's access on one row, the total;
  * - the budget lines with their share, and the entered costs, with their gestures for a member of the
  *   costs (`CostLinesSection`, `CostItemsSection`).
+ * A project's band shows its budget, actual, cost at completion and variance (`CostBudgetBand`).
  * A request shows its estimate only, and no one is covered there. Shown to whoever holds
  * `portfolio_costs` (the page hides the tab otherwise).
  */
-export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; id: string }) {
+export default function CostsTab({ kind, id, status }: {
+  kind: 'projects' | 'requests';
+  id: string;
+  /** A project's status, from its record: why its budget is not frozen yet. */
+  status?: string;
+}) {
   const { t } = useTranslation(['portfolio', 'common']);
   const { hasLevel } = useAuth();
   // As the reports that name a contributor: a link only where the page will open.
@@ -76,6 +85,8 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
   // D7: a member of the costs writes; linking a line also needs to read it in the budget.
   const canWrite = hasLevel('portfolio_costs', 'member');
   const canLink = canWrite && hasLevel('budget', 'reader');
+  // As a contributor's name: a line opens only for whoever may open it in the budget.
+  const canOpenLines = hasLevel('budget', 'reader');
   const locale = useLocale();
   const catalogLocale = useCatalogLocale();
   const budgetColumns = useBudgetColumns();
@@ -187,16 +198,20 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
   return (
     <Box sx={[effortTabSx, costsSx] as SxProps<Theme>}>
       <Stack spacing={3}>
-        <Box className="kanap-effort-overview">
-          {columns.map((key) => (
-            <Box key={key} className="kanap-ov-group">
-              <Box className="kanap-ov-main">
-                <Box component="span" className="kanap-ov-label">{columnLabel[key]}</Box>
-                <Box component="span" className="kanap-ov-val">{`${amount(sumOf(data.totals, key))} ${data.currency}`}</Box>
+        {kind === 'projects' && data.budget ? (
+          <CostBudgetBand id={id} status={status} data={data} budget={data.budget} typeName={typeName} onError={setWriteError} />
+        ) : (
+          <Box className="kanap-effort-overview">
+            {columns.map((key) => (
+              <Box key={key} className="kanap-ov-group">
+                <Box className="kanap-ov-main">
+                  <Box component="span" className="kanap-ov-label">{columnLabel[key]}</Box>
+                  <Box component="span" className="kanap-ov-val">{`${amount(sumOf(data.totals, key))} ${data.currency}`}</Box>
+                </Box>
               </Box>
-            </Box>
-          ))}
-        </Box>
+            ))}
+          </Box>
+        )}
 
         <Box className="kanap-section">
           {data.years.length > 1 && <YearTabs currentYear={shownYear} availableYears={data.years} onYearChange={setYear} />}
@@ -314,6 +329,7 @@ export default function CostsTab({ kind, id }: { kind: 'projects' | 'requests'; 
           columnLabel={readColumn}
           canWrite={canWrite}
           canLink={canLink}
+          canOpenLines={canOpenLines}
           teamNames={teamNames}
           typeName={typeName}
           onError={setWriteError}
