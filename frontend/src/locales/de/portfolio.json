@@ -989,7 +989,7 @@
         "useType": "Kosten der Vertragsart verwenden",
         "invalid": "Geben Sie einen Betrag von 0 oder mehr ein, mit höchstens zwei Nachkommastellen.",
         "saveFailed": "Die Tageskosten konnten nicht gespeichert werden.",
-        "rowMissingHint": "Die für diese Person gewählte bepreiste Zeile ist in diesem Jahr nicht vorhanden: Ihre Zeit wird mit den Kosten ihres Mitwirkendenprofils bewertet."
+        "rowMissingHint": "Die für diese Person gewählte bepreiste Zeile ist in {{year}} nicht vorhanden: Ihre Zeit wird zu ihren eigenen Tageskosten oder zu denen ihrer Vertragsart bewertet."
       },
       "writeFailed": "Die Änderung konnte nicht gespeichert werden.",
       "lines": {

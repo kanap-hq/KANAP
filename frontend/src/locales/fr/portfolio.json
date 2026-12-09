@@ -989,7 +989,7 @@
         "useType": "Reprendre le coût du type de contrat",
         "invalid": "Saisissez un montant de 0 ou plus, avec deux décimales au plus.",
         "saveFailed": "Le coût journalier n'a pas pu être enregistré.",
-        "rowMissingHint": "La ligne chiffrée choisie pour cette personne est introuvable cette année : son temps prend le coût de son profil de contributeur."
+        "rowMissingHint": "La ligne chiffrée choisie pour cette personne est introuvable en {{year}} : son temps est valorisé à son propre coût journalier ou à celui de son type de contrat."
       },
       "writeFailed": "La modification n'a pas pu être enregistrée.",
       "lines": {

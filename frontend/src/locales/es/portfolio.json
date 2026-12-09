@@ -989,7 +989,7 @@
         "useType": "Usar el coste del tipo de contrato",
         "invalid": "Introduzca un importe de 0 o más, con dos decimales como máximo.",
         "saveFailed": "No se pudo guardar el coste diario.",
-        "rowMissingHint": "La línea valorada elegida para esta persona no se encuentra este año: su tiempo toma el coste de su perfil de colaborador."
+        "rowMissingHint": "La línea valorada elegida para esta persona no se encuentra en {{year}}: su tiempo se valora a su propio coste diario o al de su tipo de contrato."
       },
       "writeFailed": "No se pudo guardar el cambio.",
       "lines": {
