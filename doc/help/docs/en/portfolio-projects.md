@@ -405,6 +405,8 @@ You do not need a right on the budget to read the lines with their share: the **
 
 The changes of shares, covered members and entered costs show on the **History** tab, for the people who hold the matching level. Each freeze of the budget shows there too, with how it was frozen and its total. When a request becomes a project, its links with their shares and its entered costs follow into the project. Only the links that the person who converts can read are carried over.
 
+Kad, the assistant, reads these costs as the tab shows them to you, and with the **Member** level it sets a share or adds an entered cost after your approval (see [Kad](ai-assistant.md#tool-calls)).
+
 ## Scoring
 
 The **Scoring** tab keeps delivery tied to prioritization.
