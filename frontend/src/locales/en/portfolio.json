@@ -1005,6 +1005,7 @@
         },
         "fromBudgetFile": "Linked by the budget file: counts as a whole line.",
         "fxMissing": "No exchange rate for {{year}}: not counted.",
+        "counted": "Counted in the totals: {{estimate}} estimated, {{atCompletion}} at completion. The rest is on the rows of the members this line covers.",
         "fxMissingHidden": "Some of these lines have no exchange rate: not counted.",
         "covers": "Covers {{names}}",
         "edit": "Edit the share of {{name}}",

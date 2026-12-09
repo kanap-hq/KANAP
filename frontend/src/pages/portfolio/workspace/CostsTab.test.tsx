@@ -587,6 +587,38 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(within(alice).getAllByRole('img', { name: /lines\.fxMissing/ }).length).toBe(2);
   });
 
+  it('shows the rate of the year looked at', async () => {
+    rights.current = { portfolio_costs: 'contributor' };
+    renderTab('projects', {
+      ...DETAILED_LINES,
+      blocks: DETAILED_LINES.blocks.map((block) => ({
+        ...block,
+        people: block.people?.map((entry) => (entry.user_id === 'a'
+          ? { ...entry, daily_rate: 850, rate_origin: 'line' as const, years: entry.years.map((y) => ({ ...y, day_rate: 650, day_rate_origin: 'employment_type' as const })) }
+          : entry)),
+      })),
+    });
+    const cell = (await screen.findAllByText('Alice Doe', { exact: false })).find((node) => node.tagName === 'TD')!;
+    // The person's rate of another year (850) never shows on this one, valued at 650.
+    expect(cell.textContent).toContain('"amount":"650"');
+    expect(cell.textContent).not.toContain('"amount":"850"');
+  });
+
+  it('says on a line that covers members valued on their own what it counts in the totals', async () => {
+    rights.current = { portfolio_costs: 'contributor' };
+    renderTab('projects', {
+      ...DETAILED_LINES,
+      lines: DETAILED_LINES.lines.map((line) => (line.id === 'l1'
+        ? { ...line, years: line.years.map((entry) => ({ ...entry, counted: { estimate: 2173, at_completion: 1353 } })) }
+        : line)),
+    });
+    const hint = await screen.findByRole('img', { name: /lines\.counted/ });
+    expect(hint.getAttribute('aria-label')).toContain('"estimate":"2,173"');
+    expect(hint.getAttribute('aria-label')).toContain('"atCompletion":"1,353"');
+    // Only on the line that covers: one icon.
+    expect(screen.getAllByRole('img', { name: /lines\.counted/ })).toHaveLength(1);
+  });
+
   it('warns on a person whose chosen row is not found this year', async () => {
     rights.current = { portfolio_costs: 'contributor' };
     renderTab('projects', {

@@ -22,8 +22,11 @@ export type CostPerson = {
   covered_by_hidden?: true;
   /** The years the person logged time while the row chosen for them is not on the line: the next rate applies. */
   rate_row_missing_years?: number[];
-  /** `fx_missing`: the time of the year was valued at a row of a line without an exchange rate (not counted). */
-  years: Array<Figures & Days & { fx_missing?: true }>;
+  /**
+   * `day_rate`, `day_rate_origin`: the rate the year is valued at and where it comes from (the tab
+   * shows the year looked at); `fx_missing`: valued at a row of a line without an exchange rate (not counted).
+   */
+  years: Array<Figures & Days & { day_rate?: number | null; day_rate_origin?: CostPerson['rate_origin']; fx_missing?: true }>;
 };
 export type CostEffortLine = { category: 'it' | 'business'; days: number; amount: number; daily_rate: number | null };
 export type CostBlock = { employment_type_id: string | null; years: Figures[]; people?: CostPerson[]; efforts?: CostEffortLine[] };

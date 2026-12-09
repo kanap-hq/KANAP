@@ -138,10 +138,18 @@ export default function CostsTab({ kind, id, status }: {
    * type nor cost of their own, or a contract type without a cost. Its tooltip, opened on hover and
    * on focus, says what is missing and is its accessible name.
    */
+  /** The rate the year shown is valued at, and where it comes from; the person's own for an answer without it. */
+  const rateOfYear = (person: Person): { dailyRate: number | null; origin: Person['rate_origin'] } => {
+    const entry = ofYear(person.years);
+    return entry && entry.day_rate !== undefined
+      ? { dailyRate: entry.day_rate, origin: entry.day_rate_origin ?? 'none' }
+      : { dailyRate: person.daily_rate, origin: person.rate_origin };
+  };
   const personRate = (person: Person, typeId: string | null) => {
-    if (person.rate_origin !== 'none' && person.daily_rate != null) return rate(person.daily_rate, person.rate_origin);
+    const { dailyRate, origin } = rateOfYear(person);
+    if (origin !== 'none' && dailyRate != null) return rate(dailyRate, origin);
     // A row of the line whose currency has no exchange rate: the line's mark.
-    if (person.rate_origin === 'line') return <FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissing', { year: shownYear })} />;
+    if (origin === 'line') return <FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissing', { year: shownYear })} />;
     // Valued at a row of a line out of the reader's view: no rate, no warning (the cover says where it comes from).
     if (person.covered_by_hidden) return null;
     const hint = !person.contributor_id
@@ -183,10 +191,10 @@ export default function CostsTab({ kind, id, status }: {
   const empty = !hasTime && natureRows.length === 0 && !hidden;
   // Who holds the days not valued, for the detailed view: the persons at zero or without a cost, and nobody.
   const unvaluedNames = data.blocks.flatMap((block) => block.people ?? [])
-    .filter((person) => (person.covered_by_hidden && person.daily_rate == null
+    .filter((person) => (person.covered_by_hidden && rateOfYear(person).dailyRate == null
       // Valued out of view: only the logged days that came to nothing.
       ? (ofYear(person.years)?.actual_days ?? 0) > 0 && !ofYear(person.years)?.actual
-      : !person.daily_rate && columns.some((key) => (ofYear(person.years)?.[DAY_KEYS[key]] ?? 0) > 0)))
+      : !rateOfYear(person).dailyRate && columns.some((key) => (ofYear(person.years)?.[DAY_KEYS[key]] ?? 0) > 0)))
     .map((person) => personName(person));
   if (columns.some((key) => (unassigned?.[DAY_KEYS[key]] ?? 0) > 0)) unvaluedNames.push(t('portfolio:workspace.costs.rows.unassigned'));
   const unvaluedHint = data.view === 'detailed' && unvaluedNames.length

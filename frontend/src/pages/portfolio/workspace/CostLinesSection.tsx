@@ -155,7 +155,18 @@ export default function CostLinesSection({ kind, id, data, year, columnLabel, ca
                       : entry?.fx_missing ? <FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissing', { year })} /> : DASH}
                   </td>
                   <td className="r">{entry?.pct != null ? percentText(entry.pct, locale) : DASH}</td>
-                  <td className="r">{entry ? amount(entry.amount) : DASH}</td>
+                  <td className="r">
+                    {entry?.counted && (entry.counted.estimate !== entry.amount || entry.counted.at_completion !== entry.amount) && (
+                      <>
+                        <InfoHint
+                          text={t('portfolio:workspace.costs.lines.counted', { estimate: amount(entry.counted.estimate), atCompletion: amount(entry.counted.at_completion) })}
+                          placement="top"
+                        />
+                        {' '}
+                      </>
+                    )}
+                    {entry ? amount(entry.amount) : DASH}
+                  </td>
                   {canWrite && (
                     <td className="r" style={{ whiteSpace: 'nowrap' }}>
                       {line.source === 'link' && (

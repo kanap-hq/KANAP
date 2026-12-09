@@ -384,7 +384,7 @@ An external contractor is often paid through a budget line, while logging time o
 
 For a covered person:
 
-- when they have a daily cost for the year, their time is valued on their own row like anyone's (estimate, actual and at completion), and the line counts only the rest of its share: its share less their estimate, never below zero. The **Budget lines** table still shows the full share
+- when they have a daily cost for the year, their time is valued on their own row like anyone's (estimate, actual and at completion), and the line counts only the rest of its share: its share less their estimate, never below zero, and what a year of the line cannot take off comes off its other years, the nearest first. The **Budget lines** table still shows the full share
 - without a daily cost for the year, their estimate and remaining work add nothing: the line counts instead, and their logged time stays in the actual
 - when several lines cover the same person, their time comes off one line only: the line of their chosen rate, or else the line linked first
 - the time rows say **covered by** and the line's reference, or **covered by a line outside your access** when only lines you cannot read cover them
