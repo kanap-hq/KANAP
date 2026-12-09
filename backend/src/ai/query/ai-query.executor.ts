@@ -3271,7 +3271,7 @@ export class AiQueryExecutor {
     return named.size === 1 ? [...named][0] : null;
   }
 
-  /** The `cost` block of a project or a request, as get_entity_context gives it (`AiRecordCostsService`). */
+  /** The `cost` block of get_entity_detail on a project or a request (`AiRecordCostsService`). */
   private async costBlock(context: AiExecutionContextWithManager, family: AiCostFamily, recordId: string): Promise<AiRecordCostBlock> {
     return this.recordCosts ? this.recordCosts.costBlock(context, family, recordId) : {};
   }

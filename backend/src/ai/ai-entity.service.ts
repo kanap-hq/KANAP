@@ -3593,7 +3593,7 @@ export class AiEntityService {
     };
   }
 
-  /** The `cost` block of a project or a request, as get_entity_detail gives it (`AiRecordCostsService`). */
+  /** The `cost` block of get_entity_context on a project or a request (`AiRecordCostsService`). */
   private async costBlock(context: AiExecutionContextWithManager, family: AiCostFamily, recordId: string): Promise<AiRecordCostBlock> {
     return this.recordCosts ? this.recordCosts.costBlock(context, family, recordId) : {};
   }
