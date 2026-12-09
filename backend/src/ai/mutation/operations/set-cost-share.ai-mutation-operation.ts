@@ -29,6 +29,7 @@ type SetCostShareInput = {
   year: number;
   pct?: number | null;
   amount?: number | null;
+  whole_line?: boolean | null;
 };
 
 const LINE_REF = /^(?:BL|OPX|CPX)-?(\d+)$/i;
@@ -47,7 +48,7 @@ export const AI_COST_WRITES_LIMITS = 'Kad does not freeze the budget or take it 
 @Injectable()
 export class SetCostShareAiMutationOperation implements AiMutationOperation<SetCostShareInput> {
   readonly toolName = 'set_cost_share' as const;
-  readonly description = 'Create a preview to set the share of one budget line linked to a project or a request for one fiscal year, as a percentage of the line or as an amount, as the Costs tab does. Requires explicit user approval before execution.';
+  readonly description = 'Create a preview to set the share of one budget line linked to a project or a request for one fiscal year, as a percentage of the line or as an amount, or to count the whole line again, as the Costs tab does. Requires explicit user approval before execution.';
   readonly inputSchema = z.object({
     entity_type: z.enum(AI_COST_FAMILIES).describe('`projects` or `requests`: the record whose costs count the line.'),
     ref: z.string().trim().min(1).describe('The project or the request: PRJ-n, REQ-n or its UUID.'),
@@ -55,6 +56,7 @@ export class SetCostShareAiMutationOperation implements AiMutationOperation<SetC
     year: z.number().int().describe('The fiscal year of the share, for example 2026.'),
     pct: z.number().optional().describe('The share as a percentage of the line, from 0 to 100. Give `pct` or `amount`, not both.'),
     amount: z.number().optional().describe('The share as an amount in the reporting currency, 0 or more. Give `pct` or `amount`, not both.'),
+    whole_line: z.boolean().optional().describe('`true` to count the whole line again for the year, instead of `pct` or `amount`.'),
   });
   readonly inputSummary = {
     entity_type: '`projects` or `requests`.',
@@ -63,6 +65,7 @@ export class SetCostShareAiMutationOperation implements AiMutationOperation<SetC
     year: 'The fiscal year of the share.',
     pct: 'The share as a percentage of the line (0 to 100); or `amount`.',
     amount: 'The share as an amount in the reporting currency; or `pct`.',
+    whole_line: '`true` to count the whole line again for the year; or `pct` or `amount`.',
   };
   readonly businessResource = 'portfolio_costs';
   /** The Costs tab's routes open the record at reader level (`costsOwner`), then ask the costs right. */
@@ -71,7 +74,7 @@ export class SetCostShareAiMutationOperation implements AiMutationOperation<SetC
     entity_type: 'project_costs',
     fields: ['cost_share'],
     reversible: false,
-    prompt_hint: `Use \`set_cost_share\` to set the share of a budget line linked to a project or a request for one fiscal year ("fixe la part de BL-12 sur PRJ-5 à 30 % en 2026"): \`entity_type\`, \`ref\`, \`line\`, \`year\`, and \`pct\` or \`amount\`. Read the record's \`cost\` block first (get_entity_detail): its \`lines\` give each linked line with its share per year. It needs the Portfolio costs right at member level. ${AI_COST_WRITES_LIMITS}`,
+    prompt_hint: `Use \`set_cost_share\` to set the share of a budget line linked to a project or a request for one fiscal year ("fixe la part de BL-12 sur PRJ-5 à 30 % en 2026"): \`entity_type\`, \`ref\`, \`line\`, \`year\`, and \`pct\` or \`amount\`, or \`whole_line\` true to count the whole line again ("remets BL-12 en ligne entière"). Read the record's \`cost\` block first (get_entity_detail): its \`lines\` give each linked line with its share per year. It needs the Portfolio costs right at member level. ${AI_COST_WRITES_LIMITS}`,
   };
 
   constructor(
@@ -83,8 +86,12 @@ export class SetCostShareAiMutationOperation implements AiMutationOperation<SetC
   async prepareCreatePreview(context: AiExecutionContextWithManager, input: SetCostShareInput): Promise<AiPreparedMutationPreview> {
     const hasPct = input.pct != null;
     const hasAmount = input.amount != null;
-    if (hasPct === hasAmount) throw new BadRequestException('Give the share as a percentage (`pct`) or as an amount (`amount`), one of the two.');
-    const { year, share } = parseShareBody({ year: input.year, ...(hasPct ? { pct: input.pct } : { amount: input.amount }) });
+    const wholeLine = input.whole_line === true;
+    // The whole line is asked by name: a share the model forgot to give never clears one.
+    if ([hasPct, hasAmount, wholeLine].filter(Boolean).length !== 1) {
+      throw new BadRequestException('Give the share as a percentage (`pct`), as an amount (`amount`), or `whole_line` true to count the whole line again: one of the three.');
+    }
+    const { year, share } = parseShareBody({ year: input.year, ...(hasPct ? { pct: input.pct } : hasAmount ? { amount: input.amount } : {}) });
     const owner = await resolveAiCostOwner(context, this.policy, input.entity_type, input.ref);
     const costs = await readAiCostOwnerCosts(this.costs, context, owner);
     const wanted = String(input.line ?? '').trim();
@@ -164,7 +171,8 @@ export class SetCostShareAiMutationOperation implements AiMutationOperation<SetC
     if (!isDeepStrictEqual(stored, (preview.current_values?.share as CostShare | null) ?? null)) {
       throw new ConflictException(`The share of this line for ${year} changed after the preview was created.`);
     }
-    const share = (mutation.share ?? {}) as CostShare;
+    // No share: the whole line again, as the screen's `{ year }` without a value.
+    const share = (mutation.share ?? {}) as CostShare | Record<string, never>;
     await this.writes.setShare(owner.family === 'projects' ? 'project' : 'request', context.tenantId, owner.id, lineId, { year, ...share }, {
       manager: context.manager,
       userId: context.userId ?? null,

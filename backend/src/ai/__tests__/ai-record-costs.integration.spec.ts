@@ -340,6 +340,21 @@ async function testTheTwoWrites(): Promise<void> {
       [s.tenantId, s.project]);
     assert.deepEqual([shareAudit.source, shareAudit.source_ref], ['ai_chat', share.preview_id], 'History: a change by Kad');
 
+    // The whole line again, asked by name; a share the model forgot to give clears nothing.
+    assert.match(await refusal(() => card(ctx, 'set_cost_share', { entity_type: 'projects', ref: 'PRJ-1', line: 'BL-1', year: Y })), /one of the three/);
+    const whole = await card(ctx, 'set_cost_share', { entity_type: 'projects', ref: 'PRJ-1', line: 'BL-1', year: Y, whole_line: true });
+    assert.deepEqual(whole.changes.cost_share, { label: `Share ${Y}`, from: '30 %', to: 'Whole line', format: 'text' });
+    const reset = await app.get(AiMutationPreviewService).executePreview(ctx, whole.preview_id);
+    assert.equal(reset.status, 'executed', reset.error_message);
+    const [{ shares: cleared }] = await runner.query(`SELECT shares FROM portfolio_project_opex WHERE tenant_id = $1 AND project_id = $2 AND opex_id = $3`, [s.tenantId, s.project, s.lines.A]);
+    assert.deepEqual(cleared, {}, 'the share as the screen clears it');
+    const [resetAudit] = await runner.query(
+      `SELECT source, before_json, after_json FROM audit_log WHERE tenant_id = $1 AND record_id = $2 AND table_name = 'portfolio_cost_shares' AND source_ref = $3`,
+      [s.tenantId, s.project, whole.preview_id]);
+    assert.deepEqual([resetAudit.source, resetAudit.before_json.shares, resetAudit.after_json.shares], ['ai_chat', { [Y]: { pct: 30 } }, {}], 'History: the whole line again, by Kad');
+    await runner.query(`UPDATE portfolio_project_opex SET shares = $4::jsonb WHERE tenant_id = $1 AND project_id = $2 AND opex_id = $3`,
+      [s.tenantId, s.project, s.lines.A, JSON.stringify({ [Y]: { pct: 30 } })]);
+
     const item = await card(ctx, 'add_cost_item', { entity_type: 'requests', ref: 'REQ-1', label: 'Licences', cost_nature: 'software', amounts: { [Y]: 2500 } });
     assert.equal(item.summary, `Add the entered cost "Licences" to REQ-1 "Costed request": ${Y}: 2500 EUR.`);
     assert.deepEqual(Object.keys(item.changes), ['cost_item', 'cost_nature', 'cost_amounts']);
