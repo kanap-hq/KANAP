@@ -203,7 +203,7 @@ const AI_COST_IMPORTERS = [
 
 function testNoAiImport() {
   const importers = sourcesUnder('ai')
-    .filter((file) => /portfolio-(?:time-)?costs|portfolio-cost-writes|portfolio-cost-baselines/.test(file.text))
+    .filter((file) => /portfolio-(?:time-)?costs|portfolio-cost-(?:writes|baselines|rates)/.test(file.text))
     .map((file) => file.rel);
   assert.deepEqual(importers.sort(), AI_COST_IMPORTERS);
 }
