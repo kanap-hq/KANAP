@@ -988,7 +988,8 @@
         "inheritedNone": "{{type}} · no daily cost",
         "useType": "Use the contract type's cost",
         "invalid": "Enter an amount of 0 or more, two decimals at most.",
-        "saveFailed": "The daily cost could not be saved."
+        "saveFailed": "The daily cost could not be saved.",
+        "rowMissingHint": "The line's row chosen for this person is not found this year: their time takes their contributor profile's cost."
       },
       "writeFailed": "The change could not be saved.",
       "lines": {
@@ -1016,6 +1017,12 @@
         "pctOf": "Share of {{year}} in percent",
         "amountOf": "Share of {{year}} in {{currency}}",
         "covered": "Members covered by this line",
+        "rateOf": "Rate of {{name}}",
+        "cardRate": "Contributor profile cost",
+        "rateOption": "{{label}} · {{rate}}",
+        "rateRow": "Costed line {{position}}",
+        "rateRowUnnamed": "Costed line without description",
+        "rateMissing": "{{label}} (no longer on the line)",
         "saveFailed": "The share could not be saved."
       },
       "items": {

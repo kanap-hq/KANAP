@@ -437,9 +437,75 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     fireEvent.click(alice);
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /Bob Doe/ }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'buttons.save' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/covered', { user_ids: ['b'] }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/covered', { user_ids: ['b'], rate_rows: { b: null } }));
     // No share changed: none sent.
     expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers each ticked member the rate of the profile or a row priced per day of the line, and sends the choices', async () => {
+    rights.current = { portfolio_costs: 'member' };
+    const rated = {
+      ...DETAILED_LINES,
+      lines: DETAILED_LINES.lines.map((line) => (line.id === 'l1'
+        ? {
+          ...line,
+          covered_rate_rows: { a: { row_key: 'k1', label: 'Senior consultant' } },
+          day_rates: [
+            { row_key: 'k1', position: 1, label: 'Senior consultant', year: YEAR, daily_rate: 600 },
+            { row_key: 'k3', position: 3, label: '', year: YEAR, daily_rate: 450 },
+          ],
+        }
+        : { ...line, day_rates: [] })),
+    };
+    renderTab('projects', rated);
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.lines.edit {"name":"Workday licence"}' }));
+    const dialog = await screen.findByRole('dialog');
+    const aliceRate = within(dialog).getByRole('combobox', { name: 'portfolio:workspace.costs.lineDialog.rateOf {"name":"Alice Doe"}' });
+    expect(aliceRate.textContent).toContain('Senior consultant');
+    // Bob unticked: no list; ticked, the list opens on the profile's cost.
+    expect(within(dialog).queryByRole('combobox', { name: /Bob Doe/ })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Bob Doe/ }));
+    const bobRate = within(dialog).getByRole('combobox', { name: 'portfolio:workspace.costs.lineDialog.rateOf {"name":"Bob Doe"}' });
+    expect(bobRate.textContent).toContain('portfolio:workspace.costs.lineDialog.cardRate');
+    fireEvent.mouseDown(bobRate);
+    const options = await screen.findAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual([
+      'portfolio:workspace.costs.lineDialog.cardRate',
+      expect.stringContaining('Senior consultant'),
+      // A row without a label is named by its place.
+      expect.stringMatching(/lineDialog\.rateRow .*position.*3/),
+    ]);
+    fireEvent.click(options[2]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'buttons.save' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/covered', {
+      user_ids: ['a', 'b'], rate_rows: { a: { row_key: 'k1' }, b: { row_key: 'k3' } },
+    }));
+  });
+
+  it('shows no rate list on a line without a row priced per day, and a choice whose row is gone by its label', async () => {
+    rights.current = { portfolio_costs: 'member' };
+    renderTab('projects', {
+      ...DETAILED_LINES,
+      lines: DETAILED_LINES.lines.map((line) => (line.id === 'l1'
+        ? { ...line, covered_user_ids: ['a', 'b'], covered_rate_rows: { b: { row_key: 'gone', label: 'Architect' } }, day_rates: [] }
+        : line)),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.lines.edit {"name":"Workday licence"}' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('combobox', { name: /Alice Doe/ })).toBeNull();
+    expect(within(dialog).getByRole('combobox', { name: /Bob Doe/ }).textContent).toContain('lineDialog.rateMissing {"label":"Architect"}');
+  });
+
+  it('warns on a person whose chosen row is not found this year', async () => {
+    rights.current = { portfolio_costs: 'contributor' };
+    renderTab('projects', {
+      ...DETAILED_LINES,
+      blocks: DETAILED_LINES.blocks.map((block) => ({
+        ...block,
+        people: block.people?.map((entry) => (entry.user_id === 'a' ? { ...entry, rate_row_missing_years: [YEAR] } : entry)),
+      })),
+    });
+    expect(await screen.findByRole('img', { name: 'portfolio:workspace.costs.rate.rowMissingHint' })).toBeInTheDocument();
   });
 
   it('has no covered member on a request', async () => {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Checkbox, FormControlLabel, IconButton, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Checkbox, FormControlLabel, IconButton, MenuItem, Select, TextField, Tooltip, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
@@ -19,7 +19,7 @@ import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { parseAmount } from '../../contracts/contractForm';
 import { effortTabSx } from './project/effortTabSx';
 import { portfolioRelationsKey } from './portfolioRelations';
-import { COSTS_QUERY_KEY, personName, type CostLine, type RecordCosts } from './costsTypes';
+import { COSTS_QUERY_KEY, personName, type CostDayRate, type CostLine, type RecordCosts } from './costsTypes';
 
 /** A percentage as the tab shows it ("12.5%", "12,5 %"). */
 export function percentText(value: number, locale: string): string {
@@ -27,6 +27,16 @@ export function percentText(value: number, locale: string): string {
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
+
+/** The value of the rate list for the cost of the contributor profile. */
+const CARD_RATE = '';
+
+/** The row a stored choice names among the rows offered: its key, else its label (a year entered by hand). */
+function offeredRow(rows: readonly CostDayRate[], choice: { row_key: string; label: string }): CostDayRate | null {
+  const label = choice.label.trim().toLowerCase();
+  return rows.find((row) => row.row_key === choice.row_key)
+    ?? (label ? rows.find((row) => row.label.trim().toLowerCase() === label) ?? null : null);
+}
 
 /** The warning of an amount without an exchange rate: the icon alone, its sentence in a tooltip and as its name. */
 export function FxMissingMark({ text }: { text: string }) {
@@ -238,6 +248,12 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
   const team = kind === 'projects' ? data.team : undefined;
   const initialCovered = React.useMemo(() => [...(line.covered_user_ids ?? [])].sort(), [line]);
   const [covered, setCovered] = React.useState<string[]>(initialCovered);
+  // The row each covered member's time is valued at, by user id ('' for the contributor profile's cost).
+  const dayRates = line.day_rates ?? [];
+  const initialRates = React.useMemo(() => Object.fromEntries(
+    Object.entries(line.covered_rate_rows ?? {}).map(([userId, choice]) => [userId, choice.row_key]),
+  ) as Record<string, string>, [line]);
+  const [rates, setRates] = React.useState<Record<string, string>>(initialRates);
   const [error, setError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
 
@@ -263,11 +279,13 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
       }
       shares.push(value == null ? { year: Number(key) } : { year: Number(key), [draft.last]: value });
     }
-    const coveredChanged = !!team && [...covered].sort().join() !== initialCovered.join();
+    const rateRows = Object.fromEntries(covered.map((userId) => [userId, rates[userId] ? { row_key: rates[userId] } : null]));
+    const ratesChanged = covered.some((userId) => (rates[userId] ?? CARD_RATE) !== (initialRates[userId] ?? CARD_RATE));
+    const coveredChanged = !!team && ([...covered].sort().join() !== initialCovered.join() || ratesChanged);
     setSaving(true);
     try {
       for (const body of shares) await api.put(`${base}/${line.id}/shares`, body);
-      if (coveredChanged) await api.put(`${base}/${line.id}/covered`, { user_ids: covered });
+      if (coveredChanged) await api.put(`${base}/${line.id}/covered`, { user_ids: covered, rate_rows: rateRows });
       await onSaved();
     } catch (failure) {
       setError(getApiErrorMessage(failure, t, t('portfolio:workspace.costs.lineDialog.saveFailed')));
@@ -277,6 +295,28 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
   };
 
   const fieldSx = { width: 110, '& input': { textAlign: 'right' } } as const;
+  const rowText = (row: CostDayRate) => t('portfolio:workspace.costs.lineDialog.rateOption', {
+    label: row.label.trim() || t('portfolio:workspace.costs.lineDialog.rateRow', { position: row.position }),
+    rate: t('portfolio:workspace.costs.rate.perDay', { amount: formatDecimal(row.daily_rate, locale, 2), currency: data.currency }),
+  });
+  /**
+   * The rate list of a covered member: the cost of their contributor profile, then the rows priced per
+   * day of the line. A stored choice whose row is not among them reads with its label kept.
+   */
+  const rateOptions = (userId: string) => {
+    const stored = line.covered_rate_rows?.[userId];
+    const offered = dayRates.some((row) => row.row_key === stored?.row_key);
+    const found = stored && !offered ? offeredRow(dayRates, stored) : null;
+    return [
+      <MenuItem key={CARD_RATE} value={CARD_RATE}>{t('portfolio:workspace.costs.lineDialog.cardRate')}</MenuItem>,
+      ...dayRates.map((row) => <MenuItem key={row.row_key} value={row.row_key}>{rowText(row)}</MenuItem>),
+      ...(stored && !offered ? [
+        <MenuItem key={stored.row_key} value={stored.row_key}>
+          {found ? rowText(found) : t('portfolio:workspace.costs.lineDialog.rateMissing', { label: stored.label || t('portfolio:workspace.costs.lineDialog.rateRowUnnamed') })}
+        </MenuItem>,
+      ] : []),
+    ];
+  };
   return (
     <KanapDialog
       open
@@ -328,27 +368,42 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
           <Box sx={{ mt: 2 }}>
             <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary', mb: 0.5 }}>{t('portfolio:workspace.costs.lineDialog.covered')}</Typography>
             {team.map((member) => (
-              <FormControlLabel
-                key={member.user_id}
-                sx={{ display: 'flex', ml: 0, '& .MuiFormControlLabel-label': { fontSize: 13 } }}
-                control={(
-                  <Checkbox
+              <Box key={member.user_id} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <FormControlLabel
+                  sx={{ display: 'flex', ml: 0, flex: 1, minWidth: 0, '& .MuiFormControlLabel-label': { fontSize: 13 } }}
+                  control={(
+                    <Checkbox
+                      size="small"
+                      checked={covered.includes(member.user_id)}
+                      onChange={(event) => setCovered((current) => (event.target.checked
+                        ? [...current, member.user_id]
+                        : current.filter((userId) => userId !== member.user_id)))}
+                    />
+                  )}
+                  label={(
+                    <>
+                      {personName(member)}
+                      <Box component="span" className="kanap-cost-meta" sx={{ ml: '6px', fontSize: 12, color: 'kanap.text.tertiary' }}>
+                        {typeName(member.employment_type_id)}
+                      </Box>
+                    </>
+                  )}
+                />
+                {/* The rate: shown for a ticked member of a line that has rows priced per day (or a choice kept). */}
+                {covered.includes(member.user_id) && (dayRates.length > 0 || line.covered_rate_rows?.[member.user_id]) && (
+                  <Select
+                    variant="standard"
                     size="small"
-                    checked={covered.includes(member.user_id)}
-                    onChange={(event) => setCovered((current) => (event.target.checked
-                      ? [...current, member.user_id]
-                      : current.filter((userId) => userId !== member.user_id)))}
-                  />
+                    value={rates[member.user_id] ?? CARD_RATE}
+                    displayEmpty
+                    onChange={(event) => setRates((current) => ({ ...current, [member.user_id]: String(event.target.value) }))}
+                    SelectDisplayProps={{ 'aria-label': t('portfolio:workspace.costs.lineDialog.rateOf', { name: personName(member) }) } as React.HTMLAttributes<HTMLDivElement>}
+                    sx={{ width: 240, fontSize: 13 }}
+                  >
+                    {rateOptions(member.user_id)}
+                  </Select>
                 )}
-                label={(
-                  <>
-                    {personName(member)}
-                    <Box component="span" className="kanap-cost-meta" sx={{ ml: '6px', fontSize: 12, color: 'kanap.text.tertiary' }}>
-                      {typeName(member.employment_type_id)}
-                    </Box>
-                  </>
-                )}
-              />
+              </Box>
             ))}
           </Box>
         )}

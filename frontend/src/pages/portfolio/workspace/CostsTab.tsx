@@ -263,6 +263,20 @@ export default function CostsTab({ kind, id, status }: {
                               })}
                               {' · '}
                               {personRate(person, block.employment_type_id)}
+                              {person.rate_row_missing_years?.includes(shownYear) && (
+                                <>
+                                  {' '}
+                                  <Tooltip title={t('portfolio:workspace.costs.rate.rowMissingHint')} placement="top">
+                                    <WarningAmberOutlinedIcon
+                                      tabIndex={0}
+                                      role="img"
+                                      aria-hidden={false}
+                                      aria-label={t('portfolio:workspace.costs.rate.rowMissingHint')}
+                                      className="kanap-cost-missing"
+                                    />
+                                  </Tooltip>
+                                </>
+                              )}
                               {covered && ` · ${covered}`}
                             </Box>
                           </td>
