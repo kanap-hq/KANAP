@@ -227,6 +227,8 @@ const BLOCK_TO_ROUTE_KEYS: Readonly<Record<string, string>> = {
   actual_amount: 'actual',
   at_completion_amount: 'at_completion',
   budget_amount: 'budget',
+  days_not_costed: 'unvalued',
+  days_without_person: 'unassigned',
 };
 
 /**
@@ -247,6 +249,9 @@ function assertUnitsReadable(block: any, where: string): void {
   };
   walk(block, 'cost');
   assert.equal('blocks' in block, false, `${where}: the time by contract type is named so`);
+  // The days whose cost is not counted, all contract types together: a row of its own name.
+  assert.equal('unvalued' in block || 'unassigned' in block, false, `${where}: the days without a cost are named so`);
+  assert.ok(Array.isArray(block.days_not_costed), `${where}: days_not_costed`);
 }
 
 /** Every amount and every number of days of Kad's block is the route's, at the same place. */

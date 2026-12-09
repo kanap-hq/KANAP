@@ -776,7 +776,9 @@ wrong unit: the reporting currency comes first (`currency`), an amount is named
 `..._amount` (`estimate_amount`, `actual_amount`, `at_completion_amount`,
 `budget_amount`; or `amount`, `line_amount`, `daily_rate`), a number of days
 `..._days`, and the time by contract type is `time_by_contract_type`, each row
-with its `contract_type`. The Costs tab's buttons (`can_freeze`, `can_redo`)
+with its `contract_type`. The days whose cost is not counted (no daily cost, a
+daily cost of 0, or no person), all contract types together, are
+`days_not_costed`; the days of no person (detailed view) `days_without_person`. The Costs tab's buttons (`can_freeze`, `can_redo`)
 are left out. The block holds the estimate, the actual
 and the cost at completion by fiscal year, by contract type and by cost nature,
 the linked budget lines with their share, the entered costs, and for a project

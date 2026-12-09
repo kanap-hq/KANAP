@@ -68,9 +68,15 @@ const AMOUNT_KEYS: Readonly<Record<string, string>> = {
   budget: 'budget_amount',
 };
 
-/** The blocks of the route, named by what they hold. */
+/**
+ * The blocks of the route, named by what they hold: the time by contract type; the days whose cost
+ * is not counted (no daily cost, a daily cost of 0, or no person), all contract types together;
+ * the days that belong to no person (detailed view).
+ */
 const BLOCK_KEYS: Readonly<Record<string, string>> = {
   blocks: 'time_by_contract_type',
+  unvalued: 'days_not_costed',
+  unassigned: 'days_without_person',
 };
 
 /**
@@ -88,10 +94,12 @@ function kadCostView(cost: ProjectCosts | RecordCosts): Record<string, unknown> 
       .map(([key, entry]) => [typeof entry === 'number' ? AMOUNT_KEYS[key] ?? key : key, shape(entry)]));
   };
   const typeNames = new Map(cost.employment_types.map((type) => [type.id, type.name]));
-  const { currency, employment_types: _types, blocks, ...rest } = cost;
+  const { currency, employment_types: _types, blocks, unvalued, unassigned, ...rest } = cost;
   const named = {
     currency,
     ...rest,
+    [BLOCK_KEYS.unvalued]: unvalued,
+    ...(unassigned ? { [BLOCK_KEYS.unassigned]: unassigned } : {}),
     [BLOCK_KEYS.blocks]: blocks.map((block) => ({
       contract_type: block.employment_type_id ? typeNames.get(block.employment_type_id) ?? null : null,
       ...block,
