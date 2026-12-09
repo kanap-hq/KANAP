@@ -391,6 +391,27 @@ async function testTheTimeZoneOfThePerson(): Promise<void> {
   console.log('ok - the cost block reads in the person\'s time zone, as the Costs tab');
 }
 
+/**
+ * A person who reads in French: the reasons stay English sentences, with the right and its level
+ * named as the Roles screen names them in their language.
+ */
+async function testTheRightInThePersonsLanguage(): Promise<void> {
+  const { AiQueryExecutor } = require('../query/ai-query.executor');
+  await inTransaction(async (runner, s) => {
+    await runner.query(`UPDATE users SET locale = 'fr' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [s.tenantId, [s.users.none, s.users.reader, s.users.member]]);
+    const reason = async (account: Account, ref: string, field: string) => {
+      const detail = await app.get(AiQueryExecutor).executeDetail(aiContext(runner, s, account), { entity_type: 'projects', entity_id: ref });
+      return detail.fields_withheld!.find((entry: any) => entry.field === field)!.reason;
+    };
+    const none = await reason('none', 'PRJ-1', 'cost');
+    assert.match(none, /"Coûts du portefeuille" right at the "Lecteur" level/);
+    assert.doesNotMatch(none, /Portfolio costs/);
+    assert.match(await reason('reader', 'PRJ-1', 'cost.people'), /"Lecteur détaillé" level of the "Coûts du portefeuille" right/);
+    assert.match(await reason('member', 'PRJ-3', 'cost.budget'), /"Membre" level of the "Coûts du portefeuille" right/);
+  });
+  console.log('ok - the reasons name the right and its level in the person\'s language');
+}
+
 async function card(ctx: any, tool: string, input: Record<string, unknown>): Promise<any> {
   const { AiToolRegistry } = require('../ai-tool.registry');
   await ctx.manager.query(
@@ -693,6 +714,7 @@ async function run(): Promise<void> {
     for (const [name, test] of [
       ['five accounts', testTheBlockForFiveAccounts],
       ['time zone', testTheTimeZoneOfThePerson],
+      ['language', testTheRightInThePersonsLanguage],
       ['two writes', testTheTwoWrites],
       ['business contributors', testTheBusinessContributors],
       ['mcp', testTheMcpServer],

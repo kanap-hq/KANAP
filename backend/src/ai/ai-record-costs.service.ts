@@ -8,7 +8,8 @@ import type { AiExecutionContextWithManager } from './ai.types';
 import type { AiWithheldField } from './query/ai-filter.types';
 import { entityNotFound, resolveAiEntityReference } from './ai-entity-reference.util';
 import { assertRecordInWriteScope } from './mutation/ai-write-levels';
-import { costShareWords } from './ai-write-texts';
+import { costShareWords, personWriteLanguage, type AiWriteLanguage } from './ai-write-texts';
+import { aiPermissionLevelLabel, aiResourceLabel } from './ai-role-labels';
 
 /** The families whose record carries a `cost` block. */
 export type AiCostFamily = 'projects' | 'requests';
@@ -24,23 +25,38 @@ export type AiRecordCostBlock = {
   fields_partial?: AiWithheldField[];
 };
 
-const NO_RIGHT: AiWithheldField = {
-  field: 'cost',
-  reason: 'The cost is not readable with your rights (Portfolio costs, reader level): it is withheld, which does not mean it is zero. The effort in days stays readable.',
-};
+/**
+ * The costs right and its levels as the Roles screen names them in the person's language
+ * ("Coûts du portefeuille", "Lecteur détaillé"): the model repeats them in its answer.
+ */
+type CostRightWords = { right: string; reader: string; detailed: string; member: string };
 
-const NO_DETAIL: AiWithheldField = {
+function costRightWords(language: AiWriteLanguage): CostRightWords {
+  return {
+    right: aiResourceLabel('portfolio_costs', language) ?? 'Portfolio costs',
+    reader: aiPermissionLevelLabel('reader', language, 'portfolio_costs'),
+    detailed: aiPermissionLevelLabel('contributor', language, 'portfolio_costs'),
+    member: aiPermissionLevelLabel('member', language, 'portfolio_costs'),
+  };
+}
+
+const noRight = (words: CostRightWords): AiWithheldField => ({
+  field: 'cost',
+  reason: `The cost is not readable with your rights (the "${words.right}" right at the "${words.reader}" level): it is withheld, which does not mean it is zero. The effort in days stays readable.`,
+});
+
+const noDetail = (words: CostRightWords): AiWithheldField => ({
   field: 'cost.people',
-  reason: 'The cost of each person and the daily rates need the Detailed reader level of Portfolio costs: the time is given by contract type only, and no person\'s cost may be deduced from it.',
-};
+  reason: `The cost of each person and the daily rates need the "${words.detailed}" level of the "${words.right}" right: the time is given by contract type only, and no person's cost may be deduced from it.`,
+});
 
 /**
  * Why a project's budget is not frozen, by its status, as the Costs tab says it (`notFrozenWhy`):
  * not started yet, started without a frozen budget, ended without one. Kad never freezes it.
  */
-function notFrozen(status: string): AiWithheldField {
+function notFrozen(status: string, words: CostRightWords): AiWithheldField {
   const why = status === 'in_progress' || status === 'in_testing' || status === 'on_hold'
-    ? 'The budget was not frozen when the project started: a person with the Member level of the Portfolio costs right freezes it with the Freeze the budget button of the project\'s Costs tab.'
+    ? `The budget was not frozen when the project started: a person with the "${words.member}" level of the "${words.right}" right freezes it with the Freeze the budget button of the project's Costs tab.`
     : status === 'done' || status === 'cancelled'
       ? 'The project ended without a frozen budget.'
       : 'The budget of this project is not frozen yet: it is frozen when the project moves to In progress.';
@@ -133,7 +149,8 @@ export class AiRecordCostsService {
 
   async costBlock(context: AiExecutionContextWithManager, family: AiCostFamily, recordId: string): Promise<AiRecordCostBlock> {
     const access = await this.policy.effectiveAccess(context, context.manager);
-    if (!hasLevel(access, 'portfolio_costs', 'reader')) return { fields_withheld: [NO_RIGHT] };
+    const words = costRightWords(await personWriteLanguage(context.manager, context.tenantId, context.userId, context.screenLanguage));
+    if (!hasLevel(access, 'portfolio_costs', 'reader')) return { fields_withheld: [noRight(words)] };
     const view = costsViewOf(access);
     // The person's time zone dates the hours logged and today, as the Costs tab's `?tz=` does.
     const opts = { manager: context.manager, timeZone: context.timeZone, readsBudget: hasLevel(access, 'budget', 'reader') };
@@ -144,9 +161,9 @@ export class AiRecordCostsService {
       })
       : await this.costs.requestCosts(context.tenantId, recordId, view, opts);
 
-    const withheld: AiWithheldField[] = view === 'reader' ? [NO_DETAIL] : [];
+    const withheld: AiWithheldField[] = view === 'reader' ? [noDetail(words)] : [];
     const budget = family === 'projects' ? (cost as ProjectCosts).budget : null;
-    if (budget?.state === 'not_frozen') withheld.push(notFrozen(await projectStatus(context, recordId)));
+    if (budget?.state === 'not_frozen') withheld.push(notFrozen(await projectStatus(context, recordId), words));
     if (budget?.state === 'frozen' && budget.currency_changed) withheld.push(CURRENCY_CHANGED);
     const partial: AiWithheldField[] = cost.hidden_lines || (budget?.state === 'frozen' && budget.baseline.hidden_lines) ? [HIDDEN_LINES] : [];
     return {
