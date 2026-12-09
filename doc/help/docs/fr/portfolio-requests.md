@@ -283,6 +283,8 @@ Quand la demande devient un projet, ses liens avec leurs parts et ses coûts sai
 
 Les montants sont calculés à chaque ouverture de l'onglet : un nouveau coût journalier ou une ligne révisée s'affiche aussitôt.
 
+Kad, l'assistant, lit ces coûts tels que l'onglet vous les montre, et avec le niveau **Membre** il fixe une part ou ajoute un coût saisi après votre approbation (voir [Kad](ai-assistant.md#tool-calls)).
+
 ## Relations
 
 L'onglet **Relations** rassemble les liens qui expliquent comment la demande se connecte au reste du portefeuille : d'abord les dépendances, puis un tableau par type d'enregistrement lié, puis les liens et fichiers. Le badge de l'onglet compte les dépendances, les enregistrements liés que vous voyez, les liens web et les fichiers.

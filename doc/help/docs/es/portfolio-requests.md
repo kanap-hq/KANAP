@@ -283,6 +283,8 @@ Cuando la solicitud se convierte en proyecto, sus vínculos con sus partes y sus
 
 Los importes se calculan cada vez que se abre la pestaña, así que un nuevo coste diario o una línea revisada se ve al instante.
 
+Kad, el asistente, lee estos costes tal como se los muestra la pestaña, y con el nivel **Miembro** fija una parte o añade un coste introducido tras su aprobación (vea [Kad](ai-assistant.md#tool-calls)).
+
 ## Relaciones
 
 La pestaña **Relaciones** reúne los vínculos que explican cómo se conecta la solicitud con el resto del portafolio: primero las dependencias, después una tabla por tipo de registro vinculado y, por último, los enlaces y archivos. La insignia de la pestaña cuenta las dependencias, los registros vinculados que usted ve, los enlaces web y los archivos.

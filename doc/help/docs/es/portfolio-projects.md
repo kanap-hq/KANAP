@@ -405,6 +405,8 @@ No necesita ningún derecho sobre el presupuesto para leer las líneas con su pa
 
 Los cambios de partes, de miembros cubiertos y de costes introducidos aparecen en la pestaña **Historial**, para las personas que tienen el nivel correspondiente. Cada presupuesto congelado aparece también allí, con la forma en que se congeló y su total. Cuando una solicitud se convierte en proyecto, sus vínculos con sus partes y sus costes introducidos pasan al proyecto. Solo se trasladan los vínculos que puede leer la persona que convierte.
 
+Kad, el asistente, lee estos costes tal como se los muestra la pestaña, y con el nivel **Miembro** fija una parte o añade un coste introducido tras su aprobación (vea [Kad](ai-assistant.md#tool-calls)).
+
 ## Evaluación
 
 La pestaña **Evaluación** mantiene la entrega ligada a la priorización.

@@ -405,6 +405,8 @@ Vous n'avez besoin d'aucun droit sur le budget pour lire les lignes avec leur pa
 
 Les changements de parts, de membres couverts et de coûts saisis s'affichent dans l'onglet **Historique**, pour les personnes qui ont le niveau correspondant. Chaque budget figé s'y affiche aussi, avec la façon dont il a été figé et son total. Quand une demande devient un projet, ses liens avec leurs parts et ses coûts saisis passent dans le projet. Seuls les liens que la personne qui convertit peut lire sont repris.
 
+Kad, l'assistant, lit ces coûts tels que l'onglet vous les montre, et avec le niveau **Membre** il fixe une part ou ajoute un coût saisi après votre approbation (voir [Kad](ai-assistant.md#tool-calls)).
+
 ## Évaluation
 
 L'onglet **Évaluation** garde la livraison liée à la priorisation.

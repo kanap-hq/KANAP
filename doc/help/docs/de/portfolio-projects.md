@@ -405,6 +405,8 @@ Sie brauchen kein Recht auf das Budget, um die Zeilen mit ihrem Anteil zu lesen:
 
 Die Änderungen an Anteilen, abgedeckten Mitgliedern und erfassten Kosten erscheinen im Reiter **Verlauf**, für die Personen mit der passenden Stufe. Jedes eingefrorene Budget erscheint dort ebenfalls, mit der Art, wie es eingefroren wurde, und seiner Summe. Wenn eine Anfrage zu einem Projekt wird, gehen ihre Verknüpfungen mit ihren Anteilen und ihre erfassten Kosten in das Projekt über. Übernommen werden nur die Verknüpfungen, die die umwandelnde Person lesen kann.
 
+Kad, der Assistent, liest diese Kosten so, wie der Reiter sie Ihnen zeigt, und legt mit der Stufe **Mitglied** nach Ihrer Genehmigung einen Anteil fest oder fügt erfasste Kosten hinzu (siehe [Kad](ai-assistant.md#tool-calls)).
+
 ## Bewertung
 
 Der Reiter **Bewertung** hält die Lieferung an die Priorisierung gebunden.
