@@ -73,8 +73,12 @@ const CURRENCY_CHANGED: AiWithheldField = {
   reason: 'The reporting currency changed since the budget was frozen: the budget stays in its own currency and no variance is computed, which is not a variance of 0.',
 };
 
-/** The buttons of the Costs tab, which the model would read as the person's rights: not in Kad's block. */
-const SCREEN_FLAGS: ReadonlySet<string> = new Set(['can_freeze', 'can_redo']);
+/**
+ * Not in Kad's block: the buttons of the Costs tab, which the model would read as the person's
+ * rights, and what only the dialog of a line's link reads (its rows priced per day and the row
+ * chosen for each covered member, by key): the rates stay on the screen.
+ */
+const SCREEN_FLAGS: ReadonlySet<string> = new Set(['can_freeze', 'can_redo', 'day_rates', 'covered_rate_rows', 'row_key']);
 
 /**
  * What a request's Costs tab does not show, which the route gives at 0: a request has an estimate

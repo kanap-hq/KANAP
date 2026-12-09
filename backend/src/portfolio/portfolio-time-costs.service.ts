@@ -23,6 +23,8 @@ export function costsViewOf(ctx: { isAdmin?: boolean; permissions?: Record<strin
 
 /** The amounts of one fiscal year, in the reporting currency. */
 export type CostFigures = { year: number; estimate: number; actual: number; at_completion: number };
+/** A person's year: `fx_missing` when their time was valued at a row of a line without an exchange rate that year. */
+export type CostPersonYear = CostFigures & CostDays & { fx_missing?: true };
 /** The days of one fiscal year behind the amounts. */
 export type CostDays = { year: number; estimate_days: number; actual_days: number; at_completion_days: number };
 
@@ -54,7 +56,7 @@ export type CostPerson = {
    * (renamed nor kept, deleted, a year without it): that time takes the next rate of the order.
    */
   rate_row_missing_years?: number[];
-  years: Array<CostFigures & CostDays>;
+  years: CostPersonYear[];
 };
 
 /** A request's effort of one kind (IT or business), valued at the first built-in contract type's rate. */
@@ -115,9 +117,14 @@ export type CostsReadOptions = {
    * The daily rate of each covered person's chosen row, by fiscal year, in the reporting currency
    * (`PortfolioCostsService`): it values their time of that year before their own rate (D1).
    */
-  lineRates?: ReadonlyMap<string, ReadonlyMap<number, number>>;
+  lineRates?: ReadonlyMap<string, ReadonlyMap<number, number | null>>;
   /** The covered persons who have a row chosen, found or not. */
   chosen?: ReadonlySet<string>;
+  /**
+   * The reader may save the dialog of a project's link (`portfolio_costs:member`, the right of its
+   * write, E3b): the lines carry their rows priced per day and the rows chosen (absent: not).
+   */
+  writesCosts?: boolean;
   /** The reader has `budget:reader`: the lines carry their supplier (the costs service; absent: not). */
   readsBudget?: boolean;
 };
@@ -392,7 +399,7 @@ export class PortfolioTimeCostsService {
     extra: {
       years: readonly number[];
       covered: ReadonlySet<string>;
-      lineRates: ReadonlyMap<string, ReadonlyMap<number, number>>;
+      lineRates: ReadonlyMap<string, ReadonlyMap<number, number | null>>;
       chosen: ReadonlySet<string>;
     },
   ): Promise<TimeCosts> {
@@ -417,18 +424,20 @@ export class PortfolioTimeCostsService {
       const row = rates.get(userId);
       const own = rateOf(row);
       // The row chosen on a line that covers the person, on each year it is found; else their own.
+      // A row found without an exchange rate values nothing (null): no fall back to the person's own.
       const byLine = extra.lineRates.get(userId);
-      const rateIn = (year: number) => byLine?.get(year) ?? own.rate;
-      // The rate shown: the row's of the current year, else of the nearest year it is found.
-      const shownYear = byLine?.size ? nearestYear(byLine.keys(), currentYear) : null;
-      const rate = shownYear != null ? byLine!.get(shownYear)! : own.rate;
-      const origin: RateOrigin = shownYear != null ? 'line' : own.origin;
+      const rateIn = (year: number) => (byLine?.has(year) ? byLine.get(year) ?? null : own.rate);
+      // The rate shown: the row's of the current year, else of the nearest year it is found with a rate.
+      const priced = [...(byLine ?? [])].flatMap(([year, value]) => (value == null ? [] : [year]));
+      const shownYear = priced.length ? nearestYear(priced, currentYear) : null;
+      const rate = shownYear != null ? byLine!.get(shownYear)! : byLine?.size ? null : own.rate;
+      const origin: RateOrigin = byLine?.size ? 'line' : own.origin;
       const missing: number[] = [];
       const covered = extra.covered.has(userId);
       const typeId = row?.contributor_id ? row.employment_type_id ?? null : null;
       let block = blocks.get(typeId);
       if (!block) blocks.set(typeId, (block = { amounts: [new Map(), new Map(), new Map()], people: [] }));
-      const personYears: Array<CostFigures & CostDays> = [];
+      const personYears: CostPersonYear[] = [];
       for (const year of years) {
         const days = daysOf(entry, year);
         const yearRate = rateIn(year);
@@ -449,6 +458,7 @@ export class PortfolioTimeCostsService {
           estimate_days: round2(days[0]),
           actual_days: round2(days[1]),
           at_completion_days: round2(days[2]),
+          ...(byLine?.has(year) && yearRate == null && days[1] > 0 ? { fx_missing: true as const } : {}),
         });
       }
       block.people.push({

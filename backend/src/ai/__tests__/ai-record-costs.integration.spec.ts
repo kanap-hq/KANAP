@@ -425,6 +425,16 @@ async function testTheRowOfACoveredMember(): Promise<void> {
       assert.equal(person.years.find((entry: any) => entry.year === Y).actual_amount, 1000, `${surface}: his day valued at the row`);
       assertSameFigures(context.cost, json(await routeCosts(runner, s, 'member', 'projects', s.project)), `${surface}: the Costs tab's figures`);
     }
+    // Neither the rows of a line, nor the row chosen for a member, nor a row's key: at no level.
+    for (const account of ['member', 'detailed', 'reader', 'limited'] as const) {
+      await as(runner, s, account, async () => {
+        for (const surface of ['chat', 'mcp'] as const) {
+          const context = await app.get(AiEntityService).getEntityContext(aiContext(runner, s, account, surface), { entity_type: 'projects', entity_id: 'PRJ-1' });
+          assert.ok(!/row_key|day_rates|covered_rate_rows/.test(JSON.stringify(context.cost)), `${account}, ${surface}: no row of the line in the block`);
+          assert.ok(!JSON.stringify(context.cost).includes(key), `${account}, ${surface}: no key of a row`);
+        }
+      });
+    }
   });
   console.log('ok - the actual of a covered member valued at the row of the line, as the Costs tab');
 }

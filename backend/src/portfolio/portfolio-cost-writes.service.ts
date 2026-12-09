@@ -7,6 +7,7 @@ import { COST_OWNERS, storedShare, type CostFamily, type CostShare } from './por
 import { lockProject } from './project-budget-links.util';
 import { BUDGET_NATURES, naturesAnd } from '../spend/budget-nature';
 import { readProjectBudgetColumn } from '../budget-columns/budget-columns.util';
+import { withFullDataAccess } from '../data-access/full-data-access';
 import { readDayRows, storedRateRows, type DayRowsOfYear, type RateRowChoice } from './portfolio-cost-rate-rows';
 
 /**
@@ -159,7 +160,7 @@ export class PortfolioCostWritesService {
     const sentRows = parseRateRows(input.rate_rows);
     const outsideCover = sentRows ? Object.keys(sentRows).filter((userId) => !wanted.includes(userId)) : [];
     if (outsideCover.length > 0) {
-      throw badRequest({ code: 'COST_RATE_ROW_NOT_COVERED', message: 'A rate is chosen for a person the line does not cover.' });
+      throw badRequest({ code: 'COST_RATE_ROW_NOT_COVERED', message: 'A rate is chosen for a person the budget line does not cover.' });
     }
     const { manager } = opts;
     await lockOwner(manager, family, tenantId, ownerId);
@@ -171,7 +172,7 @@ export class PortfolioCostWritesService {
     const link = await lockLink(manager, family, tenantId, ownerId, lineId);
     const before = (Array.isArray(link.covered_user_ids) ? link.covered_user_ids.map(String) : []).sort();
     const rowsBefore = storedRateRows(link.covered_rate_rows);
-    const rowsAfter = await chosenRows(manager, tenantId, link.opex_id, wanted, rowsBefore, sentRows);
+    const rowsAfter = await chosenRows(manager, tenantId, ownerId, link.opex_id, wanted, rowsBefore, sentRows);
     if (!deepEqual(before, wanted) || !deepEqual(rowsBefore, rowsAfter)) {
       const links = COST_OWNERS[family].links;
       await manager.query(
@@ -311,6 +312,7 @@ function parseRateRows(value: unknown): Record<string, string | null> | undefine
 async function chosenRows(
   manager: EntityManager,
   tenantId: string,
+  projectId: string,
   lineId: string,
   covered: string[],
   stored: Record<string, RateRowChoice>,
@@ -325,6 +327,19 @@ async function chosenRows(
     else wanted.push([userId, key]);
   }
   if (wanted.length === 0) return out;
+  // One row per member and project: a member valued at a row of another linked line keeps it. Every
+  // link is read, those of lines outside the person's access too (the refusal names none of them).
+  const elsewhere: Array<{ user_id: string }> = await withFullDataAccess(manager, (full) => full.query(
+    `SELECT DISTINCT k AS user_id
+       FROM portfolio_project_opex l
+       JOIN spend_items i ON i.tenant_id = l.tenant_id AND i.id = l.opex_id
+       CROSS JOIN LATERAL jsonb_object_keys(l.covered_rate_rows) k
+      WHERE l.tenant_id = $1 AND l.project_id = $2 AND l.opex_id <> $3${naturesAnd('i', BUDGET_NATURES)} AND k = ANY($4::text[])`,
+    [tenantId, projectId, lineId, wanted.map(([userId]) => userId)],
+  ));
+  if (elsewhere.length > 0) {
+    throw badRequest({ code: 'COST_RATE_ROW_ELSEWHERE', message: 'This person is already valued at a costed line of another budget line of the project.' });
+  }
   const column = await readProjectBudgetColumn(manager, tenantId);
   const years = (await readDayRows(manager, tenantId, [lineId], column.key)).get(lineId) ?? new Map<number, DayRowsOfYear>();
   const current = new Date().getUTCFullYear();
@@ -332,7 +347,7 @@ async function chosenRows(
   for (const [userId, key] of wanted) {
     const year = ordered.find((candidate) => years.get(candidate)!.rows.some((row) => row.row_key === key));
     if (year === undefined) {
-      throw badRequest({ code: 'COST_RATE_ROW_NOT_FOUND', message: 'This rate is not a row priced per day of the line.' });
+      throw badRequest({ code: 'COST_RATE_ROW_NOT_FOUND', message: 'This rate is not a costed line priced per day of the budget line.' });
     }
     const row = years.get(year)!.rows.find((candidate) => candidate.row_key === key)!;
     out[userId] = { row_key: key, label: row.label.trim() };

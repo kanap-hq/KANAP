@@ -788,6 +788,8 @@ export class PortfolioProjectsController {
     const { id } = await this.resolveForAccess(idOrRef, ctx, 'reader');
     return this.baselines.projectCosts(ctx.tenantId, id, costsViewOf(ctx), {
       manager: this.requireManager(ctx), timeZone: tz, readsBudget: hasLevel(ctx, 'budget', 'reader'),
+      // The rows of a line and the choices: for whoever may save the link's dialog (its write's right).
+      writesCosts: hasLevel(ctx, 'portfolio_costs', 'member'),
     }, { member: hasLevel(ctx, 'portfolio_costs', 'member'), admin: hasLevel(ctx, 'portfolio_costs', 'admin') });
   }
 

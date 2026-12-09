@@ -149,8 +149,9 @@ async function inTransaction(fn: (runner: QueryRunner, w: World) => Promise<void
   }
 }
 
-const costs = (runner: QueryRunner, w: World): Promise<RecordCosts> =>
-  costsService(runner).projectCosts(w.tenantId, w.project, 'detailed', { manager: runner.manager, today: TODAY });
+/** The detailed view; `writesCosts`: as a member of the costs reads it, who may save the link's dialog. */
+const costs = (runner: QueryRunner, w: World, writesCosts = false): Promise<RecordCosts> =>
+  costsService(runner).projectCosts(w.tenantId, w.project, 'detailed', { manager: runner.manager, today: TODAY, writesCosts });
 
 function personOf(answer: RecordCosts, userId: string): CostPerson {
   const found = answer.blocks.flatMap((block) => block.people ?? []).find((person) => person.user_id === userId);
@@ -175,7 +176,7 @@ async function storedA2026(runner: QueryRunner, w: World) {
 
 async function testTheRowValuesTheTime() {
   await inTransaction(async (runner, w) => {
-    const answer = await costs(runner, w);
+    const answer = await costs(runner, w, true);
     const bob = personOf(answer, w.people.bob);
     assert.equal(actual(bob, 2026), 600, 'the row of 2026');
     assert.equal(actual(bob, 2027), 700, 'the same row the next year, at its price');
@@ -191,9 +192,13 @@ async function testTheRowValuesTheTime() {
       { row_key: w.keys.unnamed, position: 3, label: '', year: 2026, daily_rate: 450 },
     ]);
     assert.deepEqual(a.covered_rate_rows, { [w.people.bob]: { row_key: w.keys.senior, label: 'Senior consultant' } });
-    // A reader of the costs gets neither the rows nor the choices.
+    // A reader of the costs, and a detailed reader who may not save the dialog, get neither the rows
+    // nor the choices; the detailed reader keeps the person's daily amount.
     const reader = await costsService(runner).projectCosts(w.tenantId, w.project, 'reader', { manager: runner.manager, today: TODAY });
     assert.ok(!/day_rates|covered_rate_rows|Senior consultant/.test(JSON.stringify(reader)), 'nothing of the rows in the reader view');
+    const detailed = await costs(runner, w);
+    assert.ok(!/day_rates|covered_rate_rows|row_key/.test(JSON.stringify(detailed)), 'nothing of the rows for a detailed reader');
+    assert.equal(personOf(detailed, w.people.bob).daily_rate, 600);
   });
   console.log('ok - the row chosen values the time of its year, the same row the next year at its price; rows per day only');
 }
@@ -251,7 +256,7 @@ async function testTheFallbacks() {
     assert.equal(actual(bob, 2026), 800, 'his contract type\'s');
     // Out of the team: no longer covered, his choice no longer counts.
     await runner.query(`DELETE FROM portfolio_project_team WHERE tenant_id = $1 AND user_id = $2`, [w.tenantId, w.people.bob]);
-    const answer = await costs(runner, w);
+    const answer = await costs(runner, w, true);
     bob = personOf(answer, w.people.bob);
     assert.equal(bob.covered, undefined);
     assert.equal(actual(bob, 2027), 800, 'the row of 2027 no longer counts');
@@ -262,19 +267,28 @@ async function testTheFallbacks() {
 
 async function testTheLimitedReader() {
   await inTransaction(async (runner, w) => {
+    // Line A's row deleted from 2027: the signal would say it to whoever reads the line.
+    await column(runner, w, w.versions.a2027, 2027, [{ label: 'Other', unit: 'days', basis: 'per_day', price: 1 }]);
+    const whole = await costs(runner, w, true);
     await runner.query('SAVEPOINT lena');
     assert.equal(await applyDataAccess(runner, w.people.lena), 'limited');
-    const answer = await costs(runner, w);
+    const answer = await costs(runner, w, true);
     await runner.query('ROLLBACK TO SAVEPOINT lena');
     const bob = personOf(answer, w.people.bob);
     assert.equal(bob.covered_by_hidden, true);
     assert.equal(actual(bob, 2026), 600, 'valued at the row of the line she does not read');
-    assert.equal(bob.daily_rate, 600);
+    // C8: neither the row's price, nor where it comes from, nor its signal.
+    assert.equal(bob.daily_rate, null);
+    assert.notEqual(bob.rate_origin, 'line');
+    assert.equal(bob.rate_row_missing_years, undefined);
+    assert.deepEqual(personOf(whole, w.people.bob).rate_row_missing_years, [2027], 'the signal, for a reader of the line');
+    // The totals are the same whoever reads.
+    assert.deepEqual(answer.totals, whole.totals);
     assert.ok(!answer.lines.some((line) => line.id === w.lineA), 'line A is not named');
     const text = JSON.stringify(answer);
     assert.ok(!text.includes('Line A') && !text.includes(w.keys.senior) && !text.includes(w.keys.unnamed), 'neither its name nor its rows');
   });
-  console.log('ok - a limited reader: the time valued at the row, the line neither named nor its rows shown');
+  console.log('ok - a limited reader: the time valued at the row, the same totals; neither the line, its rows, the price nor the signal');
 }
 
 async function testTheWrite() {
@@ -293,6 +307,20 @@ async function testTheWrite() {
     await refusal({ user_ids: [bob], rate_rows: { [bob]: { row_key: w.keys.licences } } }, 'COST_RATE_ROW_NOT_FOUND');
     await refusal({ user_ids: [bob], rate_rows: { [bob]: { row_key: w.keys.bRow } } }, 'COST_RATE_ROW_NOT_FOUND');
     await refusal({ user_ids: [bob], rate_rows: { [bob]: 'Senior consultant' } }, 'COST_RATE_ROW_INVALID');
+
+    // One row per member and project: Bob, valued at a row of A, gets none on B, even for Lena who does not read A.
+    const coverOnB = () => writes.setCovered(w.tenantId, w.project, w.lineB, { user_ids: [bob], rate_rows: { [bob]: { row_key: w.keys.bRow } } }, opts);
+    for (const who of ['all', 'lena'] as const) {
+      await runner.query('SAVEPOINT elsewhere');
+      if (who === 'lena') assert.equal(await applyDataAccess(runner, w.people.lena), 'limited');
+      await assert.rejects(coverOnB(), (error: any) => {
+        const body = error?.getResponse?.();
+        return body?.code === 'COST_RATE_ROW_ELSEWHERE' && !/Line A|BL-/.test(String(body?.message));
+      }, `elsewhere (${who})`);
+      await runner.query('ROLLBACK TO SAVEPOINT elsewhere');
+    }
+    // Covered by B without a row: allowed.
+    assert.deepEqual((await writes.setCovered(w.tenantId, w.project, w.lineB, { user_ids: [bob], rate_rows: { [bob]: null } }, opts)).covered_rate_rows, {});
 
     // Alice ticked with the row without a label; Bob's choice kept when not sent.
     let result = await cover({ user_ids: [alice, bob], rate_rows: { [alice]: { row_key: w.keys.unnamed }, [bob]: { row_key: w.keys.senior } } });
@@ -323,6 +351,38 @@ async function testTheWrite() {
   console.log('ok - the write: refusals, the label kept with the key, kept when not sent, gone when unticked; the History by label');
 }
 
+async function testAMissingExchangeRate() {
+  await inTransaction(async (runner, w) => {
+    // Line A in a currency without any rate: its row is found, but values nothing.
+    await runner.query(`UPDATE spend_items SET currency = 'USD' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.lineA]);
+    const answer = await costs(runner, w, true);
+    const bob = personOf(answer, w.people.bob);
+    const of2026 = bob.years.find((entry) => entry.year === 2026)!;
+    assert.equal(of2026.actual, 0, 'no fall back on his own cost');
+    assert.equal(of2026.fx_missing, true, 'the mark of a missing exchange rate');
+    assert.equal(bob.rate_row_missing_years, undefined, 'the row is found: no signal');
+    assert.equal(bob.daily_rate, null);
+    assert.equal(answer.unvalued.find((entry) => entry.year === 2026)!.actual_days, 1, 'the day is not valued');
+    assert.equal(answer.lines.find((line) => line.id === w.lineA)!.day_rates![0].daily_rate, null);
+  });
+  console.log('ok - a row found without an exchange rate: the days not valued, marked, no fall back and no signal');
+}
+
+async function testTwoRowsOfOneLabel() {
+  await inTransaction(async (runner, w) => {
+    await column(runner, w, w.versions.a2026, 2026, [
+      { label: 'Consultant', unit: 'people', basis: 'per_day', price: 500 },
+      { label: 'Consultant', unit: 'days', basis: 'per_day', price: 800 },
+    ]);
+    const before = await storedA2026(runner, w);
+    // The file sends them back without keys, in the other order: each takes the key of its own unit and price.
+    await rewrite(runner, w, [...before].reverse().map(({ row_key: _key, ...line }) => ({ ...costLine({ ...line, row_key: '' }), label: 'consultant' })));
+    const after = await storedA2026(runner, w);
+    assert.deepEqual(after.map((line) => [line.unit_price, line.row_key]), [...before].reverse().map((line) => [line.unit_price, line.row_key]));
+  });
+  console.log('ok - two stored rows of one label: each sent row takes the key of its unit and price');
+}
+
 async function run() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for portfolio-cost-rate-rows.integration.spec.ts.');
   await dataSource.initialize();
@@ -331,6 +391,8 @@ async function run() {
     await testTheKeyHolds();
     await testTheFallbacks();
     await testTheLimitedReader();
+    await testAMissingExchangeRate();
+    await testTwoRowsOfOneLabel();
     await testTheWrite();
   } finally {
     await dataSource.destroy();
