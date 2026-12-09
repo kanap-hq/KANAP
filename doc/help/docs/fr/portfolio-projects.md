@@ -324,6 +324,7 @@ Les montants sont calculés à chaque ouverture de l'onglet. Changez un coût jo
 
 Le budget est figé au premier passage du projet à **En cours**, en même temps que la charge de référence. Il garde l'estimation de ce jour-là : le temps, les lignes budgétaires avec leur part et les coûts saisis. Un nouveau coût journalier ou une ligne révisée font ensuite bouger l'atterrissage prévu, et le budget reste. L'icône d'information à côté du budget donne la date, qui l'a figé et comment :
 
+
 - **Figé au premier passage En cours** : par le changement de statut
 - **Figé à la main** : un projet déjà lancé n'avait pas de budget
 - **Figé de nouveau** : un administrateur des coûts l'a remplacé

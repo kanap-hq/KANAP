@@ -324,6 +324,7 @@ Die Beträge werden bei jedem Öffnen des Reiters berechnet. Ändern Sie Tagesko
 
 Das Budget wird eingefroren, wenn das Projekt zum ersten Mal zu **In Bearbeitung** wechselt, zugleich mit dem Baseline-Aufwand. Es behält die Schätzung dieses Tages: die Zeit, die Budgetzeilen mit ihrem Anteil und die erfassten Kosten. Neue Tageskosten oder eine überarbeitete Zeile verändern danach den erwarteten Endwert, das Budget bleibt. Das Infosymbol neben dem Budget zeigt das Datum, wer es eingefroren hat und wie:
 
+
 - **Beim ersten Wechsel zu In Bearbeitung eingefroren**: durch den Statuswechsel
 - **Manuell eingefroren**: ein bereits laufendes Projekt hatte kein Budget
 - **Neu eingefroren**: ein Administrator der Kosten hat es ersetzt

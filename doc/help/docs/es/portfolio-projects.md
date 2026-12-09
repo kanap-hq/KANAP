@@ -324,6 +324,7 @@ Los importes se calculan cada vez que se abre la pestaña. Cambie un coste diari
 
 El presupuesto se congela la primera vez que el proyecto pasa a **En curso**, al mismo tiempo que el esfuerzo de línea base. Guarda la estimación de ese día: el tiempo, las líneas presupuestarias con su parte y los costes introducidos. Un nuevo coste diario o una línea revisada mueven después el aterrizaje previsto, y el presupuesto se mantiene. El icono de información junto al presupuesto indica la fecha, quién lo congeló y cómo:
 
+
 - **Congelado al pasar por primera vez a En curso**: por el cambio de estado
 - **Congelado manualmente**: un proyecto ya iniciado no tenía presupuesto
 - **Congelado de nuevo**: un administrador de los costes lo sustituyó
