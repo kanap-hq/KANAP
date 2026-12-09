@@ -123,6 +123,8 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     `INSERT INTO portfolio_projects (tenant_id, item_number, name, status, planned_start, planned_end, estimated_effort_it, execution_progress, it_effort_allocation_mode)
      VALUES ($1, 1, 'Budgeted project', 'in_progress', $2, $3, 20, 0, 'manual') RETURNING id`, [tenantId, `${Y}-01-01`, `${Y}-12-31`]);
   const unfrozen = await one(runner, `INSERT INTO portfolio_projects (tenant_id, item_number, name, status) VALUES ($1, 2, 'Open project', 'planned') RETURNING id`, [tenantId]);
+  // PRJ-3 started and PRJ-4 ended without a frozen budget (a project imported or created so).
+  await runner.query(`INSERT INTO portfolio_projects (tenant_id, item_number, name, status) VALUES ($1, 3, 'Started project', 'in_progress'), ($1, 4, 'Ended project', 'done')`, [tenantId]);
   for (const user of [alice, bob]) {
     await runner.query(`INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, 'it_team')`, [tenantId, project, user]);
     await runner.query(`INSERT INTO portfolio_project_effort_allocations (tenant_id, project_id, user_id, effort_type, allocation_pct) VALUES ($1, $2, $3, 'it', 50)`, [tenantId, project, user]);
@@ -214,6 +216,36 @@ async function routeCosts(runner: QueryRunner, s: Seed, account: Account, family
 }
 
 const json = (value: unknown) => JSON.parse(JSON.stringify(value));
+
+/**
+ * The keys of Kad's block that the Costs tab's route names otherwise (block key -> route key):
+ * renamed so that the model reads every figure in its unit; the figures are the route's.
+ */
+const BLOCK_TO_ROUTE_KEYS: Readonly<Record<string, string>> = {};
+
+/** Every amount and every number of days of Kad's block is the route's, at the same place. */
+function assertSameFigures(block: unknown, route: unknown, where: string): void {
+  let compared = 0;
+  const walk = (value: unknown, path: Array<string | number>) => {
+    if (typeof value === 'number') {
+      let found: any = route;
+      for (const step of path) found = found?.[typeof step === 'string' ? (BLOCK_TO_ROUTE_KEYS[step] ?? step) : step];
+      assert.equal(found, value, `${where}: ${path.join('.')} is the route's`);
+      compared += 1;
+    } else if (Array.isArray(value)) {
+      value.forEach((entry, index) => walk(entry, [...path, index]));
+    } else if (value && typeof value === 'object') {
+      for (const [key, entry] of Object.entries(value)) walk(entry, [...path, key]);
+    }
+  };
+  walk(json(block), []);
+  assert.ok(compared >= 10, `${where}: ${compared} figures compared`);
+}
+
+/** No figure of the screen's buttons in Kad's block: the model reads them as the person's rights. */
+function assertNoScreenFlags(block: unknown, where: string): void {
+  assert.ok(!/can_freeze|can_redo/.test(JSON.stringify(block)), `${where}: no can_freeze nor can_redo`);
+}
 const withheld = (result: any) => (result.fields_withheld ?? []).map((entry: any) => entry.field);
 
 async function testTheBlockForFiveAccounts(): Promise<void> {
@@ -236,8 +268,10 @@ async function testTheBlockForFiveAccounts(): Promise<void> {
             continue;
           }
           const screen = json(await routeCosts(runner, s, account, family, id));
-          assert.deepEqual(json(context.cost), screen, `${where}: the context block is the screen's`);
-          assert.deepEqual(json(detail.cost), screen, `${where}: the detail block is the screen's`);
+          assertSameFigures(context.cost, screen, `${where}, context`);
+          assertSameFigures(detail.cost, screen, `${where}, detail`);
+          assertNoScreenFlags(context.cost, `${where}, context`);
+          assertNoScreenFlags(detail.cost, `${where}, detail`);
           assert.deepEqual(withheld(context), withheld(detail), `${where}: the same notes`);
           const cost: any = context.cost;
           const total = (cost.totals as any[]).find((entry) => entry.year === Y);
@@ -276,10 +310,19 @@ async function testTheBlockForFiveAccounts(): Promise<void> {
         }
       });
     }
-    // A project without a frozen budget: the state and its reason, never a budget of 0.
-    const open = await app.get(AiQueryExecutor).executeDetail(aiContext(runner, s, 'member'), { entity_type: 'projects', entity_id: 'PRJ-2' });
-    assert.deepEqual((open.cost as any).budget, { state: 'not_frozen', can_freeze: false });
-    assert.match(open.fields_withheld!.find((entry: any) => entry.field === 'cost.budget')!.reason, /not frozen.*not a budget of 0.*Costs tab/);
+    // A project without a frozen budget: the state and the screen's reason for its status, never a
+    // budget of 0, never the screen's button; Kad never freezes it.
+    for (const [ref, why] of [
+      ['PRJ-2', /not frozen yet: it is frozen when the project moves to In progress/],
+      ['PRJ-3', /not frozen when the project started.*Freeze the budget button of the project's Costs tab/],
+      ['PRJ-4', /project ended without a frozen budget/],
+    ] as const) {
+      const open = await app.get(AiQueryExecutor).executeDetail(aiContext(runner, s, 'member'), { entity_type: 'projects', entity_id: ref });
+      assert.deepEqual((open.cost as any).budget, { state: 'not_frozen' }, `${ref}: not frozen, no button`);
+      const reason = open.fields_withheld!.find((entry: any) => entry.field === 'cost.budget')!.reason;
+      assert.match(reason, why, ref);
+      assert.match(reason, /not a budget of 0.*Kad does not freeze the budget/, ref);
+    }
   });
   console.log('ok - the cost block of five accounts, context and detail, project and request, as the screen');
 }
@@ -300,8 +343,8 @@ async function testTheTimeZoneOfThePerson(): Promise<void> {
     const detail = await app.get(AiQueryExecutor).executeDetail(ctx, { entity_type: 'projects', entity_id: 'PRJ-1' });
     const context = await app.get(AiEntityService).getEntityContext(ctx, { entity_type: 'projects', entity_id: 'PRJ-1' });
     assert.deepEqual(screen.totals.map((entry: any) => [entry.year, entry.actual]), [[Y, 500]], 'the screen counts the hours in Y');
-    assert.deepEqual(json(detail.cost), screen, 'the detail reads in the person\'s time zone');
-    assert.deepEqual(json(context.cost), screen, 'the context reads in the person\'s time zone');
+    assertSameFigures(detail.cost, screen, 'the detail in the person\'s time zone');
+    assertSameFigures(context.cost, screen, 'the context in the person\'s time zone');
   });
   console.log('ok - the cost block reads in the person\'s time zone, as the Costs tab');
 }

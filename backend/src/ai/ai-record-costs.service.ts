@@ -19,7 +19,7 @@ export type AiCostFamily = 'projects' | 'requests';
  * the lines outside their data access, which the totals count on one row.
  */
 export type AiRecordCostBlock = {
-  cost?: ProjectCosts | RecordCosts;
+  cost?: Record<string, unknown>;
   fields_withheld?: AiWithheldField[];
   fields_partial?: AiWithheldField[];
 };
@@ -34,10 +34,34 @@ const NO_DETAIL: AiWithheldField = {
   reason: 'The cost of each person and the daily rates need the Detailed reader level of Portfolio costs: the time is given by contract type only, and no person\'s cost may be deduced from it.',
 };
 
-const NOT_FROZEN: AiWithheldField = {
-  field: 'cost.budget',
-  reason: 'The budget of this project is not frozen: there is no budget and no variance yet, which is not a budget of 0. The budget is frozen at the first move to In progress, or with the Freeze button of the project\'s Costs tab; Kad does not freeze it.',
-};
+/**
+ * Why a project's budget is not frozen, by its status, as the Costs tab says it (`notFrozenWhy`):
+ * not started yet, started without a frozen budget, ended without one. Kad never freezes it.
+ */
+function notFrozen(status: string): AiWithheldField {
+  const why = status === 'in_progress' || status === 'in_testing' || status === 'on_hold'
+    ? 'The budget was not frozen when the project started: a person with the Member level of the Portfolio costs right freezes it with the Freeze the budget button of the project\'s Costs tab.'
+    : status === 'done' || status === 'cancelled'
+      ? 'The project ended without a frozen budget.'
+      : 'The budget of this project is not frozen yet: it is frozen when the project moves to In progress.';
+  return { field: 'cost.budget', reason: `${why} There is no budget and no variance, which is not a budget of 0. Kad does not freeze the budget.` };
+}
+
+/** The buttons of the Costs tab, which the model would read as the person's rights: not in Kad's block. */
+const SCREEN_FLAGS: ReadonlySet<string> = new Set(['can_freeze', 'can_redo']);
+
+/**
+ * The block as Kad and the MCP server read it: the Costs tab's answer, its figures untouched; the
+ * screen's flags left out.
+ */
+function kadCostView(cost: ProjectCosts | RecordCosts): Record<string, unknown> {
+  const shape = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(shape);
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.entries(value).filter(([key]) => !SCREEN_FLAGS.has(key)).map(([key, entry]) => [key, shape(entry)]));
+  };
+  return shape(cost) as Record<string, unknown>;
+}
 
 const HIDDEN_LINES: AiWithheldField = {
   field: 'cost.lines',
@@ -80,15 +104,24 @@ export class AiRecordCostsService {
 
     const withheld: AiWithheldField[] = view === 'reader' ? [NO_DETAIL] : [];
     const budget = family === 'projects' ? (cost as ProjectCosts).budget : null;
-    if (budget?.state === 'not_frozen') withheld.push(NOT_FROZEN);
+    if (budget?.state === 'not_frozen') withheld.push(notFrozen(await projectStatus(context, recordId)));
     if (budget?.state === 'frozen' && budget.currency_changed) withheld.push(CURRENCY_CHANGED);
     const partial: AiWithheldField[] = cost.hidden_lines || (budget?.state === 'frozen' && budget.baseline.hidden_lines) ? [HIDDEN_LINES] : [];
     return {
-      cost,
+      cost: kadCostView(cost),
       ...(withheld.length ? { fields_withheld: withheld } : {}),
       ...(partial.length ? { fields_partial: partial } : {}),
     };
   }
+}
+
+/** A project's status, which says why its budget is not frozen. */
+async function projectStatus(context: AiExecutionContextWithManager, projectId: string): Promise<string> {
+  const [row]: Array<{ status: string }> = await context.manager.query(
+    `SELECT status FROM portfolio_projects WHERE tenant_id = $1 AND id = $2`,
+    [context.tenantId, projectId],
+  );
+  return String(row?.status ?? '');
 }
 
 /** The project or the request a cost write of Kad acts on, named as the card shows it. */
