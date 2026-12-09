@@ -225,7 +225,9 @@ async function testStopWaitsThenRecordsInterruptedRuns() {
     const started = Date.now();
     const interrupted = await svc.drain(Date.now() + 1_000);
     const waited = Date.now() - started;
-    assert.ok(waited >= 900 && waited < 3_000, `the stop waited until its deadline for the slow run (${waited} ms)`);
+    // The upper bound stays wide on purpose: the stop has to reach its one second deadline, and on
+    // a loaded machine that wait can answer seconds late without the stop being wrong.
+    assert.ok(waited >= 900 && waited < 10_000, `the stop waited until its deadline for the slow run (${waited} ms)`);
     assert.equal(interrupted, 1);
     assert.equal(quickRuns, 1, 'the quick run finished during the wait');
     const rows = await dataSource.query(

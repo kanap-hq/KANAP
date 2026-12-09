@@ -6,30 +6,13 @@ import CheckboxSetFilter, { SEARCH_APPLY_DELAY_MS, type CheckboxSetFilterOption 
 import { costCenterFilterOptions, withCostCenterGroups } from './costCenterFilter';
 import { COST_CENTER_TREE_QUERY_KEY } from '../../hooks/useCostCenterTree';
 import type { CostCenterNode } from '../../services/costCenters';
+import { node } from '../../test/costCenterNode';
 
 const getCostCenterTree = vi.hoisted(() => vi.fn());
 vi.mock('../../services/costCenters', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/costCenters')>()),
   getCostCenterTree,
 }));
-
-function node(partial: Partial<CostCenterNode> & Pick<CostCenterNode, 'id' | 'code' | 'name'>): CostCenterNode {
-  return {
-    kind: 'cost_center',
-    parent_id: null,
-    company_id: 'company-1',
-    company_name: 'Company one',
-    owner_user_id: null,
-    owner_name: null,
-    status: 'enabled',
-    disabled_at: null,
-    sort_order: 0,
-    depth: 0,
-    path: partial.name,
-    path_ids: [partial.id],
-    ...partial,
-  };
-}
 
 const group = (partial: Partial<CostCenterNode> & Pick<CostCenterNode, 'id' | 'code' | 'name'>) =>
   node({ kind: 'group', company_id: null, company_name: null, ...partial });

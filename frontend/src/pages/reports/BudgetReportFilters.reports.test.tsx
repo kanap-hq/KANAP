@@ -9,6 +9,7 @@ import { createAppTheme } from '../../config/ThemeContext';
 import { AMOUNT_COLUMNS } from '../../components/finance/amountColumns';
 import type { CostCenterNode } from '../../services/costCenters';
 import type { AnalyticsAxis } from '../../services/analytics';
+import { axis } from '../../test/analyticsAxis';
 
 vi.mock('react-i18next', () => {
   const t = (key: string, options?: Record<string, unknown>) => {
@@ -112,10 +113,6 @@ const NODES = [
 function slot(year: number, amount: number) {
   const columns = Object.fromEntries(AMOUNT_COLUMNS.map((column) => [column.key, amount]));
   return { year, totals: columns, reporting: { ...columns, currency: 'X', reporting_currency: 'X' } };
-}
-
-function axis(id: string, patch: Partial<AnalyticsAxis>): AnalyticsAxis {
-  return { id, code: id, name: null, description: null, sort_order: 0, is_default: false, applies_to: null, required: false, status: 'enabled', disabled_at: null, ...patch };
 }
 
 // The default dimension has no name of its own and reads as the translated default label.

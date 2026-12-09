@@ -49,6 +49,7 @@ import api from '../../api';
 import ContractWorkspacePage from './ContractWorkspacePage';
 import { TITLE_FIELD } from '../../test/titleField';
 import { PAGE_FIELD, pressInto } from '../../test/creationHold';
+import { until } from '../../test/untilShown';
 
 const mocked = api as unknown as Record<'get' | 'post' | 'patch' | 'delete', ReturnType<typeof vi.fn>>;
 
@@ -76,17 +77,6 @@ const STORED = {
   company_name: 'Fromage & Co',
   owner_name: null,
 };
-
-/** Polls like waitFor, with a short failure message (a failed DOM matcher prints the whole page). */
-async function until(check: () => void, ms = 1500) {
-  const end = Date.now() + ms;
-  for (;;) {
-    try { check(); return; } catch (error) {
-      if (Date.now() > end) throw error;
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 25)); });
-    }
-  }
-}
 
 function Where() {
   const location = useLocation();

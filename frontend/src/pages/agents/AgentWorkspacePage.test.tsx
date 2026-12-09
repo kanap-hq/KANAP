@@ -1111,7 +1111,7 @@ describe('AgentWorkspacePage targeting preview', { timeout: 20000 }, () => {
       }
       expect(harness.previewAgentTargeting).toHaveBeenCalledTimes(1);
       await act(async () => { vi.advanceTimersByTime(500); });
-      await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
       expect(harness.previewAgentTargeting).toHaveBeenCalledTimes(2);
       const scope = harness.previewAgentTargeting.mock.lastCall![1].scope_policy_json;
       expect(JSON.stringify(scope)).toContain('789');

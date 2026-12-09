@@ -354,7 +354,7 @@ class PartParser {
   private prefixLength = 0;
   private started = false;
 
-  constructor(handlers: TagHandlers, private readonly limits: XlsxReadLimits) {
+  constructor(handlers: TagHandlers, limits: XlsxReadLimits) {
     const parser = new SaxesParser({ xmlns: false, position: false });
     this.parser = parser;
     parser.on('error', () => {

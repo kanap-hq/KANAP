@@ -4,6 +4,7 @@ import * as https from 'node:https';
 import { LookupFunction } from 'node:net';
 import { LookupFn, pinnedLookup, resolvePublicHttpTarget } from '../common/ssrf-guard';
 import {
+  normalizeNetboxBaseUrl,
   normalizeNetboxDevice,
   normalizeNetboxLocation,
   normalizeNetboxVirtualMachine,
@@ -18,6 +19,8 @@ import {
 } from './netbox.types';
 import { isRecord } from '../common/object-guards';
 import { textOrNull } from '../common/text-or-null';
+
+export { normalizeNetboxBaseUrl } from './netbox-mapper';
 
 // Read client for the Netbox REST API. No new npm dependency: plain
 // node:http / node:https so "ignore certificate" can be scoped to a single
@@ -118,14 +121,6 @@ export function sanitizeNetboxText(value: string, token?: string): string {
  */
 export function netboxAuthorizationHeader(token: string): string {
   return `Token ${String(token || '').trim()}`;
-}
-
-/** Trims the address and removes its trailing slashes. */
-export function normalizeNetboxBaseUrl(raw: string): string {
-  const trimmed = String(raw || '').trim();
-  let end = trimmed.length;
-  while (end > 0 && trimmed.charCodeAt(end - 1) === 47 /* '/' */) end -= 1;
-  return trimmed.slice(0, end);
 }
 
 /** Clamps an operator-set timeout to a sane window; null keeps the default. */

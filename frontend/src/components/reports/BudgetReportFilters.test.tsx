@@ -8,6 +8,7 @@ import '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
 import type { CostCenterNode } from '../../services/costCenters';
 import type { AnalyticsAxis } from '../../services/analytics';
+import { axis } from '../../test/analyticsAxis';
 
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => false }) }));
@@ -90,10 +91,6 @@ const NODES: CostCenterNode[] = [
   node('cc3', { parent_id: 'sub', depth: 2, path_ids: ['grp', 'sub', 'cc3'] }),
   node('out', {}),
 ];
-
-function axis(id: string, patch: Partial<AnalyticsAxis>): AnalyticsAxis {
-  return { id, code: id, name: null, description: null, sort_order: 0, is_default: false, applies_to: null, required: false, status: 'enabled', disabled_at: null, ...patch };
-}
 
 // The default dimension has no name of its own; Activity is enabled but no line holds a value on it.
 const AXES: AnalyticsAxis[] = [

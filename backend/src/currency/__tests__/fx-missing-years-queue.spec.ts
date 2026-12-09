@@ -29,7 +29,8 @@ async function testYearsRequestedDuringARefreshFollowIt() {
   assert.deepEqual(refreshed, [[2027]], 'the second year waits for the running refresh');
 
   release();
-  for (let i = 0; i < 10 && refreshed.length < 2; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  const deadline = Date.now() + 10_000;
+  while (refreshed.length < 2 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
   assert.deepEqual(refreshed, [[2027], [2026]], 'then it is fetched without another read');
 }
 
