@@ -1,0 +1,147 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { hasLevel } from '../common/relations/relations-access';
+import { PortfolioCostsService, type CostShare, type RecordCosts } from '../portfolio/portfolio-costs.service';
+import { PortfolioCostBaselinesService, type ProjectCosts } from '../portfolio/portfolio-cost-baselines.service';
+import { costsViewOf } from '../portfolio/portfolio-time-costs.service';
+import { AiPolicyService } from './ai-policy.service';
+import type { AiExecutionContextWithManager } from './ai.types';
+import type { AiWithheldField } from './query/ai-filter.types';
+import { entityNotFound, resolveAiEntityReference } from './ai-entity-reference.util';
+import { assertRecordInWriteScope } from './mutation/ai-write-levels';
+
+/** The families whose record carries a `cost` block. */
+export type AiCostFamily = 'projects' | 'requests';
+
+/**
+ * The `cost` block of a project or a request, and what the person does not read of it, said in
+ * words: `fields_withheld` for what is missing (never a zero in its place), `fields_partial` for
+ * the lines outside their data access, which the totals count on one row.
+ */
+export type AiRecordCostBlock = {
+  cost?: ProjectCosts | RecordCosts;
+  fields_withheld?: AiWithheldField[];
+  fields_partial?: AiWithheldField[];
+};
+
+const NO_RIGHT: AiWithheldField = {
+  field: 'cost',
+  reason: 'The cost is not readable with your rights (Portfolio costs, reader level): it is withheld, which does not mean it is zero. The effort in days stays readable.',
+};
+
+const NO_DETAIL: AiWithheldField = {
+  field: 'cost.people',
+  reason: 'The cost of each person and the daily rates need the Detailed reader level of Portfolio costs: the time is given by contract type only, and no person\'s cost may be deduced from it.',
+};
+
+const NOT_FROZEN: AiWithheldField = {
+  field: 'cost.budget',
+  reason: 'The budget of this project is not frozen: there is no budget and no variance yet, which is not a budget of 0. The budget is frozen at the first move to In progress, or with the Freeze button of the project\'s Costs tab; Kad does not freeze it.',
+};
+
+const HIDDEN_LINES: AiWithheldField = {
+  field: 'cost.lines',
+  reason: 'Some linked budget lines are outside your data access: `hidden_lines` gives them on one row ("n lines outside your access"), with their count and amounts, counted in the totals, never with a name or a reference.',
+};
+
+const CURRENCY_CHANGED: AiWithheldField = {
+  field: 'cost.budget.variance',
+  reason: 'The reporting currency changed since the budget was frozen: the budget stays in its own currency and no variance is computed, which is not a variance of 0.',
+};
+
+/**
+ * The one builder of the `cost` block that get_entity_context and get_entity_detail give on a
+ * project and a request (Kad and the MCP server). It reads the costs as the Costs tab reads them,
+ * with the person's level of `portfolio_costs` and their data access (the transaction of the
+ * context is theirs): the same service, the same view, the same answer as `GET .../:id/costs`. It
+ * computes nothing: no sum, no rounding, no masking of its own. The daily rates are only those the
+ * Costs tab shows the person (the detailed view); Kad neither reads nor writes the rate settings.
+ */
+@Injectable()
+export class AiRecordCostsService {
+  constructor(
+    private readonly policy: AiPolicyService,
+    private readonly costs: PortfolioCostsService,
+    private readonly baselines: PortfolioCostBaselinesService,
+  ) {}
+
+  async costBlock(context: AiExecutionContextWithManager, family: AiCostFamily, recordId: string): Promise<AiRecordCostBlock> {
+    const access = await this.policy.effectiveAccess(context, context.manager);
+    if (!hasLevel(access, 'portfolio_costs', 'reader')) return { fields_withheld: [NO_RIGHT] };
+    const view = costsViewOf(access);
+    const opts = { manager: context.manager, readsBudget: hasLevel(access, 'budget', 'reader') };
+    const cost = family === 'projects'
+      ? await this.baselines.projectCosts(context.tenantId, recordId, view, opts, {
+        member: hasLevel(access, 'portfolio_costs', 'member'),
+        admin: hasLevel(access, 'portfolio_costs', 'admin'),
+      })
+      : await this.costs.requestCosts(context.tenantId, recordId, view, opts);
+
+    const withheld: AiWithheldField[] = view === 'reader' ? [NO_DETAIL] : [];
+    const budget = family === 'projects' ? (cost as ProjectCosts).budget : null;
+    if (budget?.state === 'not_frozen') withheld.push(NOT_FROZEN);
+    if (budget?.state === 'frozen' && budget.currency_changed) withheld.push(CURRENCY_CHANGED);
+    const partial: AiWithheldField[] = cost.hidden_lines || (budget?.state === 'frozen' && budget.baseline.hidden_lines) ? [HIDDEN_LINES] : [];
+    return {
+      cost,
+      ...(withheld.length ? { fields_withheld: withheld } : {}),
+      ...(partial.length ? { fields_partial: partial } : {}),
+    };
+  }
+}
+
+/** The project or the request a cost write of Kad acts on, named as the card shows it. */
+export type AiCostOwner = { family: AiCostFamily; id: string; ref: string; label: string };
+
+const OWNER_TABLES: Readonly<Record<AiCostFamily, { table: string; prefix: string }>> = {
+  projects: { table: 'portfolio_projects', prefix: 'PRJ' },
+  requests: { table: 'portfolio_requests', prefix: 'REQ' },
+};
+
+/**
+ * The record of a cost write, as the routes of its Costs tab find it (`costsOwner`): the read of
+ * projects or requests, then a record the person may open (a Business Contributor's participation,
+ * at reader level), by UUID or reference (PRJ-5, REQ-1).
+ */
+export async function resolveAiCostOwner(
+  context: AiExecutionContextWithManager,
+  policy: AiPolicyService,
+  family: AiCostFamily,
+  ref: string,
+): Promise<AiCostOwner> {
+  await policy.assertEntityTypeReadRight(context, family, context.manager);
+  const id = await resolveAiEntityReference(context.manager, context.tenantId, family, ref);
+  if (!id) throw entityNotFound(family, String(ref ?? '').trim());
+  await assertRecordInWriteScope(context, family, id, 'reader');
+  const { table, prefix } = OWNER_TABLES[family];
+  const [row]: Array<{ item_number: number | null; name: string }> = await context.manager.query(
+    `SELECT item_number, name FROM ${table} WHERE tenant_id = $1 AND id = $2`,
+    [context.tenantId, id],
+  );
+  if (!row) throw entityNotFound(family, String(ref ?? '').trim());
+  return { family, id, ref: row.item_number ? `${prefix}-${row.item_number}` : id, label: row.name };
+}
+
+/** The refusal of a line that is not linked to the record, or that the person does not read: the screen's words. */
+export const COST_LINE_NOT_LINKED = { code: 'COST_LINE_NOT_LINKED', message: 'This budget line is not linked here.' };
+
+/** A share as the card shows it: "30 %", "3000 EUR", or the whole line. */
+export function costShareText(share: CostShare | null, currency: string): string {
+  if (!share) return 'Whole line';
+  return 'pct' in share ? `${share.pct} %` : `${share.amount} ${currency}`;
+}
+
+/**
+ * The costs of the record as the person reads them (the view without persons: the writes need the
+ * lines, the cost nature dimension and the currency only), for the card of a cost write.
+ */
+export async function readAiCostOwnerCosts(costs: PortfolioCostsService, context: AiExecutionContextWithManager, owner: AiCostOwner): Promise<RecordCosts> {
+  const opts = { manager: context.manager, readsBudget: false };
+  return owner.family === 'projects'
+    ? costs.projectCosts(context.tenantId, owner.id, 'reader', opts)
+    : costs.requestCosts(context.tenantId, owner.id, 'reader', opts);
+}
+
+/** A not-linked line, refused as the Costs tab's routes refuse it. */
+export function costLineNotLinked(): NotFoundException {
+  return new NotFoundException(COST_LINE_NOT_LINKED);
+}

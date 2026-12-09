@@ -254,6 +254,12 @@ const FIXTURE_ROWS: Row[] = [
   { prompt: 'Montre le budget 2026', profile: 'read_query', mode: 'read' },
   { prompt: 'Show the OPEX lines of the Finance cost center', profile: 'read_query', mode: 'read' },
   { prompt: 'Ajoute une ligne de budget pour Microsoft 365', profile: 'write_financial', mode: 'write' },
+  // A project's or a request's costs (lot E3c-2): the share of a line, a cost entered by hand.
+  { prompt: 'Fixe la part de BL-111 sur PRJ-5 à 30 % en 2026', profile: 'write_financial', mode: 'write', tools: ['set_cost_share'] },
+  { prompt: 'Set the share of BL-12 on REQ-1 to 2000 for 2026', profile: 'write_financial', mode: 'write', tools: ['set_cost_share'] },
+  { prompt: 'Ajoute un coût saisi « Formation des équipes » de 16 000 en 2026 sur PRJ-5', profile: 'write_financial', mode: 'write', tools: ['add_cost_item'] },
+  { prompt: 'Add an entered cost Training of 5000 for 2027 to PRJ-5', profile: 'write_financial', mode: 'write', tools: ['add_cost_item'] },
+  { prompt: 'Quel est le coût de PRJ-5 ?', profile: 'entity_inspection', mode: 'entity' },
   { prompt: 'Add a budget line for Microsoft 365', profile: 'write_financial', mode: 'write' },
   { prompt: 'Change le montant de OPEX-12 à 3000', profile: 'write_financial', mode: 'write' },
   { prompt: 'Change the amount of OPEX-12 to 3000', profile: 'write_financial', mode: 'write' },

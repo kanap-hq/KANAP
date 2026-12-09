@@ -51,6 +51,10 @@ import { AI_IMPORT_ROUTES } from './ai-import-routes';
  * Choices kept stricter than a route (the brief: the strictest level in doubt):
  * - a contributor writes only the purpose of a project (`CONTRIBUTOR_WRITABLE_FIELDS`), as the
  *   project page; `PATCH /portfolio/projects/:id` accepts every field at contributor level;
+ * - a cost write of Kad (`set_cost_share`, `add_cost_item`) checks the participation of a Business
+ *   Contributor at the level of the write (member), where the Costs tab's routes open the record at
+ *   reader level: a contributor who also reads every project through another role is held to the
+ *   projects they take part in;
  * - a task needs `tasks` at member level, as the task page, also on a project, where
  *   `/portfolio/projects/:id/tasks` asks only `portfolio_projects` at contributor level (Plaid
  *   asks both, the task family being read through `tasks`).
@@ -166,6 +170,15 @@ const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
   } satisfies Row])),
   write_financial_plan: {
     budget_lines: { resource: 'budget', level: 'member', route: [SpendVersionsController, 'upsertAmounts'] },
+  },
+  // The Costs tab of a project and a request (lot E3c-2): a line's share, a cost entered by hand.
+  set_cost_share: {
+    projects: { resource: 'portfolio_costs', level: 'member', route: [PortfolioProjectsController, 'setCostsShare'] },
+    requests: { resource: 'portfolio_costs', level: 'member', route: [PortfolioRequestsController, 'setCostsShare'] },
+  },
+  add_cost_item: {
+    projects: { resource: 'portfolio_costs', level: 'member', route: [PortfolioProjectsController, 'createCostsItem'] },
+    requests: { resource: 'portfolio_costs', level: 'member', route: [PortfolioRequestsController, 'createCostsItem'] },
   },
   create_document: one('knowledge', [KnowledgeController, 'create']),
   update_document_content: one('knowledge', [KnowledgeController, 'update']),

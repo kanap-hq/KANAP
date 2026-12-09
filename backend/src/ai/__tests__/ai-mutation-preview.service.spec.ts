@@ -638,6 +638,9 @@ function createService(options?: {
     createMasterDataOperation as any,
     createBusinessRecordOperation as any,
     writeFinancialPlanOperation as any,
+    // The costs of a project and a request (lot E3c-2) are not under test here.
+    { toolName: 'set_cost_share' } as any,
+    { toolName: 'add_cost_item' } as any,
     new UpdateDocumentContentAiMutationOperation(
       documentSupport,
       knowledge as any,

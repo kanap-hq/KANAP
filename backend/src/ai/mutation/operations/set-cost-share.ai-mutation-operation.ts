@@ -1,0 +1,180 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { isDeepStrictEqual } from 'node:util';
+import { z } from 'zod';
+import { COST_OWNERS, PortfolioCostsService, storedShare, type CostShare } from '../../../portfolio/portfolio-costs.service';
+import { parseShareBody, PortfolioCostWritesService } from '../../../portfolio/portfolio-cost-writes.service';
+import { lockProject } from '../../../portfolio/project-budget-links.util';
+import { BUDGET_NATURES, naturesAnd } from '../../../spend/budget-nature';
+import { AiMutationPreview } from '../../ai-mutation-preview.entity';
+import { AiPolicyService } from '../../ai-policy.service';
+import {
+  costLineNotLinked,
+  costShareText,
+  readAiCostOwnerCosts,
+  resolveAiCostOwner,
+  type AiCostFamily,
+} from '../../ai-record-costs.service';
+import { AiWriteLanguage, previewSummaryText, quoted, writeActionText } from '../../ai-write-texts';
+import { AiExecutionContextWithManager } from '../../ai.types';
+import { buildAiMutationAudit } from '../ai-mutation-audit.util';
+import { previewTarget } from '../ai-preview-target';
+import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
+
+export const AI_COST_FAMILIES = ['projects', 'requests'] as const;
+
+type SetCostShareInput = {
+  entity_type: AiCostFamily;
+  ref: string;
+  line: string;
+  year: number;
+  pct?: number | null;
+  amount?: number | null;
+};
+
+const LINE_REF = /^(?:BL|OPX|CPX)-?(\d+)$/i;
+
+/** What the Kad cost writes do not do, said to the model with each of them. */
+export const AI_COST_WRITES_LIMITS = 'Kad does not freeze the budget or take it again, does not link or unlink a budget line with the cost tools (`update_entity_relations` links a line), does not change or delete an entered cost, and never reads or writes a daily rate: for these, point the person to the Costs tab of the project or the request.';
+
+/**
+ * Kad sets the share of a budget line linked to a project or a request for one fiscal year, under
+ * approval, by the write of the Costs tab (`PUT .../:id/costs/lines/:lineId/shares`,
+ * `portfolio_costs:member`): a percentage or an amount, the value entered last wins, as on the
+ * screen. The line is one the person reads among the record's linked lines; a line outside their
+ * data access, or not linked, is refused in the screen's words, never previewed. A line the budget
+ * file attaches to a project (its project column) counts whole and takes no share.
+ */
+@Injectable()
+export class SetCostShareAiMutationOperation implements AiMutationOperation<SetCostShareInput> {
+  readonly toolName = 'set_cost_share' as const;
+  readonly description = 'Create a preview to set the share of one budget line linked to a project or a request for one fiscal year, as a percentage of the line or as an amount, as the Costs tab does. Requires explicit user approval before execution.';
+  readonly inputSchema = z.object({
+    entity_type: z.enum(AI_COST_FAMILIES).describe('`projects` or `requests`: the record whose costs count the line.'),
+    ref: z.string().trim().min(1).describe('The project or the request: PRJ-n, REQ-n or its UUID.'),
+    line: z.string().trim().min(1).describe('The linked budget line: BL-n, its UUID, or its exact name among the record\'s lines.'),
+    year: z.number().int().describe('The fiscal year of the share, for example 2026.'),
+    pct: z.number().optional().describe('The share as a percentage of the line, from 0 to 100. Give `pct` or `amount`, not both.'),
+    amount: z.number().optional().describe('The share as an amount in the reporting currency, 0 or more. Give `pct` or `amount`, not both.'),
+  });
+  readonly inputSummary = {
+    entity_type: '`projects` or `requests`.',
+    ref: 'The project or the request: PRJ-n, REQ-n or its UUID.',
+    line: 'The linked budget line: BL-n, its UUID, or its exact name.',
+    year: 'The fiscal year of the share.',
+    pct: 'The share as a percentage of the line (0 to 100); or `amount`.',
+    amount: 'The share as an amount in the reporting currency; or `pct`.',
+  };
+  readonly businessResource = 'portfolio_costs';
+  readonly writePreview = {
+    entity_type: 'project_costs',
+    fields: ['cost_share'],
+    reversible: false,
+    prompt_hint: `Use \`set_cost_share\` to set the share of a budget line linked to a project or a request for one fiscal year ("fixe la part de BL-12 sur PRJ-5 à 30 % en 2026"): \`entity_type\`, \`ref\`, \`line\`, \`year\`, and \`pct\` or \`amount\`. Read the record's \`cost\` block first (get_entity_detail): its \`lines\` give each linked line with its share per year. It needs the Portfolio costs right at member level. ${AI_COST_WRITES_LIMITS}`,
+  };
+
+  constructor(
+    private readonly policy: AiPolicyService,
+    private readonly costs: PortfolioCostsService,
+    private readonly writes: PortfolioCostWritesService,
+  ) {}
+
+  async prepareCreatePreview(context: AiExecutionContextWithManager, input: SetCostShareInput): Promise<AiPreparedMutationPreview> {
+    const hasPct = input.pct != null;
+    const hasAmount = input.amount != null;
+    if (hasPct === hasAmount) throw new BadRequestException('Give the share as a percentage (`pct`) or as an amount (`amount`), one of the two.');
+    const { year, share } = parseShareBody({ year: input.year, ...(hasPct ? { pct: input.pct } : { amount: input.amount }) });
+    const owner = await resolveAiCostOwner(context, this.policy, input.entity_type, input.ref);
+    const costs = await readAiCostOwnerCosts(this.costs, context, owner);
+    const wanted = String(input.line ?? '').trim();
+    const number = wanted.match(LINE_REF)?.[1];
+    const matches = costs.lines.filter((line) => line.source === 'link' && (number
+      ? String(line.item_number ?? '') === String(Number(number))
+      : line.id === wanted.toLowerCase() || line.product_name.trim().toLowerCase() === wanted.toLowerCase()));
+    if (matches.length > 1) throw new BadRequestException(`Several linked lines are named "${wanted}": give its BL-n reference.`);
+    const line = matches[0];
+    if (!line) throw costLineNotLinked();
+    const before = line.years.find((entry) => entry.year === year)?.share ?? null;
+    if (isDeepStrictEqual(before, share)) throw new BadRequestException(`The share of this line for ${year} is already ${costShareText(share, costs.currency)}.`);
+    return {
+      targetEntityType: input.entity_type,
+      targetEntityId: owner.id,
+      mutationInput: { line_id: line.id, year, share },
+      currentValues: {
+        target_ref: owner.ref,
+        target_title: owner.label,
+        line_ref: line.item_number ? `BL-${line.item_number}` : null,
+        line_name: line.product_name,
+        share: before,
+        currency: costs.currency,
+      },
+    };
+  }
+
+  presentPreview(preview: AiMutationPreview, language: AiWriteLanguage = 'en'): AiMutationPreviewPresentation {
+    const current = preview.current_values ?? {};
+    const mutation = preview.mutation_input ?? {};
+    const currency = String(current.currency ?? '');
+    const record = `${current.target_ref ?? ''} ${quoted('en', String(current.target_title ?? ''))}`.trim();
+    const line = [current.line_ref, current.line_name ? quoted('en', String(current.line_name)) : null].filter(Boolean).join(' ');
+    const year = Number(mutation.year);
+    const from = costShareText((current.share as CostShare | null) ?? null, currency);
+    const to = costShareText((mutation.share as CostShare | null) ?? null, currency);
+    let summary = `Preview ${preview.id} ${preview.status}.`;
+    switch (preview.status) {
+      case 'pending': summary = `Set the share of ${line} for ${year} on ${record}: ${from} → ${to}.`; break;
+      case 'executed': summary = `Share of ${line} for ${year} set on ${record}: ${to}.`; break;
+      case 'rejected': summary = `Share preview for ${line} on ${record} was rejected.`; break;
+      case 'expired': summary = `Share preview for ${line} on ${record} expired before approval.`; break;
+      case 'failed': summary = preview.error_message || `Share preview for ${line} on ${record} failed.`; break;
+    }
+    if (language !== 'en') {
+      summary = previewSummaryText(language, preview.status, writeActionText.setCostShare(language, line, year, record, from, to), {
+        errorMessage: preview.error_message,
+      });
+    }
+    return {
+      target: previewTarget(preview, String(preview.target_entity_type || 'projects')),
+      changes: { cost_share: { label: `Share ${year}`, from, to, format: 'text' } },
+      summary,
+    };
+  }
+
+  async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
+    const family = String(preview.target_entity_type) as AiCostFamily;
+    if (!AI_COST_FAMILIES.includes(family) || !preview.target_entity_id) throw new BadRequestException('Preview is missing the project or the request.');
+    const owner = await resolveAiCostOwner(context, this.policy, family, preview.target_entity_id);
+    const mutation = preview.mutation_input ?? {};
+    const lineId = String(mutation.line_id ?? '');
+    const year = Number(mutation.year);
+    // The record, then the link, locked in the order of the screen's writes; the share read under
+    // the lock and under the approver's data access, compared with the card's.
+    await lockOwner(context, owner);
+    const links = COST_OWNERS[family === 'projects' ? 'project' : 'request'];
+    const [link]: Array<{ shares: Record<string, unknown> | null }> = await context.manager.query(
+      `SELECT l.shares FROM ${links.links} l
+         JOIN spend_items i ON i.tenant_id = l.tenant_id AND i.id = l.opex_id
+        WHERE l.tenant_id = $1 AND l.${links.column} = $2 AND l.opex_id = $3${naturesAnd('i', BUDGET_NATURES)}
+        FOR UPDATE OF l`,
+      [context.tenantId, owner.id, lineId],
+    );
+    if (!link) throw costLineNotLinked();
+    const stored = storedShare((link.shares ?? {})[String(year)]);
+    if (!isDeepStrictEqual(stored, (preview.current_values?.share as CostShare | null) ?? null)) {
+      throw new ConflictException(`The share of this line for ${year} changed after the preview was created.`);
+    }
+    const share = (mutation.share ?? {}) as CostShare;
+    await this.writes.setShare(owner.family === 'projects' ? 'project' : 'request', context.tenantId, owner.id, lineId, { year, ...share }, {
+      manager: context.manager,
+      userId: context.userId ?? null,
+      audit: buildAiMutationAudit(preview),
+    });
+  }
+}
+
+/** Locks the project or the request (FOR NO KEY UPDATE), as the cost writes of the screen do first. */
+export async function lockOwner(context: AiExecutionContextWithManager, owner: { family: AiCostFamily; id: string }): Promise<void> {
+  const locked = owner.family === 'projects'
+    ? !!(await lockProject(context.manager, context.tenantId, owner.id))
+    : (await context.manager.query(`SELECT 1 FROM portfolio_requests WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE`, [context.tenantId, owner.id])).length > 0;
+  if (!locked) throw new NotFoundException(owner.family === 'projects' ? 'Project not found.' : 'Request not found.');
+}

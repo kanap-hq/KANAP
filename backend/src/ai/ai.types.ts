@@ -15,6 +15,8 @@ export type AiMutationWriteToolName =
   | 'create_business_record'
   | 'create_document'
   | 'write_financial_plan'
+  | 'set_cost_share'
+  | 'add_cost_item'
   | 'update_master_data_record'
   | 'update_business_record'
   | 'update_incident_links'
@@ -301,6 +303,8 @@ export type AiEntityContextPayloadDto = {
   fields_withheld?: Array<{ field: string; reason: string }>;
   /** A group that holds only the records the person takes part in (Business Contributor), and why. */
   fields_partial?: Array<{ field: string; reason: string }>;
+  /** A project's or a request's costs as its Costs tab gives them to the person (`ai-record-costs.service.ts`). */
+  cost?: Record<string, unknown>;
 };
 
 export type AiEntityContextDto = AiEntityContextPayloadDto & {
@@ -348,6 +352,8 @@ export type AiEntityDetailDto = {
   /** A linked list the person does not read (null) or reads in part, and why. */
   fields_withheld?: Array<{ field: string; reason: string }>;
   fields_partial?: Array<{ field: string; reason: string }>;
+  /** A project's or a request's costs as its Costs tab gives them to the person (`ai-record-costs.service.ts`). */
+  cost?: Record<string, unknown>;
   total: number;
   returned: number;
   truncated: boolean;
