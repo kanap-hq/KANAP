@@ -304,6 +304,10 @@ async function testTheBlockForFiveAccounts(): Promise<void> {
           assertNoScreenFlags(context.cost, `${where}, context`);
           assertNoScreenFlags(detail.cost, `${where}, detail`);
           assertUnitsReadable(context.cost, `${where}, context`);
+          // The reasons speak of the Costs tab and the rights, never of a tool: Kad repeats them.
+          for (const entry of [...(context.fields_withheld ?? []), ...(context.fields_partial ?? [])]) {
+            assert.doesNotMatch(entry.reason, /\btools?\b/i, `${where}: ${entry.field}`);
+          }
           assert.deepEqual(withheld(context), withheld(detail), `${where}: the same notes`);
           const cost: any = context.cost;
           const total = (cost.totals as any[]).find((entry) => entry.year === Y);
@@ -410,6 +414,13 @@ async function testTheRightInThePersonsLanguage(): Promise<void> {
     assert.match(await reason('member', 'PRJ-3', 'cost.budget'), /"Membre" level of the "Coûts du portefeuille" right/);
   });
   console.log('ok - the reasons name the right and its level in the person\'s language');
+}
+
+/** What Kad says it does not do speaks of the Costs tab and the rights, not of its tools. */
+function testTheLimitsSpeakOfTheTab(): void {
+  const { AI_COST_WRITES_LIMITS } = require('../mutation/operations/set-cost-share.ai-mutation-operation');
+  assert.doesNotMatch(AI_COST_WRITES_LIMITS, /\btools?\b/i);
+  assert.match(AI_COST_WRITES_LIMITS, /Costs tab/);
 }
 
 async function card(ctx: any, tool: string, input: Record<string, unknown>): Promise<any> {
@@ -715,6 +726,7 @@ async function run(): Promise<void> {
       ['five accounts', testTheBlockForFiveAccounts],
       ['time zone', testTheTimeZoneOfThePerson],
       ['language', testTheRightInThePersonsLanguage],
+      ['limits', async () => testTheLimitsSpeakOfTheTab()],
       ['two writes', testTheTwoWrites],
       ['business contributors', testTheBusinessContributors],
       ['mcp', testTheMcpServer],
