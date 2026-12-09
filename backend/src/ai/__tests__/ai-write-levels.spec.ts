@@ -2,6 +2,8 @@ import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { REQUIRE_LEVEL_KEY, RequireLevelMeta } from '../../auth/require-level.decorator';
 import { PermissionLevel } from '../../permissions/permissions.service';
+import { readFileSync } from 'node:fs';
+import { backendPath } from '../../common/__tests__/backend-root';
 import { AiMutationWriteToolName } from '../ai.types';
 import { aiRelationTargetRequirement, aiWriteLevel, aiWriteRequirements, CONTRIBUTOR_WRITABLE_FIELDS } from '../mutation/ai-write-levels';
 import { PROJECT_RELATION_READS, REQUEST_RELATION_READS } from '../../portfolio/portfolio-relations.service';
@@ -242,6 +244,18 @@ function testTechnologyWriteRoutes() {
   }
 }
 
+/**
+ * Every write tool has its row. The table's type names the union, but a spec run without type
+ * checking erases it: the union is read from the text of `ai.types.ts` and compared with the table.
+ */
+function testEveryWriteToolHasItsRow() {
+  const text = readFileSync(backendPath('src', 'ai', 'ai.types.ts'), 'utf8');
+  const union = text.match(/export type AiMutationWriteToolName =([^;]+);/)?.[1] ?? '';
+  const tools = [...union.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+  assert.ok(tools.length >= 30, `${tools.length} write tools read from ai.types.ts`);
+  assert.deepEqual(Object.keys(TABLE).sort(), tools.sort());
+}
+
 function testTableMatchesRoutesAndPlaid() {
   let rows = 0;
   for (const [toolName, families] of Object.entries(TABLE)) {
@@ -415,6 +429,7 @@ function testRelationTargetsMatchTheRelationsTab() {
 }
 
 function run() {
+  testEveryWriteToolHasItsRow();
   testTableMatchesRoutesAndPlaid();
   testTechnologyWriteRoutes();
   testOnlyTheContributorRowsAreBelowMember();
