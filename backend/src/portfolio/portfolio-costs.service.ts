@@ -9,6 +9,7 @@ import { normalizeReportTimeZone } from '../common/report-period';
 import { todayIn } from './services/portfolio-flow-report.service';
 import { withFullDataAccess } from '../data-access/full-data-access';
 import { isLimitedTransaction } from '../data-access/line-write-checks';
+import { findRateRow, nearestYear, readDayRows, storedRateRows, type RateRowChoice } from './portfolio-cost-rate-rows';
 import {
   PortfolioTimeCostsService,
   round2,
@@ -65,7 +66,21 @@ export type CostLine = {
   years: CostLineYear[];
   /** `detailed` only, on a project's link: the team members the line covers (D9). */
   covered_user_ids?: string[];
+  /**
+   * `detailed` only, on a project's link: the row each covered member's time is valued at, by user
+   * id (its key and its label when chosen); a member without one takes their contributor profile's.
+   */
+  covered_rate_rows?: Record<string, RateRowChoice>;
+  /**
+   * `detailed` only, on a project's link: the line's rows priced per day a member may be valued at,
+   * those of the current fiscal year on the column read, else of the nearest year that has some;
+   * the daily price in the reporting currency. Empty: the line has none.
+   */
+  day_rates?: CostDayRate[];
 };
+
+/** A row priced per day of a line: its key, its place, its label and its price per day. */
+export type CostDayRate = { row_key: string; position: number; label: string; year: number; daily_rate: number };
 
 export type CostItem = {
   id: string;
@@ -144,9 +159,15 @@ type OwnerLine = {
   linked: boolean;
   shares: Record<string, unknown>;
   covered_user_ids: string[];
+  covered_rate_rows: Record<string, unknown>;
 };
 
-type ComputedLines = { lines: CostLine[]; covered: Set<string> };
+/**
+ * The lines, the members they cover, and the daily rate the rows chosen give each covered member by
+ * fiscal year (the first line in order whose row is found that year), with the members who have a
+ * choice.
+ */
+type ComputedLines = { lines: CostLine[]; covered: Set<string>; lineRates: Map<string, Map<number, number>>; chosen: Set<string> };
 
 /** What leaves the window of a limited person: the lines they read, one aggregate of the others, the covered members. */
 type SplitLines = {
@@ -158,6 +179,9 @@ type SplitLines = {
   coveredVisible: Set<string>;
   /** The ids of the lines outside the reader's access: never in an answer, only for the baseline's causes. */
   hiddenIds: string[];
+  /** The rates of the rows chosen, by member and year, every line counted (hidden ones included). */
+  lineRates: Map<string, Map<number, number>>;
+  chosen: Set<string>;
 };
 
 /** A read of the costs and the ids of the lines it left on the row outside the reader's access. */
@@ -224,17 +248,21 @@ export class PortfolioCostsService {
   ): Promise<CostsWithHiddenLines> {
     const { manager } = opts;
     const today = opts.today ?? todayIn(normalizeReportTimeZone(opts.timeZone));
-    const ownerYears = await this.ownerYears(family, manager, tenantId, ownerId, Number(today.slice(0, 4)));
+    const currentYear = Number(today.slice(0, 4));
+    const ownerYears = await this.ownerYears(family, manager, tenantId, ownerId, currentYear);
     const column = await readProjectBudgetColumn(manager, tenantId);
     const natureDimension = await this.natureDimension(manager, tenantId);
     const natureValues = new Set((natureDimension?.values ?? []).map((value) => value.id));
     const team = await this.team(family, manager, tenantId, ownerId);
     const inTeam = new Set(team.map((member) => member.user_id));
 
-    const computed = await this.splitLines(family, manager, tenantId, ownerId, ownerYears, column.key, natureDimension?.id ?? null, whole);
+    const computed = await this.splitLines(family, manager, tenantId, ownerId, ownerYears, currentYear, column.key, natureDimension?.id ?? null, whole);
     const items = await this.readItems(family, manager, tenantId, ownerId, natureValues);
     // A covered person counts only while in the team (X5b §5).
     const covered = new Set([...computed.covered].filter((userId) => inTeam.has(userId)));
+    // The row chosen counts for a covered member of the team only (the order of D1 otherwise).
+    const lineRates = new Map([...computed.lineRates].filter(([userId]) => covered.has(userId)));
+    const chosen = new Set([...computed.chosen].filter((userId) => covered.has(userId)));
 
     const extraYears = [
       ...ownerYears,
@@ -242,7 +270,7 @@ export class PortfolioCostsService {
       ...(computed.hidden ? computed.hidden.years.keys() : []),
       ...items.flatMap((item) => item.years.map((entry) => entry.year)),
     ];
-    const timeOpts = { ...opts, today, years: extraYears, covered };
+    const timeOpts = { ...opts, today, years: extraYears, covered, lineRates, chosen };
     const time = family === 'project'
       ? await this.time.projectCosts(tenantId, ownerId, view, timeOpts)
       : await this.time.requestCosts(tenantId, ownerId, view, timeOpts);
@@ -292,8 +320,12 @@ export class PortfolioCostsService {
         // name and share go to every reader of the costs (E3-7).
         .map((line) => (opts.readsBudget ? line : { ...line, supplier_name: null }))
         .map((line) => (detailed && line.covered_user_ids
-          ? { ...line, covered_user_ids: (line.covered_user_ids ?? []).filter((userId) => inTeam.has(userId)) }
-          : (({ covered_user_ids: _covered, ...rest }) => rest)(line))),
+          ? {
+            ...line,
+            covered_user_ids: (line.covered_user_ids ?? []).filter((userId) => inTeam.has(userId)),
+            covered_rate_rows: Object.fromEntries(Object.entries(line.covered_rate_rows ?? {}).filter(([userId]) => inTeam.has(userId))),
+          }
+          : (({ covered_user_ids: _covered, covered_rate_rows: _rows, day_rates: _rates, ...rest }) => rest)(line))),
       hidden_lines: computed.hidden
         ? { count: computed.hidden.count, years: asAmounts(computed.hidden.years, years), fx_missing: computed.hidden.fxMissing }
         : null,
@@ -372,13 +404,14 @@ export class PortfolioCostsService {
     tenantId: string,
     ownerId: string,
     ownerYears: number[],
+    currentYear: number,
     measure: string,
     natureAxisId: string | null,
     whole: boolean,
   ): Promise<SplitLines> {
     if (whole || !(await isLimitedTransaction(manager))) {
-      const all = await this.computeLines(family, manager, tenantId, ownerId, ownerYears, measure, natureAxisId);
-      return { lines: all.lines, hidden: null, covered: all.covered, coveredVisible: all.covered, hiddenIds: [] };
+      const all = await this.computeLines(family, manager, tenantId, ownerId, ownerYears, currentYear, measure, natureAxisId);
+      return { lines: all.lines, hidden: null, covered: all.covered, coveredVisible: all.covered, hiddenIds: [], lineRates: all.lineRates, chosen: all.chosen };
     }
     const owner = COST_OWNERS[family];
     const readable: Array<{ id: string }> = await manager.query(
@@ -390,7 +423,7 @@ export class PortfolioCostsService {
     );
     const visible = new Set(readable.map((row) => row.id));
     return withFullDataAccess(manager, async (full) => {
-      const all = await this.computeLines(family, full, tenantId, ownerId, ownerYears, measure, natureAxisId);
+      const all = await this.computeLines(family, full, tenantId, ownerId, ownerYears, currentYear, measure, natureAxisId);
       const outside = all.lines.filter((line) => !visible.has(line.id));
       const named = all.lines.filter((line) => visible.has(line.id));
       const years: YearMap = new Map();
@@ -403,6 +436,8 @@ export class PortfolioCostsService {
         covered: all.covered,
         coveredVisible: new Set(named.flatMap((line) => line.covered_user_ids ?? [])),
         hiddenIds: outside.map((line) => line.id),
+        lineRates: all.lineRates,
+        chosen: all.chosen,
       };
     });
   }
@@ -414,6 +449,7 @@ export class PortfolioCostsService {
     tenantId: string,
     ownerId: string,
     ownerYears: number[],
+    currentYear: number,
     measure: string,
     natureAxisId: string | null,
   ): Promise<ComputedLines> {
@@ -422,7 +458,8 @@ export class PortfolioCostsService {
     const rows: OwnerLine[] = await manager.query(
       `SELECT i.id::text AS id, i.item_number, i.nature, i.product_name, s.name AS supplier_name, i.currency,
               (l.id IS NOT NULL) AS linked, coalesce(l.shares, '{}'::jsonb) AS shares,
-              ${family === 'project' ? "coalesce(l.covered_user_ids, '[]'::jsonb)" : "'[]'::jsonb"} AS covered_user_ids
+              ${family === 'project' ? "coalesce(l.covered_user_ids, '[]'::jsonb)" : "'[]'::jsonb"} AS covered_user_ids,
+              ${family === 'project' ? "coalesce(l.covered_rate_rows, '{}'::jsonb)" : "'{}'::jsonb"} AS covered_rate_rows
          FROM spend_items i
          LEFT JOIN ${owner.links} l ON l.tenant_id = i.tenant_id AND l.opex_id = i.id AND l.${owner.column} = $2
          LEFT JOIN suppliers s ON s.tenant_id = i.tenant_id AND s.id = i.supplier_id
@@ -431,7 +468,7 @@ export class PortfolioCostsService {
         ORDER BY lower(i.product_name), i.id`,
       [tenantId, ownerId],
     );
-    if (rows.length === 0) return { lines: [], covered: new Set() };
+    if (rows.length === 0) return { lines: [], covered: new Set(), lineRates: new Map(), chosen: new Set() };
 
     const yearsOf = (row: OwnerLine) => [...new Set([...ownerYears, ...(row.linked ? yearKeys(row.shares) : [])])].sort((a, b) => a - b);
     const allYears = [...new Set(rows.flatMap(yearsOf))];
@@ -447,6 +484,13 @@ export class PortfolioCostsService {
       for (const value of values) categories.set(value.item_id, value.category_id);
     }
 
+    // The rows priced per day of the lines a project links, every year, priced in the reporting
+    // currency as the line's amount is converted (no rate: the row is not counted).
+    const coverable = (row: OwnerLine) => row.linked && family === 'project';
+    const dayRates = await this.dayRates(manager, tenantId, rows.filter(coverable), measure);
+    const lineRates = new Map<string, Map<number, number>>();
+    const chosen = new Set<string>();
+
     const covered = new Set<string>();
     const lines = rows.map((row): CostLine => {
       const shares = row.linked && row.shares && typeof row.shares === 'object' ? row.shares : {};
@@ -461,7 +505,22 @@ export class PortfolioCostsService {
       const coveredIds = row.linked && Array.isArray(row.covered_user_ids) ? row.covered_user_ids.map(String) : [];
       for (const userId of coveredIds) covered.add(userId);
       // Only a project's link covers anyone (D9): a request has no time per person.
-      const coverable = row.linked && family === 'project';
+      const canCover = coverable(row);
+      const byYear = dayRates.get(row.id) ?? new Map<number, CostDayRate[]>();
+      const choices = canCover ? storedRateRows(row.covered_rate_rows) : {};
+      for (const userId of coveredIds) {
+        const choice = choices[userId];
+        if (!choice) continue;
+        chosen.add(userId);
+        let rates = lineRates.get(userId);
+        for (const [year, yearRows] of byYear) {
+          const found = findRateRow(yearRows, choice);
+          if (!found || rates?.has(year)) continue;
+          if (!rates) lineRates.set(userId, (rates = new Map()));
+          rates.set(year, found.daily_rate);
+        }
+      }
+      const proposedYear = nearestYear(byYear.keys(), currentYear);
       return {
         id: row.id,
         item_number: row.item_number ?? null,
@@ -471,10 +530,46 @@ export class PortfolioCostsService {
         source: row.linked ? 'link' : 'budget_file',
         category_id: categories.get(row.id) ?? null,
         years,
-        ...(coverable ? { covered_user_ids: coveredIds } : {}),
+        ...(canCover
+          ? {
+            covered_user_ids: coveredIds,
+            covered_rate_rows: Object.fromEntries(coveredIds.flatMap((userId) => (choices[userId] ? [[userId, choices[userId]]] : []))),
+            day_rates: proposedYear == null ? [] : byYear.get(proposedYear)!,
+          }
+          : {}),
       };
     });
-    return { lines, covered };
+    return { lines, covered, lineRates, chosen };
+  }
+
+  /**
+   * The rows priced per day of each line, by fiscal year, on the column read (`readDayRows`, one
+   * read), each price converted to the reporting currency as `loadVersionTotals` converts the line:
+   * the rate of its version's set and year for the line's currency. A row without a rate is left out.
+   */
+  private async dayRates(manager: EntityManager, tenantId: string, lines: OwnerLine[], measure: string): Promise<Map<string, Map<number, CostDayRate[]>>> {
+    const out = new Map<string, Map<number, CostDayRate[]>>();
+    const read = await readDayRows(manager, tenantId, lines.map((line) => line.id), measure);
+    if (read.size === 0) return out;
+    const currencyOf = new Map(lines.map((line) => [line.id, String(line.currency || 'EUR').trim().toUpperCase()]));
+    const lookups = [...read].flatMap(([itemId, years]) => [...years].map(([year, entry]) => ({
+      key: '', rateSetId: entry.fx_rate_set_id ?? null, fiscalYear: year, sourceCurrency: currencyOf.get(itemId)!,
+    })));
+    const fx = await this.fxRates.resolveRates(tenantId, lookups, { manager });
+    for (const [itemId, years] of read) {
+      const priced = new Map<number, CostDayRate[]>();
+      for (const [year, entry] of years) {
+        const rate = fx.map.get(`${entry.fx_rate_set_id || 'live'}:${year}:${currencyOf.get(itemId)}`);
+        // As the line's amount: a missing rate counts nothing; a test double that answers none converts at 1.
+        const fxRate = rate?.source === 'missing' ? null : rate?.rate ?? 1;
+        if (fxRate == null) continue;
+        priced.set(year, entry.rows.map((row) => ({
+          row_key: row.row_key, position: row.position, label: row.label, year, daily_rate: this.fxRates.convertValue(Number(row.unit_price), fxRate),
+        })));
+      }
+      if (priced.size) out.set(itemId, priced);
+    }
+    return out;
   }
 
   /** The costs entered by hand; a value that is not of the cost nature dimension reads as unclassified. */

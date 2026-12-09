@@ -58,7 +58,7 @@ export const BASELINE_GESTURE_STATUSES: ReadonlySet<string> = new Set(['in_progr
 /** One person's time in the photo: the estimate of each fiscal year, as an amount. */
 type StoredPerson = { user_id: string; covered?: true; years: CostAmount[] };
 type StoredBlock = { employment_type_id: string | null; employment_type_name: string | null; people: StoredPerson[] };
-type StoredLine = Omit<CostLine, 'supplier_name'>;
+type StoredLine = Omit<CostLine, 'supplier_name' | 'covered_rate_rows' | 'day_rates'>;
 
 /** The stored detail of a photo (`detail`). */
 export type CostBaselineDetail = {
@@ -223,7 +223,8 @@ export function baselineDetail(costs: RecordCosts): CostBaselineDetail {
         years: person.years.filter((entry) => entry.estimate !== 0).map((entry) => ({ year: entry.year, amount: entry.estimate })),
       })),
     })),
-    lines: costs.lines.map(({ supplier_name: _supplier, ...line }) => line),
+    // No rate in the photo: neither the rows of a line nor the row chosen for a member.
+    lines: costs.lines.map(({ supplier_name: _supplier, covered_rate_rows: _rows, day_rates: _rates, ...line }) => line),
     items: costs.items,
     unrated_days: unratedDays(costs),
   };

@@ -7,6 +7,7 @@ import { HOURS_PER_DAY } from './utils/time-units';
 import { hasLevel } from '../common/relations/relations-access';
 import { normalizeReportTimeZone } from '../common/report-period';
 import { todayIn } from './services/portfolio-flow-report.service';
+import { nearestYear } from './portfolio-cost-rate-rows';
 
 /**
  * Who reads the costs. `reader` (`portfolio_costs:reader`) receives amounts by contract type and
@@ -25,8 +26,11 @@ export type CostFigures = { year: number; estimate: number; actual: number; at_c
 /** The days of one fiscal year behind the amounts. */
 export type CostDays = { year: number; estimate_days: number; actual_days: number; at_completion_days: number };
 
-/** Where a person's daily rate comes from (D1): their contributor card, their contract type, or nowhere. */
-export type RateOrigin = 'contributor' | 'employment_type' | 'none';
+/**
+ * Where a person's daily rate comes from (D1): the row of a budget line that covers them (`line`),
+ * their contributor card, their contract type, or nowhere.
+ */
+export type RateOrigin = 'line' | 'contributor' | 'employment_type' | 'none';
 
 export type CostPerson = {
   user_id: string;
@@ -45,6 +49,11 @@ export type CostPerson = {
    * stays out for everyone, and the reader learns where the cover comes from, never which line.
    */
   covered_by_hidden?: true;
+  /**
+   * The years the person logged time while the row of the line chosen for them is not found there
+   * (renamed nor kept, deleted, a year without it): that time takes the next rate of the order.
+   */
+  rate_row_missing_years?: number[];
   years: Array<CostFigures & CostDays>;
 };
 
@@ -55,7 +64,7 @@ export type CostEffortLine = {
   /** Days × rate, rounded once (`roundAmount`); the block is their sum. */
   amount: number;
   daily_rate: number | null;
-  rate_origin: Exclude<RateOrigin, 'contributor'>;
+  rate_origin: 'employment_type' | 'none';
 };
 
 export type CostEmploymentType = { id: string; name: string; is_system: boolean };
@@ -102,6 +111,13 @@ export type CostsReadOptions = {
    * nor to the cost at completion, which count the line instead; their actual stays.
    */
   covered?: ReadonlySet<string>;
+  /**
+   * The daily rate of each covered person's chosen row, by fiscal year, in the reporting currency
+   * (`PortfolioCostsService`): it values their time of that year before their own rate (D1).
+   */
+  lineRates?: ReadonlyMap<string, ReadonlyMap<number, number>>;
+  /** The covered persons who have a row chosen, found or not. */
+  chosen?: ReadonlySet<string>;
   /** The reader has `budget:reader`: the lines carry their supplier (the costs service; absent: not). */
   readsBudget?: boolean;
 };
@@ -269,7 +285,12 @@ export class PortfolioTimeCostsService {
     for (const row of hours) add(workOf(row.user_id).actual, Number(row.year), Number(row.hours) / HOURS_PER_DAY);
 
     const rates = await this.personRates(manager, tenantId, [...work.keys()]);
-    return this.assemble(manager, tenantId, view, today, work, unassigned, rates, { years: opts.years ?? [], covered: opts.covered ?? new Set() });
+    return this.assemble(manager, tenantId, view, today, work, unassigned, rates, {
+      years: opts.years ?? [],
+      covered: opts.covered ?? new Set(),
+      lineRates: opts.lineRates ?? new Map(),
+      chosen: opts.chosen ?? new Set(),
+    });
   }
 
   /**
@@ -368,7 +389,12 @@ export class PortfolioTimeCostsService {
     work: Map<string, PersonWork>,
     unassigned: PersonWork,
     rates: Map<string, PersonRateRow>,
-    extra: { years: readonly number[]; covered: ReadonlySet<string> },
+    extra: {
+      years: readonly number[];
+      covered: ReadonlySet<string>;
+      lineRates: ReadonlyMap<string, ReadonlyMap<number, number>>;
+      chosen: ReadonlySet<string>;
+    },
   ): Promise<TimeCosts> {
     const yearSet = new Set<number>([Number(today.slice(0, 4)), ...extra.years]);
     for (const entry of [...work.values(), unassigned]) {
@@ -386,9 +412,18 @@ export class PortfolioTimeCostsService {
       return [estimate, actual, actual + at(entry.remaining, year)];
     };
 
+    const currentYear = Number(today.slice(0, 4));
     for (const [userId, entry] of work) {
       const row = rates.get(userId);
-      const { rate, origin } = rateOf(row);
+      const own = rateOf(row);
+      // The row chosen on a line that covers the person, on each year it is found; else their own.
+      const byLine = extra.lineRates.get(userId);
+      const rateIn = (year: number) => byLine?.get(year) ?? own.rate;
+      // The rate shown: the row's of the current year, else of the nearest year it is found.
+      const shownYear = byLine?.size ? nearestYear(byLine.keys(), currentYear) : null;
+      const rate = shownYear != null ? byLine!.get(shownYear)! : own.rate;
+      const origin: RateOrigin = shownYear != null ? 'line' : own.origin;
+      const missing: number[] = [];
       const covered = extra.covered.has(userId);
       const typeId = row?.contributor_id ? row.employment_type_id ?? null : null;
       let block = blocks.get(typeId);
@@ -396,14 +431,16 @@ export class PortfolioTimeCostsService {
       const personYears: Array<CostFigures & CostDays> = [];
       for (const year of years) {
         const days = daysOf(entry, year);
+        const yearRate = rateIn(year);
+        if (extra.chosen.has(userId) && days[1] > 0 && !byLine?.has(year)) missing.push(year);
         // Each amount of the person rounded once; the block and the totals add these. A covered
         // person's estimate and cost at completion are the line's (D9): nothing here, nor unvalued.
-        const amounts = days.map((value, index) => (covered && index !== 1 ? 0 : roundAmount(value * (rate ?? 0))));
+        const amounts = days.map((value, index) => (covered && index !== 1 ? 0 : roundAmount(value * (yearRate ?? 0))));
         amounts.forEach((value, index) => {
           add(block!.amounts[index], year, value);
           add(totals[index], year, value);
         });
-        if (!rate) days.forEach((value, index) => { if (!covered || index === 1) add(unvalued[index], year, value); });
+        if (!yearRate) days.forEach((value, index) => { if (!covered || index === 1) add(unvalued[index], year, value); });
         personYears.push({
           year,
           estimate: amounts[0],
@@ -422,6 +459,7 @@ export class PortfolioTimeCostsService {
         daily_rate: rate,
         rate_origin: origin,
         ...(covered ? { covered: true as const } : {}),
+        ...(missing.length ? { rate_row_missing_years: missing } : {}),
         years: personYears,
       });
     }
