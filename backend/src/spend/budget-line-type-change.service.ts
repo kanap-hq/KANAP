@@ -180,7 +180,7 @@ const NOT_FOUND: Record<BudgetNature, string> = { opex: 'Spend item not found', 
  * of the change says it (business references for projects and requests, names only for contacts).
  * Names come only from here. A project's or a request's link keeps its share of the line per year
  * (`shares`), a project's also the team members the line covers (`covered_user_ids`): the costs read
- * them on the new line.
+ * them on the new line, with the row chosen for each (`covered_rate_rows`).
  */
 export const COPIED_LINKS: ReadonlyArray<{ table: string; key: string; owner: string; columns: string[]; target: string; name: string; scope?: string }> = [
   {
@@ -193,7 +193,7 @@ export const COPIED_LINKS: ReadonlyArray<{ table: string; key: string; owner: st
   // A link to a contract the person cannot read stays on the old line: the INSERT trigger of
   // `contract_spend_items` would refuse it (spec §6.4), and the hidden link is not touched.
   { table: 'contract_spend_items', key: 'contracts', owner: 'spend_item_id', columns: ['contract_id'], target: 'contracts', name: 'o.name', scope: ` AND EXISTS (SELECT 1 FROM contracts c WHERE c.tenant_id = $1 AND c.id = contract_spend_items.contract_id)` },
-  { table: 'portfolio_project_opex', key: 'projects', owner: 'opex_id', columns: ['project_id', 'shares', 'covered_user_ids'], target: 'portfolio_projects', name: `'PRJ-' || o.item_number || ': ' || o.name` },
+  { table: 'portfolio_project_opex', key: 'projects', owner: 'opex_id', columns: ['project_id', 'shares', 'covered_user_ids', 'covered_rate_rows'], target: 'portfolio_projects', name: `'PRJ-' || o.item_number || ': ' || o.name` },
   { table: 'portfolio_request_opex', key: 'requests', owner: 'opex_id', columns: ['request_id', 'shares'], target: 'portfolio_requests', name: `'REQ-' || o.item_number || ': ' || o.name` },
 ];
 
