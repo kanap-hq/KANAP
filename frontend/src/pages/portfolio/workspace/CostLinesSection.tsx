@@ -295,10 +295,14 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
   };
 
   const fieldSx = { width: 110, '& input': { textAlign: 'right' } } as const;
-  const rowText = (row: CostDayRate) => t('portfolio:workspace.costs.lineDialog.rateOption', {
-    label: row.label.trim() || t('portfolio:workspace.costs.lineDialog.rateRow', { position: row.position }),
-    rate: t('portfolio:workspace.costs.rate.perDay', { amount: formatDecimal(row.daily_rate, locale, 2), currency: data.currency }),
-  });
+  const rowText = (row: CostDayRate) => {
+    const label = row.label.trim() || t('portfolio:workspace.costs.lineDialog.rateRow', { position: row.position });
+    // Without an exchange rate the row has no price to show: its label alone.
+    return row.daily_rate == null ? label : t('portfolio:workspace.costs.lineDialog.rateOption', {
+      label,
+      rate: t('portfolio:workspace.costs.rate.perDay', { amount: formatDecimal(row.daily_rate, locale, 2), currency: data.currency }),
+    });
+  };
   /**
    * The rate list of a covered member: the cost of their contributor profile, then the rows priced per
    * day of the line. A stored choice whose row is not among them reads with its label kept.
@@ -375,9 +379,12 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
                     <Checkbox
                       size="small"
                       checked={covered.includes(member.user_id)}
-                      onChange={(event) => setCovered((current) => (event.target.checked
-                        ? [...current, member.user_id]
-                        : current.filter((userId) => userId !== member.user_id)))}
+                      onChange={(event) => {
+                        const ticked = event.target.checked;
+                        setCovered((current) => (ticked ? [...current, member.user_id] : current.filter((userId) => userId !== member.user_id)));
+                        // Unticked, the member loses their row: ticked again, they start from the profile's cost.
+                        if (!ticked) setRates((current) => ({ ...current, [member.user_id]: CARD_RATE }));
+                      }}
                     />
                   )}
                   label={(

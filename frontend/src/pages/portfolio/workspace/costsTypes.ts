@@ -22,7 +22,8 @@ export type CostPerson = {
   covered_by_hidden?: true;
   /** The years the person logged time while the row chosen for them is not on the line: the next rate applies. */
   rate_row_missing_years?: number[];
-  years: Array<Figures & Days>;
+  /** `fx_missing`: the time of the year was valued at a row of a line without an exchange rate (not counted). */
+  years: Array<Figures & Days & { fx_missing?: true }>;
 };
 export type CostEffortLine = { category: 'it' | 'business'; days: number; amount: number; daily_rate: number | null };
 export type CostBlock = { employment_type_id: string | null; years: Figures[]; people?: CostPerson[]; efforts?: CostEffortLine[] };
@@ -53,14 +54,14 @@ export type CostLine = {
   years: CostLineYear[];
   /** Detailed view, on a project's link: the team members the line covers. */
   covered_user_ids?: string[];
-  /** Detailed view, on a project's link: the row chosen for each covered member, by user id. */
+  /** For a member of the costs (who may save the link's dialog), on a project's link: the row chosen for each covered member, by user id. */
   covered_rate_rows?: Record<string, { row_key: string; label: string }>;
-  /** Detailed view, on a project's link: the rows priced per day a member may be valued at (current year, else the nearest). */
+  /** For a member of the costs, on a project's link: the rows priced per day a member may be valued at (current year, else the nearest). */
   day_rates?: CostDayRate[];
 };
 
 /** A row priced per day of a line: its key, its place, its label, its year and its price per day (reporting currency). */
-export type CostDayRate = { row_key: string; position: number; label: string; year: number; daily_rate: number };
+export type CostDayRate = { row_key: string; position: number; label: string; year: number; daily_rate: number | null };
 
 export type CostItem = { id: string; label: string; category_id: string | null; years: YearAmount[] };
 

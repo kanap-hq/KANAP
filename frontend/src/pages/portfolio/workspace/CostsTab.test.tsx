@@ -496,6 +496,46 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(within(dialog).getByRole('combobox', { name: /Bob Doe/ }).textContent).toContain('lineDialog.rateMissing {"label":"Architect"}');
   });
 
+  it('forgets the row of a member unticked: ticked again, the member starts from the profile\'s cost', async () => {
+    rights.current = { portfolio_costs: 'member' };
+    renderTab('projects', {
+      ...DETAILED_LINES,
+      lines: DETAILED_LINES.lines.map((line) => (line.id === 'l1'
+        ? {
+          ...line,
+          covered_rate_rows: { a: { row_key: 'k1', label: 'Senior consultant' } },
+          day_rates: [{ row_key: 'k1', position: 1, label: 'Senior consultant', year: YEAR, daily_rate: 600 }],
+        }
+        : line)),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'portfolio:workspace.costs.lines.edit {"name":"Workday licence"}' }));
+    const dialog = await screen.findByRole('dialog');
+    const alice = within(dialog).getByRole('checkbox', { name: /Alice Doe/ });
+    fireEvent.click(alice);
+    fireEvent.click(alice);
+    expect(within(dialog).getByRole('combobox', { name: /Alice Doe/ }).textContent).toContain('lineDialog.cardRate');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'buttons.save' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/covered', { user_ids: ['a'], rate_rows: { a: null } }));
+  });
+
+  it('shows no rate nor warning for a person valued at a line out of view, and the exchange rate mark of a row without one', async () => {
+    rights.current = { portfolio_costs: 'contributor' };
+    renderTab('projects', {
+      ...DETAILED_LINES,
+      blocks: DETAILED_LINES.blocks.map((block) => ({
+        ...block,
+        people: block.people?.map((entry) => (entry.user_id === 'b'
+          ? { ...entry, daily_rate: null, rate_origin: 'none' as const }
+          : { ...entry, daily_rate: null, rate_origin: 'line' as const, years: entry.years.map((y) => ({ ...y, actual: 0, fx_missing: true as const })) })),
+      })),
+    });
+    const personRow = async (name: string) => (await screen.findAllByText(name, { exact: false })).find((node) => node.tagName === 'TD')!.closest('tr') as HTMLElement;
+    const bob = await personRow('Bob Doe');
+    expect(within(bob).queryByRole('img')).toBeNull();
+    const alice = await personRow('Alice Doe');
+    expect(within(alice).getAllByRole('img', { name: /lines\.fxMissing/ }).length).toBe(2);
+  });
+
   it('warns on a person whose chosen row is not found this year', async () => {
     rights.current = { portfolio_costs: 'contributor' };
     renderTab('projects', {
@@ -505,7 +545,7 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
         people: block.people?.map((entry) => (entry.user_id === 'a' ? { ...entry, rate_row_missing_years: [YEAR] } : entry)),
       })),
     });
-    expect(await screen.findByRole('img', { name: 'portfolio:workspace.costs.rate.rowMissingHint' })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: `portfolio:workspace.costs.rate.rowMissingHint {"year":${YEAR}}` })).toBeInTheDocument();
   });
 
   it('has no covered member on a request', async () => {

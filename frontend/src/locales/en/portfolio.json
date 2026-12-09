@@ -989,7 +989,7 @@
         "useType": "Use the contract type's cost",
         "invalid": "Enter an amount of 0 or more, two decimals at most.",
         "saveFailed": "The daily cost could not be saved.",
-        "rowMissingHint": "The line's row chosen for this person is not found this year: their time takes their contributor profile's cost."
+        "rowMissingHint": "The costed line chosen for this person is not found in {{year}}: their time is valued at their own daily cost or their contract type's."
       },
       "writeFailed": "The change could not be saved.",
       "lines": {

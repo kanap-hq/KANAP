@@ -140,6 +140,10 @@ export default function CostsTab({ kind, id, status }: {
    */
   const personRate = (person: Person, typeId: string | null) => {
     if (person.rate_origin !== 'none' && person.daily_rate != null) return rate(person.daily_rate, person.rate_origin);
+    // A row of the line whose currency has no exchange rate: the line's mark.
+    if (person.rate_origin === 'line') return <FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissing', { year: shownYear })} />;
+    // Valued at a row of a line out of the reader's view: no rate, no warning (the cover says where it comes from).
+    if (person.covered_by_hidden) return null;
     const hint = !person.contributor_id
       ? t('portfolio:workspace.costs.rate.notContributorHint')
       : typeId
@@ -176,7 +180,10 @@ export default function CostsTab({ kind, id, status }: {
   const empty = !hasTime && natureRows.length === 0 && !hidden;
   // Who holds the days not valued, for the detailed view: the persons at zero or without a cost, and nobody.
   const unvaluedNames = data.blocks.flatMap((block) => block.people ?? [])
-    .filter((person) => !person.daily_rate && columns.some((key) => (ofYear(person.years)?.[DAY_KEYS[key]] ?? 0) > 0))
+    .filter((person) => (person.covered_by_hidden && person.daily_rate == null
+      // Valued out of view: only the logged days that came to nothing.
+      ? (ofYear(person.years)?.actual_days ?? 0) > 0 && !ofYear(person.years)?.actual
+      : !person.daily_rate && columns.some((key) => (ofYear(person.years)?.[DAY_KEYS[key]] ?? 0) > 0)))
     .map((person) => personName(person));
   if (columns.some((key) => (unassigned?.[DAY_KEYS[key]] ?? 0) > 0)) unvaluedNames.push(t('portfolio:workspace.costs.rows.unassigned'));
   const unvaluedHint = data.view === 'detailed' && unvaluedNames.length
@@ -261,17 +268,19 @@ export default function CostsTab({ kind, id, status }: {
                                 estimate: days(row?.estimate_days),
                                 actual: days(row?.actual_days),
                               })}
-                              {' · '}
-                              {personRate(person, block.employment_type_id)}
+                              {(() => {
+                                const shown = personRate(person, block.employment_type_id);
+                                return shown == null ? null : <>{' · '}{shown}</>;
+                              })()}
                               {person.rate_row_missing_years?.includes(shownYear) && (
                                 <>
                                   {' '}
-                                  <Tooltip title={t('portfolio:workspace.costs.rate.rowMissingHint')} placement="top">
+                                  <Tooltip title={t('portfolio:workspace.costs.rate.rowMissingHint', { year: shownYear })} placement="top">
                                     <WarningAmberOutlinedIcon
                                       tabIndex={0}
                                       role="img"
                                       aria-hidden={false}
-                                      aria-label={t('portfolio:workspace.costs.rate.rowMissingHint')}
+                                      aria-label={t('portfolio:workspace.costs.rate.rowMissingHint', { year: shownYear })}
                                       className="kanap-cost-missing"
                                     />
                                   </Tooltip>
@@ -280,7 +289,12 @@ export default function CostsTab({ kind, id, status }: {
                               {covered && ` · ${covered}`}
                             </Box>
                           </td>
-                          {columns.map((key) => <td key={key} className="r">{amount(row?.[key])}</td>)}
+                          {columns.map((key) => (
+                            <td key={key} className="r">
+                              {key === 'actual' && row?.fx_missing && <><FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissing', { year: shownYear })} />{' '}</>}
+                              {amount(row?.[key])}
+                            </td>
+                          ))}
                         </tr>
                       );
                     })}
