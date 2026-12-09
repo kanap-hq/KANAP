@@ -175,6 +175,8 @@ const RIGHT_PLAIN_NAMES: Record<string, string> = {
   locations: 'locations',
   portfolio_projects: 'projects',
   portfolio_requests: 'requests',
+  // Kad sets a line's share and adds an entered cost (lot E3c-2).
+  portfolio_costs: 'the costs of projects and requests',
   suppliers: 'suppliers',
   tasks: 'tasks',
   users: 'users',

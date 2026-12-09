@@ -151,6 +151,7 @@ import {
   type AiWorkingDayCalendarRow,
 } from './ai-working-day-calendars.query';
 import { PortfolioClassificationService } from '../../portfolio/portfolio-classification.service';
+import { AiRecordCostsService, type AiCostFamily, type AiRecordCostBlock } from '../ai-record-costs.service';
 import { PortfolioSkillsService } from '../../portfolio/portfolio-skills.service';
 import { TeamMemberConfigService } from '../../portfolio/team-member-config.service';
 import {
@@ -750,12 +751,15 @@ export class AiQueryExecutor {
     @Optional() private readonly teamMembers?: TeamMemberConfigService,
     @Optional() private readonly portfolioSkills?: PortfolioSkillsService,
     @Optional() private readonly portfolioClassification?: PortfolioClassificationService,
+    /** The `cost` block of a project's and a request's detail, as their Costs tab gives it. */
+    @Optional() private readonly recordCosts?: AiRecordCostsService,
   ) {
     // Absent, the technology figures close (no application count, no detail): say so once, at start.
     const logger = new Logger(AiQueryExecutor.name);
     if (!policy) logger.warn('AiPolicyService is not injected: technologies show no application or contract figure.');
     if (!technologies) logger.warn('TechnologiesService is not injected: the technology detail is unavailable.');
     if (!endOfSupport) logger.warn('EndOfSupportService is not injected: the end-of-support report families are unavailable.');
+    if (!recordCosts) logger.warn('AiRecordCostsService is not injected: the project and request details carry no cost block.');
   }
 
   private async buildBaseQuery(
@@ -3267,6 +3271,11 @@ export class AiQueryExecutor {
     return named.size === 1 ? [...named][0] : null;
   }
 
+  /** The `cost` block of get_entity_detail on a project or a request (`AiRecordCostsService`). */
+  private async costBlock(context: AiExecutionContextWithManager, family: AiCostFamily, recordId: string): Promise<AiRecordCostBlock> {
+    return this.recordCosts ? this.recordCosts.costBlock(context, family, recordId) : {};
+  }
+
   /** The person reads the budget: a project's or request's budget lines are named, else counted. */
   private async readsBudget(context: AiExecutionContextWithManager): Promise<boolean> {
     return (await this.policy?.canReadEntityType(context, 'budget_lines', context.manager)) === true;
@@ -3903,7 +3912,7 @@ export class AiQueryExecutor {
           linked: await this.portfolioLinkedReads(context),
         },
       ));
-      return this.toDetailResult(this.mapProject(row), row);
+      return { ...this.toDetailResult(this.mapProject(row), row), ...await this.costBlock(context, 'projects', entityId) };
     }
 
     if (entityType === 'requests') {
@@ -3918,7 +3927,7 @@ export class AiQueryExecutor {
           linked: await this.portfolioLinkedReads(context),
         },
       ));
-      return this.toDetailResult(this.mapRequest(row), row);
+      return { ...this.toDetailResult(this.mapRequest(row), row), ...await this.costBlock(context, 'requests', entityId) };
     }
 
     if (entityType === 'applications') {

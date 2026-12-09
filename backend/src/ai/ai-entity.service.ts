@@ -59,6 +59,7 @@ import { resolveAiApplicationsReach } from './query/ai-technologies.query';
 import { classificationLabels } from '../applications/services/application-classification';
 import { readClassificationCatalog } from './ai-classification-catalog.util';
 import { AiQueryExecutor } from './query/ai-query.executor';
+import { AiRecordCostsService, type AiCostFamily, type AiRecordCostBlock } from './ai-record-costs.service';
 import { AI_TASK_CONVERTED_REQUEST_WITHHELD } from './query/ai-linked-read-notes.util';
 import {
   asksForUnreadFamily,
@@ -604,10 +605,13 @@ export class AiEntityService {
     @Optional() private readonly technologyReach?: TechnologyReachService,
     /** The reads of the reference data `search_all` searches without an index; absent, they are not searched. */
     @Optional() private readonly queryExecutor?: AiQueryExecutor,
+    /** The `cost` block of a project and a request (`AiRecordCostsService`); absent, they carry none. */
+    @Optional() private readonly recordCosts?: AiRecordCostsService,
   ) {
     // Absent, the technology sections are left out: say so once, at start.
     if (!technologyLinks) this.logger.warn('TechnologyLinksService is not injected: the asset and application contexts carry no technology section.');
     if (!technologyReach) this.logger.warn('TechnologyReachService is not injected: the technology context lists no application.');
+    if (!recordCosts) this.logger.warn('AiRecordCostsService is not injected: the project and request contexts carry no cost block.');
   }
 
   private parseNumericRef(query: string): number | null {
@@ -3589,6 +3593,11 @@ export class AiEntityService {
     };
   }
 
+  /** The `cost` block of get_entity_context on a project or a request (`AiRecordCostsService`). */
+  private async costBlock(context: AiExecutionContextWithManager, family: AiCostFamily, recordId: string): Promise<AiRecordCostBlock> {
+    return this.recordCosts ? this.recordCosts.costBlock(context, family, recordId) : {};
+  }
+
   private async buildRequestContext(context: AiExecutionContextWithManager, requestId: string, manager: AiExecutionContextWithManager['manager']): Promise<AiEntityContextPayloadDto> {
     const requestSummarySql = buildRequestSummarySql('r');
     const projectSummarySql = buildProjectSummarySql('p');
@@ -3763,6 +3772,7 @@ export class AiEntityService {
         { relation: 'business_processes', label: 'Business Processes', items: processRows.map((row) => toSummary('business_processes', row)) },
       ].filter((group) => group.items.length > 0)),
       knowledge: await this.getKnowledgeContext(context, 'requests', requestId, manager),
+      ...await this.costBlock(context, 'requests', requestId),
     };
   }
 
@@ -3952,6 +3962,7 @@ export class AiEntityService {
         { relation: 'integrated_documents', label: 'Integrated Documents', items: integratedDocumentRows },
       ].filter((group) => group.items.length > 0)),
       knowledge: await this.getKnowledgeContext(context, 'projects', projectId, manager),
+      ...await this.costBlock(context, 'projects', projectId),
     };
   }
 

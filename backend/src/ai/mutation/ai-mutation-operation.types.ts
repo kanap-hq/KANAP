@@ -1,4 +1,5 @@
 import type { EntityManager } from 'typeorm';
+import type { PermissionLevel } from '../../permissions/permissions.service';
 import { z } from 'zod';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiWriteLanguage } from '../ai-write-texts';
@@ -74,6 +75,12 @@ export interface AiMutationOperation<TInput = unknown> {
   readonly businessResource: string;
   readonly businessResources?: readonly string[];
   readonly writePreview: AiWritePreviewCapabilityDto;
+  /**
+   * The level the record is opened at for a Business Contributor's participation, when the screen
+   * route opens it at another level than the write's (`assertRecordInWriteScope`): the Costs tab's
+   * writes open the project or the request at reader level, then ask the costs right.
+   */
+  readonly recordScopeLevel?: PermissionLevel;
 
   resolveBusinessResource?(params: {
     input?: TInput;

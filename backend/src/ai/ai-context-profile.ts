@@ -164,6 +164,9 @@ const FINANCIAL_WRITE_TOOLS: AiToolName[] = [
   'get_entity_detail',
   'prepare_mutation_plan',
   'write_financial_plan',
+  // A project's or a request's costs: the share of a linked line, a cost entered by hand.
+  'set_cost_share',
+  'add_cost_item',
   'bulk_update_budget_lines',
   'align_budget_lines_linked_values',
   'delete_record',
@@ -1224,6 +1227,12 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
     && !mentionsDocument && hasAccessAdministrationWrite(raw, text);
   const hasVulnerabilityStateIntent = hasVulnerabilityStateWrite(raw, text);
   const hasBudgetLineBulkEditIntent = hasBudgetLineBulkEditWrite(raw, text);
+  // A project's or a request's costs, by a verb on a share or an entered cost of a PRJ or REQ
+  // reference: "Fixe la part de BL-12 sur PRJ-5 à 30 %", "Ajoute un coût saisi Formation à PRJ-5".
+  const hasRecordCostWriteIntent = (!question || hasPoliteRequest)
+    && hasReferenceInGroup(referencedTypes, new Set<AiQueryEntityType>(['projects', 'requests']))
+    && containsAny(text, [/\b(?:part|parts|share|shares|cout saisi|couts saisis|entered cost|entered costs|cost item)\b/])
+    && containsAny(writeText, [/\b(?:fixe|fixer|set|mets|mettre|passe|passer|ajoute|ajouter|add|change|changer|modifie|modifier)\b/]);
   const hasApplicationBulkEditIntent = hasApplicationBulkEditWrite(raw, text);
   // Status changes the general verb list misses: "marque … comme" retired, "annule" on a contract
   // or a budget line. A technology declaration ("indique que … a … installé") and "make … the main
@@ -1235,7 +1244,7 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   const hasMainContactRelation = hasMainContactRelationWrite(raw, text);
   const isWrite = hasTechnologyPeopleIntent || hasTechnologyWebLinkIntent || hasTaskFieldStateWriteIntent
     || hasUserAdministrationIntent || hasAccessAdministrationIntent || hasVulnerabilityStateIntent || hasBudgetLineBulkEditIntent
-    || hasApplicationBulkEditIntent
+    || hasApplicationBulkEditIntent || hasRecordCostWriteIntent
     || hasApplicationRetirement || hasContractCancellationIntent || hasBudgetLineCancellationIntent
     || hasInstalledDeclaration || hasMainContactRelation || isTicketImport
     || containsAny(writeText, [
@@ -1299,6 +1308,10 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
     }
     // One field on many budget lines: "Passe les lignes du fournisseur X sur le centre de coûts Y".
     if (hasBudgetLineBulkEditIntent) {
+      return { profile: withWebCapability(PROFILES.write_financial, needsWeb), explicitIntent: true };
+    }
+    // A share or an entered cost of a project or a request: the financial write.
+    if (hasRecordCostWriteIntent) {
       return { profile: withWebCapability(PROFILES.write_financial, needsWeb), explicitIntent: true };
     }
     // One field on many applications: "Passe les applications de X en criticité haute".

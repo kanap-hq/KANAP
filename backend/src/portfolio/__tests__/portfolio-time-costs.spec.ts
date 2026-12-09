@@ -9,6 +9,7 @@ import { PortfolioProjectsController } from '../portfolio-projects.controller';
 import { PortfolioRequestsController } from '../portfolio-requests.controller';
 import { backendPath } from '../../common/__tests__/backend-root';
 import { costsViewOf, spreadOverYears } from '../portfolio-time-costs.service';
+import { AI_COST_IMPORTERS } from './ai-cost-importers';
 
 // The cost of a project's and a request's time, around its computation (the figures are in
 // portfolio-time-costs.integration.spec.ts):
@@ -20,7 +21,8 @@ import { costsViewOf, spreadOverYears } from '../portfolio-time-costs.service';
 // - the estimate spreads in equal parts per day over the planned dates, from the planned start to
 //   the planned end; the remaining work from the later of today and the planned start to the planned
 //   end; without both dates (or an end before the start), both follow the second rule;
-// - nothing in `src/ai` imports the services of the costs: Kad and MCP never read a rate through them;
+// - in `src/ai`, only the builder of the `cost` block and Kad's two cost writes import the services
+//   of the costs, named one by one: Kad and MCP read the costs as the Costs tab gives them;
 // - only the budget's service, its migration and the inventories name the table of its photos: their
 //   detail is read only through the masking of `portfolio-cost-baselines.service.ts` (E3-12).
 
@@ -190,12 +192,16 @@ function sourcesUnder(dir: string): Array<{ rel: string; text: string }> {
   return files;
 }
 
-/** Kad and MCP read nothing of the costs: no file of `src/ai` imports the services of the costs. */
+/**
+ * Kad and MCP read the costs through one builder, the `cost` block, and Kad writes them through two
+ * operations under approval: no other file of `src/ai` imports the services of the costs.
+ */
+
 function testNoAiImport() {
-  const offenders = sourcesUnder('ai')
-    .filter((file) => /portfolio-(?:time-)?costs|portfolio-cost-writes|portfolio-cost-baselines/.test(file.text))
+  const importers = sourcesUnder('ai')
+    .filter((file) => /portfolio-(?:time-)?costs|portfolio-cost-(?:writes|baselines|rates)/.test(file.text))
     .map((file) => file.rel);
-  assert.deepEqual(offenders, []);
+  assert.deepEqual(importers.sort(), [...AI_COST_IMPORTERS]);
 }
 
 /**

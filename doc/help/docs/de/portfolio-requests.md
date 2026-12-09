@@ -283,6 +283,8 @@ Wenn die Anfrage zu einem Projekt wird, gehen ihre Verknüpfungen mit ihren Ante
 
 Die Beträge werden bei jedem Öffnen des Reiters berechnet: Neue Tageskosten oder eine überarbeitete Zeile erscheinen sofort.
 
+Kad, der Assistent, liest diese Kosten so, wie der Reiter sie Ihnen zeigt, und legt mit der Stufe **Mitglied** nach Ihrer Genehmigung einen Anteil fest oder fügt erfasste Kosten hinzu (siehe [Kad](ai-assistant.md#tool-calls)).
+
 ## Beziehungen
 
 Der Reiter **Beziehungen** bringt die Verknüpfungen zusammen, die erklären, wie sich die Anfrage mit dem Rest des Portfolios verbindet: zuerst die Abhängigkeiten, dann eine Tabelle je Typ verknüpfter Datensätze, dann die Links und Dateien. Das Reiter-Badge zählt die Abhängigkeiten, die verknüpften Datensätze, die Sie sehen, die Weblinks und die Dateien.

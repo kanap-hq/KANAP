@@ -283,6 +283,8 @@ When the request becomes a project, its links with their shares and its entered 
 
 The figures are computed each time the tab opens, so a new daily cost or a revised line shows at once.
 
+Kad, the assistant, reads these costs as the tab shows them to you, and with the **Member** level it sets a share or adds an entered cost after your approval (see [Kad](ai-assistant.md#tool-calls)).
+
 ## Relations
 
 The **Relations** tab brings together the links that explain how the request connects to the rest of the portfolio: dependencies first, then one table per type of linked record, then links and files. The tab badge counts the dependencies, the linked records you can see, the web links and the files.

@@ -204,6 +204,10 @@
       "business_objects": "Objetos de negocio",
       "business_purpose": "Finalidad de negocio",
       "classification_review_state": "Revisión de la clasificación",
+      "cost_amounts": "Importes por ejercicio",
+      "cost_item": "Coste introducido",
+      "cost_nature": "Tipo de coste",
+      "cost_share": "Parte",
       "access_warning": "Acceso",
       "linked_values_filled": "Campos vinculados completados",
       "linked_values_different": "Campos vinculados diferentes",
@@ -325,6 +329,7 @@
         "turnover": "Facturación"
       },
       "allocationsRemoved": "Eliminadas",
+      "costWholeLine": "Línea completa",
       "classificationReview": {
         "reviewed": "Revisada",
         "stale": "Desactualizada tras este cambio"

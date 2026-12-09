@@ -204,6 +204,10 @@
       "business_objects": "Business objects",
       "business_purpose": "Business purpose",
       "classification_review_state": "Classification review",
+      "cost_amounts": "Amounts by fiscal year",
+      "cost_item": "Entered cost",
+      "cost_nature": "Cost nature",
+      "cost_share": "Share",
       "access_warning": "Access",
       "linked_values_filled": "Linked fields filled",
       "linked_values_different": "Linked fields that differ",
@@ -325,6 +329,7 @@
         "turnover": "Turnover"
       },
       "allocationsRemoved": "Removed",
+      "costWholeLine": "Whole line",
       "classificationReview": {
         "reviewed": "Reviewed",
         "stale": "Stale after this change"

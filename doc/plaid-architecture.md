@@ -762,6 +762,64 @@ right or role. `you_can_change` speaks of rights only: a
 switch the page shows inactive until another value is set (web search, until its key)
 is still said changeable.
 
+### Project and request costs
+
+`get_entity_detail` and `get_entity_context` on a project or a request carry a
+`cost` block, for Plaid and the MCP server alike. It has one builder,
+`AiRecordCostsService.costBlock` (`backend/src/ai/ai-record-costs.service.ts`),
+which calls the services of the Costs tab (`PortfolioCostsService.requestCosts`,
+`PortfolioCostBaselinesService.projectCosts`) with the person's level of
+`portfolio_costs`, their data access (the context's transaction) and their time
+zone: the same view and the same figures as `GET .../:id/costs`. It computes,
+rounds and masks nothing of its own. It renames so that no figure reads in the
+wrong unit: the reporting currency comes first (`currency`), an amount is named
+`..._amount` (`estimate_amount`, `actual_amount`, `at_completion_amount`,
+`budget_amount`; or `amount`, `line_amount`, `daily_rate`), a number of days
+`..._days`, and the time by contract type is `time_by_contract_type`, each row
+with its `contract_type`. The days whose cost is not counted (no daily cost, a
+daily cost of 0, or no person), all contract types together, are
+`days_not_costed`; the days of no person (detailed view) `days_without_person`. The Costs tab's buttons (`can_freeze`, `can_redo`)
+are left out, and so are a request's actual, cost at completion and budget,
+which its Costs tab does not show: a request has an estimate only. The block holds the estimate, the actual
+and the cost at completion by fiscal year, by contract type and by cost nature,
+the linked budget lines with their share, the entered costs, and for a project
+the budget, frozen or not, with the variance and its causes.
+
+What the person does not read is said in words, never as a zero:
+
+- no `portfolio_costs` right: no `cost`, and `fields_withheld` names `cost`
+  (the effort in days stays readable)
+- reader level: no person and no daily rate; `fields_withheld` names
+  `cost.people` and the Detailed reader level
+- a budget not frozen: `fields_withheld` names `cost.budget` (no budget and no
+  variance, which is not 0; Plaid does not freeze it)
+- a reporting currency changed since the freeze: `fields_withheld` names
+  `cost.budget.variance`
+- lines outside the person's data access: one `hidden_lines` row with their
+  count and amounts, counted in the totals; `fields_partial` names `cost.lines`
+
+The daily rates are those the Costs tab shows the person (the detailed view).
+Plaid neither reads nor writes the rate settings. The tool descriptions carry
+the same sentence (`AI_COST_BLOCK_SENTENCE` in `ai-tool.registry.ts`).
+
+Two write tools act through the Costs tab's writes
+(`PortfolioCostWritesService`), at `portfolio_costs:member`, on a record opened
+at reader level as the tab's routes open it (`resolveAiCostOwner`), Business
+Contributor participation included:
+
+- `set_cost_share` sets the share of one linked line for one fiscal year: `pct`,
+  `amount`, or `whole_line: true` to count the whole line again. Exactly one of
+  the three is required. A line not linked or outside the person's data access is
+  refused with the screen's words, before any card. A line the budget file
+  attaches to a project counts whole and takes no share.
+- `add_cost_item` adds an entered cost: a label, an optional value of the cost
+  nature dimension, an amount per fiscal year in the reporting currency.
+
+Neither is reversible. Freezing or refreezing the budget, changing or deleting
+an entered cost, the members a line covers and the daily rate settings stay on
+the screen (`AI_COST_WRITES_LIMITS`); a line is linked with
+`update_entity_relations`. The MCP server reads the block and writes nothing.
+
 ### Budget reports and chargeback
 
 The budget reports are read through `aggregate_entities` on `budget_lines`,
@@ -957,6 +1015,8 @@ Live write-preview coverage includes:
 - relation updates for supported application, asset, supplier, contract,
   budget line, project, request, document, and location links
 - financial plan writes for budget line versions, amounts, and allocations
+- project and request costs (`set_cost_share`, `add_cost_item`, at
+  `portfolio_costs:member`, see "Project and request costs")
 - GLPI ticket import into a KANAP task
 - the import of an attached spreadsheet (`prepare_import_mapping`, after
   `describe_import_template`): the card holds the column mapping and the

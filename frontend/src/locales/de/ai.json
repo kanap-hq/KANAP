@@ -204,6 +204,10 @@
       "business_objects": "Geschäftsobjekte",
       "business_purpose": "Geschäftszweck",
       "classification_review_state": "Review der Klassifizierung",
+      "cost_amounts": "Beträge pro Geschäftsjahr",
+      "cost_item": "Erfasste Kosten",
+      "cost_nature": "Kostenart",
+      "cost_share": "Anteil",
       "access_warning": "Zugriff",
       "linked_values_filled": "Ausgefüllte verknüpfte Felder",
       "linked_values_different": "Abweichende verknüpfte Felder",
@@ -325,6 +329,7 @@
         "turnover": "Umsatz"
       },
       "allocationsRemoved": "Entfernt",
+      "costWholeLine": "Ganze Zeile",
       "classificationReview": {
         "reviewed": "Geprüft",
         "stale": "Nach dieser Änderung veraltet"

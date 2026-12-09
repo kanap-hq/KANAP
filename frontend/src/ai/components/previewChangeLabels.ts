@@ -86,6 +86,8 @@ const VALUE_RULES: ValueRule[] = [
   { fields: ['allocation_method', 'allocation_driver'], key: (code) => `ai:previewCard.values.allocationMethod.${code}` },
   // A version leaving a manual split: the stored split the card removes.
   { tools: new Set(['write_financial_plan']), fields: ['allocations'], key: (code) => (code === 'removed' ? 'ai:previewCard.values.allocationsRemoved' : '') },
+  // A line counted whole on a project's or a request's costs, before its share is set (lot E3c-2).
+  { tools: new Set(['set_cost_share']), fields: ['cost_share'], key: (code) => (code === 'whole_line' ? 'ai:previewCard.values.costWholeLine' : '') },
   { fields: ['status'], key: (code) => `common:statuses.${code}` },
 ];
 
@@ -540,6 +542,11 @@ export function usePreviewChangeLabels(preview?: AiMutationPreview) {
           ? formatCurrency(amount, locale, value.currency, { minimumFractionDigits: digits, maximumFractionDigits: digits })
           : formatDecimal(amount, locale, digits);
       };
+      // The amounts of a project's or a request's costs carry no budget column: the amount, or each year's.
+      if (value.amount != null) return money(value.amount);
+      if (value.by_year) {
+        return value.by_year.map((entry) => t('ai:previewCard.amounts.column', { column: entry.year, amount: money(entry.amount) })).join(', ');
+      }
       const columnLabel = (measure: string) => {
         const column = AMOUNT_COLUMNS.find((entry) => entry.measure === measure);
         const name = value.column_names?.[measure] || (column ? t(column.labelKey) : measure);

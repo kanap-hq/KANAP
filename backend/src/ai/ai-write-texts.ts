@@ -131,6 +131,32 @@ export function writePreviewMissingText(language: AiWriteLanguage): string {
   return WRITE_PREVIEW_MISSING[language];
 }
 
+/** The whole line on a project's or a request's costs, as the cost cards name it (`costWholeLine`). */
+const COST_WHOLE_LINE: Record<AiWriteLanguage, string> = { en: 'Whole line', fr: 'Ligne entière', de: 'Ganze Zeile', es: 'Línea completa' };
+
+/**
+ * An amount of a project's or a request's costs in the reporting currency: "2500 EUR" in English
+ * (the text the model reads), with the separators and the currency of the language otherwise.
+ */
+export function costMoneyText(language: AiWriteLanguage, amount: number, currency: string): string {
+  if (language === 'en' || !currency) return `${amount} ${currency}`.trim();
+  const digits = Number.isInteger(amount) ? 0 : 2;
+  return new Intl.NumberFormat(language, { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
+}
+
+/** The share of a line on the cost card: a percentage, an amount, or the whole line. */
+export function costShareWords(language: AiWriteLanguage, share: { pct: number } | { amount: number } | null, currency: string): string {
+  if (!share) return COST_WHOLE_LINE[language];
+  if ('amount' in share) return costMoneyText(language, share.amount, currency);
+  return `${language === 'en' ? share.pct : new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(share.pct)} %`;
+}
+
+/** The amounts of an entered cost by fiscal year: "2026: 16000 EUR, 2027: 3000 EUR"; "2026 : 16 000 €" in French. */
+export function costAmountsWords(language: AiWriteLanguage, amounts: Record<string, number>, currency: string): string {
+  const colon = language === 'fr' ? ' : ' : ': ';
+  return Object.entries(amounts).map(([year, amount]) => `${year}${colon}${costMoneyText(language, amount, currency)}`).join(', ');
+}
+
 // ---------------------------------------------------------------------------------------------
 // Preview summaries
 // ---------------------------------------------------------------------------------------------
@@ -299,6 +325,22 @@ export const writeActionText = {
       case 'fr': return `${action === 'create' ? 'création' : 'modification'} ${noun.fr} ${subject}`;
       case 'de': return `${noun.de} ${subject} ${action === 'create' ? 'erstellen' : 'ändern'}`;
       case 'es': return `${action === 'create' ? 'creación' : 'modificación'} ${noun.es} ${subject}`;
+    }
+  },
+  /** The share of a line linked to a project or a request for one fiscal year (lot E3c-2). */
+  setCostShare(language: AiTranslatedWriteLanguage, line: string, year: number, subject: string, from: string, to: string): string {
+    switch (language) {
+      case 'fr': return `modification de la part de ${line} pour ${year} sur ${subject} (${from} → ${to})`;
+      case 'de': return `Anteil von ${line} für ${year} an ${subject} ändern (${from} → ${to})`;
+      case 'es': return `cambio de la parte de ${line} para ${year} en ${subject} (${from} → ${to})`;
+    }
+  },
+  /** A cost entered by hand on a project or a request (lot E3c-2). */
+  addCostItem(language: AiTranslatedWriteLanguage, label: string, subject: string, amounts: string): string {
+    switch (language) {
+      case 'fr': return `ajout du coût saisi ${quoted(language, label)} à ${subject} (${amounts})`;
+      case 'de': return `Erfasste Kosten ${quoted(language, label)} zu ${subject} hinzufügen (${amounts})`;
+      case 'es': return `adición del coste introducido ${quoted(language, label)} a ${subject} (${amounts})`;
     }
   },
   updateRelations(language: AiTranslatedWriteLanguage, subject: string): string {

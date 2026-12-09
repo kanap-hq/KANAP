@@ -2,6 +2,8 @@ import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { REQUIRE_LEVEL_KEY, RequireLevelMeta } from '../../auth/require-level.decorator';
 import { PermissionLevel } from '../../permissions/permissions.service';
+import { readFileSync } from 'node:fs';
+import { backendPath } from '../../common/__tests__/backend-root';
 import { AiMutationWriteToolName } from '../ai.types';
 import { aiRelationTargetRequirement, aiWriteLevel, aiWriteRequirements, CONTRIBUTOR_WRITABLE_FIELDS } from '../mutation/ai-write-levels';
 import { PROJECT_RELATION_READS, REQUEST_RELATION_READS } from '../../portfolio/portfolio-relations.service';
@@ -167,6 +169,15 @@ const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
   write_financial_plan: {
     budget_lines: { resource: 'budget', level: 'member', route: [SpendVersionsController, 'upsertAmounts'] },
   },
+  // The Costs tab of a project and a request (lot E3c-2): a line's share, a cost entered by hand.
+  set_cost_share: {
+    projects: { resource: 'portfolio_costs', level: 'member', route: [PortfolioProjectsController, 'setCostsShare'] },
+    requests: { resource: 'portfolio_costs', level: 'member', route: [PortfolioRequestsController, 'setCostsShare'] },
+  },
+  add_cost_item: {
+    projects: { resource: 'portfolio_costs', level: 'member', route: [PortfolioProjectsController, 'createCostsItem'] },
+    requests: { resource: 'portfolio_costs', level: 'member', route: [PortfolioRequestsController, 'createCostsItem'] },
+  },
   create_document: one('knowledge', [KnowledgeController, 'create']),
   update_document_content: one('knowledge', [KnowledgeController, 'update']),
   update_document_metadata: one('knowledge', [KnowledgeController, 'update']),
@@ -231,6 +242,18 @@ function testTechnologyWriteRoutes() {
   for (const [method, label] of expected) {
     assert.deepEqual(routeGuard([TechnologiesController, method]), { resource: 'infrastructure', level: 'member' }, `${label}: the screen route level`);
   }
+}
+
+/**
+ * Every write tool has its row. The table's type names the union, but a spec run without type
+ * checking erases it: the union is read from the text of `ai.types.ts` and compared with the table.
+ */
+function testEveryWriteToolHasItsRow() {
+  const text = readFileSync(backendPath('src', 'ai', 'ai.types.ts'), 'utf8');
+  const union = text.match(/export type AiMutationWriteToolName =([^;]+);/)?.[1] ?? '';
+  const tools = [...union.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+  assert.ok(tools.length >= 30, `${tools.length} write tools read from ai.types.ts`);
+  assert.deepEqual(Object.keys(TABLE).sort(), tools.sort());
 }
 
 function testTableMatchesRoutesAndPlaid() {
@@ -406,6 +429,7 @@ function testRelationTargetsMatchTheRelationsTab() {
 }
 
 function run() {
+  testEveryWriteToolHasItsRow();
   testTableMatchesRoutesAndPlaid();
   testTechnologyWriteRoutes();
   testOnlyTheContributorRowsAreBelowMember();

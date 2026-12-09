@@ -33,6 +33,8 @@ import { UpdateTaskStatusAiMutationOperation } from '../mutation/operations/upda
  */
 
 // presentPreview reads only the preview: the services it is built with are not needed here.
+import { SetCostShareAiMutationOperation } from '../mutation/operations/set-cost-share.ai-mutation-operation';
+import { AddCostItemAiMutationOperation } from '../mutation/operations/add-cost-item.ai-mutation-operation';
 const make = <T>(type: new (...args: any[]) => T): T => new (type as any)();
 
 function preview(overrides: Partial<AiMutationPreview>): AiMutationPreview {
@@ -1130,6 +1132,62 @@ function testFinancialPlanAndRelations() {
   assert.equal(summary(relations, links, 'es'), 'Modificación de las relaciones de «CheeseTrack».');
 }
 
+// The two cost cards of a project or a request (lot E3c-2): the line or the label, the fiscal year,
+// the value before and after, in the person's language.
+function testCostCards() {
+  const share = make(SetCostShareAiMutationOperation);
+  const card = preview({
+    tool_name: 'set_cost_share',
+    target_entity_type: 'projects',
+    target_entity_id: 'project-1',
+    mutation_input: { line_id: 'line-1', year: 2026, share: { amount: 2500 } },
+    current_values: { target_ref: 'PRJ-5', target_title: 'Zero trust', line_ref: 'BL-111', line_name: 'Licences', share: { pct: 25 }, currency: 'EUR' },
+  });
+  const shown = share.presentPreview(card, 'en');
+  assert.equal(shown.summary, 'Set the share of BL-111 "Licences" for 2026 on PRJ-5 "Zero trust": 25 % → 2500 EUR.');
+  assert.deepEqual(shown.changes, { cost_share: {
+    label: 'Share 2026', from: '25 %', to: '2500 EUR', format: 'text',
+    amounts: { from: null, to: { year: 2026, currency: 'EUR', column_names: {}, amount: 2500 } },
+  } });
+  assert.deepEqual(shown.target, { entity_type: 'projects', entity_id: 'project-1', ref: 'PRJ-5', title: 'Zero trust' });
+  assert.equal(summary(share, { ...card, current_values: { ...card.current_values, share: null } } as AiMutationPreview, 'en'),
+    'Set the share of BL-111 "Licences" for 2026 on PRJ-5 "Zero trust": Whole line → 2500 EUR.');
+  // French, German and Spanish: their quotation marks, their word for the whole line, the amount
+  // with the language's separators and the currency (Intl: a narrow no-break space in French groups).
+  const whole = { ...card, current_values: { ...card.current_values, share: null } } as AiMutationPreview;
+  assert.equal(summary(share, { ...card, status: 'executed' } as AiMutationPreview, 'fr'),
+    'Appliqué : modification de la part de BL-111 « Licences » pour 2026 sur PRJ-5 « Zero trust » (25 % → 2\u202f500\u00a0€).');
+  assert.equal(summary(share, whole, 'fr'),
+    'Modification de la part de BL-111 « Licences » pour 2026 sur PRJ-5 « Zero trust » (Ligne entière → 2\u202f500\u00a0€).');
+  assert.equal(summary(share, whole, 'de'),
+    'Anteil von BL-111 „Licences“ für 2026 an PRJ-5 „Zero trust“ ändern (Ganze Zeile → 2.500\u00a0€).');
+  assert.equal(summary(share, whole, 'es'),
+    'Cambio de la parte de BL-111 «Licences» para 2026 en PRJ-5 «Zero trust» (Línea completa → 2500\u00a0€).');
+
+  const item = make(AddCostItemAiMutationOperation);
+  const added = preview({
+    tool_name: 'add_cost_item',
+    target_entity_type: 'requests',
+    target_entity_id: 'request-1',
+    mutation_input: { label: 'Training', category_id: 'nature-1', amounts: { 2026: 16000, 2027: 3000 } },
+    current_values: { target_ref: 'REQ-1', target_title: 'Inventory', cost_nature: 'Services', currency: 'EUR' },
+  });
+  const listed = item.presentPreview(added, 'en');
+  assert.equal(listed.summary, 'Add the entered cost "Training" to REQ-1 "Inventory": 2026: 16000 EUR, 2027: 3000 EUR.');
+  assert.deepEqual(listed.changes, {
+    cost_item: { label: 'Entered cost', from: null, to: 'Training', format: 'text' },
+    cost_nature: { label: 'Cost nature', from: null, to: 'Services', format: 'text' },
+    cost_amounts: {
+      label: 'Amounts by fiscal year', from: null, to: '2026: 16000 EUR, 2027: 3000 EUR', format: 'text',
+      amounts: { from: null, to: { year: null, currency: 'EUR', column_names: {}, by_year: [{ year: 2026, amount: 16000 }, { year: 2027, amount: 3000 }] } },
+    },
+  });
+  assert.equal(summary(item, { ...added, status: 'executed' } as AiMutationPreview, 'en'), 'Entered cost "Training" added to REQ-1 "Inventory".');
+  assert.equal(summary(item, added, 'fr'), 'Ajout du coût saisi « Training » à REQ-1 « Inventory » (2026 : 16\u202f000\u00a0€, 2027 : 3\u202f000\u00a0€).');
+  assert.equal(summary(item, added, 'de'), 'Erfasste Kosten „Training“ zu REQ-1 „Inventory“ hinzufügen (2026: 16.000\u00a0€, 2027: 3.000\u00a0€).');
+  assert.equal(summary(item, added, 'es'), 'Adición del coste introducido «Training» a REQ-1 «Inventory» (2026: 16.000\u00a0€, 2027: 3000\u00a0€).');
+}
+
 // The roles of a relation reach the card by code (A7): the card names them as the screens do; the
 // English text stays in `from` and `to` for the model; a label in another form shows as it is.
 function testRelationRolesForTheCard() {
@@ -1592,6 +1650,7 @@ async function main() {
   testDocumentCreation();
   testBusinessRecords();
   testFinancialPlanAndRelations();
+  testCostCards();
   testRelationRolesForTheCard();
   testAmountsForTheCard();
   testCardCodesAndFieldOrder();

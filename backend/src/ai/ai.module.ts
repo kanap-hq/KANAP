@@ -48,6 +48,7 @@ import { AiConversation } from './ai-conversation.entity';
 import { AiConversationService } from './ai-conversation.service';
 import { AiConversationsController } from './ai-conversations.controller';
 import { AiEntityService } from './ai-entity.service';
+import { AiRecordCostsService } from './ai-record-costs.service';
 import { AiIntegrationsController } from './ai-integrations.controller';
 import { AiMcpController } from './ai-mcp.controller';
 import { AiSearchController } from './ai-search.controller';
@@ -194,6 +195,8 @@ import { UpdateTaskAssigneeAiMutationOperation } from './mutation/operations/upd
 import { UpdateTaskFieldsAiMutationOperation } from './mutation/operations/update-task-fields.ai-mutation-operation';
 import { UpdateTaskStatusAiMutationOperation } from './mutation/operations/update-task-status.ai-mutation-operation';
 import { WriteFinancialPlanAiMutationOperation } from './mutation/operations/write-financial-plan.ai-mutation-operation';
+import { SetCostShareAiMutationOperation } from './mutation/operations/set-cost-share.ai-mutation-operation';
+import { AddCostItemAiMutationOperation } from './mutation/operations/add-cost-item.ai-mutation-operation';
 import { AiAggregateExecutor } from './query/ai-aggregate.executor';
 import { AiQueryExecutor } from './query/ai-query.executor';
 import { PlatformAiModule } from './platform/platform-ai.module';
@@ -339,6 +342,8 @@ import { AiHelpManualService } from './ai-help-manual.service';
     PrepareImportMappingAiMutationOperation,
     CreateMasterDataRecordAiMutationOperation,
     WriteFinancialPlanAiMutationOperation,
+    SetCostShareAiMutationOperation,
+    AddCostItemAiMutationOperation,
     UpdateDocumentContentAiMutationOperation,
     UpdateDocumentMetadataAiMutationOperation,
     UpdateDocumentRelationsAiMutationOperation,
@@ -365,6 +370,8 @@ import { AiHelpManualService } from './ai-help-manual.service';
     AiProviderTestService,
     AiEntityService,
     AiQueryExecutor,
+    // The `cost` block of a project's and a request's context and detail.
+    AiRecordCostsService,
     AiAggregateExecutor,
     AiToolRegistry,
     AiRecordHistoryService,
