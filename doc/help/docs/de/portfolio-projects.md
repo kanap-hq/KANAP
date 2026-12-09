@@ -314,15 +314,15 @@ Der Reiter **Kosten** zeigt, was das Projekt kostet, in der Berichtswährung. Er
 
 - **Schätzung**: der geschätzte Aufwand zu den Tageskosten jeder Person, plus der Anteil der Budgetzeilen und die erfassten Kosten
 - **Ist**: die auf dem Projekt und seinen Aufgaben erfasste Zeit, mal die Tageskosten der Person, die sie erfasst hat. Acht Stunden zählen als ein Tag. Einkäufe werden nicht verfolgt: Die Budgetzeilen und die erfassten Kosten tragen hier nichts bei
-- **Bei Abschluss**: die Ist-Kosten der Zeit, plus die Restarbeit zu denselben Tageskosten, plus der Anteil der Budgetzeilen und die erfassten Kosten
+- **Erwarteter Endwert**: die Kosten der Zeit, wenn die Arbeit erledigt ist, plus der Anteil der Budgetzeilen und die erfassten Kosten. Die erfasste Zeit verbraucht zuerst die Schätzung: Der erwartete Endwert der Zeit einer Person liegt nur dann über ihrer Schätzung, wenn ihre erfasste Zeit darüber liegt
 
-Das Band oben zeigt das Budget, die Ist-Kosten und die Kosten bei Abschluss für das ganze Projekt, dann die Abweichung (siehe [Das Budget und die Abweichung](#cost-budget)). Darunter gibt es einen Reiter pro Geschäftsjahr. Die Jahre sind die der geplanten Daten (das laufende Jahr, wenn das Projekt keine hat), plus die Jahre der Zeit, der Anteile und der erfassten Kosten.
+Das Band oben zeigt das Budget, die Ist-Kosten und den erwarteten Endwert für das ganze Projekt, dann die Abweichung (siehe [Das Budget und die Abweichung](#cost-budget)). Darunter gibt es einen Reiter pro Geschäftsjahr. Die Jahre sind die der geplanten Daten (das laufende Jahr, wenn das Projekt keine hat), plus die Jahre der Zeit, der Anteile und der erfassten Kosten.
 
 Die Beträge werden bei jedem Öffnen des Reiters berechnet. Ändern Sie Tageskosten oder überarbeiten Sie eine Budgetzeile, und die Beträge folgen, auch für vergangene Jahre.
 
 ### Das Budget und die Abweichung { #cost-budget }
 
-Das Budget wird eingefroren, wenn das Projekt zum ersten Mal zu **In Bearbeitung** wechselt, zugleich mit dem Baseline-Aufwand. Es behält die Schätzung dieses Tages: die Zeit, die Budgetzeilen mit ihrem Anteil und die erfassten Kosten. Neue Tageskosten oder eine überarbeitete Zeile verändern danach die Kosten bei Abschluss, das Budget bleibt. Das Infosymbol neben dem Budget zeigt das Datum, wer es eingefroren hat und wie:
+Das Budget wird eingefroren, wenn das Projekt zum ersten Mal zu **In Bearbeitung** wechselt, zugleich mit dem Baseline-Aufwand. Es behält die Schätzung dieses Tages: die Zeit, die Budgetzeilen mit ihrem Anteil und die erfassten Kosten. Neue Tageskosten oder eine überarbeitete Zeile verändern danach den erwarteten Endwert, das Budget bleibt. Das Infosymbol neben dem Budget zeigt das Datum, wer es eingefroren hat und wie:
 
 - **Beim ersten Wechsel zu In Bearbeitung eingefroren**: durch den Statuswechsel
 - **Manuell eingefroren**: ein bereits laufendes Projekt hatte kein Budget
@@ -336,7 +336,7 @@ Mit der Stufe **Administrator** friert der Pfeil neben dem Budget es nach einer 
 
 Ein Warnsymbol neben dem Budget bedeutet, dass es am Tag des Einfrierens nicht alles zählen konnte: Eine Budgetzeile ohne Wechselkurs oder geschätzte Tage ohne Tageskosten wurden mit 0 gezählt. Sein Tooltip sagt, was davon. Frieren Sie das Budget neu ein, sobald der Kurs oder die Tageskosten festgelegt sind.
 
-Die **Abweichung** sind die Kosten bei Abschluss minus das Budget, als Betrag und in Prozent. Liegen die Kosten über dem Budget, erscheint sie rot, liegen sie darunter, grün. **Ursachen** daneben öffnet die Liste ihrer Ursachen. Eine Ursache vergleicht einen Teil der heutigen Kosten mit demselben Teil im Budget:
+Die **Abweichung** ist der erwartete Endwert minus das Budget, als Betrag und in Prozent. Liegen die Kosten über dem Budget, erscheint sie rot, liegen sie darunter, grün. **Ursachen** daneben öffnet die Liste ihrer Ursachen. Eine Ursache vergleicht einen Teil der heutigen Kosten mit demselben Teil im Budget:
 
 - eine Budgetzeile, mit Referenz und Name
 - ein erfasster Kostenposten, mit seiner Bezeichnung
@@ -344,7 +344,7 @@ Die **Abweichung** sind die Kosten bei Abschluss minus das Budget, als Betrag un
 - die Zeilen außerhalb Ihres Zugriffs, zusammen in einer Ursache mit ihrer Anzahl
 - eine inzwischen gelöschte Person erscheint als **Gelöschte Person**
 
-Eine mit **neu** markierte Ursache war nicht im Budget; eine mit **entfernt** markierte ist nicht mehr in den Kosten. Die Ursachen ergeben zusammen die Abweichung. Die Liste zeigt jede mit ihrem Budget, ihren Kosten bei Abschluss und ihrem Betrag samt Vorzeichen, die größte zuerst.
+Eine mit **neu** markierte Ursache war nicht im Budget; eine mit **entfernt** markierte ist nicht mehr in den Kosten. Die Ursachen ergeben zusammen die Abweichung. Die Liste zeigt jede mit ihrem Budget, ihrem erwarteten Endwert und ihrem Betrag samt Vorzeichen, die größte zuerst.
 
 Das Budget behält die Berichtswährung des Tages, an dem es eingefroren wurde. Ändert Ihre Organisation später ihre Berichtswährung, erscheint das Budget in seiner eigenen Währung und ein Hinweis ersetzt die Abweichung: Zwei Währungen werden nie verglichen. Frieren Sie das Budget neu ein, um in der neuen Währung zu vergleichen.
 
@@ -355,11 +355,11 @@ Eine Anfrage hat kein Budget: Ihr Reiter **Kosten** zeigt nur die Schätzung.
 Die erste Tabelle summiert das Jahr:
 
 - **Zeit**: die Kosten der Zeit, gruppiert nach Vertragsart. Die Stufe **Leser** sieht nur diese Gruppen. Ab **Detaillierter Leser** listet jede Gruppe ihre Personen mit ihren Tagen und ihren Tageskosten. Der Name einer Person öffnet ihr Mitwirkendenprofil, und ein Warnsymbol markiert fehlende Tageskosten: Sein Tooltip sagt, was fehlt. **Nicht bewertete Tage** zählt die Tage, die nichts zu den Beträgen beitragen: die einer Person mit Tageskosten von null oder ohne Tageskosten und Zeit, die ohne Person erfasst oder geschätzt wurde
-- **Die Budgetzeilen und die erfassten Kosten**, eine Tabellenzeile pro Wert der Dimension **Kostenart**, unter dem Namen, den Ihre Organisation ihr gegeben hat (siehe [Empfohlene Dimensionen](analytics.md#empfohlene-dimensionen)). Eine Budgetzeile nimmt ihren eigenen Wert dieser Dimension, erfasste Kosten den für sie gewählten. **Nicht zugeordnet** fasst die übrigen zusammen. Ohne diese Dimension fasst eine einzige Tabellenzeile alle zusammen
-- **Zeilen außerhalb Ihres Zugriffs**: die Budgetzeilen, die Sie nicht lesen können, in einer einzigen Tabellenzeile mit ihrer Anzahl und ihrem Betrag. Ihr Name und ihre Referenz erscheinen nie
+- **Budgetzeilen**: was die verknüpften Zeilen zählen, eine Tabellenzeile pro Wert der Dimension **Kostenart**, unter dem Namen, den Ihre Organisation ihr gegeben hat (siehe [Empfohlene Dimensionen](analytics.md#empfohlene-dimensionen)). Eine Budgetzeile nimmt ihren eigenen Wert dieser Dimension; **Nicht zugeordnet** fasst die übrigen zusammen. Dann die Budgetzeilen, die Sie nicht lesen können, in einer einzigen Tabellenzeile mit ihrer Anzahl und ihrem Betrag: Ihr Name und ihre Referenz erscheinen nie
+- **Erfasste Kosten**: die von Hand erfassten Kosten, eine Tabellenzeile pro Wert derselben Dimension, dem für jeden Kostenposten gewählten. Ohne diese Dimension zeigen **Budgetzeilen** und **Erfasste Kosten** nur ihre Summe
 - **Gesamt**
 
-Die Tageskosten einer Person sind die in ihrem Mitwirkendenprofil, sonst die ihrer Vertragsart (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost)). Für die erfasste Zeit eines abgedeckten Mitglieds hat der Preis der in seiner Liste **Tagessatz** gewählten Zeile Vorrang (siehe [Von einer Zeile abgedeckte Mitglieder](#von-einer-zeile-abgedeckte-mitglieder)). Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt, vom geplanten Start bis zum geplanten Ende. Die Restarbeit wird von heute (oder vom geplanten Start, falls später) bis zum geplanten Ende verteilt.
+Die Tageskosten einer Person sind die in ihrem Mitwirkendenprofil, sonst die ihrer Vertragsart (siehe [Portfolio-Einstellungen](portfolio-settings.md#daily-cost)). Für die erfasste Zeit eines abgedeckten Mitglieds hat der Preis der in seiner Liste **Tagessatz** gewählten Zeile Vorrang (siehe [Von einer Zeile abgedeckte Mitglieder](#von-einer-zeile-abgedeckte-mitglieder)). Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt, vom geplanten Start bis zum geplanten Ende. Was von der Schätzung bleibt, sobald die erfasste Zeit gezählt ist, wird von heute (oder vom geplanten Start, falls später) bis zum geplanten Ende verteilt.
 
 ### Budgetzeilen
 
@@ -384,7 +384,7 @@ Ein externer Dienstleister wird oft über eine Budgetzeile bezahlt und erfasst z
 
 Für eine abgedeckte Person gilt:
 
-- Hat sie für das Jahr Tageskosten, wird ihre Zeit wie bei allen anderen in ihrer eigenen Zeitzeile bewertet (Schätzung, Ist und bei Abschluss), und die Budgetzeile zählt nur den Rest ihres Anteils: ihren Anteil abzüglich der Schätzung der Person, nie unter null. Was ein Jahr der Zeile nicht abziehen kann, wird von ihren anderen Jahren abgezogen, das nächstgelegene zuerst. Die Tabelle **Budgetzeilen** zeigt weiterhin den vollen Anteil
+- Hat sie für das Jahr Tageskosten, wird ihre Zeit wie bei allen anderen in ihrer eigenen Zeitzeile bewertet (Schätzung, Ist und erwarteter Endwert), und die Budgetzeile zählt nur den Rest ihres Anteils: ihren Anteil abzüglich der Schätzung der Person, nie unter null. Was ein Jahr der Zeile nicht abziehen kann, wird von ihren anderen Jahren abgezogen, das nächstgelegene zuerst. Die Tabelle **Budgetzeilen** zeigt weiterhin den vollen Anteil
 - Ohne Tageskosten für das Jahr tragen ihre Schätzung und ihre Restarbeit nichts bei: Die Zeile zählt an ihrer Stelle, und ihre erfasste Zeit bleibt im Ist
 - Decken mehrere Zeilen dieselbe Person ab, wird ihre Zeit nur von einer Zeile abgezogen: der Zeile ihres gewählten Tagessatzes, sonst der zuerst verknüpften Zeile
 - Die Zeitzeilen zeigen **abgedeckt durch** und die Referenz der Zeile, oder **abgedeckt durch eine Zeile außerhalb Ihres Zugriffs**, wenn nur Zeilen sie abdecken, die Sie nicht lesen können

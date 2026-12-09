@@ -914,7 +914,7 @@
       }
     },
     "costs": {
-      "hint": "Días por el coste diario: el del propio colaborador o, si no tiene, el de su tipo de contrato. Estimación: el esfuerzo estimado, repartido como lo reparte la pestaña Esfuerzo. Realizado: el tiempo registrado. Al finalizar: el tiempo registrado más el trabajo restante. La estimación se reparte por igual entre las fechas previstas; el trabajo restante, desde hoy hasta el fin previsto.",
+      "hint": "Días por el coste diario: el del propio colaborador o, si no tiene, el de su tipo de contrato. Estimación: el esfuerzo estimado, repartido como lo reparte la pestaña Esfuerzo. Realizado: el tiempo registrado. Aterrizaje previsto: el tiempo registrado consume primero la estimación, y solo la supera cuando el tiempo registrado la supera. La estimación se reparte por igual entre las fechas previstas; lo que queda, desde hoy hasta el fin previsto.",
       "hintRequest": "El esfuerzo elegido en la evaluación, por el coste diario del primer tipo de contrato integrado.",
       "loadError": "No se pudieron cargar los costes.",
       "empty": "Todavía no hay esfuerzo estimado ni registrado en este proyecto.",
@@ -922,7 +922,7 @@
       "figures": {
         "estimate": "Estimación",
         "actual": "Realizado",
-        "atCompletion": "Al finalizar"
+        "atCompletion": "Aterrizaje previsto"
       },
       "budget": {
         "label": "Presupuesto",
@@ -968,7 +968,6 @@
         "total": "Total ({{currency}})",
         "time": "Tiempo",
         "unclassified": "Sin clasificar",
-        "linesAndItems": "Líneas presupuestarias y costes introducidos",
         "hiddenLines_one": "{{count}} línea fuera de su acceso",
         "hiddenLines_other": "{{count}} líneas fuera de su acceso",
         "coveredBy": "cubierto por {{lines}}",
@@ -1005,7 +1004,7 @@
         },
         "fromBudgetFile": "Vinculada por el archivo de presupuesto: cuenta como línea completa.",
         "fxMissing": "Sin tipo de cambio para {{year}}: no se cuenta.",
-        "counted": "Contado en los totales: {{estimate}} en la estimación, {{atCompletion}} al finalizar. El resto está en las filas de tiempo de los miembros que cubre esta línea.",
+        "counted": "Contado en los totales: {{estimate}} en la estimación, {{atCompletion}} en el aterrizaje previsto. El resto está en las filas de tiempo de los miembros que cubre esta línea.",
         "fxMissingHidden": "Algunas de estas líneas no tienen tipo de cambio: no se cuentan.",
         "covers": "Cubre a {{names}}",
         "edit": "Editar la parte de {{name}}",

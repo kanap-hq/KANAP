@@ -914,7 +914,7 @@
       }
     },
     "costs": {
-      "hint": "Tage mal die Tageskosten: die des Mitwirkenden selbst, sonst die seiner Vertragsart. Schätzung: der geschätzte Aufwand, verteilt wie im Reiter Aufwand. Ist: die erfasste Zeit. Bei Abschluss: die erfasste Zeit plus die Restarbeit. Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt; die Restarbeit von heute bis zum geplanten Ende.",
+      "hint": "Tage mal die Tageskosten: die des Mitwirkenden selbst, sonst die seiner Vertragsart. Schätzung: der geschätzte Aufwand, verteilt wie im Reiter Aufwand. Ist: die erfasste Zeit. Erwarteter Endwert: Die erfasste Zeit verbraucht zuerst die Schätzung und geht nur darüber hinaus, wenn die erfasste Zeit es tut. Die Schätzung wird gleichmäßig auf die geplanten Daten verteilt; der Rest von heute bis zum geplanten Ende.",
       "hintRequest": "Der in der Bewertung gewählte Aufwand mal die Tageskosten der ersten integrierten Vertragsart.",
       "loadError": "Die Kosten konnten nicht geladen werden.",
       "empty": "Für dieses Projekt wurde noch kein Aufwand geschätzt oder erfasst.",
@@ -922,7 +922,7 @@
       "figures": {
         "estimate": "Schätzung",
         "actual": "Ist",
-        "atCompletion": "Bei Abschluss"
+        "atCompletion": "Erwarteter Endwert"
       },
       "budget": {
         "label": "Budget",
@@ -968,7 +968,6 @@
         "total": "Gesamt ({{currency}})",
         "time": "Zeit",
         "unclassified": "Nicht zugeordnet",
-        "linesAndItems": "Budgetzeilen und erfasste Kosten",
         "hiddenLines_one": "{{count}} Zeile außerhalb Ihres Zugriffs",
         "hiddenLines_other": "{{count}} Zeilen außerhalb Ihres Zugriffs",
         "coveredBy": "abgedeckt durch {{lines}}",
@@ -1005,7 +1004,7 @@
         },
         "fromBudgetFile": "Über die Budgetdatei verknüpft: zählt als ganze Zeile.",
         "fxMissing": "Kein Wechselkurs für {{year}}: nicht gezählt.",
-        "counted": "In den Summen gezählt: {{estimate}} in der Schätzung, {{atCompletion}} bei Abschluss. Der Rest steht in den Zeitzeilen der Mitglieder, die diese Zeile abdeckt.",
+        "counted": "In den Summen gezählt: {{estimate}} in der Schätzung, {{atCompletion}} im erwarteten Endwert. Der Rest steht in den Zeitzeilen der Mitglieder, die diese Zeile abdeckt.",
         "fxMissingHidden": "Einige dieser Zeilen haben keinen Wechselkurs: nicht gezählt.",
         "covers": "Deckt {{names}} ab",
         "edit": "Anteil von {{name}} bearbeiten",
