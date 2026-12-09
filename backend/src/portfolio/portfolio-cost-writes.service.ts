@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { writeAuditLog } from '../audit/audit.service';
+import { writeAuditLog, type AuditSourceOptions } from '../audit/audit.service';
 import { findRecommendedDimensions } from '../analytics/recommended-dimensions.seed';
 import { isDeepStrictEqual as deepEqual } from 'node:util';
 import { COST_OWNERS, storedShare, type CostFamily, type CostShare } from './portfolio-costs.service';
@@ -92,14 +92,15 @@ export function parseAmounts(value: unknown): Record<string, number> {
   return Object.fromEntries(out.sort(([a], [b]) => Number(a) - Number(b)));
 }
 
-function parseLabel(value: unknown): string {
+export function parseLabel(value: unknown): string {
   const label = typeof value === 'string' ? value.trim() : '';
   if (label.length < 1 || label.length > LABEL_MAX) throw badRequest(LABEL_INVALID);
   return label;
 }
 
 type ItemRow = { id: string; label: string; category_id: string | null; amounts: Record<string, number> };
-type WriteOpts = { manager: EntityManager; userId: string | null };
+/** `audit`: the source of a write Kad makes under approval (`ai_chat`, the preview), else the person's. */
+type WriteOpts = { manager: EntityManager; userId: string | null; audit?: AuditSourceOptions };
 
 @Injectable()
 export class PortfolioCostWritesService {
@@ -128,6 +129,7 @@ export class PortfolioCostWritesService {
         before: { opex_id: link.opex_id, shares },
         after: { opex_id: link.opex_id, shares: sorted },
         userId: opts.userId,
+        ...(opts.audit ?? {}),
       });
     }
     return { line_id: link.opex_id, shares: sorted };
@@ -184,7 +186,7 @@ export class PortfolioCostWritesService {
        RETURNING id::text AS id, label, category_id::text AS category_id, amounts`,
       [tenantId, ownerId, label, categoryId, JSON.stringify(amounts)],
     );
-    await writeAuditLog(manager, { table: 'portfolio_cost_items', recordId: ownerId, action: 'create', before: null, after: row, userId: opts.userId });
+    await writeAuditLog(manager, { table: 'portfolio_cost_items', recordId: ownerId, action: 'create', before: null, after: row, userId: opts.userId, ...(opts.audit ?? {}) });
     return row;
   }
 

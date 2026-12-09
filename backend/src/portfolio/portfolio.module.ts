@@ -267,6 +267,11 @@ const entities = [
     // The assistant reads the contributors' skills and classification defaults through them.
     PortfolioSkillsService,
     PortfolioClassificationService,
+    // Kad and the MCP server read a project's and a request's costs, and Kad writes a share and an
+    // entered cost, through them (the `cost` block and two writes under approval).
+    PortfolioCostsService,
+    PortfolioCostBaselinesService,
+    PortfolioCostWritesService,
     TypeOrmModule,
     UserTimeAggregateService,
   ],
