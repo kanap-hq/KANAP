@@ -65,6 +65,10 @@ export type AiPreviewAmounts = {
   quarters?: { measure: string; values: Record<'Q1' | 'Q2' | 'Q3' | 'Q4', number> };
   /** Monthly amounts: the number of months written. */
   months?: number;
+  /** One amount, without a column: a share of a line on a project's or a request's costs. */
+  amount?: number;
+  /** An amount per fiscal year, without a column: a cost entered by hand. */
+  by_year?: Array<{ year: number; amount: number }>;
 };
 
 /** One item of a relation on a preview card, its role by code in the catalog of its kind (`text`: typed by a person). */

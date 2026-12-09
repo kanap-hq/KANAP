@@ -542,6 +542,11 @@ export function usePreviewChangeLabels(preview?: AiMutationPreview) {
           ? formatCurrency(amount, locale, value.currency, { minimumFractionDigits: digits, maximumFractionDigits: digits })
           : formatDecimal(amount, locale, digits);
       };
+      // The amounts of a project's or a request's costs carry no budget column: the amount, or each year's.
+      if (value.amount != null) return money(value.amount);
+      if (value.by_year) {
+        return value.by_year.map((entry) => t('ai:previewCard.amounts.column', { column: entry.year, amount: money(entry.amount) })).join(', ');
+      }
       const columnLabel = (measure: string) => {
         const column = AMOUNT_COLUMNS.find((entry) => entry.measure === measure);
         const name = value.column_names?.[measure] || (column ? t(column.labelKey) : measure);

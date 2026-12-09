@@ -15,7 +15,7 @@ import {
   type AiCostFamily,
 } from '../../ai-record-costs.service';
 import { AiWriteLanguage, previewSummaryText, quoted, writeActionText } from '../../ai-write-texts';
-import { AiExecutionContextWithManager } from '../../ai.types';
+import { AiExecutionContextWithManager, AiPreviewAmounts } from '../../ai.types';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
 import { previewTarget } from '../ai-preview-target';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
@@ -126,8 +126,15 @@ export class SetCostShareAiMutationOperation implements AiMutationOperation<SetC
     const record = `${current.target_ref ?? ''} ${quoted('en', String(current.target_title ?? ''))}`.trim();
     const line = [current.line_ref, current.line_name ? quoted('en', String(current.line_name)) : null].filter(Boolean).join(' ');
     const year = Number(mutation.year);
-    const from = costShareText((current.share as CostShare | null) ?? null, currency);
-    const to = costShareText((mutation.share as CostShare | null) ?? null, currency);
+    const before = (current.share as CostShare | null) ?? null;
+    const after = (mutation.share as CostShare | null) ?? null;
+    const from = costShareText(before, currency);
+    const to = costShareText(after, currency);
+    // An amount reaches the card as a number, which it writes in the person's language and currency.
+    const money = (share: CostShare | null): AiPreviewAmounts | null => (share && 'amount' in share
+      ? { year, currency: currency || null, column_names: {}, amount: share.amount }
+      : null);
+    const amounts = money(before) || money(after) ? { amounts: { from: money(before), to: money(after) } } : {};
     let summary = `Preview ${preview.id} ${preview.status}.`;
     switch (preview.status) {
       case 'pending': summary = `Set the share of ${line} for ${year} on ${record}: ${from} → ${to}.`; break;
@@ -143,7 +150,7 @@ export class SetCostShareAiMutationOperation implements AiMutationOperation<SetC
     }
     return {
       target: previewTarget(preview, String(preview.target_entity_type || 'projects')),
-      changes: { cost_share: { label: `Share ${year}`, from, to, format: 'text' } },
+      changes: { cost_share: { label: `Share ${year}`, from, to, format: 'text', ...amounts } },
       summary,
     };
   }

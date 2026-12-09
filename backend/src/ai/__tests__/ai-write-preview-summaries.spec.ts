@@ -1145,7 +1145,10 @@ function testCostCards() {
   });
   const shown = share.presentPreview(card, 'en');
   assert.equal(shown.summary, 'Set the share of BL-111 "Licences" for 2026 on PRJ-5 "Zero trust": 25 % → 2500 EUR.');
-  assert.deepEqual(shown.changes, { cost_share: { label: 'Share 2026', from: '25 %', to: '2500 EUR', format: 'text' } });
+  assert.deepEqual(shown.changes, { cost_share: {
+    label: 'Share 2026', from: '25 %', to: '2500 EUR', format: 'text',
+    amounts: { from: null, to: { year: 2026, currency: 'EUR', column_names: {}, amount: 2500 } },
+  } });
   assert.deepEqual(shown.target, { entity_type: 'projects', entity_id: 'project-1', ref: 'PRJ-5', title: 'Zero trust' });
   assert.equal(summary(share, { ...card, current_values: { ...card.current_values, share: null } } as AiMutationPreview, 'en'),
     'Set the share of BL-111 "Licences" for 2026 on PRJ-5 "Zero trust": Whole line → 2500 EUR.');
@@ -1165,7 +1168,10 @@ function testCostCards() {
   assert.deepEqual(listed.changes, {
     cost_item: { label: 'Entered cost', from: null, to: 'Training', format: 'text' },
     cost_nature: { label: 'Cost nature', from: null, to: 'Services', format: 'text' },
-    cost_amounts: { label: 'Amounts', from: null, to: '2026: 16000 EUR, 2027: 3000 EUR', format: 'text' },
+    cost_amounts: {
+      label: 'Amounts', from: null, to: '2026: 16000 EUR, 2027: 3000 EUR', format: 'text',
+      amounts: { from: null, to: { year: null, currency: 'EUR', column_names: {}, by_year: [{ year: 2026, amount: 16000 }, { year: 2027, amount: 3000 }] } },
+    },
   });
   assert.equal(summary(item, { ...added, status: 'executed' } as AiMutationPreview, 'en'), 'Entered cost "Training" added to REQ-1 "Inventory".');
   assert.equal(summary(item, added, 'de'), 'Add the entered cost „Training“ to REQ-1 "Inventory": 2026: 16000 EUR, 2027: 3000 EUR.');

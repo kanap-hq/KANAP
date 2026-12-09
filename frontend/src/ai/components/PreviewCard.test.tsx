@@ -911,6 +911,30 @@ describe('PreviewCard in French', () => {
     expect(screen.getByText(i18n.t('ai:previewCard.fields.cost_item'))).toBeInTheDocument();
     expect(screen.getByText(i18n.t('ai:previewCard.fields.cost_amounts'))).toBeInTheDocument();
     expect(screen.getByText('Training')).toBeInTheDocument();
+    cleanup();
+
+    // The amounts come as numbers: written in the language and the currency, as the budget cards.
+    renderCard(preview({
+      tool_name: 'add_cost_item',
+      target: { entity_type: 'projects', entity_id: 'project-1', ref: 'PRJ-5', title: 'Zero trust' },
+      changes: {
+        cost_amounts: {
+          label: 'Amounts', from: null, to: '2026: 16000 EUR, 2027: 3000.5 EUR', format: 'text',
+          amounts: { from: null, to: { year: null, currency: 'EUR', column_names: {}, by_year: [{ year: 2026, amount: 16000 }, { year: 2027, amount: 3000.5 }] } },
+        },
+      },
+    }));
+    expect(screen.getByText(byText('2026 : 16 000 €, 2027 : 3 000,50 €'))).toBeInTheDocument();
+    expect(screen.queryByText('2026: 16000 EUR, 2027: 3000.5 EUR')).not.toBeInTheDocument();
+    cleanup();
+
+    renderCard(preview({
+      tool_name: 'set_cost_share',
+      target: { entity_type: 'projects', entity_id: 'project-1', ref: 'PRJ-5', title: 'Zero trust' },
+      changes: { cost_share: { label: 'Share 2026', from: '25 %', to: '2500 EUR', format: 'text', amounts: { from: null, to: { year: 2026, currency: 'EUR', column_names: {}, amount: 2500 } } } },
+    }));
+    expect(screen.getByText('25 %')).toBeInTheDocument();
+    expect(screen.getByText(byText('2 500 €'))).toBeInTheDocument();
   });
 
   it('shows the reference of the target once, in the card, its tab and its chip', () => {

@@ -112,7 +112,22 @@ export class AddCostItemAiMutationOperation implements AiMutationOperation<AddCo
     const changes: Record<string, AiMutationPreviewChangeDto> = {
       cost_item: { label: 'Entered cost', from: null, to: label, format: 'text' },
       ...(current.cost_nature ? { cost_nature: { label: 'Cost nature', from: null, to: String(current.cost_nature), format: 'text' as const } } : {}),
-      cost_amounts: { label: 'Amounts', from: null, to: amounts, format: 'text' },
+      cost_amounts: {
+        label: 'Amounts',
+        from: null,
+        to: amounts,
+        format: 'text',
+        // The amounts reach the card as numbers, which it writes in the person's language and currency.
+        amounts: {
+          from: null,
+          to: {
+            year: null,
+            currency: current.currency ? String(current.currency) : null,
+            column_names: {},
+            by_year: Object.entries((mutation.amounts ?? {}) as Record<string, number>).map(([year, amount]) => ({ year: Number(year), amount })),
+          },
+        },
+      },
     };
     return { target: previewTarget(preview, String(preview.target_entity_type || 'projects')), changes, summary };
   }

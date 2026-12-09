@@ -469,6 +469,10 @@ export type AiPreviewAmounts = {
   quarters?: { measure: AiPreviewAmountMeasure; values: Record<'Q1' | 'Q2' | 'Q3' | 'Q4', number> };
   /** Monthly amounts: the number of months written. */
   months?: number;
+  /** One amount, without a column: a share of a line on a project's or a request's costs. */
+  amount?: number;
+  /** An amount per fiscal year, without a column: a cost entered by hand. */
+  by_year?: Array<{ year: number; amount: number }>;
 };
 
 export type AiMutationPreviewChangeDto = {
