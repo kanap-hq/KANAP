@@ -23,8 +23,13 @@ export function costsViewOf(ctx: { isAdmin?: boolean; permissions?: Record<strin
 
 /** The amounts of one fiscal year, in the reporting currency. */
 export type CostFigures = { year: number; estimate: number; actual: number; at_completion: number };
-/** A person's year: `fx_missing` when their time was valued at a row of a line without an exchange rate that year. */
-export type CostPersonYear = CostFigures & CostDays & { fx_missing?: true };
+/**
+ * A person's year: the daily rate their time of that year is valued at and where it comes from
+ * (`day_rate`, `day_rate_origin`: the row of a line on some years, their own or their contract
+ * type's on the others; the person's `daily_rate` is one of them); `fx_missing` when their time was
+ * valued at a row of a line without an exchange rate that year.
+ */
+export type CostPersonYear = CostFigures & CostDays & { day_rate: number | null; day_rate_origin: RateOrigin; fx_missing?: true };
 /** The days of one fiscal year behind the amounts. */
 export type CostDays = { year: number; estimate_days: number; actual_days: number; at_completion_days: number };
 
@@ -475,6 +480,8 @@ export class PortfolioTimeCostsService {
           estimate_days: round2(days[0]),
           actual_days: round2(days[1]),
           at_completion_days: round2(days[2]),
+          day_rate: yearRate,
+          day_rate_origin: byLine?.has(year) ? 'line' : yearRate == null ? 'none' : own.origin,
           ...(byLine?.has(year) && yearRate == null && days[1] > 0 ? { fx_missing: true as const } : {}),
         });
       }

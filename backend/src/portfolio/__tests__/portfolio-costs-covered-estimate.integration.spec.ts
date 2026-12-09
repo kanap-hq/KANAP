@@ -244,6 +244,81 @@ async function testThePhoto() {
   console.log('ok - a budget frozen now follows R27: the same total, the line kept for what it counted');
 }
 
+/**
+ * P44: the project planned over 2026 and 2027, BL-87 holds 2026 only. Hugo's and Amélie's days spread
+ * over both years; 2027 cannot take their 2027 amounts off (its part is 0): they come off 2026. Over
+ * both years, the total is the one of the members carried by the line, as long as they fit its part.
+ * Hugo, with a daily cost of his own of 400, is valued at his row (410) in 2026, at 400 in 2027.
+ */
+async function testTheDeductionCarriesOver() {
+  await inTransaction(async (runner, w) => {
+    await runner.query(`UPDATE portfolio_projects SET planned_end = '2027-12-31' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.project]);
+    await runner.query(`INSERT INTO portfolio_cost_rates (tenant_id, user_id, daily_rate) VALUES ($1, $2, 400)`, [w.tenantId, w.people.hugo]);
+    const sum = (answer: RecordCosts, key: 'estimate' | 'at_completion') => answer.totals.reduce((acc, entry) => acc + entry[key], 0);
+    const valued = await costs(runner, w);
+    const bl87 = valued.lines.find((line) => line.id === w.line)!;
+    const members = [w.people.hugo, w.people.amelie].map((id) => person(valued, id));
+    const membersSum = (key: 'estimate' | 'at_completion') => members.reduce((acc, entry) => acc + entry.years.reduce((inner, year) => inner + year[key], 0), 0);
+    // 2027 takes nothing off (no part); 2026 takes off both years of both members.
+    assert.deepEqual(bl87.years.map((entry) => [entry.year, entry.amount, entry.counted?.estimate]), [[2026, 8938, 8938 - membersSum('estimate')], [2027, 0, 0]]);
+    assert.equal(bl87.years[0].counted!.at_completion, 8938 - membersSum('at_completion'));
+    // Per year, the rate the year is valued at: the row in 2026, his own (400) in 2027.
+    const hugo = person(valued, w.people.hugo);
+    assert.deepEqual(hugo.years.map((entry) => [entry.year, entry.day_rate, entry.day_rate_origin]), [[2026, 410, 'line'], [2027, 400, 'contributor']]);
+    // Carried by the line instead (no daily cost for either): the same totals over the two years.
+    await runner.query(`DELETE FROM portfolio_cost_rates WHERE tenant_id = $1 AND user_id = ANY($2::uuid[])`, [w.tenantId, [w.people.hugo, w.people.amelie]]);
+    await runner.query(`UPDATE portfolio_project_opex SET covered_rate_rows = '{}' WHERE tenant_id = $1 AND opex_id = $2`, [w.tenantId, w.line]);
+    const carried = await costs(runner, w);
+    assert.equal(sum(valued, 'estimate'), sum(carried, 'estimate'), 'the estimate over both years does not move');
+    assert.equal(sum(valued, 'at_completion'), sum(carried, 'at_completion'), 'nor the cost at completion');
+  });
+  console.log('ok - P44: what a year cannot take off comes off the line\'s other years; the total over the years does not move; the rate of each year');
+}
+
+/** Members above the sum of the parts: every year of the line counts 0, and the total goes up by the excess. */
+async function testATrueExcess() {
+  await inTransaction(async (runner, w) => {
+    await runner.query(`UPDATE portfolio_projects SET planned_end = '2027-12-31' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.project]);
+    await runner.query(`UPDATE portfolio_project_opex SET shares = '{"2026":{"pct":5}}' WHERE tenant_id = $1 AND opex_id = $2`, [w.tenantId, w.line]);
+    const sum = (answer: RecordCosts) => answer.totals.reduce((acc, entry) => acc + entry.estimate, 0);
+    const valued = await costs(runner, w);
+    assert.ok(valued.lines.find((line) => line.id === w.line)!.years.every((entry) => entry.counted?.estimate === 0), 'the line counts 0 every year');
+    const membersEstimate = [w.people.hugo, w.people.amelie].map((id) => person(valued, id))
+      .reduce((acc, entry) => acc + entry.years.reduce((inner, year) => inner + year.estimate, 0), 0);
+    await runner.query(`DELETE FROM portfolio_cost_rates WHERE tenant_id = $1 AND user_id = $2`, [w.tenantId, w.people.amelie]);
+    await runner.query(`UPDATE portfolio_project_opex SET covered_rate_rows = '{}' WHERE tenant_id = $1 AND opex_id = $2`, [w.tenantId, w.line]);
+    const carried = await costs(runner, w);
+    assert.equal(sum(valued) - sum(carried), membersEstimate - 4469, 'the total goes up by the excess');
+  });
+  console.log('ok - a true excess: the line counts 0 every year, the total goes up by the excess');
+}
+
+async function testTheLimitedReaderAfterTheCarry() {
+  await inTransaction(async (runner, w) => {
+    await runner.query(`UPDATE portfolio_projects SET planned_end = '2027-12-31' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.project]);
+    const whole = await costs(runner, w);
+    await runner.query('SAVEPOINT lena');
+    assert.equal(await applyDataAccess(runner, w.people.lena), 'limited');
+    const answer = await costs(runner, w);
+    await runner.query('ROLLBACK TO SAVEPOINT lena');
+    assert.deepEqual(answer.totals, whole.totals, 'the same totals');
+    const counted = whole.lines.find((line) => line.id === w.line)!.years[0].counted;
+    assert.deepEqual(answer.hidden_lines!.years[0], { year: 2026, amount: 8938, counted }, 'the hidden row counts the line after the carry');
+    // C8, year by year: the row's price stays out.
+    const hugo = person(answer, w.people.hugo);
+    assert.deepEqual(hugo.years.map((entry) => [entry.day_rate, entry.day_rate_origin]), [[null, 'none'], [null, 'none']]);
+    // The photo taken now: no variance.
+    const baselines = new PortfolioCostBaselinesService(costsService(runner));
+    await runner.query(`UPDATE portfolio_projects SET status = 'in_progress' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.project]);
+    await baselines.freeze(w.tenantId, w.project, { manager: runner.manager, userId: null });
+    const read = await baselines.projectCosts(w.tenantId, w.project, 'detailed', { manager: runner.manager, today: TODAY }, { member: true, admin: true });
+    const budget = read.budget as Extract<typeof read.budget, { state: 'frozen' }>;
+    assert.equal(budget.variance!.amount, 0);
+    assert.equal(budget.baseline.total, whole.totals.reduce((acc, entry) => acc + entry.estimate, 0));
+  });
+  console.log('ok - after the carry: a limited reader gets the same totals and the hidden row counts the line; a photo taken now has no variance');
+}
+
 async function run() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for portfolio-costs-covered-estimate.integration.spec.ts.');
   await dataSource.initialize();
@@ -254,6 +329,9 @@ async function run() {
     await testTwoLinesCoverOneMember();
     await testTheLimitedReader();
     await testThePhoto();
+    await testTheDeductionCarriesOver();
+    await testATrueExcess();
+    await testTheLimitedReaderAfterTheCarry();
   } finally {
     await dataSource.destroy();
   }

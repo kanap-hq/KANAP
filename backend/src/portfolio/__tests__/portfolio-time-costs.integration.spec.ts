@@ -209,12 +209,12 @@ async function testProjectDetailed(seeded: Seeded) {
   );
   const row = (name: string, year: number) => people[name].years.find((entry) => entry.year === year);
   // Alice: 20 x 365/457 = 15.97 days, x 600 = 9 584.
-  assert.deepEqual(row('Alice', 2026), { year: 2026, estimate: 9584, actual: 900, at_completion: 5400, estimate_days: 15.97, actual_days: 1.5, at_completion_days: 9 });
-  assert.deepEqual(row('Alice', 2025), { year: 2025, estimate: 0, actual: 1200, at_completion: 1200, estimate_days: 0, actual_days: 2, at_completion_days: 2 });
+  assert.deepEqual(row('Alice', 2026), { year: 2026, estimate: 9584, actual: 900, at_completion: 5400, estimate_days: 15.97, actual_days: 1.5, at_completion_days: 9, day_rate: 600, day_rate_origin: 'contributor' });
+  assert.deepEqual(row('Alice', 2025), { year: 2025, estimate: 0, actual: 1200, at_completion: 1200, estimate_days: 0, actual_days: 2, at_completion_days: 2, day_rate: 600, day_rate_origin: 'contributor' });
   // Bob: 10 x 92/457 = 2.01 days, x 800 = 1 611. Carol: 10 x 365/457 = 7.99 days. Dan: 6 x 365/457 = 4.79 days.
-  assert.deepEqual(row('Bob', 2027), { year: 2027, estimate: 1611, actual: 0, at_completion: 3000, estimate_days: 2.01, actual_days: 0, at_completion_days: 3.75 });
-  assert.deepEqual(row('Carol', 2026), { year: 2026, estimate: 0, actual: 0, at_completion: 0, estimate_days: 7.99, actual_days: 1, at_completion_days: 4.75 });
-  assert.deepEqual(row('Dan', 2026), { year: 2026, estimate: 0, actual: 0, at_completion: 0, estimate_days: 4.79, actual_days: 0.5, at_completion_days: 2.75 });
+  assert.deepEqual(row('Bob', 2027), { year: 2027, estimate: 1611, actual: 0, at_completion: 3000, estimate_days: 2.01, actual_days: 0, at_completion_days: 3.75, day_rate: 800, day_rate_origin: 'employment_type' });
+  assert.deepEqual(row('Carol', 2026), { year: 2026, estimate: 0, actual: 0, at_completion: 0, estimate_days: 7.99, actual_days: 1, at_completion_days: 4.75, day_rate: 0, day_rate_origin: 'contributor' });
+  assert.deepEqual(row('Dan', 2026), { year: 2026, estimate: 0, actual: 0, at_completion: 0, estimate_days: 4.79, actual_days: 0.5, at_completion_days: 2.75, day_rate: null, day_rate_origin: 'none' });
   // Nobody: 4 x 365/457 = 3.19 and 4 x 92/457 = 0.81 days.
   assert.deepEqual(answer.unassigned, days([[2025, 0, 0, 0], [2026, 3.19, 1, 2.5], [2027, 0.81, 0, 1.5]]));
 }

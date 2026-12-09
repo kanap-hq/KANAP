@@ -159,6 +159,41 @@ export function costLineYear(year: number, lineAmount: number | null, share: Cos
   return { ...base, pct, amount: lineAmount == null ? 0 : roundAmount((lineAmount * pct) / 100) };
 }
 
+/**
+ * What a line gives up, by fiscal year, to the covered members valued on their own (R27, P44): each
+ * year first takes its members' amount off its own part; what it cannot take comes off the line's
+ * other years, the nearest first (the earlier on a tie), until the parts run out. A year whose
+ * amount lacks an exchange rate takes nothing. So the line counts, over all its years, the sum of
+ * its parts less the sum of the members' amounts, at least 0. Only the years something comes off.
+ */
+export function takenOff(years: ReadonlyArray<Pick<CostLineYear, 'year' | 'amount' | 'fx_missing'>>, needs: ReadonlyMap<number, number>): Map<number, number> {
+  const room = new Map(years.map((entry) => [entry.year, entry.fx_missing ? 0 : Math.max(0, entry.amount)]));
+  const off = new Map<number, number>();
+  const take = (year: number, wanted: number): number => {
+    const taken = Math.min(room.get(year) ?? 0, wanted);
+    if (taken > 0) {
+      room.set(year, (room.get(year) ?? 0) - taken);
+      off.set(year, (off.get(year) ?? 0) + taken);
+    }
+    return wanted - taken;
+  };
+  const left = new Map<number, number>();
+  for (const [year, need] of [...needs].sort(([a], [b]) => a - b)) {
+    const rest = take(year, need);
+    if (rest > 0) left.set(year, rest);
+  }
+  for (const [year, need] of left) {
+    let rest = need;
+    const others = years.map((entry) => entry.year).filter((other) => other !== year)
+      .sort((a, b) => Math.abs(a - year) - Math.abs(b - year) || a - b);
+    for (const other of others) {
+      if (rest <= 0) break;
+      rest = take(other, rest);
+    }
+  }
+  return off;
+}
+
 /** The years of a stored `{ "2026": ... }` object, as numbers. */
 function yearKeys(value: unknown): number[] {
   if (!value || typeof value !== 'object') return [];
@@ -331,14 +366,17 @@ export class PortfolioCostsService {
     const withCounted = (line: CostLine): CostLine => {
       const perYear = taken.get(line.id);
       if (!perYear) return line;
+      // Each measure on its own: what a year cannot take off comes off the line's other years (P44).
+      const offEstimate = takenOff(line.years, new Map([...perYear].map(([year, amounts]) => [year, amounts.estimate])));
+      const offAtCompletion = takenOff(line.years, new Map([...perYear].map(([year, amounts]) => [year, amounts.at_completion])));
       return {
         ...line,
-        years: line.years.map((entry) => {
-          const less = perYear.get(entry.year);
-          return less
-            ? { ...entry, counted: { estimate: Math.max(0, entry.amount - less.estimate), at_completion: Math.max(0, entry.amount - less.at_completion) } }
-            : entry;
-        }),
+        years: line.years.map((entry) => (perYear.has(entry.year) || offEstimate.has(entry.year) || offAtCompletion.has(entry.year)
+          ? {
+            ...entry,
+            counted: { estimate: entry.amount - (offEstimate.get(entry.year) ?? 0), at_completion: entry.amount - (offAtCompletion.get(entry.year) ?? 0) },
+          }
+          : entry)),
       };
     };
     const countedOf = (entry: CostLineYear): CostCounted => entry.counted ?? { estimate: entry.amount, at_completion: entry.amount };
@@ -424,7 +462,13 @@ export class PortfolioCostsService {
           person.daily_rate = null;
           person.rate_origin = 'none';
           delete person.rate_row_missing_years;
-          for (const entry of person.years) delete entry.fx_missing;
+          for (const entry of person.years) {
+            delete entry.fx_missing;
+            if (entry.day_rate_origin === 'line') {
+              entry.day_rate = null;
+              entry.day_rate_origin = 'none';
+            }
+          }
         }
       }
     }
