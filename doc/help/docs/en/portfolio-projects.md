@@ -388,7 +388,7 @@ For a covered person:
 - their logged time stays in the actual, so you can compare it with the line
 - the time rows say **covered by** and the line's reference, or **covered by a line outside your access** when only lines you cannot read cover them
 
-In the share window, each covered member also gets a **Rate** list. Keep the cost of their contributor profile, or pick a quantity and price line of the budget line priced per day (see [Quantity and price](budget-lines.md#quantity-and-price)). Their logged time is then valued at that line's price, for each fiscal year. If that line cannot be found in a year, their time takes their own daily cost, then their contract type's, and the Costs tab shows a warning on the person.
+In the share window, each covered member also gets a **Rate** list. Keep the cost of their contributor profile, or pick a quantity and price line of the budget line priced per day (see [Quantity and price](budget-lines.md#quantity-and-price)). Their logged time is then valued at that line's price, for each fiscal year. If that line cannot be found in a year, their time takes their own daily cost, then their contract type's, and the Costs tab shows a warning on the person. A member has one chosen rate per project: another linked line cannot give them a second one. If the line is found but its currency has no exchange rate for the year, their time is not valued.
 
 A person who leaves the team counts again at their daily cost. The covered members show from the **Detailed reader** level, under each line.
 

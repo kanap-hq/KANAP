@@ -388,7 +388,7 @@ Para una persona cubierta:
 - su tiempo registrado se queda en el realizado, para que pueda compararlo con la línea
 - las filas de tiempo indican **cubierto por** y la referencia de la línea, o **cubierto por una línea fuera de su acceso** cuando solo la cubren líneas que usted no puede leer
 
-En la ventana de la parte, cada miembro cubierto recibe también una lista **Tarifa**. Conserve el coste de su perfil de colaborador, o elija una línea de cantidad y precio de la línea presupuestaria con precio por día (vea [Cantidad y precio](budget-lines.md#cantidad-y-precio)). Su tiempo registrado se valora entonces al precio de esa línea, para cada ejercicio. Si esa línea no se encuentra en un ejercicio, su tiempo toma su propio coste diario, después el de su tipo de contrato, y la pestaña Costes muestra un aviso sobre la persona.
+En la ventana de la parte, cada miembro cubierto recibe también una lista **Tarifa**. Conserve el coste de su perfil de colaborador, o elija una línea de cantidad y precio de la línea presupuestaria con precio por día (vea [Cantidad y precio](budget-lines.md#cantidad-y-precio)). Su tiempo registrado se valora entonces al precio de esa línea, para cada ejercicio. Si esa línea no se encuentra en un ejercicio, su tiempo toma su propio coste diario, después el de su tipo de contrato, y la pestaña Costes muestra un aviso sobre la persona. Un miembro solo tiene una tarifa elegida por proyecto: otra línea vinculada no puede darle una segunda. Si la línea se encuentra pero su moneda no tiene tipo de cambio para el ejercicio, su tiempo no se valora.
 
 Una persona que deja el equipo vuelve a contar a su coste diario. Los miembros cubiertos se muestran a partir del nivel **Lector detallado**, bajo cada línea.
 
