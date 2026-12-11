@@ -1,5 +1,5 @@
 import * as assert from 'node:assert/strict';
-import { PlanningItem, planPortfolio, weekFriday, weekIndex, weekMonday } from '../services/portfolio-planning-calculation';
+import { PLANNING_HORIZON_WEEKS, PlanningItem, planPortfolio, weekFriday, weekIndex, weekMonday } from '../services/portfolio-planning-calculation';
 
 // The core of the roadmap calculation, on the rules the reference engine does
 // not cover. Every expected number below is worked out by hand in the comment
@@ -149,7 +149,34 @@ function anInterruptionNamesWhatTookThePlace() {
   assert.deepEqual(r.load[2].X, { P1: 2 });
 }
 
+function theCalculationAlwaysFinishes() {
+  assert.equal(PLANNING_HORIZON_WEEKS, 520);
+  // 0.1 day a month, the smallest availability, is 1.2/52 = 0.023 day a week: 40 days would
+  // take 1,733 weeks. Computed up to the horizon, end unknown. Due Friday 18 December (week 1),
+  // it is served first; after week 1 fall 40 - 2 x 1.2/52 = 39.954 of X's days.
+  const slow = plan([{ id: 'A', it: { X: 40 }, deadline: '2026-12-18' }], { X: 1.2 / 52 });
+  assert.deepEqual([slow.projects.A.startWeek, slow.projects.A.endWeek, slow.projects.A.reason], [0, null, { code: 'beyond_horizon' }]);
+  assert.equal(slow.weeks, 520);
+  assert.equal(slow.projects.A.servedFirst, true);
+  assert.equal(slow.projects.A.missing?.personId, 'X');
+  assert.ok(Math.abs((slow.projects.A.missing?.days ?? 0) - (40 - 2.4 / 52)) < 1e-6, String(slow.projects.A.missing?.days));
+  // Not before 2206: no place, no start, end unknown; B is week 0 and no empty week follows.
+  const far = plan([{ id: 'A', it: { X: 2 }, notBefore: '2206-03-01' }, { id: 'B', it: { X: 2 } }], { X: 2 });
+  assert.deepEqual([far.projects.A.startWeek, far.projects.A.endWeek, far.projects.A.reason], [null, null, { code: 'beyond_horizon' }]);
+  assert.deepEqual([far.projects.B.endWeek, far.weeks], [0, 1]);
+  // A capacity of 1.2e-6 day a week advances by less than the rounding: end unknown, at once.
+  const tiny = plan([{ id: 'A', it: { X: 5 } }], { X: 1.2e-6 });
+  assert.deepEqual([tiny.projects.A.endWeek, tiny.projects.A.reason], [null, { code: 'beyond_horizon' }]);
+  // Projects led at once: 1 to 3, anything else counts as 2. Two projects of 2 days on X
+  // (2 a week) then share week 0 and 1 (two thirds, one third, then the rest): both at once.
+  for (const k of [0, 4, 1.5, NaN]) {
+    const r = plan([{ id: 'A', it: { X: 2 } }, { id: 'B', it: { X: 2 } }], { X: 2 }, '2026-12-07', k);
+    assert.equal(r.maxFront, 2, String(k));
+  }
+}
+
 weekZeroIsTheMondayOfTheGivenDay();
+theCalculationAlwaysFinishes();
 aDeadlineHoldsWhenTheLastFridayIsNotAfterIt();
 twoDeadlinesServedFirstGoByDateThenRank();
 blockersThatNeverFinishAndBlockersWithoutWork();

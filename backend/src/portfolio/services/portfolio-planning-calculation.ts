@@ -43,7 +43,8 @@ export interface PlanningCoreOptions {
   stalled?: string[];
 }
 
-export type UnscheduledCode = 'no_availability' | 'blocked' | 'loop';
+/** beyond_horizon: work left at the horizon (or a start after it); the project is computed, its end is unknown. */
+export type UnscheduledCode = 'no_availability' | 'blocked' | 'loop' | 'beyond_horizon';
 
 export interface UnscheduledReason {
   code: UnscheduledCode;
@@ -63,7 +64,7 @@ export interface PlanningPartResult {
   persons: string[];
   /** First week the part holds a place, whether it works or not. */
   startWeek: number | null;
-  /** Last week of work; null while days remain (a part that cannot be scheduled). */
+  /** Last week of work; null while days remain (a part that cannot be scheduled, or beyond the horizon). */
   endWeek: number | null;
   /** Weeks the part could start but waited for a place, before it started. */
   waitWeeks: number;
@@ -82,7 +83,7 @@ export interface PlanningProjectResult {
    */
   startWeek: number | null;
   endWeek: number | null;
-  /** Independent project with a part that cannot be scheduled: last week of the other parts. */
+  /** End unknown while some parts finished: the last week of those parts. */
   partialEndWeek: number | null;
   reason: UnscheduledReason | null;
   parts: PlanningPartResult[];
@@ -101,7 +102,7 @@ export interface PlanningProjectResult {
 
 export interface PlanningCoreResult {
   projects: Record<string, PlanningProjectResult>;
-  /** Weeks computed (the last one with work is weeks - 1). */
+  /** Weeks computed, up to the last one with work (weeks - 1); never more than the horizon. */
   weeks: number;
   /** load[week][personId][projectId] = days. */
   load: Array<Record<string, Record<string, number>>>;
@@ -113,6 +114,10 @@ export interface PlanningCoreResult {
 }
 
 const EPS = 1e-6;
+/** Ten years: work not done by then has an unknown end. */
+export const PLANNING_HORIZON_WEEKS = 520;
+/** Projects led at once per person: 1, 2 or 3; any other value counts as the default. */
+const DEFAULT_MAX_PARALLEL = 2;
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 
@@ -322,7 +327,6 @@ function runWeeks(
   const nb: Record<string, number> = {};
   const weekOf = (ymd?: string | null) => (ymd ? weekIndex(ymd, today) : 0);
   items.forEach((i) => (nb[i.id] = Math.max(weekOf(i.notBefore), withStartsInForce ? weekOf(i.startInForce) : 0)));
-  const lastNotBefore = Math.max(0, ...Object.values(nb));
   const slots: Record<string, string[]> = {};
   persons.forEach((w) => (slots[w] = []));
   const start: Record<string, number> = {};
@@ -344,12 +348,11 @@ function runWeeks(
   let live = units.filter((u) => !u.blocked && restU[u.key] > EPS).length;
 
   let wk = 0;
-  for (; live > 0; wk++) {
+  for (; live > 0 && wk < PLANNING_HORIZON_WEEKS; wk++) {
     const used: Record<string, number> = {};
     const burn: Record<string, number> = {};
     const pacer: Record<string, string[]> = {};
     const waiting = new Set<string>();
-    let gave = false;
     persons.forEach((w) => (used[w] = 0));
     if (allowPause) persons.forEach((w) => (slots[w] = []));
     else persons.forEach((w) => (slots[w] = slots[w].filter((x) => restU[x] > EPS)));
@@ -386,7 +389,6 @@ function runWeeks(
     }
     const give = (x: string, b: number) => {
       if (b > 1e-9) {
-        gave = true;
         burn[x] = (burn[x] || 0) + b;
         const u = byKey[x];
         for (let i = 0; i < u.ws.length; i++) used[u.ws[i]] += b * u.frac[i];
@@ -457,15 +459,15 @@ function runWeeks(
     const free: Record<string, number> = {};
     for (const w of waiting) {
       const f = Math.max(0, capOf(w) - used[w]);
-      if (f > EPS) {
-        free[w] = f;
-        idleTotal += f;
-      }
+      if (f > EPS) free[w] = f;
     }
     idle.push(free);
-    // Past the last "not before", a week where nothing could be given would repeat for ever.
-    if (!gave && wk > lastNotBefore) throw new Error(`roadmap calculation stalled at week ${wk}`);
   }
+  // No empty week after the last week of work (a "not before" beyond the horizon, work too slow to show).
+  while (wk > 0 && !Object.keys(load[wk - 1]).length) wk--;
+  load.length = wk;
+  idle.length = wk;
+  for (const row of idle) for (const f of Object.values(row)) idleTotal += f;
   const unitEnd: Record<string, number> = {};
   units.forEach((u) => {
     if (partEnd[u.key] != null && restU[u.key] <= EPS) unitEnd[u.key] = partEnd[u.key];
@@ -484,6 +486,7 @@ export function planPortfolio(
   today: string,
   options: PlanningCoreOptions,
 ): PlanningCoreResult {
+  if (!(Number.isInteger(k) && k >= 1 && k <= 3)) k = DEFAULT_MAX_PARALLEL;
   const byId: Record<string, PlanningItem> = {};
   items.forEach((i) => (byId[i.id] = i));
   const U = buildUnits(items, countBusiness, capacity, new Set(options.stalled || []));
@@ -497,7 +500,8 @@ export function planPortfolio(
   const dUnits = U.units.filter((u) => byId[u.id].deadline && !u.blocked).map((u) => u.key);
   const hold: Record<string, boolean> = {};
   const missingU: Record<string, { personId: string; days: number }> = {};
-  const late = (res: Run, x: string) => !lane.includes(x) && res.unitEnd[x] != null && res.unitEnd[x] > dl[idOf(x)];
+  // A part not finished at the horizon is late too.
+  const late = (res: Run, x: string) => !lane.includes(x) && (res.unitEnd[x] ?? Infinity) > dl[idOf(x)];
   // Does it hold when served alone, first? If not, who misses most days after the deadline.
   const judge = (x: string, withStartsInForce: boolean) => {
     const alone = run([x], withStartsInForce);
@@ -510,6 +514,8 @@ export function planPortfolio(
       if (wk <= dl[id]) return;
       for (const w of ws) if (row[w]?.[id]) by[w] = (by[w] || 0) + row[w][id];
     });
+    // Days still left at the horizon fall after the deadline too.
+    if (alone.restU[x] > EPS) U.byKey[x].ws.forEach((w, i) => (by[w] = (by[w] || 0) + alone.restU[x] * U.byKey[x].frac[i]));
     const who = Object.keys(by).sort((a, b) => by[b] - by[a])[0];
     missingU[x] = { personId: who, days: by[who] };
   };
@@ -574,9 +580,9 @@ export function planPortfolio(
     const endWeek = r.end[id] ?? null;
     const startWeek = r.start[id] ?? null;
     let partialEndWeek: number | null = null;
-    if (endWeek == null && startWeek != null) {
-      partialEndWeek = Math.max(...units.filter((u) => r.partEnd[u.key] != null).map((u) => r.partEnd[u.key]));
-    }
+    const finished = units.filter((u) => r.unitEnd[u.key] != null).map((u) => r.unitEnd[u.key]);
+    if (endWeek == null && finished.length) partialEndWeek = Math.max(...finished);
+    const beyondHorizon = units.some((u) => !u.blocked && r.restU[u.key] > EPS);
     // Who holds the date: the persons whose part finishes last (independent), or the person
     // who set the pace most weeks (collaborative; a tied week counts for each tied person);
     // on equal weeks, the most loaded against her capacity, then the name order.
@@ -607,7 +613,7 @@ export function planPortfolio(
       startWeek,
       endWeek,
       partialEndWeek,
-      reason: U.unscheduled[id] ?? null,
+      reason: U.unscheduled[id] ?? (beyondHorizon ? { code: 'beyond_horizon' } : null),
       parts,
       heldBy,
       servedFirst: units.some((u) => laneSet.has(u.key)),

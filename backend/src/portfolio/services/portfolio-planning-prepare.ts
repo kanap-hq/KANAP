@@ -55,7 +55,7 @@ export interface PlanningProject {
 }
 
 export interface PlanningSettings {
-  /** Projects led at once per person: 1, 2 or 3. */
+  /** Projects led at once per person: 1, 2 or 3; the calculation counts any other value as 2. */
   maxParallel: number;
   /** Allow a project to be paused to respect priorities. */
   allowPause: boolean;
