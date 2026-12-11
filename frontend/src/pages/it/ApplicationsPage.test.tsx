@@ -30,7 +30,7 @@ vi.mock('../../components/PageHeader', () => ({ default: ({ actions }: { actions
 vi.mock('../../components/DeleteSelectedButton', () => ({ default: (props: any) => { dialogs.delete = props; return null; } }));
 vi.mock('../../components/bulk-edit/BulkEditDialog', () => ({ default: (props: any) => { dialogs.edit = props; return null; } }));
 vi.mock('../../components/csv', () => ({ CsvExportDialogV2: () => null, CsvImportDialogV2: () => null }));
-vi.mock('../../api', () => ({ default: { get: vi.fn(async () => ({ data: Object.assign([], { items: [] }) })), post: vi.fn() } }));
+vi.mock('../../api', () => ({ default: { get: vi.fn(async () => ({ data: Object.assign([], { items: [] }) })), post: vi.fn(), put: vi.fn() } }));
 vi.mock('../../config/FeaturesContext', () => ({
   useFeatures: () => ({ config: { features: { vulnerabilityFeed: features.vulnerabilityFeed } }, isLoading: features.isLoading }),
 }));
@@ -380,6 +380,35 @@ describe('ApplicationsPage', () => {
     } finally {
       get.mockImplementation(servedGet);
       post.mockReset();
+    }
+  });
+
+  it('copies the companies, the departments and the whole group flag in one replacement', async () => {
+    const get = api.get as unknown as ReturnType<typeof vi.fn>;
+    const post = api.post as unknown as ReturnType<typeof vi.fn>;
+    const put = api.put as unknown as ReturnType<typeof vi.fn>;
+    const servedGet = get.getMockImplementation();
+    get.mockImplementation(async (url: string) => {
+      if (url === '/applications/a-1') {
+        return { data: { id: 'a-1', name: 'Payroll', all_companies: false, companies: [{ company_id: 'co-1' }, { company_id: 'co-2' }], departments: [{ department_id: 'd-1' }] } };
+      }
+      return { data: Object.assign([], { items: [] }) };
+    });
+    post.mockImplementation(async (url: string) => (url === '/applications/a-1/copy' ? { data: { id: 'a-2' } } : { data: { ok: true } }));
+    put.mockResolvedValue({ data: {} });
+    try {
+      renderPage();
+      tick({ id: 'a-1', name: 'Payroll' });
+      fireEvent.click(await screen.findByRole('button', { name: 'pages.applications.copyItem' }));
+      await waitFor(() => expect(put).toHaveBeenCalledWith('/applications/a-2/companies-and-departments', { all_companies: false, company_ids: ['co-1', 'co-2'], department_ids: ['d-1'] }));
+      expect(put).toHaveBeenCalledTimes(1);
+      const posted = post.mock.calls.map(([url]) => url);
+      expect(posted).not.toContain('/applications/a-2/companies/bulk-replace');
+      expect(posted).not.toContain('/applications/a-2/departments/bulk-replace');
+    } finally {
+      get.mockImplementation(servedGet);
+      post.mockReset();
+      put.mockReset();
     }
   });
 

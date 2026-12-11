@@ -1108,8 +1108,10 @@ export default function ApplicationsPage() {
         try {
           await Promise.all([
             ownersPayload.length ? api.post(`/applications/${newId}/owners/bulk-replace`, { owners: ownersPayload }) : Promise.resolve(),
-            companies.length ? api.post(`/applications/${newId}/companies/bulk-replace`, { company_ids: companies }) : Promise.resolve(),
-            departments.length ? api.post(`/applications/${newId}/departments/bulk-replace`, { department_ids: departments }) : Promise.resolve(),
+            // Companies, departments and the whole group flag go together in one replacement.
+            (a?.all_companies || companies.length || departments.length)
+              ? api.put(`/applications/${newId}/companies-and-departments`, { all_companies: !!a?.all_companies, company_ids: companies, department_ids: departments })
+              : Promise.resolve(),
             suites.length ? api.post(`/applications/${newId}/suites/bulk-replace`, { suite_ids: suites }) : Promise.resolve(),
             budgetLines.length ? api.post(`/applications/${newId}/budget-lines/bulk-replace`, { budget_line_ids: budgetLines }) : Promise.resolve(),
             contracts.length ? api.post(`/applications/${newId}/contracts/bulk-replace`, { contract_ids: contracts }) : Promise.resolve(),
