@@ -153,7 +153,8 @@ describe('PortfolioDetailWorkspaceShell', () => {
     expect(topbar).toContainElement(status);
     expect(topbar).toContainElement(screen.getByText('Changed by Marie'));
     expect(titleRow).not.toContainElement(status);
-    expect(screen.getByText('Changed by Marie').compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The notice ends the bar, so the save state's reserved width never leaves a gap after it.
+    expect(status.compareDocumentPosition(screen.getByText('Changed by Marie')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     rerender(
       <ThemeProvider theme={createAppTheme('light')}>

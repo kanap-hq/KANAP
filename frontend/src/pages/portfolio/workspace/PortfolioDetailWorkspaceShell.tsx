@@ -62,7 +62,7 @@ type PortfolioDetailWorkspaceShellProps = {
   saveStatus?: AutosaveStatus;
   /**
    * What happened to the record elsewhere while it is open (`OthersChangesNotice`: changed by
-   * someone, deleted), at the right of the top bar before the save state, for the same reason.
+   * someone, deleted), at the right end of the top bar, after the save state, for the same reason.
    */
   statusNotice?: React.ReactNode;
   nav?: PortfolioDetailWorkspaceNav;
@@ -455,8 +455,8 @@ export default function PortfolioDetailWorkspaceShell({
               height: TOPBAR_LINE_HEIGHT,
             }}
           >
-            {statusNotice}
             {saveStatus !== undefined && <SaveStatus status={saveStatus} />}
+            {statusNotice}
           </Box>
         </Box>
 
