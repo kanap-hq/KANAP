@@ -38,6 +38,20 @@ function idList(value: unknown, field: string): string[] {
   return unique(ids);
 }
 
+type AudienceInput = { allCompanies: boolean; companyIds: string[]; departmentIds: string[] };
+
+/** A body of the route as the writer reads it: refused (400) when it is not a flag and two lists of ids. */
+function audienceOf(body: ApplicationAudienceInput): AudienceInput {
+  if (body?.all_companies !== undefined && body?.all_companies !== null && typeof body.all_companies !== 'boolean') {
+    throw applicationBadRequest('APPLICATION_AUDIENCE_INVALID', 'all_companies must be true or false.', { field: 'all_companies' });
+  }
+  return {
+    allCompanies: body?.all_companies === true,
+    companyIds: idList(body?.company_ids, 'company_ids'),
+    departmentIds: idList(body?.department_ids, 'department_ids'),
+  };
+}
+
 /** The departments an application chose, each with its company, in the order they were chosen. */
 export async function readApplicationDepartments(mg: EntityManager, tenantId: string, appId: string): Promise<ApplicationDepartmentRow[]> {
   return mg.query(
@@ -200,24 +214,19 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
    * companies and the departments, written by difference. A department of a company not chosen is
    * refused, unless `addMissingCompanies` (the former departments route, the new version, Kad) adds
    * its company. `held`: ids accepted although disabled, as if already chosen (a copy carries its
-   * source's).
+   * source's). `lockedByCaller`: the caller holds the application FOR NO KEY UPDATE already (the
+   * import's load, `ApplicationsCsvService`), which every other writer's FOR UPDATE waits for: no
+   * stronger lock is taken, a page holding it FOR KEY SHARE would wait in a cycle.
    */
   async replaceCompaniesAndDepartments(
     appId: string,
     body: ApplicationAudienceInput,
     userId?: string | null,
-    opts?: ServiceOpts & { addMissingCompanies?: boolean; held?: AudienceIds },
+    opts?: ServiceOpts & { addMissingCompanies?: boolean; held?: AudienceIds; lockedByCaller?: boolean },
   ): Promise<ApplicationAudience> {
     const mg = this.getManager(opts);
-    if (body?.all_companies !== undefined && body?.all_companies !== null && typeof body.all_companies !== 'boolean') {
-      throw applicationBadRequest('APPLICATION_AUDIENCE_INVALID', 'all_companies must be true or false.', { field: 'all_companies' });
-    }
-    const next = {
-      allCompanies: body?.all_companies === true,
-      companyIds: idList(body?.company_ids, 'company_ids'),
-      departmentIds: idList(body?.department_ids, 'department_ids'),
-    };
-    const app = await this.lockApplication(appId, mg);
+    const next = audienceOf(body);
+    const app = await this.lockApplication(appId, mg, opts?.lockedByCaller === true);
     await this.writeAudience(app, next, userId ?? null, mg, { addMissingCompanies: opts?.addMissingCompanies === true, held: opts?.held, audit: opts?.audit });
     return readApplicationAudience(mg, app.tenant_id, app.id);
   }
@@ -257,11 +266,28 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
     return this.listDepartments(app.id, { manager: mg });
   }
 
+  /**
+   * The checks of a replacement of the whole audience (`replaceCompaniesAndDepartments`), without
+   * writing: the same refusals, coded alike, for the application `appId` as it stands, or for a new
+   * one (null: nothing stored, nothing removed). The import runs it on each row at the check and at
+   * the load, before it writes anything (`ApplicationsCsvService`); the load then writes through
+   * `replaceCompaniesAndDepartments`.
+   */
+  async checkCompaniesAndDepartments(appId: string | null, body: ApplicationAudienceInput, opts: ServiceOpts & { tenantId: string }): Promise<void> {
+    const mg = this.getManager(opts);
+    const next = audienceOf(body);
+    const app = appId
+      ? await mg.getRepository(Application).findOne({ where: { id: appId, tenant_id: opts.tenantId } as any })
+      : null;
+    if (appId && !app) throw new NotFoundException('Application not found');
+    await this.planAudience(app ?? ({ id: null, tenant_id: opts.tenantId, all_companies: false } as unknown as Application), next, mg, {});
+  }
+
   /** The application, locked `FOR UPDATE` (`lockApplicationRow`, as its owners) and read again under the lock. */
-  private async lockApplication(appId: string, mg: EntityManager): Promise<Application> {
+  private async lockApplication(appId: string, mg: EntityManager, lockedByCaller = false): Promise<Application> {
     const resolvedAppId = await this.resolveApplicationIdentifier(appId, mg);
     const found = await mg.getRepository(Application).findOne({ where: { id: resolvedAppId } });
-    if (!found || !(await lockApplicationRow(mg, found.tenant_id, resolvedAppId))) throw new NotFoundException('Application not found');
+    if (!found || (!lockedByCaller && !(await lockApplicationRow(mg, found.tenant_id, resolvedAppId)))) throw new NotFoundException('Application not found');
     const app = await mg.getRepository(Application).findOne({ where: { id: resolvedAppId, tenant_id: found.tenant_id } as any });
     if (!app) throw new NotFoundException('Application not found');
     return app;
@@ -274,58 +300,13 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
    */
   private async writeAudience(
     app: Application,
-    next: { allCompanies: boolean; companyIds: string[]; departmentIds: string[] },
+    next: AudienceInput,
     userId: string | null,
     mg: EntityManager,
     opts: { addMissingCompanies?: boolean; held?: AudienceIds; audit?: ServiceOpts['audit'] },
   ): Promise<void> {
     const tenantId = app.tenant_id;
-    const stored = await storedAudience(mg, app);
-    const storedDepartmentIds = stored.departments.map((row) => row.department_id);
-    const heldCompanies = new Set([...stored.companyIds, ...(opts.held?.companyIds ?? [])]);
-    const heldDepartments = new Set([...storedDepartmentIds, ...(opts.held?.departmentIds ?? [])]);
-
-    const departments: Array<{ id: string; name: string; company_id: string; active: boolean }> = next.departmentIds.length === 0 ? [] : await mg.query(
-      `SELECT d.id::text AS id, d.name, d.company_id::text AS company_id, ${activeSql('d')} AS active
-         FROM departments d WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[])`,
-      [tenantId, next.departmentIds],
-    );
-    if (departments.length !== next.departmentIds.length) throw applicationBadRequest('APPLICATION_DEPARTMENT_NOT_FOUND', 'One or more departments not found');
-    const inactiveDepartment = departments.find((row) => !row.active && !heldDepartments.has(row.id));
-    if (inactiveDepartment) {
-      throw applicationBadRequest('APPLICATION_DEPARTMENT_INACTIVE', `The department "${inactiveDepartment.name}" is disabled. Choose an active department.`, { name: inactiveDepartment.name });
-    }
-
-    let companyIds = opts.addMissingCompanies ? unique([...next.companyIds, ...departments.map((row) => row.company_id)]) : next.companyIds;
-    if (next.allCompanies) {
-      companyIds = (await mg.query(`SELECT id::text AS id FROM companies WHERE tenant_id = $1`, [tenantId])).map((row: { id: string }) => row.id);
-    } else if (companyIds.length > 0) {
-      const companies: Array<{ id: string; name: string; active: boolean }> = await mg.query(
-        `SELECT c.id::text AS id, c.name, ${activeSql('c')} AS active FROM companies c WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[])`,
-        [tenantId, companyIds],
-      );
-      if (companies.length !== companyIds.length) throw applicationBadRequest('APPLICATION_COMPANY_NOT_FOUND', 'One or more companies not found');
-      const inactiveCompany = companies.find((row) => !row.active && !heldCompanies.has(row.id));
-      if (inactiveCompany) {
-        throw applicationBadRequest('APPLICATION_COMPANY_INACTIVE', `The company "${inactiveCompany.name}" is disabled. Choose an active company.`, { name: inactiveCompany.name });
-      }
-    }
-    const chosen = new Set(companyIds);
-    const outside = departments.find((row) => !chosen.has(row.company_id));
-    if (outside) {
-      throw applicationBadRequest(
-        'APPLICATION_DEPARTMENT_OUTSIDE_COMPANIES',
-        `The department "${outside.name}" belongs to a company that is not chosen. Choose its company too.`,
-        { name: outside.name },
-      );
-    }
-
-    const nextDepartments = new Set(next.departmentIds);
-    const removedCompanies = stored.companyIds.filter((id) => !chosen.has(id));
-    const removedDepartments = storedDepartmentIds.filter((id) => !nextDepartments.has(id));
-    if (removedCompanies.length > 0 || removedDepartments.length > 0) {
-      await this.beforeAudienceRemoval(app, { companyIds: removedCompanies, departmentIds: removedDepartments }, mg);
-    }
+    const { stored, storedDepartmentIds, companyIds, removedCompanies, removedDepartments } = await this.planAudience(app, next, mg, opts);
     if (removedDepartments.length > 0) {
       await mg.query(
         `DELETE FROM application_departments WHERE tenant_id = $1 AND application_id = $2 AND department_id = ANY($3::uuid[])`,
@@ -375,6 +356,68 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
       if (JSON.stringify(before) === JSON.stringify(after)) continue;
       await this.audit.log({ table, recordId: app.id, action: 'update', before, after, userId, ...source }, { manager: mg });
     }
+  }
+
+  /**
+   * The checks of a new audience against the stored one, and what changes: every refusal of the
+   * audience is here, with the check before a removal (`beforeAudienceRemoval`). A new application
+   * (`app.id` null) has nothing stored.
+   */
+  private async planAudience(
+    app: Application,
+    next: AudienceInput,
+    mg: EntityManager,
+    opts: { addMissingCompanies?: boolean; held?: AudienceIds },
+  ) {
+    const tenantId = app.tenant_id;
+    const stored = app.id ? await storedAudience(mg, app) : { companyIds: [] as string[], departments: [] as Array<{ department_id: string; company_id: string }> };
+
+    const storedDepartmentIds = stored.departments.map((row) => row.department_id);
+    const heldCompanies = new Set([...stored.companyIds, ...(opts.held?.companyIds ?? [])]);
+    const heldDepartments = new Set([...storedDepartmentIds, ...(opts.held?.departmentIds ?? [])]);
+
+    const departments: Array<{ id: string; name: string; company_id: string; active: boolean }> = next.departmentIds.length === 0 ? [] : await mg.query(
+      `SELECT d.id::text AS id, d.name, d.company_id::text AS company_id, ${activeSql('d')} AS active
+         FROM departments d WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[])`,
+      [tenantId, next.departmentIds],
+    );
+    if (departments.length !== next.departmentIds.length) throw applicationBadRequest('APPLICATION_DEPARTMENT_NOT_FOUND', 'One or more departments not found');
+    const inactiveDepartment = departments.find((row) => !row.active && !heldDepartments.has(row.id));
+    if (inactiveDepartment) {
+      throw applicationBadRequest('APPLICATION_DEPARTMENT_INACTIVE', `The department "${inactiveDepartment.name}" is disabled. Choose an active department.`, { name: inactiveDepartment.name });
+    }
+
+    let companyIds = opts.addMissingCompanies ? unique([...next.companyIds, ...departments.map((row) => row.company_id)]) : next.companyIds;
+    if (next.allCompanies) {
+      companyIds = (await mg.query(`SELECT id::text AS id FROM companies WHERE tenant_id = $1`, [tenantId])).map((row: { id: string }) => row.id);
+    } else if (companyIds.length > 0) {
+      const companies: Array<{ id: string; name: string; active: boolean }> = await mg.query(
+        `SELECT c.id::text AS id, c.name, ${activeSql('c')} AS active FROM companies c WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[])`,
+        [tenantId, companyIds],
+      );
+      if (companies.length !== companyIds.length) throw applicationBadRequest('APPLICATION_COMPANY_NOT_FOUND', 'One or more companies not found');
+      const inactiveCompany = companies.find((row) => !row.active && !heldCompanies.has(row.id));
+      if (inactiveCompany) {
+        throw applicationBadRequest('APPLICATION_COMPANY_INACTIVE', `The company "${inactiveCompany.name}" is disabled. Choose an active company.`, { name: inactiveCompany.name });
+      }
+    }
+    const chosen = new Set(companyIds);
+    const outside = departments.find((row) => !chosen.has(row.company_id));
+    if (outside) {
+      throw applicationBadRequest(
+        'APPLICATION_DEPARTMENT_OUTSIDE_COMPANIES',
+        `The department "${outside.name}" belongs to a company that is not chosen. Choose its company too.`,
+        { name: outside.name },
+      );
+    }
+
+    const nextDepartments = new Set(next.departmentIds);
+    const removedCompanies = stored.companyIds.filter((id) => !chosen.has(id));
+    const removedDepartments = storedDepartmentIds.filter((id) => !nextDepartments.has(id));
+    if (removedCompanies.length > 0 || removedDepartments.length > 0) {
+      await this.beforeAudienceRemoval(app, { companyIds: removedCompanies, departmentIds: removedDepartments }, mg);
+    }
+    return { stored, storedDepartmentIds, companyIds, removedCompanies, removedDepartments };
   }
 
   /**
