@@ -6,7 +6,7 @@ import { Application } from '../applications/application.entity';
 import { InterfaceBinding } from '../interface-bindings/interface-binding.entity';
 import { AppAssetAssignment } from '../app-asset-assignments/app-asset-assignment.entity';
 import { RecordInUseException, type UsageCount } from '../common/record-in-use';
-import { AuditService } from '../audit/audit.service';
+import { AuditService, AuditSourceOptions } from '../audit/audit.service';
 import { resolveLifecycleState, DisabledAtInput } from '../common/status';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
@@ -16,7 +16,8 @@ import {
 } from '../auth/business-contributor-scope';
 import { applicationBadRequest, applicationConflict } from '../applications/application-rules';
 
-type ServiceOpts = { manager?: EntityManager; tenantId?: string | null };
+/** `audit`: the source of a write made for someone else (the assistant's card), as the screen's otherwise. */
+type ServiceOpts = { manager?: EntityManager; tenantId?: string | null; audit?: AuditSourceOptions };
 
 const ENVIRONMENTS = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'] as const;
 type EnvironmentValue = (typeof ENVIRONMENTS)[number];
@@ -207,7 +208,7 @@ export class AppInstancesService {
     });
     const saved = await repo.save(instance);
     await this.audit.log(
-      { table: 'app_instances', recordId: saved.id, action: 'create', before: null, after: saved, userId },
+      { table: 'app_instances', recordId: saved.id, action: 'create', before: null, after: saved, userId, source: opts?.audit?.source, sourceRef: opts?.audit?.sourceRef ?? null },
       { manager: mg },
     );
     return saved;
@@ -288,7 +289,7 @@ export class AppInstancesService {
     existing.updated_at = new Date();
     const saved = await repo.save(existing);
     await this.audit.log(
-      { table: 'app_instances', recordId: saved.id, action: 'update', before, after: saved, userId },
+      { table: 'app_instances', recordId: saved.id, action: 'update', before, after: saved, userId, source: opts?.audit?.source, sourceRef: opts?.audit?.sourceRef ?? null },
       { manager: mg },
     );
     return saved;
@@ -319,7 +320,7 @@ export class AppInstancesService {
 
     await repo.delete({ id: instanceId, tenant_id: tenantId } as any);
     await this.audit.log(
-      { table: 'app_instances', recordId: instanceId, action: 'delete', before: instance, after: null, userId },
+      { table: 'app_instances', recordId: instanceId, action: 'delete', before: instance, after: null, userId, source: opts?.audit?.source, sourceRef: opts?.audit?.sourceRef ?? null },
       { manager: mg },
     );
     return { deleted: true };
