@@ -383,6 +383,16 @@ export default function ProjectWorkspacePage() {
     setForm((prev: any) => updater(prev || {}));
   }, []);
 
+  /**
+   * The project read again, and the form put back to it: a refused write leaves the stored project
+   * unchanged, so the read returns the same data and the form would keep the refused value.
+   */
+  const reloadForm = React.useCallback(async () => {
+    const result = await refetch();
+    if (result.data) setForm({ ...result.data });
+    return result;
+  }, [refetch]);
+
   const persistPanelPatch = React.useCallback(async (patch: Record<string, any>) => {
     if (!isCreate && !canManage) {
       setSaveError(t('portfolio:workspace.project.messages.permissionSavePanel'));
@@ -408,9 +418,9 @@ export default function ProjectWorkspacePage() {
       queryClient.invalidateQueries({ queryKey: ['portfolio-costs'] });
     } catch (error) {
       setSaveError(getApiErrorMessage(error, t, t('portfolio:workspace.project.messages.savePanelFailed')));
-      await refetch();
+      await reloadForm();
     }
-  }, [canManage, id, isCreate, queryClient, refetch, t]);
+  }, [canManage, id, isCreate, queryClient, refetch, reloadForm, t]);
 
   /**
    * The costs and the History after a write that moves the status, the dates, the effort or the
@@ -1141,7 +1151,7 @@ export default function ProjectWorkspacePage() {
             onLocalUpdate={applyPanelLocalUpdate}
             onPlannedEndChange={(value) => { void persistPanelPatch({ planned_end: value }); }}
             onPlannedStartChange={(value) => { void persistPanelPatch({ planned_start: value }); }}
-            onRefetch={refetch}
+            onRefetch={reloadForm}
             onSourceChange={(value) => {
               classificationTouchedRef.current.source_id = true;
               void persistPanelPatch({ source_id: value });

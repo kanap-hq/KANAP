@@ -50,6 +50,7 @@ type ProjectPropertyPanelProps = {
 
 
 const DIRECT_ORIGINS = ['fast_track', 'legacy'] as const;
+const SCHEDULING_MODES = ['collaborative', 'independent'] as const;
 
 export default function ProjectPropertyPanel({
   canManage,
@@ -256,6 +257,42 @@ export default function ProjectPropertyPanel({
             disabled={coreFieldsDisabled}
             size="small"
           />
+        </PropertyRow>
+
+        <PropertyRow label={t('workspace.project.fields.notBefore')}>
+          <DateEUField
+            label=""
+            valueYmd={form?.not_before || ''}
+            onChangeYmd={(value) => onUpdate({ not_before: value || null })}
+            disabled={coreFieldsDisabled}
+            size="small"
+          />
+        </PropertyRow>
+
+        <PropertyRow label={t('workspace.project.fields.deadline')}>
+          <DateEUField
+            label=""
+            valueYmd={form?.deadline || ''}
+            onChangeYmd={(value) => onUpdate({ deadline: value || null })}
+            disabled={coreFieldsDisabled}
+            size="small"
+          />
+        </PropertyRow>
+
+        <PropertyRow label={t('workspace.project.fields.schedulingMode')} hint={t('workspace.project.hints.schedulingMode')}>
+          <Select
+            value={form?.scheduling_mode || 'collaborative'}
+            onChange={(event) => onUpdate({ scheduling_mode: String(event.target.value) })}
+            disabled={coreFieldsDisabled}
+            variant="standard"
+            sx={drawerSelectSx}
+          >
+            {SCHEDULING_MODES.map((mode) => (
+              <MenuItem key={mode} value={mode} sx={drawerMenuItemSx}>
+                {t(`workspace.project.schedulingModes.${mode}`)}
+              </MenuItem>
+            ))}
+          </Select>
         </PropertyRow>
       </PropertyGroup>
 

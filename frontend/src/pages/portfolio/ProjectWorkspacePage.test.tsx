@@ -58,12 +58,21 @@ vi.mock('./workspace/PortfolioDetailWorkspaceShell', () => ({
     </div>
   ),
 }));
-// The panel is a button that moves the planned end: a panel save, for the costs read below.
+// The panel is a button that moves the planned end: a panel save, for the costs read below; another
+// sets a deadline, and the panel shows the deadline it holds.
 vi.mock('./workspace/project/ProjectPropertyPanel', () => ({
-  default: (props: { onPlannedEndChange: (value: string) => void; onStatusChange: (value: string) => void }) => (
+  default: (props: {
+    form: { deadline?: string | null; scheduling_mode?: string };
+    onPlannedEndChange: (value: string) => void;
+    onStatusChange: (value: string) => void;
+    onUpdate: (patch: Record<string, unknown>) => void;
+  }) => (
     <>
       <button type="button" onClick={() => props.onPlannedEndChange('2027-06-30')}>planned end</button>
       <button type="button" onClick={() => props.onStatusChange('in_progress')}>start</button>
+      <button type="button" onClick={() => props.onUpdate({ deadline: '2026-01-15' })}>deadline</button>
+      <span data-testid="panel-deadline">{props.form?.deadline ?? ''}</span>
+      <span data-testid="panel-mode">{props.form?.scheduling_mode ?? ''}</span>
     </>
   ),
 }));
@@ -274,6 +283,30 @@ describe('ProjectWorkspacePage reads under the address PRJ-7', () => {
   it('hands the timeline the project uuid', async () => {
     renderPage('/portfolio/projects/PRJ-7/timeline');
     expect(await screen.findByTestId('project-timeline')).toHaveAttribute('data-project', 'proj-1');
+  });
+});
+
+describe('ProjectWorkspacePage schedule dates', () => {
+  beforeEach(() => {
+    hasLevel.mockImplementation(() => true);
+    get.mockReset();
+    get.mockImplementation(async (url: string) => {
+      if (url === '/portfolio/projects/proj-1' || url === '/portfolio/projects/PRJ-7') return { data: { ...PROJECT, not_before: '2026-03-01', deadline: '2026-06-30' } };
+      if (url === '/portfolio/classification/all') return { data: { sources: [], categories: [], streams: [] } };
+      return { data: {} };
+    });
+  });
+
+  // The server reads the project the same after the refusal: the panel still goes back to it.
+  it('shows the refusal of a deadline before the not-before date, and puts the stored deadline back', async () => {
+    patch.mockReset();
+    patch.mockRejectedValue({ response: { status: 400, data: { code: 'not_before_after_deadline', message: 'refused' } } });
+    renderPage('/portfolio/projects/proj-1/summary');
+    await waitFor(() => expect(screen.getByTestId('panel-deadline')).toHaveTextContent('2026-06-30'));
+    fireEvent.click(screen.getByRole('button', { name: 'deadline' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.any(String), { deadline: '2026-01-15' }));
+    expect(await screen.findByTestId('workspace-notices')).toHaveTextContent('errors:not_before_after_deadline');
+    await waitFor(() => expect(screen.getByTestId('panel-deadline')).toHaveTextContent('2026-06-30'));
   });
 });
 

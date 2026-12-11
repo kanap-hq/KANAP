@@ -22,7 +22,12 @@ vi.mock('../../../../components/fields/UserSelect', () => ({
 }));
 vi.mock('../../../../components/fields/CompanySelect', () => ({ default: () => null }));
 vi.mock('../../../../components/fields/DepartmentSelect', () => ({ default: () => null }));
-vi.mock('../../../../components/fields/DateEUField', () => ({ default: () => null }));
+// A date field is a text box holding its day, disabled as the field is.
+vi.mock('../../../../components/fields/DateEUField', () => ({
+  default: (props: { valueYmd: string; onChangeYmd: (value: string) => void; disabled?: boolean }) => (
+    <input value={props.valueYmd} disabled={props.disabled} onChange={(event) => props.onChangeYmd(event.target.value)} />
+  ),
+}));
 vi.mock('../../../../components/fields/TeamMemberMultiSelect', () => ({ default: () => null }));
 
 // A project saved before a stream had to belong to its category (lot I7a of 26.12.1): category
@@ -49,7 +54,12 @@ const CATALOG = {
 
 function renderPanel(
   form: Record<string, unknown>,
-  handlers: { onCategoryChange?: (v: string) => void; onStreamChange?: (v: string) => void } = {},
+  handlers: {
+    canManage?: boolean;
+    onCategoryChange?: (v: string) => void;
+    onStreamChange?: (v: string) => void;
+    onUpdate?: (patch: Record<string, unknown>) => void;
+  } = {},
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 ) {
   return render(
@@ -57,7 +67,7 @@ function renderPanel(
       <ThemeProvider theme={createAppTheme('light')}>
         <MemoryRouter>
           <ProjectPropertyPanel
-            canManage
+            canManage={handlers.canManage ?? true}
             categories={CATALOG.categories.filter((category) => category.is_active)}
             classification={CATALOG}
             form={{ id: 'proj-1', status: 'in_progress', origin: 'fast_track', ...form }}
@@ -70,7 +80,7 @@ function renderPanel(
             onSourceChange={() => {}}
             onStatusChange={() => {}}
             onStreamChange={handlers.onStreamChange ?? (() => {})}
-            onUpdate={() => {}}
+            onUpdate={handlers.onUpdate ?? (() => {})}
             originLabels={{}}
             sources={[]}
             statusOptions={[{ value: 'in_progress', label: 'In progress' }]}
@@ -153,5 +163,49 @@ describe('ProjectPropertyPanel, the costs beside it', () => {
     fireEvent.click(screen.getByRole('button', { name: 'workspace.project.fields.itLead' }));
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/portfolio/projects/proj-1', { it_lead_id: 'u-2' }));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio-costs'] }), { timeout: 2_000 });
+  });
+});
+
+describe('ProjectPropertyPanel, the schedule constraints', () => {
+  const NOT_BEFORE = 'workspace.project.fields.notBefore';
+  const DEADLINE = 'workspace.project.fields.deadline';
+  const MODE = 'workspace.project.fields.schedulingMode';
+  /** The mode's label sits beside its hint: the row is one level higher. */
+  const modeRow = () => fieldRow(MODE).parentElement as HTMLElement;
+
+  it('shows the not-before date, the deadline and the teamwork after the planned end', () => {
+    renderPanel({ not_before: '2026-03-01', deadline: '2026-06-30', scheduling_mode: 'independent' });
+    const labels = screen.getAllByText(/^workspace\.project\.fields\./).map((label) => label.textContent);
+    expect(labels.slice(labels.indexOf('workspace.project.fields.plannedEnd'), labels.indexOf(MODE) + 1))
+      .toEqual(['workspace.project.fields.plannedEnd', NOT_BEFORE, DEADLINE, MODE]);
+    expect(within(fieldRow(NOT_BEFORE)).getByRole('textbox')).toHaveValue('2026-03-01');
+    expect(within(fieldRow(DEADLINE)).getByRole('textbox')).toHaveValue('2026-06-30');
+    expect(within(modeRow()).getByText('workspace.project.schedulingModes.independent')).toBeTruthy();
+  });
+
+  it('reads a project without a mode as working together', () => {
+    renderPanel({});
+    expect(within(modeRow()).getByText('workspace.project.schedulingModes.collaborative')).toBeTruthy();
+  });
+
+  it('leaves the three rows read-only to a contributor', () => {
+    renderPanel({ deadline: '2026-06-30' }, { canManage: false });
+    expect(within(fieldRow(NOT_BEFORE)).getByRole('textbox')).toBeDisabled();
+    expect(within(fieldRow(DEADLINE)).getByRole('textbox')).toBeDisabled();
+    expect(within(modeRow()).getByRole('combobox')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('saves each row alone, a cleared date as none', () => {
+    const onUpdate = vi.fn();
+    renderPanel({ deadline: '2026-06-30', scheduling_mode: 'collaborative' }, { onUpdate });
+    fireEvent.change(within(fieldRow(NOT_BEFORE)).getByRole('textbox'), { target: { value: '2026-02-01' } });
+    fireEvent.change(within(fieldRow(DEADLINE)).getByRole('textbox'), { target: { value: '' } });
+    fireEvent.mouseDown(within(modeRow()).getByRole('combobox'));
+    fireEvent.click(within(screen.getByRole('listbox')).getByText('workspace.project.schedulingModes.independent'));
+    expect(onUpdate.mock.calls).toEqual([
+      [{ not_before: '2026-02-01' }],
+      [{ deadline: null }],
+      [{ scheduling_mode: 'independent' }],
+    ]);
   });
 });
