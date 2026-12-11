@@ -8,19 +8,18 @@ import { AiQueryExecutor } from '../query/ai-query.executor';
 import { getAiEntityRegistry, resolveAiEntityRegistry } from '../query/registries';
 import { SUMMARY_SCOPES } from '../../spend/spend-summary.builder';
 import { budgetReadService } from '../../spend/__tests__/budget-lines.fixtures';
-import { CAPEX_NUMBER_OFFSET, captureAudit, assert, inRolledBackTransaction, Kind, runSpecs, seedItem, seedTenant, setTenant, TABLES } from '../../spend/__tests__/round-inputs.fixtures';
+import { CAPEX_NUMBER_OFFSET, captureAudit, assert, inRolledBackTransaction, Kind, runSpecs, seedItem, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 
 // Analytics dimensions in the AI layer, on OPEX and CAPEX, against the database:
 // - the registry resolved for a tenant lists one `analytics:<code>` field per
-//   enabled non-default dimension (set, dynamic, sortable, groupable), after
-//   `analytics_category`; a disabled dimension, the default one and another
-//   tenant's dimensions are absent; the describe tool lists them;
+//   enabled dimension (set, dynamic, sortable, groupable), in the dimensions'
+//   order; a disabled dimension and another tenant's dimensions are absent, and
+//   no dimension has a key of its own; the describe tool lists them;
 // - a query filters, sorts and carries metadata on `analytics:<code>`, the
 //   aggregate groups on it, get_filter_values lists its values; the detail
 //   shows it under the AI key, never the engine's per-id keys;
-// - `analytics_category` keeps addressing the default dimension after a rename,
-//   a new code and a reorder; its SQL group join reads the link with a tenant
-//   predicate on every join (a stale legacy column is ignored);
+// - a dimension renamed, given a new code or moved is the field of its new code,
+//   in its new place;
 // - the `analytics_categories` entity carries its dimension (`axis`, `axis_code`)
 //   and the lines a value is for (`applies_to`, also a filter);
 // - its values come in their dimension's order by default (`sort_order`);
@@ -68,11 +67,11 @@ function aggregateExecutor(kind: Kind): AiAggregateExecutor {
   return new (AiAggregateExecutor as any)(...args);
 }
 
-async function insertAxis(runner: QueryRunner, tenantId: string, code: string, name: string | null, opts: { isDefault?: boolean; order?: number; disabled?: boolean } = {}) {
+async function insertAxis(runner: QueryRunner, tenantId: string, code: string, name: string, opts: { order?: number; disabled?: boolean } = {}) {
   const [row] = await runner.query(
-    `INSERT INTO analytics_axes (tenant_id, code, name, is_default, sort_order, status, disabled_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [tenantId, code, name, opts.isDefault ?? false, opts.order ?? 0, opts.disabled ? 'disabled' : 'enabled', opts.disabled ? new Date(Date.now() - 86_400_000) : null],
+    `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, status, disabled_at)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    [tenantId, code, name, opts.order ?? 0, opts.disabled ? 'disabled' : 'enabled', opts.disabled ? new Date(Date.now() - 86_400_000) : null],
   );
   return row.id as string;
 }
@@ -85,23 +84,22 @@ async function insertValue(runner: QueryRunner, tenantId: string, axisId: string
 type Seed = Awaited<ReturnType<typeof seedDimensions>>;
 
 /**
- * Tenant A: the default dimension (no name), Nature (enabled, second) and
- * Archive (disabled); Alpha holds Licences / Subscriptions / Old, Bravo
- * Services / Maintenance, Charlie nothing but a stale legacy column
- * (Licences). Tenant B: its own default dimension and Region.
+ * Tenant A: Pool (first), Nature (enabled, second) and Archive (disabled);
+ * Alpha holds Licences / Subscriptions / Old, Bravo Services / Maintenance,
+ * Charlie nothing. Tenant B: its own Pool and Region.
  */
 async function seedDimensions(runner: QueryRunner, kind: Kind) {
   const other = await seedTenant(runner, `ai-axes-b-${kind}`);
-  const otherDefault = await insertAxis(runner, other, 'default', null, { isDefault: true });
+  const otherPool = await insertAxis(runner, other, 'pool', 'Pool');
   const region = await insertAxis(runner, other, 'region', 'Region', { order: 1 });
-  await insertValue(runner, other, otherDefault, 'Licences');
+  await insertValue(runner, other, otherPool, 'Licences');
 
   const tenantId = await seedTenant(runner, `ai-axes-a-${kind}`);
-  const defaultAxis = await insertAxis(runner, tenantId, 'default', null, { isDefault: true });
+  const pool = await insertAxis(runner, tenantId, 'pool', 'Pool');
   const nature = await insertAxis(runner, tenantId, 'nature', 'Nature', { order: 1 });
   const archive = await insertAxis(runner, tenantId, 'archive', 'Archive', { order: 2, disabled: true });
-  const licences = await insertValue(runner, tenantId, defaultAxis, 'Licences');
-  const services = await insertValue(runner, tenantId, defaultAxis, 'Services');
+  const licences = await insertValue(runner, tenantId, pool, 'Licences');
+  const services = await insertValue(runner, tenantId, pool, 'Services');
   const subscriptions = await insertValue(runner, tenantId, nature, 'Subscriptions');
   const maintenance = await insertValue(runner, tenantId, nature, 'Maintenance');
   const old = await insertValue(runner, tenantId, archive, 'Old');
@@ -110,13 +108,12 @@ async function seedDimensions(runner: QueryRunner, kind: Kind) {
   const charlie = await seedItem(runner, kind, tenantId, 3, 'Charlie line');
   const link = SUMMARY_SCOPES[kind].analyticsLink.table;
   for (const [itemId, axisId, categoryId] of [
-    [alpha, defaultAxis, licences], [alpha, nature, subscriptions], [alpha, archive, old],
-    [bravo, defaultAxis, services], [bravo, nature, maintenance],
+    [alpha, pool, licences], [alpha, nature, subscriptions], [alpha, archive, old],
+    [bravo, pool, services], [bravo, nature, maintenance],
   ]) {
     await runner.query(`INSERT INTO ${link} (tenant_id, item_id, axis_id, category_id) VALUES ($1, $2, $3, $4)`, [tenantId, itemId, axisId, categoryId]);
   }
-  await runner.query(`UPDATE ${TABLES[kind].items} SET analytics_category_id = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, charlie, licences]);
-  return { tenantId, other, region, defaultAxis, nature, archive, items: { alpha, bravo, charlie } };
+  return { tenantId, other, region, pool, nature, archive, items: { alpha, bravo, charlie } };
 }
 
 async function withDimensions(kind: Kind, fn: (runner: QueryRunner, seed: Seed) => Promise<void>) {
@@ -138,13 +135,16 @@ async function testResolvedRegistry(kind: Kind) {
     assert.match(nature.description, /Nature/, `${kind}: described by its name`);
     assert.equal(registry.sortFields['analytics:nature'], `analytics_${seed.nature}`);
     const analyticsKeys = Object.keys(registry.fields).filter((key) => key.startsWith('analytics'));
-    assert.deepEqual(analyticsKeys, ['analytics_category', 'analytics:nature'], `${kind}: no disabled, default or other tenant's dimension; right after analytics_category`);
-    assert.equal(registry.fields.analytics_category.grid, 'analytics_category_name', `${kind}: the default dimension keeps its field`);
-    assert.equal(Object.keys(getAiEntityRegistry(ENTITY[kind]).fields).some((key) => key.startsWith('analytics:')), false, `${kind}: the static registry is untouched`);
+    assert.deepEqual(analyticsKeys, ['analytics:pool', 'analytics:nature'], `${kind}: every enabled dimension as analytics:<code>, in order; no disabled or other tenant's dimension`);
+    assert.deepEqual(Object.keys(registry.sortFields).filter((key) => key.startsWith('analytics')), ['analytics:pool', 'analytics:nature'], `${kind}: the same sort fields`);
+    const fixed = getAiEntityRegistry(ENTITY[kind]);
+    assert.equal(Object.keys(fixed.fields).some((key) => key.startsWith('analytics')), false, `${kind}: the static registry has no dimension field`);
+    assert.equal(Object.keys(fixed.sortFields).some((key) => key.startsWith('analytics')), false, `${kind}: nor a dimension sort`);
+    assert.equal(Object.keys(fixed.aggregate.groupFields).some((key) => key.startsWith('analytics')), false, `${kind}: nor a dimension group of its own`);
 
     await setTenant(runner, seed.other);
     const other = await resolveAiEntityRegistry(context(runner, seed.other), ENTITY[kind]);
-    assert.deepEqual(Object.keys(other.fields).filter((key) => key.startsWith('analytics:')), ['analytics:region'], `${kind}: each tenant its own dimensions`);
+    assert.deepEqual(Object.keys(other.fields).filter((key) => key.startsWith('analytics:')), ['analytics:pool', 'analytics:region'], `${kind}: each tenant its own dimensions`);
     await setTenant(runner, seed.tenantId);
 
     const tasks = await resolveAiEntityRegistry(context(runner, seed.tenantId), 'tasks');
@@ -183,16 +183,17 @@ async function testQueryAggregateAndValues(kind: Kind) {
     assert.deepEqual(sorted.items.map((item: any) => item.label), ['Bravo line', 'Alpha line', 'Charlie line'], `${kind}: sort on a dimension, blanks last`);
     const alpha = sorted.items.find((item: any) => item.label === 'Alpha line').metadata;
     assert.equal(alpha['analytics:nature'], 'Subscriptions', `${kind}: metadata under the AI key`);
-    assert.equal(alpha.analytics_category, 'Licences');
+    assert.equal(alpha['analytics:pool'], 'Licences', `${kind}: the first dimension like the others`);
+    assert.equal('analytics_category' in alpha, false, `${kind}: no key outside analytics:<code>`);
     assert.equal(Object.keys(alpha).some((key) => key === 'analytics:archive' || PER_ID_KEY.test(key)), false, `${kind}: no disabled dimension, no per-id key`);
 
     const disabled: any = await query.execute(ctx, { entity_type: entityType, filters: { 'analytics:archive': ['Old'] } });
     assert.equal(disabled.status, 'invalid_filter', `${kind}: a disabled dimension is not a field`);
     assert.deepEqual(disabled.filters_ignored, ['analytics:archive']);
 
-    const values: any = await query.executeFilterValues(ctx, { entity_type: entityType, fields: ['analytics:nature', 'analytics_category'] });
+    const values: any = await query.executeFilterValues(ctx, { entity_type: entityType, fields: ['analytics:nature', 'analytics:pool'] });
     assert.deepEqual(values.values['analytics:nature'], ['Maintenance', 'Subscriptions', null], `${kind}: filter values of a dimension`);
-    assert.deepEqual(values.values.analytics_category, ['Licences', 'Services', null], `${kind}: the default dimension from the links`);
+    assert.deepEqual(values.values['analytics:pool'], ['Licences', 'Services', null], `${kind}: and of the first one, from the links`);
 
     const aggregate = aggregateExecutor(kind);
     const grouped: any = await aggregate.execute(ctx, { entity_type: entityType, group_by: 'analytics:nature', function: 'count' });
@@ -200,9 +201,9 @@ async function testQueryAggregateAndValues(kind: Kind) {
     assert.deepEqual(counts(grouped), { Maintenance: 1, Subscriptions: 1, '(none)': 1 }, `${kind}: group by a dimension`);
     assert.equal(grouped.complete, true);
     const narrowed: any = await aggregate.execute(ctx, {
-      entity_type: entityType, group_by: 'analytics_category', function: 'count', filters: { 'analytics:nature': ['Subscriptions', 'Maintenance'] },
+      entity_type: entityType, group_by: 'analytics:pool', function: 'count', filters: { 'analytics:nature': ['Subscriptions', 'Maintenance'] },
     });
-    assert.deepEqual(counts(narrowed), { Licences: 1, Services: 1 }, `${kind}: filter on a dimension, group by the default`);
+    assert.deepEqual(counts(narrowed), { Licences: 1, Services: 1 }, `${kind}: filter on a dimension, group by another`);
     await assert.rejects(
       () => aggregate.execute(ctx, { entity_type: entityType, group_by: 'analytics:archive', function: 'count' }),
       /Unsupported group_by field/,
@@ -212,7 +213,8 @@ async function testQueryAggregateAndValues(kind: Kind) {
     const detail: any = await query.executeDetail(ctx, { entity_type: entityType, entity_id: seed.items.alpha });
     assert.equal(detail.entity.metadata['analytics:nature'], 'Subscriptions', `${kind}: detail metadata`);
     assert.equal(detail.data['analytics:nature'], 'Subscriptions', `${kind}: detail data under the AI key`);
-    assert.equal(detail.data.analytics_category_name, 'Licences');
+    assert.equal(detail.data['analytics:pool'], 'Licences');
+    assert.equal('analytics_category_name' in detail.data, false, `${kind}: no name outside analytics:<code>`);
     for (const data of [detail.data, detail.data.financial_summary]) {
       assert.equal(Object.keys(data).some((key) => PER_ID_KEY.test(key) || key === 'analytics_value_ids'), false, `${kind}: no per-id key in the detail`);
     }
@@ -239,8 +241,8 @@ async function testDimensionsFollowLineType(kind: Kind) {
     const analyticsKeys = Object.keys(registry.fields).filter((key) => key.startsWith('analytics'));
     assert.deepEqual(
       analyticsKeys,
-      ['analytics_category', 'analytics:nature', 'analytics:own', 'analytics:recurrence'],
-      `${kind}: the dimensions of both natures, the default first`,
+      ['analytics:pool', 'analytics:nature', 'analytics:own', 'analytics:recurrence'],
+      `${kind}: the dimensions of both natures, in their order`,
     );
     assert.match(registry.fields['analytics:own'].description, new RegExp(`${kind.toUpperCase()} lines only`), `${kind}: own-type dimension scope`);
     assert.match(registry.fields['analytics:recurrence'].description, new RegExp(`${other.toUpperCase()} lines only`), `${kind}: other-type dimension scope`);
@@ -251,7 +253,7 @@ async function testDimensionsFollowLineType(kind: Kind) {
     assert.equal('analytics:recurrence' in detail.data, false, `${kind}: no hidden dimension key in the detail`);
     assert.equal('analytics:recurrence' in detail.entity.metadata, false, `${kind}: nor in its metadata`);
     const held = (detail.data.analytics_values ?? []).map((value: any) => value.axis_code).sort();
-    assert.deepEqual(held, ['archive', 'default', 'nature'], `${kind}: the hidden value stays out of the detail's values`);
+    assert.deepEqual(held, ['archive', 'nature', 'pool'], `${kind}: the hidden value stays out of the detail's values`);
 
     // The list reads the same link as the detail: the stale value of the other nature's
     // dimension keeps the line out of a query on that dimension.
@@ -260,49 +262,25 @@ async function testDimensionsFollowLineType(kind: Kind) {
   });
 }
 
-async function testDefaultSurvivesRenameAndReorder(kind: Kind) {
+async function testRenameAndReorder(kind: Kind) {
   await withDimensions(kind, async (runner, seed) => {
     await runner.query(
       `UPDATE analytics_axes SET name = 'Catégorie analytique', code = 'categorie', sort_order = 5 WHERE tenant_id = $1 AND id = $2`,
-      [seed.tenantId, seed.defaultAxis],
+      [seed.tenantId, seed.pool],
     );
     await runner.query(`UPDATE analytics_axes SET sort_order = 0 WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, seed.nature]);
     const ctx = context(runner, seed.tenantId);
     const registry = await resolveAiEntityRegistry(ctx, ENTITY[kind]);
-    assert.deepEqual(Object.keys(registry.fields).filter((key) => key.startsWith('analytics')), ['analytics_category', 'analytics:nature'], `${kind}: the default never becomes a code field`);
-    assert.equal(registry.fields.analytics_category.grid, 'analytics_category_name');
-    assert.match(registry.fields.analytics_category.description, /Catégorie analytique/, `${kind}: the tenant's name for it`);
+    assert.deepEqual(Object.keys(registry.fields).filter((key) => key.startsWith('analytics')), ['analytics:nature', 'analytics:categorie'], `${kind}: the new code, in the new place`);
+    assert.match(registry.fields['analytics:categorie'].description, /Catégorie analytique/, `${kind}: the new name`);
 
-    const grouped: any = await aggregateExecutor(kind).execute(ctx, { entity_type: ENTITY[kind], group_by: 'analytics_category', function: 'count' });
+    const grouped: any = await aggregateExecutor(kind).execute(ctx, { entity_type: ENTITY[kind], group_by: 'analytics:categorie', function: 'count' });
     const counts = Object.fromEntries(grouped.groups.map((group: any) => [group.key ?? '(none)', group.count]));
-    assert.deepEqual(counts, { Licences: 1, Services: 1, '(none)': 1 }, `${kind}: analytics_category still groups by the default`);
-    const filtered: any = await queryExecutor(kind).execute(ctx, { entity_type: ENTITY[kind], filters: { analytics_category: ['Licences'] } });
-    assert.deepEqual(filtered.items.map((item: any) => item.label), ['Alpha line'], `${kind}: and filters on it (the stale column ignored)`);
-  });
-}
-
-async function testDefaultSqlJoin(kind: Kind) {
-  await withDimensions(kind, async (runner, seed) => {
-    const registry = await resolveAiEntityRegistry(context(runner, seed.tenantId), ENTITY[kind]);
-    const alias = registry.aggregate.alias;
-    const group = registry.aggregate.groupFields.analytics_category;
-    const joins = group.joins ?? [];
-    assert.equal(joins.length, 3);
-    assert.ok(joins[0].includes(`ax_def.tenant_id = ${alias}.tenant_id`) && joins[0].includes('ax_def.is_default'), `${kind}: the default dimension of the tenant`);
-    assert.ok(joins[1].includes(`av_def.tenant_id = ${alias}.tenant_id`) && joins[1].includes(`av_def.item_id = ${alias}.id`), `${kind}: the link of the line, on the tenant`);
-    assert.ok(joins[1].includes(SUMMARY_SCOPES[kind].analyticsLink.table), `${kind}: the scope's link table`);
-    assert.ok(joins[2].includes('ac.tenant_id = av_def.tenant_id'), `${kind}: the value on the tenant`);
-    assert.equal(joins.join(' ').includes('analytics_category_id'), false, `${kind}: never the legacy column`);
-
-    const rows: Array<{ key: string | null; count: number }> = await runner.query(
-      `SELECT ${group.expression} AS key, COUNT(*)::int AS count
-       FROM ${registry.aggregate.baseTable} ${alias}
-       ${joins.join('\n')}
-       WHERE ${alias}.tenant_id = $1
-       GROUP BY 1 ORDER BY 1 NULLS LAST`,
-      [seed.tenantId],
-    );
-    assert.deepEqual(rows, [{ key: 'Licences', count: 1 }, { key: 'Services', count: 1 }, { key: null, count: 1 }], `${kind}: the SQL group field reads the links`);
+    assert.deepEqual(counts, { Licences: 1, Services: 1, '(none)': 1 }, `${kind}: grouped under its new code`);
+    const filtered: any = await queryExecutor(kind).execute(ctx, { entity_type: ENTITY[kind], filters: { 'analytics:categorie': ['Licences'] } });
+    assert.deepEqual(filtered.items.map((item: any) => item.label), ['Alpha line'], `${kind}: and filtered on it`);
+    const former: any = await queryExecutor(kind).execute(ctx, { entity_type: ENTITY[kind], filters: { 'analytics:pool': ['Licences'] } });
+    assert.deepEqual(former.filters_ignored, ['analytics:pool'], `${kind}: the former code is no field`);
   });
 }
 
@@ -329,28 +307,26 @@ async function testCategoriesEntityCarriesDimension() {
     assert.ok(registry.aggregate.groupFields.axis.joins!.every((join) => join.includes('ax.tenant_id = ac.tenant_id')), 'the dimension joined on the tenant');
 
     const values: any = await queryExecutor('opex').executeFilterValues(ctx, { entity_type: 'analytics_categories', fields: ['axis', 'axis_code'] });
-    assert.deepEqual(values.values.axis, ['Analytics dimension', 'Archive', 'Nature'], 'dimension names, the unnamed default under the product label');
-    assert.deepEqual(values.values.axis_code, ['archive', 'default', 'nature']);
+    assert.deepEqual(values.values.axis, ['Archive', 'Nature', 'Pool'], 'dimension names');
+    assert.deepEqual(values.values.axis_code, ['archive', 'nature', 'pool']);
 
     await runner.query(`UPDATE analytics_categories SET applies_to = 'opex' WHERE tenant_id = $1 AND name = 'Maintenance'`, [seed.tenantId]);
     const listed: any = await queryExecutor('opex').execute(ctx, { entity_type: 'analytics_categories', sort: { field: 'name', direction: 'asc' } });
     const metadata = Object.fromEntries(listed.items.map((item: any) => [item.label, [item.metadata.axis, item.metadata.axis_code, item.metadata.applies_to]]));
     assert.deepEqual(metadata.Maintenance, ['Nature', 'nature', 'opex'], 'a value carries its dimension and the lines it is for');
-    assert.deepEqual(metadata.Licences, ['Analytics dimension', 'default', null]);
+    assert.deepEqual(metadata.Licences, ['Pool', 'pool', null]);
     const opexOnly: any = await queryExecutor('opex').execute(ctx, { entity_type: 'analytics_categories', filters: { applies_to: ['opex'] }, sort: { field: 'name', direction: 'asc' } });
     assert.deepEqual(opexOnly.items.map((item: any) => item.label), ['Maintenance'], 'filtered on applies_to');
 
     const labels = (result: any) => result.items.map((item: any) => item.label);
     const ofNature: any = await queryExecutor('opex').execute(ctx, { entity_type: 'analytics_categories', filters: { axis: ['Nature'] }, sort: { field: 'name', direction: 'asc' } });
     assert.deepEqual(labels(ofNature), ['Maintenance', 'Subscriptions'], 'the values of one dimension, by name');
-    const ofDefault: any = await queryExecutor('opex').execute(ctx, { entity_type: 'analytics_categories', filters: { axis_code: ['default'] }, sort: { field: 'name', direction: 'asc' } });
-    assert.deepEqual(labels(ofDefault), ['Licences', 'Services'], 'the values of one dimension, by code');
-    const unnamed: any = await queryExecutor('opex').execute(ctx, { entity_type: 'analytics_categories', filters: { axis: ['Analytics dimension'] }, sort: { field: 'name', direction: 'asc' } });
-    assert.deepEqual(labels(unnamed), ['Licences', 'Services'], 'the unnamed default under the label get_filter_values lists');
+    const ofPool: any = await queryExecutor('opex').execute(ctx, { entity_type: 'analytics_categories', filters: { axis_code: ['pool'] }, sort: { field: 'name', direction: 'asc' } });
+    assert.deepEqual(labels(ofPool), ['Licences', 'Services'], 'the values of one dimension, by code');
 
     const grouped: any = await aggregateExecutor('opex').execute(ctx, { entity_type: 'analytics_categories', group_by: 'axis_code', function: 'count' });
     const counts = Object.fromEntries(grouped.groups.map((group: any) => [group.key, group.count]));
-    assert.deepEqual(counts, { default: 2, nature: 2, archive: 1 }, 'values grouped by dimension');
+    assert.deepEqual(counts, { pool: 2, nature: 2, archive: 1 }, 'values grouped by dimension');
     const narrowed: any = await aggregateExecutor('opex').execute(ctx, { entity_type: 'analytics_categories', group_by: 'axis', function: 'count', filters: { axis_code: ['nature', 'archive'] } });
     assert.deepEqual(Object.fromEntries(narrowed.groups.map((group: any) => [group.key, group.count])), { Nature: 2, Archive: 1 }, 'filtered and grouped by dimension');
   });
@@ -373,7 +349,7 @@ async function testCategoriesFollowTheDimensionOrder() {
     const byDefault: any = await queryExecutor('opex').execute(ctx, { entity_type: 'analytics_categories', filters: { axis: ['Nature'] } });
     assert.deepEqual(labels(byDefault), ['Subscriptions', 'Maintenance'], 'the default sort is the dimension order');
     assert.deepEqual(byDefault.items.map((item: any) => item.metadata.sort_order), [1, 2], 'items carry their position');
-    // Without a dimension filter: the dimensions in their order (default 0, Nature 1, Archive 2), never interleaved.
+    // Without a dimension filter: the dimensions in their order (Pool 0, Nature 1, Archive 2), never interleaved.
     const everything: any = await queryExecutor('opex').execute(ctx, { entity_type: 'analytics_categories' });
     assert.deepEqual(labels(everything), ['Licences', 'Services', 'Subscriptions', 'Maintenance', 'Old'], 'dimension by dimension');
     const reversed: any = await queryExecutor('opex').execute(ctx, { entity_type: 'analytics_categories', filters: { axis: ['Nature'] }, sort: { field: 'sort_order', direction: 'desc' } });
@@ -410,8 +386,7 @@ void runSpecs('ai-analytics-axes.integration.spec', [
     [`resolved registry (${kind})`, () => testResolvedRegistry(kind)],
     [`describe lists the dimensions (${kind})`, () => testDescribeListsDimensions(kind)],
     [`query, aggregate and values on a dimension (${kind})`, () => testQueryAggregateAndValues(kind)],
-    [`default survives rename and reorder (${kind})`, () => testDefaultSurvivesRenameAndReorder(kind)],
-    [`default SQL group join (${kind})`, () => testDefaultSqlJoin(kind)],
+    [`a dimension renamed and moved (${kind})`, () => testRenameAndReorder(kind)],
     [`dimensions follow the line type (${kind})`, () => testDimensionsFollowLineType(kind)],
     [`detail by business reference (${kind})`, () => testDetailByReference(kind)],
   ]),

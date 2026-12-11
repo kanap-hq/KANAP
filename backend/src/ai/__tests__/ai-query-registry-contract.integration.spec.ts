@@ -3,7 +3,6 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
-import { ensureDefaultAnalyticsAxis } from '../../analytics/analytics-axes.util';
 import { seedMonths, seedVersion } from '../../spend/__tests__/round-inputs.fixtures';
 
 // The contract between the AI query registries (`query/registries/*`) and the list services
@@ -154,7 +153,8 @@ async function seedTenant(runner: QueryRunner): Promise<Seed> {
   const roleId = await insertId(runner,
     `INSERT INTO roles (tenant_id, role_name, role_description, is_system, is_built_in, created_at, updated_at)
      VALUES ($1, 'Administrator', 'Administrator', false, false, now(), now())`, [tenantId]);
-  const axisId = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
+  const axisId = await insertId(runner,
+    `INSERT INTO analytics_axes (tenant_id, code, name, sort_order) VALUES ($1, 'cost_pool', 'Cost pool', 0)`, [tenantId]);
   // A second role with two rights: `roles` and `role_permissions` list at least two rows.
   const readerRoleId = await insertId(runner,
     `INSERT INTO roles (tenant_id, role_name, role_description, is_system, is_built_in, created_at, updated_at)

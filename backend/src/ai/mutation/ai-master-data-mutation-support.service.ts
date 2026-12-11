@@ -5,13 +5,12 @@ import { AccountsService } from '../../accounts/accounts.service';
 import { ChartOfAccountsService } from '../../accounts/chart-of-accounts.service';
 import { AnalyticsCategoriesService, valueAppliesToConflict } from '../../analytics/analytics-categories.service';
 import {
-  analyticsAxisLabel,
   analyticsAxisPhrase,
   analyticsAxisSubject,
   isAxisActive,
-  isReservedAnalyticsAxisName,
   loadAnalyticsAxes,
 } from '../../analytics/analytics-axes.util';
+import { analyticsDimensionChoiceText } from '../ai-analytics-dimensions-context';
 import {
   AnalyticsLinkedValuesService,
   LinkedFieldRow,
@@ -90,8 +89,7 @@ type FieldKind =
 type AnalyticsAxisRow = {
   id: string;
   code: string;
-  name: string | null;
-  is_default: boolean;
+  name: string;
   applies_to: AxisAppliesTo | null;
   status: string;
   disabled_at: Date | string | null;
@@ -319,7 +317,7 @@ const ENTITY_CONFIG: Record<AiMasterDataEntityType, EntityConfig> = {
       },
       status: { label: 'Status', kind: 'status' },
       disabled_at: { label: 'Disabled At', kind: 'date', nullable: true },
-      // Create only: the value's dimension (code or name); the default dimension when omitted.
+      // Create only, required: the value's dimension (code or name).
       dimension: { label: 'Dimension', kind: 'analytics_axis', nullable: true },
     },
   },
@@ -770,24 +768,15 @@ export class AiMasterDataMutationSupportService {
 
   /**
    * An analytics value's dimension as the model names it: its code or name (case-insensitive;
-   * a code wins over another dimension's name), its business-record key (`analytics:<code>`,
-   * or `analytics_category` for the default dimension), or the default dimension's label
-   * ("Analytics dimension" and its translations). Null when that is the default dimension
-   * and the tenant has none yet (the value service creates it).
+   * a code wins over another dimension's name), or its business-record key (`analytics:<code>`).
+   * A dimension the workspace does not have is refused with the dimensions to choose from.
    */
   private async resolveAnalyticsAxis(
     context: AiExecutionContextWithManager,
     rawRef: string,
-  ): Promise<AnalyticsAxisRow | null> {
+  ): Promise<AnalyticsAxisRow> {
     const ref = rawRef.replace(/^analytics:/i, '').trim();
-    const columns = `id::text AS id, code, name, is_default, applies_to, status::text AS status, disabled_at`;
-    if (['analytics_category', 'analytics_category_id'].includes(ref.toLowerCase()) || isReservedAnalyticsAxisName(ref)) {
-      const [row] = await context.manager.query(
-        `SELECT ${columns} FROM analytics_axes WHERE tenant_id = $1 AND is_default`,
-        [context.tenantId],
-      );
-      return row ?? null;
-    }
+    const columns = `id::text AS id, code, name, applies_to, status::text AS status, disabled_at`;
     const rows: AnalyticsAxisRow[] = await context.manager.query(
       `SELECT ${columns} FROM analytics_axes
         WHERE tenant_id = $1 AND (lower(code) = lower($2::text) OR lower(name) = lower($2::text))
@@ -797,11 +786,18 @@ export class AiMasterDataMutationSupportService {
     );
     const byCode = rows.filter((row) => row.code.toLowerCase() === ref.toLowerCase());
     const matches = byCode.length > 0 ? byCode : rows;
-    if (matches.length === 0) throw new NotFoundException(`No analytics dimension has the code or name "${rawRef}".`);
+    if (matches.length === 0) {
+      throw new NotFoundException(`No analytics dimension has the code or name "${rawRef}". ${await this.dimensionChoice(context)}`);
+    }
     if (matches.length > 1) {
       throw new BadRequestException(`Several analytics dimensions are named "${rawRef}": use the code (${matches.map((row) => row.code).join(', ')}).`);
     }
     return matches[0];
+  }
+
+  /** The workspace's enabled dimensions to choose from, for a refusal (`analyticsDimensionChoiceText`). */
+  private async dimensionChoice(context: AiExecutionContextWithManager): Promise<string> {
+    return analyticsDimensionChoiceText(await loadAnalyticsAxes(context.manager, context.tenantId));
   }
 
   /**
@@ -815,18 +811,17 @@ export class AiMasterDataMutationSupportService {
    */
   private async normalizeLinkedValues(
     context: AiExecutionContextWithManager,
-    source: { id: string; name: string | null } | null,
+    source: { id: string; name: string },
     linked: ReadonlyArray<[string, unknown]>,
   ): Promise<Array<{ key: string; value: string | null; displayValue: string | null; label: string }>> {
-    const fields = source ? (await listLinkedFields(context)).filter((field) => field.axis_id === source.id) : [];
-    const subject = analyticsAxisSubject({ name: source?.name ?? null });
+    const fields = (await listLinkedFields(context)).filter((field) => field.axis_id === source.id);
+    const subject = analyticsAxisSubject(source);
     const out: Array<{ key: string; value: string | null; displayValue: string | null; label: string }> = [];
     for (const [rawKey, rawValue] of linked) {
       const runBuild = normalizeFieldKey(rawKey) === 'run_build';
       const target = runBuild ? null : await this.resolveAnalyticsAxis(context, rawKey);
-      if (!runBuild && !target) throw new NotFoundException(`No analytics dimension has the code or name "${rawKey}".`);
       const key = runBuild ? 'run_build' : `analytics:${target!.code}`;
-      const label = runBuild ? 'Run or build' : analyticsAxisLabel(target!);
+      const label = runBuild ? 'Run or build' : target!.name;
       const field = fields.find((entry) => (runBuild ? entry.field === 'run_build' : entry.target_axis_id === target!.id));
       if (!field) {
         throw new BadRequestException(`${subject} does not fill ${runBuild ? 'Run or build' : analyticsAxisPhrase(target!)}: `
@@ -947,22 +942,26 @@ export class AiMasterDataMutationSupportService {
       }
       if (resolved.config.kind === 'analytics_axis') {
         const ref = textOrNull(rawValue);
-        const axis = await this.resolveAnalyticsAxis(context, ref ?? 'analytics_category');
+        if (!ref) {
+          if (mode === 'update') throw new BadRequestException('A value cannot move to another dimension. Leave out dimension.');
+          throw new BadRequestException(`Name the value's dimension (dimension). ${await this.dimensionChoice(context)}`);
+        }
+        const axis = await this.resolveAnalyticsAxis(context, ref);
         if (mode === 'update') {
           // Naming the value's own dimension is a no-op; a value never moves to another one.
-          if (axis && axis.id === String(existing?.axis_id ?? '')) {
+          if (axis.id === String(existing?.axis_id ?? '')) {
             unchangedDimension = true;
             continue;
           }
           throw new BadRequestException('A value cannot move to another dimension. Leave out dimension.');
         }
-        if (axis && !isAxisActive(axis)) {
+        if (!isAxisActive(axis)) {
           throw new BadRequestException(`${analyticsAxisSubject(axis)} is disabled. Enable it to add values.`);
         }
         dimension = axis;
         dimensionNamed = true;
-        fields[resolved.name] = ref ? axis?.id ?? null : null;
-        displayValues[resolved.name] = axis ? analyticsAxisLabel(axis) : null;
+        fields[resolved.name] = axis.id;
+        displayValues[resolved.name] = axis.name;
         fieldLabels[resolved.name] = resolved.config.label;
         continue;
       }
@@ -972,11 +971,15 @@ export class AiMasterDataMutationSupportService {
       fieldLabels[resolved.name] = resolved.config.label;
     }
 
+    if (entityType === 'analytics_categories' && mode === 'create' && !dimensionNamed) {
+      // A new value names its dimension: never one picked for the person; Kad asks which.
+      throw new BadRequestException(`Name the value's dimension (dimension). ${await this.dimensionChoice(context)}`);
+    }
     if (linked.length > 0) {
-      // The value's dimension: its own on an update, the one named or the default one on a create.
+      // The value's dimension: its own on an update, the one named on a create.
       const source = mode === 'update'
-        ? { id: String(existing?.axis_id ?? ''), name: textOrNull(existing?.axis_name) }
-        : (dimensionNamed ? dimension : await this.resolveAnalyticsAxis(context, 'analytics_category'));
+        ? { id: String(existing?.axis_id ?? ''), name: textOrNull(existing?.axis_name) ?? '' }
+        : dimension!;
       for (const entry of await this.normalizeLinkedValues(context, source, linked)) {
         if (Object.prototype.hasOwnProperty.call(fields, entry.key)) {
           throw new BadRequestException(`Field ${entry.key} was provided more than once.`);
@@ -1220,11 +1223,11 @@ export class AiMasterDataMutationSupportService {
         // Names are unique per dimension: a name used in two dimensions is the "several matches" error.
         return manager.query(
           `
-          SELECT c.*, a.name AS axis_name, a.is_default AS axis_is_default
+          SELECT c.*, a.name AS axis_name
           FROM analytics_categories c
           LEFT JOIN analytics_axes a ON a.id = c.axis_id AND a.tenant_id = c.tenant_id
           WHERE c.tenant_id = $1 AND LOWER(c.name) = LOWER($2::text)
-          ORDER BY a.is_default DESC, c.name
+          ORDER BY a.sort_order, c.name
           LIMIT 6
           `,
           [tenantId, ref],
@@ -1327,7 +1330,7 @@ export class AiMasterDataMutationSupportService {
       }
       case 'analytics_categories': {
         const name = textOrNull(row.name) || 'Untitled analytics category';
-        const dimension = row.axis_is_default === false ? textOrNull(row.axis_name) : null;
+        const dimension = textOrNull(row.axis_name);
         return dimension ? `${name} (${dimension})` : name;
       }
       default:
@@ -1718,10 +1721,10 @@ export class AiMasterDataMutationSupportService {
       case 'chart_of_accounts':
         return this.chartOfAccounts.create(fields as any, context.userId, { manager: context.manager, audit });
       case 'analytics_categories': {
-        // Without a dimension, a new value lands in the default dimension; its linked values follow it.
+        // A new value always names its dimension (`normalizeFields`); its linked values follow it.
         const { record, links } = splitLinkedValues(fields);
         const { dimension, ...values } = record;
-        const body = dimension ? { ...values, axis_id: dimension } : values;
+        const body = { ...values, axis_id: dimension };
         const saved = await this.analyticsCategories.create(body as any, context.userId, { manager: context.manager, tenantId: context.tenantId, audit });
         await this.writeLinkedValues(context, saved, links, audit);
         return saved;

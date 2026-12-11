@@ -89,9 +89,6 @@ export function getAiEntityRegistry(entityType: AiQueryEntityType): AiEntityFilt
   return aiEntityRegistries[entityType];
 }
 
-/** The field the default analytics dimension keeps on both item types; the other dimensions come right after it. */
-const DEFAULT_ANALYTICS_FIELD = 'analytics_category';
-
 /** `opex` or `capex` only: a line of the other nature is empty on the dimension. */
 function axisNatureScope(axis: AnalyticsAxisInfo): 'opex' | 'capex' | null {
   if (axis.applies_to === 'opex' || axis.applies_to === 'capex') return axis.applies_to;
@@ -105,26 +102,26 @@ function axisScopeSentence(axis: AnalyticsAxisInfo): string {
     : ' It applies to both natures.';
 }
 
+/** The field the dimension fields follow, in the order of the screen's columns. */
+const ANALYTICS_FIELDS_AFTER = 'owner_business';
+
 /**
- * A copy of the budget lines registry with one field per enabled non-default
- * analytics dimension, `analytics:<code>`, reading the engine's
- * `analytics_<axis id>` value (set, dynamic, sortable, groupable). The default
- * dimension stays `analytics_category`, whatever its position, code or name.
- * Every dimension that applies to either nature is kept; a dimension that
- * applies to one nature only says so, and is empty on the other.
+ * A copy of the budget lines registry with one field per enabled analytics dimension,
+ * `analytics:<code>`, reading the engine's `analytics_<axis id>` value (set, dynamic, sortable,
+ * groupable), in the dimensions' order. Every dimension that applies to either nature is kept; a
+ * dimension that applies to one nature only says so, and is empty on the other. A tenant without
+ * any dimension keeps the static registry.
  */
 export function withAnalyticsAxisFields(registry: AiEntityFilterRegistry, axes: AnalyticsAxisInfo[]): AiEntityFilterRegistry {
-  const defaultAxis = axes.find((axis) => axis.is_default);
   const extra = axes
-    .filter((axis) => !axis.is_default && isAxisActive(axis) && (axisAppliesTo(axis, 'opex') || axisAppliesTo(axis, 'capex')))
+    .filter((axis) => isAxisActive(axis) && (axisAppliesTo(axis, 'opex') || axisAppliesTo(axis, 'capex')))
     .map((axis): [string, AiFilterFieldDef] => {
       const key = `${ANALYTICS_CSV_PREFIX}${axis.code}`;
-      const name = axis.name?.trim() || axis.code;
       return [key, {
         ai: key,
         grid: analyticsFieldKey(axis.id),
         type: 'set',
-        description: `Analytics dimension "${name}": the line's value on it.${axisScopeSentence(axis)} null is a line without a value on this dimension, or a line of the other nature.`,
+        description: `Analytics dimension "${axis.name}": the line's value on it.${axisScopeSentence(axis)} null is a line without a value on this dimension, or a line of the other nature.`,
         ...(axisNatureScope(axis) ? { nature: axisNatureScope(axis)! } : {}),
         dynamic: true,
         discoverable: true,
@@ -132,25 +129,17 @@ export function withAnalyticsAxisFields(registry: AiEntityFilterRegistry, axes: 
         groupable: true,
       }];
     });
-  const renamedDefault = defaultAxis?.name?.trim();
-  const defaultScope = defaultAxis ? axisNatureScope(defaultAxis) : null;
-  if (!extra.length && !renamedDefault && !defaultScope) return registry;
+  if (!extra.length) return registry;
 
   const fields: Record<string, AiFilterFieldDef> = {};
   for (const [key, field] of Object.entries(registry.fields)) {
-    fields[key] = key === DEFAULT_ANALYTICS_FIELD && (renamedDefault || defaultScope)
-      ? {
-        ...field,
-        description: `${field.description}${renamedDefault ? ` This tenant calls it "${renamedDefault}".` : ''}${defaultScope ? ` It applies to ${defaultScope.toUpperCase()} lines only: a line of the other nature is empty on it.` : ''}`,
-        ...(defaultScope ? { nature: defaultScope } : {}),
-      }
-      : field;
-    if (key === DEFAULT_ANALYTICS_FIELD) for (const [extraKey, extraField] of extra) fields[extraKey] = extraField;
+    fields[key] = field;
+    if (key === ANALYTICS_FIELDS_AFTER) for (const [extraKey, extraField] of extra) fields[extraKey] = extraField;
   }
   const sortFields: Record<string, string> = {};
   for (const [key, grid] of Object.entries(registry.sortFields)) {
     sortFields[key] = grid;
-    if (key === DEFAULT_ANALYTICS_FIELD) for (const [extraKey, extraField] of extra) sortFields[extraKey] = extraField.grid;
+    if (key === ANALYTICS_FIELDS_AFTER) for (const [extraKey, extraField] of extra) sortFields[extraKey] = extraField.grid;
   }
   return { ...registry, fields, sortFields };
 }

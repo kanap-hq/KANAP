@@ -416,7 +416,8 @@ export class AiSystemPromptService {
           ? '\n`analytics_dimensions` lists the analytics dimensions a budget line can hold a value on, with the line types each is `used_for`. ' +
             'To set a line\'s value on a dimension, put its `key` in the `fields` of `create_business_record` or `update_business_record` with the value\'s name (null clears it); ' +
             'a value missing from the dimension must be created first (`create_master_data_record`, analytics_categories with `dimension`) or asked for. ' +
-            'A `required` dimension must be given a value when creating a line.'
+            'A `required` dimension must be given a value when creating a line. ' +
+            'No dimension is chosen for the user: when they give a value without saying which dimension, ask which one.'
           : '') +
         '\n`time_zone` is the user time zone; `today` and `local_time` are the current date and time there. ' +
         'Date-time values in tool results are written in `time_zone` with an explicit UTC offset ' +

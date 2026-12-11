@@ -78,7 +78,7 @@ const YEARLY = /^(.+)_(\d{4})$/;
  */
 function valuesImportContext(): any {
   const axis = {
-    id: '11111111-1111-1111-1111-111111111111', code: 'activity', name: 'Activité', is_default: false,
+    id: '11111111-1111-1111-1111-111111111111', code: 'activity', name: 'Activité',
     applies_to: 'opex', required: false, open_values: false, status: 'active', disabled_at: null, sort_order: 1,
   };
   const fields = [

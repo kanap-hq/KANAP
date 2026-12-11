@@ -102,12 +102,9 @@ const APPLICATION_FIELD_KEYS: Record<string, string> = {
 
 function run() {
   assert.deepEqual(Object.keys(APPLICATION_FILTER_KEYS).sort(), [...APPLICATION_BULK_FILTER_FIELDS].sort(), 'one column label per applications filter field');
-  // Every filter field but the default dimension (named by the tenant) has its column label.
-  assert.deepEqual(
-    Object.keys(FILTER_KEYS).sort(),
-    BUDGET_LINE_BULK_FILTER_FIELDS.filter((field) => field !== 'analytics_category').sort(),
-    'one column label per filter field',
-  );
+  // Every filter field has its column label; the dimensions are analytics:<code>, named by the tenant.
+  assert.deepEqual(Object.keys(FILTER_KEYS).sort(), [...BUDGET_LINE_BULK_FILTER_FIELDS].sort(), 'one column label per filter field');
+  assert.ok(!BUDGET_LINE_BULK_FILTER_FIELDS.some((field) => field.startsWith('analytics')), 'no dimension field outside analytics:<code>');
   for (const language of LANGUAGES) {
     const ops = locale(language, 'ops');
     const common = locale(language, 'common');

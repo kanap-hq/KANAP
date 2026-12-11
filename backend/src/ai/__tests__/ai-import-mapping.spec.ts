@@ -125,7 +125,7 @@ async function testTemplatesAreTheColumnsTheImportsRead() {
     technology_asset_links: ASSET_LINK_CSV_HEADERS,
     technology_application_links: APPLICATION_LINK_CSV_HEADERS,
   };
-  const ctx = { manager: { query: async () => [{ id: 'a', code: 'it_tower', name: 'IT tower', status: 'enabled', is_default: false, applies_to: null, required: false, open_values: false, disabled_at: null, sort_order: 1 }] } as any, tenantId: TENANT };
+  const ctx = { manager: { query: async () => [{ id: 'a', code: 'it_tower', name: 'IT tower', status: 'enabled', applies_to: null, required: false, open_values: false, disabled_at: null, sort_order: 1 }] } as any, tenantId: TENANT };
   for (const key of AI_IMPORT_KEYS) {
     const columns = await AI_IMPORT_TARGETS[key].columns(ctx);
     assert.ok(columns.length > 0, `${key}: columns`);
@@ -164,7 +164,7 @@ async function testTemplatesAreTheColumnsTheImportsRead() {
   console.log('  templates are the columns the imports read: OK');
 }
 
-const AXIS = { id: 'a', code: 'it_tower', name: 'IT tower', status: 'enabled', is_default: false, applies_to: null, required: false, open_values: false, disabled_at: null, sort_order: 1 };
+const AXIS = { id: 'a', code: 'it_tower', name: 'IT tower', status: 'enabled', applies_to: null, required: false, open_values: false, disabled_at: null, sort_order: 1 };
 
 /** The words of every fixed list equal the screen's locale string, and no two codes share a name. */
 function testCodeLabelsMatchTheScreens() {

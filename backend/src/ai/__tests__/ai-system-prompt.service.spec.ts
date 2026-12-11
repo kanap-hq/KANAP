@@ -435,11 +435,11 @@ async function testPromptIncludesDocumentRelationPivotGuidanceFromToolMetadata()
  * who read those lines, per readable line type, enabled dimensions used for that type only.
  */
 async function testAnalyticsDimensionsFollowOpexOrCapexRead() {
-  const axis = (id: string, code: string, name: string | null, extra: Record<string, unknown> = {}) => ({
-    id, code, name, is_default: false, applies_to: null, status: 'enabled', disabled_at: null, sort_order: 1, ...extra,
+  const axis = (id: string, code: string, name: string, extra: Record<string, unknown> = {}) => ({
+    id, code, name, applies_to: null, status: 'enabled', disabled_at: null, sort_order: 1, ...extra,
   });
   const rows = [
-    axis('00000000-0000-4000-8000-000000000001', 'default', null, { is_default: true, sort_order: 0 }),
+    axis('00000000-0000-4000-8000-000000000001', 'cost_pool', 'Cost pool', { sort_order: 0 }),
     axis('00000000-0000-4000-8000-000000000002', 'nature-cost', 'Nature de coût'),
     axis('00000000-0000-4000-8000-000000000003', 'old', 'Old', { status: 'disabled', required: true }),
     axis('00000000-0000-4000-8000-000000000004', 'recurrence', 'Recurrence', { applies_to: 'opex', required: true }),
@@ -455,14 +455,14 @@ async function testAnalyticsDimensionsFollowOpexOrCapexRead() {
 
   const both = await load.call({}, ctx, ['tasks', 'budget_lines']);
   assert.deepEqual(both, [
-    { key: 'analytics_category', name: 'Analytics dimension', default: true, used_for: ['opex', 'capex'], required: false },
-    { key: 'analytics:nature-cost', name: 'Nature de coût', default: false, used_for: ['opex', 'capex'], required: false },
-    { key: 'analytics:recurrence', name: 'Recurrence', default: false, used_for: ['opex'], required: true },
-    { key: 'analytics:asset-class', name: 'Asset class', default: false, used_for: ['capex'], required: false },
-  ], 'each enabled dimension once, with the line types it is used for and whether it is required; the default keeps analytics_category');
+    { key: 'analytics:cost_pool', name: 'Cost pool', used_for: ['opex', 'capex'], required: false },
+    { key: 'analytics:nature-cost', name: 'Nature de coût', used_for: ['opex', 'capex'], required: false },
+    { key: 'analytics:recurrence', name: 'Recurrence', used_for: ['opex'], required: true },
+    { key: 'analytics:asset-class', name: 'Asset class', used_for: ['capex'], required: false },
+  ], 'each enabled dimension once, under analytics:<code>, with the line types it is used for and whether it is required');
   assert.deepEqual(
     (await load.call({}, ctx, ['budget_lines'])).map((entry: any) => [entry.key, entry.used_for]),
-    [['analytics_category', ['opex', 'capex']], ['analytics:nature-cost', ['opex', 'capex']], ['analytics:recurrence', ['opex']], ['analytics:asset-class', ['capex']]],
+    [['analytics:cost_pool', ['opex', 'capex']], ['analytics:nature-cost', ['opex', 'capex']], ['analytics:recurrence', ['opex']], ['analytics:asset-class', ['capex']]],
     'one budget family: both natures are readable, each dimension says the line types it is used for',
   );
   assert.equal(await load.call({}, ctx, ['tasks', 'projects']), undefined, 'no budget line read: no block');
@@ -486,7 +486,12 @@ async function testAnalyticsDimensionsFollowOpexOrCapexRead() {
   assert.match(withDimensions, /must be created first/);
   assert.match(withDimensions, /"required": true/, 'the required flag reaches the prompt');
   assert.match(withDimensions, /A `required` dimension must be given a value when creating a line\./);
+  assert.match(withDimensions, /No dimension is chosen for the user: when they give a value without saying which dimension, ask which one\./);
+  assert.doesNotMatch(withDimensions, /analytics_category/, 'no key outside analytics:<code>');
   assert.doesNotMatch(service.build(base), /analytics_dimensions/);
+  // A workspace without any dimension is a normal state: no block, nothing to choose from.
+  assert.deepEqual(await load.call({}, { ...ctx, manager: { query: async () => [] } }, ['budget_lines']), [], 'no dimension: an empty list');
+  assert.doesNotMatch(service.build({ ...base, analyticsDimensions: [] }), /analytics_dimensions/);
 }
 
 /**

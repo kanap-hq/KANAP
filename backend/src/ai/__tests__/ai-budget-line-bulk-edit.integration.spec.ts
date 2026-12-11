@@ -357,6 +357,22 @@ async function testEveryField(harness: Harness) {
     await run({ field: 'dimension', dimension: 'region', value: null, rows: ['BL-6'] });
     assert.equal(await held(), null);
     await rejects(() => harness.tools.execute(ctx, TOOL, { field: 'dimension', dimension: 'region', value: 'Ouest', rows: ['BL-6'] }), '"Ouest" is not a value of the dimension "Région".');
+    // A dimension value without its dimension, or with one the workspace does not have: refused with
+    // the enabled dimensions by name and key, so that Kad asks which one (chantier DD).
+    await rejects(
+      () => harness.tools.execute(ctx, TOOL, { field: 'dimension', value: 'Nord', rows: ['BL-6'] }),
+      'Name the dimension (dimension) whose value changes. Ask the person which dimension: Région (analytics:region).',
+    );
+    await rejects(
+      () => harness.tools.execute(ctx, TOOL, { field: 'dimension', dimension: 'analytics_category', value: 'Nord', rows: ['BL-6'] }),
+      'No dimension "analytics_category" on the budget lines. Ask the person which dimension: Région (analytics:region).',
+    );
+    await run({ field: 'dimension', dimension: 'analytics:region', value: 'Nord', rows: ['BL-6'] });
+    assert.equal(await held(), seed.axis.nord, 'the dimension by its key analytics:<code>');
+    await rejects(
+      () => harness.tools.execute(ctx, TOOL, { field: 'run_build', value: 'run', filters: { analytics_category: ['Nord'] } }),
+      /^These budget lines filters cannot choose lines to change: analytics_category\./,
+    );
     await rejects(() => harness.tools.execute(ctx, TOOL, { field: 'owner_it', value: 'Nobody Here', rows: ['BL-6'] }), 'No person found matching "Nobody Here".');
 
     // An account: 7100 is in one chart; 6100 in two, which needs the company.

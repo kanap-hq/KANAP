@@ -158,16 +158,6 @@ export const budgetLinesRegistry: AiEntityFilterRegistry = {
       sortable: true,
       groupable: true,
     },
-    analytics_category: {
-      ai: 'analytics_category',
-      grid: 'analytics_category_name',
-      type: 'set',
-      description: 'Value of the line on the default analytics dimension. Other dimensions, when the tenant has any, are the analytics:<code> fields.',
-      dynamic: true,
-      discoverable: true,
-      sortable: true,
-      groupable: true,
-    },
     cost_center: {
       ai: 'cost_center',
       grid: 'cost_center_label',
@@ -297,7 +287,6 @@ export const budgetLinesRegistry: AiEntityFilterRegistry = {
     to_check: 'to_check',
     owner_it: 'owner_it_name',
     owner_business: 'owner_business_name',
-    analytics_category: 'analytics_category_name',
     cost_center: 'cost_center_label',
     cost_center_path: 'cost_center_path',
     budget_holder: 'budget_holder_name',
@@ -358,15 +347,6 @@ export const budgetLinesRegistry: AiEntityFilterRegistry = {
         expression: `COALESCE(NULLIF(TRIM(CONCAT(u_biz.first_name, ' ', u_biz.last_name)), ''), u_biz.email)`,
         joins: [
           `LEFT JOIN users u_biz ON u_biz.id = i.owner_business_id AND u_biz.tenant_id = i.tenant_id`,
-        ],
-      },
-      // The default dimension through its link (the legacy item column is no longer written).
-      analytics_category: {
-        expression: 'ac.name',
-        joins: [
-          `LEFT JOIN analytics_axes ax_def ON ax_def.tenant_id = i.tenant_id AND ax_def.is_default`,
-          `LEFT JOIN spend_item_analytics_values av_def ON av_def.tenant_id = i.tenant_id AND av_def.item_id = i.id AND av_def.axis_id = ax_def.id`,
-          `LEFT JOIN analytics_categories ac ON ac.id = av_def.category_id AND ac.tenant_id = av_def.tenant_id`,
         ],
       },
       cost_center: {

@@ -45,7 +45,7 @@ function service(followed: (check: Check) => readonly ImportCardChoice[] = (chec
   // The budget file's template reads the workspace's dimensions: one enabled dimension.
   const manager = {
     query: async (sql: string) => (/FROM analytics_axes/.test(sql)
-      ? [{ id: 'axis-1', code: 'it_tower', name: 'IT tower', is_default: false, applies_to: null, required: false, open_values: false, status: 'enabled', disabled_at: null, sort_order: 1 }]
+      ? [{ id: 'axis-1', code: 'it_tower', name: 'IT tower', applies_to: null, required: false, open_values: false, status: 'enabled', disabled_at: null, sort_order: 1 }]
       : []),
   };
   const context = {

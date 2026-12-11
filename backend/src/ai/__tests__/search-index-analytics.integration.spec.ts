@@ -73,13 +73,13 @@ let axisCounter = 0;
 async function seedAxis(
   runner: QueryRunner,
   tenantId: string,
-  name: string | null,
-  opts: { sortOrder?: number; isDefault?: boolean } = {},
+  name: string,
+  opts: { sortOrder?: number } = {},
 ): Promise<string> {
   axisCounter += 1;
   const [row] = await runner.query(
-    `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, is_default) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [tenantId, opts.isDefault ? 'default' : `si-axis-${axisCounter}`, name, opts.sortOrder ?? axisCounter, opts.isDefault === true],
+    `INSERT INTO analytics_axes (tenant_id, code, name, sort_order) VALUES ($1, $2, $3, $4) RETURNING id`,
+    [tenantId, `si-axis-${axisCounter}`, name, opts.sortOrder ?? axisCounter],
   );
   return row.id;
 }
@@ -179,8 +179,8 @@ async function testLinkedValuesAreIndexed() {
     await dropUpdatedAtTriggers(runner);
     await restoreSearchIndexTriggers(runner);
     const d = await seedDimensions(runner, 'si-indexed');
-    const defaultAxis = await seedAxis(runner, d.tenantId, null, { isDefault: true, sortOrder: 0 });
-    const infrastructure = await seedValue(runner, d.tenantId, defaultAxis, 'Infrastructure');
+    const poolAxis = await seedAxis(runner, d.tenantId, 'Pool de coûts', { sortOrder: 0 });
+    const infrastructure = await seedValue(runner, d.tenantId, poolAxis, 'Infrastructure');
     for (const kind of KINDS) {
       const bare = await seedLine(runner, kind, d.tenantId);
       assert.equal(await analytics(runner, kind, bare), undefined, `${kind}: a line without values has no analytics key`);
@@ -198,9 +198,9 @@ async function testLinkedValuesAreIndexed() {
       assert.equal(found.find((row) => row.id === line)?.metadata?.analytics, BOTH, `${kind}: Plaid reads the values in the metadata`);
       assert.equal(ids(await search(runner, d.tenantId, 'nature')).includes(line), false, `${kind}: not found by the dimension name`);
 
-      // The default dimension without a name reads as the app labels it.
-      await linkValue(runner, kind, d.tenantId, line, defaultAxis, infrastructure);
-      assert.equal(await analytics(runner, kind, line), `Analytics dimension: Infrastructure; ${BOTH}`, `${kind}: the default dimension first`);
+      // The first dimension in the order comes first, under its own name.
+      await linkValue(runner, kind, d.tenantId, line, poolAxis, infrastructure);
+      assert.equal(await analytics(runner, kind, line), `Pool de coûts: Infrastructure; ${BOTH}`, `${kind}: the first dimension first`);
     }
   });
 }

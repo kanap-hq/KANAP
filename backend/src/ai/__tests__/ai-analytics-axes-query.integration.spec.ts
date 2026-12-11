@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
-import { ensureDefaultAnalyticsAxis } from '../../analytics/analytics-axes.util';
 import { PgClient, roleExists, seedNodes, seedPerson, seedRole } from '../../data-access/__tests__/data-access-test-helpers';
 
 process.env.STRIPE_SECRET_KEY = '';
@@ -19,8 +18,8 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
 // The family `analytics_axes` of Plaid and the MCP server (Plaid L9, lot C), against the database
 // and the real `AnalyticsAxesService` of Master data › Analytics dimensions:
-// - the rows of the screen's list, in its order, with the settings it shows; the unnamed default
-//   dimension under the screen's label, in the person's language;
+// - the rows of the screen's list, in its order, with the settings it shows; every dimension under
+//   its own name, whatever the person's language, and none marked apart from the others;
 // - `required_for` where the setting applies: empty for a required dimension that is disabled,
 //   the one nature of a required dimension that applies to it only;
 // - `applies_to` filters; `field` is the budget_lines field that really filters the lines;
@@ -31,7 +30,7 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 // - another tenant's dimensions never show;
 // - the dimension's History tab reads by its code.
 //
-// Fixture: the default dimension (no name), `tower` (IT tower, values Network and Workplace),
+// Fixture: `pool` (Cost pool, the first one), `tower` (IT tower, values Network and Workplace),
 // `capexonly` (CAPEX only, required, no value), `oldreq` (required, disabled). L1 OPEX paid by
 // Alpha on Network, L2 OPEX paid by Bravo on Workplace, L3 CAPEX paid by Alpha without a value.
 
@@ -41,7 +40,7 @@ let dataSource: DataSource;
 type Seed = {
   tenantId: string;
   tag: string;
-  axes: { default: string; tower: string; capexonly: string; oldreq: string };
+  axes: { pool: string; tower: string; capexonly: string; oldreq: string };
   lines: { l1: string; l2: string; l3: string };
   alpha: string;
   otherAxis: string;
@@ -120,7 +119,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
 
   // Through the screen's service, which writes the History tab's entries.
   const ctx = { manager: runner.manager, tenantId, userId: english };
-  const defaultAxis = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
+  const pool = (await service.create({ code: 'pool', name: `Cost pool ${tag}` }, ctx)).id;
   const tower = (await service.create({ code: 'tower', name: `IT tower ${tag}`, description: 'Where the cost sits' }, ctx)).id;
   const capexonly = (await service.create({ code: 'capexonly', name: `Capex only ${tag}`, applies_to: 'capex', required: true }, ctx)).id;
   const oldreq = (await service.create({ code: 'oldreq', name: `Old required ${tag}`, required: true, open_values: true }, ctx)).id;
@@ -142,7 +141,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     await runner.query(`INSERT INTO spend_item_analytics_values (tenant_id, item_id, axis_id, category_id) VALUES ($1, $2, $3, $4)`, [tenantId, item, tower, value]);
   }
   return {
-    tenantId, tag, axes: { default: defaultAxis, tower, capexonly, oldreq }, lines: { l1, l2, l3 }, alpha,
+    tenantId, tag, axes: { pool, tower, capexonly, oldreq }, lines: { l1, l2, l3 }, alpha,
     otherAxis, english, french, noRight, roles: { reader },
   };
 }
@@ -192,20 +191,23 @@ async function testListAndDetailAsTheScreen(): Promise<void> {
     const listed: any = await query.execute(ctx, { entity_type: 'analytics_axes' });
     const screen = (await service.list(sctx)).items;
     assert.deepEqual(listed.items.map((item: any) => item.id), screen.map((axis: any) => axis.id), 'the screen\'s rows, in its order');
-    assert.deepEqual(refs(listed), ['default', 'tower', 'capexonly', 'oldreq']);
+    assert.deepEqual(refs(listed), ['pool', 'tower', 'capexonly', 'oldreq']);
     for (const axis of screen) {
       const item = listed.items.find((entry: any) => entry.id === axis.id);
       assert.deepEqual(
-        [item.metadata.applies_to, item.metadata.required, item.metadata.open_values, item.status, item.metadata.is_default, item.metadata.sort_order],
-        [axis.applies_to ?? null, axis.required, axis.open_values, axis.status, axis.is_default, axis.sort_order],
+        [item.metadata.applies_to, item.metadata.required, item.metadata.open_values, item.status, item.metadata.sort_order],
+        [axis.applies_to ?? null, axis.required, axis.open_values, axis.status, axis.sort_order],
         `${axis.code}: the settings of the screen`,
       );
+      assert.equal(Object.prototype.hasOwnProperty.call(item.metadata, 'is_default'), false, `${axis.code}: no dimension marked apart`);
     }
     assert.match(listed.values_note, /analytics_categories, filtered on axis_code/);
     const byRef = new Map(listed.items.map((item: any) => [item.ref, item]));
-    assert.equal((byRef.get('default') as any).label, 'Analytics dimension', 'the unnamed default under the screen\'s label');
-    const french: any = await query.execute(context(runner, s, s.french), { entity_type: 'analytics_axes', filters: { is_default: ['true'] } });
-    assert.deepEqual(french.items.map((item: any) => item.label), ['Dimension analytique'], 'in the person\'s language');
+    assert.equal((byRef.get('pool') as any).label, `Cost pool ${s.tag}`, 'the first dimension under its own name');
+    const french: any = await query.execute(context(runner, s, s.french), { entity_type: 'analytics_axes', filters: { code: 'pool' } });
+    assert.deepEqual(french.items.map((item: any) => item.label), [`Cost pool ${s.tag}`], 'the same name in every language');
+    const marked: any = await query.execute(ctx, { entity_type: 'analytics_axes', filters: { is_default: ['true'] } });
+    assert.ok(marked.filters_ignored.includes('is_default'), 'no default dimension to filter on');
 
     // Required: the setting, and where it applies.
     assert.equal((byRef.get('oldreq') as any).status, 'disabled');
@@ -219,15 +221,17 @@ async function testListAndDetailAsTheScreen(): Promise<void> {
     const capex: any = await query.execute(ctx, { entity_type: 'analytics_axes', filters: { applies_to: ['capex'] } });
     assert.deepEqual(refs(capex), ['capexonly']);
     const both: any = await query.execute(ctx, { entity_type: 'analytics_axes', filters: { applies_to: [null] } });
-    assert.deepEqual(refs(both), ['default', 'tower', 'oldreq'], 'null: both natures');
+    assert.deepEqual(refs(both), ['pool', 'tower', 'oldreq'], 'null: both natures');
 
     // The budget_lines field of each dimension, which filters the lines.
-    assert.equal((byRef.get('default') as any).metadata.field, 'analytics_category');
+    assert.equal((byRef.get('pool') as any).metadata.field, 'analytics:pool', 'the first dimension is analytics:<code> like any other');
     assert.equal((byRef.get('tower') as any).metadata.field, 'analytics:tower');
     assert.equal((byRef.get('oldreq') as any).metadata.field, null, 'a disabled dimension is no budget_lines field');
     const lines: any = await query.execute(ctx, { entity_type: 'budget_lines', filters: { [(byRef.get('tower') as any).metadata.field]: ['Network'] } });
     assert.deepEqual(lines.filters_ignored, []);
     assert.deepEqual(lines.items.map((item: any) => item.id), [s.lines.l1], 'the field filters the budget lines');
+    const former: any = await query.execute(ctx, { entity_type: 'budget_lines', filters: { analytics_category: ['Network'] } });
+    assert.ok(former.filters_ignored.includes('analytics_category'), 'budget_lines has no field outside analytics:<code> for a dimension');
 
     // The detail by code: the counts of the screen's page.
     const detail: any = await query.executeDetail(ctx, { entity_type: 'analytics_axes', entity_id: 'tower' });

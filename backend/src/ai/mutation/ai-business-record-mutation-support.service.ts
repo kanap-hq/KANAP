@@ -29,10 +29,8 @@ import { textOrNull } from '../../common/text-or-null';
 import { budgetLineReferenceNumbers, parseItemRef, resolveBudgetLine } from '../../common/resolve-item-id';
 import {
   DISABLED_VALUE_MESSAGE,
-  dimensionPhrase,
   disabledDimensionMessage,
   isValueActive,
-  itemAnalyticsFields,
   ItemAnalyticsScope,
   ItemAnalyticsValue,
   loadItemAnalyticsValues,
@@ -45,7 +43,7 @@ import {
 import {
   ANALYTICS_CSV_PREFIX,
   AnalyticsAxisInfo,
-  analyticsAxisLabel,
+  analyticsAxisPhrase,
   axisAppliesTo,
   axisRequiredFor,
   loadAnalyticsAxes,
@@ -85,6 +83,7 @@ import {
   writeActionText,
 } from '../ai-write-texts';
 import { BUDGET_LINE_BULK_FIELD_LABELS, BUDGET_LINE_VALUE_WORDS } from '../ai-bulk-edit-texts';
+import { analyticsDimensionChoiceText } from '../ai-analytics-dimensions-context';
 import { loadLinkedValuesCatalog } from '../../analytics/linked-values';
 import { linkedTargetKey, planLinkedFill, type LinkedFillOptions } from '../../spend/item-linked-fill';
 
@@ -525,7 +524,6 @@ const ENTITY_CONFIG: Record<AiBusinessRecordEntityType, EntityConfig> = {
       effective_end: { label: 'End of validity', kind: 'date', nullable: true, writesAs: 'disabled_at' },
       owner_it_id: { label: 'IT Owner', kind: 'relation', nullable: true, relationTarget: 'users', aliases: ['it_owner'] },
       owner_business_id: { label: 'Business Owner', kind: 'relation', nullable: true, relationTarget: 'users', aliases: ['business_owner'] },
-      analytics_category_id: { label: 'Analytics Category', kind: 'relation', nullable: true, relationTarget: 'analytics_categories', aliases: ['analytics_category'] },
       project_id: { label: 'Project', kind: 'relation', nullable: true, relationTarget: 'projects', aliases: ['project'] },
       cost_center_id: { label: 'Cost center', kind: 'relation', nullable: true, relationTarget: 'cost_centers', aliases: ['cost_center'] },
       run_build: { label: 'Run or build', kind: 'enum', enumValues: RUN_BUILD, nullable: true },
@@ -606,10 +604,8 @@ function linkedValueWord(language: AiWriteLanguage, field: LinkedValuesCardEntry
   return field === 'run_build' ? BUDGET_LINE_VALUE_WORDS[language].run_build[value] ?? value : value;
 }
 
-/** The field of a line's default analytics dimension (`analytics_category` for the model). */
-const DEFAULT_ANALYTICS_FIELD = 'analytics_category_id';
 /**
- * The stored key of another analytics dimension of a line: built on the
+ * The stored key of an analytics dimension of a line: built on the
  * dimension id, so renaming the dimension between preview and apply changes
  * nothing. The model addresses it as `analytics:<code>`; `normalizeFields`
  * accepts both (undo re-feeds the stored keys).
@@ -636,7 +632,16 @@ function analyticsAxisIdOfField(fieldName: string): string | null {
 }
 
 function isAnalyticsDimensionField(fieldName: string): boolean {
-  return fieldName === DEFAULT_ANALYTICS_FIELD || analyticsAxisIdOfField(fieldName) !== null;
+  return analyticsAxisIdOfField(fieldName) !== null;
+}
+
+/**
+ * A line field that speaks of a dimension value without naming its dimension (`analytics_value`,
+ * `dimension`, any `analytics…` key that is not `analytics:<code>`): refused with the dimensions to
+ * choose from, so that Kad asks which one.
+ */
+function isDimensionlessValueField(fieldName: string): boolean {
+  return /^(analytics|dimension)/.test(normalizeFieldKey(fieldName));
 }
 
 /** Whether a line of `scope` may change its value on the dimension (the write gate's rule). */
@@ -649,13 +654,10 @@ function lockedDimensionMessage(axis: AnalyticsAxisInfo, scope: ItemAnalyticsSco
   return axisAppliesTo(axis, scope) ? disabledDimensionMessage(axis) : notApplicableDimensionMessage(axis);
 }
 
-/**
- * The `analytics:<code>` keys of the dimensions a line of `scope` may write
- * besides the default one (`analytics_category`): enabled and used for its type.
- */
+/** The `analytics:<code>` keys of the dimensions a line of `scope` may write: enabled and used for its type. */
 export function writableAnalyticsDimensionKeys(axes: AnalyticsAxisInfo[], scope: ItemAnalyticsScope): string[] {
   return axes
-    .filter((axis) => !axis.is_default && dimensionWritable(axis, scope))
+    .filter((axis) => dimensionWritable(axis, scope))
     .map((axis) => `${ANALYTICS_CSV_PREFIX}${axis.code}`);
 }
 
@@ -1125,18 +1127,20 @@ export class AiBusinessRecordMutationSupportService {
         if (refused) throw new BadRequestException(refused[1]);
       }
       const axis = scope ? await this.dimensionOfField(rawName, tenantAxes) : undefined;
+      if (scope && (axis === null || (axis === undefined && isDimensionlessValueField(rawName)))) {
+        // A value without its dimension, or on a dimension the workspace does not have: Kad asks which one.
+        throw new BadRequestException(
+          `${rawName} names no analytics dimension of this workspace: a line's value goes under the key of its dimension, analytics:<code>. `
+          + analyticsDimensionChoiceText(await tenantAxes()),
+        );
+      }
       let resolved: { name: string; config: FieldConfig } | null;
-      if (axis === undefined) {
+      if (axis === undefined || axis === null) {
         resolved = this.getFieldConfig(entityType, rawName);
-      } else if (axis === null) {
-        resolved = null;
-      } else if (axis.is_default) {
-        // `analytics:<default code>` is the default dimension's field: a second address of it is a duplicate.
-        resolved = { name: DEFAULT_ANALYTICS_FIELD, config: config.fields[DEFAULT_ANALYTICS_FIELD] };
       } else {
         resolved = {
           name: analyticsAxisFieldKey(axis.id),
-          config: { label: analyticsAxisLabel(axis), kind: 'relation', nullable: true, relationTarget: 'analytics_categories' },
+          config: { label: axis.name, kind: 'relation', nullable: true, relationTarget: 'analytics_categories' },
         };
       }
       if (!resolved) {
@@ -1145,7 +1149,7 @@ export class AiBusinessRecordMutationSupportService {
         throw new BadRequestException(`${rawName} is not writable for ${config.labelPlural}. Writable fields: ${writable.join(', ')}.`);
       }
       if (Object.prototype.hasOwnProperty.call(fields, resolved.name)) {
-        const shown = axis && !axis.is_default ? `${ANALYTICS_CSV_PREFIX}${axis.code}` : resolved.name;
+        const shown = axis ? `${ANALYTICS_CSV_PREFIX}${axis.code}` : resolved.name;
         throw new BadRequestException(`Field ${shown} was provided more than once.`);
       }
       if (mode === 'update' && resolved.config.createOnly) {
@@ -1156,26 +1160,17 @@ export class AiBusinessRecordMutationSupportService {
       }
       let normalized: { value: unknown; displayValue: string | null };
       let label = resolved.config.label;
-      if (scope && isAnalyticsDimensionField(resolved.name)) {
-        // Any dimension of a line, the default one included (however addressed), takes the gate's rules
-        // and shows the dimension's name. A tenant still without its default dimension holds no value on it.
-        const dimensionAxis = axis ?? (await tenantAxes()).find((candidate) => candidate.is_default) ?? null;
-        label = analyticsAxisLabel(dimensionAxis ?? { name: null });
-        if (dimensionAxis) {
-          const currentId = (existing?.[resolved.name] as string | null | undefined) ?? null;
-          const dimension = await this.normalizeDimensionValue(context, scope, dimensionAxis, rawValue, currentId);
-          // A dimension the line may not change passes its current value as a no-op: nothing to create.
-          if (dimension.locked && mode === 'create') continue;
-          // The write gate's rule: a required dimension cannot lose the value the line holds.
-          if (mode === 'update' && dimension.value === null && currentId && axisRequiredFor(dimensionAxis, scope)) {
-            throw new BadRequestException(requiredDimensionMessage(dimensionAxis));
-          }
-          normalized = dimension;
-        } else {
-          const ref = textOrNull(rawValue);
-          if (ref) throw new BadRequestException(`"${ref}" is not a value of ${dimensionPhrase({ name: null })}.`);
-          normalized = { value: null, displayValue: null };
+      if (scope && axis && isAnalyticsDimensionField(resolved.name)) {
+        // Every dimension of a line takes the gate's rules and shows the dimension's name.
+        const currentId = (existing?.[resolved.name] as string | null | undefined) ?? null;
+        const dimension = await this.normalizeDimensionValue(context, scope, axis, rawValue, currentId);
+        // A dimension the line may not change passes its current value as a no-op: nothing to create.
+        if (dimension.locked && mode === 'create') continue;
+        // The write gate's rule: a required dimension cannot lose the value the line holds.
+        if (mode === 'update' && dimension.value === null && currentId && axisRequiredFor(axis, scope)) {
+          throw new BadRequestException(requiredDimensionMessage(axis));
         }
+        normalized = dimension;
       } else {
         normalized = await this.normalizeFieldValue(context, entityType, resolved.name, resolved.config, rawValue, fields, catalog, existing);
       }
@@ -1222,11 +1217,11 @@ export class AiBusinessRecordMutationSupportService {
         const filled = (await this.budgetLineLinkedValues(context, fields, displayValues, null))?.fill.values ?? {};
         const values = new Map(lineAxes.map((axis) => [
           axis.id,
-          (fields[axis.is_default ? DEFAULT_ANALYTICS_FIELD : analyticsAxisFieldKey(axis.id)] as string | null | undefined) ?? filled[axis.id] ?? null,
+          (fields[analyticsAxisFieldKey(axis.id)] as string | null | undefined) ?? filled[axis.id] ?? null,
         ]));
         const [missing] = missingRequiredDimensions(lineAxes, values, scope);
         if (missing) {
-          throw new BadRequestException(`${analyticsAxisLabel(missing)} is required for ${config.labelSingular} creation.`);
+          throw new BadRequestException(`${missing.name} is required for ${config.labelSingular} creation.`);
         }
       }
       if (entityType === 'connections') assertConnectionEnds(fields);
@@ -1281,7 +1276,7 @@ export class AiBusinessRecordMutationSupportService {
     const value = ref ? await this.findDimensionValue(context, axis.id, ref) : null;
     const writable = dimensionWritable(axis, scope);
     if (ref && !value) {
-      throw new BadRequestException(writable ? `"${ref}" is not a value of ${dimensionPhrase(axis)}.` : lockedDimensionMessage(axis, scope));
+      throw new BadRequestException(writable ? `"${ref}" is not a value of ${analyticsAxisPhrase(axis)}.` : lockedDimensionMessage(axis, scope));
     }
     const id = value?.id ?? null;
     const current = sameValue(id, currentId);
@@ -1585,7 +1580,7 @@ export class AiBusinessRecordMutationSupportService {
           `SELECT * FROM spend_items WHERE tenant_id = $1 AND (${uuid ? 'id = $2 OR ' : ''}LOWER(product_name) = LOWER($2::text) OR item_number = $3 OR legacy_number = $4::text)${naturesAnd(null, BUDGET_NATURES)} ORDER BY product_name LIMIT 6`,
           [tenantId, ref, number.itemNumber, number.legacyNumber],
         );
-        return this.withDefaultAnalyticsValue(context, rows);
+        return this.withLinkedAnalyticsValues(context, rows);
       }
       case 'companies':
         return manager.query(`SELECT * FROM companies WHERE tenant_id = $1 AND (${uuid ? 'id = $2 OR ' : ''}LOWER(name) = LOWER($2::text) OR item_number = $3) ORDER BY name LIMIT 6`, [tenantId, ref, familyNumber]);
@@ -1619,13 +1614,8 @@ export class AiBusinessRecordMutationSupportService {
     }
   }
 
-  /**
-   * Line rows with their analytics values read from the links: the default dimension's
-   * under `analytics_category_id` (the item column of that name is no longer written, so
-   * the preview's current values and the reference checks never read it), and every
-   * dimension's under its stored key `analytics_axis:<dimension id>`.
-   */
-  private async withDefaultAnalyticsValue(
+  /** Line rows with every dimension's value read from the links, under its stored key `analytics_axis:<dimension id>`. */
+  private async withLinkedAnalyticsValues(
     context: AiExecutionContextWithManager,
     rows: Record<string, unknown>[],
   ): Promise<Record<string, unknown>[]> {
@@ -1639,7 +1629,7 @@ export class AiBusinessRecordMutationSupportService {
     }
     return rows.map((row) => {
       const lineValues = values.get(String(row.id)) ?? [];
-      return { ...row, ...analyticsValueKeys(lineValues), analytics_category_id: itemAnalyticsFields(lineValues).analytics_category_id };
+      return { ...row, ...analyticsValueKeys(lineValues) };
     });
   }
 
@@ -2205,11 +2195,10 @@ export class AiBusinessRecordMutationSupportService {
     const nature = existing ? lineNatureOf(existing) : lineNatureOf(fields);
     if (!nature) return null;
     const axes = await loadAnalyticsAxes(context.manager, context.tenantId);
-    const defaultAxisId = axes.find((axis) => axis.is_default)?.id ?? null;
     const written: Record<string, string | null> = {};
     const names = new Map<string, string>();
     for (const [fieldName, value] of Object.entries(fields)) {
-      const axisId = fieldName === DEFAULT_ANALYTICS_FIELD ? defaultAxisId : analyticsAxisIdOfField(fieldName);
+      const axisId = analyticsAxisIdOfField(fieldName);
       if (!axisId) continue;
       written[axisId] = value == null || value === '' ? null : String(value);
       if (written[axisId] && displayValues[fieldName] != null) names.set(written[axisId]!, String(displayValues[fieldName]));
@@ -2227,7 +2216,7 @@ export class AiBusinessRecordMutationSupportService {
       written: { values: written, ...(Object.prototype.hasOwnProperty.call(fields, 'run_build') ? { run_build: runBuildOf(fields.run_build) } : {}) },
     });
     if (plan.filled.length === 0 && plan.different.length === 0) return null;
-    const axisName = new Map(axes.map((axis) => [axis.id, analyticsAxisLabel(axis)]));
+    const axisName = new Map(axes.map((axis) => [axis.id, axis.name]));
     const card = (entry: (typeof plan.filled)[number]): LinkedValuesCardEntry => ({
       field: entry.field,
       name: entry.target_axis_id ? axisName.get(entry.target_axis_id) ?? null : null,
@@ -2607,7 +2596,7 @@ export class AiBusinessRecordMutationSupportService {
   /**
    * The fields the services take: the stored dimension keys become
    * `analytics_values: { [dimension id]: value id | null }`, checked again by the
-   * write gate; the default dimension stays `analytics_category_id`.
+   * write gate.
    */
   private executionFields(fields: Record<string, unknown>): Record<string, unknown> {
     const execution: Record<string, unknown> = {};
@@ -2646,13 +2635,9 @@ export class AiBusinessRecordMutationSupportService {
     storedLabels: unknown,
   ): Promise<string> {
     const axisId = analyticsAxisIdOfField(fieldName);
-    if (isBudgetLineEntity(entityType) && fieldName === DEFAULT_ANALYTICS_FIELD) {
-      const axis = (await loadAnalyticsAxes(context.manager, context.tenantId)).find((candidate) => candidate.is_default);
-      return analyticsAxisLabel(axis ?? { name: null });
-    }
     if (axisId) {
       const axis = (await loadAnalyticsAxes(context.manager, context.tenantId)).find((candidate) => candidate.id === axisId);
-      if (axis) return analyticsAxisLabel(axis);
+      if (axis) return axis.name;
       const stored = storedLabels && typeof storedLabels === 'object' ? (storedLabels as Record<string, unknown>)[fieldName] : null;
       return typeof stored === 'string' && stored ? stored : fieldName;
     }

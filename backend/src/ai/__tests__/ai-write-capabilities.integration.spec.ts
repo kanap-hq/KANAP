@@ -3,7 +3,6 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
-import { ensureDefaultAnalyticsAxis } from '../../analytics/analytics-axes.util';
 import { ensureCapexDimensions } from '../../analytics/capex-dimensions.seed';
 import { AGENT_NAME } from '../../config/product';
 import { seedManagedDocsKnowledgeAssets } from '../../knowledge/integrated-document-seed';
@@ -76,6 +75,15 @@ function shortTag() {
 function itemNumber(tag: string, offset: number) {
   const digits = Number.parseInt(tag.replace(/\D/g, '').slice(0, 5) || '70000', 10);
   return 700000 + digits + offset;
+}
+
+/** A dimension of the tenant, named, enabled, for both natures. */
+async function insertDimension(runner: QueryRunner, tenantId: string, code: string, name: string, sortOrder = 0): Promise<string> {
+  const [row] = await runner.query(
+    `INSERT INTO analytics_axes (tenant_id, code, name, sort_order) VALUES ($1, $2, $3, $4) RETURNING id`,
+    [tenantId, code, name, sortOrder],
+  );
+  return row.id;
 }
 
 async function setCurrentTenant(runner: QueryRunner, tenantId: string) {
@@ -989,14 +997,14 @@ async function testBusinessTaskFinancialWritesAndRbac(harness: Harness) {
 
 async function testCapexOwnersAnalyticsAndApplications(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
-    const axisId = await ensureDefaultAnalyticsAxis(runner.manager, seed.tenantId);
+    const axisId = await insertDimension(runner, seed.tenantId, 'cost_pool', 'Cost pool');
     const [category] = await runner.query(
       `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES ($1, $2, $3) RETURNING id`,
       [seed.tenantId, axisId, `PLAID Capability Category ${seed.tag}`],
     );
     const [otherTenant] = await runner.query(`SELECT id FROM tenants WHERE slug = $1`, [`ai-cap-other-${seed.tag}`]);
     await setCurrentTenant(runner, otherTenant.id);
-    const otherAxisId = await ensureDefaultAnalyticsAxis(runner.manager, otherTenant.id);
+    const otherAxisId = await insertDimension(runner, otherTenant.id, 'cost_pool', 'Cost pool');
     const [foreignCategory] = await runner.query(
       `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES ($1, $2, $3) RETURNING id`,
       [otherTenant.id, otherAxisId, `Other Tenant Category ${seed.tag}`],
@@ -1009,9 +1017,9 @@ async function testCapexOwnersAnalyticsAndApplications(harness: Harness) {
       () => harness.tools.execute(ctx, 'update_business_record', {
         entity_type: 'budget_lines',
         ref: seed.capexItemId,
-        fields: { analytics_category_id: foreignCategory.id },
+        fields: { 'analytics:cost_pool': foreignCategory.id },
       }),
-      /^"[0-9a-f-]{36}" is not a value of the analytics dimension\.$/,
+      /^"[0-9a-f-]{36}" is not a value of the Cost pool dimension\.$/,
     );
     await expectRejects(
       () => harness.tools.execute(ctx, 'update_business_record', {
@@ -1028,21 +1036,21 @@ async function testCapexOwnersAnalyticsAndApplications(harness: Harness) {
       fields: {
         it_owner: seed.userId,
         business_owner: `ai-cap-${seed.tag}@example.test`,
-        analytics_category: `PLAID Capability Category ${seed.tag}`,
+        'analytics:cost_pool': `PLAID Capability Category ${seed.tag}`,
       },
     });
     await approvePreview(harness, ctx, preview);
     const [capexRow] = await runner.query(
-      `SELECT ci.owner_it_id, ci.owner_business_id, v.category_id AS analytics_category_id
+      `SELECT ci.owner_it_id, ci.owner_business_id, v.category_id
          FROM spend_items ci
          LEFT JOIN spend_item_analytics_values v ON v.tenant_id = ci.tenant_id AND v.item_id = ci.id AND v.axis_id = $3
         WHERE ci.tenant_id = $1 AND ci.id = $2 AND ci.nature = 'capex'`,
       [seed.tenantId, seed.capexItemId, axisId],
     );
     assert.deepEqual(
-      [capexRow.owner_it_id, capexRow.owner_business_id, capexRow.analytics_category_id],
+      [capexRow.owner_it_id, capexRow.owner_business_id, capexRow.category_id],
       [seed.userId, seed.userId, category.id],
-      'CAPEX owners and analytics category are set by the AI',
+      'CAPEX owners and dimension value are set by the AI',
     );
 
     const relationCtx = context(seed, runner, 'capex-applications');
@@ -1131,14 +1139,13 @@ async function testTaskRelatedSortByDisplayedFamily(harness: Harness) {
 }
 
 /**
- * The AI's analytics_category of a line is the default dimension's link: the
- * preview shows the link's value (never the stale item column), the approval
- * writes the link, a value of another dimension or of another tenant is not
- * found and a disabled one is refused as new. Both line types.
+ * A line's value on a dimension is its link: the preview shows the link's value, the approval
+ * writes the link, a value of another dimension or of another tenant is not found and a disabled
+ * one is refused as new. Both line types.
  */
-async function testItemAnalyticsCategoryThroughTheLinks(harness: Harness) {
+async function testItemDimensionValueThroughTheLinks(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
-    const axisId = await ensureDefaultAnalyticsAxis(runner.manager, seed.tenantId);
+    const axisId = await insertDimension(runner, seed.tenantId, 'cost_pool', 'Cost pool');
     const [nature] = await runner.query(
       `INSERT INTO analytics_axes (tenant_id, code, name, sort_order) VALUES ($1, 'nature', 'Nature', 1) RETURNING id`,
       [seed.tenantId],
@@ -1151,11 +1158,10 @@ async function testItemAnalyticsCategoryThroughTheLinks(harness: Harness) {
       return row.id;
     };
     const current = await value(axisId, `Current ${seed.tag}`);
-    const stale = await value(axisId, `Stale ${seed.tag}`);
     const target = await value(axisId, `Target ${seed.tag}`);
     await value(axisId, `Retired ${seed.tag}`, true);
     const natureOnly = await value(nature.id, `Nature only ${seed.tag}`);
-    // Default-dimension values restricted to one line type.
+    // Values restricted to one line type.
     for (const type of ['opex', 'capex']) {
       const id = await value(axisId, `${type.toUpperCase()} only ${seed.tag}`);
       await runner.query(`UPDATE analytics_categories SET applies_to = $2 WHERE id = $1`, [id, type]);
@@ -1164,51 +1170,49 @@ async function testItemAnalyticsCategoryThroughTheLinks(harness: Harness) {
     await setCurrentTenant(runner, otherTenant.id);
     const [foreign] = await runner.query(
       `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES ($1, $2, $3) RETURNING id`,
-      [otherTenant.id, await ensureDefaultAnalyticsAxis(runner.manager, otherTenant.id), `Foreign ${seed.tag}`],
+      [otherTenant.id, await insertDimension(runner, otherTenant.id, 'cost_pool', 'Cost pool'), `Foreign ${seed.tag}`],
     );
     await setCurrentTenant(runner, seed.tenantId);
     const ctx = context(seed, runner, 'item-analytics');
 
-    for (const [entityType, lineNature, itemId, itemTable, linkTable] of [
-      ['budget_lines', 'opex', seed.spendItemId, 'spend_items', 'spend_item_analytics_values'],
-      ['budget_lines', 'capex', seed.capexItemId, 'spend_items', 'spend_item_analytics_values'],
+    const field = `analytics_axis:${axisId}`;
+    for (const [entityType, lineNature, itemId, linkTable] of [
+      ['budget_lines', 'opex', seed.spendItemId, 'spend_item_analytics_values'],
+      ['budget_lines', 'capex', seed.capexItemId, 'spend_item_analytics_values'],
     ] as const) {
       await runner.query(
         `INSERT INTO ${linkTable} (tenant_id, item_id, axis_id, category_id) VALUES ($1, $2, $3, $4)`,
         [seed.tenantId, itemId, axisId, current],
       );
-      await runner.query(`UPDATE ${itemTable} SET analytics_category_id = $2 WHERE id = $1`, [itemId, stale]);
 
       const preview = await executeToolPreview(harness, ctx, 'update_business_record', {
         entity_type: entityType,
         ref: itemId,
-        fields: { analytics_category: `Target ${seed.tag}` },
+        fields: { 'analytics:cost_pool': `Target ${seed.tag}` },
       });
-      assert.equal(preview.changes.analytics_category_id.from, `Current ${seed.tag}`, `${entityType}: the preview shows the link's current value, by name`);
-      assert.equal(preview.changes.analytics_category_id.to, `Target ${seed.tag}`);
+      assert.equal(preview.changes[field].from, `Current ${seed.tag}`, `${entityType}: the preview shows the link's current value, by name`);
+      assert.equal(preview.changes[field].to, `Target ${seed.tag}`);
       await approvePreview(harness, ctx, preview);
       const rows = await runner.query(
         `SELECT axis_id, category_id FROM ${linkTable} WHERE tenant_id = $1 AND item_id = $2`,
         [seed.tenantId, itemId],
       );
       assert.deepEqual(rows.map((row: any) => [row.axis_id, row.category_id]), [[axisId, target]], `${entityType}: the AI writes the link`);
-      const [column] = await runner.query(`SELECT analytics_category_id FROM ${itemTable} WHERE id = $1`, [itemId]);
-      assert.equal(column.analytics_category_id, stale, `${entityType}: the item column is not written`);
 
       for (const other of [natureOnly, foreign.id]) {
         await expectRejects(
-          () => harness.tools.execute(ctx, 'update_business_record', { entity_type: entityType, ref: itemId, fields: { analytics_category_id: other } }),
-          /^"[0-9a-f-]{36}" is not a value of the analytics dimension\.$/,
+          () => harness.tools.execute(ctx, 'update_business_record', { entity_type: entityType, ref: itemId, fields: { 'analytics:cost_pool': other } }),
+          /^"[0-9a-f-]{36}" is not a value of the Cost pool dimension\.$/,
         );
       }
       await expectRejects(
-        () => harness.tools.execute(ctx, 'update_business_record', { entity_type: entityType, ref: itemId, fields: { analytics_category: `Retired ${seed.tag}` } }),
+        () => harness.tools.execute(ctx, 'update_business_record', { entity_type: entityType, ref: itemId, fields: { 'analytics:cost_pool': `Retired ${seed.tag}` } }),
         /This value is disabled/,
       );
       // A value restricted to the other line type is refused, with the write gate's message.
       const [lineType, otherType] = lineNature === 'opex' ? ['OPEX', 'CAPEX'] : ['CAPEX', 'OPEX'];
       await expectRejects(
-        () => harness.tools.execute(ctx, 'update_business_record', { entity_type: entityType, ref: itemId, fields: { analytics_category: `${otherType} only ${seed.tag}` } }),
+        () => harness.tools.execute(ctx, 'update_business_record', { entity_type: entityType, ref: itemId, fields: { 'analytics:cost_pool': `${otherType} only ${seed.tag}` } }),
         new RegExp(`^${otherType} only ${seed.tag} is for ${otherType} lines only\\. Choose a value for ${lineType} lines\\.$`),
       );
     }
@@ -1217,13 +1221,13 @@ async function testItemAnalyticsCategoryThroughTheLinks(harness: Harness) {
 
 /**
  * Lot A: the AI writes any analytics dimension of an OPEX or CAPEX line through
- * `analytics:<code>` (the default one stays `analytics_category`), with the write
- * gate's rules at preview. The preview stores the dimension id, so a rename between
+ * `analytics:<code>`, the first one like the others, with the write gate's rules at
+ * preview; a value given without its dimension is refused with the dimensions to choose
+ * from (chantier DD). The preview stores the dimension id, so a rename between
  * preview and apply changes nothing; the edit conflict and the undo work per dimension.
  */
 async function testItemAnalyticsDimensions(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
-    const defaultAxisId = await ensureDefaultAnalyticsAxis(runner.manager, seed.tenantId);
     const axis = async (code: string, name: string, sort: number, extra: { applies_to?: string; disabled?: boolean } = {}): Promise<string> => {
       const [row] = await runner.query(
         `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, applies_to, status) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
@@ -1238,6 +1242,7 @@ async function testItemAnalyticsDimensions(harness: Harness) {
       );
       return row.id;
     };
+    const pool = await axis('cost_pool', 'Budget class', 0);
     const nature = await axis('nature-cost', 'Nature de coût', 1);
     const site = await axis('site', 'Site', 2);
     const old = await axis('old', 'Old', 3, { disabled: true });
@@ -1254,7 +1259,7 @@ async function testItemAnalyticsDimensions(harness: Harness) {
     const legacy = await value(old, 'Legacy');
     const monthly = await value(recurrence, 'Monthly');
     const servers = await value(assetClass, 'Servers');
-    const defaultValue = await value(defaultAxisId, `Default ${seed.tag}`);
+    const poolValue = await value(pool, `Pool ${seed.tag}`);
     const ctx = context(seed, runner, 'item-dimensions');
     const key = (axisId: string) => `analytics_axis:${axisId}`;
 
@@ -1360,40 +1365,36 @@ async function testItemAnalyticsDimensions(harness: Harness) {
       await approvePreview(harness, ctx, undo);
       assert.equal((await links())[site], siteLicences, `${entityType}: undo restores the value`);
 
-      // The default dimension: `analytics_category` and `analytics:<its code>` are the same field.
-      // Its label is the dimension's name, "Analytics dimension" while it has none.
-      await runner.query(`UPDATE analytics_axes SET name = NULL WHERE id = $1`, [defaultAxisId]);
-      const viaCategory = await update({ analytics_category: `Default ${seed.tag}` });
-      assert.deepEqual(Object.keys(viaCategory.changes), ['analytics_category_id']);
-      assert.deepEqual(change(viaCategory, 'analytics_category_id'), ['Analytics dimension', null, `Default ${seed.tag}`]);
-      await approvePreview(harness, ctx, viaCategory);
-      assert.equal((await links())[defaultAxisId], defaultValue);
-      assert.equal(await refusal({ analytics_category: 'Paris' }), '"Paris" is not a value of the analytics dimension.');
-      await runner.query(`UPDATE analytics_axes SET name = 'Budget class' WHERE id = $1`, [defaultAxisId]);
-      assert.equal(await refusal({ 'analytics:default': 'Paris' }), '"Paris" is not a value of the Budget class dimension.');
-      const viaCode = await update({ 'analytics:default': null });
-      assert.deepEqual(Object.keys(viaCode.changes), ['analytics_category_id']);
-      assert.deepEqual(change(viaCode, 'analytics_category_id'), ['Budget class', `Default ${seed.tag}`, null]);
-      // A value changed in the app meanwhile: the conflict names the default dimension.
-      await setLink(defaultAxisId, defaultValue);
-      const defaultConflictCtx = context(seed, runner, `item-dimensions-default-${entityType}`);
-      const defaultConflict = await update({ analytics_category: null }, defaultConflictCtx);
-      await runner.query(`DELETE FROM ${linkTable} WHERE tenant_id = $1 AND item_id = $2 AND axis_id = $3`, [seed.tenantId, itemId, defaultAxisId]);
-      const defaultFailed = await harness.previews.executePreview(defaultConflictCtx, defaultConflict.preview_id) as any;
-      assert.equal(defaultFailed.error_message, 'Budget class changed after the preview was created.');
-      await setLink(defaultAxisId, defaultValue);
+      // The first dimension is a field like the others: its own key, its name, its conflict.
+      const viaCode = await update({ 'analytics:cost_pool': `Pool ${seed.tag}` });
+      assert.deepEqual(Object.keys(viaCode.changes), [key(pool)]);
+      assert.deepEqual(change(viaCode, key(pool)), ['Budget class', null, `Pool ${seed.tag}`]);
       await approvePreview(harness, ctx, viaCode);
-      assert.equal((await links())[defaultAxisId], undefined);
-      assert.equal(
-        await refusal({ analytics_category: `Default ${seed.tag}`, 'analytics:default': `Default ${seed.tag}` }),
-        'Field analytics_category_id was provided more than once.',
-      );
+      assert.equal((await links())[pool], poolValue);
+      assert.equal(await refusal({ 'analytics:cost_pool': 'Paris' }), '"Paris" is not a value of the Budget class dimension.');
+      const poolConflictCtx = context(seed, runner, `item-dimensions-pool-${entityType}`);
+      const poolConflict = await update({ 'analytics:cost_pool': null }, poolConflictCtx);
+      await runner.query(`DELETE FROM ${linkTable} WHERE tenant_id = $1 AND item_id = $2 AND axis_id = $3`, [seed.tenantId, itemId, pool]);
+      const poolFailed = await harness.previews.executePreview(poolConflictCtx, poolConflict.preview_id) as any;
+      assert.equal(poolFailed.error_message, 'Budget class changed after the preview was created.');
       assert.equal(await refusal({ 'analytics:site': 'Paris', 'analytics:SITE': 'Paris' }), 'Field analytics:site was provided more than once.');
 
+      // A value without its dimension, or on a dimension the workspace does not have: refused with
+      // the enabled dimensions by name and key, so that Kad asks which one.
+      const choice = 'Ask the person which dimension: Budget class (analytics:cost_pool), Nature de coût (analytics:nature-cost), '
+        + 'Site (analytics:site), Recurrence (analytics:recurrence), Asset class (analytics:asset-class).';
+      for (const field of ['analytics_category', 'analytics_category_id', 'dimension', 'analytics:nope']) {
+        assert.equal(
+          await refusal({ [field]: `Pool ${seed.tag}` }),
+          `${field} names no analytics dimension of this workspace: a line's value goes under the key of its dimension, analytics:<code>. ${choice}`,
+          `${entityType}: ${field} is refused with the dimensions to choose from`,
+        );
+      }
+
       // Refusals at preview, with the write gate's messages.
-      const unknown = await refusal({ 'analytics:nope': 'x' });
-      assert.match(unknown, new RegExp(`^analytics:nope is not writable for ${line.labelPlural}\\. Writable fields: .*analytics_category_id.*, analytics:nature-cost, analytics:site, analytics:${line.ownCode}\\.$`));
-      assert.doesNotMatch(unknown, /analytics:old|analytics:default/, `${entityType}: neither the disabled dimension nor the default one by code`);
+      const unknown = await refusal({ nope: 'x' });
+      assert.match(unknown, new RegExp(`^nope is not writable for ${line.labelPlural}\\. Writable fields: .*notes, analytics:cost_pool, analytics:nature-cost, analytics:site, analytics:${line.ownCode}\\.$`));
+      assert.doesNotMatch(unknown, /analytics:old|analytics_category/, `${entityType}: neither the disabled dimension nor a key outside analytics:<code>`);
       assert.doesNotMatch(unknown, new RegExp(`analytics:${line.otherCode}`), `${entityType}: no dimension of the other line type`);
       assert.equal(await refusal({ 'analytics:old': 'Legacy' }), 'The Old dimension is disabled. Enable it or leave it out.');
       assert.equal(
@@ -1491,8 +1492,7 @@ async function testCapexCriteriaAreDimensions(harness: Harness) {
  */
 async function testItemRequiredDimensions(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
-    const defaultAxisId = await ensureDefaultAnalyticsAxis(runner.manager, seed.tenantId);
-    await runner.query(`UPDATE analytics_axes SET name = NULL WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, defaultAxisId]);
+    const poolAxisId = await insertDimension(runner, seed.tenantId, 'cost_pool', 'Cost pool');
     const axis = async (code: string, name: string, extra: { applies_to?: string; disabled?: boolean } = {}): Promise<string> => {
       const [row] = await runner.query(
         `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, applies_to, status, required)
@@ -1541,13 +1541,13 @@ async function testItemRequiredDimensions(harness: Harness) {
       );
       assert.equal(link?.category_id, fromage, `${entityType}: created with the required value`);
 
-      // The default dimension required: its label is the default one while it has no name.
-      await runner.query(`UPDATE analytics_axes SET required = true WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, defaultAxisId]);
+      // The first dimension required: named like any other.
+      await runner.query(`UPDATE analytics_axes SET required = true WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, poolAxisId]);
       await expectRejects(
         () => create({ ...line.createFields, 'analytics:menu': 'Fromage' }),
-        new RegExp(`^Analytics dimension is required for ${line.label} creation\\.$`),
+        new RegExp(`^Cost pool is required for ${line.label} creation\\.$`),
       );
-      await runner.query(`UPDATE analytics_axes SET required = false WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, defaultAxisId]);
+      await runner.query(`UPDATE analytics_axes SET required = false WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, poolAxisId]);
 
       // Update: clearing a held value is refused with the gate's message.
       await runner.query(
@@ -1565,15 +1565,32 @@ async function testItemRequiredDimensions(harness: Harness) {
   });
 }
 
-/** Lot A: a value created by the AI lands in a named dimension; its dimension cannot change afterwards. */
+/**
+ * Lot A: a value created by the AI lands in the dimension it names; its dimension cannot change
+ * afterwards. Chantier DD: a value without its dimension is refused with the dimensions to choose
+ * from, and a workspace without any dimension says so.
+ */
 async function testAnalyticsValueInANamedDimension(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
-    const defaultAxisId = await ensureDefaultAnalyticsAxis(runner.manager, seed.tenantId);
+    const ctx = context(seed, runner, 'analytics-values');
+    const refusal = async (fields: Record<string, unknown>): Promise<string> => {
+      try {
+        await harness.tools.execute(ctx, 'create_master_data_record', { entity_type: 'analytics_categories', fields });
+      } catch (error: any) {
+        return String(error?.message);
+      }
+      assert.fail(`expected a refusal for ${JSON.stringify(fields)}`);
+    };
+    // No dimension at all: a normal state, said as such.
+    assert.equal(
+      await refusal({ name: `Lonely ${seed.tag}` }),
+      'Name the value\'s dimension (dimension). This workspace has no enabled analytics dimension: a value can be given only once an administrator adds one (Master data › Analytics dimensions). Tell the person so.',
+    );
+    const poolAxisId = await insertDimension(runner, seed.tenantId, 'cost_pool', 'Cost pool');
     const [nature] = await runner.query(
       `INSERT INTO analytics_axes (tenant_id, code, name, sort_order) VALUES ($1, 'nature-cost', 'Nature de coût', 1) RETURNING id`,
       [seed.tenantId],
     );
-    const ctx = context(seed, runner, 'analytics-values');
     const create = async (fields: Record<string, unknown>) => {
       const preview = await executeToolPreview(harness, ctx, 'create_master_data_record', { entity_type: 'analytics_categories', fields });
       const executed = await approvePreview(harness, ctx, preview);
@@ -1588,11 +1605,20 @@ async function testAnalyticsValueInANamedDimension(harness: Harness) {
     assert.equal(named.row.axis_id, nature.id, 'by name, case-insensitive');
     assert.equal(named.preview.changes.dimension.to, 'Nature de coût');
     assert.equal((await create({ name: `Software ${seed.tag}`, dimension: 'Nature-Cost' })).row.axis_id, nature.id, 'by code');
-    assert.equal((await create({ name: `Default ${seed.tag}` })).row.axis_id, defaultAxisId, 'the default dimension when omitted');
-    // The keys and labels the prompt gives the model.
+    assert.equal((await create({ name: `Pooled ${seed.tag}`, dimension: 'cost_pool' })).row.axis_id, poolAxisId, 'the first dimension like any other');
+    // The keys the prompt gives the model.
     assert.equal((await create({ name: `Keyed ${seed.tag}`, dimension: 'analytics:nature-cost' })).row.axis_id, nature.id, 'analytics:<code>');
-    assert.equal((await create({ name: `Category ${seed.tag}`, dimension: 'analytics_category' })).row.axis_id, defaultAxisId, 'analytics_category');
-    assert.equal((await create({ name: `Label ${seed.tag}`, dimension: 'Analytics dimension' })).row.axis_id, defaultAxisId, 'the default label');
+    // No dimension named: refused with the enabled dimensions by name and key, so that Kad asks.
+    const choice = 'Ask the person which dimension: Cost pool (analytics:cost_pool), Nature de coût (analytics:nature-cost).';
+    assert.equal(await refusal({ name: `Default ${seed.tag}` }), `Name the value's dimension (dimension). ${choice}`, 'no dimension picked for the person');
+    assert.equal(await refusal({ name: `Default ${seed.tag}`, dimension: null }), `Name the value's dimension (dimension). ${choice}`, 'an empty dimension is none');
+    for (const dimension of ['analytics_category', 'Analytics dimension']) {
+      assert.equal(
+        await refusal({ name: `Default ${seed.tag}`, dimension }),
+        `No analytics dimension has the code or name "${dimension}". ${choice}`,
+        `${dimension}: no dimension apart from the others`,
+      );
+    }
 
     // Checked at preview as the value service will: an enabled dimension, a coherent "used for".
     await runner.query(
@@ -1616,11 +1642,11 @@ async function testAnalyticsValueInANamedDimension(harness: Harness) {
 
     await expectRejects(
       () => harness.tools.execute(ctx, 'create_master_data_record', { entity_type: 'analytics_categories', fields: { name: `X ${seed.tag}`, dimension: 'nope' } }),
-      /^No analytics dimension has the code or name "nope"\.$/,
+      /^No analytics dimension has the code or name "nope"\. Ask the person which dimension: Cost pool \(analytics:cost_pool\), Nature de coût \(analytics:nature-cost\), Recurrence \(analytics:recurrence\)\.$/,
     );
     await expectRejects(
       () => harness.tools.execute(ctx, 'update_master_data_record', {
-        entity_type: 'analytics_categories', ref: `Hardware ${seed.tag}`, fields: { dimension: 'default' },
+        entity_type: 'analytics_categories', ref: `Hardware ${seed.tag}`, fields: { dimension: 'cost_pool' },
       }),
       /^A value cannot move to another dimension\. Leave out dimension\.$/,
     );
@@ -2009,7 +2035,7 @@ async function run() {
     await testCapexOwnersAnalyticsAndApplications(harness);
     await testApplicationLineRelationAuditByNature(harness);
     await testTaskRelatedSortByDisplayedFamily(harness);
-    await testItemAnalyticsCategoryThroughTheLinks(harness);
+    await testItemDimensionValueThroughTheLinks(harness);
     await testItemAnalyticsDimensions(harness);
     await testItemRequiredDimensions(harness);
     await testCapexCriteriaAreDimensions(harness);
