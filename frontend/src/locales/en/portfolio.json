@@ -2456,6 +2456,7 @@
         "create": "Create project"
       },
       "fields": {
+        "deadline": "Deadline",
         "effortBusiness": "Business effort (MD)",
         "effortIt": "IT effort (MD)",
         "plannedEnd": "Planned end",

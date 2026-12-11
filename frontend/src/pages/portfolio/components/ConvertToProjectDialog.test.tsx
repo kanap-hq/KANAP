@@ -9,7 +9,7 @@ import ConvertToProjectDialog from './ConvertToProjectDialog';
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('../../../api', () => ({ default: api }));
 
-function renderDialog() {
+function renderDialog(request: { target_delivery_date?: string | null } = {}) {
   const onSuccess = vi.fn();
   const onClose = vi.fn();
   render(
@@ -18,7 +18,7 @@ function renderDialog() {
         open
         onClose={onClose}
         onSuccess={onSuccess}
-        request={{ id: 'req-1', name: 'Portail' }}
+        request={{ id: 'req-1', name: 'Portail', ...request }}
       />
     </ThemeProvider>,
   );
@@ -75,5 +75,52 @@ describe('ConvertToProjectDialog effort', () => {
     fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(api.post).not.toHaveBeenCalled();
+  });
+});
+
+// The request's target delivery date is offered as the project's deadline, which may be changed or
+// cleared; the server reads the dialog's value only.
+describe('ConvertToProjectDialog deadline', () => {
+  beforeEach(async () => {
+    api.get.mockReset();
+    api.post.mockReset();
+    api.get.mockImplementation(async (url: string) => {
+      if (url.endsWith('/estimated-effort')) return { data: { estimated_effort_it: null, estimated_effort_business: null } };
+      return { data: { content_markdown: '' } };
+    });
+    api.post.mockResolvedValue({ data: { id: 'prj-1' } });
+    await i18n.changeLanguage('en');
+  });
+
+  /** The deadline's box: the field's visible label sits just before it. */
+  const deadlineInput = async () => {
+    const input = (await screen.findByText('Deadline')).parentElement?.querySelector('input');
+    if (!input) throw new Error('missing deadline field');
+    return input;
+  };
+
+  it('offers the target delivery date and sends it as the deadline', async () => {
+    renderDialog({ target_delivery_date: '2026-09-30' });
+    expect((await deadlineInput()).value).toMatch(/30.*2026/);
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/portfolio/requests/req-1/convert', {
+      name: 'Portail',
+      deadline: '2026-09-30',
+    }));
+  });
+
+  it('sends no deadline once it is cleared', async () => {
+    renderDialog({ target_delivery_date: '2026-09-30' });
+    const deadline = await deadlineInput();
+    fireEvent.focus(deadline);
+    fireEvent.change(deadline, { target: { value: '' } });
+    fireEvent.blur(deadline);
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/portfolio/requests/req-1/convert', { name: 'Portail' }));
+  });
+
+  it('leaves the deadline empty for a request without a target date', async () => {
+    renderDialog();
+    expect(await deadlineInput()).toHaveValue('');
   });
 });
