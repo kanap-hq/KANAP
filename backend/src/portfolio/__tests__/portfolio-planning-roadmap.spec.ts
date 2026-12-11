@@ -1,4 +1,6 @@
 import * as assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { backendPath } from '../../common/__tests__/backend-root';
 import { PlanningInput, PlanningProject } from '../services/portfolio-planning-prepare';
 import { RoadmapResult, computeRoadmap } from '../services/portfolio-planning-roadmap';
 
@@ -195,6 +197,31 @@ function aWaitBeforeTheStartInForce() {
   assert.equal(reopened.idleTotal, 0);
 }
 
+function aLatePartAlwaysHasItsCause() {
+  const cases = JSON.parse(
+    readFileSync(backendPath('src', 'portfolio', '__tests__', 'fixtures', 'planning-calculation-review-cases.json'), 'utf8'),
+  ) as Record<'seed340' | 'seed77097', PlanningInput>;
+  // First opening. P6 (independent: W1 8.25 days, W2 6.75) starts in force on Wednesday 21 April
+  // 2027, after its deadline (Wednesday 27 January): even served alone from its start, all the
+  // days of both parts fall after it. Both persons are named.
+  const p6 = get(computeRoadmap(cases.seed340, 'open'), 'P6');
+  assert.equal(p6.servedFirst, true);
+  assert.deepEqual(
+    p6.deadlineMissing.map((m) => [m.personId, Math.round(m.days * 100) / 100]),
+    [
+      ['W1', 8.25],
+      ['W2', 6.75],
+    ],
+  );
+  // Opened a week after its proposal was validated: P0 is 15 weeks late. Served alone from its
+  // start it still misses a few hours of W0 and W1, and P5, served before it, takes W1: both
+  // causes are given.
+  const p0 = get(computeRoadmap(cases.seed77097, 'open'), 'P0');
+  assert.equal(p0.deadlineGapWeeks, 15);
+  assert.deepEqual(p0.deadlineMissing.map((m) => m.personId), ['W0', 'W1']);
+  assert.deepEqual(p0.deadlineLateBecause, ['P5']);
+}
+
 function lateAgainstTheEndInForceAndProjectsWithoutDates() {
   const r = computeRoadmap(
     input([
@@ -349,6 +376,7 @@ aStartInForceHoldsBackLikeNotBefore();
 deadlinesOnOpeningWithTheStartsInForce();
 aStartedProjectAheadOfADeadlineOnOpening();
 aWaitBeforeTheStartInForce();
+aLatePartAlwaysHasItsCause();
 thePartsServedFirstInForce();
 lateAgainstTheEndInForceAndProjectsWithoutDates();
 whoHoldsTheDateOfACollaborativeProject();
