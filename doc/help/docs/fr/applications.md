@@ -793,6 +793,8 @@ Kad déclare aussi une technologie sur une application, ou la retire, avec sa ve
 
 Kad définit la catégorie, le cycle de vie et les méthodes d'accès d'une application par leur nom ou leur code. Il refuse une valeur qui n'est plus proposée, sauf si l'application l'a déjà, et liste les valeurs autorisées.
 
+Avec le niveau Membre sur les applications, Kad crée, modifie et supprime un déploiement, avec les champs de l'onglet **Déploiements**, un déploiement par aperçu. L'aperçu nomme le déploiement par son environnement et montre chaque champ qu'il modifie. Kad refuse un environnement que l'application a déjà, et un déploiement que des serveurs ou des interfaces utilisent encore. Pour ajouter un serveur, Kad nomme le déploiement, et vous demande lequel quand l'environnement que vous nommez en a plusieurs.
+
 Demandez par exemple : « Ajoute PostgreSQL 16 à CheeseTrack et à ses serveurs », « Retire PostgreSQL 14 de CheeseTrack », « Quelles applications arrivent en fin de support dans les six mois ? » ou « Quelles applications déclarent PostgreSQL 14 ? »
 
 ---

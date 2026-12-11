@@ -350,6 +350,14 @@ export const writeActionText = {
       case 'es': return `modificación de las relaciones de ${subject}`;
     }
   },
+  /** An application's deployment, named by its environment, as the Deployments tab names it. */
+  changeDeployment(language: AiTranslatedWriteLanguage, action: 'create' | 'update' | 'delete', environment: string, subject: string): string {
+    switch (language) {
+      case 'fr': return `${{ create: 'création', update: 'modification', delete: 'suppression' }[action]} du déploiement ${environment} de ${subject}`;
+      case 'de': return `Bereitstellung ${environment} von ${subject} ${{ create: 'anlegen', update: 'ändern', delete: 'löschen' }[action]}`;
+      case 'es': return `${{ create: 'creación', update: 'modificación', delete: 'eliminación' }[action]} del despliegue ${environment} de ${subject}`;
+    }
+  },
   /** A technology adopted from the KANAP catalog: the record comes from the catalog, not typed. */
   adoptTechnology(language: AiTranslatedWriteLanguage, subject: string): string {
     switch (language) {
