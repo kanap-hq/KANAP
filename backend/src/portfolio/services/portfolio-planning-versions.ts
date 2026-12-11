@@ -4,8 +4,8 @@
  * calculation with the starts freed (`propose`).
  *
  * - Proposing reads: the rights and the mask of the opening (`openRoadmap`), applied by the same
- *   steps. A person outside some projects orders only those she reads; the others keep the place
- *   the starting order gives them among hers.
+ *   steps. A person outside some projects orders only those she reads; the others keep their
+ *   place of the order in force.
  * - Validating writes, in the request's transaction, under a lock of the workspace: it refuses when
  *   another version was validated since the proposal (409 `roadmap_version_moved`) or when the
  *   calculation no longer gives the proposal (409 `roadmap_changed`, naming the projects); keeps the
@@ -50,22 +50,33 @@ export function parseRoadmapBody<S extends ZodTypeAny>(schema: S, body: unknown)
 }
 
 /**
+ * The order sent by a person who reads only some projects: every project keeps its place of the
+ * order in force (or of the starting order), and the projects she orders share the places they
+ * held, in her order. She sees move only what she moved.
+ */
+function readerRank(projects: PlanningProject[], inForceRank: string[] | null, sent: string[], readable: Set<string>): string[] {
+  const base = rankProjects(projects, inForceRank);
+  const mine = [...new Set(sent)].filter((id) => readable.has(id) && base.includes(id));
+  const moved = new Set(mine);
+  let next = 0;
+  return base.map((id) => (moved.has(id) ? mine[next++] : id));
+}
+
+/**
  * The input of the calculation for an exploration over the roadmap in force: its order or the one
  * in force, its settings over those in force, its projects left out. `readable`, when the person
  * reads only some projects, limits the order and the projects left out to those (an id she does
- * not read moves nothing).
+ * not read moves nothing; see `readerRank`).
  */
 export function applyExploration(data: PlanningData, inForce: RoadmapInForce, exploration: RoadmapExploration, readable: Set<string> | null): PlanningData {
   const allowed = (id: string) => !readable || readable.has(id);
   const left = new Set((exploration.excludedProjectIds ?? []).filter(allowed));
+  const projects = data.input.projects.filter((p) => !left.has(p.id));
+  let keptRank = inForce.keptRank;
+  if (exploration.rank) keptRank = readable ? readerRank(projects, inForce.keptRank, exploration.rank, readable) : exploration.rank;
   return {
     ...data,
-    input: {
-      ...data.input,
-      projects: data.input.projects.filter((p) => !left.has(p.id)),
-      settings: { ...inForce.settings, ...exploration.settings },
-      keptRank: exploration.rank ? exploration.rank.filter(allowed) : inForce.keptRank,
-    },
+    input: { ...data.input, projects, settings: { ...inForce.settings, ...exploration.settings }, keptRank },
   };
 }
 

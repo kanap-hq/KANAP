@@ -53,13 +53,18 @@ type Seed = {
 
 /** The deadline the calculation reads for D (no column yet): the Friday of week 1. */
 let deadlineOf: Record<string, string> = {};
+/** The order of the last calculation, masked or not. */
+let lastOrder: string[] = [];
 
 async function createHarness(): Promise<Harness> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for planning-roadmap-versions.integration.spec.ts.');
   const roadmap = require('../services/portfolio-planning-roadmap');
   const compute = roadmap.computeRoadmap;
-  roadmap.computeRoadmap = (input: PlanningInput, launch: string) =>
-    compute({ ...input, projects: input.projects.map((p) => (deadlineOf[p.id] ? { ...p, deadline: deadlineOf[p.id] } : p)) }, launch);
+  roadmap.computeRoadmap = (input: PlanningInput, launch: string) => {
+    const result = compute({ ...input, projects: input.projects.map((p) => (deadlineOf[p.id] ? { ...p, deadline: deadlineOf[p.id] } : p)) }, launch);
+    lastOrder = result.order;
+    return result;
+  };
   const { AppModule } = require('../../app.module');
   const { PortfolioRoadmapController } = require('../portfolio-roadmap.controller');
   const { PermissionGuard } = require('../../auth/permission.guard');
@@ -169,8 +174,10 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   const s = await project(runner, tenantId, { item: 64, name: 'Chantier commence', status: 'in_progress', effort: 4, lead: people.y, score: 50, start: '2026-01-05', end: '2026-02-27' });
   // H, on hold: not computed, kept by the versions.
   const h = await project(runner, tenantId, { item: 65, name: 'Projet en pause', status: 'on_hold', effort: 3, lead: people.y, score: 95, start: '2026-05-04', end: '2026-06-26' });
-  // The Business Contributor takes part in A only.
-  await runner.query(`INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, 'business_team')`, [tenantId, a, users.bc]);
+  // The Business Contributor takes part in A and S only.
+  for (const own of [a, s]) {
+    await runner.query(`INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, 'business_team')`, [tenantId, own, users.bc]);
+  }
   return { tenantId, users, people, projects: { a, b, d, s, h } };
 }
 
@@ -390,6 +397,13 @@ async function testRights(h: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(byId(bc, s.projects.a)?.name, 'Refonte du portail', 'Business Contributor: her own project');
   assert.equal(bc.version?.validatedBy, null, 'Business Contributor: the author of the version is not named');
   assert.ok((bc.version?.number ?? 0) > 0);
+
+  // She swaps her two projects: they share their two places, the others keep theirs.
+  const inForce = (await call(h, runner, s.tenantId, s.users.admin, 'getPlanningRoadmap')).projects.map((p) => p.id as string);
+  const [first, second] = [s.projects.a, s.projects.s].sort((x, y) => inForce.indexOf(x) - inForce.indexOf(y));
+  await call(h, runner, s.tenantId, s.users.bc, 'proposePlanningRoadmap', { rank: [second, first] });
+  const swapped = inForce.map((id) => (id === first ? second : id === second ? first : id));
+  assert.deepEqual(lastOrder, swapped, 'Business Contributor: only her projects move');
 }
 
 async function testOtherTenant(h: Harness, runner: QueryRunner, s: Seed, other: Awaited<ReturnType<typeof seedOtherTenant>>) {
