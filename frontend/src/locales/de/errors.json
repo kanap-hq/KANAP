@@ -758,5 +758,7 @@
   "COST_BASELINE_EXISTS": "Das Budget dieses Projekts ist bereits eingefroren.",
   "COST_BASELINE_MISSING": "Dieses Projekt hat kein eingefrorenes Budget, das neu eingefroren werden kann.",
   "roadmap_version_moved": "Nach dem Vorschlag dieser Roadmap wurde eine andere Roadmap validiert. Schlagen Sie sie erneut vor, um sie zu sehen.",
-  "roadmap_changed": "Die Roadmap hat sich seit dem Vorschlag geändert: {{projects}}. Schlagen Sie sie erneut vor, bevor Sie sie validieren."
+  "roadmap_validation_with_removed_projects": "Eine Roadmap, aus der Projekte herausgenommen wurden, kann nicht validiert werden. Nehmen Sie sie zuerst wieder auf.",
+  "roadmap_week_moved": "Seit dem Vorschlag dieser Roadmap hat eine neue Woche begonnen. Schlagen Sie sie erneut vor, bevor Sie sie validieren.",
+  "roadmap_changed": "Die Roadmap hat sich seit dem Vorschlag geändert. Geänderte Projekte: {{total}} ({{projects}}). Schlagen Sie sie erneut vor, bevor Sie sie validieren."
 }

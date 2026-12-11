@@ -758,5 +758,7 @@
   "COST_BASELINE_EXISTS": "Le budget de ce projet est déjà figé.",
   "COST_BASELINE_MISSING": "Ce projet n'a pas de budget figé à refaire.",
   "roadmap_version_moved": "Une autre roadmap a été validée après la proposition de celle-ci. Proposez-la de nouveau pour la voir.",
-  "roadmap_changed": "La roadmap a changé depuis sa proposition : {{projects}}. Proposez-la de nouveau avant de la valider."
+  "roadmap_validation_with_removed_projects": "Une roadmap dont des projets ont été retirés ne peut pas être validée. Remettez-les d'abord.",
+  "roadmap_week_moved": "Une nouvelle semaine a commencé depuis la proposition de cette roadmap. Proposez-la de nouveau avant de la valider.",
+  "roadmap_changed": "La roadmap a changé depuis sa proposition. Projets modifiés : {{total}} ({{projects}}). Proposez-la de nouveau avant de la valider."
 }
