@@ -245,6 +245,9 @@ function AnalyticsValuesList() {
 
   // A disabled dimension takes no new value; the button says why instead of opening a form on another one.
   const selectedDisabled = !!selectedAxis && !isAnalyticsActive(selectedAxis);
+  // Without any dimension a value has nowhere to go: no New value, the empty state offers a dimension.
+  const noDimension = axes.ready && !axes.isError && axes.axes.length === 0;
+  const openNewDimension = () => navigate(`${ANALYTICS_DIMENSIONS_PATH}/new/overview`);
   const openNewValue = () => navigate(`${ANALYTICS_LIST_PATH}/new/overview?${buildWorkspaceSearch().toString()}`);
   const newValueButton = (
     <Button
@@ -258,7 +261,7 @@ function AnalyticsValuesList() {
 
   const actions = (canCreate || canAdmin) && (
     <>
-      {canCreate && (selectedDisabled ? (
+      {canCreate && !noDimension && (selectedDisabled ? (
         <Tooltip title={t('analytics.enableToAddValues')}>
           <Box component="span" sx={{ display: 'inline-flex' }}>{newValueButton}</Box>
         </Tooltip>
@@ -324,7 +327,7 @@ function AnalyticsValuesList() {
           onSelect={selectAxis}
           onEdit={(axisId) => navigate(`${ANALYTICS_DIMENSIONS_PATH}/${axisId}/overview`)}
           canEdit={canCreate}
-          onCreate={canCreate ? () => navigate(`${ANALYTICS_DIMENSIONS_PATH}/new/overview`) : undefined}
+          onCreate={canCreate ? openNewDimension : undefined}
           onRecommendedAdded={canAdmin ? onRecommendedAdded : undefined}
         />
       )}
@@ -343,10 +346,12 @@ function AnalyticsValuesList() {
           key={dimensionFields.map((field) => field.id).join(' ')}
           emptyState={(
             <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="center" data-testid="analytics-values-empty">
-              <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('analytics.empty')}</Typography>
+              <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
+                {t(noDimension ? 'analytics.noDimension' : 'analytics.empty')}
+              </Typography>
               {canCreate && axes.ready && !selectedDisabled && (
-                <Button variant="contained" size="small" onClick={openNewValue}>
-                  {t('analytics.newValue')}
+                <Button variant="contained" size="small" onClick={noDimension ? openNewDimension : openNewValue}>
+                  {t(noDimension ? 'analytics.newDimension' : 'analytics.newValue')}
                 </Button>
               )}
             </Stack>

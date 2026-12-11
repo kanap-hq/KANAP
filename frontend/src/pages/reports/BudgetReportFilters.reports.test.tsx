@@ -378,11 +378,16 @@ describe('Analytics report dimensions', () => {
     expect(await optionsOf('reports.filters.dimension', 'mouseDown')).toEqual(['Nature', 'Cost pool']);
   });
 
-  it('asks nothing grouped on a dimension in a tenant without dimensions', async () => {
+  it('asks nothing in a tenant without dimensions, and shows the empty state in place of the chart and the table', async () => {
     axesState.list = [];
     renderReport(<AnalyticsCategoryReport />, '/report');
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(post.mock.calls.filter(([, body]) => (body as any).spec.groupBy.some((key: string) => key.startsWith('analytics_')))).toEqual([]);
+    // In place of the chart and the table: one line, and New dimension for who may create one.
+    const empty = screen.getByTestId('analytics-report-no-dimension');
+    expect(empty).toHaveTextContent('reports.analyticsCategory.noDimension');
+    expect(within(empty).getByRole('button', { name: 'master-data:analytics.newDimension' })).toBeInTheDocument();
+    expect(screen.queryByTestId('grid')).toBeNull();
   });
 
   it('offers the enabled dimensions and groups on the picked one, lines without a value as unassigned', async () => {

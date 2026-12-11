@@ -1649,6 +1649,7 @@
       "totalMetric": "Total {{metric}}",
       "unassigned": "Unassigned",
       "unnamed": "Unnamed value",
+      "noDimension": "No analytics dimension is enabled.",
       "lines": "Lines",
       "nature": "Nature",
       "detail": "Detail by line",

@@ -951,7 +951,8 @@
     "addValue": "Ajouter « {{value}} »",
     "valueCreationRecord": "La valeur",
     "dimensionCreationRecord": "La dimension",
-    "empty": "Aucune valeur pour l'instant."
+    "empty": "Aucune valeur pour l'instant.",
+    "noDimension": "Créez d'abord une dimension pour y ajouter des valeurs."
   },
   "businessProcesses": {
     "title": "Processus métier",

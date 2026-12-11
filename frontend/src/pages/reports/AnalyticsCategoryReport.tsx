@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Checkbox, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Box, Button, Checkbox, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import ReportGrid from '../../components/reports/ReportGrid';
 import type { ColDef } from 'ag-grid-community';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
+import { ANALYTICS_DIMENSIONS_PATH } from '../analytics/analyticsFields';
 import ReportLayout, { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
 import ChartCard, { ChartCardHandle } from '../../components/reports/ChartCard';
 import ReportExclusionPicker from '../../components/reports/ReportExclusionPicker';
@@ -61,7 +63,7 @@ function useReportAxis(axes: AnalyticsAxes): [AnalyticsAxis | null, (id: string)
 }
 
 export default function AnalyticsCategoryReport() {
-  const { t } = useTranslation(["ops"]);
+  const { t } = useTranslation(["ops", "master-data"]);
   const locale = useLocale();
   const printing = useReportPrinting();
   const budgetColumns = useBudgetColumns();
@@ -103,6 +105,12 @@ export default function AnalyticsCategoryReport() {
   const analyticsAxes = reportFilters.analyticsAxes;
   const [axis, setAxis] = useReportAxis(analyticsAxes);
   const axisId = axis?.id ?? null;
+  // No enabled dimension once they are known: an empty state in place of the chart and the table.
+  const noDimension = analyticsAxes.ready && !analyticsAxes.isError && !axis;
+  const { hasLevel } = useAuth();
+  const navigate = useNavigate();
+  // The right and the route of the dimensions page's New dimension.
+  const canCreateDimension = hasLevel('analytics', 'member');
   // Headers, the picker and sentences take the dimension's name ("OPEX by Cost pool").
   const dimensionLabel = axis ? axis.name : t('reports.columns.analyticsCategory');
   const dimensionInSentence = axis?.name ?? '';
@@ -639,8 +647,19 @@ export default function AnalyticsCategoryReport() {
         // Without any dimension there is nothing to export.
         disabled: !axisId,
       }}
-      onExportChartPng={() => chartRef.current?.download(measureText.fileName(`analytics-${scope}-${years[0]}-${years[years.length - 1]}`))}
+      onExportChartPng={noDimension ? undefined : () => chartRef.current?.download(measureText.fileName(`analytics-${scope}-${years[0]}-${years[years.length - 1]}`))}
     >
+      {noDimension ? (
+        // No enabled dimension: nothing to group on. The line says so and offers a new dimension.
+        <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="center" sx={{ py: 6 }} data-testid="analytics-report-no-dimension">
+          <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('reports.analyticsCategory.noDimension')}</Typography>
+          {canCreateDimension && (
+            <Button variant="contained" size="small" onClick={() => navigate(`${ANALYTICS_DIMENSIONS_PATH}/new/overview`)}>
+              {t('master-data:analytics.newDimension')}
+            </Button>
+          )}
+        </Stack>
+      ) : (
       <Stack direction="column" spacing={2} alignItems="stretch">
         <Box sx={{ minWidth: 0 }}>
           <ChartCard ref={chartRef} title={t('reports.shared.chart')} options={chartOptions} height={chartHeight} />
@@ -658,6 +677,7 @@ export default function AnalyticsCategoryReport() {
           <ReportFteNotice scope={scope} request={request} result={report.data} columnLabel={(column) => `${budgetColumns.label(column.metric)} ${column.year}`} />
         </Paper>
       </Stack>
+      )}
       <ReportDataStatus loading={busy} error={report.isError} onRetry={() => void report.refetch()} />
     </ReportLayout>
   );

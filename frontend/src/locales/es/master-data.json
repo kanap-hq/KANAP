@@ -951,7 +951,8 @@
     "addValue": "Añadir «{{value}}»",
     "valueCreationRecord": "El valor",
     "dimensionCreationRecord": "La dimensión",
-    "empty": "Todavía no hay valores."
+    "empty": "Todavía no hay valores.",
+    "noDimension": "Cree primero una dimensión para añadirle valores."
   },
   "businessProcesses": {
     "title": "Procesos de negocio",

@@ -278,6 +278,17 @@ describe('AnalyticsCategoriesPage', () => {
     expect(new URLSearchParams(href.split('?')[1]).get('axis')).toBe('ax-nature');
   });
 
+  it('without any dimension, offers no new value: the empty state asks for a dimension first and offers one', () => {
+    axesState.list = [];
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'analytics.newValue' })).toBeNull();
+    const view = render(<ThemeProvider theme={createAppTheme('light')}>{grid.props?.emptyState}</ThemeProvider>);
+    const empty = view.getByTestId('analytics-values-empty');
+    expect(empty).toHaveTextContent('analytics.noDimension');
+    fireEvent.click(within(empty).getByRole('button', { name: 'analytics.newDimension' }));
+    expect(navigateMock).toHaveBeenCalledWith('/master-data/analytics/dimensions/new/overview');
+  });
+
   it('without a dimension in the URL, skips a disabled first dimension for the first enabled one', () => {
     axesState.list = [{ ...DEFAULT, status: 'disabled', disabled_at: '2026-01-01T00:00:00.000Z' }, NATURE];
     renderPage();

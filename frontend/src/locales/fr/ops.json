@@ -1650,6 +1650,7 @@
       "totalMetric": "Total {{metric}}",
       "unassigned": "Non affecté",
       "unnamed": "Valeur sans nom",
+      "noDimension": "Aucune dimension analytique n'est activée.",
       "lines": "Lignes",
       "nature": "Nature",
       "detail": "Détail par ligne",
