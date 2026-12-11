@@ -100,7 +100,7 @@ La cuadrícula de Aplicaciones proporciona una vista completa de su portafolio d
 - **Ciclo de vida**: Estado actual
 - **Criticidad de negocio**: Nivel de importancia para el negocio
 - **Editor**: Editor del software
-- **Usuarios derivados {año}**: los usuarios contados para las empresas y departamentos de la audiencia en el año en curso, o en el año más cercano con datos. Un número de usuarios indicado a mano lo sustituye. La información emergente del encabezado lo explica
+- **Empresas**: las empresas que usan la aplicación, o **Todo el grupo**
 - **Creado**: Cuándo se creó el registro
 
 Una celda sin valor muestra un guion.
@@ -111,6 +111,8 @@ Una celda sin valor muestra un guion.
 - **Suites**: Suites padre a las que pertenece esta aplicación
 - **Proveedor**: Nombre del proveedor vinculado
 - **Responsables de negocio** / **Responsables IT**: Responsables asignados (truncado, pase el ratón o haga clic para verlos todos)
+- **Departamentos**: los departamentos elegidos en la aplicación
+- **Usuarios derivados {año}**: los usuarios contados para las empresas y departamentos de la aplicación en el año en curso, o en el año más cercano con datos. Un número de usuarios indicado a mano lo sustituye. La información emergente del encabezado lo explica
 - **Alojamiento**: Derivado de las ubicaciones de servidores asignados a los despliegues de la app. Una aplicación en un clúster toma también las ubicaciones de sus miembros
 - **Acceso externo**: Si la app es accesible desde internet
 - **SSO habilitado** / **MFA habilitado**: Características de autenticación
@@ -126,6 +128,7 @@ Una celda sin valor muestra un guion.
 - Búsqueda rápida: coincide con el nombre y editor
 - Los filtros de criticidad, criticidad cibernética, clase de datos y ola de recuperación listan sus valores en el orden del catálogo (la más crítica primero, las olas en orden de restauración).
 - La mayoría de columnas usan filtros de conjunto de casillas que solo muestran los valores presentes en el conjunto de resultados actual. **Todos** marca todos los valores y **Ninguno** los desmarca todos. El filtro flotante muestra `Todos`, `Ninguno` o `N seleccionados` con una **x** para limpiar.
+- **Empresas** y **Departamentos** filtran por sus valores. **Ninguna**, en el filtro **Empresas**, encuentra las aplicaciones que todavía no nombran ninguna empresa.
 - **Proveedor**, **Responsables de negocio**, **Responsables IT** y **Residencia de datos** también filtran por sus valores. Una aplicación se mantiene cuando uno de sus responsables o de sus países está marcado. **Residencia de datos** ofrece una casilla por país, y **(Vacío)** para las aplicaciones que no indican ninguno.
 - Un enlace o una lista recordada que lleva un filtro de texto en una de estas cuatro columnas se abre sin él. Un filtro **Igual a** en **Proveedor** que coincide exactamente con un valor de la lista se abre con ese valor, marcado.
 - Las aplicaciones retiradas están ocultas por defecto; use el filtro de **Ciclo de vida** para incluir Retiradas.
@@ -146,13 +149,15 @@ Una celda sin valor muestra un guion.
 **Modificar un campo**:
 
 1. Seleccione las aplicaciones y haga clic en **Modificar la selección** (icono de edición). El icono muestra el número de aplicaciones seleccionadas
-2. Elija el **Campo**: **Responsables de negocio**, **Responsables IT**, **Categoría**, **Ciclo de vida**, **Criticidad de negocio** o **Criticidad cibernética**
+2. Elija el **Campo**: **Responsables de negocio**, **Responsables IT**, **Empresas**, **Categoría**, **Ciclo de vida**, **Criticidad de negocio** o **Criticidad cibernética**
 3. Elija el **Nuevo valor**. Para los responsables, elija una o varias personas. El diálogo cuenta las aplicaciones: cuántas cambiarán, cuántas ya tienen este valor y cuántas se rechazan. El recuento se repite con cada nuevo valor
 4. Haga clic en **Modificar 12 aplicaciones** (con su recuento) para confirmar. La ventana muestra entonces el resultado. Haga clic en **Cerrar** para cerrarla. La lista detrás ya está actualizada
 
 **Responsables**: Las personas elegidas sustituyen a los responsables de ese rol en cada aplicación. El otro rol conserva sus personas: modificar los **Responsables de negocio** deja los **Responsables IT** como estaban.
 
-**Vaciar un campo**: En **Responsables de negocio**, **Responsables IT**, **Criticidad de negocio** y **Criticidad cibernética**, haga clic en **Vaciar el campo** (icono de goma) junto al valor. El valor muestra **Vacío**. En los responsables, el rol queda sin nadie. La **Categoría** y el **Ciclo de vida** no se pueden vaciar.
+**Empresas**: Las empresas elegidas sustituyen a las de cada aplicación. Los departamentos de una empresa quitada se van con ella; los de las empresas que se mantienen se quedan. Una retirada que cambiaría interfaces de una aplicación se rechaza para esa aplicación: quite la empresa desde su ficha, que muestra lo que se va con ella (consulte [Quitar una empresa](#removing-a-company)).
+
+**Vaciar un campo**: En **Responsables de negocio**, **Responsables IT**, **Empresas**, **Criticidad de negocio** y **Criticidad cibernética**, haga clic en **Vaciar el campo** (icono de goma) junto al valor. El valor muestra **Vacío**. En los responsables, el rol queda sin nadie. La **Categoría** y el **Ciclo de vida** no se pueden vaciar.
 
 **Conviene saber**:
 
@@ -212,11 +217,28 @@ Para quitar un responsable, pase el cursor sobre su nombre y haga clic en la cru
 
 Al quitar un responsable, un proceso de negocio, una suite o un contacto de soporte aparece un mensaje con **Deshacer**, que lo restablece.
 
-**Audiencia**:
-- Añada filas de **Empresa / Departamentos** para registrar quién usa esta aplicación. Elija una empresa y opcionalmente restrinja a departamentos específicos. Cada empresa y cada departamento muestra su referencia, por ejemplo `COMP-3` o `DEPT-4`, junto a su nombre, y escribir la referencia encuentra ese registro.
-- Sin ningún departamento elegido, la audiencia es toda la empresa (el campo muestra **Todos los departamentos**). Con departamentos elegidos, se limita a esos departamentos: quítelos para volver a incluir toda la empresa.
-- Se muestra un conteo de **Usuarios** en vivo.
-- **Método de cálculo**: **Derivado** (calculado automáticamente a partir de la audiencia basándose en las métricas de Usuarios IT / Plantilla de los datos maestros) o **Manual** (un único número de sustitución que usted introduce).
+**Empresas y departamentos**: quién usa la aplicación.
+
+- **Empresas**: elija una o varias empresas. Cada empresa y cada departamento muestra su referencia, por ejemplo `COMP-3` o `DEPT-4`, junto a su nombre, y escribir la referencia encuentra ese registro.
+- **Todo el grupo**, al principio de la lista: la aplicación la usan todas las empresas, incluidas las creadas más adelante.
+- **Departamentos**: la lista ofrece los departamentos de las empresas elegidas, agrupados por empresa cuando hay varias. Una empresa sin departamento elegido cuenta entera (el campo muestra entonces **Todos los departamentos**). Una empresa con departamentos elegidos cuenta solo por esos departamentos.
+- Una aplicación sin empresa significa que nadie ha indicado todavía quién la usa. Para cubrir todas las empresas, elija **Todo el grupo**. El valor **Ninguna** del filtro **Empresas** de la lista encuentra las aplicaciones sin empresa.
+- El número de usuarios aparece en una línea bajo los departamentos, por ejemplo «250 usuarios». Haga clic en él para abrir el **Método de cálculo**: **Derivado** cuenta los usuarios IT de cada empresa contada entera y la plantilla de cada departamento elegido, en el año en curso o el año más cercano con datos. **Manual** toma el número indicado en **Usuarios manuales**.
+
+Cada cambio se guarda al momento. Un departamento elegido por una aplicación no puede pasar a otra empresa ni eliminarse: el rechazo nombra las aplicaciones.
+
+#### Quitar una empresa { #removing-a-company }
+
+Una interfaz de la aplicación puede estar restringida a la empresa que usted quita (consulte [Empresas de una interfaz](interfaces.md#companies-of-an-interface)). El cambio no se guarda entonces de inmediato: una ventana lista primero esas interfaces.
+
+- Una interfaz restringida también a otras empresas pierde la empresa.
+- Una interfaz cuya única empresa era esta se elimina, con lo que contiene. La ventana lo cuenta, por ejemplo sus tramos, enlaces, correspondencias, vínculos y archivos adjuntos.
+
+Haga clic en **Quitar** para confirmar, o en **Cancelar** para conservar la empresa. Si la lista cambió entretanto, la ventana lo indica y la muestra de nuevo.
+
+Eliminar una interfaz requiere el nivel Administrador en las aplicaciones. Sin él, la ventana lista las interfaces y solo ofrece **Cerrar**: pida a un administrador de las aplicaciones que las elimine, o cambie antes sus empresas.
+
+La modificación masiva y la importación rechazan esa retirada: hágala desde la ficha de la aplicación.
 
 ---
 
@@ -619,6 +641,8 @@ La verificación previa aplica las mismas reglas que el espacio de trabajo. Una 
 - su nombre coincide con dos aplicaciones existentes: añada la columna `id` para elegir una;
 - su categoría o su ciclo de vida no coincide con ningún código ni ningún nombre del catálogo;
 - un correo de responsable no coincide con ningún usuario;
+- una empresa o un departamento es desconocido o está desactivado, un departamento pertenece a una empresa que la fila no elige, o un nombre de departamento es ambiguo (consulte [Empresas y departamentos](#csv-companies-and-departments));
+- quitar una empresa cambiaría interfaces de la aplicación (consulte [Quitar una empresa](#removing-a-company));
 - su **Fin de soporte** o su **Fecha de retiro** es anterior a su **Puesta en marcha**;
 - `is_suite` vale `no` para una suite que aún contiene aplicaciones.
 
@@ -692,6 +716,15 @@ La importación lee los nombres técnicos de abajo, y también los títulos de l
 
 Los responsables de cada tipo siguen sus propias celdas. Cuando todas las celdas de un tipo están vacías, la aplicación conserva sus responsables de ese tipo. Los correos de las celdas son la lista completa de ese tipo y reemplazan los responsables guardados. `-` solo vacía el tipo. Un `-` junto a correos no añade nada.
 
+#### Empresas y departamentos { #csv-companies-and-departments }
+
+| Columna CSV | Descripción | Notas |
+|------------|-------------|-------|
+| `companies` | Empresas que usan la aplicación | Nombres o referencias (`COMP-4`), separados por `;`. `__ALL__` designa todo el grupo, en todos los idiomas |
+| `departments` | Departamentos elegidos | Nombres o referencias (`DEPT-2`), separados por `;`. Un nombre que usan varias empresas se escribe `Departamento · Empresa` |
+
+Una celda vacía conserva el valor guardado, y `-` vacía la columna. Vaciar **Empresas** vacía también **Departamentos**. Cuando la celda **Empresas** cambia y la celda **Departamentos** está vacía, los departamentos de las empresas que se mantienen se quedan, y los de las empresas quitadas se van. La exportación escribe cada departamento con su empresa cuando la aplicación tiene varias empresas.
+
 **Campos solo de exportación** (incluidos en Exportación completa pero no importables):
 
 | Columna CSV | Descripción |
@@ -763,7 +796,7 @@ La ventana vuelve a la comprobación, con la fila rechazada en error. Elija de n
 - **Asignaciones de servidores excluidas**: Los enlaces a servidores deben configurarse en la pestaña Despliegues
 - **Interfaces excluidas**: Las definiciones de integración no son parte de la importación y exportación
 - **Máximo 4 responsables por tipo**: Se pueden importar/exportar hasta 4 responsables de negocio y 4 responsables IT
-- **Métricas de usuarios solo de exportación**: Los campos de audiencia y conteo de usuarios (`users_mode`, `users_year`, `users_override`) se gestionan en el espacio de trabajo
+- **Campos del número de usuarios solo de exportación**: `users_mode`, `users_year` y `users_override` se gestionan en el espacio de trabajo
 - **Estado solo de exportación**: Active o desactive una aplicación en su espacio de trabajo
 
 ### Solución de problemas
@@ -791,6 +824,8 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad también declara una tecnología en una aplicación, o la quita, con su versión y, si usted lo pide, en los servidores de despliegue de la aplicación. Para ello necesita el derecho de leer las aplicaciones y el nivel Miembro en la infraestructura. Un Business Contributor solo lo hace en las aplicaciones en las que participa. Kad no vincula un sistema operativo: indíquelo en la página del servidor. Cada cambio llega como una vista previa que usted aprueba. Cuando pide a Kad que lo deshaga, restablece exactamente lo que cambió. Una versión creada de paso se queda en la tecnología.
 
+Kad lee las empresas y departamentos de una aplicación y los cambia, cada cambio como una vista previa que usted aprueba. También puede elegir **Todo el grupo**. Cuando quitar una empresa cambia interfaces, su vista previa lista las interfaces que pierden la empresa y las que se eliminan.
+
 Kad define la categoría, el ciclo de vida y los métodos de acceso de una aplicación por su nombre o su código. Rechaza un valor que ya no se propone, salvo si la aplicación ya lo tiene, y lista los valores permitidos.
 
 Pregunte, por ejemplo: «Añade PostgreSQL 16 a CheeseTrack y a sus servidores», «Quita PostgreSQL 14 de CheeseTrack», «¿Qué aplicaciones llegan al fin de soporte en los próximos seis meses?» o «¿Qué aplicaciones declaran PostgreSQL 14?»
@@ -803,7 +838,7 @@ Pregunte, por ejemplo: «Añade PostgreSQL 16 a CheeseTrack y a sus servidores»
 - **Use Suites para agrupar**: Active "Puede tener apps hijas" en la pestaña Operaciones para marcar una aplicación como Suite que agrupa componentes relacionados (p. ej., módulos SAP bajo una Suite SAP).
 - **Vincule al gasto temprano**: Conecte líneas OPEX, CAPEX y contratos en la pestaña Relaciones para ver el panorama completo de costes de cada aplicación.
 - **Mantenga los despliegues actualizados**: La pestaña Despliegues alimenta los chips de entorno en la lista: manténgala actualizada para una visibilidad precisa.
-- **Documente la audiencia**: Defina la audiencia de empresas y departamentos en el panel de propiedades; el conteo de usuarios se deriva entonces automáticamente y se utiliza en los informes.
+- **Indique quién usa cada aplicación**: Elija sus empresas y departamentos en el panel de propiedades. El conteo de usuarios se deriva entonces automáticamente y se utiliza en los informes.
 - **Aproveche el filtrado por categoría**: Utilice el filtro de columna Categoría para centrarse en tipos específicos de aplicaciones (p. ej., mostrar solo apps de Línea de negocio, o excluir herramientas de Productividad).
 - **Adjunte conocimiento temprano**: Vincule runbooks y documentos de arquitectura desde la pestaña Vista general para que el equipo sepa dónde buscar durante los incidentes.
 - **Las tareas vienen de la página Tareas**: Para adjuntar una tarea a una aplicación, defina el campo App / Servicio en la propia tarea; aparecerá en Relaciones > Tareas.

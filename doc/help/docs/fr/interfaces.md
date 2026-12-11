@@ -42,6 +42,7 @@ La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
 - **Nom** : Nom de l'interface
 - **Environnements** : Points colorés montrant quels environnements ont déjà des liaisons configurées (ex. : PROD, QA, DEV)
 - **App source** et **App cible** : Les applications connectées
+- **Sociétés** : Les sociétés de l'interface (voir [Sociétés d'une interface](#companies-of-an-interface))
 - **Cycle de vie** : Statut actuel
 - **Criticité** : Importance métier
 - **Créée** : Quand l'enregistrement a été créé
@@ -51,6 +52,8 @@ La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
 - **Processus métier** : Processus métier lié
 - **Catégorie de données** : Type de données transférées
 - **Contient des PII** : Si l'interface manipule des données personnelles
+- **Restreint à** : Les sociétés auxquelles l'interface est restreinte, quand elle l'est
+- **Société hors des applications** : **Oui** quand la restriction nomme une société d'aucune des deux applications
 - **Couverture env.** : Nombre d'environnements avec au moins une liaison
 - **Liaisons** : Nombre total de liaisons d'environnement
 
@@ -58,6 +61,8 @@ La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
 
 - Recherche rapide sur toutes les colonnes texte
 - Filtres de colonne sur les colonnes texte
+- **Sociétés** et **Restreint à** filtrent par société. **Aucune** retrouve les interfaces sans société
+- **Société hors des applications** filtre sur **Oui** pour retrouver les restrictions à revoir
 - **Cycle de vie**, **Criticité**, **Processus métier**, **Catégorie de données** et **Contient des PII** utilisent des filtres par cases à cocher : vous pouvez choisir plusieurs valeurs à la fois. Le filtre **Criticité** propose aussi **(Vide)** pour les interfaces sans criticité
 
 **Tri** :
@@ -96,7 +101,7 @@ Le panneau latéral reste visible sur chaque onglet. Cliquez sur son onglet **Pr
 
 - **Responsables métier** : Parties prenantes métier redevables de l'intégration
 - **Responsables IT** : Membres de l'équipe technique responsables de la maintenance
-- **Sociétés impactées** : Les sociétés concernées par l'intégration
+- **Sociétés** : Les sociétés que sert l'interface. Voir [Sociétés d'une interface](#companies-of-an-interface)
 
 **Données et conformité** :
 
@@ -107,6 +112,21 @@ Le panneau latéral reste visible sur chaque onglet. Cliquez sur son onglet **Pr
 - **Résidence des données** : Pays où circulent les données
 
 Les modifications de champs dans le panneau latéral sont enregistrées automatiquement : vous pouvez donc mettre à jour les propriétés depuis n'importe quel onglet sans changer de contexte. Les applications source et cible, le type de route et le middleware se définissent dans l'onglet Flux.
+
+### Sociétés d'une interface { #companies-of-an-interface }
+
+Kadratis calcule les sociétés d'une interface à partir de ses deux applications (voir [Applications](applications.md#properties-panel)) :
+
+- les sociétés que la source et la cible ont en commun ;
+- sans société commune, les sociétés des deux.
+
+Par exemple, SAP utilisé par A, B et C qui envoie vers Salesforce utilisé par A et B sert A et B. Une application de A qui envoie vers une application de B sert A et B. Les sociétés suivent les changements des deux applications. Le champ les affiche en gris tant que rien n'est choisi.
+
+**Restreindre une interface** : quand les deux mêmes applications échangent des données différentes pour chaque société, créez une interface par société et choisissez ses sociétés dans le champ **Sociétés**. Le champ ne propose que les sociétés de la source et de la cible. Videz-le pour revenir aux sociétés calculées. Changer la source ou la cible est refusé quand la restriction nomme une société d'aucune des deux nouvelles applications.
+
+Une société de la restriction qui n'est plus une société de la source ni de la cible porte une icône d'avertissement. Décochez-la pour la retirer. Le filtre **Société hors des applications** de la liste retrouve ces interfaces.
+
+Quand une société est retirée d'une application, les interfaces restreintes à cette société la perdent, ou sont supprimées quand c'était leur seule société. La fiche de l'application les liste avant tout enregistrement. Voir [Retirer une société](applications.md#removing-a-company).
 
 ---
 
@@ -263,7 +283,7 @@ Utilisez cela lorsque vous voulez une copie indépendante d'une interface, typiq
 | Legs (extract / transform / load / direct) | Oui |
 | Applications middleware | Oui |
 | Responsables (métier et IT) | Oui |
-| Sociétés impactées | Oui |
+| Sociétés de la restriction | Oui |
 | Dépendances | Oui |
 | Identifiants clés | Oui |
 | Liens URL externes | Oui |
@@ -290,6 +310,12 @@ Utilisez cela lors de la mise à niveau d'une application vers une nouvelle vers
 | Liaisons | Optionnel (instances inchangées) | Optionnel (instances mappées vers nouvelle app) |
 | Cycle de vie | Préservé | Réinitialisé à Proposé |
 | Suffixe de nom | « - copy » | « (new version) » |
+
+---
+
+## Demander à l'assistant
+
+[Kad](ai-assistant.md) lit les sociétés de chaque interface, calculées ou restreintes. Il restreint aussi une interface à certaines sociétés, ou efface la restriction, sous forme d'aperçu que vous approuvez.
 
 ---
 

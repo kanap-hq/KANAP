@@ -55,6 +55,10 @@ La valeur par défaut est **Production**. Les liaisons affichées dans le pannea
 
 Cochez les statuts de cycle de vie des interfaces à afficher (Actif, Planifié, Obsolète, etc.). Par défaut sur **Actif**.
 
+### Société
+
+Choisissez une ou plusieurs sociétés pour n'afficher que les interfaces qui servent l'une d'elles, avec leurs applications. Les sociétés d'une interface sont celles auxquelles elle est restreinte, sinon celles calculées à partir de ses deux applications (voir [Sociétés d'une interface](interfaces.md#companies-of-an-interface)). Par défaut : **Toutes les sociétés**.
+
 ### Applications
 
 Concentrer la carte sur des applications ou services spécifiques :
@@ -123,6 +127,7 @@ La carte prend en charge les paramètres URL pour partager des vues spécifiques
 | `environment` | Pré-sélectionner un environnement | `prod`, `dev` |
 | `lifecycles` | Pré-sélectionner les filtres de cycle de vie (séparés par virgules) | `active,planned` |
 | `focusInterfaceId` | Mettre en évidence une interface spécifique | UUID |
+| `companies` | Pré-sélectionner des sociétés (séparées par virgules) | UUIDs |
 | `rootIds` | Pré-sélectionner les applications à mettre en avant (séparés par virgules) | UUIDs |
 | `depth` | Définir la limite de profondeur | `1`, `2`, `all` |
 

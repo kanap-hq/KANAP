@@ -94,9 +94,9 @@ Las partes interesadas de negocio responsables de la aplicación. Añada una o v
 
 Los miembros del equipo IT responsables de la operación técnica y el soporte. Mismo mecanismo: añada las personas.
 
-### Audiencia (Opcional)
+### Empresas y departamentos (Opcional)
 
-En **Audiencia**, elija la **Empresa** y los **Departamentos** que usan esta aplicación. Kadratis calcula el número de usuarios a partir de sus datos maestros, o puede pasar el cálculo a manual y escribir el número usted mismo.
+Elija las **Empresas** que usan esta aplicación, o **Todo el grupo**, y luego los **Departamentos** si solo algunos la usan. Kadratis calcula el número de usuarios a partir de sus datos maestros. Haga clic en el número para pasar el cálculo a manual y escribirlo usted mismo.
 
 !!! warning "Por qué importan los responsables"
     La responsabilidad facilita **contactar a las personas adecuadas** cuando importa: mantenimiento planificado, interrupciones del servicio, decisiones de actualización, renovaciones de licencias. También alimenta los filtros de alcance **Mis apps** y **Apps de mi equipo** de la lista principal. Sin responsables, la app solo es visible en la vista "Todas las apps", lo que significa que nadie se siente responsable de ella y nadie recibe avisos.

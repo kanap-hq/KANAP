@@ -55,6 +55,10 @@ Der Standard ist **Production**. Bindungen, die im Seitenpanel angezeigt werden,
 
 Kreuzen Sie die Lebenszyklus-Status der anzuzeigenden Schnittstellen an (Aktiv, Geplant, Veraltet usw.). Standardmäßig auf **Aktiv** eingestellt.
 
+### Unternehmen
+
+Wählen Sie ein oder mehrere Unternehmen, um nur die Schnittstellen anzuzeigen, die einem davon dienen, mit ihren Anwendungen. Die Unternehmen einer Schnittstelle sind die, auf die sie beschränkt ist, sonst die aus ihren beiden Anwendungen berechneten (siehe [Unternehmen einer Schnittstelle](interfaces.md#companies-of-an-interface)). Standard: **Alle Unternehmen**.
+
 ### Anwendungen
 
 Konzentrieren Sie die Karte auf bestimmte Anwendungen oder Dienste:
@@ -123,6 +127,7 @@ Die Karte unterstützt URL-Parameter für die gemeinsame Nutzung bestimmter Ansi
 | `environment` | Eine Umgebung vorab auswählen | `prod`, `dev` |
 | `lifecycles` | Lebenszyklus-Filter vorab auswählen (komma-getrennt) | `active,planned` |
 | `focusInterfaceId` | Eine bestimmte Schnittstelle hervorheben | UUID |
+| `companies` | Unternehmen vorab auswählen (komma-getrennt) | UUIDs |
 | `rootIds` | Anwendungen zur Fokussierung vorab auswählen (komma-getrennt) | UUIDs |
 | `depth` | Das Tiefenlimit festlegen | `1`, `2`, `all` |
 
