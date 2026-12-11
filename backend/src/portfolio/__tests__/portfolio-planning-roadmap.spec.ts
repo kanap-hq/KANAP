@@ -1,0 +1,187 @@
+import * as assert from 'node:assert/strict';
+import { PlanningInput, PlanningProject } from '../services/portfolio-planning-prepare';
+import { RoadmapResult, computeRoadmap } from '../services/portfolio-planning-roadmap';
+
+// Opening or proposing the roadmap, and what the calculation returns. Ann, Bob
+// and Cid have 13 days a month, 3 days a week; Zoe has no contributor card.
+// Every expected date is worked out by hand in the comment beside it.
+
+function project(id: string, over: Partial<PlanningProject> = {}): PlanningProject {
+  return {
+    id,
+    itemNumber: Number(id.replace(/\D/g, '')),
+    status: 'planned',
+    effortIt: 6,
+    effortBusiness: 0,
+    progress: 0,
+    score: null,
+    plannedStart: null,
+    plannedEnd: null,
+    actualStart: null,
+    mode: 'collaborative',
+    it: { leadId: 'Ann', memberIds: [] },
+    business: { leadId: null, memberIds: [] },
+    blockers: [],
+    notBefore: null,
+    deadline: null,
+    ...over,
+  };
+}
+
+const input = (projects: PlanningProject[], over: Partial<PlanningInput> = {}): PlanningInput => ({
+  today: '2026-12-07',
+  people: [
+    { id: 'Ann', firstName: 'Ann', lastName: 'Test', availabilityDaysPerMonth: 13 },
+    { id: 'Bob', firstName: 'Bob', lastName: 'Test', availabilityDaysPerMonth: 13 },
+    { id: 'Cid', firstName: 'Cid', lastName: 'Test', availabilityDaysPerMonth: 13 },
+    { id: 'Zoe', firstName: 'Zoe', lastName: 'Test', availabilityDaysPerMonth: null },
+  ],
+  projects,
+  settings: { maxParallel: 1, allowPause: true, countBusinessEffort: false },
+  keptRank: null,
+  ...over,
+});
+
+const get = (r: RoadmapResult, id: string) => r.projects.find((p) => p.projectId === id)!;
+
+function startOnMondayEndOnFriday() {
+  // 6 days at 3 a week: weeks 0 and 1, from Monday 7 to Friday 18 December, also on a Wednesday or a Sunday.
+  for (const today of ['2026-12-07', '2026-12-09', '2026-12-13']) {
+    const r = computeRoadmap(input([project('PRJ-1')], { today }), 'propose');
+    assert.equal(r.weekZero, '2026-12-07', today);
+    assert.equal(get(r, 'PRJ-1').start, '2026-12-07', today);
+    assert.equal(get(r, 'PRJ-1').end, '2026-12-18', today);
+    // Ann works 3 days on PRJ-1 each week.
+    assert.deepEqual(r.weeks.map((w) => w.days), [{ Ann: { 'PRJ-1': 3 } }, { Ann: { 'PRJ-1': 3 } }]);
+  }
+}
+
+function openingKeepsTheStartsInForceProposingFreesThem() {
+  const ps = [
+    // Not started, planned from Monday 4 January to Friday 15 January 2027 (weeks 4 and 5).
+    project('PRJ-1', { plannedStart: '2027-01-04', plannedEnd: '2027-01-15' }),
+    // Started: its planned start is kept by validation and holds nothing on opening.
+    project('PRJ-2', { status: 'in_progress', progress: 50, plannedStart: '2026-11-02', plannedEnd: '2026-12-11', it: { leadId: 'Bob', memberIds: [] } }),
+  ];
+  const open = computeRoadmap(input(ps), 'open');
+  assert.deepEqual([get(open, 'PRJ-1').start, get(open, 'PRJ-1').end], ['2027-01-04', '2027-01-15']);
+  assert.deepEqual(get(open, 'PRJ-1').againstCurrent, { code: 'holds', weeks: 0, personId: null });
+  // PRJ-2: 3 days left for Bob, week 0, ends Friday 11 December as in force.
+  assert.deepEqual([get(open, 'PRJ-2').start, get(open, 'PRJ-2').end], ['2026-12-07', '2026-12-11']);
+  assert.deepEqual(get(open, 'PRJ-2').validation, { plannedStart: '2026-11-02', plannedEnd: '2026-12-11' });
+  // Proposing: PRJ-1 starts at once, weeks 0 and 1, four weeks early.
+  const propose = computeRoadmap(input(ps), 'propose');
+  assert.deepEqual([get(propose, 'PRJ-1').start, get(propose, 'PRJ-1').end], ['2026-12-07', '2026-12-18']);
+  assert.deepEqual(get(propose, 'PRJ-1').againstCurrent, { code: 'holds', weeks: -4, personId: null });
+  assert.deepEqual(get(propose, 'PRJ-1').validation, { plannedStart: '2026-12-07', plannedEnd: '2026-12-18' });
+}
+
+function lateAgainstTheEndInForceAndProjectsWithoutDates() {
+  const r = computeRoadmap(
+    input([
+      // Ends in force on Thursday 10 December: week 0 is excluded, the last week allowed is the
+      // week before. Cid alone works weeks 0 and 1: two weeks late, because of Cid.
+      project('PRJ-1', { plannedStart: '2026-12-07', plannedEnd: '2026-12-10', it: { leadId: 'Cid', memberIds: [] } }),
+      // No dates: computed at its rank (after PRJ-1 by item number), weeks 0 and 1 for Ann.
+      project('PRJ-2'),
+    ]),
+    'open',
+  );
+  assert.deepEqual(get(r, 'PRJ-1').againstCurrent, { code: 'late', weeks: 2, personId: 'Cid' });
+  assert.equal(get(r, 'PRJ-1').noDates, false);
+  assert.equal(get(r, 'PRJ-2').noDates, true);
+  assert.deepEqual(get(r, 'PRJ-2').againstCurrent, { code: 'no_end_in_force', weeks: null, personId: null });
+  assert.deepEqual([get(r, 'PRJ-2').rank, get(r, 'PRJ-2').start, get(r, 'PRJ-2').end], [2, '2026-12-07', '2026-12-18']);
+}
+
+function aPersonWithoutAvailability() {
+  const r = computeRoadmap(
+    input(
+      [
+        // Collaborative with Zoe: not scheduled, takes no place; Ann is free for PRJ-2 at once.
+        project('PRJ-1', { it: { leadId: 'Ann', memberIds: ['Zoe'] } }),
+        project('PRJ-2'),
+        // Independent with Zoe: Bob's part (90 % of 10 days = 9, three weeks) goes on; the end is unknown.
+        project('PRJ-3', { mode: 'independent', effortIt: 10, it: { leadId: 'Zoe', memberIds: ['Bob'] } }),
+      ],
+      { settings: { maxParallel: 1, allowPause: true, countBusinessEffort: false } },
+    ),
+    'propose',
+  );
+  assert.deepEqual(get(r, 'PRJ-1').reason, { code: 'no_availability', persons: ['Zoe'] });
+  assert.equal(get(r, 'PRJ-1').start, null);
+  assert.deepEqual(get(r, 'PRJ-1').againstCurrent, { code: 'not_scheduled', weeks: null, personId: null });
+  assert.equal(get(r, 'PRJ-1').validation, null);
+  assert.equal(get(r, 'PRJ-2').start, '2026-12-07');
+  assert.deepEqual(get(r, 'PRJ-3').reason, { code: 'no_availability', persons: ['Zoe'] });
+  assert.equal(get(r, 'PRJ-3').end, null);
+  assert.equal(get(r, 'PRJ-3').partialEnd, '2026-12-25');
+}
+
+function blockersOfEachKind() {
+  const r = computeRoadmap(
+    input(
+      [
+        project('PRJ-1', { status: 'done' }),
+        project('PRJ-2', { status: 'cancelled' }),
+        project('PRJ-3', { progress: 100 }),
+        project('PRJ-4', { effortIt: 0 }),
+        project('PRJ-5', { status: 'on_hold' }),
+        project('PRJ-6', { it: { leadId: null, memberIds: [] } }),
+        project('PRJ-7', { it: { leadId: 'Zoe', memberIds: [] } }),
+        project('PRJ-8', { blockers: ['PRJ-9'], it: { leadId: 'Cid', memberIds: [] } }),
+        project('PRJ-9', { blockers: ['PRJ-8'], it: { leadId: 'Cid', memberIds: [] } }),
+        // Waits for nothing: weeks 0 and 1.
+        project('PRJ-11', { blockers: ['PRJ-1', 'PRJ-2', 'PRJ-3', 'PRJ-4'] }),
+        project('PRJ-12', { blockers: ['PRJ-5'], it: { leadId: 'Bob', memberIds: [] } }),
+        project('PRJ-13', { blockers: ['PRJ-6'], it: { leadId: 'Bob', memberIds: [] } }),
+        project('PRJ-14', { blockers: ['PRJ-7'], it: { leadId: 'Bob', memberIds: [] } }),
+        // Waits for PRJ-11 (weeks 0 and 1): weeks 2 and 3.
+        project('PRJ-15', { blockers: ['PRJ-11'], it: { leadId: 'Bob', memberIds: [] } }),
+      ],
+      { settings: { maxParallel: 2, allowPause: true, countBusinessEffort: false } },
+    ),
+    'propose',
+  );
+  assert.deepEqual([get(r, 'PRJ-11').start, get(r, 'PRJ-11').end], ['2026-12-07', '2026-12-18']);
+  assert.deepEqual(get(r, 'PRJ-12').reason, { code: 'blocked', blockers: ['PRJ-5'] });
+  assert.deepEqual(get(r, 'PRJ-13').reason, { code: 'blocked', blockers: ['PRJ-6'] });
+  assert.deepEqual(get(r, 'PRJ-14').reason, { code: 'blocked', blockers: ['PRJ-7'] });
+  assert.deepEqual(get(r, 'PRJ-8').reason, { code: 'loop', blockers: ['PRJ-9'] });
+  assert.deepEqual(get(r, 'PRJ-9').reason, { code: 'loop', blockers: ['PRJ-8'] });
+  assert.deepEqual([get(r, 'PRJ-15').start, get(r, 'PRJ-15').end], ['2026-12-21', '2027-01-01']);
+}
+
+function validateThenReopenShowsNoGap() {
+  // One project at a time on Ann; PRJ-4 (Bob) is due Thursday 17 December and is served first.
+  const ps = [
+    project('PRJ-1', { score: 90 }),
+    project('PRJ-2', { score: 80, effortIt: 3 }),
+    project('PRJ-3', { score: 70, status: 'in_progress', progress: 50, plannedStart: '2026-10-05', it: { leadId: 'Ann', memberIds: ['Bob'] } }),
+    project('PRJ-4', { score: 60, deadline: '2026-12-17', it: { leadId: 'Bob', memberIds: [] } }),
+    project('PRJ-5', { score: 50, it: { leadId: 'Bob', memberIds: ['Cid'] }, notBefore: '2026-12-21' }),
+  ];
+  const proposal = computeRoadmap(input(ps), 'propose');
+  const validated = ps.map((p) => {
+    const v = get(proposal, p.id).validation;
+    return v ? { ...p, plannedStart: v.plannedStart, plannedEnd: v.plannedEnd } : p;
+  });
+  const reopened = computeRoadmap(input(validated, { keptRank: proposal.order }), 'open');
+  assert.deepEqual(reopened.order, proposal.order);
+  for (const p of proposal.projects) {
+    const again = get(reopened, p.projectId);
+    assert.deepEqual([again.start, again.end], [p.start, p.end], p.projectId);
+    assert.deepEqual(again.againstCurrent, { code: 'holds', weeks: 0, personId: null }, p.projectId);
+  }
+  // The started project keeps its start.
+  assert.equal(get(proposal, 'PRJ-3').validation?.plannedStart, '2026-10-05');
+  assert.equal(get(proposal, 'PRJ-4').servedFirst, true);
+}
+
+startOnMondayEndOnFriday();
+openingKeepsTheStartsInForceProposingFreesThem();
+lateAgainstTheEndInForceAndProjectsWithoutDates();
+aPersonWithoutAvailability();
+blockersOfEachKind();
+validateThenReopenShowsNoGap();
+console.log('portfolio-planning-roadmap.spec: ok');

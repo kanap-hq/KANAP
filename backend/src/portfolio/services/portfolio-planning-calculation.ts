@@ -27,6 +27,12 @@ export interface PlanningItem {
   notBefore?: string | null;
   /** YYYY-MM-DD: mandatory deadline. */
   deadline?: string | null;
+  /**
+   * YYYY-MM-DD, on opening only: the start in force of a project not started.
+   * No work before this date's week; the parts served first are chosen as if
+   * starts were free, so that a validated roadmap reopens without a gap.
+   */
+  startInForce?: string | null;
 }
 
 export interface PlanningCoreOptions {
@@ -292,6 +298,7 @@ function runWeeks(
   prio: string[],
   today: string,
   allowPause: boolean,
+  keepStartsInForce: boolean,
 ): Run {
   const { units, unitsOf, byKey } = U;
   const byId: Record<string, PlanningItem> = {};
@@ -306,7 +313,10 @@ function runWeeks(
   units.forEach((u) => (restU[u.key] = u.tot));
   const nb: Record<string, number> = {};
   items.forEach((i) => (nb[i.id] = i.notBefore ? weekIndex(i.notBefore, today) : 0));
-  const lastNotBefore = Math.max(0, ...Object.values(nb));
+  // On opening, a project not started does no work before its start in force (it may hold places).
+  const sif: Record<string, number> = {};
+  if (keepStartsInForce) items.forEach((i) => (sif[i.id] = i.startInForce ? weekIndex(i.startInForce, today) : 0));
+  const lastNotBefore = Math.max(0, ...Object.values(nb), ...Object.values(sif));
   const slots: Record<string, string[]> = {};
   persons.forEach((w) => (slots[w] = []));
   const start: Record<string, number> = {};
@@ -364,6 +374,7 @@ function runWeeks(
     }
     const act = order.filter((x) => restU[x] > EPS && byKey[x].ws.every((w) => slots[w].includes(x)));
     const give = (x: string, b: number) => {
+      if (keepStartsInForce && wk < sif[byKey[x].id]) return;
       if (b > 1e-9) {
         gave = true;
         burn[x] = (burn[x] || 0) + b;
@@ -480,7 +491,8 @@ export function planPortfolio(
     if (i.deadline) dl[i.id] = lastWeekBy(i.deadline, today);
   });
   const idOf = (x: string) => U.byKey[x].id;
-  const run = (prio: string[]) => runWeeks(items, k, capacity, U, prio, today, options.allowPause);
+  const run = (prio: string[], keepStartsInForce = false) =>
+    runWeeks(items, k, capacity, U, prio, today, options.allowPause, keepStartsInForce);
   const dUnits = U.units.filter((u) => byId[u.id].deadline && !u.blocked).map((u) => u.key);
   const hold: Record<string, boolean> = {};
   const missingU: Record<string, { personId: string; days: number }> = {};
@@ -515,6 +527,7 @@ export function planPortfolio(
     });
     r = run(lane);
   }
+  if (items.some((i) => i.startInForce)) r = run(lane, true);
 
   const laneSet = new Set(lane);
   const persons = Object.keys(capacity);
