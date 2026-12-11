@@ -605,6 +605,13 @@ export class AiRelationMutationSupportService {
   ): Promise<AiPreparedMutationPreview> {
     const config = getRelationConfig(preview.target_entity_type || preview.mutation_input?.entity_type, preview.mutation_input?.relation);
     if (!preview.target_entity_id) throw new BadRequestException('Original preview is missing the target record.');
+    // A company's removal that ran its thread changed or deleted interfaces, which giving the company
+    // back would not bring back: such a card is not undone. The relation's other cards are.
+    if ((this.coerceAudienceEffects(preview.mutation_input?.audience_effects).removal?.items.length ?? 0) > 0) {
+      throw new BadRequestException(
+        'This change cannot be undone: removing the company changed or deleted interfaces, which would not come back with it. Add the company again with a new change if needed.',
+      );
+    }
     const target = await this.resolveSource(context, config.sourceEntity, preview.target_entity_id);
     await this.assertLinkedModuleRead(context, config);
     const currentItems = await this.loadRelationItems(context, config, target.id);

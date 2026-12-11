@@ -124,6 +124,15 @@ async function testApplicationCompanyRemoval() {
     const sources: Array<{ source: string }> = await env.m.query(
       `SELECT DISTINCT source FROM audit_log WHERE tenant_id = $1 AND record_id = ANY($2::uuid[])`, [env.tenantId, [X, gone, narrowed]]);
     assert.deepEqual(sources.map((row) => row.source), ['ai_chat'], 'every change under the card\'s source');
+
+    // Giving the company back would not bring the interfaces back: the card is not undone.
+    await assert.rejects(() => env.kad.prepareReversePreview(context, { ...preview(prepared), status: 'executed' }),
+      (error: any) => error.getStatus() === 400 && /cannot be undone/.test(error.message), 'a card that ran its thread is not undone');
+    // A card of the same relation without a thread still is.
+    const added = await env.kad.prepareUpdatePreview(context, { ...ask, remove: [], add: [A] });
+    await env.kad.executePreview(context, preview(added));
+    const reverse = await env.kad.prepareReversePreview(context, { ...preview(added), status: 'executed' });
+    assert.deepEqual(reverse.mutationInput.next_items.map((item: any) => item.payload.company_id), [B], 'the other cards are undone');
   });
 }
 
