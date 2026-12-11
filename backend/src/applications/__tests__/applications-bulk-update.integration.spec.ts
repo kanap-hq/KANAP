@@ -332,6 +332,7 @@ const tests: Array<[string, () => Promise<void>]> = [
       listIds: async (query: Record<string, unknown>) => ({ ids: many.slice(0, Number(query.limit)), total: many.length }),
       update: async () => undefined,
       replaceOwners: async () => undefined,
+      replaceCompanies: async () => undefined,
     };
     const body = { all: true, filters: {}, changes: { lifecycle: 'active' }, dry_run: true };
     const tooMany = (err: any) => err.status === 400 && err.getResponse().code === 'bulk_too_many';
@@ -383,6 +384,57 @@ const tests: Array<[string, () => Promise<void>]> = [
     assert.equal(owners.changes, 1000);
     console.log(`applications bulk: 1000 applications, lifecycle count ${countMs} ms, write ${writeMs} ms; IT owners count ${ownersMs} ms`);
   }, 1000)],
+
+  ['companies: replaced through the writer of the audience; a disabled company refused for the applications that do not hold it', () => inTenant(async (ctx) => {
+    const { runner, tenantId } = ctx;
+    const company = async (name: string, status = 'enabled') => (await runner.query(
+      `INSERT INTO companies (tenant_id, name, country_iso, city, status) VALUES ($1, $2, 'FR', 'Morlaix', $3) RETURNING id::text AS id`, [tenantId, name, status],
+    ))[0].id as string;
+    const north = await company('North');
+    const south = await company('South');
+    const old = await company('Old');
+    const [{ id: sales }] = await runner.query(`INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, 'Sales') RETURNING id::text AS id`, [tenantId, north]);
+    const [{ id: ops }] = await runner.query(`INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, 'Ops') RETURNING id::text AS id`, [tenantId, south]);
+    const owners = new ApplicationsOwnersService(runner.manager.getRepository(Application), new AuditService(runner.manager.getRepository(AuditLog)));
+    const [a0, a1, a2, a3] = ctx.apps;
+    // a0 holds Old (disabled since) with North and its Sales; a1 North and South with Ops; a2 the whole group; a3 none.
+    await owners.replaceCompaniesAndDepartments(a0, { company_ids: [north, old], department_ids: [sales] }, null, { manager: runner.manager });
+    await owners.replaceCompaniesAndDepartments(a1, { company_ids: [north, south], department_ids: [ops] }, null, { manager: runner.manager });
+    await owners.replaceCompaniesAndDepartments(a2, { all_companies: true }, null, { manager: runner.manager });
+    await runner.query(`UPDATE companies SET status = 'disabled' WHERE id = $1`, [old]);
+    const companiesOf = async (id: string) => sorted((await runner.query(`SELECT company_id::text AS id FROM application_companies WHERE application_id = $1`, [id])).map((r: any) => r.id));
+    const departmentsOf = async (id: string) => sorted((await runner.query(`SELECT department_id::text AS id FROM application_departments WHERE application_id = $1`, [id])).map((r: any) => r.id));
+
+    const body = { ids: [a0, a1, a2, a3], changes: { companies: [north, old] } };
+    const dry = await ctx.svc.bulkUpdate({ ...body, dry_run: true }, null, opts(ctx));
+    assert.deepEqual({ rows: dry.rows, changes: dry.changes, unchanged: dry.unchanged, refused: dry.refused }, { rows: 4, changes: 1, unchanged: 1, refused: { company_inactive: 2 } },
+      'a0 holds them already; a2, of the whole group, holds Old and leaves South; Old is disabled and new for a1 and a3');
+
+    const north_only = { ids: [a0, a1, a2, a3], changes: { companies: [north] } };
+    const count = await ctx.svc.bulkUpdate({ ...north_only, dry_run: true }, null, opts(ctx));
+    assert.deepEqual({ changes: count.changes, unchanged: count.unchanged, refused: count.refused }, { changes: 4, unchanged: 0, refused: {} });
+    const done = await ctx.svc.bulkUpdate({ ...north_only, as_of: count.as_of, expected_rows: count.rows, fingerprint: count.fingerprint }, null, opts(ctx));
+    assert.equal(done.changed, 4);
+    for (const id of [a0, a1, a2, a3]) assert.deepEqual(await companiesOf(id), [north], 'the companies replaced');
+    assert.deepEqual(await departmentsOf(a0), [sales], 'the departments of a company kept stay');
+    assert.deepEqual(await departmentsOf(a1), [], 'those of a company removed go with it');
+    const [{ all_companies }] = await runner.query(`SELECT all_companies FROM applications WHERE id = $1`, [a2]);
+    assert.equal(all_companies, false, 'a company removed ends the whole group');
+    assert.equal(
+      (await runner.query(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND table_name = 'application_companies' AND record_id = ANY($2::uuid[])`, [tenantId, [a0, a1, a2, a3]]))[0].n >= 4,
+      true, 'one audit row of the companies per application, for its History',
+    );
+
+    // A refusal for one application among others: the others are written.
+    await owners.replaceCompaniesAndDepartments(a3, { company_ids: [old] }, null, { manager: runner.manager, held: { companyIds: [old], departmentIds: [] } });
+    const mixed = await ctx.svc.bulkUpdate({ ids: [a0, a1, a3], changes: { companies: [old, south] }, dry_run: true }, null, opts(ctx));
+    assert.deepEqual({ changes: mixed.changes, refused: mixed.refused }, { changes: 1, refused: { company_inactive: 2 } }, 'a3 holds Old: only it changes');
+    await assert.rejects(
+      () => ctx.svc.bulkUpdate({ ids: [a0], changes: { companies: ['not-an-id'] }, dry_run: true }, null, opts(ctx)),
+      (error: any) => error.getStatus?.() === 400,
+      'a value that is no id is refused whole',
+    );
+  })],
 ];
 
 void runSpecs('applications-bulk-update', tests);

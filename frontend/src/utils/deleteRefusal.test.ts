@@ -177,6 +177,28 @@ describe('deleteFailureReason', () => {
     expect(deleteFailureReason(many, i18n.fr.t, 'fr')).toContain('(Alpha, Bravo, Charlie et 2 autres)');
   });
 
+  it('names the applications that chose a department, apart from what uses it, then how many more', () => {
+    const apps = ['APP-7 · CRM', 'APP-8 · ERP'];
+    const chosen = { code: 'DEPARTMENT_IN_USE', usages: [{ type: 'applications', total: 2 }], applications: apps };
+    expect(deleteFailureReason(chosen, i18n.en.t, 'en'))
+      .toBe('This department is chosen by 2 applications (APP-7 · CRM and APP-8 · ERP). Disable it instead of deleting it.');
+    expect(deleteFailureReason(chosen, i18n.fr.t, 'fr'))
+      .toBe('Ce département est choisi par 2 applications (APP-7 · CRM et APP-8 · ERP). Désactivez-le plutôt que de le supprimer.');
+    const both = { ...chosen, usages: [{ type: 'opex_lines', total: 1 }, { type: 'applications', total: 2 }] };
+    expect(deleteFailureReason(both, i18n.de.t, 'de')).toContain('verwendet und von 2 Anwendungen (APP-7 · CRM und APP-8 · ERP) gewählt');
+    const move = {
+      code: 'DEPARTMENT_MOVE_IN_USE',
+      params: { name: 'Finance' },
+      usages: [{ type: 'users', total: 1 }, { type: 'applications', total: 7 }],
+      applications: ['APP-1 · A', 'APP-2 · B', 'APP-3 · C', 'APP-4 · D', 'APP-5 · E', 'APP-6 · F', 'APP-7 · G'],
+    };
+    expect(deleteFailureReason(move, i18n.fr.t, 'fr'))
+      .toBe('Le département « Finance » est utilisé par 1 utilisateur et choisi par 7 applications (APP-1 · A, APP-2 · B, APP-3 · C, APP-4 · D, APP-5 · E et 2 autres). Il ne peut pas changer de société.');
+    for (const language of LANGUAGES) {
+      expect(deleteFailureReason(move, i18n[language].t, language)).not.toMatch(/\{\{|ventilation|allocation/);
+    }
+  });
+
   it('names up to five connections by reference and name, then how many more', () => {
     const one = {
       code: 'ASSET_IN_USE',

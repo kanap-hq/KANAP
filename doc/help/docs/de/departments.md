@@ -1,6 +1,6 @@
 # Abteilungen
 
-Abteilungen repräsentieren organisatorische Einheiten innerhalb Ihrer Unternehmen. Verwenden Sie sie, um die Mitarbeiterzahl nach Jahr zu verfolgen, Kosten zuzuordnen und Zielgruppen für Anwendungen zu definieren. Jede Abteilung gehört zu einem Unternehmen und enthält jahresbezogene Mitarbeiterzahldaten, die in Leistungsverrechnungs- und Zuordnungsberechnungen einfließen.
+Abteilungen repräsentieren organisatorische Einheiten innerhalb Ihrer Unternehmen. Verwenden Sie sie, um die Mitarbeiterzahl nach Jahr zu verfolgen, Kosten zuzuordnen und festzuhalten, welche Abteilungen eine Anwendung nutzen. Jede Abteilung gehört zu einem Unternehmen und enthält jahresbezogene Mitarbeiterzahldaten, die in Leistungsverrechnungs- und Zuordnungsberechnungen einfließen.
 
 Um festzuhalten, wer für jede Budgetzeile verantwortlich ist, verwenden Sie [Kostenstellen](cost-centers.md): Anders als Abteilungen lassen sie sich über Unternehmen hinweg gruppieren.
 
@@ -48,7 +48,7 @@ Das Abteilungs-Grid gibt Ihnen einen Überblick über alle Abteilungen mit ihrer
 - **Neu**: Neue Abteilung erstellen (erfordert `departments:member`)
 - **Importieren**: Massenimport von Abteilungen (erfordert `departments:admin`)
 - **Exportieren**: In eine CSV-Datei oder Excel-Arbeitsmappe exportieren (erfordert `departments:admin`)
-- **Ausgewählte löschen**: Ausgewählte Abteilungen entfernen (erfordert `departments:admin`). Eine Abteilung, die in den Zuordnungen von Budgetzeilen verwendet wird, kann nicht gelöscht werden: Deaktivieren Sie sie stattdessen. Vor dem Löschen nennt die Bestätigung die behaltenen Abteilungen mit dem Grund
+- **Ausgewählte löschen**: Ausgewählte Abteilungen entfernen (erfordert `departments:admin`). Eine Abteilung, die in den Zuordnungen von Budgetzeilen verwendet wird oder von Anwendungen gewählt ist, kann nicht gelöscht werden: Deaktivieren Sie sie stattdessen. Die Ablehnung nennt die Anwendungen. Vor dem Löschen nennt die Bestätigung die behaltenen Abteilungen mit dem Grund
 
 ---
 
@@ -69,7 +69,7 @@ Der Übersichts-Tab enthält die Beschreibung. Die übrigen Felder befinden sich
 
 **Was Sie bearbeiten können**:
 - **Name**: Abteilungsname (Pflicht), in der Kopfzeile
-- **Unternehmen**: Übergeordnetes Unternehmen, verknüpft mit den Unternehmen-Stammdaten (Pflicht). Ein Unternehmen, das bereits eine Abteilung mit gleichem Namen hat, wird abgelehnt: „A department with this name already exists in the selected company." Eine Abteilung, die von Personen, Anfragen, Projekten oder Zuordnungen von Budgetzeilen verwendet wird, bleibt in ihrem Unternehmen: Die Änderung wird abgelehnt, und die Meldung zählt auf, was sie verwendet
+- **Unternehmen**: Übergeordnetes Unternehmen, verknüpft mit den Unternehmen-Stammdaten (Pflicht). Ein Unternehmen, das bereits eine Abteilung mit gleichem Namen hat, wird abgelehnt: „A department with this name already exists in the selected company." Eine Abteilung, die von Personen, Anfragen, Projekten, Zuordnungen von Budgetzeilen oder Anwendungen verwendet wird, bleibt in ihrem Unternehmen: Die Änderung wird abgelehnt, und die Meldung zählt auf, was sie verwendet, und nennt die Anwendungen
 - **Beschreibung**: Freitext-Beschreibung
 - **Lebenszyklus**: der Statusschalter, dessen Beschriftung den aktuellen Zustand zeigt (**Aktiviert** oder **Deaktiviert**), und das Datum **Ende der Gültigkeit**. Lassen Sie das Datum leer, damit die Abteilung unbegrenzt aktiv bleibt, oder setzen Sie ein zukünftiges Datum, um ihr Ende zu planen. Ein Wechsel auf **Deaktiviert** setzt das Ende der Gültigkeit auf jetzt: Die Deaktivierung gilt sofort. Solange ein zukünftiges Datum gesetzt ist, zeigt der Schalter **Aktiv bis** und dieses Datum
 
@@ -90,7 +90,7 @@ Der Details-Tab verwaltet jahresbezogene Mitarbeiterzahl-Kennzahlen.
 
 **Funktionsweise**:
 - Die Mitarbeiterzahl wird für das ausgewählte Jahr gespeichert, wenn Sie das Feld verlassen (oder Enter drücken). Alles andere als eine ganze Zahl von 0 oder mehr zeigt „Geben Sie eine ganze Zahl ein, 0 oder mehr." unter dem Feld
-- Die Mitarbeiterzahl fließt in Zielgruppenberechnungen für Anwendungen ein
+- Die Mitarbeiterzahl fließt in die Benutzeranzahl der Anwendungen ein, die die Abteilung wählen
 - Jedes Jahr wird für sich gespeichert: Ein Jahreswechsel lädt den Wert dieses Jahres
 - Wenn die Kennzahlen für das ausgewählte Jahr von einem Administrator **eingefroren** wurden, ist das Feld gesperrt und ein Hinweis besagt, dass ein Budgetadministrator die Sperre aufheben kann (**Budget > Einstellungen > Stammdaten einfrieren**)
 

@@ -94,9 +94,9 @@ Die fachlichen Stakeholder, die für die Anwendung verantwortlich sind. Fügen S
 
 Die Mitglieder des IT-Teams, die für den technischen Betrieb und den Support zuständig sind. Gleicher Mechanismus: Fügen Sie die Personen hinzu.
 
-### Zielgruppe (Optional)
+### Unternehmen und Abteilungen (Optional)
 
-Wählen Sie unter **Zielgruppe** das **Unternehmen** und die **Abteilungen**, die diese Anwendung nutzen. Kadratis berechnet die Anzahl der Benutzer aus Ihren Stammdaten, oder Sie stellen die Berechnung auf manuell um und geben die Zahl selbst ein.
+Wählen Sie die **Unternehmen**, die diese Anwendung nutzen, oder **Gesamter Konzern**, dann die **Abteilungen**, wenn nur einige sie nutzen. Kadratis berechnet die Anzahl der Benutzer aus Ihren Stammdaten. Klicken Sie auf die Zahl, um die Berechnung auf manuell umzustellen und sie selbst einzugeben.
 
 !!! warning "Warum Verantwortliche wichtig sind"
     Verantwortlichkeit macht es einfach, **die richtigen Personen zu erreichen**, wenn es darauf ankommt: geplante Wartung, Serviceunterbrechungen, Upgrade-Entscheidungen, Lizenzverlängerungen. Sie steuert auch die Filter **Meine Apps** und **Apps meines Teams** in der Hauptliste. Ohne Verantwortliche ist die App nur in der Ansicht „Alle Apps" sichtbar. Das heißt, niemand fühlt sich zuständig und niemand wird benachrichtigt.

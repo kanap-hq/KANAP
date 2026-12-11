@@ -1,5 +1,5 @@
 import i18next, { type TFunction } from 'i18next';
-import { refusalUsages, usageTotal } from '../../utils/deleteRefusal';
+import { refusalSentenceParams } from '../../utils/deleteRefusal';
 import { escapeRegExp } from '../../lib/escapeRegExp';
 
 /**
@@ -18,6 +18,8 @@ export type CsvReportMessage = {
   params?: Record<string, string | number>;
   /** What still uses the record, counted per kind (`{{usages}}` in the sentence of `code`). */
   usages?: Array<{ type: string; total: number }>;
+  /** The applications a department's refusal names (reference and name). */
+  applications?: string[];
 };
 
 /** The columns a message names by their keys (`CSV_DUPLICATE_KEY`: `company_name, name`), none when it names none. */
@@ -46,8 +48,8 @@ export function csvMessageText(item: CsvReportMessage, t: TFunction, columnName?
   const params = columnName && columns.length > 0 ? { ...item.params, columns: columns.map(columnName).join(', ') } : item.params;
   // The counts as a refused delete words them ("2 users and 1 OPEX line"), in the language of `t`.
   const language = (t as { lng?: string }).lng || i18next.resolvedLanguage || i18next.language || 'en';
-  const usages = Array.isArray(item.usages) && item.usages.length > 0
-    ? { ...usageTotal(item.usages), usages: refusalUsages(item.usages, undefined, t, language) }
+  const usages = Array.isArray(item.usages)
+    ? refusalSentenceParams(item.code, item.usages, Array.isArray(item.applications) ? item.applications : undefined, t, language)
     : {};
   return t(`errors:${item.code}`, { ...params, ...usages, defaultValue: item.message });
 }

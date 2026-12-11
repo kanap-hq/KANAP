@@ -101,7 +101,7 @@ function csvRows(buffer: Buffer): string[][] {
 
 async function exportCsv(table: string, body: unknown = PAYLOAD) {
   const out = fakeResponse();
-  await new PortfolioRoadmapController(service()).exportRoadmapOccupation({ language: 'en', tz: 'UTC', table }, body as any, ctx, out.res);
+  await new PortfolioRoadmapController(service(), {} as any, {} as any).exportRoadmapOccupation({ language: 'en', tz: 'UTC', table }, body as any, ctx, out.res);
   return csvRows(out.body());
 }
 
@@ -148,7 +148,7 @@ async function testSensitivityLeavesTheOccupation() {
 
 async function testRowsFollowTheScreen() {
   // The answer the screen holds: the generate route for the same payload.
-  const generated = await new PortfolioRoadmapController(service()).generateRoadmap(PAYLOAD as any, ctx);
+  const generated = await new PortfolioRoadmapController(service(), {} as any, {} as any).generateRoadmap(PAYLOAD as any, ctx);
   const expected = screenTables(generated);
   assert.ok(expected.contributors.length >= 5 && expected.teams.length >= 5, 'three contributors, three teams');
   assert.ok(expected.teams.some((row) => row[0] === 'No team'), 'a contributor without a team');
@@ -162,7 +162,7 @@ async function testRowsFollowTheScreen() {
 
 async function testWorkbook() {
   const out = fakeResponse();
-  await new PortfolioRoadmapController(service()).exportRoadmapOccupation(
+  await new PortfolioRoadmapController(service(), {} as any, {} as any).exportRoadmapOccupation(
     { format: 'xlsx', language: 'fr', tz: 'Europe/Paris', table: 'teams' },
     { ...PAYLOAD, scenario: { projectOverrides: [{ projectId: '44444444-4444-4444-8444-444444444444', schedulingMode: 'collaborative' }], scenarioProjects: [] } } as any,
     ctx,
@@ -203,7 +203,7 @@ async function testRefused() {
     [{ table: 'teams' }, 'not a payload', /expected object/],
   ] as Array<[Record<string, unknown>, unknown, RegExp]>) {
     await assert.rejects(
-      () => new PortfolioRoadmapController(service()).exportRoadmapOccupation({ language: 'en', ...query }, body as any, ctx, fakeResponse().res),
+      () => new PortfolioRoadmapController(service(), {} as any, {} as any).exportRoadmapOccupation({ language: 'en', ...query }, body as any, ctx, fakeResponse().res),
       (error: any) => error.getStatus?.() === 400 && message.test(error.message),
       JSON.stringify({ query, body }),
     );

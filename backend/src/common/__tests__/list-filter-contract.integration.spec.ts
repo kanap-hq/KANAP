@@ -287,8 +287,8 @@ async function testEveryOfferedFilterReachesTheDatabase() {
     });
     // The sample applications derive no users (no company figures): four of them get the cases of
     // the rule. Manual (42); IT users of a company read for the closest earlier year (30), plus the
-    // headcount of a department of another company (7); the headcount of a company (50), its own
-    // department skipped; a company with figures for a later year only and no IT users (12).
+    // headcount of a department of another company (7); a company counted by its chosen department
+    // (1000); a company with figures for a later year only and no IT users (12).
     const Y = new Date().getFullYear();
     await app.get(DataSource).transaction(async (m) => {
       const tid = tenant!.tenantId;
@@ -313,7 +313,7 @@ async function testEveryOfferedFilterReachesTheDatabase() {
     });
     const apps = await appRows('/applications?page=1&limit=1000');
     const derivedValues = [...new Set(apps.map((app) => app.derived_total_users))];
-    for (const value of [42, 37, 50, 12]) assert.ok(derivedValues.includes(value), `an application derives ${value} users: ${derivedValues}`);
+    for (const value of [42, 37, 1000, 12]) assert.ok(derivedValues.includes(value), `an application derives ${value} users: ${derivedValues}`);
     for (const value of derivedValues) {
       const filters = JSON.stringify({ derived_total_users: { filterType: 'number', type: 'equals', filter: value } });
       const kept = await appRows(`/applications?page=1&limit=1000&filters=${encodeURIComponent(filters)}`);

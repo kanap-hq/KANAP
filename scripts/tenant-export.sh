@@ -266,6 +266,8 @@ TENANT_TABLES=(
   portfolio_request_team
   portfolio_request_urls
   portfolio_requests
+  portfolio_roadmap_version_projects
+  portfolio_roadmap_versions
   portfolio_settings
   portfolio_skills
   portfolio_sources

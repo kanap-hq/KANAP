@@ -51,6 +51,11 @@ type InterfaceRow = {
   classification_incomplete?: boolean;
   data_category: string;
   contains_pii: boolean;
+  /** The companies of the interface by name: its restriction, else those of its applications. */
+  companies?: string[];
+  restricted_companies?: string[];
+  /** The restriction holds a company of neither application (rule I2, stored before it). */
+  companies_out_of_rule?: boolean;
   bindings_count?: number;
   environment_coverage?: number;
   binding_environments?: string[];
@@ -208,6 +213,12 @@ export default function InterfacesPage() {
     return (res.data || []).map((option) => ({ value: option.value, label: option.label ?? undefined }));
   }, []);
 
+  // The companies the interfaces have by name, and "None" for those without any.
+  const getCompanyValues = useCallback(async (): Promise<CheckboxSetFilterOption[]> => {
+    const res = await api.get<Array<{ value: string | null; label: string | null }>>('/interfaces/filter-values/companies');
+    return (res.data || []).map((option) => ({ value: option.value, label: option.value == null ? t('pages.applications.noCompany') : option.label ?? undefined }));
+  }, [t]);
+
   if (!hasLevel('applications', 'reader')) {
     return <ForbiddenPage resource="applications" level="reader" />;
   }
@@ -222,6 +233,17 @@ export default function InterfacesPage() {
     { value: 'true', label: t('enums.yesNo.yes') },
     { value: 'false', label: t('enums.yesNo.no') },
   ];
+
+  // The first company and "+N", as the owners columns of the applications list.
+  const companiesText = (names?: string[] | null) => {
+    const list = names ?? [];
+    return list.length === 0 ? '—' : `${list[0]}${list.length > 1 ? ` +${list.length - 1}` : ''}`;
+  };
+  const companyFilter = {
+    filter: CheckboxSetFilter,
+    floatingFilterComponent: CheckboxSetFloatingFilter,
+    filterParams: { getValues: getCompanyValues, emptyLabel: t('pages.applications.noCompany') },
+  };
 
   const columns: EnhancedColDef<InterfaceRow>[] = [
     {
@@ -257,6 +279,15 @@ export default function InterfacesPage() {
       headerName: t('pages.interfaces.columns.targetApp'),
       field: 'target_application_name',
       width: 200,
+      cellRenderer: ClickToWorkspace,
+    },
+    {
+      headerName: t('pages.interfaces.columns.companies'),
+      field: 'companies',
+      width: 200,
+      sortable: false,
+      valueFormatter: (p) => companiesText(p.value as string[] | undefined),
+      ...companyFilter,
       cellRenderer: ClickToWorkspace,
     },
     {
@@ -303,6 +334,26 @@ export default function InterfacesPage() {
       headerName: t('pages.interfaces.columns.containsPii'),
       field: 'contains_pii',
       width: 130,
+      ...setFilter(yesNoValues),
+      valueFormatter: (p) => (p.value ? t('enums.yesNo.yes') : t('enums.yesNo.no')),
+      cellRenderer: ClickToWorkspace,
+      defaultHidden: true,
+    },
+    {
+      headerName: t('pages.interfaces.columns.restrictedCompanies'),
+      field: 'restricted_companies',
+      width: 200,
+      sortable: false,
+      valueFormatter: (p) => companiesText(p.value as string[] | undefined),
+      ...companyFilter,
+      cellRenderer: ClickToWorkspace,
+      defaultHidden: true,
+    },
+    {
+      headerName: t('pages.interfaces.columns.companiesOutOfRule'),
+      field: 'companies_out_of_rule',
+      width: 200,
+      sortable: false,
       ...setFilter(yesNoValues),
       valueFormatter: (p) => (p.value ? t('enums.yesNo.yes') : t('enums.yesNo.no')),
       cellRenderer: ClickToWorkspace,

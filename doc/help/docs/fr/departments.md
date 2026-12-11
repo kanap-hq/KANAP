@@ -1,6 +1,6 @@
 # Départements
 
-Les départements représentent les unités organisationnelles au sein de vos sociétés. Utilisez-les pour suivre l'effectif par année, ventiler les coûts et définir les audiences pour les applications. Chaque département appartient à une société et porte des données d'effectif annuelles qui alimentent les calculs de refacturation et de ventilation.
+Les départements représentent les unités organisationnelles au sein de vos sociétés. Utilisez-les pour suivre l'effectif par année, ventiler les coûts et indiquer quels départements utilisent une application. Chaque département appartient à une société et porte des données d'effectif annuelles qui alimentent les calculs de refacturation et de ventilation.
 
 Pour indiquer qui porte chaque ligne budgétaire, utilisez les [Centres de coûts](cost-centers.md) : contrairement aux départements, ils peuvent être regroupés entre plusieurs sociétés.
 
@@ -48,7 +48,7 @@ La grille des départements vous offre une vue d'ensemble de tous les départeme
 - **Nouveau** : Créer un nouveau département (nécessite `departments:member`)
 - **Importer** : Import en masse de départements (nécessite `departments:admin`)
 - **Exporter** : Exporter dans un fichier CSV ou un classeur Excel (nécessite `departments:admin`)
-- **Supprimer la sélection** : Supprimer les départements sélectionnés (nécessite `departments:admin`). Un département utilisé dans les ventilations de lignes budgétaires ne peut pas être supprimé : désactivez-le plutôt. Avant toute suppression, la confirmation liste les départements conservés, avec la raison
+- **Supprimer la sélection** : Supprimer les départements sélectionnés (nécessite `departments:admin`). Un département utilisé dans les ventilations de lignes budgétaires, ou choisi par des applications, ne peut pas être supprimé : désactivez-le plutôt. Le refus nomme les applications. Avant toute suppression, la confirmation liste les départements conservés, avec la raison
 
 ---
 
@@ -69,7 +69,7 @@ L'onglet Vue d'ensemble contient la description. Les autres champs se trouvent d
 
 **Ce que vous pouvez modifier** :
 - **Nom** : Nom du département (obligatoire), dans l'en-tête
-- **Société** : Société parente, liée aux Sociétés du référentiel (obligatoire). Une société qui a déjà un département du même nom est refusée : « A department with this name already exists in the selected company. » Un département qu'utilisent des personnes, des demandes, des projets ou des ventilations de lignes budgétaires reste dans sa société : le changement est refusé, et le message compte ce qui l'utilise
+- **Société** : Société parente, liée aux Sociétés du référentiel (obligatoire). Une société qui a déjà un département du même nom est refusée : « A department with this name already exists in the selected company. » Un département qu'utilisent des personnes, des demandes, des projets, des ventilations de lignes budgétaires ou des applications reste dans sa société : le changement est refusé, et le message compte ce qui l'utilise et nomme les applications
 - **Description** : Description libre
 - **Cycle de vie** : l'interrupteur de statut, dont le libellé indique l'état actuel (**Activé** ou **Désactivé**), et la date de **Fin de validité**. Laissez la date vide pour que le département reste actif indéfiniment, ou fixez une date future pour programmer sa fin. Passer à **Désactivé** fixe la fin de validité à maintenant : la désactivation est immédiate. Tant qu'une date future est fixée, l'interrupteur affiche **Actif jusqu'au** et cette date
 
@@ -90,7 +90,7 @@ L'onglet Détails gère les métriques d'effectif année par année.
 
 **Comment ça fonctionne** :
 - L'effectif est enregistré pour l'année sélectionnée quand vous quittez le champ (ou appuyez sur Entrée). Toute valeur autre qu'un nombre entier de zéro ou plus affiche « Saisissez un nombre entier, 0 ou plus. » sous le champ
-- L'effectif alimente les calculs d'audience pour les applications
+- L'effectif alimente le nombre d'utilisateurs des applications qui choisissent le département
 - Chaque année est enregistrée séparément : changer d'année charge la valeur de cette année
 - Si les métriques pour l'année sélectionnée ont été **gelées** (par un administrateur), le champ est verrouillé et un avis indique qu'un administrateur budgétaire peut les dégeler (**Budget > Paramètres > Geler le référentiel**)
 

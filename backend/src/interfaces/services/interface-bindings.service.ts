@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { validate as isUuid } from 'uuid';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
@@ -12,7 +13,8 @@ import { InterfaceLink } from '../interface-link.entity';
 import { InterfaceDataResidency } from '../interface-data-residency.entity';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { Application } from '../../applications/application.entity';
-import { AuditService } from '../../audit/audit.service';
+import { AuditService, AuditSourceOptions } from '../../audit/audit.service';
+import { assertRestrictionAdds, interfaceBadRequest, lockInterfaceApplications, readInterfaceCompanies } from '../interface-companies';
 import { assertWebLinkUrl } from '../../common/web-link-url';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
@@ -397,47 +399,83 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
   }
 
   /**
-   * List companies for an interface.
+   * The restriction of an interface (`interface-companies.ts`): its links, each with its company's
+   * name and whether it breaks rule I2 (`out_of_rule`).
    */
   async listCompanies(interfaceId: string, opts?: ServiceOpts) {
     const mg = opts?.manager ?? this.repo.manager;
-    return mg.getRepository(InterfaceCompany).find({ where: { interface_id: interfaceId } as any });
+    const id = await this.resolveInterfaceIdentifier(interfaceId, mg);
+    const intf = await this.getRepo(mg).findOne({ where: { id } });
+    if (!intf) throw new NotFoundException('Interface not found');
+    const links = await mg.getRepository(InterfaceCompany).find({ where: { interface_id: id, tenant_id: intf.tenant_id } as any });
+    const read = (await readInterfaceCompanies(mg, intf.tenant_id, [id])).get(id);
+    const byCompany = new Map((read?.restriction ?? []).map((link) => [link.company_id, link]));
+    return links.map((link) => ({ ...link, name: byCompany.get(link.company_id)?.name ?? null, out_of_rule: byCompany.get(link.company_id)?.out_of_rule ?? false }));
   }
 
   /**
-   * Bulk replace companies for an interface.
+   * Replaces the restriction of an interface, by difference (the links kept keep their id and date).
+   * Empty, the interface's companies are computed again: an explicit gesture, allowed. A company
+   * added must be a company of the source or of the target (rule I2), checked with both applications
+   * locked (`lockInterfaceApplications`), then the interface; a link already out of rule may stay or
+   * go. `audit`: the source of the audit row when it is not the person on the screen (Kad's card).
    */
-  async bulkReplaceCompanies(interfaceId: string, companyIds: string[], userId?: string | null, opts?: ServiceOpts) {
+  async bulkReplaceCompanies(
+    interfaceId: string,
+    companyIds: string[],
+    userId?: string | null,
+    opts?: ServiceOpts & { audit?: AuditSourceOptions },
+  ) {
     const mg = opts?.manager ?? this.repo.manager;
-    const repo = mg.getRepository(InterfaceCompany);
-    const existing = await repo.find({ where: { interface_id: interfaceId } as any });
-    const beforeState = existing.map((c) => c.company_id).sort();
-    if (existing.length) await repo.delete({ id: In(existing.map((x) => x.id)) as any });
-    let afterRows: InterfaceCompany[] = [];
-    if (companyIds && companyIds.length) {
-      const rows = companyIds.map((cid) =>
-        repo.create({
-          interface_id: interfaceId,
-          company_id: cid,
-        }),
-      );
-      afterRows = await repo.save(rows);
+    const id = await this.resolveInterfaceIdentifier(interfaceId, mg);
+    const found = await this.getRepo(mg).findOne({ where: { id } });
+    if (!found) throw new NotFoundException('Interface not found');
+    const tenantId = found.tenant_id;
+    await lockInterfaceApplications(mg, tenantId, [found.source_application_id, found.target_application_id]);
+    const [intf]: Array<{ source_application_id: string | null; target_application_id: string | null }> = await mg.query(
+      `SELECT source_application_id::text AS source_application_id, target_application_id::text AS target_application_id
+         FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR UPDATE`,
+      [tenantId, id],
+    );
+    if (!intf) throw new NotFoundException('Interface not found');
+    if (intf.source_application_id !== found.source_application_id || intf.target_application_id !== found.target_application_id) {
+      throw new ConflictException('The applications of the interface changed meanwhile. Reload the page.');
     }
-    const afterState = afterRows.map((c) => c.company_id).sort();
-    if (JSON.stringify(beforeState) !== JSON.stringify(afterState)) {
+    const next = Array.from(new Set((Array.isArray(companyIds) ? companyIds : []).map((cid) => String(cid ?? '').trim().toLowerCase()).filter(Boolean)));
+    if (next.some((cid) => !isUuid(cid))) throw interfaceBadRequest('INTERFACE_COMPANY_INVALID', 'company_ids must be a list of ids.');
+    const stored: string[] = (await mg.query(
+      `SELECT company_id::text AS company_id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2`,
+      [tenantId, id],
+    )).map((row: { company_id: string }) => row.company_id);
+    const storedSet = new Set(stored);
+    const nextSet = new Set(next);
+    const added = next.filter((cid) => !storedSet.has(cid));
+    const removed = stored.filter((cid) => !nextSet.has(cid));
+    await assertRestrictionAdds(mg, tenantId, intf, added);
+    if (removed.length > 0) {
+      await mg.query(`DELETE FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2 AND company_id = ANY($3::uuid[])`, [tenantId, id, removed]);
+    }
+    if (added.length > 0) {
+      await mg.query(
+        `INSERT INTO interface_companies (tenant_id, interface_id, company_id) SELECT $1, $2, unnest($3::uuid[])`,
+        [tenantId, id, added],
+      );
+    }
+    if (added.length > 0 || removed.length > 0) {
       await this.audit.log(
         {
           table: 'interface_companies',
-          recordId: interfaceId,
+          recordId: id,
           action: 'update',
-          before: beforeState,
-          after: afterState,
+          before: [...stored].sort(),
+          after: [...next].sort(),
           userId: userId ?? null,
+          ...(opts?.audit ? { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null } : {}),
         },
         { manager: mg },
       );
     }
-    return this.listCompanies(interfaceId, { manager: mg });
+    return this.listCompanies(id, { manager: mg });
   }
 
   /**

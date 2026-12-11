@@ -55,6 +55,10 @@ The default is **Production**. Bindings shown in the side panel and the linked i
 
 Tick the lifecycle statuses of the interfaces to show (Active, Planned, Deprecated, etc.). Defaults to **Active**.
 
+### Company
+
+Pick one or more companies to show only the interfaces that serve one of them, with their applications. The companies of an interface are those it is restricted to, or else those computed from its two applications (see [Companies of an interface](interfaces.md#companies-of-an-interface)). Defaults to **All companies**.
+
 ### Applications
 
 Focus the map on specific applications or services:
@@ -123,6 +127,7 @@ The map supports URL parameters for sharing specific views:
 | `environment` | Pre-select an environment | `prod`, `dev` |
 | `lifecycles` | Pre-select lifecycle filters (comma-separated) | `active,planned` |
 | `focusInterfaceId` | Highlight a specific interface | UUID |
+| `companies` | Pre-select companies (comma-separated) | UUIDs |
 | `rootIds` | Pre-select applications to focus on (comma-separated) | UUIDs |
 | `depth` | Set the depth limit | `1`, `2`, `all` |
 

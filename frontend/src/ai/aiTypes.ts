@@ -78,6 +78,8 @@ export type AiPreviewRelationItem = {
   environment?: string | null;
   /** The cluster that contains the asset, for a host link a cluster's write replaces. */
   host?: string | null;
+  /** What goes with an interface a company removal deletes, counted per kind (`legs`, `bindings`, ...). */
+  contents?: Record<string, number>;
 };
 
 /** How the columns of an attached spreadsheet map to an import's template (`prepare_import_mapping`). */

@@ -1,0 +1,199 @@
+import 'dotenv/config';
+import type { QueryRunner } from 'typeorm';
+import { CsvExportService } from '../../common/csv/csv-export.service';
+import { CsvImportService } from '../../common/csv/csv-import.service';
+import { CsvJsonValidators } from '../../common/csv/csv-json-validators';
+import { CsvResolverService } from '../../common/csv/csv-resolver.service';
+import type { CsvImportParams, CsvImportResult } from '../../common/csv';
+import { AuditLog } from '../../audit/audit.entity';
+import { AuditService } from '../../audit/audit.service';
+import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { Location } from '../../locations/location.entity';
+import { Tenant } from '../../tenants/tenant.entity';
+import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
+import { Application } from '../application.entity';
+import { ApplicationsCsvService } from '../applications-csv.service';
+import { ApplicationsCrudService } from '../services/applications-crud.service';
+import { ApplicationsListService } from '../services/applications-list.service';
+import { ApplicationsOwnersService } from '../services/applications-owners.service';
+
+// The Companies and Departments columns of the applications file. The export writes the names,
+// separated by `;`, a department with its company when the application has more than one, and the
+// whole group by its reserved word `__ALL__`; imported back as it is, it changes nothing. The import
+// reads names and references, keeps what a blank cell leaves, and writes each row through the
+// writer of the audience: a value it refuses (unknown, disabled and new, outside the companies,
+// ambiguous) is an error of its row, the other rows read on.
+
+type Ctx = {
+  runner: QueryRunner;
+  tenantId: string;
+  csv: ApplicationsCsvService;
+  apps: Record<'alpha' | 'beta' | 'gamma' | 'delta', string>;
+  companies: Record<'north' | 'south' | 'old', string>;
+  departments: Record<'financeNorth' | 'salesNorth' | 'financeSouth' | 'opsSouth', string>;
+};
+
+async function inTenant(fn: (ctx: Ctx) => Promise<void>) {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'app-csv-companies');
+    const manager = runner.manager;
+    const audit = new AuditService(manager.getRepository(AuditLog));
+    const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), audit);
+    const resolver = new CsvResolverService();
+    const repo = manager.getRepository(Application);
+    const csv = new ApplicationsCsvService(
+      repo, null as any, null as any,
+      new CsvExportService(resolver), new CsvImportService(resolver, new CsvJsonValidators()), resolver, audit,
+      new ApplicationsListService(repo), settings,
+    );
+    const crud = new ApplicationsCrudService(repo, audit, null as any, settings, null as any);
+    const owners = new ApplicationsOwnersService(repo, audit);
+    const company = async (name: string, status = 'enabled') => (await runner.query(
+      `INSERT INTO companies (tenant_id, name, country_iso, city, status) VALUES ($1, $2, 'FR', 'Quimper', $3) RETURNING id::text AS id`,
+      [tenantId, name, status],
+    ))[0].id as string;
+    const department = async (companyId: string, name: string) => (await runner.query(
+      `INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, $3) RETURNING id::text AS id`, [tenantId, companyId, name],
+    ))[0].id as string;
+    const companies = { north: await company('North'), south: await company('South'), old: await company('Old', 'disabled') };
+    const departments = {
+      financeNorth: await department(companies.north, 'Finance'),
+      salesNorth: await department(companies.north, 'Sales'),
+      financeSouth: await department(companies.south, 'Finance'),
+      opsSouth: await department(companies.south, 'Ops'),
+    };
+    const app = async (name: string, audience?: { all_companies?: boolean; company_ids?: string[]; department_ids?: string[] }) => {
+      const created = await crud.create({ name } as any, null, { manager });
+      if (audience) await owners.replaceCompaniesAndDepartments(created.id, audience, null, { manager });
+      return created.id as string;
+    };
+    const apps = {
+      alpha: await app('Alpha', { company_ids: [companies.north, companies.south], department_ids: [departments.financeNorth, departments.opsSouth] }),
+      beta: await app('Beta', { all_companies: true }),
+      gamma: await app('Gamma', { company_ids: [companies.north], department_ids: [departments.salesNorth] }),
+      delta: await app('Delta'),
+    };
+    await fn({ runner, tenantId, csv, apps, companies, departments });
+  });
+}
+
+function importCsv(ctx: Ctx, content: string | Buffer, params: Partial<CsvImportParams> = {}): Promise<CsvImportResult> {
+  return ctx.csv.import(
+    { buffer: Buffer.isBuffer(content) ? content : Buffer.from(content), originalname: 'apps.csv' } as Express.Multer.File,
+    { dryRun: false, operation: 'upsert', ...params },
+    { manager: ctx.runner.manager, tenantId: ctx.tenantId, access: { isAdmin: true, permissions: {} } },
+  );
+}
+
+/** An application's audience: the flag, its companies and departments by id, sorted. */
+async function audienceOf(ctx: Ctx, appId: string) {
+  const [row] = await ctx.runner.query(`SELECT all_companies FROM applications WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, appId]);
+  const ids = async (sql: string) => (await ctx.runner.query(sql, [ctx.tenantId, appId])).map((r: any) => r.id).sort();
+  return {
+    all: row.all_companies as boolean,
+    companies: await ids(`SELECT company_id::text AS id FROM application_companies WHERE tenant_id = $1 AND application_id = $2`),
+    departments: await ids(`SELECT department_id::text AS id FROM application_departments WHERE tenant_id = $1 AND application_id = $2`),
+  };
+}
+
+/** The rows of a CSV export, by column. */
+function rowsOf(content: string): Array<Record<string, string>> {
+  const lines = content.replace(/^﻿/, '').split(/\r?\n/).filter(Boolean);
+  // The separator of the file's language: `,` in English, `;` in French.
+  const separator = (lines[0].match(/;/g) ?? []).length > (lines[0].match(/,/g) ?? []).length ? ';' : ',';
+  const split = (line: string) => {
+    const cells: string[] = [];
+    let cell = '';
+    let quoted = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i];
+      if (quoted) {
+        if (ch === '"' && line[i + 1] === '"') { cell += '"'; i += 1; } else if (ch === '"') quoted = false; else cell += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === separator) { cells.push(cell); cell = ''; } else cell += ch;
+    }
+    cells.push(cell);
+    return cells;
+  };
+  const header = split(lines[0]);
+  return lines.slice(1).map((line) => Object.fromEntries(split(line).map((cell, i) => [header[i], cell])));
+}
+
+async function testExportImportsBackUnchanged() {
+  await inTenant(async (ctx) => {
+    const before = await Promise.all(Object.values(ctx.apps).map((id) => audienceOf(ctx, id)));
+    for (const language of ['en', 'fr'] as const) {
+      const exported = await ctx.csv.export({ manager: ctx.runner.manager, tenantId: ctx.tenantId, language, scope: 'data' });
+      const rows = rowsOf(exported.content);
+      const [companies, departments] = language === 'fr' ? ['Sociétés', 'Départements'] : ['Companies', 'Departments'];
+      const byName = new Map(rows.map((row) => [row[language === 'fr' ? 'Nom' : 'Name'], row]));
+      assert.equal(byName.get('Alpha')?.[companies], 'North; South', `${language}: the names, separated by ;`);
+      assert.equal(byName.get('Alpha')?.[departments], 'Finance · North; Ops · South', `${language}: each department with its company`);
+      assert.equal(byName.get('Beta')?.[companies], '__ALL__', `${language}: the whole group by its reserved word`);
+      assert.equal(byName.get('Gamma')?.[departments], 'Sales', `${language}: one company, the name alone`);
+      assert.equal(byName.get('Delta')?.[companies], '', `${language}: none`);
+
+      const check = await importCsv(ctx, exported.content, { dryRun: true });
+      assert.deepEqual(check.errors, [], `${language}: the export imports back without an error`);
+      assert.deepEqual([check.inserted, check.updated, check.unchanged, check.cleared], [0, 0, 4, 0], `${language}: nothing changes`);
+      const load = await importCsv(ctx, exported.content);
+      assert.equal(load.ok, true, JSON.stringify(load.errors));
+      assert.deepEqual(await Promise.all(Object.values(ctx.apps).map((id) => audienceOf(ctx, id))), before, `${language}: the audiences stay`);
+    }
+  });
+}
+
+async function testImportRefusesRowByRow() {
+  await inTenant(async (ctx) => {
+    const lines = [
+      'name,companies,departments',
+      'Alpha,North,',
+      'Delta,__ALL__,Ops',
+      'Gamma,Old,',
+      'Epsilon,South,Sales',
+      'Zeta,Nowhere,',
+      'Eta,COMP-1; South,Finance',
+      'Beta,-,',
+    ];
+    const check = await importCsv(ctx, lines.join('\n') + '\n', { dryRun: true });
+    assert.equal(check.ok, false);
+    const errors = check.errors.map((error) => `${error.row} ${error.column} ${error.code}`).sort();
+    assert.deepEqual(errors, [
+      '4 companies APPLICATION_COMPANY_INACTIVE',
+      '5 departments APPLICATION_DEPARTMENT_OUTSIDE_COMPANIES',
+      '6 companies APPLICATION_COMPANY_NOT_FOUND',
+      '7 departments APPLICATION_DEPARTMENT_AMBIGUOUS',
+    ], 'each refusal for its row, coded as the writer\'s, the other rows read on');
+    assert.equal(check.errors.find((error) => error.row === 4)?.params?.name, 'Old', 'the refusal names the company');
+    assert.deepEqual(await audienceOf(ctx, ctx.apps.alpha), {
+      all: false, companies: [ctx.companies.north, ctx.companies.south].sort(), departments: [ctx.departments.financeNorth, ctx.departments.opsSouth].sort(),
+    }, 'a check writes nothing');
+
+    // The rows without an error: the check counts what they remove, the load writes them.
+    const good = [lines[0], lines[1], lines[2], lines[7]].join('\n') + '\n';
+    const second = await importCsv(ctx, good, { dryRun: true });
+    assert.deepEqual(second.errors, []);
+    assert.deepEqual([second.updated, second.cleared], [3, 2 + 3], 'Alpha leaves South and Ops, Beta its three companies');
+    const load = await importCsv(ctx, good);
+    assert.equal(load.ok, true, JSON.stringify(load.errors));
+    assert.deepEqual(await audienceOf(ctx, ctx.apps.alpha), { all: false, companies: [ctx.companies.north], departments: [ctx.departments.financeNorth] },
+      'new companies, the departments of the companies kept stay');
+    assert.deepEqual(await audienceOf(ctx, ctx.apps.delta), {
+      all: true, companies: Object.values(ctx.companies).sort(), departments: [ctx.departments.opsSouth],
+    }, 'the whole group, and a department found by its name');
+    assert.deepEqual(await audienceOf(ctx, ctx.apps.beta), { all: false, companies: [], departments: [] }, '- empties the companies');
+    const history = await ctx.runner.query(
+      `SELECT table_name FROM audit_log WHERE tenant_id = $1 AND record_id = $2 AND table_name IN ('application_companies', 'application_departments')`,
+      [ctx.tenantId, ctx.apps.alpha],
+    );
+    assert.ok(history.length >= 2, 'the writer\'s audit rows, for the History');
+  });
+}
+
+runSpecs('application-csv-companies.integration.spec', [
+  ['export imports back unchanged', testExportImportsBackUnchanged],
+  ['import refuses row by row', testImportRefusesRowByRow],
+]).catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

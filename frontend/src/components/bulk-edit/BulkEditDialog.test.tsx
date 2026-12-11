@@ -132,6 +132,17 @@ describe('BulkEditDialog', () => {
     expect(save()).toBeEnabled();
   });
 
+  it('words the refusals of a change of the companies of applications', async () => {
+    post.mockResolvedValue({ data: { ...COUNT, refused: { company_inactive: 2, company_not_found: 1 } } });
+    renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'pick s-1' }));
+    await waitFor(() => expect(status().textContent).toContain('3 refused:'));
+    expect(within(status()).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Company disabled: 2',
+      'Company deleted since: 1',
+    ]);
+  });
+
   it('leaves out the line of the rows already holding the value when there are none', async () => {
     post.mockResolvedValue({ data: { ...COUNT, unchanged: 0, refused: {} } });
     renderDialog();

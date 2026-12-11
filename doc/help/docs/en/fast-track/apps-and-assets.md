@@ -94,9 +94,9 @@ The business stakeholders accountable for the application. Add one or more peopl
 
 The IT team members responsible for technical operations and support. Same mechanism: add the people.
 
-### Audience (Optional)
+### Companies and departments (Optional)
 
-Under **Audience**, pick the **Company** and **Departments** that use this application. Kadratis calculates the number of users from your master data, or you can switch the calculation to manual and type the number yourself.
+Pick the **Companies** that use this application, or **Whole group**, then the **Departments** if only some of them use it. Kadratis calculates the number of users from your master data. Click the number to switch the calculation to manual and type it yourself.
 
 !!! warning "Why owners matter"
     Ownership makes it easy to **reach the right people** when it matters: planned maintenance, service disruptions, upgrade decisions, license renewals. It also drives the **My apps** and **My team's apps** scope filters on the main list. Without owners, the app is only visible in the "All apps" view, which means nobody feels responsible for it, and nobody gets notified.

@@ -6,7 +6,8 @@
  * - A project she may not read keeps its bars and its load, under an opaque key of the response
  *   (`hidden-1`, `hidden-2`...), the same wherever it appears; no name, reference or id.
  * - Without the portfolio reports no person is named: every person becomes her team (no team:
- *   `teamId` null), the persons of a team put together with their number, their days summed.
+ *   `teamId` null), the persons of a team put together with their number, their days summed; the
+ *   author of the version in force is not named.
  */
 import type {
   PlanningRoadmapHolder,
@@ -18,6 +19,7 @@ import type {
 } from '../dto/planning-roadmap.dto';
 import type { PlaceHolder, UnscheduledReason } from './portfolio-planning-calculation';
 import type { PlanningInput, PlanningProject } from './portfolio-planning-prepare';
+import type { RoadmapVersionHeader } from './portfolio-planning-reading';
 import type { RoadmapResult } from './portfolio-planning-roadmap';
 
 /** The input of the calculation and what the response names beside it. */
@@ -27,6 +29,8 @@ export interface PlanningData {
   /** Contributor cards by person: `MEM-` number, team, availability in days per month. */
   cards: Record<string, { ref: number; teamId: string | null; availability: number }>;
   teams: Array<{ id: string; name: string }>;
+  /** The version in force, or null when none has been validated. */
+  version: RoadmapVersionHeader | null;
 }
 
 export interface RoadmapView {
@@ -151,10 +155,16 @@ export function presentRoadmap(result: RoadmapResult, data: PlanningData, view: 
   );
 
   return {
-    launch: 'open',
+    launch: result.launch,
     today: input.today,
     weekZero: result.weekZero,
     settings: { ...input.settings },
+    // Its author is a person: named only to whom reads the persons.
+    version: data.version && {
+      number: data.version.number,
+      validatedAt: data.version.validatedAt,
+      validatedBy: view.readsPersons ? data.version.validatedBy : null,
+    },
     readsPersons: view.readsPersons,
     projects,
     onHold: input.projects.filter((p) => p.status === 'on_hold').map(header),

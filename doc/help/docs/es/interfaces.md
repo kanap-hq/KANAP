@@ -42,6 +42,7 @@ La cuadrícula de Interfaces muestra su registro de integraciones de un vistazo.
 - **Nombre**: Nombre de la interfaz
 - **Entornos**: Puntos de colores que muestran qué entornos ya tienen enlaces configurados (p. ej., PROD, QA, DEV)
 - **App de origen** y **App de destino**: Las aplicaciones conectadas
+- **Empresas**: Las empresas de la interfaz (consulte [Empresas de una interfaz](#companies-of-an-interface))
 - **Ciclo de vida**: Estado actual
 - **Criticidad**: Importancia para el negocio
 - **Creado**: Cuándo se creó el registro
@@ -51,6 +52,8 @@ La cuadrícula de Interfaces muestra su registro de integraciones de un vistazo.
 - **Proceso de negocio**: Proceso de negocio vinculado
 - **Categoría de datos**: Tipo de datos transferidos
 - **Contiene PII**: Si la interfaz maneja datos personales
+- **Restringida a**: Las empresas a las que la interfaz está restringida, cuando lo está
+- **Empresa fuera de las aplicaciones**: **Sí** cuando la restricción nombra una empresa de ninguna de las dos aplicaciones
 - **Cobertura de entornos**: Número de entornos con al menos un enlace
 - **Enlaces**: Número total de enlaces de entorno
 
@@ -58,6 +61,8 @@ La cuadrícula de Interfaces muestra su registro de integraciones de un vistazo.
 
 - Búsqueda rápida en todas las columnas de texto
 - Filtros de columna en las columnas de texto
+- **Empresas** y **Restringida a** filtran por empresa. **Ninguna** encuentra las interfaces sin empresa
+- **Empresa fuera de las aplicaciones** filtra por **Sí** para encontrar las restricciones que revisar
 - **Ciclo de vida**, **Criticidad**, **Proceso de negocio**, **Categoría de datos** y **Contiene PII** usan filtros de casillas, así que puede elegir varios valores a la vez. El filtro **Criticidad** ofrece también **(Vacío)** para las interfaces sin criticidad
 
 **Ordenación**:
@@ -96,7 +101,7 @@ El panel lateral permanece visible en cada pestaña. Haga clic en su pestaña **
 
 - **Responsables de negocio**: Partes interesadas del negocio responsables de la integración
 - **Responsables de IT**: Miembros del equipo técnico responsables del mantenimiento
-- **Empresas afectadas**: Las empresas a las que afecta la integración
+- **Empresas**: Las empresas a las que sirve la interfaz. Consulte [Empresas de una interfaz](#companies-of-an-interface)
 
 **Datos y conformidad**:
 
@@ -107,6 +112,21 @@ El panel lateral permanece visible en cada pestaña. Haga clic en su pestaña **
 - **Residencia de los datos**: Países por donde fluyen los datos
 
 Los cambios en los campos del panel lateral se guardan automáticamente, de modo que puede actualizar propiedades desde cualquier pestaña sin cambiar de contexto. Las aplicaciones de origen y destino, el tipo de ruta y el middleware se definen en la pestaña Flujo.
+
+### Empresas de una interfaz { #companies-of-an-interface }
+
+Kadratis calcula las empresas de una interfaz a partir de sus dos aplicaciones (consulte [Aplicaciones](applications.md#panel-de-propiedades)):
+
+- las empresas que el origen y el destino tienen en común;
+- sin empresa en común, las empresas de ambas.
+
+Por ejemplo, SAP usado por A, B y C que envía a Salesforce usado por A y B sirve a A y B. Una aplicación de A que envía a una aplicación de B sirve a A y B. Las empresas siguen los cambios de las dos aplicaciones. El campo **Empresas** tiene entonces **Automático** marcado, seguido de estas empresas. Está marcado de forma predeterminada.
+
+**Restringir una interfaz**: cuando las mismas dos aplicaciones intercambian datos distintos para cada empresa, cree una interfaz por empresa y marque sus empresas en el campo **Empresas**. Marcar una empresa desmarca **Automático** y restringe la interfaz a las empresas marcadas. El campo solo ofrece las empresas del origen y del destino. Vuelva a marcar **Automático**, o desmarque la última empresa, para volver a las empresas calculadas. Cambiar el origen o el destino se rechaza cuando la restricción nombra una empresa de ninguna de las dos nuevas aplicaciones.
+
+Una empresa de la restricción que ya no es una empresa del origen ni del destino lleva un icono de advertencia. Desmárquela para quitarla. El filtro **Empresa fuera de las aplicaciones** de la lista encuentra estas interfaces.
+
+Cuando se quita una empresa de una aplicación, las interfaces restringidas a ella la pierden, o se eliminan cuando era su única empresa. La ficha de la aplicación las lista antes de guardar nada. Consulte [Quitar una empresa](applications.md#removing-a-company).
 
 ---
 
@@ -263,7 +283,7 @@ Use esto cuando desee una copia independiente de una interfaz, típicamente para
 | Tramos (extract / transform / load / direct) | Sí |
 | Aplicaciones middleware | Sí |
 | Responsables (negocio e IT) | Sí |
-| Empresas afectadas | Sí |
+| Empresas de la restricción | Sí |
 | Dependencias | Sí |
 | Identificadores clave | Sí |
 | Enlaces a URLs externas | Sí |
@@ -290,6 +310,12 @@ Use esto al actualizar una aplicación a una nueva versión y necesite migrar in
 | Enlaces | Opcional (instancias sin cambios) | Opcional (instancias mapeadas a la nueva app) |
 | Ciclo de vida | Preservado | Restablecido a Propuesto |
 | Sufijo de nombre | " - copia" | " (nueva versión)" |
+
+---
+
+## Preguntar al asistente
+
+[Kad](ai-assistant.md) lee las empresas de cada interfaz, calculadas o restringidas. También restringe una interfaz a algunas empresas, o quita la restricción, como una vista previa que usted aprueba.
 
 ---
 

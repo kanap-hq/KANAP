@@ -18,8 +18,9 @@ const RULE = /record-membership|csv-membership/;
 /** The files that write these columns without the rule, and why. */
 const EXEMPT: Record<string, string> = {
   'ai/query/ai-chargeback.query.ts': 'reads: builds report rows, writes no record',
-  'ai/mutation/ai-relation-mutation-support.service.ts': "an application's departments: a link list, with no company next to it",
-  'applications/services/applications-owners.service.ts': "an application's departments: a link list, with no company next to it",
+  'ai/mutation/ai-relation-mutation-support.service.ts': "hands an application's departments to ApplicationsOwnersService, which checks them",
+  'applications/services/applications-owners.service.ts': "an application's departments: checked there (the company of each one chosen is among the application's companies)",
+  'applications/services/applications-lifecycle.service.ts': "a new version's departments: handed to ApplicationsOwnersService, which checks them",
   'departments/department-metrics.service.ts': "a department's yearly metrics, keyed by the department alone",
   'departments/departments.service.ts': 'the departments themselves: their company is the parent, not a pair to check',
   'knowledge/knowledge.service.ts': "a document's classifications: checked there (a stream of another category is refused)",
@@ -28,6 +29,7 @@ const EXEMPT: Record<string, string> = {
   'portfolio/services/portfolio-roadmap.service.ts': 'reads: the roadmap shows the stream, writes no record',
   'spend/allocation-save.ts': "a budget line's allocations: checked there (the department gives its company, a mismatch is refused)",
   'spend/budget-allocation-operations.ts': "copies a version's allocations, already saved under allocation-save.ts",
+  'technologies/application-conversion.service.ts': "reads an application's departments to count its audience, writes none",
 };
 
 function sources(dir: string): string[] {

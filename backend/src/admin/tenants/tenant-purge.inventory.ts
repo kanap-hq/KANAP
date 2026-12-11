@@ -46,6 +46,10 @@ export const TENANT_PURGE_TABLES = [
   'portfolio_cost_items',
   // Before the projects and the persons its photos reference
   'portfolio_project_cost_baselines',
+  // Before the projects (and the versions) the rows of a version reference
+  'portfolio_roadmap_version_projects',
+  // Before the persons who validated them
+  'portfolio_roadmap_versions',
   'portfolio_projects',
   'portfolio_requests',
   'portfolio_criterion_values',

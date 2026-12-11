@@ -101,6 +101,12 @@ type AppRow = {
   contains_pii?: boolean;
   owners_business?: string[];
   owners_it?: string[];
+  /** The whole group: the companies listed are then every company of the tenant (asked with `include=companies`). */
+  all_companies?: boolean;
+  /** The names of its companies, sorted (`include=companies`). */
+  companies?: string[];
+  /** Its chosen departments, "Department · Company" (`include=departments`). */
+  departments?: string[];
   data_residency?: string[]; // ISO codes
   hosting_types?: string[]; // Derived from server locations
   // Relation summaries
@@ -167,6 +173,8 @@ function includeFlagsFor(visible: Set<string>): string {
   const flags: string[] = [];
   if (visible.has('supplier_name')) flags.push('supplier');
   if (visible.has('owners_business') || visible.has('owners_it')) flags.push('owners');
+  if (visible.has('companies')) flags.push('companies');
+  if (visible.has('departments')) flags.push('departments');
   if (visible.has('data_residency')) flags.push('residency');
   if (visible.has('hosting_types')) flags.push('hosting');
   if (visible.has('spend_count') || visible.has('capex_count') || visible.has('contracts_count')) flags.push('counts');
@@ -833,10 +841,23 @@ export default function ApplicationsPage() {
     { headerName: classificationText("Classification reviewed"), field: 'classification_reviewed_at', filter: 'agDateColumnFilter', width: 180, defaultHidden: true, valueFormatter: (p: any) => p.value ? new Date(p.value).toLocaleDateString(locale) : '', cellRenderer: ClickToCompliance },
     { headerName: t('pages.applications.columns.publisher'), field: 'editor', width: 160, cellRenderer: ClickToOverview },
     {
+      // The whole group shows that word; else the companies, the first one and "+N" (as the owners columns).
+      headerName: t('pages.applications.columns.companies'),
+      field: 'companies',
+      width: 200,
+      sortable: false,
+      valueGetter: (p) => (p.data?.all_companies ? [t('workspace.application.ownership.wholeGroup')] : (p.data?.companies ?? [])),
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: appFilterParams('companies', { emptyLabel: t('pages.applications.noCompany'), labelFormatter: (name: string) => name }),
+      cellRenderer: OwnersCell,
+    },
+    {
       headerName: t('pages.applications.columns.derivedUsers', { year: currentYear }),
       headerTooltip: t('pages.applications.columns.derivedUsersHelp', { year: currentYear }),
       field: 'derived_total_users',
       width: 190,
+      defaultHidden: true,
       filter: 'agNumberColumnFilter',
       cellRenderer: ClickToOwnership,
     },
@@ -874,6 +895,17 @@ export default function ApplicationsPage() {
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: appFilterParams('owners_it'),
+      cellRenderer: OwnersCell,
+    },
+    {
+      headerName: t('pages.applications.columns.departments'),
+      field: 'departments',
+      width: 240,
+      defaultHidden: true,
+      sortable: false,
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: appFilterParams('departments'),
       cellRenderer: OwnersCell,
     },
 
@@ -1108,8 +1140,10 @@ export default function ApplicationsPage() {
         try {
           await Promise.all([
             ownersPayload.length ? api.post(`/applications/${newId}/owners/bulk-replace`, { owners: ownersPayload }) : Promise.resolve(),
-            companies.length ? api.post(`/applications/${newId}/companies/bulk-replace`, { company_ids: companies }) : Promise.resolve(),
-            departments.length ? api.post(`/applications/${newId}/departments/bulk-replace`, { department_ids: departments }) : Promise.resolve(),
+            // Companies, departments and the whole group flag go together in one replacement.
+            (a?.all_companies || companies.length || departments.length)
+              ? api.put(`/applications/${newId}/companies-and-departments`, { all_companies: !!a?.all_companies, company_ids: companies, department_ids: departments })
+              : Promise.resolve(),
             suites.length ? api.post(`/applications/${newId}/suites/bulk-replace`, { suite_ids: suites }) : Promise.resolve(),
             budgetLines.length ? api.post(`/applications/${newId}/budget-lines/bulk-replace`, { budget_line_ids: budgetLines }) : Promise.resolve(),
             contracts.length ? api.post(`/applications/${newId}/contracts/bulk-replace`, { contract_ids: contracts }) : Promise.resolve(),

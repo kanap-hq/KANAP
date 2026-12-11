@@ -96,6 +96,7 @@ const RELATION_ROUTES: Record<string, { route: [Controller, string]; relation: s
   projects: { route: [PortfolioProjectsController, 'linkRelation'], relation: 'applications' },
   requests: { route: [PortfolioRequestsController, 'linkRelation'], relation: 'applications' },
   locations: { route: [LocationsController, 'addInternalContact'], relation: 'internal_contacts' },
+  interfaces: { route: [InterfacesController, 'bulkReplaceCompanies'], relation: 'companies' },
 };
 
 function recordRows(action: 'create' | 'update'): Record<string, Row> {

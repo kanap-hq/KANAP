@@ -129,6 +129,8 @@ export default function DepartmentWorkspacePage() {
   }, [addToRecent, data?.id, data?.name, isCreate, reference]);
 
   const [errors, setErrors] = React.useState<FieldErrors>({});
+  // Bumped when a company change is refused: the field is drawn again on the saved company.
+  const [companyReset, setCompanyReset] = React.useState(0);
   // Autosave never blocks the fields: writes queue one after the other, so a response never
   // overwrites a newer one, and results for a record the user has left are dropped.
   const chainRef = React.useRef<Promise<unknown>>(Promise.resolve());
@@ -190,6 +192,7 @@ export default function DepartmentWorkspacePage() {
             ? t('departments.messages.nameTaken')
             : getApiErrorMessage(e, t, t('departments.messages.saveFailed'));
           setErrors((prev) => ({ ...prev, [target]: message }));
+          if ('company_id' in body) setCompanyReset((count) => count + 1);
         }
       };
       const result = chainRef.current.then(run, run);
@@ -298,6 +301,7 @@ export default function DepartmentWorkspacePage() {
     <PropertyGroup>
       <PropertyRow label={t('departments.fields.company')} required missing={creation.marked.has('company_id')}>
         <CompanySelect
+          key={companyReset}
           hideLabel
           label={t('departments.fields.company')}
           value={data.company_id || null}

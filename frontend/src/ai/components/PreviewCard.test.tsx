@@ -301,6 +301,43 @@ describe('PreviewCard in French', () => {
     expect(screen.getByText("Modification des liens de l'incident « INC-7 - Mail outage ».")).toBeInTheDocument();
   });
 
+  it('names the removal of an application company and its effects on interfaces, and the interface companies, in French', () => {
+    renderCard(preview({
+      tool_name: 'update_entity_relations',
+      target: { entity_type: 'applications', entity_id: 'app-1', ref: 'APP-1', title: 'APP-1 - Atlas' },
+      changes: {
+        companies: { label: 'Companies', from: 'Kaas BV', to: null, format: 'text' },
+        interfaces_restricted: { label: 'Interfaces that lose the company', from: 'INT-1 - Both feed (Kaas BV)', to: null, format: 'text' },
+        interfaces_deleted: {
+          label: 'Interfaces deleted, their only company removed',
+          from: 'INT-2 - Armor feed (2 legs, 1 connection links)',
+          to: null,
+          format: 'text',
+          relation_items: { from: [{ name: 'INT-2 - Armor feed', role: null, contents: { legs: 2, connection_links: 1 } }], to: [] },
+        },
+      },
+    }));
+    // What goes with the interface deleted reads in the words of the application's removal window.
+    expect(screen.getByText('INT-2 - Armor feed (2 tronçons, 1 lien vers une connexion)')).toBeInTheDocument();
+    expect(screen.getByText('Sociétés')).toBeInTheDocument();
+    expect(screen.getByText('Interfaces qui perdent la société')).toBeInTheDocument();
+    expect(screen.getByText('Interfaces supprimées, leur seule société retirée')).toBeInTheDocument();
+    cleanup();
+    renderCard(preview({
+      tool_name: 'update_business_record',
+      target: { entity_type: 'applications', entity_id: 'app-1', ref: 'APP-1', title: 'APP-1 - Atlas' },
+      changes: { all_companies: { label: 'Whole group', from: 'No', to: 'Yes', format: 'text' } },
+    }));
+    expect(screen.getByText('Tout le groupe')).toBeInTheDocument();
+    cleanup();
+    renderCard(preview({
+      tool_name: 'update_business_record',
+      target: { entity_type: 'interfaces', entity_id: 'int-1', ref: 'INT-1', title: 'INT-1 - Both feed' },
+      changes: { companies: { label: 'Companies', from: null, to: 'Fromage SA', format: 'text' } },
+    }));
+    expect(screen.getByText('Sociétés')).toBeInTheDocument();
+  });
+
   it('shows the technology links with their applications and servers, in French', () => {
     renderCard(preview({
       tool_name: 'update_technology_links',

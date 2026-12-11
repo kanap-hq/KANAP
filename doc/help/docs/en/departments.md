@@ -1,6 +1,6 @@
 # Departments
 
-Departments represent organizational units within your companies. Use them to track headcount by year, allocate costs, and define audiences for applications. Each department belongs to a company and carries year-by-year headcount data that feeds into chargeback and allocation calculations.
+Departments represent organizational units within your companies. Use them to track headcount by year, allocate costs, and record which departments use an application. Each department belongs to a company and carries year-by-year headcount data that feeds into chargeback and allocation calculations.
 
 To record who owns each budget line, use [Cost centers](cost-centers.md): unlike departments, they can be grouped across companies.
 
@@ -48,7 +48,7 @@ The Departments grid gives you an overview of all departments with their headcou
 - **New**: Create a new department (requires `departments:member`)
 - **Import**: Bulk import departments (requires `departments:admin`)
 - **Export**: Export to a CSV file or an Excel workbook (requires `departments:admin`)
-- **Delete Selected**: Remove selected departments (requires `departments:admin`). A department used in the allocations of budget lines cannot be deleted: disable it instead. Before anything is deleted, the confirmation lists the departments kept, with the reason
+- **Delete Selected**: Remove selected departments (requires `departments:admin`). A department used in the allocations of budget lines, or chosen by applications, cannot be deleted: disable it instead. The refusal names the applications. Before anything is deleted, the confirmation lists the departments kept, with the reason
 
 ---
 
@@ -69,7 +69,7 @@ The Overview tab holds the description. The other fields are in the header and t
 
 **What you can edit**:
 - **Name**: Department name (required), in the header
-- **Company**: Parent company, linked to Companies master data (required). A company that already has a department with the same name is refused: "A department with this name already exists in the selected company." A department that people, requests, projects or budget line allocations use stays in its company: the change is refused, and the message counts what uses it
+- **Company**: Parent company, linked to Companies master data (required). A company that already has a department with the same name is refused: "A department with this name already exists in the selected company." A department that people, requests, projects, budget line allocations or applications use stays in its company: the change is refused, and the message counts what uses it and names the applications
 - **Description**: Free-text description
 - **Lifecycle**: the status switch, labelled with the current state (**Enabled** or **Disabled**), and the **End of validity** date. Leave the date blank to keep the department active indefinitely, or set a future date to schedule its end. Switching the department to **Disabled** ends its validity now: it is disabled at once. While a future date is set, the switch reads **Active until** and that date
 
@@ -90,7 +90,7 @@ The Details tab manages year-by-year headcount metrics.
 
 **How it works**:
 - Headcount is saved for the selected year when you leave the field (or press Enter). Anything other than a whole number of zero or more shows "Enter a whole number, 0 or more." under the field
-- Headcount feeds into audience calculations for applications
+- Headcount feeds the number of users of the applications that choose the department
 - Each year is stored on its own: switching years loads that year's value
 - If metrics for the selected year have been **frozen** (by an administrator), the field is locked and a notice says that a budget administrator can unfreeze them (**Budget > Settings > Freeze master data**)
 

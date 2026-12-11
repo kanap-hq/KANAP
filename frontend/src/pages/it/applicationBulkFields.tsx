@@ -2,7 +2,9 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BulkEditField } from '../../components/bulk-edit/BulkEditDialog';
 import FlatSelect from '../../components/bulk-edit/BulkEditFlatSelect';
+import MultiChoiceField, { lookupFieldProps } from '../../components/fields/MultiChoiceField';
 import UserMultiSelect from '../../components/fields/UserMultiSelect';
+import { useLookupPicker } from '../../hooks/useLookupPicker';
 import useApplicationClassificationCatalog from '../../hooks/useApplicationClassificationCatalog';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import { classificationText } from '../../utils/applicationClassification';
@@ -30,10 +32,35 @@ function ownersField(field: 'owners_business' | 'owners_it', label: string): Bul
   };
 }
 
+type CompanyOption = { id: string; name: string };
+
+/** The companies the selection takes in place of its own: active companies only (the lookup offers no other). */
+function CompaniesPicker({ value, onChange, label, disabled }: { value: string | null; onChange: (value: string | null) => void; label: string; disabled: boolean }) {
+  const { t } = useTranslation('common');
+  const picker = useLookupPicker<CompanyOption>({ endpoint: '/companies/lookup', value: toIds(value) });
+  return (
+    <MultiChoiceField<CompanyOption>
+      {...lookupFieldProps(picker.autocomplete)}
+      options={picker.options}
+      value={picker.selected}
+      onChange={(next) => {
+        picker.remember(next);
+        onChange(next.length > 0 ? next.map((company) => company.id).join(',') : null);
+      }}
+      getOptionLabel={(option) => picker.label(option, (company) => company.name ?? '')}
+      getOptionKey={(option) => option.id}
+      ariaLabel={label}
+      placeholder={t('selects.notSet')}
+      disabled={disabled || picker.hydrating}
+    />
+  );
+}
+
 /**
  * The fields "Change the selection" changes on applications (`POST /applications/bulk-update`, lot F2
  * of 26.11.8): business owners and IT owners (the people picked replace that role's, as on the
- * application page; emptied, the role has nobody), category (the categories still offered, never
+ * application page; emptied, the role has nobody), companies (the active companies picked replace
+ * the applications' own; emptied, none; the departments of a company removed go with it), category (the categories still offered, never
  * empty; decision D15 of 26.11.9), lifecycle (the lifecycles still offered, never empty), business
  * and cyber criticality (the levels still offered, as on the application page; may be emptied).
  */
@@ -55,6 +82,13 @@ export function useApplicationBulkFields(): BulkEditField[] {
     return [
       ownersField('owners_business', t('pages.applications.columns.businessOwners')),
       ownersField('owners_it', t('pages.applications.columns.itOwners')),
+      {
+        key: 'companies',
+        label: t('pages.applications.columns.companies'),
+        optional: true,
+        render: ({ value, onChange, label, disabled }) => <CompaniesPicker value={value} onChange={onChange} label={label} disabled={disabled} />,
+        changes: (value) => ({ companies: toIds(value) }),
+      },
       {
         key: 'category',
         label: t('pages.applications.columns.category'),

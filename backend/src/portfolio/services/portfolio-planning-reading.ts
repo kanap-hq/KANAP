@@ -35,8 +35,16 @@ export interface RoadmapReader {
   tz: string | undefined;
 }
 
+/** The version in force: its number, when it was validated and by whom (null once the person is deleted). */
+export interface RoadmapVersionHeader {
+  number: number;
+  validatedAt: string;
+  validatedBy: { id: string; firstName: string | null; lastName: string | null } | null;
+}
+
 /** The order, the settings and the parts served first that a roadmap in force keeps. */
 export interface RoadmapInForce {
+  version: RoadmapVersionHeader | null;
   settings: PlanningSettings;
   keptRank: string[] | null;
   servedFirstInForce: ServedFirstPart[] | null;
@@ -44,13 +52,51 @@ export interface RoadmapInForce {
 
 /** No roadmap validated yet: the starting order and the default settings. */
 export const NO_ROADMAP_IN_FORCE: RoadmapInForce = {
+  version: null,
   settings: { maxParallel: 2, countBusinessEffort: false, allowPause: true },
   keptRank: null,
   servedFirstInForce: null,
 };
 
+/**
+ * The roadmap in force: the validated version of the highest number (version 0, the state before
+ * the first validation, is never in force), with its order. None: `NO_ROADMAP_IN_FORCE`.
+ */
+export async function readRoadmapInForce(db: { tenantId: string; manager: EntityManager }): Promise<RoadmapInForce> {
+  const { tenantId, manager } = db;
+  const [v]: Array<Record<string, any>> = await manager.query(
+    `SELECT v.id, v.number, v.created_at, v.max_parallel, v.allow_pause, v.count_business_effort, v.served_first,
+            u.id AS author_id, u.first_name, u.last_name
+     FROM portfolio_roadmap_versions v
+     LEFT JOIN users u ON u.tenant_id = v.tenant_id AND u.id = v.created_by
+     WHERE v.tenant_id = $1 AND v.number > 0
+     ORDER BY v.number DESC
+     LIMIT 1`,
+    [tenantId],
+  );
+  if (!v) return NO_ROADMAP_IN_FORCE;
+  const rankRows: Array<{ project_id: string }> = await manager.query(
+    `SELECT vp.project_id FROM portfolio_roadmap_version_projects vp
+     WHERE vp.tenant_id = $1 AND vp.version_id = $2
+     ORDER BY vp.rank, vp.project_id`,
+    [tenantId, v.id],
+  );
+  return {
+    version: {
+      number: Number(v.number),
+      validatedAt: new Date(v.created_at).toISOString(),
+      validatedBy: v.author_id ? { id: v.author_id, firstName: v.first_name ?? null, lastName: v.last_name ?? null } : null,
+    },
+    settings: { maxParallel: Number(v.max_parallel), allowPause: v.allow_pause === true, countBusinessEffort: v.count_business_effort === true },
+    keptRank: rankRows.map((r) => r.project_id),
+    servedFirstInForce: Array.isArray(v.served_first)
+      ? v.served_first.map((s: Record<string, unknown>) => ({ projectId: String(s.projectId), personId: s.personId == null ? null : String(s.personId) }))
+      : [],
+  };
+}
+
 /** The statuses the roadmap reads: those computed, and on hold (listed, and a blocker that never finishes). */
-const READ_STATUSES: PlanningProjectStatus[] = ['waiting_list', 'planned', 'in_progress', 'in_testing', 'on_hold'];
+export const READ_STATUSES: PlanningProjectStatus[] = ['waiting_list', 'planned', 'in_progress', 'in_testing', 'on_hold'];
 
 /** Reading the roadmap needs the planning and the projects; the refusal names the right missing. */
 export function assertCanReadRoadmap(access: RoadmapAccess): void {
@@ -193,7 +239,7 @@ export async function loadPlanningData(
     keptRank: inForce.keptRank,
     servedFirstInForce: inForce.servedFirstInForce,
   };
-  return { input, projectNames, cards, teams: teams.map((t) => ({ id: t.id, name: t.name })) };
+  return { input, projectNames, cards, teams: teams.map((t) => ({ id: t.id, name: t.name })), version: inForce.version };
 }
 
 /** Step 2: the calculation on opening (the starts in force are kept). */
@@ -203,7 +249,8 @@ export function computeOpeningRoadmap(data: PlanningData): RoadmapResult {
 
 /**
  * The roadmap on opening for one person: her rights checked, her participation scope resolved
- * (a Business Contributor reads the projects she takes part in), then load, compute, mask and shape.
+ * (a Business Contributor reads the projects she takes part in), then load (with the roadmap in
+ * force), compute, mask and shape.
  */
 export async function openRoadmap(reader: RoadmapReader): Promise<PlanningRoadmapResponse> {
   assertCanReadRoadmap(reader.access);
@@ -213,7 +260,7 @@ export async function openRoadmap(reader: RoadmapReader): Promise<PlanningRoadma
     'reader',
   );
   const today = todayIn(normalizeReportTimeZone(reader.tz));
-  const data = await loadPlanningData(reader, today, NO_ROADMAP_IN_FORCE);
+  const data = await loadPlanningData(reader, today, await readRoadmapInForce(reader));
   const result = computeOpeningRoadmap(data);
   const readableProjectIds = await idsInScope(reader.manager, 'projects', data.input.projects.map((p) => p.id), scope);
   return presentRoadmap(result, data, {

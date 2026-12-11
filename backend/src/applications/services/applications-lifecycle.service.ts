@@ -7,8 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { Application } from '../application.entity';
 import { ApplicationOwner } from '../application-owner.entity';
-import { ApplicationCompany } from '../application-company.entity';
-import { ApplicationDepartment } from '../application-department.entity';
+import { ApplicationsOwnersService, readApplicationAudience } from './applications-owners.service';
 import { ApplicationDataResidency } from '../application-data-residency.entity';
 import { ApplicationLink } from '../application-link.entity';
 import { ApplicationSupportContact } from '../application-support-contact.entity';
@@ -24,6 +23,7 @@ import { InterfaceCompany } from '../../interfaces/interface-company.entity';
 import { InterfaceKeyIdentifier } from '../../interfaces/interface-key-identifier.entity';
 import { InterfaceLink } from '../../interfaces/interface-link.entity';
 import { InterfaceDataResidency } from '../../interfaces/interface-data-residency.entity';
+import { lockInterfaceApplications, restrictionKeptFor } from '../../interfaces/interface-companies';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { AuditService } from '../../audit/audit.service';
 import { ApplicationsBaseService, ServiceOpts } from './applications-base.service';
@@ -45,7 +45,11 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     @Optional() private readonly integratedDocuments?: IntegratedDocumentsService,
   ) {
     super(appRepo);
+    this.owners = new ApplicationsOwnersService(appRepo, audit);
   }
+
+  /** The single writer of the companies and departments, for the copy of a new version. */
+  private readonly owners: ApplicationsOwnersService;
 
   /**
    * Create a new version of an application with lineage tracking.
@@ -147,8 +151,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     if (copyOpts.copyOwners) await this.copyOwnersInternal(sourceId, saved.id, mg);
     await this.copyBusinessProcessesInternal(sourceId, saved.id, source.tenant_id, mg);
     await this.copyOverviewInternal(sourceId, saved, userId, mg);
-    if (copyOpts.copyCompanies) await this.copyCompaniesInternal(sourceId, saved.id, mg);
-    if (copyOpts.copyDepartments) await this.copyDepartmentsInternal(sourceId, saved.id, mg);
+    await this.copyAudienceInternal(source, saved.id, { companies: copyOpts.copyCompanies, departments: copyOpts.copyDepartments }, userId, mg);
     if (copyOpts.copyDataResidency) await this.copyDataResidencyInternal(sourceId, saved.id, mg);
     if (copyOpts.copyLinks) await this.copyLinksInternal(sourceId, saved.id, mg);
     if (copyOpts.copySupportContacts) await this.copySupportContactsInternal(sourceId, saved.id, mg);
@@ -351,18 +354,32 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     );
   }
 
-  private async copyCompaniesInternal(sourceId: string, targetId: string, mg: EntityManager) {
-    const items = await mg.getRepository(ApplicationCompany).find({ where: { application_id: sourceId } as any });
-    if (items.length) {
-      await mg.getRepository(ApplicationCompany).save(items.map(c => ({ ...c, id: undefined, application_id: targetId })));
-    }
-  }
-
-  private async copyDepartmentsInternal(sourceId: string, targetId: string, mg: EntityManager) {
-    const items = await mg.getRepository(ApplicationDepartment).find({ where: { application_id: sourceId } as any });
-    if (items.length) {
-      await mg.getRepository(ApplicationDepartment).save(items.map(d => ({ ...d, id: undefined, application_id: targetId })));
-    }
+  /**
+   * The source's companies (with the whole group) and departments, as asked, through the single
+   * writer of the audience: departments copied without their companies bring their companies, and
+   * the source's disabled companies and departments are carried as already chosen.
+   */
+  private async copyAudienceInternal(
+    source: Application,
+    targetId: string,
+    copy: { companies: boolean; departments: boolean },
+    userId: string | null,
+    mg: EntityManager,
+  ) {
+    if (!copy.companies && !copy.departments) return;
+    const stored = await readApplicationAudience(mg, source.tenant_id, source.id);
+    const companyIds = stored.companies.map((row) => String(row.company_id));
+    const departmentIds = stored.departments.map((row) => String(row.department_id));
+    await this.owners.replaceCompaniesAndDepartments(
+      targetId,
+      {
+        all_companies: copy.companies && stored.all_companies,
+        company_ids: copy.companies ? companyIds : [],
+        department_ids: copy.departments ? departmentIds : [],
+      },
+      userId,
+      { manager: mg, addMissingCompanies: true, held: { companyIds, departmentIds } },
+    );
   }
 
   private async copyDataResidencyInternal(sourceId: string, targetId: string, mg: EntityManager) {
@@ -461,6 +478,12 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       const isSource = original.source_application_id === sourceAppId;
       const isTarget = original.target_application_id === sourceAppId;
       const isViaMiddleware = !isSource && !isTarget;
+      const copyApps = [isSource ? targetAppId : original.source_application_id, isTarget ? targetAppId : original.target_application_id];
+      // Rule I2: the copy keeps the companies of the restriction that belong to its applications. A
+      // restriction left with none would widen the copy to its computed companies: not copied.
+      await lockInterfaceApplications(mg, original.tenant_id, copyApps);
+      const restriction = await restrictionKeptFor(mg, original.tenant_id, ifaceId, copyApps);
+      if (restriction.total > 0 && restriction.kept.length === 0) continue;
 
       let nameSuffix: string;
       if (isViaMiddleware) {
@@ -539,14 +562,12 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         await ownerRepo.save(copiedOwners);
       }
 
-      const originalCompanies = await companyRepo.find({ where: { interface_id: ifaceId } as any });
-      if (originalCompanies.length > 0) {
-        const copiedCompanies = originalCompanies.map(c => companyRepo.create({
-          tenant_id: c.tenant_id,
+      if (restriction.kept.length > 0) {
+        await companyRepo.save(restriction.kept.map((companyId) => companyRepo.create({
+          tenant_id: original.tenant_id,
           interface_id: savedCopy.id,
-          company_id: c.company_id,
-        }));
-        await companyRepo.save(copiedCompanies);
+          company_id: companyId,
+        })));
       }
 
       const originalKeyIds = await keyIdRepo.find({ where: { interface_id: ifaceId } as any });

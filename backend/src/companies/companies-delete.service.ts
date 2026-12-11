@@ -84,6 +84,12 @@ export class CompaniesDeleteService extends BaseDeleteService<Company> {
     await this.beforeDelete(company, manager);
 
     try {
+      // The applications used by the whole group hold a row of every company: theirs goes with it.
+      await manager.query(
+        `DELETE FROM application_companies l USING applications a
+          WHERE l.tenant_id = $1 AND l.company_id = $2 AND a.tenant_id = l.tenant_id AND a.id = l.application_id AND a.all_companies`,
+        [company.tenant_id, companyId],
+      );
       // Delete the company
       await repo.delete({ id: companyId } as any);
     } catch (error: any) {

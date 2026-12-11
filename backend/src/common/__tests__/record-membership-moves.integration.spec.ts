@@ -4,6 +4,7 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
 import { DepartmentsService } from '../../departments/departments.service';
+import { DepartmentsDeleteService } from '../../departments/departments-delete.service';
 import { Department } from '../../departments/department.entity';
 import { Company } from '../../companies/company.entity';
 import { PortfolioClassificationService } from '../../portfolio/portfolio-classification.service';
@@ -156,6 +157,51 @@ async function testDepartmentThroughTheApi() {
     const empty = await department('Empty', 6);
     await svc.update(empty, { company_id: beta } as any, undefined, { manager: m });
     assert.equal(await companyOf(empty), beta, 'an unused department moves');
+  });
+}
+
+/**
+ * A department an application chose stays in its company and is not deleted (its company is among
+ * the application's companies): both refusals count the applications and name them, reference and
+ * name. Free again, it moves.
+ */
+async function testDepartmentChosenByApplications() {
+  await withCompanies('moves-apps', async ({ runner, tenantId, alpha, beta, svc, department, companyOf }) => {
+    const m = runner.manager;
+    const chosen = await department('Chosen', 1);
+    const application = async (name: string, reference: string) => (await runner.query(
+      `INSERT INTO applications (tenant_id, name, sequential_id) VALUES ($1, $2, $3) RETURNING id`,
+      [tenantId, name, reference],
+    ))[0].id as string;
+    const crm = await application('CRM', 'APP-7');
+    const erp = await application('ERP', 'APP-3');
+    for (const app of [crm, erp]) {
+      await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [tenantId, app, alpha]);
+      await runner.query(`INSERT INTO application_departments (tenant_id, application_id, department_id) VALUES ($1, $2, $3)`, [tenantId, app, chosen]);
+    }
+
+    const moved = await refusal(runner, () => svc.update(chosen, { company_id: beta } as any, undefined, { manager: m }));
+    assert.equal(moved.code, 'DEPARTMENT_MOVE_IN_USE', moved.message);
+    assert.deepEqual(moved.usages, [{ type: 'applications', total: 2 }]);
+    assert.match(moved.message, /is used by 2 applications\. It cannot change company\./);
+    let body: any = null;
+    try { await underSavepoint(runner, () => svc.update(chosen, { company_id: beta } as any, undefined, { manager: m })); } catch (error) { body = (error as any).getResponse(); }
+    assert.deepEqual(body?.applications, ['APP-7 · CRM', 'APP-3 · ERP'], 'the applications named, reference and name');
+    assert.equal(await companyOf(chosen), alpha);
+
+    const deletes = new DepartmentsDeleteService(m.getRepository(Department), captureAudit() as any);
+    const deleted = await refusal(runner, () => deletes.delete(chosen, { manager: m }));
+    assert.equal(deleted.status, 409);
+    assert.equal(deleted.code, 'DEPARTMENT_IN_USE', deleted.message);
+    assert.deepEqual(deleted.usages, [{ type: 'applications', total: 2 }]);
+    const check = await deletes.deleteCheck([chosen], { manager: m });
+    assert.deepEqual(check.refused.map((row) => [row.code, row.applications]), [['DEPARTMENT_IN_USE', ['APP-7 · CRM', 'APP-3 · ERP']]]);
+    const [{ n }] = await runner.query(`SELECT count(*)::int AS n FROM departments WHERE id = $1`, [chosen]);
+    assert.equal(n, 1, 'the department stays');
+
+    await runner.query(`DELETE FROM application_departments WHERE tenant_id = $1 AND department_id = $2`, [tenantId, chosen]);
+    await svc.update(chosen, { company_id: beta } as any, undefined, { manager: m });
+    assert.equal(await companyOf(chosen), beta, 'no longer chosen, it moves');
   });
 }
 
@@ -330,6 +376,7 @@ async function testStreams() {
 
 void runSpecs('record-membership-moves', [
   ['a department used by a person, a request, a project or an allocation stays in its company', testDepartmentThroughTheApi],
+  ['a department chosen by applications neither moves nor goes, the applications named', testDepartmentChosenByApplications],
   ['another workspace does not count; a person with limited access gets the same refusal', testOtherWorkspaceAndLimitedPerson],
   ['the departments file refuses the row that moves a used department, at the check and the load', testDepartmentsFile],
   ['Kad: the preview refuses the move of a used department', testKadPreview],

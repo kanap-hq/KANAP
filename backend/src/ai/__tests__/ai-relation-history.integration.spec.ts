@@ -1332,6 +1332,44 @@ async function run() {
         console.log(`  ${cell}: FAILED`);
       }
 
+      // An application's companies and departments (`ApplicationsOwnersService`): a department
+      // added brings its company, a company removed takes its departments, and the card says so.
+      cell = 'applications.companies and departments, the other set';
+      try {
+        const north = await insertId(runner, `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Brest')`, [tenantId, unique('Nord')]);
+        const south = await insertId(runner, `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Brest')`, [tenantId, unique('Sud')]);
+        const southName = (await runner.query(`SELECT name FROM companies WHERE id = $1`, [south]))[0].name;
+        const salesName = unique('Ventes');
+        const sales = await insertId(runner, `INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, $3)`, [tenantId, north, salesName]);
+        const plantName = unique('Usine');
+        const plant = await insertId(runner, `INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, $3)`, [tenantId, south, plantName]);
+        const rec = await application(env, 9000);
+        await env.services.owners.replaceCompaniesAndDepartments(rec.id, { company_ids: [north], department_ids: [sales] }, writer, { manager: runner.manager });
+        const set = async (table: string, column: string) => (await runner.query(
+          `SELECT ${column}::text AS id FROM ${table} WHERE tenant_id = $1 AND application_id = $2 ORDER BY 1`, [tenantId, rec.id],
+        )).map((row: { id: string }) => row.id);
+
+        const adding = await previews.createPreview(ctx, 'update_entity_relations', {
+          entity_type: 'applications', ref: rec.ref, relation: 'departments', add: [plantName],
+        });
+        assert.deepEqual(adding?.changes?.companies_added?.relation_items?.to?.map((item: any) => item.name), [southName], `${cell}: the card names the company added (${JSON.stringify(adding?.changes)})`);
+        assert.equal((await previews.executePreview(ctx, adding.preview_id)).status, 'executed', `${cell}: the department card runs`);
+        assert.deepEqual(await set('application_companies', 'company_id'), [north, south].sort(), `${cell}: the department brought its company`);
+
+        const removing = await previews.createPreview(ctx, 'update_entity_relations', {
+          entity_type: 'applications', ref: rec.ref, relation: 'companies', remove: [southName],
+        });
+        assert.deepEqual(removing?.changes?.departments_removed?.relation_items?.from?.map((item: any) => item.name), [plantName], `${cell}: the card names the departments removed`);
+        assert.equal((await previews.executePreview(ctx, removing.preview_id)).status, 'executed', `${cell}: the company card runs`);
+        assert.deepEqual(await set('application_companies', 'company_id'), [north], `${cell}: the company is removed`);
+        assert.deepEqual(await set('application_departments', 'department_id'), [sales], `${cell}: its department went with it`);
+        passed += 1;
+        console.log(`  ${cell}: OK`);
+      } catch (error: any) {
+        failures.push(`${cell}: ${String(error?.message ?? error).split('\n').slice(0, 40).join('\n')}`);
+        console.log(`  ${cell}: FAILED`);
+      }
+
       cell = 'locations.sub_locations with assets, without the assets module';
       try {
         const blindRole = await insertId(runner, `INSERT INTO roles (tenant_id, role_name, role_description) VALUES ($1, 'Sites', 'Sites')`, [tenantId]);

@@ -416,7 +416,30 @@ async function testUsagesNameDepartmentsByReference() {
   });
 }
 
+// The restriction of an interface counts among the company's usages, the interface by its `INT-n`;
+// an interface whose companies are computed does not (it names no company).
+async function testUsagesNameRestrictedInterfaces() {
+  await withCompanies('ref-usages-interfaces', async (seeded) => {
+    const { runner, tenantId } = seeded;
+    const [app] = await runner.query(`INSERT INTO applications (tenant_id, name) VALUES ($1, 'Billing') RETURNING id`, [tenantId]);
+    await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [tenantId, app.id, seeded.idOf(1)]);
+    const intf = async (name: string) => (await runner.query(
+      `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
+       VALUES ($1, $2, 'Purpose', $3, $3, 'master_data', 'direct', 'active') RETURNING id, interface_reference`,
+      [tenantId, name, app.id],
+    ))[0];
+    const restricted = await intf('Restricted feed');
+    await intf('Computed feed');
+    await runner.query(`INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)`, [tenantId, restricted.id, seeded.idOf(1)]);
+    const usages = await readUsages(runner.manager, tenantId, seeded.idOf(1), { isAdmin: true }, COMPANY_USAGE_QUERIES);
+    const group = usages.groups.find((g) => g.type === 'interfaces');
+    assert.deepEqual(group?.items.map((item) => [item.id, item.reference, item.name]), [[restricted.id, restricted.interface_reference, 'Restricted feed']]);
+    assert.match(String(restricted.interface_reference), /^INT-\d+$/);
+  });
+}
+
 void runSpecs('company references', [
+  ['the usages name the interfaces whose restriction names the company', testUsagesNameRestrictedInterfaces],
   ['a created company comes back with its reference', testCreateReturnsReference],
   ['the reference column filters the list, the ids and the totals alike', testReferenceColumnFilter],
   ['the quick search finds a typed reference and every reference that starts with it', testQuickSearch],

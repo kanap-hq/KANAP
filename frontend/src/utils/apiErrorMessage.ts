@@ -1,5 +1,5 @@
 import i18next, { type TFunction } from 'i18next';
-import { refusalUsages, usageTotal, type DeleteFailure } from './deleteRefusal';
+import { refusalSentenceParams, type DeleteFailure } from './deleteRefusal';
 import { moduleRightLabel, rightLevelLabel } from './permissionLabels';
 import { catalogValueName } from './catalogValueName';
 
@@ -385,7 +385,7 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
       ...params,
       defaultValue: message || fallback,
       ...(variant ? { context: variant } : {}),
-      ...(usages ? { ...usageTotal(usages), usages: refusalUsages(usages, applications, t, language, connections) } : {}),
+      ...refusalSentenceParams(code, usages, applications, t, language, connections),
     });
     if (typeof translated === 'string' && translated.trim()) {
       return translated;

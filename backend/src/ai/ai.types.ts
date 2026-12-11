@@ -503,6 +503,8 @@ export type AiPreviewRelationItem = {
   environment?: string | null;
   /** The cluster that contains the asset, for a host link a cluster's write replaces. */
   host?: string | null;
+  /** What goes with an interface a company removal deletes, counted per kind (`legs`, `bindings`, ...), above zero only. */
+  contents?: Record<string, number>;
 };
 
 /** The list of the application classification catalog a level belongs to. */

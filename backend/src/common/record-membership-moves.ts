@@ -11,8 +11,9 @@ import type { MembershipKind } from './record-membership';
  * counted per family, as the refusal of a delete counts them. An unused one moves.
  *
  * Only what the move would make contradictory counts: a record whose parent is not the new one. A
- * department: people, requests and projects with another company, and the OPEX and CAPEX lines whose
- * allocations put it with another company. A stream: requests, projects, tasks (their own stream,
+ * department: people, requests and projects with another company, the OPEX and CAPEX lines whose
+ * allocations put it with another company, and every application that chose it (its company is
+ * among the application's companies, `ApplicationsOwnersService`), named in the refusal. A stream: requests, projects, tasks (their own stream,
  * with the category they show), contributors' defaults and documents with another category.
  *
  * The count reads every record of the tenant, those a person with limited data access cannot read
@@ -34,6 +35,8 @@ const COUNTS: Record<MembershipKind, (tenant: string) => string> = {
              WHERE r.tenant_id = ${tenant} AND r.department_id = m.id AND r.company_id <> m.parent) AS requests,
            (SELECT count(*)::int FROM portfolio_projects p
              WHERE p.tenant_id = ${tenant} AND p.department_id = m.id AND p.company_id <> m.parent) AS projects,
+           (SELECT count(DISTINCT l.application_id)::int FROM application_departments l
+             WHERE l.tenant_id = ${tenant} AND l.department_id = m.id) AS applications,
            lines.opex, lines.capex
       FROM unnest($1::uuid[], $2::uuid[]) AS m(id, parent)
       CROSS JOIN LATERAL (
@@ -62,8 +65,8 @@ const COUNTS: Record<MembershipKind, (tenant: string) => string> = {
 };
 
 /** The families of a count row, in the order the refusal lists them, each only when not zero. */
-const FAMILIES: Record<MembershipKind, Array<'users' | 'requests' | 'projects' | 'tasks' | 'contributors' | 'documents'>> = {
-  department: ['users', 'requests', 'projects'],
+const FAMILIES: Record<MembershipKind, Array<'users' | 'requests' | 'projects' | 'applications' | 'tasks' | 'contributors' | 'documents'>> = {
+  department: ['users', 'requests', 'projects', 'applications'],
   stream: ['requests', 'projects', 'tasks', 'contributors', 'documents'],
 };
 
@@ -97,18 +100,46 @@ export async function memberMoveUsages(
   return usages;
 }
 
-/** The refusal of a move: its code, the English sentence with the counts, the counts and the name. */
+/**
+ * The applications that chose each of the departments `ids`, by department: each named by its
+ * reference and name (`APP-4 · CRM`), in name order. Every row of the tenant is read, as the counts.
+ */
+export async function applicationsChoosingDepartments(
+  manager: EntityManager,
+  ids: readonly string[],
+  tenantId?: string | null,
+): Promise<Map<string, string[]>> {
+  if (ids.length === 0) return new Map();
+  const tenant = tenantId ? '$2' : 'app_current_tenant()';
+  const rows: Array<{ department_id: string; applications: string[] }> = await readEveryRow(manager, (mg) => mg.query(
+    `SELECT l.department_id::text AS department_id,
+            array_agg(concat_ws(' · ', NULLIF(btrim(a.sequential_id), ''), a.name) ORDER BY lower(a.name), a.id) AS applications
+       FROM application_departments l
+       JOIN applications a ON a.tenant_id = l.tenant_id AND a.id = l.application_id
+      WHERE l.tenant_id = ${tenant} AND l.department_id = ANY($1::uuid[])
+      GROUP BY l.department_id`,
+    tenantId ? [ids, tenantId] : [ids],
+  ));
+  return new Map(rows.map((row) => [row.department_id.toLowerCase(), row.applications]));
+}
+
+/**
+ * The refusal of a move: its code, the English sentence with the counts, the counts and the name;
+ * for a department, the applications that chose it, named (`applications`).
+ */
 export function memberMoveRefusal(
   kind: MembershipKind,
   name: string,
   usages: UsageCount[],
-): { code: string; message: string; usages: UsageCount[]; params: { name: string } } {
+  applications?: string[],
+): { code: string; message: string; usages: UsageCount[]; params: { name: string }; applications?: string[] } {
   const { code, noun, parentNoun } = MOVES[kind];
   return {
     code,
     message: `The ${noun} "${name}" is used by ${englishList(usages)}. It cannot change ${parentNoun}.`,
     usages,
     params: { name },
+    ...(applications && applications.length > 0 ? { applications } : {}),
   };
 }
 
@@ -133,5 +164,8 @@ export async function assertMemberMoveAllowed(
   if (!row) return;
   const usages = (await memberMoveUsages(manager, kind, [{ id, parentId }], opts.tenantId)).get(id.toLowerCase());
   if (!usages) return;
-  throw new BadRequestException({ statusCode: 400, error: 'Bad Request', ...memberMoveRefusal(kind, row.name, usages) });
+  const applications = kind === 'department' && usages.some((usage) => usage.type === 'applications')
+    ? (await applicationsChoosingDepartments(manager, [id], opts.tenantId)).get(id.toLowerCase())
+    : undefined;
+  throw new BadRequestException({ statusCode: 400, error: 'Bad Request', ...memberMoveRefusal(kind, row.name, usages, applications) });
 }

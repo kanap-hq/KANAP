@@ -100,7 +100,7 @@ The Applications grid provides a comprehensive view of your application portfoli
 - **Lifecycle**: Current status
 - **Criticality**: Business importance level
 - **Publisher**: Software publisher
-- **Derived users {year}**: the users counted for the companies and departments of the audience in the current year, or the nearest year with data. A user count entered by hand replaces it. The header tooltip says so
+- **Companies**: the companies that use the application, or **Whole group**
 - **Created**: When the record was created
 
 A cell with no value shows a dash.
@@ -111,6 +111,8 @@ A cell with no value shows a dash.
 - **Suites**: Parent suites this application belongs to
 - **Supplier**: Linked supplier name
 - **Business Owners** / **IT Owners**: Assigned owners (truncated, hover or click to see all)
+- **Departments**: the departments chosen on the application
+- **Derived users {year}**: the users counted for the companies and departments of the application in the current year, or the nearest year with data. A user count entered by hand replaces it. The header tooltip says so
 - **Hosting**: Derived from server locations assigned to app deployments. An application on a cluster takes the locations of its members too
 - **External Facing**: Whether the app is internet-accessible
 - **SSO Enabled** / **MFA Enabled**: Authentication features
@@ -126,6 +128,7 @@ A cell with no value shows a dash.
 - Quick search: matches name and editor/publisher
 - Criticality, cyber criticality, data class and recovery wave filters list their values in catalog order (most critical first, waves in restoration order).
 - Most columns use checkbox set filters showing only values present in the current result set. **All** ticks every value and **None** unticks them all. The floating filter shows `All`, `None`, or `N selected` with an **x** to clear.
+- **Companies** and **Departments** filter by their values. **None** in the **Companies** filter finds the applications that name no company yet.
 - **Supplier**, **Business owners**, **IT owners** and **Data residency** filter by their values too. An application stays when one of its owners or countries is ticked. **Data residency** offers one box per country, and **(Blank)** for the applications that name none.
 - A link or a remembered list that holds a text filter on one of these four columns opens without it. An **Equals** filter on **Supplier** that matches a value of the list exactly opens as that value, ticked.
 - Retired applications are hidden by default; use the **Lifecycle** filter to include Retired.
@@ -146,13 +149,15 @@ A cell with no value shows a dash.
 **Changing a field**:
 
 1. Select the applications, then click **Change the selection** (edit icon). The icon shows the number of applications selected
-2. Choose the **Field**: **Business owners**, **IT owners**, **Category**, **Lifecycle**, **Business criticality** or **Cyber criticality**
+2. Choose the **Field**: **Business owners**, **IT owners**, **Companies**, **Category**, **Lifecycle**, **Business criticality** or **Cyber criticality**
 3. Choose the **New value**. For owners, pick one or more people. The dialog counts the applications: how many will change, how many already have this value, and how many are refused. The count runs again at each new value
 4. Click **Change 12 applications** (with your count) to confirm. The window then shows the outcome. Click **Close** to close it. The list behind it is already up to date
 
 **Owners**: The people you choose replace the owners of that role on each application. The other role keeps its people: changing the **Business owners** leaves the **IT owners** as they are.
 
-**Emptying a field**: For **Business owners**, **IT owners**, **Business criticality** and **Cyber criticality**, click **Empty the field** (eraser icon) beside the value. The value reads **Empty**. For owners, the role is left with nobody. **Category** and **Lifecycle** cannot be emptied.
+**Companies**: The companies you choose replace the companies of each application. The departments of a company removed go with it; those of the companies kept stay. A removal that would change interfaces of an application is refused for that application: remove the company from its page, which shows what goes with it (see [Removing a company](#removing-a-company)).
+
+**Emptying a field**: For **Business owners**, **IT owners**, **Companies**, **Business criticality** and **Cyber criticality**, click **Empty the field** (eraser icon) beside the value. The value reads **Empty**. For owners, the role is left with nobody. **Category** and **Lifecycle** cannot be emptied.
 
 **Good to know**:
 
@@ -212,11 +217,28 @@ To remove an owner, hover the name and click the cross at its end.
 
 Removing an owner, a business process, a suite or a support contact shows a message with **Undo**, which puts it back.
 
-**Audience**:
-- Add **Company / Departments** rows to record who uses this application. Pick a company and optionally restrict to specific departments. Each company and department shows its reference, such as `COMP-3` or `DEPT-4`, next to its name, and typing the reference finds it.
-- With no department chosen, the audience is the whole company (the field shows **All departments**). With departments chosen, it is only those departments: clear them to include the whole company again.
-- A live **Users** count is shown.
-- **Calculation method**: **Derived** (computed from the audience based on master-data IT Users / Headcount metrics) or **Manual** (a single override number you type in).
+**Companies and departments**: who uses the application.
+
+- **Companies**: pick one or more companies. Each company and department shows its reference, such as `COMP-3` or `DEPT-4`, next to its name, and typing the reference finds it.
+- **Whole group**, at the top of the list: the application is used by every company, including the companies created later. Unticking **Whole group** removes every company and department: then choose the companies you want.
+- **Departments**: the list offers the departments of the companies chosen, grouped by company when there are several. A company with no department chosen counts whole (the field then shows **All departments**). A company with departments chosen counts by those departments only.
+- An application with no company means that nobody has said yet who uses it. To cover every company, choose **Whole group**. The **None** value of the **Companies** filter in the list finds the applications without a company.
+- The number of users shows in a line under the departments, for example "250 users". Click it to open the **Calculation method**: **Derived** counts the IT users of each company counted whole and the headcount of each department chosen, for the current year or the nearest year with data. **Manual** takes the number you type in **Manual users**.
+
+Each change is saved at once. A department chosen by an application cannot move to another company or be deleted: the refusal names the applications.
+
+#### Removing a company { #removing-a-company }
+
+An interface of the application may be restricted to the company you remove (see [Companies of an interface](interfaces.md#companies-of-an-interface)). The change is then not saved straight away: a window lists those interfaces first.
+
+- An interface restricted to other companies too loses the company.
+- An interface whose only company was this one is deleted, with what it holds. The window counts it, for example its legs, bindings, mappings, links and attachments.
+
+Click **Remove** to confirm, or **Cancel** to keep the company. When the list changed in the meantime, the window says so and shows it again.
+
+Deleting an interface needs the Administrator level on applications. Without it, the window lists the interfaces and offers **Close** only: ask an administrator of applications to delete them, or change their companies first.
+
+A change in bulk and an import refuse such a removal: make it from the application's page.
 
 ---
 
@@ -469,7 +491,7 @@ Classification and continuity values are copied, but the new version starts with
 | Option | Default |
 |--------|---------|
 | Owners (business and IT) | On |
-| Companies (audience) | On |
+| Companies | On |
 | Departments | On |
 | Data residency | On |
 | Links | On |
@@ -527,7 +549,7 @@ Use this when you want to create an independent duplicate of an application, typ
 | Relation | Copy item | New version |
 |----------|-----------|--------------------|
 | Owners (business and IT) | Yes | Optional (default: yes) |
-| Companies (audience) | Yes | Optional (default: yes) |
+| Companies | Yes | Optional (default: yes) |
 | Departments | Yes | Optional (default: yes) |
 | Data residency | Yes | Optional (default: yes) |
 | Links | Yes | Optional (default: yes) |
@@ -619,6 +641,8 @@ The preflight check applies the same rules as the workspace. A row is refused wh
 - its name matches two existing applications: add the `id` column to choose one;
 - its category or lifecycle matches no code or name of the catalog;
 - an owner email matches no user;
+- a company or a department is unknown or disabled, a department belongs to a company the row does not choose, or a department name is ambiguous (see [Companies and departments](#csv-companies-and-departments));
+- removing a company would change interfaces of the application (see [Removing a company](#removing-a-company));
 - its **End of support** or **Retired date** is earlier than its **Go live**;
 - `is_suite` is `no` for a suite that still has applications in it.
 
@@ -692,6 +716,15 @@ The import reads the technical names below as well as the column titles of the t
 
 The owners of each type follow their own cells. When all the cells of a type are empty, the application keeps its owners of that type. Emails in the cells are the whole list of that type and replace the stored owners. `-` alone empties the type. A `-` next to emails adds nothing.
 
+#### Companies and departments { #csv-companies-and-departments }
+
+| CSV Column | Description | Notes |
+|------------|-------------|-------|
+| `companies` | Companies that use the application | Names or references (`COMP-4`), separated by `;`. `__ALL__` stands for the whole group, in every language |
+| `departments` | Departments chosen | Names or references (`DEPT-2`), separated by `;`. A name that several companies use is written `Department · Company` |
+
+An empty cell keeps the stored value, and `-` empties the column. Emptying **Companies** empties **Departments** too. When the **Companies** cell changes and the **Departments** cell is empty, the departments of the companies kept stay, and those of the companies removed go. The export writes each department with its company when the application has several companies.
+
 **Export-only fields** (included in Full Export but not importable):
 
 | CSV Column | Description |
@@ -763,7 +796,7 @@ The dialog goes back to the check, with the refused row in error. Choose again f
 - **Server assignments excluded**: Server bindings must be set up in the Deployments tab
 - **Interfaces excluded**: Integration definitions are not part of the import and export
 - **Maximum 4 owners per type**: Up to 4 business owners and 4 IT owners can be imported/exported
-- **User metrics are export-only**: Audience and user count fields (`users_mode`, `users_year`, `users_override`) are managed in the workspace
+- **User count fields are export-only**: `users_mode`, `users_year` and `users_override` are managed in the workspace
 - **Status is export-only**: Enable or disable an application in its workspace
 
 ### Troubleshooting
@@ -791,6 +824,8 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad also declares a technology on an application, or removes it, with its version and, if you ask, on the application's deployment servers. This needs the right to read applications and the Member level on infrastructure. A Business Contributor does it only on the applications they take part in. Kad does not link an operating system: set it on the server's page. Every change comes as a preview that you approve. When you ask Kad to undo it, it puts back exactly what it changed. A version created along the way stays on the technology.
 
+Kad reads the companies and departments of an application and changes them, each change as a preview that you approve. It can also choose **Whole group**, or remove it: the application then has no company and no department, as on its page. When removing a company changes interfaces, its preview lists the interfaces that lose the company and those deleted.
+
 Kad sets the category, the lifecycle and the access methods of an application by their name or their code. It refuses a value no longer offered, unless the application already has it, and lists the values allowed.
 
 With the Member level on applications, Kad creates, changes and deletes a deployment, with the fields of the **Deployments** tab, one deployment per preview. The preview names the deployment by its environment and shows each field it changes. Kad refuses an environment the application already has, and a deployment that servers or interfaces still use. To add a server, Kad names the deployment, and asks you which one when the environment you name has several.
@@ -805,7 +840,7 @@ Ask, for example: "Add PostgreSQL 16 to CheeseTrack and its servers", "Remove Po
 - **Use Suites for grouping**: Enable "Can have child apps" in the Operations tab to mark an application as a Suite that groups related components (e.g., SAP modules under an SAP Suite).
 - **Link to spend early**: Connect OPEX, CAPEX and contracts in the Relations tab to see the full cost picture for each application.
 - **Keep deployments current**: The Deployments tab drives the environment chips in the list. Keep it updated for accurate visibility.
-- **Document the audience**: Set company and department audiences in the properties panel; the user count is then derived automatically and used in reports.
+- **Say who uses each application**: Choose its companies and departments in the properties panel. The user count is then derived automatically and used in reports.
 - **Leverage category filtering**: Use the Category column filter to focus on specific application types (e.g., show only Line-of-business apps, or exclude Productivity tools).
 - **Attach knowledge early**: Link runbooks and architecture documents from the Overview tab so the team knows where to look during incidents.
 - **Link tasks from either side**: Add a task from Relations > Tasks, or set the App / Service field on the task itself; both show the same link.

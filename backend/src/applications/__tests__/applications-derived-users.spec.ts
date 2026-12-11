@@ -100,10 +100,10 @@ async function testDerivesTheSameTotalsAsThePerRowRule() {
   assert.deepEqual(headcount, { 'app-0': 17, 'app-1': 17 });
 }
 
-async function testSkipsTheDepartmentAlreadyCoveredByACompany() {
+async function testCountsACompanyByItsChosenDepartments() {
   const run = buildDerivedUsersByApp;
 
-  // d1 belongs to c1 here: the company metric already includes it, so it must not be added.
+  // d1 belongs to c1 here: the company counts by its chosen department, not whole.
   const ownManager = {
     getRepository: (entity: { name: string }) => ({
       find: async () => {
@@ -118,7 +118,7 @@ async function testSkipsTheDepartmentAlreadyCoveredByACompany() {
   };
 
   const out = await run.call(null, makeApps(1), ownManager, 2026);
-  assert.deepEqual(out, { 'app-0': 10 }, 'the in-company department is not double counted');
+  assert.deepEqual(out, { 'app-0': 5 }, 'a company with a chosen department counts by it');
 }
 
 async function testManualModeUsesTheRowWithoutAnyQuery() {
@@ -172,7 +172,7 @@ async function testEmptyPageIsFree() {
 async function run() {
   await testQueryCountDoesNotGrowWithPageSize();
   await testDerivesTheSameTotalsAsThePerRowRule();
-  await testSkipsTheDepartmentAlreadyCoveredByACompany();
+  await testCountsACompanyByItsChosenDepartments();
   await testManualModeUsesTheRowWithoutAnyQuery();
   testPicksTheReferenceYearThenTheClosestEarlierThenLater();
   await testFollowsTheCurrentYearWhateverTheApplicationWasStampedWith();

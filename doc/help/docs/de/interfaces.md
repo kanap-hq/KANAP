@@ -42,6 +42,7 @@ Das Schnittstellenraster zeigt Ihr Integrationsverzeichnis auf einen Blick.
 - **Name**: Schnittstellenname
 - **Umgebungen**: Farbige Punkte, die zeigen, welche Umgebungen bereits Bindungen konfiguriert haben (z. B. PROD, QA, DEV)
 - **Quellanwendung** und **Zielanwendung**: Die verbundenen Anwendungen
+- **Unternehmen**: Die Unternehmen der Schnittstelle (siehe [Unternehmen einer Schnittstelle](#companies-of-an-interface))
 - **Lebenszyklus**: Aktueller Status
 - **Kritikalität**: Geschäftliche Bedeutung
 - **Erstellt am**: Wann der Datensatz erstellt wurde
@@ -51,6 +52,8 @@ Das Schnittstellenraster zeigt Ihr Integrationsverzeichnis auf einen Blick.
 - **Geschäftsprozess**: Verknüpfter Geschäftsprozess
 - **Datenkategorie**: Datentyp, der übertragen wird
 - **Enthält PII**: Ob die Schnittstelle personenbezogene Daten verarbeitet
+- **Beschränkt auf**: Die Unternehmen, auf die die Schnittstelle beschränkt ist, falls sie es ist
+- **Unternehmen außerhalb der Anwendungen**: **Ja**, wenn die Beschränkung ein Unternehmen keiner der beiden Anwendungen nennt
 - **Umgebungsabdeckung**: Anzahl der Umgebungen mit mindestens einer Bindung
 - **Bindungen**: Gesamtzahl der Umgebungs-Bindungen
 
@@ -58,6 +61,8 @@ Das Schnittstellenraster zeigt Ihr Integrationsverzeichnis auf einen Blick.
 
 - Schnellsuche über alle Textspalten
 - Spaltenfilter auf den Textspalten
+- **Unternehmen** und **Beschränkt auf** filtern nach Unternehmen. **Keine** findet die Schnittstellen ohne Unternehmen
+- **Unternehmen außerhalb der Anwendungen** filtert auf **Ja**, um die zu prüfenden Beschränkungen zu finden
 - **Lebenszyklus**, **Kritikalität**, **Geschäftsprozess**, **Datenkategorie** und **Enthält PII** verwenden Kontrollkästchen-Filter, sodass Sie mehrere Werte auf einmal wählen können. Der Filter **Kritikalität** bietet außerdem **(Leer)** für Schnittstellen ohne Kritikalität
 
 **Sortierung**:
@@ -96,7 +101,7 @@ Das Seitenpanel bleibt in jedem Reiter sichtbar. Klicken Sie auf seinen Reiter *
 
 - **Fachliche Verantwortliche**: Geschäftliche Stakeholder, die für die Integration rechenschaftspflichtig sind
 - **IT-Verantwortliche**: Technische Teammitglieder, die für die Wartung verantwortlich sind
-- **Betroffene Unternehmen**: Die Unternehmen, die von der Integration betroffen sind
+- **Unternehmen**: Die Unternehmen, denen die Schnittstelle dient. Siehe [Unternehmen einer Schnittstelle](#companies-of-an-interface)
 
 **Daten und Compliance**:
 
@@ -107,6 +112,21 @@ Das Seitenpanel bleibt in jedem Reiter sichtbar. Klicken Sie auf seinen Reiter *
 - **Datenresidenz**: Länder, durch die die Daten fließen
 
 Feldänderungen im Seitenpanel werden automatisch gespeichert, sodass Sie Eigenschaften aus jedem Reiter aktualisieren können, ohne den Kontext zu wechseln. Quell- und Zielanwendung, Routentyp und Middleware legen Sie im Reiter Fluss fest.
+
+### Unternehmen einer Schnittstelle { #companies-of-an-interface }
+
+Kadratis berechnet die Unternehmen einer Schnittstelle aus ihren beiden Anwendungen (siehe [Anwendungen](applications.md#eigenschaftenbereich)):
+
+- die Unternehmen, die Quelle und Ziel gemeinsam haben;
+- ohne gemeinsames Unternehmen die Unternehmen beider.
+
+Zum Beispiel dient SAP, genutzt von A, B und C, das an Salesforce, genutzt von A und B, sendet, A und B. Eine Anwendung von A, die an eine Anwendung von B sendet, dient A und B. Die Unternehmen folgen den Änderungen der beiden Anwendungen. Im Feld **Unternehmen** ist dann **Automatisch** angehakt, gefolgt von diesen Unternehmen. Es ist standardmäßig angehakt.
+
+**Eine Schnittstelle beschränken**: Wenn dieselben beiden Anwendungen für jedes Unternehmen andere Daten austauschen, legen Sie eine Schnittstelle pro Unternehmen an und haken Sie ihre Unternehmen im Feld **Unternehmen** an. Ein angehaktes Unternehmen entfernt den Haken bei **Automatisch** und beschränkt die Schnittstelle auf die angehakten Unternehmen. Das Feld bietet nur die Unternehmen der Quelle und des Ziels an. Haken Sie **Automatisch** wieder an oder entfernen Sie den Haken beim letzten Unternehmen, um zu den berechneten Unternehmen zurückzukehren. Das Ändern der Quelle oder des Ziels wird abgelehnt, wenn die Beschränkung ein Unternehmen keiner der beiden neuen Anwendungen nennt.
+
+Ein Unternehmen der Beschränkung, das weder ein Unternehmen der Quelle noch des Ziels mehr ist, trägt ein Warnsymbol. Entfernen Sie das Häkchen, um es zu entfernen. Der Filter **Unternehmen außerhalb der Anwendungen** der Liste findet diese Schnittstellen.
+
+Wird ein Unternehmen aus einer Anwendung entfernt, verlieren die darauf beschränkten Schnittstellen es oder werden gelöscht, wenn es ihr einziges Unternehmen war. Die Seite der Anwendung listet sie auf, bevor etwas gespeichert wird. Siehe [Ein Unternehmen entfernen](applications.md#removing-a-company).
 
 ---
 
@@ -263,7 +283,7 @@ Verwenden Sie dies, wenn Sie eine unabhängige Kopie einer Schnittstelle wünsch
 | Legs (Extract / Transform / Load / Direct) | Ja |
 | Middleware-Anwendungen | Ja |
 | Verantwortliche (Business und IT) | Ja |
-| Betroffene Unternehmen | Ja |
+| Unternehmen der Beschränkung | Ja |
 | Abhängigkeiten | Ja |
 | Schlüsselkennungen | Ja |
 | Externe URL-Links | Ja |
@@ -290,6 +310,12 @@ Verwenden Sie dies beim Upgrade einer Anwendung auf eine neue Version, wenn Sie 
 | Bindungen | Optional (Instanzen unverändert) | Optional (Instanzen der neuen App zugeordnet) |
 | Lebenszyklus | Erhalten | Auf Vorgeschlagen zurückgesetzt |
 | Namenssuffix | „ - copy" | „ (new version)" |
+
+---
+
+## Den Assistenten fragen
+
+[Kad](ai-assistant.md) liest die Unternehmen jeder Schnittstelle, berechnet oder beschränkt. Er beschränkt eine Schnittstelle auch auf einige Unternehmen oder hebt die Beschränkung auf, als Vorschau, die Sie genehmigen.
 
 ---
 

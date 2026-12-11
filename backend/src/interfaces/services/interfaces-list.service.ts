@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { validate as isUuid } from 'uuid';
 import { textSortKey } from '../../common/list-sort';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
+import { effectiveCompanyIdsSql, hasOutOfRuleSql, readInterfaceCompanies } from '../interface-companies';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
@@ -10,13 +12,31 @@ import { Application } from '../../applications/application.entity';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { classificationRankSql } from '../../it-ops-settings/classification-catalog';
 import { parsePagination } from '../../common/pagination';
-import { compileAgFilterCondition, createParamNameGenerator, escapeLikePattern, FilterTargetConfig, assertSetFilterModes } from '../../common/ag-grid-filtering';
+import {
+  compileAgFilterCondition,
+  createParamNameGenerator,
+  escapeLikePattern,
+  FilterTargetConfig,
+  assertSetFilterModes,
+  normalizeAgFilterModel,
+  type CompiledCondition,
+} from '../../common/ag-grid-filtering';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import {
   InterfacesBaseService,
   ServiceOpts,
   RouteType,
 } from './interfaces-base.service';
+
+/** The effective companies of the row `i` (`interface-companies.ts`), and its restriction, as uuid[]. */
+const EFFECTIVE_COMPANY_IDS = effectiveCompanyIdsSql('i');
+const RESTRICTED_COMPANY_IDS = `ARRAY(SELECT ic_l.company_id FROM interface_companies ic_l WHERE ic_l.tenant_id = i.tenant_id AND ic_l.interface_id = i.id)`;
+
+/** The names of the companies `idsSql` names, sorted, as the Companies column shows them. */
+function companyNamesSql(idsSql: string): string {
+  return `COALESCE((SELECT string_agg(c_n.name, ', ' ORDER BY lower(c_n.name), c_n.name) FROM companies c_n
+    WHERE c_n.tenant_id = i.tenant_id AND c_n.id = ANY(${idsSql})), '')`;
+}
 
 /** Grid columns the interfaces list filters on, by the SQL each one reads. */
 const INTERFACE_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
@@ -34,10 +54,52 @@ const INTERFACE_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
   integration_route_type: { expression: 'i.integration_route_type' },
   contains_pii: { expression: 'i.contains_pii', dataType: 'boolean' },
   created_at: { expression: 'i.created_at', dataType: 'date' },
+  // The text model of a saved view reads the names, as the column shows them; the set model is read below.
+  companies: { expression: 'i.id', textExpression: companyNamesSql(EFFECTIVE_COMPANY_IDS), dataType: 'string' },
+  restricted_companies: { expression: 'i.id', textExpression: companyNamesSql(RESTRICTED_COMPANY_IDS), dataType: 'string' },
+  companies_out_of_rule: { expression: `(${hasOutOfRuleSql('i')})`, numericExpression: `(${hasOutOfRuleSql('i')})`, dataType: 'boolean' },
 };
 
 /** Columns filtering on the environments of the interface's bindings. */
 const ENVIRONMENT_FILTER_FIELDS = new Set(['environment', 'binding_environments']);
+
+/**
+ * The company columns' set filters (`compileCompanySetFilter`): the companies by name, the blank
+ * value (null) for none. Their set model takes the ticked values only (an exclude model is a 400).
+ */
+const COMPANY_SET_FIELDS: Record<string, string> = {
+  companies: EFFECTIVE_COMPANY_IDS,
+  restricted_companies: RESTRICTED_COMPANY_IDS,
+};
+
+/**
+ * A set filter on company names: the interfaces whose companies (`idsSql`, a uuid[]) name one of the
+ * ticked values, and, for the blank value, those that have none. Null for another model.
+ */
+function compileCompanySetFilter(model: any, idsSql: string, nextParam: () => string): CompiledCondition | null {
+  const normalized = normalizeAgFilterModel(model);
+  if (!normalized || normalized.filterType !== 'set' || !Array.isArray(normalized.values)) return null;
+  const values = normalized.values.filter((v: unknown) => v !== null && v !== undefined && v !== '').map(String);
+  const blank = normalized.values.some((v: unknown) => v === null || v === undefined || v === '');
+  const clauses: string[] = [];
+  const params: Record<string, unknown> = {};
+  if (values.length > 0) {
+    const param = nextParam();
+    clauses.push(`EXISTS (SELECT 1 FROM companies c_f WHERE c_f.tenant_id = i.tenant_id AND c_f.id = ANY(${idsSql}) AND c_f.name IN (:...${param}))`);
+    params[param] = values;
+  }
+  if (blank) clauses.push(`cardinality(${idsSql}) = 0`);
+  if (clauses.length === 0) return { sql: '1=0', params: {} };
+  return { sql: clauses.length === 1 ? clauses[0] : `(${clauses.join(' OR ')})`, params };
+}
+
+/** The ids of the companies the map keeps (`companies`: a list or a comma-separated text of ids); a malformed id is a 400. */
+function mapCompanyIds(value: unknown): string[] {
+  const raw = Array.isArray(value) ? value : String(value ?? '').split(',');
+  const ids = raw.map((id) => String(id ?? '').trim().toLowerCase()).filter(Boolean);
+  if (ids.some((id) => !isUuid(id))) throw new BadRequestException('companies must be a list of company ids.');
+  return Array.from(new Set(ids));
+}
 
 /**
  * Sort keys. Criticality sorts by its rank in the tenant catalog, from the least severe up,
@@ -108,9 +170,16 @@ export class InterfacesListService extends InterfacesBaseService {
     }
 
     if (!filters || typeof filters !== 'object') return qb;
-    assertSetFilterModes(filters, (field) => !ENVIRONMENT_FILTER_FIELDS.has(field));
+    assertSetFilterModes(filters, (field) => !ENVIRONMENT_FILTER_FIELDS.has(field) && !(field in COMPANY_SET_FIELDS));
     const nextParam = createParamNameGenerator('ifl');
     for (const [field, model] of Object.entries(filters)) {
+      if (field in COMPANY_SET_FIELDS) {
+        const condition = compileCompanySetFilter(model, COMPANY_SET_FIELDS[field], nextParam);
+        if (condition) {
+          qb.andWhere(`(${condition.sql})`, condition.params);
+          continue;
+        }
+      }
       if (ENVIRONMENT_FILTER_FIELDS.has(field)) {
         // An interface matches when one of its bindings matches.
         const condition = compileAgFilterCondition(model, { expression: 'b.environment' }, nextParam);
@@ -205,6 +274,11 @@ export class InterfacesListService extends InterfacesBaseService {
       );
     }
 
+    // The Companies column (the effective ones), the restriction and its I2 flag, one batch for the page.
+    const companies = entities.length > 0
+      ? await readInterfaceCompanies(opts?.manager ?? repo.manager, entities[0].tenant_id, pageIds)
+      : new Map();
+
     const items = entities.map((entity, idx) => {
       const base: any = { ...entity };
       const r = (raw[idx] || {}) as any;
@@ -215,6 +289,10 @@ export class InterfacesListService extends InterfacesBaseService {
       base.bindings_count = agg?.total ?? 0;
       base.environment_coverage = agg?.environments ?? 0;
       base.binding_environments = agg?.envs ?? [];
+      const read = companies.get(entity.id);
+      base.companies = (read?.effective ?? []).map((company: { name: string }) => company.name);
+      base.restricted_companies = (read?.restriction ?? []).map((link: { name: string }) => link.name);
+      base.companies_out_of_rule = (read?.restriction ?? []).some((link: { out_of_rule: boolean }) => link.out_of_rule);
       return base;
     });
 
@@ -254,6 +332,28 @@ export class InterfacesListService extends InterfacesBaseService {
        ORDER BY bp.name NULLS FIRST`,
     );
     return rows.map((row) => ({ value: row.id, label: row.id ? row.name : null }));
+  }
+
+  /**
+   * Values of the Companies filter: the names of the companies the tenant's interfaces have (their
+   * effective companies), and null when some interface has none. Read with the interfaces
+   * permission, as the business processes.
+   */
+  async companyFilterValues(opts?: ServiceOpts): Promise<Array<{ value: string | null; label: string | null }>> {
+    const mg = opts?.manager ?? this.repo.manager;
+    const rows: Array<{ name: string }> = await mg.query(
+      `SELECT DISTINCT c.name
+         FROM interfaces i
+         CROSS JOIN LATERAL unnest(${EFFECTIVE_COMPANY_IDS}) AS e(company_id)
+         JOIN companies c ON c.tenant_id = i.tenant_id AND c.id = e.company_id
+        WHERE i.tenant_id = app_current_tenant()
+        ORDER BY c.name`,
+    );
+    const [{ none }] = await mg.query(
+      `SELECT EXISTS (SELECT 1 FROM interfaces i WHERE i.tenant_id = app_current_tenant() AND cardinality(${EFFECTIVE_COMPANY_IDS}) = 0) AS none`,
+    );
+    const values = rows.map((row) => ({ value: row.name as string | null, label: row.name as string | null }));
+    return none ? [...values, { value: null, label: null }] : values;
   }
 
   /**
@@ -396,6 +496,9 @@ export class InterfacesListService extends InterfacesBaseService {
     const allowedLifecycles = (settings.lifecycleStates || []).map((item) => item.code);
     const lifecycleFilters = this.normalizeLifecycleFilters(query?.lifecycles, allowedLifecycles);
     const includeBindings = String(query?.includeBindings ?? 'true').toLowerCase() !== 'false';
+    // The companies chosen: the interfaces one of whose effective companies is chosen, and their applications.
+    const companyIds = mapCompanyIds(query?.companies);
+    const companyParams = companyIds.length > 0 ? [companyIds] : [];
 
     const bindingRows: Array<any> = await manager.query(
       `SELECT
@@ -437,14 +540,16 @@ export class InterfacesListService extends InterfacesBaseService {
        JOIN app_instances ti ON ti.id = b.target_instance_id
        WHERE i.tenant_id = $1
          AND b.environment = $2
-         AND i.lifecycle = ANY($3::text[])`,
-      [tenantId, environment, lifecycleFilters],
+         AND i.lifecycle = ANY($3::text[])${companyIds.length > 0 ? `
+         AND ${effectiveCompanyIdsSql('i')} && $4::uuid[]` : ''}`,
+      [tenantId, environment, lifecycleFilters, ...companyParams],
     );
 
     if (bindingRows.length === 0) {
       return {
         environment,
         lifecycles: lifecycleFilters,
+        companies: companyIds,
         nodes: [],
         interfaces: [],
         bindings: includeBindings ? [] : undefined,
@@ -627,6 +732,7 @@ export class InterfacesListService extends InterfacesBaseService {
     return {
       environment,
       lifecycles: lifecycleFilters,
+      companies: companyIds,
       nodes,
       interfaces: interfacePayload,
       bindings: includeBindings ? bindingsForResponse : undefined,

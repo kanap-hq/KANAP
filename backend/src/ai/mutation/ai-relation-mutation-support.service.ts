@@ -10,6 +10,7 @@ import { parseItemNumber } from '../../common/parse-item-number';
 import { escapeRegExp } from '../../common/escape-regexp';
 import { budgetLineReferenceNumbers } from '../../common/resolve-item-id';
 import { AiPolicyService } from '../ai-policy.service';
+import { moduleRightRequired } from '../../auth/module-right-required';
 import {
   auditTableOf,
   BUDGET_LINE_PREFIX,
@@ -29,9 +30,14 @@ import { aiParticipationScopeSql } from '../query/ai-query-scope.util';
 import { SupplierContactsService } from '../../suppliers/supplier-contacts.service';
 import { AssetsService } from '../../assets/services/assets.service';
 import { LocationsService } from '../../locations/locations.service';
+import { ApplicationsOwnersService } from '../../applications/services/applications-owners.service';
+import type { CompanyRemovalItem } from '../../applications/application-company-removal';
+import { InterfacesService } from '../../interfaces/services/interfaces.service';
+import { assertRestrictionAdds } from '../../interfaces/interface-companies';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto, AiPreviewRelationItem } from '../ai.types';
 import { AiMutationAuditOptions, buildAiMutationAudit } from './ai-mutation-audit.util';
+import { companyRemovalCardChanges } from './ai-company-removal-card';
 import { firstReturnedRow } from '../../analytics/analytics-context';
 import {
   afterExecutionRollback,
@@ -81,6 +87,7 @@ export const AI_RELATION_ENTITY_TYPES = [
   'projects',
   'requests',
   'locations',
+  'interfaces',
 ] as const;
 
 export type AiRelationEntityType = typeof AI_RELATION_ENTITY_TYPES[number];
@@ -102,6 +109,7 @@ type RelationTarget =
   | 'contacts'
   | 'contracts'
   | 'departments'
+  | 'interfaces'
   | 'projects'
   | 'requests'
   | 'suppliers'
@@ -204,6 +212,9 @@ const SIMPLE_RELATIONS: SimpleRelationConfig[] = [
   { sourceEntity: 'requests', relation: 'assets', label: 'Assets', table: 'portfolio_request_assets', sourceColumn: 'request_id', targetColumn: 'asset_id', target: 'assets', businessResource: 'portfolio_requests', kind: 'simple' },
   { sourceEntity: 'requests', relation: 'budget_lines', label: 'Budget Lines', table: 'portfolio_request_opex', sourceColumn: 'request_id', targetColumn: 'opex_id', target: 'budget_lines', businessResource: 'portfolio_requests', kind: 'simple' },
   { sourceEntity: 'requests', relation: 'business_processes', label: 'Business Processes', table: 'portfolio_request_business_processes', sourceColumn: 'request_id', targetColumn: 'business_process_id', target: 'business_processes', businessResource: 'portfolio_requests', kind: 'simple' },
+
+  // The restriction of an interface (`interfaces/interface-companies.ts`), written by its service.
+  { sourceEntity: 'interfaces', relation: 'companies', label: 'Companies', table: 'interface_companies', sourceColumn: 'interface_id', targetColumn: 'company_id', target: 'companies', businessResource: 'applications', kind: 'simple' },
 ];
 
 const SPECIAL_RELATIONS: SpecialRelationConfig[] = [
@@ -469,10 +480,27 @@ function relationItemForCard(config: RelationConfig, item: RelationItem): AiPrev
  */
 type DetachedAsset = { id: string; name: string | null };
 
+/**
+ * What an application's companies or departments change in the other set (`audienceEffects`): a
+ * department added brings its company, a company removed takes its departments. `removal`: the
+ * thread of the companies removed (`application-company-removal.ts`), shown on the card and run whole
+ * by the approval.
+ */
+type AudienceEffects = {
+  companies_added: DetachedAsset[];
+  departments_removed: DetachedAsset[];
+  removal?: { fingerprint: string; items: CompanyRemovalItem[] } | null;
+};
+
 /** The assets named on a card before their count: the first ones, then "+N". */
 const DETACHED_ASSETS_NAMED = 10;
 
 /** The host/asset pairs of a placement list, in a stable form for the execution comparison. */
+function audienceSignature(effects: AudienceEffects | null): string {
+  const ids = (rows: DetachedAsset[] | undefined) => (rows ?? []).map((row) => row.id).sort().join(',');
+  return `${ids(effects?.companies_added)}|${ids(effects?.departments_removed)}|${effects?.removal?.fingerprint ?? ''}`;
+}
+
 function replacedHostLinkSignature(links: ReplacedHostLink[]): string {
   return links.map((link) => `${link.host_id}:${link.asset_id}`).sort().join('|');
 }
@@ -595,6 +623,8 @@ export class AiRelationMutationSupportService {
     @Optional() private readonly portfolioRelations?: PortfolioRelationsService,
     @Optional() private readonly assets?: AssetsService,
     @Optional() private readonly locations?: LocationsService,
+    @Optional() private readonly applicationsOwners?: ApplicationsOwnersService,
+    @Optional() private readonly interfaces?: InterfacesService,
     @Optional() private readonly appInstances?: AppInstancesService,
   ) {}
 
@@ -639,11 +669,13 @@ export class AiRelationMutationSupportService {
       throw new BadRequestException(`${config.label} already has the requested links.`);
     }
     await this.assertWritable(context, config, target.id);
+    await this.assertInterfaceRestriction(context, config, target.id, currentItems, askedItems);
     await this.assertClusterMemberAdds(context, config, target.id, currentItems, askedItems);
     const nextItems = await this.rehearseDeployment(context, config, target.id, currentItems,
       await this.applyAssignmentRules(context, config, currentItems, askedItems));
     const replaced = await this.applyPlacementRules(context, config, target.id, currentItems, nextItems);
     const detached = await this.detachedAssets(context, config, currentItems, nextItems, true);
+    const audience = await this.audienceEffects(context, config, target.id, currentItems, nextItems);
     return {
       targetEntityType: config.sourceEntity,
       targetEntityId: target.id,
@@ -656,6 +688,7 @@ export class AiRelationMutationSupportService {
         source_preview_id: null,
         ...(replaced.length > 0 ? { replaced_host_links: replaced } : {}),
         ...(detached.length > 0 ? { detached_assets: detached } : {}),
+        ...(audience ? { audience_effects: audience } : {}),
       },
       currentValues: {
         target_ref: target.ref,
@@ -671,6 +704,13 @@ export class AiRelationMutationSupportService {
   ): Promise<AiPreparedMutationPreview> {
     const config = getRelationConfig(preview.target_entity_type || preview.mutation_input?.entity_type, preview.mutation_input?.relation);
     if (!preview.target_entity_id) throw new BadRequestException('Original preview is missing the target record.');
+    // A company's removal that ran its thread changed or deleted interfaces, which giving the company
+    // back would not bring back: such a card is not undone. The relation's other cards are.
+    if ((this.coerceAudienceEffects(preview.mutation_input?.audience_effects).removal?.items.length ?? 0) > 0) {
+      throw new BadRequestException(
+        'This change cannot be undone: removing the company changed or deleted interfaces, which would not come back with it. Add the company again with a new change if needed.',
+      );
+    }
     const target = await this.resolveSource(context, config.sourceEntity, preview.target_entity_id);
     await this.assertLinkedModuleRead(context, config);
     const currentItems = await this.loadRelationItems(context, config, target.id);
@@ -679,10 +719,12 @@ export class AiRelationMutationSupportService {
       throw new BadRequestException(`${config.label} already matches the original values.`);
     }
     await this.assertWritable(context, config, target.id);
+    await this.assertInterfaceRestriction(context, config, target.id, currentItems, originalItems);
     const previousItems = await this.rehearseDeployment(context, config, target.id, currentItems,
       await this.applyAssignmentRules(context, config, currentItems, originalItems));
     const replaced = await this.applyPlacementRules(context, config, target.id, currentItems, previousItems);
     const detached = await this.detachedAssets(context, config, currentItems, previousItems, true);
+    const audience = await this.audienceEffects(context, config, target.id, currentItems, previousItems);
     return {
       targetEntityType: config.sourceEntity,
       targetEntityId: target.id,
@@ -695,6 +737,7 @@ export class AiRelationMutationSupportService {
         source_preview_id: preview.id,
         ...(replaced.length > 0 ? { replaced_host_links: replaced } : {}),
         ...(detached.length > 0 ? { detached_assets: detached } : {}),
+        ...(audience ? { audience_effects: audience } : {}),
       },
       currentValues: {
         target_ref: target.ref,
@@ -778,6 +821,30 @@ export class AiRelationMutationSupportService {
         relation_items: { from: items, to: [] },
       };
     }
+    // An application's companies or departments: the other set they change, named.
+    const audience = this.coerceAudienceEffects(preview.mutation_input?.audience_effects);
+    if (audience.companies_added.length > 0) {
+      const items = audience.companies_added.map((company) => ({ name: company.name ?? '', role: null }));
+      changes.companies_added = {
+        label: 'Companies added with their departments',
+        from: null,
+        to: items.map((item) => item.name).join(', '),
+        format: 'text',
+        relation_items: { from: [], to: items },
+      };
+    }
+    if (audience.departments_removed.length > 0) {
+      const items = audience.departments_removed.map((department) => ({ name: department.name ?? '', role: null }));
+      changes.departments_removed = {
+        label: 'Departments removed with their company',
+        from: items.map((item) => item.name).join(', '),
+        to: null,
+        format: 'text',
+        relation_items: { from: items, to: [] },
+      };
+    }
+    // The thread of the companies removed: the interfaces that lose them, those deleted with what goes with them.
+    Object.assign(changes, companyRemovalCardChanges(audience.removal?.items ?? []));
     return {
       target: {
         entity_type: config.sourceEntity,
@@ -864,6 +931,11 @@ export class AiRelationMutationSupportService {
     const detachedNow = await this.detachedAssets(context, config, expectedItems, nextItems, false);
     if (detachedNow.map((asset) => asset.id).sort().join('|')
       !== this.coerceDetachedAssets(preview.mutation_input?.detached_assets).map((asset) => asset.id).sort().join('|')) {
+      throw new ConflictException(`The ${config.label} relation changed after the preview was created.`);
+    }
+    // The other set the card named (an application's companies and departments) is still the one the write changes.
+    const audienceNow = await this.audienceEffects(context, config, preview.target_entity_id, expectedItems, nextItems);
+    if (audienceSignature(audienceNow) !== audienceSignature(this.coerceAudienceEffects(preview.mutation_input?.audience_effects))) {
       throw new ConflictException(`The ${config.label} relation changed after the preview was created.`);
     }
     // The application's deployment rows are locked before they are compared with the card: a change
@@ -1101,6 +1173,96 @@ export class AiRelationMutationSupportService {
     );
     const readable = named && rows.length > 0 && !!(await this.policy?.canReadEntityType(context, 'assets', context.manager));
     return rows.map((row) => ({ id: String(row.id), name: readable ? String(row.name) : null }));
+  }
+
+  /**
+   * Rule I2 at the card of an interface's restriction: a company added must be a company of its
+   * source or target application (400 `INTERFACE_COMPANY_OUTSIDE_APPLICATIONS`), as its service
+   * refuses it at the approval. A link already out of rule may stay or go.
+   */
+  private async assertInterfaceRestriction(
+    context: AiExecutionContextWithManager,
+    config: RelationConfig,
+    interfaceId: string,
+    currentItems: RelationItem[],
+    nextItems: RelationItem[],
+  ): Promise<void> {
+    if (config.kind !== 'simple' || config.sourceEntity !== 'interfaces') return;
+    const ids = (items: RelationItem[]) => items.map((item) => String(item.payload[config.targetColumn] ?? '').toLowerCase()).filter(Boolean);
+    const stored = new Set(ids(currentItems));
+    const added = ids(nextItems).filter((id) => !stored.has(id));
+    if (added.length === 0) return;
+    const [apps] = await context.manager.query(
+      `SELECT source_application_id::text AS source_application_id, target_application_id::text AS target_application_id
+         FROM interfaces WHERE tenant_id = $1 AND id = $2`,
+      [context.tenantId, interfaceId],
+    );
+    if (!apps) throw new NotFoundException('Interface not found.');
+    await assertRestrictionAdds(context.manager, context.tenantId, apps, added);
+  }
+
+  /**
+   * What an application's companies or departments change in the other set, as the writer of the
+   * audience does it (`ApplicationsOwnersService.bulkReplaceCompanies`, `bulkReplaceDepartments`): the
+   * departments of a company removed go with it, the company of a department added joins. Null for
+   * any other relation, or when nothing else changes.
+   */
+  private async audienceEffects(
+    context: AiExecutionContextWithManager,
+    config: RelationConfig,
+    sourceId: string,
+    currentItems: RelationItem[],
+    nextItems: RelationItem[],
+  ): Promise<AudienceEffects | null> {
+    if (config.kind !== 'simple' || config.sourceEntity !== 'applications' || (config.relation !== 'companies' && config.relation !== 'departments')) return null;
+    const ids = (items: RelationItem[]) => new Set(items.map((item) => String(item.payload[config.targetColumn] ?? '').toLowerCase()).filter(Boolean));
+    const before = ids(currentItems);
+    const after = ids(nextItems);
+    if (config.relation === 'companies') {
+      const removed = [...before].filter((id) => !after.has(id));
+      if (removed.length === 0) return null;
+      const rows: DetachedAsset[] = await context.manager.query(
+        `SELECT d.id::text AS id, d.name FROM application_departments l
+           JOIN departments d ON d.tenant_id = l.tenant_id AND d.id = l.department_id
+          WHERE l.tenant_id = $1 AND l.application_id = $2 AND d.company_id = ANY($3::uuid[])
+          ORDER BY lower(d.name), d.id`,
+        [context.tenantId, sourceId, removed],
+      );
+      // The thread of the removal, measured on the person's rights: beyond them, the card is refused.
+      const thread = await this.applicationsOwners?.previewCompanyRemoval(sourceId, removed, context.userId, { manager: context.manager, tenantId: context.tenantId });
+      if (thread?.blockers.length) {
+        const refs = thread.items.filter((item) => item.action === 'delete').map((item) => item.reference || item.name).join(', ');
+        throw moduleRightRequired('applications', 'admin',
+          `Removing ${thread.companies.map((company) => `"${company.name}"`).join(', ')} deletes the interfaces ${refs}, whose restriction names no other company: `
+          + 'deleting an interface needs the administrator level on applications, which this person does not have. Nothing was proposed.');
+      }
+      const removal = thread?.fingerprint ? { fingerprint: thread.fingerprint, items: thread.items } : null;
+      return rows.length > 0 || removal ? { companies_added: [], departments_removed: rows, removal } : null;
+    }
+    const added = [...after].filter((id) => !before.has(id));
+    if (added.length === 0) return null;
+    const rows: DetachedAsset[] = await context.manager.query(
+      `SELECT DISTINCT c.id::text AS id, c.name FROM departments d
+         JOIN companies c ON c.tenant_id = d.tenant_id AND c.id = d.company_id
+        WHERE d.tenant_id = $1 AND d.id = ANY($3::uuid[])
+          AND NOT EXISTS (SELECT 1 FROM application_companies l WHERE l.tenant_id = $1 AND l.application_id = $2 AND l.company_id = c.id)
+        ORDER BY 2, 1`,
+      [context.tenantId, sourceId, added],
+    );
+    return rows.length > 0 ? { companies_added: rows, departments_removed: [] } : null;
+  }
+
+  /** The `audience_effects` a preview stored, read defensively. */
+  private coerceAudienceEffects(value: unknown): AudienceEffects {
+    const list = (raw: unknown) => this.coerceDetachedAssets(raw);
+    const removal = objectValue(objectValue(value).removal);
+    return {
+      companies_added: list(objectValue(value).companies_added),
+      departments_removed: list(objectValue(value).departments_removed),
+      removal: typeof removal.fingerprint === 'string' && Array.isArray(removal.items)
+        ? { fingerprint: removal.fingerprint, items: removal.items as CompanyRemovalItem[] }
+        : null,
+    };
   }
 
   /** The `detached_assets` a preview stored, read defensively. */
@@ -1741,6 +1903,7 @@ export class AiRelationMutationSupportService {
       case 'contacts': return { table: 'contacts', labelSql: `COALESCE(NULLIF(TRIM(CONCAT(COALESCE(t.first_name, ''), ' ', COALESCE(t.last_name, ''))), ''), t.email, t.id::text)` };
       case 'contracts': return { table: 'contracts', labelSql: 'COALESCE(t.name, t.id::text)' };
       case 'departments': return { table: 'departments', labelSql: 'COALESCE(t.name, t.id::text)' };
+      case 'interfaces': return { table: 'interfaces', labelSql: `COALESCE(NULLIF(CONCAT(COALESCE(t.interface_reference, ''), ' - ', t.name), ' - '), t.name, t.id::text)` };
       case 'projects': return { table: 'portfolio_projects', labelSql: `COALESCE(CONCAT('PRJ-', t.item_number::text, ' - ', t.name), t.name, t.id::text)` };
       case 'requests': return { table: 'portfolio_requests', labelSql: `COALESCE(CONCAT('REQ-', t.item_number::text, ' - ', t.name), t.name, t.id::text)` };
       case 'suppliers': return { table: 'suppliers', labelSql: 'COALESCE(t.name, t.id::text)' };
@@ -1994,7 +2157,9 @@ export class AiRelationMutationSupportService {
     nature: BudgetNature | null,
   ): Promise<ReadonlySet<string> | null> {
     if (config.kind === 'simple' && SCREEN_SERVICE_RELATIONS.has(`${config.sourceEntity}.${config.relation}`)) {
-      await this.replaceThroughPortfolioTab(context, config, sourceId, expectedItems, nextItems, audit);
+      if (config.sourceEntity === 'applications') await this.replaceApplicationAudience(context, config, sourceId, nextItems, audit);
+      else if (config.sourceEntity === 'interfaces') await this.replaceInterfaceRestriction(context, config, sourceId, nextItems, audit);
+      else await this.replaceThroughPortfolioTab(context, config, sourceId, expectedItems, nextItems, audit);
       return null;
     }
     if (config.kind === 'simple') {
@@ -2223,6 +2388,52 @@ export class AiRelationMutationSupportService {
       // the card, nothing is written.
       if (!result.changed) throw new ConflictException(`The ${config.label} relation changed after the preview was created.`);
     }
+  }
+
+  /**
+   * An application's companies or departments: the writer of the audience, as the former routes of
+   * the screen (`ApplicationsOwnersService`), with the card's audit source. A department added
+   * brings its company, a company removed takes its departments (`audienceEffects`).
+   */
+  private async replaceApplicationAudience(
+    context: AiExecutionContextWithManager,
+    config: SimpleRelationConfig,
+    sourceId: string,
+    nextItems: RelationItem[],
+    audit: AiMutationAuditOptions,
+  ): Promise<void> {
+    if (!this.applicationsOwners) throw new Error('The companies and departments of applications are not available.');
+    const ids = nextItems.map((item) => String(item.payload[config.targetColumn] ?? '')).filter((id) => id !== '');
+    const opts = { manager: context.manager, audit };
+    if (config.relation === 'companies') {
+      // The thread the card showed (compared with it under the record's lock, `replaceUnderLock`): its
+      // fingerprint lets the writer run it whole, after it computes it again under its own locks.
+      const kept = new Set(ids.map((id) => id.toLowerCase()));
+      const stored: Array<{ id: string }> = await context.manager.query(
+        `SELECT company_id::text AS id FROM application_companies WHERE tenant_id = $1 AND application_id = $2`,
+        [context.tenantId, sourceId],
+      );
+      const removed = stored.map((row) => row.id).filter((id) => !kept.has(id));
+      const thread = removed.length > 0
+        ? await this.applicationsOwners.previewCompanyRemoval(sourceId, removed, context.userId, { manager: context.manager, tenantId: context.tenantId })
+        : null;
+      await this.applicationsOwners.bulkReplaceCompanies(sourceId, ids, context.userId, { ...opts, removalFingerprint: thread?.fingerprint ?? null });
+    } else {
+      await this.applicationsOwners.bulkReplaceDepartments(sourceId, ids, context.userId, opts);
+    }
+  }
+
+  /** An interface's restriction: its service, as the Companies field of its page, with the card's audit source. */
+  private async replaceInterfaceRestriction(
+    context: AiExecutionContextWithManager,
+    config: SimpleRelationConfig,
+    interfaceId: string,
+    nextItems: RelationItem[],
+    audit: AiMutationAuditOptions,
+  ): Promise<void> {
+    if (!this.interfaces) throw new Error('The companies of interfaces are not available.');
+    const ids = nextItems.map((item) => String(item.payload[config.targetColumn] ?? '')).filter((id) => id !== '');
+    await this.interfaces.bulkReplaceCompanies(interfaceId, ids, context.userId, { manager: context.manager, audit });
   }
 
   private async replaceOwnerRoles(context: AiExecutionContextWithManager, applicationId: string, nextItems: RelationItem[]): Promise<void> {
@@ -2721,6 +2932,16 @@ export class AiRelationMutationSupportService {
         return manager.query(`SELECT * FROM suppliers WHERE tenant_id = $1 AND (${uuid ? 'id = $2 OR ' : ''}LOWER(name) = LOWER($2::text) OR LOWER(COALESCE(erp_supplier_id, '')) = LOWER($2::text)) ORDER BY name LIMIT 6`, [tenantId, ref]);
       case 'users':
         return manager.query(`SELECT id, email, first_name, last_name FROM users WHERE tenant_id = $1 AND status = 'enabled' AND (${uuid ? 'id = $2 OR ' : ''}LOWER(email) = LOWER($2::text) OR LOWER(NULLIF(TRIM(CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, ''))), '')) = LOWER($2::text)) ORDER BY email LIMIT 6`, [tenantId, ref]);
+      case 'interfaces': {
+        // Interfaces are closed to a Business Contributor (`InterfacesController`): read as missing.
+        const accessScope = await resolveBusinessContributorScopeForUser({ manager, userId: context.userId, tenantId }, 'applications', 'reader');
+        if (accessScope) return [];
+        return manager.query(
+          `SELECT * FROM interfaces WHERE tenant_id = $1 AND (${uuid ? 'id = $2 OR ' : ''}LOWER(COALESCE(interface_reference, '')) = LOWER($2::text)
+             OR LOWER(COALESCE(interface_id, '')) = LOWER($2::text) OR LOWER(name) = LOWER($2::text)) ORDER BY name LIMIT 6`,
+          [tenantId, ref],
+        );
+      }
       case 'locations':
         return manager.query(`SELECT * FROM locations WHERE tenant_id = $1 AND (${uuid ? 'id = $2 OR ' : ''}LOWER(location_reference) = LOWER($2::text) OR LOWER(name) = LOWER($2::text) OR LOWER(CONCAT(location_reference, ' - ', name)) = LOWER($2::text)) ORDER BY location_reference LIMIT 6`, [tenantId, ref]);
     }
@@ -2734,6 +2955,7 @@ export class AiRelationMutationSupportService {
       case 'requests': return row.item_number == null ? null : `REQ-${row.item_number}`;
       case 'budget_lines': return row.item_number == null ? null : `${BUDGET_LINE_PREFIX}-${row.item_number}`;
       case 'locations': return textOrNull(row.location_reference);
+      case 'interfaces': return textOrNull(row.interface_reference) || textOrNull(row.interface_id);
       case 'users': return textOrNull(row.email);
       default: return null;
     }
@@ -2768,6 +2990,10 @@ export class AiRelationMutationSupportService {
       case 'locations': {
         const reference = textOrNull(row.location_reference);
         return [reference, nameWithoutLeadingReference(reference, textOrNull(row.name))].filter(Boolean).join(' - ') || 'Untitled location';
+      }
+      case 'interfaces': {
+        const reference = textOrNull(row.interface_reference);
+        return [reference, nameWithoutLeadingReference(reference, textOrNull(row.name))].filter(Boolean).join(' - ') || 'Untitled interface';
       }
       case 'users': {
         const name = [row.first_name, row.last_name].map(textOrNull).filter(Boolean).join(' ');
