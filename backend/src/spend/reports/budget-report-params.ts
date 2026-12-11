@@ -89,7 +89,7 @@ export type BudgetReportParams = BudgetReportFilterParams & (
     top: number;
   } & LineExclusions)
   | { report: 'consolidation'; startYear: number; endYear: number; metric: MetricKey; excludeAccounts: string[] }
-  | { report: 'analytics'; axis: AnalyticsAxisInfo | null; startYear: number; endYear: number; metric: MetricKey; excludeValues: string[]; detail: boolean; split: boolean }
+  | { report: 'analytics'; axis: AnalyticsAxisInfo; startYear: number; endYear: number; metric: MetricKey; excludeValues: string[]; detail: boolean; split: boolean }
   | { report: 'staffing'; group: ReportGroupParam; year: number; metric: MetricKey }
   | { report: 'cost-per-fte'; group: ReportGroupParam; view: CostPerFteView; pairs: ColumnYear[] }
 );
@@ -391,13 +391,13 @@ export async function parseBudgetReportParams(
     return { ...filters, report, startYear, endYear, metric, excludeAccounts: idList(query, 'excludeAccounts', NO_CONSOLIDATION_LINE, 'account ids') };
   }
 
-  // The dimension the screen resolved; none sent: the screen had none (the default field).
+  // The dimension the screen resolved; none sent: the first enabled dimension of these lines, as the screen chooses.
   const axisRaw = text(query, 'axis');
-  let axis: AnalyticsAxisInfo | null = null;
-  if (axisRaw !== undefined) {
-    if (!UUID.test(axisRaw)) throw new BadRequestException('axis must be a dimension id.');
-    axis = (await enabledAxes(manager, tenantId, scope)).find((candidate) => candidate.id === axisRaw.toLowerCase()) ?? null;
-    if (!axis) throw new BadRequestException(`axis: ${axisRaw} is not an enabled dimension of these lines.`);
+  if (axisRaw !== undefined && !UUID.test(axisRaw)) throw new BadRequestException('axis must be a dimension id.');
+  const axes = await enabledAxes(manager, tenantId, scope);
+  const axis = axisRaw === undefined ? axes[0] : axes.find((candidate) => candidate.id === axisRaw.toLowerCase());
+  if (!axis) {
+    throw new BadRequestException(axisRaw === undefined ? 'There is no enabled dimension for these lines.' : `axis: ${axisRaw} is not an enabled dimension of these lines.`);
   }
   const detailRaw = text(query, 'detail') ?? 'values';
   if (detailRaw !== 'values' && detailRaw !== 'lines') throw new BadRequestException('detail must be values or lines.');

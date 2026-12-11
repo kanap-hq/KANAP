@@ -195,7 +195,7 @@ export interface CatalogDimension {
    */
   required: boolean;
   /** The dimension's own name: null for the unnamed default (`name` then holds its code). */
-  axisName: string | null;
+  axisName: string;
   /**
    * Open values (planning/data-scoped-access spec §3.5): an unknown value is created for anyone;
    * on a closed list it is refused to a limited person and created for an unscoped one.
@@ -403,8 +403,8 @@ export interface BudgetFileReport {
    */
   matching?: BudgetFileMatching;
   creates: {
-    /** The values each dimension gets, by its code; `name` is the dimension's name (null for the unnamed default dimension). */
-    dimensionValues: Array<{ dimension: string; name: string | null; names: string[] }>;
+    /** The values each dimension gets, by its code; `name` is the dimension's name. */
+    dimensionValues: Array<{ dimension: string; name: string; names: string[] }>;
     suppliers: Array<{ name: string; erpId: string | null }>;
     /** How many suppliers the load creates: `suppliers` lists the first ones. */
     supplierCount: number;
@@ -524,7 +524,7 @@ export { MATCH_LINE_LIMIT, MATCH_LIST_LIMIT } from '../../common/name-matching';
 /**
  * A value of the file matched to an existing value beyond case: listed, and the person may undo it
  * (`undoable: true`). Its column is `supplier_name` or `analytics:<code>`; `name` is the dimension's
- * name for an `analytics:` column (null for the unnamed default dimension, and for the supplier). The
+ * name for an `analytics:` column (null for the supplier). The
  * shape every import shares (lot I3 of 26.11.9).
  */
 export type BudgetFileMatch = ImportNameMatch;

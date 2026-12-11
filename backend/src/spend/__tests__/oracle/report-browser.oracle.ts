@@ -273,8 +273,7 @@ export function consolidationAccountOptions(accounts: ConsolidationAccount[], un
 
 // ----- analytics -----
 
-function valueOf(row: Row, axisId: string | null): { id: string | null; name: string | null } {
-  if (!axisId) return { id: row.analytics_category_id ?? null, name: row.analytics_category_name ?? null };
+function valueOf(row: Row, axisId: string): { id: string | null; name: string | null } {
   const name = row[`analytics_${axisId}`];
   return { id: row.analytics_value_ids?.[axisId] ?? null, name: typeof name === 'string' ? name : null };
 }
@@ -282,7 +281,7 @@ function valueOf(row: Row, axisId: string | null): { id: string | null; name: st
 export function analytics(
   rows: Row[],
   catalogue: Array<{ id: string; name: string }>,
-  p: { axisId: string | null; years: number[]; metric: string; excludedCategories: string[]; unassigned: string; unnamed: string },
+  p: { axisId: string; years: number[]; metric: string; excludedCategories: string[]; unassigned: string; unnamed: string },
 ) {
   const { axisId, years, metric, excludedCategories } = p;
   const categoryById = new Map(catalogue.map((cat) => [cat.id, cat] as const));
@@ -313,7 +312,7 @@ export function analytics(
 }
 
 /** The Analytics exclusion options: the dimension's values (catalogue) and the ones the lines hold, by label. */
-export function analyticsOptions(allRows: Row[], catalogue: Array<{ id: string; name: string | null }>, axisId: string | null, unnamed: string) {
+export function analyticsOptions(allRows: Row[], catalogue: Array<{ id: string; name: string | null }>, axisId: string, unnamed: string) {
   const map = new Map<string, { id: string; label: string }>();
   for (const cat of catalogue) map.set(cat.id, { id: cat.id, label: (cat.name ?? '').trim() || unnamed });
   for (const row of allRows) {

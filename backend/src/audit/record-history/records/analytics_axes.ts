@@ -36,7 +36,6 @@ const ANALYTICS_AXIS_FIELDS: HistoryFields = {
   name: shown(),
   description: shown(),
   sort_order: shown(),
-  is_default: shown(),
   status: shown(),
   disabled_at: shown(),
   applies_to: shown(),
@@ -49,6 +48,8 @@ const ANALYTICS_AXIS_FIELDS: HistoryFields = {
   capex_lines: shown(),
   lines: hidden('the OPEX and CAPEX counts carry the total'),
   forced: hidden('forced-delete marker, the counts carry the effect'),
+  // The marker of the former default dimension, in the entries written before it became ordinary.
+  is_default: hidden('former default dimension marker'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
   created_at: hidden('timestamp'),

@@ -62,7 +62,7 @@ async function limitedFlag(manager: EntityManager): Promise<DataAccessLimitedFla
 /** Fields the column filters can list values for, on both item types (plus each type's own fields and every dimension key). */
 export const FILTER_VALUE_FIELDS = [
   'supplier_name', 'paying_company_name', 'company_name', 'account_display', 'allocation_label', 'allocation_method_label',
-  'contract_name', 'currency', 'owner_it_name', 'owner_business_name', 'analytics_category_name', 'project_name',
+  'contract_name', 'currency', 'owner_it_name', 'owner_business_name', 'project_name',
   'project_stream_name', 'project_category_name', 'cost_center_label', 'cost_center_code', 'cost_center_name', 'cost_center_path',
   'budget_holder_name', 'run_build', 'has_fte', 'to_check',
 ];
@@ -377,25 +377,23 @@ export async function budgetListFilterValues(
   fields.forEach((field) => { result[field] = []; });
   for (const row of rows) result[fields[Number(row.f)]].push(row.v ?? null);
   for (const field of fields) result[field].sort(compareNullableText);
-  await orderAnalyticsFilterValues(manager, req.tenantId, rt.axes?.defaultAxisId ?? null, result);
+  await orderAnalyticsFilterValues(manager, req.tenantId, result);
   return result;
 }
 
 /**
- * The values of an analytics column (`analytics_<axis id>`, and the default dimension's
- * `analytics_category_name`) in the dimension's order (`ANALYTICS_VALUE_ORDER_SQL`), with the
+ * The values of an analytics column (`analytics_<axis id>`) in the dimension's order (`ANALYTICS_VALUE_ORDER_SQL`), with the
  * positions of every requested dimension read in one statement. A name the dimension does not
  * hold (none expected) follows them in text order; null stays last. Sorts `result` in place.
  */
 async function orderAnalyticsFilterValues(
   manager: EntityManager,
   tenantId: string,
-  defaultAxisId: string | null,
   result: Record<string, Array<string | null>>,
 ): Promise<void> {
   const axisOfField = new Map<string, string>();
   for (const field of Object.keys(result)) {
-    const axisId = parseAnalyticsFieldKey(field) ?? (field === 'analytics_category_name' ? defaultAxisId : null);
+    const axisId = parseAnalyticsFieldKey(field);
     if (axisId) axisOfField.set(field, axisId);
   }
   if (axisOfField.size === 0) return;

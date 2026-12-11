@@ -98,7 +98,7 @@ const GRID_ITEM_KEYS: Record<SummaryScopeConfig['scope'], string[]> = {
 const GRID_DERIVED_KEYS = [
   'cost_center_id', 'run_build', 'latest_contract_id', 'latest_contract_item_number', 'latest_contract_name', 'supplier_name', 'paying_company_name', 'account_display',
   'allocation_method_label', 'owner_it_name', 'owner_business_name', 'cost_center_label', 'cost_center_path', 'budget_holder_name',
-  'project_name', 'analytics_category_name', 'has_fte', 'to_check',
+  'project_name', 'has_fte', 'to_check',
 ];
 const GRID_SLOTS = ['yMinus1', 'y', 'yPlus1', 'yPlus2'];
 
@@ -119,12 +119,12 @@ function fieldCatalogue(scope: SummaryScopeConfig, axisIds: string[]) {
     // The name field first (OPEX `product_name`; the CAPEX name is `description`), the type's own enums last.
     text: [
       ...(scope.nameField === 'description' ? [] : [scope.nameField]), 'description', 'notes', 'currency', 'supplier_name', 'paying_company_name', 'company_name', 'account_display', 'account_name',
-      'account_warning', 'owner_it_name', 'owner_business_name', 'analytics_category_name', ...axisIds.map((id) => `analytics_${id}`), 'cost_center_code',
+      'account_warning', 'owner_it_name', 'owner_business_name', ...axisIds.map((id) => `analytics_${id}`), 'cost_center_code',
       'cost_center_name', 'cost_center_label', 'cost_center_path', 'budget_holder_name', 'contract_name', 'latest_contract_name', 'latest_task_text',
       'allocation_label', 'allocation_method_label', 'next_year_allocation_method_label', 'spread_mode_for_y', 'run_build',
       ...scope.extraFields,
     ],
-    uuid: ['id', 'supplier_id', 'owner_it_id', 'cost_center_id', 'project_id', 'analytics_category_id', 'budget_holder_id', 'latest_contract_id',
+    uuid: ['id', 'supplier_id', 'owner_it_id', 'cost_center_id', 'project_id', 'budget_holder_id', 'latest_contract_id',
       ...(scope.scope === 'opex' ? ['contract_id'] : []), 'account_id'],
     multi: ['project_name', 'project_stream_name', 'project_category_name', 'to_check'],
     int: ['item_number', 'account_number'],
@@ -277,7 +277,7 @@ function buildCases(r: ReturnType<typeof prng>, sample: Map<string, any[]>, axis
     // contracts, projects, allocation labels, references), whole, partial, case-flipped and without accents.
     const bagFields = Array.from(new Set([
       scope.nameField, 'description', 'notes', 'currency', 'supplier_name', 'paying_company_name', 'account_display', 'account_name',
-      'owner_it_name', 'owner_business_name', 'analytics_category_name', ...axisIds.map((id) => `analytics_${id}`), 'cost_center_code',
+      'owner_it_name', 'owner_business_name', ...axisIds.map((id) => `analytics_${id}`), 'cost_center_code',
       'cost_center_name', 'cost_center_path', 'budget_holder_name', 'contract_name', 'project_name', 'project_stream_name',
       'project_category_name', 'allocation_method_label', 'item_number', 'status', 'cost_center_label', 'latest_task_text',
       ...scope.extraFields,
@@ -354,7 +354,7 @@ function buildCases(r: ReturnType<typeof prng>, sample: Map<string, any[]>, axis
   const sortable = [...filterable, 'status', 'disabled_at'];
   const filterableWithData = filterable.filter(hasData);
   const qPool = [...textValues(scope.nameField), ...textValues('supplier_name'), ...textValues('cost_center_path'), ...textValues('project_name'),
-    ...textValues('analytics_category_name'), ...axisIds.flatMap((id) => textValues(`analytics_${id}`)), ...textValues('owner_it_name'),
+    ...axisIds.flatMap((id) => textValues(`analytics_${id}`)), ...textValues('owner_it_name'),
     ...textValues('account_display'), ...textValues('contract_name'),
     'cyber', 'Électricité', 'electricite', `${ref}-1`, '12', 'headcount', 'company', 'en', 'able', '%', '_', 'zz-none', 'ete', 'été'];
   for (let k = 0; k < COMBINED; k++) {
@@ -593,7 +593,7 @@ async function runScope(
   const deps = realSummaryDeps(scope);
   const oracle = new BudgetSummaryOracle(scope, deps, m, tenantId, fold, ROW_OPTIONS);
   const axisRows: Array<{ id: string; grid: boolean }> = await m.query(
-    `SELECT id, (NOT is_default AND status <> 'disabled' AND (disabled_at IS NULL OR disabled_at > now())) AS grid
+    `SELECT id, (status <> 'disabled' AND (disabled_at IS NULL OR disabled_at > now())) AS grid
        FROM analytics_axes WHERE tenant_id = $1 ORDER BY sort_order, id`,
     [tenantId],
   );

@@ -21,7 +21,7 @@ import { evaluateLinkedValuesOfLines } from '../../analytics/linked-values';
 // - Kad and the MCP server: through the tool (`get_entity_detail`), a person without the right on
 //   the budget is refused and a reader of budget only reads the line's linked values; then, on the
 //   executors under the tool, the two codes filter, count as the tile, list the same lines with their
-//   names, and a line's detail names each field, the value that proposes it (the unnamed default
+//   names, and a line's detail names each field, the value that proposes it (the former default
 //   dimension too), the value expected and the line's own; neither the route nor Kad writes a line;
 // - each way a dimension or a value stops being active (status and date, status alone, a past end of
 //   validity alone) and a scheduled one, which is still active;
@@ -77,15 +77,15 @@ type LineDef = {
  * dimension (`off`) and a CAPEX-only one (`cx`); the domain (`dom`) fills the priority (`pri`).
  * Values by key; `disabled` and `capex` say a value's state and type.
  */
-const AXES: Record<Axis, { name: string | null; isDefault?: boolean; disabled?: boolean; capex?: boolean; values: Record<string, { disabled?: boolean; capex?: boolean }> }> = {
+const AXES: Record<Axis, { name: string; disabled?: boolean; capex?: boolean; values: Record<string, { disabled?: boolean; capex?: boolean }> }> = {
   oi: { name: 'Internal order', values: { oi1: {}, oi2: {}, oi3: { disabled: true }, oi4: {}, oi5: {} } },
   act: { name: 'Activity', values: { ops: {}, dev: {}, gone: { disabled: true }, invest: { capex: true } } },
   off: { name: 'Old activity', disabled: true, values: { off1: {}, off2: {} } },
   cx: { name: 'Asset class', capex: true, values: { cx1: {}, cx2: {} } },
   dom: { name: 'Domain', values: { dom1: {} } },
   pri: { name: 'Priority', values: { pri1: {}, pri2: {} } },
-  // The default dimension, unnamed, carries linked values too.
-  def: { name: null, isDefault: true, values: { def1: {} } },
+  // The former default dimension, an ordinary one, carries linked values too.
+  def: { name: 'Funding', values: { def1: {} } },
   pool: { name: 'Cost pool', values: { pool1: {}, pool2: {} } },
 };
 
@@ -125,7 +125,7 @@ const LINES: LineDef[] = [
   { label: 'twoSecond', nature: 'opex', company: 'a', runBuild: 'build', values: { oi: 'oi1', act: 'ops', dom: 'dom1', pri: 'pri2' }, expect: ['linked_values'] },
   { label: 'twoFirst', nature: 'opex', company: 'b', runBuild: 'build', values: { oi: 'oi1', act: 'dev', dom: 'dom1', pri: 'pri1' }, expect: ['linked_values'] },
   { label: 'twoEmpty', nature: 'opex', company: 'a', runBuild: 'build', values: { oi: 'oi1', act: 'ops', dom: 'dom1' }, expect: ['linked_values'] },
-  // The default dimension as the carrier.
+  // The former default dimension as the carrier.
   { label: 'defaultConforms', nature: 'opex', company: 'b', runBuild: null, values: { def: 'def1', pool: 'pool1' }, expect: [] },
   { label: 'defaultDifferent', nature: 'capex', company: 'a', runBuild: null, values: { def: 'def1', pool: 'pool2' }, expect: ['linked_values'] },
 ];
@@ -192,8 +192,8 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   const values: Record<string, string> = {};
   for (const [order, [key, axis]] of Object.entries(AXES).entries()) {
     axes[key as Axis] = await insertId(runner,
-      `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, status, disabled_at, applies_to, is_default) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [tenantId, key, axis.name, order, axis.disabled ? 'disabled' : 'enabled', axis.disabled ? new Date(Date.now() - 86_400_000) : null, axis.capex ? 'capex' : null, !!axis.isDefault]);
+      `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, status, disabled_at, applies_to) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [tenantId, key, axis.name, order, axis.disabled ? 'disabled' : 'enabled', axis.disabled ? new Date(Date.now() - 86_400_000) : null, axis.capex ? 'capex' : null]);
     for (const [name, value] of Object.entries(axis.values)) {
       values[name] = await insertId(runner,
         `INSERT INTO analytics_categories (tenant_id, axis_id, name, status, disabled_at, applies_to) VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -367,8 +367,8 @@ async function testChanges(h: Harness, runner: QueryRunner, s: Seed) {
     ['the linked value ops disabled in 30 days: still proposed', () => disable('analytics_categories', s.values.ops, 'scheduled'), {}],
     // The carrying value disabled by its status alone, or past its date alone: it still proposes.
     ['the carrying value oi1 disabled by its status alone', () => disable('analytics_categories', s.values.oi1, 'status'), {}],
-    // The default dimension is never disabled (`analytics_axes_default_enabled_check`): its value is.
-    ['the default dimension\'s value def1 past its end of validity alone', () => disable('analytics_categories', s.values.def1, 'date'), {}],
+    // The carrying value of the former default dimension past its end of validity alone: it still proposes.
+    ['the value def1 past its end of validity alone', () => disable('analytics_categories', s.values.def1, 'date'), {}],
     // oi1's Run or build removed.
     ['a Run or build removed', () => runner.query(
       `DELETE FROM analytics_linked_values WHERE tenant_id = $1 AND field_id = $2 AND category_id = $3`, [s.tenantId, s.fields['oi:run_build'], s.values.oi1]), {
@@ -456,7 +456,7 @@ async function testKad(h: Harness, runner: QueryRunner, s: Seed) {
   assert.equal((await h.queries.executeDetail(ctx, { entity_type: 'budget_lines', entity_id: s.lines.conforms.ref })).data.linked_values.status, 'conforms');
   const byDefault = (await h.queries.executeDetail(ctx, { entity_type: 'budget_lines', entity_id: s.lines.defaultDifferent.ref })).data.linked_values;
   assert.deepEqual(byDefault.fields.map((field: any) => [field.field, field.proposed_by, field.expected, field.line_value, field.state]),
-    [['Cost pool', { dimension: 'the analytics dimension', value: 'def1' }, 'pool1', 'pool2', 'different']], 'the unnamed default dimension as the carrier');
+    [['Cost pool', { dimension: 'Funding', value: 'def1' }, 'pool1', 'pool2', 'different']], 'the former default dimension as the carrier, by its name');
   assert.equal((await h.queries.executeDetail(ctx, { entity_type: 'budget_lines', entity_id: s.lines.noCarrier.ref })).data.linked_values.status, 'not_expected');
   console.log('ok - Kad and the MCP server: the codes filter and count as the tile, a line\'s detail says what is proposed and what the line holds');
 }

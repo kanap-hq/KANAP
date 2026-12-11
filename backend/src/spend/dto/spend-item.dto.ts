@@ -49,11 +49,6 @@ export class SpendItemUpsertDto extends StatusLifecycleDto {
   @IsObject()
   analytics_values?: Record<string, string | null>;
 
-  /** Legacy: the default dimension's value (refused when analytics_values names another one for it). */
-  @IsOptional()
-  @IsUUID()
-  analytics_category_id?: string | null;
-
   /** A cost center of the tenant (not a group); an empty paying company takes its company. */
   @IsOptional()
   @IsUUID()

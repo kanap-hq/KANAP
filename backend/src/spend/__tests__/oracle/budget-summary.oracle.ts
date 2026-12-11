@@ -53,8 +53,7 @@ import { getSummaryFieldValue, isMultiListField, summaryFieldValues } from './su
  *     number model parsed text with `Number()`, a date model parsed any
  *     string with `Date`).
  *  A6 (design 2.13-5) no cap.
- *  A7 (lot C1, decision 2) a dimension's values (`analytics_<axis id>`, and
- *     the default dimension's `analytics_category_name`) sort by their
+ *  A7 (lot C1, decision 2) a dimension's values (`analytics_<axis id>`) sort by their
  *     position in the dimension, then by name (before: by name); their filter
  *     values follow the same order (D3). The CAPEX priority, investment type
  *     and PP&E type, enums ranked in their business order until lot C1, are
@@ -92,12 +91,8 @@ export async function loadValuePositions(manager: EntityManager, tenantId: strin
     `SELECT axis_id::text AS axis, name, sort_order FROM analytics_categories WHERE tenant_id = $1`,
     [tenantId],
   );
-  const [defaultAxis]: Array<{ id: string }> = await manager.query(
-    `SELECT id::text AS id FROM analytics_axes WHERE tenant_id = $1 AND is_default`,
-    [tenantId],
-  );
   const positions = new Map(rows.map((row) => [`${row.axis}\u0000${row.name}`, Number(row.sort_order)]));
-  const axisOf = (field: string) => parseAnalyticsFieldKey(field) ?? (field === 'analytics_category_name' ? defaultAxis?.id ?? null : null);
+  const axisOf = (field: string) => parseAnalyticsFieldKey(field);
   return {
     applies: (field) => axisOf(field) != null,
     of: (field, value) => {
@@ -455,7 +450,7 @@ export class BudgetSummaryOracle {
       for (const value of [
         row[config.nameField], row.description, row.supplier_name ?? row.supplier?.name, row.paying_company_name ?? row.company_name,
         row.account_display, row.account_name, row.account_number, row.project_name, row.project_stream_name, row.project_category_name,
-        row.latest_contract_name, row.allocation_method_label, row.owner_it_name, row.owner_business_name, row.analytics_category_name,
+        row.latest_contract_name, row.allocation_method_label, row.owner_it_name, row.owner_business_name,
         row.cost_center_code, row.cost_center_name, row.cost_center_path, row.budget_holder_name, row.notes, row.currency,
         // ADAPTER A3: `row.status` left the bag.
         ...config.extraFields.map((field) => row[field]),

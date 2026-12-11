@@ -3,9 +3,7 @@ import { StatusLifecycleDto } from '../../common/dto/status-lifecycle.dto';
 import { AXIS_APPLIES_TO, AxisAppliesTo } from '../analytics-axis.entity';
 import { RECOMMENDED_DIMENSION_KEYS, RecommendedDimensionKey, SEED_LANGUAGES, SeedLanguage } from '../recommended-dimensions.seed';
 
-// Shapes only: trimming, lengths, code format, the default-dimension rules and
-// tenant checks are the services'. `is_default` is not declared, so the global
-// whitelist strips it: no API writes it.
+// Shapes only: trimming, lengths, code format and tenant checks are the services'.
 
 export class AnalyticsAxisCreateDto extends StatusLifecycleDto {
   @IsString()

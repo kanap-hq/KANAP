@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import * as assert from 'node:assert/strict';
 import dataSource from '../../data-source';
-import { resolveDefaultAxisId } from '../analytics-axes.util';
+import { loadAnalyticsAxes } from '../analytics-axes.util';
 import {
   context,
   csvFile,
@@ -17,8 +17,8 @@ function plainErrors(errors: Array<{ row: number; message: string }>): Array<{ r
 }
 
 // The values CSV (`axis_code;name;description;status;disabled_at;applies_to`):
-// a blank dimension code is the default dimension, an unknown code or a
-// disabled dimension is a row error, a dry run writes nothing, the whole file
+// every row names its dimension (a blank code is a row error, a file without
+// the column is refused), an unknown code or a disabled dimension is a row error, a dry run writes nothing, the whole file
 // is checked before any write, and an export imported back is all unchanged.
 // The optional `applies_to` column: absent keeps what is stored, blank clears
 // it, another word or the type the dimension excludes is a row error.
@@ -41,9 +41,9 @@ async function testImportRules() {
     const tenantId = await seedTenant(runner, 'csv');
     const { axes, values, csv } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
+    const pool = await axes.create({ code: 'cost_pool', name: 'Cost pool' }, ctx);
     const nature = await axes.create({ code: 'nature', name: 'Nature' }, ctx);
     await axes.create({ code: 'retired', name: 'Retired', status: 'disabled' }, ctx);
-    const defaultId = await resolveDefaultAxisId(runner.manager, tenantId);
 
     // Row errors: the whole file is refused and nothing is written, even without dry run.
     const before = await count(tenantId, runner);
@@ -62,28 +62,33 @@ async function testImportRules() {
     }, ctx);
     assert.equal(refused.ok, false);
     assert.deepEqual(plainErrors(refused.errors), [
+      { row: 2, message: 'Name the dimension of the value in axis_code.' },
       { row: 3, message: "Unknown dimension 'unknown'." },
       { row: 4, message: 'The Retired dimension is disabled. Enable it or leave it out.' },
       { row: 5, message: "Invalid status 'maybe'. Use 'enabled' or 'disabled'." },
       { row: 7, message: 'services is already on row 6.' },
+      { row: 8, message: 'Name the dimension of the value in axis_code.' },
       { row: 8, message: 'Name is required.' },
     ]);
     assert.deepEqual(refused.errors.map(({ code, params }) => [code, params]), [
+      ['CSV_VALUE_REQUIRED', undefined],
       ['CSV_REFERENCE_NOT_FOUND', { value: 'unknown' }],
       ['CSV_DIMENSION_DISABLED', { name: 'Retired' }],
       ['CSV_ENUM_INVALID', { value: 'maybe', allowed: 'enabled, disabled' }],
       ['CSV_DUPLICATE_KEY', { columns: 'axis_code, name', firstRow: 6 }],
       ['CSV_VALUE_REQUIRED', undefined],
+      ['CSV_VALUE_REQUIRED', undefined],
     ]);
+    assert.equal(refused.errors[0].column, 'axis_code', 'the blank code is an error of its column');
     assert.deepEqual(await count(tenantId, runner), before, 'a refused file writes nothing');
 
     // Dry run of a clean file: counts, no write.
     const file = [
       HEADER,
-      ';Licences;Software;enabled;',
+      'cost_pool;Licences;Software;enabled;',
       'nature;Hardware;;enabled;',
       'nature;Other;;disabled;',
-      'default;Other;In the default dimension;enabled;',
+      'COST_POOL;Other;In the cost pool;enabled;',
     ].join('\n');
     const dry = await csv.importCsv({ file: csvFile(file), dryRun: true }, ctx);
     assert.deepEqual(
@@ -102,17 +107,17 @@ async function testImportRules() {
       [tenantId],
     );
     assert.deepEqual(stored.map((row: any) => [row.code, row.name, row.description, row.status]), [
-      ['default', 'Licences', 'Software', 'enabled'],
-      ['default', 'Other', 'In the default dimension', 'enabled'],
+      ['cost_pool', 'Licences', 'Software', 'enabled'],
+      ['cost_pool', 'Other', 'In the cost pool', 'enabled'],
       ['nature', 'Hardware', null, 'enabled'],
       ['nature', 'Other', null, 'disabled'],
     ]);
-    const licences = (await values.list({ axis_id: defaultId }, ctx)).items.find((item) => item.name === 'Licences');
-    assert.ok(licences, 'a blank code went into the default dimension');
+    const licences = (await values.list({ axis_id: pool.id }, ctx)).items.find((item) => item.name === 'Licences');
+    assert.ok(licences, 'the code names the dimension');
 
     // Matches on (dimension, name) case-insensitively; an absent column keeps what is stored.
     const update = await csv.importCsv({
-      file: csvFile(['axis_code;name;status', 'nature;HARDWARE;disabled', ';licences;enabled'].join('\n')),
+      file: csvFile(['axis_code;name;status', 'nature;HARDWARE;disabled', 'cost_pool;licences;enabled'].join('\n')),
       dryRun: false,
     }, ctx);
     assert.deepEqual([update.ok, update.inserted, update.updated, update.unchanged], [true, 0, 1, 1]);
@@ -140,6 +145,12 @@ async function testImportRules() {
       code: 'CSV_HEADER_MISMATCH',
       params: { missing: 'name', extra: 'label' },
     }]);
+    // The dimension column is required: a file without it is refused, whatever its rows.
+    const noCode = await csv.importCsv({ file: csvFile('name;description\nLicences;Software\n'), dryRun: false }, ctx);
+    assert.equal(noCode.ok, false);
+    assert.deepEqual(noCode.errors.map(({ row, code, params }) => [row, code, params]), [
+      [0, 'CSV_HEADER_MISSING_COLUMNS', { missing: 'axis_code', extra: '' }],
+    ]);
   });
 }
 
@@ -148,9 +159,10 @@ async function testExportImportRoundTrip() {
     const tenantId = await seedTenant(runner, 'csv-roundtrip');
     const { axes, values, csv } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
+    const pool = await axes.create({ code: 'cost_pool', name: 'Cost pool' }, ctx);
     const nature = await axes.create({ code: 'nature', name: 'Nature' }, ctx);
-    await values.create({ name: 'Licences', description: 'Software; with a semicolon' }, null, ctx);
-    await values.create({ name: 'Other' }, null, ctx);
+    await values.create({ axis_id: pool.id, name: 'Licences', description: 'Software; with a semicolon' }, null, ctx);
+    await values.create({ axis_id: pool.id, name: 'Other' }, null, ctx);
     await values.create({ axis_id: nature.id, name: 'Other', status: 'disabled' }, null, ctx);
     await values.create({ axis_id: nature.id, name: '=Formula', disabled_at: '2031-06-30', applies_to: 'capex' }, null, ctx);
     // A disabled dimension's values are exported too and must come back unchanged.
@@ -167,7 +179,7 @@ async function testExportImportRoundTrip() {
     const lines = exported.content.replace('﻿', '').trim().split('\n');
     assert.equal(lines[0], EXPORT_HEADER);
     assert.equal(lines.length, 6, 'every value, disabled ones and disabled dimensions included');
-    assert.ok(lines[1].startsWith('default,'), 'the default dimension comes first');
+    assert.ok(lines[1].startsWith('cost_pool,'), 'the dimensions in their order');
     assert.ok(lines.some((line) => line.includes('Formula') && line.endsWith(',capex')), `applies_to is exported last (${lines.join(' / ')})`);
 
     const before = await count(tenantId, runner);
@@ -180,7 +192,7 @@ async function testExportImportRoundTrip() {
 
     // In the disabled dimension an edit or a new value is still refused, and the file writes nothing.
     const edited = await csv.importCsv({
-      file: csvFile([HEADER, 'retired;Legacy;Changed;enabled;', 'retired;Newcomer;;enabled;', ';Other;Changed too;enabled;'].join('\n')),
+      file: csvFile([HEADER, 'retired;Legacy;Changed;enabled;', 'retired;Newcomer;;enabled;', 'cost_pool;Other;Changed too;enabled;'].join('\n')),
       dryRun: false,
     }, ctx);
     assert.equal(edited.ok, false);
@@ -194,20 +206,22 @@ async function testExportImportRoundTrip() {
 
 async function testNoDimensionYet() {
   await withRollback(async (runner) => {
-    // A tenant inserted raw has no dimension: a dry run does not create one, the load does.
+    // A tenant inserted raw has no dimension: a row names one it lacks or none, and the file creates nothing.
     const tenantId = await seedTenant(runner, 'csv-empty');
     const { csv } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
-    const file = csvFile(`${HEADER}\n;Licences;;;\n`);
-    const dry = await csv.importCsv({ file, dryRun: true }, ctx);
-    assert.deepEqual([dry.ok, dry.inserted], [true, 1]);
-    assert.equal(await resolveDefaultAxisId(runner.manager, tenantId), null);
-    const loaded = await csv.importCsv({ file, dryRun: false }, ctx);
-    assert.deepEqual([loaded.ok, loaded.inserted], [true, 1]);
-    const defaultId = await resolveDefaultAxisId(runner.manager, tenantId);
-    assert.ok(defaultId);
-    const [row] = await runner.query(`SELECT axis_id FROM analytics_categories WHERE tenant_id = $1`, [tenantId]);
-    assert.equal(row.axis_id, defaultId);
+    const file = csvFile(`${HEADER}\n;Licences;;;\ncost_pool;Services;;;\n`);
+    for (const dryRun of [true, false]) {
+      const result = await csv.importCsv({ file, dryRun }, ctx);
+      assert.equal(result.ok, false);
+      assert.deepEqual(result.errors.map(({ row, column, code }) => [row, column, code]), [
+        [2, 'axis_code', 'CSV_VALUE_REQUIRED'],
+        [3, 'axis_code', 'CSV_REFERENCE_NOT_FOUND'],
+      ], `dry run ${dryRun}`);
+    }
+    assert.deepEqual(await loadAnalyticsAxes(runner.manager, tenantId), [], 'no dimension created');
+    const [{ n }] = await runner.query(`SELECT count(*)::int AS n FROM analytics_categories WHERE tenant_id = $1`, [tenantId]);
+    assert.equal(n, 0);
   });
 }
 

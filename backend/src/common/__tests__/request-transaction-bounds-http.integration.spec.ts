@@ -42,7 +42,7 @@ import { TenantInterceptor } from '../tenant.interceptor';
 //   sends no ROLLBACK, and no statement waits behind another on its connection.
 
 const PROBE = 'bounds-probe';
-const DEFAULT_AXIS = `(SELECT id FROM analytics_axes WHERE tenant_id = app_current_tenant() AND is_default)`;
+const PROBE_AXIS = `(SELECT id FROM analytics_axes WHERE tenant_id = app_current_tenant() AND code = 'probe')`;
 
 const SETTINGS_SQL = `SELECT name, setting::int AS ms FROM pg_settings
   WHERE name IN ('lock_timeout', 'statement_timeout', 'idle_in_transaction_session_timeout') ORDER BY name`;
@@ -59,7 +59,7 @@ const shortIdle = (req: any) => req.queryRunner.manager.query(
   `SELECT set_config('idle_in_transaction_session_timeout', $1, true)`, [String(SHORT_IDLE_MS)],
 );
 const insertProbe = (req: any, name: string) => req.queryRunner.manager.query(
-  `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${DEFAULT_AXIS}, $1)`,
+  `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${PROBE_AXIS}, $1)`,
   [name],
 );
 
@@ -211,7 +211,7 @@ class BoundsProbeController {
     try {
       await req.queryRunner.manager.query(`SELECT pg_sleep(0.4)`);
       await req.queryRunner.manager.query(
-        `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${DEFAULT_AXIS}, $1)`,
+        `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${PROBE_AXIS}, $1)`,
         [`${PROBE}-abort`],
       );
       return { ok: true };
@@ -535,7 +535,7 @@ async function main() {
   );
   await dataSource.transaction(async (manager) => {
     await manager.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
-    await manager.query(`INSERT INTO analytics_axes (tenant_id, code, is_default) VALUES ($1, 'default', true)`, [tenantId]);
+    await manager.query(`INSERT INTO analytics_axes (tenant_id, code, name) VALUES ($1, 'probe', 'Probe')`, [tenantId]);
   });
   const appGuard = await createApp(tenantId, { guard: true });
   const appInterceptor = await createApp(tenantId, { guard: false });

@@ -20,14 +20,14 @@ import { ReleaseTenantRunnerFilter } from '../filters/release-tenant-runner.filt
 
 const PROBE_PREFIX = 'tx-probe';
 // A value belongs to a dimension: the probe writes into the tenant's default one.
-const DEFAULT_AXIS = `(SELECT id FROM analytics_axes WHERE tenant_id = app_current_tenant() AND is_default)`;
+const PROBE_AXIS = `(SELECT id FROM analytics_axes WHERE tenant_id = app_current_tenant() AND code = 'probe')`;
 
 @Controller('tx-probe')
 class TransactionProbeController {
   @Post('write-then-throw')
   async writeThenThrow(@Req() req: any) {
     await req.queryRunner.manager.query(
-      `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${DEFAULT_AXIS}, $1)`,
+      `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${PROBE_AXIS}, $1)`,
       [`${PROBE_PREFIX}-throw`],
     );
     throw new BadRequestException('Failure after a successful write');
@@ -36,7 +36,7 @@ class TransactionProbeController {
   @Post('write-then-crash')
   async writeThenCrash(@Req() req: any) {
     await req.queryRunner.manager.query(
-      `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${DEFAULT_AXIS}, $1)`,
+      `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${PROBE_AXIS}, $1)`,
       [`${PROBE_PREFIX}-crash`],
     );
     throw new Error('Unexpected failure after a successful write');
@@ -45,7 +45,7 @@ class TransactionProbeController {
   @Post('write-ok')
   async writeOk(@Req() req: any) {
     await req.queryRunner.manager.query(
-      `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${DEFAULT_AXIS}, $1)`,
+      `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${PROBE_AXIS}, $1)`,
       [`${PROBE_PREFIX}-ok`],
     );
     return { ok: true };
@@ -58,7 +58,7 @@ class TransactionProbeController {
   async writeOkSlowCommit(@Req() req: any) {
     const query = (sql: string, params?: any[]) => req.queryRunner.manager.query(sql, params);
     await query(
-      `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${DEFAULT_AXIS}, $1)`,
+      `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${PROBE_AXIS}, $1)`,
       [`${PROBE_PREFIX}-slow-commit`],
     );
     await query(`CREATE TEMP TABLE tx_probe_slow_commit (k int) ON COMMIT DROP`);
@@ -79,7 +79,7 @@ class TransactionProbeController {
   async writeThenCommitFails(@Req() req: any) {
     const query = (sql: string, params?: any[]) => req.queryRunner.manager.query(sql, params);
     await query(
-      `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${DEFAULT_AXIS}, $1)`,
+      `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES (app_current_tenant(), ${PROBE_AXIS}, $1)`,
       [`${PROBE_PREFIX}-commit-fails`],
     );
     await query(`CREATE TEMP TABLE tx_probe_commit_guard (k int) ON COMMIT DROP`);
@@ -168,7 +168,7 @@ async function main() {
   );
   await dataSource.transaction(async (manager) => {
     await manager.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
-    await manager.query(`INSERT INTO analytics_axes (tenant_id, code, is_default) VALUES ($1, 'default', true)`, [tenantId]);
+    await manager.query(`INSERT INTO analytics_axes (tenant_id, code, name) VALUES ($1, 'probe', 'Probe')`, [tenantId]);
   });
   const readOnValue = new ReadOnValueInterceptor(tenantId);
   const app = await createApp(tenantId, readOnValue);

@@ -3,7 +3,6 @@ import { BadRequestException } from '@nestjs/common';
 import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { writeAuditLog } from '../../audit/audit.service';
-import { ensureDefaultAnalyticsAxis } from '../../analytics/analytics-axes.util';
 import { backendPid, closeRunner, committed, openTenantTransaction, waitUntilBlocked } from '../../cost-centers/__tests__/cost-center-test-helpers';
 import { assert, inRolledBackTransaction, Kind, runSpecs, seedTenant, setTenant } from './round-inputs.fixtures';
 import { itemService, lineBody, refusal, seedCompany } from './cost-center.fixtures';
@@ -12,9 +11,8 @@ import { itemService, lineBody, refusal, seedCompany } from './cost-center.fixtu
 // the write gate (`item-write.util.ts` → `item-analytics.util.ts`):
 // - `analytics_values: { [axis_id]: category_id | null }` sets each named
 //   dimension; an omitted dimension is untouched, null clears it;
-// - the legacy `analytics_category_id` is the default dimension (an identity:
-//   still after a rename and a reorder); sent with a different value for it in
-//   `analytics_values`, the body is refused;
+// - no dimension stands apart: the former `analytics_category_id` field is
+//   neither read nor answered (the item column is gone);
 // - a value of another dimension, another tenant's dimension or value, a
 //   change on a disabled dimension, or a disabled value as a new assignment
 //   are refused and nothing is written; a disabled current value is kept, and
@@ -30,8 +28,7 @@ import { itemService, lineBody, refusal, seedCompany } from './cost-center.fixtu
 // - a change of analytics values alone moves updated_at and is audited with
 //   both snapshots;
 // - the detail and the create/update responses carry `analytics_values` in
-//   dimension order plus the default dimension's id and name; the legacy list
-//   endpoints read the links, never the stale item column.
+//   dimension order, and no `analytics_category_*` field; nor does the list.
 // runSpecs opens the data-source, so test:ci runs this file in its database lane.
 
 const KINDS: Kind[] = ['opex', 'capex'];
@@ -40,7 +37,11 @@ const LINE_TABLE = 'spend_items';
 const LINK_TABLE: Record<Kind, string> = { opex: 'spend_item_analytics_values', capex: 'spend_item_analytics_values' };
 /** The audit label of a line: a CAPEX line keeps its CAPEX label (`auditTableOf`, budget-nature.ts). */
 const AUDIT_TABLE: Record<Kind, string> = { opex: 'spend_items', capex: 'capex_items' };
-const CONFLICT = 'Send the analytics category once: analytics_category_id and analytics_values disagree.';
+
+/** No line answer carries the former default dimension's fields. */
+function assertNoLegacyFields(line: Record<string, unknown>, label: string) {
+  assert.ok(!('analytics_category_id' in line) && !('analytics_category_name' in line), `${label}: no analytics_category_* field`);
+}
 
 type Setup = {
   tenantId: string;
@@ -81,16 +82,16 @@ async function disableValue(runner: QueryRunner, id: string) {
   await runner.query(`UPDATE analytics_categories SET status = 'disabled', disabled_at = now() - interval '1 day' WHERE id = $1`, [id]);
 }
 
-/** Tenant A holds a dimension and a value; tenant B (current) has the default dimension, Nature and a disabled one. */
+/** Tenant A holds a dimension and a value; tenant B (current) has the cost pool, Nature and a disabled one. */
 async function setup(runner: QueryRunner, kind: Kind): Promise<Setup> {
   const foreignTenant = await seedTenant(runner, `analytics-a-${kind}`);
-  const foreignAxis = await ensureDefaultAnalyticsAxis(runner.manager, foreignTenant);
+  const foreignAxis = await seedAxis(runner, foreignTenant, 'cost_pool', 'Foreign pool', 0);
   const foreignValue = await seedValue(runner, foreignTenant, foreignAxis, 'Foreign');
 
   const tenantId = await seedTenant(runner, `analytics-b-${kind}`);
   await setTenant(runner, tenantId);
   const { companyId, accountId } = await seedCompany(runner, tenantId, 'Analytics company');
-  const main = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
+  const main = await seedAxis(runner, tenantId, 'cost_pool', 'Cost pool', 0);
   const nature = await seedAxis(runner, tenantId, 'nature', 'Nature', 1);
   const old = await seedAxis(runner, tenantId, 'old', 'Old axis', 2, true);
   return {
@@ -134,21 +135,22 @@ async function testUpsertAndOmission(kind: Kind) {
     }), undefined, opts);
     assert.deepEqual(await links(runner, kind, created.id), { [s.main]: s.licences, [s.nature]: s.otherNature }, `${kind}: one link per dimension`);
 
-    // The create response and the detail: every dimension holding a value, in dimension order, plus the default's.
+    // The create response and the detail: every dimension holding a value, in dimension order, none apart.
     const expected = [
-      { axis_id: s.main, axis_code: 'default', axis_name: null, is_default: true, category_id: s.licences, category_name: 'Licences' },
-      { axis_id: s.nature, axis_code: 'nature', axis_name: 'Nature', is_default: false, category_id: s.otherNature, category_name: 'Other' },
+      { axis_id: s.main, axis_code: 'cost_pool', axis_name: 'Cost pool', category_id: s.licences, category_name: 'Licences' },
+      { axis_id: s.nature, axis_code: 'nature', axis_name: 'Nature', category_id: s.otherNature, category_name: 'Other' },
     ];
     assert.deepEqual(created.analytics_values, expected, `${kind}: the create response carries the values`);
+    assertNoLegacyFields(created, `${kind} create response`);
     const detail = await svc.get(created.id, opts);
     assert.deepEqual(detail.analytics_values, expected, `${kind}: the detail carries the values`);
-    assert.equal(detail.analytics_category_id, s.licences);
-    assert.equal(detail.analytics_category_name, 'Licences');
+    assertNoLegacyFields(detail, `${kind} detail`);
 
-    // Upsert per dimension: Nature replaced, the default untouched.
+    // Upsert per dimension: Nature replaced, the cost pool untouched.
     const updated = await svc.update(created.id, { analytics_values: { [s.nature]: s.hardware } }, undefined, opts);
     assert.deepEqual(await links(runner, kind, created.id), { [s.main]: s.licences, [s.nature]: s.hardware }, `${kind}: Nature replaced`);
     assert.equal(updated.analytics_values[1].category_name, 'Hardware', `${kind}: the update response carries the new value`);
+    assertNoLegacyFields(updated, `${kind} update response`);
     // Omitted: nothing changes; an empty map changes nothing either.
     await svc.update(created.id, { notes: 'unrelated' }, undefined, opts);
     await svc.update(created.id, { analytics_values: {} }, undefined, opts);
@@ -161,34 +163,27 @@ async function testUpsertAndOmission(kind: Kind) {
     const bare = await svc.create(lineBody(kind, 'No value', { paying_company_id: s.companyId, account_id: s.accountId }), undefined, opts);
     const bareDetail = await svc.get(bare.id, opts);
     assert.deepEqual(bareDetail.analytics_values, []);
-    assert.equal(bareDetail.analytics_category_id, null);
-    assert.equal(bareDetail.analytics_category_name, null);
+    assertNoLegacyFields(bare, `${kind} create response without values`);
+    assertNoLegacyFields(bareDetail, `${kind} detail without values`);
   });
 }
 
-async function testLegacyField(kind: Kind) {
+/** The former field of the default dimension is gone: sent anyway, it writes nothing; the item column is dropped. */
+async function testLegacyFieldGone(kind: Kind) {
   await inRolledBackTransaction(async (runner) => {
     const s = await setup(runner, kind);
     const svc = itemService(kind);
     const opts = { manager: runner.manager };
-    const line = await svc.create(lineBody(kind, 'Legacy', { paying_company_id: s.companyId, account_id: s.accountId, analytics_category_id: s.licences }), undefined, opts);
-    assert.deepEqual(await links(runner, kind, line.id), { [s.main]: s.licences }, `${kind}: the legacy field writes the default dimension`);
-    const [column] = await runner.query(`SELECT analytics_category_id FROM ${LINE_TABLE} WHERE id = $1`, [line.id]);
-    assert.equal(column.analytics_category_id, null, `${kind}: the item column is not written`);
-
-    await svc.update(line.id, { analytics_category_id: s.otherMain, analytics_values: { [s.nature]: s.hardware } }, undefined, opts);
-    assert.deepEqual(await links(runner, kind, line.id), { [s.main]: s.otherMain, [s.nature]: s.hardware }, `${kind}: legacy and new fields together`);
-    // Both name the default dimension: accepted when they agree, refused when they differ.
-    await svc.update(line.id, { analytics_category_id: s.licences, analytics_values: { [s.main]: s.licences } }, undefined, opts);
-    const conflict = await refusal(runner, () => svc.update(line.id, { analytics_category_id: s.licences, analytics_values: { [s.main]: s.otherMain } }, undefined, opts));
-    assert.equal(conflict.message, CONFLICT);
-    assert.equal((conflict as any).getStatus?.(), 400);
-    assert.deepEqual(await links(runner, kind, line.id), { [s.main]: s.licences, [s.nature]: s.hardware }, `${kind}: nothing written on a conflict`);
-
-    const wrongDimension = await refusal(runner, () => svc.update(line.id, { analytics_category_id: s.hardware }, undefined, opts));
-    assert.equal(wrongDimension.message, 'Hardware is not a value of the analytics dimension.');
-    await svc.update(line.id, { analytics_category_id: null }, undefined, opts);
-    assert.deepEqual(await links(runner, kind, line.id), { [s.nature]: s.hardware }, `${kind}: legacy null clears the default dimension only`);
+    const line = await svc.create(lineBody(kind, 'Legacy', { paying_company_id: s.companyId, account_id: s.accountId, analytics_category_id: s.licences } as any), undefined, opts);
+    assert.deepEqual(await links(runner, kind, line.id), {}, `${kind}: the former field writes no value`);
+    await svc.update(line.id, { analytics_category_id: s.otherMain, analytics_values: { [s.nature]: s.hardware } } as any, undefined, opts);
+    assert.deepEqual(await links(runner, kind, line.id), { [s.nature]: s.hardware }, `${kind}: only analytics_values is written`);
+    const [{ n }] = await runner.query(
+      `SELECT count(*)::int AS n FROM information_schema.columns
+        WHERE table_schema = current_schema() AND table_name = $1 AND column_name = 'analytics_category_id'`,
+      [LINE_TABLE],
+    );
+    assert.equal(n, 0, `${kind}: the item column is gone`);
   });
 }
 
@@ -203,11 +198,10 @@ async function testRefusals(kind: Kind) {
     const [{ n: linesBefore }] = await runner.query(`SELECT count(*)::int AS n FROM ${LINE_TABLE} WHERE tenant_id = $1 AND nature = $2`, [s.tenantId, kind]);
 
     const cases: Array<[string, Record<string, unknown>, string]> = [
-      ['value of another dimension', { analytics_values: { [s.main]: s.hardware } }, 'Hardware is not a value of the analytics dimension.'],
-      ['default value on Nature', { analytics_values: { [s.nature]: s.licences } }, 'Licences is not a value of the Nature dimension.'],
+      ['value of another dimension', { analytics_values: { [s.main]: s.hardware } }, 'Hardware is not a value of the Cost pool dimension.'],
+      ['cost pool value on Nature', { analytics_values: { [s.nature]: s.licences } }, 'Licences is not a value of the Nature dimension.'],
       ["another tenant's dimension", { analytics_values: { [s.foreignAxis]: s.foreignValue } }, 'Analytics dimension not found.'],
       ["another tenant's value", { analytics_values: { [s.main]: s.foreignValue } }, 'Analytics value not found.'],
-      ["another tenant's value, legacy field", { analytics_category_id: s.foreignValue }, 'Analytics category not found.'],
       ['a key that is not an id', { analytics_values: { nature: s.hardware } }, 'Analytics dimension not found.'],
       ['a value that is not an id', { analytics_values: { [s.nature]: 'Hardware' } }, 'Analytics value not found.'],
       ['not a map', { analytics_values: [s.hardware] }, 'Analytics values must map each dimension to a value or null.'],
@@ -240,7 +234,7 @@ async function testDisabledValueKeptAsCurrent(kind: Kind) {
     await svc.update(line.id, { notes: 'edited' }, undefined, opts);
     await svc.update(line.id, { analytics_values: { [s.nature]: s.hardware }, notes: 'edited again' }, undefined, opts);
     assert.deepEqual(await links(runner, kind, line.id), { [s.nature]: s.hardware }, `${kind}: the disabled current value is kept`);
-    // As a new assignment it is refused, on another line or on the default dimension's line.
+    // As a new assignment it is refused on another line.
     const other = await svc.create(lineBody(kind, 'Other line', { paying_company_id: s.companyId, account_id: s.accountId }), undefined, opts);
     const refused = await refusal(runner, () => svc.update(other.id, { analytics_values: { [s.nature]: s.hardware } }, undefined, opts));
     assert.equal(refused.message, 'This value is disabled.');
@@ -332,8 +326,8 @@ async function testOtherTypeDimension(kind: Kind) {
 
 /**
  * A required dimension (required, enabled, applying to the line's type): a new line must end with
- * a value on it, a body naming no dimension included, and the legacy field fills the default
- * dimension; an existing line may not clear a held value; a line already lacking one stays
+ * a value on it, a body naming no dimension included, the former default dimension like any
+ * other; an existing line may not clear a held value; a line already lacking one stays
  * editable; a disabled required dimension and one of the other type are not checked.
  */
 async function testRequiredDimensions(kind: Kind) {
@@ -358,7 +352,7 @@ async function testRequiredDimensions(kind: Kind) {
     const cases: Array<[string, Record<string, unknown>]> = [
       ['no analytics field at all', {}],
       ['another dimension only', { analytics_values: { [s.main]: s.licences } }],
-      ['the legacy field only', { analytics_category_id: s.licences }],
+      ['the former field only', { analytics_category_id: s.hardware }],
       ['null on it', { analytics_values: { [s.nature]: null } }],
     ];
     for (const [label, fields] of cases) {
@@ -374,23 +368,19 @@ async function testRequiredDimensions(kind: Kind) {
     const created = await svc.create(lineBody(kind, 'With nature', { paying_company_id: s.companyId, account_id: s.accountId, analytics_values: { [s.nature]: s.hardware } }), undefined, opts);
     assert.deepEqual(await links(runner, kind, created.id), { [s.nature]: s.hardware }, `${kind}: created with the value`);
 
-    // The default dimension required: the legacy field satisfies it, its absence is refused.
+    // The cost pool (the former default dimension) required: like any other, named by its name.
     await runner.query(`UPDATE analytics_axes SET required = true WHERE id = $1`, [s.main]);
-    const legacy = await svc.create(lineBody(kind, 'Legacy default', {
-      paying_company_id: s.companyId, account_id: s.accountId, analytics_category_id: s.licences, analytics_values: { [s.nature]: s.otherNature },
+    const pooled = await svc.create(lineBody(kind, 'With cost pool', {
+      paying_company_id: s.companyId, account_id: s.accountId, analytics_values: { [s.main]: s.licences, [s.nature]: s.otherNature },
     }), undefined, opts);
-    assert.deepEqual(await links(runner, kind, legacy.id), { [s.main]: s.licences, [s.nature]: s.otherNature }, `${kind}: the legacy field fills the default`);
-    const noDefault = await refusal(runner, () => svc.create(lineBody(kind, 'No default', {
+    assert.deepEqual(await links(runner, kind, pooled.id), { [s.main]: s.licences, [s.nature]: s.otherNature }, `${kind}: created with both values`);
+    const noPool = await refusal(runner, () => svc.create(lineBody(kind, 'No cost pool', {
       paying_company_id: s.companyId, account_id: s.accountId, analytics_values: { [s.nature]: s.hardware },
     }), undefined, opts));
-    assert.equal(noDefault.message, 'The analytics dimension is required. Choose a value.', `${kind}: the unnamed default`);
-    const clearedLegacy = await refusal(runner, () => svc.update(legacy.id, { analytics_category_id: null }, undefined, opts));
-    assert.equal(clearedLegacy.message, 'The analytics dimension is required. Choose a value.', `${kind}: the legacy field cannot clear it`);
-    const clearedBoth = await refusal(runner, () => svc.update(legacy.id, {
-      analytics_values: { [s.main]: null }, analytics_category_id: null,
-    }, undefined, opts));
-    assert.equal(clearedBoth.message, 'The analytics dimension is required. Choose a value.', `${kind}: nor both fields together`);
-    assert.deepEqual(await links(runner, kind, legacy.id), { [s.main]: s.licences, [s.nature]: s.otherNature }, `${kind}: the default value stays`);
+    assert.equal(noPool.message, 'The Cost pool dimension is required. Choose a value.', `${kind}: the cost pool is named`);
+    const clearedPool = await refusal(runner, () => svc.update(pooled.id, { analytics_values: { [s.main]: null } }, undefined, opts));
+    assert.equal(clearedPool.message, 'The Cost pool dimension is required. Choose a value.', `${kind}: a held value cannot be cleared`);
+    assert.deepEqual(await links(runner, kind, pooled.id), { [s.main]: s.licences, [s.nature]: s.otherNature }, `${kind}: the value stays`);
     await runner.query(`UPDATE analytics_axes SET required = false WHERE id = $1`, [s.main]);
 
     // Update: a held value cannot be cleared; changing it passes.
@@ -432,29 +422,29 @@ async function testOtherTypeValue(kind: Kind) {
     // A value restricted to the line's own type is accepted.
     await runner.query(`UPDATE analytics_categories SET applies_to = $2 WHERE id = $1`, [s.otherMain, kind]);
 
-    // Refused on create and as a change, through analytics_values and the legacy field; nothing written.
+    // Refused on create and as a change, on any dimension; nothing written.
     const linksBefore = await linkCount(runner, kind, s.tenantId);
     const onCreate = await refusal(runner, () => svc.create(lineBody(kind, 'Refused', { paying_company_id: s.companyId, account_id: s.accountId, analytics_values: { [s.nature]: s.hardware } }), undefined, opts));
     assert.equal(onCreate.message, message('Hardware'), `${kind}: refused on create`);
     assert.equal((onCreate as any).getStatus?.(), 400);
-    const legacyCreate = await refusal(runner, () => svc.create(lineBody(kind, 'Refused legacy', { paying_company_id: s.companyId, account_id: s.accountId, analytics_category_id: s.licences }), undefined, opts));
-    assert.equal(legacyCreate.message, message('Licences'), `${kind}: refused on create, legacy field`);
+    const poolCreate = await refusal(runner, () => svc.create(lineBody(kind, 'Refused pool', { paying_company_id: s.companyId, account_id: s.accountId, analytics_values: { [s.main]: s.licences } }), undefined, opts));
+    assert.equal(poolCreate.message, message('Licences'), `${kind}: refused on create, cost pool`);
     const bare = await svc.create(lineBody(kind, 'Bare', { paying_company_id: s.companyId, account_id: s.accountId }), undefined, opts);
     const onChange = await refusal(runner, () => svc.update(bare.id, { analytics_values: { [s.nature]: s.hardware } }, undefined, opts));
     assert.equal(onChange.message, message('Hardware'), `${kind}: refused as a change`);
-    const legacyChange = await refusal(runner, () => svc.update(bare.id, { analytics_category_id: s.licences }, undefined, opts));
-    assert.equal(legacyChange.message, message('Licences'), `${kind}: refused as a change, legacy field`);
+    const poolChange = await refusal(runner, () => svc.update(bare.id, { analytics_values: { [s.main]: s.licences } }, undefined, opts));
+    assert.equal(poolChange.message, message('Licences'), `${kind}: refused as a change, cost pool`);
     assert.equal(await linkCount(runner, kind, s.tenantId), linksBefore, `${kind}: nothing written`);
 
-    // The current value stays through any update, repeated or not, through both fields; the detail returns it.
+    // The current values stay through any update, repeated or not; the detail returns them.
     await svc.update(holder.id, { notes: 'edited' }, undefined, opts);
-    await svc.update(holder.id, { analytics_values: { [s.nature]: s.hardware }, analytics_category_id: s.licences, notes: 'again' }, undefined, opts);
+    await svc.update(holder.id, { analytics_values: { [s.nature]: s.hardware, [s.main]: s.licences }, notes: 'again' }, undefined, opts);
     assert.deepEqual(await links(runner, kind, holder.id), { [s.nature]: s.hardware, [s.main]: s.licences }, `${kind}: held values kept`);
     const detail = await svc.get(holder.id, opts);
-    assert.equal(detail.analytics_category_id, s.licences, `${kind}: the detail still returns it`);
+    assert.ok(detail.analytics_values.some((value: any) => value.axis_id === s.main && value.category_id === s.licences), `${kind}: the detail still returns it`);
 
     // A value for the line's own type is accepted; clearing a held value of the other type is allowed.
-    await svc.update(holder.id, { analytics_category_id: s.otherMain, analytics_values: { [s.nature]: null } }, undefined, opts);
+    await svc.update(holder.id, { analytics_values: { [s.main]: s.otherMain, [s.nature]: null } }, undefined, opts);
     assert.deepEqual(await links(runner, kind, holder.id), { [s.main]: s.otherMain }, `${kind}: own type written, other type cleared`);
     // Once cleared it cannot come back.
     const back = await refusal(runner, () => svc.update(holder.id, { analytics_values: { [s.nature]: s.hardware } }, undefined, opts));
@@ -467,10 +457,10 @@ async function testChangeAloneIsAnEdit(kind: Kind) {
     const s = await setup(runner, kind);
     const svc = itemService(kind);
     const opts = { manager: runner.manager };
-    const line = await svc.create(lineBody(kind, 'Audited', { paying_company_id: s.companyId, account_id: s.accountId, analytics_category_id: s.licences }), undefined, opts);
+    const line = await svc.create(lineBody(kind, 'Audited', { paying_company_id: s.companyId, account_id: s.accountId, analytics_values: { [s.main]: s.licences } }), undefined, opts);
     const created = svc.audit.entries.find((entry: any) => entry.recordId === line.id && entry.action === 'create');
     assert.deepEqual(created.after.analytics_values, { [s.main]: s.licences }, `${kind}: the create snapshot carries the values`);
-    assert.equal(created.after.analytics_category_id, s.licences);
+    assert.ok(!('analytics_category_id' in created.after), `${kind}: the snapshot has no analytics_category_id`);
 
     await runner.query(`UPDATE ${LINE_TABLE} SET updated_at = '2020-01-01T00:00:00Z' WHERE id = $1`, [line.id]);
     await svc.update(line.id, { analytics_values: { [s.nature]: s.hardware } }, undefined, opts);
@@ -483,48 +473,19 @@ async function testChangeAloneIsAnEdit(kind: Kind) {
     assert.equal(entry.table, AUDIT_TABLE[kind]);
     assert.deepEqual(entry.before.analytics_values, { [s.main]: s.licences }, `${kind}: before snapshot`);
     assert.deepEqual(entry.after.analytics_values, { [s.main]: s.licences, [s.nature]: s.hardware }, `${kind}: after snapshot`);
-    assert.equal(entry.before.analytics_category_id, s.licences);
-    assert.equal(entry.after.analytics_category_id, s.licences);
+    assert.ok(!('analytics_category_id' in entry.before) && !('analytics_category_id' in entry.after), `${kind}: no analytics_category_id in the snapshots`);
   });
 }
 
-async function testDefaultIsAnIdentity(kind: Kind) {
+async function testListCarriesNoLegacyField(kind: Kind) {
   await inRolledBackTransaction(async (runner) => {
     const s = await setup(runner, kind);
     const svc = itemService(kind);
     const opts = { manager: runner.manager };
-    // Rename the default dimension, change its code and put Nature first.
-    await runner.query(`UPDATE analytics_axes SET name = 'Catégorie analytique', code = 'cat', sort_order = 5 WHERE id = $1`, [s.main]);
-    await runner.query(`UPDATE analytics_axes SET sort_order = 0 WHERE id = $1`, [s.nature]);
-    const line = await svc.create(lineBody(kind, 'Reordered', {
-      paying_company_id: s.companyId, account_id: s.accountId, analytics_category_id: s.licences, analytics_values: { [s.nature]: s.hardware },
-    }), undefined, opts);
-    assert.deepEqual(await links(runner, kind, line.id), { [s.main]: s.licences, [s.nature]: s.hardware }, `${kind}: the legacy field still writes the default`);
-    const detail = await svc.get(line.id, opts);
-    assert.deepEqual(detail.analytics_values.map((v: any) => [v.axis_code, v.axis_name, v.is_default]), [
-      ['nature', 'Nature', false],
-      ['cat', 'Catégorie analytique', true],
-    ], `${kind}: dimension order follows the new order`);
-    assert.equal(detail.analytics_category_id, s.licences, `${kind}: the default is not a position`);
-    const wrong = await refusal(runner, () => svc.update(line.id, { analytics_category_id: s.otherNature }, undefined, opts));
-    assert.equal(wrong.message, 'Other is not a value of the Catégorie analytique dimension.');
-  });
-}
-
-async function testLegacyListReadsTheLinks(kind: Kind) {
-  await inRolledBackTransaction(async (runner) => {
-    const s = await setup(runner, kind);
-    const svc = itemService(kind);
-    const opts = { manager: runner.manager };
-    const line = await svc.create(lineBody(kind, 'Listed', { paying_company_id: s.companyId, account_id: s.accountId, analytics_category_id: s.licences }), undefined, opts);
-    // A stale item column (not written any more) is never read.
-    await runner.query(`UPDATE ${LINE_TABLE} SET analytics_category_id = $2 WHERE id = $1`, [line.id, s.otherMain]);
+    const line = await svc.create(lineBody(kind, 'Listed', { paying_company_id: s.companyId, account_id: s.accountId, analytics_values: { [s.main]: s.licences } }), undefined, opts);
     const listed = (await svc.list({ limit: 50 }, opts)).items.find((item: any) => item.id === line.id);
     assert.ok(listed, `${kind}: the line is listed`);
-    assert.equal(listed.analytics_category_id, s.licences, `${kind}: the list reads the link`);
-    assert.equal(listed.analytics_category_name, 'Licences');
-    const detail = await svc.get(line.id, opts);
-    assert.equal(detail.analytics_category_id, s.licences, `${kind}: the detail reads the link`);
+    assertNoLegacyFields(listed, `${kind} list item`);
   });
 }
 
@@ -550,7 +511,7 @@ async function testValueDeletedWhileALineTakesIt() {
   const seed = await committed(async (runner) => {
     const tenantId = await seedTenant(runner, 'analytics-race');
     const { companyId } = await seedCompany(runner, tenantId, 'Race company');
-    const main = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
+    const main = await seedAxis(runner, tenantId, 'cost_pool', 'Cost pool', 0);
     const value = await seedValue(runner, tenantId, main, 'Doomed');
     const [line] = await runner.query(
       `INSERT INTO spend_items (nature, tenant_id, product_name, currency, effective_start, item_number, paying_company_id)
@@ -581,7 +542,7 @@ async function testValueDeletedWhileALineTakesIt() {
 
 void runSpecs('item-analytics.integration.spec', KINDS.flatMap((kind): Array<[string, () => Promise<void>]> => [
   [`upsert per dimension, omission and null (${kind})`, () => testUpsertAndOmission(kind)],
-  [`legacy field and conflicts (${kind})`, () => testLegacyField(kind)],
+  [`the former analytics_category_id field is gone (${kind})`, () => testLegacyFieldGone(kind)],
   [`refusals write nothing (${kind})`, () => testRefusals(kind)],
   [`disabled value kept as current (${kind})`, () => testDisabledValueKeptAsCurrent(kind)],
   [`disabled dimension: no-op passes, change refused (${kind})`, () => testDisabledDimensionNoOp(kind)],
@@ -589,8 +550,7 @@ void runSpecs('item-analytics.integration.spec', KINDS.flatMap((kind): Array<[st
   [`value of the other line type: kept as current, refused as new (${kind})`, () => testOtherTypeValue(kind)],
   [`required dimensions: create needs a value, a held value stays (${kind})`, () => testRequiredDimensions(kind)],
   [`a change of values alone is an edit (${kind})`, () => testChangeAloneIsAnEdit(kind)],
-  [`the default dimension is an identity (${kind})`, () => testDefaultIsAnIdentity(kind)],
-  [`legacy list reads the links (${kind})`, () => testLegacyListReadsTheLinks(kind)],
+  [`the list carries no analytics_category_* (${kind})`, () => testListCarriesNoLegacyField(kind)],
 ]).concat([
   ['a value deleted while a line takes it', () => testValueDeletedWhileALineTakesIt()],
 ])).catch((err) => {

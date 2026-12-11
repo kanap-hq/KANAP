@@ -685,14 +685,6 @@ export class BudgetListConfig implements ListConfig {
     return { kind: 'text', sql: 'consl.label', joins: ['consl'] };
   }
 
-  private defaultAxisLink(stmt: SqlStatement): string | null {
-    const axes = this.rt.axes;
-    if (!axes) throw new Error('Analytics dimensions were not loaded for this statement');
-    if (!axes.defaultAxisId) return null;
-    this.axisValue(stmt, axes.defaultAxisId);
-    return `ax${axes.ids.indexOf(axes.defaultAxisId)}`;
-  }
-
   // ----- fields -----
 
   field(stmt: SqlStatement, key: string): FieldSql {
@@ -801,15 +793,6 @@ export class BudgetListConfig implements ListConfig {
         return this.owner(stmt, 'owner_it_id');
       case 'owner_business_name':
         return this.owner(stmt, 'owner_business_id');
-      case 'analytics_category_name':
-      case 'analytics_category_id': {
-        const link = this.defaultAxisLink(stmt);
-        if (!link) return { kind: key === 'analytics_category_id' ? 'uuid' : 'text', sql: 'NULL::text', joins: [] };
-        const index = link.slice(2);
-        return key === 'analytics_category_id'
-          ? { kind: 'uuid', sql: `${link}.category_id::text`, joins: [link] }
-          : { kind: 'text', sql: `axc${index}.name`, joins: [`axc${index}`], position: `axc${index}.sort_order` };
-      }
       case 'cost_center_code':
       case 'cost_center_name':
       case 'cost_center_path': {
@@ -1028,7 +1011,7 @@ export function budgetRuntimeNeeds(currentYear: number, keys: string[], hasQuick
       fxYears.add(lineCost.year ?? currentYear + FIXED_SLOTS.find((slot) => slot.key === lineCost.slot)!.offset);
       continue;
     }
-    if (parseAnalyticsFieldKey(key) || parseAnalyticsIdFieldKey(key) || key === 'analytics_category_name' || key === 'analytics_category_id') axes = true;
+    if (parseAnalyticsFieldKey(key) || parseAnalyticsIdFieldKey(key)) axes = true;
     if (['cost_center_code', 'cost_center_name', 'cost_center_path', 'cost_center_label', 'budget_holder_id', 'budget_holder_name'].includes(key)) costCenters = true;
     if (key === 'allocation_label' || key === 'allocation_method_label') ruleYears.add(currentYear);
     if (key === 'next_year_allocation_method_label') ruleYears.add(currentYear + 1);

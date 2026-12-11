@@ -37,7 +37,6 @@ import {
   analyticsAxisSubject,
   isAxisActive,
   loadAnalyticsAxes,
-  resolveDefaultAxisId,
 } from './analytics-axes.util';
 import {
   AnalyticsCategoriesService,
@@ -130,9 +129,11 @@ type LinkChange =
   | { field: LinkedFieldRow; clear: true }
   | { field: LinkedFieldRow; runBuild: LinkedRunBuild }
   | { field: LinkedFieldRow; target: LinkTarget };
-/** Only the name is required; an absent column keeps what is stored (a new value gets the default). */
-/** A row finds its value by its name, in the dimension of `axis_code` (blank or absent: the default one). */
-const KEY_HEADERS = [['name']] as const;
+/**
+ * The dimension and the name are required: a row finds its value by its name, in the dimension of
+ * `axis_code`. Another absent column keeps what is stored (a new value gets the default).
+ */
+const KEY_HEADERS = [['axis_code', 'name']] as const;
 
 /** An `applies_to` cell: '' is null (OPEX and CAPEX lines), undefined an invalid value. */
 function csvAppliesTo(raw: string): AxisAppliesTo | null | undefined {
@@ -149,10 +150,10 @@ export interface AnalyticsValueImportResult extends MasterDataImportResult {
 interface ParsedRow {
   line: number;
   existing: StoredAnalyticsCategory | null;
-  axisName: string | null;
+  axisName: string;
   values: AnalyticsCategoryValues;
   /** The dimension when it is disabled: the row may change nothing. */
-  disabledAxis: { name: string | null } | null;
+  disabledAxis: { name: string } | null;
   /** The row's filled linked-value cells, then what they change (checked once every row is read). */
   cells: Array<{ column: string; cell: LinkCell }>;
   links: LinkChange[];
@@ -161,8 +162,7 @@ interface ParsedRow {
 /**
  * The values (analytics categories) of every dimension in one file:
  * `axis_code;name;description;status;disabled_at;applies_to`, then the linked-value columns of the
- * fields the dimensions declare (`linkedValueColumns`). A blank `axis_code` is the default
- * dimension. Rows match on (dimension, name) case-insensitively. Dimensions themselves, and the
+ * fields the dimensions declare (`linkedValueColumns`). Rows match on (dimension, name) case-insensitively. Dimensions themselves, and the
  * fields they fill, are declared on the page (no dimensions file).
  *
  * A linked value is written in two steps in the import's transaction: every value first, then the
@@ -252,7 +252,7 @@ export class AnalyticsCategoriesCsvService {
       decimalMark?: DecimalMark;
       /**
        * What a row does to a value it updates (`CsvImportMode`); without it, `replace`. The
-       * dimension code is part of the key: blank, it names the default dimension in both modes.
+       * dimension code is part of the key.
        */
       mode?: CsvImportMode;
     },
@@ -271,14 +271,7 @@ export class AnalyticsCategoriesCsvService {
     const has = (header: string) => read.present.includes(header);
     const linkColumns = read.present.filter((column) => column === ANALYTICS_VALUE_RUN_BUILD_COLUMN || column.startsWith('analytics:'));
 
-    // Blank dimension codes need the default; a file with none leaves a tenant without dimensions untouched.
-    const needsDefault = !has('axis_code') || rows.some((row) => cellOf(row, 'axis_code') === '');
-    const defaultAxisId = needsDefault && rows.length > 0
-      ? await resolveDefaultAxisId(ctx.manager, ctx.tenantId, { create: !dryRun })
-      : null;
-    const axes = await loadAnalyticsAxes(ctx.manager, ctx.tenantId);
-    const axisByCode = new Map(axes.map((axis) => [axis.code.toLowerCase(), axis]));
-    const axisById = new Map(axes.map((axis) => [axis.id, axis]));
+    const axisByCode = new Map(headerAxes.map((axis) => [axis.code.toLowerCase(), axis]));
     const stored: StoredAnalyticsCategory[] = await ctx.manager.query(
       `SELECT * FROM analytics_categories WHERE tenant_id = $1`,
       [ctx.tenantId],
@@ -304,13 +297,14 @@ export class AnalyticsCategoriesCsvService {
         return;
       }
 
-      const code = has('axis_code') ? cellOf(raw, 'axis_code') : '';
+      const code = cellOf(raw, 'axis_code');
       let axisId: string | null = null;
       let axisName: string | null = null;
       let axisAppliesTo: AxisAppliesTo | null = null;
       // A disabled dimension's rows are checked once the row is resolved: unchanged ones pass (a re-imported export).
-      let disabledAxis: { name: string | null } | null = null;
-      if (code) {
+      let disabledAxis: { name: string } | null = null;
+      if (!code) rowErrors.push(rowError(line, 'axis_code', 'CSV_VALUE_REQUIRED', 'Name the dimension of the value in axis_code.'));
+      else {
         const axis = axisByCode.get(code.toLowerCase());
         if (!axis) rowErrors.push(rowError(line, 'axis_code', 'CSV_REFERENCE_NOT_FOUND', `Unknown dimension '${code}'.`, { value: code }));
         else {
@@ -319,11 +313,6 @@ export class AnalyticsCategoriesCsvService {
           axisAppliesTo = axis.applies_to;
           if (axis.status !== 'enabled') disabledAxis = axis;
         }
-      } else if (defaultAxisId || dryRun) {
-        // A dry run on a tenant without dimensions: the default is created at load.
-        axisId = defaultAxisId;
-        axisName = defaultAxisId ? axisById.get(defaultAxisId)?.name ?? null : null;
-        axisAppliesTo = defaultAxisId ? axisById.get(defaultAxisId)?.applies_to ?? null : null;
       }
 
       let name: string | undefined;
@@ -366,11 +355,11 @@ export class AnalyticsCategoriesCsvService {
       if (appliesTo === undefined) {
         rowErrors.push(rowError(line, 'applies_to', 'CSV_ENUM_INVALID', `Invalid applies_to '${appliesToRaw}'. Use 'opex', 'capex' or leave it empty.`, { value: appliesToRaw, allowed: 'opex, capex' }));
       } else {
-        const conflict = valueAppliesToConflict({ name: axisName, applies_to: axisAppliesTo }, appliesTo);
-        if (conflict) rowErrors.push(dimensionError(line, 'applies_to', 'APPLIES_TO', conflict, { name: axisName }, { nature: axisAppliesTo!.toUpperCase() }));
+        const conflict = axisName === null ? null : valueAppliesToConflict({ name: axisName, applies_to: axisAppliesTo }, appliesTo);
+        if (conflict) rowErrors.push(dimensionError(line, 'applies_to', 'APPLIES_TO', conflict, { name: axisName! }, { nature: axisAppliesTo!.toUpperCase() }));
       }
 
-      if (rowErrors.length > 0 || !name) {
+      if (rowErrors.length > 0 || !name || axisName === null) {
         errors.push(...rowErrors);
         return;
       }
@@ -525,7 +514,7 @@ export class AnalyticsCategoriesCsvService {
         const problem = linkedTargetProblem(field, target ? target.row?.values ?? target.stored : null);
         if (problem === 'other_dimension') {
           errors.push(rowError(row.line, column, 'CSV_REFERENCE_NOT_FOUND',
-            `'${cell.text}' is not a value of ${analyticsAxisPhrase({ name: field.target_axis_name })}.`, { value: cell.text }));
+            `'${cell.text}' is not a value of ${analyticsAxisPhrase({ name: field.target_axis_name! })}.`, { value: cell.text }));
         } else if (problem === 'inactive') {
           const name = target!.row?.values.name ?? target!.stored!.name;
           errors.push(rowError(row.line, column, 'CSV_REFERENCE_DISABLED', `${name} is disabled. Choose an active value.`, { value: name }));
@@ -576,20 +565,14 @@ function namedDimensionColumns(
   });
 }
 
-/**
- * A row error about the dimension itself: `CSV_DIMENSION_<suffix>` names it, the default
- * dimension without a name takes `CSV_DEFAULT_DIMENSION_<suffix>` (its label is the interface's).
- */
+/** A row error about the dimension itself: `CSV_DIMENSION_<suffix>` names it. */
 function dimensionError(
   line: number,
   column: string,
   suffix: 'APPLIES_TO' | 'DISABLED' | 'NO_LINK',
   message: string,
-  axis: { name: string | null },
+  axis: { name: string },
   params: Record<string, string> = {},
 ): ImportReportError {
-  const name = axis.name?.trim();
-  return name
-    ? rowError(line, column, `CSV_DIMENSION_${suffix}`, message, { ...params, name })
-    : rowError(line, column, `CSV_DEFAULT_DIMENSION_${suffix}`, message, params);
+  return rowError(line, column, `CSV_DIMENSION_${suffix}`, message, { ...params, name: axis.name });
 }

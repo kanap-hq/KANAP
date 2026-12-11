@@ -1,9 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Logger } from '@nestjs/common';
-import { DEFAULT_ANALYTICS_AXIS_CODE } from '../../analytics/analytics-axes.util';
 import {
-  costPoolNames,
   RECOMMENDED_DIMENSION_EQUIVALENTS,
   recommendedDimensionTable,
   type RecommendedDimensionKey,
@@ -29,22 +27,15 @@ import type { BudgetFileChoice, BudgetFileLookalikeTarget, CatalogDimension } fr
 // The name rule is common to every import (lot I3 of 26.11.9): the budget file reads it from here as before.
 export { accentFreeKey, foldKey, listedMatchEntries, matchByName, similarity, type MatchHow, type NameMatch } from '../../common/name-matching';
 
-/** A dimension's own name without the ` (2)` the seed adds when another dimension holds it. */
-function baseName(name: string | null): string {
-  return accentFreeKey((name ?? '').replace(/\s*\(\d+\)\s*$/, ''));
-}
-
 /**
  * The recommended dimension a dimension of the workspace stands for, as the seed finds it
- * (`findPresent`): its code, an older code that stands for it, or the default dimension named as the
- * cost pool in one of the four languages.
+ * (`findPresent`): its code, or an older code that stands for it.
  */
-export function recommendedKeyOf(dimension: Pick<CatalogDimension, 'code' | 'axisName'>): RecommendedDimensionKey | null {
+export function recommendedKeyOf(dimension: Pick<CatalogDimension, 'code'>): RecommendedDimensionKey | null {
   const code = dimension.code.trim().toLowerCase();
   for (const seed of recommendedDimensionTable('en')) {
     if (seed.code === code || (RECOMMENDED_DIMENSION_EQUIVALENTS[seed.key] ?? []).includes(code)) return seed.key;
   }
-  if (code === DEFAULT_ANALYTICS_AXIS_CODE && costPoolNames().map(baseName).includes(baseName(dimension.axisName))) return 'cost_pool';
   return null;
 }
 

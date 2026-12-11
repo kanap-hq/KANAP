@@ -1,7 +1,6 @@
 import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { isReservedAnalyticsAxisName } from '../../analytics/analytics-axes.util';
 import { ANALYTICS_NAME_MAX } from '../../analytics/analytics-context';
 import { RECOMMENDED_DIMENSIONS, SEED_LANGUAGES } from '../../analytics/recommended-dimensions.seed';
 import { backendPath } from '../../common/__tests__/backend-root';
@@ -77,7 +76,6 @@ function testTables(mod: FixtureModule) {
     const table = mod.fixtureDimensions(language);
     const recommended = new Set(RECOMMENDED_DIMENSIONS[language as (typeof SEED_LANGUAGES)[number]].map((axis) => axis.name.toLowerCase()));
     for (const axis of table) {
-      assert.ok(!isReservedAnalyticsAxisName(axis.name), `${language} ${axis.code}: not a reserved name`);
       assert.ok(!recommended.has(axis.name.toLowerCase()), `${language} ${axis.code}: not a recommended dimension's name`);
       const names = new Set<string>();
       for (const text of [axis.name, axis.description, ...axis.values.flatMap((value) => [value.name, value.description])]) {

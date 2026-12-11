@@ -1,9 +1,8 @@
 import { EntityManager } from 'typeorm';
-import { DEFAULT_ANALYTICS_AXIS_CODE } from './analytics-axes.util';
 
 /**
  * The recommended analytics dimensions (plan planning/budget-tab-redesign/plan.md, lot D): the
- * cost pool (on the default dimension), the IT tower, the purpose and the priority every new
+ * cost pool, the IT tower, the purpose and the priority every new
  * tenant starts with, and the recurrence offered as an optional pack. They are ordinary
  * dimensions: enabled, optional, for OPEX and CAPEX lines (`applies_to` NULL), values included.
  * An administrator may rename, extend, disable, delete them or make one required.
@@ -46,11 +45,7 @@ export const RECOMMENDED_DIMENSION_KEYS: readonly RecommendedDimensionKey[] = ['
 /** The ones a new tenant starts with (and the dialog ticks); the rest is the optional pack. */
 export const STARTING_DIMENSION_KEYS: readonly RecommendedDimensionKey[] = ['cost_pool', 'it_tower', 'purpose', 'priority'];
 
-/**
- * The code the cost pool takes when it cannot go on the default dimension (an existing tenant
- * whose default dimension already has a name or values). On the default dimension its code stays
- * `default` (DEFAULT_ANALYTICS_AXIS_CODE).
- */
+/** The cost pool's code. */
 export const COST_POOL_CODE = 'cost_pool';
 
 export interface RecommendedValueSeed {
@@ -382,11 +377,6 @@ export function recommendedDimensionTable(language: SeedLanguage = 'en'): readon
   return RECOMMENDED_DIMENSIONS[language] ?? RECOMMENDED_DIMENSIONS.en;
 }
 
-/** The cost pool's name in every language: a default dimension of one of these names is the cost pool. */
-export function costPoolNames(): string[] {
-  return SEED_LANGUAGES.map((language) => RECOMMENDED_DIMENSIONS[language].find((seed) => seed.key === 'cost_pool')!.name);
-}
-
 /** The names a new dimension tries, in order, while another dimension of the tenant holds one: `X`, `X (2)`, `X (3)`… */
 export function recommendedDimensionNameCandidate(name: string, attempt: number): string {
   return attempt === 0 ? name : `${name} (${attempt + 1})`;
@@ -401,19 +391,10 @@ export const RECOMMENDED_DIMENSION_SQL = {
   lock: `SELECT pg_advisory_xact_lock(hashtext('analytics_recommended_dimensions'), hashtext($1::text))`,
   /** The tenant's dimension of a code (unique per tenant, case-insensitive). */
   findAxis: `SELECT id::text AS id, code, name FROM analytics_axes WHERE tenant_id = $1 AND lower(code) = lower($2)`,
-  /** The default dimension, locked, with its number of values. */
-  lockDefault: `SELECT a.id::text AS id, a.code, a.name, a.description,
-            (SELECT count(*)::int FROM analytics_categories c WHERE c.tenant_id = $1 AND c.axis_id = a.id) AS value_count
-       FROM analytics_axes a
-      WHERE a.tenant_id = $1 AND a.is_default
-      FOR UPDATE OF a`,
   /** Whether another dimension of the tenant already has the name (unique per tenant, case-insensitive). */
   nameTaken: `SELECT EXISTS (
        SELECT 1 FROM analytics_axes WHERE tenant_id = $1 AND lower(name) = lower($2) AND ($3::uuid IS NULL OR id <> $3::uuid)
      ) AS taken`,
-  /** Names the default dimension. */
-  nameDefault: `UPDATE analytics_axes SET name = $3, description = $4
-      WHERE tenant_id = $1 AND id = $2::uuid AND is_default`,
   /** A new dimension after the tenant's last one: for OPEX and CAPEX lines, optional, enabled. */
   insertAxis: `INSERT INTO analytics_axes (tenant_id, code, name, description, sort_order, applies_to, required, status)
      SELECT $1, $2, $3, $4, LEAST(coalesce(max(a.sort_order), 0)::bigint + 1, 2147483647)::int, NULL, false, 'enabled'
@@ -431,14 +412,12 @@ export const RECOMMENDED_DIMENSION_SQL = {
 /** What the seed did for one recommended dimension of a tenant. */
 export interface RecommendedDimensionOutcome {
   key: RecommendedDimensionKey;
-  /** The code of the dimension it found or created (`default` when the cost pool is on the default dimension). */
+  /** The code of the dimension it found or created. */
   code: string;
   axisId: string;
-  name: string | null;
-  /** True when this run created the dimension, or named and filled the default dimension. */
+  name: string;
+  /** True when this run created the dimension. */
   created: boolean;
-  /** Set when this run named the default dimension: its name and description before. */
-  defaultBefore: { name: string | null; description: string | null } | null;
   valueIds: string[];
 }
 
@@ -454,37 +433,28 @@ export const RECOMMENDED_DIMENSION_EQUIVALENTS: Readonly<Partial<Record<Recommen
 };
 
 /**
- * The dimension of the tenant that already stands for a recommended dimension, or null. The cost
- * pool is the dimension of code `cost_pool`, or the default dimension when its name is the cost
- * pool's in one of the four languages (the seed named it). The purpose is the dimension of code
- * `purpose`, or else `investment_type` (RECOMMENDED_DIMENSION_EQUIVALENTS). The others go by
- * their code.
+ * The dimension of the tenant that already stands for a recommended dimension, or null: the
+ * dimension of its code; for the purpose, else `investment_type` (RECOMMENDED_DIMENSION_EQUIVALENTS).
  */
 async function findPresent(
   query: Query,
   tenantId: string,
   seed: RecommendedDimensionSeed,
-): Promise<{ id: string; code: string; name: string | null } | null> {
+): Promise<{ id: string; code: string; name: string } | null> {
   const [byCode] = await query(RECOMMENDED_DIMENSION_SQL.findAxis, [tenantId, seed.code]);
   if (byCode) return byCode;
   for (const code of RECOMMENDED_DIMENSION_EQUIVALENTS[seed.key] ?? []) {
     const [equivalent] = await query(RECOMMENDED_DIMENSION_SQL.findAxis, [tenantId, code]);
     if (equivalent) return equivalent;
   }
-  if (seed.key !== 'cost_pool') return null;
-  const [found] = await query(
-    `SELECT id::text AS id, code, name FROM analytics_axes
-      WHERE tenant_id = $1 AND is_default AND lower(coalesce(name, '')) = ANY($2::text[])`,
-    [tenantId, costPoolNames().map((name) => name.toLowerCase())],
-  );
-  return found ?? null;
+  return null;
 }
 
 /** Each recommended dimension and the dimension of the tenant that stands for it, if any. */
 export async function findRecommendedDimensions(
   manager: EntityManager,
   tenantId: string,
-): Promise<Array<{ key: RecommendedDimensionKey; axis: { id: string; code: string; name: string | null } | null }>> {
+): Promise<Array<{ key: RecommendedDimensionKey; axis: { id: string; code: string; name: string } | null }>> {
   const query: Query = (sql, params) => manager.query(sql, params);
   const result = [];
   for (const seed of recommendedDimensionTable('en')) {
@@ -572,8 +542,7 @@ async function insertValues(query: Query, tenantId: string, axisId: string, seed
 /**
  * Creates the recommended dimensions of `keys` the tenant lacks, in `language`, in the table's
  * order. A dimension already there (`findPresent`) is left exactly as it is, values included.
- * The cost pool goes on the default dimension when it has neither a name nor a value; otherwise
- * it is created as an ordinary dimension of code `cost_pool`. A name another dimension holds gets
+ * A name another dimension holds gets
  * " (2)", " (3)"… Idempotent. Runs in the caller's transaction, with `app.current_tenant` set to
  * the tenant (the value trigger writes the search index under row level security). Writes no
  * audit entry: the caller does when a person asked for it.
@@ -592,25 +561,8 @@ export async function ensureRecommendedDimensions(
     if (!wanted.has(seed.key)) continue;
     const present = await findPresent(query, tenantId, seed);
     if (present) {
-      outcomes.push({ key: seed.key, code: present.code, axisId: present.id, name: present.name ?? null, created: false, defaultBefore: null, valueIds: [] });
+      outcomes.push({ key: seed.key, code: present.code, axisId: present.id, name: present.name, created: false, valueIds: [] });
       continue;
-    }
-    if (seed.key === 'cost_pool') {
-      const [fallback] = await query(RECOMMENDED_DIMENSION_SQL.lockDefault, [tenantId]);
-      if (fallback && !fallback.name && Number(fallback.value_count) === 0) {
-        const name = await freeName(query, tenantId, seed.name, fallback.id);
-        await query(RECOMMENDED_DIMENSION_SQL.nameDefault, [tenantId, fallback.id, name, seed.description]);
-        outcomes.push({
-          key: seed.key,
-          code: DEFAULT_ANALYTICS_AXIS_CODE,
-          axisId: fallback.id,
-          name,
-          created: true,
-          defaultBefore: { name: fallback.name ?? null, description: fallback.description ?? null },
-          valueIds: await insertValues(query, tenantId, fallback.id, seed),
-        });
-        continue;
-      }
     }
     const name = await freeName(query, tenantId, seed.name, null);
     const [inserted] = await query(RECOMMENDED_DIMENSION_SQL.insertAxis, [tenantId, seed.code, name, seed.description]);
@@ -621,7 +573,6 @@ export async function ensureRecommendedDimensions(
       axisId: inserted.id,
       name,
       created: true,
-      defaultBefore: null,
       valueIds: await insertValues(query, tenantId, inserted.id, seed),
     });
   }

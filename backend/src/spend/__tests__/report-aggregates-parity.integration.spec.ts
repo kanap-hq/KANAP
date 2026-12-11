@@ -283,7 +283,7 @@ type Env = {
   aggNoAccounts: (request: R.AggregateRequest) => Promise<R.AggregateResult>;
   /** Accounts some line of the type uses (the labels of the consolidation lines come from them). */
   usedAccountIds: Set<string>;
-  axes: { all: string[]; enabled: string[]; defaultAxisId: string | null };
+  axes: { all: string[]; enabled: string[] };
   descendants: (id: string) => Set<string>;
   nodeIds: string[];
   activeAccounts: O.ConsolidationAccount[];
@@ -312,8 +312,8 @@ async function loadEnv(scope: Scope, m: EntityManager, tenantId: string): Promis
   };
   const agg = (request: R.AggregateRequest) => aggWith(request, true);
   const aggNoAccounts = (request: R.AggregateRequest) => aggWith(request, false);
-  const axisRows: Array<{ id: string; is_default: boolean; status: string; disabled_at: Date | null; sort_order: number; name: string | null; code: string }> = await m.query(
-    `SELECT id, is_default, status, disabled_at, sort_order, name, code FROM analytics_axes WHERE tenant_id = $1`, [tenantId],
+  const axisRows: Array<{ id: string; status: string; disabled_at: Date | null; sort_order: number; name: string | null; code: string }> = await m.query(
+    `SELECT id, status, disabled_at, sort_order, name, code FROM analytics_axes WHERE tenant_id = $1`, [tenantId],
   );
   // The screen's order: sort order, then the lowercased name, then the code.
   axisRows.sort((a, b) => a.sort_order - b.sort_order || ((a.name ?? '').toLowerCase() < (b.name ?? '').toLowerCase() ? -1 : (a.name ?? '').toLowerCase() > (b.name ?? '').toLowerCase() ? 1 : 0) || (a.code < b.code ? -1 : 1));
@@ -358,7 +358,7 @@ async function loadEnv(scope: Scope, m: EntityManager, tenantId: string): Promis
     agg,
     aggNoAccounts,
     usedAccountIds: new Set(used.map((u) => u.account_id)),
-    axes: { all: axisRows.map((a) => a.id), enabled: axisRows.filter(active).map((a) => a.id), defaultAxisId: axisRows.find((a) => a.is_default)?.id ?? null },
+    axes: { all: axisRows.map((a) => a.id), enabled: axisRows.filter(active).map((a) => a.id) },
     descendants,
     nodeIds: nodes.map((node) => node.id).sort(),
     activeAccounts,
@@ -412,7 +412,7 @@ function filterStates(env: Env, allRows: Row[]): FilterState[] {
   }
   for (const runBuild of ['run', 'build', 'none'] as const) add(`run or build ${runBuild}`, { runBuild: [runBuild] }, { runBuild: [runBuild] });
   add('run or build run, none', { runBuild: ['run', 'none'] }, { runBuild: ['run', 'none'] });
-  const axis = env.axes.defaultAxisId && env.axes.enabled.includes(env.axes.defaultAxisId) ? env.axes.defaultAxisId : env.axes.enabled[0];
+  const axis = env.axes.enabled[0];
   if (axis) {
     const value = mostFrequent(allRows.map((row) => row.analytics_value_ids?.[axis]));
     if (value) add('dimension value', { analytics: new Map([[axis, [value]]]) }, { analytics: [[axis, [value]]] });
@@ -559,8 +559,8 @@ async function runScope(env: Env) {
       }
     }
 
-    // Analytics, on the default dimension and on another one.
-    const analyticsAxes = Array.from(new Set([env.axes.defaultAxisId && env.axes.enabled.includes(env.axes.defaultAxisId) ? env.axes.defaultAxisId : env.axes.enabled[0], env.axes.enabled.find((id) => id !== env.axes.defaultAxisId)].filter(Boolean))) as string[];
+    // Analytics, on the first enabled dimension (the screen's choice) and on the next one.
+    const analyticsAxes = env.axes.enabled.slice(0, 2);
     for (const axisId of analyticsAxes) {
       const catalogue = await env.catalogue(axisId);
       const frequent = Array.from(new Set(allRows.map((row) => row.analytics_value_ids?.[axisId]).filter(Boolean))).slice(0, 2) as string[];

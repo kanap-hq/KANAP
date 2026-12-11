@@ -1975,7 +1975,7 @@
         "kind": "id"
       },
       "is_default": {
-        "kind": "boolean"
+        "kind": "payload"
       },
       "lines": {
         "kind": "payload"
@@ -3617,7 +3617,7 @@
         "family": "account"
       },
       "analytics_category_id": {
-        "kind": "reference",
+        "kind": "payload",
         "family": "analytics_category"
       },
       "analytics_values": {
@@ -6819,7 +6819,7 @@
         "family": "account"
       },
       "analytics_category_id": {
-        "kind": "reference",
+        "kind": "payload",
         "family": "analytics_category"
       },
       "analytics_values": {

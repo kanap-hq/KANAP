@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { DEFAULT_ANALYTICS_AXIS_LABELS } from '../../analytics/analytics-axes.util';
 import { localizedBudgetColumnName } from '../../budget-columns/budget-column-labels';
 import type { CsvLanguage } from '../../common/csv-sheet/types';
 import type { TenantRequest } from '../../common/decorators/tenant.decorator';
@@ -287,7 +286,7 @@ export class BudgetReportExportService {
       } else {
         const excluded = await this.excludedValues(params, manager, ctx, labels);
         const analytics = {
-          axisId: params.axis?.id ?? null,
+          axisId: params.axis.id,
           years,
           metric: params.metric,
           excludedIds: params.excludeValues,
@@ -299,8 +298,7 @@ export class BudgetReportExportService {
         if (lineAnswer?.dataAccessLimited === true) limited = true;
         const natureAnswer = params.split ? await run(analyticsNatureRequest(analytics)) : undefined;
         if (natureAnswer?.dataAccessLimited === true) limited = true;
-        // The screen's header: the dimension's name, the product name of the default one.
-        const dimension = params.axis ? axisLabel(params.axis, language) : labels.analyticsDimension;
+        const dimension = params.axis.name;
         table = analyticsTable({ scope: params.scope, years, metric: params.metric, measure: params.measure, dimension, detail: params.detail, split: params.split }, answer, tableLabels, lineAnswer, natureAnswer);
         sheet = labels.analyticsSheet;
         fileBase = `analytics-${params.scope}-${params.startYear}-${params.endYear}`;
@@ -403,7 +401,7 @@ export class BudgetReportExportService {
 
   /**
    * The excluded values of the analytics report by name, in the order given: each a value of the
-   * dimension grouped on (the default one when none is named); `none` is the lines without a value.
+   * dimension grouped on; `none` is the lines without a value.
    */
   private async excludedValues(
     params: BudgetReportParams & { report: 'analytics' },
@@ -416,8 +414,8 @@ export class BudgetReportExportService {
       ? await manager.query(
         `SELECT c.id, c.name FROM analytics_categories c
           WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[])
-            AND c.axis_id = COALESCE($3::uuid, (SELECT a.id FROM analytics_axes a WHERE a.tenant_id = $1 AND a.is_default))`,
-        [ctx.tenantId, ids, params.axis?.id ?? null],
+            AND c.axis_id = $3::uuid`,
+        [ctx.tenantId, ids, params.axis.id],
       )
       : [];
     const byId = new Map(values.map((value) => [value.id, value.name?.trim() || labels.analyticsUnnamed]));
@@ -430,10 +428,6 @@ export class BudgetReportExportService {
   }
 }
 
-/** A dimension as the screens name it: its name, else the product name of the default one. */
-function axisLabel(axis: AnalyticsAxisInfo, language: CsvLanguage): string {
-  return axis.name?.trim() || DEFAULT_ANALYTICS_AXIS_LABELS[(['en', 'fr', 'de', 'es'] as const).indexOf(language)];
-}
 
 /** The grouping in a file name, as the screens name it. */
 const GROUP_FILE_NAME: Record<ReportGroupParam['kind'], string> = { costCenter: 'cost-center', item: 'item', supplier: 'supplier', axis: 'dimension' };
@@ -445,7 +439,7 @@ const GROUP_FILE_NAME: Record<ReportGroupParam['kind'], string> = { costCenter: 
 function groupWords(group: ReportGroupParam, named: Named): { header: string; labels: StaffingLabels } {
   const { labels, language } = named;
   const unnamed = labels.analyticsUnnamed;
-  if (group.kind === 'axis') return { header: group.axis ? axisLabel(group.axis, language) : labels.analyticsDimension, labels: { none: labels.none_axis, unnamed } };
+  if (group.kind === 'axis') return { header: group.axis ? group.axis.name : labels.analyticsDimension, labels: { none: labels.none_axis, unnamed } };
   return { header: labels[`group_${group.kind}`], labels: { none: group.kind === 'item' ? '' : labels[`none_${group.kind}`], unnamed } };
 }
 
@@ -462,7 +456,7 @@ function filterParameters(params: BudgetReportParams, named: Named, answer: Aggr
   if (params.picks.runBuild.length) out.push([labels.runBuild, params.picks.runBuild.map((pick) => labels[`runBuild_${pick}`]).join(', ')]);
   if (params.picks.withFte) out.push([labels.fteItems, labels.fteItemsWith]);
   for (const pick of params.analytics) {
-    out.push([axisLabel(pick.axis, language), pick.valueNames.map((name) => name ?? labels.analyticsNone).join(', ')]);
+    out.push([pick.axis.name, pick.valueNames.map((name) => name ?? labels.analyticsNone).join(', ')]);
   }
   if (params.measure === 'amount' && params.report !== 'staffing' && answer.reportingCurrency) out.push([labels.reportingCurrency, answer.reportingCurrency.toUpperCase()]);
   return out;

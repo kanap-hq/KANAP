@@ -559,7 +559,7 @@ async function testRefusals() {
         `DELETE FROM working_day_profiles WHERE tenant_id = $1 AND code = 'SITE'`],
       // A dimension value of the administrator's own (the seeded values of the CAPEX dimensions do not count).
       [['analytics_categories'], `INSERT INTO analytics_categories (tenant_id, axis_id, name)
-                                  SELECT $1, id, 'Own value' FROM analytics_axes WHERE tenant_id = $1 AND is_default`,
+                                  SELECT $1, id, 'Own value' FROM analytics_axes WHERE tenant_id = $1 AND code = 'cost_pool'`,
         `DELETE FROM analytics_categories WHERE tenant_id = $1 AND name = 'Own value'`],
       [['analytics_categories'], `INSERT INTO analytics_categories (tenant_id, axis_id, name)
                                   SELECT $1, id, 'Critical' FROM analytics_axes WHERE tenant_id = $1 AND code = 'priority'`,

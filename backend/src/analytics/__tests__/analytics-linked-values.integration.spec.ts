@@ -8,6 +8,7 @@ import {
   context,
   linkValue,
   runSpecs,
+  seedAxis,
   seedLine,
   seedTenant,
   services,
@@ -18,8 +19,8 @@ import {
 // Linked values of a dimension (`analytics-linked-values.service.ts`, `linked-values.ts`), against a
 // real database, each test in a transaction rolled back at the end:
 // - a field is filled by one dimension, never by itself, and a dimension filled by another fills
-//   nothing (coded refusals, ids in any case); the default dimension fills and is filled like the
-//   others;
+//   nothing (coded refusals, ids in any case); the former default dimension fills and is filled
+//   like the others;
 // - a value holds one linked value per field, of its field's kind (the database holds it too), to
 //   an active target value; removing a field deletes its linked values, counted before; no write of
 //   the setting or of a linked value changes a budget line;
@@ -107,7 +108,8 @@ async function testDeclarationRules() {
     const { ctx, axes, linked, orders, activity, runBuildField } = await seedOrders(runner, 'link-rules');
     const third = await axes.create({ code: 'third', name: 'Troisième' }, ctx);
     const fourth = await axes.create({ code: 'fourth', name: 'Quatrième' }, ctx);
-    const [defaultAxis] = await runner.query(`SELECT id FROM analytics_axes WHERE tenant_id = $1 AND is_default`, [ctx.tenantId]);
+    // The former default dimension, now an ordinary one.
+    const defaultAxis = { id: await seedAxis(runner, ctx.tenantId, 'cost_pool', 'Nature de coût', { sort_order: 0 }) };
 
     // Declaring the same field again answers it as it is.
     const again = await linked.addField(orders.id, { field: 'run_build' }, ctx);
@@ -131,14 +133,13 @@ async function testDeclarationRules() {
     await expectDatabaseRefusal(runner, () => runner.query(
       `INSERT INTO analytics_linked_fields (tenant_id, axis_id, field, target_axis_id) VALUES ($1, $2, 'dimension', $2)`, [ctx.tenantId, third.id]));
 
-    // The default dimension fills a field and is filled like the others. Unnamed, a refusal names it
-    // by its variant, never by a server label.
+    // The former default dimension fills a field and is filled like the others; a refusal names it.
     const fromDefault = await linked.addField(defaultAxis.id, { field: 'dimension', target_axis_id: third.id }, ctx);
     assert.equal(fromDefault.axis_id, defaultAxis.id);
     const byDefault = await expectCode(runner, 'ANALYTICS_LINK_FIELD_TAKEN', () =>
       linked.addField(fourth.id, { field: 'dimension', target_axis_id: third.id }, ctx));
-    assert.equal(byDefault.variant, 'default');
-    assert.equal(byDefault.params, undefined);
+    assert.equal(byDefault.variant, undefined, 'no refusal has a variant');
+    assert.deepEqual(byDefault.params, { dimension: 'Nature de coût' });
     await linked.removeField(defaultAxis.id, fromDefault.id, ctx);
     const toDefault = await linked.addField(third.id, { field: 'dimension', target_axis_id: defaultAxis.id }, ctx);
     assert.equal(toDefault.target_axis_id, defaultAxis.id);
@@ -147,7 +148,7 @@ async function testDeclarationRules() {
     assert.deepEqual(items.map((item) => [item.axis_name, item.field, item.target_axis_name]), [
       ['Ordre', 'run_build', null],
       ['Ordre', 'dimension', 'Activité'],
-      ['Troisième', 'dimension', null],
+      ['Troisième', 'dimension', 'Nature de coût'],
     ]);
   });
 }

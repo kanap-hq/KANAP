@@ -6,11 +6,8 @@ export type AxisAppliesTo = (typeof AXIS_APPLIES_TO)[number];
 
 /**
  * An analytics dimension of a tenant ("axis" in code, "dimension" in the UI).
- * Each budget line holds at most one value per dimension. The default
- * dimension (`is_default`) is the one the legacy `analytics_category_id` API
- * field, the `analytics_category` CSV header and the AI `analytics_category`
- * key address; it is an identity, never a position, a code or a name. Its name
- * may stay NULL (every screen then shows the translated default label).
+ * Each budget line holds at most one value per dimension. Every dimension has
+ * a name, and none stands apart from the others.
  */
 @Entity('analytics_axes')
 export class AnalyticsAxis {
@@ -23,8 +20,8 @@ export class AnalyticsAxis {
   @Column('text')
   code!: string;
 
-  @Column('text', { nullable: true })
-  name!: string | null;
+  @Column('text')
+  name!: string;
 
   @Column('text', { nullable: true })
   description!: string | null;
@@ -32,10 +29,7 @@ export class AnalyticsAxis {
   @Column('int', { default: 0 })
   sort_order!: number;
 
-  @Column('boolean', { default: false })
-  is_default!: boolean;
-
-  /** The budget lines the dimension applies to: OPEX only, CAPEX only, or both (null, always for the default). */
+  /** The budget lines the dimension applies to: OPEX only, CAPEX only, or both (null). */
   @Column('text', { nullable: true })
   applies_to!: AxisAppliesTo | null;
 

@@ -19,7 +19,28 @@ export async function setCurrentTenant(runner: QueryRunner | EntityManager, tena
   await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
 }
 
-/** A tenant inserted raw (no bootstrap, so no default dimension yet), made current. */
+/**
+ * A dimension written raw, after the tenant's last one, for OPEX and CAPEX lines unless `applies_to`
+ * says otherwise. No dimension stands apart: a spec that needs one creates it here or through the service.
+ */
+export async function seedAxis(
+  runner: QueryRunner | EntityManager,
+  tenantId: string,
+  code: string,
+  name: string,
+  opts: { applies_to?: 'opex' | 'capex' | null; required?: boolean; sort_order?: number } = {},
+): Promise<string> {
+  const [row] = await runner.query(
+    `INSERT INTO analytics_axes (tenant_id, code, name, applies_to, required, sort_order)
+     SELECT $1, $2, $3, $4, $5, coalesce($6::int, coalesce(max(sort_order), 0) + 1)
+       FROM analytics_axes WHERE tenant_id = $1
+     RETURNING id`,
+    [tenantId, code, name, opts.applies_to ?? null, opts.required ?? false, opts.sort_order ?? null],
+  );
+  return row.id;
+}
+
+/** A tenant inserted raw (no bootstrap, so no dimension), made current. */
 export async function seedTenant(runner: QueryRunner, tag: string): Promise<string> {
   const tenantId = randomUUID();
   await runner.query(

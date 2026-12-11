@@ -13,7 +13,7 @@ import {
 } from '../../admin/tenants/__tests__/tenant-reset-test-helpers';
 
 // The recommended dimensions every new tenant starts with (lot D, `seedTenantDefaults`): the
-// default dimension named as the cost pool, then the IT tower, the purpose and the priority, in
+// cost pool (an ordinary dimension of code cost_pool), the IT tower, the purpose and the priority, in
 // the seed language, enabled, optional, for OPEX and CAPEX lines, with their values in order and
 // a description; no CAPEX dimension. Seeding again creates nothing; a reset gives them back as on
 // a new tenant. A tenant that already has a dimension of a code keeps it as it is; a taken name
@@ -23,7 +23,7 @@ import {
 
 async function dimensionsOf(tenantId: string) {
   const rows = await inTenant(tenantId, (manager) => manager.query(
-    `SELECT a.code, a.name, a.sort_order, a.applies_to, a.required, a.status::text AS status, a.is_default,
+    `SELECT a.code, a.name, a.sort_order, a.applies_to, a.required, a.status::text AS status,
             a.description IS NOT NULL AS described,
             coalesce((SELECT array_agg(c.sort_order || ' ' || c.name ORDER BY c.sort_order, c.name)
                         FROM analytics_categories c WHERE c.tenant_id = $1 AND c.axis_id = a.id), '{}') AS vals,
@@ -48,13 +48,12 @@ async function idsOf(tenantId: string): Promise<string[]> {
 function starting(language: SeedLanguage) {
   const table = recommendedDimensionTable(language).filter((seed) => seed.key !== 'recurrence');
   return table.map((seed, index) => ({
-    code: seed.key === 'cost_pool' ? 'default' : seed.code,
+    code: seed.code,
     name: seed.name,
-    sort_order: index,
+    sort_order: index + 1,
     applies_to: null,
     required: false,
     status: 'enabled',
-    is_default: seed.key === 'cost_pool',
     described: true,
     vals: seed.values.map((value, position) => `${position + 1} ${value.name}`),
     values_ok: true,
@@ -158,7 +157,6 @@ async function testExistingCodeAndTakenName() {
   const tenantId = await rawTenant('taken');
   try {
     const outcomes = await inTenant(tenantId, async (manager) => {
-      await manager.query(`INSERT INTO analytics_axes (tenant_id, code, name, is_default, sort_order) VALUES ($1, 'default', NULL, true, 0)`, [tenantId]);
       const [own] = await manager.query(
         `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, required) VALUES ($1, 'priority', 'Urgency', 4, true) RETURNING id`, [tenantId]);
       await manager.query(`INSERT INTO analytics_categories (tenant_id, axis_id, name, sort_order) VALUES ($1, $2, 'Urgent', 1)`, [tenantId, own.id]);
@@ -166,17 +164,17 @@ async function testExistingCodeAndTakenName() {
       return ensureRecommendedDimensions(manager, tenantId, 'en');
     });
     assert.deepEqual(outcomes.map(({ key, code, created, name, valueIds }) => ({ key, code, created, name, values: valueIds.length })), [
-      { key: 'cost_pool', code: 'default', created: true, name: 'Cost pool', values: 8 },
+      { key: 'cost_pool', code: 'cost_pool', created: true, name: 'Cost pool', values: 8 },
       { key: 'it_tower', code: 'it_tower', created: true, name: 'IT tower (2)', values: 11 },
       { key: 'purpose', code: 'purpose', created: true, name: 'Purpose', values: 7 },
       { key: 'priority', code: 'priority', created: false, name: 'Urgency', values: 0 },
     ]);
     assert.deepEqual((await dimensionsOf(tenantId)).map((row: any) => [row.code, row.name, row.sort_order, row.required, row.vals.length]), [
-      ['default', 'Cost pool', 0, false, 8],
       ['priority', 'Urgency', 4, true, 1],
       ['tower', 'IT tower', 9, false, 0],
-      ['it_tower', 'IT tower (2)', 10, false, 11],
-      ['purpose', 'Purpose', 11, false, 7],
+      ['cost_pool', 'Cost pool', 10, false, 8],
+      ['it_tower', 'IT tower (2)', 11, false, 11],
+      ['purpose', 'Purpose', 12, false, 7],
     ], 'a dimension of the code kept exactly as it is (settings and values); a taken name gets (2); new ones last');
     const again = await inTenant(tenantId, (manager) => ensureRecommendedDimensions(manager, tenantId, 'fr'));
     assert.deepEqual(again.map((outcome) => [outcome.key, outcome.created, outcome.valueIds.length]), [

@@ -192,14 +192,14 @@ export function localAmountField(year: number, metric: MetricKey): string {
   return `local_${amountField(year, metric)}`;
 }
 
-/** The line's value id on a dimension; without a dimension, the default one's. */
-export function analyticsIdField(axisId: string | null): string {
-  return axisId ? `analytics_id_${axisId}` : 'analytics_category_id';
+/** The line's value id on a dimension. */
+export function analyticsIdField(axisId: string): string {
+  return `analytics_id_${axisId}`;
 }
 
-/** The line's value name on a dimension; without a dimension, the default one's. */
-export function analyticsNameField(axisId: string | null): string {
-  return axisId ? `analytics_${axisId}` : 'analytics_category_name';
+/** The line's value name on a dimension. */
+export function analyticsNameField(axisId: string): string {
+  return `analytics_${axisId}`;
 }
 
 /** A set filter keeping the listed values; `null` keeps the lines without a value. */
@@ -315,7 +315,7 @@ export function readFtePresence(result: AggregateResult | undefined): boolean {
 }
 
 /** The values the lines hold on a dimension (id and name), every line of the window. */
-export function axisValuesRequest(axisId: string | null, years?: readonly number[]): AggregateRequest {
+export function axisValuesRequest(axisId: string, years?: readonly number[]): AggregateRequest {
   return {
     query: yearsQuery(years),
     spec: { groupBy: [analyticsIdField(axisId), analyticsNameField(axisId)], measures: [], order: [{ by: 'key', index: 1, dir: 'ASC' }] },
@@ -820,8 +820,8 @@ export function readConsolidation(years: readonly number[], result: AggregateRes
 }
 
 export interface AnalyticsParams {
-  /** The dimension grouped on; null: the default one. */
-  axisId: string | null;
+  /** The dimension grouped on. */
+  axisId: string;
   years: readonly number[];
   metric: MetricKey;
   excludedIds: readonly string[];

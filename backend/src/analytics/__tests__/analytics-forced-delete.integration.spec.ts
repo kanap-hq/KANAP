@@ -7,6 +7,7 @@ import {
   expectRefused,
   linkValue,
   runSpecs,
+  seedAxis,
   seedLine,
   seedTenant,
   services,
@@ -19,7 +20,7 @@ import {
 // - a dimension used by OPEX and CAPEX lines goes with its values and the lines' values on it;
 //   each line's `row_version` grows once, its search entry no longer holds the value, and the
 //   audit has one row for the dimension (with the counts), one per value and one per line;
-// - without `force` the refusals stay; the default dimension is refused even forced;
+// - without `force` the refusals stay; the former default dimension goes like any other;
 // - a value used by lines goes the same way, alone or in a bulk delete;
 // - another tenant's dimensions, values and line values are untouched;
 // - a required dimension deleted leaves the write gate working.
@@ -70,7 +71,8 @@ async function testForcedDimensionDelete() {
     const dessert = await values.create({ axis_id: menu.id, name: 'Zabaglione' }, null, ctx);
     const starter = await values.create({ axis_id: menu.id, name: 'Gazpacho' }, null, ctx);
     const unused = await values.create({ axis_id: menu.id, name: 'Vichyssoise' }, null, ctx);
-    const run = await values.create({ name: 'Run' }, null, ctx); // the default dimension
+    const pool = await seedAxis(runner, tenantId, 'cost_pool', 'Cost pool');
+    const run = await values.create({ axis_id: pool, name: 'Run' }, null, ctx); // another dimension
 
     const opex1 = await seedLine(runner, 'opex', tenantId);
     const opex2 = await seedLine(runner, 'opex', tenantId);
@@ -103,7 +105,7 @@ async function testForcedDimensionDelete() {
       [tenantId, menu.id],
     );
     assert.equal(left.n, 0, 'its values are gone');
-    // The default dimension's values stay on the lines.
+    // Another dimension's values stay on the lines.
     assert.equal(await linkCount(runner, tenantId, 'item_id', opex1), 1);
     assert.equal(await linkCount(runner, tenantId, 'item_id', untouched), 1);
 
@@ -157,18 +159,20 @@ async function testForcedDimensionWithoutLines() {
   });
 }
 
-async function testDefaultRefusedEvenForced() {
+/** The former default dimension (code `cost_pool` since the migration) is force-deleted like any other. */
+async function testFormerDefaultForcedDelete() {
   await withRollback(async (runner) => {
     const tenantId = await seedTenant(runner, 'force-default');
     const { axes, values } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
-    const run = await values.create({ name: 'Run' }, null, ctx);
+    const pool = await seedAxis(runner, tenantId, 'cost_pool', 'Cost pool', { sort_order: 0 });
+    const run = await values.create({ axis_id: pool, name: 'Run' }, null, ctx);
     const line = await seedLine(runner, 'opex', tenantId);
-    await linkValue(runner, 'opex', tenantId, line, run.axis_id, run.id);
-    await expectRefused(runner, /^This dimension cannot be deleted: older files and AI questions use it\./, () =>
-      axes.delete(run.axis_id, ctx, { force: true }));
-    assert.equal((await axes.get(run.axis_id, ctx)).value_count, 1);
-    assert.equal(await linkCount(runner, tenantId, 'axis_id', run.axis_id), 1);
+    await linkValue(runner, 'opex', tenantId, line, pool, run.id);
+    await expectRefused(runner, /^Cost pool still has 1 value\. Delete them first\./, () => axes.delete(pool, ctx));
+    await axes.delete(pool, ctx, { force: true });
+    await expectRefused(runner, /Dimension not found\./, () => axes.get(pool, ctx));
+    assert.equal(await linkCount(runner, tenantId, 'item_id', line), 0, 'the line lost its value on it');
   });
 }
 
@@ -277,7 +281,8 @@ async function testRefusalCodesAndCheck() {
     const tenantId = await seedTenant(runner, 'refusal-codes');
     const { axes, values } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
-    const run = await values.create({ name: 'Run' }, null, ctx);
+    const pool = await seedAxis(runner, tenantId, 'cost_pool', 'Cost pool');
+    const run = await values.create({ axis_id: pool, name: 'Run' }, null, ctx);
     const menu = await axes.create({ code: 'menu', name: 'Menu' }, ctx);
     const dessert = await values.create({ axis_id: menu.id, name: 'Zabaglione' }, null, ctx);
     const spare = await values.create({ axis_id: menu.id, name: 'Spare' }, null, ctx);
@@ -289,8 +294,8 @@ async function testRefusalCodesAndCheck() {
       { status: 409, code: 'ANALYTICS_VALUE_IN_USE', usages: lines });
     assert.deepEqual(await refusalOf(runner, () => axes.delete(menu.id, ctx)),
       { status: 409, code: 'ANALYTICS_DIMENSION_HAS_VALUES', usages: [{ type: 'values', total: 2 }] });
-    assert.deepEqual(await refusalOf(runner, () => axes.delete(run.axis_id, ctx, { force: true })),
-      { status: 409, code: 'ANALYTICS_DEFAULT_DIMENSION', usages: [] });
+    assert.deepEqual(await refusalOf(runner, () => axes.delete(run.axis_id, ctx)),
+      { status: 409, code: 'ANALYTICS_DIMENSION_HAS_VALUES', usages: [{ type: 'values', total: 1 }] }, 'the former default too');
     const bulk = await values.bulkDelete([dessert.id], null, ctx);
     assert.deepEqual(bulk.failed.map((f) => [f.code, f.usages]), [['ANALYTICS_VALUE_IN_USE', lines]]);
 
@@ -307,7 +312,7 @@ async function testRefusalCodesAndCheck() {
 runSpecs('analytics-forced-delete.integration.spec', [
   testForcedDimensionDelete,
   testForcedDimensionWithoutLines,
-  testDefaultRefusedEvenForced,
+  testFormerDefaultForcedDelete,
   testForcedValueDelete,
   testOtherTenantUntouched,
   testRefusalCodesAndCheck,

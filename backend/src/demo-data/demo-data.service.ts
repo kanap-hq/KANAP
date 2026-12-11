@@ -18,7 +18,6 @@ import * as readline from 'node:readline';
 import { DataSource, EntityManager } from 'typeorm';
 import { TENANT_RESET_RUNNING_CODE, TenantResetService } from '../admin/tenants/tenant-reset.service';
 import { capexDimensionTable } from '../analytics/capex-dimensions.seed';
-import { DEFAULT_ANALYTICS_AXIS_CODE } from '../analytics/analytics-axes.util';
 import {
   RECOMMENDED_DIMENSIONS,
   SEED_LANGUAGES,
@@ -388,8 +387,7 @@ export function startingDimensionValues(): Array<[string, string]> {
   const add = (code: string, name: string) => pairs.set(`${code}\u0000${name.toLowerCase()}`, [code, name.toLowerCase()]);
   for (const language of SEED_LANGUAGES) {
     for (const dimension of RECOMMENDED_DIMENSIONS[language]) {
-      const codes = dimension.key === 'cost_pool' ? [DEFAULT_ANALYTICS_AXIS_CODE, dimension.code] : [dimension.code];
-      for (const code of codes) for (const value of dimension.values) add(code, value.name);
+      for (const value of dimension.values) add(dimension.code, value.name);
     }
   }
   for (const dimension of capexDimensionTable()) for (const value of dimension.values) add(dimension.code, value.name);
@@ -417,8 +415,7 @@ const DOCUMENT_WITHOUT_BINDING_SQL =
  * in the templates library, and documents bound to a record (`DOCUMENT_WITHOUT_BINDING_SQL`);
  * the chart of accounts made from the default template, with that template's accounts; one
  * standard calendar of a country (region empty, code equal to the country); the values of the
- * recommended dimensions in any of the four languages (`recommended-dimensions.seed.ts`, the
- * cost pool on the default dimension or on `cost_pool`) and those of the three CAPEX dimensions
+ * recommended dimensions in any of the four languages (`recommended-dimensions.seed.ts`) and those of the three CAPEX dimensions
  * older tenants received (`capex-dimensions.seed.ts`), by dimension code and value name: a value
  * an administrator added, or renamed, counts. And no `.example` user (sample data users). The
  * counts are one query. Runs under the tenant's RLS context.

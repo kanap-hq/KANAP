@@ -558,22 +558,11 @@ async function testRequiredDimension() {
   const cleared = await preflight('opex', 'item_number,name,analytics:menu\nOPX-3,Widget,-\n', held, options);
   assert.deepEqual(menuErrors(cleared), [message], 'an existing line may not clear the value it holds');
 
-  // The unnamed default dimension: the gate's wording, not its code.
-  const unnamed = catalog({
-    companies: [{ id: 'c1', name: 'Acme', coaId: null, disabledAt: null }],
-    dimensions: [{ code: 'default', name: 'default', required: true, axisName: null, values: [] }],
-  });
-  const defaultMissing = await preflight('opex', 'item_number,name,company_name,currency\n,Widget,Acme,EUR\n', [], { cat: unnamed, dimensions: ['default'] });
-  assert.deepEqual(
-    defaultMissing.errors.filter((error) => error.column === 'analytics:default').map((error) => error.message),
-    ['The analytics dimension is required. Choose a value.'],
-    'a required default dimension without a name',
-  );
 }
 
 async function testExportShape() {
   const dimensions = [
-    { code: 'default', appliesTo: null },
+    { code: 'cost_pool', appliesTo: null },
     { code: 'ppe_type', appliesTo: 'capex' as const },
     { code: 'investment_type', appliesTo: 'capex' as const },
     { code: 'priority', appliesTo: 'capex' as const },
@@ -584,24 +573,24 @@ async function testExportShape() {
   assert.deepEqual(headers.slice(0, 16), [
     'nature', 'item_number', 'name', 'description',
     'company_name', 'supplier_name', 'supplier_erp_id', 'account_number', 'cost_center_code', 'cost_center_path', 'run_build',
-    'analytics:default', 'analytics:ppe_type', 'analytics:investment_type', 'analytics:priority', 'owner_it_email',
+    'analytics:cost_pool', 'analytics:ppe_type', 'analytics:investment_type', 'analytics:priority', 'owner_it_email',
   ], 'one file for both natures: nature first, every enabled dimension after run_build');
   const both = buildBudgetExport({
     language: 'en', years: [YEAR], columns: ['budget'], detail: 'yearly', dimensions,
     lines: [
-      line({ nature: 'capex', itemNumber: 120, legacyNumber: 'CPX-4', description: 'Racks', analytics: { default: 'Infra', ppe_type: 'Hardware', priority: 'High' } }),
+      line({ nature: 'capex', itemNumber: 120, legacyNumber: 'CPX-4', description: 'Racks', analytics: { cost_pool: 'Infra', ppe_type: 'Hardware', priority: 'High' } }),
       // An OPEX line that keeps a value on a CAPEX dimension (set while it applied to both): not written.
-      line({ analytics: { default: 'Apps', priority: 'Low' } }),
+      line({ analytics: { cost_pool: 'Apps', priority: 'Low' } }),
     ],
   });
   const cell = (row: number, header: string) => both.rows[row][both.headers.indexOf(header)];
   assert.deepEqual(
-    ['nature', 'item_number', 'description', 'analytics:default', 'analytics:ppe_type', 'analytics:priority'].map((header) => cell(0, header)),
+    ['nature', 'item_number', 'description', 'analytics:cost_pool', 'analytics:ppe_type', 'analytics:priority'].map((header) => cell(0, header)),
     ['capex', 'BL-120', 'Racks', 'Infra', 'Hardware', 'High'],
     'a CAPEX line: its nature, its BL number, its description and the value names',
   );
   assert.deepEqual(
-    ['nature', 'item_number', 'analytics:default', 'analytics:priority'].map((header) => cell(1, header)),
+    ['nature', 'item_number', 'analytics:cost_pool', 'analytics:priority'].map((header) => cell(1, header)),
     ['opex', 'BL-3', 'Apps', ''],
     'an OPEX line: no value on a dimension of the other nature',
   );

@@ -11,7 +11,6 @@ import { DEFAULT_TASK_TYPES } from '../portfolio/portfolio-task-type.entity';
 import { DEFAULT_EMPLOYMENT_TYPES } from '../portfolio/portfolio-employment-type.entity';
 import { shippedEmploymentTypeLabels, shippedValueTaken, SHIPPED_TASK_TYPE_LABELS } from '../it-ops-settings/catalog-shipped-labels.data';
 import { seedManagedDocsKnowledgeAssets } from '../knowledge/integrated-document-seed';
-import { ensureDefaultAnalyticsAxis } from '../analytics/analytics-axes.util';
 import { ensureRecommendedDimensions, SeedLanguage, TENANT_LANGUAGE_METADATA_KEY, tenantSeedLanguage } from '../analytics/recommended-dimensions.seed';
 
 // Built-in roles configuration for newly created tenants.
@@ -467,15 +466,13 @@ export class TenantsService {
 
   /**
    * The defaults every tenant starts with: system and built-in roles with their permissions,
-   * the default analytics dimension named as the cost pool and the other recommended dimensions
-   * (IT tower, purpose, priority) with their values, in `language` (English when absent; see
+   * the recommended analytics dimensions (cost pool, IT tower, purpose, priority) with their values, in `language` (English when absent; see
    * `recommended-dimensions.seed.ts`), task types, employment types, and the document libraries
    * with their folders, types and templates. Idempotent: existing rows are kept. Also used to
    * rebuild a tenant's starting state (TenantBaselineService).
    */
   async seedTenantDefaults(manager: EntityManager, tenantId: string, opts?: { language?: SeedLanguage }) {
     await this.ensureSystemRoles(manager, tenantId);
-    await ensureDefaultAnalyticsAxis(manager, tenantId);
     await ensureRecommendedDimensions(manager, tenantId, opts?.language ?? 'en');
     await this.seedDefaultTaskTypes(manager, tenantId);
     await this.seedDefaultEmploymentTypes(manager, tenantId);

@@ -38,7 +38,8 @@ import { readBudgetCsv } from '../interpret';
 import { itemService, seedCompany, seedCostCenter, seedUser } from '../../__tests__/cost-center.fixtures';
 import { BUDGET_FILE_OPTIONS, budgetFileService, exportBudgetFile, fileRows, lineServices, loadBudgetFile, preflightBudgetFile, withCell } from '../../__tests__/budget-file.fixtures';
 import { upsertRoundInput } from '../../round-inputs.util';
-import { ANALYTICS_VALUE_ORDER_SQL, ensureDefaultAnalyticsAxis } from '../../../analytics/analytics-axes.util';
+import { ANALYTICS_VALUE_ORDER_SQL } from '../../../analytics/analytics-axes.util';
+import { seedAxis } from '../../../analytics/__tests__/analytics-test-helpers';
 import { ensureCapexDimensions } from '../../../analytics/capex-dimensions.seed';
 import { CRITERIA_COLUMNS_MESSAGE } from '../columns';
 import { lockTenantBudgetOperations } from '../../budget-locks';
@@ -804,7 +805,7 @@ async function testCostCenterPath(runner: { query: Function; manager: EntityMana
 async function testDimensionCells(runner: { query: Function; manager: EntityManager }, kind: Kind) {
   const tenantId = await seedTenant(runner as any, `csv-c3-dim-${kind}`);
   await seedCompany(runner as any, tenantId, 'File company');
-  const main = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
+  const main = await seedAxis(runner as any, tenantId, 'cost_pool', 'Cost pool', { sort_order: 0 });
   const axis = async (code: string, name: string, sortOrder: number, disabled = false) => (await runner.query(
     `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, status, disabled_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
     [tenantId, code, name, sortOrder, disabled ? 'disabled' : 'enabled', disabled ? new Date(Date.now() - 86_400_000) : null],
@@ -837,20 +838,20 @@ async function testDimensionCells(runner: { query: Function; manager: EntityMana
     assert.ok(report.headerErrors.length > 0, `${kind}: ${header} is a header error (${JSON.stringify(report)})`);
   }
 
-  const columns = newLineColumns(kind, ['analytics:default', 'analytics:nature']);
+  const columns = newLineColumns(kind, ['analytics:cost_pool', 'analytics:nature']);
   const names = await preflightBudgetFile(runner.manager, kind, tenantId, csvOf(columns, [
-    newLine(kind, 'Too long', { 'analytics:default': 'L'.repeat(250) }),
+    newLine(kind, 'Too long', { 'analytics:cost_pool': 'L'.repeat(250) }),
     newLine(kind, 'Invisible', { 'analytics:nature': 'Zero​width' }),
   ]));
   assert.deepEqual(rowErrors(names), [
-    '2 analytics:default: Name must be 200 characters or fewer.',
+    '2 analytics:cost_pool: Name must be 200 characters or fewer.',
     '3 analytics:nature: Name cannot contain control or invisible characters.',
   ], `${kind}: the value name rules, as row errors`);
   await loadBudgetFile(runner.manager, kind, tenantId, csvOf(columns, [
-    newLine(kind, 'Alpha', { 'analytics:default': 'licences', 'analytics:nature': 'HARDWARE' }),
+    newLine(kind, 'Alpha', { 'analytics:cost_pool': 'licences', 'analytics:nature': 'HARDWARE' }),
     newLine(kind, 'Bravo', { 'analytics:nature': 'Brand new value' }),
   ]));
-  assert.deepEqual(await links(), ['Alpha | default | Licences', 'Alpha | nature | Hardware', 'Bravo | nature | Brand new value'], `${kind}: names match in any case`);
+  assert.deepEqual(await links(), ['Alpha | cost_pool | Licences', 'Alpha | nature | Hardware', 'Bravo | nature | Brand new value'], `${kind}: names match in any case`);
   assert.deepEqual(await valuesOf(nature), ['Brand new value', 'Hardware', 'Retired'], `${kind}: the new name is created in its dimension`);
   assert.deepEqual(await valuesOf(main), ['Licences'], `${kind}: and nowhere else`);
 
@@ -890,7 +891,7 @@ async function testDimensionCells(runner: { query: Function; manager: EntityMana
   await loadBudgetFile(runner.manager, kind, tenantId, csvOf(['item_number', 'analytics:nature'], [{ item_number: ref(kind, alpha.n), 'analytics:nature': '-' }]));
   assert.deepEqual(
     (await links()).filter((link: string) => link.startsWith('Alpha')),
-    ['Alpha | default | Licences'],
+    ['Alpha | cost_pool | Licences'],
     `${kind}: - clears its dimension only, the absent column keeps`,
   );
 
@@ -956,7 +957,7 @@ async function testDimensionCells(runner: { query: Function; manager: EntityMana
 async function testRequiredDimensionCells(runner: { query: Function; manager: EntityManager }, kind: Kind) {
   const tenantId = await seedTenant(runner as any, `csv-d2-required-${kind}`);
   await seedCompany(runner as any, tenantId, 'File company');
-  await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
+  await seedAxis(runner as any, tenantId, 'cost_pool', 'Cost pool', { sort_order: 0 });
   const [{ id: menu }] = await runner.query(
     `INSERT INTO analytics_axes (tenant_id, code, name, sort_order, required) VALUES ($1, 'menu', 'Menu', 1, true) RETURNING id`,
     [tenantId],
@@ -996,7 +997,7 @@ async function testRequiredDimensionCells(runner: { query: Function; manager: En
 async function testCapexCriteriaColumns(runner: { query: Function; manager: EntityManager }) {
   const tenantId = await seedTenant(runner as any, 'csv-c1-criteria');
   await seedCompany(runner as any, tenantId, 'File company');
-  await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
+  await seedAxis(runner as any, tenantId, 'cost_pool', 'Cost pool', { sort_order: 0 });
   await ensureCapexDimensions(runner.manager, tenantId);
   const criteria = ['analytics:ppe_type', 'analytics:investment_type', 'analytics:priority'];
 
@@ -1223,7 +1224,7 @@ async function testBareNumbersOfOldFiles(runner: { query: Function; manager: Ent
 async function testNewDimensionValuesGoLast(runner: { query: Function; manager: EntityManager }, kind: Kind) {
   const tenantId = await seedTenant(runner as any, `csv-d3-order-${kind}`);
   await seedCompany(runner as any, tenantId, 'File company');
-  await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
+  await seedAxis(runner as any, tenantId, 'cost_pool', 'Cost pool', { sort_order: 0 });
   const [{ id: menu }] = await runner.query(
     `INSERT INTO analytics_axes (tenant_id, code, name, sort_order) VALUES ($1, 'menu', 'Menu', 1) RETURNING id`,
     [tenantId],
@@ -1260,11 +1261,11 @@ async function testOwnersAccountsAndCurrency(runner: { query: Function; manager:
   const second = await seedCompany(runner as any, tenantId, 'Second company');
   const owner = await seedUser(runner as any, tenantId, 'owner@example.com');
   for (const status of ['disabled', 'invited', 'contact']) await seedUser(runner as any, tenantId, `${status}@example.com`, status);
-  await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
+  await seedAxis(runner as any, tenantId, 'cost_pool', 'Cost pool', { sort_order: 0 });
 
-  const columns = newLineColumns('opex', ['owner_it_email', 'analytics:default']);
+  const columns = newLineColumns('opex', ['owner_it_email', 'analytics:cost_pool']);
   const file = csvOf(columns, [
-    newLine('opex', 'Owned', { owner_it_email: 'OWNER@example.com', 'analytics:default': 'Created only if the file loads' }),
+    newLine('opex', 'Owned', { owner_it_email: 'OWNER@example.com', 'analytics:cost_pool': 'Created only if the file loads' }),
     newLine('opex', 'Elsewhere', { owner_it_email: 'elsewhere@example.com' }),
     newLine('opex', 'Disabled', { owner_it_email: 'disabled@example.com' }),
     newLine('opex', 'Invited', { owner_it_email: 'invited@example.com' }),

@@ -12,7 +12,6 @@ function axis(id: string, patch: Partial<AnalyticsAxisInfo> = {}): AnalyticsAxis
     id,
     code: id,
     name: id.charAt(0).toUpperCase() + id.slice(1),
-    is_default: false,
     applies_to: null,
     required: true,
     open_values: false,
@@ -61,7 +60,6 @@ function testMissing() {
 
 function testMessage() {
   assert.equal(requiredDimensionMessage({ name: 'Menu' }), 'The Menu dimension is required. Choose a value.');
-  assert.equal(requiredDimensionMessage({ name: null }), 'The analytics dimension is required. Choose a value.', 'the unnamed default');
 }
 
 function main() {

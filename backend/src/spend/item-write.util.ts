@@ -35,8 +35,7 @@ import {
  * - an account for the other type of line only (`accounts.nature`) is refused,
  *   checked on create and when the account changes (a line that already has
  *   one keeps it and takes other edits);
- * - analytics values (`analytics_values`, and the legacy
- *   `analytics_category_id` of the default dimension) are resolved into link
+ * - analytics values (`analytics_values`) are resolved into link
  *   changes, which the caller writes after the line (`item-analytics.util.ts`);
  * - for a person whose data access is limited (`assertLineDataAccess`): the
  *   line modifiable, a new place allowed, the line still modifiable after the

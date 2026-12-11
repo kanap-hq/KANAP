@@ -1,9 +1,8 @@
 import * as assert from 'node:assert/strict';
-import { isReservedAnalyticsAxisName } from '../analytics-axes.util';
 import { ANALYTICS_NAME_MAX } from '../analytics-context';
 import { ANALYTICS_AXIS_CODE_PATTERN } from '../analytics-axes.service';
 import {
-  costPoolNames,
+  COST_POOL_CODE,
   RECOMMENDED_DIMENSION_KEYS,
   RECOMMENDED_DIMENSIONS,
   recommendedDimensionNameCandidate,
@@ -39,7 +38,6 @@ function testNamesAndDescriptions() {
     assert.equal(new Set(names).size, names.length, `${language}: dimension names are unique`);
     for (const dimension of table) {
       assert.match(dimension.code, ANALYTICS_AXIS_CODE_PATTERN, `${dimension.code}: a valid code`);
-      assert.ok(!isReservedAnalyticsAxisName(dimension.name), `${language} ${dimension.code}: not a reserved name`);
       for (const text of [dimension.name, dimension.description, ...dimension.values.flatMap((value) => [value.name, value.description])]) {
         assert.ok(text.trim().length > 0 && text === text.trim(), `${language} ${dimension.code}: "${text}" is set and trimmed`);
         assert.ok([...text].length <= ANALYTICS_NAME_MAX, `${language} ${dimension.code}: "${text}" fits`);
@@ -52,7 +50,10 @@ function testNamesAndDescriptions() {
     assert.match(table[0].description, /TBM/, `${language}: the cost pool cites TBM`);
     assert.match(table[1].description, /TBM/, `${language}: the IT tower cites TBM`);
   }
-  assert.deepEqual(costPoolNames(), ['Cost pool', 'Nature de coût', 'Kostenart', 'Tipo de coste']);
+  // The cost pool is an ordinary dimension of code cost_pool (the migration of the former default dimension froze these names).
+  assert.deepEqual(SEED_LANGUAGES.map((language) => [RECOMMENDED_DIMENSIONS[language][0].code, RECOMMENDED_DIMENSIONS[language][0].name]), [
+    [COST_POOL_CODE, 'Cost pool'], [COST_POOL_CODE, 'Nature de coût'], [COST_POOL_CODE, 'Kostenart'], [COST_POOL_CODE, 'Tipo de coste'],
+  ]);
 }
 
 function testHelpers() {
