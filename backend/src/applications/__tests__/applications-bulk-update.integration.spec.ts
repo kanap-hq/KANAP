@@ -332,6 +332,7 @@ const tests: Array<[string, () => Promise<void>]> = [
       listIds: async (query: Record<string, unknown>) => ({ ids: many.slice(0, Number(query.limit)), total: many.length }),
       update: async () => undefined,
       replaceOwners: async () => undefined,
+      replaceCompanies: async () => undefined,
     };
     const body = { all: true, filters: {}, changes: { lifecycle: 'active' }, dry_run: true };
     const tooMany = (err: any) => err.status === 400 && err.getResponse().code === 'bulk_too_many';

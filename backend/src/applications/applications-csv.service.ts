@@ -665,7 +665,7 @@ export class ApplicationsCsvService {
       await this.audienceWriter.replaceCompaniesAndDepartments(id, body, opts.userId ?? null, {
         manager: opts.manager,
         lockedByCaller: true,
-        ...(opts.audit ? { audit: opts.audit } : {}),
+        ...(opts.audit?.source ? { audit: { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null } } : {}),
       });
     }
   }

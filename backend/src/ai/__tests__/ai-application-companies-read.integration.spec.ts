@@ -95,7 +95,7 @@ const refs = (result: any) => (result.items ?? []).map((item: any) => item.ref).
 async function testReaderOfCompanies(h: Harness, runner: QueryRunner, s: Seed) {
   const c = ctx(runner, s, 'master');
   const list = await h.executor.execute(c, { entity_type: 'applications', sort: { field: 'sequential_id', direction: 'asc' } });
-  const byRef = new Map(list.items.map((item: any) => [item.ref, item.metadata]));
+  const byRef = new Map<string, any>(list.items.map((item: any) => [item.ref, item.metadata]));
   assert.deepEqual(
     ['APP-1', 'APP-2', 'APP-3'].map((ref) => [byRef.get(ref)?.companies, byRef.get(ref)?.departments, byRef.get(ref)?.all_companies]),
     [['North, South', 'Sales · North', false], ['North, South', null, true], [null, null, false]],
