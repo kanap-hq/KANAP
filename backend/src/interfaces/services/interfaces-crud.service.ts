@@ -31,6 +31,7 @@ import { markdownWorkBudget, normalizeMarkdownRichText } from '../../common/mark
 import { checkIds, RecordInUseException, refusalDetails, refusalsFrom, type DeleteRefusal } from '../../common/record-in-use';
 import type { BulkDeleteResult } from '../../common/delete.types';
 import { touchUpdatedAt } from '../../common/updated-at-trigger';
+import { assertRestrictionFollowsApplications, readInterfaceCompanies } from '../interface-companies';
 
 /**
  * Texts the specification document of an interface is built from
@@ -152,9 +153,18 @@ export class InterfacesCrudService extends InterfacesBaseService {
       const repoOwner = mg.getRepository(InterfaceOwner);
       data.owners = await repoOwner.find({ where: { interface_id: interfaceDbId } as any });
     }
+    // The interface's companies (`interface-companies.ts`): the effective ones, always; its restriction,
+    // each link with its company's name and its I2 flag, with the relations.
+    const companies = (await readInterfaceCompanies(mg, entity.tenant_id, [entity.id])).get(entity.id);
+    data.effective_companies = companies?.effective ?? [];
     if (includeRelations || include.has('companies')) {
       const repoCompany = mg.getRepository(InterfaceCompany);
-      data.companies = await repoCompany.find({ where: { interface_id: interfaceDbId } as any });
+      const byCompany = new Map((companies?.restriction ?? []).map((link) => [link.company_id, link]));
+      data.companies = (await repoCompany.find({ where: { interface_id: interfaceDbId } as any })).map((link) => ({
+        ...link,
+        name: byCompany.get(link.company_id)?.name ?? null,
+        out_of_rule: byCompany.get(link.company_id)?.out_of_rule ?? false,
+      }));
     }
     if (includeRelations || include.has('dependencies')) {
       const repoDep = mg.getRepository(InterfaceDependency);
@@ -421,6 +431,10 @@ export class InterfacesCrudService extends InterfacesBaseService {
       existing.security_controls_summary = this.normalizeNullable(body.security_controls_summary);
     }
     await assertSpecificationSourceTexts(existing, before);
+    // Rule I2: a new source or target keeps every company of the restriction that was in rule.
+    if (existing.source_application_id !== before.source_application_id || existing.target_application_id !== before.target_application_id) {
+      await assertRestrictionFollowsApplications(opts?.manager ?? repo.manager, existing.tenant_id, existing.id, before, existing);
+    }
 
     let middlewareChanged = false;
     if (Array.isArray(body.middleware_application_ids)) {
