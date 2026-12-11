@@ -770,6 +770,8 @@
         "last_dr_test": "Dernier test de reprise",
         "contains_pii": "Contient des données personnelles",
         "data_residency": "Résidence des données (codes pays)",
+        "companies": "Sociétés",
+        "departments": "Départements",
         "users_mode": "Mode de calcul des utilisateurs",
         "users_year": "Année des utilisateurs",
         "users_override": "Nombre d’utilisateurs (saisi)",
@@ -1963,6 +1965,8 @@
       "dimension_not_applicable": "Dimension non prévue pour ce type de ligne",
       "value_not_applicable": "Valeur non prévue pour ce type de ligne",
       "value_not_found": "Valeur supprimée depuis",
+      "company_inactive": "Société désactivée",
+      "company_not_found": "Société supprimée depuis",
       "other": "Autre raison"
     },
     "tooMany": "Plus de 5 000 lignes : resserrez les filtres ou sélectionnez moins de lignes.",
