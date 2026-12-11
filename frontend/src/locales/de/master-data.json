@@ -811,9 +811,9 @@
     "hints": {
       "nameDefault": "Leer lassen, um „{{label}}“ in der Sprache jeder Person anzuzeigen.",
       "code": "Wird als Spaltenname in CSV-Dateien verwendet: analytics:{{code}}. Eine Änderung ändert den Spaltennamen.",
-      "codeDefault": "Ältere Dateien verwenden für diese Dimension die Spalte analytics_category; analytics:{{code}} funktioniert ebenfalls.",
       "codeCreate": "Wird als Spaltenname in CSV-Dateien verwendet. Kleinbuchstaben, Ziffern, - oder _.",
-      "defaultLocked": "Diese Dimension kann weder deaktiviert noch gelöscht werden: Ältere Dateien und Fragen an die KI verwenden sie.",
+      "defaultLocked": "Diese Dimension kann weder deaktiviert noch gelöscht werden: {{agent}} und die API verwenden sie, wenn keine Dimension genannt wird.",
+      "appliesToDefault": "Diese Dimension gilt immer für OPEX- und CAPEX-Zeilen: {{agent}} und die API verwenden sie, wenn keine Dimension genannt wird.",
       "valueDimensionAppliesTo": {
         "opex": "Die Dimension {{dimension}} gilt nur für OPEX-Zeilen.",
         "capex": "Die Dimension {{dimension}} gilt nur für CAPEX-Zeilen."

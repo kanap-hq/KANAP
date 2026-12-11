@@ -554,7 +554,7 @@ function DimensionProperties({
           missing={missing.has('code')}
           // The format matters before typing: shown under the field in creation, in a tooltip afterwards.
           helperText={axis.id ? undefined : t('analytics.hints.codeCreate')}
-          hint={axis.id ? t(axis.is_default ? 'analytics.hints.codeDefault' : 'analytics.hints.code', { code: axis.code }) : undefined}
+          hint={axis.id ? t('analytics.hints.code', { code: axis.code }) : undefined}
         >
           <TextField
             value={code}
@@ -571,24 +571,6 @@ function DimensionProperties({
             inputProps={{ 'aria-label': t('analytics.fields.code'), autoComplete: 'off', spellCheck: false }}
           />
         </PropertyRow>
-        <PropertyRow label={t('shared.lineTypeUsage.label')}>
-          <LineTypeUsageSelect
-            value={appliesTo}
-            label={t('shared.lineTypeUsage.label')}
-            // The default dimension applies to both types, always.
-            disabled={disabled || axis.is_default}
-            error={errors.applies_to}
-            onChange={(next) => {
-              if (next !== appliesTo) onAppliesToChange(next);
-            }}
-          />
-          {appliesToConflict && (
-            <LineTypeUsageConflictNote testId="analytics-dimension-applies-to-conflict">
-              {t(`analytics.appliesToConflict.${appliesToConflict.scope}`, { count: appliesToConflict.count })}
-            </LineTypeUsageConflictNote>
-          )}
-        </PropertyRow>
-        {linkedFields}
         <PropertyRow label={t('analytics.fields.required')}>
           <SettingSwitch
             label={t('analytics.fields.required')}
@@ -614,6 +596,31 @@ function DimensionProperties({
             />
           </PropertyRow>
         )}
+      </PropertyGroup>
+
+      {/* What the dimension's values reach: the lines it applies to, and the fields they fill. */}
+      <PropertyGroup>
+        <PropertyRow
+          label={t('shared.lineTypeUsage.label')}
+          hint={axis.is_default ? t('analytics.hints.appliesToDefault') : undefined}
+        >
+          <LineTypeUsageSelect
+            value={appliesTo}
+            label={t('shared.lineTypeUsage.label')}
+            // The default dimension applies to both types, always.
+            disabled={disabled || axis.is_default}
+            error={errors.applies_to}
+            onChange={(next) => {
+              if (next !== appliesTo) onAppliesToChange(next);
+            }}
+          />
+          {appliesToConflict && (
+            <LineTypeUsageConflictNote testId="analytics-dimension-applies-to-conflict">
+              {t(`analytics.appliesToConflict.${appliesToConflict.scope}`, { count: appliesToConflict.count })}
+            </LineTypeUsageConflictNote>
+          )}
+        </PropertyRow>
+        {linkedFields}
       </PropertyGroup>
 
       <PropertyGroup>

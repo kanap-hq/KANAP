@@ -230,7 +230,8 @@ describe('AnalyticsDimensionWorkspacePage', () => {
     mocked.getAnalyticsAxis.mockResolvedValue({ ...DEFAULT, name: 'Catégorie analytique' });
     renderAt('/master-data/analytics/dimensions/ax-default/overview');
     const name = await screen.findByLabelText('analytics.fields.name');
-    expect(screen.getByLabelText('analytics.hints.codeDefault:default')).toBeInTheDocument();
+    // The code's tooltip is every dimension's.
+    expect(screen.getByLabelText('analytics.hints.code:default')).toBeInTheDocument();
     fireEvent.change(name, { target: { value: '' } });
     fireEvent.blur(name);
     await waitFor(() => expect(mocked.updateAnalyticsAxis).toHaveBeenCalledWith('ax-default', { name: null }));
@@ -243,6 +244,9 @@ describe('AnalyticsDimensionWorkspacePage', () => {
     const drawer = screen.getByRole('complementary');
     expect(within(drawer).getByRole('checkbox', { name: 'statuses.enabled' })).toBeDisabled();
     expect(within(drawer).getAllByLabelText('analytics.hints.defaultLocked')).toHaveLength(1);
+    // Used for is locked too, and says why.
+    expect(usageSelect()).toHaveAttribute('aria-disabled', 'true');
+    expect(within(drawer).getAllByLabelText('analytics.hints.appliesToDefault')).toHaveLength(1);
     // 27 OPEX lines and no CAPEX line: one link, on the default dimension's list column.
     const usage = screen.getByTestId('analytics-dimension-usage');
     expect(usage).toHaveTextContent('analytics.usage.values:15 · analytics.usage.dimensionLines:27');
@@ -728,6 +732,35 @@ describe('AnalyticsDimensionWorkspacePage linked fields', () => {
     mocked.getAnalyticsLinkedFields.mockResolvedValue([]);
     mocked.addAnalyticsLinkedField.mockResolvedValue(field({}));
     mocked.removeAnalyticsLinkedField.mockResolvedValue(undefined);
+  });
+
+  it('groups the properties: the dimension itself, then the lines and fields its values reach, then the lifecycle', async () => {
+    renderAt('/master-data/analytics/dimensions/ax-nature/overview');
+    const linked = await linkedField();
+    const drawer = screen.getByRole('complementary');
+    const code = within(drawer).getByLabelText('analytics.fields.code');
+    const required = within(drawer).getByRole('checkbox', { name: 'analytics.fields.required' });
+    const openValues = within(drawer).getByRole('checkbox', { name: 'analytics.fields.openValues' });
+    const usedFor = usageSelect();
+    const lifecycle = within(drawer).getByRole('checkbox', { name: 'statuses.enabled' });
+    /** The smallest element holding both. */
+    const around = (a: HTMLElement, b: HTMLElement) => {
+      let node: HTMLElement | null = a;
+      while (node && !node.contains(b)) node = node.parentElement;
+      return node!;
+    };
+    const own = around(code, openValues);
+    expect(own).toContainElement(required);
+    expect(own).not.toContainElement(usedFor);
+    const reach = around(usedFor, linked);
+    for (const other of [code, required, openValues, lifecycle]) expect(reach).not.toContainElement(other);
+    // In that order on the panel.
+    const order = [code, required, openValues, usedFor, linked, lifecycle];
+    for (let index = 1; index < order.length; index += 1) {
+      expect(order[index - 1].compareDocumentPosition(order[index]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    // Only the default dimension explains its locked Used for.
+    expect(within(drawer).queryByLabelText('analytics.hints.appliesToDefault')).toBeNull();
   });
 
   it('declares Run or build and a dimension at once, and shows no row in creation', async () => {
