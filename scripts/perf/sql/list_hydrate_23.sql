@@ -4,7 +4,7 @@
 -- endpoint: GET /spend-items/summary?page=1&limit=50&sort=yBudget:DESC&shape=grid&status=enabled
 -- source: backend/src/spend/spend-items.controller.ts (summary) -> backend/src/spend/budget-list/*, backend/src/common/list-engine/*
 -- captured on appdb_perf10k (tenant perf, admin) on 2026-10-23, 1.84 ms in the API.
-SELECT ax.id AS axis_id, ax.is_default,
+SELECT ax.id AS axis_id,
 	              (ax.status <> 'disabled' AND (ax.disabled_at IS NULL OR ax.disabled_at > now())) AS active,
 	              v.item_id, v.category_id, c.name AS category_name
 	       FROM analytics_axes ax

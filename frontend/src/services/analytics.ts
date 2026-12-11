@@ -189,7 +189,7 @@ export async function updateAnalyticsAxis(id: string, patch: AnalyticsAxisPatch)
 
 /**
  * Deletes a dimension. Without `force` the server refuses one that still has values; with it the
- * values go too and the budget lines lose their value on it. The default dimension is never deleted.
+ * values go too and the budget lines lose their value on it.
  */
 export async function deleteAnalyticsAxis(id: string, opts?: { force?: boolean }): Promise<void> {
   await api.delete(`${ANALYTICS_AXES_ENDPOINT}/${id}`, opts?.force ? { params: { force: 'true' } } : undefined);
@@ -350,7 +350,7 @@ export type RecommendedDimensionState = {
   starting: boolean;
 };
 
-/** One dimension the call created or found. `axis_code` is `default` when the cost pool went on the default dimension. */
+/** One dimension the call created or found. */
 export type RecommendedDimensionResult = {
   code: RecommendedDimensionCode;
   axis_code: string;

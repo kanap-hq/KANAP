@@ -19,7 +19,7 @@ export interface BudgetListRuntime {
   fx?: FxTable;
   /**
    * The tenant's analytics dimensions that apply to the scope's lines (a value held on a
-   * dimension of the other type reads as no value); the default one (at most one per tenant).
+   * dimension of the other type reads as no value).
    */
   axes?: { ids: string[]; appliesTo: Array<'opex' | 'capex' | null> };
   /** Every cost centre of the tenant with the builder's code, name, path and budget holder. */
