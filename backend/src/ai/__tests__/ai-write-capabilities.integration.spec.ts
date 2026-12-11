@@ -1819,6 +1819,32 @@ async function testLineCreatedWithItsAmountInOneApproval(harness: Harness) {
  * A budget line changed by Kad (`update_business_record`) has one history row "by Kad", with the
  * card's reference, and its contacts' row too when the new supplier brings its contacts.
  */
+/**
+ * Kad sets a project's deadline and "not before" date on the card, as the project page; a "not before"
+ * date sent alone after the stored deadline is refused at preview, in the service's words.
+ */
+async function testProjectScheduleDatesByKad(harness: Harness) {
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, 'project-schedule');
+    const preview = await executeToolPreview(harness, ctx, 'update_business_record', {
+      entity_type: 'projects', ref: seed.projectId, fields: { deadline: '2027-03-31', not_before: '2027-01-04' },
+    });
+    await approvePreview(harness, ctx, preview);
+    const [row] = await runner.query(
+      `SELECT to_char(deadline, 'YYYY-MM-DD') AS deadline, to_char(not_before, 'YYYY-MM-DD') AS not_before
+         FROM portfolio_projects WHERE tenant_id = $1 AND id = $2`,
+      [seed.tenantId, seed.projectId],
+    );
+    assert.deepEqual(row, { deadline: '2027-03-31', not_before: '2027-01-04' }, 'Kad writes both dates');
+    await expectRejects(
+      () => harness.tools.execute(ctx, 'update_business_record', {
+        entity_type: 'projects', ref: seed.projectId, fields: { not_before: '2027-04-15' },
+      }),
+      /^The not-before date \(2027-04-15\) cannot come after the deadline \(2027-03-31\)\.$/,
+    );
+  });
+}
+
 async function testBudgetLineUpdateHistoryByKad(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
     const ctx = context(seed, runner, 'budget-history');
@@ -2043,6 +2069,7 @@ async function run() {
     await testBudgetLinesByBusinessReference(harness);
     await testLineCreatedWithItsAmountInOneApproval(harness);
     await testBudgetLineUpdateHistoryByKad(harness);
+    await testProjectScheduleDatesByKad(harness);
     await testBudgetLineSingleFamilyWrites(harness);
     await testLegacyBudgetLinePreviewUndoRefused(harness);
   } finally {

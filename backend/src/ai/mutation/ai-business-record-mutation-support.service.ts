@@ -21,6 +21,8 @@ import { withShippedLabels } from '../../it-ops-settings/catalog-shipped-labels'
 import { ClassificationCatalog, resolveClassificationOption } from '../../it-ops-settings/classification-catalog';
 import { PortfolioRequestsService } from '../../portfolio/portfolio-requests.service';
 import { PortfolioProjectsService } from '../../portfolio/services';
+import { PROJECT_SCHEDULING_MODES } from '../../portfolio/portfolio-project.entity';
+import { assertProjectScheduleDates } from '../../portfolio/project-schedule-rules';
 import { BudgetLinesService } from '../../spend/budget-lines.service';
 import { lockBudgetLine } from '../../spend/budget-locks';
 import { BUDGET_LINE_PREFIX, BUDGET_NATURES, BudgetNature, naturesAnd } from '../../spend/budget-nature';
@@ -203,7 +205,6 @@ const USERS_MODES = ['manual', 'it_users', 'headcount'] as const;
 const PROJECT_STATUSES = ['waiting_list', 'planned', 'in_progress', 'in_testing', 'on_hold', 'done', 'cancelled'] as const;
 const PROJECT_ORIGINS = ['standard', 'fast_track', 'legacy'] as const;
 const REQUEST_STATUSES = ['pending_review', 'candidate', 'approved', 'on_hold', 'rejected', 'converted'] as const;
-const SCHEDULING_MODES = ['independent', 'collaborative'] as const;
 const BILLING_FREQUENCIES = ['monthly', 'quarterly', 'annual', 'other'] as const;
 const RUN_BUILD = ['run', 'build'] as const;
 const INTERFACE_ROUTES = ['direct', 'via_middleware'] as const;
@@ -368,10 +369,12 @@ const ENTITY_CONFIG: Record<AiBusinessRecordEntityType, EntityConfig> = {
       purpose: { label: 'Purpose', kind: 'text', nullable: true },
       origin: { label: 'Origin', kind: 'enum', enumValues: PROJECT_ORIGINS },
       status: { label: 'Status', kind: 'enum', enumValues: PROJECT_STATUSES },
-      scheduling_mode: { label: 'Scheduling Mode', kind: 'enum', enumValues: SCHEDULING_MODES },
+      scheduling_mode: { label: 'Scheduling Mode', kind: 'enum', enumValues: PROJECT_SCHEDULING_MODES },
       execution_progress: { label: 'Execution Progress', kind: 'percent' },
       planned_start: { label: 'Planned Start', kind: 'date', nullable: true },
       planned_end: { label: 'Planned End', kind: 'date', nullable: true },
+      deadline: { label: 'Deadline', kind: 'date', nullable: true },
+      not_before: { label: 'Not Before', kind: 'date', nullable: true },
       estimated_effort_it: { label: 'Estimated IT Effort', kind: 'non_negative_decimal', nullable: true },
       estimated_effort_business: { label: 'Estimated Business Effort', kind: 'non_negative_decimal', nullable: true },
       actual_effort_it: { label: 'Actual IT Effort', kind: 'non_negative_decimal', nullable: true },
@@ -1201,6 +1204,12 @@ export class AiBusinessRecordMutationSupportService {
     }
     if (entityType === 'incidents') {
       this.assertIncidentTransition(fields, mode, existing);
+    }
+    if (entityType === 'projects' && ('deadline' in fields || 'not_before' in fields)) {
+      // The write's rule (`assertProjectScheduleDates`), told at preview: a date sent alone is
+      // compared with the other one stored.
+      const resulting = (field: string) => (field in fields ? fields[field] : existing?.[field] ?? null);
+      assertProjectScheduleDates({ deadline: resulting('deadline'), not_before: resulting('not_before') });
     }
     if (mode === 'create') {
       for (const [name, field] of Object.entries(config.fields)) {
