@@ -10,6 +10,9 @@ export interface RowMark {
   width: number;
   /** Index of the part, for a project worked each on their own. */
   part: number | null;
+  /** Lane of the part in the row's height, when the parts are drawn one under the other. */
+  top?: number;
+  height?: number;
 }
 
 export interface ProjectRowView {
@@ -62,8 +65,8 @@ export const ProjectRow = React.memo(function ProjectRow({
         <span className="rb-ref">
           {row.ref && row.href ? <RouterLink to={row.href} tabIndex={-1}>{row.ref}</RouterLink> : null}
         </span>
-        <span className={row.hidden ? 'rb-name rb-muted' : 'rb-name'} title={row.name}>
-          {row.name}
+        <span className="rb-namecell">
+          <span className={row.hidden ? 'rb-name rb-muted' : 'rb-name'} title={row.name}>{row.name}</span>
           {row.tags.map((tag) => <span key={tag} className="rb-tag">{tag}</span>)}
         </span>
         <span className={row.gapAlert ? 'rb-end rb-alert' : 'rb-end'}>{row.gapText}</span>
@@ -77,7 +80,7 @@ export const ProjectRow = React.memo(function ProjectRow({
             className={mark.kind === 'work' ? barClass : 'rb-wait'}
             data-tip="bar"
             data-part={mark.part ?? undefined}
-            style={{ left: mark.left, width: mark.width }}
+            style={{ left: mark.left, width: mark.width, top: mark.top, height: mark.height }}
           />
         ))}
         {row.inForce && <span className="rb-inforce" style={row.inForce} />}
@@ -140,8 +143,8 @@ export const BandRow = React.memo(function BandRow({
         <span className="rb-chev" aria-hidden>
           {row.foldable ? (open ? <ExpandMoreIcon /> : <ChevronRightIcon />) : null}
         </span>
-        <span className="rb-name" title={row.name}>
-          {row.name}
+        <span className="rb-namecell">
+          <span className="rb-name" title={row.name}>{row.name}</span>
           {row.tag && <span className="rb-tag">{row.tag}</span>}
         </span>
         <span className="rb-end">{row.capacityText}</span>

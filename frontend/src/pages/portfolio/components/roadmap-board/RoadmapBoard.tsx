@@ -56,11 +56,24 @@ type Ctx = { axis: Axis; index: LoadIndex; t: TFunction; locale: string; launch:
 /** First day after the week of `ymd`. */
 const weekAfter = (axis: Axis, ymd: string) => axis.origin + (Math.floor((toDay(ymd) - axis.origin) / 7) + 1) * 7;
 
-function markOf(axis: Axis, run: Run, part: number | null): RowMark {
+/** Height of the row band the parts of a project worked each on their own share, from its top. */
+const LANES_TOP = 5;
+const LANES_HEIGHT = 16;
+
+/**
+ * A run in pixels. The parts of a project worked each on their own get a lane each in the row's
+ * height, so two parts at the same time are both seen and both reached by the pointer.
+ */
+function markOf(axis: Axis, run: Run, part: number | null, parts: number): RowMark {
   const from = axis.origin + run.from * 7;
   const to = axis.origin + run.to * 7;
   const box = run.kind === 'work' ? spanBox(axis, from, to, 1, 4) : spanBox(axis, from, to, 0, 2);
-  return { kind: run.kind, part, ...box };
+  if (part == null || parts < 2) return { kind: run.kind, part, ...box };
+  const lane = Math.max(3, Math.floor((LANES_HEIGHT - (parts - 1) * 2) / parts));
+  const top = LANES_TOP + part * (lane + 2);
+  if (run.kind === 'work') return { kind: run.kind, part, ...box, top, height: lane };
+  const thin = Math.max(2, Math.floor(lane / 3));
+  return { kind: run.kind, part, ...box, top: top + Math.floor((lane - thin) / 2), height: thin };
 }
 
 function deadlineText(p: RoadmapProject, ctx: Ctx): string {
@@ -81,8 +94,8 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
   const lastShown = p.end ?? p.partialEnd ?? p.firstWork ?? p.start;
 
   const marks = independent
-    ? partRuns(p, axis.origin, index).flatMap((runs, part) => runs.map((run) => markOf(axis, run, part)))
-    : projectRuns(p, axis.origin, index).map((run) => markOf(axis, run, null));
+    ? partRuns(p, axis.origin, index).flatMap((runs, part) => runs.map((run) => markOf(axis, run, part, p.parts.length)))
+    : projectRuns(p, axis.origin, index).map((run) => markOf(axis, run, null, 1));
   const span = independent && p.start && lastShown ? spanBox(axis, toDay(p.start), weekAfter(axis, lastShown), 1, 4) : null;
 
   let inForce: ProjectRowView['inForce'] = null;
@@ -230,14 +243,17 @@ function boardSx(theme: Theme) {
     '& .rb-ref': { width: 60, flex: 'none', fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: k.text.tertiary, whiteSpace: 'nowrap' },
     '& .rb-ref a': { color: 'inherit', textDecoration: 'none' },
     '& .rb-ref a:hover': { textDecoration: 'underline' },
-    '& .rb-name': { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+    // The name gives way to its tags ("each on their own", "8 persons"), which are never cut.
+    '& .rb-namecell': { flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline' },
+    '& .rb-name': { flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
     '& .rb-muted': { color: k.text.tertiary },
-    '& .rb-tag': { fontSize: 11, color: k.text.tertiary, ml: '6px' },
+    '& .rb-tag': { flex: 'none', whiteSpace: 'nowrap', fontSize: 11, color: k.text.tertiary, ml: '6px' },
     '& .rb-end': { width: 80, flex: 'none', textAlign: 'right', fontSize: 12, color: k.text.secondary, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
     '& .rb-alert': { color: k.roadmap.late },
     '& .rb-chev': { width: 14, flex: 'none', display: 'inline-flex', color: k.text.tertiary, '& svg': { fontSize: 14 } },
     '& .rb-team .rb-name': { fontWeight: 500 },
-    '& .rb-person .rb-name': { pl: '14px', color: k.text.secondary },
+    '& .rb-person .rb-namecell': { pl: '14px' },
+    '& .rb-person .rb-name': { color: k.text.secondary },
     '& .rb-month': {
       position: 'absolute', top: 4, pl: '4px', boxSizing: 'border-box', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
       fontSize: 11, color: k.text.secondary,
@@ -292,7 +308,7 @@ const BoardHeader = React.memo(function BoardHeader({ axis, columns, locale, t }
       <div className="rb-left">
         <span className="rb-rank">{t(`${K}.columns.rank`)}</span>
         <span className="rb-ref" />
-        <span className="rb-name">{t(`${K}.columns.project`)}</span>
+        <span className="rb-namecell"><span className="rb-name">{t(`${K}.columns.project`)}</span></span>
         <span className="rb-end">{t(`${K}.columns.gap`)}</span>
       </div>
       <div className="rb-time" style={{ width: axis.width }}>

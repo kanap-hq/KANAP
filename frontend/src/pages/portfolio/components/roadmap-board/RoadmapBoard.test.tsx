@@ -114,7 +114,12 @@ describe('RoadmapBoard', () => {
     expect(rows.map((row) => row.getAttribute('data-row'))).toEqual(['p-late', 'p-deadline', 'hidden-1', 'p-solo', 'p-none']);
     expect(within(rows[0]).getByRole('link', { name: 'PRJ-1' })).toHaveAttribute('href', '/portfolio/projects/PRJ-1');
     expect(within(rows[3]).getByText('each on their own')).toBeInTheDocument();
-    expect(rows[3].querySelectorAll('.rb-bar')).toHaveLength(2);
+    // Two parts at the same time: one lane each, both in sight and under the pointer.
+    const parts = Array.from(rows[3].querySelectorAll<HTMLElement>('.rb-bar'));
+    expect(parts).toHaveLength(2);
+    expect(new Set(parts.map((bar) => bar.style.top)).size).toBe(2);
+    // The tag sits beside the name, which alone gives way.
+    expect(within(rows[3]).getByText('each on their own').closest('.rb-name')).toBeNull();
     expect(rows[3].querySelector('.rb-span')).not.toBeNull();
   });
 
