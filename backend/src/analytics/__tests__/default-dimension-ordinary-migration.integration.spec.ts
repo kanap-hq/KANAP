@@ -106,6 +106,11 @@ async function testMakesTheDefaultDimensionOrdinary() {
     const costPool = await seedTenant(runner, 'en', { code: 'default', name: 'Cost pool' });
     const taken = await seedTenant(runner, 'fr', { code: 'default', name: 'Nature de coût' }, { code: 'cost_pool', name: 'Nature de coût (2)' });
     const changed = await seedTenant(runner, 'de', { code: 'kostenart-it', name: 'Kostenart' });
+    // The label is already another dimension's name, and the code drawn from it too.
+    const labelTaken = await seedTenant(runner, 'es', { code: 'default', name: null }, { code: 'dimension-analitica', name: 'Dimensión analítica' });
+    // A name longer than a code: the code is cut to 40 characters, and its suffix stays within them.
+    const longName = 'A very long dimension name that goes well beyond forty characters';
+    const long = await seedTenant(runner, 'en', { code: 'default', name: longName }, { code: 'a-very-long-dimension-name-that-goes-wel', name: 'Taken' });
     await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [costPool.tenant]);
     const [value] = await runner.query(
       `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES ($1, $2::uuid, 'Hardware') RETURNING id`,
@@ -123,6 +128,13 @@ async function testMakesTheDefaultDimensionOrdinary() {
     assert.deepEqual(await axisOf(runner, costPool), { code: 'cost_pool', name: 'Cost pool', updatedAt: costPool.updatedAt });
     assert.deepEqual(await axisOf(runner, taken), { code: 'nature-de-cout', name: 'Nature de coût', updatedAt: taken.updatedAt });
     assert.deepEqual(await axisOf(runner, changed), { code: 'kostenart-it', name: 'Kostenart', updatedAt: changed.updatedAt });
+    const relabelled = await axisOf(runner, labelTaken);
+    assert.equal(relabelled.name, 'Dimensión analítica (2)');
+    assert.match(relabelled.code, /^dimension-analitica-\d+$/);
+    const cut = await axisOf(runner, long);
+    assert.equal(cut.name, longName);
+    assert.ok(cut.code.length <= 40 && cut.code !== 'a-very-long-dimension-name-that-goes-wel', cut.code);
+    assert.match(cut.code, /^a-very-long-[a-z0-9-]*-\d+$/);
     // Counts of every tenant of the database (the test database may hold others): present, never a tenant's name.
     assert.ok(logged.some((line) => /default dimension\(s\): \d+ named, \d+ coded cost_pool, \d+ coded from their name/.test(line)), logged.join('\n'));
     assert.ok(logged.some((line) => /analytics_category_id: [1-9]\d* non-empty cell\(s\) dropped/.test(line)), logged.join('\n'));
@@ -137,6 +149,14 @@ async function testMakesTheDefaultDimensionOrdinary() {
          (SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'analytics_axes' AND column_name = 'name') AS name_nullable`,
     );
     assert.deepEqual(objects, { checks: 0, indexes: 0, triggers: 2, name_nullable: 'NO' });
+    const security = await runner.query(
+      `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
+        WHERE oid IN ('analytics_axes'::regclass, 'spend_items'::regclass) ORDER BY relname`,
+    );
+    assert.deepEqual(security, [
+      { relname: 'analytics_axes', relrowsecurity: true, relforcerowsecurity: true },
+      { relname: 'spend_items', relrowsecurity: true, relforcerowsecurity: true },
+    ]);
 
     // The former default is a dimension like any other: disabled and kept to CAPEX lines, it saves.
     await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [costPool.tenant]);
