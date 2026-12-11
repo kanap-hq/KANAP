@@ -11,6 +11,8 @@ import type { InterfaceDetail } from '../components/interface-workspace/types';
 
 type CompanyOption = { id: string; name: string; outOfRule: boolean };
 
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
+
 /**
  * The "Companies" field of an interface. Without a restriction it shows the companies the server
  * computes from the two applications, quietly, as a default; ticking companies restricts the
@@ -41,17 +43,18 @@ export default function InterfaceCompaniesField({
 
   const links = data?.companies ?? [];
   const names = new Map((offered.data ?? []).map((company) => [company.id, company.name]));
+  // In alphabetical order, as the lists show companies.
   const chosen: CompanyOption[] = links.map((link) => ({
     id: link.company_id,
     name: link.name ?? names.get(link.company_id) ?? '…',
     outOfRule: link.out_of_rule === true,
-  }));
+  })).sort((a, b) => byName(a.name, b.name));
   const chosenIds = new Set(chosen.map((option) => option.id));
   const options: CompanyOption[] = [
     ...chosen,
     ...(offered.data ?? []).filter((company) => !chosenIds.has(company.id)).map((company) => ({ id: company.id, name: company.name, outOfRule: false })),
   ];
-  const computed = (data?.effective_companies ?? []).map((company) => company.name).join(', ');
+  const computed = (data?.effective_companies ?? []).map((company) => company.name).sort(byName).join(', ');
   const outOfRule = chosen.filter((option) => option.outOfRule);
   const warning = (names: string) => t('it:workspace.interface.fields.companyOutOfRule', { names });
 

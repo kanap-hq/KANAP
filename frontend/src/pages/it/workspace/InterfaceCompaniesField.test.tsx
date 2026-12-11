@@ -71,6 +71,16 @@ describe('InterfaceCompaniesField', () => {
     expect(within(screen.getByRole('listbox')).queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
   });
 
+  it('shows the companies of a restriction and the computed ones by name', async () => {
+    renderField(detail({
+      companies: [{ company_id: 'c-2', name: 'Kaas BV', out_of_rule: false }, { company_id: 'c-1', name: 'Fromage SA', out_of_rule: false }],
+    }));
+    expect(field().textContent).toBe('Fromage SA, Kaas BV');
+    cleanup();
+    renderField(detail({ effective_companies: [{ id: 'c-2', name: 'Kaas BV' }, { id: 'c-1', name: 'Fromage SA' }] }));
+    expect(field().textContent).toBe('Fromage SA, Kaas BV');
+  });
+
   it('offers only the companies of the source and the target, and restricts to the one ticked', async () => {
     const onReplace = renderField(detail({}));
     fireEvent.mouseDown(field());

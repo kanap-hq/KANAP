@@ -27,6 +27,9 @@ export type AudienceSaveResult = { removal: CompanyRemoval } | void;
 
 const NAMES_STALE_MS = 5 * 60_000;
 
+/** Names in alphabetical order, as the applications list shows them. */
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
+
 /**
  * The "Companies" and "Departments" fields of an application's properties panel. The departments
  * offered are those of the companies chosen; "Whole group" stands for every company, present and
@@ -125,6 +128,11 @@ export default function ApplicationAudienceFields({
     const company = manyCompanies ? companyNameOf(option) : '';
     return company ? `${option.name} · ${company}` : option.name ?? '';
   };
+  // The values in the field: companies by name, departments by company then by name.
+  const companyLabel = (option: CompanyOption) => companyPicker.label(option, (company) => company.name ?? '');
+  const chosenCompanies = [...companyPicker.selected].sort((a, b) => byName(companyLabel(a), companyLabel(b)));
+  const chosenDepartmentRows = [...departmentPicker.selected]
+    .sort((a, b) => byName(companyNameOf(a), companyNameOf(b)) || byName(a.name ?? '', b.name ?? ''));
   const departmentOptions = [
     ...offeredDepartments.filter((option) => chosenDepartments.has(option.id)),
     ...offeredDepartments.filter((option) => !chosenDepartments.has(option.id))
@@ -170,9 +178,9 @@ export default function ApplicationAudienceFields({
         <MultiChoiceField<CompanyOption>
           {...lookupFieldProps(companyPicker.autocomplete)}
           options={shown.all_companies ? [allOption] : [allOption, ...companyPicker.options]}
-          value={shown.all_companies ? [allOption] : companyPicker.selected}
+          value={shown.all_companies ? [allOption] : chosenCompanies}
           onChange={changeCompanies}
-          getOptionLabel={(option) => (option.id === ALL_ID ? option.name : companyPicker.label(option, (company) => company.name ?? ''))}
+          getOptionLabel={(option) => (option.id === ALL_ID ? option.name : companyLabel(option))}
           getOptionKey={(option) => option.id}
           getOptionFirst={(option) => option.id === ALL_ID}
           getOptionHint={(option) => (option.id === ALL_ID ? t('workspace.application.ownership.wholeGroupHint') : null)}
@@ -187,7 +195,7 @@ export default function ApplicationAudienceFields({
         <MultiChoiceField<DepartmentOption>
           {...lookupFieldProps(departmentPicker.autocomplete)}
           options={departmentOptions}
-          value={departmentPicker.selected}
+          value={chosenDepartmentRows}
           onChange={(next) => {
             departmentPicker.remember(next);
             void save({ ...shown, department_ids: next.map((option) => option.id) });

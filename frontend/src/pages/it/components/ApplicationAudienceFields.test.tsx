@@ -113,6 +113,12 @@ describe('ApplicationAudienceFields', () => {
     expect(listedNames()).toEqual(['Achats · Fromage SA', 'Finance', 'Achats']);
   });
 
+  it('shows the companies by name and the departments by company then by name, whatever the order chosen', async () => {
+    renderFields({ all_companies: false, company_ids: ['c-2', 'c-1', 'c-3'], department_ids: ['d-2', 'd-3', 'd-4'] });
+    await waitFor(() => expect(companiesField().textContent).toBe('Formaggio SRL, Fromage SA, Kaas BV'));
+    await waitFor(() => expect(departmentsField().textContent).toBe('Juridique · Formaggio SRL, Finance · Fromage SA, Achats · Kaas BV'));
+  });
+
   it('asks the server for the departments of all the companies chosen, one company by its own id', async () => {
     renderFields({ all_companies: false, company_ids: ['c-2', 'c-1'], department_ids: [] });
     fireEvent.mouseDown(departmentsField());
