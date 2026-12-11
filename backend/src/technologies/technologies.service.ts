@@ -5,6 +5,7 @@ import { randomUUID } from 'crypto';
 import * as path from 'path';
 import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { allocateItemNumbers } from '../common/item-number.service';
+import { escapeLikePattern } from '../common/ag-grid-filtering';
 import { duplicateNameException, takenRefusal } from '../common/duplicate-name';
 import { StorageService } from '../common/storage/storage.service';
 import { unreferencedPaths } from '../common/storage-path-refs';
@@ -124,7 +125,7 @@ export function gridTextClause(expr: string, model: { type?: string; filter?: un
   if (type === 'notBlank') return `(${expr} IS NOT NULL AND ${expr} <> '')`;
   const text = String(model.filter ?? '');
   if (!text) return null;
-  const escaped = text.replace(/[\\%_]/g, (c) => `\\${c}`);
+  const escaped = escapeLikePattern(text);
   if (type === 'equals') return `lower(${expr}) = lower(${bind(text)})`;
   if (type === 'notEqual') return `lower(${expr}) <> lower(${bind(text)})`;
   if (type === 'startsWith') return `${expr} ILIKE ${bind(`${escaped}%`)}`;
@@ -195,7 +196,7 @@ function listScope(query: Record<string, any>, tenantId: string) {
   if (hostingTypes.length) where.push(`t.hosting_type = ANY(${bind(hostingTypes)}::text[])`);
   const q = String(query.q ?? '').trim().slice(0, 100);
   if (q) {
-    const needle = bind(`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    const needle = bind(`%${escapeLikePattern(q)}%`);
     where.push(`(t.name ILIKE ${needle} OR t.editor ILIKE ${needle} OR ('TEC-' || t.item_number) ILIKE ${needle})`);
   }
   // `sort` takes a field (`name`) with `direction`, or the grid's `field:DIR` (`name:DESC`).

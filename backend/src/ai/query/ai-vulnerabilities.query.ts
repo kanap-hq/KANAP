@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { applicationParticipantCondition } from '../../auth/business-contributor-scope';
+import { escapeLikePattern } from '../../common/ag-grid-filtering';
 import { throwFeatureDisabled } from '../../common/feature-gates';
 import { gridTextClause } from '../../technologies/technologies.service';
 import { versionOrderSql } from '../../technologies/version-order';
@@ -373,7 +374,7 @@ export async function listAiVulnerabilities(
   }
   const q = String(query.q ?? '').trim().slice(0, 100);
   if (q) {
-    const needle = bind(`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    const needle = bind(`%${escapeLikePattern(q)}%`);
     where.push(`(x.cve_id ILIKE ${needle} OR x.technology_name ILIKE ${needle} OR x.technology ILIKE ${needle} OR x.summary ILIKE ${needle})`);
   }
   const [sortField, sortDirection] = String(query.sort ?? '').split(':');

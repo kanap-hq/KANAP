@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../../auth/business-contributor-scope';
+import { escapeLikePattern } from '../../common/ag-grid-filtering';
 import { gridTextClause } from '../../technologies/technologies.service';
 import { catalogEntryName, catalogKeysNameContaining } from '../../technologies/catalog/technology-catalog.service';
 import { versionInUseSql, versionSupportSql } from '../../technologies/reports/version-support';
@@ -379,7 +380,7 @@ export async function listAiTechnologies(
   }
   const q = String(query.q ?? '').trim().slice(0, 100);
   if (q) {
-    const needle = bind(`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    const needle = bind(`%${escapeLikePattern(q)}%`);
     const entry = catalogEntryClause(q, bind);
     where.push(`(r.name ILIKE ${needle} OR r.editor ILIKE ${needle} OR r.reference ILIKE ${needle}${entry ? ` OR ${entry}` : ''})`);
   }
@@ -612,7 +613,7 @@ export async function listAiTechnologyVersions(
   }
   const q = String(query.q ?? '').trim().slice(0, 100);
   if (q) {
-    const needle = bind(`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    const needle = bind(`%${escapeLikePattern(q)}%`);
     where.push(`(x.technology ILIKE ${needle} OR x.technology_name ILIKE ${needle} OR x.label ILIKE ${needle})`);
   }
   const [sortField, sortDirection] = String(query.sort ?? 'technology').split(':');

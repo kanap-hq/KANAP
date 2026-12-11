@@ -10,6 +10,7 @@ import {
 import { DataSource, EntityManager } from 'typeorm';
 import { AiAdapterConfig } from '../ai/control-plane/providers/adapter-config.entity';
 import { AssetsService } from '../assets/services';
+import { escapeLikePattern } from '../common/ag-grid-filtering';
 import { assertPublicHttpUrl } from '../common/ssrf-guard';
 import { withTenantExecution } from '../common/tenant-runner';
 import { toIsoOrNull } from '../common/to-iso-or-null';
@@ -301,7 +302,7 @@ export function netboxRecordSearchNeedle(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim().slice(0, 100);
   if (!trimmed) return null;
-  return `%${trimmed.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+  return `%${escapeLikePattern(trimmed)}%`;
 }
 
 function emptyRecordCounts(): Record<AssetExternalLinkState, number> {

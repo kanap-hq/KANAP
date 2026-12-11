@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { effectiveAssignmentsSql } from '../../app-asset-assignments/effective-assignments';
 import { AuditService } from '../../audit/audit.service';
-import { assertSetFilterModes } from '../../common/ag-grid-filtering';
+import { assertSetFilterModes, escapeLikePattern } from '../../common/ag-grid-filtering';
 import { BULK_MAX_ROWS, bulkListChanged, bulkTooMany, parseBulkConfirmation, parseBulkSelection } from '../../common/bulk-edit/bulk-edit';
 import { languageOf } from '../../common/csv-sheet';
 import { numberCell, writeListExport, type ListExportFile } from '../../common/csv/list-export';
@@ -758,7 +758,7 @@ export class AdministrationViewService {
     const push = (value: unknown) => { params.push(value); return `$${params.length}`; };
     const q = String(query.q ?? '').trim();
     if (q) {
-      const like = push(`%${q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`);
+      const like = push(`%${escapeLikePattern(q)}%`);
       parts.push(`(a.name ILIKE ${like} OR a.asset_reference ILIKE ${like})`);
     }
     const json = typeof query.filters === 'string' ? query.filters : JSON.stringify(model);
