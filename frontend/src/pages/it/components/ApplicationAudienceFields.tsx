@@ -59,11 +59,18 @@ export default function ApplicationAudienceFields({
     endpoint: '/companies/lookup',
     value: shown.all_companies ? [] : shown.company_ids,
   });
-  // One company: its own departments, searched on the server. Several: the departments searched
-  // among all, kept when their company is chosen.
+  // One company: its own departments (`company_id`). Several: those of the companies chosen
+  // (`company_ids`, joined by commas). The whole group: all. The list is also kept below to the
+  // companies chosen, so it stays right while the server ignores `company_ids`.
+  const departmentScope = React.useMemo(() => {
+    if (shown.all_companies) return {};
+    if (shown.company_ids.length === 1) return { company_id: shown.company_ids[0] };
+    if (shown.company_ids.length > 1) return { company_ids: [...shown.company_ids].sort().join(',') };
+    return {};
+  }, [shown.all_companies, shown.company_ids]);
   const departmentPicker = useLookupPicker<DepartmentOption>({
     endpoint: '/departments/lookup',
-    scope: { company_id: !shown.all_companies && shown.company_ids.length === 1 ? shown.company_ids[0] : null },
+    scope: departmentScope,
     enabled: hasCompanies,
     value: shown.department_ids,
   });

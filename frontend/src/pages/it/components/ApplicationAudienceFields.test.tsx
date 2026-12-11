@@ -97,6 +97,14 @@ describe('ApplicationAudienceFields', () => {
     expect(listedNames()).toEqual(['Achats · Fromage SA', 'Finance', 'Achats']);
   });
 
+  it('asks the server for the departments of all the companies chosen, one company by its own id', async () => {
+    renderFields({ all_companies: false, company_ids: ['c-2', 'c-1'], department_ids: [] });
+    fireEvent.mouseDown(departmentsField());
+    await screen.findByRole('option', { name: 'Finance' });
+    const asked = () => apiGet.mock.calls.filter(([url]) => url === '/departments/lookup').map(([, config]) => config?.params);
+    expect(asked().some((params) => params?.company_ids === 'c-1,c-2' && params?.company_id === undefined)).toBe(true);
+  });
+
   it('keeps the departments field closed until a company is chosen', async () => {
     renderFields(NOTHING);
     expect(departmentsField()).toHaveAttribute('aria-disabled', 'true');
