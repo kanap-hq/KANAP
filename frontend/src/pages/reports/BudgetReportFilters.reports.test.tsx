@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
-import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { AMOUNT_COLUMNS } from '../../components/finance/amountColumns';
@@ -39,13 +38,12 @@ const axesState = vi.hoisted(() => ({ list: [] as unknown[] }));
 vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks/useAnalyticsAxes')>();
   const { useMemo } = await import('react');
-  const t = ((key: string) => (key === 'master-data:analytics.analyticsCategoryFallback' ? 'Analytics dimension' : key)) as unknown as TFunction;
   return {
     ...actual,
     useAnalyticsAxes: (options?: { scope?: 'opex' | 'capex' | null }) => {
       const list = axesState.list;
       const scope = options?.scope ?? null;
-      return useMemo(() => actual.buildAnalyticsAxes(list as AnalyticsAxis[], t, true, false, undefined, scope), [list, scope]);
+      return useMemo(() => actual.buildAnalyticsAxes(list as AnalyticsAxis[], true, false, undefined, scope), [list, scope]);
     },
   };
 });
@@ -115,8 +113,8 @@ function slot(year: number, amount: number) {
   return { year, totals: columns, reporting: { ...columns, currency: 'X', reporting_currency: 'X' } };
 }
 
-// The default dimension has no name of its own and reads as the translated default label.
-const DEFAULT_AXIS = axis('ax-def', { is_default: true });
+// The cost pool comes first in the dimension order.
+const DEFAULT_AXIS = axis('ax-def', { name: 'Cost pool' });
 const NATURE = axis('ax-nat', { name: 'Nature', sort_order: 1 });
 const NATURE_VALUES: Record<string, [string, string]> = { a: ['n-hw', 'Hardware'], c: ['n-sw', 'Software'], d: ['n-hw', 'Hardware'] };
 
@@ -127,8 +125,6 @@ function line(id: string, costCenterId: string | null, runBuild: 'run' | 'build'
     product_name: `Line ${id}`,
     description: `Line ${id}`,
     account_display: `Account ${id}`,
-    analytics_category_id: `cat-${id}`,
-    analytics_category_name: `Category ${id}`,
     analytics_value_ids: { 'ax-def': `cat-${id}`, ...(nature ? { 'ax-nat': nature[0] } : {}) } as Record<string, string>,
     'analytics_ax-def': `Category ${id}`,
     'analytics_ax-nat': nature ? nature[1] : null,
@@ -350,39 +346,54 @@ describe('Analytics report dimensions', () => {
     expect(container.querySelector('.MuiInputLabel-root')).toBeNull();
   });
 
-  it('hides the picker with one enabled dimension and groups on the default one', async () => {
+  it('hides the picker with one enabled dimension and groups on it', async () => {
     axesState.list = [DEFAULT_AXIS, axis('ax-off', { name: 'Old split', sort_order: 2, status: 'disabled', disabled_at: '2020-01-01T00:00:00.000Z' })];
     renderReport(<AnalyticsCategoryReport />, '/report?axis=ax-off');
     await waitFor(() => expect(groups()).toHaveLength(5));
     expect(dimensionPicker()).toBeNull();
     expect(groups()[0]).toEqual(['Category e', 7000]);
-    // The default without a name reads in lowercase inside a sentence; the grid header keeps the label.
-    expect(chart.options.title.text).toContain('"dimension":"reports.analyticsCategory.defaultDimensionInSentence"');
-    expect(grid.columns[0].headerName).toBe('Analytics dimension');
+    expect(chart.options.title.text).toContain('"dimension":"Cost pool"');
+    expect(grid.columns[0].headerName).toBe('Cost pool');
   });
 
-  it('groups an OPEX report on the default dimension when the address names one for CAPEX lines only', async () => {
+  it('groups an OPEX report on the first enabled dimension when the address names one for CAPEX lines only', async () => {
     axesState.list = [DEFAULT_AXIS, { ...NATURE, applies_to: 'capex' }];
     renderReport(<AnalyticsCategoryReport />, '/report?scope=opex&axis=ax-nat');
     await waitFor(() => expect(groups()).toHaveLength(5));
     expect(dimensionPicker()).toBeNull();
     expect(groups()[0]).toEqual(['Category e', 7000]);
-    expect(grid.columns[0].headerName).toBe('Analytics dimension');
+    expect(grid.columns[0].headerName).toBe('Cost pool');
   });
 
-  it('names the default dimension in titles by its own name once it has one', async () => {
-    axesState.list = [axis('ax-def', { is_default: true, name: 'Cost type' }), NATURE];
+  it('without a dimension in the address, groups on the first enabled dimension in the order', async () => {
+    axesState.list = [
+      { ...DEFAULT_AXIS, sort_order: 2 },
+      NATURE,
+      axis('ax-off', { name: 'Old split', sort_order: 0, status: 'disabled', disabled_at: '2020-01-01T00:00:00.000Z' }),
+    ];
     renderReport(<AnalyticsCategoryReport />, '/report');
-    await waitFor(() => expect(groups()).toHaveLength(5));
-    expect(chart.options.title.text).toContain('"dimension":"Cost type"');
-    expect(grid.columns[0].headerName).toBe('Cost type');
-    expect(await optionsOf('reports.filters.dimension', 'mouseDown')).toEqual(['Cost type', 'Nature']);
+    await waitFor(() => expect(grid.columns[0].headerName).toBe('Nature'));
+    expect(chart.options.title.text).toContain('"dimension":"Nature"');
+    expect(post.mock.calls.some(([, body]) => (body as any).spec.groupBy[0] === 'analytics_id_ax-nat')).toBe(true);
+    expect(await optionsOf('reports.filters.dimension', 'mouseDown')).toEqual(['Nature', 'Cost pool']);
+  });
+
+  it('asks nothing in a tenant without dimensions, and shows the empty state in place of the chart and the table', async () => {
+    axesState.list = [];
+    renderReport(<AnalyticsCategoryReport />, '/report');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(post.mock.calls.filter(([, body]) => (body as any).spec.groupBy.some((key: string) => key.startsWith('analytics_')))).toEqual([]);
+    // In place of the chart and the table: one line, and New dimension for who may create one.
+    const empty = screen.getByTestId('analytics-report-no-dimension');
+    expect(empty).toHaveTextContent('reports.analyticsCategory.noDimension');
+    expect(within(empty).getByRole('button', { name: 'master-data:analytics.newDimension' })).toBeInTheDocument();
+    expect(screen.queryByTestId('grid')).toBeNull();
   });
 
   it('offers the enabled dimensions and groups on the picked one, lines without a value as unassigned', async () => {
     renderReport(<AnalyticsCategoryReport />, '/report');
     await waitFor(() => expect(groups()).toHaveLength(5));
-    expect(await optionsOf('reports.filters.dimension', 'mouseDown')).toEqual(['Analytics dimension', 'Nature']);
+    expect(await optionsOf('reports.filters.dimension', 'mouseDown')).toEqual(['Cost pool', 'Nature']);
     // The dimension's own values load with the exclusion picker, not with the report.
     expect(valueCalls()).toEqual([]);
     await optionsOf('reports.filters.excludeCategories', 'keyDown');

@@ -228,12 +228,12 @@ export async function seedListFixture(
   await insert(runner, 'cost_centers', [['id', 'uuid'], ['tenant_id', 'uuid'], ['code', 'text'], ['name', 'text'], ['kind', 'text'], ['parent_id', 'uuid'], ['company_id', 'uuid'], ['owner_user_id', 'uuid'], ['sort_order', 'int']], ccRows);
   await runner.query(`UPDATE cost_centers SET parent_id = $2 WHERE tenant_id = $1 AND id = $3`, [t, cycleB, cycleA]);
 
-  // Analytics: the default dimension (no name), two named ones and a disabled one (its values stay
+  // Analytics: the cost pool, two other dimensions and a disabled one (its values stay
   // on the lines; the list grid builds no column for it).
   const axes = [uuid(), uuid(), uuid(), uuid()];
-  await insert(runner, 'analytics_axes', [['id', 'uuid'], ['tenant_id', 'uuid'], ['code', 'text'], ['name', 'text'], ['is_default', 'bool'], ['sort_order', 'int']],
-    [[axes[0], t, 'default', null, true, 0], [axes[1], t, 'nature', 'Nature', false, 1], [axes[2], t, 'region', 'Région', false, 2],
-      [axes[3], t, 'retired', 'Retired', false, 3]]);
+  await insert(runner, 'analytics_axes', [['id', 'uuid'], ['tenant_id', 'uuid'], ['code', 'text'], ['name', 'text'], ['sort_order', 'int']],
+    [[axes[0], t, 'cost_pool', 'Cost pool', 0], [axes[1], t, 'nature', 'Nature', 1], [axes[2], t, 'region', 'Région', 2],
+      [axes[3], t, 'retired', 'Retired', 3]]);
   await runner.query(
     `UPDATE analytics_axes SET status = 'disabled', disabled_at = now() - interval '1 day' WHERE tenant_id = $1 AND id = $2`,
     [t, axes[3]],

@@ -13,7 +13,7 @@ import {
   resolveAnalyticsLifecycle,
   sameInstant,
 } from './analytics-context';
-import { axisAppliesTo, isAxisActive, isReservedAnalyticsAxisName, resolveDefaultAxisId } from './analytics-axes.util';
+import { axisAppliesTo, isAxisActive } from './analytics-axes.util';
 import { dimensionsFilling, withLinkedFieldsAudit } from './analytics-linked-values.service';
 import { AXIS_APPLIES_TO, AxisAppliesTo } from './analytics-axis.entity';
 import {
@@ -41,10 +41,9 @@ export interface StoredAnalyticsAxis {
   id: string;
   tenant_id: string;
   code: string;
-  name: string | null;
+  name: string;
   description: string | null;
   sort_order: number;
-  is_default: boolean;
   applies_to: AxisAppliesTo | null;
   required: boolean;
   /** Anyone who may modify a line adds a value (spec §3.5 of planning/data-scoped-access). */
@@ -57,7 +56,7 @@ export interface StoredAnalyticsAxis {
 
 export interface AnalyticsAxisValues {
   code: string;
-  name: string | null;
+  name: string;
   description: string | null;
   sort_order: number;
   applies_to: AxisAppliesTo | null;
@@ -99,7 +98,7 @@ export interface RecommendedDimensionState {
   code: RecommendedDimensionKey;
   present: boolean;
   axis_id: string | null;
-  /** The code of the tenant's dimension: `default` when the cost pool is on the default dimension. */
+  /** The code of the tenant's dimension. */
   axis_code: string | null;
   name: string | null;
   /** A new tenant starts with it (the dialog ticks it); the others are the optional pack. */
@@ -111,33 +110,16 @@ export interface RecommendedDimensionState {
 /** One recommended dimension in the answer of `addRecommended`. */
 export interface RecommendedDimensionResult {
   code: RecommendedDimensionKey;
-  /** The dimension's own code: `default` when the cost pool went on the default dimension. */
+  /** The dimension's own code. */
   axis_code: string;
   axis_id: string;
-  name: string | null;
+  name: string;
   values_created: number;
 }
 
 export const ANALYTICS_AXIS_CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const INT_MIN = -2147483648;
 const INT_MAX = 2147483647;
-
-export const DEFAULT_AXIS_LOCKED_MESSAGE = 'This dimension cannot be disabled: older files and AI questions use it.';
-export const DEFAULT_AXIS_DELETE_MESSAGE = 'This dimension cannot be deleted: older files and AI questions use it.';
-
-/** The refusal of the default dimension's delete, forced or not (`ANALYTICS_DEFAULT_DIMENSION`). */
-function defaultAxisRefusal(name: string | null): RecordInUseException {
-  return new RecordInUseException('ANALYTICS_DEFAULT_DIMENSION', 'dimension', name || '', [], DEFAULT_AXIS_DELETE_MESSAGE);
-}
-export const RESERVED_AXIS_NAME_MESSAGE = 'This name is reserved for the default dimension.';
-export const DEFAULT_AXIS_APPLIES_MESSAGE = 'The default dimension applies to OPEX and CAPEX lines.';
-
-/** The name of a dimension other than the default: required, and never one of the default's labels. */
-function normalizeOtherAxisName(raw: unknown): string {
-  const name = normalizeAnalyticsName(raw);
-  if (isReservedAnalyticsAxisName(name)) throw analyticsRefusal(RESERVED_AXIS_NAME_MESSAGE, 'name');
-  return name;
-}
 
 export function normalizeAnalyticsAxisCode(raw: unknown): string {
   const code = typeof raw === 'string' ? raw.trim() : raw == null ? '' : String(raw).trim();
@@ -326,8 +308,6 @@ export class AnalyticsAxesService {
   // Writes -----------------------------------------------------------------
 
   async create(body: AnalyticsAxisInput, ctx: AnalyticsContext): Promise<AnalyticsAxisDetail> {
-    // The default comes first: a tenant inserted without the bootstrap gets it before any other dimension.
-    await resolveDefaultAxisId(ctx.manager, ctx.tenantId, { create: true });
     const lifecycle = resolveAnalyticsLifecycle(null, body);
     let sortOrder: number;
     if (body?.sort_order !== undefined && body?.sort_order !== null) sortOrder = normalizeSortOrder(body.sort_order);
@@ -340,7 +320,7 @@ export class AnalyticsAxesService {
     }
     const values: AnalyticsAxisValues = {
       code: normalizeAnalyticsAxisCode(body?.code),
-      name: normalizeOtherAxisName(body?.name),
+      name: normalizeAnalyticsName(body?.name),
       description: normalizeAnalyticsDescription(body?.description),
       sort_order: sortOrder,
       applies_to: normalizeAppliesTo(body?.applies_to),
@@ -354,7 +334,7 @@ export class AnalyticsAxesService {
     return this.get(saved.id, ctx);
   }
 
-  /** PATCH semantics: an absent key keeps the stored value. `is_default` is never written. */
+  /** PATCH semantics: an absent key keeps the stored value. */
   async update(id: string, body: AnalyticsAxisInput, ctx: AnalyticsContext): Promise<AnalyticsAxisDetail> {
     const has = (key: keyof AnalyticsAxisInput) =>
       body != null && Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined;
@@ -362,26 +342,15 @@ export class AnalyticsAxesService {
     if (!existing) throw new NotFoundException('Dimension not found.');
 
     const lifecycle = resolveAnalyticsLifecycle(existing.disabled_at, body);
-    if (existing.is_default && (lifecycle.status !== StatusState.ENABLED || lifecycle.disabled_at !== null)) {
-      throw analyticsRefusal(DEFAULT_AXIS_LOCKED_MESSAGE, 'status');
-    }
-    // PATCH: null clears it (both), absent keeps it. The default always applies to both.
+    // PATCH: null clears it (both), absent keeps it.
     const appliesTo = has('applies_to') ? normalizeAppliesTo(body.applies_to) : existing.applies_to ?? null;
-    if (existing.is_default && appliesTo !== null) throw analyticsRefusal(DEFAULT_AXIS_APPLIES_MESSAGE, 'applies_to');
     if (appliesTo !== null && appliesTo !== (existing.applies_to ?? null)) {
       // The row lock above serialises this count with a value write, which locks the dimension FOR SHARE.
       await this.assertNoValueOfOtherType(ctx, id, appliesTo);
     }
-    let name = existing.name ?? null;
-    if (has('name')) {
-      const blank = body.name === null || (typeof body.name === 'string' && body.name.trim() === '');
-      // The default dimension may go back to no name (every screen then shows the translated label).
-      if (blank && existing.is_default) name = null;
-      else name = existing.is_default ? normalizeAnalyticsName(body.name) : normalizeOtherAxisName(body.name);
-    }
     const values: AnalyticsAxisValues = {
       code: has('code') ? normalizeAnalyticsAxisCode(body.code) : existing.code,
-      name,
+      name: has('name') ? normalizeAnalyticsName(body.name) : existing.name,
       description: has('description') ? normalizeAnalyticsDescription(body.description) : existing.description ?? null,
       sort_order: has('sort_order') ? normalizeSortOrder(body.sort_order) : Number(existing.sort_order),
       applies_to: appliesTo,
@@ -457,8 +426,7 @@ export class AnalyticsAxesService {
   }
 
   /**
-   * Refused for the default dimension, even forced. Without `force`, refused while the dimension
-   * holds values. With it, the dimension goes with its values and the lines lose their value on it
+   * Without `force`, refused while the dimension holds values. With it, the dimension goes with its values and the lines lose their value on it
    * (`analytics-forced-delete.ts`).
    */
   async delete(id: string, ctx: AnalyticsContext, opts?: { force?: boolean }): Promise<void> {
@@ -470,7 +438,6 @@ export class AnalyticsAxesService {
     // before (and is counted) or waits for this delete and then fails its key.
     const existing = await this.lock(ctx, id);
     if (!existing) throw new NotFoundException('Dimension not found.');
-    if (existing.is_default) throw defaultAxisRefusal(existing.name);
     const [count] = await ctx.manager.query(
       `SELECT count(*)::int AS n FROM analytics_categories WHERE tenant_id = $1 AND axis_id = $2`,
       [ctx.tenantId, id],
@@ -478,8 +445,8 @@ export class AnalyticsAxesService {
     const values = Number(count?.n ?? 0);
     if (values > 0) {
       // Without `force` only: the dimension's page offers the forced delete, which takes the values too.
-      throw new RecordInUseException('ANALYTICS_DIMENSION_HAS_VALUES', 'dimension', existing.name || '', [{ type: 'values', total: values }],
-        `${existing.name || 'This dimension'} still has ${plural(values, 'value', 'values')}. Delete them first.`);
+      throw new RecordInUseException('ANALYTICS_DIMENSION_HAS_VALUES', 'dimension', existing.name, [{ type: 'values', total: values }],
+        `${existing.name} still has ${plural(values, 'value', 'values')}. Delete them first.`);
     }
     try {
       // Its linked fields go with it, and so does the field of a dimension that fills it (whose history says so).
@@ -487,8 +454,8 @@ export class AnalyticsAxesService {
         ctx.manager.query(`DELETE FROM analytics_axes WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]));
     } catch (err: any) {
       if (err?.code === '23503') {
-        throw new RecordInUseException('RECORD_IN_USE', 'dimension', existing.name || '', [],
-          `${existing.name || 'This dimension'} still has values. Delete them first.`);
+        throw new RecordInUseException('RECORD_IN_USE', 'dimension', existing.name, [],
+          `${existing.name} still has values. Delete them first.`);
       }
       throw err;
     }
@@ -516,23 +483,21 @@ export class AnalyticsAxesService {
   private async forceDelete(id: string, ctx: AnalyticsContext): Promise<ForcedDeleteCounts> {
     // Read without a lock first: refusals come before any lock is taken.
     const [found] = await ctx.manager.query(
-      `SELECT id, is_default FROM analytics_axes WHERE tenant_id = $1 AND id = $2::uuid`,
+      `SELECT id FROM analytics_axes WHERE tenant_id = $1 AND id = $2::uuid`,
       [ctx.tenantId, id],
     );
     if (!found) throw new NotFoundException('Dimension not found.');
-    if (found.is_default) throw defaultAxisRefusal(null);
 
     await lockLinesUsing(ctx, { axisId: id });
     await lockValueRows(ctx, await dimensionValueIds(ctx, id));
     const existing = await this.lock(ctx, id);
     if (!existing) throw new NotFoundException('Dimension not found.');
-    if (existing.is_default) throw defaultAxisRefusal(existing.name);
     const values = await lockValueRows<{ id: string }>(ctx, await dimensionValueIds(ctx, id));
 
     const counts = await deleteValuesAndLinks(ctx, this.audit, { axisId: id }, values, {
       operation: 'analytics_dimension_delete',
       axis_id: id,
-      axis_name: existing.name ?? null,
+      axis_name: existing.name,
     });
     await withLinkedFieldsAudit(ctx, this.audit, await dimensionsFilling(ctx, id), () =>
       ctx.manager.query(`DELETE FROM analytics_axes WHERE tenant_id = $1 AND id = $2`, [ctx.tenantId, id]));
@@ -579,9 +544,7 @@ export class AnalyticsAxesService {
 
   /**
    * Creates the recommended dimensions of `codes` the tenant lacks, named in `language`
-   * (`ensureRecommendedDimensions`): the cost pool goes on the default dimension only while it has
-   * neither a name nor a value, otherwise it is a new dimension of code `cost_pool`. A dimension
-   * already there is left as it is. Answers what was created and what already existed; one audit
+   * (`ensureRecommendedDimensions`). A dimension already there is left as it is. Answers what was created and what already existed; one audit
    * entry per dimension created or named and per value created.
    */
   async addRecommended(
@@ -593,8 +556,6 @@ export class AnalyticsAxesService {
     if (keys.length === 0 || raw.some((code) => !(RECOMMENDED_DIMENSION_KEYS as readonly string[]).includes(code))) {
       throw analyticsRefusal('Choose at least one recommended dimension.', 'codes');
     }
-    // The default comes first: a tenant inserted without the bootstrap gets it before any other dimension.
-    await resolveDefaultAxisId(ctx.manager, ctx.tenantId, { create: true });
     const outcomes = await ensureRecommendedDimensions(ctx.manager, ctx.tenantId, resolveSeedLanguage(body?.language), keys);
     await this.auditRecommended(ctx, outcomes);
     const toResult = (outcome: (typeof outcomes)[number]): RecommendedDimensionResult => ({
@@ -622,9 +583,7 @@ export class AnalyticsAxesService {
     for (const outcome of created) {
       const after = axisById.get(outcome.axisId) ?? null;
       await this.audit.log(
-        outcome.defaultBefore
-          ? { table: 'analytics_axes', recordId: outcome.axisId, action: 'update', before: outcome.defaultBefore, after, ...entry }
-          : { table: 'analytics_axes', recordId: outcome.axisId, action: 'create', before: null, after, ...entry },
+        { table: 'analytics_axes', recordId: outcome.axisId, action: 'create', before: null, after, ...entry },
         { manager: ctx.manager },
       );
     }
@@ -705,8 +664,8 @@ export class AnalyticsAxesService {
           ],
         )
         : await ctx.manager.query(
-          `INSERT INTO analytics_axes (tenant_id, code, name, description, sort_order, is_default, status, disabled_at, applies_to, required, open_values)
-           VALUES ($1, $2, $3, $4, $5, false, $6, $7, $8, $9, $10)
+          `INSERT INTO analytics_axes (tenant_id, code, name, description, sort_order, status, disabled_at, applies_to, required, open_values)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         RETURNING *`,
           [
             ctx.tenantId, values.code, values.name, values.description, values.sort_order,
@@ -723,9 +682,6 @@ export class AnalyticsAxesService {
       }
       if (err?.code === '23514') {
         // The CHECK constraints mirror the rules above; this only fires on a rule the service missed.
-        if (err?.constraint === 'analytics_axes_default_applies_check') {
-          throw analyticsRefusal(DEFAULT_AXIS_APPLIES_MESSAGE, 'applies_to');
-        }
         throw analyticsRefusal('This dimension cannot be saved as it is.');
       }
       throw err;

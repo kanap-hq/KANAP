@@ -65,7 +65,7 @@ The detail columns are the same for both kinds of line.
 | `cost_center_code` | Cost center code. A group is refused | Optional |
 | `cost_center_path` | The cost center's place in the tree, from its top group down to the cost center, names separated by ` / `, for example `IT / Infrastructure / Network`. Empty for a cost center at the top of the tree or a line without one. Use it to filter or group lines by department in your spreadsheet | Export only, ignored on import |
 | `run_build` | `run` or `build` | Optional |
-| `analytics:<code>` | The value's name in the dimension whose code it is. A value written with other accents, or a value of a recommended dimension written in another language, is matched to the existing value. One column per enabled dimension, the default dimension included. A dimension used for one kind of line only takes a value on the rows of that kind and stays empty on the others. In a new workspace, the recommended dimensions are in `analytics:default` (the cost pool), `analytics:it_tower`, `analytics:purpose` and `analytics:priority`, for example `Software`, `Application`, `Replacement` or `High` | Optional, except for a required dimension of the line's kind, such as the PP&E type of a CAPEX line in a workspace created before the recommended dimensions. A value that matches none is created by the load |
+| `analytics:<code>` | The value's name in the dimension whose code it is. A value written with other accents, or a value of a recommended dimension written in another language, is matched to the existing value. One column per enabled dimension. A dimension used for one kind of line only takes a value on the rows of that kind and stays empty on the others. In a new workspace, the recommended dimensions are in `analytics:cost_pool`, `analytics:it_tower`, `analytics:purpose` and `analytics:priority`, for example `Software`, `Application`, `Replacement` or `High` | Optional, except for a required dimension of the line's kind, such as the PP&E type of a CAPEX line in a workspace created before the recommended dimensions. A value that matches none is created by the load |
 | `owner_it_email` | Email of an active user | Optional |
 | `owner_business_email` | Email of an active user | Optional |
 | `project` | Project number, such as `PRJ-3` | Optional |
@@ -210,7 +210,7 @@ In a workbook, Kadratis reads the first sheet. When the workbook has other sheet
 
 A date or an amount written as text, which the file cannot settle on its own, is read the way the export wrote it, then in the language the screen is shown in. Every date whose day is 12 or less is ambiguous (`01/03/2027` is March 1 in French and January 3 in English), and so is an amount written like `12,280`. The check says how it read them and offers a button to switch.
 
-A column Kadratis does not know is ignored, with a warning. A column that looks like a misspelled amount column, such as `budjet_2027`, refuses the whole file. An `analytics:<code>` column that names no enabled dimension refuses the whole file too, with "Unknown dimension 'x'."
+A column Kadratis does not know is ignored, with a warning. A column that looks like a misspelled amount column, such as `budjet_2027`, refuses the whole file. An `analytics:<code>` column that names no enabled dimension refuses the whole file too, with "Unknown dimension 'x'." This happens to a file exported before a dimension's code changed, for example an older file with an `analytics:default` column, now `analytics:cost_pool`. Export a fresh file.
 
 ## Files from earlier versions
 

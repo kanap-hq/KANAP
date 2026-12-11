@@ -18,7 +18,6 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) => {
-      if (key === 'master-data:analytics.analyticsCategoryFallback') return 'Analytics dimension';
       // Counts and dimension names show after the key, so a test sees what the sentence carries.
       const extras = [opts?.count, opts?.dimension].filter((extra) => extra !== undefined);
       return extras.length > 0 ? `${key}:${extras.join(':')}` : key;
@@ -60,7 +59,6 @@ vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
     ...actual,
     useAnalyticsAxes: () => actual.buildAnalyticsAxes(
       axesState.list as any,
-      ((key: string) => (key === 'master-data:analytics.analyticsCategoryFallback' ? 'Analytics dimension' : key)) as any,
     ),
   };
 });
@@ -94,9 +92,9 @@ const mocked = service as unknown as {
 };
 
 const AXES = [
-  { id: 'ax-default', code: 'default', name: null, description: null, sort_order: 0, is_default: true, status: 'enabled', disabled_at: null },
-  { id: 'ax-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1, is_default: false, status: 'enabled', disabled_at: null },
-  { id: 'ax-order', code: 'order', name: 'Internal order', description: null, sort_order: 2, is_default: false, status: 'disabled', disabled_at: '2026-01-01T00:00:00.000Z' },
+  { id: 'ax-default', code: 'cost_pool', name: 'Cost pool', description: null, sort_order: 0, status: 'enabled', disabled_at: null },
+  { id: 'ax-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1, status: 'enabled', disabled_at: null },
+  { id: 'ax-order', code: 'order', name: 'Internal order', description: null, sort_order: 2, status: 'disabled', disabled_at: '2026-01-01T00:00:00.000Z' },
 ];
 
 const VALUE: AnalyticsValueDetail = {
@@ -109,7 +107,6 @@ const VALUE: AnalyticsValueDetail = {
   status: 'enabled',
   disabled_at: null,
   axis_name: 'Nature',
-  axis_is_default: false,
   opex_count: 3,
   capex_count: 1,
 };
@@ -292,14 +289,14 @@ describe('AnalyticsWorkspacePage', () => {
     await waitFor(() => expect(screen.queryByTestId('analytics-value-applies-to-conflict')).toBeNull());
   });
 
-  it('filters the default dimension on its list column', async () => {
-    mocked.getAnalyticsValue.mockResolvedValue({ ...VALUE, axis_id: 'ax-default', axis_is_default: true, applies_to: 'capex', opex_count: 2, capex_count: 0 });
+  it('filters the cost pool on its own list column, as any dimension', async () => {
+    mocked.getAnalyticsValue.mockResolvedValue({ ...VALUE, axis_id: 'ax-default', applies_to: 'capex', opex_count: 2, capex_count: 0 });
     renderAt('/master-data/analytics/v-1/overview');
     const note = await screen.findByTestId('analytics-value-applies-to-conflict');
     expect(note).toHaveTextContent('analytics.valueAppliesToConflict.opex:2');
     const url = new URL(within(note).getByRole('link').getAttribute('href') as string, 'http://kanap.test');
     expect(url.pathname).toBe('/ops/budget');
-    expect(JSON.parse(url.searchParams.get('filters') as string)).toEqual({ analytics_category_name: { filterType: 'set', values: ['Licenses'] }, nature: { filterType: 'set', values: ['opex'] } });
+    expect(JSON.parse(url.searchParams.get('filters') as string)).toEqual({ 'analytics_ax-default': { filterType: 'set', values: ['Licenses'] }, nature: { filterType: 'set', values: ['opex'] } });
   });
 
   it('says nothing about lines of the other type under a disabled dimension', async () => {
@@ -433,15 +430,15 @@ describe('AnalyticsWorkspacePage', () => {
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/master-data/analytics/v-new/overview?sort=name%3AASC&axis=ax-nature', { replace: true }));
   });
 
-  it('offers enabled dimensions only, and falls back to the default for a disabled one', async () => {
+  it('offers enabled dimensions only, and falls back to the first enabled one for a disabled one', async () => {
     mocked.createAnalyticsValue.mockResolvedValue({ ...VALUE, id: 'v-new', axis_id: 'ax-default' });
     renderAt('/master-data/analytics/new/overview?axis=ax-order');
     const dimension = screen.getByLabelText('analytics.fields.dimension');
     const combobox = within(dimension.parentElement as HTMLElement).getByRole('combobox');
-    expect(combobox).toHaveTextContent('Analytics dimension');
+    expect(combobox).toHaveTextContent('Cost pool');
     fireEvent.mouseDown(combobox);
     const options = await screen.findAllByRole('option');
-    expect(options.map((o) => o.textContent)).toEqual(['Analytics dimension', 'Nature']);
+    expect(options.map((o) => o.textContent)).toEqual(['Cost pool', 'Nature']);
     fireEvent.click(options[1]);
     fireEvent.change(screen.getByRole('textbox', { name: TITLE_FIELD }), { target: { value: 'Hardware' } });
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.create' }));
@@ -471,7 +468,7 @@ describe('AnalyticsWorkspacePage', () => {
       .mockRejectedValueOnce({ response: { status: 400, data: { message: 'The Nature dimension is for CAPEX lines only.', field: 'applies_to' } } })
       .mockResolvedValueOnce({ ...VALUE, id: 'v-new', axis_id: 'ax-nature', applies_to: 'capex' });
     renderAt('/master-data/analytics/new/overview?axis=ax-default');
-    // The default dimension is for both types: every choice is open.
+    // The cost pool is for both types: every choice is open.
     await pickUsage('master-data:shared.lineTypeUsage.opex');
     // Nature is for CAPEX lines only: the OPEX choice falls back to both types and closes.
     const dimension = within(screen.getByLabelText('analytics.fields.dimension').parentElement as HTMLElement).getByRole('combobox');
@@ -521,7 +518,7 @@ describe('AnalyticsWorkspacePage', () => {
     // The app keeps data fresh for 30 s: only an invalidation brings the new counts.
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
     const nature: AnalyticsAxisDetail = {
-      id: 'ax-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1, is_default: false,
+      id: 'ax-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1,
       applies_to: null, required: false, status: 'enabled', disabled_at: null, value_count: 1, opex_count: 0, capex_count: 0,
     };
     mocked.getAnalyticsAxis.mockResolvedValue(nature);
@@ -572,7 +569,7 @@ describe('AnalyticsWorkspacePage', () => {
 });
 
 describe('AnalyticsWorkspacePage linked values', () => {
-  const ACTIVITY_AXIS = { id: 'ax-activity', code: 'activity', name: 'Activity', description: null, sort_order: 3, is_default: false, status: 'enabled', disabled_at: null };
+  const ACTIVITY_AXIS = { id: 'ax-activity', code: 'activity', name: 'Activity', description: null, sort_order: 3, status: 'enabled', disabled_at: null };
   const RUN_BUILD_ROW = { field_id: 'lf-rb', field: 'run_build', target_axis_id: null, target_axis_name: null, run_build: null, target_category_id: null, target_category_name: null, target_category_active: null };
   const ACTIVITY_ROW = { field_id: 'lf-act', field: 'dimension', target_axis_id: 'ax-activity', target_axis_name: 'Activity', run_build: null, target_category_id: null, target_category_name: null, target_category_active: null };
   const ACTIVITY_VALUES = [

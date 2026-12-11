@@ -28,11 +28,6 @@ import { keepValues, NO_ANALYTICS_VALUE, type BudgetScope, type ColumnFilters, t
  * filters and Show scope.
  */
 
-/** The list column of a dimension: the default one keeps `analytics_category_name`, the others `analytics_<id>`. */
-export function axisListColumn(axis: { id: string; is_default?: boolean | null }): string {
-  return axis.is_default ? 'analytics_category_name' : analyticsFieldKey(axis.id);
-}
-
 /** A report row's group, as the list names it (null: the row of the lines without one). */
 export type ReportListGroup =
   | { kind: 'costCenter'; label: string | null }
@@ -179,7 +174,7 @@ export function reportListPicks(state: Pick<BudgetReportFilterState, 'costCenter
       if (!option) return null;
       names.push(option.name);
     }
-    analytics.push({ column: axisListColumn(axis), names });
+    analytics.push({ column: analyticsFieldKey(axis.id), names });
   }
   return { costCenterLabels, runBuild: state.runBuild, analytics, withFte: state.withFte };
 }

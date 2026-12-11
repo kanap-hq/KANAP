@@ -38,7 +38,6 @@ vi.mock('../hooks/useAnalyticsAxes', async (importOriginal) => {
     ...actual,
     useAnalyticsAxes: () => actual.buildAnalyticsAxes(
       axesState.list as any,
-      ((key: string) => (key === 'master-data:analytics.analyticsCategoryFallback' ? 'Analytics dimension' : key)) as any,
       axesState.ready,
       axesState.isError,
     ),
@@ -64,9 +63,9 @@ const apiGet = (api as unknown as { get: ReturnType<typeof vi.fn> }).get;
 /** The dimension's values, disabled ones included, as the Reorder count reads them. */
 const valueCount = vi.hoisted(() => ({ total: 0 }));
 
-const DEFAULT = { id: 'ax-default', code: 'default', name: null, description: null, sort_order: 0, is_default: true, status: 'enabled', disabled_at: null };
-const NATURE = { id: 'ax-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1, is_default: false, status: 'enabled', disabled_at: null };
-const ORDER = { id: 'ax-order', code: 'order', name: 'Internal order', description: null, sort_order: 2, is_default: false, status: 'disabled', disabled_at: '2026-01-01T00:00:00.000Z' };
+const DEFAULT = { id: 'ax-default', code: 'cost_pool', name: 'Cost pool', description: null, sort_order: 0, status: 'enabled', disabled_at: null };
+const NATURE = { id: 'ax-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1, status: 'enabled', disabled_at: null };
+const ORDER = { id: 'ax-order', code: 'order', name: 'Internal order', description: null, sort_order: 2, status: 'disabled', disabled_at: '2026-01-01T00:00:00.000Z' };
 
 function LocationProbe() {
   const location = useLocation();
@@ -109,9 +108,9 @@ describe('AnalyticsCategoriesPage', () => {
     apiGet.mockImplementation(async () => ({ data: { items: [], total: valueCount.total } }));
   });
 
-  it('shows one chip per dimension in order, the unnamed default by its translated label, a disabled one marked', () => {
+  it('shows one chip per dimension in order, a disabled one marked', () => {
     renderPage();
-    expect(chips().map((c) => c.textContent)).toEqual(['Analytics dimension', 'Nature', 'Internal orderanalytics.disabledMark']);
+    expect(chips().map((c) => c.textContent)).toEqual(['Cost pool', 'Nature', 'Internal orderanalytics.disabledMark']);
     // The accessible name separates the mark from the name.
     expect(screen.getByRole('button', { name: 'analytics.markedDimension:Internal order' })).toBe(chips()[2]);
     expect(screen.getByRole('button', { name: 'Nature' })).toBe(chips()[1]);
@@ -121,7 +120,7 @@ describe('AnalyticsCategoriesPage', () => {
     axesState.list = [DEFAULT, { ...NATURE, applies_to: 'capex' }, { ...ORDER, applies_to: 'opex' }];
     renderPage();
     expect(chips().map((c) => c.textContent)).toEqual([
-      'Analytics dimension',
+      'Cost pool',
       'Naturemaster-data:shared.lineTypeUsage.capex',
       'Internal orderanalytics.disabledMark · master-data:shared.lineTypeUsage.opex',
     ]);
@@ -158,7 +157,7 @@ describe('AnalyticsCategoriesPage', () => {
     expect(emptyButton()).toBeNull();
   });
 
-  it('lists the default dimension values when the URL names none', () => {
+  it('lists the first enabled dimension values when the URL names none', () => {
     renderPage();
     expect(chips()[0]).toHaveAttribute('aria-pressed', 'true');
     expect(grid.props?.endpoint).toBe('/analytics-categories');
@@ -266,7 +265,7 @@ describe('AnalyticsCategoriesPage', () => {
     // One Edit button on the right of the band acts on the selected dimension, outside the toggles.
     expect(edit).toHaveTextContent('common:buttons.edit');
     expect(chips()).not.toContain(edit);
-    expect(screen.queryByRole('button', { name: /analytics\.(edit|open)Dimension:(Analytics dimension|Internal order)/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /analytics\.(edit|open)Dimension:(Cost pool|Internal order)/ })).toBeNull();
     fireEvent.click(edit);
     expect(navigateMock).toHaveBeenCalledWith('/master-data/analytics/dimensions/ax-nature/overview');
     fireEvent.click(screen.getByRole('button', { name: 'analytics.newValue' }));
@@ -277,6 +276,23 @@ describe('AnalyticsCategoriesPage', () => {
     const href = (grid.props?.columns as Array<any>)[0].cellRenderer({ data: { id: 'v-1' } }).props.getHref({ id: 'v-1' });
     expect(href).toMatch(/^\/master-data\/analytics\/v-1\/overview\?/);
     expect(new URLSearchParams(href.split('?')[1]).get('axis')).toBe('ax-nature');
+  });
+
+  it('without any dimension, offers no new value: the empty state asks for a dimension first and offers one', () => {
+    axesState.list = [];
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'analytics.newValue' })).toBeNull();
+    const view = render(<ThemeProvider theme={createAppTheme('light')}>{grid.props?.emptyState}</ThemeProvider>);
+    const empty = view.getByTestId('analytics-values-empty');
+    expect(empty).toHaveTextContent('analytics.noDimension');
+    fireEvent.click(within(empty).getByRole('button', { name: 'analytics.newDimension' }));
+    expect(navigateMock).toHaveBeenCalledWith('/master-data/analytics/dimensions/new/overview');
+  });
+
+  it('without a dimension in the URL, skips a disabled first dimension for the first enabled one', () => {
+    axesState.list = [{ ...DEFAULT, status: 'disabled', disabled_at: '2026-01-01T00:00:00.000Z' }, NATURE];
+    renderPage();
+    expect(grid.props?.extraParams).toEqual({ axis_id: 'ax-nature' });
   });
 
   it('with one dimension, shows today\'s page plus its chip', () => {
@@ -292,8 +308,8 @@ describe('AnalyticsCategoriesPage', () => {
     expect(screen.queryByRole('button', { name: 'analytics.newValue' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'analytics.newDimension' })).toBeNull();
     // Readers only open the dimension, and the button says so.
-    expect(screen.getByRole('button', { name: 'analytics.openDimension:Analytics dimension' })).toHaveTextContent('common:buttons.open');
-    expect(screen.queryByRole('button', { name: 'analytics.editDimension:Analytics dimension' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'analytics.openDimension:Cost pool' })).toHaveTextContent('common:buttons.open');
+    expect(screen.queryByRole('button', { name: 'analytics.editDimension:Cost pool' })).toBeNull();
     first.unmount();
 
     levels.value = 'member';
@@ -311,7 +327,7 @@ describe('AnalyticsCategoriesPage', () => {
     renderPage();
     // The actions on the values sit on the context line under the band, after the dimension's name.
     const context = screen.getByTestId('analytics-context');
-    expect(context).toHaveTextContent('Analytics dimension');
+    expect(context).toHaveTextContent('Cost pool');
     expect(within(context).getByRole('button', { name: 'analytics.newValue' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'shared.labels.importCsv' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'common:export.button' })).toBeInTheDocument();
@@ -394,7 +410,7 @@ describe('AnalyticsCategoriesPage linked value columns', () => {
   const FIELDS = [
     { id: 'lf-rb', axis_id: 'ax-nature', axis_name: 'Nature', field: 'run_build', target_axis_id: null, target_axis_name: null, linked_value_count: 1 },
     { id: 'lf-o', axis_id: 'ax-nature', axis_name: 'Nature', field: 'dimension', target_axis_id: 'ax-order', target_axis_name: 'Internal order', linked_value_count: 1 },
-    { id: 'lf-d', axis_id: 'ax-default', axis_name: null, field: 'dimension', target_axis_id: 'ax-activity', target_axis_name: 'Activity', linked_value_count: 0 },
+    { id: 'lf-d', axis_id: 'ax-default', axis_name: 'Cost pool', field: 'dimension', target_axis_id: 'ax-activity', target_axis_name: 'Activity', linked_value_count: 0 },
   ];
   const ROW = {
     id: 'v-1',

@@ -428,7 +428,6 @@ These indexes target the OPEX grid page and dashboard performance by optimizing 
 | `spend_items` | `idx_spend_items_tenant_owner_business` | `(tenant_id, owner_business_id)` | Filtering/sorting by business owner |
 | `spend_items` | `idx_spend_items_tenant_supplier` | `(tenant_id, supplier_id)` | Supplier-based filtering and analysis |
 | `spend_items` | `idx_spend_items_tenant_account` | `(tenant_id, account_id)` | Chart of accounts filtering |
-| `spend_items` | `idx_spend_items_tenant_category` | `(tenant_id, analytics_category_id)` | Category grouping and filtering |
 
 ### Rationale
 

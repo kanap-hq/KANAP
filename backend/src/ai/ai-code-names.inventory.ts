@@ -39,7 +39,7 @@ export const AI_NOT_CODE_FIELDS: Readonly<Record<string, Readonly<Record<string,
   },
   budget_lines: {
     line: REFERENCE, currency: CURRENCY, supplier: NAME, paying_company: NAME, account: NAME, consolidation_account: NAME,
-    owner_it: NAME, owner_business: NAME, analytics_category: NAME, cost_center: NAME, budget_holder: NAME, contract: NAME,
+    owner_it: NAME, owner_business: NAME, cost_center: NAME, budget_holder: NAME, contract: NAME,
     project_stream: NAME, project_category: NAME,
   },
   business_processes: { parent: NAME },

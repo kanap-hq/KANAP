@@ -679,17 +679,16 @@ async function ensurePortfolioClassification() {
   }
 }
 
-// The recommended dimensions every tenant starts with (cost pool on the default dimension, IT
-// tower, purpose, priority) and the optional recurrence pack come from the tenant's own seed, in
-// its language: the runner adds the ones the tenant lacks (POST /analytics-axes/recommended, in
-// the tenant's seed language), which names the default dimension only while it has neither a
-// name nor a value. The budget files name their values in English, as an English tenant's seed
+// The recommended dimensions every tenant starts with (cost pool, IT tower, purpose, priority)
+// and the optional recurrence pack come from the tenant's own seed, in its language: the runner
+// adds the ones the tenant lacks (POST /analytics-axes/recommended, in the tenant's seed
+// language). The budget files name their values in English, as an English tenant's seed
 // does; GET /analytics-axes/recommended gives the tenant's value of each one ("Matériel" for
 // "Hardware" on a French tenant), so the budget import never creates an English value next to
 // the tenant's own.
 
 /** The `analytics:<code>` columns of the budget files that hold a recommended dimension -> its key. */
-const RECOMMENDED_COLUMNS = { default: 'cost_pool', it_tower: 'it_tower', purpose: 'purpose', priority: 'priority', recurrence: 'recurrence' };
+const RECOMMENDED_COLUMNS = { cost_pool: 'cost_pool', it_tower: 'it_tower', purpose: 'purpose', priority: 'priority', recurrence: 'recurrence' };
 
 /**
  * Adds the recommended dimensions the tenant lacks, in its seed language, and returns that
@@ -748,7 +747,7 @@ function withTenantDimensions(rows, scope, { dimensions, ppeType }) {
   const mapped = rows.map((row) => {
     const out = {};
     if (scope === 'capex' && ppeType) {
-      out[`analytics:${ppeType}`] = lower(row['analytics:default']) === 'hardware' ? 'Hardware' : 'Software';
+      out[`analytics:${ppeType}`] = lower(row['analytics:cost_pool']) === 'hardware' ? 'Hardware' : 'Software';
     }
     for (const [column, value] of Object.entries(row)) {
       const dimension = column.startsWith('analytics:') ? dimensions[column.slice('analytics:'.length)] : null;

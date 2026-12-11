@@ -22,7 +22,7 @@ vi.mock('../../hooks/useBudgetColumns', async (importOriginal) => {
 });
 vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks/useAnalyticsAxes')>();
-  return { ...actual, useAnalyticsAxes: () => actual.buildAnalyticsAxes([], ((key: string) => key) as never) };
+  return { ...actual, useAnalyticsAxes: () => actual.buildAnalyticsAxes([]) };
 });
 vi.mock('../../components/reports/ReportLayout', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../components/reports/ReportLayout')>()),

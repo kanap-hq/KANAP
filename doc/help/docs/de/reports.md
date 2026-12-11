@@ -68,7 +68,7 @@ Die Budgetberichte (**Top-Zeilen**, **Top Anstieg / Rückgang**, **Budgetverglei
 - **Kostenstelle**: Haken Sie eine oder mehrere Kostenstellen oder Gruppen an. Eine angehakte Gruppe umfasst alles, was darunter liegt, einschließlich deaktivierter Kostenstellen, da deren Zeilen weiterhin zur Gruppe gehören. **Alle Kostenstellen** entfernt den Filter. Siehe [Kostenstellen](cost-centers.md).
 - **Run oder Build**: Haken Sie **Run**, **Build** oder **Nicht festgelegt** (die Zeilen, die keines von beiden haben) an, einzeln oder zusammen. **Alle** entfernt den Filter.
 - **Zeilen**: **Alle Zeilen** oder **Zeilen mit VZÄ**. **Zeilen mit VZÄ** behält die Budgetzeilen, die in mindestens einer Budgetspalte eines beliebigen Jahres VZÄ melden. Der Filter wirkt mit beiden Messgrößen. Ein Betragsbericht, der auf **Zeilen mit VZÄ** eingegrenzt ist, vergleicht zum Beispiel die Beträge von Budget und Ist-Werte der Personalzeilen. Die Ist-Werte umfassen die ganze Budgetzeile.
-- **Analysedimensionen**: ein Filter pro Dimension, nach ihr benannt. Die Standarddimension erscheint als **Analysedimension**, bis sie umbenannt wird. Haken Sie einen oder mehrere Werte an, und **Kein Wert** für die Zeilen ohne Wert in dieser Dimension. **Alle** entfernt den Filter. Jeder Filter bietet die Werte an, die die Zeilen des Berichts tragen. Siehe [Analysedimensionen](analytics.md).
+- **Analysedimensionen**: ein Filter pro Dimension, nach ihr benannt. Haken Sie einen oder mehrere Werte an, und **Kein Wert** für die Zeilen ohne Wert in dieser Dimension. **Alle** entfernt den Filter. Jeder Filter bietet die Werte an, die die Zeilen des Berichts tragen. Siehe [Analysedimensionen](analytics.md).
 
 Wann die Filter erscheinen:
 
@@ -413,7 +413,7 @@ Zeigen Sie Budgetdaten gruppiert nach den Werten einer Analysedimension. Das Lay
 
 - **Zeilentyp**: **Alle**, **OPEX** oder **CAPEX** (siehe [Typ der Zeilen wählen](#typ-der-zeilen-wahlen))
 - **Messgröße**: **Betrag** oder **VZÄ** (siehe [Betrag oder VZÄ wählen](#betrag-oder-vza-wahlen))
-- **Dimension**: die Dimension, nach der der Bericht gruppiert. Sie bietet die aktivierten Dimensionen an, die für die gewählte Positionsart verwendet werden, erscheint, wenn es zwei oder mehr gibt, und der Bericht öffnet mit der Standarddimension. Wechseln Sie zu einer Positionsart, die die gewählte Dimension nicht verwendet, kehrt der Bericht zur Standarddimension zurück. Die Seitenadresse speichert Ihre Wahl, sodass ein gespeicherter oder geteilter Link mit derselben Dimension öffnet
+- **Dimension**: die Dimension, nach der der Bericht gruppiert. Sie bietet die aktivierten Dimensionen an, die für die gewählte Positionsart verwendet werden, erscheint, wenn es zwei oder mehr gibt, und der Bericht öffnet mit der ersten aktivierten Dimension in der Reihenfolge. Wechseln Sie zu einer Positionsart, die die gewählte Dimension nicht verwendet, kehrt der Bericht zur ersten Dimension zurück, die diese Art verwendet. Die Seitenadresse speichert Ihre Wahl, sodass ein gespeicherter oder geteilter Link mit derselben Dimension öffnet
 - **Startjahr** und **Endjahr**: Vorheriges, aktuelles oder nächstes Jahr
 - **Kennzahl**: Jede angezeigte Budgetspalte. Beginnt mit der Standardspalte
 - **Diagrammtyp**: Kreisdiagramm oder horizontales Balkendiagramm. Verfügbar für ein einzelnes Jahr, wenn **OPEX/CAPEX-Aufteilung** nicht aktiviert ist
@@ -469,7 +469,7 @@ Sehen Sie, wie viele Personen jeder Teil des Budgets Monat für Monat plant. Der
 - **Jahr**: Vorheriges, aktuelles oder nächstes Jahr
 - **Spalte**: Jede angezeigte Budgetspalte. Beginnt mit der Standardspalte
 - **Gruppieren nach**: **Kostenstelle** (Standard), **Zeile**, **Lieferant** oder **Analysedimension**
-- **Dimension**: die Dimension, nach der der Bericht gruppiert, bei **Analysedimension**. Sie bietet die aktivierten Dimensionen an, die für die Zeilen des Berichts verwendet werden, und erscheint, wenn es zwei oder mehr gibt. Der Bericht öffnet mit der Standarddimension
+- **Dimension**: die Dimension, nach der der Bericht gruppiert, bei **Analysedimension**. Sie bietet die aktivierten Dimensionen an, die für die Zeilen des Berichts verwendet werden, und erscheint, wenn es zwei oder mehr gibt. Der Bericht öffnet mit der ersten aktivierten Dimension in der Reihenfolge
 
 Die Seitenadresse speichert die Gruppierung (`?group=item`, `?group=supplier` oder `?group=axis:<dimension id>`), sodass ein gespeicherter oder geteilter Link mit derselben Gruppierung öffnet. Ohne diesen Parameter gruppiert der Bericht nach Kostenstelle.
 

@@ -49,7 +49,6 @@ import { assertLinesEditable, isLimitedTransaction, lineEditableField } from '..
 import { updateItemUnderLock } from './item-locked-update';
 import {
   itemAnalyticsAuditFields,
-  itemAnalyticsFields,
   ItemAnalyticsValue,
   loadItemAnalyticsValues,
   writeItemAnalyticsValues,
@@ -223,14 +222,7 @@ export class SpendItemsService {
       // Text columns sort alphabetically, case and accents ignored (`sortedFindQuery`).
       const sorted = await sortedFindQuery(mg.getRepository(SpendItem), 'item', where, { field: safeSortField, direction });
       const [itemsRaw, total] = await sorted.offset(skip).limit(limit).getManyAndCount();
-      // The default dimension's value, read from the analytics links.
-      const analyticsByItem = itemsRaw.length > 0
-        ? await loadItemAnalyticsValues(mg, this.nature, tenantId, itemsRaw.map((item) => item.id))
-        : new Map();
-      const items = itemsRaw.map((item) => {
-        const { analytics_category_id, analytics_category_name } = itemAnalyticsFields(analyticsByItem.get(item.id) ?? []);
-        return this.present({ ...item, analytics_category_id, analytics_category_name });
-      });
+      const items = itemsRaw.map((item) => this.present(item));
       return { items, total, page, limit };
     }
     // CAPEX: the line's columns of its contract, sorted on what the CAPEX list showed (title, CPX
@@ -260,8 +252,6 @@ export class SpendItemsService {
     const suppliers = supplierIds.length ? await mg.getRepository(Supplier).find({ where: { tenant_id: tenantId, id: In(supplierIds) as any } as any }) : [];
     const accounts = accountIds.length ? await mg.getRepository(Account).find({ where: { tenant_id: tenantId, id: In(accountIds) as any } as any }) : [];
     const owners = ownerIds.length ? await mg.getRepository(User).find({ where: { tenant_id: tenantId, id: In(ownerIds) as any } as any }) : [];
-    // The default dimension's value, read from the analytics links.
-    const analyticsByItem = await loadItemAnalyticsValues(mg, 'capex', tenantId, baseItems.map((i) => i.id));
     const companyById = new Map(companies.map((c) => [c.id, c]));
     const supplierById = new Map(suppliers.map((s) => [s.id, s]));
     const accountById = new Map(accounts.map((a) => [a.id, a]));
@@ -270,7 +260,6 @@ export class SpendItemsService {
       const company = item.paying_company_id ? companyById.get(item.paying_company_id) : undefined;
       const supplier = item.supplier_id ? supplierById.get(item.supplier_id) : undefined;
       const account = item.account_id ? accountById.get(item.account_id) : undefined;
-      const { analytics_category_id, analytics_category_name } = itemAnalyticsFields(analyticsByItem.get(item.id) ?? []);
       return {
         ...this.present(item),
         company_name: company ? (company as any).name ?? null : null,
@@ -283,8 +272,6 @@ export class SpendItemsService {
         account_display: account ? accountDisplayText((account as any).account_number, (account as any).account_name) : undefined,
         owner_it_name: displayName(ownerById.get(item.owner_it_id) || null),
         owner_business_name: displayName(ownerById.get(item.owner_business_id) || null),
-        analytics_category_id,
-        analytics_category_name,
       };
     });
   }
@@ -309,7 +296,7 @@ export class SpendItemsService {
 
   /** The line with its analytics values (see `item-analytics.util.ts`), as its nature's API shows it. */
   private async withAnalytics(mg: EntityManager, item: SpendItem, native = false) {
-    const line = this.present({ ...item, ...itemAnalyticsFields(await this.loadAnalytics(mg, item)) }, native);
+    const line = this.present({ ...item, analytics_values: await this.loadAnalytics(mg, item) }, native);
     // A limited person's direct contract can be out of access (a link of another tenant, or data
     // the rules no longer open): no id, no name, `contract_hidden` for the label (spec §5.4).
     const contractId = (line as { contract_id?: string | null }).contract_id;
@@ -516,7 +503,7 @@ export class SpendItemsService {
     const saved = await repo.save(entity);
     await writeItemAnalyticsValues(mg, this.nature, tenantId, saved.id, analytics);
     if (this.nature === 'opex' && !opts?.native) {
-      const created = analytics.length > 0 ? await this.withAnalytics(mg, { ...saved, tenant_id: tenantId }) : this.present({ ...saved, ...itemAnalyticsFields([]) });
+      const created = analytics.length > 0 ? await this.withAnalytics(mg, { ...saved, tenant_id: tenantId }) : this.present({ ...saved, analytics_values: [] });
       await this.audit.log({
         table: auditTableOf(this.nature, 'spend_items'), recordId: saved.id, action: 'create', before: null,
         after: { ...auditLine(this.nature, saved), ...itemAnalyticsAuditFields(created.analytics_values), ...(opts?.source ? { source: opts.source } : {}) },
@@ -532,7 +519,7 @@ export class SpendItemsService {
       after: { ...(opts?.native ? presentNativeLine(persisted) : auditLine(this.nature, persisted)), ...itemAnalyticsAuditFields(analyticsValues), ...(opts?.source ? { source: opts.source } : {}) },
       userId, source: opts?.audit?.source ?? opts?.source, ...(opts?.audit ? { sourceRef: opts.audit.sourceRef } : {}),
     }, { manager: mg });
-    return this.present({ ...persisted, ...itemAnalyticsFields(analyticsValues) }, opts?.native);
+    return this.present({ ...persisted, analytics_values: analyticsValues }, opts?.native);
   }
 
   /**
@@ -612,7 +599,7 @@ export class SpendItemsService {
       }
     }
 
-    return this.present({ ...saved, ...itemAnalyticsFields(analyticsAfter) }, opts?.native);
+    return this.present({ ...saved, analytics_values: analyticsAfter }, opts?.native);
   }
 
   /** The list engine's dependencies; `access` is the caller's (the consolidation fields), from the controller. */

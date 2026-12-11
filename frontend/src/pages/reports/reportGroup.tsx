@@ -4,11 +4,11 @@ import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
 import type { AnalyticsAxes } from '../../hooks/useAnalyticsAxes';
-import type { AnalyticsAxis } from '../../services/analytics';
 import { drawerMenuItemSx } from '../../theme/formSx';
 import type { BudgetReportFilterState } from '../../components/reports/BudgetReportFilters';
 import type { BudgetScope, StaffingGroup, StaffingLabels } from './reportAggregates';
-import { axisListColumn, reportListLink, reportListPicks, rowListGroup, type ReportListLink, type ReportListScope } from './reportListLink';
+import { analyticsFieldKey, type AnalyticsAxis } from '../../services/analytics';
+import { reportListLink, reportListPicks, rowListGroup, type ReportListLink, type ReportListScope } from './reportListLink';
 import { itemHref } from './useReportScope';
 
 /**
@@ -45,8 +45,8 @@ export type ReportGroupState = {
 };
 
 /**
- * The grouping in the address. A dimension that is unknown or disabled reads as the default one, and
- * as cost center when no dimension is enabled.
+ * The grouping in the address. A dimension that is unknown or disabled reads as the first enabled one,
+ * and as cost center when no dimension is enabled.
  */
 export function useReportGroup(axes: AnalyticsAxes): ReportGroupState {
   const { t } = useTranslation(['ops']);
@@ -54,7 +54,7 @@ export function useReportGroup(axes: AnalyticsAxes): ReportGroupState {
   const raw = params.get(GROUP_PARAM) ?? '';
   const wantsAxis = raw.startsWith(AXIS_PREFIX);
   const axisId = wantsAxis ? raw.slice(AXIS_PREFIX.length) : null;
-  const axis = wantsAxis ? axes.enabled.find((candidate) => candidate.id === axisId) ?? axes.defaultAxis ?? axes.enabled[0] ?? null : null;
+  const axis = wantsAxis ? axes.enabled.find((candidate) => candidate.id === axisId) ?? axes.enabled[0] ?? null : null;
   const kind: GroupKind = wantsAxis ? (axis || !axes.ready ? 'axis' : 'costCenter') : raw === 'item' || raw === 'supplier' ? raw : 'costCenter';
   const groupAxisId = kind === 'axis' ? axis?.id ?? null : null;
   const group = useMemo<StaffingGroup | null>(() => {
@@ -70,7 +70,7 @@ export function useReportGroup(axes: AnalyticsAxes): ReportGroupState {
       return next;
     }, { replace: true });
   }, [setParams]);
-  const fallbackAxisId = axis?.id ?? axes.defaultAxis?.id ?? axes.enabled[0]?.id ?? null;
+  const fallbackAxisId = axis?.id ?? axes.enabled[0]?.id ?? null;
   const setKind = useCallback((next: GroupKind) => {
     if (next === 'axis') {
       if (fallbackAxisId) write(`${AXIS_PREFIX}${fallbackAxisId}`);
@@ -78,9 +78,9 @@ export function useReportGroup(axes: AnalyticsAxes): ReportGroupState {
   }, [write, fallbackAxisId]);
   const setAxis = useCallback((id: string) => write(`${AXIS_PREFIX}${id}`), [write]);
 
-  const header = kind === 'axis' && axis ? axes.label(axis) : t(`reports.staffing.groups.${kind}`);
+  const header = kind === 'axis' && axis ? axis.name : t(`reports.staffing.groups.${kind}`);
   const inSentence = kind === 'axis'
-    ? axis?.name?.trim() || t('reports.analyticsCategory.defaultDimensionInSentence')
+    ? axis?.name ?? ''
     : t(`reports.staffing.groupsInSentence.${kind}`);
   const labels = useMemo<StaffingLabels>(() => ({
     none: kind === 'item' ? '' : t(`reports.staffing.none.${kind}`),
@@ -124,7 +124,7 @@ export function ReportGroupFilters({ state }: { state: ReportGroupState }) {
             sx={reportFilterSelectSx}
           >
             {axes.enabled.map((option) => (
-              <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>{axes.label(option)}</MenuItem>
+              <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>{option.name}</MenuItem>
             ))}
           </TextField>
         </ReportFilter>
@@ -149,7 +149,7 @@ export function useGroupLinks(
 ): (row: GroupRowRef) => ReportListLink | null {
   const picks = useMemo(() => reportListPicks(filters), [filters]);
   const { kind } = state;
-  const axisColumn = state.axis ? axisListColumn(state.axis) : null;
+  const axisColumn = state.axis ? analyticsFieldKey(state.axis.id) : null;
   const { firstYear, fteOnly } = report;
   return useCallback((row: GroupRowRef) => {
     if (row.groupKey === undefined) return null;

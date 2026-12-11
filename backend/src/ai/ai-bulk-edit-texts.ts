@@ -103,7 +103,7 @@ export function bulkEditListGrewText(language: AiWriteLanguage, max: number): st
 /**
  * The fields of the budget lines Kad's filter accepts, labelled as the columns of the list
  * (`ops:opex.columns.*`, `ops:budget.type`, `ops:opex.metadata.status`). The dimensions
- * (`analytics_category`, `analytics:<code>`) are named by the tenant's own dimension name.
+ * (`analytics:<code>`) are named by the tenant's own dimension name.
  */
 export const BUDGET_LINE_FILTER_LABELS: WordTable = {
   en: {

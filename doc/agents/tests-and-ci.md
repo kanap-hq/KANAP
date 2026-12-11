@@ -96,8 +96,8 @@ needs the whole server. Advisory locks are safe on a copy: PostgreSQL keys them 
 ## Test data
 
 `seedTenantDefaults` (tenant creation, trial, reset, first start on-premise) gives a tenant the
-four recommended dimensions (`analytics/recommended-dimensions.seed.ts`: the default named as the
-cost pool, `it_tower`, `purpose`, `priority`), all optional. Tenants created before them keep
+four recommended dimensions (`analytics/recommended-dimensions.seed.ts`: `cost_pool`,
+`it_tower`, `purpose`, `priority`), all optional; no dimension is the default. Tenants created before them keep
 three required CAPEX dimensions (`ppe_type`, `investment_type`, `priority`): a spec that needs
 them builds them with `ensureCapexDimensions`. Raw-SQL test tenants have neither.
 

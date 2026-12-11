@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { QueryRunner } from 'typeorm';
-import { ensureDefaultAnalyticsAxis } from '../../analytics/analytics-axes.util';
+import { seedAxis } from '../../analytics/__tests__/analytics-test-helpers';
 import { assert, inRolledBackTransaction, Kind, runSpecs, seedTenant, setTenant } from './round-inputs.fixtures';
 import {
   disableCostCenter,
@@ -40,6 +40,7 @@ type Refs = {
   companyId: string;
   accountId: string;
   supplierId: string;
+  axisId: string;
   categoryId: string;
   userId: string;
   projectId: string;
@@ -52,7 +53,7 @@ async function seedRefs(runner: QueryRunner, tag: string): Promise<Refs> {
   const tenantId = await seedTenant(runner, tag);
   const { companyId, accountId } = await seedCompany(runner, tenantId, `${tag} company`);
   const [supplier] = await runner.query(`INSERT INTO suppliers (tenant_id, name) VALUES ($1, $2) RETURNING id`, [tenantId, `${tag} supplier`]);
-  const axisId = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
+  const axisId = await seedAxis(runner, tenantId, 'cost_pool', `${tag} cost pool`);
   const [category] = await runner.query(
     `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES ($1, $2, $3) RETURNING id`,
     [tenantId, axisId, `${tag} category`],
@@ -68,7 +69,7 @@ async function seedRefs(runner: QueryRunner, tag: string): Promise<Refs> {
   );
   const costCenterId = await seedCostCenter(runner, tenantId, { code: `${tag.toUpperCase()}-1`, name: `${tag} cost center`, companyId });
   return {
-    tenantId, companyId, accountId, supplierId: supplier.id, categoryId: category.id, userId,
+    tenantId, companyId, accountId, supplierId: supplier.id, axisId, categoryId: category.id, userId,
     projectId: project.id, contractId: contract.id, costCenterId,
   };
 }
@@ -86,7 +87,6 @@ async function withTenants(fn: (runner: QueryRunner, a: Refs, b: Refs) => Promis
 function foreignFields(kind: Kind, a: Refs): Array<[string, string, string]> {
   const fields: Array<[string, string, string]> = [
     ['supplier_id', a.supplierId, 'Supplier not found.'],
-    ['analytics_category_id', a.categoryId, 'Analytics category not found.'],
     ['owner_it_id', a.userId, 'IT owner not found.'],
     ['owner_business_id', a.userId, 'Business owner not found.'],
     ['paying_company_id', a.companyId, 'Paying company not found.'],
@@ -128,6 +128,16 @@ async function testForeignIdsRefused(kind: Kind) {
       const onUpdate = await refusal(runner, () => svc.update(line.id, { [field]: id }, undefined, opts));
       assert.equal(onUpdate.message, message, `${kind} update ${field}`);
     }
+    // Another tenant's value on one of B's dimensions, and B's value on another tenant's dimension.
+    for (const [values, message] of [
+      [{ [b.axisId]: a.categoryId }, 'Analytics value not found.'],
+      [{ [a.axisId]: b.categoryId }, 'Analytics dimension not found.'],
+    ] as const) {
+      const onCreate = await refusal(runner, () => svc.create(lineBody(kind, 'Foreign analytics', { paying_company_id: b.companyId, account_id: b.accountId, analytics_values: values }), undefined, opts));
+      assert.equal(onCreate.message, message, `${kind} create analytics_values`);
+      const onUpdate = await refusal(runner, () => svc.update(line.id, { analytics_values: values }, undefined, opts));
+      assert.equal(onUpdate.message, message, `${kind} update analytics_values`);
+    }
     assert.equal(await count(runner, kind, b.tenantId), before, `${kind}: no line written`);
     assert.deepEqual(await readLine(runner, kind, line.id), stored, `${kind}: the line is unchanged`);
 
@@ -142,18 +152,18 @@ async function testOwnIdsAccepted(kind: Kind) {
     const svc = itemService(kind);
     const opts = { manager: runner.manager };
     const body: Record<string, unknown> = {
-      paying_company_id: b.companyId, account_id: b.accountId, supplier_id: b.supplierId, analytics_category_id: b.categoryId,
+      paying_company_id: b.companyId, account_id: b.accountId, supplier_id: b.supplierId, analytics_values: { [b.axisId]: b.categoryId },
       owner_it_id: b.userId, owner_business_id: b.userId, project_id: b.projectId, cost_center_id: b.costCenterId, run_build: 'build',
     };
     if (kind === 'opex') body.contract_id = b.contractId;
     const saved = await svc.create(lineBody(kind, 'Every reference', body), undefined, opts);
     const row = await readLine(runner, kind, saved.id);
     for (const [field, value] of Object.entries(body)) {
-      // The analytics category is a link of the default dimension, not an item column.
-      if (field !== 'analytics_category_id') assert.equal(row[field], value, `${kind}: ${field} stored`);
+      // An analytics value is a link of its dimension, not an item column.
+      if (field !== 'analytics_values') assert.equal(row[field], value, `${kind}: ${field} stored`);
     }
     const got = await svc.get(saved.id, opts);
-    assert.equal(got.analytics_category_id, b.categoryId, `${kind}: the detail returns the analytics category`);
+    assert.deepEqual(got.analytics_values.map((value: any) => [value.axis_id, value.category_id]), [[b.axisId, b.categoryId]], `${kind}: the detail returns the analytics value`);
     assert.equal(got.cost_center_id, b.costCenterId, `${kind}: the detail returns cost_center_id`);
     assert.equal(got.run_build, 'build', `${kind}: the detail returns run_build`);
   });

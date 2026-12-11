@@ -33,7 +33,7 @@ vi.mock('../../hooks/useCostCenterTree', async (importOriginal) => {
 });
 vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks/useAnalyticsAxes')>();
-  return { ...actual, useAnalyticsAxes: () => actual.buildAnalyticsAxes([], ((key: string) => key) as never) };
+  return { ...actual, useAnalyticsAxes: () => actual.buildAnalyticsAxes([]) };
 });
 vi.mock('../../components/reports/ChartCard', () => ({ default: React.forwardRef(() => null) }));
 vi.mock('../../components/reports/ReportGrid', () => ({ default: () => null }));

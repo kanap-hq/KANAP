@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TFunction } from 'i18next';
 
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 
@@ -10,7 +9,6 @@ import { cachedListContextId, LIST_CONTEXT_INLINE_LIMIT, resetListContextCache }
 import type { AnalyticsAxis } from '../../services/analytics';
 import type { CostCenterNode } from '../../services/costCenters';
 import {
-  axisListColumn,
   NO_LIST_PICKS,
   oneOffListLink,
   reportListFilters,
@@ -30,11 +28,11 @@ const set = (values: Array<string | null>) => ({ filterType: 'set', values });
 const filtersOf = (href: string) => JSON.parse(new URLSearchParams(href.split('?')[1]).get('filters') ?? 'null');
 
 function axis(id: string, patch: Partial<AnalyticsAxis> = {}): AnalyticsAxis {
-  return { id, code: id, name: null, description: null, sort_order: 0, is_default: false, applies_to: null, required: false, status: 'enabled', disabled_at: null, ...patch };
+  return { id, code: id, name: id, description: null, sort_order: 0, applies_to: null, required: false, status: 'enabled', disabled_at: null, ...patch };
 }
-const DEFAULT_AXIS = axis('ax-def', { is_default: true });
+const DEFAULT_AXIS = axis('ax-def', { name: 'Cost pool' });
 const NATURE = axis('ax-nat', { name: 'Nature', sort_order: 1 });
-const AXES = buildAnalyticsAxes([DEFAULT_AXIS, NATURE], ((key: string) => key) as unknown as TFunction);
+const AXES = buildAnalyticsAxes([DEFAULT_AXIS, NATURE]);
 
 function node(id: string, code: string, name: string, kind: CostCenterNode['kind'], parent: string | null): CostCenterNode {
   return {
@@ -126,13 +124,11 @@ describe('reportListHref: each group kind', () => {
     expect(filtersOf(reportListHref('capex', { kind: 'supplier', name: null }, NO_LIST_PICKS, REPORT))).toEqual(withWindow({ nature: set(['capex']), supplier_name: set([null]) }));
   });
 
-  it('a dimension value row filters that dimension column: the default one keeps analytics_category_name', () => {
-    expect(axisListColumn(DEFAULT_AXIS)).toBe('analytics_category_name');
-    expect(axisListColumn(NATURE)).toBe('analytics_ax-nat');
-    expect(filtersOf(reportListHref('opex', { kind: 'axis', column: axisListColumn(NATURE), name: 'Hardware' }, NO_LIST_PICKS, REPORT)))
+  it('a dimension value row filters that dimension column, the cost pool like any other', () => {
+    expect(filtersOf(reportListHref('opex', { kind: 'axis', column: 'analytics_ax-nat', name: 'Hardware' }, NO_LIST_PICKS, REPORT)))
       .toEqual(withWindow({ nature: set(['opex']), 'analytics_ax-nat': set(['Hardware']) }));
-    expect(filtersOf(reportListHref('opex', { kind: 'axis', column: axisListColumn(DEFAULT_AXIS), name: null }, NO_LIST_PICKS, REPORT)))
-      .toEqual(withWindow({ nature: set(['opex']), analytics_category_name: set([null]) }));
+    expect(filtersOf(reportListHref('opex', { kind: 'axis', column: 'analytics_ax-def', name: null }, NO_LIST_PICKS, REPORT)))
+      .toEqual(withWindow({ nature: set(['opex']), 'analytics_ax-def': set([null]) }));
   });
 
   it('a consolidation line filters the account ids (the link-only column), blank for the lines without an account', () => {
@@ -153,7 +149,7 @@ describe('reportListFilters: the window, the FTE scope and the bar picks', () =>
   const picks: ReportListPicks = {
     costCenterLabels: ['CC1 · Ops', 'CC2 · Dev'],
     runBuild: ['run'],
-    analytics: [{ column: 'analytics_ax-nat', names: ['Hardware'] }, { column: 'analytics_category_name', names: [null] }],
+    analytics: [{ column: 'analytics_ax-nat', names: ['Hardware'] }, { column: 'analytics_ax-def', names: [null] }],
     withFte: true,
   };
 
@@ -174,7 +170,7 @@ describe('reportListFilters: the window, the FTE scope and the bar picks', () =>
       cost_center_label: set(['CC1 · Ops', 'CC2 · Dev']),
       run_build: set(['run']),
       'analytics_ax-nat': set(['Hardware']),
-      analytics_category_name: set([null]),
+      'analytics_ax-def': set([null]),
       has_fte: set(['yes']),
       supplier_name: set(['Acme']),
     }));
@@ -230,11 +226,11 @@ describe('reportListPicks: the bar as the list names it', () => {
   it("dimension picks: the values' stored names on their dimension column, none as the blank value", () => {
     const picks = reportListPicks(barState({ analytics: new Map([['ax-def', ['none']], ['ax-nat', ['n-hw']]]) }));
     expect(picks?.analytics).toEqual([
-      { column: 'analytics_category_name', names: [null] },
+      { column: 'analytics_ax-def', names: [null] },
       { column: 'analytics_ax-nat', names: [' Hardware'] },
     ]);
     expect(reportListPicks(barState({ analytics: new Map([['ax-def', ['v-cloud', 'none']]]) }))?.analytics).toEqual([
-      { column: 'analytics_category_name', names: ['Cloud', null] },
+      { column: 'analytics_ax-def', names: ['Cloud', null] },
     ]);
   });
 

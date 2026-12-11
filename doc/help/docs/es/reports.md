@@ -68,7 +68,7 @@ Los informes presupuestarios (**Top líneas**, **Top aumento / disminución**, *
 - **Centro de coste**: marque uno o varios centros de coste o grupos. Un grupo marcado incluye todo lo que tiene por debajo, también los centros de coste desactivados, ya que sus líneas siguen perteneciendo al grupo. **Todos los centros de coste** quita el filtro. Consulte [Centros de coste](cost-centers.md).
 - **Run o build**: marque **Run**, **Build** o **Sin definir** (las líneas que no tienen ninguno de los dos), solos o juntos. **Todos** quita el filtro.
 - **Líneas**: **Todas las líneas** o **Líneas con ETC**. **Líneas con ETC** conserva las líneas que declaran ETC en al menos una columna presupuestaria de cualquier año. El filtro funciona con las dos medidas. Un informe de importes limitado a **Líneas con ETC** compara, por ejemplo, los importes de Presupuesto y Realizado de las líneas de personal. El importe Realizado cubre toda la línea.
-- **Dimensiones analíticas**: un filtro por dimensión, con el nombre de la dimensión. La dimensión por defecto se muestra como **Dimensión analítica** hasta que se le da un nombre. Marque uno o varios valores, y **Sin valor** para las líneas sin valor en esa dimensión. **Todos** quita el filtro. Cada filtro ofrece los valores que tienen las líneas del informe. Consulte [Dimensiones analíticas](analytics.md).
+- **Dimensiones analíticas**: un filtro por dimensión, con el nombre de la dimensión. Marque uno o varios valores, y **Sin valor** para las líneas sin valor en esa dimensión. **Todos** quita el filtro. Cada filtro ofrece los valores que tienen las líneas del informe. Consulte [Dimensiones analíticas](analytics.md).
 
 Cuándo aparecen los filtros:
 
@@ -413,7 +413,7 @@ Vea datos presupuestarios agrupados por los valores de una dimensión analítica
 
 - **Tipo de línea**: **Todo**, **OPEX** o **CAPEX** (ver [Elegir el tipo de líneas](#elegir-el-tipo-de-lineas))
 - **Medida**: **Importe** o **ETC** (consulte [Elegir importe o ETC](#elegir-importe-o-etc))
-- **Dimensión**: la dimensión por la que agrupa el informe. Ofrece las dimensiones activadas usadas para el tipo de línea elegido, aparece cuando hay dos o más, y el informe se abre en la dimensión por defecto. Si cambia a un tipo de línea que no usa la dimensión elegida, el informe vuelve a la dimensión por defecto. La dirección de la página conserva su elección, de modo que un enlace guardado o compartido se abre en la misma dimensión
+- **Dimensión**: la dimensión por la que agrupa el informe. Ofrece las dimensiones activadas usadas para el tipo de línea elegido, aparece cuando hay dos o más, y el informe se abre en la primera dimensión activada en el orden. Si cambia a un tipo de línea que no usa la dimensión elegida, el informe vuelve a la primera dimensión que ese tipo usa. La dirección de la página conserva su elección, de modo que un enlace guardado o compartido se abre en la misma dimensión
 - **Año de inicio** y **Año de fin**: Año anterior, actual o siguiente
 - **Métrica**: Cualquier columna presupuestaria visible. Empieza en la columna por defecto
 - **Tipo de gráfico**: Gráfico circular o de barras horizontales. Disponible para un solo año, cuando **Reparto OPEX / CAPEX** no está marcado
@@ -469,7 +469,7 @@ Vea cuántas personas prevé cada parte del presupuesto, mes a mes. El informe l
 - **Año**: Año anterior, actual o siguiente
 - **Columna**: Cualquier columna presupuestaria visible. Empieza en la columna por defecto
 - **Agrupar por**: **Centro de coste** (por defecto), **Línea**, **Proveedor** o **Dimensión analítica**
-- **Dimensión**: la dimensión por la que agrupa el informe, con **Dimensión analítica**. Ofrece las dimensiones activadas usadas para las líneas del informe y aparece cuando hay dos o más. El informe se abre en la dimensión por defecto
+- **Dimensión**: la dimensión por la que agrupa el informe, con **Dimensión analítica**. Ofrece las dimensiones activadas usadas para las líneas del informe y aparece cuando hay dos o más. El informe se abre en la primera dimensión activada en el orden
 
 La dirección de la página conserva la agrupación (`?group=item`, `?group=supplier` o `?group=axis:<dimension id>`), de modo que un enlace guardado o compartido se abre con la misma agrupación. Sin este parámetro, el informe agrupa por centro de coste.
 

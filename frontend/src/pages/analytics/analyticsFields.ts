@@ -37,11 +37,11 @@ export function proposeDimensionCode(name: string): string {
 /** The name of a linked field as the screens show it: "Run or build", or the dimension it fills. */
 export function linkedFieldLabel(
   t: TFunction,
-  axes: Pick<AnalyticsAxes, 'byId' | 'label'>,
+  axes: Pick<AnalyticsAxes, 'byId'>,
   field: Pick<AnalyticsLinkedValue, 'field' | 'target_axis_id' | 'target_axis_name'>,
 ): string {
   if (field.field === 'run_build') return t('ops:opex.fields.runBuild');
-  return axes.label((field.target_axis_id && axes.byId.get(field.target_axis_id)) || { name: field.target_axis_name });
+  return (field.target_axis_id && axes.byId.get(field.target_axis_id)?.name) || field.target_axis_name || '';
 }
 
 /** A linked value in words: Run, Build or the name of the value it points to; empty when there is none. */
@@ -108,11 +108,9 @@ export function deleteConfirmation(
   // does the linked field of the dimension that fills a dimension.
   const linked = [
     (target.linkedValueCount ?? 0) > 0 ? t('analytics.forceDelete.linkedValues', { count: target.linkedValueCount }) : '',
-    // The dimension that fills it, by its name; the unnamed default reads "The analytics dimension".
-    target.kind === 'dimension' && target.filledBy != null
-      ? (target.filledBy.trim()
-        ? t('analytics.forceDelete.filledBy', { dimension: target.filledBy.trim() })
-        : t('analytics.forceDelete.filledBy_default'))
+    // The dimension that fills it, by its name.
+    target.kind === 'dimension' && target.filledBy
+      ? t('analytics.forceDelete.filledBy', { dimension: target.filledBy })
       : '',
   ].filter(Boolean).map((sentence) => ` ${sentence}`).join('');
   if (target.kind === 'value') {

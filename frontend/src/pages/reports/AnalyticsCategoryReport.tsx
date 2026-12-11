@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Checkbox, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Box, Button, Checkbox, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import ReportGrid from '../../components/reports/ReportGrid';
 import type { ColDef } from 'ag-grid-community';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
+import { ANALYTICS_DIMENSIONS_PATH } from '../analytics/analyticsFields';
 import ReportLayout, { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
 import ChartCard, { ChartCardHandle } from '../../components/reports/ChartCard';
 import ReportExclusionPicker from '../../components/reports/ReportExclusionPicker';
@@ -15,7 +17,7 @@ import { MetricKey, horizontalBarChartHeight, useReportMetric } from './reportMe
 import { escapeTooltipText, withTooltipContent } from './tooltipText';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import type { AnalyticsAxes } from '../../hooks/useAnalyticsAxes';
-import type { AnalyticsAxis } from '../../services/analytics';
+import { analyticsFieldKey, type AnalyticsAxis } from '../../services/analytics';
 import { drawerMenuItemSx } from '../../theme/formSx';
 import { useTranslation } from 'react-i18next';
 import { formatCount, formatPercentPoints, formatSharePercent } from '../../i18n/formatters';
@@ -26,7 +28,7 @@ import { useReportTableLabels } from './useReportTableLabels';
 import { useBudgetAggregate } from './useBudgetAggregate';
 import { useAxisValueOptions } from './useReportOptions';
 import { ReportFteNotice, ReportMeasureSelect, useMeasureText, useReportMeasure } from './reportMeasure';
-import { axisListColumn, reportListLink, reportListPicks, rowListGroup } from './reportListLink';
+import { reportListLink, reportListPicks, rowListGroup } from './reportListLink';
 import AnalyticsGroupCell from './AnalyticsGroupCell';
 import { useHiddenCategoryCounts } from './useHiddenCategoryCounts';
 import { LinkCellRenderer } from '../../components/grid/renderers';
@@ -43,13 +45,13 @@ const SPLIT_LEGEND_HEIGHT = 48;
 const EMPTY_SHARE = '—';
 
 /**
- * The dimension named in the address when it is enabled, else the default one. Kept in the address
+ * The dimension named in the address when it is enabled, else the first enabled one. Kept in the address
  * with `replace`, like the item type, so a link opens the report on that dimension.
  */
 function useReportAxis(axes: AnalyticsAxes): [AnalyticsAxis | null, (id: string) => void] {
   const [params, setParams] = useSearchParams();
   const raw = params.get(AXIS_PARAM);
-  const axis = axes.enabled.find((candidate) => candidate.id === raw) ?? axes.defaultAxis ?? axes.enabled[0] ?? null;
+  const axis = axes.enabled.find((candidate) => candidate.id === raw) ?? axes.enabled[0] ?? null;
   const setAxis = useCallback((id: string) => {
     setParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -61,7 +63,7 @@ function useReportAxis(axes: AnalyticsAxes): [AnalyticsAxis | null, (id: string)
 }
 
 export default function AnalyticsCategoryReport() {
-  const { t } = useTranslation(["ops"]);
+  const { t } = useTranslation(["ops", "master-data"]);
   const locale = useLocale();
   const printing = useReportPrinting();
   const budgetColumns = useBudgetColumns();
@@ -103,10 +105,15 @@ export default function AnalyticsCategoryReport() {
   const analyticsAxes = reportFilters.analyticsAxes;
   const [axis, setAxis] = useReportAxis(analyticsAxes);
   const axisId = axis?.id ?? null;
-  // Headers and the picker take the label; sentences take the name, or a lowercase form for the default
-  // dimension without one ("OPEX by analytics dimension").
-  const dimensionLabel = axis ? analyticsAxes.label(axis) : t('reports.columns.analyticsCategory');
-  const dimensionInSentence = axis?.name?.trim() || t('reports.analyticsCategory.defaultDimensionInSentence');
+  // No enabled dimension once they are known: an empty state in place of the chart and the table.
+  const noDimension = analyticsAxes.ready && !analyticsAxes.isError && !axis;
+  const { hasLevel } = useAuth();
+  const navigate = useNavigate();
+  // The right and the route of the dimensions page's New dimension.
+  const canCreateDimension = hasLevel('analytics', 'member');
+  // Headers, the picker and sentences take the dimension's name ("OPEX by Cost pool").
+  const dimensionLabel = axis ? axis.name : t('reports.columns.analyticsCategory');
+  const dimensionInSentence = axis?.name ?? '';
   // Values belong to one dimension and lines differ between OPEX and CAPEX: either switch drops the exclusions.
   useEffect(() => {
     setExcludedCategories((prev) => (prev.length > 0 ? [] : prev));
@@ -121,11 +128,11 @@ export default function AnalyticsCategoryReport() {
   ], [categoryOptions.options, t]);
 
   // The server groups the kept lines by their value on the dimension (none: unassigned), one sum per
-  // year, the first year's largest first. Until the dimensions are known, nothing is asked: the
-  // report would group on the default dimension, then again on the one in the address. The same
-  // holds for the budget columns: it would ask for Budget, then for the default column.
+  // year, the first year's largest first. Until the dimensions and the budget columns are known,
+  // nothing is asked (it would ask for Budget, then for the default column); without an enabled
+  // dimension, nothing either: the report stays empty.
   const settingsReady = analyticsAxes.ready && budgetColumns.ready;
-  const request = useMemo(() => (reportFilters.queryFilters == null || !settingsReady ? null : analyticsRequest({
+  const request = useMemo(() => (reportFilters.queryFilters == null || !settingsReady || !axisId ? null : analyticsRequest({
     axisId,
     years,
     metric,
@@ -135,7 +142,7 @@ export default function AnalyticsCategoryReport() {
   })), [reportFilters.queryFilters, settingsReady, axisId, years, metric, excludedCategories, measure]);
   const report = useBudgetAggregate(scope, request, { keepPrevious: true });
   // The lines of every value, in one aggregate: asked only when the address turns the detail on.
-  const detailRequest = useMemo(() => (detail && reportFilters.queryFilters != null && settingsReady ? analyticsLinesRequest({
+  const detailRequest = useMemo(() => (detail && reportFilters.queryFilters != null && settingsReady && axisId ? analyticsLinesRequest({
     scope,
     axisId,
     years,
@@ -146,7 +153,7 @@ export default function AnalyticsCategoryReport() {
   }) : null), [detail, reportFilters.queryFilters, settingsReady, scope, axisId, years, metric, excludedCategories, measure]);
   const detailReport = useBudgetAggregate(scope, detailRequest, { keepPrevious: true });
   // The OPEX and CAPEX sums of every value, in one aggregate: asked only when the split is on.
-  const natureRequest = useMemo(() => (split && reportFilters.queryFilters != null && settingsReady ? analyticsNatureRequest({
+  const natureRequest = useMemo(() => (split && reportFilters.queryFilters != null && settingsReady && axisId ? analyticsNatureRequest({
     axisId,
     years,
     metric,
@@ -167,7 +174,7 @@ export default function AnalyticsCategoryReport() {
   const firstYear = requestFirstYear(request, Y);
   // A value opens the list filtered on it and on the bar, in a new tab; the total row stays plain.
   const listPicks = useMemo(() => reportListPicks(reportFilters), [reportFilters]);
-  const axisColumn = axis ? axisListColumn(axis) : null;
+  const axisColumn = axis ? analyticsFieldKey(axis.id) : null;
   // The list shows the lines the row counts: the report's window, and with FTE the lines that declare it.
   const fteOnly = measure === 'fte';
   const valueLink = useCallback((row: { groupName?: string | null }) => {
@@ -521,7 +528,7 @@ export default function AnalyticsCategoryReport() {
                 sx={reportFilterSelectSx}
               >
                 {analyticsAxes.enabled.map((option) => (
-                  <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>{analyticsAxes.label(option)}</MenuItem>
+                  <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>{option.name}</MenuItem>
                 ))}
               </TextField>
             </ReportFilter>
@@ -627,7 +634,7 @@ export default function AnalyticsCategoryReport() {
           scope,
           measure,
           ...reportFilters.exportParams,
-          // The dimension the screen resolved (the address's, else the default one).
+          // The dimension the screen resolved (the address's, else the first enabled one).
           axis: axisId,
           startYear,
           endYear,
@@ -637,9 +644,22 @@ export default function AnalyticsCategoryReport() {
           split: split ? 'nature' : 'none',
         },
         fileBase: measureText.fileName(`analytics-${scope}-${years[0]}-${years[years.length - 1]}`),
+        // Without any dimension there is nothing to export.
+        disabled: !axisId,
       }}
-      onExportChartPng={() => chartRef.current?.download(measureText.fileName(`analytics-${scope}-${years[0]}-${years[years.length - 1]}`))}
+      onExportChartPng={noDimension ? undefined : () => chartRef.current?.download(measureText.fileName(`analytics-${scope}-${years[0]}-${years[years.length - 1]}`))}
     >
+      {noDimension ? (
+        // No enabled dimension: nothing to group on. The line says so and offers a new dimension.
+        <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="center" sx={{ py: 6 }} data-testid="analytics-report-no-dimension">
+          <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('reports.analyticsCategory.noDimension')}</Typography>
+          {canCreateDimension && (
+            <Button variant="contained" size="small" onClick={() => navigate(`${ANALYTICS_DIMENSIONS_PATH}/new/overview`)}>
+              {t('master-data:analytics.newDimension')}
+            </Button>
+          )}
+        </Stack>
+      ) : (
       <Stack direction="column" spacing={2} alignItems="stretch">
         <Box sx={{ minWidth: 0 }}>
           <ChartCard ref={chartRef} title={t('reports.shared.chart')} options={chartOptions} height={chartHeight} />
@@ -657,6 +677,7 @@ export default function AnalyticsCategoryReport() {
           <ReportFteNotice scope={scope} request={request} result={report.data} columnLabel={(column) => `${budgetColumns.label(column.metric)} ${column.year}`} />
         </Paper>
       </Stack>
+      )}
       <ReportDataStatus loading={busy} error={report.isError} onRetry={() => void report.refetch()} />
     </ReportLayout>
   );

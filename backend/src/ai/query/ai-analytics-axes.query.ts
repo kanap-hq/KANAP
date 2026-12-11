@@ -1,11 +1,11 @@
 import type { EntityManager } from 'typeorm';
 import type { AnalyticsAxesService, AnalyticsAxisRow } from '../../analytics/analytics-axes.service';
-import { ANALYTICS_CSV_PREFIX, axisRequiredFor, DEFAULT_ANALYTICS_AXIS_LABELS } from '../../analytics/analytics-axes.util';
+import { ANALYTICS_CSV_PREFIX, axisRequiredFor } from '../../analytics/analytics-axes.util';
 import { AXIS_APPLIES_TO, type AxisAppliesTo } from '../../analytics/analytics-axis.entity';
 import { listLinkedFields, type LinkedFieldRow } from '../../analytics/analytics-linked-values.service';
 import { toIsoOrNull as iso } from '../../common/to-iso-or-null';
 import { defaultColumnTitle } from '../import/ai-import-titles';
-import { AI_SCREEN_LANGUAGES, type AiScreenLanguage } from '../ai-unread-families';
+import type { AiScreenLanguage } from '../ai-unread-families';
 import { compareText, dateMatch, numberMatch, paged, setMatch, textMatch } from './ai-support.query';
 
 /**
@@ -23,9 +23,6 @@ export const AI_AXIS_STATUSES = ['enabled', 'disabled'] as const;
 export const AI_AXIS_NATURES: readonly AxisAppliesTo[] = AXIS_APPLIES_TO;
 export const AI_AXIS_BOOLEANS = ['true', 'false'] as const;
 
-/** The field of `budget_lines` that holds the line's value on the default dimension. */
-export const AI_DEFAULT_ANALYTICS_FIELD = 'analytics_category';
-
 export const AI_AXIS_VALUES_NOTE = 'The values of a dimension are the family analytics_categories, filtered on axis_code (the dimension\'s code). '
   + 'A budget line\'s value on a dimension is the budget_lines field named by `field`. '
   + '`linked_fields` are the fields the dimension fills (run_build, or analytics:<code> of another dimension): each of its values '
@@ -34,10 +31,8 @@ export const AI_AXIS_VALUES_NOTE = 'The values of a dimension are the family ana
 export type AiAnalyticsAxisRow = {
   id: string;
   code: string;
-  /** The name, or the screen's label of the unnamed default dimension in the person's language. */
   name: string;
   description: string | null;
-  is_default: boolean;
   /** opex, capex, or null for both natures. */
   applies_to: AxisAppliesTo | null;
   /** The setting, kept on a disabled dimension. */
@@ -72,11 +67,6 @@ export type AiAnalyticsAxesOpts = {
 
 export const ANALYTICS_AXIS_SORTS = new Set(['code', 'name', 'sort_order', 'status', 'created_at', 'updated_at']);
 
-/** The label the screens show for the unnamed default dimension, in the person's language (English when unknown). */
-export function defaultAxisLabel(language: AiScreenLanguage | null): string {
-  return DEFAULT_ANALYTICS_AXIS_LABELS[Math.max(AI_SCREEN_LANGUAGES.indexOf(language ?? 'en'), 0)];
-}
-
 /**
  * The Run or build linked field by its name on screen (`field_name` of a dimension's `linked_fields`
  * and of a value's `linked_values`): the title the import template and the values screen give that
@@ -101,16 +91,13 @@ export async function aiAxisLinks(opts: Pick<AiAnalyticsAxesOpts, 'manager' | 't
 
 /** A dimension of the screen's service as the family's row. */
 export function toAiAnalyticsAxisRow(axis: AnalyticsAxisRow, language: AiScreenLanguage | null, links?: AiAxisLinks): AiAnalyticsAxisRow {
-  const name = axis.name && axis.name.trim() ? axis.name : null;
-  const named = (value: string | null) => (value && value.trim() ? value : defaultAxisLabel(language));
   const fields = links?.fields ?? [];
   const filledBy = fields.find((field) => field.target_axis_id === axis.id);
   return {
     id: axis.id,
     code: axis.code,
-    name: name ?? defaultAxisLabel(language),
+    name: axis.name,
     description: axis.description ?? null,
-    is_default: axis.is_default === true,
     applies_to: axis.applies_to ?? null,
     required: axis.required === true,
     required_for: AXIS_APPLIES_TO.filter((scope) => axisRequiredFor(axis, scope)),
@@ -118,13 +105,12 @@ export function toAiAnalyticsAxisRow(axis: AnalyticsAxisRow, language: AiScreenL
     status: axis.status,
     disabled_at: iso(axis.disabled_at),
     sort_order: Number(axis.sort_order ?? 0),
-    // The default keeps `analytics_category` whatever its state; another dimension is a field of
-    // budget_lines while enabled only (`withAnalyticsAxisFields`).
-    field: axis.is_default ? AI_DEFAULT_ANALYTICS_FIELD : axis.status === 'enabled' ? `${ANALYTICS_CSV_PREFIX}${axis.code}` : null,
+    // A dimension is a field of budget_lines while enabled only (`withAnalyticsAxisFields`).
+    field: axis.status === 'enabled' ? `${ANALYTICS_CSV_PREFIX}${axis.code}` : null,
     linked_fields: fields.filter((field) => field.axis_id === axis.id).map((field) => (field.field === 'run_build'
       ? { field: 'run_build', field_name: runBuildFieldName(language) }
-      : { field: `${ANALYTICS_CSV_PREFIX}${links!.codeById.get(field.target_axis_id ?? '') ?? ''}`, field_name: named(field.target_axis_name) })),
-    filled_by: filledBy ? named(filledBy.axis_name) : null,
+      : { field: `${ANALYTICS_CSV_PREFIX}${links!.codeById.get(field.target_axis_id ?? '') ?? ''}`, field_name: field.target_axis_name ?? '' })),
+    filled_by: filledBy ? filledBy.axis_name : null,
     created_at: iso(axis.created_at),
     updated_at: iso(axis.updated_at),
   };
@@ -145,7 +131,6 @@ function filtered(rows: AiAnalyticsAxisRow[], query: Record<string, any>): AiAna
   return rows.filter((row) => textMatch(row.code, filters?.code)
     && textMatch(row.name, filters?.name)
     && textMatch(row.description, filters?.description)
-    && setMatch(String(row.is_default), filters?.is_default)
     && setMatch(row.applies_to, filters?.applies_to)
     && setMatch(String(row.required), filters?.required)
     && requiredForMatch(row.required_for, filters?.required_for)
@@ -203,7 +188,6 @@ export async function listAiAnalyticsAxes(
 /** The group key of a row, for the in-memory aggregate; a dimension required for both natures counts in both. */
 export function analyticsAxisGroupValues(row: AiAnalyticsAxisRow, groupBy: string): Array<string | null> {
   switch (groupBy) {
-    case 'is_default': return [String(row.is_default)];
     case 'applies_to': return [row.applies_to];
     case 'required': return [String(row.required)];
     case 'required_for': return row.required_for.length ? [...row.required_for] : [null];

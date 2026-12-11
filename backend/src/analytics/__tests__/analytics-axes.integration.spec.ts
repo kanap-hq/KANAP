@@ -18,11 +18,7 @@ import {
   AnalyticsCategoryCreateDto,
   AnalyticsCategoryUpdateDto,
 } from '../dto/analytics.dto';
-import {
-  ensureDefaultAnalyticsAxis,
-  loadAnalyticsAxes,
-  resolveDefaultAxisId,
-} from '../analytics-axes.util';
+import { loadAnalyticsAxes } from '../analytics-axes.util';
 import { backendPid, closeRunner, committed, openTenantTransaction, waitUntilBlocked } from '../../cost-centers/__tests__/cost-center-test-helpers';
 import {
   context,
@@ -30,6 +26,7 @@ import {
   expectRefused,
   linkValue,
   runSpecs,
+  seedAxis,
   seedLine,
   seedTenant,
   services,
@@ -38,108 +35,88 @@ import {
 } from './analytics-test-helpers';
 import { expectCodedRefusal } from '../../common/__tests__/coded-refusal';
 
-// Analytics dimensions and their values against a real database: the default
-// dimension (one per tenant, locked, an identity that survives renames and
-// reorders), codes and names, deletes, a value's fixed dimension, the same
+// Analytics dimensions and their values against a real database: no dimension
+// stands apart (the former default one deletes, disables and narrows like the
+// others), codes and names, deletes, a value's fixed dimension, the same
 // value name in two dimensions, value deletes (single and bulk), the list
 // scope, the line types a dimension and a value apply to (`applies_to`, with
 // their coherence and its race), and the tenant bootstrap. The cross-tenant cases live in
 // analytics-axes-tenant-isolation.integration.spec.ts.
 
-async function testOneDefaultPerTenant() {
+async function testNoDimensionStandsApart() {
   await withRollback(async (runner) => {
-    const tenantId = await seedTenant(runner, 'default');
-    // A tenant inserted raw has no dimension: reads never create one.
-    assert.equal(await resolveDefaultAxisId(runner.manager, tenantId), null);
+    const tenantId = await seedTenant(runner, 'ordinary');
+    // A tenant inserted raw has no dimension, and nothing creates one on the way.
     assert.deepEqual(await loadAnalyticsAxes(runner.manager, tenantId), []);
-
-    const first = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
-    const again = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
-    assert.equal(again, first, 'ensureDefaultAnalyticsAxis is idempotent');
-    assert.equal(await resolveDefaultAxisId(runner.manager, tenantId, { create: true }), first);
-    const axes = await loadAnalyticsAxes(runner.manager, tenantId);
-    assert.deepEqual(axes.map((axis) => [axis.code, axis.name, axis.is_default, axis.status]), [['default', null, true, 'enabled']]);
-
-    // The database refuses a second default, whatever its code.
-    await expectRefused(runner, /uniq_analytics_axes_tenant_default/, () => runner.query(
-      `INSERT INTO analytics_axes (tenant_id, code, name, is_default) VALUES ($1, 'other', 'Other default', true)`,
-      [tenantId],
-    ));
-    // The API never writes is_default.
     const { axes: svc } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
     const nature = await svc.create({ code: 'nature', name: 'Nature', is_default: true } as any, ctx);
-    assert.equal(nature.is_default, false);
-    await svc.update(nature.id, { is_default: true } as any, ctx);
-    assert.equal((await svc.get(nature.id, ctx)).is_default, false);
-    assert.equal(await resolveDefaultAxisId(runner.manager, tenantId), first);
+    assert.equal(nature.sort_order, 1, 'the first dimension of a tenant');
+    assert.ok(!('is_default' in nature), 'a dimension carries no is_default');
+    assert.deepEqual((await loadAnalyticsAxes(runner.manager, tenantId)).map((axis) => axis.code), ['nature'], 'only the dimension created');
+    const listed = await svc.list(ctx);
+    assert.ok(listed.items.every((axis) => !('is_default' in axis)), 'the list carries no is_default');
+    // The column is gone: a raw write of it fails.
+    await expectRefused(runner, /column "is_default" of relation "analytics_axes" does not exist/, () => runner.query(
+      `INSERT INTO analytics_axes (tenant_id, code, name, is_default) VALUES ($1, 'other', 'Other', true)`,
+      [tenantId],
+    ));
   });
 }
 
-async function testDefaultIsLocked() {
+/** The former default dimension (code `cost_pool` since the migration) is deleted, disabled and narrowed like any other. */
+async function testFormerDefaultIsOrdinary() {
   await withRollback(async (runner) => {
-    const tenantId = await seedTenant(runner, 'locked');
+    const tenantId = await seedTenant(runner, 'former-default');
+    const { axes: svc, values } = services(runner.manager);
+    const ctx = context(runner.manager, tenantId);
+    const poolId = await seedAxis(runner, tenantId, 'cost_pool', 'Cost pool', { sort_order: 0 });
+    const value = await values.create({ axis_id: poolId, name: 'Licences' }, null, ctx);
+
+    assert.equal((await svc.update(poolId, { applies_to: 'opex' }, ctx)).applies_to, 'opex', 'it narrows to OPEX lines');
+    assert.equal((await svc.update(poolId, { applies_to: 'capex' }, ctx)).applies_to, 'capex', 'and to CAPEX lines');
+    await svc.update(poolId, { applies_to: null }, ctx);
+    const disabled = await svc.update(poolId, { status: 'disabled' }, ctx);
+    assert.equal(disabled.status, 'disabled', 'it is disabled');
+    await svc.update(poolId, { status: 'enabled' }, ctx);
+    // Raw SQL too: no CHECK keeps it enabled or for both natures any more.
+    await runner.query(`UPDATE analytics_axes SET status = 'disabled', disabled_at = now(), applies_to = 'capex' WHERE tenant_id = $1 AND id = $2`, [tenantId, poolId]);
+    await runner.query(`UPDATE analytics_axes SET status = 'enabled', disabled_at = NULL, applies_to = NULL WHERE tenant_id = $1 AND id = $2`, [tenantId, poolId]);
+
+    // Deleted: refused while it has values, as any dimension, then once they are gone.
+    await expectRefused(runner, /Cost pool still has 1 value\. Delete them first\./, () => svc.delete(poolId, ctx));
+    await values.delete(value.id, null, ctx);
+    await svc.delete(poolId, ctx);
+    await expectRefused(runner, /Dimension not found\./, () => svc.get(poolId, ctx));
+    assert.deepEqual(await loadAnalyticsAxes(runner.manager, tenantId), [], 'a tenant without dimensions is a normal state');
+  });
+}
+
+/** Every dimension has a name; the labels the screens once showed for the unnamed default are ordinary names. */
+async function testEveryDimensionHasAName() {
+  await withRollback(async (runner) => {
+    const tenantId = await seedTenant(runner, 'named');
     const { axes: svc } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
-    const defaultId = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
-
-    await expectRefused(runner, /^This dimension cannot be disabled: older files and AI questions use it\./, () =>
-      svc.update(defaultId, { status: 'disabled' }, ctx));
-    await expectRefused(runner, /^This dimension cannot be disabled/, () =>
-      svc.update(defaultId, { disabled_at: '2030-01-01' }, ctx));
-    // Re-stating the enabled state is not a change.
-    await svc.update(defaultId, { status: 'enabled' }, ctx);
-    await expectRefused(runner, /^This dimension cannot be deleted: older files and AI questions use it\./, () =>
-      svc.delete(defaultId, ctx));
-    // After a reorder the message still names the dimension being edited, not a position.
-    const first = await svc.create({ code: 'first', name: 'First', sort_order: -10 }, ctx);
-    await expectRefused(runner, /^This dimension cannot be deleted/, () => svc.delete(defaultId, ctx));
-    await svc.delete(first.id, ctx);
-    // The CHECK refuses the same when the service is bypassed.
-    await expectRefused(runner, /analytics_axes_default_enabled_check/, () => runner.query(
-      `UPDATE analytics_axes SET status = 'disabled', disabled_at = now() WHERE tenant_id = $1 AND id = $2`,
-      [tenantId, defaultId],
-    ));
-
-    // Name NULL only on the default.
-    await expectRefused(runner, /analytics_axes_name_required_check/, () => runner.query(
+    await expectRefused(runner, /null value in column "name"/, () => runner.query(
       `INSERT INTO analytics_axes (tenant_id, code, name) VALUES ($1, 'unnamed', NULL)`,
       [tenantId],
     ));
     await expectRefused(runner, /Name is required\./, () => svc.create({ code: 'unnamed' }, ctx));
-    const renamed = await svc.update(defaultId, { name: '  Catégorie analytique ' }, ctx);
-    assert.equal(renamed.name, 'Catégorie analytique');
-    const cleared = await svc.update(defaultId, { name: '' }, ctx);
-    assert.equal(cleared.name, null, 'clearing the default name stores NULL');
-    const nature = await svc.create({ code: 'nature', name: 'Nature' }, ctx);
+    const nature = await svc.create({ code: 'nature', name: '  Catégorie analytique ' }, ctx);
+    assert.equal(nature.name, 'Catégorie analytique');
     await expectRefused(runner, /Name is required\./, () => svc.update(nature.id, { name: null }, ctx));
+    await expectRefused(runner, /Name is required\./, () => svc.update(nature.id, { name: '' }, ctx));
     await expectRefused(runner, /analytics_axes_name_check/, () => runner.query(
       `UPDATE analytics_axes SET name = ' Nature' WHERE tenant_id = $1 AND id = $2`,
       [tenantId, nature.id],
     ));
-  });
-}
-
-async function testDefaultSurvivesRenameAndReorder() {
-  await withRollback(async (runner) => {
-    const tenantId = await seedTenant(runner, 'identity');
-    const { axes: svc } = services(runner.manager);
-    const ctx = context(runner.manager, tenantId);
-    const defaultId = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
-    const nature = await svc.create({ code: 'nature', name: 'Nature' }, ctx);
-    assert.equal(nature.sort_order, 1, 'a new dimension goes last');
-
-    await svc.update(nature.id, { sort_order: -5 }, ctx);
-    await svc.update(defaultId, { name: 'Catégorie analytique', code: 'categorie' }, ctx);
-    const axes = await loadAnalyticsAxes(runner.manager, tenantId);
-    assert.deepEqual(axes.map((axis) => axis.code), ['nature', 'categorie'], 'order follows sort_order');
-    assert.equal(await resolveDefaultAxisId(runner.manager, tenantId), defaultId, 'the default is an identity');
-    assert.equal(axes.find((axis) => axis.is_default)?.id, defaultId);
-    // A value created without a dimension still lands in the original default.
-    const { values } = services(runner.manager);
-    const value = await values.create({ name: 'Licences' }, null, ctx);
-    assert.equal(value.axis_id, defaultId);
-    assert.equal(value.axis_is_default, true);
+    for (const name of ['Analytics dimension', 'Dimension analytique']) {
+      const named = await svc.update(nature.id, { name }, ctx);
+      assert.equal(named.name, name, `${name} is an ordinary name`);
+    }
+    const other = await svc.create({ code: 'other', name: 'Analysedimension' }, ctx);
+    assert.equal(other.name, 'Analysedimension');
   });
 }
 
@@ -201,27 +178,6 @@ async function testCodesAndNames() {
   });
 }
 
-async function testDefaultLabelsAreReserved() {
-  await withRollback(async (runner) => {
-    const tenantId = await seedTenant(runner, 'reserved');
-    const { axes: svc } = services(runner.manager);
-    const ctx = context(runner.manager, tenantId);
-    const defaultId = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
-    // The label an unnamed default shows, in any of the four languages and any case.
-    for (const name of ['Analytics dimension', 'ANALYTICS DIMENSION', 'dimension analytique', 'Analysedimension', 'Dimensión Analítica', ' Analytics dimension ']) {
-      await expectRefused(runner, /^This name is reserved for the default dimension\./, () =>
-        svc.create({ code: 'copy', name }, ctx));
-    }
-    const nature = await svc.create({ code: 'nature', name: 'Nature' }, ctx);
-    await expectRefused(runner, /^This name is reserved for the default dimension\./, () =>
-      svc.update(nature.id, { name: 'Dimension analytique' }, ctx));
-    // Close names stay free, and the default itself may carry one of its labels.
-    await svc.update(nature.id, { name: 'Analytics dimensions' }, ctx);
-    const named = await svc.update(defaultId, { name: 'Analytics dimension' }, ctx);
-    assert.equal(named.name, 'Analytics dimension');
-  });
-}
-
 async function testDimensionDelete() {
   await withRollback(async (runner) => {
     const tenantId = await seedTenant(runner, 'axis-delete');
@@ -258,16 +214,20 @@ async function testValueNeedsDimension() {
       [tenantId],
     ));
 
-    // Without a dimension a value goes into the default one, created on the way for a raw tenant.
-    const licences = await values.create({ name: ' Licences ', description: ' Software ' }, null, ctx);
-    const defaultId = await resolveDefaultAxisId(runner.manager, tenantId);
-    assert.equal(licences.axis_id, defaultId);
-    assert.equal(licences.name, 'Licences');
-    assert.equal(licences.description, 'Software');
-    assert.equal(licences.axis_is_default, true);
-    assert.equal(licences.axis_name, null);
+    // A value names its dimension: without one it is refused on the axis_id field, and nothing is created.
+    for (const axisId of [undefined, null, '']) {
+      await expectRefused(runner, /^Choose the dimension of the value\./, () =>
+        values.create({ axis_id: axisId as any, name: 'Licences' }, null, ctx));
+    }
+    const refusal = await values.create({ name: 'Licences' }, null, ctx).then(() => null, (error) => error);
+    assert.equal(refusal?.response?.field, 'axis_id', 'the refusal names the field');
+    assert.deepEqual(await loadAnalyticsAxes(runner.manager, tenantId), [], 'no dimension created on the way');
 
     const nature = await axes.create({ code: 'nature', name: 'Nature' }, ctx);
+    const licences = await values.create({ axis_id: nature.id, name: ' Licences ', description: ' Software ' }, null, ctx);
+    assert.equal(licences.name, 'Licences');
+    assert.equal(licences.description, 'Software');
+    assert.ok(!('axis_is_default' in licences), 'a value carries no axis_is_default');
     const hardware = await values.create({ axis_id: nature.id, name: 'Hardware' }, null, ctx);
     assert.equal(hardware.axis_id, nature.id);
     assert.equal(hardware.axis_name, 'Nature');
@@ -285,9 +245,9 @@ async function testValueDimensionIsFixed() {
     const tenantId = await seedTenant(runner, 'value-fixed');
     const { axes, values } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
-    const defaultId = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
+    const defaultId = await seedAxis(runner, tenantId, 'cost_pool', 'Cost pool');
     const nature = await axes.create({ code: 'nature', name: 'Nature' }, ctx);
-    const value = await values.create({ name: 'Licences' }, null, ctx);
+    const value = await values.create({ axis_id: defaultId, name: 'Licences' }, null, ctx);
 
     await expectRefused(runner, /A value cannot move to another dimension\./, () =>
       values.update(value.id, { axis_id: nature.id }, null, ctx));
@@ -327,8 +287,9 @@ async function testSameNameInTwoDimensions() {
     const tenantId = await seedTenant(runner, 'other');
     const { axes, values } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
+    const pool = await axes.create({ code: 'cost_pool', name: 'Cost pool' }, ctx);
     const nature = await axes.create({ code: 'nature', name: 'Nature' }, ctx);
-    const inDefault = await values.create({ name: 'Other' }, null, ctx);
+    const inDefault = await values.create({ axis_id: pool.id, name: 'Other' }, null, ctx);
     const inNature = await values.create({ axis_id: nature.id, name: 'Other' }, null, ctx);
     assert.notEqual(inDefault.id, inNature.id);
 
@@ -338,9 +299,8 @@ async function testSameNameInTwoDimensions() {
       status: 400, code: 'ANALYTICS_VALUE_NAME_TAKEN', message: 'A value named other already exists in Nature.',
       field: 'name', params: { name: 'other' },
     }, () => values.create({ axis_id: nature.id, name: 'other' }, null, ctx), runner);
-    // An unnamed default reads in a sentence as "the analytics dimension".
-    await expectRefused(runner, /A value named OTHER already exists in the analytics dimension\./, () =>
-      values.create({ name: 'OTHER' }, null, ctx));
+    await expectRefused(runner, /A value named OTHER already exists in Cost pool\./, () =>
+      values.create({ axis_id: pool.id, name: 'OTHER' }, null, ctx));
     const services2 = await values.create({ axis_id: nature.id, name: 'Services' }, null, ctx);
     await expectRefused(runner, /A value named Other already exists in Nature\./, () =>
       values.update(services2.id, { name: 'Other' }, null, ctx));
@@ -359,10 +319,11 @@ async function testValueDelete() {
     const tenantId = await seedTenant(runner, 'value-delete');
     const { values } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
-    const licences = await values.create({ name: 'Licences' }, null, ctx);
-    const services1 = await values.create({ name: 'Services' }, null, ctx);
-    const hardware = await values.create({ name: 'Hardware' }, null, ctx);
-    const spare = await values.create({ name: 'Spare' }, null, ctx);
+    const axis_id = await seedAxis(runner, tenantId, 'cost_pool', 'Cost pool');
+    const licences = await values.create({ axis_id, name: 'Licences' }, null, ctx);
+    const services1 = await values.create({ axis_id, name: 'Services' }, null, ctx);
+    const hardware = await values.create({ axis_id, name: 'Hardware' }, null, ctx);
+    const spare = await values.create({ axis_id, name: 'Spare' }, null, ctx);
     const opex = await seedLine(runner, 'opex', tenantId);
     const capex = await seedLine(runner, 'capex', tenantId);
     await linkValue(runner, 'opex', tenantId, opex, licences.axis_id, licences.id);
@@ -407,14 +368,15 @@ async function testListScopeAndFilters() {
     const tenantId = await seedTenant(runner, 'list');
     const { axes, values } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
+    const pool = await axes.create({ code: 'cost_pool', name: 'Cost pool' }, ctx);
     const nature = await axes.create({ code: 'nature', name: 'Nature' }, ctx);
-    await values.create({ name: 'Licences' }, null, ctx);
-    const retired = await values.create({ name: 'Retired', status: 'disabled' }, null, ctx);
+    await values.create({ axis_id: pool.id, name: 'Licences' }, null, ctx);
+    const retired = await values.create({ axis_id: pool.id, name: 'Retired', status: 'disabled' }, null, ctx);
     assert.equal(retired.status, 'disabled');
     await values.create({ axis_id: nature.id, name: 'Hardware' }, null, ctx);
 
     const names = (result: { items: Array<{ name: string }> }) => result.items.map((item) => item.name);
-    assert.deepEqual(names(await values.list({}, ctx)), ['Licences', 'Hardware'], 'enabled only by default, the default dimension first');
+    assert.deepEqual(names(await values.list({}, ctx)), ['Licences', 'Hardware'], 'enabled only by default, in the dimensions\' order');
     assert.deepEqual(names(await values.list({ includeDisabled: '1' }, ctx)), ['Licences', 'Retired', 'Hardware']);
     assert.deepEqual(names(await values.list({ includeDisabled: true }, ctx)), ['Licences', 'Retired', 'Hardware'], 'the AI passes a boolean');
     assert.deepEqual(names(await values.list({ status: 'disabled' }, ctx)), ['Retired']);
@@ -431,7 +393,7 @@ async function testListScopeAndFilters() {
       ['Hardware'],
     );
     assert.deepEqual(
-      names(await values.list({ filters: JSON.stringify({ axis_name: { filterType: 'set', values: ['Analytics dimension'] } }) }, ctx)),
+      names(await values.list({ filters: JSON.stringify({ axis_name: { filterType: 'set', values: ['Cost pool'] } }) }, ctx)),
       ['Licences'],
     );
     assert.deepEqual(names(await values.list({ q: 'lic' }, ctx)), ['Licences']);
@@ -442,11 +404,12 @@ async function testListScopeAndFilters() {
     assert.deepEqual(names(await values.list({}, { manager: runner.manager })), ['Licences', 'Hardware']);
 
     const listed = await axes.list(ctx);
-    assert.deepEqual(listed.items.map((axis) => [axis.code, axis.is_default]), [['default', true], ['nature', false]]);
+    assert.deepEqual(listed.items.map((axis) => axis.code), ['cost_pool', 'nature']);
+    assert.ok(listed.items.every((axis) => !('is_default' in axis)), 'no dimension stands apart');
   });
 }
 
-async function testNewTenantHasItsDefault() {
+async function testNewTenantHasTheRecommendedDimensions() {
   await withRollback(async (runner) => {
     const manager = runner.manager;
     const tenants = new TenantsService(
@@ -457,15 +420,16 @@ async function testNewTenantHasItsDefault() {
     const slug = `ax-boot-${randomUUID().slice(0, 8)}`;
     const tenant = await tenants.createTenant({ slug, name: 'Analytics bootstrap' }, { manager });
     const axes = await loadAnalyticsAxes(manager, tenant.id);
-    // The default named as the cost pool, then the other recommended dimensions (lot D), for both natures, optional.
+    // The four recommended dimensions (lot D), the cost pool an ordinary one of code cost_pool, for both natures, optional.
     const expected = [
-      ['default', 'Cost pool', true, null, false],
-      ['it_tower', 'IT tower', false, null, false],
-      ['purpose', 'Purpose', false, null, false],
-      ['priority', 'Priority', false, null, false],
+      ['cost_pool', 'Cost pool', null, false],
+      ['it_tower', 'IT tower', null, false],
+      ['purpose', 'Purpose', null, false],
+      ['priority', 'Priority', null, false],
     ];
-    assert.deepEqual(axes.map((axis) => [axis.code, axis.name, axis.is_default, axis.applies_to, axis.required]), expected);
-    // Creating the same slug again runs the seeds on the existing tenant: still one default, nothing more.
+    assert.deepEqual(axes.map((axis) => [axis.code, axis.name, axis.applies_to, axis.required]), expected);
+    assert.ok(axes.every((axis) => !('is_default' in axis)), 'no dimension created apart');
+    // Creating the same slug again runs the seeds on the existing tenant: nothing more.
     await tenants.createTenant({ slug, name: 'Analytics bootstrap' }, { manager });
     assert.equal((await loadAnalyticsAxes(manager, tenant.id)).length, expected.length);
   });
@@ -478,7 +442,6 @@ async function testAppliesTo() {
     const tenantId = await seedTenant(runner, 'applies');
     const { axes: svc } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
-    const defaultId = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
 
     // Create: absent is both (null), and each value is stored and returned.
     const both = await svc.create({ code: 'both', name: 'Both' }, ctx);
@@ -520,14 +483,6 @@ async function testAppliesTo() {
       }
     }
 
-    // The default dimension applies to both: refused by the service, then by the CHECK.
-    await expectRefused(runner, /^The default dimension applies to OPEX and CAPEX lines\./, () =>
-      svc.update(defaultId, { applies_to: 'opex' }, ctx));
-    await svc.update(defaultId, { applies_to: null }, ctx);
-    await expectRefused(runner, /analytics_axes_default_applies_check/, () => runner.query(
-      `UPDATE analytics_axes SET applies_to = 'capex' WHERE tenant_id = $1 AND id = $2`,
-      [tenantId, defaultId],
-    ));
     await expectRefused(runner, /analytics_axes_applies_to_check/, () => runner.query(
       `UPDATE analytics_axes SET applies_to = 'both' WHERE tenant_id = $1 AND id = $2`,
       [tenantId, capex.id],
@@ -535,7 +490,7 @@ async function testAppliesTo() {
 
     // List, get and the shared loader return it.
     const listed = new Map((await svc.list(ctx)).items.map((axis) => [axis.id, axis.applies_to]));
-    assert.equal(listed.get(defaultId), null);
+    assert.equal(listed.get(explicitNull.id), null);
     assert.equal(listed.get(both.id), 'opex');
     assert.equal(listed.get(capex.id), 'capex');
     assert.equal((await svc.get(capex.id, ctx)).applies_to, 'capex');
@@ -550,7 +505,6 @@ async function testRequired() {
     const tenantId = await seedTenant(runner, 'required');
     const { axes: svc } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
-    const defaultId = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
 
     // Create: absent is optional (false); true is stored and returned.
     const optional = await svc.create({ code: 'optional', name: 'Optional' }, ctx);
@@ -558,12 +512,11 @@ async function testRequired() {
     const menu = await svc.create({ code: 'menu', name: 'Menu', required: true }, ctx);
     assert.equal(menu.required, true);
 
-    // Update: absent keeps, a boolean is written; the default dimension may be required.
+    // Update: absent keeps, a boolean is written.
     assert.equal((await svc.update(menu.id, { name: 'Menu 2' }, ctx)).required, true, 'absent keeps');
     assert.equal((await svc.update(menu.id, { required: null }, ctx)).required, true, 'null keeps');
     assert.equal((await svc.update(menu.id, { required: false }, ctx)).required, false);
     assert.equal((await svc.update(optional.id, { required: true }, ctx)).required, true);
-    assert.equal((await svc.update(defaultId, { required: true }, ctx)).required, true, 'the default dimension may be required');
 
     // The audit carries it before and after.
     const [audit] = await runner.query(
@@ -595,7 +548,6 @@ async function testRequired() {
 
     // List, get and the shared loader return it.
     const listed = new Map((await svc.list(ctx)).items.map((axis) => [axis.id, axis.required]));
-    assert.equal(listed.get(defaultId), true);
     assert.equal(listed.get(menu.id), false);
     assert.equal(listed.get(optional.id), true);
     assert.equal((await svc.get(optional.id, ctx)).required, true);
@@ -615,7 +567,6 @@ async function testMissingAndUnusable() {
     const tenantId = await seedTenant(runner, 'missing');
     const { axes, values } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
-    await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
 
     const menu = await axes.create({ code: 'menu', name: 'Menu' }, ctx);
     assert.deepEqual(
@@ -813,10 +764,6 @@ async function testValueAppliesToFollowsItsDimension() {
     const ppe = await axes.create({ code: 'ppe', name: 'PP&E type', applies_to: 'capex' }, ctx);
     await expectRefused(runner, /^The PP&E type dimension is for CAPEX lines only\./, () =>
       values.create({ axis_id: ppe.id, name: 'Run', applies_to: 'opex' }, null, ctx));
-    // The default dimension applies to both: its values may take either type.
-    const inDefault = await values.create({ name: 'Default capex', applies_to: 'capex' }, null, ctx);
-    assert.equal(inDefault.applies_to, 'capex');
-    assert.equal(inDefault.axis_is_default, true);
   });
 }
 
@@ -950,18 +897,17 @@ async function testCsvImportRacesAClearAndNarrow() {
 }
 
 runSpecs('analytics-axes.integration.spec', [
-  testOneDefaultPerTenant,
-  testDefaultIsLocked,
-  testDefaultSurvivesRenameAndReorder,
+  testNoDimensionStandsApart,
+  testFormerDefaultIsOrdinary,
+  testEveryDimensionHasAName,
   testCodesAndNames,
-  testDefaultLabelsAreReserved,
   testDimensionDelete,
   testValueNeedsDimension,
   testValueDimensionIsFixed,
   testSameNameInTwoDimensions,
   testValueDelete,
   testListScopeAndFilters,
-  testNewTenantHasItsDefault,
+  testNewTenantHasTheRecommendedDimensions,
   testAppliesTo,
   testRequired,
   testMissingAndUnusable,

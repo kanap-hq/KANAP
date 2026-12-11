@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
-import { loadAnalyticsAxes, isAxisActive, analyticsAxisLabel, type AnalyticsAxisInfo } from '../../../analytics/analytics-axes.util';
+import { loadAnalyticsAxes, isAxisActive, type AnalyticsAxisInfo } from '../../../analytics/analytics-axes.util';
+import { analyticsDimensionChoiceText } from '../../ai-analytics-dimensions-context';
 import { BULK_MAX_ROWS, type BulkChanges, type BulkEditResult } from '../../../common/bulk-edit/bulk-edit';
 import { budgetLineReferenceNumbers } from '../../../common/resolve-item-id';
 import { BUDGET_NATURES, naturesAnd } from '../../../spend/budget-nature';
@@ -97,10 +98,10 @@ const COLUMN: Record<Exclude<BulkField, 'dimension'>, string> = {
 /** The fields of the filter: those that aim at lines (no amount, which needs years). Dimensions are `analytics:<code>`. */
 export const BUDGET_LINE_BULK_FILTER_FIELDS = [
   'nature', 'status', 'product_name', 'supplier', 'paying_company', 'account', 'cost_center', 'contract',
-  'owner_it', 'owner_business', 'run_build', 'analytics_category',
+  'owner_it', 'owner_business', 'run_build',
 ] as const;
 const ANALYTICS_PREFIX = 'analytics:';
-const ACCEPTED_FILTERS = `${BUDGET_LINE_BULK_FILTER_FIELDS.join(', ')}, and analytics:<code> for another dimension`;
+const ACCEPTED_FILTERS = `${BUDGET_LINE_BULK_FILTER_FIELDS.join(', ')}, and analytics:<code> for a dimension`;
 /** The fields whose values are closed lists, worded on the card as the list does. */
 const WORDED_FILTER_FIELDS = new Set(['status', 'run_build', 'nature']);
 
@@ -123,7 +124,7 @@ export const BulkUpdateBudgetLinesInputSchema = z.object({
     .describe('The new value: a cost center code or name, an account number, a company or supplier name or reference, a person\'s name or email, run or build, a dimension value\'s name. '
       + 'null empties the field (not the account nor the paying company).'),
   dimension: z.string().trim().min(1).max(200).optional()
-    .describe('With field dimension: the dimension, by its code or its name.'),
+    .describe('With field dimension: the dimension, by its code or its name. Required: when the person does not say which dimension, ask.'),
   company: z.string().trim().min(1).max(300).optional()
     .describe('With field account, only when the account number is in several charts of accounts: the company whose chart holds it.'),
   rows: z.array(z.string().trim().min(1).max(40)).min(1).max(BULK_MAX_ROWS).optional()
@@ -599,7 +600,6 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
     if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? 'Invalid input.');
     const raw = parsed.data;
     if (raw.dimension !== undefined && raw.field !== 'dimension') throw new BadRequestException('dimension goes with field dimension.');
-    if (raw.field === 'dimension' && raw.dimension === undefined) throw new BadRequestException('Name the dimension (dimension) whose value changes.');
     if (raw.company !== undefined && raw.field !== 'account') throw new BadRequestException('company goes with field account: it names the chart of accounts.');
     if (raw.update_linked_values !== undefined && raw.field !== 'dimension') throw new BadRequestException('update_linked_values goes with field dimension: only a dimension value has linked fields.');
     return { ...raw };
@@ -609,8 +609,8 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
   private async resolveChange(context: AiExecutionContextWithManager, request: Request): Promise<ResolvedChange> {
     const { field, value } = request;
     if (field === 'dimension') {
-      const axis = await this.resolveDimension(context, request.dimension!);
-      const name = analyticsAxisLabel(axis);
+      const axis = await this.resolveDimension(context, request.dimension);
+      const name = axis.name;
       if (value === null) return { changes: { analytics_values: { [axis.id]: null } }, dimension: name, valueLabel: null };
       const found = await this.records.findDimensionValue(context, axis.id, value);
       if (!found) throw new NotFoundException(`"${value}" is not a value of the dimension "${name}".`);
@@ -694,14 +694,18 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
     return { changes: { account_id: rows[0].id }, dimension: null, valueLabel: rows[0].label };
   }
 
-  /** An enabled dimension of the lines, by its code or its name. */
-  private async resolveDimension(context: AiExecutionContextWithManager, ref: string): Promise<AnalyticsAxisInfo> {
-    const wanted = ref.toLowerCase();
+  /**
+   * An enabled dimension of the lines, by its code (`analytics:<code>` accepted) or its name. None
+   * named, or one the workspace does not have: refused with the dimensions to choose from.
+   */
+  private async resolveDimension(context: AiExecutionContextWithManager, ref: string | undefined): Promise<AnalyticsAxisInfo> {
     const axes = (await loadAnalyticsAxes(context.manager, context.tenantId)).filter((axis) => isAxisActive(axis));
+    if (!ref) throw new BadRequestException(`Name the dimension (dimension) whose value changes. ${analyticsDimensionChoiceText(axes)}`);
+    const wanted = ref.toLowerCase().startsWith(ANALYTICS_PREFIX) ? ref.slice(ANALYTICS_PREFIX.length).toLowerCase() : ref.toLowerCase();
     const found = axes.filter((axis) => axis.code.toLowerCase() === wanted || axis.id === wanted)
-      .concat(axes.filter((axis) => (axis.name ?? '').trim().toLowerCase() === wanted));
+      .concat(axes.filter((axis) => axis.name.trim().toLowerCase() === wanted));
     if (found.length === 0) {
-      throw new NotFoundException(`No dimension "${ref}" on the budget lines. The dimensions: ${axes.map((axis) => `${analyticsAxisLabel(axis)} (${axis.code})`).join(', ') || 'none'}.`);
+      throw new NotFoundException(`No dimension "${ref}" on the budget lines. ${analyticsDimensionChoiceText(axes)}`);
     }
     return found[0];
   }
@@ -774,11 +778,9 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
     const axes = await loadAnalyticsAxes(context.manager, context.tenantId);
     const parts: StoredFilterPart[] = keys.map((key) => {
       const value = filters[key];
-      const label = key === 'analytics_category'
-        ? analyticsAxisLabel(axes.find((axis) => axis.is_default) ?? { name: null })
-        : key.startsWith(ANALYTICS_PREFIX)
-          ? analyticsAxisLabel(axes.find((axis) => axis.code === key.slice(ANALYTICS_PREFIX.length)) ?? { name: key.slice(ANALYTICS_PREFIX.length) })
-          : undefined;
+      const label = key.startsWith(ANALYTICS_PREFIX)
+        ? axes.find((axis) => axis.code === key.slice(ANALYTICS_PREFIX.length))?.name ?? key.slice(ANALYTICS_PREFIX.length)
+        : undefined;
       if (typeof value === 'string') {
         const field = registry.fields[key];
         return { key, ...(label ? { label } : {}), op: field?.type === 'text' ? 'contains' as const : 'in' as const, values: [value.trim()] };

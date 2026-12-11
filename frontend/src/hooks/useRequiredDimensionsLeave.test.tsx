@@ -2,7 +2,6 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { Link, MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
-import type { TFunction } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../config/ThemeContext';
 import type { AnalyticsAxis } from '../services/analytics';
@@ -19,7 +18,7 @@ import { useRequiredDimensionsLeave } from './useRequiredDimensionsLeave';
 import { confirmLeave, isLeaveGuarded, useInAppLinkGuard, useLeaveGuard } from './leaveGuard';
 
 const axis = (id: string, name: string, extra: Partial<AnalyticsAxis> = {}): AnalyticsAxis => ({
-  id, code: id, name, description: null, sort_order: 0, is_default: false, applies_to: null,
+  id, code: id, name, description: null, sort_order: 0, applies_to: null,
   required: true, status: 'enabled', disabled_at: null, ...extra,
 } as AnalyticsAxis);
 
@@ -49,7 +48,7 @@ function setup(initial: Props) {
   function Harness({ lineId, canEdit = true, axes, values }: Props) {
     const root = React.useRef<HTMLDivElement | null>(null);
     // The page's dimensions: scoped to OPEX lines, as `useAnalyticsAxes({ scope: 'opex' })` gives them.
-    const dimensions = React.useMemo(() => buildAnalyticsAxes(axes, translation.t as unknown as TFunction, true, false, undefined, 'opex'), [axes]);
+    const dimensions = React.useMemo(() => buildAnalyticsAxes(axes, true, false, undefined, 'opex'), [axes]);
     const leave = useRequiredDimensionsLeave({ scope: 'opex', lineId, canEdit, axes: dimensions, values: () => values, root });
     current.leave = leave;
     // The page registers it as its leave guard, as the workspaces do.

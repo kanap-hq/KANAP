@@ -86,7 +86,7 @@ import { contractMismatchesAgainstLine, lineMismatchesAgainstContract } from '..
 import { AiReadProbe, analyticsAxisFields, getAiEntityRegistry, resolveAiEntityRegistry } from './registries';
 import { taskRelatedFamily } from './registries/tasks.registry';
 import { budgetFteFields, budgetLineTotalFieldsOf, budgetPairOfKey, isBudgetMoneyKey } from './registries/budget-amount-fields';
-import { analyticsAxisLabel, AnalyticsAxisInfo, axisAppliesTo, loadAnalyticsAxes, parseAnalyticsFieldKey } from '../../analytics/analytics-axes.util';
+import { AnalyticsAxisInfo, axisAppliesTo, loadAnalyticsAxes, parseAnalyticsFieldKey } from '../../analytics/analytics-axes.util';
 import { buildRef, entityNotFound, isUuid, resolveAiEntityReference } from '../ai-entity-reference.util';
 import { AiPolicyService } from '../ai-policy.service';
 import { LinkedReads, loadLinkedReads } from '../../common/relations/linked-reads';
@@ -453,7 +453,7 @@ function contractPageAmountTotals(rows: any[]): AiAmountTotals {
 }
 
 /**
- * The value of each enabled non-default analytics dimension under its AI key
+ * The value of each enabled analytics dimension under its AI key
  * (`analytics:<code>`): read from the engine's key, or from the AI key on a
  * detail row already converted by `withDetailAiKeys`.
  */
@@ -506,9 +506,6 @@ function budgetItemMetadata(
     to_check_names: budgetLineCheckNames(toCheck, language),
     owner_it: scalar(row.owner_it_name),
     owner_business: scalar(row.owner_business_name),
-    analytics_category: registry.fields.analytics_category?.nature && registry.fields.analytics_category.nature !== row.nature
-      ? null
-      : scalar(row.analytics_category_name),
     ...analyticsAxisMetadata(row, registry),
     cost_center: scalar(row.cost_center_label),
     budget_holder: scalar(row.budget_holder_name),
@@ -1088,7 +1085,7 @@ export class AiQueryExecutor {
       const target = link.target_axis_id ? axisById.get(link.target_axis_id) : undefined;
       return {
         field: link.field === 'run_build' ? 'run_build' : `analytics:${target?.code ?? ''}`,
-        field_name: link.field === 'run_build' ? runBuildFieldName(language) : target ? analyticsAxisLabel(target) : null,
+        field_name: link.field === 'run_build' ? runBuildFieldName(language) : target ? target.name : null,
         value: link.field === 'run_build'
           ? (link.run_build ? RUN_BUILD_LABELS[words][link.run_build] ?? link.run_build : null)
           : link.target_category_name,
@@ -1103,7 +1100,7 @@ export class AiQueryExecutor {
       created_at: row.created_at ?? null,
       updated_at: row.updated_at ?? null,
       metadata: {
-        axis: axis ? analyticsAxisLabel(axis) : null,
+        axis: axis ? axis.name : null,
         axis_code: axis ? axis.code : null,
         applies_to: scalar(row.applies_to),
         // The value's position in its dimension (the manual order).
@@ -1604,7 +1601,6 @@ export class AiQueryExecutor {
       metadata: {
         code: row.code,
         name: row.name,
-        is_default: row.is_default,
         applies_to: row.applies_to,
         required: row.required,
         required_for: row.required_for.join(', ') || null,

@@ -14,9 +14,10 @@ import { ensureCapexDimensions } from '../../analytics/capex-dimensions.seed';
 import { assertOwnDimensions, fixtureRows, serve, waitForEnd } from './demo-data-e2e-helpers';
 
 // The sample data load end to end (demo-data-e2e-helpers.ts) into a workspace activated before the
-// recommended dimensions (an unnamed, empty default dimension and the three required CAPEX
-// dimensions): it loads too, the cost pool goes on the default dimension, the investment type
-// stands for the purpose, the PP&E type follows the cost pool.
+// recommended dimensions (its former default dimension, empty, named by the migration that made it
+// ordinary, and the three required CAPEX dimensions): it loads too, the cost pool comes as a
+// dimension of its own, the former default stays as it is, the investment type stands for the
+// purpose, the PP&E type follows the cost pool.
 
 async function testOlderWorkspace() {
   const svc: Services = buildServices();
@@ -28,8 +29,11 @@ async function testOlderWorkspace() {
     // As the seed left a workspace before lot D.
     await inTenant(tenantId, async (m) => {
       await m.query(`DELETE FROM analytics_categories WHERE tenant_id = $1`, [tenantId]);
-      await m.query(`DELETE FROM analytics_axes WHERE tenant_id = $1 AND NOT is_default`, [tenantId]);
-      await m.query(`UPDATE analytics_axes SET name = NULL, description = NULL WHERE tenant_id = $1 AND is_default`, [tenantId]);
+      await m.query(`DELETE FROM analytics_axes WHERE tenant_id = $1 AND code <> 'cost_pool'`, [tenantId]);
+      await m.query(
+        `UPDATE analytics_axes SET code = 'analytics-dimension', name = 'Analytics dimension', description = NULL WHERE tenant_id = $1 AND code = 'cost_pool'`,
+        [tenantId],
+      );
       await ensureCapexDimensions(m, tenantId);
     });
     await served.demo.load({ tenantId, actorId: a.ownerId, host: `${a.slug}.lvh.me` });
@@ -48,10 +52,12 @@ async function testOlderWorkspace() {
     const capex = fixtureRows('15-capex-items.csv').length;
     const count = (code: string, nature: string) => rows.find((row) => row.code === code && row.nature === nature)?.n ?? 0;
     assert.deepEqual([...new Set(rows.map((row) => row.code))],
-      ['business_domain', 'default', 'investment_type', 'it_tower', 'ppe_type', 'priority', 'recurrence', 'reference'], 'no purpose next to the investment type');
-    assert.equal(rows.find((row) => row.code === 'default')?.name, 'Cost pool', 'the empty default dimension became the cost pool');
+      ['analytics-dimension', 'business_domain', 'cost_pool', 'investment_type', 'it_tower', 'ppe_type', 'priority', 'recurrence', 'reference'],
+      'no purpose next to the investment type');
+    assert.equal(rows.find((row) => row.code === 'cost_pool')?.name, 'Cost pool', 'the cost pool is a dimension of its own');
+    assert.deepEqual([count('analytics-dimension', 'opex'), count('analytics-dimension', 'capex')], [0, 0], 'the former default dimension is left as it is');
     await assertOwnDimensions(tenantId, 'en');
-    for (const code of ['default', 'it_tower', 'business_domain']) {
+    for (const code of ['cost_pool', 'it_tower', 'business_domain']) {
       assert.deepEqual([count(code, 'opex'), count(code, 'capex')], [opex, capex], `${code}: every line`);
     }
     for (const code of ['ppe_type', 'investment_type', 'priority']) {

@@ -153,6 +153,7 @@ const BUDGET_LINE_FIELDS: HistoryFields = {
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
   row_version: hidden('concurrency counter'),
+  // The former default dimension's value, in the entries written before it became ordinary.
   analytics_category_id: hidden('derived category', 'analytics_category'),
   budget_rev: hidden('budget revision counter'),
   search_vector: hidden('search index'),

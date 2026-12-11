@@ -754,7 +754,6 @@
   },
   "analytics": {
     "title": "Dimensions analytiques",
-    "analyticsCategoryFallback": "Dimension analytique",
     "noOptions": "Aucune valeur trouvée",
     "newValue": "Nouvelle valeur",
     "newDimension": "Nouvelle dimension",
@@ -765,7 +764,6 @@
     "openDimension": "Ouvrir {{name}}",
     "markedDimension": "{{name}}, {{marks}}",
     "disabledMark": "Désactivée",
-    "defaultMark": "Par défaut",
     "enableToAddValues": "Activez cette dimension pour ajouter des valeurs.",
     "export": "Exporter les valeurs",
     "import": "Importer les valeurs",
@@ -809,10 +807,8 @@
       "linkedFields": "Champs liés"
     },
     "hints": {
-      "nameDefault": "Laissez vide pour afficher « {{label}} » dans la langue de chaque personne.",
       "code": "Sert de nom de colonne dans les fichiers CSV : analytics:{{code}}. Le modifier change le nom de la colonne.",
       "codeCreate": "Sert de nom de colonne dans les fichiers CSV. Lettres minuscules, chiffres, - ou _.",
-      "defaultLocked": "Cette dimension ne peut être ni désactivée ni supprimée : {{agent}} et l'API s'en servent quand aucune dimension n'est nommée.",
       "valueDimensionAppliesTo": {
         "opex": "La dimension {{dimension}} est réservée aux lignes OPEX.",
         "capex": "La dimension {{dimension}} est réservée aux lignes CAPEX."
@@ -850,7 +846,6 @@
       "linkedValues_one": "{{count}} valeur liée est aussi supprimée.",
       "linkedValues_other": "{{count}} valeurs liées sont aussi supprimées.",
       "filledBy": "{{dimension}} renseigne cette dimension : ce champ lié est aussi retiré.",
-      "filledBy_default": "La dimension analytique renseigne cette dimension : ce champ lié est aussi retiré.",
       "valueUsed_one": "Elle est retirée de {{count}} ligne budgétaire. Ces données ne peuvent pas être récupérées.",
       "valueUsed_other": "Elle est retirée de {{count}} lignes budgétaires. Ces données ne peuvent pas être récupérées.",
       "valuesUsed_one": "{{count}} valeur sélectionnée est utilisée : elle est retirée de {{lines}}. Ces données ne peuvent pas être récupérées.",
@@ -956,7 +951,8 @@
     "addValue": "Ajouter « {{value}} »",
     "valueCreationRecord": "La valeur",
     "dimensionCreationRecord": "La dimension",
-    "empty": "Aucune valeur pour l'instant."
+    "empty": "Aucune valeur pour l'instant.",
+    "noDimension": "Créez d'abord une dimension pour y ajouter des valeurs."
   },
   "businessProcesses": {
     "title": "Processus métier",

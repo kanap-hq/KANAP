@@ -429,11 +429,14 @@ export function ReportView({
   const choices = matching?.choices ?? [];
   const undone = choices.filter((choice): choice is Unmatch => choice.kind === 'unmatch');
   const dimensionNames = useMemo(() => namesOfDimensions(report, axes.axes), [report, axes.axes]);
-  // A dimension by its name (the default one without a name by its label), a column by the list's label: never a code.
+  // A dimension by its name (its code only when nothing names it), a column by the list's label.
   const columnName = (column: string, name?: string | null): string => {
     const own = name?.trim();
     if (own) return own;
-    if (column.startsWith(ANALYTICS_COLUMN)) return dimensionNames.get(column.slice(ANALYTICS_COLUMN.length)) ?? axes.label({ name: null });
+    if (column.startsWith(ANALYTICS_COLUMN)) {
+      const code = column.slice(ANALYTICS_COLUMN.length);
+      return dimensionNames.get(code) ?? code;
+    }
     return fileColumnLabel(column, columns, t);
   };
   // A field an update changes: a column by the screen's name, an amount by its column's name and its year or month.

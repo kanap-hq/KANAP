@@ -20,30 +20,18 @@ Kostenart                   IT-Bereich
   Externe Dienstleistungen    Arbeitsplatz
 ```
 
-### Die Standarddimension
-
-Jeder Arbeitsbereich hat eine Standarddimension. In einem neuen Arbeitsbereich ist es die **Kostenart**. Ohne Namen erscheint sie als **Analysedimension**, in der Sprache jeder Person. Hatte Ihr Arbeitsbereich bereits Analysewerte, gehören sie zu dieser Dimension, und jede Zeile behält ihren Wert.
-
-Die Standarddimension hat eine besondere Rolle:
-
-- Sie gilt immer für OPEX- und CAPEX-Zeilen: Ihr Feld **Verwendet für** ist gesperrt. Siehe [OPEX- oder CAPEX-Dimensionen](#opex-oder-capex-dimensionen).
-- Sie kann weder deaktiviert noch gelöscht werden. Ihr Arbeitsbereich hat keine Schaltfläche **Löschen**, und das Infosymbol neben **Lebenszyklus** nennt den Grund: „Diese Dimension kann weder deaktiviert noch gelöscht werden: Kad und die API verwenden sie, wenn keine Dimension genannt wird.“
-- Fragen an Kad zur Analysekategorie verwenden sie. Siehe [Analysedimensionen in Kad](#analysedimensionen-in-plaid). In einer Budgetdatei hat jede Dimension ihre eigene Spalte, die Standarddimension eingeschlossen: Siehe [Ein Budget aus einer Tabellenkalkulation laden](budget-file.md).
-- Sie bleibt die Standarddimension, wenn Sie sie umbenennen, ihren Code ändern oder sie in der Reihenfolge der Dimensionen verschieben.
-- Ihre Bezeichnung ist reserviert: Keine andere Dimension kann „Analysedimension“ heißen, und das gilt für jede Sprache der App.
-
 ### Empfohlene Dimensionen
 
 Ein neuer Arbeitsbereich beginnt mit vier empfohlenen Dimensionen und ihren Werten, in der Sprache des Arbeitsbereichs. Sie sind aktiviert, gelten für OPEX- und CAPEX-Zeilen, und keine ist erforderlich:
 
 | Dimension | Code | Werte, in Reihenfolge |
 |---|---|---|
-| **Kostenart** | `default` | Hardware, Software, Internes Personal, Externes Personal, Externe Dienstleistungen, Gebäude und Energie, Telekommunikation, Sonstiges |
+| **Kostenart** | `cost_pool` | Hardware, Software, Internes Personal, Externes Personal, Externe Dienstleistungen, Gebäude und Energie, Telekommunikation, Sonstiges |
 | **IT-Bereich** | `it_tower` | Rechenzentrum, Rechenleistung, Speicher, Netzwerk, Plattform, Druck, Arbeitsplatz, Anwendung, Betrieb und Support, Sicherheit und Compliance, IT-Management |
 | **Zweck** | `purpose` | Ersatz, Kapazität, Produktivität, Sicherheit, Compliance, Wachstum, Sonstiges |
 | **Priorität** | `priority` | Zwingend, Hoch, Mittel, Niedrig |
 
-- Die Kostenart ist die Standarddimension. Kostenarten und IT-Bereiche folgen dem Modell TBM (Technology Business Management).
+- Kostenarten und IT-Bereiche folgen dem Modell TBM (Technology Business Management).
 - Jede Dimension und jeder Wert hat eine Beschreibung, damit Ihr Team Zeilen einheitlich klassifiziert.
 - Die Sprache ist die des Arbeitsbereichs: die Sprache des Browsers beim Start der Testphase oder die für eine Installation auf Ihren eigenen Servern eingestellte Sprache. Ein Zurücksetzen des Arbeitsbereichs legt sie in dieser Sprache neu an.
 - Sie funktionieren wie jede andere Dimension. Sie können sie und ihre Werte umbenennen, Werte hinzufügen, die Reihenfolge ändern, eine davon erforderlich machen, sie deaktivieren oder löschen.
@@ -53,13 +41,14 @@ Ein neuer Arbeitsbereich beginnt mit vier empfohlenen Dimensionen und ihren Wert
 - Die Dimensionen, die dem Arbeitsbereich fehlen, sind anfangs angekreuzt, außer **Wiederkehr**. Eine bereits vorhandene Dimension ist ausgegraut und als **Bereits vorhanden** markiert, mit ihrem Namen im Arbeitsbereich, zum Beispiel **Bereits vorhanden (Investment type)**: Eine ältere Dimension **Investment type** steht für den Zweck.
 - **Sprache der Namen** beginnt bei Ihrer Bildschirmsprache.
 - Klicken Sie auf **Hinzufügen**. Eine Meldung nennt, was angelegt wurde, zum Beispiel „3 Dimensionen hinzugefügt: Kostenart, IT-Bereich, Zweck.“
-- Die Kostenart kommt auf die Standarddimension, wenn diese weder einen Namen noch Werte hat. Andernfalls wird sie als neue Dimension mit dem Code `cost_pool` angelegt.
 - Trägt eine andere Dimension bereits den Namen, erhält die neue eine Nummer, zum Beispiel **Priorität (2)**.
 - Das [Audit-Protokoll](audit-log.md) erfasst jede angelegte Dimension und jeden angelegten Wert.
 
 **Arbeitsbereiche, die vor den empfohlenen Dimensionen angelegt wurden**, behalten drei Dimensionen zur Klassifizierung von CAPEX-Zeilen, die für **Nur CAPEX** gelten, erforderlich und aktiviert sind: **PP&E type** (`ppe_type`: Hardware, Software), **Investment type** (`investment_type`: Replacement, Capacity, Productivity, Security, Conformity, Business growth, Other) und **Priority** (`priority`: Mandatory, High, Medium, Low). Ihre Namen und Werte sind englisch. Sie funktionieren wie jede andere Dimension.
 
 Der Code einer Dimension benennt ihre Spalte in der Budgetdatei, zum Beispiel `analytics:it_tower`. Wenn Sie einen Code ändern, trägt eine vor der Änderung exportierte Datei noch den alten Spaltennamen und wird mit „Unknown dimension“ abgelehnt. Exportieren Sie eine neue Datei. Siehe [Ein Budget aus einer Tabellenkalkulation laden](budget-file.md).
+
+**Ältere Arbeitsbereiche** hatten eine Dimension mit dem Code `default`, die ihre ersten Analysewerte enthielt. Sie behält ihren Namen, ihre Werte und die Werte auf den Zeilen. Ihr Code wurde zu `cost_pool`, wenn sie den Namen der Kostenart trug, sonst zu einem aus ihrem Namen gebildeten Code. Hatte sie keinen Namen, erhielt sie die Bezeichnung, die sie anzeigte, in der Sprache des Arbeitsbereichs. Eine vor dieser Änderung exportierte Budgetdatei hat eine Spalte `analytics:default` und wird mit „Unknown dimension“ abgelehnt. Exportieren Sie eine neue Datei.
 
 ---
 
@@ -68,8 +57,7 @@ Der Code einer Dimension benennt ihre Spalte in der Budgetdatei, zum Beispiel `a
 Navigieren Sie zu **Stammdaten > Analysedimensionen** (im Abschnitt **Finanzen**).
 
 1. **Prüfen Sie die empfohlenen Dimensionen**: Ein neuer Arbeitsbereich hat bereits **Kostenart**, **IT-Bereich**, **Zweck** und **Priorität**, mit ihren Werten. Wählen Sie eine in der Auswahlleiste aus, um ihre Werte zu sehen. Benennen Sie einen Wert um, fügen Sie einen hinzu oder deaktivieren Sie die, die Sie nicht brauchen. Ein älterer Arbeitsbereich kann sie mit **Empfohlene Dimensionen** hinzufügen. Siehe [Empfohlene Dimensionen](#empfohlene-dimensionen).
-2. **Benennen Sie die Standarddimension**, wenn sie noch „Analysedimension“ zeigt: Wählen Sie sie in der Auswahlleiste aus, klicken Sie auf **Bearbeiten** und geben Sie dann in ihrem Arbeitsbereich einen Namen ein.
-3. **Fügen Sie eine Dimension hinzu**, wenn Sie das Budget aus einem weiteren Blickwinkel lesen möchten: Klicken Sie in der Auswahlleiste auf **Neu** und fügen Sie dann mit **Neuer Wert** ihre Werte hinzu.
+2. **Fügen Sie eine Dimension hinzu**, wenn Sie das Budget aus einem weiteren Blickwinkel lesen möchten: Klicken Sie in der Auswahlleiste auf **Neu** und fügen Sie dann mit **Neuer Wert** ihre Werte hinzu.
 
 **Tipp**: Beginnen Sie mit einigen Dimensionen und jeweils 5 bis 10 Werten. Eine einheitliche Benennung macht die Listen übersichtlicher.
 
@@ -81,13 +69,13 @@ Navigieren Sie zu **Stammdaten > Analysedimensionen** (im Abschnitt **Finanzen**
 
 Unter dem Titel zeigt ein graues Band Ihre Dimensionen in ihrer Reihenfolge, mit je einer quadratischen Schaltfläche. Es sieht aus wie die Auswahl der Kontenpläne und funktioniert genauso. Eine deaktivierte Dimension ist als **Deaktiviert** markiert. Eine Dimension, die nur für eine Zeilenart gilt, ist als **Nur OPEX** oder **Nur CAPEX** markiert. Jede Schaltfläche zeigt den vollständigen Namen ihrer Dimension. Bei vielen Dimensionen umbrechen die Schaltflächen auf mehrere Reihen, und die Aktionen bleiben rechts in der ersten Reihe. Auf einem schmalen Bildschirm stehen die Aktionen in einer eigenen Reihe.
 
-- Klicken Sie auf eine Schaltfläche, um die Werte dieser Dimension aufzulisten. Die ausgewählte Schaltfläche ist gefüllt. Die Seitenadresse speichert Ihre Wahl, sodass ein gespeicherter Link mit derselben Dimension öffnet. Ohne Wahl öffnet die Seite mit der Standarddimension.
+- Klicken Sie auf eine Schaltfläche, um die Werte dieser Dimension aufzulisten. Die ausgewählte Schaltfläche ist gefüllt. Die Seitenadresse speichert Ihre Wahl, sodass ein gespeicherter Link mit derselben Dimension öffnet. Ohne Wahl öffnet die Seite mit der ersten aktivierten Dimension in der Reihenfolge.
 - Rechts im Band öffnet **Bearbeiten** den Arbeitsbereich der ausgewählten Dimension. Wenn Sie Dimensionen nur lesen dürfen, heißt die Schaltfläche **Öffnen**.
 - **Neu** daneben erstellt eine Dimension (erfordert `analytics:member`).
 - **Empfohlene Dimensionen** fügt die empfohlenen Dimensionen hinzu, die dem Arbeitsbereich fehlen (erfordert `analytics:admin`). Siehe [Empfohlene Dimensionen](#empfohlene-dimensionen).
 - **Neu ordnen** legt die Reihenfolge der Dimensionen fest (erfordert `analytics:member`). Die Schaltfläche ist deaktiviert, solange es nur eine Dimension gibt. Siehe [Dimensionen ordnen](#dimensionen-ordnen).
 
-Mit einer einzigen Dimension zeigt das Band eine Schaltfläche und die Werte.
+Mit einer einzigen Dimension zeigt das Band eine Schaltfläche und die Werte. Ein Arbeitsbereich kann auch gar keine Dimension haben, zum Beispiel nachdem die letzte gelöscht wurde: Legen Sie mit **Neu** eine an, oder fügen Sie die empfohlenen Dimensionen hinzu.
 
 ### Werteliste
 
@@ -145,22 +133,22 @@ Eine neue Dimension kommt in der Reihenfolge der Dimensionen an die letzte Stell
 
 - **Kopfzeile**: der Name der Dimension. Klicken Sie darauf, um die Dimension umzubenennen. **Zurück** / **Weiter** bewegen sich durch die Dimensionen in ihrer Reihenfolge, und die Schließen-Schaltfläche führt zur Seite mit dieser Dimension zurück
 - **Hauptbereich**: eine Nutzungszeile, dann die **Beschreibung**. Die Nutzungszeile nennt die Anzahl der Werte und der Budgetzeilen, die einen davon tragen, OPEX und CAPEX zusammen, zum Beispiel „12 Werte · Verwendet von 29 Zeilen“. **Verwendet von 29 Zeilen** ist ein Link: Er öffnet diese Zeilen in der Liste der Budgetzeilen, in einem neuen Tab, aktivierte und deaktivierte Zeilen eingeschlossen. Eine Dimension, die keine Zeile verwendet, zeigt „Noch nicht verwendet“, eine ohne Werte „Noch keine Werte.“ Solange die Dimension deaktiviert ist, erscheint die Anzahl ohne Link
-- **Bereich Eigenschaften** rechts, in drei Gruppen: die Dimension selbst (**Name**, **Code**, **Erforderlich**, **Offene Werte**), was ihre Werte erreichen (**Verwendet für**, **Verknüpfte Felder**), dann **Lebenszyklus**
+- **Bereich Eigenschaften** rechts, in drei Gruppen: die Dimension selbst (**Code**, **Erforderlich**, **Offene Werte**), was ihre Werte erreichen (**Verwendet für**, **Verknüpfte Felder**), dann **Lebenszyklus**
 
-**Automatisches Speichern**: Jede Änderung wird von selbst gespeichert. Es gibt keine Schaltfläche zum Speichern. Textfelder werden gespeichert, wenn Sie sie verlassen (drücken Sie in **Name** und **Code** Enter, um sofort zu speichern); der Schalter **Erforderlich** und der Lebenszyklus werden gespeichert, sobald Sie sie ändern. Wird eine Änderung abgelehnt, erscheint der Grund unter dem Feld, das sie verursacht hat, zum Beispiel ein doppelter Code unter **Code**. Ein in der Kopfzeile abgelehnter Name wird oben auf der Seite angezeigt.
+**Automatisches Speichern**: Jede Änderung wird von selbst gespeichert. Es gibt keine Schaltfläche zum Speichern. Textfelder werden gespeichert, wenn Sie sie verlassen (drücken Sie im Titel und in **Code** Enter, um sofort zu speichern); der Schalter **Erforderlich** und der Lebenszyklus werden gespeichert, sobald Sie sie ändern. Wird eine Änderung abgelehnt, erscheint der Grund unter dem Feld, das sie verursacht hat, zum Beispiel ein doppelter Code unter **Code**. Ein in der Kopfzeile abgelehnter Name wird oben auf der Seite angezeigt.
 
 ### Felder einer Dimension
 
 | Feld | Was Sie eingeben |
 |---|---|
-| **Name** | Bis zu 200 Zeichen. Namen sind unabhängig von Groß- und Kleinschreibung eindeutig. Pflicht, außer bei der Standarddimension: Lassen Sie ihn dort leer, um „Analysedimension“ in der Sprache jeder Person anzuzeigen. Die Bezeichnung der Standarddimension ist in jeder Sprache der App reserviert („Analytics dimension“, „Dimension analytique“, „Analysedimension“, „Dimensión analítica“), unabhängig von Groß- und Kleinschreibung: Eine andere Dimension mit einem dieser Namen wird mit „This name is reserved for the default dimension.“ abgelehnt |
+| **Name** | Bis zu 200 Zeichen. Namen sind unabhängig von Groß- und Kleinschreibung eindeutig. Pflicht. Geben Sie ihn im Titel oben auf der Seite der Dimension ein |
 | **Code** | 1 bis 40 Zeichen: Kleinbuchstaben, Ziffern, `-` oder `_`, beginnend mit einem Buchstaben oder einer Ziffer. Jeder Code ist eindeutig. Der Code benennt die Spalte der Dimension in den OPEX- und CAPEX-Dateien, sodass eine Änderung des Codes diesen Spaltennamen ändert. Budgetzeilen behalten ihre Werte, wenn sich der Code ändert |
 | **Beschreibung** | Wofür die Dimension da ist, damit Teammitglieder Zeilen einheitlich klassifizieren |
-| **Erforderlich** | Ein Schalter. Ist er eingeschaltet, braucht jede neue Zeile der Arten, für die die Dimension verwendet wird, einen Wert in ihr, und eine Zeile mit einem Wert kann ihn nicht mehr verlieren. Siehe [Erforderliche Dimensionen](#erforderliche-dimensionen). Auch die Standarddimension kann erforderlich sein |
+| **Erforderlich** | Ein Schalter. Ist er eingeschaltet, braucht jede neue Zeile der Arten, für die die Dimension verwendet wird, einen Wert in ihr, und eine Zeile mit einem Wert kann ihn nicht mehr verlieren. Siehe [Erforderliche Dimensionen](#erforderliche-dimensionen) |
 | **Offene Werte** | Ein Schalter, standardmäßig aus. Ist er eingeschaltet, kann jede Person, die eine Zeile bearbeiten kann, einen Wert hinzufügen, über die Zeile oder die Budgetdatei. Siehe [Offene Werte](#open-values) |
-| **Verwendet für** | **OPEX und CAPEX**, **Nur OPEX** oder **Nur CAPEX**. Legt fest, welche Budgetzeilen einen Wert in dieser Dimension haben können. Siehe [OPEX- oder CAPEX-Dimensionen](#opex-oder-capex-dimensionen). Bei der Standarddimension gesperrt. |
+| **Verwendet für** | **OPEX und CAPEX**, **Nur OPEX** oder **Nur CAPEX**. Legt fest, welche Budgetzeilen einen Wert in dieser Dimension haben können. Siehe [OPEX- oder CAPEX-Dimensionen](#opex-oder-capex-dimensionen) |
 | **Verknüpfte Felder** | Was die Werte der Dimension in einer Budgetzeile füllen: **Run oder Build** oder eine andere Dimension. Siehe [Verknüpfte Felder](#linked-fields) |
-| **Lebenszyklus** | Der Statusschalter, dessen Beschriftung den aktuellen Zustand zeigt (**Aktiviert** oder **Deaktiviert**), und das Datum **Ende der Gültigkeit**. Siehe [Status und Lebenszyklus](#status-und-lebenszyklus). Bei der Standarddimension gesperrt, und das Infosymbol daneben nennt den Grund: „Diese Dimension kann weder deaktiviert noch gelöscht werden: Kad und die API verwenden sie, wenn keine Dimension genannt wird.“ |
+| **Lebenszyklus** | Der Statusschalter, dessen Beschriftung den aktuellen Zustand zeigt (**Aktiviert** oder **Deaktiviert**), und das Datum **Ende der Gültigkeit**. Siehe [Status und Lebenszyklus](#status-und-lebenszyklus) |
 
 ### Dimensionen ordnen
 
@@ -253,7 +241,7 @@ Die Schaltfläche **Löschen** (Papierkorbsymbol) in der Kopfzeile löscht die D
 - Eine Dimension, deren Werte keine Zeile verwendet, fragt zuerst, zum Beispiel „Wiederkehr löschen?“ mit „Ihre 2 Werte werden ebenfalls gelöscht.“, dann **Löschen**.
 - Eine von Budgetzeilen verwendete Dimension fragt zuerst, mit der Anzahl der Zeilen: „Ihre 3 Werte werden gelöscht, und sie wird aus 6 Budgetzeilen entfernt. Diese Daten können nicht wiederhergestellt werden.“ Klicken Sie auf **Trotzdem löschen**, um fortzufahren. Die Zeilen verlieren ihren Wert in dieser Dimension, und ihr Verlauf erfasst die Änderung.
 
-Die Standarddimension hat keine Schaltfläche **Löschen**: Sie kann nicht gelöscht werden. Das [Audit-Protokoll](audit-log.md) erfasst die gelöschte Dimension mit der Anzahl ihrer Werte und Zeilen, jeden gelöschten Wert und jede Zeile, die einen Wert verloren hat.
+Das [Audit-Protokoll](audit-log.md) erfasst die gelöschte Dimension mit der Anzahl ihrer Werte und Zeilen, jeden gelöschten Wert und jede Zeile, die einen Wert verloren hat.
 
 Um die Werte stattdessen auf den Zeilen zu behalten, deaktivieren Sie die Dimension.
 
@@ -344,15 +332,13 @@ Dimensionen und Werte haben jeweils einen Status (**Aktiviert** oder **Deaktivie
 - Behält ihre Werte auf den Zeilen. Aktivieren Sie die Dimension wieder, und die Werte erscheinen wieder.
 - Nimmt keine neuen Werte auf. **Neuer Wert** ist deaktiviert, solange die Dimension ausgewählt ist, und importierte Dateien können ihre Werte weder hinzufügen noch ändern.
 
-Die Standarddimension kann nicht deaktiviert werden.
-
 **Deaktivieren statt löschen**: Das Deaktivieren hält die Berichte konsistent und die Listen übersichtlich.
 
 ---
 
 ## Werte auf Budgetzeilen
 
-Im Bereich **Eigenschaften** einer OPEX- oder CAPEX-Zeile, und wenn Sie eine erstellen, hat jede aktivierte Dimension, die für diese Zeilenart verwendet wird, ein eigenes Feld, nach der Dimension benannt, in der Reihenfolge der Dimensionen. Die Standarddimension erscheint als **Analysedimension**, bis Sie sie umbenennen.
+Im Bereich **Eigenschaften** einer OPEX- oder CAPEX-Zeile, und wenn Sie eine erstellen, hat jede aktivierte Dimension, die für diese Zeilenart verwendet wird, ein eigenes Feld, nach der Dimension benannt, in der Reihenfolge der Dimensionen.
 
 - Wählen Sie einen Wert, oder leeren Sie das Feld, um die Zeile in dieser Dimension ohne Wert zu lassen. Die Änderung wird sofort gespeichert.
 - Das Feld einer erforderlichen Dimension ist mit einem Sternchen markiert. Bei einer neuen Budgetzeile markiert **Erstellen** sie als fehlend, bis sie einen Wert hat. Bei einer Budgetzeile mit einem Wert hat das Feld keine Schaltfläche zum Leeren: Sie können nur einen anderen Wert wählen. Siehe [Erforderliche Dimensionen](#erforderliche-dimensionen).
@@ -370,7 +356,7 @@ Die Liste der Budgetzeilen hat eine Spalte pro aktivierter Dimension, mit Kontro
 Der Bericht **Analysedimensionen** (unter **Berichte**) zeigt, wie sich das Budget Ihrer OPEX- oder CAPEX-Zeilen auf die Werte einer Dimension verteilt. Die vollständige Beschreibung finden Sie unter [Berichte](reports.md#analysedimensionen).
 
 - **Zeilentyp**: OPEX oder CAPEX
-- **Dimension**: die Dimension, nach der der Bericht gruppiert. Sie erscheint, wenn Sie zwei oder mehr aktivierte Dimensionen haben, und steht zunächst auf der Standarddimension
+- **Dimension**: die Dimension, nach der der Bericht gruppiert. Sie erscheint, wenn Sie zwei oder mehr aktivierte Dimensionen haben, und steht zunächst auf der ersten aktivierten Dimension in der Reihenfolge
 - **Jahresbereich**: ein einzelnes Jahr (Kreis- oder Balkendiagramm) oder mehrere Jahre (Liniendiagramm)
 - **Kennzahl**: jede Budgetspalte, die Ihre Organisation anzeigt, unter ihrem Namen. Beginnt mit der Standardspalte
 - **Werte ausschließen**: einige Werte weglassen, um sich auf die anderen zu konzentrieren. Die Liste bietet die Werte an, die für den gewählten Zeilentyp verwendet werden, dazu die Werte, die die Zeilen haben
@@ -382,13 +368,12 @@ Die sieben Budgetberichte lassen sich auch auf einen Wert einer Dimension eingre
 ## Analysedimensionen in Kad { #analysedimensionen-in-plaid }
 
 - Kad kann OPEX-Zeilen nach jeder aktivierten Dimension filtern und gruppieren, die für OPEX-Zeilen verwendet wird, und CAPEX-Zeilen nach jeder aktivierten Dimension, die für CAPEX-Zeilen verwendet wird.
-- Eine Frage zur Analysekategorie verwendet die Standarddimension, unabhängig von ihrem Namen und ihrer Reihenfolge.
 - Die Suche von Kad und die `@`-Erwähnungen im Chat finden eine Budgetzeile über den Namen eines Werts, den sie auf einer für ihren Typ angezeigten Dimension hat, mit oder ohne Akzente.
 - Kad kann den Wert einer Zeile in jeder Dimension setzen, ändern oder löschen, wenn es eine Budgetzeile anlegt oder aktualisiert. Fragen Sie zum Beispiel: „Setze die Kostenart von BL-12 auf Software.“ Kad findet den Wert über seinen Namen in dieser Dimension und zeigt in der Vorschau die Dimension und den Wert, vorher und nachher. Nichts ändert sich, bevor Sie zustimmen.
 - Kad befolgt dieselben Regeln wie die App: nur aktivierte Dimensionen, die für den Typ der Zeile verwendet werden, nur aktivierte Werte, die für den Typ der Zeile verwendet werden, und eine Zeile behält einen Wert, den sie bereits trägt.
 - Wenn Kad eine Zeile anlegt, braucht sie einen Wert auf jeder erforderlichen Dimension des Zeilentyps. In einem Arbeitsbereich, der vor den empfohlenen Dimensionen angelegt wurde, braucht eine CAPEX-Zeile **PP&E type**, **Investment type** und **Priority**.
 - Kad weiß, welche Dimensionen erforderlich sind. Eine neue Zeile braucht in jeder von ihnen einen Wert, und Kad kann den Wert einer erforderlichen Dimension nicht löschen. Kad lehnt eine Anfrage ab, die gegen die Regel verstößt, und nennt den Grund, zum Beispiel „Kostenart is required for spend item creation.“
-- Kad kann auch einen Wert in der Dimension anlegen, die Sie nennen. Ohne Angabe einer Dimension kommt der Wert in die Standarddimension.
+- Kad kann auch einen Wert in der Dimension anlegen, die Sie nennen. Bitten Sie Kad, einen Wert anzulegen oder auf eine Zeile zu setzen, ohne seine Dimension zu nennen, fragt Kad, welche Dimension Sie meinen.
 - Kad kann die verknüpften Werte eines Werts setzen, ändern oder entfernen, wenn es einen Wert anlegt oder aktualisiert. Fragen Sie zum Beispiel: „Setze die Aktivität von Innenauftrag 4100 auf Projekte.“ Die Vorschau nennt das Feld und den verknüpften Wert. Es gelten dieselben Regeln wie auf der Seite des Werts: nur ein Feld, das die Dimension füllt, und nur ein aktiver Wert.
 - Mit Leserecht auf Analytik liest Kad auch die Einstellungen jeder Dimension, die Zahl ihrer Werte und die Zeilen, die sie verwenden. Fragen Sie zum Beispiel: „Welche Dimensionen sind Pflicht?“
 - Kad und der MCP-Server lesen die verknüpften Felder jeder Dimension und die verknüpften Werte jedes Werts. Fragen Sie zum Beispiel: „Zu welcher Aktivität gehört Innenauftrag 4100?“
@@ -401,7 +386,7 @@ Der Export schreibt eine CSV-Datei oder eine Excel-Arbeitsmappe (`.xlsx`): Wähl
 
 Laden oder aktualisieren Sie die Werte aller Dimensionen aus einer Datei. Dimensionen werden auf der Seite erstellt.
 
-Um Werte auf Budgetzeilen aus einer Datei zu setzen, verwenden Sie die Budgetdatei. Darin enthält je eine Spalte `analytics:<code>` jede aktivierte Dimension, die Standarddimension eingeschlossen. Siehe [Ein Budget aus einer Tabellenkalkulation laden](budget-file.md).
+Um Werte auf Budgetzeilen aus einer Datei zu setzen, verwenden Sie die Budgetdatei. Darin enthält je eine Spalte `analytics:<code>` jede aktivierte Dimension. Siehe [Ein Budget aus einer Tabellenkalkulation laden](budget-file.md).
 
 **Export**: Klicken Sie auf **Exportieren** und dann auf **Daten exportieren**. Die Datei listet die Werte aller Dimensionen, aktiviert oder deaktiviert, Dimension für Dimension, die Werte jeder Dimension in ihrer Reihenfolge. Die Datei hat keine Spalte für die Reihenfolge. Sie hat außerdem eine Spalte je verknüpftem Feld der Dimensionen, die sie auflistet. Für eine leere Datei nur mit den Kopfzeilen verwenden Sie **Vorlage herunterladen** im Importdialog.
 
@@ -412,7 +397,7 @@ Um Werte auf Budgetzeilen aus einer Datei zu setzen, verwenden Sie die Budgetdat
 
 | Spalte | Inhalt |
 |---|---|
-| `axis_code` | Der Code der Dimension des Werts, unabhängig von Groß- und Kleinschreibung. Leer bedeutet die Standarddimension |
+| `axis_code` | Pflicht. Der Code der Dimension des Werts, unabhängig von Groß- und Kleinschreibung |
 | `name` | Pflicht. Der Name des Werts |
 | `description` | Freitext |
 | `status` | `enabled` oder `disabled`. Leer bedeutet `enabled` für einen neuen Wert und behält bei einer Aktualisierung den gespeicherten Status |
@@ -421,7 +406,7 @@ Um Werte auf Budgetzeilen aus einer Datei zu setzen, verwenden Sie die Budgetdat
 | `run_build` | Das verknüpfte **Run oder Build** des Werts: `run` oder `build`. Nur für einen Wert, dessen Dimension **Run oder Build** füllt |
 | `analytics:<code>` | Der verknüpfte Wert des Werts in der Dimension `<code>`, über seinen Namen, ohne Beachtung der Groß- und Kleinschreibung. Nur für einen Wert, dessen Dimension diese Dimension füllt |
 
-Nur `name` ist eine Pflichtspalte. Fehlt die Spalte `description`, `status`, `disabled_at` oder `applies_to`, behalten bestehende Werte, was dafür gespeichert ist, und neue Werte sind aktiviert und ohne Beschreibung. Eine Datei ohne `axis_code` legt jede Zeile in die Standarddimension.
+`axis_code` und `name` sind die Pflichtspalten. Eine Datei ohne die Spalte `axis_code` wird abgelehnt. Fehlt die Spalte `description`, `status`, `disabled_at` oder `applies_to`, behalten bestehende Werte, was dafür gespeichert ist, und neue Werte sind aktiviert und ohne Beschreibung.
 
 **Import**:
 
@@ -433,7 +418,7 @@ Nur `name` ist eine Pflichtspalte. Fehlt die Spalte `description`, `status`, `di
 **So funktioniert der Import**:
 
 - **Die gesamte Datei wird geprüft, bevor etwas geschrieben wird.** Eine Datei mit einem Fehler lädt nichts: Korrigieren Sie die Zeilen und führen Sie die Vorabprüfung erneut aus. Jeder Fehler nennt seine Zeile mit der Zeilennummer der Datei, wie ein Texteditor sie anzeigt, einschließlich Leerzeilen und Zellen über mehrere Zeilen.
-- **Zuordnung über Dimension und Name**: Eine Zeile, deren Name in ihrer Dimension existiert, aktualisiert diesen Wert; jede andere Zeile erstellt einen. Bei einem gespeicherten Wert behält eine leere Zelle, was gespeichert ist, und `-` leert `description`, `disabled_at` oder `applies_to`. Ein leerer `axis_code` bezeichnet weiterhin die Standarddimension. `-` kann `axis_code`, `name` oder `status` nicht leeren: Die Zeile wird abgelehnt. Siehe [Leere Zellen und `-`](csv-files.md#empty-cells-and-clearing). Ein Name in anderer Groß- und Kleinschreibung findet den gespeicherten Wert und benennt ihn nicht um. Um einen Wert umzubenennen, benennen Sie ihn auf der Seite um.
+- **Zuordnung über Dimension und Name**: Eine Zeile, deren Name in ihrer Dimension existiert, aktualisiert diesen Wert; jede andere Zeile erstellt einen. Bei einem gespeicherten Wert behält eine leere Zelle, was gespeichert ist, und `-` leert `description`, `disabled_at` oder `applies_to`. `-` kann `axis_code`, `name` oder `status` nicht leeren: Die Zeile wird abgelehnt. Siehe [Leere Zellen und `-`](csv-files.md#empty-cells-and-clearing). Ein Name in anderer Groß- und Kleinschreibung findet den gespeicherten Wert und benennt ihn nicht um. Um einen Wert umzubenennen, benennen Sie ihn auf der Seite um.
 - **Verknüpfte Werte**: Eine leere Zelle behält den verknüpften Wert, `-` entfernt ihn, und jede andere Zelle setzt oder ersetzt ihn. Ein verknüpfter Wert muss ein aktiver Wert seiner Dimension sein, bereits gespeichert oder von einer anderen Zeile der Datei erstellt, auch weiter unten. Ein bereits gehaltener verknüpfter Wert bleibt zulässig, wenn er inzwischen deaktiviert wurde. Die Datei deklariert nie ein verknüpftes Feld: Aktivieren Sie es in den **Verknüpften Feldern** der Dimension. Siehe [Verknüpfte Felder](#linked-fields).
 - **Unveränderte Zeilen**: Eine Zeile, die dem gespeicherten Wert entspricht, ändert nichts. Wenn Sie dieselbe Datei exportieren und importieren, werden alle Zeilen als unverändert gemeldet.
 - **Deaktivierte Dimensionen**: Eine Zeile einer deaktivierten Dimension wird akzeptiert, wenn sie nichts ändert, sodass eine exportierte Datei unverändert importiert wird. Eine Zeile, die dort einen Wert erstellen oder ändern würde, wird abgelehnt.
@@ -442,6 +427,7 @@ Nur `name` ist eine Pflichtspalte. Fehlt die Spalte `description`, `status`, `di
 
 **Häufige Fehler**:
 
+- **Eine leere Zelle `axis_code`**: Die Zeile ist fehlerhaft. Tragen Sie den Code der Dimension des Werts ein.
 - **„Unknown dimension '...'.“**: Die Zelle `axis_code` passt zu keiner Dimension. Prüfen Sie den Code im Arbeitsbereich der Dimension, oder erstellen Sie zuerst die Dimension.
 - **„The ... dimension is disabled. Enable it or leave it out.“**: Eine Zeile erstellt oder ändert einen Wert in einer deaktivierten Dimension. Aktivieren Sie die Dimension, oder entfernen Sie die Zeile.
 - **„... is already on row N.“**: Zwei Zeilen tragen denselben Namen für dieselbe Dimension. Behalten Sie eine.

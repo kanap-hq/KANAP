@@ -340,7 +340,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
      VALUES ($1, $2, 'line.pdf', 'line.pdf', 'spec/line.pdf', 10)`, [tenantId, opexLine],
   );
   const axis = await insertId(runner,
-    `INSERT INTO analytics_axes (tenant_id, code, name, is_default) VALUES ($1, 'it_tower', 'IT tower', false)`, [tenantId]);
+    `INSERT INTO analytics_axes (tenant_id, code, name) VALUES ($1, 'it_tower', 'IT tower')`, [tenantId]);
   const category = await insertId(runner,
     `INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES ($1, $2, 'Infrastructure')`, [tenantId, axis]);
   await runner.query(

@@ -769,16 +769,14 @@ async function testBudgetHolder(kind: Kind) {
 }
 
 /**
- * Two analytics dimensions: the default one (no name) and Nature. Alpha holds
- * Licences and Subscriptions, Bravo Services and Maintenance, Charlie nothing
- * on the links but a stale legacy column (Licences): the engine reads the
- * links only.
+ * Two analytics dimensions, none apart: the cost pool and Nature. Alpha holds
+ * Licences and Subscriptions, Bravo Services and Maintenance, Charlie nothing.
  */
 async function seedAnalytics(runner: QueryRunner, tenantId: string, kind: Kind, ids: Fixture['ids']) {
-  const axis = async (code: string, name: string | null, isDefault: boolean, order: number): Promise<string> => {
+  const axis = async (code: string, name: string, order: number): Promise<string> => {
     const [row] = await runner.query(
-      `INSERT INTO analytics_axes (tenant_id, code, name, is_default, sort_order) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [tenantId, code, name, isDefault, order],
+      `INSERT INTO analytics_axes (tenant_id, code, name, sort_order) VALUES ($1, $2, $3, $4) RETURNING id`,
+      [tenantId, code, name, order],
     );
     return row.id;
   };
@@ -789,8 +787,8 @@ async function seedAnalytics(runner: QueryRunner, tenantId: string, kind: Kind, 
     );
     return row.id;
   };
-  const defaultAxis = await axis('default', null, true, 0);
-  const nature = await axis('nature', 'Nature', false, 1);
+  const defaultAxis = await axis('cost_pool', 'Cost pool', 0);
+  const nature = await axis('nature', 'Nature', 1);
   const licences = await value(defaultAxis, 'Licences');
   const services = await value(defaultAxis, 'Services');
   const subscriptions = await value(nature, 'Subscriptions');
@@ -802,7 +800,6 @@ async function seedAnalytics(runner: QueryRunner, tenantId: string, kind: Kind, 
   ]) {
     await runner.query(`INSERT INTO ${link} (tenant_id, item_id, axis_id, category_id) VALUES ($1, $2, $3, $4)`, [tenantId, itemId, axisId, categoryId]);
   }
-  await runner.query(`UPDATE ${TABLES[kind].items} SET analytics_category_id = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, ids.charlie, licences]);
   return { defaultAxis, nature, licences, services, subscriptions, maintenance };
 }
 
@@ -816,24 +813,26 @@ async function testAnalyticsDimensions(kind: Kind) {
     const { items } = await svc.summary({ ...ALL, limit: 100 }, opts);
     const row = (id: string) => items.find((item: any) => item.id === id);
     assert.deepEqual(
-      [row(ids.alpha).analytics_category_id, row(ids.alpha).analytics_category_name, row(ids.alpha)[defaultKey], row(ids.alpha)[natureKey]],
-      [a.licences, 'Licences', 'Licences', 'Subscriptions'],
-      `${kind}: both dimensions on the row, the default under its legacy keys too`,
+      [row(ids.alpha)[defaultKey], row(ids.alpha)[natureKey]],
+      ['Licences', 'Subscriptions'],
+      `${kind}: both dimensions on the row, each under its own key`,
     );
+    for (const item of items) {
+      assert.ok(!('analytics_category_id' in item) && !('analytics_category_name' in item), `${kind}: no analytics_category_* on a row`);
+    }
     assert.deepEqual(row(ids.alpha).analytics_value_ids, { [a.defaultAxis]: a.licences, [a.nature]: a.subscriptions }, `${kind}: value ids by dimension`);
     assert.deepEqual(row(ids.bravo).analytics_value_ids, { [a.defaultAxis]: a.services, [a.nature]: a.maintenance });
     const charlie = row(ids.charlie);
     assert.deepEqual(
-      [charlie.analytics_category_id, charlie.analytics_category_name, charlie[defaultKey], charlie[natureKey], charlie.analytics_value_ids],
-      [null, null, null, null, {}],
-      `${kind}: the stale legacy column never leaks`,
+      [charlie[defaultKey], charlie[natureKey], charlie.analytics_value_ids],
+      [null, null, {}],
+      `${kind}: a line without values`,
     );
 
-    const values = await svc.summaryFilterValues({ ...ALL, fields: `${natureKey},analytics_category_name,${defaultKey}` }, opts);
+    const values = await svc.summaryFilterValues({ ...ALL, fields: `${natureKey},${defaultKey}` }, opts);
     assert.deepEqual(values[natureKey], ['Maintenance', 'Subscriptions', null], `${kind}: filter values of a dimension`);
-    assert.deepEqual(values.analytics_category_name, ['Licences', 'Services', null], `${kind}: the default dimension from the links`);
-    assert.deepEqual(values[defaultKey], ['Licences', 'Services', null], `${kind}: the default dimension under its own key`);
-    const unknown = await svc.summaryFilterValues({ ...ALL, fields: 'analytics_nature,analytics_category_id' }, opts);
+    assert.deepEqual(values[defaultKey], ['Licences', 'Services', null], `${kind}: the cost pool under its own key`);
+    const unknown = await svc.summaryFilterValues({ ...ALL, fields: 'analytics_nature,analytics_category_id,analytics_category_name' }, opts);
     assert.deepEqual(unknown, {}, `${kind}: only a dimension id makes a filter-value key`);
 
     const idsOf = (page: any) => page.items.map((item: any) => item.id).sort();
@@ -853,15 +852,13 @@ async function testAnalyticsDimensions(kind: Kind) {
     const descending = await svc.summary({ ...ALL, sort: `${natureKey}:DESC` }, opts);
     assert.deepEqual(natureOf(descending), [null, null, null, 'Subscriptions', 'Maintenance'], `${kind}: sort descending on a dimension`);
 
-    // The legacy column is not read: a filter on the default dimension reads the links.
-    const byId = await svc.summary({ ...ALL, filters: filters({ analytics_category_id: { filterType: 'set', values: [a.licences] } }) }, opts);
-    assert.deepEqual(idsOf(byId), [ids.alpha], `${kind}: filtered on the link, not on the stale column`);
-    const blank = await svc.summary({ ...ALL, filters: filters({ analytics_category_id: { filterType: 'text', type: 'blank' } }) }, opts);
-    assert.deepEqual(idsOf(blank), [ids.charlie, ids.delta, ids.echo].sort(), `${kind}: blank on the default dimension reads the links`);
-    const byName = await svc.summary({ ...ALL, filters: filters({ analytics_category_name: { filterType: 'set', values: ['Licences'] } }) }, opts);
-    assert.deepEqual(idsOf(byName), [ids.alpha], `${kind}: the default dimension by name`);
-    const sortedById = await svc.summary({ ...ALL, sort: 'analytics_category_name:ASC' }, opts);
-    assert.deepEqual(sortedById.items.map((item: any) => item.analytics_category_name), ['Licences', 'Services', null, null, null], `${kind}: sort on the default dimension`);
+    // The cost pool (the former default dimension) is filtered and sorted by its own key, like any dimension.
+    const byName = await svc.summary({ ...ALL, filters: filters({ [defaultKey]: { filterType: 'set', values: ['Licences'] } }) }, opts);
+    assert.deepEqual(idsOf(byName), [ids.alpha], `${kind}: the cost pool by name`);
+    const blank = await svc.summary({ ...ALL, filters: filters({ [defaultKey]: { filterType: 'set', values: [null] } }) }, opts);
+    assert.deepEqual(idsOf(blank), [ids.charlie, ids.delta, ids.echo].sort(), `${kind}: blank on the cost pool`);
+    const sorted = await svc.summary({ ...ALL, sort: `${defaultKey}:ASC` }, opts);
+    assert.deepEqual(sorted.items.map((item: any) => item[defaultKey]), ['Licences', 'Services', null, null, null], `${kind}: sort on the cost pool`);
   });
 }
 
@@ -891,7 +888,7 @@ async function testOtherTypeDimensionHidden(kind: Kind) {
     const alpha = items.find((item: any) => item.id === ids.alpha);
     assert.ok(!(natureKey in alpha), `${kind}: no key for a dimension of the other type`);
     assert.deepEqual(alpha.analytics_value_ids, { [a.defaultAxis]: a.licences }, `${kind}: no hidden value id`);
-    assert.equal(alpha[defaultKey], 'Licences', `${kind}: the default dimension is unaffected`);
+    assert.equal(alpha[defaultKey], 'Licences', `${kind}: the cost pool is unaffected`);
     const [stored] = await runner.query(
       `SELECT count(*)::int AS n FROM ${SUMMARY_SCOPES[kind].analyticsLink.table} WHERE tenant_id = $1 AND axis_id = $2`,
       [tenantId, a.nature],
@@ -1027,9 +1024,10 @@ async function testRegistriesExposeEveryAmount() {
     }
   }
   const budgetLines = getAiEntityRegistry('budget_lines');
-  for (const key of ['supplier', 'account', 'owner_it', 'owner_business', 'analytics_category', 'allocation_method', 'contract', 'project_name', 'project_stream', 'project_category']) {
+  for (const key of ['supplier', 'account', 'owner_it', 'owner_business', 'allocation_method', 'contract', 'project_name', 'project_stream', 'project_category']) {
     assert.ok(budgetLines.fields[key], `budget_lines: ${key}`);
   }
+  assert.equal(budgetLines.fields.analytics_category, undefined, 'budget_lines: no key apart for one dimension');
 }
 
 /** All lines of the list (`all=true`, a search dropped) are every line, ended ones included, in the budget file. */

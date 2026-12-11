@@ -8,15 +8,12 @@ import {
   axisAppliesTo,
   axisRequiredFor,
   loadAnalyticsAxes,
-  resolveDefaultAxisId,
 } from '../analytics/analytics-axes.util';
 
 /**
  * The analytics values of OPEX and CAPEX lines: one value per line and
  * dimension, stored in `spend_item_analytics_values` (both natures since lot
- * Z1; the line's id says whose). The item column `analytics_category_id` is
- * no longer read or written; the legacy API field and AI key of that name
- * address the default dimension (`is_default`) through the links.
+ * Z1; the line's id says whose).
  *
  * Resolution is called by the write gate (`item-write.util.ts`); the services
  * apply the resolved changes with `writeItemAnalyticsValues` after the line is
@@ -29,8 +26,7 @@ export type ItemAnalyticsScope = 'opex' | 'capex';
 export interface ItemAnalyticsValue {
   axis_id: string;
   axis_code: string;
-  axis_name: string | null;
-  is_default: boolean;
+  axis_name: string;
   category_id: string;
   category_name: string;
 }
@@ -41,10 +37,8 @@ export interface ItemAnalyticsChange {
   category_id: string | null;
 }
 
-const LEGACY_ANALYTICS_FIELD = 'analytics_category_id';
 const ANALYTICS_VALUES_FIELD = 'analytics_values';
 
-const CONFLICT_MESSAGE = 'Send the analytics category once: analytics_category_id and analytics_values disagree.';
 export const DISABLED_VALUE_MESSAGE = 'This value is disabled.';
 /** A value named by the write that is not (or no longer) in the tenant. */
 export const ANALYTICS_VALUE_NOT_FOUND = 'Analytics value not found.';
@@ -62,21 +56,21 @@ export function isValueActive(row: { status: string; disabled_at: Date | string 
   return String(row.status ?? '').toLowerCase() !== 'disabled' && isActiveAt(row.disabled_at);
 }
 
-/** "the Nature dimension", or "the analytics dimension" (in-sentence form) for the default one while it has no name. */
-export function dimensionPhrase(axis: { name: string | null }): string {
-  return axis.name && axis.name.trim() ? `the ${axis.name} dimension` : 'the analytics dimension';
+/** "the Nature dimension" (in-sentence form). */
+export function dimensionPhrase(axis: { name: string }): string {
+  return `the ${axis.name} dimension`;
 }
 
 function capitalized(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function disabledDimensionMessage(axis: { name: string | null }): string {
+export function disabledDimensionMessage(axis: { name: string }): string {
   return `${capitalized(dimensionPhrase(axis))} is disabled. Enable it or leave it out.`;
 }
 
 /** "The Recurrence dimension is for CAPEX lines only. Leave it out." (a dimension of the other line type). */
-export function notApplicableDimensionMessage(axis: { name: string | null; applies_to: 'opex' | 'capex' | null }): string {
+export function notApplicableDimensionMessage(axis: { name: string; applies_to: 'opex' | 'capex' | null }): string {
   return `${capitalized(dimensionPhrase(axis))} is for ${String(axis.applies_to).toUpperCase()} lines only. Leave it out.`;
 }
 
@@ -86,7 +80,7 @@ export function notApplicableValueMessage(value: { name: string; applies_to: str
 }
 
 /** "The Menu dimension is required. Choose a value." (a new line without a value, or a held value cleared). */
-export function requiredDimensionMessage(axis: { name: string | null }): string {
+export function requiredDimensionMessage(axis: { name: string }): string {
   return `${capitalized(dimensionPhrase(axis))} is required. Choose a value.`;
 }
 
@@ -141,8 +135,6 @@ async function currentItemValues(
  * The link changes an item body asks for, checked in the tenant:
  * - `analytics_values: { [axis_id]: category_id | null }`: omitted dimensions
  *   are untouched, null clears one;
- * - the legacy `analytics_category_id` addresses the default dimension; sent
- *   with a different value for it in `analytics_values`, the body is refused;
  * - a dimension must be the tenant's, enabled and apply to the line's type
  *   (on a disabled one or one of the other type, the line's unchanged value,
  *   or null where it has none, passes as a no-op; the other-type message wins);
@@ -156,7 +148,7 @@ async function currentItemValues(
  * - `propose` (the write gate's linked values, `item-linked-fill.ts`): given the dimensions the body
  *   names, the values to add on dimensions it does not name. They go through every check above, the
  *   required dimensions and the lock of the values included, as values written by hand.
- * Returns [] when the body names neither field (a create still checks the required dimensions).
+ * Returns [] when the body names no dimension (a create still checks the required dimensions).
  * Throws a 400 on the first problem.
  */
 export async function resolveItemAnalyticsChanges(
@@ -169,13 +161,12 @@ export async function resolveItemAnalyticsChanges(
 ): Promise<ItemAnalyticsChange[]> {
   const supplied = (key: string) => Object.prototype.hasOwnProperty.call(input, key) && input[key] !== undefined;
   const valuesSupplied = supplied(ANALYTICS_VALUES_FIELD);
-  const legacySupplied = supplied(LEGACY_ANALYTICS_FIELD);
   const creating = !existingItemId;
   // An update naming no dimension changes none; a create still checks the required ones.
-  if (!valuesSupplied && !legacySupplied && !creating) return [];
+  if (!valuesSupplied && !creating) return [];
 
-  // axis id → requested value; `legacy` only chooses the not-found wording.
-  const requested = new Map<string, { categoryId: string | null; legacy: boolean }>();
+  // axis id → requested value.
+  const requested = new Map<string, { categoryId: string | null }>();
   if (valuesSupplied) {
     const raw = input[ANALYTICS_VALUES_FIELD];
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -185,11 +176,11 @@ export async function resolveItemAnalyticsChanges(
       if (value === undefined) continue;
       const axisId = idOrNull(key, 'Analytics dimension not found.');
       if (!axisId) throw new BadRequestException('Analytics dimension not found.');
-      requested.set(axisId, { categoryId: idOrNull(value, 'Analytics value not found.'), legacy: false });
+      requested.set(axisId, { categoryId: idOrNull(value, 'Analytics value not found.') });
     }
   }
 
-  let axes: AnalyticsAxisInfo[] = await loadAnalyticsAxes(manager, tenantId);
+  const axes: AnalyticsAxisInfo[] = await loadAnalyticsAxes(manager, tenantId);
   // A new line must end with a value on every required dimension (the resolved changes are its values).
   const checked = (changes: ItemAnalyticsChange[]): ItemAnalyticsChange[] => {
     if (creating) {
@@ -199,24 +190,10 @@ export async function resolveItemAnalyticsChanges(
     }
     return changes;
   };
-  if (legacySupplied) {
-    const legacyId = idOrNull(input[LEGACY_ANALYTICS_FIELD], 'Analytics category not found.');
-    let defaultAxisId = axes.find((axis) => axis.is_default)?.id ?? null;
-    if (!defaultAxisId && legacyId) {
-      // A tenant inserted without its bootstrap: create its default dimension (write paths only).
-      defaultAxisId = await resolveDefaultAxisId(manager, tenantId, { create: true });
-      axes = await loadAnalyticsAxes(manager, tenantId);
-    }
-    if (defaultAxisId) {
-      const sent = requested.get(defaultAxisId);
-      if (sent && sent.categoryId !== legacyId) throw new BadRequestException(CONFLICT_MESSAGE);
-      if (!sent) requested.set(defaultAxisId, { categoryId: legacyId, legacy: true });
-    }
-  }
   if (propose && requested.size > 0) {
     const proposed = await propose(new Map(Array.from(requested, ([axisId, request]) => [axisId, request.categoryId])));
     for (const [axisId, categoryId] of Object.entries(proposed)) {
-      if (!requested.has(axisId)) requested.set(axisId, { categoryId, legacy: false });
+      if (!requested.has(axisId)) requested.set(axisId, { categoryId });
     }
   }
   if (requested.size === 0) return checked([]);
@@ -284,7 +261,7 @@ export async function resolveItemAnalyticsChanges(
       continue;
     }
     const value = found.get(request.categoryId);
-    if (!value) throw new BadRequestException(request.legacy ? 'Analytics category not found.' : ANALYTICS_VALUE_NOT_FOUND);
+    if (!value) throw new BadRequestException(ANALYTICS_VALUE_NOT_FOUND);
     if (value.axis_id !== axis.id) throw new BadRequestException(`${value.name} is not a value of ${dimensionPhrase(axis)}.`);
     if (!value.is_current && !isValueActive(value)) throw new BadRequestException(DISABLED_VALUE_MESSAGE);
     if (!value.is_current && !valueAppliesTo(value, scope)) throw new BadRequestException(notApplicableValueMessage(value, scope));
@@ -335,36 +312,25 @@ export async function loadItemAnalyticsValues(
   if (ids.length === 0) return result;
   const rows: Array<ItemAnalyticsValue & { item_id: string }> = await manager.query(
     `SELECT v.item_id::text AS item_id, v.axis_id::text AS axis_id, ax.code AS axis_code, ax.name AS axis_name,
-            ax.is_default, v.category_id::text AS category_id, c.name AS category_name
+            v.category_id::text AS category_id, c.name AS category_name
        FROM ${ANALYTICS_LINK_TABLES[scope]} v
        JOIN analytics_axes ax ON ax.tenant_id = v.tenant_id AND ax.id = v.axis_id
        JOIN analytics_categories c ON c.tenant_id = v.tenant_id AND c.id = v.category_id
       WHERE v.tenant_id = $1 AND v.item_id = ANY($2::uuid[])
-      ORDER BY ax.sort_order ASC, lower(coalesce(ax.name, '')) ASC, ax.code ASC, ax.id ASC`,
+      ORDER BY ax.sort_order ASC, lower(ax.name) ASC, ax.code ASC, ax.id ASC`,
     [tenantId, ids],
   );
   for (const { item_id, ...value } of rows) {
     const list = result.get(item_id) ?? [];
-    list.push({ ...value, axis_name: value.axis_name ?? null, is_default: value.is_default === true });
+    list.push(value);
     result.set(item_id, list);
   }
   return result;
 }
 
-/** The analytics fields of a detail or a create/update response. */
-export function itemAnalyticsFields(values: ItemAnalyticsValue[]) {
-  const main = values.find((value) => value.is_default) ?? null;
-  return {
-    analytics_values: values,
-    analytics_category_id: main?.category_id ?? null,
-    analytics_category_name: main?.category_name ?? null,
-  };
-}
-
-/** The analytics fields of an audit snapshot: values by dimension id, and the default dimension's. */
+/** The analytics fields of an audit snapshot: values by dimension id. */
 export function itemAnalyticsAuditFields(values: ItemAnalyticsValue[]) {
   return {
     analytics_values: Object.fromEntries(values.map((value) => [value.axis_id, value.category_id])),
-    analytics_category_id: values.find((value) => value.is_default)?.category_id ?? null,
   };
 }

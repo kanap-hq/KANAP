@@ -432,7 +432,7 @@ export function BudgetReportFilters({ filters }: { filters: BudgetReportFilterSt
     for (const axis of analyticsAxes.enabled) {
       const values = options.analytics.get(axis.id) ?? [];
       if (values.length === 0 && !analytics.has(axis.id)) continue;
-      out.push({ axisId: axis.id, label: analyticsAxes.label(axis), options: values });
+      out.push({ axisId: axis.id, label: axis.name, options: values });
     }
     return out;
   }, [analyticsAxes, analytics, options.analytics]);

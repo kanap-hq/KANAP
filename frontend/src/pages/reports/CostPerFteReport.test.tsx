@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
-import type { TFunction } from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { AMOUNT_COLUMNS } from '../../components/finance/amountColumns';
@@ -30,12 +29,11 @@ const axesState = vi.hoisted(() => ({ list: [] as unknown[] }));
 vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks/useAnalyticsAxes')>();
   const { useMemo } = await import('react');
-  const t = ((key: string) => (key === 'master-data:analytics.analyticsCategoryFallback' ? 'Analytics dimension' : key)) as unknown as TFunction;
   return {
     ...actual,
     useAnalyticsAxes: () => {
       const list = axesState.list;
-      return useMemo(() => actual.buildAnalyticsAxes(list as AnalyticsAxis[], t), [list]);
+      return useMemo(() => actual.buildAnalyticsAxes(list as AnalyticsAxis[]), [list]);
     },
   };
 });

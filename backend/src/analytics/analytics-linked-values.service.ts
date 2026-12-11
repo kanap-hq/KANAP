@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { isUUID } from 'class-validator';
 import { AuditService } from '../audit/audit.service';
 import { touchUpdatedAt, touchUpdatedAtMany } from '../common/updated-at-trigger';
-import { analyticsAxisInSentence, analyticsAxisPhrase, isAxisActive } from './analytics-axes.util';
+import { analyticsAxisPhrase, isAxisActive } from './analytics-axes.util';
 import { AnalyticsContext, analyticsRefusal } from './analytics-context';
 
 /**
@@ -20,10 +20,8 @@ import { AnalyticsContext, analyticsRefusal } from './analytics-context';
  * History: a field change is an `update` row of the dimension, one per field (`linked_run_build`,
  * or `linked_dimensions` naming the target dimension by id, which the history names); a linked value
  * change is an `update` row of the value that carries it (`run_build`, and `analytics_values` by
- * dimension and value ids as a budget line's row holds them, which the history names, the unnamed
- * default dimension by its screen label), also when a delete elsewhere takes it (a target value or
- * dimension deleted, a field removed). The record's date follows. No label is written by the
- * server: a refusal that names the unnamed default dimension says so by its `variant` (`default`).
+ * dimension and value ids as a budget line's row holds them, which the history names), also when a delete elsewhere takes it (a target value or
+ * dimension deleted, a field removed). The record's date follows.
  *
  * Every id that comes in is lower-cased first: the stored ids are, and the rules compare them.
  */
@@ -37,7 +35,7 @@ export interface LinkedFieldRow {
   id: string;
   /** The dimension that fills the field. */
   axis_id: string;
-  axis_name: string | null;
+  axis_name: string;
   field: LinkedFieldKind;
   /** The dimension filled, for a `dimension` field. */
   target_axis_id: string | null;
@@ -80,25 +78,20 @@ interface LinkedFieldsState {
 /** A lower-cased id from a route or a body (the stored ids are lower case). */
 const normalizeId = (raw: unknown): string => String(raw ?? '').trim().toLowerCase();
 
-/**
- * A refusal with the code the screen translates (`errors:<code>`). A dimension it names goes in
- * `params.dimension`; the default dimension while it has no name goes as `variant: 'default'`, which
- * the screen words with its own label (`errors:<code>_default`).
- */
-function linkRefusal(code: string, message: string, options: { dimension?: { name: string | null }; field?: string } = {}): BadRequestException {
-  const named = options.dimension?.name?.trim();
+/** A refusal with the code the screen translates (`errors:<code>`). A dimension it names goes in `params.dimension`. */
+function linkRefusal(code: string, message: string, options: { dimension?: { name: string }; field?: string } = {}): BadRequestException {
   return new BadRequestException({
     statusCode: 400,
     error: 'Bad Request',
     code,
     message,
     field: options.field ?? 'linked_fields',
-    ...(options.dimension ? (named ? { params: { dimension: named } } : { variant: 'default' }) : {}),
+    ...(options.dimension ? { params: { dimension: options.dimension.name } } : {}),
   });
 }
 
-const fieldTaken = (holder: { name: string | null }) =>
-  linkRefusal('ANALYTICS_LINK_FIELD_TAKEN', `This field is already filled by ${analyticsAxisInSentence(holder)}. A field is filled by one dimension only.`, { dimension: holder });
+const fieldTaken = (holder: { name: string }) =>
+  linkRefusal('ANALYTICS_LINK_FIELD_TAKEN', `This field is already filled by ${holder.name}. A field is filled by one dimension only.`, { dimension: holder });
 
 const FIELDS_ORDER_SQL = `a.sort_order, lower(coalesce(a.name, '')), a.code, a.id,
   (f.field = 'dimension'), t.sort_order, lower(coalesce(t.name, '')), t.code, t.id`;
@@ -400,11 +393,11 @@ export class AnalyticsLinkedValuesService {
     if (filledBy) {
       const by = { name: filledBy.axis_name };
       throw linkRefusal('ANALYTICS_LINK_SOURCE_FILLED',
-        `This dimension is filled by ${analyticsAxisInSentence(by)}, so it cannot fill another field.`, { dimension: by });
+        `This dimension is filled by ${by.name}, so it cannot fill another field.`, { dimension: by });
     }
     if (target && existing.some((row) => row.axis_id === target.id)) {
       throw linkRefusal('ANALYTICS_LINK_TARGET_FILLS',
-        `${analyticsAxisInSentence(target)} fills other fields, so it cannot be filled by another dimension.`, { dimension: target });
+        `${target.name} fills other fields, so it cannot be filled by another dimension.`, { dimension: target });
     }
 
     const id = await withLinkedFieldsAudit(ctx, this.audit, [source.id], async () => {
@@ -418,7 +411,7 @@ export class AnalyticsLinkedValuesService {
     });
     if (!id) {
       const taken = (await this.fields(ctx)).find((row) => (field === 'run_build' ? row.field === 'run_build' : row.target_axis_id === targetId));
-      throw fieldTaken({ name: taken?.axis_name ?? null });
+      throw fieldTaken({ name: taken?.axis_name ?? 'another dimension' });
     }
     const saved = (await this.fields(ctx)).find((row) => row.id === id);
     if (!saved) throw new NotFoundException('Linked field not found.');
@@ -492,7 +485,7 @@ export class AnalyticsLinkedValuesService {
         : [];
       const problem = linkedTargetProblem(field, target);
       if (problem === 'other_dimension') {
-        throw analyticsRefusal(`Choose a value of ${analyticsAxisPhrase({ name: field.target_axis_name })}.`, 'target_category_id');
+        throw analyticsRefusal(`Choose a value of ${analyticsAxisPhrase({ name: field.target_axis_name! })}.`, 'target_category_id');
       }
       if (problem === 'inactive') {
         throw linkRefusal('ANALYTICS_LINK_VALUE_INACTIVE', 'This value is disabled. Choose an active value.', { field: 'target_category_id' });
@@ -532,7 +525,7 @@ export class AnalyticsLinkedValuesService {
   }
 
   /** Dimensions FOR UPDATE in id order (as a dimension update locks its row); unknown ids are absent. */
-  private async lockAxes(ctx: AnalyticsContext, ids: string[]): Promise<Array<{ id: string; name: string | null }>> {
+  private async lockAxes(ctx: AnalyticsContext, ids: string[]): Promise<Array<{ id: string; name: string }>> {
     const valid = ids.filter((id) => isUUID(id));
     if (valid.length === 0) return [];
     return ctx.manager.query(

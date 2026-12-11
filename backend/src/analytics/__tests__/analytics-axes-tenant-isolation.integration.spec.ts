@@ -1,13 +1,14 @@
 import 'dotenv/config';
 import * as assert from 'node:assert/strict';
 import dataSource from '../../data-source';
-import { ensureDefaultAnalyticsAxis, loadAnalyticsAxes } from '../analytics-axes.util';
+import { loadAnalyticsAxes } from '../analytics-axes.util';
 import {
   context,
   csvFile,
   expectRefused,
   linkValue,
   runSpecs,
+  seedAxis,
   seedLine,
   seedTenant,
   services,
@@ -69,10 +70,10 @@ async function testOtherTenantIsInvisible() {
     const tenantA = await seedTenant(runner, 'iso-a');
     const a = services(runner.manager);
     const ctxA = context(runner.manager, tenantA);
-    const defaultA = await ensureDefaultAnalyticsAxis(runner.manager, tenantA);
+    const defaultA = await seedAxis(runner, tenantA, 'cost_pool', 'Cost pool A');
     const natureA = await a.axes.create({ code: 'nature', name: 'Nature A' }, ctxA);
     const valueA = await a.values.create({ axis_id: natureA.id, name: 'Licences A' }, null, ctxA);
-    const defaultValueA = await a.values.create({ name: 'Default A' }, null, ctxA);
+    const defaultValueA = await a.values.create({ axis_id: defaultA, name: 'Default A' }, null, ctxA);
     const lineA = await seedLine(runner, 'opex', tenantA);
     const capexA = await seedLine(runner, 'capex', tenantA);
     await linkValue(runner, 'opex', tenantA, lineA, natureA.id, valueA.id);
@@ -113,7 +114,7 @@ async function testOtherTenantIsInvisible() {
     // The same code and value names in B are fine: both are unique per tenant only.
     const natureB = await b.axes.create({ code: 'nature', name: 'Nature A' }, ctxB);
     const valueB = await b.values.create({ axis_id: natureB.id, name: 'Licences A' }, null, ctxB);
-    const defaultB = (await loadAnalyticsAxes(runner.manager, tenantB)).find((axis) => axis.is_default)!.id;
+    const defaultB = await seedAxis(runner, tenantB, 'cost_pool', 'Cost pool B');
     const lineB = await seedLine(runner, 'opex', tenantB);
     const capexB = await seedLine(runner, 'capex', tenantB);
 
@@ -152,7 +153,7 @@ async function testOtherTenantIsInvisible() {
     // B's writes left A as it was.
     await setCurrentTenant(runner, tenantA);
     const axesA = await a.axes.list(ctxA);
-    assert.deepEqual(axesA.items.map((axis) => [axis.code, axis.name]), [['default', null], ['nature', 'Nature A']]);
+    assert.deepEqual(axesA.items.map((axis) => [axis.code, axis.name]), [['cost_pool', 'Cost pool A'], ['nature', 'Nature A']]);
     const linksA = await runner.query(
       `SELECT s.nature AS kind, v.item_id, v.category_id
          FROM spend_item_analytics_values v

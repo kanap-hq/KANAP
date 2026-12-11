@@ -36,6 +36,7 @@ const ANALYTICS_AXIS_FIELDS: HistoryFields = {
   name: shown(),
   description: shown(),
   sort_order: shown(),
+  // The marker of the former default dimension: shown in the entries written before it became ordinary.
   is_default: shown(),
   status: shown(),
   disabled_at: shown(),

@@ -1,5 +1,4 @@
 import type { EntityManager } from 'typeorm';
-import { analyticsAxisInSentence } from '../../analytics/analytics-axes.util';
 import type { LinkedValueExpectation } from '../../analytics/linked-values';
 
 /**
@@ -53,7 +52,7 @@ export async function describeLinkedValuesForAi(
      SELECT 'value' AS kind, c.id, c.name FROM analytics_categories c WHERE c.tenant_id = $1 AND c.id = ANY($3::uuid[])`,
     [tenantId, axisIds, valueIds],
   );
-  const axisName = new Map(rows.filter((row) => row.kind === 'axis').map((row) => [row.id, analyticsAxisInSentence({ name: row.name })]));
+  const axisName = new Map(rows.filter((row) => row.kind === 'axis').map((row) => [row.id, row.name ?? '']));
   const valueName = new Map(rows.filter((row) => row.kind === 'value').map((row) => [row.id, row.name ?? '']));
   const fields: LinkedValueField[] = entries.map((entry) => {
     const dimension = entry.field === 'dimension';

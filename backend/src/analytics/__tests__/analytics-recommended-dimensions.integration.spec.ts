@@ -13,14 +13,12 @@ import { UserPageRole } from '../../permissions/user-page-role.entity';
 import { UsersService } from '../../users/users.service';
 import { User } from '../../users/user.entity';
 import { ensureCapexDimensions } from '../capex-dimensions.seed';
-import { ensureDefaultAnalyticsAxis } from '../analytics-axes.util';
 import { AnalyticsAxesController } from '../analytics-axes.controller';
-import { context, expectRefused, runSpecs, seedTenant, services, withRollback } from './analytics-test-helpers';
+import { context, expectRefused, runSpecs, seedAxis, seedTenant, services, withRollback } from './analytics-test-helpers';
 
 // POST /analytics-axes/recommended (lot D): an administrator adds the recommended dimensions an
-// existing tenant lacks. The cost pool goes on the default dimension only while it has neither a
-// name nor a value, otherwise it is a new dimension of code `cost_pool`; a dimension already there
-// is left as it is; a second call creates nothing; the answer says what was created and what
+// existing tenant lacks, each an ordinary dimension (the cost pool of code `cost_pool`); a
+// dimension already there is left as it is; a second call creates nothing; the answer says what was created and what
 // already existed, and GET says which ones the tenant has. Only `analytics:admin` may do it.
 // Every case runs in a transaction rolled back at the end.
 
@@ -32,13 +30,14 @@ async function presentCodes(runner: QueryRunner, tenantId: string) {
   return items.map((item) => [item.code, item.present, item.starting]);
 }
 
-async function testOlderTenantWithEmptyDefault() {
+async function testOlderTenant() {
   await withRollback(async (runner) => {
     const tenantId = await seedTenant(runner, 'rec-older');
     const { axes } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
-    // A tenant of before lot D: the default dimension, never named, and the three CAPEX dimensions.
-    await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
+    // A tenant of before lot D: its former default dimension, never named (the migration named it),
+    // and the three CAPEX dimensions.
+    const formerDefault = await seedAxis(runner, tenantId, 'dimension-analytique', 'Dimension analytique', { sort_order: 0 });
     await ensureCapexDimensions(runner.manager, tenantId);
     assert.deepEqual(await presentCodes(runner, tenantId), [
       ['cost_pool', false, true], ['it_tower', false, true], ['purpose', true, true], ['priority', true, true], ['recurrence', false, false],
@@ -48,9 +47,9 @@ async function testOlderTenantWithEmptyDefault() {
 
     const first = await axes.addRecommended({ codes: ['cost_pool', 'it_tower', 'purpose', 'priority'], language: 'fr' }, ctx);
     assert.deepEqual(summary(first.created), [
-      ['cost_pool', 'default', 'Nature de coût', 8],
+      ['cost_pool', 'cost_pool', 'Nature de coût', 8],
       ['it_tower', 'it_tower', 'Domaine IT', 11],
-    ], 'the default dimension is named and filled; the IT tower is created');
+    ], 'the cost pool and the IT tower are created as ordinary dimensions');
     assert.deepEqual(summary(first.existing), [
       ['purpose', 'investment_type', 'Investment type', 0],
       ['priority', 'priority', 'Priority', 0],
@@ -58,13 +57,18 @@ async function testOlderTenantWithEmptyDefault() {
     const [purposeCount] = await runner.query(`SELECT count(*)::int AS n FROM analytics_axes WHERE tenant_id = $1 AND code = 'purpose'`, [tenantId]);
     assert.equal(purposeCount.n, 0);
 
-    const [defaultAxis] = await runner.query(
+    const [costPool] = await runner.query(
       `SELECT name, description, applies_to, required, (SELECT count(*)::int FROM analytics_categories c WHERE c.axis_id = a.id) AS n
-         FROM analytics_axes a WHERE tenant_id = $1 AND is_default`,
+         FROM analytics_axes a WHERE tenant_id = $1 AND code = 'cost_pool'`,
       [tenantId],
     );
-    assert.deepEqual([defaultAxis.name, defaultAxis.applies_to, defaultAxis.required, defaultAxis.n], ['Nature de coût', null, false, 8]);
-    assert.match(defaultAxis.description, /cost pools de la taxonomie TBM/);
+    assert.deepEqual([costPool.name, costPool.applies_to, costPool.required, costPool.n], ['Nature de coût', null, false, 8]);
+    assert.match(costPool.description, /cost pools de la taxonomie TBM/);
+    const [former] = await runner.query(
+      `SELECT name, (SELECT count(*)::int FROM analytics_categories c WHERE c.axis_id = a.id) AS n FROM analytics_axes a WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, formerDefault],
+    );
+    assert.deepEqual([former.name, former.n], ['Dimension analytique', 0], 'the former default dimension is not touched');
     const [capexPriority] = await runner.query(
       `SELECT applies_to, required, (SELECT count(*)::int FROM analytics_categories c WHERE c.axis_id = a.id) AS n
          FROM analytics_axes a WHERE tenant_id = $1 AND code = 'priority'`,
@@ -72,7 +76,7 @@ async function testOlderTenantWithEmptyDefault() {
     );
     assert.deepEqual([capexPriority.applies_to, capexPriority.required, capexPriority.n], ['capex', true, 4], 'untouched');
 
-    // One audit entry per dimension created or named, and per value created.
+    // One audit entry per dimension created, and per value created.
     const audit = await runner.query(
       `SELECT table_name, action, count(*)::int AS n FROM audit_log
         WHERE tenant_id = $1 AND table_name IN ('analytics_axes', 'analytics_categories')
@@ -80,7 +84,7 @@ async function testOlderTenantWithEmptyDefault() {
       [tenantId],
     );
     assert.deepEqual(audit.map((row: any) => [row.table_name, row.action, row.n]), [
-      ['analytics_axes', 'create', 1], ['analytics_axes', 'update', 1], ['analytics_categories', 'create', 19],
+      ['analytics_axes', 'create', 2], ['analytics_categories', 'create', 19],
     ]);
 
     const second = await axes.addRecommended({ codes: ['cost_pool', 'it_tower', 'purpose', 'priority'], language: 'fr' }, ctx);
@@ -106,17 +110,16 @@ async function testValuesAndLanguage() {
     const ctx = context(runner.manager, tenantId);
     assert.equal((await axes.recommended(ctx)).language, 'en', 'no language stored: English');
     await runner.query(`UPDATE tenants SET metadata = metadata || '{"language":"fr"}'::jsonb WHERE id = $1`, [tenantId]);
-    await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
     await axes.addRecommended({ codes: ['cost_pool', 'it_tower'], language: 'fr' }, ctx);
     // The administrator renamed one value; an English duplicate came later, after the French one.
     await runner.query(
       `UPDATE analytics_categories c SET name = 'Réseaux et télécoms' FROM analytics_axes a
-        WHERE a.id = c.axis_id AND a.tenant_id = $1 AND a.is_default AND c.name = 'Télécoms'`,
+        WHERE a.id = c.axis_id AND a.tenant_id = $1 AND a.code = 'cost_pool' AND c.name = 'Télécoms'`,
       [tenantId],
     );
     await runner.query(
       `INSERT INTO analytics_categories (tenant_id, axis_id, name, sort_order)
-       SELECT $1, id, 'Hardware', 99 FROM analytics_axes WHERE tenant_id = $1 AND is_default`,
+       SELECT $1, id, 'Hardware', 99 FROM analytics_axes WHERE tenant_id = $1 AND code = 'cost_pool'`,
       [tenantId],
     );
 
@@ -124,7 +127,7 @@ async function testValuesAndLanguage() {
     assert.equal(state.language, 'fr', 'the seed language stored on the tenant');
     const byCode = new Map(state.items.map((item) => [item.code, item]));
     const costPool = byCode.get('cost_pool')!;
-    assert.equal(costPool.axis_code, 'default', 'the cost pool is on the default dimension');
+    assert.equal(costPool.axis_code, 'cost_pool', 'the cost pool is a dimension of its own code');
     assert.deepEqual(costPool.values.map((value) => [value.key, value.english_name, value.name]), [
       ['hardware', 'Hardware', 'Matériel'],
       ['software', 'Software', 'Logiciel'],
@@ -155,44 +158,26 @@ async function testValuesAndLanguage() {
   });
 }
 
-async function testNamedDefault() {
+async function testCostPoolNameAndCode() {
   await withRollback(async (runner) => {
     const tenantId = await seedTenant(runner, 'rec-named');
     const { axes } = services(runner.manager);
     const ctx = context(runner.manager, tenantId);
-    const defaultId = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
-    await runner.query(`UPDATE analytics_axes SET name = 'Domain' WHERE id = $1`, [defaultId]);
-    await runner.query(`INSERT INTO analytics_categories (tenant_id, axis_id, name, sort_order) VALUES ($1, $2, 'ERP', 1)`, [tenantId, defaultId]);
     // A dimension of the administrator's own holds the English name.
-    await runner.query(`INSERT INTO analytics_axes (tenant_id, code, name, sort_order) VALUES ($1, 'pool', 'Cost pool', 5)`, [tenantId]);
-
+    await seedAxis(runner, tenantId, 'pool', 'Cost pool', { sort_order: 5 });
     const result = await axes.addRecommended({ codes: ['cost_pool'], language: 'en' }, ctx);
     assert.deepEqual(summary(result.created), [['cost_pool', 'cost_pool', 'Cost pool (2)', 8]], 'a dimension of its own, its name made free');
-    const [stored] = await runner.query(`SELECT name, description FROM analytics_axes WHERE id = $1`, [defaultId]);
-    assert.deepEqual([stored.name, stored.description], ['Domain', null], 'the default dimension is not touched');
     assert.deepEqual((await presentCodes(runner, tenantId))[0], ['cost_pool', true, true]);
     assert.deepEqual((await axes.addRecommended({ codes: ['cost_pool'], language: 'en' }, ctx)).created, []);
   });
 
   await withRollback(async (runner) => {
-    // No name but a value: the default dimension is not empty either.
-    const tenantId = await seedTenant(runner, 'rec-values');
-    const defaultId = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
-    await runner.query(`INSERT INTO analytics_categories (tenant_id, axis_id, name, sort_order) VALUES ($1, $2, 'Run', 1)`, [tenantId, defaultId]);
-    const result = await services(runner.manager).axes.addRecommended({ codes: ['cost_pool'], language: 'de' }, context(runner.manager, tenantId));
-    assert.deepEqual(summary(result.created), [['cost_pool', 'cost_pool', 'Kostenart', 8]]);
-    const [stored] = await runner.query(`SELECT name FROM analytics_axes WHERE id = $1`, [defaultId]);
-    assert.equal(stored.name, null);
-  });
-
-  await withRollback(async (runner) => {
-    // The default dimension named by the seed, in another language: it is the cost pool.
+    // The former default dimension the migration gave the code cost_pool: it is the cost pool, whatever its name.
     const tenantId = await seedTenant(runner, 'rec-seeded');
-    const defaultId = await ensureDefaultAnalyticsAxis(runner.manager, tenantId);
-    await runner.query(`UPDATE analytics_axes SET name = 'Tipo de coste' WHERE id = $1`, [defaultId]);
+    await seedAxis(runner, tenantId, 'cost_pool', 'Tipo de coste', { sort_order: 0 });
     const result = await services(runner.manager).axes.addRecommended({ codes: ['cost_pool'], language: 'en' }, context(runner.manager, tenantId));
     assert.deepEqual(result.created, []);
-    assert.deepEqual(summary(result.existing), [['cost_pool', 'default', 'Tipo de coste', 0]]);
+    assert.deepEqual(summary(result.existing), [['cost_pool', 'cost_pool', 'Tipo de coste', 0]]);
   });
 }
 
@@ -203,9 +188,11 @@ async function testRefusals() {
     const ctx = context(runner.manager, tenantId);
     await expectRefused(runner, /at least one/, () => axes.addRecommended({ codes: [], language: 'en' }, ctx));
     await expectRefused(runner, /at least one/, () => axes.addRecommended({ codes: ['ppe_type'], language: 'en' }, ctx));
-    // A tenant inserted without the bootstrap gets its default dimension first, then the cost pool on it.
+    // A tenant inserted without the bootstrap gets the cost pool alone: no other dimension on the way.
     const result = await axes.addRecommended({ codes: ['cost_pool'], language: 'es' }, ctx);
-    assert.deepEqual(summary(result.created), [['cost_pool', 'default', 'Tipo de coste', 8]]);
+    assert.deepEqual(summary(result.created), [['cost_pool', 'cost_pool', 'Tipo de coste', 8]]);
+    const [{ n }] = await runner.query(`SELECT count(*)::int AS n FROM analytics_axes WHERE tenant_id = $1`, [tenantId]);
+    assert.equal(n, 1);
   });
 }
 
@@ -273,9 +260,9 @@ async function testPermissions() {
 void dataSource;
 
 runSpecs('analytics-recommended-dimensions.integration.spec', [
-  testOlderTenantWithEmptyDefault,
+  testOlderTenant,
   testValuesAndLanguage,
-  testNamedDefault,
+  testCostPoolNameAndCode,
   testRefusals,
   testPermissions,
 ]);

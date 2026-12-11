@@ -296,6 +296,17 @@ export class AiMutationPreviewService {
   }
 
   /**
+   * A change stored before the default analytics dimension became ordinary (chantier DD): it set or
+   * kept the line's `analytics_category_id`, a key that no longer names a dimension.
+   */
+  private setLegacyAnalyticsCategory(preview: AiMutationPreview): boolean {
+    const keys = (value: unknown) => (value && typeof value === 'object' ? Object.keys(value as Record<string, unknown>) : []);
+    const values = (preview.current_values as Record<string, unknown> | null)?.values;
+    const fields = (preview.mutation_input as Record<string, unknown> | null)?.fields;
+    return [...keys(values), ...keys(fields)].some((key) => key === 'analytics_category_id' || key === 'analytics_category');
+  }
+
+  /**
    * The card of an old preview: no field labels, the stored target only, and a summary that says
    * it predates the change. The list keeps loading and its undo is refused (`createReversePreview`).
    */
@@ -1691,7 +1702,9 @@ export class AiMutationPreviewService {
     const original = await this.getPreviewForUser(context, previewId);
     // A change made before the one budget line family has no family to reverse under the current
     // rules: refused with a readable 4xx, never a 500.
-    if (this.isLegacyBudgetLinePreview(original)) throw new BadRequestException(LEGACY_BUDGET_LINE_UNDO_REFUSAL);
+    if (this.isLegacyBudgetLinePreview(original) || this.setLegacyAnalyticsCategory(original)) {
+      throw new BadRequestException(LEGACY_BUDGET_LINE_UNDO_REFUSAL);
+    }
     const operation = this.operations.getOperation(original.tool_name);
     await this.assertWriteRights(context, operation, { preview: original });
     await this.assertNotReservedForPerson(context, original.tool_name, original.target_entity_type);

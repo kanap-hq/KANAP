@@ -42,7 +42,7 @@ Salir de una línea nueva antes de su creación no guarda nada y no pregunta nad
 - **Proveedor**: A quién paga. Vinculado a sus proveedores en datos maestros
 - **Centro de coste**: Quién es responsable del gasto. Consulte [Centros de coste](cost-centers.md). Una vez elegida la empresa pagadora, la lista muestra los centros de coste de esa empresa. Cuando la empresa pagadora aún está vacía, elegir un centro de coste la completa con la empresa del centro de coste
 - **Run o build**: **Run** para el gasto que mantiene en funcionamiento los servicios existentes, **Build** para el gasto que los crea o los modifica
-- **Dimensiones analíticas**: Un campo por dimensión usada para el tipo de la línea, con el nombre de la dimensión, para agrupar a medida en los informes (p. ej., **Software** en **Tipo de coste**). La dimensión por defecto se muestra como **Dimensión analítica** hasta que se le da un nombre. Consulte [Dimensiones analíticas](analytics.md)
+- **Dimensiones analíticas**: Un campo por dimensión usada para el tipo de la línea, con el nombre de la dimensión, para agrupar a medida en los informes (p. ej., **Software** en **Tipo de coste**). Consulte [Dimensiones analíticas](analytics.md)
 - **Fin de validez**: La fecha en que termina esta línea. Déjela en blanco si no hay fin. Después de esa fecha, la línea queda desactivada y los años posteriores dejan de contar en las vistas presupuestarias
 - **Responsable de TI** / **Responsable de negocio**: Quién es responsable
 - **Descripción** y **Notas**: Texto libre en la pestaña **Vista general**, para ambos tipos
@@ -72,7 +72,7 @@ Un espacio de trabajo nuevo empieza con cuatro dimensiones recomendadas, con sus
 
 | Dimensión | Qué indica |
 |---|---|
-| **Tipo de coste** | Lo que paga el gasto: hardware, software, personal interno y externo, servicios externos, instalaciones y energía, telecomunicaciones, otros. Es la dimensión por defecto |
+| **Tipo de coste** | Lo que paga el gasto: hardware, software, personal interno y externo, servicios externos, instalaciones y energía, telecomunicaciones, otros |
 | **Dominio TI** | La parte de TI a la que sirve el gasto: centro de datos, cómputo, almacenamiento, red, plataforma, impresión, puesto de trabajo, aplicación, soporte y operación, seguridad y conformidad, gestión de TI |
 | **Motivo** | Por qué se gasta el dinero: sustitución, capacidad, productividad, seguridad, conformidad, crecimiento, otro |
 | **Prioridad** | Obligatoria, alta, media o baja |
@@ -127,7 +127,7 @@ La lista (en **Presupuesto > Líneas presupuestarias**) reúne las líneas OPEX 
 - **Inicio efectivo**: Fecha de inicio
 - **Fin de validez**: Fecha en que la línea termina (en blanco significa sin fin)
 - **Responsable IT** / **Responsable de negocio**: Usuarios responsables
-- **Dimensiones analíticas**: Una columna por dimensión activada, con el nombre de la dimensión y el valor de la línea, en el orden de las dimensiones. La columna de la dimensión por defecto se titula **Dimensión analítica** hasta que se le da un nombre
+- **Dimensiones analíticas**: Una columna por dimensión activada, con el nombre de la dimensión y el valor de la línea, en el orden de las dimensiones
 - **Centro de coste**: El código y el nombre del centro de coste. Pase el cursor por encima para ver su ruta completa en el árbol; haga clic para abrir el centro de coste
 - **Responsable del presupuesto**: El responsable del presupuesto del centro de coste de la línea. Se deriva del centro de coste y no se almacena en la línea: cambie el responsable del presupuesto de un centro de coste y todas sus líneas lo siguen
 - **Run o build**: **Run** o **Build**

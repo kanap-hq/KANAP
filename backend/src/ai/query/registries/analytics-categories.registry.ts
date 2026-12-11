@@ -1,6 +1,6 @@
 import { AiEntityFilterRegistry } from '../ai-filter.types';
 
-// The dimension of a value, joined on the tenant; the default dimension without a name reads as the product label.
+// The dimension of a value, joined on the tenant.
 const AXIS_JOIN = 'LEFT JOIN analytics_axes ax ON ax.id = ac.axis_id AND ax.tenant_id = ac.tenant_id';
 
 export const analyticsCategoriesRegistry: AiEntityFilterRegistry = {
@@ -38,7 +38,7 @@ export const analyticsCategoriesRegistry: AiEntityFilterRegistry = {
       ai: 'axis',
       grid: 'axis_name',
       type: 'set',
-      description: 'Name of the analytics dimension the value belongs to ("Analytics dimension" for the default one while it has no name). Each value belongs to one dimension.',
+      description: 'Name of the analytics dimension the value belongs to. Each value belongs to one dimension.',
       dynamic: true,
       discoverable: true,
       groupable: true,
@@ -74,7 +74,7 @@ export const analyticsCategoriesRegistry: AiEntityFilterRegistry = {
       status: { expression: 'ac.status' },
       name: { expression: 'ac.name' },
       applies_to: { expression: 'ac.applies_to' },
-      axis: { expression: `COALESCE(NULLIF(BTRIM(ax.name), ''), 'Analytics dimension')`, joins: [AXIS_JOIN] },
+      axis: { expression: 'ax.name', joins: [AXIS_JOIN] },
       axis_code: { expression: 'ax.code', joins: [AXIS_JOIN] },
     },
   },

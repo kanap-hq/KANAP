@@ -78,7 +78,6 @@ type SummaryRow = {
   effective_start: string;
   disabled_at?: string | null;
   status: string;
-  analytics_category_name?: string | null;
   cost_center_id?: string | null;
   cost_center_label?: string | null;
   cost_center_path?: string | null;
@@ -151,9 +150,10 @@ const LINE_CHECKS = [
   { value: 'quantity_price', label: 'shared.quantityPrice', opens: 'to_check' },
   // The line on its account.
   { value: 'coa_mismatch', label: 'shared.accountOutsideChart', opens: 'account_display' },
-  // The line's Overview, where the field that differs from its linked value is marked.
+  // The line's Overview, where the field that differs from its linked value is marked: Run or build,
+  // or a dimension (the line's name cell opens that tab too).
   { value: 'run_build', label: 'shared.runBuild', opens: 'run_build' },
-  { value: 'linked_values', label: 'shared.linkedValues', opens: 'analytics_category_name' },
+  { value: 'linked_values', label: 'shared.linkedValues', opens: 'product_name' },
 ] as const;
 type LineCheck = (typeof LINE_CHECKS)[number]['value'];
 
@@ -311,7 +311,7 @@ function BudgetListPageView() {
   budgetColumnsRef.current = budgetColumns;
   // The dimension columns the list builds: a sort or filter on another dimension falls back like a hidden amount column.
   const isListField = useMemo(
-    () => budgetListFieldPredicate(analyticsAxes.enabled.filter((axis) => !axis.is_default).map((axis) => axis.id)),
+    () => budgetListFieldPredicate(analyticsAxes.enabled.map((axis) => axis.id)),
     [analyticsAxes],
   );
   const isListFieldRef = useRef(isListField);
@@ -551,8 +551,6 @@ function BudgetListPageView() {
     const ref = item.item_number != null ? formatItemRef('budget', item.item_number) : item.id;
     return `/ops/budget/${ref}/${tab}?${next.toString()}`;
   }, [Y, gridSearch, listYear]);
-
-  const defaultAnalyticsLabel = analyticsAxes.label(analyticsAxes.defaultAxis ?? { name: null });
 
   const columns: ColDef<SummaryRow>[] = useMemo(() => [
     ...(canEdit ? [bulk.column] : []),
@@ -973,10 +971,9 @@ function BudgetListPageView() {
         />
       ),
     },
-    // One column per enabled dimension, in dimension order. The default dimension keeps its column
-    // id wherever it stands, so saved layouts, links and AI filters still find it. A dimension
-    // required for OPEX lines shows by default (lot C1, decision 3); a saved layout still decides.
-    ...analyticsListColumns(analyticsAxes, defaultAnalyticsLabel).map(({ field, label, required }): EnhancedColDef<SummaryRow> => ({
+    // One column per enabled dimension (`analytics_<id>`), in dimension order. A dimension required
+    // for OPEX lines shows by default (lot C1, decision 3); a saved layout still decides.
+    ...analyticsListColumns(analyticsAxes).map(({ field, label, required }): EnhancedColDef<SummaryRow> => ({
       colId: field,
       headerName: label,
       valueGetter: (p) => (p.data as Record<string, unknown> | undefined)?.[field] ?? '',
@@ -1121,7 +1118,7 @@ function BudgetListPageView() {
         />
       ),
     },
-  ], [Y, analyticsAxes, budgetColumns, bulk.column, canEdit, defaultAnalyticsLabel, getBudgetFilterValues, getBudgetHref, RUN_BUILD_LABELS, FTE_DECLARED_LABELS, NATURE_LABELS, locale, navigate, queryClient, t]);
+  ], [Y, analyticsAxes, budgetColumns, bulk.column, canEdit, getBudgetFilterValues, getBudgetHref, RUN_BUILD_LABELS, FTE_DECLARED_LABELS, NATURE_LABELS, locale, navigate, queryClient, t]);
 
   if (!hasLevel('budget', 'reader')) {
     return <ForbiddenPage resource="budget" level="reader" />;

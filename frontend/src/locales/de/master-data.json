@@ -754,7 +754,6 @@
   },
   "analytics": {
     "title": "Analysedimensionen",
-    "analyticsCategoryFallback": "Analysedimension",
     "noOptions": "Keine Werte gefunden",
     "newValue": "Neuer Wert",
     "newDimension": "Neue Dimension",
@@ -765,7 +764,6 @@
     "openDimension": "{{name}} öffnen",
     "markedDimension": "{{name}}, {{marks}}",
     "disabledMark": "Deaktiviert",
-    "defaultMark": "Standard",
     "enableToAddValues": "Aktivieren Sie diese Dimension, um Werte hinzuzufügen.",
     "export": "Werte exportieren",
     "import": "Werte importieren",
@@ -809,10 +807,8 @@
       "linkedFields": "Verknüpfte Felder"
     },
     "hints": {
-      "nameDefault": "Leer lassen, um „{{label}}“ in der Sprache jeder Person anzuzeigen.",
       "code": "Wird als Spaltenname in CSV-Dateien verwendet: analytics:{{code}}. Eine Änderung ändert den Spaltennamen.",
       "codeCreate": "Wird als Spaltenname in CSV-Dateien verwendet. Kleinbuchstaben, Ziffern, - oder _.",
-      "defaultLocked": "Diese Dimension kann weder deaktiviert noch gelöscht werden: {{agent}} und die API verwenden sie, wenn keine Dimension genannt wird.",
       "valueDimensionAppliesTo": {
         "opex": "Die Dimension {{dimension}} gilt nur für OPEX-Zeilen.",
         "capex": "Die Dimension {{dimension}} gilt nur für CAPEX-Zeilen."
@@ -850,7 +846,6 @@
       "linkedValues_one": "{{count}} verknüpfter Wert wird ebenfalls gelöscht.",
       "linkedValues_other": "{{count}} verknüpfte Werte werden ebenfalls gelöscht.",
       "filledBy": "{{dimension}} füllt diese Dimension: Dieses verknüpfte Feld wird ebenfalls entfernt.",
-      "filledBy_default": "Die Analysedimension füllt diese Dimension: Dieses verknüpfte Feld wird ebenfalls entfernt.",
       "valueUsed_one": "Er wird aus {{count}} Budgetzeile entfernt. Diese Daten können nicht wiederhergestellt werden.",
       "valueUsed_other": "Er wird aus {{count}} Budgetzeilen entfernt. Diese Daten können nicht wiederhergestellt werden.",
       "valuesUsed_one": "{{count}} ausgewählter Wert wird verwendet: Er wird aus {{lines}} entfernt. Diese Daten können nicht wiederhergestellt werden.",
@@ -956,7 +951,8 @@
     "addValue": "„{{value}}“ hinzufügen",
     "valueCreationRecord": "Der Wert",
     "dimensionCreationRecord": "Die Dimension",
-    "empty": "Noch keine Werte."
+    "empty": "Noch keine Werte.",
+    "noDimension": "Legen Sie zuerst eine Dimension an, um ihr Werte hinzuzufügen."
   },
   "businessProcesses": {
     "title": "Geschäftsprozesse",

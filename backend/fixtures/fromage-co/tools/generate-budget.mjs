@@ -120,7 +120,7 @@ const ccCompany = Object.fromEntries(CC.map((c) => [c[0], c[3]]));
 const ccOwner = Object.fromEntries(CC.map((c) => [c[0], c[4]]));
 
 // ── Analytics dimensions ────────────────────────────────────────────────────
-// Cost pool (the default dimension), IT tower, purpose, priority and recurrence are the
+// Cost pool, IT tower, purpose, priority and recurrence are the
 // recommended dimensions a tenant starts with (backend/src/analytics/recommended-dimensions.seed.ts,
 // recurrence added by the runner): the files name their values in English, as the seed of an
 // English tenant does, and the runner maps them to the tenant's language. Business domain and
@@ -326,7 +326,7 @@ const existingRows = parseCsv(readFileSync(path.join(ROOT, '14-spend-items.csv')
 const byName = Object.fromEntries(existingRows.map((r) => [r.product_name, r]));
 
 const OPEX_HEADER = ['product_name', 'description', 'supplier_name', 'company_name', 'account_number', 'currency', 'effective_start', 'status', 'disabled_at',
-  'owner_it_email', 'owner_business_email', 'analytics:default', 'analytics:it_tower', 'analytics:business_domain', 'analytics:purpose',
+  'owner_it_email', 'owner_business_email', 'analytics:cost_pool', 'analytics:it_tower', 'analytics:business_domain', 'analytics:purpose',
   'analytics:reference', 'analytics:recurrence', 'cost_center_code', 'run_build', 'notes',
   'y_minus1_budget', 'y_minus1_landing', 'y_budget', 'y_follow_up', 'y_landing', 'y_revision', 'y_plus1_budget', 'y_plus1_revision'];
 
@@ -533,7 +533,7 @@ out('14-spend-items.csv', opexRows);
 // The asset type (hardware or software) only chooses the capitalised account; the purpose and the
 // priority are the values of the recommended dimensions of those codes, written by name.
 const CAPEX_HEADER = ['item_number', 'product_name', 'description', 'currency', 'effective_start', 'status', 'disabled_at', 'notes',
-  'company_name', 'account_number', 'owner_it_email', 'owner_business_email', 'analytics:default', 'analytics:it_tower', 'analytics:business_domain',
+  'company_name', 'account_number', 'owner_it_email', 'owner_business_email', 'analytics:cost_pool', 'analytics:it_tower', 'analytics:business_domain',
   'analytics:purpose', 'analytics:priority', 'analytics:reference', 'analytics:recurrence', 'cost_center_code', 'run_build',
   'y_minus1_budget', 'y_minus1_landing', 'y_budget', 'y_follow_up', 'y_landing', 'y_revision', 'y_plus1_budget', 'y_plus1_revision', 'y_plus2_budget'];
 const capexRows = [CAPEX_HEADER];

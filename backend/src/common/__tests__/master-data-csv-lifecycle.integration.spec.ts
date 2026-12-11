@@ -13,6 +13,7 @@ import { AnalyticsCategoriesService } from '../../analytics/analytics-categories
 import { AnalyticsCategoriesCsvService } from '../../analytics/analytics-categories-csv.service';
 import { AnalyticsLinkedValuesService } from '../../analytics/analytics-linked-values.service';
 import { AnalyticsCategory } from '../../analytics/analytics-category.entity';
+import { seedAxis } from '../../analytics/__tests__/analytics-test-helpers';
 import { deriveStatusFromDisabledAt } from '../status';
 
 // The master-data CSVs (companies, departments, cost centers, analytics values)
@@ -24,6 +25,7 @@ import { deriveStatusFromDisabledAt } from '../status';
 // end of validity, so a stale stored status never contradicts its own row.
 
 const COMPANY = 'Lifecycle test company';
+const AXIS_CODE = 'cost_pool';
 const PAST = '2020-03-31';
 const OLDER = '2021-05-31';
 const FUTURE = '2031-06-30';
@@ -95,7 +97,7 @@ function importers(manager: EntityManager, tenantId: string): Importer[] {
       table: 'analytics_categories',
       nameColumn: 'name',
       headers: async () => headerOf((await analytics.exportCsv('template', ctx)).content),
-      base: (name) => ({ name }),
+      base: (name) => ({ axis_code: AXIS_CODE, name }),
       importCsv: (content, dryRun) => analytics.importCsv({ file: file(content), dryRun }, ctx),
       exportCsv: async () => (await analytics.exportCsv('data', ctx)).content,
     },
@@ -115,6 +117,8 @@ async function withTenant(tag: string, fn: (runner: QueryRunner, tenantId: strin
     );
     await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
     await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city, base_currency) VALUES ($1, $2, 'FR', 'Lyon', 'EUR')`, [tenantId, COMPANY]);
+    // Analytics values name their dimension (no default one).
+    await seedAxis(runner, tenantId, AXIS_CODE, 'Cost pool');
     await fn(runner, tenantId);
   } finally {
     await runner.rollbackTransaction();

@@ -754,7 +754,6 @@
   },
   "analytics": {
     "title": "Analytics dimensions",
-    "analyticsCategoryFallback": "Analytics dimension",
     "noOptions": "No values found",
     "newValue": "New value",
     "newDimension": "New dimension",
@@ -765,7 +764,6 @@
     "openDimension": "Open {{name}}",
     "markedDimension": "{{name}}, {{marks}}",
     "disabledMark": "Disabled",
-    "defaultMark": "Default",
     "enableToAddValues": "Enable this dimension to add values.",
     "export": "Export values",
     "import": "Import values",
@@ -809,10 +807,8 @@
       "linkedFields": "Linked fields"
     },
     "hints": {
-      "nameDefault": "Leave empty to show \"{{label}}\" in each person's language.",
       "code": "Used as the column name in CSV files: analytics:{{code}}. Changing it changes the column name.",
       "codeCreate": "Used as the column name in CSV files. Lowercase letters, digits, - or _.",
-      "defaultLocked": "This dimension cannot be disabled or deleted: {{agent}} and the API use it when no dimension is named.",
       "valueDimensionAppliesTo": {
         "opex": "The {{dimension}} dimension is for OPEX lines only.",
         "capex": "The {{dimension}} dimension is for CAPEX lines only."
@@ -850,7 +846,6 @@
       "linkedValues_one": "{{count}} linked value is deleted too.",
       "linkedValues_other": "{{count}} linked values are deleted too.",
       "filledBy": "{{dimension}} fills this dimension: that linked field is removed too.",
-      "filledBy_default": "The analytics dimension fills this dimension: that linked field is removed too.",
       "valueUsed_one": "It is removed from {{count}} budget line. This data cannot be recovered.",
       "valueUsed_other": "It is removed from {{count}} budget lines. This data cannot be recovered.",
       "valuesUsed_one": "{{count}} selected value is used: it is removed from {{lines}}. This data cannot be recovered.",
@@ -956,7 +951,8 @@
     "addValue": "Add “{{value}}”",
     "valueCreationRecord": "The value",
     "dimensionCreationRecord": "The dimension",
-    "empty": "No values yet."
+    "empty": "No values yet.",
+    "noDimension": "Create a dimension first to add its values."
   },
   "businessProcesses": {
     "title": "Business processes",

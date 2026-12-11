@@ -20,30 +20,18 @@ Nature de coût        Domaine IT
   Services externes     Poste de travail
 ```
 
-### La dimension par défaut
-
-Chaque espace de travail a une dimension par défaut. Dans un nouvel espace de travail, c'est la **Nature de coût**. Sans nom, elle s'affiche comme **Dimension analytique**, dans la langue de chaque personne. Si votre espace de travail avait déjà des valeurs analytiques, elles appartiennent à cette dimension et chaque ligne conserve sa valeur.
-
-La dimension par défaut a un rôle particulier :
-
-- Elle s'applique toujours aux lignes OPEX et CAPEX : son champ **Utilisé pour** est verrouillé. Voir [Dimensions OPEX ou CAPEX](#dimensions-opex-ou-capex).
-- Elle ne peut être ni désactivée ni supprimée. Son espace de travail n'a pas de bouton **Supprimer**, et l'icône d'information à côté de **Cycle de vie** en donne la raison : « Cette dimension ne peut être ni désactivée ni supprimée : Kad et l'API s'en servent quand aucune dimension n'est nommée. »
-- Les questions posées à Kad sur la catégorie analytique l'utilisent. Voir [Dimensions analytiques dans Kad](#dimensions-analytiques-dans-plaid). Dans un fichier budgétaire, chaque dimension a sa propre colonne, dimension par défaut incluse : voir [Charger un budget depuis un tableur](budget-file.md).
-- Elle reste la dimension par défaut quand vous la renommez, changez son code ou la déplacez dans l'ordre des dimensions.
-- Son libellé est réservé : aucune autre dimension ne peut s'appeler « Dimension analytique », dans aucune des langues de l'application.
-
 ### Dimensions recommandées
 
 Un nouvel espace de travail démarre avec quatre dimensions recommandées et leurs valeurs, dans la langue de l'espace de travail. Elles sont activées, utilisées pour les lignes OPEX et CAPEX, et aucune n'est obligatoire :
 
 | Dimension | Code | Valeurs, dans l'ordre |
 |---|---|---|
-| **Nature de coût** | `default` | Matériel, Logiciel, Main-d'œuvre interne, Main-d'œuvre externe, Services externes, Locaux et énergie, Télécoms, Autres |
+| **Nature de coût** | `cost_pool` | Matériel, Logiciel, Main-d'œuvre interne, Main-d'œuvre externe, Services externes, Locaux et énergie, Télécoms, Autres |
 | **Domaine IT** | `it_tower` | Data center, Calcul, Stockage, Réseau, Plateforme, Impression, Poste de travail, Application, Support et exploitation, Sécurité et conformité, Pilotage IT |
 | **Motif** | `purpose` | Remplacement, Capacité, Productivité, Sécurité, Conformité, Croissance, Autre |
 | **Priorité** | `priority` | Obligatoire, Haute, Moyenne, Basse |
 
-- La nature de coût est la dimension par défaut. Les natures de coût et les domaines IT suivent le modèle TBM (Technology Business Management).
+- Les natures de coût et les domaines IT suivent le modèle TBM (Technology Business Management).
 - Chaque dimension et chaque valeur a une description, pour que l'équipe classe les lignes de la même façon.
 - La langue est celle de l'espace de travail : la langue du navigateur au démarrage de l'essai, ou la langue réglée pour une installation sur vos propres serveurs. Une réinitialisation de l'espace de travail les recrée dans cette langue.
 - Elles fonctionnent comme toute autre dimension. Vous pouvez les renommer, renommer leurs valeurs, ajouter des valeurs, changer l'ordre, en rendre une obligatoire, les désactiver ou les supprimer.
@@ -53,13 +41,14 @@ Un nouvel espace de travail démarre avec quatre dimensions recommandées et leu
 - Les dimensions qui manquent à l'espace de travail sont cochées au départ, sauf **Récurrence**. Une dimension déjà présente est grisée et marquée **Déjà présente**, avec son nom dans l'espace de travail, par exemple **Déjà présente (Investment type)** : une ancienne dimension **Investment type** tient lieu de motif.
 - **Langue des noms** part de votre langue d'écran.
 - Cliquez sur **Ajouter**. Un message liste ce qui a été créé, par exemple « 3 dimensions ajoutées : Nature de coût, Domaine IT, Motif. »
-- La nature de coût va sur la dimension par défaut lorsque celle-ci n'a ni nom ni valeur. Sinon, elle est créée comme une nouvelle dimension, avec le code `cost_pool`.
 - Quand une autre dimension porte déjà le nom, la nouvelle reçoit un numéro, par exemple **Priorité (2)**.
 - Le [journal d'audit](audit-log.md) enregistre chaque dimension et chaque valeur créées.
 
 **Les espaces de travail créés avant les dimensions recommandées** gardent trois dimensions qui classent les lignes CAPEX, utilisées pour **CAPEX uniquement**, obligatoires et activées : **PP&E type** (`ppe_type` : Hardware, Software), **Investment type** (`investment_type` : Replacement, Capacity, Productivity, Security, Conformity, Business growth, Other) et **Priority** (`priority` : Mandatory, High, Medium, Low). Leurs noms et leurs valeurs sont en anglais. Elles fonctionnent comme toute autre dimension.
 
 Le code d'une dimension donne son nom à sa colonne dans le fichier budgétaire, par exemple `analytics:it_tower`. Si vous changez un code, un fichier exporté avant le changement porte encore l'ancien nom de colonne et il est refusé avec « Unknown dimension ». Exportez un nouveau fichier. Voir [Charger un budget depuis un tableur](budget-file.md).
+
+**Espaces de travail plus anciens** : ils avaient une dimension au code `default`, qui portait leurs premières valeurs analytiques. Elle garde son nom, ses valeurs et les valeurs posées sur les lignes. Son code est devenu `cost_pool` quand elle portait le nom de la nature de coût, et sinon un code tiré de son nom. Si elle n'avait pas de nom, elle a pris le libellé qu'elle affichait, dans la langue de l'espace de travail. Un fichier budgétaire exporté avant ce changement a une colonne `analytics:default` et il est refusé avec « Unknown dimension ». Exportez un nouveau fichier.
 
 ---
 
@@ -68,8 +57,7 @@ Le code d'une dimension donne son nom à sa colonne dans le fichier budgétaire,
 Naviguez vers **Référentiel > Dimensions analytiques** (dans la section **Finance**).
 
 1. **Passez en revue les dimensions recommandées** : un nouvel espace de travail a déjà **Nature de coût**, **Domaine IT**, **Motif** et **Priorité**, avec leurs valeurs. Sélectionnez-en une dans la barre de sélection pour voir ses valeurs. Renommez une valeur, ajoutez-en une ou désactivez celles dont vous n'avez pas besoin. Un espace de travail plus ancien peut les ajouter avec **Dimensions recommandées**. Voir [Dimensions recommandées](#dimensions-recommandees).
-2. **Nommez la dimension par défaut** si elle affiche encore « Dimension analytique » : sélectionnez-la dans la barre de sélection, cliquez sur **Modifier**, puis saisissez un nom dans son espace de travail.
-3. **Ajoutez une dimension** lorsque vous avez besoin d'une autre façon de lire le budget : cliquez sur **Nouveau** dans la barre de sélection, puis ajoutez ses valeurs avec **Nouvelle valeur**.
+2. **Ajoutez une dimension** lorsque vous avez besoin d'une autre façon de lire le budget : cliquez sur **Nouveau** dans la barre de sélection, puis ajoutez ses valeurs avec **Nouvelle valeur**.
 
 **Astuce** : commencez avec quelques dimensions et 5 à 10 valeurs chacune. Un nommage cohérent rend les listes plus faciles à parcourir.
 
@@ -81,13 +69,13 @@ Naviguez vers **Référentiel > Dimensions analytiques** (dans la section **Fina
 
 Sous le titre, une bande grise affiche vos dimensions dans l'ordre, avec un bouton carré par dimension. Elle ressemble au sélecteur des plans comptables et fonctionne de la même façon. Une dimension désactivée est marquée **Désactivé**. Une dimension réservée à un seul type de ligne est marquée **OPEX uniquement** ou **CAPEX uniquement**. Chaque bouton affiche le nom complet de sa dimension. Avec beaucoup de dimensions, les boutons passent sur plusieurs rangées, et les actions restent à droite de la première rangée. Sur un écran étroit, les actions passent sur une rangée à part.
 
-- Cliquez sur un bouton pour lister les valeurs de cette dimension. Le bouton sélectionné est plein. L'adresse de la page conserve votre choix : un lien enregistré en favori s'ouvre sur la même dimension. Sans choix, la page s'ouvre sur la dimension par défaut.
+- Cliquez sur un bouton pour lister les valeurs de cette dimension. Le bouton sélectionné est plein. L'adresse de la page conserve votre choix : un lien enregistré en favori s'ouvre sur la même dimension. Sans choix, la page s'ouvre sur la première dimension activée dans l'ordre.
 - À droite de la bande, **Modifier** ouvre l'espace de travail de la dimension sélectionnée. Si vous pouvez seulement consulter les dimensions, le bouton affiche **Ouvrir**.
 - **Nouveau**, à côté, crée une dimension (nécessite `analytics:member`).
 - **Dimensions recommandées** ajoute les dimensions recommandées qui manquent à l'espace de travail (nécessite `analytics:admin`). Voir [Dimensions recommandées](#dimensions-recommandees).
 - **Réordonner** définit l'ordre des dimensions (nécessite `analytics:member`). Le bouton est désactivé tant qu'il n'y a qu'une seule dimension. Voir [Ordonner les dimensions](#ordonner-les-dimensions).
 
-Avec une seule dimension, la bande affiche un bouton et les valeurs.
+Avec une seule dimension, la bande affiche un bouton et les valeurs. Un espace de travail peut aussi n'avoir aucune dimension, par exemple après la suppression de la dernière : créez-en une avec **Nouveau**, ou ajoutez les dimensions recommandées.
 
 ### Liste des valeurs
 
@@ -145,22 +133,22 @@ Ouvrez-le avec **Modifier** (**Ouvrir** si vous pouvez seulement consulter) dans
 
 - **En-tête** : le nom de la dimension. Cliquez dessus pour renommer la dimension. **Précédent** / **Suivant** parcourent les dimensions dans leur ordre, et le bouton de fermeture ramène à la page sur cette dimension
 - **Zone principale** : une ligne d'utilisation, puis la **Description**. La ligne d'utilisation donne le nombre de valeurs et de lignes budgétaires qui portent l'une d'elles, OPEX et CAPEX ensemble, par exemple « 12 valeurs · Utilisée par 29 lignes ». **Utilisée par 29 lignes** est un lien : il ouvre ces lignes dans la liste des lignes budgétaires, dans un nouvel onglet, lignes activées et désactivées comprises. Une dimension qu'aucune ligne n'utilise indique « Pas encore utilisée », et une dimension sans valeur « Aucune valeur pour le moment. » Tant que la dimension est désactivée, le compte s'affiche sans lien
-- **Panneau Propriétés** à droite, en trois groupes : la dimension elle-même (**Nom**, **Code**, **Obligatoire**, **Valeurs ouvertes**), ce que ses valeurs atteignent (**Utilisé pour**, **Champs liés**), puis **Cycle de vie**
+- **Panneau Propriétés** à droite, en trois groupes : la dimension elle-même (**Code**, **Obligatoire**, **Valeurs ouvertes**), ce que ses valeurs atteignent (**Utilisé pour**, **Champs liés**), puis **Cycle de vie**
 
-**Enregistrement automatique** : chaque modification s'enregistre d'elle-même. Il n'y a pas de bouton Enregistrer. Les champs texte s'enregistrent quand vous les quittez (dans **Nom** et **Code**, appuyez sur Entrée pour enregistrer aussitôt) ; l'interrupteur **Obligatoire** et le cycle de vie s'enregistrent dès que vous les modifiez. Lorsqu'une modification est refusée, la raison s'affiche sous le champ concerné, par exemple un code en double sous **Code**. Un nom refusé dans l'en-tête s'affiche en haut de la page.
+**Enregistrement automatique** : chaque modification s'enregistre d'elle-même. Il n'y a pas de bouton Enregistrer. Les champs texte s'enregistrent quand vous les quittez (dans le titre et dans **Code**, appuyez sur Entrée pour enregistrer aussitôt) ; l'interrupteur **Obligatoire** et le cycle de vie s'enregistrent dès que vous les modifiez. Lorsqu'une modification est refusée, la raison s'affiche sous le champ concerné, par exemple un code en double sous **Code**. Un nom refusé dans l'en-tête s'affiche en haut de la page.
 
 ### Champs de la dimension
 
 | Champ | Ce qu'il faut saisir |
 |---|---|
-| **Nom** | Jusqu'à 200 caractères. Les noms sont uniques sans tenir compte de la casse. Obligatoire, sauf sur la dimension par défaut : laissez-le vide pour afficher « Dimension analytique » dans la langue de chaque personne. Le libellé de la dimension par défaut est réservé dans toutes les langues de l'application (« Analytics dimension », « Dimension analytique », « Analysedimension », « Dimensión analítica »), sans tenir compte de la casse : une autre dimension qui porte l'un de ces noms est refusée avec « This name is reserved for the default dimension. » |
+| **Nom** | Jusqu'à 200 caractères. Les noms sont uniques sans tenir compte de la casse. Obligatoire. Saisissez-le dans le titre en haut de la page de la dimension |
 | **Code** | De 1 à 40 caractères : lettres minuscules, chiffres, `-` ou `_`, en commençant par une lettre ou un chiffre. Chaque code est unique. Le code nomme la colonne de la dimension dans les fichiers OPEX et CAPEX : le modifier change donc le nom de cette colonne. Les lignes budgétaires conservent leurs valeurs quand le code change |
 | **Description** | À quoi sert la dimension, pour que vos collègues classent les lignes de la même façon |
-| **Obligatoire** | Un interrupteur. Activé, il impose une valeur sur cette dimension à chaque nouvelle ligne des types pour lesquels la dimension est utilisée, et une ligne qui porte une valeur ne peut plus la perdre. Voir [Dimensions obligatoires](#dimensions-obligatoires). La dimension par défaut peut aussi être obligatoire |
+| **Obligatoire** | Un interrupteur. Activé, il impose une valeur sur cette dimension à chaque nouvelle ligne des types pour lesquels la dimension est utilisée, et une ligne qui porte une valeur ne peut plus la perdre. Voir [Dimensions obligatoires](#dimensions-obligatoires) |
 | **Valeurs ouvertes** | Un interrupteur, éteint par défaut. Allumé, il permet à toute personne qui peut modifier une ligne d'ajouter une valeur, depuis la ligne ou le fichier budget. Voir [Valeurs ouvertes](#open-values) |
-| **Utilisé pour** | **OPEX et CAPEX**, **OPEX uniquement** ou **CAPEX uniquement**. Indique quelles lignes budgétaires peuvent avoir une valeur sur cette dimension. Voir [Dimensions OPEX ou CAPEX](#dimensions-opex-ou-capex). Verrouillé sur la dimension par défaut. |
+| **Utilisé pour** | **OPEX et CAPEX**, **OPEX uniquement** ou **CAPEX uniquement**. Indique quelles lignes budgétaires peuvent avoir une valeur sur cette dimension. Voir [Dimensions OPEX ou CAPEX](#dimensions-opex-ou-capex) |
 | **Champs liés** | Ce que les valeurs de la dimension renseignent sur une ligne budgétaire : **Run ou build**, ou une autre dimension. Voir [Champs liés](#linked-fields) |
-| **Cycle de vie** | L'interrupteur de statut, dont le libellé indique l'état actuel (**Activé** ou **Désactivé**), et la date de **Fin de validité**. Voir [Statut et cycle de vie](#statut-et-cycle-de-vie). Verrouillé sur la dimension par défaut, et l'icône d'information à côté en donne la raison : « Cette dimension ne peut être ni désactivée ni supprimée : Kad et l'API s'en servent quand aucune dimension n'est nommée. » |
+| **Cycle de vie** | L'interrupteur de statut, dont le libellé indique l'état actuel (**Activé** ou **Désactivé**), et la date de **Fin de validité**. Voir [Statut et cycle de vie](#statut-et-cycle-de-vie) |
 
 ### Ordonner les dimensions
 
@@ -253,7 +241,7 @@ Le bouton **Supprimer** (icône corbeille) de l'en-tête supprime la dimension a
 - Une dimension dont aucune ligne n'utilise les valeurs demande d'abord, par exemple « Supprimer Récurrence ? » avec « Ses 2 valeurs sont supprimées aussi. », puis **Supprimer**.
 - Une dimension utilisée par des lignes budgétaires demande d'abord, avec le nombre de lignes : « Ses 3 valeurs sont supprimées, et elle est retirée de 6 lignes budgétaires. Ces données ne peuvent pas être récupérées. » Cliquez sur **Supprimer quand même** pour continuer. Les lignes perdent leur valeur sur cette dimension, et leur historique enregistre le changement.
 
-La dimension par défaut n'a pas de bouton **Supprimer** : elle ne peut pas être supprimée. Le [journal d'audit](audit-log.md) enregistre la dimension supprimée avec ses nombres de valeurs et de lignes, chaque valeur supprimée, et chaque ligne qui a perdu une valeur.
+Le [journal d'audit](audit-log.md) enregistre la dimension supprimée avec ses nombres de valeurs et de lignes, chaque valeur supprimée, et chaque ligne qui a perdu une valeur.
 
 Pour conserver plutôt les valeurs sur les lignes, désactivez la dimension.
 
@@ -344,15 +332,13 @@ Les dimensions et les valeurs ont chacune un statut (**Activé** ou **Désactiv�
 - Conserve ses valeurs sur les lignes. Réactivez la dimension et elles s'affichent de nouveau.
 - Ne reçoit plus de nouvelles valeurs. **Nouvelle valeur** est désactivé tant que la dimension est sélectionnée, et les fichiers importés ne peuvent ni ajouter ni modifier ses valeurs.
 
-La dimension par défaut ne peut pas être désactivée.
-
 **Préférez la désactivation à la suppression** : désactiver garde les rapports cohérents tout en gardant les listes propres.
 
 ---
 
 ## Valeurs sur les lignes budgétaires
 
-Dans le panneau **Propriétés** d'une ligne OPEX ou CAPEX, et lorsque vous en créez une, chaque dimension activée utilisée pour ce type de ligne a son propre champ, au nom de la dimension, dans l'ordre des dimensions. La dimension par défaut s'affiche comme **Dimension analytique** tant que vous ne la renommez pas.
+Dans le panneau **Propriétés** d'une ligne OPEX ou CAPEX, et lorsque vous en créez une, chaque dimension activée utilisée pour ce type de ligne a son propre champ, au nom de la dimension, dans l'ordre des dimensions.
 
 - Choisissez une valeur, ou videz le champ pour laisser la ligne sans valeur sur cette dimension. La modification s'enregistre aussitôt.
 - Le champ d'une dimension obligatoire est marqué d'un astérisque. Sur une nouvelle ligne, **Créer** la signale comme manquante tant qu'elle n'a pas de valeur. Sur une ligne qui porte une valeur, le champ n'a pas de bouton d'effacement : vous pouvez seulement choisir une autre valeur. Voir [Dimensions obligatoires](#dimensions-obligatoires).
@@ -370,7 +356,7 @@ La liste des lignes budgétaires a une colonne par dimension activée, avec un f
 Le rapport **Dimensions analytiques** (sous **Rapports**) montre comment le budget de vos lignes OPEX ou CAPEX se répartit entre les valeurs d'une dimension. Voir [Rapports](reports.md#dimensions-analytiques) pour la description complète.
 
 - **Type de ligne** : OPEX ou CAPEX
-- **Dimension** : la dimension sur laquelle le rapport regroupe. Elle s'affiche lorsque vous avez au moins deux dimensions activées, et commence sur la dimension par défaut
+- **Dimension** : la dimension sur laquelle le rapport regroupe. Elle s'affiche lorsque vous avez au moins deux dimensions activées, et commence sur la première dimension activée dans l'ordre
 - **Plage d'années** : une seule année (graphique en secteurs ou en barres) ou plusieurs années (graphique en courbe)
 - **Métrique** : toute colonne budgétaire affichée par votre organisation, sous son nom. Démarre sur la colonne par défaut
 - **Exclure des valeurs** : écarter certaines valeurs pour vous concentrer sur les autres. La liste propose les valeurs utilisées pour le type de ligne choisi, plus celles que portent les lignes
@@ -382,13 +368,12 @@ Les sept rapports budgétaires peuvent aussi être restreints à une valeur d'un
 ## Dimensions analytiques dans Kad { #dimensions-analytiques-dans-plaid }
 
 - Kad peut filtrer et regrouper les lignes OPEX sur chaque dimension activée utilisée pour les lignes OPEX, et les lignes CAPEX sur chaque dimension activée utilisée pour les lignes CAPEX.
-- Une question sur la catégorie analytique utilise la dimension par défaut, quels que soient son nom ou son ordre.
 - La recherche de Kad et les mentions `@` du chat trouvent une ligne budgétaire par le nom d'une valeur qu'elle porte sur une dimension affichée pour son type, avec ou sans accents.
 - Kad peut définir, modifier ou effacer la valeur d'une ligne sur n'importe quelle dimension lorsqu'il crée ou met à jour une ligne budgétaire. Demandez par exemple : « Mets la Nature de coût de BL-12 sur Logiciel ». Kad trouve la valeur par son nom dans cette dimension et affiche dans l'aperçu la dimension et la valeur, avant et après. Rien ne change tant que vous n'avez pas approuvé.
 - Kad applique les mêmes règles que l'application : uniquement les dimensions activées utilisées pour le type de la ligne, uniquement les valeurs activées utilisées pour le type de la ligne, et une ligne conserve une valeur qu'elle porte déjà.
 - Quand Kad crée une ligne, il lui faut une valeur sur chaque dimension obligatoire du type de la ligne. Dans un espace de travail créé avant les dimensions recommandées, une ligne CAPEX demande **PP&E type**, **Investment type** et **Priority**.
 - Kad sait quelles dimensions sont obligatoires. Une nouvelle ligne doit avoir une valeur sur chacune d'elles, et Kad ne peut pas effacer la valeur d'une dimension obligatoire. Kad refuse une demande qui enfreint la règle et en donne la raison, par exemple « Nature de coût is required for spend item creation. »
-- Kad peut aussi créer une valeur dans la dimension que vous nommez. Sans dimension, la valeur est créée dans la dimension par défaut.
+- Kad peut aussi créer une valeur dans la dimension que vous nommez. Quand vous demandez à Kad de créer une valeur, ou d'en poser une sur une ligne, sans nommer sa dimension, Kad vous demande de quelle dimension il s'agit.
 - Kad peut définir, modifier ou retirer les valeurs liées d'une valeur, sur une valeur qu'il crée ou met à jour. Demandez par exemple : « Mets l'Activité de l'ordre d'imputation 4100 sur Projets ». L'aperçu nomme le champ et la valeur liée. Les règles de la page de la valeur s'appliquent : seulement un champ que la dimension renseigne, et seulement une valeur active.
 - Avec le droit de lecture sur l'analytique, Kad lit aussi les paramètres de chaque dimension, son nombre de valeurs et les lignes qui l'utilisent. Demandez par exemple : « Quelles dimensions sont obligatoires ? »
 - Kad et le serveur MCP lisent les champs liés de chaque dimension et les valeurs liées de chaque valeur. Demandez par exemple : « À quelle activité appartient l'ordre d'imputation 4100 ? »
@@ -401,7 +386,7 @@ L'export écrit un fichier CSV ou un classeur Excel (`.xlsx`) : choisissez sous 
 
 Chargez ou mettez à jour les valeurs de toutes les dimensions depuis un seul fichier. Les dimensions se créent sur la page.
 
-Pour renseigner des valeurs sur les lignes budgétaires depuis un fichier, utilisez le fichier budgétaire. Une colonne `analytics:<code>` y porte chaque dimension activée, dimension par défaut incluse. Voir [Charger un budget depuis un tableur](budget-file.md).
+Pour renseigner des valeurs sur les lignes budgétaires depuis un fichier, utilisez le fichier budgétaire. Une colonne `analytics:<code>` y porte chaque dimension activée. Voir [Charger un budget depuis un tableur](budget-file.md).
 
 **Export** : cliquez sur **Exporter**, puis sur **Exporter les données**. Le fichier liste les valeurs de toutes les dimensions, activées ou désactivées, dimension par dimension, les valeurs de chaque dimension dans son ordre. Le fichier n'a pas de colonne d'ordre. Il a aussi une colonne par champ lié des dimensions qu'il liste. Pour un fichier vide avec les seuls en-têtes, utilisez **Télécharger le modèle** dans la boîte de dialogue d'import.
 
@@ -412,7 +397,7 @@ Pour renseigner des valeurs sur les lignes budgétaires depuis un fichier, utili
 
 | Colonne | Contenu |
 |---|---|
-| `axis_code` | Le code de la dimension de la valeur, sans tenir compte de la casse. Vide signifie la dimension par défaut |
+| `axis_code` | Obligatoire. Le code de la dimension de la valeur, sans tenir compte de la casse |
 | `name` | Obligatoire. Le nom de la valeur |
 | `description` | Texte libre |
 | `status` | `enabled` ou `disabled`. Vide signifie `enabled` pour une nouvelle valeur et conserve le statut enregistré lors d'une mise à jour |
@@ -421,7 +406,7 @@ Pour renseigner des valeurs sur les lignes budgétaires depuis un fichier, utili
 | `run_build` | Le **Run ou build** lié de la valeur : `run` ou `build`. Seulement pour une valeur dont la dimension renseigne **Run ou build** |
 | `analytics:<code>` | La valeur liée de la valeur dans la dimension `<code>`, par son nom, sans tenir compte de la casse. Seulement pour une valeur dont la dimension renseigne cette dimension |
 
-Seule la colonne `name` est obligatoire. Lorsque la colonne `description`, `status`, `disabled_at` ou `applies_to` manque, les valeurs existantes conservent ce qui est enregistré, et les nouvelles valeurs sont activées, sans description. Un fichier sans `axis_code` place toutes les lignes dans la dimension par défaut.
+Les colonnes `axis_code` et `name` sont obligatoires. Un fichier sans la colonne `axis_code` est refusé. Lorsque la colonne `description`, `status`, `disabled_at` ou `applies_to` manque, les valeurs existantes conservent ce qui est enregistré, et les nouvelles valeurs sont activées, sans description.
 
 **Import** :
 
@@ -433,7 +418,7 @@ Seule la colonne `name` est obligatoire. Lorsque la colonne `description`, `stat
 **Fonctionnement de l'import** :
 
 - **Le fichier entier est vérifié avant toute écriture.** Un fichier comportant une erreur ne charge rien : corrigez les lignes et relancez la vérification préalable. Chaque erreur désigne sa ligne par le numéro de ligne du fichier tel qu'un éditeur de texte l'affiche, lignes vides et cellules sur plusieurs lignes comprises.
-- **Rapprochement par dimension et par nom** : une ligne dont le nom existe dans sa dimension met à jour cette valeur ; toute autre ligne en crée une. Sur une valeur enregistrée, une cellule vide garde ce qui est enregistré, et `-` efface `description`, `disabled_at` ou `applies_to`. Un `axis_code` vide désigne toujours la dimension par défaut. `-` ne peut pas effacer `axis_code`, `name` ni `status` : la ligne est refusée. Voir [Cellules vides et `-`](csv-files.md#empty-cells-and-clearing). Un nom écrit avec une autre casse trouve la valeur enregistrée et ne la renomme pas. Pour renommer une valeur, renommez-la sur la page.
+- **Rapprochement par dimension et par nom** : une ligne dont le nom existe dans sa dimension met à jour cette valeur ; toute autre ligne en crée une. Sur une valeur enregistrée, une cellule vide garde ce qui est enregistré, et `-` efface `description`, `disabled_at` ou `applies_to`. `-` ne peut pas effacer `axis_code`, `name` ni `status` : la ligne est refusée. Voir [Cellules vides et `-`](csv-files.md#empty-cells-and-clearing). Un nom écrit avec une autre casse trouve la valeur enregistrée et ne la renomme pas. Pour renommer une valeur, renommez-la sur la page.
 - **Valeurs liées** : une cellule vide garde la valeur liée, `-` la retire, et toute autre cellule la définit ou la remplace. Une valeur liée doit être une valeur active de sa dimension, déjà enregistrée ou créée par une autre ligne du fichier, même plus bas. Une valeur liée déjà portée reste acceptée lorsqu'elle a été désactivée depuis. Le fichier ne déclare jamais un champ lié : cochez-le dans les **Champs liés** de la dimension. Voir [Champs liés](#linked-fields).
 - **Lignes inchangées** : une ligne identique à la valeur enregistrée ne change rien. Exporter puis importer le même fichier signale toutes les lignes comme inchangées.
 - **Dimensions désactivées** : une ligne d'une dimension désactivée est acceptée si elle ne change rien. Un fichier exporté s'importe donc tel quel. Une ligne qui créerait ou modifierait une valeur dans cette dimension est refusée.
@@ -442,6 +427,7 @@ Seule la colonne `name` est obligatoire. Lorsque la colonne `description`, `stat
 
 **Erreurs courantes** :
 
+- **Une cellule `axis_code` vide** : la ligne est en erreur. Écrivez le code de la dimension de la valeur.
 - **« Unknown dimension '...'. »** : la cellule `axis_code` ne correspond à aucune dimension. Vérifiez le code dans l'espace de travail de la dimension, ou créez d'abord la dimension.
 - **« The ... dimension is disabled. Enable it or leave it out. »** : une ligne crée ou modifie une valeur dans une dimension désactivée. Activez la dimension, ou retirez la ligne.
 - **« ... is already on row N. »** : deux lignes portent le même nom pour la même dimension. Gardez-en une.

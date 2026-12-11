@@ -148,7 +148,7 @@ export type BudgetFileMatching = {
   /** Values matched to an existing value beyond case; every one can be undone. */
   matches: Array<{
     column: string;
-    /** The dimension's name for an `analytics:` column; null for the supplier and the unnamed default dimension. */
+    /** The dimension's name for an `analytics:` column; null for the supplier. */
     name: string | null;
     value: string;
     target: string;
@@ -247,7 +247,7 @@ export type BudgetFileReport = {
     updated: number;
   };
   creates: {
-    /** Unknown values the load will create; `name` is the dimension's name (null for the unnamed default dimension). */
+    /** Unknown values the load will create; `name` is the dimension's name. */
     dimensionValues: Array<{ dimension: string; name?: string | null; names: string[] }>;
     /** Unknown values of a closed list, refused to a limited person (their rows are errors too). Limited only. */
     refusedDimensionValues?: Array<{ dimension: string; name?: string | null; names: string[] }>;

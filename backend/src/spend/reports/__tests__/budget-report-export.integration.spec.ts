@@ -19,6 +19,7 @@ import { realSummaryDeps } from '../../__tests__/oracle/oracle-deps';
 import { BudgetReportExportController } from '../budget-report-export.controller';
 import { BUDGET_REPORT_EXPORT_LABELS } from '../budget-report-export.labels';
 import { BudgetReportExportService } from '../budget-report-export.service';
+import { parseBudgetReportParams } from '../budget-report-params';
 // The screens' own code: the requests they send and the tables they show.
 import * as R from '../../../../../frontend/src/pages/reports/reportAggregates';
 import * as T from '../../../../../frontend/src/pages/reports/reportTables';
@@ -917,6 +918,38 @@ async function testRefused(runner: QueryRunner, f: Fixture): Promise<void> {
   console.log(`  refused: ${cases.length} invalid requests, each a 400: OK`);
 }
 
+/**
+ * The analytics report without `axis` groups on the first enabled dimension, in the dimensions' order
+ * (none stands apart); without an enabled dimension it is refused with a 400.
+ */
+async function testAnalyticsAxisChosen(runner: QueryRunner, f: Fixture): Promise<void> {
+  const range = { startYear: String(Y), endYear: String(Y + 1), metric: 'budget' };
+  const parse = (m: EntityManager) => parseBudgetReportParams('analytics', { ...range }, { manager: m, tenantId: f.tenantId, currentYear: Y });
+  const axisOf = async (m: EntityManager) => {
+    const params = await parse(m);
+    return params.report === 'analytics' ? params.axis.id : null;
+  };
+  await as(runner, f.persons.admin, async (m) => {
+    const enabled: Array<{ id: string }> = await m.query(
+      `SELECT id FROM analytics_axes
+        WHERE tenant_id = $1 AND status::text = 'enabled' AND (disabled_at IS NULL OR disabled_at > now())
+        ORDER BY sort_order, lower(name), code, id`,
+      [f.tenantId],
+    );
+    assert.ok(enabled.length >= 2, 'the fixture has two enabled dimensions');
+    assert.equal(await axisOf(m), enabled[0].id, 'no axis: the first enabled dimension');
+    await m.query(`UPDATE analytics_axes SET status = 'disabled', disabled_at = now() WHERE tenant_id = $1 AND id = $2`, [f.tenantId, enabled[0].id]);
+    assert.equal(await axisOf(m), enabled[1].id, 'the first one disabled: the next one');
+    await m.query(`UPDATE analytics_axes SET status = 'disabled', disabled_at = now() WHERE tenant_id = $1`, [f.tenantId]);
+    await assert.rejects(
+      () => parse(m),
+      (error: any) => error.getStatus?.() === 400 && /There is no enabled dimension for these lines\./.test(error.message),
+      'no enabled dimension: a 400',
+    );
+  });
+  console.log('  analytics without axis: the first enabled dimension, none enabled a 400: OK');
+}
+
 /** The audit row the export interceptor writes, completed with the format and the data row count. */
 async function testAudit(runner: QueryRunner, f: Fixture): Promise<void> {
   const svc = services();
@@ -980,6 +1013,7 @@ async function run() {
       await testSeveralValues(runner, f);
       await testLimited(runner, f);
       await testRefused(runner, f);
+      await testAnalyticsAxisChosen(runner, f);
       await testAudit(runner, f);
     } finally {
       await runner.rollbackTransaction();

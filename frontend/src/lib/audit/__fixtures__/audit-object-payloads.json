@@ -5892,8 +5892,7 @@
         "created_at": "2026-01-01T00:00:00.000Z",
         "updated_at": "2026-01-01T00:00:00.000Z",
         "row_version": 1,
-        "analytics_values": {},
-        "analytics_category_id": null
+        "analytics_values": {}
       },
       "after": {
         "id": "00000000-0000-4000-8000-000000000001",
@@ -5920,7 +5919,6 @@
         "updated_at": "2026-01-01T00:00:00.000Z",
         "row_version": 2,
         "analytics_values": {},
-        "analytics_category_id": null,
         "operation": "change_type",
         "from_nature": "capex",
         "to_nature": "opex",
@@ -5957,8 +5955,7 @@
         "created_at": "2026-01-01T00:00:00.000Z",
         "updated_at": "2026-01-01T00:00:00.000Z",
         "row_version": 1,
-        "analytics_values": {},
-        "analytics_category_id": null
+        "analytics_values": {}
       },
       "after": {
         "id": "00000000-0000-4000-8000-000000000001",
@@ -5985,7 +5982,6 @@
         "updated_at": "2026-01-01T00:00:00.000Z",
         "row_version": 2,
         "analytics_values": {},
-        "analytics_category_id": null,
         "operation": "change_type",
         "from_nature": "opex",
         "to_nature": "capex",
@@ -6121,8 +6117,7 @@
         "description": "Line 9500",
         "analytics_values": {
           "00000000-0000-4000-8000-000000000009": "00000000-0000-4000-8000-000000000010"
-        },
-        "analytics_category_id": null
+        }
       },
       "after": {
         "id": "00000000-0000-4000-8000-000000000001",
@@ -6148,7 +6143,6 @@
         "analytics_values": {
           "00000000-0000-4000-8000-000000000009": "00000000-0000-4000-8000-000000000010"
         },
-        "analytics_category_id": null,
         "operation": "change_type",
         "from_nature": "opex",
         "to_nature": "capex",

@@ -106,7 +106,7 @@ export function useAxisValueOptions(scope: BudgetScope, axisId: string | null, w
     },
     enabled: wanted && Boolean(axisId),
   });
-  const held = useBudgetAggregate(scope, useMemo(() => axisValuesRequest(axisId), [axisId]), { enabled: wanted });
+  const held = useBudgetAggregate(scope, useMemo(() => (axisId ? axisValuesRequest(axisId) : null), [axisId]), { enabled: wanted });
   const options = useMemo(
     () => (!held.data || (axisId && !catalogue.data && !catalogue.isError) ? undefined : mergeAxisValueOptions(catalogue.data ?? [], held.data, unnamed, compareNames)),
     [catalogue.data, catalogue.isError, held.data, axisId, unnamed],

@@ -119,10 +119,10 @@ const created = {
   effective_start: YEAR_START, paying_company_id: 'company-1', account_id: 'account-1', editable: true, creation_token: 'token-1',
 };
 /** A dimension required for CAPEX lines only, and an optional one for both. */
-const MENU_AXIS = { id: 'axis-menu', code: 'menu', name: 'Menu', description: null, sort_order: 1, is_default: false, applies_to: 'capex', required: true, status: 'enabled', disabled_at: null };
+const MENU_AXIS = { id: 'axis-menu', code: 'menu', name: 'Menu', description: null, sort_order: 1, applies_to: 'capex', required: true, status: 'enabled', disabled_at: null };
 /** A dimension required for both types. */
-const SITE_AXIS = { id: 'axis-site', code: 'site', name: 'Site', description: null, sort_order: 0, is_default: false, applies_to: null, required: true, status: 'enabled', disabled_at: null };
-const TAG_AXIS = { id: 'axis-tag', code: 'tag', name: 'Tag', description: null, sort_order: 2, is_default: false, applies_to: null, required: false, status: 'enabled', disabled_at: null };
+const SITE_AXIS = { id: 'axis-site', code: 'site', name: 'Site', description: null, sort_order: 0, applies_to: null, required: true, status: 'enabled', disabled_at: null };
+const TAG_AXIS = { id: 'axis-tag', code: 'tag', name: 'Tag', description: null, sort_order: 2, applies_to: null, required: false, status: 'enabled', disabled_at: null };
 const ACCOUNT_CHART_REFUSAL = 'Selected account does not belong to the paying company\'s Chart of Accounts';
 
 /** The label of a field of the properties panel, by its text. */

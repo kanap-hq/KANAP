@@ -17,11 +17,9 @@ import { applyStatusFilter, extractStatusFilterFromAgModel } from '../common/sta
 import { AnalyticsCategory } from './analytics-category.entity';
 import {
   ANALYTICS_VALUE_ORDER_SQL,
-  analyticsAxisInSentence,
   analyticsAxisPhrase,
   analyticsAxisSubject,
   isAxisActive,
-  resolveDefaultAxisId,
 } from './analytics-axes.util';
 import { normalizeAppliesTo } from './analytics-axes.service';
 import { deleteValuesAndLinks, ForcedDeleteCounts, lockLinesUsing } from './analytics-forced-delete';
@@ -67,9 +65,8 @@ export interface AnalyticsCategoryValues {
 }
 
 export type AnalyticsCategoryDetail = StoredAnalyticsCategory & {
-  axis_name: string | null;
+  axis_name: string;
   axis_code: string;
-  axis_is_default: boolean;
   opex_count: number;
   capex_count: number;
 };
@@ -78,8 +75,7 @@ export type AnalyticsCategoryDetail = StoredAnalyticsCategory & {
 export interface AnalyticsAxisRef {
   id: string;
   code: string;
-  name: string | null;
-  is_default: boolean;
+  name: string;
   applies_to: AxisAppliesTo | null;
   status: string;
   disabled_at: Date | string | null;
@@ -106,7 +102,7 @@ const FILTER_EXPRESSIONS: Record<string, string> = {
   description: 'cat.description',
   applies_to: 'cat.applies_to',
   axis_code: 'ax.code',
-  axis_name: `COALESCE(NULLIF(BTRIM(ax.name), ''), 'Analytics dimension')`,
+  axis_name: 'ax.name',
   updated_at: 'cat.updated_at',
 };
 /** The filter columns that hold dates (date models, by day). */
@@ -128,7 +124,7 @@ export function categoryValuesEqual(stored: StoredAnalyticsCategory, next: Analy
  * type its dimension excludes. Null when the value fits its dimension.
  */
 export function valueAppliesToConflict(
-  axis: { name: string | null; applies_to?: AxisAppliesTo | null },
+  axis: { name: string; applies_to?: AxisAppliesTo | null },
   appliesTo: AxisAppliesTo | null,
 ): string | null {
   if (appliesTo === null || axis.applies_to == null || axis.applies_to === appliesTo) return null;
@@ -157,7 +153,7 @@ function orderValues<T extends SelectQueryBuilder<any>>(
   }
   if (joinsDimension) {
     qb.addSelect('ax.sort_order', 'ax_order_key')
-      .addSelect(textKey(`coalesce(ax.name, '')`), 'ax_name_key')
+      .addSelect(textKey('ax.name'), 'ax_name_key')
       .addSelect('ax.code', 'ax_code_key')
       .addSelect('ax.id', 'ax_id_key')
       .addOrderBy('ax_order_key', direction)
@@ -181,12 +177,12 @@ function withAppliesToBlanks<T>(filters: T): T {
   return { ...filters, applies_to: { ...model, values: model.values.map((value: unknown) => (value === '' ? null : value)) } };
 }
 
-export function duplicateValueMessage(name: string, axis: { name: string | null }): string {
-  return `A value named ${name} already exists in ${analyticsAxisInSentence(axis)}.`;
+export function duplicateValueMessage(name: string, axis: { name: string }): string {
+  return `A value named ${name} already exists in ${axis.name}.`;
 }
 
 /** A value name another value of the same dimension has (ignoring case). */
-function valueNameTaken(name: string, axis: { name: string | null }) {
+function valueNameTaken(name: string, axis: { name: string }) {
   return takenRefusal(HttpStatus.BAD_REQUEST, duplicateValueMessage(name, axis), {
     field: 'name', code: 'ANALYTICS_VALUE_NAME_TAKEN', params: { name },
   });
@@ -386,8 +382,9 @@ export class AnalyticsCategoriesService {
     };
     if (!categoryValuesEqual(existing, values)) {
       const axis = await this.loadAxis(ctx, existing.axis_id);
-      await this.assertNameFree(ctx, values, axis ?? { name: null }, id);
-      await this.persist(ctx, existing, values, axis ?? { name: null });
+      if (!axis) throw new NotFoundException('Dimension not found.');
+      await this.assertNameFree(ctx, values, axis, id);
+      await this.persist(ctx, existing, values, axis);
     }
     return this.detail(ctx, id);
   }
@@ -655,18 +652,16 @@ export class AnalyticsCategoriesService {
   async loadAxis(ctx: AnalyticsContext, axisId: string): Promise<AnalyticsAxisRef | undefined> {
     if (!isUUID(String(axisId))) return undefined;
     const [row] = await ctx.manager.query(
-      `SELECT id, code, name, is_default, applies_to, status, disabled_at, open_values FROM analytics_axes WHERE tenant_id = $1 AND id = $2::uuid`,
+      `SELECT id, code, name, applies_to, status, disabled_at, open_values FROM analytics_axes WHERE tenant_id = $1 AND id = $2::uuid`,
       [ctx.tenantId, axisId],
     );
     return row;
   }
 
-  /** The dimension a new value goes into: the one named, or the default. It must be active. */
+  /** The dimension a new value goes into: named, and active. */
   async resolveAxisForNewValue(ctx: AnalyticsContext, axisIdRaw: unknown): Promise<AnalyticsAxisRef> {
-    const axisId = axisIdRaw == null || axisIdRaw === ''
-      ? await resolveDefaultAxisId(ctx.manager, ctx.tenantId, { create: true })
-      : String(axisIdRaw);
-    const axis = axisId ? await this.loadAxis(ctx, axisId) : undefined;
+    if (axisIdRaw == null || axisIdRaw === '') throw analyticsRefusal('Choose the dimension of the value.', 'axis_id');
+    const axis = await this.loadAxis(ctx, String(axisIdRaw));
     if (!axis) throw analyticsRefusal('Dimension not found.', 'axis_id');
     if (!isAxisActive(axis)) {
       throw analyticsRefusal(`${analyticsAxisSubject(axis)} is disabled. Enable it to add values.`, 'axis_id');
@@ -691,7 +686,7 @@ export class AnalyticsCategoriesService {
     ctx: AnalyticsContext,
     existing: StoredAnalyticsCategory | null,
     values: AnalyticsCategoryValues,
-    axis: { name: string | null },
+    axis: { name: string },
   ): Promise<StoredAnalyticsCategory> {
     if (values.applies_to !== null || !existing) {
       const [locked] = await ctx.manager.query(
@@ -753,7 +748,7 @@ export class AnalyticsCategoriesService {
   private async detail(ctx: AnalyticsContext, id: string): Promise<AnalyticsCategoryDetail> {
     if (!isUUID(String(id))) throw new NotFoundException('Analytics value not found.');
     const [row] = await ctx.manager.query(
-      `SELECT c.*, a.name AS axis_name, a.code AS axis_code, a.is_default AS axis_is_default,
+      `SELECT c.*, a.name AS axis_name, a.code AS axis_code,
               (SELECT count(*)::int FROM spend_item_analytics_values v JOIN spend_items si ON si.tenant_id = v.tenant_id AND si.id = v.item_id AND si.nature = 'opex'
                 WHERE v.tenant_id = $1 AND v.category_id = c.id) AS opex_count,
               (SELECT count(*)::int FROM spend_item_analytics_values v JOIN spend_items si ON si.tenant_id = v.tenant_id AND si.id = v.item_id AND si.nature = 'capex'
@@ -766,7 +761,6 @@ export class AnalyticsCategoriesService {
     if (!row) throw new NotFoundException('Analytics value not found.');
     return {
       ...row,
-      axis_is_default: row.axis_is_default === true,
       opex_count: Number(row.opex_count ?? 0),
       capex_count: Number(row.capex_count ?? 0),
     };
@@ -775,7 +769,7 @@ export class AnalyticsCategoriesService {
   private async assertNameFree(
     ctx: AnalyticsContext,
     values: AnalyticsCategoryValues,
-    axis: { name: string | null },
+    axis: { name: string },
     id: string | null,
   ) {
     const [duplicate] = await ctx.manager.query(

@@ -124,7 +124,7 @@ export default function AnalyticsCategorySelect({
       setAdding(false);
     }
   };
-  const resolvedLabel = label ?? axes.label(axes.byId.get(axisId) ?? { name: null });
+  const resolvedLabel = label ?? axes.byId.get(axisId)?.name ?? '';
   const naked = hideLabel || resolvedLabel === '';
   // A hidden label still names the field for assistive technology, when the caller gave one.
   const ariaLabel = hideLabel ? label : resolvedLabel;

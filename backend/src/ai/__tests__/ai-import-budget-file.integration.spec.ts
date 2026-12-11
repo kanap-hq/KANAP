@@ -83,7 +83,6 @@ async function seedFrench(h: Harness, runner: QueryRunner, seeding: { lines?: bo
   for (const name of ['Microsoft', 'SAP', 'Cegid', 'Orange Business', 'Fromatech Consulting', 'Ancien infogérant']) {
     await runner.query(`INSERT INTO suppliers (tenant_id, name, status) VALUES ($1, $2, 'enabled')`, [tenantId, name]);
   }
-  await runner.query(`INSERT INTO analytics_axes (tenant_id, code, is_default, sort_order) VALUES ($1, 'default', true, 0)`, [tenantId]);
   await ensureRecommendedDimensions(runner.manager, tenantId, 'fr', RECOMMENDED_DIMENSION_KEYS);
   const domain = await insertId(runner,
     `INSERT INTO analytics_axes (tenant_id, code, name, sort_order) VALUES ($1, 'business_domain', 'Domaine métier', 100)`, [tenantId]);
@@ -122,7 +121,7 @@ async function seedFrench(h: Harness, runner: QueryRunner, seeding: { lines?: bo
   if (seeding.lines === false) return s;
   // The eight lines, as the French sample data holds them.
   const french = [
-    'nature,name,company_name,account_number,supplier_name,currency,analytics:default,analytics:it_tower,analytics:business_domain,analytics:priority,analytics:recurrence,budget_' + YEAR + ',budget_' + (YEAR + 1),
+    'nature,name,company_name,account_number,supplier_name,currency,analytics:cost_pool,analytics:it_tower,analytics:business_domain,analytics:priority,analytics:recurrence,budget_' + YEAR + ',budget_' + (YEAR + 1),
     'opex,Caisses Cegid des magasins,Fromage & Co SA,612200,Cegid,EUR,Logiciel,Application,Magasins,,Récurrent,88000,90000',
     'opex,Magasins — secours 4G,Fromage & Co SA,616100,Orange Business,EUR,Télécoms,Réseau,Magasins,,Récurrent,19000,19500',
     'opex,Prestataire · chef de projet EDI · DIS-100,Fromage & Co SA,621100,Fromatech Consulting,EUR,Main-d\'œuvre externe,Application,Chaîne logistique,,Ponctuel,163500,0',
@@ -209,7 +208,7 @@ const ENGLISH_MAPPING = [
   { column: 'company_name', source: 4, confidence: 'high' },
   { column: 'account_number', source: 5, confidence: 'high' },
   { column: 'currency', source: 6, confidence: 'high' },
-  { column: 'analytics:default', source: 7, confidence: 'high' },
+  { column: 'analytics:cost_pool', source: 7, confidence: 'high' },
   { column: 'analytics:it_tower', source: 8, confidence: 'high' },
   { column: 'analytics:business_domain', source: 9, confidence: 'high' },
   { column: 'analytics:priority', source: 10, confidence: 'high' },
@@ -520,10 +519,10 @@ async function testEnglishSampleLinesLookLikeExisting(h: Harness, runner: QueryR
     'analytics:business_domain|Retail→Magasins|server',
     'analytics:business_domain|Shared IT→IT partagée|server',
     'analytics:business_domain|Supply chain→Chaîne logistique|server',
-    'analytics:default|External labor→Main-d\'œuvre externe|server',
-    'analytics:default|Hardware→Matériel|server',
-    'analytics:default|Software→Logiciel|server',
-    'analytics:default|Telecom→Télécoms|server',
+    'analytics:cost_pool|External labor→Main-d\'œuvre externe|server',
+    'analytics:cost_pool|Hardware→Matériel|server',
+    'analytics:cost_pool|Software→Logiciel|server',
+    'analytics:cost_pool|Telecom→Télécoms|server',
     'analytics:it_tower|Compute→Calcul|server',
     'analytics:it_tower|End user→Poste de travail|server',
     'analytics:it_tower|Network→Réseau|server',
@@ -943,7 +942,7 @@ async function testScreenLookalikes(h: Harness, runner: QueryRunner, s: Seed) {
 // choices in the form; the load replays the choices of the check (a match undone: the value created).
 async function testScreenRoutes(h: Harness, runner: QueryRunner, s: Seed) {
   const file = Buffer.from([
-    `item_number,nature,name,company_name,account_number,supplier_name,currency,analytics:default,analytics:priority,analytics:business_domain,budget_${YEAR}`,
+    `item_number,nature,name,company_name,account_number,supplier_name,currency,analytics:cost_pool,analytics:priority,analytics:business_domain,budget_${YEAR}`,
     ',capex,Serveurs,Fromage & Co SA,218300,,EUR,Hardware,Mandatory,Shared IT,1000',
     ',opex,Support,Fromage & Co SA,621100,Fromatech Consultíng,EUR,External labor,,Retail,2000',
     ',opex,EDI,Fromage & Co SA,621100,Fromatech Consulting,EUR,External labor,,Supply chain,3000',
@@ -952,11 +951,11 @@ async function testScreenRoutes(h: Harness, runner: QueryRunner, s: Seed) {
   const checked = await screen.preflight(file);
   assert.equal(checked.ok, true, JSON.stringify(checked.errors));
   assert.deepEqual(checked.matching.matches.map((match: any) => `${match.column}|${match.value}→${match.target}|${match.origin}|${match.reason}`), [
-    'analytics:default|Hardware→Matériel|server|translation',
+    'analytics:cost_pool|Hardware→Matériel|server|translation',
     'analytics:priority|Mandatory→Obligatoire|server|translation',
     'analytics:business_domain|Shared IT→IT partagée|server|translation',
     'supplier_name|Fromatech Consultíng→Fromatech Consulting|server|accents',
-    'analytics:default|External labor→Main-d\'œuvre externe|server|translation',
+    'analytics:cost_pool|External labor→Main-d\'œuvre externe|server|translation',
     'analytics:business_domain|Retail→Magasins|server|translation',
     'analytics:business_domain|Supply chain→Chaîne logistique|server|translation',
   ]);

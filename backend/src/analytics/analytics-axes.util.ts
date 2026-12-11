@@ -7,17 +7,14 @@ import { AxisAppliesTo } from './analytics-axis.entity';
 /**
  * Analytics dimensions ("axes" in code): the helpers shared by the dimension
  * and value services, the item write gate, the summary engine and the AI.
- * Every query carries an explicit tenant predicate besides RLS. Read paths
- * never write: a tenant without dimensions reads as "no dimensions"; only
- * write paths create the default dimension (`resolveDefaultAxisId` with
- * `create`), the safety net for tenants inserted without the bootstrap.
+ * Every query carries an explicit tenant predicate besides RLS. A tenant
+ * without dimensions is a normal state: it reads as "no dimensions".
  */
 
 export interface AnalyticsAxisInfo {
   id: string;
   code: string;
-  name: string | null;
-  is_default: boolean;
+  name: string;
   /** The budget lines it applies to: OPEX only, CAPEX only, or both (null). */
   applies_to: AxisAppliesTo | null;
   /** The setting; it applies only while the dimension is enabled, to the types it applies to (`axisRequiredFor`). */
@@ -39,9 +36,6 @@ export const ANALYTICS_LINK_TABLES = {
   opex: 'spend_item_analytics_values',
   capex: 'spend_item_analytics_values',
 } as const;
-
-/** The code the default dimension gets when it is created (it can be renamed later). */
-export const DEFAULT_ANALYTICS_AXIS_CODE = 'default';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -92,8 +86,7 @@ export async function loadAnalyticsAxes(manager: EntityManager, tenantId: string
   const rows: Array<{
     id: string;
     code: string;
-    name: string | null;
-    is_default: boolean;
+    name: string;
     applies_to: string | null;
     required: boolean;
     open_values: boolean;
@@ -101,18 +94,17 @@ export async function loadAnalyticsAxes(manager: EntityManager, tenantId: string
     disabled_at: Date | string | null;
     sort_order: number | string;
   }> = await manager.query(
-    `SELECT id, code, name, is_default, applies_to, required, open_values, status, disabled_at, sort_order
+    `SELECT id, code, name, applies_to, required, open_values, status, disabled_at, sort_order
        FROM analytics_axes
       WHERE tenant_id = $1
-      ORDER BY sort_order ASC, lower(coalesce(name, '')) ASC, code ASC, id ASC`,
+      ORDER BY sort_order ASC, lower(name) ASC, code ASC, id ASC`,
     [tenantId],
   );
   const now = new Date();
   return rows.map((row) => ({
     id: row.id,
     code: row.code,
-    name: row.name ?? null,
-    is_default: row.is_default === true,
+    name: row.name,
     applies_to: row.applies_to === 'opex' || row.applies_to === 'capex' ? row.applies_to : null,
     required: row.required === true,
     open_values: row.open_values === true,
@@ -122,76 +114,12 @@ export async function loadAnalyticsAxes(manager: EntityManager, tenantId: string
   }));
 }
 
-/**
- * The tenant's default dimension. With `create`, a missing one is created
- * first (write paths only); without it a tenant with no dimensions reads null.
- */
-export async function resolveDefaultAxisId(
-  manager: EntityManager,
-  tenantId: string,
-  opts?: { create?: boolean },
-): Promise<string | null> {
-  const [row] = await manager.query(
-    `SELECT id FROM analytics_axes WHERE tenant_id = $1 AND is_default`,
-    [tenantId],
-  );
-  if (row?.id) return row.id as string;
-  if (!opts?.create) return null;
-  return ensureDefaultAnalyticsAxis(manager, tenantId);
+/** "the Nature dimension". */
+export function analyticsAxisPhrase(axis: { name: string }): string {
+  return `the ${axis.name} dimension`;
 }
 
-/**
- * Creates the tenant's default dimension when it has none (idempotent, safe
- * under concurrency: the one-default index turns a racing insert into a no-op)
- * and returns its id. Runs in the caller's transaction with the tenant set.
- */
-export async function ensureDefaultAnalyticsAxis(manager: EntityManager, tenantId: string): Promise<string> {
-  await manager.query(
-    `INSERT INTO analytics_axes (tenant_id, code, name, is_default, sort_order)
-     VALUES ($1, $2, NULL, true, 0)
-     ON CONFLICT DO NOTHING`,
-    [tenantId, DEFAULT_ANALYTICS_AXIS_CODE],
-  );
-  const [row] = await manager.query(
-    `SELECT id FROM analytics_axes WHERE tenant_id = $1 AND is_default`,
-    [tenantId],
-  );
-  if (!row?.id) {
-    // Only reachable when another dimension already holds the code and no default exists (raw SQL).
-    throw new Error('The default analytics dimension could not be created.');
-  }
-  return row.id as string;
-}
-
-/** The label a dimension shows as a heading or a value: its name, or the default label. */
-export function analyticsAxisLabel(axis: { name: string | null }): string {
-  return axis.name && axis.name.trim() ? axis.name : 'Analytics dimension';
-}
-
-/** Inside a sentence: "Nature", or "the analytics dimension" for the default while it has no name. */
-export function analyticsAxisInSentence(axis: { name: string | null }): string {
-  return axis.name && axis.name.trim() ? axis.name : 'the analytics dimension';
-}
-
-/** "the Nature dimension", or "the analytics dimension" for the default while it has no name. */
-export function analyticsAxisPhrase(axis: { name: string | null }): string {
-  return axis.name && axis.name.trim() ? `the ${axis.name} dimension` : 'the analytics dimension';
-}
-
-/** "The Nature dimension" / "The analytics dimension", to open a sentence. */
-export function analyticsAxisSubject(axis: { name: string | null }): string {
-  const phrase = analyticsAxisPhrase(axis);
-  return phrase.charAt(0).toUpperCase() + phrase.slice(1);
-}
-
-/**
- * The label every screen shows for the unnamed default dimension, in the four
- * app languages. Another dimension cannot take one of them as its name: it
- * would read exactly like the default.
- */
-export const DEFAULT_ANALYTICS_AXIS_LABELS = ['Analytics dimension', 'Dimension analytique', 'Analysedimension', 'Dimensión analítica'] as const;
-
-export function isReservedAnalyticsAxisName(name: string): boolean {
-  const key = name.trim().toLocaleLowerCase();
-  return DEFAULT_ANALYTICS_AXIS_LABELS.some((label) => label.toLocaleLowerCase() === key);
+/** "The Nature dimension", to open a sentence. */
+export function analyticsAxisSubject(axis: { name: string }): string {
+  return `The ${axis.name} dimension`;
 }

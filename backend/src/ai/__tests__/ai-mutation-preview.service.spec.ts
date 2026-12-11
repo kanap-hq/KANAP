@@ -3021,6 +3021,28 @@ async function testCreateReversePreviewBuildsExpectedMutation() {
   assert.equal(saved[0].mutation_input.source_preview_id, 'preview-1');
 }
 
+async function testUndoRefusesAChangeOfTheFormerDefaultDimension() {
+  const { service, context } = createService({
+    previews: [
+      createStatusPreview({
+        tool_name: 'update_business_record',
+        target_entity_type: 'budget_lines',
+        mutation_input: { entity_type: 'budget_lines', fields: { analytics_category_id: '22222222-2222-4222-8222-222222222222' } },
+        current_values: { target_ref: 'BL-1', values: { analytics_category_id: null } },
+        status: 'executed',
+        approved_at: new Date('2026-03-24T10:01:00.000Z'),
+        executed_at: new Date('2026-03-24T10:01:00.000Z'),
+      }),
+    ],
+  });
+
+  await assert.rejects(
+    () => service.createReversePreview(context, 'preview-1'),
+    (error: any) => error instanceof BadRequestException
+      && /can no longer be undone here: use the screen/.test(error.message),
+  );
+}
+
 async function testUndoRejectsNonReversibleCommentPreview() {
   const { service, context } = createService({
     previews: [
@@ -3245,6 +3267,7 @@ async function main() {
   await testRejectingExpiredPreviewKeepsExpiredState();
   await testCreateReversePreviewBuildsExpectedMutation();
   await testUndoRejectsNonReversibleCommentPreview();
+  await testUndoRefusesAChangeOfTheFormerDefaultDimension();
   await testListConversationPreviewsReturnsLatestWindowInChronologicalOrder();
   await testUpdatePreviewRequiresDocumentWriteAccess();
 }

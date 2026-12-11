@@ -707,7 +707,6 @@
       "disabled_at": "date",
       "owner_it_name": "set",
       "owner_business_name": "set",
-      "analytics_category_name": "set",
       "cost_center_label": "set",
       "budget_holder_name": "set",
       "run_build": "set",

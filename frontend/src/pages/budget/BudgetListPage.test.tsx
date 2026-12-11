@@ -84,14 +84,13 @@ const dimensions = vi.hoisted(() => {
 vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../hooks/useAnalyticsAxes')>();
   const { useSyncExternalStore } = await import('react');
-  const t = ((key: string) => key) as unknown as Parameters<typeof mod.buildAnalyticsAxes>[1];
   type Scope = 'opex' | 'capex' | null;
   // One entry per scope: the list reads every nature, the change of the selection the Type filter's.
   const caches = new Map<Scope, { list: unknown[]; ready: boolean; value: ReturnType<typeof mod.buildAnalyticsAxes> }>();
   const snapshot = (scope: Scope) => {
     let cache = caches.get(scope);
     if (!cache || cache.list !== dimensions.list || cache.ready !== dimensions.ready) {
-      cache = { list: dimensions.list, ready: dimensions.ready, value: mod.buildAnalyticsAxes(dimensions.list as never, t, dimensions.ready, false, undefined, scope) };
+      cache = { list: dimensions.list, ready: dimensions.ready, value: mod.buildAnalyticsAxes(dimensions.list as never, dimensions.ready, false, undefined, scope) };
       caches.set(scope, cache);
     }
     return cache.value;
@@ -155,10 +154,10 @@ function LocationProbe() {
 }
 let columnsSetting: BudgetColumnsSettings = DEFAULT_BUDGET_COLUMNS;
 
-const dimension = (id: string, name: string | null, sort_order: number, extra: Record<string, unknown> = {}) => ({
-  id, code: id, name, description: null, sort_order, is_default: false, status: 'enabled', disabled_at: null, ...extra,
+const dimension = (id: string, name: string, sort_order: number, extra: Record<string, unknown> = {}) => ({
+  id, code: id, name, description: null, sort_order, status: 'enabled', disabled_at: null, ...extra,
 });
-const DEFAULT_DIMENSION = dimension('default', null, 0, { is_default: true });
+const POOL_DIMENSION = dimension('default', 'Cost pool', 0);
 
 const get = (api as unknown as { get: ReturnType<typeof vi.fn> }).get;
 const lastProps = () => grid.mock.calls[grid.mock.calls.length - 1][0] as GridProps;
@@ -198,7 +197,7 @@ describe('BudgetListPage', () => {
     get.mockReset();
     window.sessionStorage.clear();
     columnsSetting = DEFAULT_BUDGET_COLUMNS;
-    dimensions.list = [DEFAULT_DIMENSION];
+    dimensions.list = [POOL_DIMENSION];
     dimensions.ready = true;
     get.mockImplementation(async (url: string) => {
       if (url === '/users') return { data: { items: [] } };
@@ -455,8 +454,8 @@ describe('BudgetListPage', () => {
     expect(runBuild).toMatchObject({ headerName: 'opex.columns.runBuild', defaultHidden: true, filter: CheckboxSetFilter });
     // Declared right after the analytics column (the budget holder between them), so saved layouts place them next to it.
     const ids = lastProps().columns.map((c) => c.colId ?? c.field);
-    expect(ids.indexOf('cost_center_label')).toBe(ids.indexOf('analytics_category_name') + 1);
-    expect(ids.indexOf('run_build')).toBe(ids.indexOf('analytics_category_name') + 3);
+    expect(ids.indexOf('cost_center_label')).toBe(ids.indexOf('analytics_default') + 1);
+    expect(ids.indexOf('run_build')).toBe(ids.indexOf('analytics_default') + 3);
     expect(runBuild?.valueFormatter?.({ value: 'run' })).toBe('opex.runBuild.run');
 
     get.mockImplementation(async (url: string, config?: { params?: { fields?: string } }) => {
@@ -515,15 +514,19 @@ describe('BudgetListPage', () => {
     expect(href).toMatch(/^\/ops\/budget\/BL-3\/overview/);
   });
 
-  it('names the default dimension column after the dimension, hidden by default as before', async () => {
+  it('gives the cost pool its own dimension column, named after it, hidden by default, and no column of its own', async () => {
     await renderPage();
     const ids = lastProps().columns.map((c) => c.colId ?? c.field);
-    expect(ids.filter((id) => id?.startsWith('analytics_'))).toEqual(['analytics_category_name']);
-    // No name yet: the translated default label.
-    expect(column('analytics_category_name')).toMatchObject({
-      headerName: 'master-data:analytics.analyticsCategoryFallback', defaultHidden: true, filter: CheckboxSetFilter,
-    });
-    expect(column('analytics_category_name')!.valueGetter!({ data: { analytics_category_name: 'Licences' } })).toBe('Licences');
+    expect(ids.filter((id) => id?.startsWith('analytics_'))).toEqual(['analytics_default']);
+    expect(column('analytics_default')).toMatchObject({ headerName: 'Cost pool', defaultHidden: true, filter: CheckboxSetFilter });
+    expect(column('analytics_default')!.valueGetter!({ data: { analytics_default: 'Licences' } })).toBe('Licences');
+  });
+
+  it('shows no dimension column in a tenant without dimensions', async () => {
+    dimensions.list = [];
+    await renderPage();
+    const ids = lastProps().columns.map((c) => c.colId ?? c.field);
+    expect(ids.filter((id) => id?.startsWith('analytics_'))).toEqual([]);
   });
 
   it('adds one column per enabled dimension, hidden, in dimension order', async () => {
@@ -531,14 +534,14 @@ describe('BudgetListPage', () => {
       dimension('activity', 'Activity', 3),
       dimension('old', 'Old', 2, { status: 'disabled', disabled_at: '2020-01-01T00:00:00.000Z' }),
       dimension('nature', 'Nature', 1),
-      dimension('default', 'Cost type', 0, { is_default: true }),
+      dimension('default', 'Cost type', 0),
     ];
     await renderPage();
     const ids = lastProps().columns.map((c) => c.colId ?? c.field);
-    const at = ids.indexOf('analytics_category_name');
-    expect(ids.slice(at, at + 4)).toEqual(['analytics_category_name', 'analytics_nature', 'analytics_activity', 'cost_center_label']);
+    const at = ids.indexOf('analytics_default');
+    expect(ids.slice(at, at + 4)).toEqual(['analytics_default', 'analytics_nature', 'analytics_activity', 'cost_center_label']);
     expect(ids).not.toContain('analytics_old');
-    expect(column('analytics_category_name')?.headerName).toBe('Cost type');
+    expect(column('analytics_default')?.headerName).toBe('Cost type');
     expect(column('analytics_nature')).toMatchObject({
       headerName: 'Nature', defaultHidden: true, filter: CheckboxSetFilter,
     });
@@ -563,18 +566,18 @@ describe('BudgetListPage', () => {
       { value: 'Licences', label: 'Licences' },
       { value: null, label: 'shared.blank' },
     ]);
-    // The default dimension too; other columns still list their values by name.
-    expect((await column('analytics_category_name')!.filterParams!.getValues!(noState)).map((o: { value: string | null }) => o.value))
+    // The cost pool too; other columns still list their values by name.
+    expect((await column('analytics_default')!.filterParams!.getValues!(noState)).map((o: { value: string | null }) => o.value))
       .toEqual(['Services', 'Licences', null]);
     expect((await column('supplier_name')!.filterParams!.getValues!(noState)).map((o: { value: string | null }) => o.value))
       .toEqual(['Licences', 'Services', null]);
     const calls = get.mock.calls.filter(([url]) => url === '/budget-lines/summary/filter-values');
-    expect(calls.map(([, config]) => config.params.fields)).toEqual(['analytics_nature', 'analytics_category_name', 'supplier_name']);
+    expect(calls.map(([, config]) => config.params.fields)).toEqual(['analytics_nature', 'analytics_default', 'supplier_name']);
   });
 
   it('includes dimensions of both natures', async () => {
     dimensions.list = [
-      DEFAULT_DIMENSION,
+      POOL_DIMENSION,
       dimension('mine', 'Mine', 1, { applies_to: 'opex' }),
       dimension('theirs', 'Theirs', 2, { applies_to: 'capex' }),
     ];
@@ -584,16 +587,16 @@ describe('BudgetListPage', () => {
     expect(ids).toContain('analytics_theirs');
   });
 
-  it('places the default dimension where the dimension order puts it, and a stored filter and sort on it still apply', async () => {
+  it('places the cost pool where the dimension order puts it, and a stored filter and sort on it still apply', async () => {
     dimensions.list = [
       dimension('activity', 'Activity', 1),
       dimension('nature', 'Nature', 2),
-      dimension('default', 'Cost type', 3, { is_default: true }),
+      dimension('default', 'Cost type', 3),
       dimension('site', 'Site', 4),
     ];
-    const kept = { analytics_category_name: { filterType: 'set', values: ['Licences'] } };
+    const kept = { analytics_default: { filterType: 'set', values: ['Licences'] } };
     window.sessionStorage.setItem('budget-list-context', JSON.stringify({
-      sort: 'analytics_category_name:ASC', q: '', filters: JSON.stringify(kept), statusScope: 'enabled',
+      sort: 'analytics_default:ASC', q: '', filters: JSON.stringify(kept), statusScope: 'enabled',
     }));
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -607,14 +610,21 @@ describe('BudgetListPage', () => {
     await waitFor(() => expect(lastProps().pinnedBottomRowData).toHaveLength(1));
     const ids = lastProps().columns.map((c) => c.colId ?? c.field);
     const at = ids.indexOf('analytics_activity');
-    // The default dimension's column keeps its id, third in the block as the dimension is third.
-    expect(ids.slice(at, at + 5)).toEqual(['analytics_activity', 'analytics_nature', 'analytics_category_name', 'analytics_site', 'cost_center_label']);
-    expect(column('analytics_category_name')?.headerName).toBe('Cost type');
+    // Its column is third in the block, as the dimension is third.
+    expect(ids.slice(at, at + 5)).toEqual(['analytics_activity', 'analytics_nature', 'analytics_default', 'analytics_site', 'cost_center_label']);
+    expect(column('analytics_default')?.headerName).toBe('Cost type');
     const params = new URLSearchParams(location.search);
-    expect(params.get('sort')).toBe('analytics_category_name:ASC');
+    expect(params.get('sort')).toBe('analytics_default:ASC');
     expect(JSON.parse(params.get('filters') ?? '{}')).toEqual(kept);
     const initial = (lastProps() as unknown as { initialState?: { filter?: { filterModel?: unknown } } }).initialState;
     expect(initial?.filter?.filterModel).toEqual(kept);
+  });
+
+  it('drops a linked sort and filter on the former default dimension column', async () => {
+    const filters = encodeURIComponent(JSON.stringify({ analytics_category_name: { filterType: 'set', values: ['Licences'] } }));
+    await renderPage(`/ops/budget?sort=analytics_category_name:ASC&filters=${filters}`);
+    expect(lastProps().columns.map((c) => c.colId ?? c.field)).not.toContain('analytics_category_name');
+    await waitFor(() => expect(location.search).not.toContain('analytics_category_name'));
   });
 
   it('mounts the grid only once the dimensions are known, so a saved layout finds their columns', async () => {
@@ -635,7 +645,7 @@ describe('BudgetListPage', () => {
     expect(grid).not.toHaveBeenCalled();
     expect(get.mock.calls.some(([url]) => url === '/budget-lines/summary/totals')).toBe(false);
 
-    act(() => dimensions.set({ ready: true, list: [DEFAULT_DIMENSION, dimension('nature', 'Nature', 1)] }));
+    act(() => dimensions.set({ ready: true, list: [POOL_DIMENSION, dimension('nature', 'Nature', 1)] }));
     await waitFor(() => expect(grid).toHaveBeenCalled());
     // Never mounted without the dimension columns.
     for (const [props] of grid.mock.calls) {
@@ -648,7 +658,7 @@ describe('BudgetListPage', () => {
     const OLD = '22222222-2222-4222-8222-222222222222';
     const GONE = '33333333-3333-4333-8333-333333333333';
     dimensions.list = [
-      DEFAULT_DIMENSION,
+      POOL_DIMENSION,
       dimension(NATURE, 'Nature', 1),
       dimension(OLD, 'Old', 2, { status: 'disabled', disabled_at: '2020-01-01T00:00:00.000Z' }),
     ];
@@ -685,7 +695,7 @@ describe('BudgetListPage', () => {
 
   it('keeps a stored sort on an enabled dimension', async () => {
     const NATURE = '11111111-1111-4111-8111-111111111111';
-    dimensions.list = [DEFAULT_DIMENSION, dimension(NATURE, 'Nature', 1)];
+    dimensions.list = [POOL_DIMENSION, dimension(NATURE, 'Nature', 1)];
     window.sessionStorage.setItem('budget-list-context', JSON.stringify({
       sort: `analytics_${NATURE}:ASC`, q: '', filters: '', statusScope: 'enabled',
     }));
@@ -930,7 +940,7 @@ describe('BudgetListPage', () => {
     const SITE = '66666666-6666-4666-8666-666666666666';
     const RECURRENCE = '77777777-7777-4777-8777-777777777777';
     dimensions.list = [
-      DEFAULT_DIMENSION,
+      POOL_DIMENSION,
       dimension(SITE, 'Site', 1),
       dimension(RECURRENCE, 'Recurrence', 2, { applies_to: 'opex', required: true }),
       dimension(PPE, 'PP&E type', 3, { applies_to: 'capex', required: true }),
@@ -942,14 +952,14 @@ describe('BudgetListPage', () => {
     // Required dimensions of either nature are shown; optional ones are hidden, disabled ones omitted.
     expect(column(`analytics_${PPE}`)).toMatchObject({ headerName: 'PP&E type', defaultHidden: false });
     expect(column(`analytics_${SITE}`)?.defaultHidden).toBe(true);
-    expect(column('analytics_category_name')?.defaultHidden).toBe(true);
+    expect(column('analytics_default')?.defaultHidden).toBe(true);
     expect(ids).not.toContain(`analytics_${PRIORITY}`);
     expect(column(`analytics_${RECURRENCE}`)).toMatchObject({ defaultHidden: false });
   });
 
   it('drops a stored sort or filter on the former PP&E type, investment type or priority fields', async () => {
     const PRIORITY = '55555555-5555-4555-8555-555555555555';
-    dimensions.list = [DEFAULT_DIMENSION, dimension(PRIORITY, 'Priority', 1, { applies_to: 'capex', required: true })];
+    dimensions.list = [POOL_DIMENSION, dimension(PRIORITY, 'Priority', 1, { applies_to: 'capex', required: true })];
     const kept = { [`analytics_${PRIORITY}`]: { filterType: 'set', values: ['High'] } };
     window.sessionStorage.setItem('budget-list-context', JSON.stringify({
       sort: 'priority:ASC',
@@ -994,7 +1004,7 @@ describe('BudgetListPage', () => {
 
   it('keeps a linked sort on an enabled dimension', async () => {
     const NATURE = '11111111-1111-4111-8111-111111111111';
-    dimensions.list = [DEFAULT_DIMENSION, dimension(NATURE, 'Nature', 1)];
+    dimensions.list = [POOL_DIMENSION, dimension(NATURE, 'Nature', 1)];
     await renderPage(`/ops/budget?sort=analytics_${NATURE}:ASC`);
     for (const search of grid.mock.calls.map(([props]) => props.testSearch)) expect(new URLSearchParams(search).get('sort')).toBe(`analytics_${NATURE}:ASC`);
   });

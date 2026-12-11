@@ -459,7 +459,7 @@ function buildCases(r: ReturnType<typeof prng>, scope: SummaryScopeConfig, regis
   const { money, fte } = amountKeys(true);
   const groupFields = Array.from(new Set([
     'status', 'currency', 'supplier_name', scope.scope === 'opex' ? 'paying_company_name' : 'company_name', 'account_display', 'owner_it_name',
-    'owner_business_name', 'analytics_category_name', ...axisIds.map((id) => `analytics_${id}`), 'cost_center_label', 'cost_center_path',
+    'owner_business_name', ...axisIds.map((id) => `analytics_${id}`), 'cost_center_label', 'cost_center_path',
     'budget_holder_name', 'run_build', 'project_name', 'project_stream_name', 'project_category_name', 'contract_name', 'allocation_method_label',
     'id', 'item_number', 'account_number', 'effective_start', scope.nameField, ...scope.extraFields, 'nonexistent_field',
   ]));

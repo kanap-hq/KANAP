@@ -20,10 +20,12 @@ vi.mock('../../hooks/useBudgetColumns', async (importOriginal) => {
   const state = await import('./budgetColumnsTestState');
   return { ...actual, useBudgetColumns: () => state.mockedBudgetColumns(actual.resolveBudgetColumns) };
 });
-// The report filter bar reads the dimensions; none here, so the analytics report groups on the default.
+// The report filter bar reads the dimensions: one here, the analytics report groups on it.
 vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks/useAnalyticsAxes')>();
-  return { ...actual, useAnalyticsAxes: () => actual.buildAnalyticsAxes([], ((key: string) => key) as never) };
+  return { ...actual, useAnalyticsAxes: () => actual.buildAnalyticsAxes([
+    { id: 'ax-pool', code: 'cost_pool', name: 'Cost pool', description: null, sort_order: 0, applies_to: null, required: false, status: 'enabled', disabled_at: null },
+  ]) };
 });
 const chart = vi.hoisted(() => ({ options: null as any, columns: null as any[] | null, tableExport: null as any }));
 vi.mock('../../components/reports/ReportLayout', async (importOriginal) => ({
@@ -276,8 +278,8 @@ describe('Budget report table exports', () => {
 
     renderReport(<AnalyticsCategoryReport />);
     await waitFor(() => expect(chart.tableExport?.url).toBe('/reports/budget/analytics/export'));
-    // No dimension here: the screen groups on the default field and sends none.
-    expect(chart.tableExport.params).toMatchObject({ scope: 'all', measure: 'amount', axis: null, startYear: Y, endYear: Y, metric: 'budget', excludeValues: '' });
+    // The first enabled dimension, which the export names.
+    expect(chart.tableExport.params).toMatchObject({ scope: 'all', measure: 'amount', axis: 'ax-pool', startYear: Y, endYear: Y, metric: 'budget', excludeValues: '' });
   });
 });
 

@@ -80,10 +80,10 @@ function AnalyticsValuesList() {
   const canCreate = hasLevel('analytics', 'member');
   const canAdmin = hasLevel('analytics', 'admin');
 
-  // `?axis=` picks the dimension; absent or unknown, the default one.
+  // `?axis=` picks the dimension; absent or unknown, the first enabled one (else the first).
   const requestedAxisId = searchParams.get('axis');
   const selectedAxis = (requestedAxisId ? axes.byId.get(requestedAxisId) : undefined)
-    ?? axes.defaultAxis
+    ?? axes.enabled[0]
     ?? axes.axes[0]
     ?? null;
   const selectedAxisId = selectedAxis?.id ?? null;
@@ -245,6 +245,9 @@ function AnalyticsValuesList() {
 
   // A disabled dimension takes no new value; the button says why instead of opening a form on another one.
   const selectedDisabled = !!selectedAxis && !isAnalyticsActive(selectedAxis);
+  // Without any dimension a value has nowhere to go: no New value, the empty state offers a dimension.
+  const noDimension = axes.ready && !axes.isError && axes.axes.length === 0;
+  const openNewDimension = () => navigate(`${ANALYTICS_DIMENSIONS_PATH}/new/overview`);
   const openNewValue = () => navigate(`${ANALYTICS_LIST_PATH}/new/overview?${buildWorkspaceSearch().toString()}`);
   const newValueButton = (
     <Button
@@ -258,7 +261,7 @@ function AnalyticsValuesList() {
 
   const actions = (canCreate || canAdmin) && (
     <>
-      {canCreate && (selectedDisabled ? (
+      {canCreate && !noDimension && (selectedDisabled ? (
         <Tooltip title={t('analytics.enableToAddValues')}>
           <Box component="span" sx={{ display: 'inline-flex' }}>{newValueButton}</Box>
         </Tooltip>
@@ -302,11 +305,11 @@ function AnalyticsValuesList() {
     </>
   );
 
-  // A tenant without dimensions (never after the migration) still lists its values, unfiltered.
+  // A tenant without dimensions (the last one deleted) shows the grid's empty state.
   const gridReady = axes.ready && !axes.isError && (!!selectedAxisId || axes.axes.length === 0);
   const contextTitle = gridReady
     ? [
-      selectedAxis ? axes.label(selectedAxis) : null,
+      selectedAxis?.name ?? null,
       valueTotal != null ? t('analytics.usage.values', { count: valueTotal }) : null,
     ].filter(Boolean).join(' · ')
     : null;
@@ -321,11 +324,10 @@ function AnalyticsValuesList() {
         <AnalyticsDimensionChipBar
           axes={axes.axes}
           selectedAxisId={selectedAxisId}
-          label={axes.label}
           onSelect={selectAxis}
           onEdit={(axisId) => navigate(`${ANALYTICS_DIMENSIONS_PATH}/${axisId}/overview`)}
           canEdit={canCreate}
-          onCreate={canCreate ? () => navigate(`${ANALYTICS_DIMENSIONS_PATH}/new/overview`) : undefined}
+          onCreate={canCreate ? openNewDimension : undefined}
           onRecommendedAdded={canAdmin ? onRecommendedAdded : undefined}
         />
       )}
@@ -344,10 +346,12 @@ function AnalyticsValuesList() {
           key={dimensionFields.map((field) => field.id).join(' ')}
           emptyState={(
             <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="center" data-testid="analytics-values-empty">
-              <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('analytics.empty')}</Typography>
+              <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
+                {t(noDimension ? 'analytics.noDimension' : 'analytics.empty')}
+              </Typography>
               {canCreate && axes.ready && !selectedDisabled && (
-                <Button variant="contained" size="small" onClick={openNewValue}>
-                  {t('analytics.newValue')}
+                <Button variant="contained" size="small" onClick={noDimension ? openNewDimension : openNewValue}>
+                  {t(noDimension ? 'analytics.newDimension' : 'analytics.newValue')}
                 </Button>
               )}
             </Stack>
@@ -383,7 +387,7 @@ function AnalyticsValuesList() {
         <AnalyticsValueOrderDialog
           open={reorderOpen}
           axisId={selectedAxis.id}
-          axisLabel={axes.label(selectedAxis)}
+          axisLabel={selectedAxis.name}
           onClose={() => setReorderOpen(false)}
           onSaved={refresh}
         />

@@ -155,10 +155,10 @@ export async function checkDimensions(tenantId: string) {
     `SELECT a.code, a.name, coalesce(array_agg(c.name ORDER BY c.sort_order, c.name) FILTER (WHERE c.id IS NOT NULL), '{}') AS values
        FROM analytics_axes a LEFT JOIN analytics_categories c ON c.axis_id = a.id AND c.tenant_id = a.tenant_id
       WHERE a.tenant_id = $1 GROUP BY a.id, a.code, a.name ORDER BY a.code`, [tenantId]));
-  assert.deepEqual(axes.map((axis) => axis.code), ['business_domain', 'default', 'it_tower', 'priority', 'purpose', 'recurrence', 'reference'],
+  assert.deepEqual(axes.map((axis) => axis.code), ['business_domain', 'cost_pool', 'it_tower', 'priority', 'purpose', 'recurrence', 'reference'],
     'the recommended dimensions and the data set\'s own two; no cost type, PP&E type or investment type');
   for (const seed of RECOMMENDED_DIMENSIONS.fr) {
-    const axis = axes.find((item) => item.code === (seed.key === 'cost_pool' ? 'default' : seed.code))!;
+    const axis = axes.find((item) => item.code === seed.code)!;
     assert.equal(axis.name, seed.name, `${seed.key}: named in French`);
     assert.deepEqual(axis.values, seed.values.map((value) => value.name), `${seed.key}: the French values only, none added by the load`);
   }
@@ -181,7 +181,7 @@ export async function checkDimensions(tenantId: string) {
       assert.equal(actual(axis.code, nature), expected[nature].get(axis.code) ?? 0, `${axis.code}, ${nature}: the lines the file gives a value`);
     }
   }
-  for (const code of ['default', 'it_tower', 'business_domain']) {
+  for (const code of ['cost_pool', 'it_tower', 'business_domain']) {
     for (const nature of ['opex', 'capex'] as const) assert.equal(actual(code, nature), total[nature], `${code}: every ${nature} line`);
   }
   for (const code of ['purpose', 'priority']) assert.equal(actual(code, 'capex'), total.capex, `${code}: every CAPEX line`);
@@ -189,7 +189,7 @@ export async function checkDimensions(tenantId: string) {
   const [dataCenter] = await inTenant(tenantId, (m) => m.query(
     `SELECT c.name FROM spend_items s
        JOIN spend_item_analytics_values v ON v.item_id = s.id AND v.tenant_id = s.tenant_id
-       JOIN analytics_axes a ON a.id = v.axis_id AND a.tenant_id = v.tenant_id AND a.is_default
+       JOIN analytics_axes a ON a.id = v.axis_id AND a.tenant_id = v.tenant_id AND a.code = 'cost_pool'
        JOIN analytics_categories c ON c.id = v.category_id AND c.tenant_id = v.tenant_id
       WHERE s.tenant_id = $1 AND s.product_name = 'Paris data center — hosting and power'`, [tenantId]));
   assert.equal(dataCenter?.name, 'Locaux et énergie', 'the file\'s "Facilities and power", in French');

@@ -118,7 +118,7 @@ async function testDescribeEntityFiltersCarriesColumns() {
   const queries: unknown[][] = [];
   const axisQueries: unknown[][] = [];
   let locale: string | null = 'fr';
-  const nature = { id: '00000000-0000-4000-8000-000000000002', code: 'nature', name: 'Nature', is_default: false, status: 'enabled', disabled_at: null, sort_order: 1 };
+  const nature = { id: '00000000-0000-4000-8000-000000000002', code: 'nature', name: 'Nature', status: 'enabled', disabled_at: null, sort_order: 1 };
   const context = {
     tenantId: 'tenant-1',
     userId: 'user-1',

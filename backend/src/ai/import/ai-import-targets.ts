@@ -22,7 +22,7 @@ import { detailColumns, EXPORT_ONLY_COLUMNS } from '../../spend/budget-file/colu
 import { isMatchedColumn, parseBudgetFileChoices } from '../../spend/budget-file/matching';
 import type { BudgetFileChoice } from '../../spend/budget-file/types';
 import { isLookalikeChoiceEntry, parseLookalikeChoices, type ImportLookalikeChoice } from '../../common/csv/csv-lookalikes';
-import { DEFAULT_ANALYTICS_AXIS_LABELS, loadAnalyticsAxes } from '../../analytics/analytics-axes.util';
+import { loadAnalyticsAxes } from '../../analytics/analytics-axes.util';
 import type { AiImportColumnKind } from './ai-import-convert';
 import { defaultColumnTitle, REQUEST_COLUMN_TITLES, TASK_COLUMN_TITLES } from './ai-import-titles';
 import { AI_IMPORT_ACCESS, type AiImportAccess, type AiImportKey } from './ai-import-access';
@@ -317,10 +317,9 @@ export const AI_IMPORT_TARGETS: Record<AiImportKey, AiImportTarget> = {
         .map((column) => {
           if (specs[column]) return specs[column];
           if (!column.startsWith('analytics:')) return text(column);
-          // The dimension's name, or the default dimension's label in each language while it has none.
-          const name = axes.find((entry) => `analytics:${entry.code}` === column)?.name?.trim();
-          const [en, fr, de, es] = name ? [name, name, name, name] : DEFAULT_ANALYTICS_AXIS_LABELS;
-          return { ...reference(column, 'a value of that analytics dimension, by name'), titles: { en, fr, de, es } };
+          // The dimension's own name, in every language.
+          const name = axes.find((entry) => `analytics:${entry.code}` === column)?.name ?? column.slice('analytics:'.length);
+          return { ...reference(column, 'a value of that analytics dimension, by name'), titles: { en: name, fr: name, de: name, es: name } };
         });
       for (const year of nearYears()) {
         for (const amount of BUDGET_AMOUNT_COLUMNS) columns.push(number(`${amount.names[0]}_${year}`, 'an amount of the year'));
@@ -456,7 +455,7 @@ export const AI_IMPORT_TARGETS: Record<AiImportKey, AiImportTarget> = {
       + 'of the dimension that fills them; `-` removes one.',
     columns: async (ctx) => [
       ...ANALYTICS_VALUE_CSV_HEADERS.map((column) => ({
-        axis_code: reference('axis_code', 'the code of the dimension; blank for the default one'),
+        axis_code: reference('axis_code', 'the code of the dimension', true),
         name: text('name', undefined, true),
         status,
         disabled_at: disabledAt,
@@ -465,9 +464,8 @@ export const AI_IMPORT_TARGETS: Record<AiImportKey, AiImportTarget> = {
       // The linked-value columns of the values file, by the same names (`run_build`, `analytics:<code>`).
       ...(await tenantLinkedValueColumns(ctx)).map(({ column, field }): AiImportColumnSpec => {
         if (field.field === 'run_build') return { column, kind: 'codes', codes: ['run', 'build'], labels: RUN_BUILD_LABELS };
-        const name = field.target_axis_name?.trim();
-        const [en, fr, de, es] = name ? [name, name, name, name] : DEFAULT_ANALYTICS_AXIS_LABELS;
-        return { ...reference(column, 'a value of that analytics dimension, by name: the value\'s linked value'), titles: { en, fr, de, es } };
+        const name = field.target_axis_name ?? column.slice('analytics:'.length);
+        return { ...reference(column, 'a value of that analytics dimension, by name: the value\'s linked value'), titles: { en: name, fr: name, de: name, es: name } };
       }),
     ],
   },

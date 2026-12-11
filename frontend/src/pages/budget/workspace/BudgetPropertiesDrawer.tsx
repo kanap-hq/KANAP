@@ -320,12 +320,12 @@ export default function BudgetPropertiesDrawer({
           return (
             <React.Fragment key={axis.id}>
               {/* The draft carries every dimension and Run or build: a value fills its linked fields before the line is written. */}
-              <PropertyRow label={marked(analyticsAxes.label(axis), key)} helperText={error(key)} required={required} missing={missing(key)}>
+              <PropertyRow label={marked(axis.name, key)} helperText={error(key)} required={required} missing={missing(key)}>
                 {/* Found by the question asked before leaving a line lacking a required value. */}
                 <Box sx={hideInnerLabelSx} data-analytics-axis={axis.id} {...markFocus(key)}>
                   <AnalyticsCategorySelect
                     axisId={axis.id}
-                    label={analyticsAxes.label(axis)}
+                    label={axis.name}
                     hideLabel
                     lineType={nature}
                     value={analyticsValues[axis.id] ?? null}

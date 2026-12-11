@@ -16,7 +16,6 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) => {
-      if (key === 'master-data:analytics.analyticsCategoryFallback' || key === 'analytics.analyticsCategoryFallback') return 'Analytics dimension';
       if (opts && 'code' in opts) return `${key}:${opts.code}`;
       // A delete confirmation shows what it carries: the name, the counts, the nested phrases.
       if (key.startsWith('analytics.forceDelete.') && opts) return `${key}:${Object.values(opts).join('|')}`;
@@ -61,7 +60,6 @@ vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
     ...actual,
     useAnalyticsAxes: () => actual.buildAnalyticsAxes(
       axesState.list as any,
-      ((key: string) => (key === 'master-data:analytics.analyticsCategoryFallback' ? 'Analytics dimension' : key)) as any,
     ),
   };
 });
@@ -83,13 +81,12 @@ const mocked = service as unknown as {
   removeAnalyticsLinkedField: ReturnType<typeof vi.fn>;
 };
 
-const DEFAULT: AnalyticsAxisDetail = {
-  id: 'ax-default',
-  code: 'default',
-  name: null,
+const POOL: AnalyticsAxisDetail = {
+  id: 'ax-pool',
+  code: 'cost_pool',
+  name: 'Cost pool',
   description: null,
   sort_order: 0,
-  is_default: true,
   applies_to: null,
   required: false,
   status: 'enabled',
@@ -99,12 +96,11 @@ const DEFAULT: AnalyticsAxisDetail = {
   capex_count: 0,
 };
 const NATURE: AnalyticsAxisDetail = {
-  ...DEFAULT,
+  ...POOL,
   id: 'ax-nature',
   code: 'nature',
   name: 'Nature',
   sort_order: 1,
-  is_default: false,
   value_count: 3,
   opex_count: 2,
   capex_count: 2,
@@ -131,7 +127,7 @@ function renderAt(path: string, queryClient = new QueryClient({ defaultOptions: 
       <ThemeProvider theme={createAppTheme('light')}>
         <KanapDialogProvider>
         <MemoryRouter initialEntries={[path]}>
-          <Link to="/master-data/analytics/dimensions/ax-default/overview">go to the default</Link>
+          <Link to="/master-data/analytics/dimensions/ax-pool/overview">go to the cost pool</Link>
           <Routes>
             <Route path="/master-data/analytics/dimensions/:id/:tab" element={<AnalyticsDimensionWorkspacePage />} />
           </Routes>
@@ -147,9 +143,9 @@ describe('AnalyticsDimensionWorkspacePage', () => {
     vi.clearAllMocks();
     levels.value = 'admin';
     dataAccessState.limited = false;
-    axesState.list = [DEFAULT, NATURE];
+    axesState.list = [POOL, NATURE];
     // The server keeps what it saved: a read after a save returns it.
-    const stored: Record<string, AnalyticsAxisDetail> = { 'ax-default': DEFAULT, 'ax-nature': NATURE };
+    const stored: Record<string, AnalyticsAxisDetail> = { 'ax-pool': POOL, 'ax-nature': NATURE };
     mocked.getAnalyticsAxis.mockImplementation(async (id: string) => stored[id]);
     mocked.updateAnalyticsAxis.mockImplementation(async (id: string, patch: Partial<AnalyticsAxisDetail>) => {
       stored[id] = { ...stored[id], ...patch };
@@ -226,34 +222,24 @@ describe('AnalyticsDimensionWorkspacePage', () => {
     expect(mocked.updateAnalyticsAxis).not.toHaveBeenCalled();
   });
 
-  it('shows the default dimension by its translated label, and clearing its name stores none', async () => {
-    mocked.getAnalyticsAxis.mockResolvedValue({ ...DEFAULT, name: 'Catégorie analytique' });
-    renderAt('/master-data/analytics/dimensions/ax-default/overview');
-    const name = await screen.findByLabelText('analytics.fields.name');
-    // The code's tooltip is every dimension's.
-    expect(screen.getByLabelText('analytics.hints.code:default')).toBeInTheDocument();
-    fireEvent.change(name, { target: { value: '' } });
-    fireEvent.blur(name);
-    await waitFor(() => expect(mocked.updateAnalyticsAxis).toHaveBeenCalledWith('ax-default', { name: null }));
-  });
-
-  it('locks the lifecycle of the default dimension with its line, shown once, and offers no Delete', async () => {
-    renderAt('/master-data/analytics/dimensions/ax-default/overview');
+  it('gives the cost pool the page of any dimension: its name in the title, Used for, lifecycle and Delete active', async () => {
+    renderAt('/master-data/analytics/dimensions/ax-pool/overview');
     await screen.findByLabelText('analytics.fields.code');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Analytics dimension');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cost pool');
+    expect(screen.getByLabelText('analytics.hints.code:cost_pool')).toBeInTheDocument();
     const drawer = screen.getByRole('complementary');
-    expect(within(drawer).getByRole('checkbox', { name: 'statuses.enabled' })).toBeDisabled();
-    expect(within(drawer).getAllByLabelText('analytics.hints.defaultLocked')).toHaveLength(1);
-    // Used for is locked too.
-    expect(usageSelect()).toHaveAttribute('aria-disabled', 'true');
-    // 27 OPEX lines and no CAPEX line: one link, on the default dimension's list column.
+    // No name field in the panel, no locked hint.
+    expect(within(drawer).queryByLabelText('analytics.fields.name')).toBeNull();
+    expect(within(drawer).getByRole('checkbox', { name: 'statuses.enabled' })).toBeEnabled();
+    expect(usageSelect()).not.toHaveAttribute('aria-disabled', 'true');
+    // 27 OPEX lines and no CAPEX line: one link, on the dimension's own list column.
     const usage = screen.getByTestId('analytics-dimension-usage');
     expect(usage).toHaveTextContent('analytics.usage.values:15 · analytics.usage.dimensionLines:27');
     expect(linkTarget(within(usage).getByRole('link').getAttribute('href')).filters).toEqual({
-      analytics_category_name: { filterType: 'set', mode: 'exclude', values: [null] },
+      'analytics_ax-pool': { filterType: 'set', mode: 'exclude', values: [null] },
     });
-    expect(screen.queryByTestId('analytics-dimension-delete-block')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'common:buttons.delete' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.delete' }));
+    expect(within(await screen.findByRole('dialog')).getByRole('button', { name: 'analytics.forceDelete.confirmAnyway' })).toBeInTheDocument();
   });
 
   it('keeps what the user types while an earlier save of the same field lands', async () => {
@@ -292,7 +278,7 @@ describe('AnalyticsDimensionWorkspacePage', () => {
   it('drops a late delete refusal once the user has moved to another dimension', async () => {
     let failDelete: (reason: unknown) => void = () => undefined;
     mocked.getAnalyticsAxis.mockImplementation(async (id: string) => (
-      id === 'ax-default' ? DEFAULT : { ...NATURE, value_count: 0, opex_count: 0, capex_count: 0 }
+      id === 'ax-pool' ? POOL : { ...NATURE, value_count: 0, opex_count: 0, capex_count: 0 }
     ));
     mocked.deleteAnalyticsAxis.mockImplementationOnce(() => new Promise((_resolve, reject) => { failDelete = reject; }));
     renderAt('/master-data/analytics/dimensions/ax-nature/overview');
@@ -301,8 +287,8 @@ describe('AnalyticsDimensionWorkspacePage', () => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'common:buttons.delete' }));
     await waitFor(() => expect(mocked.deleteAnalyticsAxis).toHaveBeenCalledWith('ax-nature'));
     // The dialog waits for the answer; the page moves on behind it (as prev / next would).
-    fireEvent.click(screen.getByRole('link', { name: 'go to the default', hidden: true }));
-    await waitFor(() => expect(screen.getByLabelText('analytics.hints.defaultLocked')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('link', { name: 'go to the cost pool', hidden: true }));
+    await waitFor(() => expect(screen.getByLabelText('analytics.hints.code:cost_pool')).toBeInTheDocument());
     failDelete({ response: { status: 409, data: { message: 'Nature still has values. Delete them first.' } } });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByText('Nature still has values. Delete them first.')).toBeNull();
@@ -424,7 +410,7 @@ describe('AnalyticsDimensionWorkspacePage', () => {
     renderAt('/master-data/analytics/dimensions/ax-nature/overview');
     await screen.findByLabelText('analytics.fields.code');
     fireEvent.click(screen.getByRole('button', { name: 'analytics.previousDimension' }));
-    expect(navigateMock).toHaveBeenCalledWith('/master-data/analytics/dimensions/ax-default/overview');
+    expect(navigateMock).toHaveBeenCalledWith('/master-data/analytics/dimensions/ax-pool/overview');
     expect(screen.getByRole('button', { name: 'analytics.nextDimension' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'analytics.title' }));
     expect(navigateMock).toHaveBeenLastCalledWith('/master-data/analytics?axis=ax-nature');
@@ -510,11 +496,12 @@ describe('AnalyticsDimensionWorkspacePage', () => {
     expect(usageSelect()).toHaveTextContent('master-data:shared.lineTypeUsage.both');
   });
 
-  it('keeps the default dimension on both types', async () => {
-    renderAt('/master-data/analytics/dimensions/ax-default/overview');
+  it('lets the cost pool be used for one type of line, as any dimension', async () => {
+    renderAt('/master-data/analytics/dimensions/ax-pool/overview');
     await screen.findByLabelText('analytics.fields.code');
     expect(usageSelect()).toHaveTextContent('master-data:shared.lineTypeUsage.both');
-    expect(usageSelect()).toHaveAttribute('aria-disabled', 'true');
+    await pickUsage('master-data:shared.lineTypeUsage.capex');
+    await waitFor(() => expect(mocked.updateAnalyticsAxis).toHaveBeenCalledWith('ax-pool', { applies_to: 'capex' }));
   });
 
   it('saves Required at once, and shows the lines without a value from the response, with a link per type', async () => {
@@ -567,8 +554,8 @@ describe('AnalyticsDimensionWorkspacePage', () => {
   });
 
   it('names a single type with one link, on the default dimension list column', async () => {
-    mocked.getAnalyticsAxis.mockResolvedValue({ ...DEFAULT, required: true, opex_missing: 3, capex_missing: 0, unusable_for: [] });
-    renderAt('/master-data/analytics/dimensions/ax-default/overview');
+    mocked.getAnalyticsAxis.mockResolvedValue({ ...POOL, required: true, opex_missing: 3, capex_missing: 0, unusable_for: [] });
+    renderAt('/master-data/analytics/dimensions/ax-pool/overview');
     const note = await screen.findByTestId('analytics-dimension-required-missing');
     expect(note).toHaveTextContent('analytics.required.missing.opex');
     const links = within(note).getAllByRole('link');
@@ -576,7 +563,7 @@ describe('AnalyticsDimensionWorkspacePage', () => {
     expect(links[0]).toHaveTextContent('analytics.showLines');
     expect(linkTarget(links[0].getAttribute('href'))).toMatchObject({
       path: '/ops/budget',
-      filters: { analytics_category_name: { filterType: 'set', values: [null] }, nature: { filterType: 'set', values: ['opex'] } },
+      filters: { 'analytics_ax-pool': { filterType: 'set', values: [null] }, nature: { filterType: 'set', values: ['opex'] } },
     });
   });
 
@@ -725,7 +712,7 @@ describe('AnalyticsDimensionWorkspacePage linked fields', () => {
     vi.clearAllMocks();
     levels.value = 'admin';
     dataAccessState.limited = false;
-    axesState.list = [DEFAULT, NATURE, ACTIVITY, PRIORITY];
+    axesState.list = [POOL, NATURE, ACTIVITY, PRIORITY];
     const stored: Record<string, AnalyticsAxisDetail> = { 'ax-nature': NATURE };
     mocked.getAnalyticsAxis.mockImplementation(async (id: string) => stored[id]);
     mocked.getAnalyticsLinkedFields.mockResolvedValue([]);
@@ -765,7 +752,7 @@ describe('AnalyticsDimensionWorkspacePage linked fields', () => {
     let listbox = await openLinkedFields();
     // Run or build first, then the other dimensions, the dimension itself left out.
     expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'ops:opex.fields.runBuild', 'Analytics dimension', 'Activity', 'Priority',
+      'ops:opex.fields.runBuild', 'Cost pool', 'Activity', 'Priority',
     ]);
     fireEvent.click(within(listbox).getByRole('option', { name: 'Activity' }));
     await waitFor(() => expect(mocked.addAnalyticsLinkedField).toHaveBeenCalledWith('ax-nature', 'ax-activity'));
@@ -796,19 +783,10 @@ describe('AnalyticsDimensionWorkspacePage linked fields', () => {
     expect(reasonOf(activity)).toBe('errors:ANALYTICS_LINK_TARGET_FILLS:Activity');
     const priority = within(listbox).getByRole('option', { name: 'Priority' });
     expect(reasonOf(priority)).toBe('errors:ANALYTICS_LINK_FIELD_TAKEN:Activity');
-    expect(within(listbox).getByRole('option', { name: 'Analytics dimension' })).not.toHaveAttribute('aria-disabled', 'true');
+    expect(within(listbox).getByRole('option', { name: 'Cost pool' })).not.toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(runBuild);
     fireEvent.click(activity);
     expect(mocked.addAnalyticsLinkedField).not.toHaveBeenCalled();
-  });
-
-  it('words a reason naming the unnamed default dimension with its own sentence', async () => {
-    mocked.getAnalyticsLinkedFields.mockResolvedValue([field({ id: 'lf-a', axis_id: 'ax-default', axis_name: null })]);
-    renderAt('/master-data/analytics/dimensions/ax-nature/overview');
-    await waitFor(() => expect(mocked.getAnalyticsLinkedFields).toHaveBeenCalled());
-    const listbox = await openLinkedFields();
-    const runBuild = within(listbox).getByRole('option', { name: 'ops:opex.fields.runBuild' });
-    await waitFor(() => expect(reasonOf(runBuild)).toBe('errors:ANALYTICS_LINK_FIELD_TAKEN_default'));
   });
 
   it('is inactive when another dimension fills it, and says which', async () => {
@@ -908,17 +886,4 @@ describe('AnalyticsDimensionWorkspacePage linked fields', () => {
     );
   });
 
-  it('says so in a sentence of its own when the unnamed default dimension fills it', async () => {
-    mocked.getAnalyticsAxis.mockResolvedValue({ ...NATURE, value_count: 0, opex_count: 0, capex_count: 0 });
-    mocked.getAnalyticsLinkedFields.mockResolvedValue([
-      field({ id: 'lf-d', axis_id: 'ax-default', axis_name: null, field: 'dimension', target_axis_id: 'ax-nature', target_axis_name: 'Nature' }),
-    ]);
-    renderAt('/master-data/analytics/dimensions/ax-nature/overview');
-    await screen.findByLabelText('errors:ANALYTICS_LINK_SOURCE_FILLED_default');
-    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.delete' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByTestId('analytics-delete-confirmation')).toHaveTextContent(
-      'common:delete.cannotUndo analytics.forceDelete.filledBy_default',
-    );
-  });
 });

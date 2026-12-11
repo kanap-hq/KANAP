@@ -503,15 +503,13 @@ type AnalyticsAxes = {
   axes: AnalyticsAxis[];            // every dimension, disabled ones included: sort order, then name, then code
   enabled: AnalyticsAxis[];         // enabled now (a future disable date still counts), in order: forms, lists, filters, reports
   byId: Map<string, AnalyticsAxis>;
-  defaultAxis: AnalyticsAxis | null;
-  label(axis): string;              // the name, or the translated "Analytics dimension" when it has none
 };
 ```
 
-- The default dimension (`is_default`) is an identity, never a position: the legacy `analytics_category_id` / `analytics_category_name` fields, the `analytics_category` CSV header and the AI `analytics_category` key address it, whatever its order or name. Its name may be null; every screen shows `label(axis)`, never `axis.name`.
-- List and summary fields of the other dimensions are `analyticsFieldKey(axisId)` = `analytics_<axis id>` (no colon: sort strings are `field:DIR`). CSV headers and AI keys use `analytics:<code>`.
-- Items read `analytics_values: ItemAnalyticsValue[]` and write `analytics_values: { [axisId]: valueId | null }` (omitted dimensions untouched, `null` clears); the frontend never sends the legacy field.
-- `buildAnalyticsAxes(list, t)` is the hook's pure core; tests mock the hook with it. `analyticsAxisLabel(axis, t)` labels an axis-like object (`{ name }`) outside the hook.
+- Every dimension is ordinary: it has a name, and none is a default. Screens show `axis.name`.
+- List and summary fields of every dimension are `analyticsFieldKey(axisId)` = `analytics_<axis id>` (no colon: sort strings are `field:DIR`). CSV headers and AI keys use `analytics:<code>`.
+- Items read `analytics_values: ItemAnalyticsValue[]` and write `analytics_values: { [axisId]: valueId | null }` (omitted dimensions untouched, `null` clears).
+- `buildAnalyticsAxes(list, …)` is the hook's pure core; tests mock the hook with it. 
 
 ### useWorkingDayProfiles
 The tenant's working-day calendars (storage word: working-day profiles), for the budget tab's compute panel and the Working-day calendars page (`/master-data/working-day-calendars`, resource `working_day_profiles`, nav Master data → Finance). A calendar holds, per year, the working days of each month; a price per day multiplies them.

@@ -20,8 +20,8 @@ import { BudgetCatalog, BudgetFileChoice, BudgetFileMatchOptions, CatalogDimensi
 
 const value = (id: string, name: string, disabledAt: string | null = null) => ({ id, name, disabledAt });
 
-function dimension(code: string, axisName: string | null, names: Array<ReturnType<typeof value>>, patch: Partial<CatalogDimension> = {}): CatalogDimension {
-  return { code, name: axisName ?? code, axisName, required: false, openValues: true, values: names, ...patch };
+function dimension(code: string, axisName: string, names: Array<ReturnType<typeof value>>, patch: Partial<CatalogDimension> = {}): CatalogDimension {
+  return { code, name: axisName, axisName, required: false, openValues: true, values: names, ...patch };
 }
 
 /** A French workspace: its recommended dimensions in French, the sample data's own business domain, its suppliers. */
@@ -39,7 +39,7 @@ function frenchCatalog(patch: Partial<BudgetCatalog> = {}): BudgetCatalog {
       { id: 's4', name: 'Ancien prestataire', erpId: null, disabledAt: '2020-01-01T00:00:00.000Z' },
     ],
     dimensions: [
-      dimension('default', 'Nature de coût', [value('d1', 'Matériel'), value('d2', 'Logiciel')]),
+      dimension('cost_pool', 'Nature de coût', [value('d1', 'Matériel'), value('d2', 'Logiciel')]),
       dimension('priority', 'Priorité', [value('p1', 'Obligatoire'), value('p2', 'Haute'), value('p3', 'Moyenne')]),
       dimension('recurrence', 'Récurrence', [value('r1', 'Récurrent'), value('r2', 'Ponctuel')]),
       dimension('business_domain', 'Domaine métier', [
@@ -51,8 +51,8 @@ function frenchCatalog(patch: Partial<BudgetCatalog> = {}): BudgetCatalog {
   });
 }
 
-const DIMENSIONS = ['default', 'priority', 'recurrence', 'business_domain'];
-const HEADER = 'item_number,nature,name,company_name,account_number,supplier_name,currency,analytics:default,analytics:priority,analytics:recurrence,analytics:business_domain\n';
+const DIMENSIONS = ['cost_pool', 'priority', 'recurrence', 'business_domain'];
+const HEADER = 'item_number,nature,name,company_name,account_number,supplier_name,currency,analytics:cost_pool,analytics:priority,analytics:recurrence,analytics:business_domain\n';
 
 async function check(
   rows: string[],
@@ -75,15 +75,14 @@ function matchesOf(report: Awaited<ReturnType<typeof check>>['report']) {
   return report.matching!.matches.map((match) => [match.column, match.value, match.target, match.origin, match.reason, match.lines]);
 }
 
-// The recommended dimensions are found by their code, an older code, or the default dimension named as the cost pool.
+// The recommended dimensions are found by their code or an older code; a name finds none.
 function testRecommendedKeys() {
-  assert.equal(recommendedKeyOf({ code: 'priority', axisName: 'Priorité' }), 'priority');
-  assert.equal(recommendedKeyOf({ code: 'investment_type', axisName: 'Type' }), 'purpose');
-  assert.equal(recommendedKeyOf({ code: 'default', axisName: 'Nature de coût' }), 'cost_pool');
-  assert.equal(recommendedKeyOf({ code: 'default', axisName: 'Nature de coût (2)' }), 'cost_pool');
-  assert.equal(recommendedKeyOf({ code: 'default', axisName: 'Centres' }), null);
-  assert.equal(recommendedKeyOf({ code: 'business_domain', axisName: 'Domaine métier' }), null);
-  console.log('  recommended dimensions found by code or by the cost pool\'s name: OK');
+  assert.equal(recommendedKeyOf({ code: 'priority' }), 'priority');
+  assert.equal(recommendedKeyOf({ code: 'investment_type' }), 'purpose');
+  assert.equal(recommendedKeyOf({ code: 'cost_pool' }), 'cost_pool');
+  assert.equal(recommendedKeyOf({ code: 'default' }), null, 'the former default code is an ordinary code');
+  assert.equal(recommendedKeyOf({ code: 'business_domain' }), null);
+  console.log('  recommended dimensions found by code: OK');
 }
 
 // The server matches what it can without the model: accents, and the recommended values' names in
@@ -99,13 +98,13 @@ async function testServerMatches() {
   assert.equal(report.creates.supplierCount, 0);
   assert.deepEqual(matchesOf(report), [
     ['supplier_name', 'SOCIETE GENERALE', 'Société Générale', 'server', 'accents', [2]],
-    ['analytics:default', 'Software', 'Logiciel', 'server', 'translation', [2]],
+    ['analytics:cost_pool', 'Software', 'Logiciel', 'server', 'translation', [2]],
     ['analytics:priority', 'High', 'Haute', 'server', 'translation', [2]],
     ['analytics:recurrence', 'Recurring', 'Récurrent', 'server', 'translation', [2]],
-    ['analytics:default', 'Hardware', 'Matériel', 'server', 'translation', [3]],
+    ['analytics:cost_pool', 'Hardware', 'Matériel', 'server', 'translation', [3]],
     ['analytics:priority', 'Mandatory', 'Obligatoire', 'server', 'translation', [3]],
     ['analytics:recurrence', 'One-off', 'Ponctuel', 'server', 'translation', [3]],
-    ['analytics:default', 'Materiel', 'Matériel', 'server', 'accents', [4]],
+    ['analytics:cost_pool', 'Materiel', 'Matériel', 'server', 'accents', [4]],
     ['analytics:business_domain', 'IT partagee', 'IT partagée', 'server', 'accents', [4]],
   ]);
   assert.ok(report.matching!.matches.every((match) => match.undoable === true));
@@ -114,7 +113,7 @@ async function testServerMatches() {
   assert.ok(!report.matching!.matches.some((match) => ['magasins', 'Haute', 'ponctuel'].includes(match.value)));
   // The plans write the existing values.
   assert.deepEqual(plans[1].analytics.map((change) => [change.code, change.categoryId, change.createName]), [
-    ['default', 'd1', null], ['priority', 'p1', null], ['recurrence', 'r2', null], ['business_domain', 'b1', null],
+    ['cost_pool', 'd1', null], ['priority', 'p1', null], ['recurrence', 'r2', null], ['business_domain', 'b1', null],
   ]);
   console.log('  accents and the four languages matched by the server, listed: OK');
 }
@@ -263,7 +262,7 @@ async function testUndoneMatches() {
     { kind: 'unmatch', column: 'analytics:priority', value: 'high' },
     { kind: 'unmatch', column: 'supplier_name', value: 'Societe Generale' },
     { kind: 'unmatch', column: 'analytics:business_domain', value: 'Retail' },
-    { kind: 'unmatch', column: 'analytics:default', value: 'Nowhere' },
+    { kind: 'unmatch', column: 'analytics:cost_pool', value: 'Nowhere' },
   ];
   const proposals = { 'analytics:business_domain': { Retail: 'Magasins' } };
   const { report } = await check([',opex,Licences,Fromage & Co SA,612200,Societe Generale,EUR,,High,,Retail'], { matching: { choices, proposals } });
@@ -482,13 +481,13 @@ async function testServerMatchBeforeKadsProposal() {
       { id: 's2', name: 'Ancien prestataire Sàrl', erpId: null, disabledAt: '2020-01-01T00:00:00.000Z' },
     ],
     dimensions: [
-      dimension('default', 'Cost pool', [value('d1', 'Hardware'), value('d2', 'Software')]),
+      dimension('cost_pool', 'Cost pool', [value('d1', 'Hardware'), value('d2', 'Software')]),
       dimension('business_domain', 'Business domain', [value('b1', 'Retail'), value('b2', 'Quarterly business review')]),
     ],
   });
   const proposals = {
     supplier_name: { 'Societe Generale': 'Société Générale', SG: 'Société Générale', 'Ancien prestataire Sarl': 'Ancien prestataire Sàrl' },
-    'analytics:default': { Logiciel: 'Software', 'Matériel': 'Hardware' },
+    'analytics:cost_pool': { Logiciel: 'Software', 'Matériel': 'Hardware' },
     'analytics:business_domain': { Magasins: 'Quarterly business review' },
   };
   const { report } = await check([
@@ -499,10 +498,10 @@ async function testServerMatchBeforeKadsProposal() {
   assert.deepEqual(matchesOf(report), [
     // The same value as the server's: the server's match.
     ['supplier_name', 'Societe Generale', 'Société Générale', 'server', 'accents', [2]],
-    ['analytics:default', 'Logiciel', 'Software', 'server', 'translation', [2]],
+    ['analytics:cost_pool', 'Logiciel', 'Software', 'server', 'translation', [2]],
     // Nothing the server finds alone: Kad's.
     ['supplier_name', 'SG', 'Société Générale', 'model', 'model', [3]],
-    ['analytics:default', 'Matériel', 'Hardware', 'server', 'translation', [3]],
+    ['analytics:cost_pool', 'Matériel', 'Hardware', 'server', 'translation', [3]],
     // Another value than the server's ("Retail"): Kad's, as before.
     ['analytics:business_domain', 'Magasins', 'Quarterly business review', 'model', 'model', [3]],
     ['supplier_name', 'Ancien prestataire Sarl', 'Ancien prestataire Sàrl', 'server', 'accents', [4]],

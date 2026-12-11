@@ -1398,7 +1398,7 @@ function resolveAnalytics(
     if (dimension?.appliesTo && dimension.appliesTo !== nature) {
       // A dimension of the other nature: its column stays empty on this row (`-` too).
       fail(column, notApplicableDimensionMessage({ name: dimension.axisName, applies_to: dimension.appliesTo }),
-        'CSV_DIMENSION_APPLIES_TO', { name: dimension.axisName || code, nature: natureLabel(dimension.appliesTo) });
+        'CSV_DIMENSION_APPLIES_TO', { name: dimension.axisName, nature: natureLabel(dimension.appliesTo) });
       continue;
     }
     if (cell.kind === 'clear') {
@@ -1441,7 +1441,7 @@ function resolveAnalytics(
         const refused = bag.refusedDimensions.get(code) ?? new Map<string, string>();
         if (!refused.has(accentFreeKey(name))) refused.set(accentFreeKey(name), name);
         bag.refusedDimensions.set(code, refused);
-        fail(column, closedDimensionValueMessage(name, code), 'BUDGET_FILE_DIMENSION_CLOSED', { value: name, name: dimension.axisName || code });
+        fail(column, closedDimensionValueMessage(name, code), 'BUDGET_FILE_DIMENSION_CLOSED', { value: name, name: dimension.axisName });
         noteCandidates(bag, column, dimension.axisName, cell.text, 'refused', row.line, enabledValues);
         continue;
       }
@@ -1455,7 +1455,7 @@ function resolveAnalytics(
       // One entry per value created, under the name it gets.
       noteCandidates(bag, column, dimension.axisName, createName, 'create', row.line, enabledValues, accentFreeKey(name));
     } catch (err) {
-      const refusal = analyticsMessage(err, dimension.axisName || code, cell.text);
+      const refusal = analyticsMessage(err, dimension.axisName, cell.text);
       fail(column, refusal.message, refusal.code, refusal.params);
     }
   }
@@ -1475,7 +1475,7 @@ function resolveAnalytics(
       ? cell.kind !== 'value' && !(dimension.axisId && filled.has(dimension.axisId))
       : cell.kind === 'clear' && !!live?.analytics[dimension.code];
     if (refused) {
-      fail(column, requiredDimensionMessage({ name: dimension.axisName }), 'BUDGET_FILE_DIMENSION_REQUIRED', { name: dimension.axisName || dimension.code });
+      fail(column, requiredDimensionMessage({ name: dimension.axisName }), 'BUDGET_FILE_DIMENSION_REQUIRED', { name: dimension.axisName });
     }
   }
 }
@@ -1655,7 +1655,7 @@ function predictLinkedFields(
   const name = (key: string) => {
     if (key === 'run_build') return columnLabel(input, 'run_build');
     const dimension = byAxis.get(key);
-    return dimension?.axisName || dimension?.code || key;
+    return dimension?.axisName ?? key;
   };
   bag.consistency.push({
     line: row.line,
@@ -2295,14 +2295,14 @@ function lookalikesOf(bag: Bag): NonNullable<BudgetFileReport['lookalikes']> {
   };
 }
 
-/** The values of each dimension, by its code and its name (null for the unnamed default dimension). */
+/** The values of each dimension, by its code and its name. */
 function namesByDimension(
   input: PreflightInput,
   byCode: Map<string, Map<string, string>>,
-): Array<{ dimension: string; name: string | null; names: string[] }> {
+): Array<{ dimension: string; name: string; names: string[] }> {
   return [...byCode.entries()].map(([dimension, names]) => ({
     dimension,
-    name: input.catalog.dimensions.find((item) => item.code === dimension)?.axisName ?? null,
+    name: input.catalog.dimensions.find((item) => item.code === dimension)?.axisName ?? dimension,
     names: [...names.values()].slice(0, PREFLIGHT_LIST_LIMIT),
   }));
 }

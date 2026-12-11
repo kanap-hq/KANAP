@@ -5,21 +5,18 @@ import type { LineType } from '../constants/lineTypeUsage';
 /**
  * Analytics dimensions (`/analytics-axes`) and their values (`/analytics-categories`). "Axis" and
  * "category" are the storage words; the UI says dimension and value. Each budget line holds at most
- * one value per dimension. The default dimension (`is_default`) is an identity, never a position:
- * the legacy `analytics_category_*` fields address it. Its name may be null, and every screen then
- * shows the translated default label (`useAnalyticsAxes().label`).
+ * one value per dimension. Every dimension has a name and the same rules.
  */
 export type AnalyticsStatus = 'enabled' | 'disabled';
 
 export type AnalyticsAxis = {
   id: string;
   code: string;
-  name: string | null;
+  name: string;
   description: string | null;
   /** The dimension's position (read only in the UI, set through `reorderAnalyticsAxes`). */
   sort_order: number;
-  is_default: boolean;
-  /** The lines the dimension applies to: OPEX only, CAPEX only, or both when null (always both for the default). */
+  /** The lines the dimension applies to: OPEX only, CAPEX only, or both when null. */
   applies_to: LineType | null;
   /**
    * New lines must hold a value, and a held value cannot be cleared. Checked only while the dimension
@@ -85,7 +82,7 @@ export type AnalyticsLinkedValue = {
 
 export type AnalyticsAxisWrite = {
   code: string;
-  name: string | null;
+  name: string;
   description?: string | null;
   sort_order?: number;
   /** Null for OPEX and CAPEX lines. On a patch, null clears it and absent leaves it unchanged. */
@@ -126,12 +123,11 @@ export type AnalyticsValue = {
 /** `GET /analytics-categories/:id`, and the create and update responses. */
 export type AnalyticsValueDetail = AnalyticsValue & {
   axis_name?: string | null;
-  axis_is_default?: boolean;
 };
 
 export type AnalyticsValueWrite = {
-  /** Omitted, the server uses the default dimension. Never changes after create. */
-  axis_id?: string;
+  /** Never changes after create. */
+  axis_id: string;
   name: string;
   description?: string | null;
   /** Null for OPEX and CAPEX lines. On a patch, null clears it and absent leaves it unchanged. */
@@ -146,8 +142,7 @@ export type AnalyticsValuePatch = Partial<Omit<AnalyticsValueWrite, 'axis_id'>>;
 export type ItemAnalyticsValue = {
   axis_id: string;
   axis_code: string;
-  axis_name: string | null;
-  is_default: boolean;
+  axis_name: string;
   category_id: string;
   category_name: string;
 };
@@ -194,7 +189,7 @@ export async function updateAnalyticsAxis(id: string, patch: AnalyticsAxisPatch)
 
 /**
  * Deletes a dimension. Without `force` the server refuses one that still has values; with it the
- * values go too and the budget lines lose their value on it. The default dimension is never deleted.
+ * values go too and the budget lines lose their value on it.
  */
 export async function deleteAnalyticsAxis(id: string, opts?: { force?: boolean }): Promise<void> {
   await api.delete(`${ANALYTICS_AXES_ENDPOINT}/${id}`, opts?.force ? { params: { force: 'true' } } : undefined);
@@ -355,7 +350,7 @@ export type RecommendedDimensionState = {
   starting: boolean;
 };
 
-/** One dimension the call created or found. `axis_code` is `default` when the cost pool went on the default dimension. */
+/** One dimension the call created or found. */
 export type RecommendedDimensionResult = {
   code: RecommendedDimensionCode;
   axis_code: string;

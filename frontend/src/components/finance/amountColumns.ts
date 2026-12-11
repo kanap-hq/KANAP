@@ -204,7 +204,7 @@ const DIMENSION_FIELD = /^analytics_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 
 /**
  * The dimension fields a list builds: `analytics_<id>` for the given dimensions only (the enabled
- * ones besides the default, whose column is `analytics_category_name`). A saved or linked sort or
+ * ones). A saved or linked sort or
  * filter on another dimension (disabled or deleted since) then falls back like a hidden amount column.
  */
 export function dimensionFieldPredicate(columnDimensionIds: Iterable<string>): ListFieldPredicate {

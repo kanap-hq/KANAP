@@ -17,7 +17,7 @@ vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks/useAnalyticsAxes')>();
   return {
     ...actual,
-    useAnalyticsAxes: () => actual.buildAnalyticsAxes(axesState.list as any, ((key: string) => key) as any),
+    useAnalyticsAxes: () => actual.buildAnalyticsAxes(axesState.list as any),
   };
 });
 
@@ -46,8 +46,8 @@ describe('AnalyticsCategorySelect', () => {
     apiGet.mockReset();
     apiPost.mockReset();
     axesState.list = [
-      { id: 'ax-default', code: 'default', name: null, description: null, sort_order: 0, is_default: true, status: 'enabled', disabled_at: null },
-      { id: 'ax-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1, is_default: false, status: 'enabled', disabled_at: null },
+      { id: 'ax-default', code: 'cost_pool', name: 'Cost pool', description: null, sort_order: 0, status: 'enabled', disabled_at: null },
+      { id: 'ax-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1, status: 'enabled', disabled_at: null },
     ];
     apiGet.mockImplementation(async (url: string, config?: { params?: Record<string, unknown> }) => {
       if (url !== '/analytics-categories/lookup') throw new Error(`unexpected ${url}`);
@@ -155,7 +155,7 @@ describe('AnalyticsCategorySelect', () => {
     expect(apiGet).not.toHaveBeenCalled();
   });
 
-  it('is labelled with the dimension name, the translated default label for the unnamed default', async () => {
+  it('is labelled with the dimension name', async () => {
     const { unmount } = render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <ThemeProvider theme={createAppTheme('light')}>
@@ -166,7 +166,7 @@ describe('AnalyticsCategorySelect', () => {
     expect(await screen.findByLabelText('Nature')).toBeInTheDocument();
     unmount();
     renderSelect({ axisId: 'ax-default' });
-    expect(await screen.findByLabelText('master-data:analytics.analyticsCategoryFallback')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Cost pool')).toBeInTheDocument();
   });
 
   it('can be made not clearable: no clear button, and neither Escape nor an emptied text removes the value', async () => {
@@ -197,8 +197,8 @@ describe('AnalyticsCategorySelect', () => {
   describe('adding a value from the line', () => {
     const openNature = (openValues: boolean) => {
       axesState.list = [
-        { id: 'ax-default', code: 'default', name: null, description: null, sort_order: 0, is_default: true, status: 'enabled', disabled_at: null },
-        { id: 'ax-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1, is_default: false, status: 'enabled', disabled_at: null, open_values: openValues },
+        { id: 'ax-default', code: 'cost_pool', name: 'Cost pool', description: null, sort_order: 0, status: 'enabled', disabled_at: null },
+        { id: 'ax-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1, status: 'enabled', disabled_at: null, open_values: openValues },
       ];
     };
     const typeInto = async (text: string) => {

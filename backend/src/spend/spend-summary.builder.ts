@@ -285,12 +285,9 @@ export type BudgetSummaryRow = Record<string, any> & {
   owner_it_name: string;
   owner_business_name: string;
   /**
-   * The value on the default analytics dimension, read from the links (never
-   * the legacy item column). Every dimension of the tenant also has its own
-   * key `analytics_<axis id>` (the value's name, null when the line has none).
+   * Every dimension of the tenant has its own key `analytics_<axis id>` (the
+   * value's name, null when the line has none), read from the links.
    */
-  analytics_category_id: string | null;
-  analytics_category_name: string | null;
   /** The line's values by dimension: `{ [axis id]: category id }`, dimensions without a value left out. */
   analytics_value_ids: Record<string, string>;
   cost_center_id: string | null;
@@ -415,7 +412,7 @@ const GRID_VERSION_SLOTS = ['yMinus1', 'y', 'yPlus1', 'yPlus2'] as const;
 /**
  * Derived fields the list grid reads (grid shape with `gridItemColumns`): names
  * and labels its cells, tooltips and links show, besides the item columns, the
- * default dimension's value name, the enabled other dimensions, the latest
+ * enabled dimensions, the latest
  * task's title, the amounts, the requested FTE keys, whether the line
  * declares FTE (`has_fte`, the list's "FTE declared" column) and the checks it fails (`to_check`,
  * the list's "To check" column).
@@ -423,7 +420,7 @@ const GRID_VERSION_SLOTS = ['yMinus1', 'y', 'yPlus1', 'yPlus2'] as const;
 const GRID_DERIVED_FIELDS = [
   'cost_center_id', 'run_build', 'latest_contract_id', 'latest_contract_item_number', 'latest_contract_name', 'supplier_name', 'paying_company_name',
   'account_display', 'allocation_method_label', 'owner_it_name', 'owner_business_name', 'cost_center_label',
-  'cost_center_path', 'budget_holder_name', 'project_name', 'analytics_category_name', 'has_fte', 'to_check',
+  'cost_center_path', 'budget_holder_name', 'project_name', 'has_fte', 'to_check',
 ] as const;
 
 /**
@@ -813,21 +810,20 @@ type ItemAnalyticsValue = { category_id: string; name: string | null };
  * values the items hold on them, in one query: every such dimension comes back
  * at least once (with no link when no item has a value on it), then once per
  * link row of the given items. A value held on a dimension of the other line
- * type stays hidden. A tenant without dimensions reads as none (read paths
- * never create the default).
+ * type stays hidden. A tenant without dimensions reads as none.
  */
 async function loadAnalyticsForRows(
   config: SummaryReadScopeConfig,
   manager: EntityManager,
   tenantId: string,
   itemIds: string[],
-): Promise<{ axisIds: string[]; activeAxisIds: Set<string>; defaultAxisId: string | null; byItem: Map<string, Map<string, ItemAnalyticsValue>> }> {
-  const rows: Array<{ axis_id: string; is_default: boolean; active: boolean; item_id: string | null; category_id: string | null; category_name: string | null }> =
+): Promise<{ axisIds: string[]; activeAxisIds: Set<string>; byItem: Map<string, Map<string, ItemAnalyticsValue>> }> {
+  const rows: Array<{ axis_id: string; active: boolean; item_id: string | null; category_id: string | null; category_name: string | null }> =
     await manager.query(
       // `active`: enabled now, as the list builds its dimension columns (isAnalyticsActive in the web app).
       // The all-natures scope reads a link only on a line of the dimension's own nature: a stale
       // value a line holds on the other nature's dimension is not read (the field is blank there).
-      `SELECT ax.id AS axis_id, ax.is_default,
+      `SELECT ax.id AS axis_id,
               (ax.status <> 'disabled' AND (ax.disabled_at IS NULL OR ax.disabled_at > now())) AS active,
               v.item_id, v.category_id, c.name AS category_name
        FROM analytics_axes ax
@@ -836,17 +832,15 @@ async function loadAnalyticsForRows(
          ${config.allNatures ? 'AND (ax.applies_to IS NULL OR EXISTS (SELECT 1 FROM spend_items li WHERE li.tenant_id = $1 AND li.id = v.item_id AND li.nature = ax.applies_to))' : ''}
        LEFT JOIN analytics_categories c ON c.id = v.category_id AND c.tenant_id = $1
        WHERE ax.tenant_id = $1 AND (ax.applies_to IS NULL OR ax.applies_to = ANY($3::text[]))
-       ORDER BY ax.sort_order, lower(coalesce(ax.name, '')), ax.code, ax.id`, // the dimensions' order, whatever the plan: the rows' keys come in it
+       ORDER BY ax.sort_order, lower(ax.name), ax.code, ax.id`, // the dimensions' order, whatever the plan: the rows' keys come in it
       [tenantId, itemIds, config.allNatures ? BUDGET_NATURES : [config.scope]],
     );
   const axisIds = new Set<string>();
   const activeAxisIds = new Set<string>();
-  let defaultAxisId: string | null = null;
   const byItem = new Map<string, Map<string, ItemAnalyticsValue>>();
   for (const row of rows) {
     axisIds.add(row.axis_id);
     if (row.active) activeAxisIds.add(row.axis_id);
-    if (row.is_default) defaultAxisId = row.axis_id;
     if (!row.item_id || !row.category_id) continue;
     let values = byItem.get(row.item_id);
     if (!values) {
@@ -855,7 +849,7 @@ async function loadAnalyticsForRows(
     }
     values.set(row.axis_id, { category_id: row.category_id, name: row.category_name ?? null });
   }
-  return { axisIds: Array.from(axisIds), activeAxisIds, defaultAxisId, byItem };
+  return { axisIds: Array.from(axisIds), activeAxisIds, byItem };
 }
 
 /** One summary row per item (same order), for the years given; slots after the end of validity are empty. */
@@ -1022,9 +1016,9 @@ export async function buildBudgetSummaryRows(
   };
 
   const fixedYears = new Set(FIXED_SLOTS.map((slot) => Y + slot.offset));
-  // Grid shape: the dimensions the grid builds a column for (enabled, other than the default one).
+  // Grid shape: the dimensions the grid builds a column for (enabled).
   const gridAxisKeys = analytics.axisIds
-    .filter((axisId) => axisId !== analytics.defaultAxisId && analytics.activeAxisIds.has(axisId))
+    .filter((axisId) => analytics.activeAxisIds.has(axisId))
     .map((axisId) => analyticsFieldKey(axisId));
   return items.map((item) => {
     const perYear = totals.versionsByItemYear.get(item.id);
@@ -1054,7 +1048,6 @@ export async function buildBudgetSummaryRows(
     const supplier = item.supplier_id ? supplierById.get(item.supplier_id) : undefined;
     const account = item.account_id ? accountById.get(item.account_id) : undefined;
     const analyticsValues = analytics.byItem.get(item.id);
-    const defaultValue = analytics.defaultAxisId ? analyticsValues?.get(analytics.defaultAxisId) : undefined;
     const analyticsFields: Record<string, string | null> = {};
     const analyticsValueIds: Record<string, string> = {};
     for (const axisId of analytics.axisIds) {
@@ -1094,8 +1087,6 @@ export async function buildBudgetSummaryRows(
       account_warning: accountWarning,
       owner_it_name: displayName(ownerById.get(item.owner_it_id) || null),
       owner_business_name: displayName(ownerById.get(item.owner_business_id) || null),
-      analytics_category_id: defaultValue?.category_id ?? null,
-      analytics_category_name: defaultValue?.name ?? null,
       ...analyticsFields,
       analytics_value_ids: analyticsValueIds,
       cost_center_id: item.cost_center_id ?? null,

@@ -8,7 +8,6 @@ import dataSource from '../../data-source';
 import { backendPid, closeRunner, committed, openTenantTransaction, seedCompany, waitUntilBlocked } from '../../cost-centers/__tests__/cost-center-test-helpers';
 import { REQUIRE_LEVEL_KEY } from '../../auth/require-level.decorator';
 import { AnalyticsAxesController } from '../analytics-axes.controller';
-import { ensureDefaultAnalyticsAxis } from '../analytics-axes.util';
 import { AnalyticsAxisCreateDto, AnalyticsAxisReorderDto, AnalyticsAxisUpdateDto } from '../dto/analytics.dto';
 import { updateItemUnderLock } from '../../spend/item-locked-update';
 import {
@@ -16,6 +15,7 @@ import {
   csvFile,
   expectRefused,
   runSpecs,
+  seedAxis,
   seedLine,
   seedTenant,
   services,
@@ -50,12 +50,12 @@ async function positions(runner: QueryRunner, tenantId: string): Promise<string[
   return rows.map((row) => `${row.sort_order} ${row.code}`);
 }
 
-/** A tenant with the default dimension (position 0) and `codes`, created in that order through the service. */
+/** A tenant with a first dimension `pool` (position 0) and `codes`, created in that order through the service. */
 async function seedDimensions(runner: QueryRunner, tag: string, codes: string[]) {
   const tenantId = await seedTenant(runner, tag);
   const svc = services(runner.manager);
   const ctx = context(runner.manager, tenantId);
-  const ids: Record<string, string> = { default: await ensureDefaultAnalyticsAxis(runner.manager, tenantId) };
+  const ids: Record<string, string> = { pool: await seedAxis(runner, tenantId, 'pool', 'Cost pool', { sort_order: 0 }) };
   for (const code of codes) ids[code] = (await svc.axes.create({ code, name: code[0].toUpperCase() + code.slice(1) }, ctx)).id;
   return { tenantId, svc, ctx, ids };
 }
@@ -63,7 +63,7 @@ async function seedDimensions(runner: QueryRunner, tag: string, codes: string[])
 async function testReorder() {
   await withRollback(async (runner) => {
     const { tenantId, svc, ctx, ids } = await seedDimensions(runner, 'axis-order', ['nature', 'site', 'project']);
-    assert.deepEqual(await positions(runner, tenantId), ['0 default', '1 nature', '2 site', '3 project'], 'each new dimension goes last');
+    assert.deepEqual(await positions(runner, tenantId), ['0 pool', '1 nature', '2 site', '3 project'], 'each new dimension goes last');
     const auditRows = async () => runner.query(
       `SELECT record_id, before_json, after_json FROM audit_log
         WHERE tenant_id = $1 AND table_name = 'analytics_axes' AND action = 'update'
@@ -80,7 +80,7 @@ async function testReorder() {
 
     // A partial list: the listed dimensions first, the others after them in their order.
     const result = await svc.axes.reorder([ids.project, ids.nature], ctx);
-    assert.deepEqual(result.items.map((axis) => axis.code), ['project', 'nature', 'default', 'site'], 'returns every dimension in the new order');
+    assert.deepEqual(result.items.map((axis) => axis.code), ['project', 'nature', 'pool', 'site'], 'returns every dimension in the new order');
     assert.deepEqual(result.items.map((axis) => axis.sort_order), [1, 2, 3, 4], 'renumbered 1..n');
     assert.deepEqual(result.items.map((axis) => axis.status), ['enabled', 'enabled', 'enabled', 'enabled'], 'in the shape of the list');
     assert.deepEqual(result, await svc.axes.list(ctx), 'the same as GET /analytics-axes');
@@ -96,24 +96,24 @@ async function testReorder() {
     assert.deepEqual(await auditRows(), byRecord([
       sortOrderChange(ids.project, 3, 1),
       sortOrderChange(ids.nature, 1, 2),
-      sortOrderChange(ids.default, 0, 3),
+      sortOrderChange(ids.pool, 0, 3),
       sortOrderChange(ids.site, 2, 4),
     ]), 'one audit row per dimension whose position changed');
 
     // Two dimensions swap places: only they are written and audited.
     await runner.query(`DELETE FROM audit_log WHERE tenant_id = $1`, [tenantId]);
-    await svc.axes.reorder([ids.project, ids.default, ids.nature], ctx);
-    assert.deepEqual(await positions(runner, tenantId), ['1 project', '2 default', '3 nature', '4 site']);
+    await svc.axes.reorder([ids.project, ids.pool, ids.nature], ctx);
+    assert.deepEqual(await positions(runner, tenantId), ['1 project', '2 pool', '3 nature', '4 site']);
     assert.deepEqual(await auditRows(), byRecord([
-      sortOrderChange(ids.default, 3, 2),
+      sortOrderChange(ids.pool, 3, 2),
       sortOrderChange(ids.nature, 2, 3),
     ]), 'the dimensions that kept their position are not audited');
 
     // The full list in the same order moves nothing: no write, no audit row.
     await runner.query(`DELETE FROM audit_log WHERE tenant_id = $1`, [tenantId]);
     await runner.query(`UPDATE analytics_axes SET updated_at = '2020-01-01T00:00:00Z' WHERE tenant_id = $1`, [tenantId]);
-    const unchanged = await svc.axes.reorder([ids.project, ids.default, ids.nature, ids.site], ctx);
-    assert.deepEqual(unchanged.items.map((axis) => axis.code), ['project', 'default', 'nature', 'site']);
+    const unchanged = await svc.axes.reorder([ids.project, ids.pool, ids.nature, ids.site], ctx);
+    assert.deepEqual(unchanged.items.map((axis) => axis.code), ['project', 'pool', 'nature', 'site']);
     assert.deepEqual(await auditRows(), [], 'nothing moved, nothing audited');
     assert.deepEqual(await stamps(), updatedBefore, 'still the old updated_at: no entry, no date');
 
@@ -155,8 +155,8 @@ async function testSortOrderStillAccepted() {
     assert.equal(create.sort_order, 10, 'POST keeps sort_order');
     const update = await pipe.transform({ sort_order: 5 }, { type: 'body', metatype: AnalyticsAxisUpdateDto });
     assert.equal(update.sort_order, 5, 'PATCH keeps sort_order');
-    const reorder = await pipe.transform({ axis_ids: [ids.default], extra: 1 }, { type: 'body', metatype: AnalyticsAxisReorderDto });
-    assert.deepEqual(reorder, Object.assign(new AnalyticsAxisReorderDto(), { axis_ids: [ids.default] }), 'the reorder body is whitelisted');
+    const reorder = await pipe.transform({ axis_ids: [ids.pool], extra: 1 }, { type: 'body', metatype: AnalyticsAxisReorderDto });
+    assert.deepEqual(reorder, Object.assign(new AnalyticsAxisReorderDto(), { axis_ids: [ids.pool] }), 'the reorder body is whitelisted');
 
     const nature = await svc.axes.create({ code: 'nature', name: 'Nature', sort_order: 10 }, ctx);
     const site = await svc.axes.create({ code: 'site', name: 'Site', sort_order: 20 }, ctx);
@@ -165,10 +165,10 @@ async function testSortOrderStillAccepted() {
     assert.equal(last.sort_order, 21, 'POST without it goes last');
     const moved = await svc.axes.update(site.id, { sort_order: 5 }, ctx);
     assert.equal(moved.sort_order, 5, 'PATCH writes it');
-    assert.deepEqual(await positions(runner, tenantId), ['0 default', '5 site', '10 nature', '21 owner']);
+    assert.deepEqual(await positions(runner, tenantId), ['0 pool', '5 site', '10 nature', '21 owner']);
     // A reorder makes the positions dense again.
     await svc.axes.reorder([], ctx);
-    assert.deepEqual(await positions(runner, tenantId), ['1 default', '2 site', '3 nature', '4 owner']);
+    assert.deepEqual(await positions(runner, tenantId), ['1 pool', '2 site', '3 nature', '4 owner']);
   });
 }
 
@@ -229,7 +229,7 @@ async function testValueCreateWaitsForReorder() {
     const outcome = await create;
     assert.ok(!(outcome instanceof Error), `the value create succeeds once the reorder commits (${outcome?.message})`);
     await follower.commitTransaction();
-    assert.deepEqual(await committedPositions(seed.tenantId), ['1 site', '2 default', '3 nature']);
+    assert.deepEqual(await committedPositions(seed.tenantId), ['1 site', '2 pool', '3 nature']);
     const [{ n }] = await committed(async (runner) => {
       await setCurrentTenant(runner, seed.tenantId);
       return runner.query(`SELECT count(*)::int AS n FROM analytics_categories WHERE tenant_id = $1 AND axis_id = $2`, [seed.tenantId, seed.ids.site]);
@@ -319,7 +319,7 @@ async function testImportAcrossDimensionsAndReorder() {
       assert.ok(!(outcome instanceof Error), `${first} first: the second write succeeds, no deadlock (${outcome?.message})`);
       if (first === 'reorder') assert.equal(outcome.ok, true, JSON.stringify(outcome.errors));
       await follower.commitTransaction();
-      assert.deepEqual(await committedPositions(seed.tenantId), ['1 site', '2 nature', '3 default'], `${first} first: the order is stored`);
+      assert.deepEqual(await committedPositions(seed.tenantId), ['1 site', '2 nature', '3 pool'], `${first} first: the order is stored`);
     } finally {
       await closeRunner(follower);
       await closeRunner(leader);

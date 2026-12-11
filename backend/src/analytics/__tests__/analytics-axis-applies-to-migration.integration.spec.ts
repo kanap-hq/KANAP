@@ -14,11 +14,19 @@ import { dropUpdatedAtTriggers } from '../../common/updated-at-trigger';
 // dirty table (constraints absent, an invalid value, a value on a default
 // dimension) up() run without a tenant repairs the three rows to NULL, logs that
 // count, then adds the constraints, and leaves row level security as it found it;
-// a second up() then logs 0 repaired values.
+// a second up() then logs 0 repaired values. The default dimension marker this migration reads is
+// gone since 1856540000000: each test puts it back in its transaction, as it stood before.
 // @database-spec (the data source opens in analytics-test-helpers).
 
 const migration = new Migration();
 const CONSTRAINTS = ['analytics_axes_applies_to_check', 'analytics_axes_default_applies_check'];
+
+/** The state before 1856540000000: the default dimension marker, a name it may leave empty, its CHECK. */
+async function restoreDefaultMarker(runner: QueryRunner) {
+  await runner.query(`ALTER TABLE analytics_axes ADD COLUMN is_default boolean NOT NULL DEFAULT false`);
+  await runner.query(`ALTER TABLE analytics_axes ALTER COLUMN name DROP NOT NULL`);
+  await runner.query(`ALTER TABLE analytics_axes ADD CONSTRAINT analytics_axes_default_applies_check CHECK (NOT is_default OR applies_to IS NULL)`);
+}
 
 async function silently<T>(fn: () => Promise<T>): Promise<T> {
   const original = console.log;
@@ -60,6 +68,7 @@ async function shape(runner: QueryRunner) {
 async function testRerunAndDownUp() {
   await withRollback(async (runner) => {
     await dropUpdatedAtTriggers(runner);
+    await restoreDefaultMarker(runner);
     const tenantId = await seedTenant(runner, 'migration');
     const [axis] = await runner.query(
       `INSERT INTO analytics_axes (tenant_id, code, name, applies_to) VALUES ($1, 'recurrence', 'Recurrence', 'capex') RETURNING id`,
@@ -95,6 +104,7 @@ async function rowSecurity(runner: QueryRunner) {
 async function testRepairsDirtyRows() {
   await withRollback(async (runner) => {
     await dropUpdatedAtTriggers(runner);
+    await restoreDefaultMarker(runner);
     const applied = await shape(runner);
     const security = await rowSecurity(runner);
     const tenantId = await seedTenant(runner, 'migration-dirty');

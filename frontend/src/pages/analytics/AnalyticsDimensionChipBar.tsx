@@ -14,7 +14,6 @@ import AnalyticsRecommendedDimensionsDialog from './AnalyticsRecommendedDimensio
 type Props = {
   axes: AnalyticsAxis[];
   selectedAxisId: string | null;
-  label: (axis: AnalyticsAxis) => string;
   onSelect: (axisId: string) => void;
   onEdit: (axisId: string) => void;
   /** Edit and Reorder for members; readers only open the dimension, and the button says so. */
@@ -29,7 +28,7 @@ type Props = {
  * One band of dimension toggles above the values grid, with New, Add recommended (administrators),
  * Reorder and Edit (or Open) on the right.
  */
-export default function AnalyticsDimensionChipBar({ axes, selectedAxisId, label, onSelect, onEdit, canEdit, onCreate, onRecommendedAdded }: Props) {
+export default function AnalyticsDimensionChipBar({ axes, selectedAxisId, onSelect, onEdit, canEdit, onCreate, onRecommendedAdded }: Props) {
   const { t } = useTranslation(['master-data', 'common']);
   const [reorderOpen, setReorderOpen] = React.useState(false);
   const [recommendedOpen, setRecommendedOpen] = React.useState(false);
@@ -43,7 +42,7 @@ export default function AnalyticsDimensionChipBar({ axes, selectedAxisId, label,
         onSelect={onSelect}
         sx={{ mb: 2 }}
         items={axes.map((axis) => {
-          const name = label(axis);
+          const name = axis.name;
           // A disabled dimension, or one used for one type of line only, says so after its name.
           const marks = [
             ...(isAnalyticsActive(axis) ? [] : [t('analytics.disabledMark')]),
@@ -101,7 +100,7 @@ export default function AnalyticsDimensionChipBar({ axes, selectedAxisId, label,
               <Button
                 variant="action"
                 startIcon={canEdit ? <EditOutlinedIcon sx={{ fontSize: '14px !important' }} /> : undefined}
-                aria-label={t(canEdit ? 'analytics.editDimension' : 'analytics.openDimension', { name: label(selectedAxis) })}
+                aria-label={t(canEdit ? 'analytics.editDimension' : 'analytics.openDimension', { name: selectedAxis.name })}
                 onClick={() => onEdit(selectedAxis.id)}
               >
                 {t(canEdit ? 'common:buttons.edit' : 'common:buttons.open')}

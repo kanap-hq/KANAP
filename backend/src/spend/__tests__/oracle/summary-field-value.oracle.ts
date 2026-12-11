@@ -50,7 +50,6 @@ export function getSummaryFieldValue(row: any, field: string): any {
     case 'account_number':
     case 'owner_it_name':
     case 'owner_business_name':
-    case 'analytics_category_name':
     case 'cost_center_code':
     case 'cost_center_name':
     case 'cost_center_label':

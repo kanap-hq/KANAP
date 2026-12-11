@@ -42,7 +42,7 @@ Quitter une nouvelle ligne avant sa création n'enregistre rien et ne demande ri
 - **Fournisseur** : À qui vous payez. Lié à vos fournisseurs dans le référentiel
 - **Centre de coûts** : Qui porte la dépense. Voir [Centres de coûts](cost-centers.md). Une fois la société payeuse choisie, la liste présente les centres de coûts de cette société. Lorsque la société payeuse est encore vide, choisir un centre de coûts la remplit avec la société du centre de coûts
 - **Run ou build** : **Run** pour une dépense qui maintient les services existants, **Build** pour une dépense qui les crée ou les fait évoluer
-- **Dimensions analytiques** : Un champ par dimension utilisée pour le type de la ligne, à son nom, pour des regroupements personnalisés dans les rapports (ex. : **Logiciel** sur **Nature de coût**). La dimension par défaut s'affiche comme **Dimension analytique** tant qu'elle n'est pas renommée. Voir [Dimensions analytiques](analytics.md)
+- **Dimensions analytiques** : Un champ par dimension utilisée pour le type de la ligne, à son nom, pour des regroupements personnalisés dans les rapports (ex. : **Logiciel** sur **Nature de coût**). Voir [Dimensions analytiques](analytics.md)
 - **Fin de validité** : La date à laquelle cette ligne s'arrête. Laissez-la vide s'il n'y a pas de fin. Après cette date, la ligne est désactivée et les années suivantes ne comptent plus dans les vues budgétaires
 - **Responsable IT** / **Responsable métier** : Qui est en charge
 - **Description** et **Notes** : Texte libre dans l'onglet **Vue d'ensemble**, pour les deux types
@@ -72,7 +72,7 @@ Un nouvel espace de travail démarre avec quatre dimensions recommandées, avec 
 
 | Dimension | Ce qu'elle dit |
 |---|---|
-| **Nature de coût** | Ce que la dépense paie : matériel, logiciel, main-d'œuvre interne et externe, services externes, locaux et énergie, télécoms, autres. C'est la dimension par défaut |
+| **Nature de coût** | Ce que la dépense paie : matériel, logiciel, main-d'œuvre interne et externe, services externes, locaux et énergie, télécoms, autres |
 | **Domaine IT** | La partie de l'IT servie : data center, calcul, stockage, réseau, plateforme, impression, poste de travail, application, support et exploitation, sécurité et conformité, pilotage IT |
 | **Motif** | Pourquoi la dépense est engagée : remplacement, capacité, productivité, sécurité, conformité, croissance, autre |
 | **Priorité** | Obligatoire, haute, moyenne ou basse |
@@ -127,7 +127,7 @@ La liste (dans **Budget > Lignes budgétaires**) contient les lignes OPEX et CAP
 - **Début effectif** : Date de début
 - **Fin de validité** : Date à laquelle la ligne s'arrête (vide signifie sans fin)
 - **Responsable IT** / **Responsable métier** : Utilisateurs responsables
-- **Dimensions analytiques** : Une colonne par dimension activée, à son nom, avec la valeur de la ligne, dans l'ordre des dimensions. La colonne de la dimension par défaut s'intitule **Dimension analytique** tant qu'elle n'est pas renommée
+- **Dimensions analytiques** : Une colonne par dimension activée, à son nom, avec la valeur de la ligne, dans l'ordre des dimensions
 - **Centre de coûts** : Le code et le nom du centre de coûts. Survolez-le pour voir son chemin complet dans l'arbre ; cliquez dessus pour ouvrir le centre de coûts
 - **Responsable budgétaire** : Le responsable budgétaire du centre de coûts de la ligne. Il vient du centre de coûts, et la ligne ne l'enregistre pas : changez le responsable budgétaire d'un centre de coûts et toutes ses lignes suivent
 - **Run ou build** : **Run** ou **Build**

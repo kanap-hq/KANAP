@@ -21,6 +21,7 @@ import { AnalyticsCategoriesService } from '../../analytics/analytics-categories
 import { AnalyticsCategoriesCsvService } from '../../analytics/analytics-categories-csv.service';
 import { AnalyticsLinkedValuesService } from '../../analytics/analytics-linked-values.service';
 import { AnalyticsCategory } from '../../analytics/analytics-category.entity';
+import { seedAxis } from '../../analytics/__tests__/analytics-test-helpers';
 import { realFreeze } from '../../spend/__tests__/round-inputs.fixtures';
 import { CsvImportMode } from '../csv-sheet';
 
@@ -285,6 +286,7 @@ async function testAnalyticsValues() {
     const a = audit(runner);
     const svc = new AnalyticsCategoriesCsvService(new AnalyticsCategoriesService(runner.manager.getRepository(AnalyticsCategory), a), new AnalyticsLinkedValuesService(a));
     const ctx = { manager: runner.manager, tenantId, userId: null };
+    await seedAxis(runner, tenantId, 'cost_pool', 'Cost pool');
     const run = (lines: string[], mode?: CsvImportMode, dryRun = false) =>
       svc.importCsv({ file: file(lines), dryRun, language: 'en', mode }, ctx) as Promise<Report>;
     const read = async () => (await runner.query(
@@ -292,17 +294,18 @@ async function testAnalyticsValues() {
       [tenantId],
     ))[0];
     const full = 'axis_code;name;description;applies_to;status';
-    assertLoaded(await run([full, ';Cloud;Kept;opex;disabled']), [1, 0, 0], 'seed');
+    assertLoaded(await run([full, 'cost_pool;Cloud;Kept;opex;disabled']), [1, 0, 0], 'seed');
 
-    assertLoaded(await run(['name;description', 'Cloud;New'], 'replace'), [0, 1, 0], 'two columns, replace');
+    assertLoaded(await run(['axis_code;name;description', 'cost_pool;Cloud;New'], 'replace'), [0, 1, 0], 'the key and one column, replace');
     assert.deepEqual(await read(), { name: 'Cloud', description: 'New', applies_to: 'opex', status: 'disabled' });
-    // A blank dimension code names the default dimension: a key, not a kept value.
-    assertLoaded(await run([full, ';Cloud;;;'], 'enrich'), [0, 0, 1], 'blank cells, enrich');
-    assertLoaded(await run([full, ';Cloud;;;'], 'replace'), [0, 1, 0], 'blank cells, replace');
+    // The dimension code is part of the key, never a kept value.
+    assertLoaded(await run([full, 'cost_pool;Cloud;;;'], 'enrich'), [0, 0, 1], 'blank cells, enrich');
+    assertLoaded(await run([full, 'cost_pool;Cloud;;;'], 'replace'), [0, 1, 0], 'blank cells, replace');
     assert.deepEqual(await read(), { name: 'Cloud', description: null, applies_to: null, status: 'disabled' });
 
     for (const mode of ['enrich', 'replace'] as const) {
-      assert.deepEqual(codes(await run(['name;description', ';x'], mode, true)), ['2:name:CSV_VALUE_REQUIRED'], mode);
+      assert.deepEqual(codes(await run(['axis_code;name;description', 'cost_pool;;x'], mode, true)), ['2:name:CSV_VALUE_REQUIRED'], mode);
+      assert.deepEqual(codes(await run(['axis_code;name;description', ';Cloud;x'], mode, true)), ['2:axis_code:CSV_VALUE_REQUIRED'], `${mode}: a blank dimension code`);
     }
   });
 }
