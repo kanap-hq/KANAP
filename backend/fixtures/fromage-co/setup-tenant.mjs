@@ -1742,6 +1742,29 @@ async function linkApplicationCompaniesAndDepartments() {
   ok('Application companies and departments linked');
 }
 
+// The restriction of interfaces: two feeds between the same two applications, each restricted to
+// one company (both companies of Sage X3); the others keep their computed companies (QuickBooks to
+// SAP, of two different companies, has both).
+const INTERFACE_COMPANIES = {
+  'IF-FROMAGE-011': ['Kaasmeester BV'],
+  'IF-FROMAGE-012': ['Formaggio Supremo SRL'],
+};
+
+async function restrictInterfaceCompanies() {
+  info('Restricting interfaces to companies');
+  const companies = await getAll('/companies?limit=500');
+  for (const [code, names] of Object.entries(INTERFACE_COMPANIES)) {
+    const interfaceId = await interfaceIdByCode(code);
+    if (!interfaceId) {
+      warn(`Skipping companies of missing interface '${code}'`);
+      continue;
+    }
+    const companyIds = names.map((name) => firstBy(companies, (item) => item.name === name)).filter(Boolean);
+    await apiPost(`/interfaces/${interfaceId}/companies/bulk-replace`, { company_ids: companyIds });
+  }
+  ok('Interface companies restricted');
+}
+
 // Contracts link to their spend lines (the contract↔application relation no longer exists).
 const CONTRACT_SPEND_ITEMS = {
   'Microsoft Enterprise Agreement': ['Microsoft Enterprise (M365 + Azure + GitHub)'],
@@ -2889,6 +2912,7 @@ async function runRelations() {
   await ensureAppInstances();
   await ensureMiddlewareEtlEnabled();
   await ensureInterfaces();
+  await restrictInterfaceCompanies();
   const refToId = await ensureConnections();
   await ensureConnectionLegs(refToId);
   await ensureInterfaceBindings();

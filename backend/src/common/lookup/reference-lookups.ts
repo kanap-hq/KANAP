@@ -195,10 +195,20 @@ export async function lookupContracts(call: LookupCall, query: any) {
 }
 
 /** Departments, of one company when `company_id` is given. */
+/**
+ * Departments, of one company (`company_id`) or of several (`company_ids`: a list or a
+ * comma-separated text of ids, as the audience of an application offers them); both given, the
+ * departments of any of them.
+ */
 export async function lookupDepartments(call: LookupCall, query: any) {
   const request = parseLookupRequest(query);
   const companyId = optionalUuid(query?.company_id ?? query?.companyId, 'company_id');
-  if (companyId) request.scope = [(bind: Bind) => `t.company_id = ${bind(companyId, 'uuid')}`];
+  const rawIds = query?.company_ids ?? query?.companyIds;
+  const listed = (Array.isArray(rawIds) ? rawIds : String(rawIds ?? '').split(','))
+    .map((id: unknown) => optionalUuid(id, 'company_ids'))
+    .filter((id: string | null): id is string => !!id);
+  const companyIds = Array.from(new Set([...(companyId ? [companyId] : []), ...listed]));
+  if (companyIds.length > 0) request.scope = [(bind: Bind) => `t.company_id = ANY(${bind(companyIds, 'uuid[]')})`];
   return lookup(call, DEPARTMENT_LOOKUP, request);
 }
 

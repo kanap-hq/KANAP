@@ -131,7 +131,8 @@ export const COMPANY_USAGE_QUERIES: readonly UsageQuery[] = [
   {
     type: 'interfaces',
     resource: 'applications',
-    sql: `SELECT i.id, i.interface_id AS reference, i.name, i.lifecycle AS status, true AS active, count(*) OVER () AS total
+    // The interfaces whose restriction names the company (`interface-companies.ts`), by their `INT-n`.
+    sql: `SELECT i.id, COALESCE(i.interface_reference, i.interface_id) AS reference, i.name, i.lifecycle AS status, true AS active, count(*) OVER () AS total
             FROM interfaces i
            WHERE i.tenant_id = $1
              AND EXISTS (SELECT 1 FROM interface_companies l

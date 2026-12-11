@@ -9,3 +9,6 @@ IF-FROMAGE-007;Okta -> All SaaS;Okta Workforce Identity;Microsoft 365;User provi
 IF-FROMAGE-008;Workday -> Okta;Workday HCM;Okta Workforce Identity;HR-driven identity lifecycle;direct;master_data;active;internal;false;
 IF-FROMAGE-009;Datadog -> PagerDuty;Datadog;PagerDuty;Alert escalation to on-call;direct;control;active;internal;false;
 IF-FROMAGE-010;Talend -> Snowflake;Talend Data Integration;Snowflake;Project Fondue data feeds;via_middleware;reporting;active;internal;false;Talend Data Integration
+IF-FROMAGE-011;Sage X3 -> Snowflake (Kaasmeester);Sage X3;Snowflake;Kaasmeester BV accounting entries for group reporting;direct;reporting;active;internal;false;
+IF-FROMAGE-012;Sage X3 -> Snowflake (Formaggio);Sage X3;Snowflake;Formaggio Supremo SRL accounting entries for group reporting;direct;reporting;active;internal;false;
+IF-FROMAGE-013;QuickBooks -> SAP Consolidation;QuickBooks Online;SAP S/4HANA;US entity closing balances for the group consolidation;direct;transactional;active;internal;false;
