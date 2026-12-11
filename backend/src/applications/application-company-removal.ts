@@ -3,6 +3,7 @@ import { ConflictException, ForbiddenException, HttpStatus } from '@nestjs/commo
 import type { EntityManager } from 'typeorm';
 import type { AuditService, AuditSourceOptions } from '../audit/audit.service';
 import { countEditedManagedDocuments } from '../common/creation/creation-changes';
+import { outOfRuleSql } from '../interfaces/interface-companies';
 import { readRolesPermissions } from '../permissions/permissions.service';
 
 /**
@@ -13,8 +14,9 @@ import { readRolesPermissions } from '../permissions/permissions.service';
  *
  * Today the thread holds the interfaces of the application (source or target) whose restriction
  * names a company that would then be a company of neither of their applications: the company leaves
- * the restriction (`remove_companies`) or, when it was the last one, the interface is deleted
- * (`delete`), never left to the computed companies, which would widen it. An item has a `type` and
+ * the restriction (`remove_companies`) or, when it was the last one in rule I2 (links already out of
+ * rule do not count), the interface is deleted (`delete`), never left to the computed companies,
+ * which would widen it, nor to companies of neither of its applications. An item has a `type` and
  * an `action`, so that the deployments and bindings join it later with their own.
  *
  * Rights: removing a company needs the member level on applications (the route's); deleting an
@@ -118,9 +120,13 @@ export async function planCompanyRemoval(
   if (lost.length === 0) return EMPTY;
 
   const interfaceIds = Array.from(new Set(lost.map((row) => row.interface_id)));
+  // The links in rule I2 of each restriction: one left with links out of rule only counts as emptied.
   const sizes: Array<{ id: string; total: number }> = await mg.query(
-    `SELECT interface_id::text AS id, count(*)::int AS total FROM interface_companies
-      WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) GROUP BY interface_id`,
+    `SELECT r.interface_id::text AS id, count(*)::int AS total
+       FROM interface_companies r
+       JOIN interfaces i ON i.tenant_id = r.tenant_id AND i.id = r.interface_id
+      WHERE r.tenant_id = $1 AND r.interface_id = ANY($2::uuid[]) AND NOT ${outOfRuleSql('r', 'i')}
+      GROUP BY r.interface_id`,
     [tenantId, interfaceIds],
   );
   const sizeOf = new Map(sizes.map((row) => [row.id, row.total]));

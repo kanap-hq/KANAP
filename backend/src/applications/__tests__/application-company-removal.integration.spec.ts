@@ -201,9 +201,23 @@ async function testConnectionLinks() {
   });
 }
 
+/** A restriction left with links out of rule only counts as emptied: the interface is deleted. */
+async function testOutOfRuleLinksOnly() {
+  await inTenant(async (ctx) => {
+    const [other] = await ctx.runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Cornouaille', 'FR', 'Quimper') RETURNING id::text AS id`, [ctx.tenantId]);
+    const legacy = await ctx.intf('Armor and a link out of rule', ctx.X, ctx.Z, [ctx.A, other.id]);
+    const body = { company_ids: [ctx.B] };
+    const { removal } = await ctx.owners.previewCompaniesAndDepartments(ctx.X, body, ctx.admin, m(ctx));
+    assert.deepEqual(removal.items.map((item) => [item.id, item.action]), [[legacy, 'delete']], 'the preview shows the deletion');
+    await ctx.owners.replaceCompaniesAndDepartments(ctx.X, { ...body, removal_fingerprint: removal.fingerprint }, ctx.admin, m(ctx));
+    assert.equal(await exists(ctx, legacy), false, 'never left restricted to a company of neither application');
+  });
+}
+
 void runSpecs('application-company-removal', [
   ['thread, run and refusals', testThreadAndRun],
   ['fingerprint and rights', testFingerprintAndRights],
   ['change in bulk', testBulkRefuses],
   ['network flows of a deletion', testConnectionLinks],
+  ['restriction left with links out of rule only', testOutOfRuleLinksOnly],
 ]);
