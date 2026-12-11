@@ -36,6 +36,7 @@ import { budgetLineIdsOfKind, CAPEX_ITEMS_NOT_FOUND, insertProjectBudgetLinks, l
 import { givenMembership, membershipReadLock, PORTFOLIO_PAIRS, settleRecordMembership } from '../../common/record-membership';
 import { appliedLinks, wroteLinks } from '../portfolio-link-writes.util';
 import { PortfolioCostBaselinesService } from '../portfolio-cost-baselines.service';
+import { assertProjectScheduleDates } from '../project-schedule-rules';
 
 const ACTUAL_DATE_FIELDS = ['actual_start', 'actual_end'] as const;
 
@@ -379,11 +380,13 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
       department_id: membership.department_id ?? null,
       origin,
       status: 'waiting_list' as ProjectStatus,
-      scheduling_mode: body.scheduling_mode || 'independent',
+      scheduling_mode: this.normalizeSchedulingMode(body.scheduling_mode),
       priority_score: body.priority_score ?? null,
       execution_progress: 0,
       planned_start: body.planned_start || null,
       planned_end: body.planned_end || null,
+      deadline: body.deadline || null,
+      not_before: body.not_before || null,
       estimated_effort_it: body.estimated_effort_it ?? null,
       estimated_effort_business: body.estimated_effort_business ?? null,
       business_sponsor_id: body.business_sponsor_id || null,
@@ -392,6 +395,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
       it_lead_id: body.it_lead_id || null,
     });
 
+    assertProjectScheduleDates(entity);
     entity.item_number = await this.itemNumberService.nextItemNumber('project', tenantId, mg);
     const saved = await repo.save(entity);
 
@@ -482,7 +486,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
       department_id: classification.department_id,
       origin: 'standard' as ProjectOrigin,
       status: 'waiting_list' as ProjectStatus,
-      scheduling_mode: overrides.scheduling_mode ?? 'independent',
+      scheduling_mode: this.normalizeSchedulingMode(overrides.scheduling_mode),
       priority_score: request.priority_override
         ? request.override_value
         : request.priority_score,
@@ -493,6 +497,9 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
       execution_progress: 0,
       planned_start: overrides.planned_start || null,
       planned_end: overrides.planned_end || null,
+      // The dialog's values only: the target delivery date of the request is offered on the screen.
+      deadline: overrides.deadline || null,
+      not_before: overrides.not_before || null,
       estimated_effort_it: overrides.estimated_effort_it ?? effortFromCriteria.estimated_effort_it,
       estimated_effort_business: overrides.estimated_effort_business ?? effortFromCriteria.estimated_effort_business,
       business_sponsor_id: overrides.business_sponsor_id ?? request.business_sponsor_id,
@@ -501,6 +508,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
       it_lead_id: overrides.it_lead_id ?? request.it_lead_id,
     });
 
+    assertProjectScheduleDates(project);
     project.item_number = await this.itemNumberService.nextItemNumber('project', tenantId, mg);
     const savedProject = await projectRepo.save(project);
 
@@ -670,7 +678,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     // of another category (`common/record-membership.ts`).
     const membership = await settleRecordMembership(mg, PORTFOLIO_PAIRS, givenMembership(PORTFOLIO_PAIRS, body as Record<string, unknown>), existing, existing.tenant_id);
     Object.assign(existing, membership);
-    if (has('scheduling_mode')) existing.scheduling_mode = body.scheduling_mode || 'independent';
+    if (has('scheduling_mode')) existing.scheduling_mode = this.normalizeSchedulingMode(body.scheduling_mode, existing.scheduling_mode);
     if (has('priority_score')) existing.priority_score = body.priority_score ?? null;
     if (has('execution_progress')) {
       const progress = Number(body.execution_progress);
@@ -683,6 +691,10 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     // Timeline fields
     if (has('planned_start')) existing.planned_start = body.planned_start || null;
     if (has('planned_end')) existing.planned_end = body.planned_end || null;
+    if (has('deadline')) existing.deadline = body.deadline || null;
+    if (has('not_before')) existing.not_before = body.not_before || null;
+    // On the resulting values: a change of one date is compared with the other one stored.
+    if (has('deadline') || has('not_before')) assertProjectScheduleDates(existing);
 
     // Effort fields
     if (has('estimated_effort_it')) existing.estimated_effort_it = body.estimated_effort_it ?? null;

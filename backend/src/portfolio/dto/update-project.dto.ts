@@ -60,6 +60,12 @@ export const UpdateProjectSchema = z.object({
   /** Planned end date (YYYY-MM-DD) */
   planned_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').nullable().optional(),
 
+  /** Deadline: the date the project must be delivered by (YYYY-MM-DD) */
+  deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').nullable().optional(),
+
+  /** Not before: the project starts no earlier than this date (YYYY-MM-DD), never after the deadline */
+  not_before: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').nullable().optional(),
+
   /** Baseline start date (YYYY-MM-DD) */
   baseline_start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').nullable().optional(),
 
