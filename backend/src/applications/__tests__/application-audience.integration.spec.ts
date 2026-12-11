@@ -8,6 +8,11 @@ import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { Application } from '../application.entity';
 import { ApplicationsOwnersService } from '../services/applications-owners.service';
+import { ApplicationsLifecycleService } from '../services/applications-lifecycle.service';
+import { ApplicationsCrudService } from '../services/applications-crud.service';
+import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { Location } from '../../locations/location.entity';
+import { Tenant } from '../../tenants/tenant.entity';
 
 /**
  * The companies and departments of an application, written by `ApplicationsOwnersService` alone
@@ -18,6 +23,8 @@ import { ApplicationsOwnersService } from '../services/applications-owners.servi
  * - a disabled company already chosen stays accepted, a new one is refused;
  * - the former departments route adds the missing companies, the former companies route takes the
  *   departments of a company removed with it;
+ * - a new version copies the whole group, the companies and the departments through the same writer
+ *   (departments copied alone bring their companies, disabled ones are carried); a copy carries none;
  * - each set that changed leaves one audit row, in the History's form (the sorted ids).
  */
 
@@ -197,6 +204,32 @@ async function testTheFormerRoutesKeepTheRule() {
   });
 }
 
+async function testTheNewVersionAndTheCopy() {
+  await withSeed(async (runner, seed, svc) => {
+    const manager = runner.manager;
+    const audit = { log: async () => undefined } as any;
+    const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), audit);
+    const lifecycle = new ApplicationsLifecycleService(manager.getRepository(Application), audit, null as any, settings);
+    const crud = new ApplicationsCrudService(manager.getRepository(Application), audit, null as any, settings, null as any);
+    await svc.replaceCompaniesAndDepartments(seed.app, { all_companies: true, department_ids: [seed.sales] }, null, { manager });
+    await runner.query(`UPDATE companies SET status = 'disabled', disabled_at = now() - interval '1 day' WHERE tenant_id = $1 AND id = $2`, [seed.tenant, seed.east]);
+    await runner.query(`UPDATE departments SET status = 'disabled', disabled_at = now() - interval '1 day' WHERE tenant_id = $1 AND id = $2`, [seed.tenant, seed.sales]);
+    const audience = async (appId: string) => {
+      const [{ all_companies }] = await runner.query(`SELECT all_companies FROM applications WHERE id = $1`, [appId]);
+      return { all: all_companies, ...{ companies: await targets(runner, 'application_companies', { ...seed, app: appId }), departments: await targets(runner, 'application_departments', { ...seed, app: appId }) } };
+    };
+
+    const version = await lifecycle.createVersion(seed.app, { name: 'Audience app 2' } as any, null, { manager });
+    assert.deepEqual(await audience(version.id), { all: true, companies: [seed.north, seed.south, seed.east].sort(), departments: [seed.sales] }, 'the whole audience, disabled rows carried');
+
+    const departmentsOnly = await lifecycle.createVersion(seed.app, { name: 'Audience app 3', copyCompanies: false } as any, null, { manager });
+    assert.deepEqual(await audience(departmentsOnly.id), { all: false, companies: [seed.north], departments: [seed.sales] }, 'the departments bring their company');
+
+    const copy = await crud.copyApplication(seed.app, '', null, { manager });
+    assert.deepEqual(await audience(copy.id), { all: false, companies: [], departments: [] }, 'a copy carries no audience');
+  });
+}
+
 async function main() {
   await dataSource.initialize();
   try {
@@ -205,6 +238,7 @@ async function main() {
     await testTheWholeGroup();
     await testDisabledCompanies();
     await testTheFormerRoutesKeepTheRule();
+    await testTheNewVersionAndTheCopy();
     console.log('application-audience: ok');
   } finally {
     await dataSource.destroy();

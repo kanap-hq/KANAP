@@ -603,7 +603,8 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
       const copyName = await freeApplicationName(manager, tenantId, requested);
       // The description as the source's page shows it: its document's text, copied into the copy's own.
       const description = (await applicationDescriptions(manager, tenantId, [source])).get(sourceId) ?? null;
-      const entity = manager.getRepository(Application).create({ ...properties, ...copyClassification(source, catalog), name: copyName, description });
+      // A copy carries no company or department (a new version does): nor the whole group, which comes with its rows.
+      const entity = manager.getRepository(Application).create({ ...properties, ...copyClassification(source, catalog), name: copyName, description, all_companies: false });
       const saved = await manager.getRepository(Application).save(entity);
       await this.audit.log({ table: 'applications', recordId: saved.id, action: 'create', before: null, after: saved, userId }, { manager });
       if (this.integratedDocuments) {

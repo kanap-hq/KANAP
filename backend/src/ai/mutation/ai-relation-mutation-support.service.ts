@@ -29,6 +29,7 @@ import { aiParticipationScopeSql } from '../query/ai-query-scope.util';
 import { SupplierContactsService } from '../../suppliers/supplier-contacts.service';
 import { AssetsService } from '../../assets/services/assets.service';
 import { LocationsService } from '../../locations/locations.service';
+import { ApplicationsOwnersService } from '../../applications/services/applications-owners.service';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto, AiPreviewRelationItem } from '../ai.types';
 import { AiMutationAuditOptions, buildAiMutationAudit } from './ai-mutation-audit.util';
@@ -466,10 +467,21 @@ function relationItemForCard(config: RelationConfig, item: RelationItem): AiPrev
  */
 type DetachedAsset = { id: string; name: string | null };
 
+/**
+ * What an application's companies or departments change in the other set (`audienceEffects`): a
+ * department added brings its company, a company removed takes its departments.
+ */
+type AudienceEffects = { companies_added: DetachedAsset[]; departments_removed: DetachedAsset[] };
+
 /** The assets named on a card before their count: the first ones, then "+N". */
 const DETACHED_ASSETS_NAMED = 10;
 
 /** The host/asset pairs of a placement list, in a stable form for the execution comparison. */
+function audienceSignature(effects: AudienceEffects | null): string {
+  const ids = (rows: DetachedAsset[] | undefined) => (rows ?? []).map((row) => row.id).sort().join(',');
+  return `${ids(effects?.companies_added)}|${ids(effects?.departments_removed)}`;
+}
+
 function replacedHostLinkSignature(links: ReplacedHostLink[]): string {
   return links.map((link) => `${link.host_id}:${link.asset_id}`).sort().join('|');
 }
@@ -499,6 +511,7 @@ export class AiRelationMutationSupportService {
     @Optional() private readonly portfolioRelations?: PortfolioRelationsService,
     @Optional() private readonly assets?: AssetsService,
     @Optional() private readonly locations?: LocationsService,
+    @Optional() private readonly applicationsOwners?: ApplicationsOwnersService,
   ) {}
 
   /**
@@ -546,6 +559,7 @@ export class AiRelationMutationSupportService {
     const nextItems = await this.applyAssignmentRules(context, config, currentItems, askedItems);
     const replaced = await this.applyPlacementRules(context, config, target.id, currentItems, nextItems);
     const detached = await this.detachedAssets(context, config, currentItems, nextItems, true);
+    const audience = await this.audienceEffects(context, config, target.id, currentItems, nextItems);
     return {
       targetEntityType: config.sourceEntity,
       targetEntityId: target.id,
@@ -558,6 +572,7 @@ export class AiRelationMutationSupportService {
         source_preview_id: null,
         ...(replaced.length > 0 ? { replaced_host_links: replaced } : {}),
         ...(detached.length > 0 ? { detached_assets: detached } : {}),
+        ...(audience ? { audience_effects: audience } : {}),
       },
       currentValues: {
         target_ref: target.ref,
@@ -584,6 +599,7 @@ export class AiRelationMutationSupportService {
     const previousItems = await this.applyAssignmentRules(context, config, currentItems, originalItems);
     const replaced = await this.applyPlacementRules(context, config, target.id, currentItems, previousItems);
     const detached = await this.detachedAssets(context, config, currentItems, previousItems, true);
+    const audience = await this.audienceEffects(context, config, target.id, currentItems, previousItems);
     return {
       targetEntityType: config.sourceEntity,
       targetEntityId: target.id,
@@ -596,6 +612,7 @@ export class AiRelationMutationSupportService {
         source_preview_id: preview.id,
         ...(replaced.length > 0 ? { replaced_host_links: replaced } : {}),
         ...(detached.length > 0 ? { detached_assets: detached } : {}),
+        ...(audience ? { audience_effects: audience } : {}),
       },
       currentValues: {
         target_ref: target.ref,
@@ -672,6 +689,28 @@ export class AiRelationMutationSupportService {
       if (detached.length > names.length) items.push({ name: names.length > 0 ? `+${detached.length - names.length}` : String(detached.length), role: null });
       changes.detached_assets = {
         label: 'Assets left without a sub-location',
+        from: items.map((item) => item.name).join(', '),
+        to: null,
+        format: 'text',
+        relation_items: { from: items, to: [] },
+      };
+    }
+    // An application's companies or departments: the other set they change, named.
+    const audience = this.coerceAudienceEffects(preview.mutation_input?.audience_effects);
+    if (audience.companies_added.length > 0) {
+      const items = audience.companies_added.map((company) => ({ name: company.name ?? '', role: null }));
+      changes.companies_added = {
+        label: 'Companies added with their departments',
+        from: null,
+        to: items.map((item) => item.name).join(', '),
+        format: 'text',
+        relation_items: { from: [], to: items },
+      };
+    }
+    if (audience.departments_removed.length > 0) {
+      const items = audience.departments_removed.map((department) => ({ name: department.name ?? '', role: null }));
+      changes.departments_removed = {
+        label: 'Departments removed with their company',
         from: items.map((item) => item.name).join(', '),
         to: null,
         format: 'text',
@@ -764,6 +803,11 @@ export class AiRelationMutationSupportService {
     const detachedNow = await this.detachedAssets(context, config, expectedItems, nextItems, false);
     if (detachedNow.map((asset) => asset.id).sort().join('|')
       !== this.coerceDetachedAssets(preview.mutation_input?.detached_assets).map((asset) => asset.id).sort().join('|')) {
+      throw new ConflictException(`The ${config.label} relation changed after the preview was created.`);
+    }
+    // The other set the card named (an application's companies and departments) is still the one the write changes.
+    const audienceNow = await this.audienceEffects(context, config, preview.target_entity_id, expectedItems, nextItems);
+    if (audienceSignature(audienceNow) !== audienceSignature(this.coerceAudienceEffects(preview.mutation_input?.audience_effects))) {
       throw new ConflictException(`The ${config.label} relation changed after the preview was created.`);
     }
     const liveItems = await this.loadRelationItems(context, config, preview.target_entity_id);
@@ -997,6 +1041,54 @@ export class AiRelationMutationSupportService {
     );
     const readable = named && rows.length > 0 && !!(await this.policy?.canReadEntityType(context, 'assets', context.manager));
     return rows.map((row) => ({ id: String(row.id), name: readable ? String(row.name) : null }));
+  }
+
+  /**
+   * What an application's companies or departments change in the other set, as the writer of the
+   * audience does it (`ApplicationsOwnersService.bulkReplaceCompanies`, `bulkReplaceDepartments`): the
+   * departments of a company removed go with it, the company of a department added joins. Null for
+   * any other relation, or when nothing else changes.
+   */
+  private async audienceEffects(
+    context: AiExecutionContextWithManager,
+    config: RelationConfig,
+    sourceId: string,
+    currentItems: RelationItem[],
+    nextItems: RelationItem[],
+  ): Promise<AudienceEffects | null> {
+    if (config.kind !== 'simple' || config.sourceEntity !== 'applications' || (config.relation !== 'companies' && config.relation !== 'departments')) return null;
+    const ids = (items: RelationItem[]) => new Set(items.map((item) => String(item.payload[config.targetColumn] ?? '').toLowerCase()).filter(Boolean));
+    const before = ids(currentItems);
+    const after = ids(nextItems);
+    if (config.relation === 'companies') {
+      const removed = [...before].filter((id) => !after.has(id));
+      if (removed.length === 0) return null;
+      const rows: DetachedAsset[] = await context.manager.query(
+        `SELECT d.id::text AS id, d.name FROM application_departments l
+           JOIN departments d ON d.tenant_id = l.tenant_id AND d.id = l.department_id
+          WHERE l.tenant_id = $1 AND l.application_id = $2 AND d.company_id = ANY($3::uuid[])
+          ORDER BY lower(d.name), d.id`,
+        [context.tenantId, sourceId, removed],
+      );
+      return rows.length > 0 ? { companies_added: [], departments_removed: rows } : null;
+    }
+    const added = [...after].filter((id) => !before.has(id));
+    if (added.length === 0) return null;
+    const rows: DetachedAsset[] = await context.manager.query(
+      `SELECT DISTINCT c.id::text AS id, c.name FROM departments d
+         JOIN companies c ON c.tenant_id = d.tenant_id AND c.id = d.company_id
+        WHERE d.tenant_id = $1 AND d.id = ANY($3::uuid[])
+          AND NOT EXISTS (SELECT 1 FROM application_companies l WHERE l.tenant_id = $1 AND l.application_id = $2 AND l.company_id = c.id)
+        ORDER BY 2, 1`,
+      [context.tenantId, sourceId, added],
+    );
+    return rows.length > 0 ? { companies_added: rows, departments_removed: [] } : null;
+  }
+
+  /** The `audience_effects` a preview stored, read defensively. */
+  private coerceAudienceEffects(value: unknown): AudienceEffects {
+    const list = (raw: unknown) => this.coerceDetachedAssets(raw);
+    return { companies_added: list(objectValue(value).companies_added), departments_removed: list(objectValue(value).departments_removed) };
   }
 
   /** The `detached_assets` a preview stored, read defensively. */
@@ -1722,7 +1814,8 @@ export class AiRelationMutationSupportService {
     nature: BudgetNature | null,
   ): Promise<ReadonlySet<string> | null> {
     if (config.kind === 'simple' && SCREEN_SERVICE_RELATIONS.has(`${config.sourceEntity}.${config.relation}`)) {
-      await this.replaceThroughPortfolioTab(context, config, sourceId, expectedItems, nextItems, audit);
+      if (config.sourceEntity === 'applications') await this.replaceApplicationAudience(context, config, sourceId, nextItems, audit);
+      else await this.replaceThroughPortfolioTab(context, config, sourceId, expectedItems, nextItems, audit);
       return null;
     }
     if (config.kind === 'simple') {
@@ -1945,6 +2038,25 @@ export class AiRelationMutationSupportService {
       // the card, nothing is written.
       if (!result.changed) throw new ConflictException(`The ${config.label} relation changed after the preview was created.`);
     }
+  }
+
+  /**
+   * An application's companies or departments: the writer of the audience, as the former routes of
+   * the screen (`ApplicationsOwnersService`), with the card's audit source. A department added
+   * brings its company, a company removed takes its departments (`audienceEffects`).
+   */
+  private async replaceApplicationAudience(
+    context: AiExecutionContextWithManager,
+    config: SimpleRelationConfig,
+    sourceId: string,
+    nextItems: RelationItem[],
+    audit: AiMutationAuditOptions,
+  ): Promise<void> {
+    if (!this.applicationsOwners) throw new Error('The companies and departments of applications are not available.');
+    const ids = nextItems.map((item) => String(item.payload[config.targetColumn] ?? '')).filter((id) => id !== '');
+    const opts = { manager: context.manager, audit };
+    if (config.relation === 'companies') await this.applicationsOwners.bulkReplaceCompanies(sourceId, ids, context.userId, opts);
+    else await this.applicationsOwners.bulkReplaceDepartments(sourceId, ids, context.userId, opts);
   }
 
   private async replaceOwnerRoles(context: AiExecutionContextWithManager, applicationId: string, nextItems: RelationItem[]): Promise<void> {

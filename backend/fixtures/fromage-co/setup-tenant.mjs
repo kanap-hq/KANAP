@@ -1678,56 +1678,68 @@ async function linkSuites() {
   ok('Suites linked');
 }
 
-// company::department pairs per application
+// The companies and departments of each application. Most applications are used by one or two
+// whole companies (`APP_COMPANIES`, else the parent company alone), a few by some departments of
+// their companies (`APP_DEPARTMENTS`, company::department pairs, with the companies used whole), a
+// few by the whole group, a few by no company.
+const PARENT_COMPANY = 'Fromage & Co SA';
+const APP_WHOLE_GROUP = ['Microsoft 365', 'Okta Workforce Identity', 'Sophos Intercept X'];
+const APP_WITHOUT_COMPANY = ['Lotus Notes', 'Old Intranet', 'Figma', 'SonarQube'];
+const APP_COMPANIES = {
+  'QuickBooks Online': ['Fromage & Co Inc.'],
+  'Sage X3': ['Kaasmeester BV', 'Formaggio Supremo SRL'],
+  'Coupa Procurement': ['Fromage & Co SA', 'Kaasmeester BV'],
+  'Snowflake': ['Fromage & Co SA', 'Kaasmeester BV'],
+  'SAP Concur': ['Fromage & Co SA', 'Fromage & Co Inc.'],
+  'Zoom Workplace': ['Fromage & Co SA', 'Fromage & Co Inc.'],
+};
 const APP_DEPARTMENTS = {
-  'Microsoft 365': [
-    'Fromage & Co SA::Executive Management', 'Fromage & Co SA::Finance & Controlling', 'Fromage & Co SA::IT & Digital',
-    'Fromage & Co SA::Human Resources', 'Fromage & Co SA::Sales & Marketing', 'Fromage & Co SA::Production',
-    'Fromage & Co SA::Procurement', 'Fromage & Co SA::Logistics', 'Fromage & Co SA::Quality & R&D',
-    'Kaasmeester BV::Management', 'Kaasmeester BV::Finance', 'Kaasmeester BV::IT', 'Kaasmeester BV::Sales', 'Kaasmeester BV::Operations',
-    'Formaggio Supremo SRL::Direzione', 'Formaggio Supremo SRL::Amministrazione', 'Formaggio Supremo SRL::IT',
-    'Formaggio Supremo SRL::Commerciale', 'Formaggio Supremo SRL::Produzione',
-    'Fromage & Co Inc.::Management', 'Fromage & Co Inc.::Finance', 'Fromage & Co Inc.::IT', 'Fromage & Co Inc.::Sales', 'Fromage & Co Inc.::Operations',
-  ],
   'SAP S/4HANA': ['Fromage & Co SA::Finance & Controlling', 'Fromage & Co SA::Production', 'Fromage & Co SA::Procurement', 'Fromage & Co SA::Logistics'],
-  'SAP BW/4HANA': ['Fromage & Co SA::Finance & Controlling', 'Fromage & Co SA::Executive Management'],
-  'Salesforce Sales Cloud': ['Fromage & Co SA::Sales & Marketing', 'Kaasmeester BV::Sales', 'Formaggio Supremo SRL::Commerciale', 'Fromage & Co Inc.::Sales'],
-  'Salesforce Service Cloud': ['Fromage & Co SA::Sales & Marketing'],
+  'Salesforce Sales Cloud': { companies: ['Kaasmeester BV', 'Fromage & Co Inc.'], departments: ['Fromage & Co SA::Sales & Marketing', 'Formaggio Supremo SRL::Commerciale'] },
   'Workday HCM': ['Fromage & Co SA::Human Resources'],
-  'ServiceNow ITSM': ['Fromage & Co SA::IT & Digital'],
-  'Okta Workforce Identity': ['Fromage & Co SA::IT & Digital'],
-  'QuickBooks Online': ['Fromage & Co Inc.::Finance'],
-  'Sage X3': ['Kaasmeester BV::Finance', 'Formaggio Supremo SRL::Amministrazione'],
   'CheeseTrack': ['Fromage & Co SA::Production', 'Fromage & Co SA::Quality & R&D', 'Formaggio Supremo SRL::Produzione'],
-  'CaveGuard IoT': ['Fromage & Co SA::Production'],
   'Power BI': ['Fromage & Co SA::Finance & Controlling', 'Fromage & Co SA::Executive Management', 'Fromage & Co SA::Sales & Marketing'],
-  'La Boutique du Fromage': ['Fromage & Co SA::Sales & Marketing', 'Fromage & Co SA::IT & Digital'],
   'Fromage B2B Portal': ['Fromage & Co SA::Sales & Marketing', 'Fromage & Co SA::Logistics'],
 };
 
-async function linkApplicationDepartments() {
-  info('Linking applications to departments');
+async function linkApplicationCompaniesAndDepartments() {
+  info('Linking applications to companies and departments');
   const departments = await getAll('/departments?limit=1000');
   const companies = await getAll('/companies?limit=500');
-  const companyId = (name) => firstBy(companies, (item) => item.name === name);
-  for (const [appName, pairs] of Object.entries(APP_DEPARTMENTS)) {
-    const appId = await appIdByName(appName);
-    if (!appId) {
-      warn(`Application '${appName}' not found; skipping department links`);
-      continue;
+  const applications = await getAll('/applications?limit=1000&include_inactive=true');
+  const companyId = (name) => {
+    const id = firstBy(companies, (item) => item.name === name);
+    if (!id) warn(`Company '${name}' not found`);
+    return id;
+  };
+  const departmentId = (pair, appName) => {
+    const [companyName, englishDepartment] = pair.split('::');
+    const departmentName = t(englishDepartment);
+    const cid = companyId(companyName);
+    const id = firstBy(departments, (item) => item.name === departmentName && item.company_id === cid);
+    if (!id) warn(`Department '${pair}' not found for '${appName}'`);
+    return id;
+  };
+  for (const app of applications) {
+    if (APP_WITHOUT_COMPANY.includes(app.name)) continue;
+    let body;
+    if (APP_WHOLE_GROUP.includes(app.name)) {
+      body = { all_companies: true, company_ids: [], department_ids: [] };
+    } else if (APP_DEPARTMENTS[app.name]) {
+      const entry = APP_DEPARTMENTS[app.name];
+      const pairs = Array.isArray(entry) ? entry : entry.departments;
+      const wholeCompanies = Array.isArray(entry) ? [] : entry.companies;
+      const departmentIds = pairs.map((pair) => departmentId(pair, app.name)).filter(Boolean);
+      const departmentCompanies = pairs.map((pair) => pair.split('::')[0]);
+      const companyIds = [...new Set([...wholeCompanies, ...departmentCompanies])].map(companyId).filter(Boolean);
+      body = { all_companies: false, company_ids: companyIds, department_ids: [...new Set(departmentIds)] };
+    } else {
+      const companyIds = (APP_COMPANIES[app.name] ?? [PARENT_COMPANY]).map(companyId).filter(Boolean);
+      body = { all_companies: false, company_ids: companyIds, department_ids: [] };
     }
-    const ids = [];
-    for (const pair of pairs) {
-      const [companyName, englishDepartment] = pair.split('::');
-      const departmentName = t(englishDepartment);
-      const cid = companyId(companyName);
-      const id = firstBy(departments, (item) => item.name === departmentName && item.company_id === cid);
-      if (id) ids.push(id);
-      else warn(`Department '${pair}' not found for '${appName}'`);
-    }
-    if (ids.length) await apiPost(`/applications/${appId}/departments/bulk-replace`, { department_ids: [...new Set(ids)] });
+    await apiPut(`/applications/${app.id}/companies-and-departments`, body);
   }
-  ok('Application departments linked');
+  ok('Application companies and departments linked');
 }
 
 // Contracts link to their spend lines (the contract↔application relation no longer exists).
@@ -2872,7 +2884,7 @@ async function linkProcessesToApplications() {
 async function runRelations() {
   step('application-links');
   await linkSuites();
-  await linkApplicationDepartments();
+  await linkApplicationCompaniesAndDepartments();
   step('landscape');
   await ensureAppInstances();
   await ensureMiddlewareEtlEnabled();

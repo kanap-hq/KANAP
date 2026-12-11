@@ -95,6 +95,6 @@ import { IncidentsModule } from '../incidents/incidents.module';
     ApplicationsCsvService,
   ],
   controllers: [ApplicationsController],
-  exports: [ApplicationsService, ApplicationsCsvService, ApplicationsDeleteService, TypeOrmModule],
+  exports: [ApplicationsService, ApplicationsCsvService, ApplicationsDeleteService, ApplicationsOwnersService, TypeOrmModule],
 })
 export class ApplicationsModule {}
