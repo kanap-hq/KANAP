@@ -1,0 +1,136 @@
+import * as assert from 'node:assert/strict';
+import type { PlanningRoadmapResponse } from '../dto/planning-roadmap.dto';
+import { PlanningData, presentRoadmap } from '../services/portfolio-planning-present';
+import { PlanningInput, PlanningProject } from '../services/portfolio-planning-prepare';
+import { computeRoadmap } from '../services/portfolio-planning-roadmap';
+
+// The mask of the roadmap, alone: a project the person may not read keeps its bars and its load
+// under one opaque key; without the portfolio reports the persons become their teams. The total
+// load of each week is the same before and after the mask.
+
+const ANNE = 'aaaaaaaa-0000-4000-8000-000000000001';
+const BRUNO = 'aaaaaaaa-0000-4000-8000-000000000002';
+const CLAIRE = 'aaaaaaaa-0000-4000-8000-000000000003'; // named, no contributor card
+const OWN = 'bbbbbbbb-0000-4000-8000-000000000001';
+const FOREIGN = 'bbbbbbbb-0000-4000-8000-000000000002';
+const FOREIGN_BLOCKED = 'bbbbbbbb-0000-4000-8000-000000000003';
+const ON_HOLD = 'bbbbbbbb-0000-4000-8000-000000000004';
+const TEAM = 'cccccccc-0000-4000-8000-000000000001';
+
+const project = (id: string, itemNumber: number, over: Partial<PlanningProject>): PlanningProject => ({
+  id,
+  itemNumber,
+  status: 'planned',
+  effortIt: 10,
+  effortBusiness: null,
+  progress: 0,
+  score: null,
+  plannedStart: null,
+  plannedEnd: null,
+  actualStart: null,
+  mode: 'collaborative',
+  it: { leadId: null, memberIds: [], shares: null },
+  business: { leadId: null, memberIds: [], shares: null },
+  blockers: [],
+  notBefore: null,
+  deadline: null,
+  ...over,
+});
+
+const input: PlanningInput = {
+  today: '2026-12-09',
+  people: [
+    { id: ANNE, firstName: 'Anne', lastName: 'Arzel', availabilityDaysPerMonth: 13 },
+    { id: BRUNO, firstName: 'Bruno', lastName: 'Bihan', availabilityDaysPerMonth: 5 },
+    { id: CLAIRE, firstName: 'Claire', lastName: 'Cozic', availabilityDaysPerMonth: null },
+  ],
+  projects: [
+    project(OWN, 1, { it: { leadId: ANNE, memberIds: [BRUNO], shares: null }, plannedEnd: '2027-01-29' }),
+    project(FOREIGN, 2, { mode: 'independent', it: { leadId: null, memberIds: [ANNE, CLAIRE], shares: null } }),
+    project(FOREIGN_BLOCKED, 3, { it: { leadId: BRUNO, memberIds: [], shares: null }, blockers: [OWN, ON_HOLD] }),
+    project(ON_HOLD, 4, { status: 'on_hold', it: { leadId: ANNE, memberIds: [], shares: null } }),
+  ],
+  settings: { maxParallel: 2, allowPause: true, countBusinessEffort: false },
+  keptRank: null,
+  servedFirstInForce: null,
+};
+
+const data: PlanningData = {
+  input,
+  projectNames: { [OWN]: 'Own project', [FOREIGN]: 'Foreign project', [FOREIGN_BLOCKED]: 'Foreign blocked', [ON_HOLD]: 'Paused project' },
+  cards: { [ANNE]: { ref: 7, teamId: TEAM, availability: 13 }, [BRUNO]: { ref: 8, teamId: TEAM, availability: 5 } },
+  teams: [{ id: TEAM, name: 'Infrastructure' }],
+};
+
+const result = computeRoadmap(input, 'open');
+const full = presentRoadmap(result, data, { readableProjectIds: new Set([OWN, FOREIGN, FOREIGN_BLOCKED, ON_HOLD]), readsPersons: true });
+const masked = presentRoadmap(result, data, { readableProjectIds: new Set([OWN]), readsPersons: false });
+
+const weekTotals = (r: PlanningRoadmapResponse) => r.weeks.map((w) => w.load.reduce((a, x) => a + x.days, 0));
+
+function testTotalLoadUnchanged() {
+  const before = result.weeks.map((w) => Object.values(w.days).flatMap((byProject) => Object.values(byProject)).reduce((a, b) => a + b, 0));
+  assert.ok(before.some((d) => d > 0), 'the case has load');
+  for (const [label, r] of [['full', full], ['masked', masked]] as const) {
+    const after = weekTotals(r);
+    assert.equal(after.length, before.length, `${label}: same weeks`);
+    after.forEach((d, i) => assert.ok(Math.abs(d - before[i]) < 1e-9, `${label}: week ${i} total load`));
+    const capacity = r.capacity.reduce((a, c) => a + c.daysPerWeek, 0);
+    assert.ok(Math.abs(capacity - Object.values(result.capacity).reduce((a, b) => a + b, 0)) < 1e-9, `${label}: capacity`);
+  }
+}
+
+function testNothingForeignLeaks() {
+  const text = JSON.stringify(masked);
+  for (const secret of [FOREIGN, FOREIGN_BLOCKED, ON_HOLD, 'Foreign project', 'Foreign blocked', 'Paused project', 'PRJ-2', 'PRJ-3', 'PRJ-4']) {
+    assert.ok(!text.includes(secret), `masked response holds ${secret}`);
+  }
+  for (const secret of [ANNE, BRUNO, CLAIRE, 'Anne', 'Bruno', 'Claire', 'Arzel', 'MEM-7']) {
+    assert.ok(!text.includes(secret), `masked response holds the person ${secret}`);
+  }
+  assert.deepEqual(masked.persons, []);
+  assert.equal(masked.readsPersons, false);
+  // The readable project keeps its id, reference and name.
+  const own = masked.projects.find((p) => p.key === OWN);
+  assert.deepEqual([own?.id, own?.ref, own?.name], [OWN, 'PRJ-1', 'Own project']);
+  // The full view names everything.
+  const fullText = JSON.stringify(full);
+  for (const shown of [FOREIGN, 'Foreign project', 'PRJ-2', ANNE, 'Anne', 'MEM-7']) assert.ok(fullText.includes(shown), `full view shows ${shown}`);
+}
+
+function testOneOpaqueKeyPerProject() {
+  const foreign = masked.projects.find((p) => p.rank === full.projects.find((x) => x.key === FOREIGN)?.rank);
+  const blocked = masked.projects.find((p) => p.rank === full.projects.find((x) => x.key === FOREIGN_BLOCKED)?.rank);
+  assert.ok(foreign && blocked && foreign.key !== blocked.key);
+  assert.match(foreign.key, /^hidden-\d+$/);
+  assert.deepEqual([foreign.id, foreign.ref, foreign.name], [null, null, null]);
+  // The same key in the load, in the blockers and for the project on hold.
+  const loadKeys = new Set(masked.weeks.flatMap((w) => w.load.map((l) => l.projectKey)));
+  assert.ok(loadKeys.has(foreign.key) && loadKeys.has(OWN), 'load by project key');
+  assert.equal(masked.onHold.length, 1);
+  assert.deepEqual(blocked.blockers, [OWN, masked.onHold[0].key]);
+  assert.match(masked.onHold[0].key, /^hidden-\d+$/);
+  // Its bars stay.
+  assert.equal(foreign.end, full.projects.find((x) => x.key === FOREIGN)?.end);
+}
+
+function testPersonsBecomeTeams() {
+  // Anne and Bruno are one team; Claire, without a card, is without a team.
+  const capacity = masked.capacity.map((c) => [c.who.teamId, c.who.persons, c.who.personId]);
+  assert.deepEqual(capacity.sort(), [[TEAM, 2, null], [null, 1, null]].sort());
+  const own = masked.projects.find((p) => p.key === OWN);
+  assert.deepEqual(own?.parts[0].who, [{ personId: null, teamId: TEAM, persons: 2 }]);
+  assert.deepEqual(masked.missing.withoutCard, [{ personId: null, teamId: null, persons: 1 }]);
+  assert.deepEqual(masked.missing.defaultAvailability, [{ personId: null, teamId: TEAM, persons: 1 }]);
+  // Named with the reports.
+  assert.deepEqual(full.missing.withoutCard, [{ personId: CLAIRE, teamId: null, persons: 1 }]);
+  assert.deepEqual(full.missing.defaultAvailability, [{ personId: BRUNO, teamId: TEAM, persons: 1 }]);
+  assert.deepEqual(full.persons.map((p) => [p.firstName, p.ref, p.teamId]), [['Anne', 'MEM-7', TEAM], ['Bruno', 'MEM-8', TEAM], ['Claire', null, null]]);
+  assert.deepEqual(masked.teams, [{ id: TEAM, name: 'Infrastructure' }]);
+}
+
+testTotalLoadUnchanged();
+testNothingForeignLeaks();
+testOneOpaqueKeyPerProject();
+testPersonsBecomeTeams();
+console.log('portfolio-planning-present.spec: ok');
