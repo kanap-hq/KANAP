@@ -8,6 +8,13 @@ import { PLANNING_HORIZON_WEEKS, PlanningItem, planPortfolio, weekFriday, weekIn
 const plan = (items: PlanningItem[], cap: Record<string, number>, today = '2026-12-07', k = 1, allowPause = true, stalled?: string[]) =>
   planPortfolio(items, k, false, cap, today, { allowPause, stalled });
 
+function theCrumbIsUnderATenthOfADay() {
+  // 4.1 days at 2 a week: 0.1 day is left after week 1, a tenth, not less: a third week.
+  assert.equal(plan([{ id: 'A', it: { X: 4.1 } }], { X: 2 }).projects.A.endWeek, 2);
+  // 4.09 days: 0.09 left, finished in week 1.
+  assert.equal(plan([{ id: 'A', it: { X: 4.09 } }], { X: 2 }).projects.A.endWeek, 1);
+}
+
 function weekZeroIsTheMondayOfTheGivenDay() {
   // Week 0 runs from Monday 7 to Sunday 13 December 2026, whatever the given day.
   for (const today of ['2026-12-07', '2026-12-09', '2026-12-13']) {
@@ -33,7 +40,15 @@ function aDeadlineHoldsWhenTheLastFridayIsNotAfterIt() {
   assert.equal(thursday.deadlineWeek, 0);
   assert.equal(thursday.deadlineGapWeeks, 1);
   assert.equal(thursday.servedFirst, true);
-  assert.deepEqual(thursday.missing, { personId: 'X', days: 2 });
+  assert.deepEqual(thursday.missing, [{ personId: 'X', days: 2 }]);
+  // Every person with days after the deadline is named. A (X 4, Y 4; X 2 a week, Y 1) goes at
+  // Y's pace, 2 days a week: weeks 0 to 3. Due Thursday 17 December, only week 0 is allowed:
+  // 1 day each in week 0, then 3 of X's and 3 of Y's days after it (equal: name order).
+  const two = plan([{ id: 'A', it: { X: 4, Y: 4 }, deadline: '2026-12-17' }], { X: 2, Y: 1 }).projects.A;
+  assert.deepEqual(two.missing, [
+    { personId: 'X', days: 3 },
+    { personId: 'Y', days: 3 },
+  ]);
   // Monday 21: week 2 is excluded, week 1 is allowed: holds.
   assert.equal(gap('2026-12-21').deadlineWeek, 1);
   assert.equal(gap('2026-12-21').deadlineGapWeeks, 0);
@@ -54,7 +69,7 @@ function twoDeadlinesServedFirstGoByDateThenRank() {
   assert.deepEqual([r.projects.B.startWeek, r.projects.B.endWeek, r.projects.B.deadlineGapWeeks], [0, 2, 0]);
   assert.deepEqual([r.projects.A.startWeek, r.projects.A.endWeek, r.projects.A.deadlineGapWeeks], [3, 5, 3]);
   assert.deepEqual(r.projects.A.lateBecause, ['B']);
-  assert.equal(r.projects.A.missing, null);
+  assert.deepEqual(r.projects.A.missing, []);
 }
 
 function blockersThatNeverFinishAndBlockersWithoutWork() {
@@ -158,8 +173,8 @@ function theCalculationAlwaysFinishes() {
   assert.deepEqual([slow.projects.A.startWeek, slow.projects.A.endWeek, slow.projects.A.reason], [0, null, { code: 'beyond_horizon' }]);
   assert.equal(slow.weeks, 520);
   assert.equal(slow.projects.A.servedFirst, true);
-  assert.equal(slow.projects.A.missing?.personId, 'X');
-  assert.ok(Math.abs((slow.projects.A.missing?.days ?? 0) - (40 - 2.4 / 52)) < 1e-6, String(slow.projects.A.missing?.days));
+  assert.equal(slow.projects.A.missing[0].personId, 'X');
+  assert.ok(Math.abs(slow.projects.A.missing[0].days - (40 - 2.4 / 52)) < 1e-6, String(slow.projects.A.missing[0].days));
   // Not before 2206: no place, no start, end unknown; B is week 0 and no empty week follows.
   const far = plan([{ id: 'A', it: { X: 2 }, notBefore: '2206-03-01' }, { id: 'B', it: { X: 2 } }], { X: 2 });
   assert.deepEqual([far.projects.A.startWeek, far.projects.A.endWeek, far.projects.A.reason], [null, null, { code: 'beyond_horizon' }]);
@@ -176,6 +191,7 @@ function theCalculationAlwaysFinishes() {
 }
 
 weekZeroIsTheMondayOfTheGivenDay();
+theCrumbIsUnderATenthOfADay();
 theCalculationAlwaysFinishes();
 aDeadlineHoldsWhenTheLastFridayIsNotAfterIt();
 twoDeadlinesServedFirstGoByDateThenRank();

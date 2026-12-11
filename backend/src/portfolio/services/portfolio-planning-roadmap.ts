@@ -64,7 +64,8 @@ export interface RoadmapProject {
   heldBy: string[];
   servedFirst: boolean;
   deadlineGapWeeks: number | null;
-  deadlineMissing: { personId: string; days: number } | null;
+  /** Every person with days after the deadline when it cannot hold even served first alone, most days first. */
+  deadlineMissing: Array<{ personId: string; days: number }>;
   deadlineLateBecause: string[];
   againstCurrent: RoadmapAgainstCurrent;
   /**

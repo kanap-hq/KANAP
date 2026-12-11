@@ -96,7 +96,7 @@ function deadlinesOnOpeningWithTheStartsInForce() {
   // 9 of Ann's days fall after the deadline (weeks 6 to 8).
   const one = get(computeRoadmap(input([project('PRJ-1', { effortIt: 15, plannedStart: '2027-01-04', deadline: '2027-01-15' })]), 'open'), 'PRJ-1');
   assert.deepEqual([one.start, one.end, one.servedFirst, one.deadlineGapWeeks], ['2027-01-04', '2027-02-05', true, 3]);
-  assert.deepEqual(one.deadlineMissing, { personId: 'Ann', days: 9 });
+  assert.deepEqual(one.deadlineMissing, [{ personId: 'Ann', days: 9 }]);
   // B (rank 1, 9 days) starts in force on Monday 21 December (week 2); A (9 days) is due Friday
   // 15 January (week 5). A takes Ann in weeks 0 and 1 (6 days), gives the place back to B in
   // weeks 2 to 4, and does its last 3 days in week 5: it holds at its rank, not served first.

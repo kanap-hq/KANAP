@@ -103,8 +103,8 @@ export interface PlanningProjectResult {
   deadlineWeek: number | null;
   /** endWeek - deadlineWeek: above 0, missed by that many weeks. */
   deadlineGapWeeks: number | null;
-  /** The deadline cannot hold even when served alone: who misses most days after it. */
-  missing: { personId: string; days: number } | null;
+  /** The deadline cannot hold even when served alone: every person with days after it, most days first; empty otherwise. */
+  missing: Array<{ personId: string; days: number }>;
   /** The deadline holds alone yet is missed: the deadlines served before it on its persons. */
   lateBecause: string[];
 }
@@ -435,11 +435,11 @@ function runWeeks(
     }
     // 4. What a part left unused goes back to its persons; parts take it in rank order.
     for (const x of act) give(x, Math.min(restU[x] - (burn[x] || 0), room(x)));
-    // 5. Crumb: a part left with less than a tenth of a day is finished this week.
+    // 5. Crumb: a part left with less than a tenth of a day is finished this week (a tenth up to rounding is not less).
     for (const x of act) {
       if ((burn[x] || 0) > EPS) {
         const r0 = restU[x] - burn[x];
-        if (r0 > EPS && r0 < 0.1) give(x, r0);
+        if (r0 > EPS && r0 < 0.1 - 1e-9) give(x, r0);
       }
     }
     const row: Record<string, Record<string, number>> = {};
@@ -510,7 +510,7 @@ export function planPortfolio(
     runWeeks(items, k, capacity, U, prio, today, options.allowPause, withStartsInForce);
   const dUnits = U.units.filter((u) => byId[u.id].deadline && !u.blocked).map((u) => u.key);
   const hold: Record<string, boolean> = {};
-  const missingU: Record<string, { personId: string; days: number }> = {};
+  const missingU: Record<string, Array<{ personId: string; days: number }>> = {};
   // A part not finished at the horizon is late too.
   const late = (res: Run, x: string) => !lane.includes(x) && (res.unitEnd[x] ?? Infinity) > dl[idOf(x)];
   // Does it hold when served alone, first? If not, who misses most days after the deadline.
@@ -527,8 +527,9 @@ export function planPortfolio(
     });
     // Days still left at the horizon fall after the deadline too.
     if (alone.restU[x] > EPS) U.byKey[x].ws.forEach((w, i) => (by[w] = (by[w] || 0) + alone.restU[x] * U.byKey[x].frac[i]));
-    const who = Object.keys(by).sort((a, b) => by[b] - by[a])[0];
-    missingU[x] = { personId: who, days: by[who] };
+    missingU[x] = Object.keys(by)
+      .filter((w) => by[w] > EPS)
+      .map((w) => ({ personId: w, days: by[w] }));
   };
   const byDateThenRank = (x: string, y: string) => {
     const dx = byId[idOf(x)].deadline as string;
@@ -608,12 +609,13 @@ export function planPortfolio(
       }
     }
     const deadlineWeek = item.deadline ? dl[id] : null;
-    const missingParts = units.map((u) => missingU[u.key]).filter(Boolean);
-    const missing = missingParts.reduce<{ personId: string; days: number } | null>((m, x) => (!m || x.days > m.days ? x : m), null);
+    const missing = units
+      .flatMap((u) => missingU[u.key] ?? [])
+      .sort((a, b) => b.days - a.days || nameRank(a.personId) - nameRank(b.personId));
     const deadlineGapWeeks = deadlineWeek != null && endWeek != null ? endWeek - deadlineWeek : null;
     // A deadline that holds alone yet is missed names the deadlines served before it on its persons.
     const lateBecause: string[] = [];
-    if (deadlineGapWeeks != null && deadlineGapWeeks > 0 && !missing) {
+    if (deadlineGapWeeks != null && deadlineGapWeeks > 0 && !missing.length) {
       const mine = new Set(units.flatMap((u) => u.ws));
       for (const x of lane) {
         if (idOf(x) === id) break;
