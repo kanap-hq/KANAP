@@ -289,6 +289,19 @@ async function testRights(h: Harness, runner: QueryRunner, s: Seed) {
   for (const shown of [s.people.x, 'Quemener', 'MEM-71']) assert.ok(text.includes(shown), `Business Contributor + reports: shows ${shown}`);
 }
 
+/** The service holds its own rights: Kad and the MCP server call it without the route. */
+async function testServiceHoldsItsRights(runner: QueryRunner, s: Seed) {
+  const { openRoadmap } = require('../services/portfolio-planning-reading');
+  const call = (userId: string, permissions: Perms) =>
+    openRoadmap({ tenantId: s.tenantId, manager: runner.manager, userId, access: { isAdmin: false, permissions }, tz: 'Europe/Paris' });
+  await refusedNaming(call(s.users.noPortfolio, {}), 'portfolio_planning', 'service without rights');
+  await refusedNaming(call(s.users.planningOnly, { portfolio_planning: 'reader' }), 'portfolio_projects', 'service without projects');
+  // A Business Contributor, nothing else said: the service resolves her participation itself.
+  const bc = await call(s.users.bcPlanning, { portfolio_planning: 'reader', portfolio_projects: 'contributor' });
+  assertForeignHidden(bc, s, 'service, Business Contributor');
+  assertNoPersonNamed(bc, s, 'service, Business Contributor');
+}
+
 async function testOtherTenantSeesNothing(h: Harness, runner: QueryRunner, s: Seed, other: Awaited<ReturnType<typeof seedOtherTenant>>) {
   const mine = JSON.stringify(await getRoadmap(h, runner, s.tenantId, s.users.planningAdmin));
   for (const hidden of [other.projectId, 'Projet de l autre espace', other.person, 'Ailleurs']) assert.ok(!mine.includes(hidden), `no row of the other workspace (${hidden})`);
@@ -315,6 +328,7 @@ async function run() {
       await testRefusals(harness, runner, s);
       await testNumbers(harness, runner, s);
       await testRights(harness, runner, s);
+      await testServiceHoldsItsRights(runner, s);
       await testOtherTenantSeesNothing(harness, runner, s, other);
     } finally {
       await runner.rollbackTransaction();

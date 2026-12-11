@@ -67,8 +67,8 @@ function testRouteLevels() {
 }
 
 /**
- * The roadmap read (`GET /portfolio/planning/roadmap`): the guard asks for the planning, the route
- * for the projects too, each refusal naming the right missing. A GET: open to a frozen workspace.
+ * The roadmap read (`GET /portfolio/planning/roadmap`): the guard asks for the planning, the
+ * service (`openRoadmap`) for the planning and the projects, each refusal naming the right missing. A GET: open to a frozen workspace.
  */
 async function testRoadmapReadingRoute() {
   const proto = PortfolioRoadmapController.prototype as any;
@@ -80,7 +80,7 @@ async function testRoadmapReadingRoute() {
     [{ portfolio_planning: 'reader' }, 'portfolio_projects'],
     [{ portfolio_projects: 'admin' }, 'portfolio_planning'],
   ] as const) {
-    const error = await refusal(() => controller.getPlanningRoadmap({ tenantId: 't', userId: 'u', isAdmin: false, permissions } as any));
+    const error = await refusal(() => controller.getPlanningRoadmap({ tenantId: 't', userId: 'u', isAdmin: false, permissions, manager: {} } as any));
     assert.ok(error instanceof ForbiddenException);
     const body = error.getResponse() as { code?: string; params?: { resource?: string } };
     assert.deepEqual([body.code, body.params?.resource], ['MODULE_RIGHT_REQUIRED', resource]);

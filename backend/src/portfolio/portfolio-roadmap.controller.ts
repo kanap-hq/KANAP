@@ -9,7 +9,7 @@ import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { reportExportBody, reportExportRequest, writeReportExport } from '../common/report-export';
 import { RoadmapApplyInput, RoadmapGenerateInput } from './dto/roadmap.dto';
 import { PortfolioRoadmapService } from './services/portfolio-roadmap.service';
-import { assertCanReadRoadmap, openRoadmap } from './services/portfolio-planning-reading';
+import { openRoadmap } from './services/portfolio-planning-reading';
 import { ROADMAP_OCCUPATION_EXPORT_QUERY_KEYS, roadmapOccupationExport } from './services/roadmap-occupation-export';
 
 @UseGuards(JwtAuthGuard)
@@ -21,20 +21,15 @@ export class PortfolioRoadmapController {
    * The roadmap on opening, computed from the portfolio. Needs the planning and the projects, both
    * in read. A project outside a Business Contributor's participation keeps its bars and its load
    * under an opaque key; without the portfolio reports persons are put together by team. A read:
-   * open to a frozen workspace. `tz`: the person's time zone, today is the day there.
+   * open to a frozen workspace. `tz`: the person's time zone, today is the day there. The service
+   * checks the projects right and resolves the participation scope itself.
    */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_planning', 'reader')
   @Get('planning/roadmap')
-  async getPlanningRoadmap(@Tenant() ctx: TenantRequest, @Query('tz') tz?: string) {
-    assertCanReadRoadmap(ctx);
+  getPlanningRoadmap(@Tenant() ctx: TenantRequest, @Query('tz') tz?: string) {
     if (!ctx.manager) throw requestContextMissing('Tenant context is not available');
-    const scope = await resolveBusinessContributorScopeForUser(
-      { manager: ctx.manager, userId: ctx.userId, tenantId: ctx.tenantId, isAdmin: ctx.isAdmin },
-      'portfolio_projects',
-      'reader',
-    );
-    return openRoadmap({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, scope, tz });
+    return openRoadmap({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz });
   }
 
   @UseGuards(PermissionGuard)
