@@ -39,7 +39,7 @@ const BoardTip = React.forwardRef<BoardTipHandle>(function BoardTip(_props, ref)
 
   return (
     <>
-      {tip && (
+      {tip && tip.anchor.isConnected && (
         <Tooltip
           open
           title={tip.text}

@@ -580,6 +580,8 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
     if (event.key === 'Tab' && event.shiftKey && tabTo(event, projectZone.current, tabbableProject)) return;
     if (event.key === 'Enter') {
       event.preventDefault();
+      // A fold can take the tooltip's anchor away: close it in the same render.
+      hideTip();
       activateBandRow(key);
       return;
     }
@@ -602,6 +604,9 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
     const next = moveTo(bandZone.current, keys, keys.indexOf(key), event.key, 0);
     if (next) {
       event.preventDefault();
+      // The keyboard's cell moves to another row: the tooltip closes with the old one and the
+      // effect below opens it on the new one, so it never points at a cell no longer drawn.
+      hideTip();
       setActiveBand(next);
     }
   };
@@ -643,6 +648,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
     toggle('project', row.dataset.row!);
   };
   const onBandClick = (event: React.MouseEvent) => {
+    hideTip();
     const row = rowOf(event.target);
     if (!row) return;
     setActiveBand(row.dataset.row!);
