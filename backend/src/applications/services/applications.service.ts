@@ -135,6 +135,7 @@ export class ApplicationsService {
       listIds: (query) => this.listService.listIds(query, opts),
       update: async (id, patch) => { await this.crudService.update(id, patch as Partial<Application>, userId, { manager, audit }); },
       replaceOwners: async (id, owners) => { await this.ownersService.bulkReplaceOwners(id, owners, userId, { manager, audit }); },
+      replaceCompanies: async (id, companyIds) => { await this.ownersService.bulkReplaceCompanies(id, companyIds, userId, { manager, audit }); },
       options: opts.options,
     });
   }

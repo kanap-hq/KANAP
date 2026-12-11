@@ -96,6 +96,7 @@ const APPLICATION_FILTER_KEYS: Record<string, string> = {
 const APPLICATION_FIELD_KEYS: Record<string, string> = {
   owners_business: 'pages.applications.columns.businessOwners',
   owners_it: 'pages.applications.columns.itOwners',
+  companies: 'pages.applications.columns.companies',
   lifecycle: 'common.lifecycle',
   criticality: 'classification.business_criticality',
 };

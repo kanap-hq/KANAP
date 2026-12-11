@@ -432,6 +432,47 @@ async function testEveryField(harness: Harness) {
 }
 
 /**
+ * The companies (lot A of the companies in the IT landscape): the companies given replace each
+ * application's, through the writer of the audience, for a person who reads the companies. A
+ * disabled company is refused for each application that does not hold it, the others written; the
+ * card counts the refusal in the dialog's words and lists each application with its companies before.
+ */
+async function testCompanies(harness: Harness) {
+  await inSeed(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, 'companies');
+    const company = (name: string) => one(runner, `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Brest') RETURNING id`, [seed.tenantId, name]);
+    const north = await company('North');
+    await company('South');
+    const old = await company('Old');
+    await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3), ($1, $2, $4)`, [seed.tenantId, seed.apps[2], north, old]);
+    await runner.query(`UPDATE companies SET status = 'disabled' WHERE id = $1`, [old]);
+    const companiesOf = async (n: number) => (await runner.query(
+      `SELECT company_id::text AS id FROM application_companies WHERE tenant_id = $1 AND application_id = $2 ORDER BY 1`, [seed.tenantId, seed.apps[n]],
+    )).map((row: { id: string }) => row.id);
+
+    await rejects(() => harness.tools.execute(ctx, TOOL, { field: 'companies', value: ['North'], rows: ['APP-1', 'APP-2'] }), /does not read the companies/);
+    await runner.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level, created_at, updated_at) VALUES ($1, $2, 'companies', 'reader', now(), now())`,
+      [seed.tenantId, seed.roles.member]);
+    await rejects(() => harness.tools.execute(ctx, TOOL, { field: 'companies', value: ['Nowhere'], rows: ['APP-1'] }), 'No company found matching "Nowhere".');
+    await rejects(() => harness.tools.execute(ctx, TOOL, { field: 'companies', value: ['North', 'COMP-3'], rows: ['APP-1', 'APP-5'] }),
+      /Nothing to change: .* the others are refused \(company_inactive: 2\)/);
+
+    const preview = await card(harness, ctx, { field: 'companies', value: ['Old'], rows: ['APP-1', 'APP-2'] });
+    assert.match(preview.changes[CARD].to, /\n\nCompanies → Old\n\n1 application to change, 1 refused: Company disabled \(1\)/);
+    assert.deepEqual(listed(preview), [['APP-2', 'Bravo', 'North, Old', true]], 'its companies before, by name');
+    await approve(harness, ctx, preview);
+    assert.deepEqual(await companiesOf(2), [old], 'APP-2 keeps the company it held, and leaves North');
+    assert.deepEqual(await companiesOf(1), [], 'APP-1 refused, left as it was');
+    const [{ n }] = await runner.query(
+      `SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND table_name = 'application_companies' AND record_id = $2 AND source = 'ai_chat'`,
+      [seed.tenantId, seed.apps[2]],
+    );
+    assert.equal(n, 1, 'the audit row of its companies says "by Kad"');
+    console.log('  companies: replaced for a reader of companies, a disabled company refused per application: OK');
+  });
+}
+
+/**
  * The category and the cyber criticality (decision D15 of 26.11.9): "move these four applications
  * from Analytics to Infrastructure" gives one card, named as the screen does in the person's
  * language; the approval changes the four, each audited by Kad. The cyber criticality the same way,
@@ -968,6 +1009,7 @@ async function run() {
     await testCategoryAsACatalog(harness);
     await testCatalogWordsInThePersonsLanguage(harness);
     await testEveryField(harness);
+    await testCompanies(harness);
     await testCategoryAndCyberCriticality(harness);
     await testCapAndListChanged(harness);
     await testRightsContributorAndSubscription(harness);

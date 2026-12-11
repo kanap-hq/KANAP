@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../auth/business-contributor-scope';
+import { codedErrorOf } from './application-rules';
 import {
   BULK_MAX_ROWS,
   BULK_REFUSAL_NOT_FOUND,
@@ -26,7 +27,10 @@ import {
  * triggers maintain. The contract is the common one (`common/bulk-edit/bulk-edit.ts`).
  *
  * The fields: business owners, IT owners (a list of people that replaces the application's, as
- * the page saves it; empty, the role has nobody), category (one of the tenant's categories still
+ * the page saves it; empty, the role has nobody), companies (a list of companies that replaces the
+ * application's, through the writer of the audience, `ApplicationsOwnersService.bulkReplaceCompanies`:
+ * the departments of the companies removed go with them, those of the companies kept stay, and the
+ * whole group stays only when every company stays; empty, none), category (one of the tenant's categories still
  * offered, never empty, as on the page; decision D15 of 26.11.9), lifecycle (one of the tenant's
  * states, never empty, as on the page), business criticality and cyber criticality (one of the
  * tenant's levels still offered, or empty).
@@ -36,10 +40,21 @@ import {
  * Contributor reaches only the applications they own, as the list shows them: a chosen application
  * outside them and an id that names nothing are both counted `not_found`, so the count says nothing
  * of the others. An application that already holds the value is `unchanged`, without a write.
+ *
+ * A refusal of the writer of the audience for one application (a company disabled that it does not
+ * hold, gone since the count) is counted for it under the writer's code, in lower case without its
+ * `APPLICATION_` prefix (`company_inactive`), and leaves it as it was; the others are written. Any
+ * refusal that writer adds is reported the same way.
  */
 
 /** The codes of a refused application, which the screen and Kad word. */
-export const APPLICATION_BULK_REFUSALS = [BULK_REFUSAL_NOT_FOUND] as const;
+export const APPLICATION_BULK_REFUSALS = [BULK_REFUSAL_NOT_FOUND, 'company_inactive', 'company_not_found'] as const;
+
+/** The refusal code of the writer of the audience's coded error (`APPLICATION_COMPANY_INACTIVE` → `company_inactive`), else null. */
+export function audienceRefusalCode(error: unknown): string | null {
+  const code = codedErrorOf(error).code;
+  return code && code.startsWith('APPLICATION_') ? code.slice('APPLICATION_'.length).toLowerCase() : null;
+}
 
 const OWNER_FIELDS = { owners_business: 'business', owners_it: 'it' } as const;
 type OwnerField = keyof typeof OWNER_FIELDS;
@@ -58,6 +73,7 @@ export function applicationBulkFields(values: ApplicationBulkValues): BulkEditFi
   return [
     { name: 'owners_business', value: 'id_list', optional: true },
     { name: 'owners_it', value: 'id_list', optional: true },
+    { name: 'companies', value: 'id_list', optional: true },
     { name: 'category', value: 'enum', values: values.category, optional: false },
     { name: 'lifecycle', value: 'enum', values: values.lifecycle, optional: false },
     { name: 'criticality', value: 'enum', values: values.criticality, optional: true },
@@ -73,6 +89,9 @@ export type ApplicationBulkRow = {
   criticality: string | null;
   cyber_criticality: string | null;
   owners: Array<{ user_id: string; owner_type: OwnerType }>;
+  /** Its companies (ids) and the whole group flag, read when the change names the companies. */
+  companies: string[];
+  all_companies: boolean;
 };
 
 export type ApplicationBulkDeps = {
@@ -88,6 +107,8 @@ export type ApplicationBulkDeps = {
   update: (id: string, patch: Record<string, unknown>) => Promise<void>;
   /** The owners' replacement of one application (the page's), on the request's manager. */
   replaceOwners: (id: string, owners: Array<{ user_id: string; owner_type: OwnerType }>) => Promise<void>;
+  /** The companies' replacement of one application, by the writer of the audience, on the request's manager. */
+  replaceCompanies: (id: string, companyIds: string[]) => Promise<void>;
   /** Options of the common contract (Kad's card asks the ids of the applications that would change). */
   options?: BulkEditOptions;
 };
@@ -109,6 +130,7 @@ export async function bulkUpdateApplications(body: unknown, deps: ApplicationBul
   const columns = COLUMN_FIELDS.filter((column) => column in changes);
   const ownerFields = (Object.keys(OWNER_FIELDS) as OwnerField[]).filter((field) => field in changes);
   const owners = (field: OwnerField) => (changes[field] as string[] | null) ?? [];
+  const companies = 'companies' in changes ? ((changes.companies as string[] | null) ?? []) : null;
 
   const list: BulkEditList<ApplicationBulkRow> = {
     async reach(chosen, asOf) {
@@ -141,8 +163,8 @@ export async function bulkUpdateApplications(body: unknown, deps: ApplicationBul
         where += ` AND a.created_at <= $${params.length}::timestamptz`;
       }
       // In id order, held until the end of the request: the update of one application locks it the same way.
-      const rows: Array<Omit<ApplicationBulkRow, 'owners'>> = await manager.query(
-        `SELECT a.id::text AS id, a.category, a.lifecycle, a.criticality, a.cyber_criticality
+      const rows: Array<Omit<ApplicationBulkRow, 'owners' | 'companies'>> = await manager.query(
+        `SELECT a.id::text AS id, a.category, a.lifecycle, a.criticality, a.cyber_criticality, a.all_companies
            FROM applications a
           WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])${where}
           ORDER BY a.id
@@ -164,7 +186,18 @@ export async function bulkUpdateApplications(body: unknown, deps: ApplicationBul
           held.set(owner.application_id, list);
         }
       }
-      return rows.map((row) => ({ ...row, owners: held.get(row.id) ?? [] }));
+      const companiesHeld = new Map<string, string[]>();
+      if (companies && rows.length > 0) {
+        const found: Array<{ application_id: string; company_id: string }> = await manager.query(
+          `SELECT application_id::text AS application_id, company_id::text AS company_id
+             FROM application_companies
+            WHERE tenant_id = $1 AND application_id = ANY($2::uuid[])
+            ORDER BY created_at, id`,
+          [tenantId, rows.map((row) => row.id)],
+        );
+        for (const link of found) companiesHeld.set(link.application_id, [...(companiesHeld.get(link.application_id) ?? []), link.company_id]);
+      }
+      return rows.map((row) => ({ ...row, owners: held.get(row.id) ?? [], companies: companiesHeld.get(row.id) ?? [] }));
     },
 
     async apply(app) {
@@ -176,7 +209,9 @@ export async function bulkUpdateApplications(body: unknown, deps: ApplicationBul
         app.owners.filter((owner) => owner.owner_type === OWNER_FIELDS[field]).map((owner) => owner.user_id),
         owners(field),
       ));
-      if (Object.keys(patch).length === 0 && !ownersChange) return 'unchanged';
+      // The whole group holds every company: the same list keeps it.
+      const companiesChange = companies !== null && !sameIds(app.companies, companies);
+      if (Object.keys(patch).length === 0 && !ownersChange && !companiesChange) return 'unchanged';
       if (Object.keys(patch).length > 0) await deps.update(app.id, patch);
       if (ownersChange) {
         // The roles not in the change keep their people, as the page replaces one role.
@@ -186,12 +221,14 @@ export async function bulkUpdateApplications(body: unknown, deps: ApplicationBul
           ...ownerFields.flatMap((field) => owners(field).map((user_id) => ({ user_id, owner_type: OWNER_FIELDS[field] }))),
         ]);
       }
+      if (companiesChange) await deps.replaceCompanies(app.id, companies!);
       return 'changed';
     },
 
     refusal(error) {
       // Gone since it was reached: as an application that names nothing.
-      return error instanceof NotFoundException ? BULK_REFUSAL_NOT_FOUND : null;
+      if (error instanceof NotFoundException) return BULK_REFUSAL_NOT_FOUND;
+      return error instanceof BadRequestException ? audienceRefusalCode(error) : null;
     },
   };
   return runBulkEdit(manager, list, selection, confirmation, changes, deps.options);
