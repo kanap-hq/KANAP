@@ -23,6 +23,7 @@ const COMPANIES = [
 // The source holds Fromage SA and Kaas BV, the target Kaas BV only; Formaggio SRL is in neither.
 const APPLICATION_COMPANIES: Record<string, string[]> = { 'app-s': ['c-1', 'c-2'], 'app-t': ['c-2'] };
 const FIELD = 'it:workspace.interface.fields.companies';
+const AUTO = 'it:workspace.interface.fields.companiesAutomatic';
 
 type Detail = Parameters<typeof InterfaceCompaniesField>[0]['data'];
 const detail = (extra: Record<string, unknown>) => ({
@@ -62,35 +63,55 @@ describe('InterfaceCompaniesField', () => {
   });
   afterEach(cleanup);
 
-  it('without a restriction, reads the computed companies as the default of the field', async () => {
-    renderField(detail({ effective_companies: [{ id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas BV' }] }));
-    expect(field().textContent).toBe('Fromage SA, Kaas BV');
-    // Nothing is ticked: the default is not a choice.
+  it('without a restriction, ticks Automatic and names the computed companies after it', async () => {
+    renderField(detail({ effective_companies: [{ id: 'c-2', name: 'Kaas BV' }, { id: 'c-1', name: 'Fromage SA' }] }));
+    expect(field().textContent).toBe(`${AUTO} · Fromage SA, Kaas BV`);
     fireEvent.mouseDown(field());
     await screen.findByRole('option', { name: 'Kaas BV' });
-    expect(within(screen.getByRole('listbox')).queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
+    // Automatic leads the list, followed by its hint.
+    expect(listed()).toEqual([`${AUTO}${AUTO}Hint`, 'Fromage SA', 'Kaas BV']);
+    // Only Automatic is ticked: the computed companies are not a choice.
+    expect(screen.getByRole('option', { name: AUTO })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: 'Kaas BV' })).toHaveAttribute('aria-selected', 'false');
   });
 
-  it('shows the companies of a restriction and the computed ones by name', async () => {
+  it('reads Automatic alone when no company is computed', () => {
+    renderField(detail({ effective_companies: [] }));
+    expect(field().textContent).toBe(AUTO);
+  });
+
+  it('shows the companies of a restriction by name, Automatic unticked', async () => {
     renderField(detail({
       companies: [{ company_id: 'c-2', name: 'Kaas BV', out_of_rule: false }, { company_id: 'c-1', name: 'Fromage SA', out_of_rule: false }],
     }));
     expect(field().textContent).toBe('Fromage SA, Kaas BV');
-    cleanup();
-    renderField(detail({ effective_companies: [{ id: 'c-2', name: 'Kaas BV' }, { id: 'c-1', name: 'Fromage SA' }] }));
-    expect(field().textContent).toBe('Fromage SA, Kaas BV');
+    fireEvent.mouseDown(field());
+    expect(await screen.findByRole('option', { name: AUTO })).toHaveAttribute('aria-selected', 'false');
   });
 
   it('offers only the companies of the source and the target, and restricts to the one ticked', async () => {
     const onReplace = renderField(detail({}));
     fireEvent.mouseDown(field());
     await screen.findByRole('option', { name: 'Kaas BV' });
-    expect(listed()).toEqual(['Fromage SA', 'Kaas BV']);
     fireEvent.click(screen.getByRole('option', { name: 'Fromage SA' }));
     expect(onReplace).toHaveBeenCalledWith(['c-1']);
   });
 
-  it('clearing the restriction goes back to the calculation: an empty list is sent', async () => {
+  it('writes nothing when Automatic is unticked alone', async () => {
+    const onReplace = renderField(detail({}));
+    fireEvent.mouseDown(field());
+    fireEvent.click(await screen.findByRole('option', { name: AUTO }));
+    expect(onReplace).not.toHaveBeenCalled();
+  });
+
+  it('ticking Automatic again goes back to the calculation: an empty list is sent', async () => {
+    const onReplace = renderField(detail({ companies: [{ company_id: 'c-1', name: 'Fromage SA', out_of_rule: false }] }));
+    fireEvent.mouseDown(field());
+    fireEvent.click(await screen.findByRole('option', { name: AUTO }));
+    expect(onReplace).toHaveBeenCalledWith([]);
+  });
+
+  it('unticking the last company of a restriction goes back to the calculation', async () => {
     const onReplace = renderField(detail({ companies: [{ company_id: 'c-1', name: 'Fromage SA', out_of_rule: false }] }));
     expect(field().textContent).toBe('Fromage SA');
     fireEvent.mouseDown(field());

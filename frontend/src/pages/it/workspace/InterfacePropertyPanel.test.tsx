@@ -183,12 +183,12 @@ describe('InterfacePropertyPanel', () => {
       </QueryClientProvider>,
     );
     const field = screen.getByRole('combobox', { name: 'it:workspace.interface.fields.companies' });
-    expect(field.textContent).toBe('Kaas BV');
+    expect(field.textContent).toBe('it:workspace.interface.fields.companiesAutomatic · Kaas BV');
     fireEvent.mouseDown(field);
     fireEvent.click(await screen.findByRole('option', { name: 'Fromage SA' }));
     expect(await screen.findByText(/INTERFACE_COMPANY_OUTSIDE_APPLICATIONS/)).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('combobox', { name: 'selects.multiChoiceSearch' }), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
-    expect(screen.getByRole('combobox', { name: 'it:workspace.interface.fields.companies' }).textContent).toBe('Kaas BV');
+    expect(screen.getByRole('combobox', { name: 'it:workspace.interface.fields.companies' }).textContent).toBe('it:workspace.interface.fields.companiesAutomatic · Kaas BV');
   });
 });

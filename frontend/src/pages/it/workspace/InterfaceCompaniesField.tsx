@@ -11,14 +11,20 @@ import type { InterfaceDetail } from '../components/interface-workspace/types';
 
 type CompanyOption = { id: string; name: string; outOfRule: boolean };
 
+/** The row "Automatic" of the list: a mode (no restriction), never an id sent to the server. */
+const AUTO_ID = '__automatic__';
+
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
 
 /**
- * The "Companies" field of an interface. Without a restriction it shows the companies the server
- * computes from the two applications, quietly, as a default; ticking companies restricts the
- * interface to them, and clearing the field goes back to the calculation. A restriction offers only
- * the companies of the source and of the target; a company it holds that is neither (stored before
- * the rule) carries a warning and is removed by unticking it.
+ * The "Companies" field of an interface. "Automatic" leads the list and is ticked while the
+ * interface has no restriction: its companies are then computed by the server from the two
+ * applications, and the closed field names them after the word. Ticking a company restricts the
+ * interface to it (and to the next ones ticked); ticking "Automatic" again, or unticking the last
+ * company, goes back to the calculation. "Automatic" cannot be unticked alone: an empty restriction
+ * does not exist. A restriction offers only the companies of the source and of the target; a
+ * company it holds that is neither (stored before the rule) carries a warning and is removed by
+ * unticking it.
  */
 export default function InterfaceCompaniesField({
   data,
@@ -41,7 +47,12 @@ export default function InterfaceCompaniesField({
     enabled: !!data?.id && applicationIds.length > 0,
   });
 
+  const autoOption = React.useMemo<CompanyOption>(
+    () => ({ id: AUTO_ID, name: t('it:workspace.interface.fields.companiesAutomatic'), outOfRule: false }),
+    [t],
+  );
   const links = data?.companies ?? [];
+  const automatic = links.length === 0;
   const names = new Map((offered.data ?? []).map((company) => [company.id, company.name]));
   // In alphabetical order, as the lists show companies.
   const chosen: CompanyOption[] = links.map((link) => ({
@@ -51,12 +62,26 @@ export default function InterfaceCompaniesField({
   })).sort((a, b) => byName(a.name, b.name));
   const chosenIds = new Set(chosen.map((option) => option.id));
   const options: CompanyOption[] = [
+    autoOption,
     ...chosen,
     ...(offered.data ?? []).filter((company) => !chosenIds.has(company.id)).map((company) => ({ id: company.id, name: company.name, outOfRule: false })),
   ];
-  const computed = (data?.effective_companies ?? []).map((company) => company.name).sort(byName).join(', ');
+  // "Automatic · Fromage & Co SA, Kaasmeester BV": the word, then the computed companies by name.
+  const computed = (data?.effective_companies ?? []).map((company) => company.name).sort(byName);
+  const automaticLabels = computed.length > 0 ? [`${autoOption.name} · ${computed[0]}`, ...computed.slice(1)] : [autoOption.name];
   const outOfRule = chosen.filter((option) => option.outOfRule);
   const warning = (names: string) => t('it:workspace.interface.fields.companyOutOfRule', { names });
+
+  const change = (next: CompanyOption[]) => {
+    const companies = next.filter((option) => option.id !== AUTO_ID).map((option) => option.id);
+    if (automatic) {
+      // A company ticked restricts the interface to it; "Automatic" unticked alone writes nothing.
+      if (companies.length > 0) onReplace(companies);
+      return;
+    }
+    // "Automatic" ticked again, or the last company unticked: back to the calculation.
+    onReplace(next.some((option) => option.id === AUTO_ID) ? [] : companies);
+  };
 
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
@@ -64,10 +89,14 @@ export default function InterfaceCompaniesField({
         <MultiChoiceField<CompanyOption>
           size="small"
           options={options}
-          value={chosen}
-          onChange={(next) => onReplace(next.map((option) => option.id))}
+          value={automatic ? [autoOption] : chosen}
+          onChange={change}
           getOptionLabel={(option) => option.name}
+          getValueLabel={(option) => (option.id === AUTO_ID ? automaticLabels : option.name)}
           getOptionKey={(option) => option.id}
+          isOptionEqualToValue={(option, chosenOption) => option.id === chosenOption.id}
+          getOptionFirst={(option) => option.id === AUTO_ID}
+          getOptionHint={(option) => (option.id === AUTO_ID ? t('it:workspace.interface.fields.companiesAutomaticHint') : null)}
           renderOption={(option) => (
             <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
               {option.name}
@@ -78,7 +107,6 @@ export default function InterfaceCompaniesField({
               )}
             </Box>
           )}
-          placeholder={computed || t('common:selects.notSet')}
           ariaLabel={t('it:workspace.interface.fields.companies')}
           sx={drawerFieldValueSx}
           disabled={!canManage}

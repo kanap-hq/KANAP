@@ -2953,6 +2953,8 @@
         "itOwners": "IT owners",
         "companies": "Companies",
         "companyOutOfRule": "Not a company of the source or target application: {{names}}.",
+        "companiesAutomatic": "Automatic",
+        "companiesAutomaticHint": "Companies shared by both applications, or else those of either. Follows their changes.",
         "piiDescription": "PII description",
         "piiPlaceholder": "e.g., customer contact data",
         "dataResidency": "Data residency",

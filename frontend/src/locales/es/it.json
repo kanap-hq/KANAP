@@ -2953,6 +2953,8 @@
         "itOwners": "Responsables de IT",
         "companies": "Empresas",
         "companyOutOfRule": "No es una empresa de la aplicación de origen ni de destino: {{names}}.",
+        "companiesAutomatic": "Automático",
+        "companiesAutomaticHint": "Empresas comunes a ambas aplicaciones o, si no hay, las de las dos. Sigue sus cambios.",
         "piiDescription": "Descripción de PII",
         "piiPlaceholder": "p. ej., datos de contacto de clientes",
         "dataResidency": "Residencia de los datos",
