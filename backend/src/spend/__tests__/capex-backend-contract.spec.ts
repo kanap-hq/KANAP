@@ -239,8 +239,8 @@ async function testYearlyTotalsFillsMissingYears() {
 }
 
 /**
- * The plain CAPEX list names companies, suppliers, accounts, owners and analytics on the request's
- * connection. Two finds in flight at once are the node-postgres warning
+ * The plain CAPEX list names companies, suppliers, accounts and owners on the request's
+ * connection, and no longer reads the analytics links (no default dimension). Two finds in flight at once are the node-postgres warning
  * (`client.query() when the client is already executing a query`).
  */
 async function testCapexListNamesRunOneAfterTheOther() {
@@ -290,7 +290,7 @@ async function testCapexListNamesRunOneAfterTheOther() {
   assert.equal(row.supplier_name, 'Supply');
   assert.equal(row.account_number, '100');
   assert.equal(row.owner_it_name, 'Ann One');
-  assert.deepEqual(reads, ['Company', 'Supplier', 'Account', 'User', 'analytics']);
+  assert.deepEqual(reads, ['Company', 'Supplier', 'Account', 'User']);
 }
 
 async function run() {

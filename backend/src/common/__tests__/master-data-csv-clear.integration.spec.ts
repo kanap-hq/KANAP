@@ -21,6 +21,7 @@ import { AnalyticsCategoriesService } from '../../analytics/analytics-categories
 import { AnalyticsCategoriesCsvService } from '../../analytics/analytics-categories-csv.service';
 import { AnalyticsLinkedValuesService } from '../../analytics/analytics-linked-values.service';
 import { AnalyticsCategory } from '../../analytics/analytics-category.entity';
+import { seedAxis } from '../../analytics/__tests__/analytics-test-helpers';
 import { realFreeze } from '../../spend/__tests__/round-inputs.fixtures';
 
 // The clearing rule of every import route (D21 of 26.11.9), in the six master-data imports with
@@ -342,26 +343,27 @@ async function testAnalyticsValues() {
     const a = audit(runner);
     const svc = new AnalyticsCategoriesCsvService(new AnalyticsCategoriesService(runner.manager.getRepository(AnalyticsCategory), a), new AnalyticsLinkedValuesService(a));
     const ctx = { manager: runner.manager, tenantId, userId: null };
+    await seedAxis(runner, tenantId, 'cost_pool', 'Cost pool');
     const run: Run = (lines, dryRun = false) =>
       svc.importCsv({ file: file(lines), dryRun, language: 'en', mode: 'enrich' }, ctx) as Promise<Report>;
     const read = async (name = 'Cloud') => (await runner.query(
       `SELECT name, description, applies_to, status::text AS status FROM analytics_categories WHERE tenant_id = $1 AND name = $2`,
       [tenantId, name],
     ))[0];
-    await load(run, ['axis_code;name;description;applies_to', ';Cloud;Kept;opex'], [1, 0, 0, 0], 'seed');
+    await load(run, ['axis_code;name;description;applies_to', 'cost_pool;Cloud;Kept;opex'], [1, 0, 0, 0], 'seed');
 
-    await load(run, ['name;description;applies_to', 'Cloud;-;'], [0, 1, 0, 1], 'clear the description');
+    await load(run, ['axis_code;name;description;applies_to', 'cost_pool;Cloud;-;'], [0, 1, 0, 1], 'clear the description');
     assert.deepEqual([(await read()).description, (await read()).applies_to], [null, 'opex']);
-    await load(run, ['name;applies_to', 'Cloud;-'], [0, 1, 0, 1], 'clear applies_to');
-    await load(run, ['name;description;applies_to', 'Cloud;-;-'], [0, 0, 1, 0], '`-` on empty values');
-    await load(run, ['name;description', 'Cloud;'], [0, 0, 1, 0], 'blank cell');
+    await load(run, ['axis_code;name;applies_to', 'cost_pool;Cloud;-'], [0, 1, 0, 1], 'clear applies_to');
+    await load(run, ['axis_code;name;description;applies_to', 'cost_pool;Cloud;-;-'], [0, 0, 1, 0], '`-` on empty values');
+    await load(run, ['axis_code;name;description', 'cost_pool;Cloud;'], [0, 0, 1, 0], 'blank cell');
 
-    await refused(run, ['name;description', '-;x'], [`2:name:${REFUSED}`], read, 'name');
+    await refused(run, ['axis_code;name;description', 'cost_pool;-;x'], [`2:name:${REFUSED}`], read, 'name');
     await refused(run, ['axis_code;name;description', '-;Cloud;x'], [`2:axis_code:${REFUSED}`], read, 'dimension');
-    await refused(run, ['name;status', 'Cloud;-'], [`2:status:${REFUSED}`], read, 'status');
-    await endOfValidityClears(run, ['name', 'Cloud'], ['name', 'Fog'], lifecycleOf(runner, tenantId, 'analytics_categories', 'Cloud', 'Fog'));
+    await refused(run, ['axis_code;name;status', 'cost_pool;Cloud;-'], [`2:status:${REFUSED}`], read, 'status');
+    await endOfValidityClears(run, ['axis_code;name', 'cost_pool;Cloud'], ['axis_code;name', 'cost_pool;Fog'], lifecycleOf(runner, tenantId, 'analytics_categories', 'Cloud', 'Fog'));
 
-    await load(run, ['name;description;applies_to', 'Edge;-;-'], [1, 0, 0, 0], 'create');
+    await load(run, ['axis_code;name;description;applies_to', 'cost_pool;Edge;-;-'], [1, 0, 0, 0], 'create');
     assert.deepEqual([(await read('Edge')).description, (await read('Edge')).applies_to], [null, null]);
   });
 }
