@@ -244,9 +244,8 @@ describe('AnalyticsDimensionWorkspacePage', () => {
     const drawer = screen.getByRole('complementary');
     expect(within(drawer).getByRole('checkbox', { name: 'statuses.enabled' })).toBeDisabled();
     expect(within(drawer).getAllByLabelText('analytics.hints.defaultLocked')).toHaveLength(1);
-    // Used for is locked too, and says why.
+    // Used for is locked too.
     expect(usageSelect()).toHaveAttribute('aria-disabled', 'true');
-    expect(within(drawer).getAllByLabelText('analytics.hints.appliesToDefault')).toHaveLength(1);
     // 27 OPEX lines and no CAPEX line: one link, on the default dimension's list column.
     const usage = screen.getByTestId('analytics-dimension-usage');
     expect(usage).toHaveTextContent('analytics.usage.values:15 · analytics.usage.dimensionLines:27');
@@ -759,8 +758,6 @@ describe('AnalyticsDimensionWorkspacePage linked fields', () => {
     for (let index = 1; index < order.length; index += 1) {
       expect(order[index - 1].compareDocumentPosition(order[index]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
-    // Only the default dimension explains its locked Used for.
-    expect(within(drawer).queryByLabelText('analytics.hints.appliesToDefault')).toBeNull();
   });
 
   it('declares Run or build and a dimension at once, and shows no row in creation', async () => {

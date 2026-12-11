@@ -158,7 +158,7 @@ Open it with **Edit** (**Open** if you can only read) in the selector bar, with 
 | **Description** | What the dimension is for, so teammates classify lines the same way |
 | **Required** | A switch. When it is on, every new line of the kinds the dimension is used for needs a value on it, and a line that holds a value cannot lose it. See [Required dimensions](#required-dimensions). The default dimension can be required too |
 | **Open values** | A switch, off by default. When it is on, anyone who can edit a line can add a value, from the line or the budget file. See [Open values](#open-values) |
-| **Used for** | **OPEX and CAPEX**, **OPEX only** or **CAPEX only**. Says which budget lines can have a value on this dimension. See [OPEX or CAPEX dimensions](#opex-or-capex-dimensions). Locked on the default dimension, and the info icon next to it says why: "This dimension always applies to OPEX and CAPEX lines: Kad and the API use it when no dimension is named." |
+| **Used for** | **OPEX and CAPEX**, **OPEX only** or **CAPEX only**. Says which budget lines can have a value on this dimension. See [OPEX or CAPEX dimensions](#opex-or-capex-dimensions). Locked on the default dimension. |
 | **Linked fields** | What the values of the dimension fill on a budget line: **Run or build**, or another dimension. See [Linked fields](#linked-fields) |
 | **Lifecycle** | The status switch, labelled with the current state (**Enabled** or **Disabled**), and the **End of validity** date. See [Status and lifecycle](#status-and-lifecycle). Locked on the default dimension, and the info icon next to it says why: "This dimension cannot be disabled or deleted: Kad and the API use it when no dimension is named." |
 

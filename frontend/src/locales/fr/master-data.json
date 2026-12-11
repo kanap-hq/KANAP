@@ -813,7 +813,6 @@
       "code": "Sert de nom de colonne dans les fichiers CSV : analytics:{{code}}. Le modifier change le nom de la colonne.",
       "codeCreate": "Sert de nom de colonne dans les fichiers CSV. Lettres minuscules, chiffres, - ou _.",
       "defaultLocked": "Cette dimension ne peut être ni désactivée ni supprimée : {{agent}} et l'API s'en servent quand aucune dimension n'est nommée.",
-      "appliesToDefault": "Cette dimension sert toujours pour les lignes OPEX et CAPEX : {{agent}} et l'API s'en servent quand aucune dimension n'est nommée.",
       "valueDimensionAppliesTo": {
         "opex": "La dimension {{dimension}} est réservée aux lignes OPEX.",
         "capex": "La dimension {{dimension}} est réservée aux lignes CAPEX."

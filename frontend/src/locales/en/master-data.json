@@ -813,7 +813,6 @@
       "code": "Used as the column name in CSV files: analytics:{{code}}. Changing it changes the column name.",
       "codeCreate": "Used as the column name in CSV files. Lowercase letters, digits, - or _.",
       "defaultLocked": "This dimension cannot be disabled or deleted: {{agent}} and the API use it when no dimension is named.",
-      "appliesToDefault": "This dimension always applies to OPEX and CAPEX lines: {{agent}} and the API use it when no dimension is named.",
       "valueDimensionAppliesTo": {
         "opex": "The {{dimension}} dimension is for OPEX lines only.",
         "capex": "The {{dimension}} dimension is for CAPEX lines only."

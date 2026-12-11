@@ -813,7 +813,6 @@
       "code": "Wird als Spaltenname in CSV-Dateien verwendet: analytics:{{code}}. Eine Änderung ändert den Spaltennamen.",
       "codeCreate": "Wird als Spaltenname in CSV-Dateien verwendet. Kleinbuchstaben, Ziffern, - oder _.",
       "defaultLocked": "Diese Dimension kann weder deaktiviert noch gelöscht werden: {{agent}} und die API verwenden sie, wenn keine Dimension genannt wird.",
-      "appliesToDefault": "Diese Dimension gilt immer für OPEX- und CAPEX-Zeilen: {{agent}} und die API verwenden sie, wenn keine Dimension genannt wird.",
       "valueDimensionAppliesTo": {
         "opex": "Die Dimension {{dimension}} gilt nur für OPEX-Zeilen.",
         "capex": "Die Dimension {{dimension}} gilt nur für CAPEX-Zeilen."

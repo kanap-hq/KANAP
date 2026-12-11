@@ -600,10 +600,7 @@ function DimensionProperties({
 
       {/* What the dimension's values reach: the lines it applies to, and the fields they fill. */}
       <PropertyGroup>
-        <PropertyRow
-          label={t('shared.lineTypeUsage.label')}
-          hint={axis.is_default ? t('analytics.hints.appliesToDefault') : undefined}
-        >
+        <PropertyRow label={t('shared.lineTypeUsage.label')}>
           <LineTypeUsageSelect
             value={appliesTo}
             label={t('shared.lineTypeUsage.label')}
