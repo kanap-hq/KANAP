@@ -758,5 +758,6 @@
   "COST_BASELINE_EXISTS": "The budget of this project is already frozen.",
   "COST_BASELINE_MISSING": "This project has no frozen budget to take again.",
   "roadmap_version_moved": "Another roadmap was validated after this one was proposed. Propose it again to see it.",
+  "roadmap_validation_with_removed_projects": "A roadmap with projects left out cannot be validated. Put them back first.",
   "roadmap_changed": "The roadmap changed after it was proposed: {{projects}}. Propose it again before you validate."
 }

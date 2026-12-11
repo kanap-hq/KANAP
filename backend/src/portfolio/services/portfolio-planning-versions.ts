@@ -135,6 +135,13 @@ export async function validateRoadmap(writer: RoadmapReader, body: unknown, writ
     throw moduleRightRequired('portfolio_projects', 'member', 'You cannot change the dates of every project.');
   }
   const validation = parseRoadmapBody(RoadmapValidateSchema, body);
+  // Leaving projects out is an exploration only: a version holds the whole portfolio.
+  if (validation.excludedProjectIds?.length) {
+    throw new BadRequestException({
+      code: 'roadmap_validation_with_removed_projects',
+      message: 'A roadmap with projects left out cannot be validated. Put them back first.',
+    });
+  }
   const { tenantId, manager } = writer;
 
   // One validation at a time in a workspace; the next one reads the version this one wrote.

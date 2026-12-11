@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { NestFactory, Reflector } from '@nestjs/core';
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { DataSource, QueryRunner } from 'typeorm';
 import type { PlanningRoadmapResponse } from '../dto/planning-roadmap.dto';
 import type { PlanningInput } from '../services/portfolio-planning-prepare';
@@ -298,6 +298,20 @@ async function testConflicts(h: Harness, runner: QueryRunner, s: Seed) {
   await runner.query(`UPDATE portfolio_projects SET estimated_effort_it = 4 WHERE id = $1`, [s.projects.b]);
 }
 
+/** Leaving projects out is an exploration: proposing does, validating refuses it and writes nothing. */
+async function testRemovedProjects(h: Harness, runner: QueryRunner, s: Seed) {
+  const exploration = { excludedProjectIds: [s.projects.b] };
+  const proposed = await call(h, runner, s.tenantId, s.users.admin, 'proposePlanningRoadmap', exploration);
+  assert.equal(byId(proposed, s.projects.b), undefined, 'proposing leaves B out');
+  const before = { versions: (await versions(runner, s.tenantId)).length, a: await storedDates(runner, s.projects.a) };
+  const body = await refused(
+    call(h, runner, s.tenantId, s.users.admin, 'validatePlanningRoadmap', validationOf(proposed, exploration)),
+    BadRequestException, 'validating with a project left out');
+  assert.equal(body.code, 'roadmap_validation_with_removed_projects');
+  assert.equal((await versions(runner, s.tenantId)).length, before.versions, 'no version written');
+  assert.deepEqual(await storedDates(runner, s.projects.a), before.a, 'no date written');
+}
+
 async function testRights(h: Harness, runner: QueryRunner, s: Seed) {
   const guardRefusal = async (userId: string, method: 'proposePlanningRoadmap' | 'validatePlanningRoadmap', resource: string, label: string) => {
     const body = await refused(call(h, runner, s.tenantId, userId, method, { proposal: [], basedOnVersion: null }), ForbiddenException, label);
@@ -348,6 +362,7 @@ async function run() {
       const s = await seed(runner);
       await testValidateAndReopen(harness, runner, s);
       await testConflicts(harness, runner, s);
+      await testRemovedProjects(harness, runner, s);
       await testRights(harness, runner, s);
       await testOtherTenant(harness, runner, s, other);
     } finally {
