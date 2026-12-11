@@ -1,6 +1,7 @@
 /**
- * The roadmap on opening (`GET /portfolio/planning/roadmap`): codes, numbers and `YYYY-MM-DD` dates,
- * never a sentence. The page, the assistant and the MCP server write the words.
+ * The roadmap on opening (`GET /portfolio/planning/roadmap`), proposed (`POST .../propose`) or
+ * reopened after a validation (`POST .../validate`): codes, numbers and `YYYY-MM-DD` dates, never a
+ * sentence. The page, the assistant and the MCP server write the words.
  *
  * Projects are named by a key: the project's id when the person may read it, otherwise an opaque
  * key of this response (`hidden-1`, `hidden-2`...), the same everywhere the project appears.
@@ -114,11 +115,22 @@ export interface PlanningRoadmapPerson {
   teamId: string | null;
 }
 
+/** The version in force: `validatedBy` null without the portfolio reports, or once its author is deleted. */
+export interface PlanningRoadmapVersion {
+  number: number;
+  /** ISO timestamp. */
+  validatedAt: string;
+  validatedBy: { id: string; firstName: string | null; lastName: string | null } | null;
+}
+
 export interface PlanningRoadmapResponse {
-  launch: 'open';
+  /** `open`: the starts in force kept; `propose`: freed. */
+  launch: 'open' | 'propose';
   today: string;
   weekZero: string;
   settings: { maxParallel: number; allowPause: boolean; countBusinessEffort: boolean };
+  /** The version in force (the one a validation must name), or null when none has been validated. */
+  version: PlanningRoadmapVersion | null;
   /** True: persons are named (`persons` lists them); false: put together by team. */
   readsPersons: boolean;
   /** The computed projects, in order. */
