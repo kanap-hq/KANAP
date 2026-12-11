@@ -756,5 +756,7 @@
   "COST_ITEM_NOT_FOUND": "Ce coût n'existe plus.",
   "COST_BASELINE_STATUS": "Le budget se fige uniquement sur un projet en cours, en test ou suspendu.",
   "COST_BASELINE_EXISTS": "Le budget de ce projet est déjà figé.",
-  "COST_BASELINE_MISSING": "Ce projet n'a pas de budget figé à refaire."
+  "COST_BASELINE_MISSING": "Ce projet n'a pas de budget figé à refaire.",
+  "roadmap_version_moved": "Une autre roadmap a été validée après la proposition de celle-ci. Proposez-la de nouveau pour la voir.",
+  "roadmap_changed": "La roadmap a changé depuis sa proposition : {{projects}}. Proposez-la de nouveau avant de la valider."
 }

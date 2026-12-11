@@ -2081,7 +2081,9 @@
       "portfolio_cost_shares": "Anteile der Budgetzeilen an den Kosten",
       "portfolio_cost_coverage": "Von einer Budgetzeile abgedeckte Mitglieder",
       "portfolio_cost_items": "Erfasste Kosten",
-      "portfolio_project_cost_baselines": "Projektbudgets"
+      "portfolio_project_cost_baselines": "Projektbudgets",
+      "portfolio_roadmap_versions": "Roadmap-Versionen",
+      "portfolio_roadmap_version_projects": "Projekte einer Roadmap-Version"
     },
     "title": "Audit-Protokoll",
     "values": {

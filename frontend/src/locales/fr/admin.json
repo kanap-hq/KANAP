@@ -2081,7 +2081,9 @@
       "portfolio_cost_shares": "Parts des lignes budgétaires dans les coûts",
       "portfolio_cost_coverage": "Membres couverts par une ligne budgétaire",
       "portfolio_cost_items": "Coûts saisis",
-      "portfolio_project_cost_baselines": "Budgets des projets"
+      "portfolio_project_cost_baselines": "Budgets des projets",
+      "portfolio_roadmap_versions": "Versions de la roadmap",
+      "portfolio_roadmap_version_projects": "Projets d'une version de la roadmap"
     },
     "title": "Journal d'audit",
     "values": {
