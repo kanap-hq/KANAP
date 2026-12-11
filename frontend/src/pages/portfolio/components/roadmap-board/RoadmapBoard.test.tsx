@@ -209,6 +209,16 @@ describe('RoadmapBoard', () => {
     expect(onSelect).toHaveBeenLastCalledWith(null);
   });
 
+  it('goes from the projects to the band with Tab and back with Shift+Tab', () => {
+    renderBoard(roadmap());
+    const first = projectRows()[0];
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: 'Tab' });
+    expect(document.activeElement).toBe(bandRows()[0]);
+    fireEvent.keyDown(bandRows()[0], { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(first);
+  });
+
   it('says the cause when there is no project to draw', () => {
     renderBoard(roadmap({ projects: [], onHold: [{ key: 'p-x' }] }));
     expect(screen.getByText('Every project of the roadmap is on hold.')).toBeInTheDocument();

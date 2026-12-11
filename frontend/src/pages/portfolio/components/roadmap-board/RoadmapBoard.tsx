@@ -210,7 +210,12 @@ function boardSx(theme: Theme) {
       fontSize: 11, fontWeight: 500, color: k.text.secondary,
     },
     '& .rb-head .rb-left': { zIndex: 4 },
-    '& .rb-row': { height: 28, borderBottom: `1px solid ${k.border.soft}`, cursor: 'pointer', outline: 'none' },
+    '& .rb-row': { position: 'relative', height: 28, borderBottom: `1px solid ${k.border.soft}`, cursor: 'pointer', outline: 'none' },
+    // The focus ring goes round the whole row: over the frozen column, under the sticky header.
+    '& .rb-row:focus-visible::after': {
+      content: '""', position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none',
+      border: `2px solid ${theme.palette.primary.main}`,
+    },
     '& .rb-person': { height: 24 },
     '& .rb-left': {
       position: 'sticky', left: 0, zIndex: 2, width: LEFT_WIDTH, flex: 'none', boxSizing: 'border-box',
@@ -219,7 +224,7 @@ function boardSx(theme: Theme) {
     },
     '& .rb-row:hover .rb-left': opaque(k.bg.hover),
     '& .rb-row[aria-selected="true"] .rb-left': opaque(k.pill.bg),
-    '& .rb-row:focus-visible .rb-left': { boxShadow: `inset 0 0 0 2px ${theme.palette.primary.main}` },
+    '& .rb-row:focus-visible .rb-left': { boxShadow: `inset 2px 0 0 ${theme.palette.primary.main}` },
     '& .rb-time': { position: 'relative', flex: 'none' },
     '& .rb-rank': { width: 26, flex: 'none', textAlign: 'right', fontSize: 12, color: k.text.tertiary, fontVariantNumeric: 'tabular-nums' },
     '& .rb-ref': { width: 60, flex: 'none', fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: k.text.tertiary, whiteSpace: 'nowrap' },
@@ -498,10 +503,21 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
     return keys[next];
   };
 
+  /** Tab leaves the projects for the band, Shift+Tab comes back: one stop per zone, in reading order. */
+  const tabTo = (event: React.KeyboardEvent, zone: HTMLDivElement | null, key: string | undefined) => {
+    const element = key ? rowElement(zone, key) : null;
+    if (!element) return false;
+    event.preventDefault();
+    hideTip();
+    element.focus({ preventScroll: true });
+    return true;
+  };
+
   const onProjectKey = (event: React.KeyboardEvent) => {
     const row = rowOf(event.target);
     if (!row) return;
     const key = row.dataset.row!;
+    if (event.key === 'Tab' && !event.shiftKey && tabTo(event, bandZone.current, tabbableBand)) return;
     if (event.key === 'Enter') {
       event.preventDefault();
       toggle('project', key);
@@ -525,6 +541,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
     const row = rowOf(event.target);
     if (!row) return;
     const key = row.dataset.row!;
+    if (event.key === 'Tab' && event.shiftKey && tabTo(event, projectZone.current, tabbableProject)) return;
     if (event.key === 'Enter') {
       event.preventDefault();
       activateBandRow(key);
