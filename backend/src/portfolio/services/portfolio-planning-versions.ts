@@ -205,16 +205,16 @@ export async function validateRoadmap(writer: RoadmapReader, body: unknown, writ
   })));
 
   // The dates, project by project: a project not scheduled keeps its dates, a started one its
-  // start, one whose end is unknown gets its start only.
+  // start; one whose end is unknown gets its start and loses its end (a former end may precede it).
   const audit = { source: 'user', sourceRef: `roadmap-version:${versionId}` };
   let changed = 0;
   for (const r of result.projects) {
     if (!r.validation) continue;
     const p = byId.get(r.projectId)!;
-    const dates: { planned_start?: string; planned_end?: string } = {};
+    const dates: { planned_start?: string; planned_end?: string | null } = {};
     if (!isStarted(p) && r.validation.plannedStart && r.validation.plannedStart !== p.plannedStart) dates.planned_start = r.validation.plannedStart;
-    if (r.validation.plannedEnd && r.validation.plannedEnd !== p.plannedEnd) dates.planned_end = r.validation.plannedEnd;
-    if (!dates.planned_start && !dates.planned_end) continue;
+    if (r.validation.plannedEnd !== p.plannedEnd) dates.planned_end = r.validation.plannedEnd;
+    if (!Object.keys(dates).length) continue;
     await writers.projects.update(r.projectId, dates as any, tenantId, writer.userId || null, { manager, audit });
     changed += 1;
   }

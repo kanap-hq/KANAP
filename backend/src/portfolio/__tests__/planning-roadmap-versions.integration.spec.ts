@@ -122,11 +122,11 @@ async function user(runner: QueryRunner, tenantId: string, first: string, last: 
   return id;
 }
 
-type ProjectSpec = { item: number; name: string; status: string; effort: number; lead: string; score: number; start?: string; end?: string };
+type ProjectSpec = { item: number; name: string; status: string; effort: number; lead: string; score: number; start?: string; end?: string; mode?: string; progress?: number };
 const project = (runner: QueryRunner, tenantId: string, p: ProjectSpec) => insertId(runner,
-  `INSERT INTO portfolio_projects (tenant_id, item_number, name, status, scheduling_mode, estimated_effort_it, it_lead_id, priority_score, planned_start, planned_end)
-   VALUES ($1, $2, $3, $4, 'collaborative', $5, $6, $7, $8, $9)`,
-  [tenantId, p.item, p.name, p.status, p.effort, p.lead, p.score, p.start ?? null, p.end ?? null]);
+  `INSERT INTO portfolio_projects (tenant_id, item_number, name, status, scheduling_mode, estimated_effort_it, it_lead_id, priority_score, planned_start, planned_end, execution_progress)
+   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+  [tenantId, p.item, p.name, p.status, p.mode ?? 'collaborative', p.effort, p.lead, p.score, p.start ?? null, p.end ?? null, p.progress ?? 0]);
 
 async function seedOtherTenant(runner: QueryRunner) {
   const tenantId = await newTenant(runner, 'versions-other');
@@ -312,6 +312,33 @@ async function testRemovedProjects(h: Harness, runner: QueryRunner, s: Seed) {
   assert.deepEqual(await storedDates(runner, s.projects.a), before.a, 'no date written');
 }
 
+/** A workspace of its own for the dates a validation writes on the edges. */
+async function seedDates(runner: QueryRunner) {
+  const tenantId = await newTenant(runner, 'versions-dates');
+  const admin = await user(runner, tenantId, 'Admin', 'Dates', [await role(runner, tenantId, 'Portfolio Administrator', PORTFOLIO_ADMINISTRATOR)]);
+  const tasks = await role(runner, tenantId, 'Task reader', { tasks: 'reader' });
+  const x = await user(runner, tenantId, 'Maelys', 'Quemener', [tasks]);
+  const z = await user(runner, tenantId, 'Yuna', 'Sanscarte', [tasks]); // no contributor card
+  await runner.query(`INSERT INTO portfolio_team_member_configs (tenant_id, user_id, project_availability, item_number) VALUES ($1, $2, 10, 1)`, [tenantId, x]);
+  // E, independent: X's part is scheduled, Z's is not (no availability): the end is unknown.
+  const e = await project(runner, tenantId, { item: 1, name: 'Fin inconnue', status: 'planned', mode: 'independent', effort: 4, lead: x, score: 50, start: '2026-01-05', end: '2026-02-27' });
+  await runner.query(`INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, 'it_team')`, [tenantId, e, z]);
+  return { tenantId, admin, e };
+}
+
+async function testDates(h: Harness, runner: QueryRunner, s: Seed) {
+  const d = await seedDates(runner);
+  try {
+    const proposed = await call(h, runner, d.tenantId, d.admin, 'proposePlanningRoadmap', {});
+    const e = byId(proposed, d.e)!;
+    assert.ok(e.start && e.end == null, 'E: a start, an unknown end');
+    await call(h, runner, d.tenantId, d.admin, 'validatePlanningRoadmap', validationOf(proposed));
+    assert.deepEqual(await storedDates(runner, d.e), { start: e.start, end: null }, 'an unknown end: the start written, the former end cleared');
+  } finally {
+    await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [s.tenantId]);
+  }
+}
+
 async function testRights(h: Harness, runner: QueryRunner, s: Seed) {
   const guardRefusal = async (userId: string, method: 'proposePlanningRoadmap' | 'validatePlanningRoadmap', resource: string, label: string) => {
     const body = await refused(call(h, runner, s.tenantId, userId, method, { proposal: [], basedOnVersion: null }), ForbiddenException, label);
@@ -363,6 +390,7 @@ async function run() {
       await testValidateAndReopen(harness, runner, s);
       await testConflicts(harness, runner, s);
       await testRemovedProjects(harness, runner, s);
+      await testDates(harness, runner, s);
       await testRights(harness, runner, s);
       await testOtherTenant(harness, runner, s, other);
     } finally {
