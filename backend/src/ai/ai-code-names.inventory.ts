@@ -32,7 +32,7 @@ export const AI_NOT_CODE_FIELDS: Readonly<Record<string, Readonly<Record<string,
   accounts: { quantity_price_expected: 'a yes-or-no setting: true when the account sets it, null when it does not (never stored false)' },
   analytics_categories: { axis: NAME, axis_code: REFERENCE },
   applications: {
-    editor: NAME, end_of_support_year: DATE_PART, supplier: NAME, it_owner: NAME, business_owner: NAME,
+    editor: NAME, end_of_support_year: DATE_PART, supplier: NAME, it_owner: NAME, business_owner: NAME, companies: NAME, departments: NAME,
   },
   assets: {
     asset_reference: REFERENCE, region: FREE, zone: FREE, os: NAME, location: NAME, cluster: NAME,

@@ -49,6 +49,9 @@ export class UpdateEntityRelationsAiMutationOperation implements AiMutationOpera
     reversible: true,
     prompt_hint: 'Use `update_entity_relations` for Tier 2 relationship/link writes. Set `entity_type`, `ref`, one `relation`, and add/remove arrays. Do not use this to change fields on linked records. Query the source detail first so relation names and current links are clear. This only creates a preview and still requires explicit approval. Executed relation previews can be undone through `undo_preview` when the previous relation set is still applicable. '
       + 'Detaching a contact from a supplier, a contract or a budget line ("retire le contact CTCT-4 du fournisseur SUP-2", "remove contact CTCT-4 from contract CTR-3") is a `remove` on the record\'s `contacts` relation: only the link goes, the contact stays as it is; never deactivate or edit the contact for it. '
+      + 'The `companies` and `departments` of an application: the companies come first, and a department is chosen among the departments of the application\'s companies. '
+      + 'Adding a department adds its company; removing a company removes its departments; a company without a chosen department counts whole. '
+      + 'An application of the whole group ("Whole group": every company, those created later too) is set so on its page; removing one of its companies ends the whole group. '
       + 'Removing a sub-location from a site ("retire le sous-site S1 du site LOC-3", "remove sub-location S1 from site LOC-3") is a `remove` of `{ name }` on the site\'s `sub_locations` relation (entity_type `locations`), and adding one is an `add` of `{ name }` there: the card names the assets it leaves without a sub-location.',
   };
 

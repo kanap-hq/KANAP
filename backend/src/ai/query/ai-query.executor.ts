@@ -798,7 +798,7 @@ export class AiQueryExecutor {
         query.status = 'all';
       }
     } else if (entityType === 'applications') {
-      query.include = 'supplier,owners,residency,hosting,counts,structure,instances,vulnerabilities';
+      query.include = 'supplier,owners,residency,companies,departments,hosting,counts,structure,instances,vulnerabilities';
       query.include_inactive = true;
     } else if (
       entityType === 'budget_lines'
@@ -917,6 +917,13 @@ export class AiQueryExecutor {
   /** With the list's `registry`, the counts it leaves out (`withoutUnreadableLinkedCounts`) are null. */
   private mapApplication(row: any, registry?: AiEntityFilterRegistry): AiEntitySummaryDto {
     const count = (field: string) => (registry && !registry.fields[field] ? null : numericScalar(row[field]));
+    // The companies and departments by name, null for a person who does not read them (the list's
+    // registry leaves them out, the detail sets them null): never read as "none".
+    const names = (field: string, label: (item: any) => string | null | undefined) => (
+      (registry && !registry.fields[field]) || !Array.isArray(row[field])
+        ? null
+        : scalar(row[field].map((item: any) => (typeof item === 'string' ? item : label(item))).filter(Boolean).join(', '))
+    );
     return toEntitySummary('applications', {
       id: row.id,
       reference: row.sequential_id ?? null,
@@ -979,6 +986,9 @@ export class AiQueryExecutor {
         users_year: numericScalar(row.users_year),
         users_override: numericScalar(row.users_override),
         derived_total_users: numericScalar(row.derived_total_users),
+        companies: names('companies', (item) => item?.name),
+        departments: names('departments', (item) => (item?.name ? `${item.name} · ${item.company}` : null)),
+        all_companies: (registry && !registry.fields.all_companies) || row.all_companies == null ? null : Boolean(row.all_companies),
         data_residency: scalar(Array.isArray(row.data_residency)
           ? row.data_residency.map((entry: any) => typeof entry === 'string' ? entry : entry?.country_iso).filter(Boolean).join(', ')
           : null),
@@ -3277,6 +3287,44 @@ export class AiQueryExecutor {
     return (await this.policy?.canReadEntityType(context, 'budget_lines', context.manager)) === true;
   }
 
+  /**
+   * An application's companies and departments in its detail, by name (each department with its
+   * company and its reference), for a person who reads them; null otherwise, with the reason in
+   * `fields_withheld`, as the list's registry says it (`RIGHT_GATED_FIELDS`). The whole group
+   * (`all_companies`) follows the companies.
+   */
+  private async applicationAudienceRead(context: AiExecutionContextWithManager, row: any): Promise<{ fields_withheld?: AiWithheldField[] }> {
+    const registry = await resolveAiEntityRegistry(context, 'applications', this.readProbe(context));
+    const withheld = (registry.withheldFields ?? []).filter((entry) => ['companies', 'departments', 'all_companies'].includes(entry.field));
+    if (registry.fields.companies) {
+      row.companies = (await context.manager.query(
+        `SELECT 'COMP-' || c.item_number AS reference, c.name
+           FROM application_companies ac
+           JOIN companies c ON c.id = ac.company_id AND c.tenant_id = ac.tenant_id
+          WHERE ac.tenant_id = $1 AND ac.application_id = $2
+          ORDER BY lower(c.name), c.name`,
+        [context.tenantId, row.id],
+      ));
+    } else {
+      row.companies = null;
+      row.all_companies = null;
+    }
+    if (registry.fields.departments) {
+      row.departments = await context.manager.query(
+        `SELECT 'DEPT-' || d.item_number AS reference, d.name, c.name AS company
+           FROM application_departments ad
+           JOIN departments d ON d.id = ad.department_id AND d.tenant_id = ad.tenant_id
+           JOIN companies c ON c.id = d.company_id AND c.tenant_id = d.tenant_id
+          WHERE ad.tenant_id = $1 AND ad.application_id = $2
+          ORDER BY lower(c.name), c.name, lower(d.name), d.name`,
+        [context.tenantId, row.id],
+      );
+    } else {
+      row.departments = null;
+    }
+    return withheld.length ? { fields_withheld: withheld } : {};
+  }
+
   private toDetailResult(
     entity: AiEntitySummaryDto,
     row: unknown,
@@ -3998,7 +4046,8 @@ export class AiQueryExecutor {
       Object.assign(row, classificationLabels(row, await readClassificationCatalog(context)));
       // The deprecated column defaults to prod on every application. The deployments keep their own environment.
       delete row.environment;
-      return this.toDetailResult(this.mapApplication(row), row);
+      const audience = await this.applicationAudienceRead(context, row);
+      return { ...this.toDetailResult(this.mapApplication(row), row), ...audience };
     }
 
     if (entityType === 'assets') {

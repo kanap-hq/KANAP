@@ -196,7 +196,18 @@ const UNSCOPED_ADMIN_FIELDS: Partial<Record<AiQueryEntityType, string[]>> = {
  * accounts, as the Consolidation accounts report: without it the list engine reads every line as
  * "unassigned", a figure the tools never give.
  */
+const COMPANIES_OF_APPLICATIONS_WITHHELD = 'The companies of applications are read with the right on companies (Master data, reader level), and this person does not have it. '
+  + 'Tell them the companies of the applications are not available to them, and never report an application as without a company or of the whole group or not.';
 const RIGHT_GATED_FIELDS: Partial<Record<AiQueryEntityType, Record<string, { family: AiQueryEntityType; reason: string }>>> = {
+  applications: {
+    companies: { family: 'companies', reason: COMPANIES_OF_APPLICATIONS_WITHHELD },
+    all_companies: { family: 'companies', reason: COMPANIES_OF_APPLICATIONS_WITHHELD },
+    departments: {
+      family: 'departments',
+      reason: 'The departments of applications are read with the right on departments (Master data, reader level), and this person does not have it. '
+        + 'Tell them the departments of the applications are not available to them, and never report an application as without a department.',
+    },
+  },
   budget_lines: {
     consolidation_account: {
       family: 'accounts',

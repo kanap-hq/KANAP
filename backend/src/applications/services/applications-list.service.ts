@@ -197,7 +197,7 @@ const buildApplicationOwnerNamesSql = (ownerType: 'business' | 'it', alias = 'a'
  * Fields whose filter the compilers below read rather than `compileAgFilterCondition`: they take a set
  * model's `values` as the ticked values, so an exclude model answers 400 there (`assertSetFilterModes`).
  */
-const CUSTOM_SET_FILTER_FIELDS = new Set(['environments', 'hosting_types', 'linked_project_name', 'owners_business', 'owners_it', 'data_residency', 'companies', VULNERABILITIES_LIST_FIELD]);
+const CUSTOM_SET_FILTER_FIELDS = new Set(['environments', 'hosting_types', 'linked_project_name', 'owners_business', 'owners_it', 'data_residency', 'companies', 'departments', VULNERABILITIES_LIST_FIELD]);
 
 /**
  * The names of an application's companies, sorted, as the Companies column shows them. An
@@ -210,6 +210,46 @@ const APPLICATION_COMPANY_NAMES_SQL = `COALESCE((
   JOIN companies c ON c.id = ac.company_id AND c.tenant_id = ac.tenant_id
   WHERE ac.application_id = a.id AND ac.tenant_id = a.tenant_id
 ), '')`;
+
+/** A chosen department as the list names it: "Department · Company" (`d`, `c`), as the applications file writes it. */
+const DEPARTMENT_LABEL_SQL = `d.name || ' · ' || c.name`;
+
+/** The labels of an application's chosen departments, sorted by company then name. */
+const APPLICATION_DEPARTMENT_LABELS_SQL = `COALESCE((
+  SELECT string_agg(${DEPARTMENT_LABEL_SQL}, ', ' ORDER BY lower(c.name), c.name, lower(d.name), d.name)
+  FROM application_departments ad
+  JOIN departments d ON d.id = ad.department_id AND d.tenant_id = ad.tenant_id
+  JOIN companies c ON c.id = d.company_id AND c.tenant_id = d.tenant_id
+  WHERE ad.application_id = a.id AND ad.tenant_id = a.tenant_id
+), '')`;
+
+/**
+ * The Departments set filter (Kad's): the applications that chose any department ticked, by its
+ * label; the blank value (null) keeps those that chose none.
+ */
+const compileDepartmentsSetFilter = (model: any, nextParam: ParamNameFactory): CompiledCondition | null => {
+  const normalized = normalizeSetFilterModel(model);
+  if (!normalized) return null;
+  const values = normalized.values.filter((v: any) => v !== null && v !== undefined && v !== '');
+  const blank = normalized.values.some((v: any) => v === null || v === undefined || v === '');
+  const chosen = (extra: string) => `EXISTS (
+      SELECT 1 FROM application_departments ad
+      JOIN departments d ON d.id = ad.department_id AND d.tenant_id = ad.tenant_id
+      JOIN companies c ON c.id = d.company_id AND c.tenant_id = d.tenant_id
+      WHERE ad.application_id = a.id
+        AND ad.tenant_id = a.tenant_id${extra}
+    )`;
+  const clauses: string[] = [];
+  const params: Record<string, unknown> = {};
+  if (values.length > 0) {
+    const param = nextParam();
+    clauses.push(chosen(`\n        AND ${DEPARTMENT_LABEL_SQL} IN (:...${param})`));
+    params[param] = values.map(String);
+  }
+  if (blank) clauses.push(`NOT ${chosen('')}`);
+  if (clauses.length === 0) return { sql: '1=0', params: {} };
+  return { sql: clauses.length === 1 ? clauses[0] : `(${clauses.join(' OR ')})`, params };
+};
 
 /**
  * The Companies column's set filter: the applications of any company ticked, by its name (the
@@ -531,6 +571,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
     targets['owners_it'] = { expression: 'a.id', textExpression: buildApplicationOwnerNamesSql('it'), dataType: 'string' };
     targets['data_residency'] = { expression: 'a.id', textExpression: `COALESCE((SELECT string_agg(dr.country_iso, ',') FROM application_data_residency dr WHERE dr.application_id = a.id AND dr.tenant_id = a.tenant_id), '')`, dataType: 'string' };
     targets['companies'] = { expression: 'a.id', textExpression: APPLICATION_COMPANY_NAMES_SQL, dataType: 'string' };
+    targets['departments'] = { expression: 'a.id', textExpression: APPLICATION_DEPARTMENT_LABELS_SQL, dataType: 'string' };
     targets['all_companies'] = { expression: 'a.all_companies', numericExpression: 'a.all_companies', dataType: 'boolean' };
     targets['hosting_types'] = {
       expression: 'a.id',
@@ -600,6 +641,13 @@ export class ApplicationsListService extends ApplicationsBaseService {
         }
         if (field === 'companies') {
           const custom = compileCompaniesSetFilter(model, nextParam);
+          if (custom) {
+            compiledFilters.push(custom);
+            continue;
+          }
+        }
+        if (field === 'departments') {
+          const custom = compileDepartmentsSetFilter(model, nextParam);
           if (custom) {
             compiledFilters.push(custom);
             continue;
@@ -794,6 +842,10 @@ export class ApplicationsListService extends ApplicationsBaseService {
           // The names, sorted; the whole group is read from `all_companies`, on the row.
           base.companies = expansions.companiesByApp[app.id] || [];
         }
+        if (include.has('departments')) {
+          // "Department · Company", sorted by company then name.
+          base.departments = expansions.departmentsByApp[app.id] || [];
+        }
         if (include.has('hosting')) {
           base.hosting_types = expansions.hostingByApp[app.id] || [];
         }
@@ -987,6 +1039,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
       'owners_it',
       'data_residency',
       'companies',
+      'departments',
       'external_facing',
       'is_suite',
       'sso_enabled',
@@ -1047,6 +1100,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
         dataType: 'string',
       },
       companies: { expression: 'a.id', textExpression: APPLICATION_COMPANY_NAMES_SQL, dataType: 'string' },
+      departments: { expression: 'a.id', textExpression: APPLICATION_DEPARTMENT_LABELS_SQL, dataType: 'string' },
       all_companies: { expression: 'a.all_companies', numericExpression: 'a.all_companies', dataType: 'boolean' },
       environments: {
         expression: 'a.id',
@@ -1171,6 +1225,13 @@ export class ApplicationsListService extends ApplicationsBaseService {
               continue;
             }
           }
+          if (filterField === 'departments') {
+            const custom = compileDepartmentsSetFilter(model, nextParam);
+            if (custom) {
+              compiledFilters.push(custom);
+              continue;
+            }
+          }
           const target = baseTargets[filterField];
           if (!target) continue;
           const cond = compileAgFilterCondition(model, target, nextParam);
@@ -1228,6 +1289,19 @@ export class ApplicationsListService extends ApplicationsBaseService {
         const qb = baseQb.clone();
         qb.leftJoin('application_data_residency', 'dr', 'dr.application_id = a.id AND dr.tenant_id = a.tenant_id');
         qb.select('DISTINCT dr.country_iso', 'value');
+        qb.orderBy('value', 'ASC');
+        const rows = await qb.getRawMany();
+        results[field] = rows.map((r: any) => r.value);
+        continue;
+      }
+
+      // One value per department chosen ("Department · Company"), and the blank (null) when an application chose none.
+      if (field === 'departments') {
+        const qb = baseQb.clone();
+        qb.leftJoin('application_departments', 'ad', 'ad.application_id = a.id AND ad.tenant_id = a.tenant_id');
+        qb.leftJoin('departments', 'd', 'd.id = ad.department_id AND d.tenant_id = a.tenant_id');
+        qb.leftJoin('companies', 'c', 'c.id = d.company_id AND c.tenant_id = a.tenant_id');
+        qb.select(`DISTINCT ${DEPARTMENT_LABEL_SQL}`, 'value');
         qb.orderBy('value', 'ASC');
         const rows = await qb.getRawMany();
         results[field] = rows.map((r: any) => r.value);
@@ -1394,6 +1468,20 @@ export class ApplicationsListService extends ApplicationsBaseService {
       for (const r of rows) (companiesByApp[r.application_id] ??= []).push(r.name);
     }
 
+    const departmentsByApp: Record<string, string[]> = {};
+    if (include.has('departments') && pageIds.length > 0) {
+      const rows: Array<{ application_id: string; label: string }> = await mg.query(
+        `SELECT ad.application_id, ${DEPARTMENT_LABEL_SQL} AS label
+           FROM application_departments ad
+           JOIN departments d ON d.id = ad.department_id AND d.tenant_id = ad.tenant_id
+           JOIN companies c ON c.id = d.company_id AND c.tenant_id = d.tenant_id
+          WHERE ad.tenant_id = ${tenantId ? '$2::uuid' : 'app_current_tenant()'} AND ad.application_id = ANY($1)
+          ORDER BY lower(c.name), c.name, lower(d.name), d.name`,
+        tenantId ? [pageIds, tenantId] : [pageIds],
+      );
+      for (const r of rows) (departmentsByApp[r.application_id] ??= []).push(r.label);
+    }
+
     let hostingByApp: Record<string, string[]> = {};
     if (include.has('hosting') && pageIds.length > 0) {
       const hostingRows: Array<{ application_id: string; hosting_type: string }> = await mg.query(
@@ -1508,7 +1596,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
       componentsAgg = Object.fromEntries(componentRows.map((r) => [r.application_id, { c: Number(r.c), first_name: r.first_name }]));
     }
 
-    return { ownersByApp, residencyByApp, companiesByApp, hostingByApp, instancesByApp, spendAgg, capexAgg, contractAgg, suitesAgg, componentsAgg };
+    return { ownersByApp, residencyByApp, companiesByApp, departmentsByApp, hostingByApp, instancesByApp, spendAgg, capexAgg, contractAgg, suitesAgg, componentsAgg };
   }
 
   /**
