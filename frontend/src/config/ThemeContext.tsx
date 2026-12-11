@@ -86,11 +86,17 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
         // The previous defaults rendered as bright white tracks in dark mode,
         // visually clashing with the surface palette. Components are free to
         // opt out by re-setting their own ::-webkit-scrollbar rules.
-        '*': {
-          scrollbarWidth: 'thin',
-          scrollbarColor: isDark
-            ? 'rgba(255,255,255,0.18) transparent'
-            : 'rgba(0,0,0,0.22) transparent',
+        // The standard properties go only to the browsers without `::-webkit-scrollbar` (Firefox):
+        // where both exist they take precedence, and a browser set to overlay scrollbars then keeps
+        // its own bars, which retract after a scroll and cannot be grabbed (a wide list lost both of
+        // its bars). The `::-webkit-scrollbar` rules below draw bars that stay.
+        '@supports not selector(::-webkit-scrollbar)': {
+          '*': {
+            scrollbarWidth: 'thin',
+            scrollbarColor: isDark
+              ? 'rgba(255,255,255,0.18) transparent'
+              : 'rgba(0,0,0,0.22) transparent',
+          },
         },
         '*::-webkit-scrollbar': {
           width: 10,
