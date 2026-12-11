@@ -156,4 +156,39 @@ describe('InterfacePropertyPanel', () => {
     expect(await screen.findByRole('option', { name: 'Active' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Legacy/ })).toBeNull();
   });
+
+  it('tells a refused restriction by its own message and keeps the companies saved', async () => {
+    apiGet.mockImplementation(async (url: string, config?: { params?: { ids?: string } }) => {
+      if (url === '/applications/app-s/companies') return { data: [{ company_id: 'c-1' }] };
+      if (url === '/companies/lookup') return { data: { items: [{ id: 'c-1', name: 'Fromage SA' }], has_more: false } };
+      return { data: { items: [], has_more: false } };
+    });
+    const refusal = Object.assign(new Error('refused'), {
+      response: { status: 400, data: { code: 'INTERFACE_COMPANY_OUTSIDE_APPLICATIONS', params: { name: 'Fromage SA' } } },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <InterfacePropertyPanel
+            canManage
+            isCreate={false}
+            data={{ id: 'int-1', source_application_id: 'app-s', owners: [], companies: [], effective_companies: [{ id: 'c-9', name: 'Kaas BV' }], data_residency: [] } as never}
+            onPatch={async () => undefined}
+            onReplaceCompanies={async () => { throw refusal; }}
+            onReplaceDataResidency={async () => undefined}
+            onReplaceOwners={async () => undefined}
+          />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    const field = screen.getByRole('combobox', { name: 'it:workspace.interface.fields.companies' });
+    expect(field.textContent).toBe('Kaas BV');
+    fireEvent.mouseDown(field);
+    fireEvent.click(await screen.findByRole('option', { name: 'Fromage SA' }));
+    expect(await screen.findByText(/INTERFACE_COMPANY_OUTSIDE_APPLICATIONS/)).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'selects.multiChoiceSearch' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    expect(screen.getByRole('combobox', { name: 'it:workspace.interface.fields.companies' }).textContent).toBe('Kaas BV');
+  });
 });

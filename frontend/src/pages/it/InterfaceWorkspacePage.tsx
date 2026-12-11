@@ -402,6 +402,9 @@ export default function InterfaceWorkspacePage() {
     applyLocalPatch({ companies: nextRows });
     try {
       await api.post(`/interfaces/${interfaceApiId}/companies/bulk-replace`, { company_ids: uniqueIds });
+      // The companies shown (the restriction's names and flags, or the computed ones) are the server's.
+      const refreshed = await api.get<InterfaceDetail>(`/interfaces/${interfaceApiId}`, { params: { include: 'relations,legs' } }).catch(() => null);
+      if (refreshed) replaceCurrent(refreshed.data);
     } catch (saveError) {
       replaceCurrent(previous);
       throw saveError;
