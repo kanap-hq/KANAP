@@ -465,6 +465,12 @@
       "idColumn": "ID"
     },
     "fields": {
+      "roadmap_settings": "Planning settings",
+      "roadmap_max_parallel": "Projects led at once per person",
+      "roadmap_allow_pause": "Pause allowed to respect priorities",
+      "roadmap_count_business_effort": "Business effort counted",
+      "roadmap_projects": "Projects in the version",
+      "roadmap_dates_changed": "Projects whose dates changed",
       "accepted": "Accepted",
       "accepted_at": "Accepted on",
       "accepted_by_name": "Accepted by",

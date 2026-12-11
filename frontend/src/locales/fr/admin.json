@@ -465,6 +465,12 @@
       "idColumn": "ID"
     },
     "fields": {
+      "roadmap_settings": "Paramètres de planification",
+      "roadmap_max_parallel": "Projets menés en même temps par personne",
+      "roadmap_allow_pause": "Pause permise pour respecter les priorités",
+      "roadmap_count_business_effort": "Charge métier comptée",
+      "roadmap_projects": "Projets de la version",
+      "roadmap_dates_changed": "Projets dont les dates ont changé",
       "accepted": "Accepté",
       "accepted_at": "Accepté le",
       "accepted_by_name": "Accepté par",
