@@ -1,0 +1,588 @@
+/**
+ * Portfolio roadmap calculation, the core: parts, places, weekly capacity,
+ * what holds a project back and mandatory deadlines (planning rules,
+ * sections 4 to 7).
+ *
+ * Pure functions: no database, no clock (the day is an input). The input has
+ * the shape of the reference engine the rules were proven with, so its cases
+ * replay here: items in rank order, remaining days already shared per person,
+ * capacities in days per week. Weeks are indexes from the Monday of the given
+ * day (week 0, counted whole whatever the day). The result holds codes and
+ * numbers only; the page and the assistant write the sentences.
+ */
+
+export type PlanningMode = 'collaborative' | 'independent';
+
+export interface PlanningItem {
+  id: string;
+  /** Remaining IT days per person. */
+  it: Record<string, number>;
+  /** Remaining business days per person, counted when business effort is. */
+  biz?: Record<string, number>;
+  /** Default collaborative: one part for everyone. Independent: one part per person. */
+  mode?: PlanningMode;
+  /** Blocking projects. An id that is neither an item nor stalled holds nothing back. */
+  after?: string[];
+  /** YYYY-MM-DD: no part starts before this date's week. */
+  notBefore?: string | null;
+  /** YYYY-MM-DD: mandatory deadline. */
+  deadline?: string | null;
+}
+
+export interface PlanningCoreOptions {
+  /** Places are given back every Monday and handed out again in rank order. */
+  allowPause: boolean;
+  /** Blockers that will never finish although they are not items (on hold, not scheduled). */
+  stalled?: string[];
+}
+
+export type UnscheduledCode = 'no_availability' | 'blocked' | 'loop';
+
+export interface UnscheduledReason {
+  code: UnscheduledCode;
+  /** no_availability: the persons without availability. */
+  persons?: string[];
+  /** blocked or loop: the blockers that never finish. */
+  blockers?: string[];
+}
+
+export interface PlaceHolder {
+  projectId: string;
+  personId: string;
+  weeks: number;
+}
+
+export interface PlanningPartResult {
+  persons: string[];
+  startWeek: number | null;
+  /** Last week of work; null while days remain (a part that cannot be scheduled). */
+  endWeek: number | null;
+  /** Weeks the part could start but waited for a place, before it started. */
+  waitWeeks: number;
+  /** Weeks the part was interrupted after it started. */
+  pausedWeeks: number;
+  /** What held its places while it waited before starting. */
+  waitHolders: PlaceHolder[];
+  /** What held its places while it was interrupted. */
+  pauseHolders: PlaceHolder[];
+}
+
+export interface PlanningProjectResult {
+  startWeek: number | null;
+  endWeek: number | null;
+  /** Independent project with a part that cannot be scheduled: last week of the other parts. */
+  partialEndWeek: number | null;
+  reason: UnscheduledReason | null;
+  parts: PlanningPartResult[];
+  /** The persons who hold the date (several when independent parts finish together). */
+  heldBy: string[];
+  servedFirst: boolean;
+  /** Last week whose Friday is not after the deadline. */
+  deadlineWeek: number | null;
+  /** endWeek - deadlineWeek: above 0, missed by that many weeks. */
+  deadlineGapWeeks: number | null;
+  /** The deadline cannot hold even when served alone: who misses most days after it. */
+  missing: { personId: string; days: number } | null;
+  /** The deadline holds alone yet is missed: the deadlines served before it on its persons. */
+  lateBecause: string[];
+}
+
+export interface PlanningCoreResult {
+  projects: Record<string, PlanningProjectResult>;
+  /** Weeks computed (the last one with work is weeks - 1). */
+  weeks: number;
+  /** load[week][personId][projectId] = days. */
+  load: Array<Record<string, Record<string, number>>>;
+  /** idle[week][personId] = capacity left free while one of the person's parts, free to start, had no place. */
+  idle: Array<Record<string, number>>;
+  idleTotal: number;
+  /** Most projects one person worked on in a week. */
+  maxFront: number;
+}
+
+const EPS = 1e-6;
+const DAY_MS = 86_400_000;
+const WEEK_MS = 7 * DAY_MS;
+
+// ---------------------------------------------------------------------------
+// Dates (UTC, YYYY-MM-DD)
+
+function ymdToMs(ymd: string): number {
+  return Date.parse(`${ymd}T00:00:00Z`);
+}
+
+function msToYmd(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/** Day of the week, Monday = 0 ... Sunday = 6. */
+function dayOfWeek(ymd: string): number {
+  return (new Date(ymdToMs(ymd)).getUTCDay() + 6) % 7;
+}
+
+export function mondayOf(ymd: string): string {
+  return msToYmd(ymdToMs(ymd) - dayOfWeek(ymd) * DAY_MS);
+}
+
+/** Index of a date's week, from the week of `today` (week 0). */
+export function weekIndex(ymd: string, today: string): number {
+  return Math.round((ymdToMs(mondayOf(ymd)) - ymdToMs(mondayOf(today))) / WEEK_MS);
+}
+
+/** Last week whose Friday is not after the date: its own week from Friday to Sunday, the week before otherwise. */
+export function lastWeekBy(ymd: string, today: string): number {
+  return weekIndex(ymd, today) - (dayOfWeek(ymd) <= 3 ? 1 : 0);
+}
+
+export function weekMonday(week: number, today: string): string {
+  return msToYmd(ymdToMs(mondayOf(today)) + week * WEEK_MS);
+}
+
+export function weekFriday(week: number, today: string): string {
+  return msToYmd(ymdToMs(mondayOf(today)) + week * WEEK_MS + 4 * DAY_MS);
+}
+
+// ---------------------------------------------------------------------------
+// Parts
+
+interface Unit {
+  key: string;
+  id: string;
+  rank: number;
+  solo: boolean;
+  ws: string[];
+  frac: number[];
+  tot: number;
+  zero: string[];
+  blocked: boolean;
+}
+
+interface Units {
+  units: Unit[];
+  unitsOf: Record<string, Unit[]>;
+  byKey: Record<string, Unit>;
+  unscheduled: Record<string, UnscheduledReason>;
+}
+
+function sharesOf(item: PlanningItem, countBusiness: boolean): Record<string, number> {
+  const out: Record<string, number> = {};
+  const add = (m: Record<string, number>) => {
+    for (const w of Object.keys(m)) if (m[w] > EPS) out[w] = (out[w] || 0) + m[w];
+  };
+  add(item.it || {});
+  if (countBusiness) add(item.biz || {});
+  return out;
+}
+
+/** One part for a collaborative project, one per person for an independent one; which never finish, and why. */
+function buildUnits(items: PlanningItem[], countBusiness: boolean, capacity: Record<string, number>, stalled: Set<string>): Units {
+  const units: Unit[] = [];
+  const unitsOf: Record<string, Unit[]> = {};
+  const byKey: Record<string, Unit> = {};
+  const capOf = (w: string) => capacity[w] ?? 0;
+  items.forEach((item, rank) => {
+    const sh = sharesOf(item, countBusiness);
+    const solo = item.mode === 'independent';
+    unitsOf[item.id] = [];
+    const ws = Object.keys(sh);
+    if (!ws.length) return;
+    for (const p of solo ? ws.map((w) => [w]) : [ws]) {
+      const t = p.reduce((a, w) => a + sh[w], 0);
+      const u: Unit = {
+        key: solo ? `${item.id}@${p[0]}` : item.id,
+        id: item.id,
+        rank,
+        solo,
+        ws: p,
+        frac: p.map((w) => sh[w] / t),
+        tot: t,
+        zero: p.filter((w) => capOf(w) <= EPS),
+        blocked: false,
+      };
+      units.push(u);
+      unitsOf[item.id].push(u);
+      byKey[u.key] = u;
+    }
+  });
+
+  // A project finishes some day when all its persons have availability
+  // (collaborative) or every part does (independent), and all its blockers
+  // finish. Fixed point: a loop never finishes. A project without work in
+  // scope finishes at once and holds nothing back.
+  const byId: Record<string, PlanningItem> = {};
+  items.forEach((i) => (byId[i.id] = i));
+  const zeroOf: Record<string, string[]> = {};
+  items.forEach((i) => (zeroOf[i.id] = [...new Set(unitsOf[i.id].flatMap((u) => u.zero))]));
+  const blockersOf = (id: string) => (byId[id].after || []).filter((b) => byId[b] || stalled.has(b));
+  const ends: Record<string, boolean> = {};
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const it of items) {
+      if (ends[it.id]) continue;
+      const free = unitsOf[it.id].length === 0 || (!zeroOf[it.id].length && blockersOf(it.id).every((b) => ends[b]));
+      if (free) {
+        ends[it.id] = true;
+        changed = true;
+      }
+    }
+  }
+  const inLoop = (id: string) => {
+    const seen = new Set<string>();
+    const st = [...blockersOf(id)];
+    while (st.length) {
+      const b = st.pop() as string;
+      if (b === id) return true;
+      if (seen.has(b) || !byId[b]) continue;
+      seen.add(b);
+      st.push(...blockersOf(b));
+    }
+    return false;
+  };
+  const unscheduled: Record<string, UnscheduledReason> = {};
+  const depOk: Record<string, boolean> = {};
+  for (const it of items) {
+    if (!unitsOf[it.id].length) {
+      depOk[it.id] = true;
+      continue;
+    }
+    const bad = blockersOf(it.id).filter((b) => !ends[b]);
+    depOk[it.id] = bad.length === 0;
+    if (zeroOf[it.id].length) {
+      unscheduled[it.id] = { code: 'no_availability', persons: zeroOf[it.id], ...(bad.length ? { blockers: bad } : {}) };
+    } else if (bad.length) {
+      unscheduled[it.id] = { code: inLoop(it.id) ? 'loop' : 'blocked', blockers: bad };
+    }
+  }
+  for (const u of units) u.blocked = u.zero.length > 0 || !depOk[u.id];
+  return { units, unitsOf, byKey, unscheduled };
+}
+
+// ---------------------------------------------------------------------------
+// One run: the weeks, with a given list of parts served first.
+
+interface Waiting {
+  weeks: number;
+  paused: number;
+  before: Map<string, PlaceHolder>;
+  during: Map<string, PlaceHolder>;
+}
+
+interface Run {
+  start: Record<string, number>;
+  end: Record<string, number>;
+  partStart: Record<string, number>;
+  partEnd: Record<string, number>;
+  unitEnd: Record<string, number>;
+  restU: Record<string, number>;
+  wait: Record<string, Waiting>;
+  pace: Record<string, Record<string, number>>;
+  load: Array<Record<string, Record<string, number>>>;
+  idle: Array<Record<string, number>>;
+  idleTotal: number;
+  maxFront: number;
+  weeks: number;
+}
+
+function runWeeks(
+  items: PlanningItem[],
+  k: number,
+  capacity: Record<string, number>,
+  U: Units,
+  prio: string[],
+  today: string,
+  allowPause: boolean,
+): Run {
+  const { units, unitsOf, byKey } = U;
+  const byId: Record<string, PlanningItem> = {};
+  items.forEach((i) => (byId[i.id] = i));
+  const capOf = (w: string) => capacity[w] ?? 0;
+  const persons = [...new Set([...Object.keys(capacity), ...units.flatMap((u) => u.ws)])];
+  const prioSet = new Set(prio);
+  const order = [...prio.filter((x) => byKey[x]), ...units.map((u) => u.key).filter((x) => !prioSet.has(x))];
+  const pos: Record<string, number> = {};
+  order.forEach((x, i) => (pos[x] = i));
+  const restU: Record<string, number> = {};
+  units.forEach((u) => (restU[u.key] = u.tot));
+  const nb: Record<string, number> = {};
+  items.forEach((i) => (nb[i.id] = i.notBefore ? weekIndex(i.notBefore, today) : 0));
+  const lastNotBefore = Math.max(0, ...Object.values(nb));
+  const slots: Record<string, string[]> = {};
+  persons.forEach((w) => (slots[w] = []));
+  const start: Record<string, number> = {};
+  const end: Record<string, number> = {};
+  const partStart: Record<string, number> = {};
+  const partEnd: Record<string, number> = {};
+  const doneWeek: Record<string, number> = {};
+  const wait: Record<string, Waiting> = {};
+  const pace: Record<string, Record<string, number>> = {};
+  const load: Array<Record<string, Record<string, number>>> = [];
+  const idle: Array<Record<string, number>> = [];
+  let idleTotal = 0;
+  let maxFront = 0;
+  // A project without parts is done before week 0: it holds nothing back.
+  for (const id of Object.keys(unitsOf)) if (!unitsOf[id].length) doneWeek[id] = -1;
+  const projDone = (id: string) => unitsOf[id].length > 0 && unitsOf[id].every((u) => restU[u.key] <= EPS);
+  const eligible = (u: Unit, wk: number) =>
+    !u.blocked && wk >= nb[u.id] && (byId[u.id].after || []).every((b) => !byId[b] || (doneWeek[b] != null && doneWeek[b] < wk));
+  let live = units.filter((u) => !u.blocked && restU[u.key] > EPS).length;
+
+  let wk = 0;
+  for (; live > 0; wk++) {
+    const used: Record<string, number> = {};
+    const burn: Record<string, number> = {};
+    const pacer: Record<string, string> = {};
+    const waiting = new Set<string>();
+    let gave = false;
+    persons.forEach((w) => (used[w] = 0));
+    if (allowPause) persons.forEach((w) => (slots[w] = []));
+    else persons.forEach((w) => (slots[w] = slots[w].filter((x) => restU[x] > EPS)));
+    for (const x of order) {
+      const u = byKey[x];
+      if (restU[x] <= EPS) continue;
+      if (u.ws.every((w) => slots[w].includes(x))) continue;
+      if (!eligible(u, wk)) continue;
+      if (u.ws.every((w) => slots[w].length < k)) {
+        u.ws.forEach((w) => slots[w].push(x));
+        continue;
+      }
+      u.ws.forEach((w) => waiting.add(w));
+      const a = (wait[x] = wait[x] || { weeks: 0, paused: 0, before: new Map(), during: new Map() });
+      const started = partStart[x] != null;
+      a.weeks++;
+      if (started) a.paused++;
+      const holders = started ? a.during : a.before;
+      for (const w of u.ws) {
+        if (slots[w].length < k) continue;
+        for (const y of slots[w]) {
+          const hk = `${byKey[y].id}\u0000${w}`;
+          const h = holders.get(hk) || { projectId: byKey[y].id, personId: w, weeks: 0 };
+          h.weeks++;
+          holders.set(hk, h);
+        }
+      }
+    }
+    const act = order.filter((x) => restU[x] > EPS && byKey[x].ws.every((w) => slots[w].includes(x)));
+    const give = (x: string, b: number) => {
+      if (b > 1e-9) {
+        gave = true;
+        burn[x] = (burn[x] || 0) + b;
+        const u = byKey[x];
+        for (let i = 0; i < u.ws.length; i++) used[u.ws[i]] += b * u.frac[i];
+      }
+    };
+    // The smallest advance its persons allow, and the person who sets it (first in name order on a tie).
+    const tightest = (x: string, avail: (w: string) => number): number => {
+      const u = byKey[x];
+      let best = Infinity;
+      let who = '';
+      for (let i = 0; i < u.ws.length; i++) {
+        const v = avail(u.ws[i]) / u.frac[i];
+        if (v < best || (v === best && persons.indexOf(u.ws[i]) < persons.indexOf(who))) {
+          best = v;
+          who = u.ws[i];
+        }
+      }
+      if (pacer[x] == null) pacer[x] = who;
+      return best;
+    };
+    const room = (x: string) => {
+      const u = byKey[x];
+      return Math.min(...u.ws.map((w, i) => (capOf(w) - used[w]) / u.frac[i]));
+    };
+    // 1. Parts served first take all they can, without sharing.
+    for (const x of act) if (prioSet.has(x)) give(x, Math.min(restU[x], tightest(x, (w) => capOf(w) - used[w])));
+    // 2-3. Each person's remaining capacity is sliced between her parts by rank (k..1), at the pace of the tightest person.
+    const left: Record<string, number> = {};
+    persons.forEach((w) => (left[w] = capOf(w) - used[w]));
+    const inStage = new Set(act);
+    for (const x of act) {
+      if (prioSet.has(x)) continue;
+      const slice = (w: string) => {
+        const list = slots[w].filter((y) => inStage.has(y) && !prioSet.has(y) && restU[y] > EPS).sort((a, b) => pos[a] - pos[b]);
+        const m = list.length;
+        const i = list.indexOf(x);
+        return (left[w] * (m - i)) / ((m * (m + 1)) / 2);
+      };
+      give(x, Math.min(restU[x], tightest(x, slice)));
+    }
+    // 4. What a part left unused goes back to its persons; parts take it in rank order.
+    for (const x of act) give(x, Math.min(restU[x] - (burn[x] || 0), room(x)));
+    // 5. Crumb: a part left with less than a tenth of a day is finished this week.
+    for (const x of act) {
+      if ((burn[x] || 0) > EPS) {
+        const r0 = restU[x] - burn[x];
+        if (r0 > EPS && r0 < 0.1) give(x, r0);
+      }
+    }
+    const row: Record<string, Record<string, number>> = {};
+    const front: Record<string, Set<string>> = {};
+    for (const x of order) {
+      if (!((burn[x] || 0) > EPS)) continue;
+      const u = byKey[x];
+      restU[x] -= burn[x];
+      if (restU[x] <= EPS && !u.blocked) live--;
+      if (start[u.id] == null) start[u.id] = wk;
+      if (partStart[x] == null) partStart[x] = wk;
+      partEnd[x] = wk;
+      const p = (pace[x] = pace[x] || {});
+      p[pacer[x]] = (p[pacer[x]] || 0) + 1;
+      for (let i = 0; i < u.ws.length; i++) {
+        const w = u.ws[i];
+        const r = (row[w] = row[w] || {});
+        r[u.id] = (r[u.id] || 0) + burn[x] * u.frac[i];
+        (front[w] = front[w] || new Set()).add(u.id);
+      }
+    }
+    for (const id of Object.keys(unitsOf)) {
+      if (doneWeek[id] == null && projDone(id) && start[id] != null) {
+        doneWeek[id] = wk;
+        end[id] = wk;
+      }
+    }
+    for (const w of Object.keys(front)) maxFront = Math.max(maxFront, front[w].size);
+    load.push(row);
+    const free: Record<string, number> = {};
+    for (const w of waiting) {
+      const f = Math.max(0, capOf(w) - used[w]);
+      if (f > EPS) {
+        free[w] = f;
+        idleTotal += f;
+      }
+    }
+    idle.push(free);
+    // Past the last "not before", a week where nothing could be given would repeat for ever.
+    if (!gave && wk > lastNotBefore) throw new Error(`roadmap calculation stalled at week ${wk}`);
+  }
+  const unitEnd: Record<string, number> = {};
+  units.forEach((u) => {
+    if (partEnd[u.key] != null && restU[u.key] <= EPS) unitEnd[u.key] = partEnd[u.key];
+  });
+  return { start, end, partStart, partEnd, unitEnd, restU, wait, pace, load, idle, idleTotal, maxFront, weeks: wk };
+}
+
+// ---------------------------------------------------------------------------
+// The plan: rank order, then the parts that miss their deadline served first.
+
+export function planPortfolio(
+  items: PlanningItem[],
+  k: number,
+  countBusiness: boolean,
+  capacity: Record<string, number>,
+  today: string,
+  options: PlanningCoreOptions,
+): PlanningCoreResult {
+  const byId: Record<string, PlanningItem> = {};
+  items.forEach((i) => (byId[i.id] = i));
+  const U = buildUnits(items, countBusiness, capacity, new Set(options.stalled || []));
+  const dl: Record<string, number> = {};
+  items.forEach((i) => {
+    if (i.deadline) dl[i.id] = lastWeekBy(i.deadline, today);
+  });
+  const idOf = (x: string) => U.byKey[x].id;
+  const run = (prio: string[]) => runWeeks(items, k, capacity, U, prio, today, options.allowPause);
+  const dUnits = U.units.filter((u) => byId[u.id].deadline && !u.blocked).map((u) => u.key);
+  const hold: Record<string, boolean> = {};
+  const missingU: Record<string, { personId: string; days: number }> = {};
+  let lane: string[] = [];
+  let r = run(lane);
+  for (let guard = 0; guard < dUnits.length; guard++) {
+    const add = dUnits.filter((x) => !lane.includes(x) && r.unitEnd[x] != null && r.unitEnd[x] > dl[idOf(x)]);
+    if (!add.length) break;
+    for (const x of add) {
+      // Does it hold when served alone, first?
+      const alone = run([x]);
+      const id = idOf(x);
+      hold[x] = alone.unitEnd[x] != null && alone.unitEnd[x] <= dl[id];
+      if (!hold[x]) {
+        const by: Record<string, number> = {};
+        const ws = U.byKey[x].ws;
+        alone.load.forEach((row, wk) => {
+          if (wk <= dl[id]) return;
+          for (const w of ws) if (row[w]?.[id]) by[w] = (by[w] || 0) + row[w][id];
+        });
+        const who = Object.keys(by).sort((a, b) => by[b] - by[a])[0];
+        missingU[x] = { personId: who, days: by[who] };
+      }
+    }
+    // A deadline that can hold goes before one that cannot; then the nearest date; then the rank.
+    lane = [...lane, ...add].sort((x, y) => {
+      if (hold[x] !== hold[y]) return hold[x] ? -1 : 1;
+      const dx = byId[idOf(x)].deadline as string;
+      const dy = byId[idOf(y)].deadline as string;
+      if (dx !== dy) return dx < dy ? -1 : 1;
+      return U.byKey[x].rank - U.byKey[y].rank;
+    });
+    r = run(lane);
+  }
+
+  const laneSet = new Set(lane);
+  const persons = Object.keys(capacity);
+  const nameRank = (w: string) => {
+    const i = persons.indexOf(w);
+    return i < 0 ? persons.length : i;
+  };
+  const projects: Record<string, PlanningProjectResult> = {};
+  for (const item of items) {
+    const id = item.id;
+    const units = U.unitsOf[id];
+    const parts: PlanningPartResult[] = units.map((u) => {
+      const a = r.wait[u.key];
+      const list = (m?: Map<string, PlaceHolder>) => (m ? [...m.values()] : []);
+      return {
+        persons: [...u.ws],
+        startWeek: r.partStart[u.key] ?? null,
+        endWeek: r.unitEnd[u.key] ?? null,
+        waitWeeks: a ? a.weeks - a.paused : 0,
+        pausedWeeks: a ? a.paused : 0,
+        waitHolders: list(a?.before),
+        pauseHolders: list(a?.during),
+      };
+    });
+    const endWeek = r.end[id] ?? null;
+    const startWeek = r.start[id] ?? null;
+    let partialEndWeek: number | null = null;
+    if (endWeek == null && startWeek != null) {
+      partialEndWeek = Math.max(...units.filter((u) => r.partEnd[u.key] != null).map((u) => r.partEnd[u.key]));
+    }
+    // Who holds the date: the persons whose part finishes last (independent), or the
+    // person whose slice set the pace most often (collaborative; first in name order on a tie).
+    let heldBy: string[] = [];
+    if (endWeek != null) {
+      if (item.mode === 'independent') {
+        heldBy = units.filter((u) => r.partEnd[u.key] === endWeek).map((u) => u.ws[0]);
+      } else {
+        const counts = r.pace[units[0].key] || {};
+        const best = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || nameRank(a) - nameRank(b))[0];
+        if (best) heldBy = [best];
+      }
+    }
+    const deadlineWeek = item.deadline ? dl[id] : null;
+    const missingParts = units.map((u) => missingU[u.key]).filter(Boolean);
+    const missing = missingParts.reduce<{ personId: string; days: number } | null>((m, x) => (!m || x.days > m.days ? x : m), null);
+    const deadlineGapWeeks = deadlineWeek != null && endWeek != null ? endWeek - deadlineWeek : null;
+    // A deadline that holds alone yet is missed names the deadlines served before it on its persons.
+    const lateBecause: string[] = [];
+    if (deadlineGapWeeks != null && deadlineGapWeeks > 0 && !missing) {
+      const mine = new Set(units.flatMap((u) => u.ws));
+      for (const x of lane) {
+        if (idOf(x) === id) break;
+        if (U.byKey[x].ws.some((w) => mine.has(w)) && !lateBecause.includes(idOf(x))) lateBecause.push(idOf(x));
+      }
+    }
+    projects[id] = {
+      startWeek,
+      endWeek,
+      partialEndWeek,
+      reason: U.unscheduled[id] ?? null,
+      parts,
+      heldBy,
+      servedFirst: units.some((u) => laneSet.has(u.key)),
+      deadlineWeek,
+      deadlineGapWeeks,
+      missing,
+      lateBecause,
+    };
+  }
+  return { projects, weeks: r.weeks, load: r.load, idle: r.idle, idleTotal: r.idleTotal, maxFront: r.maxFront };
+}

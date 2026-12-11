@@ -1,0 +1,149 @@
+import * as assert from 'node:assert/strict';
+import { PlanningItem, planPortfolio, weekFriday, weekIndex, weekMonday } from '../services/portfolio-planning-calculation';
+
+// The core of the roadmap calculation, on the rules the reference engine does
+// not cover. Every expected number below is worked out by hand in the comment
+// beside it. Capacities are in days per week.
+
+const plan = (items: PlanningItem[], cap: Record<string, number>, today = '2026-12-07', k = 1, allowPause = true, stalled?: string[]) =>
+  planPortfolio(items, k, false, cap, today, { allowPause, stalled });
+
+function weekZeroIsTheMondayOfTheGivenDay() {
+  // Week 0 runs from Monday 7 to Sunday 13 December 2026, whatever the given day.
+  for (const today of ['2026-12-07', '2026-12-09', '2026-12-13']) {
+    assert.equal(weekMonday(0, today), '2026-12-07', today);
+    assert.equal(weekFriday(0, today), '2026-12-11', today);
+    assert.equal(weekIndex('2026-12-14', today), 1, today);
+    // A starts no earlier than Monday 14: week 1, also on a Wednesday or a Sunday.
+    const r = plan([{ id: 'A', it: { X: 2 }, notBefore: '2026-12-14' }], { X: 2 }, today);
+    assert.equal(r.projects.A.startWeek, 1, today);
+    assert.equal(r.projects.A.endWeek, 1, today);
+  }
+}
+
+function aDeadlineHoldsWhenTheLastFridayIsNotAfterIt() {
+  // 4 days at 2 days a week: weeks 0 and 1, so the work ends on Friday 18 December.
+  const gap = (deadline: string) => plan([{ id: 'A', it: { X: 4 }, deadline }], { X: 2 }).projects.A;
+  // Friday 18: holds.
+  assert.equal(gap('2026-12-18').deadlineGapWeeks, 0);
+  assert.equal(gap('2026-12-18').servedFirst, false);
+  // Thursday 17: its own week is excluded, the last week allowed is week 0: missed by one week,
+  // served first, and 2 days of X fall after it.
+  const thursday = gap('2026-12-17');
+  assert.equal(thursday.deadlineWeek, 0);
+  assert.equal(thursday.deadlineGapWeeks, 1);
+  assert.equal(thursday.servedFirst, true);
+  assert.deepEqual(thursday.missing, { personId: 'X', days: 2 });
+  // Monday 21: week 2 is excluded, week 1 is allowed: holds.
+  assert.equal(gap('2026-12-21').deadlineWeek, 1);
+  assert.equal(gap('2026-12-21').deadlineGapWeeks, 0);
+}
+
+function twoDeadlinesServedFirstGoByDateThenRank() {
+  // One at a time on X (2 days a week). A (rank 1) is due Monday 28 December, B Friday 25:
+  // both allow week 2 at the latest. At their rank A is 0-2 and B 3-5: B misses; alone it
+  // holds (0-2), so it goes first; then A is 3-5 and misses; alone it holds too. Both hold
+  // alone: the nearer date wins, B before A. A misses by 3 weeks because of B.
+  const r = plan(
+    [
+      { id: 'A', it: { X: 6 }, deadline: '2026-12-28' },
+      { id: 'B', it: { X: 6 }, deadline: '2026-12-25' },
+    ],
+    { X: 2 },
+  );
+  assert.deepEqual([r.projects.B.startWeek, r.projects.B.endWeek, r.projects.B.deadlineGapWeeks], [0, 2, 0]);
+  assert.deepEqual([r.projects.A.startWeek, r.projects.A.endWeek, r.projects.A.deadlineGapWeeks], [3, 5, 3]);
+  assert.deepEqual(r.projects.A.lateBecause, ['B']);
+  assert.equal(r.projects.A.missing, null);
+}
+
+function blockersThatNeverFinishAndBlockersWithoutWork() {
+  // A has no work in scope: it holds nothing back, B starts at once.
+  // C waits for H, a project on hold that is not computed: C is not scheduled.
+  const r = plan(
+    [
+      { id: 'A', it: {} },
+      { id: 'B', it: { X: 2 }, after: ['A'] },
+      { id: 'C', it: { X: 2 }, after: ['H'] },
+    ],
+    { X: 2 },
+    '2026-12-07',
+    1,
+    true,
+    ['H'],
+  );
+  assert.equal(r.projects.B.startWeek, 0);
+  assert.equal(r.projects.B.endWeek, 0);
+  assert.deepEqual(r.projects.C.reason, { code: 'blocked', blockers: ['H'] });
+  assert.equal(r.projects.C.startWeek, null);
+  assert.equal(r.weeks, 1);
+}
+
+function theTightestPersonHoldsTheDateOfACollaborativeProject() {
+  // X carries a quarter of A (2 of 8 days), Y three quarters. X's 2 days allow 8 days a week,
+  // Y's 2 days allow 2.67: Y sets the pace every week and holds the date.
+  const r = plan([{ id: 'A', it: { X: 2, Y: 6 } }], { X: 2, Y: 2 });
+  assert.deepEqual(r.projects.A.heldBy, ['Y']);
+  assert.equal(r.projects.A.endWeek, 2);
+  // Even split, equal capacities: a tie every week, the first in name order holds the date.
+  const tie = plan([{ id: 'A', it: { Y: 4, X: 4 } }], { X: 2, Y: 2 });
+  assert.deepEqual(tie.projects.A.heldBy, ['X']);
+}
+
+function idleCapacityCountsOnlyWhileWorkWaitsForAPlace() {
+  // One project at a time. P1 (X 2, Y 8) goes at Y's pace, 2.5 days a week, 0.5 of them X's:
+  // weeks 0 to 3. P2's parts are free to start but have no place: X's 1.5 free days count,
+  // four weeks: 6. Y is fully used.
+  const r = plan(
+    [
+      { id: 'P1', it: { X: 2, Y: 8 } },
+      { id: 'P2', it: { X: 4, Y: 2 }, mode: 'independent' },
+    ],
+    { X: 2, Y: 2 },
+  );
+  assert.ok(Math.abs(r.idleTotal - 6) < 1e-9, String(r.idleTotal));
+  assert.ok(Math.abs(r.idle[0].X - 1.5) < 1e-9);
+  assert.equal(r.idle[0].Y, undefined);
+  const x = r.projects.P2.parts.find((p) => p.persons[0] === 'X');
+  assert.equal(x?.waitWeeks, 4);
+  assert.deepEqual(x?.waitHolders, [{ projectId: 'P1', personId: 'X', weeks: 4 }]);
+  // A dependency is not a lack of place: B waits for A while Y stays free, nothing counts.
+  const chain = plan(
+    [
+      { id: 'A', it: { X: 4 } },
+      { id: 'B', it: { Y: 2 }, after: ['A'] },
+    ],
+    { X: 2, Y: 2 },
+    '2026-12-07',
+    2,
+  );
+  assert.equal(chain.idleTotal, 0);
+}
+
+function anInterruptionNamesWhatTookThePlace() {
+  // Pause allowed, one at a time: P2's X part starts in week 0; P1 may start in week 2 and,
+  // better ranked, takes X back that week: P2 is interrupted one week, by P1.
+  const r = plan(
+    [
+      { id: 'P1', it: { X: 2 }, notBefore: '2026-12-21' },
+      { id: 'P2', it: { X: 8, Y: 2 }, mode: 'independent' },
+    ],
+    { X: 2, Y: 2 },
+  );
+  const x = r.projects.P2.parts.find((p) => p.persons[0] === 'X');
+  assert.equal(x?.pausedWeeks, 1);
+  assert.equal(x?.waitWeeks, 0);
+  assert.deepEqual(x?.pauseHolders, [{ projectId: 'P1', personId: 'X', weeks: 1 }]);
+  assert.equal(r.projects.P2.endWeek, 4);
+  // The weekly load: X works 2 days on P1 in week 2.
+  assert.deepEqual(r.load[2].X, { P1: 2 });
+}
+
+weekZeroIsTheMondayOfTheGivenDay();
+aDeadlineHoldsWhenTheLastFridayIsNotAfterIt();
+twoDeadlinesServedFirstGoByDateThenRank();
+blockersThatNeverFinishAndBlockersWithoutWork();
+theTightestPersonHoldsTheDateOfACollaborativeProject();
+idleCapacityCountsOnlyWhileWorkWaitsForAPlace();
+anInterruptionNamesWhatTookThePlace();
+console.log('portfolio-planning-calculation.spec: ok');
