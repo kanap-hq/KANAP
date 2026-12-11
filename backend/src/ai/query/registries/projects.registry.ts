@@ -1,4 +1,5 @@
 import { AiEntityFilterRegistry } from '../ai-filter.types';
+import { PROJECT_SCHEDULING_MODES } from '../../../portfolio/portfolio-project.entity';
 
 export const projectsRegistry: AiEntityFilterRegistry = {
   entityType: 'projects',
@@ -139,6 +140,34 @@ export const projectsRegistry: AiEntityFilterRegistry = {
       groupable: false,
       aggregable: true,
     },
+    deadline: {
+      ai: 'deadline',
+      grid: 'deadline',
+      type: 'date',
+      description: 'The date the project must be delivered by; null when it has none. Not the planned end.',
+      sortable: true,
+      groupable: false,
+      aggregable: true,
+    },
+    not_before: {
+      ai: 'not_before',
+      grid: 'not_before',
+      type: 'date',
+      description: 'The project starts no earlier than this date; null when it has none.',
+      sortable: true,
+      groupable: false,
+      aggregable: true,
+    },
+    scheduling_mode: {
+      ai: 'scheduling_mode',
+      grid: 'scheduling_mode',
+      type: 'set',
+      description: 'How the project team works on it (the project page\'s "Teamwork"): collaborative (together, the default) or independent (each on their own).',
+      values: [...PROJECT_SCHEDULING_MODES],
+      discoverable: true,
+      sortable: true,
+      groupable: true,
+    },
   },
   sortFields: {
     label: 'name',
@@ -148,6 +177,9 @@ export const projectsRegistry: AiEntityFilterRegistry = {
     execution_progress: 'execution_progress',
     planned_start: 'planned_start',
     planned_end: 'planned_end',
+    deadline: 'deadline',
+    not_before: 'not_before',
+    scheduling_mode: 'scheduling_mode',
     created_at: 'created_at',
     updated_at: 'updated_at',
   },
@@ -197,6 +229,7 @@ export const projectsRegistry: AiEntityFilterRegistry = {
         ],
       },
       origin: { expression: 'p.origin' },
+      scheduling_mode: { expression: 'p.scheduling_mode' },
       source: {
         expression: 'src.name',
         joins: [

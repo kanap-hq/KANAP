@@ -26,6 +26,7 @@ import {
   LINE_USAGE_LABELS,
   PROCESS_TYPE_LABELS,
   PROJECT_ORIGIN_LABELS,
+  PROJECT_SCHEDULING_MODE_LABELS,
   PROJECT_STATUS_LABELS,
   REQUEST_STATUS_LABELS,
   RUN_BUILD_LABELS,
@@ -395,6 +396,7 @@ export const AI_CODE_LISTS = {
   hostingModel: fixed('it:enums.hostingModel', HOSTING_MODEL_LABELS, { keys: camelKeys(HOSTING_MODEL_LABELS) }),
   projectStatus: fixed('portfolio:statuses.project', PROJECT_STATUS_LABELS),
   projectOrigin: fixed('portfolio:origin', PROJECT_ORIGIN_LABELS),
+  projectSchedulingMode: fixed('portfolio:workspace.project.schedulingModes', PROJECT_SCHEDULING_MODE_LABELS),
   phaseStatus: fixed('portfolio:statuses.phase', PHASE_STATUS_LABELS),
   milestoneStatus: fixed('portfolio:statuses.milestone', MILESTONE_STATUS_LABELS),
   requestStatus: fixed('portfolio:statuses.request', REQUEST_STATUS_LABELS),
@@ -583,6 +585,7 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
   projects: {
     status: one(L.projectStatus),
     origin: one(L.projectOrigin),
+    scheduling_mode: one(L.projectSchedulingMode),
   },
   requests: {
     status: one(L.requestStatus),

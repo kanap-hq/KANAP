@@ -1836,6 +1836,13 @@ async function testProjectScheduleDatesByKad(harness: Harness) {
       [seed.tenantId, seed.projectId],
     );
     assert.deepEqual(row, { deadline: '2027-03-31', not_before: '2027-01-04' }, 'Kad writes both dates');
+    // The project's context gives the days as written, and the mode with the words of the panel.
+    const contextRead = await harness.tools.execute(ctx, 'get_entity_context', { entity_type: 'projects', entity_id: seed.projectId }) as any;
+    const meta = contextRead.entity.metadata;
+    assert.deepEqual([meta.deadline, meta.not_before], ['2027-03-31', '2027-01-04'], 'the context gives the days');
+    assert.ok(meta.planned_start === null || /^\d{4}-\d{2}-\d{2}$/.test(meta.planned_start), `the planned start is a day (${JSON.stringify(meta.planned_start)})`);
+    assert.equal(meta.scheduling_mode, 'independent');
+    assert.equal(meta.scheduling_mode_name, 'Each on their own', 'the mode with its name');
     // A day that does not exist is refused at preview, as the write would; a date-time shows its day.
     await expectRejects(
       () => harness.tools.execute(ctx, 'update_business_record', {
