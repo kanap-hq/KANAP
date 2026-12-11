@@ -107,6 +107,26 @@ function writtenDates(r: RoadmapProject, p: PlanningProject): { start: string | 
   return { start: isStarted(p) && plannedStart && plannedEnd && plannedStart > plannedEnd ? r.start : plannedStart, end: plannedEnd };
 }
 
+/**
+ * The order a version keeps: the projects computed, in their order, and those read but not computed
+ * (on hold, without effort) at the place they held in the first of `references` that names them (the
+ * order sent, then the one in force): just above the first project placed after them there. A
+ * project no reference names goes last.
+ */
+function versionOrder(order: string[], notComputed: string[], references: Array<string[] | null>): string[] {
+  const out = [...order];
+  let left = notComputed;
+  for (const reference of references) {
+    const at = new Map((reference ?? []).map((id, i) => [id, i]));
+    for (const id of left.filter((x) => at.has(x)).sort((a, b) => at.get(a)! - at.get(b)!)) {
+      const next = out.findIndex((x) => at.has(x) && at.get(x)! > at.get(id)!);
+      out.splice(next < 0 ? out.length : next, 0, id);
+    }
+    left = left.filter((x) => !at.has(x));
+  }
+  return [...out, ...left];
+}
+
 /** One version and its projects, in two statements. */
 async function insertVersion(
   reader: RoadmapReader,
@@ -217,11 +237,14 @@ export async function validateRoadmap(writer: RoadmapReader, body: unknown, writ
   }
   const number = (inForceNumber ?? 0) + 1;
   const written = new Map(result.projects.map((r) => [r.projectId, writtenDates(r, byId.get(r.projectId)!)]));
-  const versionId = await insertVersion(writer, number, data.input.settings, result.validation.servedFirst, result.projects.map((r) => ({
-    projectId: r.projectId,
-    rank: r.rank,
-    start: written.get(r.projectId)?.start ?? null,
-    end: written.get(r.projectId)?.end ?? null,
+  const computed = new Set(result.order);
+  const notComputed = loaded.input.projects.filter((p) => !computed.has(p.id)).map((p) => p.id);
+  const kept = versionOrder(result.order, notComputed, [validation.rank ?? null, inForce.keptRank]);
+  const versionId = await insertVersion(writer, number, data.input.settings, result.validation.servedFirst, kept.map((id, i) => ({
+    projectId: id,
+    rank: i + 1,
+    start: written.get(id)?.start ?? null,
+    end: written.get(id)?.end ?? null,
   })));
 
   // The dates, project by project (`writtenDates`): a project not scheduled keeps its dates; one
