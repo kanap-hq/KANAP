@@ -90,17 +90,16 @@ export interface PlanningExclusion {
 /**
  * Signals that block nothing: an availability left at the default 5 days a
  * month; a side whose whole load goes to its lead for lack of a named person;
- * a project in progress still at 0 %; a side with remaining work and nobody
- * (its days are not planned).
+ * a project in progress still at 0 %. (A side counted with remaining work and
+ * nobody is not a signal: the end of its project is unknown, see the item.)
  */
-export type PlanningSignalCode = 'default_availability' | 'lead_only' | 'started_without_progress' | 'unstaffed_side';
+export type PlanningSignalCode = 'default_availability' | 'lead_only' | 'started_without_progress';
 
 export interface PlanningSignal {
   code: PlanningSignalCode;
   projectId?: string;
   personId?: string;
   side?: PlanningSideName;
-  days?: number;
 }
 
 /** Shares entered by hand that do not make 100 %: the days left out, or planned beyond the remaining work. */
@@ -197,6 +196,7 @@ export function preparePlanning(input: PlanningInput): PreparedPlanning {
   const shareGaps: PlanningShareGap[] = [];
   const computed: PlanningProject[] = [];
   const days: Record<string, { it: Record<string, number>; biz: Record<string, number> }> = {};
+  const unstaffedOf: Record<string, PlanningItem['unstaffed']> = {};
   const status = new Map<string, 'computed' | 'stalled' | 'nothing'>();
 
   for (const p of input.projects) {
@@ -225,6 +225,7 @@ export function preparePlanning(input: PlanningInput): PreparedPlanning {
     const perSide: { it: Record<string, number>; biz: Record<string, number> } = { it: {}, biz: {} };
     const pending: PlanningSignal[] = [];
     let staffed = false;
+    let unstaffed: PlanningItem['unstaffed'] = null;
     for (const { name, side, effort } of sides) {
       const remaining = Math.max(0, effort) * left;
       if (remaining <= 0) continue;
@@ -251,7 +252,7 @@ export function preparePlanning(input: PlanningInput): PreparedPlanning {
         if (side.leadId && members.length === 0) pending.push({ code: 'lead_only', projectId: p.id, side: name });
       }
       if (!shares.some((s) => s.pct > 0)) {
-        pending.push({ code: 'unstaffed_side', projectId: p.id, side: name, days: remaining });
+        unstaffed = { side: name, days: remaining };
         continue;
       }
       staffed = true;
@@ -265,6 +266,7 @@ export function preparePlanning(input: PlanningInput): PreparedPlanning {
     signals.push(...pending);
     if (p.status === 'in_progress' && !((p.progress ?? 0) > 0)) signals.push({ code: 'started_without_progress', projectId: p.id });
     days[p.id] = perSide;
+    if (unstaffed) unstaffedOf[p.id] = unstaffed;
     computed.push(p);
     status.set(p.id, 'computed');
   }
@@ -294,6 +296,7 @@ export function preparePlanning(input: PlanningInput): PreparedPlanning {
       ...(after.length ? { after } : {}),
       ...(p.notBefore ? { notBefore: p.notBefore } : {}),
       ...(p.deadline ? { deadline: p.deadline } : {}),
+      ...(unstaffedOf[id] ? { unstaffed: unstaffedOf[id] } : {}),
     };
   });
 

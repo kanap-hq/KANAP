@@ -180,6 +180,23 @@ function aPersonWithoutAvailability() {
   assert.equal(get(r, 'PRJ-3').partialEnd, '2026-12-25');
 }
 
+function aSideCountedWithNobody() {
+  // Business counted. PRJ-1: 6 IT days for Ann, weeks 0 and 1; 30 business days and nobody on
+  // that side. The IT side is planned, the end is unknown: 30 days are not planned. PRJ-2 waits
+  // for PRJ-1, which never finishes: not scheduled.
+  const r = computeRoadmap(
+    input([project('PRJ-1', { effortBusiness: 30 }), project('PRJ-2', { blockers: ['PRJ-1'], it: { leadId: 'Bob', memberIds: [] } })], {
+      settings: { maxParallel: 1, allowPause: true, countBusinessEffort: true },
+    }),
+    'propose',
+  );
+  const p = get(r, 'PRJ-1');
+  assert.deepEqual([p.start, p.end, p.partialEnd], ['2026-12-07', null, '2026-12-18']);
+  assert.deepEqual(p.reason, { code: 'unstaffed_side', side: 'business', days: 30 });
+  assert.deepEqual(p.validation, { plannedStart: '2026-12-07', plannedEnd: null });
+  assert.deepEqual(get(r, 'PRJ-2').reason, { code: 'blocked', blockers: ['PRJ-1'] });
+}
+
 function blockersOfEachKind() {
   const r = computeRoadmap(
     input(
@@ -247,6 +264,7 @@ deadlinesOnOpeningWithTheStartsInForce();
 lateAgainstTheEndInForceAndProjectsWithoutDates();
 whoHoldsTheDateOfACollaborativeProject();
 aPersonWithoutAvailability();
+aSideCountedWithNobody();
 blockersOfEachKind();
 validateThenReopenShowsNoGap();
 console.log('portfolio-planning-roadmap.spec: ok');

@@ -124,7 +124,7 @@ function whatIsNotComputedAndTheSignals() {
         project('PRJ-3', { it: { leadId: null, memberIds: [] } }),
         // In progress at 0 %, and all the load on its lead for lack of a named person.
         project('PRJ-4', { status: 'in_progress', it: { leadId: 'Eve', memberIds: [] } }),
-        // Business counted: 10 business days and nobody on that side; IT goes on.
+        // Business counted: 10 business days and nobody on that side; IT is planned, the end is unknown.
         project('PRJ-5', { effortBusiness: 10, it: { leadId: 'Ann', memberIds: ['Bob'] } }),
       ],
       { people: [person('Ann'), person('Bob'), person('Eve', 5)], settings: { maxParallel: 2, allowPause: true, countBusinessEffort: true } },
@@ -139,10 +139,11 @@ function whatIsNotComputedAndTheSignals() {
   assert.deepEqual(prepared.signals, [
     { code: 'lead_only', projectId: 'PRJ-4', side: 'it' },
     { code: 'started_without_progress', projectId: 'PRJ-4' },
-    { code: 'unstaffed_side', projectId: 'PRJ-5', side: 'business', days: 10 },
     // Eve is left at the default 5 days a month.
     { code: 'default_availability', personId: 'Eve' },
   ]);
+  assert.deepEqual(prepared.items[1].unstaffed, { side: 'business', days: 10 });
+  assert.deepEqual(prepared.items[1].it, { Ann: 1, Bob: 9 });
 }
 
 function blockersThatHoldNothingAndBlockersThatNeverFinish() {

@@ -34,6 +34,8 @@ export interface PlanningItem {
    * as when proposing; a part still late with the starts in force joins them.
    */
   startInForce?: string | null;
+  /** A side counted with remaining days and nobody: the other side is planned, the end is unknown. */
+  unstaffed?: { side: 'it' | 'business'; days: number } | null;
 }
 
 export interface PlanningCoreOptions {
@@ -43,8 +45,12 @@ export interface PlanningCoreOptions {
   stalled?: string[];
 }
 
-/** beyond_horizon: work left at the horizon (or a start after it); the project is computed, its end is unknown. */
-export type UnscheduledCode = 'no_availability' | 'blocked' | 'loop' | 'beyond_horizon';
+/**
+ * The end is unknown. no_availability, blocked, loop: not scheduled (an independent project
+ * plans its other parts). unstaffed_side: a side counted has days and nobody, the other side is
+ * planned. beyond_horizon: work left at the horizon, or a start after it.
+ */
+export type UnscheduledCode = 'no_availability' | 'blocked' | 'loop' | 'unstaffed_side' | 'beyond_horizon';
 
 export interface UnscheduledReason {
   code: UnscheduledCode;
@@ -52,6 +58,9 @@ export interface UnscheduledReason {
   persons?: string[];
   /** blocked or loop: the blockers that never finish. */
   blockers?: string[];
+  /** unstaffed_side: the side without anyone and its days not planned. */
+  side?: 'it' | 'business';
+  days?: number;
 }
 
 export interface PlaceHolder {
@@ -223,8 +232,8 @@ function buildUnits(items: PlanningItem[], countBusiness: boolean, capacity: Rec
   });
 
   // A project finishes some day when all its persons have availability
-  // (collaborative) or every part does (independent), and all its blockers
-  // finish. Fixed point: a loop never finishes. A project without work in
+  // (collaborative) or every part does (independent), every side counted has
+  // someone, and all its blockers finish. Fixed point: a loop never finishes. A project without work in
   // scope finishes at once and holds nothing back.
   const byId: Record<string, PlanningItem> = {};
   items.forEach((i) => (byId[i.id] = i));
@@ -237,7 +246,7 @@ function buildUnits(items: PlanningItem[], countBusiness: boolean, capacity: Rec
     changed = false;
     for (const it of items) {
       if (ends[it.id]) continue;
-      const free = unitsOf[it.id].length === 0 || (!zeroOf[it.id].length && blockersOf(it.id).every((b) => ends[b]));
+      const free = unitsOf[it.id].length === 0 || (!zeroOf[it.id].length && !it.unstaffed && blockersOf(it.id).every((b) => ends[b]));
       if (free) {
         ends[it.id] = true;
         changed = true;
@@ -269,6 +278,8 @@ function buildUnits(items: PlanningItem[], countBusiness: boolean, capacity: Rec
       unscheduled[it.id] = { code: 'no_availability', persons: zeroOf[it.id], ...(bad.length ? { blockers: bad } : {}) };
     } else if (bad.length) {
       unscheduled[it.id] = { code: inLoop(it.id) ? 'loop' : 'blocked', blockers: bad };
+    } else if (it.unstaffed) {
+      unscheduled[it.id] = { code: 'unstaffed_side', side: it.unstaffed.side, days: it.unstaffed.days };
     }
   }
   for (const u of units) u.blocked = u.zero.length > 0 || !depOk[u.id];
@@ -577,7 +588,7 @@ export function planPortfolio(
         pauseHolders: list(a?.during),
       };
     });
-    const endWeek = r.end[id] ?? null;
+    const endWeek = item.unstaffed ? null : (r.end[id] ?? null);
     const startWeek = r.start[id] ?? null;
     let partialEndWeek: number | null = null;
     const finished = units.filter((u) => r.unitEnd[u.key] != null).map((u) => r.unitEnd[u.key]);
