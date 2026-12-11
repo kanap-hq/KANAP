@@ -5,7 +5,7 @@ import { Application } from '../application.entity';
 import { ApplicationLink } from '../application-link.entity';
 import { ApplicationsListService } from './applications-list.service';
 import { ApplicationsCrudService } from './applications-crud.service';
-import { ApplicationsOwnersService } from './applications-owners.service';
+import { ApplicationsOwnersService, type ApplicationAudienceInput } from './applications-owners.service';
 import { ApplicationsInstancesService } from './applications-instances.service';
 import { ApplicationsResidencyService } from './applications-residency.service';
 import { ApplicationsStructureService } from './applications-structure.service';
@@ -202,7 +202,11 @@ export class ApplicationsService {
     return this.ownersService.bulkReplaceOwners(appId, owners, userId, opts);
   }
 
-  // Companies (Audience)
+  // Companies and departments (Audience)
+  replaceCompaniesAndDepartments(appId: string, body: ApplicationAudienceInput, userId?: string | null, opts?: ServiceOpts) {
+    return this.ownersService.replaceCompaniesAndDepartments(appId, body, userId, opts);
+  }
+
   listCompanies(appId: string, opts?: ServiceOpts) {
     return this.ownersService.listCompanies(appId, opts);
   }

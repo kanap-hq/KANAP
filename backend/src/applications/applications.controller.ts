@@ -1,6 +1,6 @@
 import { ImportRoute } from '../audit/security-events';
 import { languageOf } from '../common/csv-sheet';
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { requestContextMissing, businessContributorNoAccess, businessContributorScope } from '../auth/module-right-required';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
@@ -57,6 +57,7 @@ import { cancelCreation, readCreationChanges, withCreationToken } from '../commo
 import type { CreationChanges } from '../common/creation/creation-changes';
 import { assertLinkedModuleRead, assertLinkedRecordsReadable } from '../common/relations/linked-reads';
 import { budgetLineIdsByNature, joinLinkedLines, joinReplacements, type LinkedBudgetLine } from '../spend/budget-line-links';
+import type { ApplicationAudience, ApplicationAudienceInput } from './services/applications-owners.service';
 
 @UseGuards(JwtAuthGuard)
 @Controller('applications')
@@ -774,6 +775,21 @@ export class ApplicationsController {
   }
 
   // Audience: companies & departments
+  /**
+   * The whole audience at once: `all_companies` (the whole group), `company_ids`, `department_ids`.
+   * A department of a company not chosen is refused; the answer is the audience as stored.
+   */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Put(':id/companies-and-departments')
+  replaceCompaniesAndDepartments(
+    @Param('id') id: string,
+    @Body() body: ApplicationAudienceInput,
+    @Tenant() ctx: TenantRequest,
+  ): Promise<ApplicationAudience> {
+    return this.svc.replaceCompaniesAndDepartments(id, body ?? {}, ctx.userId || null, { manager: ctx.manager });
+  }
+
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'reader')
   @Get(':id/companies')

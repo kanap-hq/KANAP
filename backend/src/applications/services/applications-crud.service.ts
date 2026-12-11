@@ -12,7 +12,7 @@ import { assertWebLinkUrl } from '../../common/web-link-url';
 import { Application } from '../application.entity';
 import { ApplicationOwner } from '../application-owner.entity';
 import { ApplicationCompany } from '../application-company.entity';
-import { ApplicationDepartment } from '../application-department.entity';
+import { readApplicationDepartments } from './applications-owners.service';
 import { ApplicationLink } from '../application-link.entity';
 import { ApplicationAttachment } from '../application-attachment.entity';
 import { ApplicationDataResidency } from '../application-data-residency.entity';
@@ -106,7 +106,8 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
       [appId, app.tenant_id],
     ).then((rows: OwnerQueryRow[]) => rows.map((row) => ({ ...row, full_name: row.full_name || row.email || row.user_id })));
     const companies = await mg.getRepository(ApplicationCompany).find({ where: { application_id: appId } as any });
-    const departments = await mg.getRepository(ApplicationDepartment).find({ where: { application_id: appId } as any });
+    // Each department with its company; `all_companies` (the whole group) is on the row.
+    const departments = await readApplicationDepartments(mg, app.tenant_id, appId);
     const links = await mg.getRepository(ApplicationLink).find({ where: { application_id: appId } as any });
     const attachments = await mg.getRepository(ApplicationAttachment).find({ where: { application_id: appId } as any, order: { uploaded_at: 'DESC' as any } });
     const data_residency = await mg.getRepository(ApplicationDataResidency).find({ where: { application_id: appId } as any });
