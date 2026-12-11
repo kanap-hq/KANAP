@@ -632,7 +632,7 @@ Version Management
 
 Sub-resources
 - Owners: `GET /applications/:id/owners`, `POST /applications/:id/owners/bulk-replace`
-- Audience: `GET /applications/:id/companies`, `POST /applications/:id/companies/bulk-replace`, equivalent endpoints for departments
+- Audience: `PUT /applications/:id/companies-and-departments` (member) replaces the whole audience by difference: body `{ all_companies, company_ids, department_ids }`, answer `{ all_companies, companies, departments }` (each department with its `company_id`). A company without a chosen department counts whole, one with chosen departments counts by them; a department of a company not chosen is refused (400 `APPLICATION_DEPARTMENT_OUTSIDE_COMPANIES`), as a newly chosen disabled company or department (`APPLICATION_COMPANY_INACTIVE`, `APPLICATION_DEPARTMENT_INACTIVE`). `all_companies` (the whole group) keeps one row per company of the workspace, new companies included. `GET /applications/:id/companies` and `GET /applications/:id/departments` read; the former `POST /applications/:id/companies/bulk-replace` (removes the departments of a company removed) and `POST /applications/:id/departments/bulk-replace` (adds their missing companies) go through the same writer
 - Links/Attachments: CRUD endpoints under `/applications/:id/(links|attachments)` plus download/delete helpers
 - Compliance: `GET`/`POST bulk-replace` for `/applications/:id/data-residency`
 - Suites: `GET /applications/:id/suites`, `POST /applications/:id/suites/bulk-replace`, `GET /applications/:id/components`
