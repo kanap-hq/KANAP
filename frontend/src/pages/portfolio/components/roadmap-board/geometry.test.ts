@@ -101,14 +101,15 @@ describe('the runs of a bar', () => {
   const zero = toDay('2026-12-07');
 
   it('draws the wait apart from the work', () => {
-    expect(barRuns(zero, { start: '2026-12-07', firstWork: '2026-12-21', end: '2027-01-08' }, undefined, 0)).toEqual([
+    expect(barRuns(zero, { start: '2026-12-07', firstWork: '2026-12-21', end: '2027-01-08' }, undefined)).toEqual([
       { from: 0, to: 2, kind: 'wait' },
       { from: 2, to: 5, kind: 'work' },
     ]);
   });
 
-  it('shows a pause where the project has no day', () => {
-    expect(barRuns(zero, { start: '2026-12-07', firstWork: '2026-12-07', end: '2027-01-08' }, [2, 0, 0, 1, 1], 2)).toEqual([
+  it('draws thin every week without a day of work, whatever the pause count says', () => {
+    // The answer counts no pause (no place lost), but the project has no day in weeks 1 and 2.
+    expect(barRuns(zero, { start: '2026-12-07', firstWork: '2026-12-07', end: '2027-01-08' }, [2, 0, 0, 1, 1])).toEqual([
       { from: 0, to: 1, kind: 'work' },
       { from: 1, to: 3, kind: 'pause' },
       { from: 3, to: 5, kind: 'work' },
@@ -116,7 +117,7 @@ describe('the runs of a bar', () => {
   });
 
   it('draws nothing for a project not scheduled', () => {
-    expect(barRuns(zero, { start: null, firstWork: null, end: null }, undefined, 0)).toEqual([]);
+    expect(barRuns(zero, { start: null, firstWork: null, end: null }, undefined)).toEqual([]);
   });
 });
 

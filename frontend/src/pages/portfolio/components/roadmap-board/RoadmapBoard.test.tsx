@@ -125,6 +125,9 @@ describe('RoadmapBoard', () => {
     expect(within(late).getByText('+3 wk')).toHaveClass('rb-alert');
     expect(late).toHaveAccessibleName(/3 weeks late/);
     expect(late.querySelector('.rb-inforce')).not.toBeNull();
+    // No day in its third and fourth weeks, though the answer counts no pause: drawn thin.
+    expect(late.querySelectorAll('.rb-bar')).toHaveLength(2);
+    expect(late.querySelectorAll('.rb-wait')).toHaveLength(1);
     // A proposal shows the gap without the alert.
     cleanup();
     renderBoard(roadmap({ launch: 'propose' }));

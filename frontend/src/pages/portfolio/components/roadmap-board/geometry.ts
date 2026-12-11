@@ -253,29 +253,26 @@ export interface Run {
 }
 
 /**
- * The runs of a bar in weeks: waiting for a place (from the start, the first week it holds a
- * place, to the first week of work), then work, cut by the weeks without any day when the
- * calculation counts paused weeks.
+ * The runs of a bar in weeks, from its start (the first week it holds a place) to its end: a week
+ * with days of work is work; a week without any is drawn thin, as waiting before the first week of
+ * work and as a pause after it. Read from the load of each week, not from the wait and pause counts
+ * (those count places lost, not weeks without work). Without any load, everything from the first
+ * week of work on is work.
  */
 export function barRuns(
   weekZero: number,
   dates: { start: string | null; firstWork: string | null; end: string | null },
   perWeek: number[] | undefined,
-  pausedWeeks: number,
 ): Run[] {
   if (!dates.start || !dates.firstWork) return [];
   const week = (ymd: string) => Math.floor((toDay(ymd) - weekZero) / 7);
-  const start = week(dates.start);
+  const start = Math.min(week(dates.start), week(dates.firstWork));
   const firstWork = week(dates.firstWork);
   const end = dates.end ? Math.max(firstWork, week(dates.end)) : firstWork;
   const runs: Run[] = [];
-  if (firstWork > start) runs.push({ from: start, to: firstWork, kind: 'wait' });
-  if (pausedWeeks <= 0 || !perWeek) {
-    runs.push({ from: firstWork, to: end + 1, kind: 'work' });
-    return runs;
-  }
-  for (let w = firstWork; w <= end; w += 1) {
-    const kind = w === firstWork || w === end || (perWeek[w] ?? 0) > 0 ? 'work' : 'pause';
+  for (let w = start; w <= end; w += 1) {
+    const worked = w === firstWork || w === end || (perWeek ? (perWeek[w] ?? 0) > 0 : w > firstWork);
+    const kind = worked ? 'work' : w < firstWork ? 'wait' : 'pause';
     const last = runs[runs.length - 1];
     if (last && last.kind === kind && last.to === w) last.to = w + 1;
     else runs.push({ from: w, to: w + 1, kind });
@@ -285,16 +282,23 @@ export function barRuns(
 
 /** The runs of a whole project: its own dates, cut by the weeks where nobody works on it. */
 export function projectRuns(project: RoadmapProject, weekZero: number, index: LoadIndex): Run[] {
-  const paused = project.parts.reduce((total, part) => total + part.pausedWeeks, 0);
-  return barRuns(weekZero, { start: project.start, firstWork: project.firstWork, end: project.end ?? project.partialEnd }, index.byProject.get(project.key), paused);
+  return barRuns(weekZero, { start: project.start, firstWork: project.firstWork, end: project.end ?? project.partialEnd }, index.byProject.get(project.key));
 }
 
-/** The runs of each part of a project worked each on their own, cut by its persons' weeks without a day. */
+/**
+ * The runs of each part of a project worked each on their own, cut by its persons' weeks without
+ * a day. When persons are put together by team, two parts of one team share their days.
+ */
 export function partRuns(project: RoadmapProject, weekZero: number, index: LoadIndex): Run[][] {
   return project.parts.map((part) => {
     const perWeek = sumRows(part.who.map((who) => index.byProjectWho.get(`${project.key}|${whoKey(who)}`)));
-    return barRuns(weekZero, part, perWeek, part.pausedWeeks);
+    return barRuns(weekZero, part, perWeek);
   });
+}
+
+/** Weeks of a kind in runs. */
+export function weeksOf(runs: Run[], kind: Run['kind']): number {
+  return runs.reduce((total, run) => total + (run.kind === kind ? run.to - run.from : 0), 0);
 }
 
 export type GapKind = 'late' | 'early' | 'same' | 'none' | 'unknownEnd' | 'unscheduled';
