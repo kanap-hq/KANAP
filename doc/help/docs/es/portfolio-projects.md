@@ -14,7 +14,7 @@ Para la secuenciación a nivel de portafolio y el trabajo de hoja de ruta, use [
 ## Permisos
 
 - `portfolio_projects:reader`: abrir la lista y ver los espacios de trabajo de proyecto
-- `portfolio_projects:contributor`: actualizar el documento gestionado **Propósito**, registrar tiempo en el proyecto (entradas de gastos generales del proyecto y entradas en tareas del proyecto) y mantener los registros vinculados, los enlaces y los archivos de la pestaña **Relaciones** (las dependencias requieren `portfolio_projects:member`)
+- `portfolio_projects:contributor`: actualizar el documento gestionado **Propósito**, cambiar las fechas planificadas, registrar tiempo en el proyecto (entradas de gastos generales del proyecto y entradas en tareas del proyecto) y mantener los registros vinculados, los enlaces y los archivos de la pestaña **Relaciones** (las dependencias requieren `portfolio_projects:member`)
 - `portfolio_projects:member`: crear proyectos y gestionar datos del proyecto, estado, equipo, relaciones, cronograma, esfuerzo, tareas, evaluación, comentarios y decisiones
 - `portfolio_projects:admin`: incluye las capacidades del nivel miembro y también puede importar y exportar, guardar sobrescrituras de prioridad y mantener entradas de tiempo de gastos generales de otros usuarios
 - `portfolio_costs:reader`: ver la pestaña [Costes](#costs) de los proyectos que puede abrir
@@ -144,8 +144,11 @@ Trate el panel de propiedades como la tarjeta de identidad persistente del proye
 - Origen, Categoría, Línea
 - Empresa, Departamento
 - Inicio planificado, Fin planificado
+- No antes de, Fecha límite, Trabajo en equipo
 
 Estos campos impulsan los informes, la planificación, el filtrado y el contexto predeterminado del portafolio. Las elecciones de clasificación son especialmente importantes porque afectan a dónde aparece el proyecto en el análisis cruzado del portafolio.
+
+**No antes de** es el primer día en que el proyecto puede empezar. **Fecha límite** es la fecha en que debe estar terminado. Una fecha «No antes de» posterior a la fecha límite se rechaza. **Trabajo en equipo** indica cómo se reparten el trabajo los colaboradores: con **Juntos**, el valor por defecto de un proyecto nuevo, trabajan en él al mismo tiempo; con **Cada uno por su cuenta**, cada uno trabaja en su parte cuando está disponible. El generador de hoja de ruta sigue este ajuste (consulte [Planificación del portafolio](portfolio-planning.md#teamwork)). Estos tres campos requieren `portfolio_projects:member`.
 
 Una línea pertenece a su categoría y un departamento a su empresa, en esta página, en las importaciones y con Kad: una línea indicada sola aporta su categoría, y una línea de otra categoría se rechaza, al igual que un departamento de otra empresa. Cambiar solo la categoría vacía una línea de otra categoría, y cambiar solo la empresa vacía un departamento de otra empresa.
 
@@ -516,6 +519,7 @@ Las importaciones están diseñadas para cambios masivos controlados:
 - valide antes de importar
 - elija si el archivo crea proyectos, los actualiza o ambas cosas
 - en un proyecto que el archivo actualiza, una celda vacía conserva el valor guardado, y `-` lo borra, incluido el `purpose`. `-` no puede borrar el origen: la fila se rechaza. Vea [Celdas vacías y `-`](csv-files.md#empty-cells-and-clearing)
+- las columnas `deadline`, `not_before` y `scheduling_mode` contienen la fecha límite, la fecha «No antes de» y el trabajo en equipo (`collaborative` para Juntos, `independent` para Cada uno por su cuenta, o el nombre en cualquiera de los cuatro idiomas). Una fila nueva sin trabajo en equipo trabaja Juntos. Una fila cuya fecha «No antes de» es posterior a su fecha límite se rechaza
 - una fila nueva sin procedencia se guarda como Histórico. Una fila nueva cuya procedencia es `standard` se rechaza: la procedencia Solicitud proviene de la conversión de una solicitud. Un proyecto que ya tiene esa procedencia la conserva cuando el archivo actualiza la fila
 
 La importación masiva es útil para mantenimiento del portafolio a gran escala, pero no es un atajo a la gobernanza del proyecto. La planificación de fases, las tareas, el conocimiento y el control continuo de entrega siguen perteneciendo al espacio de trabajo.

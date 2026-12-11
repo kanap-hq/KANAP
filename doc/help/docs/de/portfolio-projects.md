@@ -14,7 +14,7 @@ Für portfolio-weite Sequenzierung und Roadmap-Arbeit verwenden Sie [Portfolio-P
 ## Berechtigungen
 
 - `portfolio_projects:reader`: die Liste öffnen und Projekt-Arbeitsbereiche anzeigen
-- `portfolio_projects:contributor`: das verwaltete Dokument **Zweck** aktualisieren, Zeit auf dem Projekt erfassen (Projekt-Overhead-Einträge und Einträge auf Projektaufgaben) und im Reiter **Beziehungen** verknüpfte Datensätze, Links und Dateien pflegen (Abhängigkeiten erfordern `portfolio_projects:member`)
+- `portfolio_projects:contributor`: das verwaltete Dokument **Zweck** aktualisieren, die geplanten Termine ändern, Zeit auf dem Projekt erfassen (Projekt-Overhead-Einträge und Einträge auf Projektaufgaben) und im Reiter **Beziehungen** verknüpfte Datensätze, Links und Dateien pflegen (Abhängigkeiten erfordern `portfolio_projects:member`)
 - `portfolio_projects:member`: Projekte erstellen und Projektdaten, Status, Team, Beziehungen, Zeitleiste, Aufwand, Aufgaben, Bewertung, Kommentare und Entscheidungen verwalten
 - `portfolio_projects:admin`: enthält die Member-Funktionen und kann auch importieren und exportieren, Prioritäts-Überschreibungen speichern und Projekt-Overhead-Zeiteinträge anderer Benutzer pflegen
 - `portfolio_costs:reader`: den Reiter [Kosten](#costs) der Projekte sehen, die Sie öffnen können
@@ -144,8 +144,11 @@ Behandeln Sie den Eigenschaftenbereich als die persistente Identitätskarte des 
 - Quelle, Kategorie, Stream
 - Unternehmen, Abteilung
 - Geplanter Start, Geplantes Ende
+- Nicht vor, Frist, Teamarbeit
 
 Diese Felder treiben Berichterstattung, Planung, Filterung und den standardmäßigen Portfolio-Kontext an. Klassifizierungswahlen sind besonders wichtig, weil sie beeinflussen, wo das Projekt in der portfolio-übergreifenden Analyse erscheint.
+
+**Nicht vor** ist der erste Tag, an dem das Projekt beginnen darf. **Frist** ist das Datum, bis zu dem es abgeschlossen sein muss. Ein Datum „Nicht vor“ nach der Frist wird abgelehnt. **Teamarbeit** legt fest, wie die Mitwirkenden die Arbeit teilen: Bei **Gemeinsam**, der Vorgabe für ein neues Projekt, arbeiten sie gleichzeitig daran; bei **Jeder für sich** bearbeitet jeder seinen Anteil, sobald er verfügbar ist. Der Roadmap-Generator folgt dieser Einstellung (siehe [Portfolio-Planung](portfolio-planning.md#teamwork)). Diese drei Felder erfordern `portfolio_projects:member`.
 
 Ein Stream gehört zu seiner Kategorie und eine Abteilung zu ihrem Unternehmen, auf dieser Seite, in Importen und mit Kad: Ein allein angegebener Stream bringt seine Kategorie mit, und ein Stream einer anderen Kategorie wird abgelehnt, ebenso eine Abteilung eines anderen Unternehmens. Wird nur die Kategorie geändert, wird ein Stream einer anderen Kategorie geleert, und wird nur das Unternehmen geändert, wird eine Abteilung eines anderen Unternehmens geleert.
 
@@ -516,6 +519,7 @@ Importe sind für kontrollierte Massenänderungen ausgelegt:
 - validieren Sie vor dem Import
 - wählen Sie, ob die Datei Projekte anlegt, sie aktualisiert oder beides
 - bei einem Projekt, das die Datei aktualisiert, behält eine leere Zelle den gespeicherten Wert, und `-` leert ihn, auch den `purpose`. `-` kann die Herkunft nicht leeren: Die Zeile wird abgelehnt. Siehe [Leere Zellen und `-`](csv-files.md#empty-cells-and-clearing)
+- die Spalten `deadline`, `not_before` und `scheduling_mode` enthalten die Frist, das Datum „Nicht vor“ und die Teamarbeit (`collaborative` für Gemeinsam, `independent` für Jeder für sich, oder den Namen in einer der vier Sprachen). Eine neue Zeile ohne Teamarbeit arbeitet Gemeinsam. Eine Zeile, deren Datum „Nicht vor“ nach ihrer Frist liegt, wird abgelehnt
 - eine neue Zeile ohne Herkunft wird als Altbestand gespeichert. Eine neue Zeile mit der Herkunft `standard` wird abgelehnt: Die Herkunft Anfrage entsteht durch die Umwandlung einer Anfrage. Ein Projekt, das diese Herkunft bereits hat, behält sie, wenn die Datei die Zeile aktualisiert
 
 Massenimport ist nützlich für die Pflege großer Portfolios, aber er ist keine Abkürzung um die Projekt-Governance herum. Phasenplanung, Aufgaben, Wissen und laufende Lieferkontrolle gehören weiterhin in den Arbeitsbereich.

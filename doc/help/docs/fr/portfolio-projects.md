@@ -14,7 +14,7 @@ Pour le séquencement à l'échelle du portefeuille et le travail de roadmap, ut
 ## Autorisations
 
 - `portfolio_projects:reader` : ouvrir la liste et consulter les espaces de travail des projets
-- `portfolio_projects:contributor` : mettre à jour le document **Objectif** managé, saisir du temps sur le projet (saisies de gestion de projet et saisies sur les tâches du projet), et maintenir les enregistrements liés, les liens et les fichiers de l'onglet **Relations** (les dépendances demandent `portfolio_projects:member`)
+- `portfolio_projects:contributor` : mettre à jour le document **Objectif** managé, changer les dates prévues, saisir du temps sur le projet (saisies de gestion de projet et saisies sur les tâches du projet), et maintenir les enregistrements liés, les liens et les fichiers de l'onglet **Relations** (les dépendances demandent `portfolio_projects:member`)
 - `portfolio_projects:member` : créer des projets et gérer les données du projet, statut, équipe, relations, planning, charge, tâches, évaluation, commentaires et décisions
 - `portfolio_projects:admin` : inclut les capacités du niveau membre et peut également importer et exporter, enregistrer les remplacements de priorité et maintenir les saisies de temps de gestion de projet d'autres utilisateurs
 - `portfolio_costs:reader` : voir l'onglet [Coûts](#costs) des projets que vous pouvez ouvrir
@@ -144,8 +144,11 @@ Traitez le panneau Propriétés comme la carte d'identité persistante du projet
 - Source, Catégorie, Filière
 - Société, Département
 - Début planifié, Fin planifiée
+- Pas avant, Échéance, Travail en équipe
 
 Ces champs pilotent le reporting, la planification, le filtrage et le contexte par défaut du portefeuille. Les choix de classification sont particulièrement importants car ils affectent où le projet apparaît dans l'analyse multi-portefeuille.
+
+**Pas avant** est le premier jour où le projet peut commencer. **Échéance** est la date à laquelle il doit être terminé. Une date « Pas avant » postérieure à l'échéance est refusée. **Travail en équipe** dit comment les contributeurs se partagent le travail : avec **Ensemble**, le choix par défaut d'un nouveau projet, ils y travaillent en même temps ; avec **Chacun pour soi**, chacun travaille sa part quand il est disponible. Le générateur de roadmap suit ce réglage (voir [Planification du portefeuille](portfolio-planning.md#teamwork)). Ces trois champs demandent `portfolio_projects:member`.
 
 Une filière appartient à sa catégorie et un département à sa société, sur cette page, dans les imports et avec Kad : une filière indiquée seule apporte sa catégorie, et une filière d'une autre catégorie est refusée, comme un département d'une autre société. Changer seulement la catégorie vide une filière d'une autre catégorie, et changer seulement la société vide un département d'une autre société.
 
@@ -516,6 +519,7 @@ Les imports sont conçus pour des changements en masse contrôlés :
 - validez avant d'importer
 - choisissez si le fichier crée des projets, les met à jour, ou les deux
 - sur un projet que le fichier met à jour, une cellule vide garde la valeur enregistrée, et `-` l'efface, `purpose` compris. `-` ne peut pas effacer l'origine : la ligne est refusée. Voir [Cellules vides et `-`](csv-files.md#empty-cells-and-clearing)
+- les colonnes `deadline`, `not_before` et `scheduling_mode` portent l'échéance, la date « Pas avant » et le travail en équipe (`collaborative` pour Ensemble, `independent` pour Chacun pour soi, ou le nom dans l'une des quatre langues). Une nouvelle ligne sans travail en équipe travaille Ensemble. Une ligne dont la date « Pas avant » vient après son échéance est refusée
 - une nouvelle ligne sans origine est enregistrée comme Historique. Une nouvelle ligne dont l'origine est `standard` est refusée : l'origine Demande vient de la conversion d'une demande. Un projet qui a déjà cette origine la conserve lorsque le fichier met la ligne à jour
 
 L'import en masse est utile pour la maintenance à grande échelle du portefeuille, mais ce n'est pas un raccourci pour contourner la gouvernance projet. La planification des phases, les tâches, les connaissances et le contrôle continu de la livraison restent dans l'espace de travail.

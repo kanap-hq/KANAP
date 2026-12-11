@@ -363,6 +363,7 @@ Le flux de conversion vous permet de :
 
 - confirmer ou ajuster le nom du projet
 - définir les dates de début et de fin planifiées
+- fixer une échéance, proposée à partir de la date de livraison cible de la demande
 - examiner le texte d'Objectif courant
 - reporter la charge IT et métier estimée dérivée des entrées d'évaluation de la demande
 

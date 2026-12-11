@@ -186,7 +186,7 @@ The continuity rule applies to both teamwork settings, but the feasibility check
 - **Together**: all continuing contributors on a project must have free slots for the project to be pre-selected as a whole.
 - **Each on their own**: each continuing contributor is individually pre-selected if they have a free slot.
 
-### Teamwork
+### Teamwork { #teamwork }
 
 Each project's **Teamwork** setting, in its Properties panel, controls how the scheduler selects the project and distributes its work each week.
 
