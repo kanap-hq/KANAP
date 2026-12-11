@@ -173,6 +173,32 @@ describe('Application workspace, recette C1a', () => {
     expect(mocked.post.mock.calls.filter(([url]) => /companies|departments/.test(String(url)))).toEqual([]);
   });
 
+  it('asks before a removed company changes interfaces, then saves again with the fingerprint of what it showed', async () => {
+    const removal = {
+      companies: [{ id: 'co-1', name: 'Fromage SA' }],
+      items: [{ type: 'interface', action: 'delete', id: 'i-1', reference: 'INT-1', name: 'Armor feed', companies: [{ id: 'co-1', name: 'Fromage SA' }], contents: { legs: 1 } }],
+      blockers: [],
+      fingerprint: 'fp-1',
+    };
+    mocked.put.mockRejectedValueOnce({ response: { status: 409, data: { code: 'APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', params: { name: 'Fromage SA' }, removal } } });
+    mocked.put.mockResolvedValueOnce({ data: { all_companies: false, companies: [], departments: [] } } as never);
+    renderPage(undefined, () => ({ ...application, companies: [{ company_id: 'co-1' }] }));
+    const field = await screen.findByRole('combobox', { name: 'workspace.application.ownership.companies' });
+    await waitFor(() => expect(field.textContent).toBe('Fromage SA'));
+    fireEvent.mouseDown(field);
+    fireEvent.click(await screen.findByRole('option', { name: 'Fromage SA' }));
+    await waitFor(() => expect(mocked.put).toHaveBeenCalledTimes(1));
+    expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/companies-and-departments', { all_companies: false, company_ids: [], department_ids: [] });
+    // The refusal is not shown as an error: the window says what the removal takes along.
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('link', { name: 'Armor feed' })).toHaveAttribute('href', '/it/interfaces/INT-1/overview');
+    expect(screen.queryByText(/errors:APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS/)).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.remove' }));
+    await waitFor(() => expect(mocked.put).toHaveBeenCalledTimes(2));
+    expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/companies-and-departments', { all_companies: false, company_ids: [], department_ids: [], removal_fingerprint: 'fp-1' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('reads the chosen departments from the lookup route, never from the department record', async () => {
     renderPage(undefined, () => ({ ...application, companies: [{ company_id: 'co-1' }], departments: [{ department_id: 'd-1' }] }));
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'workspace.application.ownership.departments' }).textContent).toBe('Finance'));

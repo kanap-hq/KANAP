@@ -8,6 +8,7 @@ import { fetchLookupByIds, lookupIdsKey, useLookupPicker } from '../../../hooks/
 import { useLocale } from '../../../i18n/useLocale';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import DeferredTextField from './DeferredTextField';
+import ApplicationCompanyRemovalDialog, { type CompanyRemoval } from './ApplicationCompanyRemovalDialog';
 
 /** The audience of an application as the server stores and replaces it, in one piece. */
 export type ApplicationAudience = { all_companies: boolean; company_ids: string[]; department_ids: string[] };
@@ -18,6 +19,12 @@ const ALL_ID = '__all_companies__';
 type CompanyOption = { id: string; name: string };
 type DepartmentOption = { id: string; name: string; company_id?: string | null };
 
+/**
+ * What a save answers when it did not write because the removal of a company changes other records:
+ * the thread to show. `ApplicationAudienceFields` then asks, and saves again with its fingerprint.
+ */
+export type AudienceSaveResult = { removal: CompanyRemoval } | void;
+
 const NAMES_STALE_MS = 5 * 60_000;
 
 /**
@@ -25,7 +32,8 @@ const NAMES_STALE_MS = 5 * 60_000;
  * offered are those of the companies chosen; "Whole group" stands for every company, present and
  * to come. Every tick replaces the whole audience through `onSave`, which tells the person of a
  * refusal and leaves the saved value as it was: the fields show the choice meanwhile, and the
- * saved value again when the save ends without changing it.
+ * saved value again when the save ends without changing it. A removal that changes other records
+ * is not written until the person has read what it takes with it (`ApplicationCompanyRemovalDialog`).
  */
 export default function ApplicationAudienceFields({
   saved,
@@ -34,22 +42,39 @@ export default function ApplicationAudienceFields({
 }: {
   saved: ApplicationAudience;
   canManage: boolean;
-  onSave: (next: ApplicationAudience) => Promise<void>;
+  onSave: (next: ApplicationAudience, removalFingerprint?: string) => Promise<AudienceSaveResult>;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const [pending, setPending] = React.useState<ApplicationAudience | null>(null);
+  const [review, setReview] = React.useState<{ next: ApplicationAudience; removal: CompanyRemoval; changed: boolean } | null>(null);
+  const [working, setWorking] = React.useState(false);
   const latestSave = React.useRef(0);
   const shown = pending ?? saved;
 
-  const save = React.useCallback(async (next: ApplicationAudience) => {
+  const save = React.useCallback(async (next: ApplicationAudience, fingerprint?: string) => {
     const mine = ++latestSave.current;
     setPending(next);
+    setWorking(true);
+    let asked: CompanyRemoval | undefined;
     try {
-      await onSave(next);
+      const result = await onSave(next, fingerprint);
+      asked = result ? result.removal : undefined;
     } finally {
-      if (latestSave.current === mine) setPending(null);
+      setWorking(false);
+      // A thread to read keeps the choice and opens the window (a thread that moved says so); else the save is over.
+      if (asked) setReview({ next, removal: asked, changed: !!fingerprint });
+      else {
+        setReview(null);
+        if (latestSave.current === mine) setPending(null);
+      }
     }
   }, [onSave]);
+  // Cancel or Escape: nothing is written and the field shows the saved value again.
+  const dropReview = () => {
+    latestSave.current += 1;
+    setReview(null);
+    setPending(null);
+  };
 
   const manyCompanies = shown.all_companies || shown.company_ids.length > 1;
   const hasCompanies = shown.all_companies || shown.company_ids.length > 0;
@@ -132,6 +157,15 @@ export default function ApplicationAudienceFields({
 
   return (
     <>
+      {review && (
+        <ApplicationCompanyRemovalDialog
+          removal={review.removal}
+          changed={review.changed}
+          working={working}
+          onConfirm={() => { void save(review.next, review.removal.fingerprint ?? undefined); }}
+          onCancel={dropReview}
+        />
+      )}
       <PropertyRow label={t('workspace.application.ownership.companies')}>
         <MultiChoiceField<CompanyOption>
           {...lookupFieldProps(companyPicker.autocomplete)}

@@ -2145,6 +2145,35 @@
         "processRemoved": "Proceso de negocio desvinculado.",
         "ownerRemoved": "Responsable retirado.",
         "suiteRemoved": "Vínculo con la suite retirado."
+      },
+      "removal": {
+        "title": "Remove {{companies}}?",
+        "changed": "What the removal takes with it changed. Check the list again.",
+        "blocked": "Deleting these interfaces needs the administrator level on applications. Ask an administrator of applications to delete them, or change their companies first.",
+        "interface": {
+          "remove_companies_one": "This interface loses the company",
+          "remove_companies_other": "These interfaces lose the company",
+          "delete_one": "This interface is deleted, the company was its only one",
+          "delete_other": "These interfaces are deleted, the company was their only one"
+        },
+        "contents": {
+          "legs_one": "{{count}} leg",
+          "legs_other": "{{count}} legs",
+          "bindings_one": "{{count}} binding",
+          "bindings_other": "{{count}} bindings",
+          "mappings_one": "{{count}} mapping",
+          "mappings_other": "{{count}} mappings",
+          "dependencies_one": "{{count}} dependency",
+          "dependencies_other": "{{count}} dependencies",
+          "links_one": "{{count}} link",
+          "links_other": "{{count}} links",
+          "attachments_one": "{{count}} attachment",
+          "attachments_other": "{{count}} attachments",
+          "specification_one": "a specification",
+          "specification_other": "a specification",
+          "document_links_one": "{{count}} linked document",
+          "document_links_other": "{{count}} linked documents"
+        }
       }
     },
     "asset": {

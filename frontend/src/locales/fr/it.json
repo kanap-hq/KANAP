@@ -2145,6 +2145,35 @@
         "processRemoved": "Processus métier délié.",
         "ownerRemoved": "Responsable retiré.",
         "suiteRemoved": "Rattachement à la suite retiré."
+      },
+      "removal": {
+        "title": "Retirer {{companies}} ?",
+        "changed": "Ce que le retrait entraîne a changé. Relisez la liste.",
+        "blocked": "Supprimer ces interfaces demande le niveau administrateur sur les applications. Demandez à un administrateur des applications de les supprimer, ou changez d'abord leurs sociétés.",
+        "interface": {
+          "remove_companies_one": "Cette interface perd la société",
+          "remove_companies_other": "Ces interfaces perdent la société",
+          "delete_one": "Cette interface est supprimée, cette société était la seule",
+          "delete_other": "Ces interfaces sont supprimées, cette société était la seule"
+        },
+        "contents": {
+          "legs_one": "{{count}} tronçon",
+          "legs_other": "{{count}} tronçons",
+          "bindings_one": "{{count}} liaison",
+          "bindings_other": "{{count}} liaisons",
+          "mappings_one": "{{count}} correspondance",
+          "mappings_other": "{{count}} correspondances",
+          "dependencies_one": "{{count}} dépendance",
+          "dependencies_other": "{{count}} dépendances",
+          "links_one": "{{count}} lien",
+          "links_other": "{{count}} liens",
+          "attachments_one": "{{count}} pièce jointe",
+          "attachments_other": "{{count}} pièces jointes",
+          "specification_one": "une spécification",
+          "specification_other": "une spécification",
+          "document_links_one": "{{count}} document lié",
+          "document_links_other": "{{count}} documents liés"
+        }
       }
     },
     "asset": {

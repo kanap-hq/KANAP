@@ -38,7 +38,8 @@ import ApplicationProcessesField from './components/ApplicationProcessesField';
 import ApplicationSuitesField from './components/ApplicationSuitesField';
 import ApplicationVersionLinks from './components/ApplicationVersionLinks';
 import DeferredTextField from './components/DeferredTextField';
-import ApplicationAudienceFields, { ApplicationUsersCount, type ApplicationAudience } from './components/ApplicationAudienceFields';
+import ApplicationAudienceFields, { ApplicationUsersCount, type ApplicationAudience, type AudienceSaveResult } from './components/ApplicationAudienceFields';
+import type { CompanyRemoval } from './components/ApplicationCompanyRemovalDialog';
 import ForbiddenPage from '../ForbiddenPage';
 import { ApplicationFeedbackProvider, useApplicationFeedback } from './applicationFeedback';
 import { compareEnvironments, environmentLabelKey } from '../../utils/applicationEnvironments';
@@ -377,18 +378,24 @@ function ApplicationProperties({
   }, [app.owners, feedback, replaceOwners, t]);
 
   // The audience is replaced in one call; a refusal is told with its own message and the fields show
-  // the saved value again (`ApplicationAudienceFields`).
-  const replaceAudience = React.useCallback(async (next: ApplicationAudience) => {
+  // the saved value again (`ApplicationAudienceFields`). A removal that changes interfaces is answered
+  // with what it takes along (409, or 403 for a person who may not run it): the fields show it and
+  // send the choice again with its fingerprint.
+  const replaceAudience = React.useCallback(async (next: ApplicationAudience, removalFingerprint?: string): Promise<AudienceSaveResult> => {
     try {
       const res = await api.put<Pick<ApplicationDetail, 'all_companies' | 'companies' | 'departments'>>(
         `/applications/${app.id}/companies-and-departments`,
-        next,
+        removalFingerprint ? { ...next, removal_fingerprint: removalFingerprint } : next,
       );
       onLocalUpdate((prev) => ({ ...prev, ...res.data }));
       // The users derived from the audience change with it.
       const refreshed = await api.get<ApplicationDetail>(`/applications/${app.id}`, { params: { include: 'deployments,support' } }).catch(() => null);
       if (refreshed) onLocalUpdate(() => refreshed.data);
     } catch (err) {
+      const answer = (err as { response?: { status?: number; data?: { code?: string; removal?: CompanyRemoval } } })?.response;
+      if (answer?.data?.removal && ['APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', 'APPLICATION_COMPANY_REMOVAL_CHANGED', 'APPLICATION_COMPANY_REMOVAL_FORBIDDEN'].includes(answer.data.code ?? '')) {
+        return { removal: answer.data.removal };
+      }
       feedback.error(getApiErrorMessage(err, t, t('messages.saveAudienceFailed')));
     }
   }, [app.id, feedback, onLocalUpdate, t]);
