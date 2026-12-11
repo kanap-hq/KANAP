@@ -120,9 +120,9 @@ Kadratis computes the companies of an interface from its two applications (see [
 - the companies that the source and the target have in common;
 - with no company in common, the companies of both.
 
-For example, SAP used by A, B and C sending to Salesforce used by A and B serves A and B. An application of A sending to an application of B serves A and B. The companies follow the changes of the two applications. The field shows them in grey while nothing is chosen.
+For example, SAP used by A, B and C sending to Salesforce used by A and B serves A and B. An application of A sending to an application of B serves A and B. The companies follow the changes of the two applications. The **Companies** field then has **Automatic** ticked, followed by these companies. It is ticked by default.
 
-**Restricting an interface**: when the same two applications exchange different data for each company, create one interface per company and choose its companies in the **Companies** field. The field offers only the companies of the source and of the target. Clear it to go back to the computed companies. Changing the source or the target is refused when the restriction names a company of neither new application.
+**Restricting an interface**: when the same two applications exchange different data for each company, create one interface per company and tick its companies in the **Companies** field. Ticking a company unticks **Automatic** and restricts the interface to the companies ticked. The field offers only the companies of the source and of the target. Tick **Automatic** again, or untick the last company, to go back to the computed companies. Changing the source or the target is refused when the restriction names a company of neither new application.
 
 A company of the restriction that is no longer a company of the source or of the target carries a warning icon. Untick it to remove it. The **Company outside the applications** filter of the list finds these interfaces.
 

@@ -120,9 +120,9 @@ Kadratis berechnet die Unternehmen einer Schnittstelle aus ihren beiden Anwendun
 - die Unternehmen, die Quelle und Ziel gemeinsam haben;
 - ohne gemeinsames Unternehmen die Unternehmen beider.
 
-Zum Beispiel dient SAP, genutzt von A, B und C, das an Salesforce, genutzt von A und B, sendet, A und B. Eine Anwendung von A, die an eine Anwendung von B sendet, dient A und B. Die Unternehmen folgen den Änderungen der beiden Anwendungen. Das Feld zeigt sie grau, solange nichts gewählt ist.
+Zum Beispiel dient SAP, genutzt von A, B und C, das an Salesforce, genutzt von A und B, sendet, A und B. Eine Anwendung von A, die an eine Anwendung von B sendet, dient A und B. Die Unternehmen folgen den Änderungen der beiden Anwendungen. Im Feld **Unternehmen** ist dann **Automatisch** angehakt, gefolgt von diesen Unternehmen. Es ist standardmäßig angehakt.
 
-**Eine Schnittstelle beschränken**: Wenn dieselben beiden Anwendungen für jedes Unternehmen andere Daten austauschen, legen Sie eine Schnittstelle pro Unternehmen an und wählen Sie ihre Unternehmen im Feld **Unternehmen**. Das Feld bietet nur die Unternehmen der Quelle und des Ziels an. Leeren Sie es, um zu den berechneten Unternehmen zurückzukehren. Das Ändern der Quelle oder des Ziels wird abgelehnt, wenn die Beschränkung ein Unternehmen keiner der beiden neuen Anwendungen nennt.
+**Eine Schnittstelle beschränken**: Wenn dieselben beiden Anwendungen für jedes Unternehmen andere Daten austauschen, legen Sie eine Schnittstelle pro Unternehmen an und haken Sie ihre Unternehmen im Feld **Unternehmen** an. Ein angehaktes Unternehmen entfernt den Haken bei **Automatisch** und beschränkt die Schnittstelle auf die angehakten Unternehmen. Das Feld bietet nur die Unternehmen der Quelle und des Ziels an. Haken Sie **Automatisch** wieder an oder entfernen Sie den Haken beim letzten Unternehmen, um zu den berechneten Unternehmen zurückzukehren. Das Ändern der Quelle oder des Ziels wird abgelehnt, wenn die Beschränkung ein Unternehmen keiner der beiden neuen Anwendungen nennt.
 
 Ein Unternehmen der Beschränkung, das weder ein Unternehmen der Quelle noch des Ziels mehr ist, trägt ein Warnsymbol. Entfernen Sie das Häkchen, um es zu entfernen. Der Filter **Unternehmen außerhalb der Anwendungen** der Liste findet diese Schnittstellen.
 
