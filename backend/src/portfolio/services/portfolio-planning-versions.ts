@@ -209,10 +209,10 @@ export async function validateRoadmap(writer: RoadmapReader, body: unknown, writ
   }
 
   const byId = new Map(loaded.input.projects.map((p) => [p.id, p]));
-  // The first validation keeps the state before: the starting order and the dates stored now.
+  // The first validation keeps the state before: every project read, computed or not (on hold,
+  // without effort), in the starting order, with the dates stored now.
   if (inForceNumber == null) {
-    const computed = result.order.map((id) => byId.get(id)!);
-    const before = rankProjects(computed, null).map((id, i) => ({ projectId: id, rank: i + 1, start: byId.get(id)!.plannedStart, end: byId.get(id)!.plannedEnd }));
+    const before = rankProjects(loaded.input.projects, null).map((id, i) => ({ projectId: id, rank: i + 1, start: byId.get(id)!.plannedStart, end: byId.get(id)!.plannedEnd }));
     await insertVersion(writer, 0, NO_ROADMAP_IN_FORCE.settings, [], before);
   }
   const number = (inForceNumber ?? 0) + 1;

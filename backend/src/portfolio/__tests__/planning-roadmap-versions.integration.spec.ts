@@ -48,7 +48,7 @@ type Seed = {
   tenantId: string;
   users: Record<Account, string>;
   people: { x: string; y: string };
-  projects: { a: string; b: string; d: string; s: string };
+  projects: { a: string; b: string; d: string; s: string; h: string };
 };
 
 /** The deadline the calculation reads for D (no column yet): the Friday of week 1. */
@@ -167,9 +167,11 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   const b = await project(runner, tenantId, { item: 62, name: 'Migration secrete', status: 'planned', effort: 4, lead: people.x, score: 80 });
   const d = await project(runner, tenantId, { item: 63, name: 'Echeance de cloture', status: 'waiting_list', effort: 2, lead: people.x, score: 10 });
   const s = await project(runner, tenantId, { item: 64, name: 'Chantier commence', status: 'in_progress', effort: 4, lead: people.y, score: 50, start: '2026-01-05', end: '2026-02-27' });
+  // H, on hold: not computed, kept by the versions.
+  const h = await project(runner, tenantId, { item: 65, name: 'Projet en pause', status: 'on_hold', effort: 3, lead: people.y, score: 95, start: '2026-05-04', end: '2026-06-26' });
   // The Business Contributor takes part in A only.
   await runner.query(`INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, 'business_team')`, [tenantId, a, users.bc]);
-  return { tenantId, users, people, projects: { a, b, d, s } };
+  return { tenantId, users, people, projects: { a, b, d, s, h } };
 }
 
 /** A route as a request reaches it: the real permission guard, then the controller. */
@@ -243,7 +245,9 @@ async function testValidateAndReopen(h: Harness, runner: QueryRunner, s: Seed) {
   assert.deepEqual(v0.served_first, []);
   const a0 = v0.projects.find((p: any) => p.projectId === s.projects.a);
   assert.deepEqual([a0.start, a0.end], ['2027-03-01', '2027-04-30'], 'version 0 holds the dates before');
-  assert.deepEqual(v0.projects.map((p: any) => p.projectId), [s.projects.s, s.projects.a, s.projects.b, s.projects.d], 'version 0 holds the starting order');
+  assert.deepEqual(v0.projects.map((p: any) => p.projectId), [s.projects.s, s.projects.h, s.projects.a, s.projects.b, s.projects.d], 'version 0 holds every project read, in the starting order');
+  const h0 = v0.projects.find((p: any) => p.projectId === s.projects.h);
+  assert.deepEqual([h0.start, h0.end], ['2026-05-04', '2026-06-26'], 'version 0 holds a project on hold with its dates');
   assert.equal(v1.number, 1);
   assert.equal(v1.created_by, s.users.admin);
   assert.deepEqual(v1.served_first, [{ projectId: s.projects.d, personId: null }], 'the version keeps the parts served first');
