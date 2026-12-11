@@ -14,6 +14,8 @@ import { allocateItemNumbers } from '../common/item-number.service';
 import { keepStoredSlotBodies, sameAsStoredWithDocuments } from '../knowledge/integrated-document-bodies';
 import { settleWithSlotBodies } from './portfolio-csv-document-slots';
 import { numberedReference } from '../common/csv-sheet/master-data';
+import { PROJECT_SCHEDULING_MODES } from './portfolio-project.entity';
+import { NOT_BEFORE_AFTER_DEADLINE, notBeforeAfterDeadline, notBeforeAfterDeadlineMessage } from './project-schedule-rules';
 
 // Status label to code mapping
 const statusLookup = new Map<string, string>([
@@ -93,6 +95,31 @@ function clearProjectScoring(rows: CsvImportRow[], operation: CsvImportParams['o
   }
 }
 
+/**
+ * A "not before" date after the deadline is refused, as on the screen (`assertProjectScheduleDates`),
+ * on the row's resulting values: a cell left blank keeps the stored date, `-` clears it. The import
+ * writes the projects itself, without the service's check.
+ */
+function refuseNotBeforeAfterDeadline(rows: CsvImportRow[], operation: CsvImportParams['operation']): void {
+  for (const row of rows) {
+    if (row.errors.length > 0) continue;
+    if (row.isInsert ? operation === 'update_only' : operation === 'insert_only') continue;
+    const resulting = (field: 'deadline' | 'not_before') => {
+      if (importCell(row.raw, field).kind === 'clear') return null;
+      const value = row.parsed[field];
+      return value == null || value === '' ? row.existingEntity?.[field] ?? null : value;
+    };
+    const days = notBeforeAfterDeadline({ not_before: resulting('not_before'), deadline: resulting('deadline') });
+    if (!days) continue;
+    row.errors.push({
+      row: row.rowNumber,
+      column: importCell(row.raw, 'not_before').kind === 'value' ? 'not_before' : 'deadline',
+      message: notBeforeAfterDeadlineMessage(days),
+      code: NOT_BEFORE_AFTER_DEADLINE,
+    });
+  }
+}
+
 function refuseProjectOrigin(rows: CsvImportRow[], operation: CsvImportParams['operation']): void {
   for (const row of rows) {
     if (row.errors.length > 0) continue;
@@ -150,6 +177,10 @@ const PORTFOLIO_PROJECT_CSV_HEADERS: Record<string, Record<CsvLanguage, string>>
   department_name: { en: 'Department', fr: 'Département', de: 'Abteilung', es: 'Departamento' },
   planned_start: { en: 'Planned start', fr: 'Début prévu', de: 'Geplanter Start', es: 'Inicio planificado' },
   planned_end: { en: 'Planned end', fr: 'Fin prévue', de: 'Geplantes Ende', es: 'Fin planificado' },
+  // English in the four languages until the screen's words are translated.
+  deadline: { en: 'Deadline', fr: 'Deadline', de: 'Deadline', es: 'Deadline' },
+  not_before: { en: 'Not before', fr: 'Not before', de: 'Not before', es: 'Not before' },
+  scheduling_mode: { en: 'Scheduling mode', fr: 'Scheduling mode', de: 'Scheduling mode', es: 'Scheduling mode' },
   business_sponsor_email: {
     en: 'Business sponsor email',
     fr: 'E-mail du sponsor métier',
@@ -386,6 +417,36 @@ export const portfolioProjectCsvConfig: CsvEntityConfig = {
       group: 'Timeline',
     },
     {
+      csvColumn: 'deadline',
+      entityProperty: 'deadline',
+      type: CsvFieldType.DATE,
+      required: false,
+      defaultExport: true,
+      label: 'Deadline',
+      group: 'Timeline',
+    },
+    {
+      csvColumn: 'not_before',
+      entityProperty: 'not_before',
+      type: CsvFieldType.DATE,
+      required: false,
+      defaultExport: true,
+      label: 'Not before',
+      group: 'Timeline',
+    },
+    {
+      // A code or its name in any of the four languages (`PROJECT_SCHEDULING_MODE_LABELS`); blank on a
+      // new project gives the default, collaborative.
+      csvColumn: 'scheduling_mode',
+      entityProperty: 'scheduling_mode',
+      type: CsvFieldType.ENUM,
+      enumValues: [...PROJECT_SCHEDULING_MODES],
+      required: false,
+      defaultExport: true,
+      label: 'Scheduling mode',
+      group: 'Timeline',
+    },
+    {
       csvColumn: 'business_sponsor_email',
       entityProperty: 'business_sponsor_id',
       type: CsvFieldType.FK_BY_EMAIL,
@@ -609,7 +670,8 @@ export const portfolioProjectCsvConfig: CsvEntityConfig = {
         'id', 'name', 'status', 'purpose', 'origin',
         'source_name', 'category_name', 'stream_name',
         'company_name', 'department_name',
-        'planned_start', 'planned_end', 'actual_start', 'actual_end',
+        'planned_start', 'planned_end', 'deadline', 'not_before', 'scheduling_mode',
+        'actual_start', 'actual_end',
         'baseline_start_date', 'baseline_end_date',
         'execution_progress',
         'estimated_effort_it', 'estimated_effort_business',
@@ -628,6 +690,7 @@ export const portfolioProjectCsvConfig: CsvEntityConfig = {
   /** A purpose cell that repeats its document is kept as stored, whatever tags it holds. */
   afterValidate: async (rows, context) => {
     refuseProjectOrigin(rows, context.params.operation);
+    refuseNotBeforeAfterDeadline(rows, context.params.operation);
     clearProjectScoring(rows, context.params.operation);
     await keepStoredSlotBodies(rows, context, 'projects', { purpose: 'purpose' });
   },

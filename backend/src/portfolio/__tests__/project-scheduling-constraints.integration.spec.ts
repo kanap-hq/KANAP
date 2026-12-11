@@ -17,6 +17,11 @@ import {
 import { PortfolioProjectsCrudService } from '../services/portfolio-projects-crud.service';
 import { PortfolioCostBaselinesService } from '../portfolio-cost-baselines.service';
 import { costsService } from './costs.fixtures';
+import { CsvImportService } from '../../common/csv/csv-import.service';
+import { CsvExportService } from '../../common/csv/csv-export.service';
+import { CsvResolverService } from '../../common/csv/csv-resolver.service';
+import { CsvJsonValidators } from '../../common/csv/csv-json-validators';
+import { portfolioProjectCsvConfig } from '../portfolio-project-csv.config';
 
 // The constraints of a project on its schedule, in the service every path writes through (the
 // project page, Kad, the conversion of a request):
@@ -26,6 +31,9 @@ import { costsService } from './costs.fixtures';
 //   values: at creation, at the conversion of a request, and on an update of one of the two dates
 //   compared with the other one stored. The refusal is a 400 coded `not_before_after_deadline`
 //   with its two days.
+// The projects import writes the projects itself: it reads the three columns (the mode by its code
+// or its name in any language) and refuses the same dates on a row's resulting values; the export
+// writes them.
 
 function crudFor(runner: QueryRunner) {
   return new PortfolioProjectsCrudService(
@@ -147,6 +155,46 @@ async function testDatesAtConversion() {
   });
 }
 
+function csvFile(text: string): Express.Multer.File {
+  const content = '\ufeff' + text;
+  return { buffer: Buffer.from(content, 'utf8'), originalname: 'projects.csv', mimetype: 'text/csv', size: content.length } as Express.Multer.File;
+}
+
+async function testImportAndExport() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId } = await seedCreationTenant(runner, { portfolio_projects: 'member' });
+    const importer = new CsvImportService(new CsvResolverService(), new CsvJsonValidators());
+    const ctx = { manager: runner.manager, tenantId, userId: null, isAdmin: true };
+    const load = (text: string) => importer.import(portfolioProjectCsvConfig, csvFile(text), { dryRun: false, operation: 'upsert' }, ctx);
+    const row = async (name: string) => {
+      const [found] = await runner.query(`SELECT id FROM portfolio_projects WHERE tenant_id = $1 AND name = $2`, [tenantId, name]);
+      return stored(runner, found.id);
+    };
+
+    const created = await load('name;deadline;not_before;scheduling_mode\nCellar A;2027-03-31;2027-01-04;Chacun pour soi\nCellar B;;;');
+    assert.equal(created.ok, true, JSON.stringify(created.errors));
+    assert.equal(created.inserted, 2);
+    assert.deepEqual(await row('Cellar A'), { scheduling_mode: 'independent', deadline: '2027-03-31', not_before: '2027-01-04' }, 'the French word of the mode is read');
+    assert.deepEqual(await row('Cellar B'), { scheduling_mode: 'collaborative', deadline: null, not_before: null }, 'a blank mode is the default');
+
+    // One date changed, compared with the other one stored.
+    const refused = await load('name;not_before\nCellar A;2027-04-15');
+    assert.equal(refused.ok, false);
+    assert.deepEqual(refused.errors.map((error: any) => [error.column, error.code]), [['not_before', 'not_before_after_deadline']]);
+    assert.deepEqual(await row('Cellar A'), { scheduling_mode: 'independent', deadline: '2027-03-31', not_before: '2027-01-04' }, 'a refused row writes nothing');
+    const moved = await load('name;deadline;scheduling_mode\nCellar A;2027-06-30;Together');
+    assert.equal(moved.ok, true, JSON.stringify(moved.errors));
+    assert.deepEqual(await row('Cellar A'), { scheduling_mode: 'collaborative', deadline: '2027-06-30', not_before: '2027-01-04' }, 'the stored start is kept');
+
+    const entities = await runner.query(`SELECT * FROM portfolio_projects WHERE tenant_id = $1 AND name = 'Cellar A'`, [tenantId]);
+    const exported = await new CsvExportService(new CsvResolverService()).export(portfolioProjectCsvConfig, entities, {
+      manager: runner.manager, tenantId, language: 'en', fields: ['name', 'deadline', 'not_before', 'scheduling_mode'],
+    });
+    const lines = String(exported.content).replace(/^\ufeff/, '').trim().split(/\r?\n/);
+    assert.deepEqual(lines, ['Name,Deadline,Not before,Scheduling mode', 'Cellar A,2027-06-30,2027-01-04,collaborative']);
+  });
+}
+
 async function main() {
   await dataSource.initialize();
   try {
@@ -156,6 +204,8 @@ async function main() {
     console.log('  ok testDatesAtCreationAndUpdate');
     await testDatesAtConversion();
     console.log('  ok testDatesAtConversion');
+    await testImportAndExport();
+    console.log('  ok testImportAndExport');
   } finally {
     await dataSource.destroy();
     await closeMarkdownWorkers();

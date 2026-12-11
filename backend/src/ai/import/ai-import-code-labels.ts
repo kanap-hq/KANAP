@@ -142,6 +142,12 @@ export function supplierContactRoleOf(text: string): string | null {
       .some((word) => !!word && accentFreeKey(word) === key)) ?? null;
 }
 
+/** How a project's team works on it, as the project page names it. */
+export const PROJECT_SCHEDULING_MODE_LABELS = codeLabels({
+  collaborative: ['Together', 'Ensemble', 'Gemeinsam', 'Juntos'],
+  independent: ['Each on their own', 'Chacun pour soi', 'Jeder für sich', 'Cada uno por su cuenta'],
+});
+
 export const RUN_BUILD_LABELS = codeLabels({
   run: ['Run', 'Run', 'Run', 'Run'],
   build: ['Build', 'Build', 'Build', 'Build'],
@@ -160,6 +166,7 @@ export const AI_IMPORT_CODE_LISTS: ReadonlyArray<{
   { namespace: 'portfolio', path: 'priority', labels: TASK_PRIORITY_LABELS },
   { namespace: 'portfolio', path: 'context', labels: RELATED_OBJECT_LABELS },
   { namespace: 'portfolio', path: 'origin', labels: PROJECT_ORIGIN_LABELS },
+  { namespace: 'portfolio', path: 'workspace.project.schedulingModes', labels: PROJECT_SCHEDULING_MODE_LABELS },
   { namespace: 'master-data', path: 'costCenters.kinds', labels: COST_CENTER_KIND_LABELS },
   { namespace: 'master-data', path: 'businessProcesses.types', labels: PROCESS_TYPE_LABELS },
   { namespace: 'master-data', path: 'shared.lineTypeUsage', labels: LINE_USAGE_LABELS },
@@ -180,6 +187,7 @@ const CSV_ENUM_LISTS: readonly AiImportCodeLabels[] = [
   TASK_PRIORITY_LABELS,
   RELATED_OBJECT_LABELS,
   PROJECT_ORIGIN_LABELS,
+  PROJECT_SCHEDULING_MODE_LABELS,
   INCIDENT_SEVERITY_LABELS,
   INCIDENT_STATUS_LABELS,
 ];
