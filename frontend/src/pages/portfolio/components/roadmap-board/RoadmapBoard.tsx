@@ -472,11 +472,12 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
       if (part && end) lines.push(t(`${K}.tip.part`, { who: part.who.map(whoName).join(', '), from: day(dates.firstWork), to: day(end) }));
       else lines.push(end ? t(`${K}.tip.work`, { from: day(dates.firstWork), to: day(end) }) : t(`${K}.tip.workUnknownEnd`, { from: day(dates.firstWork) }));
     }
-    // Weeks waited for a place before the first week of work, as the calculation counts them (most
-    // fall before the start, so the bar does not show them); weeks without work, as the bar shows them.
-    const waited = part ? part.waitWeeks : Math.max(0, ...p.parts.map((item) => item.waitWeeks));
-    if (waited > 0) lines.push(t(`${K}.tip.waiting`, { count: waited }));
+    // The tooltip says what the bar draws, counted the same way: weeks without work between the
+    // start and the first week of work (waiting), and after it (paused). The server's `waitWeeks`
+    // (weeks before the start, with no place yet) is not drawn, so it is not said here either.
     const runs = part ? partRuns(p, axis.origin, index)[extra!] : projectRuns(p, axis.origin, index);
+    const waited = weeksOf(runs, 'wait');
+    if (waited > 0) lines.push(t(`${K}.tip.waiting`, { count: waited }));
     const paused = weeksOf(runs, 'pause');
     if (paused > 0) lines.push(t(`${K}.tip.paused`, { count: paused }));
     if (p.plannedStart && p.plannedEnd) lines.push(t(`${K}.tip.inForce`, { from: day(p.plannedStart), to: day(p.plannedEnd) }));

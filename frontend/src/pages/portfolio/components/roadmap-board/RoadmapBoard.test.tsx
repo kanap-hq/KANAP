@@ -246,6 +246,34 @@ describe('RoadmapBoard', () => {
     expect(document.activeElement).toBe(first);
   });
 
+  it('says in the bar tooltip the waiting it draws, not the server count', async () => {
+    renderBoard(roadmap({
+      projects: [
+        // Two weeks drawn as waiting (start 7 December, first work 21 December): said.
+        project('p-drawn', 1, {
+          start: '2026-12-07', firstWork: '2026-12-21', end: '2027-01-08',
+          parts: [{ who: [ada], start: '2026-12-07', firstWork: '2026-12-21', end: '2027-01-08', waitWeeks: 0, pausedWeeks: 0 }],
+        }),
+        // Waited two weeks before its start, nothing drawn: nothing said.
+        project('p-before', 2, {
+          parts: [{ who: [ada], start: '2026-12-07', firstWork: '2026-12-07', end: '2026-12-25', waitWeeks: 2, pausedWeeks: 0 }],
+        }),
+      ],
+      weeks: [],
+    }));
+    const [drawn, before] = projectRows();
+    expect(drawn.querySelectorAll('.rb-wait')).toHaveLength(1);
+    fireEvent.mouseOver(drawn.querySelector('.rb-wait')!);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)); });
+    expect(document.querySelector('[role="tooltip"]')).toHaveTextContent('Waiting 2 weeks for a place');
+    expect(before.querySelector('.rb-wait')).toBeNull();
+    fireEvent.mouseOver(before.querySelector('.rb-bar')!);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)); });
+    const tooltip = document.querySelector('[role="tooltip"]');
+    expect(tooltip).toHaveTextContent('Work from');
+    expect(tooltip).not.toHaveTextContent('Waiting');
+  });
+
   it('says the cause when there is no project to draw', () => {
     renderBoard(roadmap({ projects: [], onHold: [{ key: 'p-x' }] }));
     expect(screen.getByText('Every project of the roadmap is on hold.')).toBeInTheDocument();
