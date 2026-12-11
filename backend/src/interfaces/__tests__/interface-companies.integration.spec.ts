@@ -11,6 +11,12 @@ import { InterfacesListService } from '../services/interfaces-list.service';
 import { InterfaceBindingsManagementService } from '../services/interface-bindings.service';
 import { InterfacesCrudService } from '../services/interfaces-crud.service';
 import { readInterfaceCompanies } from '../interface-companies';
+import { AuditLog } from '../../audit/audit.entity';
+import { AuditService } from '../../audit/audit.service';
+import { ApplicationsLifecycleService } from '../../applications/services/applications-lifecycle.service';
+import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { Location } from '../../locations/location.entity';
+import { Tenant } from '../../tenants/tenant.entity';
 import { seedInterface, seedTenant } from './interface-seed-helpers';
 
 // The companies of an interface (`interface-companies.ts`): computed from its applications (the
@@ -186,10 +192,54 @@ async function testListAndMap() {
   });
 }
 
+/**
+ * The copies keep the companies of the restriction that belong to their applications: a new version
+ * without the source's companies does not copy an interface whose restriction would be left empty
+ * (it would widen to its computed companies); the duplicate of an interface keeps the links in rule.
+ */
+async function testCopies() {
+  await inWorld(async (w) => {
+    const manager = w.runner.manager;
+    const source = await w.app('Source', ['A', 'B']);
+    const target = await w.app('Target', ['A']);
+    const ofB = await w.intf('Restricted to B', source, target);
+    await w.restrict(ofB, ['B']);
+    const ofA = await w.intf('Restricted to A', source, target);
+    await w.restrict(ofA, ['A']);
+    const mixed = await w.intf('B and C', source, target);
+    await w.restrict(mixed, ['B', 'C']);
+
+    const audit = new AuditService(manager.getRepository(AuditLog));
+    const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), audit);
+    const lifecycle = new ApplicationsLifecycleService(manager.getRepository(Application), audit, { cloneInterfaceMappings: async () => undefined } as any, settings);
+    const version = await lifecycle.createVersion(source, {
+      name: 'Source 2', copyCompanies: false, copyDepartments: false, interfaceIds: [ofB, ofA, mixed],
+    } as any, null, { manager });
+    const copies: Array<{ name: string; companies: string[] }> = await w.runner.query(
+      `SELECT i.name, coalesce(array_agg(c.name ORDER BY c.name) FILTER (WHERE c.id IS NOT NULL), '{}') AS companies
+         FROM interfaces i
+         LEFT JOIN interface_companies r ON r.tenant_id = i.tenant_id AND r.interface_id = i.id
+         LEFT JOIN companies c ON c.tenant_id = r.tenant_id AND c.id = r.company_id
+        WHERE i.tenant_id = $1 AND i.source_application_id = $2
+        GROUP BY i.name ORDER BY i.name`,
+      [w.tenantId, version.id],
+    );
+    assert.deepEqual(copies.map((row) => [row.name.replace(/ \(new version\)$/, ''), row.companies]), [['Restricted to A', ['Company A']]],
+      'B is a company of neither application of the copy: the interfaces restricted to it are not copied');
+
+    const crud = new InterfacesCrudService(...repos(manager), audit, { copyInterfaceSpecification: async () => undefined } as any,
+      { cloneInterfaceMappings: async () => undefined } as any, {} as any);
+    await w.restrict(ofA, ['C']);
+    const duplicate = await crud.duplicate(ofA, w.tenantId, null, { manager });
+    const links = (await readInterfaceCompanies(manager, w.tenantId, [duplicate.id])).get(duplicate.id)?.restriction ?? [];
+    assert.deepEqual(links.map((link) => link.name), ['Company A'], 'the duplicate keeps the links in rule only');
+  });
+}
+
 async function main() {
   await dataSource.initialize();
   const failures: string[] = [];
-  for (const [label, test] of [['computed', testComputed], ['rule I2', testRuleI2], ['list and map', testListAndMap]] as const) {
+  for (const [label, test] of [['computed', testComputed], ['rule I2', testRuleI2], ['list and map', testListAndMap], ['copies', testCopies]] as const) {
     try {
       await test();
     } catch (error) {

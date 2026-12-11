@@ -23,6 +23,7 @@ import { InterfaceCompany } from '../../interfaces/interface-company.entity';
 import { InterfaceKeyIdentifier } from '../../interfaces/interface-key-identifier.entity';
 import { InterfaceLink } from '../../interfaces/interface-link.entity';
 import { InterfaceDataResidency } from '../../interfaces/interface-data-residency.entity';
+import { lockInterfaceApplications, restrictionKeptFor } from '../../interfaces/interface-companies';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { AuditService } from '../../audit/audit.service';
 import { ApplicationsBaseService, ServiceOpts } from './applications-base.service';
@@ -477,6 +478,12 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       const isSource = original.source_application_id === sourceAppId;
       const isTarget = original.target_application_id === sourceAppId;
       const isViaMiddleware = !isSource && !isTarget;
+      const copyApps = [isSource ? targetAppId : original.source_application_id, isTarget ? targetAppId : original.target_application_id];
+      // Rule I2: the copy keeps the companies of the restriction that belong to its applications. A
+      // restriction left with none would widen the copy to its computed companies: not copied.
+      await lockInterfaceApplications(mg, original.tenant_id, copyApps);
+      const restriction = await restrictionKeptFor(mg, original.tenant_id, ifaceId, copyApps);
+      if (restriction.total > 0 && restriction.kept.length === 0) continue;
 
       let nameSuffix: string;
       if (isViaMiddleware) {
@@ -555,14 +562,12 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         await ownerRepo.save(copiedOwners);
       }
 
-      const originalCompanies = await companyRepo.find({ where: { interface_id: ifaceId } as any });
-      if (originalCompanies.length > 0) {
-        const copiedCompanies = originalCompanies.map(c => companyRepo.create({
-          tenant_id: c.tenant_id,
+      if (restriction.kept.length > 0) {
+        await companyRepo.save(restriction.kept.map((companyId) => companyRepo.create({
+          tenant_id: original.tenant_id,
           interface_id: savedCopy.id,
-          company_id: c.company_id,
-        }));
-        await companyRepo.save(copiedCompanies);
+          company_id: companyId,
+        })));
       }
 
       const originalKeyIds = await keyIdRepo.find({ where: { interface_id: ifaceId } as any });

@@ -100,6 +100,29 @@ export async function lockInterfaceForRestriction(mg: EntityManager, tenantId: s
   return rows.length > 0;
 }
 
+/**
+ * What a copy of the interface `interfaceId` keeps of its restriction (rule I2): the companies that
+ * belong to one of `appIds`, the applications of the copy, and how many links the restriction has.
+ * A restriction that had links and keeps none would widen the copy: the caller does not copy it.
+ * The caller holds the applications (`lockInterfaceApplications`).
+ */
+export async function restrictionKeptFor(
+  mg: EntityManager,
+  tenantId: string,
+  interfaceId: string,
+  appIds: Array<string | null | undefined>,
+): Promise<{ total: number; kept: string[] }> {
+  const rows: Array<{ company_id: string; kept: boolean }> = await mg.query(
+    `SELECT r.company_id::text AS company_id,
+            EXISTS (SELECT 1 FROM application_companies ac
+                     WHERE ac.tenant_id = r.tenant_id AND ac.company_id = r.company_id AND ac.application_id = ANY($3::uuid[])) AS kept
+       FROM interface_companies r
+      WHERE r.tenant_id = $1 AND r.interface_id = $2`,
+    [tenantId, interfaceId, appIds.filter((id): id is string => !!id)],
+  );
+  return { total: rows.length, kept: rows.filter((row) => row.kept === true).map((row) => row.company_id) };
+}
+
 /** The companies among `companyIds` that none of the applications `appIds` holds. */
 async function companiesOutside(mg: EntityManager, tenantId: string, appIds: string[], companyIds: string[]): Promise<InterfaceCompanyName[]> {
   if (companyIds.length === 0) return [];
