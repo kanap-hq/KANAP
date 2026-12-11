@@ -115,7 +115,7 @@ Feldänderungen im Seitenpanel werden automatisch gespeichert, sodass Sie Eigens
 
 ### Unternehmen einer Schnittstelle { #companies-of-an-interface }
 
-Kadratis berechnet die Unternehmen einer Schnittstelle aus ihren beiden Anwendungen (siehe [Anwendungen](applications.md#properties-panel)):
+Kadratis berechnet die Unternehmen einer Schnittstelle aus ihren beiden Anwendungen (siehe [Anwendungen](applications.md#eigenschaftenbereich)):
 
 - die Unternehmen, die Quelle und Ziel gemeinsam haben;
 - ohne gemeinsames Unternehmen die Unternehmen beider.

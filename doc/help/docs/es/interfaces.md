@@ -115,7 +115,7 @@ Los cambios en los campos del panel lateral se guardan automáticamente, de modo
 
 ### Empresas de una interfaz { #companies-of-an-interface }
 
-Kadratis calcula las empresas de una interfaz a partir de sus dos aplicaciones (consulte [Aplicaciones](applications.md#properties-panel)):
+Kadratis calcula las empresas de una interfaz a partir de sus dos aplicaciones (consulte [Aplicaciones](applications.md#panel-de-propiedades)):
 
 - las empresas que el origen y el destino tienen en común;
 - sin empresa en común, las empresas de ambas.

@@ -115,7 +115,7 @@ Les modifications de champs dans le panneau latéral sont enregistrées automati
 
 ### Sociétés d'une interface { #companies-of-an-interface }
 
-Kadratis calcule les sociétés d'une interface à partir de ses deux applications (voir [Applications](applications.md#properties-panel)) :
+Kadratis calcule les sociétés d'une interface à partir de ses deux applications (voir [Applications](applications.md#panneau-proprietes)) :
 
 - les sociétés que la source et la cible ont en commun ;
 - sans société commune, les sociétés des deux.

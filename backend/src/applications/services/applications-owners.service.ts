@@ -442,15 +442,16 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
       app.all_companies = next.allCompanies;
       await this.audit.log({ table: 'applications', recordId: app.id, action: 'update', before, after: { ...app }, userId, ...source }, { manager: mg });
     }
-    const sets: Array<[string, string[], string[]]> = [
-      ['application_companies', stored.companyIds, companyIds],
-      ['application_departments', storedDepartmentIds, next.departmentIds],
+    // Each table named beside its action, as the audit log's inventory reads the tables written.
+    const sets = [
+      { table: 'application_companies', action: 'update' as const, beforeIds: stored.companyIds, afterIds: companyIds },
+      { table: 'application_departments', action: 'update' as const, beforeIds: storedDepartmentIds, afterIds: next.departmentIds },
     ];
-    for (const [table, beforeIds, afterIds] of sets) {
+    for (const { table, action, beforeIds, afterIds } of sets) {
       const before = [...beforeIds].sort();
       const after = unique(afterIds).sort();
       if (JSON.stringify(before) === JSON.stringify(after)) continue;
-      await this.audit.log({ table, recordId: app.id, action: 'update', before, after, userId, ...source }, { manager: mg });
+      await this.audit.log({ table, recordId: app.id, action, before, after, userId, ...source }, { manager: mg });
     }
   }
 
