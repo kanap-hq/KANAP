@@ -1240,7 +1240,6 @@
       },
       "actions": {
         "generate": "Générer",
-        "generating": "Génération…",
         "editPin": "Modifier l'épingle",
         "pinStart": "Épingler le début",
         "why": "Pourquoi ?"
@@ -1362,7 +1361,6 @@
         "summary_one": "Appliquer les dates à {{count}} projet visible sélectionné",
         "summary_other": "Appliquer les dates à {{count}} projets visibles sélectionnés",
         "button": "Appliquer les dates",
-        "applying": "Application…",
         "dialogTitle": "Appliquer les dates de la roadmap",
         "confirm_one": "Les dates de début et de fin planifiées de {{count}} projet visible sélectionné seront mises à jour. La modification est transactionnelle : si un projet échoue à la validation, aucune date n'est appliquée.",
         "confirm_other": "Les dates de début et de fin planifiées des {{count}} projets visibles sélectionnés seront mises à jour. La modification est transactionnelle : si un projet échoue à la validation, aucune date n'est appliquée."
@@ -1783,8 +1781,7 @@
       },
       "actions": {
         "exportCsv": "Exporter CSV",
-        "exportXlsx": "Exporter XLSX",
-        "exporting": "Export en cours…"
+        "exportXlsx": "Exporter XLSX"
       },
       "messages": {
         "invalidPeriod": "La date de début doit être antérieure ou égale à la date de fin.",

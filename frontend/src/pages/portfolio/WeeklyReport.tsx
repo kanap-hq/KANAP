@@ -13,6 +13,7 @@ import {
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ReportGrid from '../../components/reports/ReportGrid';
+import { WorkingLabel } from '../../components/design';
 import type { ColDef, ICellRendererParams, ValueGetterParams } from 'ag-grid-community';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
@@ -1419,8 +1420,9 @@ export default function WeeklyReport() {
             sx={{ whiteSpace: 'nowrap' }}
             onClick={() => handleDownload('csv')}
             disabled={!isValidPeriod || totalRows === 0 || exportingFormat !== null}
+            aria-busy={exportingFormat === 'csv' || undefined}
           >
-            {exportingFormat === 'csv' ? t('reports.weekly.actions.exporting') : t('reports.weekly.actions.exportCsv')}
+            <WorkingLabel working={exportingFormat === 'csv'}>{t('reports.weekly.actions.exportCsv')}</WorkingLabel>
           </Button>
           <Button
             size="small"
@@ -1428,8 +1430,9 @@ export default function WeeklyReport() {
             sx={{ whiteSpace: 'nowrap' }}
             onClick={() => handleDownload('xlsx')}
             disabled={!isValidPeriod || totalRows === 0 || exportingFormat !== null}
+            aria-busy={exportingFormat === 'xlsx' || undefined}
           >
-            {exportingFormat === 'xlsx' ? t('reports.weekly.actions.exporting') : t('reports.weekly.actions.exportXlsx')}
+            <WorkingLabel working={exportingFormat === 'xlsx'}>{t('reports.weekly.actions.exportXlsx')}</WorkingLabel>
           </Button>
         </>
       )}

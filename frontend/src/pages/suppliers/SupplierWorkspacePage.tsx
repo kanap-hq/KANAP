@@ -8,7 +8,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useDataAccessLimited } from '../../auth/dataAccess';
-import useAutosave, { useAutosaveRegistry } from '../../hooks/useAutosave';
+import useAutosave, { useAutosaveRegistry, type AutosaveStatus } from '../../hooks/useAutosave';
 import { useSupplierNav } from '../../hooks/useSupplierNav';
 import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetailWorkspaceShell';
 import { PortfolioMetadataItem, PortfolioStatusMetadata } from '../portfolio/workspace/PortfolioMetadataBar';
@@ -336,9 +336,10 @@ function SupplierEditor({ id, tab }: { id: string; tab: TabKey }) {
   const enabledColor = getDotColor('success', theme.palette.mode);
   const disabledColor = getDotColor('default', theme.palette.mode);
   const statusLabel = (value: StatusValue) => (value === STATUS_DISABLED ? t('suppliers.status.disabled') : t('suppliers.status.enabled'));
-  const savingHint = isCreate ? null : autosave.status === 'saving' || autosave.status === 'pending' || fieldSaves > 0
-    ? t('common:status.saving')
-    : autosave.status === 'saved' || fieldSaved ? t('common:status.saved') : null;
+  // The notes (autosave) and the fields saved at once share one save state.
+  const saveStatus: AutosaveStatus = autosave.status === 'saving' || fieldSaves > 0 ? 'saving'
+    : autosave.status === 'saved' || fieldSaved ? 'saved'
+      : autosave.status;
 
   const metadata = data ? (
     <>
@@ -485,6 +486,7 @@ function SupplierEditor({ id, tab }: { id: string; tab: TabKey }) {
         } : undefined}
         onSaveShortcut={() => { void autosave.flush(); }}
         metadata={metadata}
+        saveStatus={isCreate || creation.beingCreated ? undefined : saveStatus}
         actions={isCreate || creation.beingCreated ? (
           <CreationActions
             onCreate={() => void handleCreate()}
@@ -495,9 +497,6 @@ function SupplierEditor({ id, tab }: { id: string; tab: TabKey }) {
           />
         ) : (
           <>
-            {savingHint && (
-              <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary', alignSelf: 'center', mr: 0.5 }}>{savingHint}</Typography>
-            )}
             {data && canDelete && (
               <RecordDeleteButton
                 base="/suppliers"

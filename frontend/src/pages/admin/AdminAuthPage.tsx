@@ -24,7 +24,7 @@ import { useTenant } from '../../tenant/TenantContext';
 import ForbiddenPage from '../ForbiddenPage';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useFeatures } from '../../config/FeaturesContext';
-import { KanapDialog } from '../../components/design';
+import { KanapDialog, WorkingLabel } from '../../components/design';
 import EntraApplicationCard from '../../components/admin/EntraApplicationCard';
 import { isInstallationOperator } from './adminMenu';
 
@@ -418,8 +418,8 @@ export default function AdminAuthPage() {
                       </Button>
                     )}
                     {unscopedUsersAdmin && (
-                      <Button variant="action" onClick={handleSyncNow} disabled={!canWritePersons || !dailyOn || syncing || disconnecting}>
-                        {syncing ? t('auth.sync.syncing') : t('auth.sync.syncNow')}
+                      <Button variant="action" onClick={handleSyncNow} disabled={!canWritePersons || !dailyOn || syncing || disconnecting} aria-busy={syncing || undefined}>
+                        <WorkingLabel working={syncing}>{t('auth.sync.syncNow')}</WorkingLabel>
                       </Button>
                     )}
                   </Stack>

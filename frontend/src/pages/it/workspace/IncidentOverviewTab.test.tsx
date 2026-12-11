@@ -67,8 +67,8 @@ function Harness({ incident, readOnly }: { incident: Incident; readOnly: boolean
       incident={incident}
       readOnly={readOnly}
       lockedBanner={null}
-      savingHint={null}
-      reviewHint={null}
+      descriptionSaveStatus="idle"
+      reviewSaveStatus="idle"
       reviewEditorRef={reviewEditorRef}
       onReviewSaveStateChange={() => undefined}
       onPatchDebounced={() => undefined}

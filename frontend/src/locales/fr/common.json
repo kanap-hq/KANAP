@@ -42,8 +42,6 @@
     "saving": "Enregistrement…",
     "deleting": "Suppression…",
     "sending": "Envoi…",
-    "importing": "Importation…",
-    "exporting": "Exportation {{format}}…",
     "saved": "Enregistré",
     "notSaved": "Non enregistré"
   },

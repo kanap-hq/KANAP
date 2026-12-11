@@ -1240,7 +1240,6 @@
       },
       "actions": {
         "generate": "Erzeugen",
-        "generating": "Wird erzeugt…",
         "editPin": "Fixierung bearbeiten",
         "pinStart": "Start fixieren",
         "why": "Warum?"
@@ -1362,7 +1361,6 @@
         "summary_one": "Daten auf {{count}} ausgewähltes sichtbares Projekt anwenden",
         "summary_other": "Daten auf {{count}} ausgewählte sichtbare Projekte anwenden",
         "button": "Daten anwenden",
-        "applying": "Wird angewendet…",
         "dialogTitle": "Roadmap-Daten anwenden",
         "confirm_one": "Die geplanten Start- und Enddaten von {{count}} ausgewähltem sichtbarem Projekt werden aktualisiert. Die Änderung ist transaktional: Schlägt die Prüfung eines Projekts fehl, werden keine Daten angewendet.",
         "confirm_other": "Die geplanten Start- und Enddaten von {{count}} ausgewählten sichtbaren Projekten werden aktualisiert. Die Änderung ist transaktional: Schlägt die Prüfung eines Projekts fehl, werden keine Daten angewendet."
@@ -1783,8 +1781,7 @@
       },
       "actions": {
         "exportCsv": "CSV exportieren",
-        "exportXlsx": "XLSX exportieren",
-        "exporting": "Wird exportiert…"
+        "exportXlsx": "XLSX exportieren"
       },
       "messages": {
         "invalidPeriod": "Das Startdatum muss vor oder gleich dem Enddatum liegen.",

@@ -135,6 +135,54 @@ describe('PortfolioDetailWorkspaceShell', () => {
     expect(screen.getByRole('button', { name: 'Back' }).compareDocumentPosition(titleRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(notice.compareDocumentPosition(screen.getByRole('tab', { name: 'Budget' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  // "Saving…" beside the actions took their width: the metadata went to a second line and the page
+  // moved down, then up.
+  it('says the save state and a change made elsewhere in the top bar, never in the title row', () => {
+    const { rerender } = renderShell({
+      saveStatus: 'saving',
+      statusNotice: <span>Changed by Marie</span>,
+      metadata: <span>Owner</span>,
+      actions: <button type="button">Share</button>,
+    });
+    const topbar = screen.getByRole('banner');
+    const status = screen.getByRole('status');
+    const titleRow = screen.getByRole('heading', { level: 1 }).parentElement!.parentElement as HTMLElement;
+
+    expect(status).toHaveTextContent('common:status.saving');
+    expect(topbar).toContainElement(status);
+    expect(topbar).toContainElement(screen.getByText('Changed by Marie'));
+    expect(titleRow).not.toContainElement(status);
+    // The notice ends the bar, so the save state's reserved width never leaves a gap after it.
+    expect(status.compareDocumentPosition(screen.getByText('Changed by Marie')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    rerender(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <PortfolioDetailWorkspaceShell
+          activeTab="overview"
+          tabs={[{ key: 'overview', label: 'Overview' }]}
+          onTabChange={() => undefined}
+          drawerStorageKey="kanap.test.drawerOpen"
+          backLabel="Back"
+          onBack={() => undefined}
+          title="Title"
+          titleFallback="Untitled"
+          saveStatus="idle"
+        >
+          <div>content</div>
+        </PortfolioDetailWorkspaceShell>
+      </ThemeProvider>,
+    );
+    // Said or not, the element stays, live and empty.
+    expect(screen.getByRole('status')).toHaveTextContent('');
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('keeps the top bar line at the height of the navigation chip, with or without it', () => {
+    renderShell();
+    expect(screen.getByTestId('workspace-topbar-status')).toHaveStyle({ height: '30px', gridColumn: '3' });
+    expect(screen.queryByRole('status')).toBeNull();
+  });
 });
 
 // Every breakpoint query answers `matches`: true renders the below-md (mobile) branch.

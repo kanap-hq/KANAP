@@ -2,33 +2,13 @@ import React from 'react';
 import { Box, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import type { AutosaveStatus } from '../../hooks/useAutosave';
+import { SaveStatus } from '../design/SaveStatus';
 
 const ReadOnlyContext = React.createContext(false);
 
 /** Whether the settings page around is read-only for the person (a reader): fields shown, none changeable. */
 export function useSettingsReadOnly(): boolean {
   return React.useContext(ReadOnlyContext);
-}
-
-/**
- * The page's save state, in one place: "Saving…" while a request is on its way (what waits behind it
- * included), then "Saved", grey 12 px. Nothing while a typed value waits and nothing goes (`pending`):
- * a text held by its field goes only once the field is left, a text being typed only after its pause,
- * and the last "Saved" no longer says what is on screen. The element stays, live and empty. "Not
- * saved" in the danger colour while a refusal shows under its field (a text waiting elsewhere does
- * not clear it), or while the busy server keeps a save, which goes again with the next change.
- */
-export function SettingsSaveStatus({ status }: { status?: AutosaveStatus }) {
-  const { t } = useTranslation(['common']);
-  const text = status === 'saving'
-    ? t('common:status.saving')
-    : status === 'saved' ? t('common:status.saved')
-      : status === 'error' ? t('common:status.notSaved') : '';
-  return (
-    <Typography role="status" aria-live="polite" sx={{ fontSize: 12, color: status === 'error' ? 'kanap.danger' : 'kanap.text.tertiary', whiteSpace: 'nowrap' }}>
-      {text}
-    </Typography>
-  );
 }
 
 export interface SettingsPageProps {
@@ -92,7 +72,7 @@ export function SettingsPage({
             {title}
           </Typography>
           <Stack direction="row" alignItems="center" spacing={1}>
-            {!readOnly && status !== undefined && <SettingsSaveStatus status={status} />}
+            {!readOnly && status !== undefined && <SaveStatus status={status} />}
             {!readOnly && actions}
             {history}
           </Stack>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, Box, Button, CircularProgress, Menu, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Menu, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,7 +12,7 @@ import {
   type UpdateIncidentInput,
 } from '../../api/endpoints/incidents';
 import { useAuth } from '../../auth/AuthContext';
-import { StatusDot, useKanapDialogs } from '../../components/design';
+import { StatusDot, useKanapDialogs, WorkingLabel } from '../../components/design';
 import EntityKnowledgePanel from '../../components/EntityKnowledgePanel';
 import type {
   IntegratedDocumentEditorHandle,
@@ -572,15 +572,6 @@ export function IncidentWorkspacePage() {
     { key: RECORD_HISTORY_TAB_KEY, label: t('workspace.incident.tabs.history'), disabled: isCreate },
   ];
 
-  const saveHint = (status: IntegratedDocumentSaveStatus) => (
-    status === 'saving' || status === 'pending'
-      ? t('common:status.saving')
-      : status === 'saved'
-        ? t('common:status.saved')
-        : null
-  );
-  const savingHint = saveHint(autosaveStatus);
-  const reviewHint = saveHint(reviewSaveStatus);
   const lockedBanner = data && locked
     ? t(data.status === 'cancelled' ? 'workspace.incident.overview.cancelledBanner' : 'workspace.incident.overview.closedBanner', {
       date: formatShortInstantDate(data.closed_at || data.updated_at, locale, { year: 'always' }),
@@ -597,9 +588,9 @@ export function IncidentWorkspacePage() {
           size="small"
           onClick={() => void handleExportPdf()}
           disabled={exportingPdf}
-          startIcon={exportingPdf ? <CircularProgress size={14} /> : undefined}
+          aria-busy={exportingPdf || undefined}
         >
-          {t('workspace.incident.actions.exportPdf')}
+          <WorkingLabel working={exportingPdf}>{t('workspace.incident.actions.exportPdf')}</WorkingLabel>
         </Button>
       )}
       {!isCreate && data && canEdit && !locked && (
@@ -790,8 +781,8 @@ export function IncidentWorkspacePage() {
                 incident={data}
                 readOnly={!editable}
                 lockedBanner={lockedBanner}
-                savingHint={savingHint}
-                reviewHint={reviewHint}
+                descriptionSaveStatus={autosaveStatus}
+                reviewSaveStatus={reviewSaveStatus}
                 reviewEditorRef={reviewEditorRef}
                 onReviewSaveStateChange={handleReviewSaveStateChange}
                 onPatchDebounced={patchDebounced}

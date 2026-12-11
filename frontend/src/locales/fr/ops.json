@@ -1387,7 +1387,6 @@
       "capexYearAmountNote": "Les CAPEX comptent pour leur montant de l'année, sans amortissement.",
       "loadingData": "Chargement des données…",
       "run": "Exécuter",
-      "refreshing": "Actualisation…",
       "noDataForYear": "Aucune donnée KPI disponible pour l'année sélectionnée.",
       "warningsTitle": "Certaines ventilations ont été ignorées",
       "keyTable": "Tableau clé",

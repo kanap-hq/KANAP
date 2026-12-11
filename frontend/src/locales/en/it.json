@@ -1258,7 +1258,6 @@
       "actions": {
         "syncNow": "Synchronise now",
         "nextBatch": "Review the next batch",
-        "preparing": "Preparing the preview…",
         "openSettings": "Open the integration settings",
         "linkTo": "Link to…",
         "createAsset": "Create new asset",
@@ -3116,7 +3115,6 @@
         "legAndTemplate": "Leg and technical template",
         "deleteEnvironment": "Delete environment",
         "noLegs": "No legs defined for this interface yet.",
-        "autosaveFailed": "Autosave failed",
         "closePanel": "Close binding panel",
         "title": "Environments and bindings",
         "addEnvironment": "Add environment",

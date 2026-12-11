@@ -3,7 +3,7 @@ import { Alert, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { useDataAccessLimited } from '../../../auth/dataAccess';
-import { SettingsSaveStatus } from '../../../components/settings';
+import { SaveStatus } from '../../../components/design/SaveStatus';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { keepsShippedName } from '../../../utils/taskTypeLocalization';
 import { CategoriesSection } from './CategoriesSection';
@@ -175,7 +175,7 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     <>
       {canEdit && (
         <TabActions>
-          <SettingsSaveStatus status={switches.autosave.status} />
+          <SaveStatus status={switches.autosave.status} />
         </TabActions>
       )}
 

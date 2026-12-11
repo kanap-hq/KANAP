@@ -21,7 +21,7 @@ import { useTheme, type Theme } from '@mui/material/styles';
 import PageHeader from '../../components/PageHeader';
 import ForbiddenPage from '../ForbiddenPage';
 import { useAuth } from '../../auth/AuthContext';
-import { KanapDialog, StatusDot } from '../../components/design';
+import { KanapDialog, StatusDot, WorkingLabel } from '../../components/design';
 import { drawerMenuItemSx, pageSelectSx } from '../../theme/formSx';
 import { metricStripSx } from '../../theme/stripSx';
 import { formatShortDateTime } from '../../lib/dateFormat';
@@ -32,7 +32,8 @@ import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import { getDotColor } from '../../utils/statusColors';
 import InfoHint from '../../components/workspace/InfoHint';
 import AssetPickerPopover from './netbox/AssetPickerPopover';
-import { SettingsSaveStatus, useSettingsAutosave, type SettingsAutosave } from '../../components/settings';
+import { useSettingsAutosave, type SettingsAutosave } from '../../components/settings';
+import { SaveStatus } from '../../components/design/SaveStatus';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import {
   netboxApi,
@@ -1688,8 +1689,9 @@ export function NetboxSyncPanel({ autosave }: { autosave: SettingsAutosave }) {
               variant="contained"
               onClick={() => previewMutation.mutate()}
               disabled={previewMutation.isPending || isRunning || !status.enabled}
+              aria-busy={previewMutation.isPending || undefined}
             >
-              {previewMutation.isPending ? t('pages.netbox.actions.preparing') : t('pages.netbox.actions.syncNow')}
+              <WorkingLabel working={previewMutation.isPending}>{t('pages.netbox.actions.syncNow')}</WorkingLabel>
             </Button>
             {!status.enabled ? (
               <Typography variant="caption" color="text.secondary">{t('pages.netbox.disabledHint')}</Typography>
@@ -1835,7 +1837,7 @@ export default function NetboxSyncPage() {
   if (!hasLevel('infrastructure', 'admin')) return <ForbiddenPage resource="infrastructure" level="admin" />;
   return (
     <>
-      <PageHeader title={t('pages.netbox.title')} actions={<SettingsSaveStatus status={autosave.status} />} />
+      <PageHeader title={t('pages.netbox.title')} actions={<SaveStatus status={autosave.status} />} />
       <NetboxSyncPanel autosave={autosave} />
     </>
   );

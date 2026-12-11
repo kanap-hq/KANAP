@@ -7,8 +7,9 @@ import type { OthersChange } from '../../hooks/othersChanges';
 import { formatTime, sameDay, visuallyHiddenSx } from './EditConflictBanner';
 
 /**
- * What others changed on the record a workspace shows (plan planning/perf-scale, lot 3G), in the
- * header's actions:
+ * What others changed on the record a workspace shows (plan planning/perf-scale, lot 3G), at the
+ * right of the page's top bar (`PortfolioDetailWorkspaceShell` `statusNotice`), where it comes and
+ * goes without moving the title row:
  * - after the page refreshed in place: a quiet line, "Changed by Marie Dupont at 14:02" ("You
  *   changed this item in another window at 14:02" when it was the user, in another window);
  * - while something of the user is pending: a small "Changed elsewhere" mark and « Reload », which
@@ -92,7 +93,7 @@ export default function OthersChangesNotice({ notice, gone = false, outdated, re
         <Typography
           data-testid="others-changes-notice"
           title={message(notice)}
-          sx={{ fontSize: 12, color: 'kanap.text.tertiary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320 }}
+          sx={{ fontSize: 12, color: 'kanap.text.tertiary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320, minWidth: 0 }}
         >
           {message(notice)}
         </Typography>

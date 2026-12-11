@@ -2390,7 +2390,6 @@
       "keptAdministrator": "Account kept active (last administrator): {{name}}",
       "error": "The last sync failed: {{message}}",
       "syncNow": "Sync now",
-      "syncing": "Syncing…",
       "consentSuccess": "Access granted. The first sync is running.",
       "consentError": "Microsoft did not grant access. Ask a Microsoft Entra administrator to approve the request.",
       "resultOk": "Sync complete: {{refreshed}}, {{disabled}}.",
@@ -2862,7 +2861,6 @@
   "roles": {
     "actions": {
       "duplicate": "Duplicate",
-      "duplicating": "Duplicating…",
       "newRole": "New role"
     },
     "badges": {
@@ -3381,7 +3379,6 @@
       "new": "New",
       "importCsv": "Import CSV",
       "invite": "Invite ({{count}})",
-      "inviting": "Inviting…",
       "rowMenu": "User actions",
       "edit": "Edit",
       "view": "View",

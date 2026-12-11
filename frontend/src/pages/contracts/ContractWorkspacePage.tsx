@@ -495,10 +495,6 @@ function ContractEditor({ id, tab }: { id: string; tab: TabKey }) {
     creation.create(creationTitle.require);
   };
 
-  const savingHint = autosave.status === 'saving' || autosave.status === 'pending'
-    ? t('common:status.saving', 'Saving…')
-    : autosave.status === 'saved' ? t('common:status.saved', 'Saved') : null;
-
   const statusEnabled = form?.status !== STATUS_DISABLED;
   const statusOptions = [
     { value: STATUS_ENABLED, label: t('opex.status.enabled'), color: getDotColor('success', theme.palette.mode) },
@@ -540,6 +536,7 @@ function ContractEditor({ id, tab }: { id: string; tab: TabKey }) {
             {!!saveError && <Alert severity="error" onClose={() => setSaveError(null)}>{saveError}</Alert>}
           </>
         ) : undefined}
+        saveStatus={isCreate || creation.beingCreated ? undefined : autosave.status}
         activeTab={tab}
         tabs={tabs}
         onTabChange={(next) => { if (!isCreate) void go(`${LIST_PATH}/${reference ?? id}/${next}`); }}
@@ -617,9 +614,6 @@ function ContractEditor({ id, tab }: { id: string; tab: TabKey }) {
               <Typography data-testid="contract-read-only" sx={{ fontSize: 12, color: 'kanap.text.tertiary', alignSelf: 'center', mr: 0.5 }}>
                 {t('contracts.readOnlyInYourAccess')}
               </Typography>
-            )}
-            {savingHint && (
-              <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary', alignSelf: 'center', mr: 0.5 }}>{savingHint}</Typography>
             )}
             {shownData && (
               <SendLinkButton itemType="contract" itemId={shownData.id} itemNumber={shownData.item_number} itemName={shownData.name || t('contracts.workspace.contract')} />

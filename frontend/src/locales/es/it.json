@@ -1258,7 +1258,6 @@
       "actions": {
         "syncNow": "Sincronizar ahora",
         "nextBatch": "Revisar el lote siguiente",
-        "preparing": "Preparando la vista previa…",
         "openSettings": "Abrir la configuración de la integración",
         "linkTo": "Vincular a…",
         "createAsset": "Crear un activo",
@@ -3116,7 +3115,6 @@
         "legAndTemplate": "Tramo y plantilla técnica",
         "deleteEnvironment": "Eliminar entorno",
         "noLegs": "Todavía no hay tramos definidos para esta interfaz.",
-        "autosaveFailed": "Error al guardar automáticamente",
         "closePanel": "Cerrar el panel de enlace",
         "title": "Entornos y enlaces",
         "addEnvironment": "Añadir entorno",

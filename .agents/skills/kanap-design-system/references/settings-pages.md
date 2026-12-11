@@ -110,9 +110,10 @@ theme draws it on `kanap.bg.drawer`.
     what waited for it is dropped. The refused value stays in the field with its error under it;
     the value before stays stored. A choice refused this way goes back to the stored value at the
     next change of the page (the check is often about another field).
-- The state is read in one place: "Saving…" then "Saved" (1.5 s), grey 12 px; "Not saved" in
-  `kanap.danger` after a failed save. In the page header for a settings page, in the section
-  header for a list of values.
+- The state is read in one place, `SaveStatus` (`components/design`): "Saving…" then "Saved"
+  (1.5 s), grey 12 px; "Not saved" in `kanap.danger` after a failed save. In the page header for a
+  settings page, in the section header for a list of values. It keeps the width of its longest
+  word, so the title and the pills beside it never move.
 - Every field waiting is sent, whatever the server answers the others.
 - **A save the server refuses** (any answer but a busy server): the field shows the stored value
   again at once, text or choice, and the refusal stays under that field until that field changes

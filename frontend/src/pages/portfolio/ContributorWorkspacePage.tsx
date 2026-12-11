@@ -519,12 +519,6 @@ export default function ContributorWorkspacePage() {
     ? (teams.find((team) => team.id === view.team_id)?.name || view.team_name || '')
     : '';
 
-  const savingHint = autosaveStatus === 'saving' || autosaveStatus === 'pending'
-    ? t('common:status.saving')
-    : autosaveStatus === 'saved'
-      ? t('common:status.saved')
-      : null;
-
   const managerName = (
     pickedManager && pickedManager.id === view.manager_user_id
       ? pickedManager.name
@@ -613,11 +607,6 @@ export default function ContributorWorkspacePage() {
       <PortfolioMetadataItem>
         {t('portfolio:workspace.contributor.values.skillCount', { count: skills.length })}
       </PortfolioMetadataItem>
-      {savingHint && (
-        <Box component="span" sx={(theme) => ({ ...taskDetailTypography.metaLabel, color: theme.palette.kanap.text.tertiary })}>
-          {savingHint}
-        </Box>
-      )}
     </>
   );
 
@@ -652,6 +641,7 @@ export default function ContributorWorkspacePage() {
         onCopyReference={reference ? () => { void navigator.clipboard?.writeText(reference); } : undefined}
         nav={nav}
         metadata={isLoading || notFound ? undefined : metadata}
+        saveStatus={isLoading || notFound ? undefined : autosaveStatus}
         actions={actions}
         properties={isLoading || notFound ? null : (
           <ContributorPropertiesDrawer

@@ -106,6 +106,7 @@ Workspace/detail pages follow the reference implementation `frontend/src/pages/c
 Expected structure:
 
 - Full-width title row with mono reference, click-to-edit title, metadata bar, action pills, sequential navigation chip and close button.
+- What comes and goes in the header says it at the right of the top bar, through the shell: the save state (`saveStatus`, drawn by `SaveStatus`) and a change made elsewhere (`statusNotice`, `OthersChangesNotice`). Never beside the title, in the metadata or among the actions: there it takes their width while it shows, the metadata goes to a second line and the whole page moves down, then up. A button of an action bar (page header, filter bar, section title row) keeps its width while it works: `WorkingLabel` puts a spinner over its label, never a busy word in its place. `recordHeaderStatus.test.ts` checks the record pages.
 - Main work area with content column, permanent drawer-tab gutter, zero-width tab anchor, and right-side contained properties drawer.
 - Every record page has a History tab, or a History button in its header when it has no tab row, served by the common record history route; a new record type declares its table, its family and its child tables in the history inventory (`backend/src/audit/record-history.inventory.ts`).
 - Drawer state persisted in `localStorage` with `kanap.{pageName}.{setting}` keys.

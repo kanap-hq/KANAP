@@ -743,7 +743,7 @@ Workspace pages are full-height detail views for a single entity (task, project,
 ```
 WorkspacePage (full height, flex column)
 +-- Topbar (full width, border-bottom)
-|   +-- Breadcrumb + NavChip
+|   +-- Breadcrumb + NavChip ... [save state, change made elsewhere]
 +-- TitleBlock (full width)
 |   +-- TitleRow: [ID mono] [click-to-edit title] ... [action pills] [x]
 |   +-- MetadataBar: [Status] [Score] [Priority] [Avatar Assignee] [Due date] [Project]
@@ -761,6 +761,7 @@ WorkspacePage (full height, flex column)
 - Padding: `11px 20px`
 - Border-bottom: `1px solid kanap.border.default`
 - Content: back link (12px, `kanap.text.secondary`) + breadcrumb segments + NavChip
+- Right side: what comes and goes (the save state, a change made elsewhere), 12px. The bar keeps the height of the NavChip line with or without the chip, so nothing under it moves when it speaks
 - NavChip: teal-tinted pill with sequential position, monospace 11px, border-radius 5px
 - NavChip arrow buttons should keep the chip visually compact but expose a forgiving hit target, at least 24x24px. Use centered small chevrons and subtle hover fill rather than making the chip visually heavier.
 - No shadow, no background color

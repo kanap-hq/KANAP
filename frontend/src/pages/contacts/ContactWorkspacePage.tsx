@@ -428,9 +428,6 @@ function ContactEditor({ id }: { id: string }) {
   const roleError = errors.supplier_role ?? (roleMissing ? t('contacts.messages.typeRequired') : undefined);
   const activeColor = getDotColor('success', theme.palette.mode);
   const inactiveColor = getDotColor('default', theme.palette.mode);
-  const savingHint = isCreate ? null : autosave.status === 'saving' || autosave.status === 'pending'
-    ? t('common:status.saving')
-    : autosave.status === 'saved' ? t('common:status.saved') : null;
   const tertiary = (text: string) => <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{text}</Box>;
 
   const metadata = data ? (
@@ -616,6 +613,7 @@ function ContactEditor({ id }: { id: string }) {
             {pageError ?? t('contacts.messages.loadFailed')}
           </Alert>
         ) : undefined}
+        saveStatus={isCreate || creation.beingCreated ? undefined : autosave.status}
         activeTab="overview"
         tabs={[{ key: 'overview', label: t('shared.labels.overview') }]}
         onTabChange={() => undefined}
@@ -664,9 +662,6 @@ function ContactEditor({ id }: { id: string }) {
           />
         ) : (
           <>
-            {savingHint && (
-              <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary', alignSelf: 'center', mr: 0.5 }}>{savingHint}</Typography>
-            )}
             {data && canDelete && (
               <RecordDeleteButton
                 base="/contacts"

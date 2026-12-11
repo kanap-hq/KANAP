@@ -60,13 +60,17 @@ vi.mock('../../auth/AuthContext', () => ({
 }));
 vi.mock('../workspace/hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => ({ addToRecent: vi.fn() }) }));
 vi.mock('../../utils/workspaceTabCounts', () => ({ fetchBudgetRelationsCount: vi.fn(async () => 0) }));
-vi.mock('../portfolio/workspace/PortfolioDetailWorkspaceShell', () => ({
-  default: ({ properties, actions, children, notices, onTitleSave, onTitleDraftChange, onBack, onTabChange, metadata, itemReference, backLabel, nav: navigation, canEditTitle }: {
+vi.mock('../portfolio/workspace/PortfolioDetailWorkspaceShell', async () => {
+  // The top bar draws the real save state, as the shell does.
+  const { SaveStatus } = await import('../../components/design/SaveStatus');
+  return { default: ({ properties, actions, children, notices, saveStatus, statusNotice, onTitleSave, onTitleDraftChange, onBack, onTabChange, metadata, itemReference, backLabel, nav: navigation, canEditTitle }: {
     canEditTitle?: boolean; itemReference?: string | null; backLabel?: string; properties?: React.ReactNode; actions?: React.ReactNode; notices?: React.ReactNode; children?: React.ReactNode; onTitleSave: (v: string) => void;
+    saveStatus?: React.ComponentProps<typeof SaveStatus>['status']; statusNotice?: React.ReactNode;
     onTitleDraftChange?: (v: string) => void;
     onBack?: () => void; onTabChange?: (tab: string) => void; metadata?: React.ReactNode; nav?: { onNext?: () => void };
   }) => (
     <div data-testid="workspace-shell" data-can-edit-title={String(!!canEditTitle)}>
+      <div data-testid="workspace-topbar-status">{statusNotice}{saveStatus !== undefined && <SaveStatus status={saveStatus} />}</div>
       <span data-testid="line-reference">{itemReference}</span><span>{backLabel}</span>
       <button type="button" onClick={() => { onTitleDraftChange?.('Monitoring'); onTitleSave('Monitoring'); }}>set title</button>
       <button type="button" onClick={() => onBack?.()}>back to list</button>
@@ -76,8 +80,8 @@ vi.mock('../portfolio/workspace/PortfolioDetailWorkspaceShell', () => ({
       <button type="button" onClick={() => navigation?.onNext?.()}>next budget line</button>
       {metadata}{actions}<div data-testid="workspace-notices">{notices}</div>{properties}{children}
     </div>
-  ),
-}));
+  ) };
+});
 // The drawer stands in for the pickers: each button sets one field.
 vi.mock('./workspace/BudgetPropertiesDrawer', async () => {
   // The real cost center hook, called as the drawer calls it: a tree request would show in the API calls.

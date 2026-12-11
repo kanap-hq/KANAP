@@ -22,6 +22,8 @@ the rest.
 | `PropertyRow`, `PropertyGroup` | `design/PropertyRow.tsx` | A label-above-value row (hint tooltip, required, missing mark) and its group in a properties panel or dialog. | `pages/companies/CompanyWorkspacePage.tsx` |
 | `FieldLabel`, `RequiredMark`, `MissingIcon` | `design/FieldLabel.tsx` | A field label outside `PropertyRow`, with the orange asterisk or the "Missing" mark. | `pages/it/settings/ItSettingsLists.tsx` |
 | `StatusDot` | `design/StatusDot.tsx` | The status dot before a status label; colour from `utils/statusColors.ts`. | `pages/admin/AdminTenantsPage.tsx` |
+| `SaveStatus` | `design/SaveStatus.tsx` | "Saving…", "Saved", "Not saved" of a page, a section or a panel; keeps the width of its longest word, so nothing beside it moves. A record page gives it to its shell (`saveStatus`). | `components/settings/SettingsPage.tsx` |
+| `WorkingLabel` | `design/WorkingLabel.tsx` | The label of a button that works for a moment (export, import, run, sync): a spinner over the label, which keeps its place, so the button keeps its width; the button says `aria-busy`. | `components/ExportButton.tsx` |
 | `MultiChoiceField` | `fields/MultiChoiceField.tsx` | Any field that takes several values: text and "+N" closed, check boxes with a search open. | `pages/admin/AdminTrialsPage.tsx` |
 | `UserSelect` | `fields/UserSelect.tsx` | One person in a properties panel or a form (names only). | `pages/budget/workspace/BudgetPropertiesDrawer.tsx` |
 | `UserMultiSelect` | `fields/UserMultiSelect.tsx` | Several people, on `MultiChoiceField`. | `pages/it/applicationBulkFields.tsx` |
@@ -37,7 +39,7 @@ the rest.
 
 | Component | Path | Use it for | Used by |
 |---|---|---|---|
-| `PortfolioDetailWorkspaceShell` | `pages/portfolio/workspace/PortfolioDetailWorkspaceShell.tsx` | The frame of a record page: title row, metadata, actions, tabs, properties panel, History button, read-only mention. | `pages/companies/CompanyWorkspacePage.tsx` |
+| `PortfolioDetailWorkspaceShell` | `pages/portfolio/workspace/PortfolioDetailWorkspaceShell.tsx` | The frame of a record page: title row, metadata, actions, tabs, properties panel, History button, read-only mention; the save state (`saveStatus`) and a change made elsewhere (`statusNotice`) at the right of its top bar. | `pages/companies/CompanyWorkspacePage.tsx` |
 | `EditableTitle`, `EditableTitleDisplay` | `workspace/EditableTitle.tsx` | The click-to-edit record title and the title still to give (light blue while empty). | `pages/agents/AgentWorkspacePage.tsx` |
 | `WorkspaceTabBoundary`, `retryableLazy` | `workspace/WorkspaceTabBoundary.tsx` | Tabs loaded on demand; a tab that fails shows a retry in its place. | `pages/companies/CompanyWorkspacePage.tsx` |
 | `RecordDeleteButton` | `workspace/RecordDeleteButton.tsx` | The Delete of a record page: the usage check, the confirmation, the delete. | `pages/companies/CompanyWorkspacePage.tsx` |
@@ -48,7 +50,7 @@ the rest.
 | `EntityKnowledgePanel` | `EntityKnowledgePanel.tsx` | The documents linked to a record (link existing, create). | `pages/it/ApplicationWorkspacePage.tsx` |
 | `EntityTasksPanel` | `EntityTasksPanel.tsx` | The tasks of a record, with status and phase filters. | `pages/budget/BudgetLinePage.tsx` |
 | `EditConflictBanner` | `workspace/EditConflictBanner.tsx` | Someone else changed a field being saved: keep theirs or apply yours. | `pages/budget/BudgetLinePage.tsx` |
-| `OthersChangesNotice` | `workspace/OthersChangesNotice.tsx` | "Changed by … at …", "Changed elsewhere" with Reload, "This item was deleted". | `pages/budget/BudgetLinePage.tsx` |
+| `OthersChangesNotice` | `workspace/OthersChangesNotice.tsx` | "Changed by … at …", "Changed elsewhere" with Reload, "This item was deleted"; given to the shell's `statusNotice`. | `pages/budget/BudgetLinePage.tsx` |
 
 ## Record history
 

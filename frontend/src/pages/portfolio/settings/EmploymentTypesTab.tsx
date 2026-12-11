@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { useAuth } from '../../../auth/AuthContext';
 import DailyCostField, { COST_RATES_QUERY_KEY, useCostRates } from '../components/DailyCostField';
-import { SettingsSaveStatus } from '../../../components/settings';
+import { SaveStatus } from '../../../components/design/SaveStatus';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { employmentTypeLabel, keepsShippedEmploymentTypeName } from '../../../utils/employmentTypeLocalization';
 import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
@@ -134,7 +134,7 @@ export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
       {(canEdit || canEditRates) && (
         <TabActions>
           <Stack direction="row" spacing={1} alignItems="center">
-            <SettingsSaveStatus status={switches.autosave.status} />
+            <SaveStatus status={switches.autosave.status} />
             {canEdit && employmentTypes.length === 0 && (
               <Button variant="action" startIcon={<PlaylistAddIcon sx={{ fontSize: '14px !important' }} />} onClick={handleSeedEmploymentTypes}>
                 {t('settings.actions.seedDefaults')}

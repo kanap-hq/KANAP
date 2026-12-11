@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import ReportGrid from '../../components/reports/ReportGrid';
+import { WorkingLabel } from '../../components/design';
 import type { ColDef } from 'ag-grid-community';
 import ReportLayout from '../../components/reports/ReportLayout';
 import ChartCard, { ChartCardHandle } from '../../components/reports/ChartCard';
@@ -478,8 +479,11 @@ export default function CompanyChargebackReport() {
           variant="action-primary"
           onClick={() => refetch()}
           disabled={!companyId || isFetching || !budgetColumns.ready}
+          aria-busy={(!!companyId && isFetching) || undefined}
         >
-          {!companyId ? t('reports.companyChargeback.selectCompany') : isFetching ? t('reports.shared.refreshing') : t('reports.shared.run')}
+          <WorkingLabel working={!!companyId && isFetching}>
+            {companyId ? t('reports.shared.run') : t('reports.companyChargeback.selectCompany')}
+          </WorkingLabel>
         </Button>
       )}
       tableExport={isReady ? {

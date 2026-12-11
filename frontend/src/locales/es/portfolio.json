@@ -1240,7 +1240,6 @@
       },
       "actions": {
         "generate": "Generar",
-        "generating": "Generando…",
         "editPin": "Editar fijación",
         "pinStart": "Fijar inicio",
         "why": "¿Por qué?"
@@ -1362,7 +1361,6 @@
         "summary_one": "Aplicar las fechas a {{count}} proyecto visible seleccionado",
         "summary_other": "Aplicar las fechas a {{count}} proyectos visibles seleccionados",
         "button": "Aplicar fechas",
-        "applying": "Aplicando…",
         "dialogTitle": "Aplicar las fechas de la hoja de ruta",
         "confirm_one": "Se actualizarán las fechas de inicio y fin planificadas de {{count}} proyecto visible seleccionado. El cambio es transaccional: si un proyecto no supera la validación, no se aplica ninguna fecha.",
         "confirm_other": "Se actualizarán las fechas de inicio y fin planificadas de {{count}} proyectos visibles seleccionados. El cambio es transaccional: si un proyecto no supera la validación, no se aplica ninguna fecha."
@@ -1783,8 +1781,7 @@
       },
       "actions": {
         "exportCsv": "Exportar CSV",
-        "exportXlsx": "Exportar XLSX",
-        "exporting": "Exportando…"
+        "exportXlsx": "Exportar XLSX"
       },
       "messages": {
         "invalidPeriod": "La fecha de inicio debe ser anterior o igual a la fecha de fin.",

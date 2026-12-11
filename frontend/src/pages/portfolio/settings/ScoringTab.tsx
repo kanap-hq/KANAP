@@ -27,7 +27,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import InfoHint from '../../../components/workspace/InfoHint';
 import api from '../../../api';
-import { SettingsSaveStatus } from '../../../components/settings';
+import { SaveStatus } from '../../../components/design/SaveStatus';
 import { formatDecimal } from '../../../i18n/formatters';
 import { useLocale } from '../../../i18n/useLocale';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
@@ -271,7 +271,7 @@ export default function ScoringTab({ canEdit }: SettingsTabProps) {
       {canEdit && (
         <TabActions>
           <Stack direction="row" spacing={1} alignItems="center">
-            <SettingsSaveStatus status={switches.autosave.status} />
+            <SaveStatus status={switches.autosave.status} />
             <Button variant="action-primary" startIcon={<AddIcon sx={{ fontSize: '14px !important' }} />} onClick={handleCreateClick}>
               {t('settings.actions.addCriterion')}
             </Button>

@@ -42,8 +42,6 @@
     "saving": "Wird gespeichert…",
     "deleting": "Wird gelöscht…",
     "sending": "Wird gesendet…",
-    "importing": "Wird importiert…",
-    "exporting": "{{format}} wird exportiert…",
     "saved": "Gespeichert",
     "notSaved": "Nicht gespeichert"
   },

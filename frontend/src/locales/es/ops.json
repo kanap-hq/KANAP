@@ -1386,7 +1386,6 @@
       "capexYearAmountNote": "Las líneas CAPEX cuentan por su importe del año, sin amortización.",
       "loadingData": "Cargando datos…",
       "run": "Ejecutar",
-      "refreshing": "Actualizando…",
       "noDataForYear": "No hay datos de KPI disponibles para el año seleccionado.",
       "warningsTitle": "Algunas asignaciones fueron omitidas",
       "keyTable": "Tabla clave",

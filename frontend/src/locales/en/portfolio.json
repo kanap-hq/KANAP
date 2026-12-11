@@ -1240,7 +1240,6 @@
       },
       "actions": {
         "generate": "Generate",
-        "generating": "Generating…",
         "editPin": "Edit pin",
         "pinStart": "Pin start",
         "why": "Why?"
@@ -1362,7 +1361,6 @@
         "summary_one": "Apply dates to {{count}} selected visible project",
         "summary_other": "Apply dates to {{count}} selected visible projects",
         "button": "Apply dates",
-        "applying": "Applying…",
         "dialogTitle": "Apply roadmap dates",
         "confirm_one": "This will update planned start and end dates for {{count}} selected visible project. The change is transactional: if one project fails validation, no dates will be applied.",
         "confirm_other": "This will update planned start and end dates for {{count}} selected visible projects. The change is transactional: if one project fails validation, no dates will be applied."
@@ -1783,8 +1781,7 @@
       },
       "actions": {
         "exportCsv": "Export CSV",
-        "exportXlsx": "Export XLSX",
-        "exporting": "Exporting…"
+        "exportXlsx": "Export XLSX"
       },
       "messages": {
         "invalidPeriod": "Start date must be before or equal to end date.",

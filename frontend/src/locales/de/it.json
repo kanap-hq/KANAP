@@ -1258,7 +1258,6 @@
       "actions": {
         "syncNow": "Jetzt synchronisieren",
         "nextBatch": "Nächsten Stapel prüfen",
-        "preparing": "Vorschau wird vorbereitet…",
         "openSettings": "Integrationseinstellungen öffnen",
         "linkTo": "Verknüpfen mit…",
         "createAsset": "Neues Asset anlegen",
@@ -3116,7 +3115,6 @@
         "legAndTemplate": "Abschnitt und technische Vorlage",
         "deleteEnvironment": "Umgebung löschen",
         "noLegs": "Für diese Schnittstelle sind noch keine Abschnitte definiert.",
-        "autosaveFailed": "Automatisches Speichern fehlgeschlagen",
         "closePanel": "Bindungsbereich schließen",
         "title": "Umgebungen und Bindungen",
         "addEnvironment": "Umgebung hinzufügen",
