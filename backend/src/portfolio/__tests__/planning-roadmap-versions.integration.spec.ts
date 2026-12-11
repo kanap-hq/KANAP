@@ -382,13 +382,15 @@ async function testDates(h: Harness, runner: QueryRunner, s: Seed) {
   }
 }
 
-/** A proposal naming a project the workspace does not hold: a wrong body (400), not a change. */
-async function testUnknownProject(h: Harness, runner: QueryRunner, s: Seed) {
+/** A project of the proposal gone since (deleted): a change (409), counted without a reference; a malformed id: 400. */
+async function testProjectGone(h: Harness, runner: QueryRunner, s: Seed) {
   const proposed = await call(h, runner, s.tenantId, s.users.admin, 'proposePlanningRoadmap', {});
   const body = validationOf(proposed);
   body.proposal.push({ projectId: randomUUID(), start: null, end: null });
-  const error = await refused(call(h, runner, s.tenantId, s.users.admin, 'validatePlanningRoadmap', body), BadRequestException, 'an unknown project');
-  assert.match(String(error.message), /unknown project/);
+  const gone = await refused(call(h, runner, s.tenantId, s.users.admin, 'validatePlanningRoadmap', body), ConflictException, 'a project gone');
+  assert.deepEqual([gone.code, gone.projects, gone.params], ['roadmap_changed', [], { projects: '…', total: 1 }]);
+  body.proposal.at(-1)!.projectId = 'not-an-id';
+  await refused(call(h, runner, s.tenantId, s.users.admin, 'validatePlanningRoadmap', body), BadRequestException, 'a malformed id');
 }
 
 /** A frozen workspace (billing on, no subscription): proposing reads and passes, validating is refused. */
@@ -469,7 +471,7 @@ async function run() {
       await testConflicts(harness, runner, s);
       await testRemovedProjects(harness, runner, s);
       await testDates(harness, runner, s);
-      await testUnknownProject(harness, runner, s);
+      await testProjectGone(harness, runner, s);
       await testFrozen(harness, runner, s);
       await testRights(harness, runner, s);
       await testOtherTenant(harness, runner, s, other);
