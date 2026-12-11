@@ -811,9 +811,8 @@
     "hints": {
       "nameDefault": "Déjelo vacío para mostrar «{{label}}» en el idioma de cada persona.",
       "code": "Se usa como nombre de columna en los archivos CSV: analytics:{{code}}. Cambiarlo cambia el nombre de la columna.",
-      "codeDefault": "Los archivos antiguos usan la columna analytics_category para esta dimensión; analytics:{{code}} también funciona.",
       "codeCreate": "Se usa como nombre de columna en los archivos CSV. Letras minúsculas, dígitos, - o _.",
-      "defaultLocked": "Esta dimensión no se puede desactivar ni eliminar: los archivos antiguos y las preguntas a la IA la usan.",
+      "defaultLocked": "Esta dimensión no se puede desactivar ni eliminar: {{agent}} y la API la usan cuando no se nombra ninguna dimensión.",
       "valueDimensionAppliesTo": {
         "opex": "La dimensión {{dimension}} es solo para líneas OPEX.",
         "capex": "La dimensión {{dimension}} es solo para líneas CAPEX."
