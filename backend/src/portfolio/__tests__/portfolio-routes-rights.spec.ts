@@ -1,9 +1,11 @@
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
-import { ForbiddenException, BadRequestException } from '@nestjs/common';
+import { ForbiddenException, BadRequestException, RequestMethod } from '@nestjs/common';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { REQUIRE_LEVEL_KEY } from '../../auth/require-level.decorator';
 import { PortfolioProjectsController } from '../portfolio-projects.controller';
 import { PortfolioRequestsController } from '../portfolio-requests.controller';
+import { PortfolioRoadmapController } from '../portfolio-roadmap.controller';
 import { ContractsController } from '../../contracts/contracts.controller';
 
 /**
@@ -62,6 +64,27 @@ function testRouteLevels() {
     assert.deepEqual(levelOf(req, method), { resource: 'portfolio_requests', level: 'member' }, method);
   }
   assert.deepEqual(levelOf(req, 'delete'), { resource: 'portfolio_requests', level: 'admin' });
+}
+
+/**
+ * The roadmap read (`GET /portfolio/planning/roadmap`): the guard asks for the planning, the
+ * service (`openRoadmap`) for the planning and the projects, each refusal naming the right missing. A GET: open to a frozen workspace.
+ */
+async function testRoadmapReadingRoute() {
+  const proto = PortfolioRoadmapController.prototype as any;
+  assert.deepEqual(levelOf(proto, 'getPlanningRoadmap'), { resource: 'portfolio_planning', level: 'reader' });
+  assert.equal(Reflect.getMetadata(PATH_METADATA, proto.getPlanningRoadmap), 'planning/roadmap');
+  assert.equal(Reflect.getMetadata(METHOD_METADATA, proto.getPlanningRoadmap), RequestMethod.GET);
+  const controller = new PortfolioRoadmapController({} as any);
+  for (const [permissions, resource] of [
+    [{ portfolio_planning: 'reader' }, 'portfolio_projects'],
+    [{ portfolio_projects: 'admin' }, 'portfolio_planning'],
+  ] as const) {
+    const error = await refusal(() => controller.getPlanningRoadmap({ tenantId: 't', userId: 'u', isAdmin: false, permissions, manager: {} } as any));
+    assert.ok(error instanceof ForbiddenException);
+    const body = error.getResponse() as { code?: string; params?: { resource?: string } };
+    assert.deepEqual([body.code, body.params?.resource], ['MODULE_RIGHT_REQUIRED', resource]);
+  }
 }
 
 type Perms = Record<string, string>;
@@ -240,6 +263,7 @@ async function testContractComplianceReadsTheApplications() {
 
 async function run() {
   testRouteLevels();
+  await testRoadmapReadingRoute();
   await testProjectUpdateFields();
   await testProjectBulkReplaceNeedsTheLinkedFamily();
   await testProjectApplicationsInScope();

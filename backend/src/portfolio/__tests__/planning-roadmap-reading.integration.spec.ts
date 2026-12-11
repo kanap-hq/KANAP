@@ -1,0 +1,371 @@
+import 'reflect-metadata';
+import * as assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { NestFactory, Reflector } from '@nestjs/core';
+import { ForbiddenException } from '@nestjs/common';
+import { DataSource, QueryRunner } from 'typeorm';
+import type { PlanningRoadmapResponse } from '../dto/planning-roadmap.dto';
+import { weekIndex } from '../services/portfolio-planning-calculation';
+
+// The roadmap on opening (`GET /portfolio/planning/roadmap`), read through the real permission
+// guard and the controller, in a rolled-back transaction:
+// - the route needs the planning and the projects in read; the refusal names the right missing;
+// - a project outside a Business Contributor's participation stays in the roadmap without its
+//   name, reference or id; without the portfolio reports no person is named, only teams;
+// - another workspace sees nothing of this one;
+// - a reference case of the calculation (C10, a dependency on an independent project) put in the
+//   database gives its starts and ends back.
+
+process.env.STRIPE_SECRET_KEY = '';
+process.env.JWT_SECRET ||= 'test-jwt-secret-of-at-least-32-characters';
+process.env.S3_ENDPOINT ||= 'http://127.0.0.1:9';
+process.env.S3_BUCKET ||= 'planning-roadmap-reading-spec';
+process.env.AWS_ACCESS_KEY_ID ||= 'test';
+process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
+
+type Perms = Record<string, string>;
+type Harness = { app: any; dataSource: DataSource; controller: any; Controller: any; guard: any };
+
+// The portfolio part of the shipped roles (`tenants.service.ts`).
+const PORTFOLIO_ADMINISTRATOR: Perms = {
+  portfolio_requests: 'admin', portfolio_projects: 'admin', portfolio_planning: 'admin', portfolio_reports: 'admin', portfolio_settings: 'admin', tasks: 'member', users: 'reader',
+};
+const PORTFOLIO_MEMBER: Perms = {
+  portfolio_requests: 'member', portfolio_projects: 'member', portfolio_planning: 'member', portfolio_reports: 'reader', portfolio_settings: 'reader', tasks: 'member',
+};
+const IT_LANDSCAPE_MEMBER: Perms = {
+  applications: 'member', infrastructure: 'member', tasks: 'member', users: 'reader', budget: 'reader',
+  portfolio_requests: 'reader', portfolio_projects: 'reader', portfolio_planning: 'reader',
+};
+const BUSINESS_CONTRIBUTOR: Perms = { portfolio_requests: 'member', portfolio_projects: 'contributor', tasks: 'member', applications: 'reader', users: 'reader' };
+
+type Account = 'planningAdmin' | 'portfolioMember' | 'itMember' | 'planningOnly' | 'bcPlanning' | 'noPortfolio' | 'bcReports';
+
+type Seed = {
+  tenantId: string;
+  users: Record<Account, string>;
+  people: { x: string; y: string; z: string; w: string };
+  team: string;
+  projects: { p1: string; p2: string; p3: string; p4: string; p5: string; p6: string; p7: string };
+  /** Ids, names and references of every project but P3 (the Business Contributors' own one). */
+  foreignSecrets: string[];
+  /** Ids, names and `MEM-` references of every person of the workspace. */
+  personSecrets: string[];
+};
+
+async function createHarness(): Promise<Harness> {
+  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for planning-roadmap-reading.integration.spec.ts.');
+  const { AppModule } = require('../../app.module');
+  const { PortfolioRoadmapController } = require('../portfolio-roadmap.controller');
+  const { PermissionGuard } = require('../../auth/permission.guard');
+  const { UsersService } = require('../../users/users.service');
+  const { PermissionsService } = require('../../permissions/permissions.service');
+  const { StripeConfigService } = require('../../billing/stripe/stripe.config');
+  const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
+  const dataSource = app.get(DataSource);
+  const guard = new PermissionGuard(
+    new Reflector(),
+    app.get(UsersService, { strict: false }),
+    app.get(PermissionsService, { strict: false }),
+    dataSource,
+    app.get(StripeConfigService, { strict: false }),
+  );
+  return { app, dataSource, controller: app.get(PortfolioRoadmapController), Controller: PortfolioRoadmapController, guard };
+}
+
+async function insertId(runner: QueryRunner, sql: string, params: unknown[]): Promise<string> {
+  const rows = await runner.query(`${sql} RETURNING id`, params);
+  return rows[0].id;
+}
+
+async function newTenant(runner: QueryRunner, prefix: string): Promise<string> {
+  const tenantId = randomUUID();
+  const slug = `${prefix}-${tenantId.slice(0, 8)}`;
+  await runner.query(
+    `INSERT INTO tenants (id, slug, name, status, metadata, branding, created_at, updated_at)
+     VALUES ($1, $2, $3, 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now())`,
+    [tenantId, slug, slug],
+  );
+  await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
+  return tenantId;
+}
+
+async function role(runner: QueryRunner, tenantId: string, name: string, perms: Perms): Promise<string> {
+  const roleId = await insertId(runner, `INSERT INTO roles (tenant_id, role_name, role_description) VALUES ($1, $2, $2)`, [tenantId, name]);
+  for (const [resource, level] of Object.entries(perms)) {
+    await runner.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, $3, $4)`, [tenantId, roleId, resource, level]);
+  }
+  return roleId;
+}
+
+async function user(runner: QueryRunner, tenantId: string, first: string, last: string, roleIds: string[]): Promise<string> {
+  const id = await insertId(runner,
+    `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status) VALUES ($1, $2, $3, $4, $5, 'enabled')`,
+    [tenantId, `${first}.${last}-${tenantId.slice(0, 8)}@example.test`.toLowerCase(), first, last, roleIds[0]]);
+  for (const extra of roleIds.slice(1)) {
+    await runner.query(`INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)`, [tenantId, id, extra]);
+  }
+  return id;
+}
+
+type ProjectSpec = { item: number; name: string; status: string; mode: 'independent' | 'collaborative'; effort: number | null; lead?: string; manual?: boolean; plannedEnd?: string };
+const project = (runner: QueryRunner, tenantId: string, p: ProjectSpec) => insertId(runner,
+  `INSERT INTO portfolio_projects (tenant_id, item_number, name, status, scheduling_mode, estimated_effort_it, it_lead_id, it_effort_allocation_mode, planned_end)
+   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+  [tenantId, p.item, p.name, p.status, p.mode, p.effort, p.lead ?? null, p.manual ? 'manual' : 'auto', p.plannedEnd ?? null]);
+
+/** A second workspace, seeded first: its project and its person must never reach the first one. */
+async function seedOtherTenant(runner: QueryRunner) {
+  const tenantId = await newTenant(runner, 'roadmap-other');
+  const admin = await user(runner, tenantId, 'Gwenaelle', 'Autreespace', [await role(runner, tenantId, 'Portfolio Administrator', PORTFOLIO_ADMINISTRATOR)]);
+  const person = await user(runner, tenantId, 'Corentin', 'Ailleurs', [await role(runner, tenantId, 'Task reader', { tasks: 'reader' })]);
+  const projectId = await project(runner, tenantId, { item: 41, name: 'Projet de l autre espace', status: 'planned', mode: 'collaborative', effort: 5, lead: person });
+  await runner.query(`INSERT INTO portfolio_team_member_configs (tenant_id, user_id, project_availability, item_number) VALUES ($1, $2, 10, 1)`, [tenantId, person]);
+  return { tenantId, admin, person, projectId };
+}
+
+async function seed(runner: QueryRunner): Promise<Seed> {
+  const tenantId = await newTenant(runner, 'roadmap-reading');
+  const r = {
+    portfolioAdmin: await role(runner, tenantId, 'Portfolio Administrator', PORTFOLIO_ADMINISTRATOR),
+    portfolioMember: await role(runner, tenantId, 'Portfolio Member', PORTFOLIO_MEMBER),
+    itMember: await role(runner, tenantId, 'IT Landscape Member', IT_LANDSCAPE_MEMBER),
+    // The built-in role's name sets the participation scope (`resolveBusinessContributorScopeForUser`).
+    bc: await role(runner, tenantId, 'Business Contributor', BUSINESS_CONTRIBUTOR),
+    planningOnly: await role(runner, tenantId, 'Planning reader', { portfolio_planning: 'reader' }),
+    planningReports: await role(runner, tenantId, 'Planning and reports reader', { portfolio_planning: 'reader', portfolio_reports: 'reader' }),
+    budget: await role(runner, tenantId, 'Budget reader', { budget: 'reader' }),
+    tasks: await role(runner, tenantId, 'Task reader', { tasks: 'reader' }),
+  };
+  const users: Record<Account, string> = {
+    planningAdmin: await user(runner, tenantId, 'Admin', 'Planif', [r.portfolioAdmin]),
+    portfolioMember: await user(runner, tenantId, 'Membre', 'Portefeuille', [r.portfolioMember]),
+    itMember: await user(runner, tenantId, 'Membre', 'Cartographie', [r.itMember]),
+    planningOnly: await user(runner, tenantId, 'Lecteur', 'Planif', [r.planningOnly]),
+    bcPlanning: await user(runner, tenantId, 'Contributeur', 'Planif', [r.bc, r.planningOnly]),
+    noPortfolio: await user(runner, tenantId, 'Lecteur', 'Budget', [r.budget]),
+    bcReports: await user(runner, tenantId, 'Contributeur', 'Rapports', [r.bc, r.planningReports]),
+  };
+  const people = {
+    x: await user(runner, tenantId, 'Maelys', 'Quemener', [r.tasks]),
+    y: await user(runner, tenantId, 'Tanguy', 'Riouallon', [r.tasks]),
+    z: await user(runner, tenantId, 'Yuna', 'Sanscarte', [r.tasks]), // named, no contributor card
+    w: await user(runner, tenantId, 'Erwan', 'Kerdoncuff', [r.tasks]),
+  };
+  const team = await insertId(runner, `INSERT INTO portfolio_teams (tenant_id, name) VALUES ($1, 'Equipe Odet')`, [tenantId]);
+  // 2 days a week each, in days a month (8.7 a month gives 2.008 a week: the same weeks as 2).
+  await runner.query(
+    `INSERT INTO portfolio_team_member_configs (tenant_id, user_id, team_id, project_availability, item_number)
+     VALUES ($1, $2, $4, 8.7, 71), ($1, $3, NULL, 8.7, 72), ($1, $5, $4, 8.7, 73)`,
+    [tenantId, people.x, people.y, team, people.w],
+  );
+  // C10: P1 independent X 2 + Y 6 (shares entered), P2 X 2 after P1 (its lead alone), P3 X 2 (named).
+  const p1 = await project(runner, tenantId, { item: 51, name: 'Refonte confidentielle', status: 'waiting_list', mode: 'independent', effort: 8, manual: true });
+  const p2 = await project(runner, tenantId, { item: 52, name: 'Migration secrete', status: 'planned', mode: 'collaborative', effort: 2, lead: people.x });
+  const p3 = await project(runner, tenantId, { item: 53, name: 'Portail des cidres', status: 'planned', mode: 'collaborative', effort: 2 });
+  const p4 = await project(runner, tenantId, { item: 54, name: 'Chantier en pause', status: 'on_hold', mode: 'collaborative', effort: 3, lead: people.y });
+  const p5 = await project(runner, tenantId, { item: 55, name: 'Projet sans fiche', status: 'waiting_list', mode: 'collaborative', effort: 3 });
+  const p6 = await project(runner, tenantId, { item: 56, name: 'Projet termine', status: 'done', mode: 'collaborative', effort: 3, lead: people.x });
+  // Late on its end in force, on W alone (C10 untouched).
+  const p7 = await project(runner, tenantId, { item: 57, name: 'Inventaire en retard', status: 'waiting_list', mode: 'collaborative', effort: 4, lead: people.w, plannedEnd: '2026-01-30' });
+  await runner.query(
+    `INSERT INTO portfolio_project_effort_allocations (tenant_id, project_id, user_id, effort_type, allocation_pct)
+     VALUES ($1, $2, $3, 'it', 25), ($1, $2, $4, 'it', 75)`,
+    [tenantId, p1, people.x, people.y],
+  );
+  const named = async (projectId: string, userId: string, teamRole: string) => runner.query(
+    `INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, $4)`, [tenantId, projectId, userId, teamRole]);
+  await named(p1, people.x, 'it_team');
+  await named(p1, people.y, 'it_team');
+  await named(p3, people.x, 'it_team');
+  await named(p5, people.z, 'it_team');
+  // The two Business Contributors take part in P3 only.
+  await named(p3, users.bcPlanning, 'business_team');
+  await named(p3, users.bcReports, 'business_team');
+  const blocks = (projectId: string, blocker: string) => runner.query(
+    `INSERT INTO portfolio_project_dependencies (tenant_id, project_id, depends_on_project_id, dependency_type) VALUES ($1, $2, $3, 'blocks')`,
+    [tenantId, projectId, blocker]);
+  await blocks(p2, p1);
+  await blocks(p3, p6); // done: holds nothing back
+  await blocks(p5, p4); // on hold: transmitted
+  const projects = { p1, p2, p3, p4, p5, p6, p7 };
+  const foreignSecrets = [
+    p1, 'Refonte confidentielle', 'PRJ-51', p2, 'Migration secrete', 'PRJ-52', p4, 'Chantier en pause', 'PRJ-54',
+    p5, 'Projet sans fiche', 'PRJ-55', p6, 'Projet termine', 'PRJ-56', p7, 'Inventaire en retard', 'PRJ-57',
+  ];
+  const userRows: Array<{ id: string; first_name: string; last_name: string }> = await runner.query(
+    `SELECT id, first_name, last_name FROM users WHERE tenant_id = $1`, [tenantId]);
+  const personSecrets = [...userRows.flatMap((u) => [u.id, u.first_name, u.last_name]), 'MEM-71', 'MEM-72', 'MEM-73'];
+  return { tenantId, users, people, team, projects, foreignSecrets, personSecrets };
+}
+
+/** The route as a request reaches it: the real permission guard, then the controller. */
+async function getRoadmap(h: Harness, runner: QueryRunner, tenantId: string, userId: string): Promise<PlanningRoadmapResponse> {
+  const req: any = { user: { sub: userId }, queryRunner: runner, method: 'GET' };
+  const context = {
+    getHandler: () => h.Controller.prototype.getPlanningRoadmap,
+    getClass: () => h.Controller,
+    switchToHttp: () => ({ getRequest: () => req }),
+  };
+  assert.equal(await h.guard.canActivate(context), true);
+  const ctx = { tenantId, userId, isAdmin: req.isAdmin, permissions: req.permissions, manager: runner.manager, queryRunner: runner };
+  return h.controller.getPlanningRoadmap(ctx, 'Europe/Paris');
+}
+
+async function refusedNaming(promise: Promise<unknown>, resource: string, label: string) {
+  const error = await promise.then(() => null, (caught: unknown) => caught);
+  assert.ok(error instanceof ForbiddenException, `${label}: 403`);
+  const body = error.getResponse() as { code?: string; params?: { resource?: string } };
+  assert.equal(body.code, 'MODULE_RIGHT_REQUIRED', `${label}: code`);
+  assert.equal(body.params?.resource, resource, `${label}: names ${resource}`);
+}
+
+const byRef = (r: PlanningRoadmapResponse, ref: string) => r.projects.find((p) => p.ref === ref);
+
+function assertNamed(r: PlanningRoadmapResponse, s: Seed, label: string) {
+  const text = JSON.stringify(r);
+  for (const shown of [s.projects.p1, 'Refonte confidentielle', 'PRJ-51']) assert.ok(text.includes(shown), `${label}: shows the project ${shown}`);
+  for (const shown of [s.people.x, 'Quemener', 'MEM-71']) assert.ok(text.includes(shown), `${label}: shows the person ${shown}`);
+}
+
+function assertNoPersonNamed(r: PlanningRoadmapResponse, s: Seed, label: string) {
+  const text = JSON.stringify(r);
+  for (const hidden of s.personSecrets) {
+    assert.ok(!text.includes(hidden), `${label}: no person (${hidden})`);
+  }
+  assert.equal(r.readsPersons, false, `${label}: by team`);
+  assert.deepEqual(r.teams, [{ id: s.team, name: 'Equipe Odet' }], `${label}: the teams`);
+  assert.ok(r.capacity.some((c) => c.who.teamId === s.team && c.who.persons === 2), `${label}: capacity by team (X and W)`);
+}
+
+function assertForeignHidden(r: PlanningRoadmapResponse, s: Seed, label: string) {
+  const text = JSON.stringify(r);
+  for (const hidden of s.foreignSecrets) {
+    assert.ok(!text.includes(hidden), `${label}: no foreign project (${hidden})`);
+  }
+  const own = byRef(r, 'PRJ-53');
+  assert.equal(own?.name, 'Portail des cidres', `${label}: own project named`);
+  // The foreign projects keep their bars under an opaque key, the same in the load.
+  const foreign = r.projects.filter((p) => p.id == null);
+  assert.equal(foreign.length, 4, `${label}: P1, P2, P5, P7 hidden`);
+  const loadKeys = new Set(r.weeks.flatMap((w) => w.load.map((l) => l.projectKey)));
+  for (const p of foreign) assert.match(p.key, /^hidden-\d+$/);
+  assert.ok(foreign.filter((p) => p.end).every((p) => loadKeys.has(p.key)), `${label}: hidden projects carry their load`);
+  const p2 = foreign.find((p) => p.rank === 2);
+  assert.deepEqual(p2?.blockers, [foreign.find((p) => p.rank === 1)?.key], `${label}: P2 waits for P1, by key`);
+  // P7 is late on its end in force: the late code and its weeks stay, who holds it as the view allows.
+  const late = foreign.find((p) => p.againstCurrent.code === 'late');
+  assert.ok(late && (late.againstCurrent.weeks ?? 0) > 0, `${label}: the late foreign project`);
+  const holder = late.againstCurrent.who;
+  if (r.readsPersons) assert.equal(holder?.personId, s.people.w, `${label}: late because of W`);
+  else assert.deepEqual(holder, { personId: null, teamId: s.team, persons: 1 }, `${label}: late because of a person of the team`);
+}
+
+async function testRefusals(h: Harness, runner: QueryRunner, s: Seed) {
+  await refusedNaming(getRoadmap(h, runner, s.tenantId, s.users.planningOnly), 'portfolio_projects', 'planning only');
+  await refusedNaming(getRoadmap(h, runner, s.tenantId, s.users.noPortfolio), 'portfolio_planning', 'no portfolio');
+}
+
+async function testNumbers(h: Harness, runner: QueryRunner, s: Seed) {
+  const r = await getRoadmap(h, runner, s.tenantId, s.users.planningAdmin);
+  assertNamed(r, s, 'planning administrator');
+  const weeks = (ref: string) => {
+    const p = byRef(r, ref);
+    return [p?.start && weekIndex(p.start, r.today), p?.end && weekIndex(p.end, r.today)];
+  };
+  // C10: P1 weeks 0 to 2 (X 0-1, Y 0-2, held by Y), P2 week 3 after P1, P3 weeks 0 to 1.
+  assert.deepEqual(weeks('PRJ-51'), [0, 2], 'P1');
+  assert.deepEqual(weeks('PRJ-52'), [3, 3], 'P2');
+  assert.deepEqual(weeks('PRJ-53'), [0, 1], 'P3');
+  const p1 = byRef(r, 'PRJ-51');
+  assert.deepEqual(p1?.heldBy.map((w) => w.personId), [s.people.y], 'P1 held by Y');
+  assert.deepEqual(p1?.parts.map((part) => [part.who[0].personId, weekIndex(part.end as string, r.today)]).sort(), [[s.people.x, 1], [s.people.y, 2]].sort());
+  assert.equal(r.weekZero, r.weeks[0].monday);
+  assert.deepEqual(r.settings, { maxParallel: 2, allowPause: true, countBusinessEffort: false });
+  // A done blocker is not transmitted; one on hold is, and P5 (its only person without a card) is not scheduled.
+  assert.deepEqual(byRef(r, 'PRJ-53')?.blockers, []);
+  const p5 = byRef(r, 'PRJ-55');
+  assert.deepEqual(p5?.blockers, [s.projects.p4]);
+  assert.equal(p5?.end, null);
+  assert.deepEqual(r.onHold.map((p) => p.ref), ['PRJ-54']);
+  assert.deepEqual(r.missing.withoutCard, [{ personId: s.people.z, teamId: null, persons: 1 }]);
+  assert.deepEqual(r.missing.signals, [
+    { code: 'lead_only', projectKey: s.projects.p2, side: 'it' },
+    { code: 'lead_only', projectKey: s.projects.p7, side: 'it' },
+  ]);
+  assert.equal(byRef(r, 'PRJ-57')?.againstCurrent.code, 'late');
+  assert.ok(!r.projects.some((p) => p.ref === 'PRJ-56'), 'a done project is not read');
+}
+
+async function testRights(h: Harness, runner: QueryRunner, s: Seed) {
+  assertNamed(await getRoadmap(h, runner, s.tenantId, s.users.portfolioMember), s, 'Portfolio Member');
+
+  const it = await getRoadmap(h, runner, s.tenantId, s.users.itMember);
+  assertNoPersonNamed(it, s, 'IT Landscape Member');
+  assert.equal(byRef(it, 'PRJ-51')?.name, 'Refonte confidentielle', 'IT Landscape Member: projects named');
+
+  const bc = await getRoadmap(h, runner, s.tenantId, s.users.bcPlanning);
+  assertNoPersonNamed(bc, s, 'Business Contributor + planning');
+  assertForeignHidden(bc, s, 'Business Contributor + planning');
+
+  const bcReports = await getRoadmap(h, runner, s.tenantId, s.users.bcReports);
+  assertForeignHidden(bcReports, s, 'Business Contributor + reports');
+  const text = JSON.stringify(bcReports);
+  for (const shown of [s.people.x, 'Quemener', 'MEM-71']) assert.ok(text.includes(shown), `Business Contributor + reports: shows ${shown}`);
+}
+
+/** The service holds its own rights: Kad and the MCP server call it without the route. */
+async function testServiceHoldsItsRights(runner: QueryRunner, s: Seed) {
+  const { openRoadmap } = require('../services/portfolio-planning-reading');
+  const call = (userId: string, permissions: Perms) =>
+    openRoadmap({ tenantId: s.tenantId, manager: runner.manager, userId, access: { isAdmin: false, permissions }, tz: 'Europe/Paris' });
+  await refusedNaming(call(s.users.noPortfolio, {}), 'portfolio_planning', 'service without rights');
+  await refusedNaming(call(s.users.planningOnly, { portfolio_planning: 'reader' }), 'portfolio_projects', 'service without projects');
+  // A Business Contributor, nothing else said: the service resolves her participation itself.
+  const bc = await call(s.users.bcPlanning, { portfolio_planning: 'reader', portfolio_projects: 'contributor' });
+  assertForeignHidden(bc, s, 'service, Business Contributor');
+  assertNoPersonNamed(bc, s, 'service, Business Contributor');
+}
+
+async function testOtherTenantSeesNothing(h: Harness, runner: QueryRunner, s: Seed, other: Awaited<ReturnType<typeof seedOtherTenant>>) {
+  const mine = JSON.stringify(await getRoadmap(h, runner, s.tenantId, s.users.planningAdmin));
+  for (const hidden of [other.projectId, 'Projet de l autre espace', other.person, 'Ailleurs']) assert.ok(!mine.includes(hidden), `no row of the other workspace (${hidden})`);
+  await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [other.tenantId]);
+  try {
+    const theirs = await getRoadmap(h, runner, other.tenantId, other.admin);
+    assert.deepEqual(theirs.projects.map((p) => p.name), ['Projet de l autre espace']);
+    const text = JSON.stringify(theirs);
+    for (const hidden of [s.projects.p1, 'Refonte confidentielle', s.people.x, 'Quemener', 'Equipe Odet']) assert.ok(!text.includes(hidden), `the other workspace sees nothing of this one (${hidden})`);
+  } finally {
+    await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [s.tenantId]);
+  }
+}
+
+async function run() {
+  const harness = await createHarness();
+  try {
+    const runner = harness.dataSource.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      const other = await seedOtherTenant(runner);
+      const s = await seed(runner);
+      await testRefusals(harness, runner, s);
+      await testNumbers(harness, runner, s);
+      await testRights(harness, runner, s);
+      await testServiceHoldsItsRights(runner, s);
+      await testOtherTenantSeesNothing(harness, runner, s, other);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  } finally {
+    await harness.app.close();
+  }
+  console.log('planning-roadmap-reading.integration.spec: ok');
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

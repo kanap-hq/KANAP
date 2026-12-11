@@ -1,0 +1,136 @@
+/**
+ * The roadmap on opening (`GET /portfolio/planning/roadmap`): codes, numbers and `YYYY-MM-DD` dates,
+ * never a sentence. The page, the assistant and the MCP server write the words.
+ *
+ * Projects are named by a key: the project's id when the person may read it, otherwise an opaque
+ * key of this response (`hidden-1`, `hidden-2`...), the same everywhere the project appears.
+ * Persons appear as a `PlanningRoadmapWho`: one named person when the person reads the portfolio
+ * reports, otherwise the persons of one team put together (`personId` null, `persons` counted).
+ */
+import type { PlanningExclusionCode, PlanningProjectStatus, PlanningSideName } from '../services/portfolio-planning-prepare';
+import type { PlanningMode, UnscheduledCode } from '../services/portfolio-planning-calculation';
+import type { RoadmapAgainstCurrent } from '../services/portfolio-planning-roadmap';
+
+/** One person (`personId`, `persons` = 1), or the persons of one team (`personId` null); `teamId` null = no team. */
+export interface PlanningRoadmapWho {
+  personId: string | null;
+  teamId: string | null;
+  persons: number;
+}
+
+export interface PlanningRoadmapProjectHeader {
+  /** The project's id, or `hidden-N` for a project the person may not read. */
+  key: string;
+  /** Null for a hidden project. */
+  id: string | null;
+  /** `PRJ-12`; null for a hidden project. */
+  ref: string | null;
+  /** Null for a hidden project. */
+  name: string | null;
+  status: PlanningProjectStatus;
+  mode: PlanningMode;
+  /** The dates in force (the project's planned start and end). */
+  plannedStart: string | null;
+  plannedEnd: string | null;
+  /** Keys of the projects this one waits for (a blocker done or cancelled is not one). */
+  blockers: string[];
+  /** Mandatory deadline and "not before": not stored yet, always null. */
+  deadline: string | null;
+  notBefore: string | null;
+}
+
+export interface PlanningRoadmapHolder {
+  projectKey: string;
+  who: PlanningRoadmapWho;
+  weeks: number;
+}
+
+export interface PlanningRoadmapPart {
+  who: PlanningRoadmapWho[];
+  start: string | null;
+  firstWork: string | null;
+  end: string | null;
+  waitWeeks: number;
+  pausedWeeks: number;
+  waitHolders: PlanningRoadmapHolder[];
+  pauseHolders: PlanningRoadmapHolder[];
+}
+
+export interface PlanningRoadmapReason {
+  code: UnscheduledCode;
+  /** no_availability: the persons without availability. */
+  who?: PlanningRoadmapWho[];
+  /** blocked, loop, beyond_horizon: the keys of the blockers that never finish. */
+  blockers?: string[];
+  side?: PlanningSideName;
+  days?: number;
+}
+
+export interface PlanningRoadmapProject extends PlanningRoadmapProjectHeader {
+  rank: number;
+  start: string | null;
+  firstWork: string | null;
+  end: string | null;
+  partialEnd: string | null;
+  noDates: boolean;
+  reason: PlanningRoadmapReason | null;
+  parts: PlanningRoadmapPart[];
+  /** Who holds the date. */
+  heldBy: PlanningRoadmapWho[];
+  servedFirst: boolean;
+  deadlineGapWeeks: number | null;
+  deadlineMissing: Array<{ who: PlanningRoadmapWho; days: number }>;
+  /** Keys of the deadlines served before it. */
+  deadlineLateBecause: string[];
+  againstCurrent: { code: RoadmapAgainstCurrent['code']; weeks: number | null; who: PlanningRoadmapWho | null };
+}
+
+export interface PlanningRoadmapWeek {
+  monday: string;
+  load: Array<{ who: PlanningRoadmapWho; projectKey: string; days: number }>;
+  /** Capacity left free while a part, free to start, had no place. */
+  idle: Array<{ who: PlanningRoadmapWho; days: number }>;
+}
+
+export interface PlanningRoadmapMissing {
+  /** Projects not computed (a project on hold is in `onHold`). */
+  excluded: Array<{ project: PlanningRoadmapProjectHeader; code: Exclude<PlanningExclusionCode, 'on_hold'> }>;
+  /** lead_only (whole load on the lead), started_without_progress. */
+  signals: Array<{ code: 'lead_only' | 'started_without_progress'; projectKey: string; side: PlanningSideName | null }>;
+  /** Shares entered by hand that do not make 100 %. */
+  shareGaps: Array<{ projectKey: string; side: PlanningSideName; code: 'unallocated' | 'over_allocated'; totalPct: number; days: number }>;
+  /** Persons named on a project, with work, and no contributor card: computed without availability. */
+  withoutCard: PlanningRoadmapWho[];
+  /** Persons with work whose availability is still 5 days a month, the default. */
+  defaultAvailability: PlanningRoadmapWho[];
+}
+
+export interface PlanningRoadmapPerson {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  /** `MEM-4`; null without a contributor card. */
+  ref: string | null;
+  teamId: string | null;
+}
+
+export interface PlanningRoadmapResponse {
+  launch: 'open';
+  today: string;
+  weekZero: string;
+  settings: { maxParallel: number; allowPause: boolean; countBusinessEffort: boolean };
+  /** True: persons are named (`persons` lists them); false: put together by team. */
+  readsPersons: boolean;
+  /** The computed projects, in order. */
+  projects: PlanningRoadmapProject[];
+  onHold: PlanningRoadmapProjectHeader[];
+  /** Days per week. */
+  capacity: Array<{ who: PlanningRoadmapWho; daysPerWeek: number }>;
+  weeks: PlanningRoadmapWeek[];
+  idleTotal: number;
+  maxFront: number;
+  missing: PlanningRoadmapMissing;
+  teams: Array<{ id: string; name: string }>;
+  /** Empty when `readsPersons` is false. */
+  persons: PlanningRoadmapPerson[];
+}

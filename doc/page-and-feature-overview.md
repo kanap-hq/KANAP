@@ -263,6 +263,7 @@ Portfolio workspaces use a shared activity system (modeled after Tasks):
 | PATCH | /portfolio/requests/:id/comments/:activityId | Edit comment (author-only) |
 | GET | /portfolio/projects | List projects with filters |
 | GET | /portfolio/projects/planning/timeline | Planning timeline data (projects, dependencies, milestones) |
+| GET | /portfolio/planning/roadmap | Roadmap on opening, computed (planning and projects in read; foreign projects and persons masked by right) |
 | POST | /portfolio/reports/roadmap/generate | Generate roadmap scenario (schedule, bottlenecks, occupation) |
 | POST | /portfolio/projects/planning/roadmap/apply | Apply selected generated dates transactionally |
 | GET | /portfolio/projects/:id/tasks | List project tasks |
