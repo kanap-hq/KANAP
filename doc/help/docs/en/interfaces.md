@@ -42,6 +42,7 @@ The Interfaces grid shows your integration registry at a glance.
 - **Name**: Interface name
 - **Environments**: Coloured dots showing which environments already have bindings configured (e.g., PROD, QA, DEV)
 - **Source App** and **Target App**: The connected applications
+- **Companies**: The companies of the interface (see [Companies of an interface](#companies-of-an-interface))
 - **Lifecycle**: Current status
 - **Criticality**: Business importance
 - **Created**: When the record was created
@@ -51,6 +52,8 @@ The Interfaces grid shows your integration registry at a glance.
 - **Business process**: Linked business process
 - **Data category**: Type of data being transferred
 - **Contains PII**: Whether the interface handles personal data
+- **Restricted to**: The companies the interface is restricted to, when it is
+- **Company outside the applications**: **Yes** when the restriction names a company of neither application
 - **Env coverage**: Number of environments with at least one binding
 - **Bindings**: Total number of environment bindings
 
@@ -58,6 +61,8 @@ The Interfaces grid shows your integration registry at a glance.
 
 - Quick search across all text columns
 - Column filters on the text columns
+- **Companies** and **Restricted to** filter by company. **None** finds the interfaces without a company
+- **Company outside the applications** filters on **Yes** to find the restrictions to review
 - **Lifecycle**, **Criticality**, **Business process**, **Data category** and **Contains PII** use checkbox filters, so you can pick several values at once. The **Criticality** filter also offers **(Blank)** for interfaces without a criticality
 
 **Sorting**:
@@ -96,7 +101,7 @@ The side panel stays visible across every tab. Click its **Properties** tab to c
 
 - **Business owners**: Business stakeholders accountable for the integration
 - **IT owners**: Technical team members responsible for maintenance
-- **Impacted companies**: The companies affected by the integration
+- **Companies**: The companies the interface serves. See [Companies of an interface](#companies-of-an-interface)
 
 **Data and compliance**:
 
@@ -107,6 +112,21 @@ The side panel stays visible across every tab. Click its **Properties** tab to c
 - **Data residency**: Countries where the data flows
 
 Field changes in the side panel are saved automatically, so you can update properties from any tab without switching context. The source and target applications, the route type and the middleware are set on the Flow tab.
+
+### Companies of an interface { #companies-of-an-interface }
+
+Kadratis computes the companies of an interface from its two applications (see [Applications](applications.md#properties-panel)):
+
+- the companies that the source and the target have in common;
+- with no company in common, the companies of both.
+
+For example, SAP used by A, B and C sending to Salesforce used by A and B serves A and B. An application of A sending to an application of B serves A and B. The companies follow the changes of the two applications. The field shows them in grey while nothing is chosen.
+
+**Restricting an interface**: when the same two applications exchange different data for each company, create one interface per company and choose its companies in the **Companies** field. The field offers only the companies of the source and of the target. Clear it to go back to the computed companies. Changing the source or the target is refused when the restriction names a company of neither new application.
+
+A company of the restriction that is no longer a company of the source or of the target carries a warning icon. Untick it to remove it. The **Company outside the applications** filter of the list finds these interfaces.
+
+When a company is removed from an application, the interfaces restricted to it lose it, or are deleted when it was their only company. The application's page lists them before anything is saved. See [Removing a company](applications.md#removing-a-company).
 
 ---
 
@@ -263,7 +283,7 @@ Use this when you want an independent copy of an interface, typically to create 
 | Legs (extract / transform / load / direct) | Yes |
 | Middleware applications | Yes |
 | Owners (business and IT) | Yes |
-| Impacted companies | Yes |
+| Companies of the restriction | Yes |
 | Dependencies | Yes |
 | Key identifiers | Yes |
 | External URL links | Yes |
@@ -290,6 +310,12 @@ Use this when upgrading an application to a new version and you need to migrate 
 | Bindings | Optional (instances unchanged) | Optional (instances mapped to new app) |
 | Lifecycle | Preserved | Reset to Proposed |
 | Name suffix | " - copy" | " (new version)" |
+
+---
+
+## Ask the assistant
+
+[Kad](ai-assistant.md) reads the companies of each interface, computed or restricted. It also restricts an interface to some companies, or clears the restriction, as a preview that you approve.
 
 ---
 
