@@ -6,6 +6,7 @@ import { ApplicationsModule } from '../applications/applications.module';
 import { AuditModule } from '../audit/audit.module';
 import { RecordHistoryModule } from '../audit/record-history.module';
 import { AssetsModule } from '../assets/assets.module';
+import { AppInstancesModule } from '../app-instances/app-instances.module';
 import { Subscription } from '../billing/subscription.entity';
 import { BillingModule } from '../billing/billing.module';
 import { BusinessProcessesModule } from '../business-processes/business-processes.module';
@@ -251,6 +252,7 @@ import { AiHelpManualService } from './ai-help-manual.service';
     ApplicationsModule,
     AuditModule,
     AssetsModule,
+    AppInstancesModule,
     BillingModule,
     BusinessProcessesModule,
     CompaniesModule,

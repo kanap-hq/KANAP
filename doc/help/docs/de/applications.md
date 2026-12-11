@@ -793,6 +793,8 @@ Kad deklariert auch eine Technologie für eine Anwendung oder entfernt sie, mit 
 
 Kad setzt Kategorie, Lebenszyklus und Zugriffsmethoden einer Anwendung über ihren Namen oder ihren Code. Einen nicht mehr angebotenen Wert lehnt Kad ab, außer die Anwendung hat ihn bereits, und listet die zulässigen Werte auf.
 
+Mit der Stufe Mitglied für Anwendungen legt Kad eine Bereitstellung an, ändert sie und löscht sie, mit den Feldern des Reiters **Bereitstellungen**, eine Bereitstellung pro Vorschau. Die Vorschau nennt die Bereitstellung nach ihrer Umgebung und zeigt jedes Feld, das sie ändert. Kad lehnt eine Umgebung ab, die die Anwendung bereits hat, und eine Bereitstellung, die noch von Servern oder Schnittstellen genutzt wird. Um einen Server hinzuzufügen, nennt Kad die Bereitstellung und fragt Sie, welche gemeint ist, wenn die genannte Umgebung mehrere hat.
+
 Fragen Sie zum Beispiel: „Füge CheeseTrack und seinen Servern PostgreSQL 16 hinzu“, „Entferne PostgreSQL 14 von CheeseTrack“, „Welche Anwendungen erreichen in den nächsten sechs Monaten ihr Supportende?“ oder „Welche Anwendungen deklarieren PostgreSQL 14?“
 
 ---
