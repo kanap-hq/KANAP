@@ -976,6 +976,8 @@
     },
     "interfaceMap": {
       "title": "Schnittstellenkarte",
+      "company": "Company",
+      "allCompanies": "All companies",
       "infraServices": "Infrastrukturdienste",
       "showMiddleware": "Middleware anzeigen",
       "building": "Schnittstellenkarte für {{env}} wird erstellt…",

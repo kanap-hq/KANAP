@@ -976,6 +976,8 @@
     },
     "interfaceMap": {
       "title": "Mapa de interfaces",
+      "company": "Company",
+      "allCompanies": "All companies",
       "infraServices": "Servicios de infraestructura",
       "showMiddleware": "Mostrar middleware",
       "building": "Creando el mapa de interfaces para {{env}}…",
