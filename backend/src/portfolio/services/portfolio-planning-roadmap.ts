@@ -35,6 +35,8 @@ export type PlanningLaunch = 'open' | 'propose';
 export interface RoadmapPart {
   persons: string[];
   start: string | null;
+  /** Monday of the first week of work; the part waits between its start and this week. */
+  firstWork: string | null;
   end: string | null;
   waitWeeks: number;
   pausedWeeks: number;
@@ -56,7 +58,10 @@ export interface RoadmapProject {
   projectId: string;
   /** 1-based position in the order. */
   rank: number;
+  /** Monday of the first week the project holds a place: the start validating writes. */
   start: string | null;
+  /** Monday of the first week of work. */
+  firstWork: string | null;
   end: string | null;
   /** Independent project with a part that cannot be scheduled: the end of the others; the end is unknown. */
   partialEnd: string | null;
@@ -138,6 +143,7 @@ export function computeRoadmap(input: PlanningInput, launch: PlanningLaunch): Ro
       projectId: item.id,
       rank: i + 1,
       start: monday(c.startWeek),
+      firstWork: monday(c.firstWorkWeek),
       end: friday(c.endWeek),
       partialEnd: friday(c.partialEndWeek),
       reason: c.reason,
@@ -145,6 +151,7 @@ export function computeRoadmap(input: PlanningInput, launch: PlanningLaunch): Ro
       parts: c.parts.map((part) => ({
         persons: part.persons,
         start: monday(part.startWeek),
+        firstWork: monday(part.firstWorkWeek),
         end: friday(part.endWeek),
         waitWeeks: part.waitWeeks,
         pausedWeeks: part.pausedWeeks,

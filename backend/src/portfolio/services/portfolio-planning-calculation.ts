@@ -83,13 +83,15 @@ export interface PlanningPartResult {
   persons: string[];
   /** First week the part holds a place, whether it works or not. */
   startWeek: number | null;
+  /** First week the part works; between its start and this week it waits. */
+  firstWorkWeek: number | null;
   /** Last week of work; null while days remain (a part that cannot be scheduled, or beyond the horizon). */
   endWeek: number | null;
-  /** Weeks the part could start but waited for a place, before it started. */
+  /** Weeks the part could start but waited for a place, before its first week of work. */
   waitWeeks: number;
-  /** Weeks the part was interrupted after it started. */
+  /** Weeks the part was interrupted after its first week of work. */
   pausedWeeks: number;
-  /** What held its places while it waited before starting. */
+  /** What held its places while it waited before its first week of work. */
   waitHolders: PlaceHolder[];
   /** What held its places while it was interrupted. */
   pauseHolders: PlaceHolder[];
@@ -101,6 +103,8 @@ export interface PlanningProjectResult {
    * validation writes, so that its "not before" on reopening gives the same places.
    */
   startWeek: number | null;
+  /** First week the project works: the page shows the wait between the start and this week. */
+  firstWorkWeek: number | null;
   endWeek: number | null;
   /** End unknown while some parts finished: the last week of those parts. */
   partialEndWeek: number | null;
@@ -312,6 +316,8 @@ interface Run {
   start: Record<string, number>;
   end: Record<string, number>;
   partStart: Record<string, number>;
+  firstWork: Record<string, number>;
+  partFirstWork: Record<string, number>;
   partEnd: Record<string, number>;
   unitEnd: Record<string, number>;
   restU: Record<string, number>;
@@ -354,6 +360,8 @@ function runWeeks(
   const start: Record<string, number> = {};
   const end: Record<string, number> = {};
   const partStart: Record<string, number> = {};
+  const firstWork: Record<string, number> = {};
+  const partFirstWork: Record<string, number> = {};
   const partEnd: Record<string, number> = {};
   const doneWeek: Record<string, number> = {};
   const wait: Record<string, Waiting> = {};
@@ -395,7 +403,8 @@ function runWeeks(
       }
       if (!beforeStart) u.ws.forEach((w) => waiting.add(w));
       const a = (wait[x] = wait[x] || { weeks: 0, paused: 0, before: new Map(), during: new Map() });
-      const started = partStart[x] != null;
+      // Interrupted only once it has worked; before, it waits.
+      const started = partFirstWork[x] != null;
       a.weeks++;
       if (started) a.paused++;
       const holders = started ? a.during : a.before;
@@ -467,6 +476,8 @@ function runWeeks(
       restU[x] -= burn[x];
       if (restU[x] <= EPS && !u.blocked) live--;
       partEnd[x] = wk;
+      if (firstWork[u.id] == null) firstWork[u.id] = wk;
+      if (partFirstWork[x] == null) partFirstWork[x] = wk;
       const p = (pace[x] = pace[x] || {});
       for (const w of pacer[x] ?? []) p[w] = (p[w] || 0) + 1;
       for (let i = 0; i < u.ws.length; i++) {
@@ -500,7 +511,7 @@ function runWeeks(
   units.forEach((u) => {
     if (partEnd[u.key] != null && restU[u.key] <= EPS) unitEnd[u.key] = partEnd[u.key];
   });
-  return { start, end, partStart, partEnd, unitEnd, restU, wait, pace, load, idle, idleTotal, maxFront, weeks: wk };
+  return { start, end, partStart, firstWork, partFirstWork, partEnd, unitEnd, restU, wait, pace, load, idle, idleTotal, maxFront, weeks: wk };
 }
 
 // ---------------------------------------------------------------------------
@@ -592,6 +603,7 @@ export function planPortfolio(
       return {
         persons: [...u.ws],
         startWeek: r.partStart[u.key] ?? null,
+        firstWorkWeek: r.partFirstWork[u.key] ?? null,
         endWeek: r.unitEnd[u.key] ?? null,
         waitWeeks: a ? a.weeks - a.paused : 0,
         pausedWeeks: a ? a.paused : 0,
@@ -638,6 +650,7 @@ export function planPortfolio(
     }
     projects[id] = {
       startWeek,
+      firstWorkWeek: r.firstWork[id] ?? null,
       endWeek,
       partialEndWeek,
       reason: U.unscheduled[id] ?? (beyondHorizon ? { code: 'beyond_horizon' } : null),

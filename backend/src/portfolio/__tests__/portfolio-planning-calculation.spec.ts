@@ -145,6 +145,35 @@ function idleCapacityCountsOnlyWhileWorkWaitsForAPlace() {
   assert.equal(chain.idleTotal, 0);
 }
 
+function aPartWaitsUntilItsFirstWeekOfWork() {
+  // Two at once on X (2 days a week). C (rank 1, 2 days) not before Monday 14 December (week 1);
+  // B (rank 2, 2 days); A (rank 3, 4 days) due Friday 18 December (week 1). At its rank A misses
+  // it (week 1 goes to C and B); alone it holds: served first. Week 0: A and B hold X, A takes all
+  // 2 days, B none. Week 1: A and C hold X (A first, C better ranked), A takes all; B has no place.
+  // Week 2: C two thirds (1.33), B one third (0.67). Week 3: C its last 0.67, B the rest (1.33).
+  // B starts in week 0 (a place), works from week 2: its week 1 is a wait, behind A and C, not
+  // an interruption. C starts in week 1, works from week 2.
+  const r = plan(
+    [
+      { id: 'C', it: { X: 2 }, notBefore: '2026-12-14' },
+      { id: 'B', it: { X: 2 } },
+      { id: 'A', it: { X: 4 }, deadline: '2026-12-18' },
+    ],
+    { X: 2 },
+    '2026-12-07',
+    2,
+  );
+  const b = r.projects.B;
+  assert.deepEqual([b.startWeek, b.firstWorkWeek, b.endWeek], [0, 2, 3]);
+  assert.deepEqual([b.parts[0].waitWeeks, b.parts[0].pausedWeeks], [1, 0]);
+  assert.deepEqual(b.parts[0].waitHolders, [
+    { projectId: 'A', personId: 'X', weeks: 1 },
+    { projectId: 'C', personId: 'X', weeks: 1 },
+  ]);
+  assert.deepEqual([r.projects.C.startWeek, r.projects.C.firstWorkWeek, r.projects.C.endWeek], [1, 2, 3]);
+  assert.equal(r.projects.A.servedFirst, true);
+}
+
 function anInterruptionNamesWhatTookThePlace() {
   // Pause allowed, one at a time: P2's X part starts in week 0; P1 may start in week 2 and,
   // better ranked, takes X back that week: P2 is interrupted one week, by P1.
@@ -198,5 +227,6 @@ twoDeadlinesServedFirstGoByDateThenRank();
 blockersThatNeverFinishAndBlockersWithoutWork();
 theTightestPersonHoldsTheDateOfACollaborativeProject();
 idleCapacityCountsOnlyWhileWorkWaitsForAPlace();
+aPartWaitsUntilItsFirstWeekOfWork();
 anInterruptionNamesWhatTookThePlace();
 console.log('portfolio-planning-calculation.spec: ok');
