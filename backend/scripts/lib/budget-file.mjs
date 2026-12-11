@@ -97,18 +97,11 @@ function normalized(value) {
   return String(value ?? '').trim().toLowerCase();
 }
 
-/** The dimension columns of the file: the default one first, then the source's. */
-export function dimensionColumns(sourceHeader, defaultDimensionCode) {
+/** The dimension columns of the file: the source's `analytics:<code>` columns, in its order. */
+export function dimensionColumns(sourceHeader) {
   const columns = [];
-  const hasCategory = sourceHeader.includes('analytics_category');
-  if (hasCategory) {
-    if (!defaultDimensionCode) {
-      throw new Error('defaultDimensionCode is required: the source has an analytics_category column.');
-    }
-    columns.push(`analytics:${defaultDimensionCode}`);
-  }
   for (const column of sourceHeader) {
-    if (!column.startsWith('analytics:') || column === 'analytics_category') continue;
+    if (!column.startsWith('analytics:')) continue;
     if (!columns.includes(column)) columns.push(column);
   }
   return columns;
@@ -126,17 +119,16 @@ export function endOfValidityOf(row, year) {
  * row's `nature` is the scope.
  *
  * `year` is Y, the calendar year the relative `y_*` columns are read against.
- * `defaultDimensionCode` is the tenant's default analytics dimension, which
- * receives the source's `analytics_category` values. `existingNumbers` maps a
+ * `existingNumbers` maps a
  * line name to its reference (`BL-n`): a name found there is an update,
  * anything else is a new line (blank `item_number`).
  */
-export function buildLinesFile(scope, sourceRows, { year, defaultDimensionCode, existingNumbers } = {}) {
+export function buildLinesFile(scope, sourceRows, { year, existingNumbers } = {}) {
   if (scope !== 'opex' && scope !== 'capex') throw new Error(`Unknown scope '${scope}'.`);
   if (!Number.isInteger(year)) throw new Error('year is required (the calendar year of the y_* columns).');
   const rows = sourceRows ?? [];
   const sourceHeader = Object.keys(rows[0] ?? {});
-  const dimensions = dimensionColumns(sourceHeader, defaultDimensionCode);
+  const dimensions = dimensionColumns(sourceHeader);
   // Amount columns in the export's order: year ascending, then the five file
   // columns in their fixed order.
   const amounts = AMOUNT_SOURCE
@@ -165,10 +157,7 @@ export function buildLinesFile(scope, sourceRows, { year, defaultDimensionCode, 
     for (const column of DETAIL_SAME_NAME) {
       if (sourceHeader.includes(column)) values.set(column, valueOf(row, column));
     }
-    for (const column of dimensions) {
-      const source = column === `analytics:${defaultDimensionCode}` ? 'analytics_category' : column;
-      values.set(column, valueOf(row, source));
-    }
+    for (const column of dimensions) values.set(column, valueOf(row, column));
     values.set('nature', scope);
     values.set('item_number', numbers.get(name) ?? '');
     values.set('end_of_validity', endOfValidityOf(row, year));
@@ -240,18 +229,6 @@ export function buildMonthlyFile(scope, budgetRows, { numbersByName } = {}) {
   });
 
   return toCsv(header, out);
-}
-
-/* ---- The tenant's default dimension ---- */
-
-/** The code of the tenant's default analytics dimension (`GET /analytics-axes`). */
-export async function fetchDefaultDimensionCode(request) {
-  const { status, data } = await request('GET', '/analytics-axes', {});
-  if (status !== 200) throw new Error(`GET /analytics-axes answered ${status}.`);
-  const axes = Array.isArray(data) ? data : data?.items ?? [];
-  const axis = axes.find((item) => item?.is_default === true);
-  if (!axis?.code) throw new Error('The tenant has no default analytics dimension.');
-  return axis.code;
 }
 
 /* ---- The two-step load ---- */

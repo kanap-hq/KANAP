@@ -50,7 +50,6 @@ const OPEX_ROW = {
   disabled_at: '',
   owner_it_email: 'pierre.martin@fromage-co.example',
   owner_business_email: 'thomas.berger@fromage-co.example',
-  analytics_category: 'Productivity',
   'analytics:nature': 'Licences',
   'analytics:reference': 'REF-SAP',
   cost_center_code: 'FR-TRV-500',
@@ -77,7 +76,6 @@ const CAPEX_ROW = {
   company_name: 'Fromage & Co SA',
   owner_it_email: 'lucas.bernard@fromage-co.example',
   owner_business_email: 'isabelle.moreau@fromage-co.example',
-  analytics_category: 'Centre de compétences',
   'analytics:nature': 'Conseil',
   'analytics:ppe_type': 'Software',
   'analytics:investment_type': 'Replacement',
@@ -95,11 +93,11 @@ const CAPEX_ROW = {
   y_plus2_budget: '',
 };
 
-const OPEX_HEADER = 'nature,item_number,name,description,company_name,supplier_name,supplier_erp_id,account_number,cost_center_code,run_build,analytics:default,analytics:nature,analytics:reference,owner_it_email,owner_business_email,project,currency,effective_start,end_of_validity,notes,budget_2025,landing_2025,budget_2026,revision_2026,actual_2026,landing_2026,budget_2027,revision_2027,kanap_token';
-const CAPEX_HEADER = 'nature,item_number,name,description,company_name,supplier_name,supplier_erp_id,account_number,cost_center_code,run_build,analytics:default,analytics:nature,analytics:ppe_type,analytics:investment_type,analytics:priority,owner_it_email,owner_business_email,project,currency,effective_start,end_of_validity,notes,budget_2025,landing_2025,budget_2026,revision_2026,actual_2026,landing_2026,budget_2027,revision_2027,budget_2028,kanap_token';
+const OPEX_HEADER = 'nature,item_number,name,description,company_name,supplier_name,supplier_erp_id,account_number,cost_center_code,run_build,analytics:nature,analytics:reference,owner_it_email,owner_business_email,project,currency,effective_start,end_of_validity,notes,budget_2025,landing_2025,budget_2026,revision_2026,actual_2026,landing_2026,budget_2027,revision_2027,kanap_token';
+const CAPEX_HEADER = 'nature,item_number,name,description,company_name,supplier_name,supplier_erp_id,account_number,cost_center_code,run_build,analytics:nature,analytics:ppe_type,analytics:investment_type,analytics:priority,owner_it_email,owner_business_email,project,currency,effective_start,end_of_validity,notes,budget_2025,landing_2025,budget_2026,revision_2026,actual_2026,landing_2026,budget_2027,revision_2027,budget_2028,kanap_token';
 
 test('OPEX lines file: nature first, column order, dimension column, token last', () => {
-  const csv = buildLinesFile('opex', [OPEX_ROW], { year: 2026, defaultDimensionCode: 'default', existingNumbers: new Map() });
+  const csv = buildLinesFile('opex', [OPEX_ROW], { year: 2026, existingNumbers: new Map() });
   const { header, rows } = parse(csv);
   assert.equal(header.join(','), OPEX_HEADER);
   assert.equal(header.at(-1), 'kanap_token');
@@ -107,7 +105,7 @@ test('OPEX lines file: nature first, column order, dimension column, token last'
 });
 
 test('CAPEX lines file: the same detail columns, its nature, the criteria as dimension columns', () => {
-  const csv = buildLinesFile('capex', [CAPEX_ROW], { year: 2026, defaultDimensionCode: 'default', existingNumbers: new Map() });
+  const csv = buildLinesFile('capex', [CAPEX_ROW], { year: 2026, existingNumbers: new Map() });
   const { header, rows } = parse(csv);
   assert.equal(header.join(','), CAPEX_HEADER);
   assert.deepEqual([rows[0].nature, rows[0].name, rows[0].description], ['capex', 'SAP Cheddar Migration', ''], 'the source title is the name; no description');
@@ -120,13 +118,13 @@ test('CAPEX lines file: the same detail columns, its nature, the criteria as dim
 
 test('native CAPEX source keeps its title, description and separate notes', () => {
   const row = { ...CAPEX_ROW, product_name: 'SAP Cheddar Migration', description: 'S/4HANA upgrade', notes: 'Separate notes' };
-  const csv = buildLinesFile('capex', [row], { year: 2026, defaultDimensionCode: 'default', existingNumbers: new Map() });
+  const csv = buildLinesFile('capex', [row], { year: 2026, existingNumbers: new Map() });
   const { rows } = parse(csv);
   assert.deepEqual([rows[0].name, rows[0].description, rows[0].notes], ['SAP Cheddar Migration', 'S/4HANA upgrade', 'Separate notes']);
 });
 
 test('relative amount columns land on the year Y passed in', () => {
-  const csv = buildLinesFile('opex', [OPEX_ROW], { year: 2030, defaultDimensionCode: 'expense', existingNumbers: new Map() });
+  const csv = buildLinesFile('opex', [OPEX_ROW], { year: 2030, existingNumbers: new Map() });
   const { header, rows } = parse(csv);
   assert.deepEqual(
     header.filter((column) => /^(budget|revision|forecast|actual|landing)_\d/.test(column)),
@@ -137,24 +135,17 @@ test('relative amount columns land on the year Y passed in', () => {
   assert.equal(rows[0].landing_2031, undefined);
 });
 
-test('analytics_category feeds the tenant default dimension, other dimensions keep their code', () => {
-  const csv = buildLinesFile('opex', [OPEX_ROW], { year: 2026, defaultDimensionCode: 'expense', existingNumbers: new Map() });
+test('the source dimension columns keep their code, in its order', () => {
+  const csv = buildLinesFile('opex', [OPEX_ROW], { year: 2026, existingNumbers: new Map() });
   const { header, rows } = parse(csv);
-  assert.ok(header.includes('analytics:expense'));
-  assert.ok(!header.includes('analytics:default'));
-  assert.ok(!header.includes('analytics_category'));
-  assert.equal(rows[0]['analytics:expense'], 'Productivity');
+  assert.deepEqual(header.filter((column) => column.startsWith('analytics')), ['analytics:nature', 'analytics:reference']);
   assert.equal(rows[0]['analytics:nature'], 'Licences');
   assert.equal(rows[0]['analytics:reference'], 'REF-SAP');
-});
-
-test('analytics_category without a default dimension code is a programming error', () => {
-  assert.throws(() => buildLinesFile('opex', [OPEX_ROW], { year: 2026 }), /defaultDimensionCode is required/);
-  assert.deepEqual(dimensionColumns(['analytics:nature'], undefined), ['analytics:nature']);
+  assert.deepEqual(dimensionColumns(['name', 'analytics:nature', 'analytics:nature']), ['analytics:nature']);
 });
 
 test('disabled_at becomes end_of_validity, and the status column is dropped', () => {
-  const csv = buildLinesFile('capex', [CAPEX_ROW], { year: 2026, defaultDimensionCode: 'default', existingNumbers: new Map() });
+  const csv = buildLinesFile('capex', [CAPEX_ROW], { year: 2026, existingNumbers: new Map() });
   const { header, rows } = parse(csv);
   assert.equal(rows[0].end_of_validity, '2027-12-31');
   assert.ok(!header.includes('status'));
@@ -163,7 +154,7 @@ test('disabled_at becomes end_of_validity, and the status column is dropped', ()
 
 test('a disabled row without a date ends on 31 December of Y-1', () => {
   const row = { ...OPEX_ROW, status: 'disabled', disabled_at: '' };
-  const { rows } = parse(buildLinesFile('opex', [row], { year: 2026, defaultDimensionCode: 'default', existingNumbers: new Map() }));
+  const { rows } = parse(buildLinesFile('opex', [row], { year: 2026, existingNumbers: new Map() }));
   assert.equal(rows[0].end_of_validity, '2025-12-31');
   assert.equal(endOfValidityOf({ status: 'DISABLED' }, 2027), '2026-12-31');
   assert.equal(endOfValidityOf({ status: 'disabled', disabled_at: '2026-06-30' }, 2027), '2026-06-30');
@@ -172,7 +163,7 @@ test('a disabled row without a date ends on 31 December of Y-1', () => {
 
 test('cells holding a comma or a quote are quoted, inner quotes doubled', () => {
   const row = { ...OPEX_ROW, description: 'M365 E3, plus "GitHub" seats' };
-  const csv = buildLinesFile('opex', [row], { year: 2026, defaultDimensionCode: 'default', existingNumbers: new Map() });
+  const csv = buildLinesFile('opex', [row], { year: 2026, existingNumbers: new Map() });
   assert.ok(csv.includes('"M365 E3, plus ""GitHub"" seats"'));
   const { rows } = parse(csv);
   assert.equal(rows[0].description, 'M365 E3, plus "GitHub" seats');
@@ -181,7 +172,7 @@ test('cells holding a comma or a quote are quoted, inner quotes doubled', () => 
 test('a line whose name already exists gets its reference, a new one stays blank', () => {
   const existing = new Map([['Microsoft Enterprise', 'BL-7']]);
   const { rows } = parse(buildLinesFile('opex', [OPEX_ROW, { ...OPEX_ROW, product_name: 'New line' }], {
-    year: 2026, defaultDimensionCode: 'default', existingNumbers: existing,
+    year: 2026, existingNumbers: existing,
   }));
   assert.equal(rows[0].item_number, 'BL-7');
   assert.equal(rows[1].item_number, '');
@@ -189,7 +180,7 @@ test('a line whose name already exists gets its reference, a new one stays blank
 
 test('the CAPEX item_number of the source is ignored', () => {
   const { rows } = parse(buildLinesFile('capex', [{ ...CAPEX_ROW, item_number: 'CPX-3' }], {
-    year: 2026, defaultDimensionCode: 'default', existingNumbers: new Map(),
+    year: 2026, existingNumbers: new Map(),
   }));
   assert.equal(rows[0].item_number, '');
 });

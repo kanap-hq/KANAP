@@ -49,7 +49,7 @@ The budget lines use the recommended analytics dimensions every new tenant
 starts with, in the tenant's seed language, and the data set's own two
 dimensions (business domain, budget reference) in that same language
 (see "Analytics dimensions" below).
-Tenants loaded before this change have a `Domain` default dimension, a
+Tenants loaded before this change have a `Domain` dimension, a
 `Cost type` dimension and the CAPEX dimensions PP&E type and investment type.
 The runner leaves them as they are and puts the cost pool on a dimension of
 its own: load the current dataset on a new tenant instead.
@@ -204,8 +204,7 @@ Cost pool, IT tower, purpose and priority are the tenant's own: the seed
 creates them with the tenant, in its seed language. Recurrence is the optional
 pack of the recommended dimensions: the runner adds it, and any recommended
 dimension the tenant lacks, through `POST /analytics-axes/recommended` in the
-tenant's seed language. The default dimension becomes the cost pool only while
-it has neither a name nor a value.
+tenant's seed language.
 
 The budget files name the values of these dimensions in English, as an
 English tenant's seed does. Before the import, the runner reads
@@ -215,10 +214,9 @@ English name, and writes that one: a French tenant gets "Matériel" for
 is not in the seed stops the runner. On a tenant whose administrator renamed a
 seeded value, the import creates the English one.
 
-A tenant created before the recommended dimensions has an unnamed default
-dimension and three required CAPEX dimensions (PP&E type, investment type,
-priority). Its empty default dimension becomes the cost pool, and its
-investment type stands for the purpose, on CAPEX lines only.
+A tenant created before the recommended dimensions has three required CAPEX
+dimensions (PP&E type, investment type, priority). The runner adds the cost pool
+it lacks, and its investment type stands for the purpose, on CAPEX lines only.
 The files carry no PP&E type: on such a tenant the runner fills it from the
 cost pool, Hardware for hardware and Software for the rest.
 
