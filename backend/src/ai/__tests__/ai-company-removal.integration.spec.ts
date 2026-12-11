@@ -132,7 +132,7 @@ async function testApplicationCompanyRemoval() {
     const added = await env.kad.prepareUpdatePreview(context, { ...ask, remove: [], add: [A] });
     await env.kad.executePreview(context, preview(added));
     const reverse = await env.kad.prepareReversePreview(context, { ...preview(added), status: 'executed' });
-    assert.deepEqual(reverse.mutationInput.next_items.map((item: any) => item.payload.company_id), [B], 'the other cards are undone');
+    assert.deepEqual((reverse.mutationInput.next_items as any[]).map((item) => item.payload.company_id), [B], 'the other cards are undone');
   });
 }
 
