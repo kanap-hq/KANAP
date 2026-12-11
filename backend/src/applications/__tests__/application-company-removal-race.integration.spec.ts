@@ -24,7 +24,7 @@ import { ApplicationsOwnersService } from '../services/applications-owners.servi
 //   removal locks the application and the other applications in one id order, as the restriction's
 //   writer does);
 // - a change of an interface's source while a restriction gains a company of the former source: the
-//   change waits for the restriction, then refuses the company that would leave the rule.
+//   change waits for the restriction, then refuses the company that would leave the rule (400).
 
 const SETTINGS = {
   getSettings: async () => ({ lifecycleStates: [{ code: 'active' }] }),
@@ -145,7 +145,32 @@ async function restrictionDuringARemoval() {
   });
 }
 
+/** A change of an interface's source while a restriction gains a company of the former source only. */
+async function sourceChangeDuringARestriction() {
+  await withRace('co-source-change', async (race) => {
+    const w = await race.seedWith(async (runner) => {
+      const world = await seedWorld(runner, race.tenantId);
+      await holds(runner, race.tenantId, world.low, [world.X]);
+      return { ...world, id: await world.intf(world.low, world.high, []) };
+    });
+    const writer = await race.open('restriction to X');
+    const editor = await race.open('change of the source');
+    const gate = race.gate(writer, { label: 'add X', when: 'after', match: sql.insertInto('interface_companies') });
+    const writeWork = race.start(writer, (m) => services(m).restrictions.bulkReplaceCompanies(w.id, [w.X], null, { manager: m }));
+    assert.equal(await progress(writeWork, { party: writer, gate }), 'gated');
+    const editWork = race.start(editor, (m) => services(m).crud.update(w.id, { source_application_id: w.other }, race.tenantId, null, { manager: m }));
+    assert.equal(await progress(editWork, { party: editor }), 'blocked', 'the change waits for the restriction');
+    gate.release();
+    assertSucceeded(await settle(writeWork), 'restriction');
+    const outcome = await settle(editWork);
+    assert.ok(!outcome.ok && httpStatus(outcome.error) === 400 && codeOf(outcome.error) === 'INTERFACE_COMPANY_OUTSIDE_APPLICATIONS',
+      'X would be a company of neither application: the change is refused');
+    assert.equal(await outOfRule((text) => race.read(text)), 0);
+  });
+}
+
 void runRaceSpecs('application-company-removal-race', [
   ['two removals of the same company', twoRemovalsOfTheSameCompany],
   ['a restriction written during a guided removal', restrictionDuringARemoval],
+  ['a change of source during a restriction', sourceChangeDuringARestriction],
 ]);

@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 
 /**
@@ -166,7 +166,9 @@ export async function assertRestrictionAdds(
 /**
  * Rule I2 when an interface's source or target changes: a company of its restriction that was in rule
  * with the former applications and is a company of neither new one is refused. A link already out of
- * rule stays as it is (the change does not make it so).
+ * rule stays as it is (the change does not make it so). The locks of a restriction's write come
+ * first, in its order: the former and the new applications, then the interface (409 when its
+ * applications changed since `before` was read); a restriction written meanwhile is then read here.
  */
 export async function assertRestrictionFollowsApplications(
   mg: EntityManager,
@@ -175,7 +177,15 @@ export async function assertRestrictionFollowsApplications(
   before: { source_application_id: string | null; target_application_id: string | null },
   after: { source_application_id: string | null; target_application_id: string | null },
 ): Promise<void> {
-  await lockInterfaceApplications(mg, tenantId, [after.source_application_id, after.target_application_id]);
+  await lockInterfaceApplications(mg, tenantId, [before.source_application_id, before.target_application_id, after.source_application_id, after.target_application_id]);
+  const [stored]: Array<{ source_application_id: string | null; target_application_id: string | null }> = await mg.query(
+    `SELECT source_application_id::text AS source_application_id, target_application_id::text AS target_application_id
+       FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR UPDATE`,
+    [tenantId, interfaceId],
+  );
+  if (stored && (stored.source_application_id !== before.source_application_id || stored.target_application_id !== before.target_application_id)) {
+    throw new ConflictException('The applications of the interface changed meanwhile. Reload the page.');
+  }
   const links: Array<{ company_id: string }> = await mg.query(
     `SELECT company_id::text AS company_id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2`,
     [tenantId, interfaceId],

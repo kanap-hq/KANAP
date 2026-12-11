@@ -380,6 +380,11 @@ export class InterfacesCrudService extends InterfacesBaseService {
       const app = await this.ensureApplication(body.target_application_id, opts?.manager);
       existing.target_application_id = app.id;
     }
+    // Rule I2: a new source or target keeps every company of the restriction that was in rule. Checked
+    // under the locks of a restriction's write, before anything else of the interface is written.
+    if (existing.source_application_id !== before.source_application_id || existing.target_application_id !== before.target_application_id) {
+      await assertRestrictionFollowsApplications(opts?.manager ?? repo.manager, existing.tenant_id, existing.id, before, existing);
+    }
     if (has('data_category')) {
       existing.data_category = await this.normalizeDataCategory(body.data_category, tenantId, opts?.manager, existing.data_category);
     }
@@ -431,10 +436,6 @@ export class InterfacesCrudService extends InterfacesBaseService {
       existing.security_controls_summary = this.normalizeNullable(body.security_controls_summary);
     }
     await assertSpecificationSourceTexts(existing, before);
-    // Rule I2: a new source or target keeps every company of the restriction that was in rule.
-    if (existing.source_application_id !== before.source_application_id || existing.target_application_id !== before.target_application_id) {
-      await assertRestrictionFollowsApplications(opts?.manager ?? repo.manager, existing.tenant_id, existing.id, before, existing);
-    }
 
     let middlewareChanged = false;
     if (Array.isArray(body.middleware_application_ids)) {
