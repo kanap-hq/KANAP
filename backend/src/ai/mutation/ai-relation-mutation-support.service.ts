@@ -1649,6 +1649,7 @@ export class AiRelationMutationSupportService {
       case 'contacts': return { table: 'contacts', labelSql: `COALESCE(NULLIF(TRIM(CONCAT(COALESCE(t.first_name, ''), ' ', COALESCE(t.last_name, ''))), ''), t.email, t.id::text)` };
       case 'contracts': return { table: 'contracts', labelSql: 'COALESCE(t.name, t.id::text)' };
       case 'departments': return { table: 'departments', labelSql: 'COALESCE(t.name, t.id::text)' };
+      case 'interfaces': return { table: 'interfaces', labelSql: `COALESCE(NULLIF(CONCAT(COALESCE(t.interface_reference, ''), ' - ', t.name), ' - '), t.name, t.id::text)` };
       case 'projects': return { table: 'portfolio_projects', labelSql: `COALESCE(CONCAT('PRJ-', t.item_number::text, ' - ', t.name), t.name, t.id::text)` };
       case 'requests': return { table: 'portfolio_requests', labelSql: `COALESCE(CONCAT('REQ-', t.item_number::text, ' - ', t.name), t.name, t.id::text)` };
       case 'suppliers': return { table: 'suppliers', labelSql: 'COALESCE(t.name, t.id::text)' };
