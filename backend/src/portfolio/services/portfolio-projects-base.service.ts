@@ -111,12 +111,16 @@ export abstract class PortfolioProjectsBaseService {
   }
 
   /**
-   * The scheduling mode a write sets: one of the two modes, else refused. A blank or null value
-   * keeps `current` (the stored mode on an update, the default on a creation).
+   * The scheduling mode a write sets: one of the two modes, else refused (a list or an object
+   * included). A blank or null value keeps `current` (the stored mode on an update, the default on
+   * a creation).
    */
   protected normalizeSchedulingMode(value: unknown, current: ProjectSchedulingMode = DEFAULT_PROJECT_SCHEDULING_MODE): ProjectSchedulingMode {
     if (value == null) return current;
-    const v = String(value).trim().toLowerCase();
+    if (typeof value !== 'string') {
+      throw new BadRequestException(`Invalid scheduling mode. Use ${PROJECT_SCHEDULING_MODES.join(' or ')}.`);
+    }
+    const v = value.trim().toLowerCase();
     if (!v) return current;
     if (!(PROJECT_SCHEDULING_MODES as readonly string[]).includes(v)) {
       throw new BadRequestException(`Invalid scheduling mode: ${value}. Use ${PROJECT_SCHEDULING_MODES.join(' or ')}.`);

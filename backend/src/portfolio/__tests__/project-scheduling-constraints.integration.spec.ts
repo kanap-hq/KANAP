@@ -98,6 +98,12 @@ async function testSchedulingMode() {
       () => crud.update(plain.id, { scheduling_mode: 'manual' } as any, tenantId, creatorId, opts),
       (response) => assert.match(String(response.message), /scheduling mode: manual/),
     );
+    for (const value of [[], ['collaborative'], { mode: 'collaborative' }, 1]) {
+      await refusedAs(
+        () => crud.update(plain.id, { scheduling_mode: value } as any, tenantId, creatorId, opts),
+        (response) => assert.match(String(response.message), /^Invalid scheduling mode\. Use/),
+      );
+    }
     assert.equal((await stored(runner, plain.id)).scheduling_mode, 'independent', 'a refused mode writes nothing');
   });
 }
