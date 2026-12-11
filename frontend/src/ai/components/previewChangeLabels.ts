@@ -205,6 +205,7 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
     support_notes: 'it:workspace.application.technical.supportNotes',
     users_mode: 'it:workspace.application.ownership.calculationMethod',
     users_override: 'it:workspace.application.ownership.manualUsers',
+    all_companies: 'it:workspace.application.ownership.wholeGroup',
   },
   assets: {
     name: 'it:workspace.asset.overview.name',
@@ -242,6 +243,7 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
     lifecycle: 'it:common.lifecycle',
     criticality: 'it:pages.connections.columns.criticality',
     contains_pii: 'it:pages.interfaces.columns.containsPii',
+    companies: 'it:workspace.interface.fields.companies',
   },
   connections: {
     connection_reference: 'it:workspace.connection.overview.connectionReference',
