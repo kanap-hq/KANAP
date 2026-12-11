@@ -1112,7 +1112,7 @@ export default function ProjectWorkspacePage() {
             <ProjectPropertyPanel
               canManage={canManage}
               categories={categories}
-              form={{ status: 'waiting_list', scheduling_mode: 'independent', ...form }}
+              form={{ status: 'waiting_list', scheduling_mode: 'collaborative', ...form }}
               onCategoryChange={ignoreDraftChange}
               onCompanyChange={ignoreDraftChange}
               onLocalUpdate={ignoreDraftChange}

@@ -308,6 +308,11 @@ describe('ProjectWorkspacePage schedule dates', () => {
     expect(await screen.findByTestId('workspace-notices')).toHaveTextContent('errors:not_before_after_deadline');
     await waitFor(() => expect(screen.getByTestId('panel-deadline')).toHaveTextContent('2026-06-30'));
   });
+
+  it('previews a new project working together', async () => {
+    renderPage('/portfolio/projects/new/summary');
+    expect(await screen.findByTestId('panel-mode')).toHaveTextContent('collaborative');
+  });
 });
 
 describe('ProjectWorkspacePage costs', () => {
