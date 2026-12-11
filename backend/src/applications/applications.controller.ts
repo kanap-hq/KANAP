@@ -776,8 +776,25 @@ export class ApplicationsController {
 
   // Audience: companies & departments
   /**
+   * What `PUT :id/companies-and-departments` would take with it for the same body: the thread of the
+   * companies it removes (`application-company-removal.ts`), its fingerprint and its blockers.
+   * Nothing is written.
+   */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Post(':id/companies-and-departments/preview')
+  previewCompaniesAndDepartments(
+    @Param('id') id: string,
+    @Body() body: ApplicationAudienceInput,
+    @Tenant() ctx: TenantRequest,
+  ) {
+    return this.svc.previewCompaniesAndDepartments(id, body ?? {}, ctx.userId || null, { manager: ctx.manager });
+  }
+
+  /**
    * The whole audience at once: `all_companies` (the whole group), `company_ids`, `department_ids`.
-   * A department of a company not chosen is refused; the answer is the audience as stored.
+   * A department of a company not chosen is refused; the answer is the audience as stored. A company
+   * removed that takes something with it needs `removal_fingerprint`, the fingerprint of its preview.
    */
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')

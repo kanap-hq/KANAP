@@ -208,6 +208,10 @@ export class ApplicationsService {
     return this.ownersService.replaceCompaniesAndDepartments(appId, body, userId, opts);
   }
 
+  previewCompaniesAndDepartments(appId: string, body: ApplicationAudienceInput, userId?: string | null, opts?: ServiceOpts) {
+    return this.ownersService.previewCompaniesAndDepartments(appId, body, userId, opts);
+  }
+
   listCompanies(appId: string, opts?: ServiceOpts) {
     return this.ownersService.listCompanies(appId, opts);
   }

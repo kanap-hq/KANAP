@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../auth/business-contributor-scope';
 import { codedErrorOf } from './application-rules';
@@ -44,11 +44,13 @@ import {
  * A refusal of the writer of the audience for one application (a company disabled that it does not
  * hold, gone since the count) is counted for it under the writer's code, in lower case without its
  * `APPLICATION_` prefix (`company_inactive`), and leaves it as it was; the others are written. Any
- * refusal that writer adds is reported the same way.
+ * refusal that writer adds is reported the same way. A company whose removal takes something with it
+ * (its interfaces, `application-company-removal.ts`) is never removed here: the change in bulk never
+ * runs that thread, the application is refused (`company_removal_has_effects`) and its page does it.
  */
 
 /** The codes of a refused application, which the screen and Kad word. */
-export const APPLICATION_BULK_REFUSALS = [BULK_REFUSAL_NOT_FOUND, 'company_inactive', 'company_not_found'] as const;
+export const APPLICATION_BULK_REFUSALS = [BULK_REFUSAL_NOT_FOUND, 'company_inactive', 'company_not_found', 'company_removal_has_effects'] as const;
 
 /** The refusal code of the writer of the audience's coded error (`APPLICATION_COMPANY_INACTIVE` → `company_inactive`), else null. */
 export function audienceRefusalCode(error: unknown): string | null {
@@ -228,7 +230,7 @@ export async function bulkUpdateApplications(body: unknown, deps: ApplicationBul
     refusal(error) {
       // Gone since it was reached: as an application that names nothing.
       if (error instanceof NotFoundException) return BULK_REFUSAL_NOT_FOUND;
-      return error instanceof BadRequestException ? audienceRefusalCode(error) : null;
+      return error instanceof BadRequestException || error instanceof ConflictException ? audienceRefusalCode(error) : null;
     },
   };
   return runBulkEdit(manager, list, selection, confirmation, changes, deps.options);

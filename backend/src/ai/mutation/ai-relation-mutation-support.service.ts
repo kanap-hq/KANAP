@@ -10,6 +10,7 @@ import { parseItemNumber } from '../../common/parse-item-number';
 import { escapeRegExp } from '../../common/escape-regexp';
 import { budgetLineReferenceNumbers } from '../../common/resolve-item-id';
 import { AiPolicyService } from '../ai-policy.service';
+import { moduleRightRequired } from '../../auth/module-right-required';
 import {
   auditTableOf,
   BUDGET_LINE_PREFIX,
@@ -30,6 +31,7 @@ import { SupplierContactsService } from '../../suppliers/supplier-contacts.servi
 import { AssetsService } from '../../assets/services/assets.service';
 import { LocationsService } from '../../locations/locations.service';
 import { ApplicationsOwnersService } from '../../applications/services/applications-owners.service';
+import type { CompanyRemovalItem } from '../../applications/application-company-removal';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto, AiPreviewRelationItem } from '../ai.types';
 import { AiMutationAuditOptions, buildAiMutationAudit } from './ai-mutation-audit.util';
@@ -469,9 +471,15 @@ type DetachedAsset = { id: string; name: string | null };
 
 /**
  * What an application's companies or departments change in the other set (`audienceEffects`): a
- * department added brings its company, a company removed takes its departments.
+ * department added brings its company, a company removed takes its departments. `removal`: the
+ * thread of the companies removed (`application-company-removal.ts`), shown on the card and run whole
+ * by the approval.
  */
-type AudienceEffects = { companies_added: DetachedAsset[]; departments_removed: DetachedAsset[] };
+type AudienceEffects = {
+  companies_added: DetachedAsset[];
+  departments_removed: DetachedAsset[];
+  removal?: { fingerprint: string; items: CompanyRemovalItem[] } | null;
+};
 
 /** The assets named on a card before their count: the first ones, then "+N". */
 const DETACHED_ASSETS_NAMED = 10;
@@ -479,7 +487,7 @@ const DETACHED_ASSETS_NAMED = 10;
 /** The host/asset pairs of a placement list, in a stable form for the execution comparison. */
 function audienceSignature(effects: AudienceEffects | null): string {
   const ids = (rows: DetachedAsset[] | undefined) => (rows ?? []).map((row) => row.id).sort().join(',');
-  return `${ids(effects?.companies_added)}|${ids(effects?.departments_removed)}`;
+  return `${ids(effects?.companies_added)}|${ids(effects?.departments_removed)}|${effects?.removal?.fingerprint ?? ''}`;
 }
 
 function replacedHostLinkSignature(links: ReplacedHostLink[]): string {
@@ -711,6 +719,34 @@ export class AiRelationMutationSupportService {
       const items = audience.departments_removed.map((department) => ({ name: department.name ?? '', role: null }));
       changes.departments_removed = {
         label: 'Departments removed with their company',
+        from: items.map((item) => item.name).join(', '),
+        to: null,
+        format: 'text',
+        relation_items: { from: items, to: [] },
+      };
+    }
+    // The thread of the companies removed: the interfaces that lose them, those deleted with what goes with them.
+    const thread = audience.removal?.items ?? [];
+    const named = (item: CompanyRemovalItem) => [item.reference, item.name].filter(Boolean).join(' - ');
+    const restricted = thread.filter((item) => item.action === 'remove_companies');
+    if (restricted.length > 0) {
+      const items = restricted.map((item) => ({ name: `${named(item)} (${item.companies.map((company) => company.name).join(', ')})`, role: null }));
+      changes.interfaces_restricted = {
+        label: 'Interfaces that lose the company',
+        from: items.map((item) => item.name).join(', '),
+        to: null,
+        format: 'text',
+        relation_items: { from: items, to: [] },
+      };
+    }
+    const deleted = thread.filter((item) => item.action === 'delete');
+    if (deleted.length > 0) {
+      const items = deleted.map((item) => {
+        const contents = Object.entries(item.contents ?? {}).filter(([, total]) => Number(total) > 0).map(([kind, total]) => `${total} ${kind.replace(/_/g, ' ')}`);
+        return { name: contents.length > 0 ? `${named(item)} (${contents.join(', ')})` : named(item), role: null };
+      });
+      changes.interfaces_deleted = {
+        label: 'Interfaces deleted, their only company removed',
         from: items.map((item) => item.name).join(', '),
         to: null,
         format: 'text',
@@ -1070,7 +1106,16 @@ export class AiRelationMutationSupportService {
           ORDER BY lower(d.name), d.id`,
         [context.tenantId, sourceId, removed],
       );
-      return rows.length > 0 ? { companies_added: [], departments_removed: rows } : null;
+      // The thread of the removal, measured on the person's rights: beyond them, the card is refused.
+      const thread = await this.applicationsOwners?.previewCompanyRemoval(sourceId, removed, context.userId, { manager: context.manager, tenantId: context.tenantId });
+      if (thread?.blockers.length) {
+        const refs = thread.items.filter((item) => item.action === 'delete').map((item) => item.reference || item.name).join(', ');
+        throw moduleRightRequired('applications', 'admin',
+          `Removing ${thread.companies.map((company) => `"${company.name}"`).join(', ')} deletes the interfaces ${refs}, whose restriction names no other company: `
+          + 'deleting an interface needs the administrator level on applications, which this person does not have. Nothing was proposed.');
+      }
+      const removal = thread?.fingerprint ? { fingerprint: thread.fingerprint, items: thread.items } : null;
+      return rows.length > 0 || removal ? { companies_added: [], departments_removed: rows, removal } : null;
     }
     const added = [...after].filter((id) => !before.has(id));
     if (added.length === 0) return null;
@@ -1088,7 +1133,14 @@ export class AiRelationMutationSupportService {
   /** The `audience_effects` a preview stored, read defensively. */
   private coerceAudienceEffects(value: unknown): AudienceEffects {
     const list = (raw: unknown) => this.coerceDetachedAssets(raw);
-    return { companies_added: list(objectValue(value).companies_added), departments_removed: list(objectValue(value).departments_removed) };
+    const removal = objectValue(objectValue(value).removal);
+    return {
+      companies_added: list(objectValue(value).companies_added),
+      departments_removed: list(objectValue(value).departments_removed),
+      removal: typeof removal.fingerprint === 'string' && Array.isArray(removal.items)
+        ? { fingerprint: removal.fingerprint, items: removal.items as CompanyRemovalItem[] }
+        : null,
+    };
   }
 
   /** The `detached_assets` a preview stored, read defensively. */
@@ -2055,8 +2107,22 @@ export class AiRelationMutationSupportService {
     if (!this.applicationsOwners) throw new Error('The companies and departments of applications are not available.');
     const ids = nextItems.map((item) => String(item.payload[config.targetColumn] ?? '')).filter((id) => id !== '');
     const opts = { manager: context.manager, audit };
-    if (config.relation === 'companies') await this.applicationsOwners.bulkReplaceCompanies(sourceId, ids, context.userId, opts);
-    else await this.applicationsOwners.bulkReplaceDepartments(sourceId, ids, context.userId, opts);
+    if (config.relation === 'companies') {
+      // The thread the card showed (compared with it under the record's lock, `replaceUnderLock`): its
+      // fingerprint lets the writer run it whole, after it computes it again under its own locks.
+      const kept = new Set(ids.map((id) => id.toLowerCase()));
+      const stored: Array<{ id: string }> = await context.manager.query(
+        `SELECT company_id::text AS id FROM application_companies WHERE tenant_id = $1 AND application_id = $2`,
+        [context.tenantId, sourceId],
+      );
+      const removed = stored.map((row) => row.id).filter((id) => !kept.has(id));
+      const thread = removed.length > 0
+        ? await this.applicationsOwners.previewCompanyRemoval(sourceId, removed, context.userId, { manager: context.manager, tenantId: context.tenantId })
+        : null;
+      await this.applicationsOwners.bulkReplaceCompanies(sourceId, ids, context.userId, { ...opts, removalFingerprint: thread?.fingerprint ?? null });
+    } else {
+      await this.applicationsOwners.bulkReplaceDepartments(sourceId, ids, context.userId, opts);
+    }
   }
 
   private async replaceOwnerRoles(context: AiExecutionContextWithManager, applicationId: string, nextItems: RelationItem[]): Promise<void> {

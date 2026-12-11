@@ -1,0 +1,122 @@
+import 'dotenv/config';
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import type { EntityManager } from 'typeorm';
+import { AuditLog } from '../../audit/audit.entity';
+import { AuditService } from '../../audit/audit.service';
+import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { Location } from '../../locations/location.entity';
+import { Tenant } from '../../tenants/tenant.entity';
+import { Application } from '../../applications/application.entity';
+import { ApplicationsOwnersService } from '../../applications/services/applications-owners.service';
+import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
+import { InterfaceEntity } from '../../interfaces/interface.entity';
+import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
+import { InterfaceMiddlewareApplication } from '../../interfaces/interface-middleware-application.entity';
+import { InterfacesCrudService } from '../../interfaces/services/interfaces-crud.service';
+import { InterfaceBindingsManagementService } from '../../interfaces/services/interface-bindings.service';
+import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
+import { AiRelationMutationSupportService } from '../mutation/ai-relation-mutation-support.service';
+import { AiTaskMutationSupportService } from '../mutation/ai-task-mutation-support.service';
+
+/**
+ * Kad's cards on the companies of applications and interfaces: removing a company of an application
+ * shows its thread (`application-company-removal.ts`) and the approval runs it whole; a thread
+ * beyond the person's rights refuses the card; the restriction of an interface is written by its
+ * service, rule I2 refused at the preview.
+ */
+
+type Env = {
+  m: EntityManager;
+  tenantId: string;
+  kad: AiRelationMutationSupportService;
+  company: (name: string) => Promise<string>;
+  app: (name: string, companies: string[]) => Promise<string>;
+  intf: (name: string, source: string, target: string, restriction: string[]) => Promise<string>;
+  user: (role: string, level: string | null) => Promise<string>;
+};
+
+async function inTenant(fn: (env: Env) => Promise<void>) {
+  await inRolledBackTransaction(async (runner) => {
+    const m = runner.manager;
+    const tenantId = await seedTenant(runner, 'kad-co-removal');
+    const audit = new AuditService(m.getRepository(AuditLog));
+    const settings = new ItOpsSettingsService(m.getRepository(Tenant), m.getRepository(Location), audit);
+    const repos = [m.getRepository(InterfaceEntity), m.getRepository(InterfaceLeg), m.getRepository(InterfaceMiddlewareApplication),
+      m.getRepository(Application), m.getRepository(InterfaceBinding), settings] as const;
+    const interfacesCrud = new InterfacesCrudService(...repos, audit, { deleteForEntity: async () => {} } as any, {} as any, {} as any);
+    const bindings = new InterfaceBindingsManagementService(...repos, audit);
+    const interfaces = { delete: interfacesCrud.delete.bind(interfacesCrud), bulkReplaceCompanies: bindings.bulkReplaceCompanies.bind(bindings) };
+    const owners = new ApplicationsOwnersService(m.getRepository(Application), audit, interfaces as any);
+    const kad = new AiRelationMutationSupportService(audit, undefined as any, new AiTaskMutationSupportService(), settings,
+      undefined, undefined, undefined, undefined, owners);
+    const one = async (sql: string, params: unknown[]) => String((await m.query(sql, params))[0].id);
+    const company: Env['company'] = (name) => one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Brest') RETURNING id`, [tenantId, name]);
+    const app: Env['app'] = async (name, companies) => {
+      const id = await one(`INSERT INTO applications (tenant_id, name, sequential_id) VALUES ($1, $2, $3) RETURNING id`, [tenantId, name, `APP-${name.length}${name.charCodeAt(0)}`]);
+      for (const companyId of companies) await m.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [tenantId, id, companyId]);
+      return id;
+    };
+    const intf: Env['intf'] = async (name, source, target, restriction) => {
+      const id = await one(
+        `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
+         VALUES ($1, $2, 'Purpose', $3, $4, 'master_data', 'direct', 'active') RETURNING id`,
+        [tenantId, name, source, target],
+      );
+      for (const companyId of restriction) await m.query(`INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)`, [tenantId, id, companyId]);
+      return id;
+    };
+    const user: Env['user'] = async (role, level) => {
+      const roleId = await one(
+        `INSERT INTO roles (tenant_id, role_name, role_description, is_system, is_built_in, created_at, updated_at) VALUES ($1, $2, $2, false, false, now(), now()) RETURNING id`,
+        [tenantId, role],
+      );
+      if (level) await m.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, 'applications', $3)`, [tenantId, roleId, level]);
+      return one(
+        `INSERT INTO users (tenant_id, first_name, last_name, email, role_id, mfa_enabled, status, created_at, updated_at)
+         VALUES ($1, $2, 'Test', $3, $4, false, 'enabled', now(), now()) RETURNING id`,
+        [tenantId, role, `${randomUUID().slice(0, 8)}@example.com`, roleId],
+      );
+    };
+    await fn({ m, tenantId, kad, company, app, intf, user });
+  });
+}
+
+const preview = (prepared: any) => ({
+  id: randomUUID(), status: 'pending', target_entity_type: prepared.targetEntityType, target_entity_id: prepared.targetEntityId,
+  mutation_input: prepared.mutationInput, current_values: prepared.currentValues,
+}) as any;
+
+async function testApplicationCompanyRemoval() {
+  await inTenant(async (env) => {
+    const A = await env.company('Armor');
+    const B = await env.company('Breizh');
+    const X = await env.app('Xerus', [A, B]);
+    const Z = await env.app('Zephyr', [B]);
+    const gone = await env.intf('Armor feed', X, Z, [A]);
+    const narrowed = await env.intf('Both feed', X, Z, [A, B]);
+    const member = await env.user('Apps member', 'member');
+    const admin = await env.user('Administrator', null);
+    const ask = { entity_type: 'applications' as const, ref: X, relation: 'companies', remove: [A] };
+
+    await assert.rejects(() => env.kad.prepareUpdatePreview({ manager: env.m, tenantId: env.tenantId, userId: member } as any, ask),
+      (error: any) => error.getStatus() === 403 && /deletes the interfaces/.test(error.message), 'a deletion beyond the person\'s rights refuses the card');
+
+    const context = { manager: env.m, tenantId: env.tenantId, userId: admin } as any;
+    const prepared = await env.kad.prepareUpdatePreview(context, ask);
+    const card = env.kad.presentPreview(preview(prepared));
+    assert.match(String(card.changes.interfaces_deleted?.from), /Armor feed/, 'the card names the interface deleted');
+    assert.match(String(card.changes.interfaces_restricted?.from), /Both feed \(Armor\)/, 'and the one that loses the company');
+
+    await env.kad.executePreview(context, preview(prepared));
+    assert.equal((await env.m.query(`SELECT 1 FROM interfaces WHERE tenant_id = $1 AND id = $2`, [env.tenantId, gone])).length, 0, 'deleted');
+    assert.deepEqual((await env.m.query(`SELECT company_id::text AS id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2`, [env.tenantId, narrowed])).map((r: any) => r.id), [B]);
+    const sources: Array<{ source: string }> = await env.m.query(
+      `SELECT DISTINCT source FROM audit_log WHERE tenant_id = $1 AND record_id = ANY($2::uuid[])`, [env.tenantId, [X, gone, narrowed]]);
+    assert.deepEqual(sources.map((row) => row.source), ['ai_chat'], 'every change under the card\'s source');
+  });
+}
+
+void runSpecs('ai-company-removal', [
+  ['an application\'s company removed by Kad', testApplicationCompanyRemoval],
+]);

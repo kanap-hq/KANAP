@@ -28,6 +28,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     value_not_found: 'Value deleted since',
     company_inactive: 'Company disabled',
     company_not_found: 'Company deleted since',
+    company_removal_has_effects: 'Company removal changes its interfaces',
     other: 'Other reason',
   },
   fr: {
@@ -43,6 +44,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     value_not_found: 'Valeur supprimée depuis',
     company_inactive: 'Société désactivée',
     company_not_found: 'Société supprimée depuis',
+    company_removal_has_effects: 'Le retrait de la société modifie ses interfaces',
     other: 'Autre raison',
   },
   de: {
@@ -58,6 +60,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     value_not_found: 'Wert inzwischen gelöscht',
     company_inactive: 'Unternehmen deaktiviert',
     company_not_found: 'Unternehmen inzwischen gelöscht',
+    company_removal_has_effects: 'Das Entfernen des Unternehmens ändert seine Schnittstellen',
     other: 'Anderer Grund',
   },
   es: {
@@ -73,6 +76,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     value_not_found: 'Valor eliminado desde entonces',
     company_inactive: 'Empresa desactivada',
     company_not_found: 'Empresa eliminada desde entonces',
+    company_removal_has_effects: 'Quitar la empresa modifica sus interfaces',
     other: 'Otro motivo',
   },
 };
