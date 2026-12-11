@@ -323,7 +323,9 @@ async function seedDates(runner: QueryRunner) {
   // E, independent: X's part is scheduled, Z's is not (no availability): the end is unknown.
   const e = await project(runner, tenantId, { item: 1, name: 'Fin inconnue', status: 'planned', mode: 'independent', effort: 4, lead: x, score: 50, start: '2026-01-05', end: '2026-02-27' });
   await runner.query(`INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, 'it_team')`, [tenantId, e, z]);
-  return { tenantId, admin, e };
+  // F, in progress, planned to start after the end the calculation gives it.
+  const f = await project(runner, tenantId, { item: 2, name: 'Debut futur', status: 'in_progress', progress: 50, effort: 2, lead: x, score: 90, start: '2027-09-06', end: '2027-12-31' });
+  return { tenantId, admin, e, f };
 }
 
 async function testDates(h: Harness, runner: QueryRunner, s: Seed) {
@@ -334,6 +336,9 @@ async function testDates(h: Harness, runner: QueryRunner, s: Seed) {
     assert.ok(e.start && e.end == null, 'E: a start, an unknown end');
     await call(h, runner, d.tenantId, d.admin, 'validatePlanningRoadmap', validationOf(proposed));
     assert.deepEqual(await storedDates(runner, d.e), { start: e.start, end: null }, 'an unknown end: the start written, the former end cleared');
+    const f = byId(proposed, d.f)!;
+    assert.ok(f.end && f.end < '2027-09-06', 'F ends before its planned start');
+    assert.deepEqual(await storedDates(runner, d.f), { start: f.start, end: f.end }, 'a started project whose start falls after its end gets the start calculated');
   } finally {
     await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [s.tenantId]);
   }

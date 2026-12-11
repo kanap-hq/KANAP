@@ -23,9 +23,9 @@ import { hasLevel } from '../../common/relations/relations-access';
 import { idsInScope } from '../portfolio-linked-reads';
 import { PlanningRoadmapResponse, RoadmapExploration, RoadmapExplorationSchema, RoadmapValidateSchema } from '../dto/planning-roadmap.dto';
 import { todayIn } from './portfolio-flow-report.service';
-import { PlanningSettings, isStarted, rankProjects } from './portfolio-planning-prepare';
+import { PlanningProject, PlanningSettings, isStarted, rankProjects } from './portfolio-planning-prepare';
 import type { ServedFirstPart } from './portfolio-planning-calculation';
-import { computeRoadmap } from './portfolio-planning-roadmap';
+import { RoadmapProject, computeRoadmap } from './portfolio-planning-roadmap';
 import type { PortfolioProjectsCrudService } from './portfolio-projects-crud.service';
 import type { PlanningData } from './portfolio-planning-present';
 import { presentRoadmap } from './portfolio-planning-present';
@@ -96,6 +96,16 @@ export interface RoadmapWriters {
 }
 
 type VersionRow = { projectId: string; rank: number; start: string | null; end: string | null };
+
+/**
+ * What a validation writes for a project, null when it is not scheduled: the start and end
+ * calculated; a started project keeps its start, unless it falls after the end calculated.
+ */
+function writtenDates(r: RoadmapProject, p: PlanningProject): { start: string | null; end: string | null } | null {
+  if (!r.validation) return null;
+  const { plannedStart, plannedEnd } = r.validation;
+  return { start: isStarted(p) && plannedStart && plannedEnd && plannedStart > plannedEnd ? r.start : plannedStart, end: plannedEnd };
+}
 
 /** One version and its projects, in two statements. */
 async function insertVersion(
@@ -197,23 +207,25 @@ export async function validateRoadmap(writer: RoadmapReader, body: unknown, writ
     await insertVersion(writer, 0, NO_ROADMAP_IN_FORCE.settings, [], before);
   }
   const number = (inForceNumber ?? 0) + 1;
+  const written = new Map(result.projects.map((r) => [r.projectId, writtenDates(r, byId.get(r.projectId)!)]));
   const versionId = await insertVersion(writer, number, data.input.settings, result.validation.servedFirst, result.projects.map((r) => ({
     projectId: r.projectId,
     rank: r.rank,
-    start: r.validation?.plannedStart ?? null,
-    end: r.validation?.plannedEnd ?? null,
+    start: written.get(r.projectId)?.start ?? null,
+    end: written.get(r.projectId)?.end ?? null,
   })));
 
-  // The dates, project by project: a project not scheduled keeps its dates, a started one its
-  // start; one whose end is unknown gets its start and loses its end (a former end may precede it).
+  // The dates, project by project (`writtenDates`): a project not scheduled keeps its dates; one
+  // whose end is unknown gets its start and loses its end (a former end may precede it).
   const audit = { source: 'user', sourceRef: `roadmap-version:${versionId}` };
   let changed = 0;
   for (const r of result.projects) {
-    if (!r.validation) continue;
+    const w = written.get(r.projectId);
+    if (!w) continue;
     const p = byId.get(r.projectId)!;
     const dates: { planned_start?: string; planned_end?: string | null } = {};
-    if (!isStarted(p) && r.validation.plannedStart && r.validation.plannedStart !== p.plannedStart) dates.planned_start = r.validation.plannedStart;
-    if (r.validation.plannedEnd !== p.plannedEnd) dates.planned_end = r.validation.plannedEnd;
+    if (w.start && w.start !== p.plannedStart) dates.planned_start = w.start;
+    if (w.end !== p.plannedEnd) dates.planned_end = w.end;
     if (!Object.keys(dates).length) continue;
     await writers.projects.update(r.projectId, dates as any, tenantId, writer.userId || null, { manager, audit });
     changed += 1;
