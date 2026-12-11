@@ -120,7 +120,7 @@ async function testRoadmapOccupation() {
         assert.deepEqual(runOpts, { skipSensitivity: true }, 'the export skips the sensitivity reruns');
         return { occupation, teamOccupation, options: parseRoadmapGenerate(body) };
       },
-    } as any);
+    } as any, {} as any, {} as any);
     for (const [format, table, rows] of [['xlsx', 'contributors', 5], ['csv', 'teams', 2]] as const) {
       await inSavepoint(runner, async () => {
         const query = { format, language: 'en', tz: 'UTC', table };

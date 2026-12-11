@@ -9,6 +9,7 @@ import { BusinessProcessTypeAndParent1856170000000 } from '../../migrations/1856
 import { PortfolioProjectBusinessProcesses1856430000000 } from '../../migrations/1856430000000-portfolio-project-business-processes';
 import { PortfolioCostLines1856510000000 } from '../../migrations/1856510000000-portfolio-cost-lines';
 import { PortfolioProjectCostBaselines1856520000000 } from '../../migrations/1856520000000-portfolio-project-cost-baselines';
+import { PortfolioRoadmapVersions1856570000000 } from '../../migrations/1856570000000-portfolio-roadmap-versions';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 // The database of these migrations' time: the modification date triggers (1856270000000) came
 // later, and their WHEN clause blocks dropping or retyping the columns it names.
@@ -97,8 +98,10 @@ async function testDownUp(seeded: boolean) {
     // (1854260000000) the technology versions, as the support contacts (1854270000000) the
     // technologies, the process parents (1856170000000) the key 1854190000000 added on
     // business_processes, the project's processes (1856430000000) that same key, and the entered
-    // costs of projects (1856510000000) and the photos of their budget (1856520000000) the projects'
-    // key this migration's down() drops: migrations are undone newest first.
+    // costs of projects (1856510000000), the photos of their budget (1856520000000) and the versions
+    // of the roadmap (1856570000000) the projects' key 1854190000000 added: migrations are undone
+    // newest first.
+    await new PortfolioRoadmapVersions1856570000000().down(runner);
     await new PortfolioProjectCostBaselines1856520000000().down(runner);
     await new PortfolioCostLines1856510000000().down(runner);
     await new PortfolioProjectBusinessProcesses1856430000000().down(runner);

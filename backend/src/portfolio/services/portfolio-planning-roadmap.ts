@@ -77,8 +77,9 @@ export interface RoadmapProject {
   deadlineLateBecause: string[];
   againstCurrent: RoadmapAgainstCurrent;
   /**
-   * What validating would write; null when nothing is (not scheduled). A started
-   * project keeps its start; an unknown end is not written.
+   * The calculated dates validating starts from; null when nothing is written (not
+   * scheduled). A started project keeps its start here, an unknown end is null; the
+   * validation decides what it writes from them (`portfolio-planning-versions.ts`).
    */
   validation: { plannedStart: string | null; plannedEnd: string | null } | null;
 }

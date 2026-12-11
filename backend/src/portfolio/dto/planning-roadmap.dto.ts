@@ -1,12 +1,16 @@
 /**
- * The roadmap on opening (`GET /portfolio/planning/roadmap`): codes, numbers and `YYYY-MM-DD` dates,
- * never a sentence. The page, the assistant and the MCP server write the words.
+ * The roadmap on opening (`GET /portfolio/planning/roadmap`), proposed (`POST .../propose`) or
+ * reopened after a validation (`POST .../validate`): codes, numbers and `YYYY-MM-DD` dates, never a
+ * sentence. The page, the assistant and the MCP server write the words.
  *
  * Projects are named by a key: the project's id when the person may read it, otherwise an opaque
  * key of this response (`hidden-1`, `hidden-2`...), the same everywhere the project appears.
  * Persons appear as a `PlanningRoadmapWho`: one named person when the person reads the portfolio
  * reports, otherwise the persons of one team put together (`personId` null, `persons` counted).
  */
+import { z } from 'zod';
+import { isCalendarDate } from '../../common/report-period';
+import { mondayOf } from '../services/portfolio-planning-calculation';
 import type { PlanningExclusionCode, PlanningProjectStatus, PlanningSideName } from '../services/portfolio-planning-prepare';
 import type { PlanningMode, UnscheduledCode } from '../services/portfolio-planning-calculation';
 import type { RoadmapAgainstCurrent } from '../services/portfolio-planning-roadmap';
@@ -114,11 +118,22 @@ export interface PlanningRoadmapPerson {
   teamId: string | null;
 }
 
+/** The version in force: `validatedBy` null without the portfolio reports, or once its author is deleted. */
+export interface PlanningRoadmapVersion {
+  number: number;
+  /** ISO timestamp. */
+  validatedAt: string;
+  validatedBy: { id: string; firstName: string | null; lastName: string | null } | null;
+}
+
 export interface PlanningRoadmapResponse {
-  launch: 'open';
+  /** `open`: the starts in force kept; `propose`: freed. */
+  launch: 'open' | 'propose';
   today: string;
   weekZero: string;
   settings: { maxParallel: number; allowPause: boolean; countBusinessEffort: boolean };
+  /** The version in force (the one a validation must name), or null when none has been validated. */
+  version: PlanningRoadmapVersion | null;
   /** True: persons are named (`persons` lists them); false: put together by team. */
   readsPersons: boolean;
   /** The computed projects, in order. */
@@ -134,3 +149,46 @@ export interface PlanningRoadmapResponse {
   /** Empty when `readsPersons` is false. */
   persons: PlanningRoadmapPerson[];
 }
+
+/** A ceiling on every list a roadmap body carries, so a huge body fails once. */
+const MAX_ROADMAP_LIST = 10_000;
+const ProjectId = z.string().uuid().transform((id) => id.toLowerCase());
+const YmdOrNull = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').nullable();
+
+/**
+ * An exploration of the roadmap, over the roadmap in force: an order (project ids, top first; a
+ * project it does not name keeps the place the starting order gives it), the three settings, and
+ * projects left out. Each part is optional: absent, the roadmap in force's.
+ */
+export const RoadmapExplorationSchema = z.object({
+  rank: z.array(ProjectId).max(MAX_ROADMAP_LIST).optional(),
+  settings: z.object({
+    maxParallel: z.number().int().min(1).max(3).optional(),
+    allowPause: z.boolean().optional(),
+    countBusinessEffort: z.boolean().optional(),
+  }).strict().optional(),
+  excludedProjectIds: z.array(ProjectId).max(MAX_ROADMAP_LIST).optional(),
+}).strict();
+
+/**
+ * Validating: the exploration proposed, the start and end of each project as the proposal showed
+ * them (`start` and `end` of `projects`), the number of the version in force it was proposed over
+ * (`version.number`, null when none) and its `weekZero`.
+ */
+export const RoadmapValidateSchema = RoadmapExplorationSchema.extend({
+  proposal: z.array(z.object({ projectId: ProjectId, start: YmdOrNull, end: YmdOrNull }).strict())
+    .max(MAX_ROADMAP_LIST)
+    .superRefine((rows, ctx) => {
+      const seen = new Set<string>();
+      rows.forEach((row, index) => {
+        if (seen.has(row.projectId)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Duplicate projectId '${row.projectId}'`, path: [index, 'projectId'] });
+        seen.add(row.projectId);
+      });
+    }),
+  basedOnVersion: z.number().int().min(1).nullable(),
+  /** The Monday of week 0 of the proposal (`weekZero`): the calculation's weeks start there. */
+  weekZero: z.string().refine((d) => isCalendarDate(d) && mondayOf(d) === d, 'weekZero must be a Monday, YYYY-MM-DD'),
+}).strict();
+
+export type RoadmapExploration = z.output<typeof RoadmapExplorationSchema>;
+export type RoadmapValidation = z.output<typeof RoadmapValidateSchema>;

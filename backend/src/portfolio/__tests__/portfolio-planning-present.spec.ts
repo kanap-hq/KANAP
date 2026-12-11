@@ -60,6 +60,7 @@ const data: PlanningData = {
   projectNames: { [OWN]: 'Own project', [FOREIGN]: 'Foreign project', [FOREIGN_BLOCKED]: 'Foreign blocked', [ON_HOLD]: 'Paused project' },
   cards: { [ANNE]: { ref: 7, teamId: TEAM, availability: 13 }, [BRUNO]: { ref: 8, teamId: TEAM, availability: 5 } },
   teams: [{ id: TEAM, name: 'Infrastructure' }],
+  version: null,
 };
 
 const result = computeRoadmap(input, 'open');

@@ -2,7 +2,7 @@ import { Body, Controller, Get, Post, Query, Res, UseGuards } from '@nestjs/comm
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
-import { RequireLevel } from '../auth/require-level.decorator';
+import { ReadOnlyRoute, RequireLevel } from '../auth/require-level.decorator';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { requestContextMissing } from '../auth/module-right-required';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
@@ -10,12 +10,19 @@ import { reportExportBody, reportExportRequest, writeReportExport } from '../com
 import { RoadmapApplyInput, RoadmapGenerateInput } from './dto/roadmap.dto';
 import { PortfolioRoadmapService } from './services/portfolio-roadmap.service';
 import { openRoadmap } from './services/portfolio-planning-reading';
+import { proposeRoadmap, validateRoadmap } from './services/portfolio-planning-versions';
+import { PortfolioProjectsCrudService } from './services/portfolio-projects-crud.service';
+import { AuditService } from '../audit/audit.service';
 import { ROADMAP_OCCUPATION_EXPORT_QUERY_KEYS, roadmapOccupationExport } from './services/roadmap-occupation-export';
 
 @UseGuards(JwtAuthGuard)
 @Controller('portfolio')
 export class PortfolioRoadmapController {
-  constructor(private readonly roadmapService: PortfolioRoadmapService) {}
+  constructor(
+    private readonly roadmapService: PortfolioRoadmapService,
+    private readonly projectsCrud: PortfolioProjectsCrudService,
+    private readonly audit: AuditService,
+  ) {}
 
   /**
    * The roadmap on opening, computed from the portfolio. Needs the planning and the projects, both
@@ -30,6 +37,40 @@ export class PortfolioRoadmapController {
   getPlanningRoadmap(@Tenant() ctx: TenantRequest, @Query('tz') tz?: string) {
     if (!ctx.manager) throw requestContextMissing('Tenant context is not available');
     return openRoadmap({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz });
+  }
+
+  /**
+   * The roadmap proposed: the calculation with the starts freed, over the roadmap in force and an
+   * exploration (`rank`, `settings`, `excludedProjectIds`, each optional). The rights and the mask
+   * of the opening, checked by the service. Writes nothing: open to a frozen workspace.
+   */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_planning', 'reader')
+  @ReadOnlyRoute()
+  @Post('planning/roadmap/propose')
+  proposePlanningRoadmap(@Tenant() ctx: TenantRequest, @Body() body: unknown, @Query('tz') tz?: string) {
+    if (!ctx.manager) throw requestContextMissing('Tenant context is not available');
+    return proposeRoadmap({ tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz }, body);
+  }
+
+  /**
+   * Validates the roadmap proposed: keeps it as the new version in force and writes the dates of its
+   * projects, in the request's transaction. Needs the planning as an administrator (here) and the
+   * projects as a member (checked by the service). Body: the exploration proposed, `proposal` (the
+   * start and end of each project as proposed) and `basedOnVersion` (the version in force then, or
+   * null); 409 `roadmap_version_moved` or `roadmap_changed` when either moved. A write: refused to a
+   * frozen workspace. Answers the roadmap reopened.
+   */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('portfolio_planning', 'admin')
+  @Post('planning/roadmap/validate')
+  validatePlanningRoadmap(@Tenant() ctx: TenantRequest, @Body() body: unknown, @Query('tz') tz?: string) {
+    if (!ctx.manager) throw requestContextMissing('Tenant context is not available');
+    return validateRoadmap(
+      { tenantId: ctx.tenantId, manager: ctx.manager, userId: ctx.userId, access: ctx, tz },
+      body,
+      { projects: this.projectsCrud, audit: this.audit },
+    );
   }
 
   @UseGuards(PermissionGuard)

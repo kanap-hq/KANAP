@@ -772,5 +772,9 @@
   "COST_ITEM_NOT_FOUND": "Este coste ya no existe.",
   "COST_BASELINE_STATUS": "El presupuesto solo se congela en un proyecto en curso, en pruebas o en pausa.",
   "COST_BASELINE_EXISTS": "El presupuesto de este proyecto ya está congelado.",
-  "COST_BASELINE_MISSING": "Este proyecto no tiene un presupuesto congelado que volver a congelar."
+  "COST_BASELINE_MISSING": "Este proyecto no tiene un presupuesto congelado que volver a congelar.",
+  "roadmap_version_moved": "Se validó otra hoja de ruta después de proponer esta. Vuelva a proponerla para verla.",
+  "roadmap_validation_with_removed_projects": "No se puede validar una hoja de ruta con proyectos excluidos. Vuelva a incluirlos primero.",
+  "roadmap_week_moved": "Ha empezado una nueva semana desde que se propuso esta hoja de ruta. Vuelva a proponerla antes de validarla.",
+  "roadmap_changed": "La hoja de ruta cambió desde que se propuso. Proyectos modificados: {{total}} ({{projects}}). Vuelva a proponerla antes de validarla."
 }
