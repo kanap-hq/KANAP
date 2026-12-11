@@ -240,7 +240,7 @@ async function testImportAndExport() {
       manager: runner.manager, tenantId, language: 'en', fields: ['name', 'deadline', 'not_before', 'scheduling_mode'],
     });
     const lines = String(exported.content).replace(/^\ufeff/, '').trim().split(/\r?\n/);
-    assert.deepEqual(lines, ['Name,Deadline,Not before,Scheduling mode', 'Cellar A,2027-06-30,2027-01-04,collaborative']);
+    assert.deepEqual(lines, ['Name,Deadline,Not before,Teamwork', 'Cellar A,2027-06-30,2027-01-04,collaborative']);
   });
 }
 
