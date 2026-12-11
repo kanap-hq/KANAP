@@ -1,5 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { lockInterfaceForRestriction } from '../../interfaces/interface-companies';
+import { lockApplicationCompanies } from '../../applications/application-company-removal';
 import type { AuditService } from '../../audit/audit.service';
 import { singleChangedId, type AuditParent } from '../../audit/audit-parent-rules';
 import { hiddenContractLineCount } from '../../contracts/contract-relations';
@@ -341,7 +342,9 @@ const rowLock = (table: 'applications' | 'assets' | 'contracts' | 'portfolio_pro
 
 const SCREEN_LOCKS: Readonly<Record<string, ScreenLock>> = {
   'applications.owners': lockApplicationRow,
-  'applications.companies': lockApplicationRow,
+  // The application with the other applications of its restricted interfaces, in one id order: the
+  // lock of the writer of its companies when it removes some (`lockApplicationForRemoval`).
+  'applications.companies': lockApplicationCompanies,
   'applications.departments': lockApplicationRow,
   'applications.budget_lines': rowLock('applications'),
   'applications.contracts': rowLock('applications'),

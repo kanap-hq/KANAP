@@ -183,11 +183,10 @@ function fingerprintOf(companies: CompanyRemovalCompany[], items: CompanyRemoval
 }
 
 /**
- * Locks what the thread of removing `companyIds` from `appId` reads, `FOR UPDATE` in id order: the
- * other applications of the interfaces whose restriction names one of them, then those interfaces.
- * The application itself is locked already by its writer.
+ * The interfaces of `appId` whose restriction names one of `companyIds`, and their other applications.
  */
-export async function lockCompanyRemoval(mg: EntityManager, tenantId: string, appId: string, companyIds: string[]): Promise<void> {
+async function restrictedEnds(mg: EntityManager, tenantId: string, appId: string, companyIds: string[]): Promise<{ interfaces: string[]; others: string[] }> {
+  if (companyIds.length === 0) return { interfaces: [], others: [] };
   const rows: Array<{ id: string; other: string | null }> = await mg.query(
     `SELECT DISTINCT i.id::text AS id,
             (CASE WHEN i.source_application_id = $2 THEN i.target_application_id ELSE i.source_application_id END)::text AS other
@@ -196,12 +195,59 @@ export async function lockCompanyRemoval(mg: EntityManager, tenantId: string, ap
         AND EXISTS (SELECT 1 FROM interface_companies r WHERE r.tenant_id = i.tenant_id AND r.interface_id = i.id AND r.company_id = ANY($3::uuid[]))`,
     [tenantId, appId, companyIds],
   );
-  const others = Array.from(new Set(rows.map((row) => row.other).filter((id): id is string => !!id && id !== appId)));
-  if (others.length > 0) {
-    await mg.query(`SELECT id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`, [tenantId, others]);
-  }
-  if (rows.length > 0) {
-    await mg.query(`SELECT id FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`, [tenantId, rows.map((row) => row.id)]);
+  return {
+    interfaces: Array.from(new Set(rows.map((row) => row.id))),
+    others: Array.from(new Set(rows.map((row) => row.other).filter((id): id is string => !!id && id !== appId))),
+  };
+}
+
+/**
+ * The lock of an application whose companies `companyIds` a gesture may remove, before anything is
+ * read under it: the application and the other applications of the interfaces whose restriction
+ * names one of them, `FOR UPDATE` in one id order, the order of a restriction's writer
+ * (`lockInterfaceApplications`, which takes them `FOR KEY SHARE`). Two removals that share an
+ * interface, or a removal and a restriction's write, then wait for each other instead of each
+ * holding one end. Returns the applications locked, or null when the application is gone.
+ */
+export async function lockApplicationForRemoval(mg: EntityManager, tenantId: string, appId: string, companyIds: string[]): Promise<Set<string> | null> {
+  const { others } = await restrictedEnds(mg, tenantId, appId, companyIds);
+  const rows: Array<{ id: string }> = await mg.query(
+    `SELECT id::text AS id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
+    [tenantId, [appId, ...others]],
+  );
+  return rows.some((row) => row.id === appId) ? new Set(rows.map((row) => row.id)) : null;
+}
+
+/** The lock of Kad's card on an application's companies: `lockApplicationForRemoval` for every company it holds. */
+export async function lockApplicationCompanies(mg: EntityManager, tenantId: string, appId: string): Promise<boolean> {
+  const stored: Array<{ id: string }> = await mg.query(
+    `SELECT company_id::text AS id FROM application_companies WHERE tenant_id = $1 AND application_id = $2`,
+    [tenantId, appId],
+  );
+  return (await lockApplicationForRemoval(mg, tenantId, appId, stored.map((row) => row.id))) !== null;
+}
+
+/**
+ * Locks what the thread of removing `companyIds` from `appId` reads, before it is computed: the
+ * application and the other applications of the interfaces whose restriction names one of them,
+ * those not in `held` yet, `FOR UPDATE` in id order (read again until none is missing: a restriction
+ * written before the lock was taken may add one), then those interfaces. `held`: the applications the
+ * writer locked already (`lockApplicationForRemoval`); empty when the caller holds the application in
+ * a weaker mode (the import), which this lock then makes `FOR UPDATE`, in the same order.
+ */
+export async function lockCompanyRemoval(mg: EntityManager, tenantId: string, appId: string, companyIds: string[], held: ReadonlySet<string>): Promise<void> {
+  const locked = new Set(held);
+  for (;;) {
+    const ends = await restrictedEnds(mg, tenantId, appId, companyIds);
+    const missing = [appId, ...ends.others].filter((id) => !locked.has(id));
+    if (missing.length === 0) {
+      if (ends.interfaces.length > 0) {
+        await mg.query(`SELECT id FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`, [tenantId, ends.interfaces]);
+      }
+      return;
+    }
+    await mg.query(`SELECT id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`, [tenantId, missing]);
+    for (const id of missing) locked.add(id);
   }
 }
 
