@@ -127,6 +127,35 @@ function lateAgainstTheEndInForceAndProjectsWithoutDates() {
   assert.deepEqual([get(r, 'PRJ-2').rank, get(r, 'PRJ-2').start, get(r, 'PRJ-2').end], [2, '2026-12-07', '2026-12-18']);
 }
 
+function whoHoldsTheDateOfACollaborativeProject() {
+  // Xavier and Yann at 5 days a month: 60/52 = 1.154 days a week. Two at once. PRJ-1 (Yann,
+  // 3 days) and PRJ-2 (Xavier and Yann, 12 days each, half each). Yann's slice for PRJ-2 is a
+  // third, 0.385, so 0.769 days of PRJ-2 a week (Xavier's allows 2.31): Yann sets the pace.
+  // PRJ-1 takes 0.769 a week: 2.31 after three weeks, its last 0.692 in week 3, where PRJ-2
+  // also gets Yann's surplus, 0.154: 42/13 days done after week 3. Then PRJ-2 alone, both tied
+  // at 2.31 a week: 270/13 days left, nine weeks, 4 to 12. Yann: 4 + 9 weeks, Xavier: 9.
+  // End in force Friday 29 January (week 7): five weeks late, because of Yann.
+  const r = computeRoadmap(
+    input(
+      [
+        project('PRJ-1', { score: 90, effortIt: 3, it: { leadId: 'Yann', memberIds: [] } }),
+        project('PRJ-2', { score: 80, effortIt: 24, plannedEnd: '2027-01-29', it: { leadId: null, memberIds: ['Xavier', 'Yann'] } }),
+      ],
+      {
+        people: [
+          { id: 'Xavier', firstName: 'Xavier', lastName: 'Test', availabilityDaysPerMonth: 5 },
+          { id: 'Yann', firstName: 'Yann', lastName: 'Test', availabilityDaysPerMonth: 5 },
+        ],
+        settings: { maxParallel: 2, allowPause: true, countBusinessEffort: false },
+      },
+    ),
+    'open',
+  );
+  assert.equal(get(r, 'PRJ-2').end, '2027-03-05');
+  assert.deepEqual(get(r, 'PRJ-2').heldBy, ['Yann']);
+  assert.deepEqual(get(r, 'PRJ-2').againstCurrent, { code: 'late', weeks: 5, personId: 'Yann' });
+}
+
 function aPersonWithoutAvailability() {
   const r = computeRoadmap(
     input(
@@ -216,6 +245,7 @@ openingKeepsTheStartsInForceProposingFreesThem();
 aStartInForceHoldsBackLikeNotBefore();
 deadlinesOnOpeningWithTheStartsInForce();
 lateAgainstTheEndInForceAndProjectsWithoutDates();
+whoHoldsTheDateOfACollaborativeProject();
 aPersonWithoutAvailability();
 blockersOfEachKind();
 validateThenReopenShowsNoGap();

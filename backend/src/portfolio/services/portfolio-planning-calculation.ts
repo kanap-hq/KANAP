@@ -288,6 +288,7 @@ interface Run {
   unitEnd: Record<string, number>;
   restU: Record<string, number>;
   wait: Record<string, Waiting>;
+  /** pace[part][personId] = weeks the person set the part's pace (each person on a tie). */
   pace: Record<string, Record<string, number>>;
   load: Array<Record<string, Record<string, number>>>;
   idle: Array<Record<string, number>>;
@@ -346,7 +347,7 @@ function runWeeks(
   for (; live > 0; wk++) {
     const used: Record<string, number> = {};
     const burn: Record<string, number> = {};
-    const pacer: Record<string, string> = {};
+    const pacer: Record<string, string[]> = {};
     const waiting = new Set<string>();
     let gave = false;
     persons.forEach((w) => (used[w] = 0));
@@ -391,19 +392,12 @@ function runWeeks(
         for (let i = 0; i < u.ws.length; i++) used[u.ws[i]] += b * u.frac[i];
       }
     };
-    // The smallest advance its persons allow, and the person who sets it (first in name order on a tie).
+    // The smallest advance its persons allow, and the persons who set it (all of them on a tie).
     const tightest = (x: string, avail: (w: string) => number): number => {
       const u = byKey[x];
-      let best = Infinity;
-      let who = '';
-      for (let i = 0; i < u.ws.length; i++) {
-        const v = avail(u.ws[i]) / u.frac[i];
-        if (v < best || (v === best && persons.indexOf(u.ws[i]) < persons.indexOf(who))) {
-          best = v;
-          who = u.ws[i];
-        }
-      }
-      if (pacer[x] == null) pacer[x] = who;
+      const v = u.ws.map((w, i) => avail(w) / u.frac[i]);
+      const best = Math.min(...v);
+      if (pacer[x] == null) pacer[x] = u.ws.filter((_, i) => v[i] - best <= 1e-9 * Math.max(1, Math.abs(best)));
       return best;
     };
     const room = (x: string) => {
@@ -444,7 +438,7 @@ function runWeeks(
       if (restU[x] <= EPS && !u.blocked) live--;
       partEnd[x] = wk;
       const p = (pace[x] = pace[x] || {});
-      p[pacer[x]] = (p[pacer[x]] || 0) + 1;
+      for (const w of pacer[x] ?? []) p[w] = (p[w] || 0) + 1;
       for (let i = 0; i < u.ws.length; i++) {
         const w = u.ws[i];
         const r = (row[w] = row[w] || {});
@@ -556,6 +550,10 @@ export function planPortfolio(
     const i = persons.indexOf(w);
     return i < 0 ? persons.length : i;
   };
+  // A person's remaining days in scope, over her capacity: how loaded she is.
+  const remaining: Record<string, number> = {};
+  for (const item of items) for (const [w, d] of Object.entries(sharesOf(item, countBusiness))) remaining[w] = (remaining[w] || 0) + d;
+  const loadRatio = (w: string) => (capacity[w] > EPS ? remaining[w] / capacity[w] : Infinity);
   const projects: Record<string, PlanningProjectResult> = {};
   for (const item of items) {
     const id = item.id;
@@ -579,15 +577,16 @@ export function planPortfolio(
     if (endWeek == null && startWeek != null) {
       partialEndWeek = Math.max(...units.filter((u) => r.partEnd[u.key] != null).map((u) => r.partEnd[u.key]));
     }
-    // Who holds the date: the persons whose part finishes last (independent), or the
-    // person whose slice set the pace most often (collaborative; first in name order on a tie).
+    // Who holds the date: the persons whose part finishes last (independent), or the person
+    // who set the pace most weeks (collaborative; a tied week counts for each tied person);
+    // on equal weeks, the most loaded against her capacity, then the name order.
     let heldBy: string[] = [];
     if (endWeek != null) {
       if (item.mode === 'independent') {
         heldBy = units.filter((u) => r.partEnd[u.key] === endWeek).map((u) => u.ws[0]);
       } else {
         const counts = r.pace[units[0].key] || {};
-        const best = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || nameRank(a) - nameRank(b))[0];
+        const best = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || loadRatio(b) - loadRatio(a) || nameRank(a) - nameRank(b))[0];
         if (best) heldBy = [best];
       }
     }

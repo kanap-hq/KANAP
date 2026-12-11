@@ -85,9 +85,19 @@ function theTightestPersonHoldsTheDateOfACollaborativeProject() {
   const r = plan([{ id: 'A', it: { X: 2, Y: 6 } }], { X: 2, Y: 2 });
   assert.deepEqual(r.projects.A.heldBy, ['Y']);
   assert.equal(r.projects.A.endWeek, 2);
-  // Even split, equal capacities: a tie every week, the first in name order holds the date.
+  // Even split, equal capacities, nothing else: a tie every week, counted for both, equal
+  // loads (4 days at 2 a week each): the first in name order holds the date.
   const tie = plan([{ id: 'A', it: { Y: 4, X: 4 } }], { X: 2, Y: 2 });
   assert.deepEqual(tie.projects.A.heldBy, ['X']);
+  // The same tie, but Y also carries B (10 days, waiting for her place): Y has 14 days for 2 a
+  // week, X 4 days. Equal weeks (2 each), Y is the more loaded: Y holds the date.
+  const loaded = plan([{ id: 'A', it: { Y: 4, X: 4 } }, { id: 'B', it: { Y: 10 } }], { X: 2, Y: 2 });
+  assert.deepEqual(loaded.projects.A.heldBy, ['Y']);
+  // Two at once. A (Y 4) and B (X 10, Y 10). B's tightest is Y: a third of 2 days, 0.67, for
+  // half of B, so 1.33 days of B a week, X allowing 4; A takes 1.33 a week, weeks 0 to 2. B has
+  // 4 days done, then 16 days at 4 a week, X and Y tied, weeks 3 to 6. Y: 3 + 4 weeks, X: 4.
+  const both = plan([{ id: 'A', it: { Y: 4 } }, { id: 'B', it: { X: 10, Y: 10 } }], { X: 2, Y: 2 }, '2026-12-07', 2);
+  assert.deepEqual([both.projects.B.endWeek, both.projects.B.heldBy], [6, ['Y']]);
 }
 
 function idleCapacityCountsOnlyWhileWorkWaitsForAPlace() {
