@@ -330,6 +330,11 @@ async function testConflicts(h: Harness, runner: QueryRunner, s: Seed) {
     call(h, runner, s.tenantId, s.users.admin, 'validatePlanningRoadmap', { ...validationOf(fresh), weekZero: lastWeek }),
     ConflictException, 'another week');
   assert.deepEqual([week.code, week.projects], ['roadmap_week_moved', undefined]);
+  // A weekZero that is no date, or no Monday: a wrong body.
+  const sunday = new Date(Date.parse(`${fresh.weekZero}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  for (const weekZero of ['2026-13-45', sunday]) {
+    await refused(call(h, runner, s.tenantId, s.users.admin, 'validatePlanningRoadmap', { ...validationOf(fresh), weekZero }), BadRequestException, `weekZero ${weekZero}`);
+  }
   assert.equal((await versions(runner, s.tenantId)).length, before.versions, 'no version written');
   assert.equal((await versions(runner, s.tenantId)).length, before.versions, 'no version written');
   assert.deepEqual(await storedDates(runner, s.projects.b), before.b, 'no date written');

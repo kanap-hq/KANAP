@@ -281,7 +281,7 @@ export async function validateRoadmap(writer: RoadmapReader, body: unknown, writ
     table: 'portfolio_roadmap_versions',
     recordId: versionId,
     action: 'create',
-    after: { number, settings: data.input.settings, projects: result.projects.length, changed },
+    after: { number, settings: data.input.settings, projects: kept.length, changed },
     userId: writer.userId || null,
   }, { manager });
 

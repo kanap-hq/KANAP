@@ -12,8 +12,9 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * of `{ projectId, personId }`; no key to the projects: the calculation ignores a project that is
  * gone). `UNIQUE (tenant_id, number)` backs the validation's lock: two versions never share a number.
  *
- * `portfolio_roadmap_version_projects` holds, per version, the rank of each project computed and the
- * start and end the version wrote (null for a project not scheduled, an end null when unknown).
+ * `portfolio_roadmap_version_projects` holds, per version, the rank of each project it keeps and the
+ * start and end the version wrote (null for a project not scheduled or not computed, an end null
+ * when unknown). Version 0 holds every project read, with its dates then.
  * Its keys are composite with `tenant_id`: deleting a version or a project deletes its rows.
  *
  * The author's key is the one of the onboarding answers and of the cost photos: `users (id) ON

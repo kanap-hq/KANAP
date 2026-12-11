@@ -9,6 +9,8 @@
  * reports, otherwise the persons of one team put together (`personId` null, `persons` counted).
  */
 import { z } from 'zod';
+import { isCalendarDate } from '../../common/report-period';
+import { mondayOf } from '../services/portfolio-planning-calculation';
 import type { PlanningExclusionCode, PlanningProjectStatus, PlanningSideName } from '../services/portfolio-planning-prepare';
 import type { PlanningMode, UnscheduledCode } from '../services/portfolio-planning-calculation';
 import type { RoadmapAgainstCurrent } from '../services/portfolio-planning-roadmap';
@@ -185,7 +187,7 @@ export const RoadmapValidateSchema = RoadmapExplorationSchema.extend({
     }),
   basedOnVersion: z.number().int().min(1).nullable(),
   /** The Monday of week 0 of the proposal (`weekZero`): the calculation's weeks start there. */
-  weekZero: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format'),
+  weekZero: z.string().refine((d) => isCalendarDate(d) && mondayOf(d) === d, 'weekZero must be a Monday, YYYY-MM-DD'),
 }).strict();
 
 export type RoadmapExploration = z.output<typeof RoadmapExplorationSchema>;
