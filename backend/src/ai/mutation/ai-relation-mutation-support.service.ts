@@ -32,6 +32,8 @@ import { AssetsService } from '../../assets/services/assets.service';
 import { LocationsService } from '../../locations/locations.service';
 import { ApplicationsOwnersService } from '../../applications/services/applications-owners.service';
 import type { CompanyRemovalItem } from '../../applications/application-company-removal';
+import { InterfacesService } from '../../interfaces/services/interfaces.service';
+import { assertRestrictionAdds } from '../../interfaces/interface-companies';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto, AiPreviewRelationItem } from '../ai.types';
 import { AiMutationAuditOptions, buildAiMutationAudit } from './ai-mutation-audit.util';
@@ -83,6 +85,7 @@ export const AI_RELATION_ENTITY_TYPES = [
   'projects',
   'requests',
   'locations',
+  'interfaces',
 ] as const;
 
 export type AiRelationEntityType = typeof AI_RELATION_ENTITY_TYPES[number];
@@ -104,6 +107,7 @@ type RelationTarget =
   | 'contacts'
   | 'contracts'
   | 'departments'
+  | 'interfaces'
   | 'projects'
   | 'requests'
   | 'suppliers'
@@ -205,6 +209,9 @@ const SIMPLE_RELATIONS: SimpleRelationConfig[] = [
   { sourceEntity: 'requests', relation: 'assets', label: 'Assets', table: 'portfolio_request_assets', sourceColumn: 'request_id', targetColumn: 'asset_id', target: 'assets', businessResource: 'portfolio_requests', kind: 'simple' },
   { sourceEntity: 'requests', relation: 'budget_lines', label: 'Budget Lines', table: 'portfolio_request_opex', sourceColumn: 'request_id', targetColumn: 'opex_id', target: 'budget_lines', businessResource: 'portfolio_requests', kind: 'simple' },
   { sourceEntity: 'requests', relation: 'business_processes', label: 'Business Processes', table: 'portfolio_request_business_processes', sourceColumn: 'request_id', targetColumn: 'business_process_id', target: 'business_processes', businessResource: 'portfolio_requests', kind: 'simple' },
+
+  // The restriction of an interface (`interfaces/interface-companies.ts`), written by its service.
+  { sourceEntity: 'interfaces', relation: 'companies', label: 'Companies', table: 'interface_companies', sourceColumn: 'interface_id', targetColumn: 'company_id', target: 'companies', businessResource: 'applications', kind: 'simple' },
 ];
 
 const SPECIAL_RELATIONS: SpecialRelationConfig[] = [
@@ -520,6 +527,7 @@ export class AiRelationMutationSupportService {
     @Optional() private readonly assets?: AssetsService,
     @Optional() private readonly locations?: LocationsService,
     @Optional() private readonly applicationsOwners?: ApplicationsOwnersService,
+    @Optional() private readonly interfaces?: InterfacesService,
   ) {}
 
   /**
@@ -563,6 +571,7 @@ export class AiRelationMutationSupportService {
       throw new BadRequestException(`${config.label} already has the requested links.`);
     }
     await this.assertWritable(context, config, target.id);
+    await this.assertInterfaceRestriction(context, config, target.id, currentItems, askedItems);
     await this.assertClusterMemberAdds(context, config, target.id, currentItems, askedItems);
     const nextItems = await this.applyAssignmentRules(context, config, currentItems, askedItems);
     const replaced = await this.applyPlacementRules(context, config, target.id, currentItems, nextItems);
@@ -604,6 +613,7 @@ export class AiRelationMutationSupportService {
       throw new BadRequestException(`${config.label} already matches the original values.`);
     }
     await this.assertWritable(context, config, target.id);
+    await this.assertInterfaceRestriction(context, config, target.id, currentItems, originalItems);
     const previousItems = await this.applyAssignmentRules(context, config, currentItems, originalItems);
     const replaced = await this.applyPlacementRules(context, config, target.id, currentItems, previousItems);
     const detached = await this.detachedAssets(context, config, currentItems, previousItems, true);
@@ -1077,6 +1087,32 @@ export class AiRelationMutationSupportService {
     );
     const readable = named && rows.length > 0 && !!(await this.policy?.canReadEntityType(context, 'assets', context.manager));
     return rows.map((row) => ({ id: String(row.id), name: readable ? String(row.name) : null }));
+  }
+
+  /**
+   * Rule I2 at the card of an interface's restriction: a company added must be a company of its
+   * source or target application (400 `INTERFACE_COMPANY_OUTSIDE_APPLICATIONS`), as its service
+   * refuses it at the approval. A link already out of rule may stay or go.
+   */
+  private async assertInterfaceRestriction(
+    context: AiExecutionContextWithManager,
+    config: RelationConfig,
+    interfaceId: string,
+    currentItems: RelationItem[],
+    nextItems: RelationItem[],
+  ): Promise<void> {
+    if (config.kind !== 'simple' || config.sourceEntity !== 'interfaces') return;
+    const ids = (items: RelationItem[]) => items.map((item) => String(item.payload[config.targetColumn] ?? '').toLowerCase()).filter(Boolean);
+    const stored = new Set(ids(currentItems));
+    const added = ids(nextItems).filter((id) => !stored.has(id));
+    if (added.length === 0) return;
+    const [apps] = await context.manager.query(
+      `SELECT source_application_id::text AS source_application_id, target_application_id::text AS target_application_id
+         FROM interfaces WHERE tenant_id = $1 AND id = $2`,
+      [context.tenantId, interfaceId],
+    );
+    if (!apps) throw new NotFoundException('Interface not found.');
+    await assertRestrictionAdds(context.manager, context.tenantId, apps, added);
   }
 
   /**
@@ -1867,6 +1903,7 @@ export class AiRelationMutationSupportService {
   ): Promise<ReadonlySet<string> | null> {
     if (config.kind === 'simple' && SCREEN_SERVICE_RELATIONS.has(`${config.sourceEntity}.${config.relation}`)) {
       if (config.sourceEntity === 'applications') await this.replaceApplicationAudience(context, config, sourceId, nextItems, audit);
+      else if (config.sourceEntity === 'interfaces') await this.replaceInterfaceRestriction(context, config, sourceId, nextItems, audit);
       else await this.replaceThroughPortfolioTab(context, config, sourceId, expectedItems, nextItems, audit);
       return null;
     }
@@ -2123,6 +2160,19 @@ export class AiRelationMutationSupportService {
     } else {
       await this.applicationsOwners.bulkReplaceDepartments(sourceId, ids, context.userId, opts);
     }
+  }
+
+  /** An interface's restriction: its service, as the Companies field of its page, with the card's audit source. */
+  private async replaceInterfaceRestriction(
+    context: AiExecutionContextWithManager,
+    config: SimpleRelationConfig,
+    interfaceId: string,
+    nextItems: RelationItem[],
+    audit: AiMutationAuditOptions,
+  ): Promise<void> {
+    if (!this.interfaces) throw new Error('The companies of interfaces are not available.');
+    const ids = nextItems.map((item) => String(item.payload[config.targetColumn] ?? '')).filter((id) => id !== '');
+    await this.interfaces.bulkReplaceCompanies(interfaceId, ids, context.userId, { manager: context.manager, audit });
   }
 
   private async replaceOwnerRoles(context: AiExecutionContextWithManager, applicationId: string, nextItems: RelationItem[]): Promise<void> {
@@ -2621,6 +2671,16 @@ export class AiRelationMutationSupportService {
         return manager.query(`SELECT * FROM suppliers WHERE tenant_id = $1 AND (${uuid ? 'id = $2 OR ' : ''}LOWER(name) = LOWER($2::text) OR LOWER(COALESCE(erp_supplier_id, '')) = LOWER($2::text)) ORDER BY name LIMIT 6`, [tenantId, ref]);
       case 'users':
         return manager.query(`SELECT id, email, first_name, last_name FROM users WHERE tenant_id = $1 AND status = 'enabled' AND (${uuid ? 'id = $2 OR ' : ''}LOWER(email) = LOWER($2::text) OR LOWER(NULLIF(TRIM(CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, ''))), '')) = LOWER($2::text)) ORDER BY email LIMIT 6`, [tenantId, ref]);
+      case 'interfaces': {
+        // Interfaces are closed to a Business Contributor (`InterfacesController`): read as missing.
+        const accessScope = await resolveBusinessContributorScopeForUser({ manager, userId: context.userId, tenantId }, 'applications', 'reader');
+        if (accessScope) return [];
+        return manager.query(
+          `SELECT * FROM interfaces WHERE tenant_id = $1 AND (${uuid ? 'id = $2 OR ' : ''}LOWER(COALESCE(interface_reference, '')) = LOWER($2::text)
+             OR LOWER(COALESCE(interface_id, '')) = LOWER($2::text) OR LOWER(name) = LOWER($2::text)) ORDER BY name LIMIT 6`,
+          [tenantId, ref],
+        );
+      }
       case 'locations':
         return manager.query(`SELECT * FROM locations WHERE tenant_id = $1 AND (${uuid ? 'id = $2 OR ' : ''}LOWER(location_reference) = LOWER($2::text) OR LOWER(name) = LOWER($2::text) OR LOWER(CONCAT(location_reference, ' - ', name)) = LOWER($2::text)) ORDER BY location_reference LIMIT 6`, [tenantId, ref]);
     }
@@ -2634,6 +2694,7 @@ export class AiRelationMutationSupportService {
       case 'requests': return row.item_number == null ? null : `REQ-${row.item_number}`;
       case 'budget_lines': return row.item_number == null ? null : `${BUDGET_LINE_PREFIX}-${row.item_number}`;
       case 'locations': return textOrNull(row.location_reference);
+      case 'interfaces': return textOrNull(row.interface_reference) || textOrNull(row.interface_id);
       case 'users': return textOrNull(row.email);
       default: return null;
     }
@@ -2668,6 +2729,10 @@ export class AiRelationMutationSupportService {
       case 'locations': {
         const reference = textOrNull(row.location_reference);
         return [reference, nameWithoutLeadingReference(reference, textOrNull(row.name))].filter(Boolean).join(' - ') || 'Untitled location';
+      }
+      case 'interfaces': {
+        const reference = textOrNull(row.interface_reference);
+        return [reference, nameWithoutLeadingReference(reference, textOrNull(row.name))].filter(Boolean).join(' - ') || 'Untitled interface';
       }
       case 'users': {
         const name = [row.first_name, row.last_name].map(textOrNull).filter(Boolean).join(' ');

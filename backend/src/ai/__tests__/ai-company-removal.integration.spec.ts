@@ -18,6 +18,10 @@ import { InterfaceBindingsManagementService } from '../../interfaces/services/in
 import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { AiRelationMutationSupportService } from '../mutation/ai-relation-mutation-support.service';
 import { AiTaskMutationSupportService } from '../mutation/ai-task-mutation-support.service';
+import { AiBusinessRecordMutationSupportService } from '../mutation/ai-business-record-mutation-support.service';
+import { ApplicationsService } from '../../applications/services/applications.service';
+import { ApplicationsListService } from '../../applications/services/applications-list.service';
+import { ApplicationsCrudService } from '../../applications/services/applications-crud.service';
 
 /**
  * Kad's cards on the companies of applications and interfaces: removing a company of an application
@@ -30,6 +34,7 @@ type Env = {
   m: EntityManager;
   tenantId: string;
   kad: AiRelationMutationSupportService;
+  records: AiBusinessRecordMutationSupportService;
   company: (name: string) => Promise<string>;
   app: (name: string, companies: string[]) => Promise<string>;
   intf: (name: string, source: string, target: string, restriction: string[]) => Promise<string>;
@@ -49,7 +54,12 @@ async function inTenant(fn: (env: Env) => Promise<void>) {
     const interfaces = { delete: interfacesCrud.delete.bind(interfacesCrud), bulkReplaceCompanies: bindings.bulkReplaceCompanies.bind(bindings) };
     const owners = new ApplicationsOwnersService(m.getRepository(Application), audit, interfaces as any);
     const kad = new AiRelationMutationSupportService(audit, undefined as any, new AiTaskMutationSupportService(), settings,
-      undefined, undefined, undefined, undefined, owners);
+      undefined, undefined, undefined, undefined, owners, interfaces as any);
+    const repo = m.getRepository(Application);
+    const applications = new ApplicationsService(new ApplicationsListService(repo), new ApplicationsCrudService(repo, audit, null as any, settings, null as any), owners,
+      null as any, null as any, null as any, null as any);
+    const records = new AiBusinessRecordMutationSupportService(applications, {} as any, {} as any, {} as any, {} as any, {} as any, settings,
+      {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
     const one = async (sql: string, params: unknown[]) => String((await m.query(sql, params))[0].id);
     const company: Env['company'] = (name) => one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Brest') RETURNING id`, [tenantId, name]);
     const app: Env['app'] = async (name, companies) => {
@@ -78,7 +88,7 @@ async function inTenant(fn: (env: Env) => Promise<void>) {
         [tenantId, role, `${randomUUID().slice(0, 8)}@example.com`, roleId],
       );
     };
-    await fn({ m, tenantId, kad, company, app, intf, user });
+    await fn({ m, tenantId, kad, records, company, app, intf, user });
   });
 }
 
@@ -117,6 +127,48 @@ async function testApplicationCompanyRemoval() {
   });
 }
 
+async function testInterfaceRestriction() {
+  await inTenant(async (env) => {
+    const A = await env.company('Armor');
+    const B = await env.company('Breizh');
+    const C = await env.company('Cornouaille');
+    const X = await env.app('Xerus', [A, B]);
+    const Z = await env.app('Zephyr', [B]);
+    const id = await env.intf('Feed', X, Z, []);
+    const context = { manager: env.m, tenantId: env.tenantId, userId: await env.user('Administrator', null) } as any;
+    await assert.rejects(() => env.kad.prepareUpdatePreview(context, { entity_type: 'interfaces', ref: 'Feed', relation: 'companies', add: [C] }),
+      (error: any) => error.getResponse?.()?.code === 'INTERFACE_COMPANY_OUTSIDE_APPLICATIONS', 'rule I2 refused at the preview');
+    const prepared = await env.kad.prepareUpdatePreview(context, { entity_type: 'interfaces', ref: 'Feed', relation: 'companies', add: [A] });
+    await env.kad.executePreview(context, preview(prepared));
+    assert.deepEqual((await env.m.query(`SELECT company_id::text AS id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2`, [env.tenantId, id])).map((r: any) => r.id), [A]);
+    const [row] = await env.m.query(`SELECT source FROM audit_log WHERE tenant_id = $1 AND record_id = $2 AND table_name = 'interface_companies'`, [env.tenantId, id]);
+    assert.equal(row?.source, 'ai_chat', 'written by its service under the card\'s source');
+  });
+}
+
+async function testWholeGroup() {
+  await inTenant(async (env) => {
+    const A = await env.company('Armor');
+    const B = await env.company('Breizh');
+    const X = await env.app('Xerus', [A]);
+    const context = { manager: env.m, tenantId: env.tenantId, userId: await env.user('Administrator', null) } as any;
+    const companiesOf = async () => (await env.m.query(`SELECT company_id::text AS id FROM application_companies WHERE tenant_id = $1 AND application_id = $2 ORDER BY 1`, [env.tenantId, X]))
+      .map((r: any) => r.id);
+    const set = await env.records.prepareUpdatePreview(context, { entity_type: 'applications', ref: X, fields: { all_companies: true } } as any);
+    await env.records.executePreview(context, preview(set));
+    const [{ all_companies: on }] = await env.m.query(`SELECT all_companies FROM applications WHERE id = $1`, [X]);
+    assert.equal(on, true, 'the whole group set');
+    assert.deepEqual(await companiesOf(), [A, B].sort(), 'with every company');
+    const cleared = await env.records.prepareUpdatePreview(context, { entity_type: 'applications', ref: X, fields: { all_companies: false } } as any);
+    await env.records.executePreview(context, preview(cleared));
+    const [{ all_companies: off }] = await env.m.query(`SELECT all_companies FROM applications WHERE id = $1`, [X]);
+    assert.equal(off, false, 'cleared');
+    assert.deepEqual(await companiesOf(), [A, B].sort(), 'the companies stay');
+  });
+}
+
 void runSpecs('ai-company-removal', [
+  ['an interface\'s restriction written by Kad', testInterfaceRestriction],
+  ['the whole group by Kad', testWholeGroup],
   ['an application\'s company removed by Kad', testApplicationCompanyRemoval],
 ]);

@@ -84,6 +84,22 @@ export async function lockInterfaceApplications(mg: EntityManager, tenantId: str
   await mg.query(`SELECT id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR KEY SHARE`, [tenantId, ids]);
 }
 
+/**
+ * The locks of a restriction's write (`InterfaceBindingsManagementService.bulkReplaceCompanies`),
+ * taken by Kad's approval before it compares the links: the applications, then the interface
+ * `FOR UPDATE`. False when the interface is gone.
+ */
+export async function lockInterfaceForRestriction(mg: EntityManager, tenantId: string, interfaceId: string): Promise<boolean> {
+  const [intf] = await mg.query(
+    `SELECT source_application_id::text AS source, target_application_id::text AS target FROM interfaces WHERE tenant_id = $1 AND id = $2`,
+    [tenantId, interfaceId],
+  );
+  if (!intf) return false;
+  await lockInterfaceApplications(mg, tenantId, [intf.source, intf.target]);
+  const rows = await mg.query(`SELECT 1 FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [tenantId, interfaceId]);
+  return rows.length > 0;
+}
+
 /** The companies among `companyIds` that none of the applications `appIds` holds. */
 async function companiesOutside(mg: EntityManager, tenantId: string, appIds: string[], companyIds: string[]): Promise<InterfaceCompanyName[]> {
   if (companyIds.length === 0) return [];

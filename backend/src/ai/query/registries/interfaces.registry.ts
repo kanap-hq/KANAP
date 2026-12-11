@@ -1,4 +1,5 @@
 import { AiEntityFilterRegistry } from '../ai-filter.types';
+import { effectiveCompanyIdsSql, hasOutOfRuleSql } from '../../../interfaces/interface-companies';
 
 export const interfacesRegistry: AiEntityFilterRegistry = {
   entityType: 'interfaces',
@@ -77,6 +78,41 @@ export const interfacesRegistry: AiEntityFilterRegistry = {
       sortable: false,
       groupable: true,
     },
+    companies: {
+      ai: 'companies',
+      grid: 'companies',
+      type: 'set',
+      description: 'The companies of the interface, by name. Unless restricted, they are computed: the companies common to its source and target applications, '
+        + 'else the companies of both (none when neither application has a company). Its restriction (restricted_companies), when it names any, gives them instead. '
+        + 'Read with the right on companies (Master data). [null] matches the interfaces without a company. Values come from get_filter_values.',
+      dynamic: true,
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+      aliases: ['company', 'societes', 'societe'],
+    },
+    restricted_companies: {
+      ai: 'restricted_companies',
+      grid: 'restricted_companies',
+      type: 'set',
+      description: 'The restriction of the interface: the companies entered by hand, each a company of its source or target application. '
+        + '[null] matches the interfaces without a restriction, whose companies are computed. Read with the right on companies (Master data).',
+      dynamic: true,
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+      aliases: ['restriction', 'company_restriction'],
+    },
+    companies_out_of_rule: {
+      ai: 'companies_out_of_rule',
+      grid: 'companies_out_of_rule',
+      type: 'set',
+      description: 'Whether the restriction names a company of neither the source nor the target application (entered before the rule; removing it stays allowed).',
+      values: ['true', 'false'],
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+    },
   },
   sortFields: {
     label: 'name',
@@ -113,6 +149,22 @@ export const interfacesRegistry: AiEntityFilterRegistry = {
         expression: 'bp.name',
         joins: ['LEFT JOIN business_processes bp ON bp.id = i.business_process_id AND bp.tenant_id = i.tenant_id'],
       },
+      // An interface of several companies counts in each.
+      companies: {
+        expression: 'co_g.name',
+        joins: [
+          `LEFT JOIN LATERAL unnest(${effectiveCompanyIdsSql('i')}) AS ec_g(company_id) ON true`,
+          'LEFT JOIN companies co_g ON co_g.id = ec_g.company_id AND co_g.tenant_id = i.tenant_id',
+        ],
+      },
+      restricted_companies: {
+        expression: 'rc_g.name',
+        joins: [
+          'LEFT JOIN interface_companies ic_g ON ic_g.interface_id = i.id AND ic_g.tenant_id = i.tenant_id',
+          'LEFT JOIN companies rc_g ON rc_g.id = ic_g.company_id AND rc_g.tenant_id = i.tenant_id',
+        ],
+      },
+      companies_out_of_rule: { expression: `CASE WHEN ${hasOutOfRuleSql('i')} THEN 'true' ELSE 'false' END` },
     },
   },
 };

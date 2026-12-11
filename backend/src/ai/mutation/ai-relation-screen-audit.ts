@@ -1,4 +1,5 @@
 import type { EntityManager } from 'typeorm';
+import { lockInterfaceForRestriction } from '../../interfaces/interface-companies';
 import type { AuditService } from '../../audit/audit.service';
 import { singleChangedId, type AuditParent } from '../../audit/audit-parent-rules';
 import { hiddenContractLineCount } from '../../contracts/contract-relations';
@@ -358,6 +359,8 @@ const SCREEN_LOCKS: Readonly<Record<string, ScreenLock>> = {
   'requests.assets': rowLock('portfolio_requests'),
   'requests.budget_lines': rowLock('portfolio_requests'),
   'requests.business_processes': rowLock('portfolio_requests'),
+  // Its applications `FOR KEY SHARE`, then the interface `FOR UPDATE`: the service's order.
+  'interfaces.companies': lockInterfaceForRestriction,
 };
 
 /** The screen's lock of the relation's record (`SCREEN_LOCKS`), or null when the screen takes none here. */
@@ -393,6 +396,7 @@ export const ROW_AUDITED_RELATIONS: ReadonlySet<string> = new Set([
  *   (`PortfolioRelationsService.setProjectLink`, `setRequestLink`), one link at a time;
  * - an asset's support contacts: the Support panel's replacement of the set
  *   (`AssetsService.bulkReplaceSupportContacts`);
+ * - an interface's restriction: its service (`InterfacesService.bulkReplaceCompanies`, rule I2);
  * - an application's companies and departments: the writer of the audience
  *   (`ApplicationsOwnersService.bulkReplaceCompanies`, `bulkReplaceDepartments`), which keeps the
  *   company of each department chosen and leaves one audit row per set changed.
@@ -407,6 +411,7 @@ export const SCREEN_SERVICE_RELATIONS: ReadonlySet<string> = new Set([
   'requests.assets',
   'requests.budget_lines',
   'assets.support_contacts',
+  'interfaces.companies',
 ]);
 
 export function screenTraceOf(sourceEntity: string, relation: string): ScreenTrace | null {

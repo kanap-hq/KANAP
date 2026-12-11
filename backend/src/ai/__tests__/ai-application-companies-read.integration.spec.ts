@@ -9,7 +9,8 @@ import { DataSource, QueryRunner } from 'typeorm';
 // "Department · Company" in the list and the detail, the whole group, the derived users; a filter
 // and a grouping by company, none included, an application of the whole group in each company.
 // A person who does not read the companies (Master data) gets them null and told so
-// (`fields_withheld`), never "none"; nor can they filter or group by them.
+// (`fields_withheld`), never "none"; nor can they filter or group by them. The same for the
+// companies of interfaces: the effective ones, the restriction and its I2 flag.
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.JWT_SECRET ||= 'test-jwt-secret';
@@ -83,6 +84,14 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   await runner.query(`UPDATE applications SET users_mode = 'headcount' WHERE id = $1`, [billing]);
   await runner.query(`INSERT INTO department_metrics (tenant_id, department_id, fiscal_year, headcount) VALUES ($1, $2, $3, 20)`, [tenantId, sales, year]);
   await runner.query(`INSERT INTO company_metrics (tenant_id, company_id, fiscal_year, headcount, it_users) VALUES ($1, $2, $3, 100, 50)`, [tenantId, south, year]);
+  // Interfaces: INT-1 Billing to Group mail, computed (North and South in common); INT-2 the same,
+  // restricted to North.
+  const intf = (name: string) => insertId(runner,
+    `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
+     VALUES ($1, $2, 'Purpose', $3, $4, 'master_data', 'direct', 'active')`, [tenantId, name, billing, group]);
+  await intf('Computed feed');
+  const restricted = await intf('Restricted feed');
+  await runner.query(`INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)`, [tenantId, restricted, north]);
   return { tenantId, users };
 }
 
@@ -144,6 +153,32 @@ async function testWithoutTheRight(h: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(detail.data.derived_total_users, 120, 'the derived users stay: the application\'s own figure');
 }
 
+async function testInterfaces(h: Harness, runner: QueryRunner, s: Seed) {
+  const c = ctx(runner, s, 'master');
+  const list = await h.executor.execute(c, { entity_type: 'interfaces' });
+  const byName = new Map<string, any>(list.items.map((item: any) => [item.label.replace(/^INT-\d+ - /, ''), item.metadata]));
+  assert.deepEqual(['Computed feed', 'Restricted feed'].map((name) => [byName.get(name)?.companies, byName.get(name)?.restricted_companies, byName.get(name)?.companies_out_of_rule]),
+    [['North, South', null, false], ['North', 'North', false]], 'the effective companies and the restriction');
+  const names = (result: any) => (result.items ?? []).map((item: any) => item.label.replace(/^INT-\d+ - /, '')).sort();
+  assert.deepEqual(names(await h.executor.execute(c, { entity_type: 'interfaces', filters: { companies: ['South'] } })), ['Computed feed'], 'a filter on an effective company');
+  assert.deepEqual(names(await h.executor.execute(c, { entity_type: 'interfaces', filters: { restricted_companies: [null] } })), ['Computed feed'], 'without a restriction');
+  const grouped: any = await h.aggregates.execute(c, { entity_type: 'interfaces', group_by: 'companies' });
+  const counts = Object.fromEntries(grouped.groups.map((group: any) => [String(group.key ?? group.label ?? null), Number(group.count)]));
+  assert.deepEqual([counts.North, counts.South], [2, 1], `grouped by company (${JSON.stringify(grouped.groups)})`);
+  const detail = await h.executor.executeDetail(c, { entity_type: 'interfaces', entity_id: 'Restricted feed' });
+  assert.deepEqual([detail.data.companies, detail.data.restricted_companies], [['North'], [{ name: 'North', out_of_rule: false }]], 'the detail');
+
+  const without = ctx(runner, s, 'landscape');
+  for (const item of (await h.executor.execute(without, { entity_type: 'interfaces' })).items) {
+    assert.deepEqual([item.metadata.companies, item.metadata.restricted_companies, item.metadata.companies_out_of_rule], [null, null, null], 'null, never "none"');
+  }
+  const refused = await h.executor.execute(without, { entity_type: 'interfaces', filters: { companies: [null] } });
+  assert.equal(refused.status, 'invalid_filter', 'no filter on what the person does not read');
+  const hidden = await h.executor.executeDetail(without, { entity_type: 'interfaces', entity_id: 'Restricted feed' });
+  assert.deepEqual([hidden.data.companies, hidden.data.restricted_companies], [null, null]);
+  assert.deepEqual((hidden.fields_withheld ?? []).map((entry: any) => entry.field).sort(), ['companies', 'companies_out_of_rule', 'restricted_companies'], 'the detail says why');
+}
+
 async function run() {
   const h = await createHarness();
   const runner = h.dataSource.createQueryRunner();
@@ -153,6 +188,7 @@ async function run() {
     const s = await seed(runner);
     await testReaderOfCompanies(h, runner, s);
     await testWithoutTheRight(h, runner, s);
+    await testInterfaces(h, runner, s);
   } finally {
     await runner.rollbackTransaction();
     await runner.release();

@@ -53,7 +53,9 @@ export class UpdateEntityRelationsAiMutationOperation implements AiMutationOpera
       + 'Adding a department adds its company; removing a company removes its departments; a company without a chosen department counts whole. '
       + 'Removing a company of an application leaves nothing behind: an interface of the application whose restriction names that company, when the company is then a company of neither of its applications, loses it, and is deleted when it was its only company. '
       + 'The card lists those interfaces (and what a deleted one takes with it), the approval runs them all; deleting an interface needs the administrator level on applications, otherwise the card is refused. '
-      + 'An application of the whole group ("Whole group": every company, those created later too) is set so on its page; removing one of its companies ends the whole group. '
+      + 'An application of the whole group ("Whole group": every company, those created later too) is set or cleared with `update_business_record` (field `all_companies`); removing one of its companies ends the whole group. '
+      + 'The `companies` of an interface (entity_type `interfaces`) are its restriction: empty, its companies are computed from its applications (those common to both, else those of both); '
+      + 'a company of the restriction must be a company of its source or target application, otherwise the card is refused. Removing every company of the restriction goes back to the computed companies. '
       + 'Removing a sub-location from a site ("retire le sous-site S1 du site LOC-3", "remove sub-location S1 from site LOC-3") is a `remove` of `{ name }` on the site\'s `sub_locations` relation (entity_type `locations`), and adding one is an `add` of `{ name }` there: the card names the assets it leaves without a sub-location.',
   };
 

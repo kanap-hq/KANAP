@@ -3,6 +3,7 @@ import { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { PRODUCT_NAME } from '../../config/product';
 import { ApplicationsService } from '../../applications/services/applications.service';
+import { readApplicationAudience } from '../../applications/services/applications-owners.service';
 import { AssetsService } from '../../assets/services/assets.service';
 import {
   applicationParticipantCondition,
@@ -296,6 +297,8 @@ const ENTITY_CONFIG: Record<AiBusinessRecordEntityType, EntityConfig> = {
       etl_enabled: { label: 'ETL Enabled', kind: 'boolean' },
       access_methods: { label: 'Access Methods', kind: 'it_catalog_list', itCatalog: 'accessMethods' },
       contains_pii: { label: 'Contains PII', kind: 'boolean' },
+      // The whole group: written with its company rows by the writer of the audience (`updateRecord`).
+      all_companies: { label: 'Whole group', kind: 'boolean', aliases: ['whole_group', 'tout_le_groupe'] },
       licensing: { label: 'Licensing', kind: 'text', nullable: true },
       notes: { label: 'Notes', kind: 'text', nullable: true },
       support_notes: { label: 'Support Notes', kind: 'text', nullable: true },
@@ -2698,8 +2701,21 @@ export class AiBusinessRecordMutationSupportService {
     linked?: LinkedFillOptions,
   ): Promise<unknown> {
     switch (entityType) {
-      case 'applications':
-        return this.applications.update(id, fields as any, context.userId, { manager: context.manager, tenantId: context.tenantId, audit });
+      case 'applications': {
+        // The whole group goes through the writer of the audience, as the page's "Whole group": set, it
+        // adds every company; cleared, the companies stay (removing one is the relation's own card).
+        const { all_companies: allCompanies, ...rest } = fields;
+        if (allCompanies !== undefined) {
+          const stored = await readApplicationAudience(context.manager, context.tenantId, id);
+          await this.applications.replaceCompaniesAndDepartments(id, {
+            all_companies: allCompanies === true,
+            company_ids: stored.companies.map((row) => row.company_id),
+            department_ids: stored.departments.map((row) => row.department_id),
+          }, context.userId, { manager: context.manager, audit });
+          if (Object.keys(rest).length === 0) return this.applications.get(id, { manager: context.manager, tenantId: context.tenantId });
+        }
+        return this.applications.update(id, rest as any, context.userId, { manager: context.manager, tenantId: context.tenantId, audit });
+      }
       case 'assets':
         return this.assets.update(id, fields as any, context.tenantId, context.userId, { manager: context.manager, tenantId: context.tenantId, osSource: 'ai', ...audit, audit });
       case 'contracts':

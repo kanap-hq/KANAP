@@ -2018,7 +2018,14 @@ export class AiQueryExecutor {
     });
   }
 
-  private mapInterface(row: any): AiEntitySummaryDto {
+  /**
+   * With the list's `registry`, the companies it withholds are null (`RIGHT_GATED_FIELDS`); the detail
+   * sets them null itself (`interfaceCompaniesRead`): never read as "none".
+   */
+  private mapInterface(row: any, registry?: AiEntityFilterRegistry): AiEntitySummaryDto {
+    const names = (field: string) => ((registry && !registry.fields[field]) || !Array.isArray(row[field])
+      ? null
+      : scalar(row[field].map((item: any) => (typeof item === 'string' ? item : item?.name)).filter(Boolean).join(', ')));
     return toEntitySummary('interfaces', {
       id: row.id,
       reference: row.interface_reference ?? null,
@@ -2041,6 +2048,9 @@ export class AiQueryExecutor {
         bindings_count: numericScalar(row.bindings_count),
         environment_coverage: numericScalar(row.environment_coverage),
         binding_environments: scalar(Array.isArray(row.binding_environments) ? row.binding_environments.join(', ') : null),
+        companies: names('companies'),
+        restricted_companies: names('restricted_companies'),
+        companies_out_of_rule: (registry && !registry.fields.companies_out_of_rule) || row.companies_out_of_rule == null ? null : Boolean(row.companies_out_of_rule),
       },
     });
   }
@@ -3141,7 +3151,7 @@ export class AiQueryExecutor {
       const returned = Array.isArray(result.items) ? result.items.length : 0;
       const truncated = (result.total ?? 0) > ((resultPage - 1) * resultLimit + returned);
       return {
-        items: (result.items || []).map((row: any) => this.mapInterface(row)),
+        items: (result.items || []).map((row: any) => this.mapInterface(row, registry)),
         total: result.total ?? 0,
         page: resultPage,
         limit: resultLimit,
@@ -3322,6 +3332,27 @@ export class AiQueryExecutor {
     } else {
       row.departments = null;
     }
+    return withheld.length ? { fields_withheld: withheld } : {};
+  }
+
+  /**
+   * An interface's companies in its detail: the effective ones, its restriction and the I2 flag, by
+   * name, for a person who reads the companies; null otherwise, with the reason in `fields_withheld`.
+   */
+  private async interfaceCompaniesRead(context: AiExecutionContextWithManager, row: any): Promise<{ fields_withheld?: AiWithheldField[] }> {
+    const registry = await resolveAiEntityRegistry(context, 'interfaces', this.readProbe(context));
+    const withheld = (registry.withheldFields ?? []).filter((entry) => ['companies', 'restricted_companies', 'companies_out_of_rule'].includes(entry.field));
+    const restriction: Array<{ name: string | null; out_of_rule: boolean }> = Array.isArray(row.companies) ? row.companies : [];
+    if (registry.fields.companies) {
+      row.restricted_companies = restriction.map((link) => ({ name: link.name, out_of_rule: link.out_of_rule }));
+      row.companies_out_of_rule = restriction.some((link) => link.out_of_rule);
+      row.companies = (row.effective_companies ?? []).map((company: { name: string }) => company.name);
+    } else {
+      row.companies = null;
+      row.restricted_companies = null;
+      row.companies_out_of_rule = null;
+    }
+    delete row.effective_companies;
     return withheld.length ? { fields_withheld: withheld } : {};
   }
 
@@ -4206,7 +4237,8 @@ export class AiQueryExecutor {
         { include: 'relations,legs,attachments,middleware_applications' },
         { manager: context.manager },
       );
-      return this.toDetailResult(this.mapInterface(row), row);
+      const companies = await this.interfaceCompaniesRead(context, row);
+      return { ...this.toDetailResult(this.mapInterface(row), row), ...companies };
     }
 
     if (entityType === 'connections') {
