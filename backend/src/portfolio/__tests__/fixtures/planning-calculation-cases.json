@@ -1,0 +1,8917 @@
+{
+ "readme": "Reference cases of the portfolio roadmap calculation. Weeks are indexes from the Monday of the given day (week 0 = 2026-12-07 unless 'today' says otherwise). Availabilities in days per week. perim 'it': business effort not counted; 'full': counted. pause: the setting 'allow a project to be paused' (true by default). mode 'solo' = independent, otherwise collaborative. Deadlines follow the Friday rule: a deadline holds when the Friday of the last week of work is not after it. 'relu_a_la_main' true: the case was worked out by hand ('calcul' holds the reasoning, in French); false: output of the reference engine, kept as proof by comparison. Outputs: start and end week of each project, the reason when it is not scheduled, the deadline gap in weeks (above 0: missed), served first, the parts of an independent project and who holds its date.",
+ "cas": [
+  {
+   "nom": "C1 solo seul",
+   "relu_a_la_main": true,
+   "calcul": "X fait 2 j en semaine 0. Y fait 2 j par semaine, semaines 0 à 2. Le projet commence avec X, finit avec Y. Seul, un projet « ensemble » finirait la même semaine : seules les dates des parts diffèrent.",
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 2,
+     "Y": 2
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "mode": "solo",
+      "it": {
+       "X": 2,
+       "Y": 6
+      }
+     }
+    ]
+   },
+   "sorties": {
+    "P1": {
+     "debut": 0,
+     "fin": 2,
+     "parts": {
+      "X": [
+       0,
+       0
+      ],
+      "Y": [
+       0,
+       2
+      ]
+     },
+     "tenu_par": [
+      "Y"
+     ]
+    }
+   }
+  },
+  {
+   "nom": "C2 solo derrière un ensemble qui laisse de la capacité",
+   "relu_a_la_main": true,
+   "calcul": "Semaines 0 à 2 : chez X et chez Y, P1 a deux tiers (2 j), P2 un tiers (1 j). P1 (20 % X, 80 % Y) est tenu par Y : 2,5 j par semaine, dont 0,5 j de X. La part X de P2 prend son tiers (1 j) puis le reste de X (1,5 j) : 2,5 j par semaine, ses 6 j finissent en semaine 2 (2,5 + 2,5 + 1). La part Y de P2 prend 1 j par semaine, finit en semaine 2. Semaine 3 : P1 seul, ses 2,5 j restants. Lecture « reliquat » : P1 prend tout Y (3,75 j par semaine), finit en semaine 2 ; la part Y de P2 n'a que le reste, 1 j en semaine 2 et 2 j en semaine 3.",
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 3,
+     "Y": 3
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "it": {
+       "X": 2,
+       "Y": 8
+      }
+     },
+     {
+      "id": "P2",
+      "mode": "solo",
+      "it": {
+       "X": 6,
+       "Y": 3
+      }
+     }
+    ]
+   },
+   "sorties": {
+    "P1": {
+     "debut": 0,
+     "fin": 3
+    },
+    "P2": {
+     "debut": 0,
+     "fin": 2,
+     "parts": {
+      "X": [
+       0,
+       2
+      ],
+      "Y": [
+       0,
+       2
+      ]
+     },
+     "tenu_par": [
+      "X",
+      "Y"
+     ]
+    }
+   }
+  },
+  {
+   "nom": "C3 capacité laissée libre hors des places (lectures comparées)",
+   "relu_a_la_main": true,
+   "calcul": "Un projet de front. P1 tient X et Y semaines 0 à 3, au rythme de Y : 2,5 j par semaine, dont 0,5 j de X ; 1,5 j de X restent libres chaque semaine. Lecture « rang » : P2 attend ses places, X fait ses 4 j semaines 4 et 5, Y ses 2 j semaine 4. Lecture « débordement » : la part X de P2 prend les 1,5 j libres semaines 0 et 1, puis 1 j semaine 2 ; Y attend sa place, semaine 4.",
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2,
+     "Y": 2
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "it": {
+       "X": 2,
+       "Y": 8
+      }
+     },
+     {
+      "id": "P2",
+      "mode": "solo",
+      "it": {
+       "X": 4,
+       "Y": 2
+      }
+     }
+    ]
+   },
+   "sorties": {
+    "P1": {
+     "debut": 0,
+     "fin": 3
+    },
+    "P2": {
+     "debut": 4,
+     "fin": 5,
+     "parts": {
+      "X": [
+       4,
+       5
+      ],
+      "Y": [
+       4,
+       4
+      ]
+     },
+     "tenu_par": [
+      "X"
+     ]
+    }
+   }
+  },
+  {
+   "nom": "C4 deux solo sur la même personne",
+   "relu_a_la_main": true,
+   "calcul": "Chez X, les parts de P1 et P2 tiennent les deux places : 2 j à P1, 1 j à P2. P1 finit X en semaine 2 (3 × 2), Y en semaine 0. P2 : Z en semaines 0 et 1, X a fait 3 j à la semaine 2. P3 (« ensemble ») attend une place chez X jusqu'à la semaine 3 alors que Y est libre. Semaine 3 : chez X, P2 deux tiers (2 j, il n'en prend que 1), P3 un tiers (1 j) ; P3 est tenu par X : 2 j, puis le reste de X (1 j) lui donne 2 j de plus, soit 4 j. Semaine 4 : ses 2 j restants.",
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 3,
+     "Y": 3,
+     "Z": 3
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "mode": "solo",
+      "it": {
+       "X": 6,
+       "Y": 3
+      }
+     },
+     {
+      "id": "P2",
+      "mode": "solo",
+      "it": {
+       "X": 4,
+       "Z": 6
+      }
+     },
+     {
+      "id": "P3",
+      "it": {
+       "X": 3,
+       "Y": 3
+      }
+     }
+    ]
+   },
+   "sorties": {
+    "P1": {
+     "debut": 0,
+     "fin": 2,
+     "parts": {
+      "X": [
+       0,
+       2
+      ],
+      "Y": [
+       0,
+       0
+      ]
+     },
+     "tenu_par": [
+      "X"
+     ]
+    },
+    "P2": {
+     "debut": 0,
+     "fin": 3,
+     "parts": {
+      "X": [
+       0,
+       3
+      ],
+      "Z": [
+       0,
+       1
+      ]
+     },
+     "tenu_par": [
+      "X"
+     ]
+    },
+    "P3": {
+     "debut": 3,
+     "fin": 4
+    }
+   }
+  },
+  {
+   "nom": "C5 solo avec une personne sans disponibilité",
+   "relu_a_la_main": true,
+   "calcul": "La part Y de P1 n'est pas planifiable et ne prend aucune place ; la part X avance seule, semaines 0 et 1 ; la fin de P1 est inconnue (Y sans disponibilité), ses parts planifiées finissent en semaine 1. P2 prend X en semaine 2. P3 (« ensemble ») n'est pas planifiable et ne prend aucune place. Le calcul s'arrête après la semaine 2.",
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2,
+     "Y": 0
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "mode": "solo",
+      "it": {
+       "X": 4,
+       "Y": 2
+      }
+     },
+     {
+      "id": "P2",
+      "it": {
+       "X": 2
+      }
+     },
+     {
+      "id": "P3",
+      "it": {
+       "X": 2,
+       "Y": 1
+      }
+     }
+    ]
+   },
+   "sorties": {
+    "P1": {
+     "debut": 0,
+     "fin": null,
+     "raison": "sans-disponibilite",
+     "parts": {
+      "X": [
+       0,
+       1
+      ]
+     }
+    },
+    "P2": {
+     "debut": 2,
+     "fin": 2
+    },
+    "P3": {
+     "debut": null,
+     "fin": null,
+     "raison": "sans-disponibilite"
+    }
+   }
+  },
+  {
+   "nom": "C6 solo à échéance",
+   "relu_a_la_main": true,
+   "calcul": "Échéance le lundi 14/12 : elle n'admet que les semaines dont le vendredi ne la dépasse pas, donc la semaine 0. Sans service en premier, la part X de P3 attend une place chez X (P1 et P2 la tiennent) jusqu'à la semaine 5 et finit en semaine 6 : manquée. La part Y fait 2 j par semaine, finit en semaine 1 (vendredi 18/12) : manquée aussi. Seule, la part X tient (2 j de X en semaine 0) ; la part Y ne tient pas même seule (il lui manque 2 j après la semaine 0). Les deux parts passent devant, la tenable d'abord. En semaine 0, la part X de P3 prend une place de X et ses 2 j ; P1 prend la seconde place de X sans y travailler : un projet commence la première semaine où il tient une place, P1 commence donc en semaine 0. P1 et P2 travaillent à partir de la semaine 1 (P2 y prend sa place) : P1 1,33 j par semaine jusqu'à la semaine 4, 0,67 j en semaine 5 ; P2 0,67 j par semaine, 1,33 j en semaine 5, ses 2 j restants en semaine 6. P3 : 0-1, écart 1, tenu par Y.",
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 2,
+     "Y": 2
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "it": {
+       "X": 6
+      }
+     },
+     {
+      "id": "P2",
+      "it": {
+       "X": 6
+      }
+     },
+     {
+      "id": "P3",
+      "mode": "solo",
+      "it": {
+       "X": 2,
+       "Y": 4
+      },
+      "deadline": "2026-12-14"
+     }
+    ]
+   },
+   "sorties": {
+    "P1": {
+     "debut": 0,
+     "fin": 5
+    },
+    "P2": {
+     "debut": 1,
+     "fin": 6
+    },
+    "P3": {
+     "debut": 0,
+     "fin": 1,
+     "ecart_echeance": 1,
+     "servi_en_premier": true,
+     "parts": {
+      "X": [
+       0,
+       0
+      ],
+      "Y": [
+       0,
+       1
+      ]
+     },
+     "tenu_par": [
+      "Y"
+     ]
+    }
+   }
+  },
+  {
+   "nom": "C7 solo avec la pause interdite",
+   "relu_a_la_main": true,
+   "calcul": "Pause interdite : la part X de P2 garde sa place chez X jusqu'à la fin de ses 8 j (semaines 0 à 3) ; P1, libre en semaine 2, attend jusqu'à la semaine 4. Pause autorisée : P1 reprend la place en semaine 2, la part X de P2 s'interrompt une semaine et finit en semaine 4.",
+   "entrees": {
+    "k": 1,
+    "pause": false,
+    "people": {
+     "X": 2,
+     "Y": 2
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "it": {
+       "X": 2
+      },
+      "notBefore": "2026-12-21"
+     },
+     {
+      "id": "P2",
+      "mode": "solo",
+      "it": {
+       "X": 8,
+       "Y": 2
+      }
+     }
+    ]
+   },
+   "sorties": {
+    "P1": {
+     "debut": 4,
+     "fin": 4
+    },
+    "P2": {
+     "debut": 0,
+     "fin": 3,
+     "parts": {
+      "X": [
+       0,
+       3
+      ],
+      "Y": [
+       0,
+       0
+      ]
+     },
+     "tenu_par": [
+      "X"
+     ]
+    }
+   }
+  },
+  {
+   "nom": "C7 solo avec la pause interdite (pause autorisée)",
+   "relu_a_la_main": true,
+   "calcul": "Pause interdite : la part X de P2 garde sa place chez X jusqu'à la fin de ses 8 j (semaines 0 à 3) ; P1, libre en semaine 2, attend jusqu'à la semaine 4. Pause autorisée : P1 reprend la place en semaine 2, la part X de P2 s'interrompt une semaine et finit en semaine 4.",
+   "entrees": {
+    "k": 1,
+    "pause": true,
+    "people": {
+     "X": 2,
+     "Y": 2
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "it": {
+       "X": 2
+      },
+      "notBefore": "2026-12-21"
+     },
+     {
+      "id": "P2",
+      "mode": "solo",
+      "it": {
+       "X": 8,
+       "Y": 2
+      }
+     }
+    ]
+   },
+   "sorties": {
+    "P1": {
+     "debut": 2,
+     "fin": 2
+    },
+    "P2": {
+     "debut": 0,
+     "fin": 4,
+     "parts": {
+      "X": [
+       0,
+       4
+      ],
+      "Y": [
+       0,
+       0
+      ]
+     },
+     "tenu_par": [
+      "X"
+     ]
+    }
+   }
+  },
+  {
+   "nom": "C8 rang inversé si la règle est mal faite",
+   "relu_a_la_main": true,
+   "calcul": "Lecture « rang » : chez X, P1 (rang 1) a deux tiers (1,33 j), P2 un tiers ; P1 finit en semaine 2 ; P3 entre en semaine 3. Lecture « reliquat » : P2 et P3 prennent les deux places de X ; P1 n'a de place qu'en semaine 3, où P3 prend tout X ; P1 fait ses 4 j semaines 4 et 5 : le rang 1 finit après les rangs 2 et 3.",
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 2,
+     "Y": 2
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "mode": "solo",
+      "it": {
+       "X": 4,
+       "Y": 2
+      }
+     },
+     {
+      "id": "P2",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "P3",
+      "it": {
+       "X": 4
+      }
+     }
+    ]
+   },
+   "sorties": {
+    "P1": {
+     "debut": 0,
+     "fin": 2,
+     "parts": {
+      "X": [
+       0,
+       2
+      ],
+      "Y": [
+       0,
+       0
+      ]
+     },
+     "tenu_par": [
+      "X"
+     ]
+    },
+    "P2": {
+     "debut": 0,
+     "fin": 4
+    },
+    "P3": {
+     "debut": 3,
+     "fin": 5
+    }
+   }
+  },
+  {
+   "nom": "C9 une place libérée va au mieux rangé (B2, cause 2), pause interdite",
+   "relu_a_la_main": true,
+   "calcul": "B tient X semaines 0 à 3. En semaine 4, sa place est rendue avant l'attribution : A (rang 1, libre dès la semaine 4) la prend, semaines 4 et 5 ; C suit, semaines 6 à 9. L'ancien calcul donnait la place à C et A commençait en semaine 8.",
+   "entrees": {
+    "k": 1,
+    "pause": false,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 4
+      },
+      "notBefore": "2027-01-04"
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 8
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 8
+      }
+     }
+    ]
+   },
+   "sorties": {
+    "A": {
+     "debut": 4,
+     "fin": 5
+    },
+    "B": {
+     "debut": 0,
+     "fin": 3
+    },
+    "C": {
+     "debut": 6,
+     "fin": 9
+    }
+   }
+  },
+  {
+   "nom": "C9 une place libérée va au mieux rangé (B2, cause 2), pause interdite (pause autorisée)",
+   "relu_a_la_main": true,
+   "calcul": "B tient X semaines 0 à 3. En semaine 4, sa place est rendue avant l'attribution : A (rang 1, libre dès la semaine 4) la prend, semaines 4 et 5 ; C suit, semaines 6 à 9. L'ancien calcul donnait la place à C et A commençait en semaine 8.",
+   "entrees": {
+    "k": 1,
+    "pause": true,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 4
+      },
+      "notBefore": "2027-01-04"
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 8
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 8
+      }
+     }
+    ]
+   },
+   "sorties": {
+    "A": {
+     "debut": 4,
+     "fin": 5
+    },
+    "B": {
+     "debut": 0,
+     "fin": 3
+    },
+    "C": {
+     "debut": 6,
+     "fin": 9
+    }
+   }
+  },
+  {
+   "nom": "C10 dépendance sur un solo",
+   "relu_a_la_main": true,
+   "calcul": "Chez X, P1 a deux tiers (1,33 j), P3 un tiers (0,67 j) en semaine 0 ; en semaine 1 la part X de P1 finit (0,67 j) et P3 prend son tiers plus le reste (1,33 j) : X est libre dès la semaine 2. La part Y de P1 finit en semaine 2 : P1 finit en semaine 2. P2 attend la fin de P1, donc de sa dernière part, et se fait en semaine 3 : X reste libre en semaine 2.",
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 2,
+     "Y": 2
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "mode": "solo",
+      "it": {
+       "X": 2,
+       "Y": 6
+      }
+     },
+     {
+      "id": "P2",
+      "it": {
+       "X": 2
+      },
+      "after": [
+       "P1"
+      ]
+     },
+     {
+      "id": "P3",
+      "it": {
+       "X": 2
+      }
+     }
+    ]
+   },
+   "sorties": {
+    "P1": {
+     "debut": 0,
+     "fin": 2,
+     "parts": {
+      "X": [
+       0,
+       1
+      ],
+      "Y": [
+       0,
+       2
+      ]
+     },
+     "tenu_par": [
+      "Y"
+     ]
+    },
+    "P2": {
+     "debut": 3,
+     "fin": 3
+    },
+    "P3": {
+     "debut": 0,
+     "fin": 1
+    }
+   }
+  },
+  {
+   "nom": "R1 un rang 3 qui attend deux personnes",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 2,
+     "Y": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 8
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 8
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 4,
+       "Y": 4
+      }
+     },
+     {
+      "id": "D",
+      "it": {
+       "Y": 40
+      }
+     },
+     {
+      "id": "E",
+      "it": {
+       "Y": 40
+      }
+     },
+     {
+      "id": "F",
+      "it": {
+       "X": 40
+      }
+     },
+     {
+      "id": "G",
+      "it": {
+       "X": 40
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "A": {
+     "debut": 0,
+     "fin": 5
+    },
+    "B": {
+     "debut": 0,
+     "fin": 8
+    },
+    "C": {
+     "debut": 6,
+     "fin": 10
+    },
+    "D": {
+     "debut": 0,
+     "fin": 30
+    },
+    "E": {
+     "debut": 0,
+     "fin": 41
+    },
+    "F": {
+     "debut": 9,
+     "fin": 39
+    },
+    "G": {
+     "debut": 11,
+     "fin": 49
+    }
+   },
+   "calcul": "X et Y à 2 j par semaine, 2 de front. Pause autorisée : semaines 0 à 5, A et B tiennent X (A 1,33 j, B 0,67 j), D et E tiennent Y ; C attend X. A finit en semaine 5 (6 × 1,33). Semaine 6, les places sont redonnées par rang : B prend X, C prend X et Y (Y vide au début du tour), D prend Y, E s'interrompt. C (moitié X, moitié Y) a un tiers de X : 0,67 j, soit 1,33 j par semaine ; B finit en semaine 8 ; semaine 9, C a deux tiers de X : 2,67 j ; semaine 10, ses 1,33 j restants : C 6-10. D a 1,33 j par semaine (avec le surplus de Y) sauf 0,67 j en semaine 9 : 14 j à la semaine 10, puis 1,33 j par semaine, fin en semaine 30. E : 4 j (0-5), 0,67 j par semaine de 11 à 30, puis seul à 2 j : fin en semaine 41. F entre en semaine 9 (0,67 j, puis 1,33 j avec le surplus), finit en semaine 39 ; G entre en semaine 11 et finit en semaine 49. Pause interdite : C ne trouve ses deux places qu'en semaine 38 (Y gardé par D jusqu'à 29, puis par E ; X par F puis G) ; F entre en semaine 6, finit en 37 ; G entre en 9 ; D finit en 29 ; E, seul sur Y de 30 à 37, finit en 41 ; C fait 2,67 j par semaine, 38-40 ; G finit en 49."
+  },
+  {
+   "nom": "R1 un rang 3 qui attend deux personnes (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 2,
+     "Y": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 8
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 8
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 4,
+       "Y": 4
+      }
+     },
+     {
+      "id": "D",
+      "it": {
+       "Y": 40
+      }
+     },
+     {
+      "id": "E",
+      "it": {
+       "Y": 40
+      }
+     },
+     {
+      "id": "F",
+      "it": {
+       "X": 40
+      }
+     },
+     {
+      "id": "G",
+      "it": {
+       "X": 40
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "A": {
+     "debut": 0,
+     "fin": 5
+    },
+    "B": {
+     "debut": 0,
+     "fin": 8
+    },
+    "C": {
+     "debut": 38,
+     "fin": 40
+    },
+    "D": {
+     "debut": 0,
+     "fin": 29
+    },
+    "E": {
+     "debut": 0,
+     "fin": 41
+    },
+    "F": {
+     "debut": 6,
+     "fin": 37
+    },
+    "G": {
+     "debut": 9,
+     "fin": 49
+    }
+   },
+   "calcul": "X et Y à 2 j par semaine, 2 de front. Pause autorisée : semaines 0 à 5, A et B tiennent X (A 1,33 j, B 0,67 j), D et E tiennent Y ; C attend X. A finit en semaine 5 (6 × 1,33). Semaine 6, les places sont redonnées par rang : B prend X, C prend X et Y (Y vide au début du tour), D prend Y, E s'interrompt. C (moitié X, moitié Y) a un tiers de X : 0,67 j, soit 1,33 j par semaine ; B finit en semaine 8 ; semaine 9, C a deux tiers de X : 2,67 j ; semaine 10, ses 1,33 j restants : C 6-10. D a 1,33 j par semaine (avec le surplus de Y) sauf 0,67 j en semaine 9 : 14 j à la semaine 10, puis 1,33 j par semaine, fin en semaine 30. E : 4 j (0-5), 0,67 j par semaine de 11 à 30, puis seul à 2 j : fin en semaine 41. F entre en semaine 9 (0,67 j, puis 1,33 j avec le surplus), finit en semaine 39 ; G entre en semaine 11 et finit en semaine 49. Pause interdite : C ne trouve ses deux places qu'en semaine 38 (Y gardé par D jusqu'à 29, puis par E ; X par F puis G) ; F entre en semaine 6, finit en 37 ; G entre en 9 ; D finit en 29 ; E, seul sur Y de 30 à 37, finit en 41 ; C fait 2,67 j par semaine, 38-40 ; G finit en 49."
+  },
+  {
+   "nom": "R2 la miette, P3 au rang 3",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 1,
+     "Y": 2,
+     "Z": 1
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "it": {
+       "Z": 1,
+       "Y": 3
+      }
+     },
+     {
+      "id": "P2",
+      "it": {
+       "Z": 1
+      }
+     },
+     {
+      "id": "P3",
+      "it": {
+       "X": 1,
+       "Z": 6,
+       "Y": 2
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "P1": {
+     "debut": 0,
+     "fin": 1
+    },
+    "P2": {
+     "debut": 0,
+     "fin": 1
+    },
+    "P3": {
+     "debut": 2,
+     "fin": 7
+    }
+   },
+   "calcul": "P1 et P2 prennent les deux places de Z ; P3 (X, Z, Y) attend Z. Semaine 0 : P1 a deux tiers de Z (0,67 j, soit 2,67 j au rythme de Z qui porte un quart) et tout Y (2 j, soit 2,67 j) : 2,67 j ; P2 a un tiers de Z, 0,33 j. Semaine 1 : P1 finit (1,33 j), P2 prend son tiers puis le surplus de Z : fini. Semaine 2, P3 seul : Z porte 6/9 de P3, 1 j de Z donne 1,5 j par semaine ; 9 j en six semaines, 2 à 7. Même résultat la pause interdite (aucune place disputée après la semaine 1)."
+  },
+  {
+   "nom": "R2 la miette, P3 au rang 3 (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 1,
+     "Y": 2,
+     "Z": 1
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "it": {
+       "Z": 1,
+       "Y": 3
+      }
+     },
+     {
+      "id": "P2",
+      "it": {
+       "Z": 1
+      }
+     },
+     {
+      "id": "P3",
+      "it": {
+       "X": 1,
+       "Z": 6,
+       "Y": 2
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "P1": {
+     "debut": 0,
+     "fin": 1
+    },
+    "P2": {
+     "debut": 0,
+     "fin": 1
+    },
+    "P3": {
+     "debut": 2,
+     "fin": 7
+    }
+   },
+   "calcul": "P1 et P2 prennent les deux places de Z ; P3 (X, Z, Y) attend Z. Semaine 0 : P1 a deux tiers de Z (0,67 j, soit 2,67 j au rythme de Z qui porte un quart) et tout Y (2 j, soit 2,67 j) : 2,67 j ; P2 a un tiers de Z, 0,33 j. Semaine 1 : P1 finit (1,33 j), P2 prend son tiers puis le surplus de Z : fini. Semaine 2, P3 seul : Z porte 6/9 de P3, 1 j de Z donne 1,5 j par semaine ; 9 j en six semaines, 2 à 7. Même résultat la pause interdite (aucune place disputée après la semaine 1)."
+  },
+  {
+   "nom": "R2 la miette, P3 au rang 2",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 1,
+     "Y": 2,
+     "Z": 1
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "it": {
+       "Z": 1,
+       "Y": 3
+      }
+     },
+     {
+      "id": "P3",
+      "it": {
+       "X": 1,
+       "Z": 6,
+       "Y": 2
+      }
+     },
+     {
+      "id": "P2",
+      "it": {
+       "Z": 1
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "P1": {
+     "debut": 0,
+     "fin": 1
+    },
+    "P3": {
+     "debut": 0,
+     "fin": 7
+    },
+    "P2": {
+     "debut": 2,
+     "fin": 4
+    }
+   },
+   "calcul": "P1 et P3 prennent les deux places de Z ; P2 attend. Semaine 0 : P1 1,78 j (deux tiers de Y) plus 0,74 j de surplus, P3 0,5 j (un tiers de Z). Semaine 1 : P1 finit (1,48 j), P3 0,5 j plus 0,44 j de surplus. Semaines 2 à 4 : Z partagé entre P3 (deux tiers, 1 j de P3) et P2 (un tiers, 0,33 j) ; P2 finit en semaine 4. P3 a fait 4,44 j ; seul ensuite à 1,5 j par semaine : il lui reste 0,06 j après la semaine 7, moins d'un dixième : la miette le finit en semaine 7 (en semaine 8 sans elle). Même résultat la pause interdite."
+  },
+  {
+   "nom": "R2 la miette, P3 au rang 2 (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 1,
+     "Y": 2,
+     "Z": 1
+    },
+    "projects": [
+     {
+      "id": "P1",
+      "it": {
+       "Z": 1,
+       "Y": 3
+      }
+     },
+     {
+      "id": "P3",
+      "it": {
+       "X": 1,
+       "Z": 6,
+       "Y": 2
+      }
+     },
+     {
+      "id": "P2",
+      "it": {
+       "Z": 1
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "P1": {
+     "debut": 0,
+     "fin": 1
+    },
+    "P3": {
+     "debut": 0,
+     "fin": 7
+    },
+    "P2": {
+     "debut": 2,
+     "fin": 4
+    }
+   },
+   "calcul": "P1 et P3 prennent les deux places de Z ; P2 attend. Semaine 0 : P1 1,78 j (deux tiers de Y) plus 0,74 j de surplus, P3 0,5 j (un tiers de Z). Semaine 1 : P1 finit (1,48 j), P3 0,5 j plus 0,44 j de surplus. Semaines 2 à 4 : Z partagé entre P3 (deux tiers, 1 j de P3) et P2 (un tiers, 0,33 j) ; P2 finit en semaine 4. P3 a fait 4,44 j ; seul ensuite à 1,5 j par semaine : il lui reste 0,06 j après la semaine 7, moins d'un dixième : la miette le finit en semaine 7 (en semaine 8 sans elle). Même résultat la pause interdite."
+  },
+  {
+   "nom": "R3 trois projets de front : la moitié, un tiers, un sixième",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 3,
+    "people": {
+     "X": 3
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 9
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 6
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 3
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "A": {
+     "debut": 0,
+     "fin": 5
+    },
+    "B": {
+     "debut": 0,
+     "fin": 5
+    },
+    "C": {
+     "debut": 0,
+     "fin": 5
+    }
+   },
+   "calcul": "X à 3 j, 3 de front : A la moitié (1,5 j), B un tiers (1 j), C un sixième (0,5 j). A 9 j, B 6 j, C 3 j : six semaines chacun, 0 à 5. La pause ne change rien."
+  },
+  {
+   "nom": "R3 trois projets de front : la moitié, un tiers, un sixième (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 3,
+    "people": {
+     "X": 3
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 9
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 6
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 3
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "A": {
+     "debut": 0,
+     "fin": 5
+    },
+    "B": {
+     "debut": 0,
+     "fin": 5
+    },
+    "C": {
+     "debut": 0,
+     "fin": 5
+    }
+   },
+   "calcul": "X à 3 j, 3 de front : A la moitié (1,5 j), B un tiers (1 j), C un sixième (0,5 j). A 9 j, B 6 j, C 3 j : six semaines chacun, 0 à 5. La pause ne change rien."
+  },
+  {
+   "nom": "R4 ensemble au rythme du plus contraint, surplus au suivant",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 2,
+     "Y": 1
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 4,
+       "Y": 4
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 6
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "A": {
+     "debut": 0,
+     "fin": 3
+    },
+    "B": {
+     "debut": 0,
+     "fin": 4
+    }
+   },
+   "calcul": "A (moitié X, moitié Y) et B tiennent X ; A tient Y. Tranche de A : deux tiers de X (1,33 j, soit 2,67 j au rythme de X), tout Y (1 j, soit 2 j) : Y est le plus contraint, A avance de 2 j (1 j de X, 1 j de Y). B : un tiers de X, 0,67 j, plus le surplus de X (0,33 j) : 1 j. A fait ses 8 j en quatre semaines (0-3) ; B a 4 j à la semaine 3, ses 2 j restants en semaine 4. La pause ne change rien."
+  },
+  {
+   "nom": "R4 ensemble au rythme du plus contraint, surplus au suivant (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 2,
+     "Y": 1
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 4,
+       "Y": 4
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 6
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "A": {
+     "debut": 0,
+     "fin": 3
+    },
+    "B": {
+     "debut": 0,
+     "fin": 4
+    }
+   },
+   "calcul": "A (moitié X, moitié Y) et B tiennent X ; A tient Y. Tranche de A : deux tiers de X (1,33 j, soit 2,67 j au rythme de X), tout Y (1 j, soit 2 j) : Y est le plus contraint, A avance de 2 j (1 j de X, 1 j de Y). B : un tiers de X, 0,67 j, plus le surplus de X (0,33 j) : 1 j. A fait ses 8 j en quatre semaines (0-3) ; B a 4 j à la semaine 3, ses 2 j restants en semaine 4. La pause ne change rien."
+  },
+  {
+   "nom": "R5 échéance tenue à son rang : rien ne bouge",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 4
+      },
+      "deadline": "2027-01-15"
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "A": {
+     "debut": 0,
+     "fin": 1
+    },
+    "B": {
+     "debut": 2,
+     "fin": 3
+    },
+    "C": {
+     "debut": 4,
+     "fin": 5,
+     "ecart_echeance": 0
+    }
+   },
+   "calcul": "Un de front, X à 2 j : A 0-1, B 2-3, C 4-5. Échéance le vendredi 15/01/2027, vendredi de la semaine 5 : tenue, écart 0, rien ne bouge."
+  },
+  {
+   "nom": "R5 échéance tenue à son rang : rien ne bouge (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 4
+      },
+      "deadline": "2027-01-15"
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "A": {
+     "debut": 0,
+     "fin": 1
+    },
+    "B": {
+     "debut": 2,
+     "fin": 3
+    },
+    "C": {
+     "debut": 4,
+     "fin": 5,
+     "ecart_echeance": 0
+    }
+   },
+   "calcul": "Un de front, X à 2 j : A 0-1, B 2-3, C 4-5. Échéance le vendredi 15/01/2027, vendredi de la semaine 5 : tenue, écart 0, rien ne bouge."
+  },
+  {
+   "nom": "R5 échéance qui ne tient pas : servie en premier",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 4
+      },
+      "deadline": "2026-12-18"
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "A": {
+     "debut": 2,
+     "fin": 3
+    },
+    "B": {
+     "debut": 4,
+     "fin": 5
+    },
+    "C": {
+     "debut": 0,
+     "fin": 1,
+     "ecart_echeance": 0,
+     "servi_en_premier": true
+    }
+   },
+   "calcul": "À son rang, C finirait en semaine 5, après l'échéance du vendredi 18/12 (semaine 1). Seul en premier, C fait 0-1 : tenable. Servi en premier : C 0-1 (écart 0), A 2-3, B 4-5."
+  },
+  {
+   "nom": "R5 échéance qui ne tient pas : servie en premier (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 4
+      },
+      "deadline": "2026-12-18"
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "A": {
+     "debut": 2,
+     "fin": 3
+    },
+    "B": {
+     "debut": 4,
+     "fin": 5
+    },
+    "C": {
+     "debut": 0,
+     "fin": 1,
+     "ecart_echeance": 0,
+     "servi_en_premier": true
+    }
+   },
+   "calcul": "À son rang, C finirait en semaine 5, après l'échéance du vendredi 18/12 (semaine 1). Seul en premier, C fait 0-1 : tenable. Servi en premier : C 0-1 (écart 0), A 2-3, B 4-5."
+  },
+  {
+   "nom": "R5 échéance intenable : servie en premier quand même, et dite",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 40
+      },
+      "deadline": "2026-12-18"
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "A": {
+     "debut": 20,
+     "fin": 21
+    },
+    "B": {
+     "debut": 22,
+     "fin": 23
+    },
+    "C": {
+     "debut": 0,
+     "fin": 19,
+     "ecart_echeance": 18,
+     "servi_en_premier": true
+    }
+   },
+   "calcul": "C (40 j) ne tient pas, même seul : 20 semaines, 0 à 19, écart 19 − 1 = 18 ; il manque 36 j à X après la semaine 1. Servi en premier quand même : A 20-21, B 22-23."
+  },
+  {
+   "nom": "R5 échéance intenable : servie en premier quand même, et dite (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 40
+      },
+      "deadline": "2026-12-18"
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "A": {
+     "debut": 20,
+     "fin": 21
+    },
+    "B": {
+     "debut": 22,
+     "fin": 23
+    },
+    "C": {
+     "debut": 0,
+     "fin": 19,
+     "ecart_echeance": 18,
+     "servi_en_premier": true
+    }
+   },
+   "calcul": "C (40 j) ne tient pas, même seul : 20 semaines, 0 à 19, écart 19 − 1 = 18 ; il manque 36 j à X après la semaine 1. Servi en premier quand même : A 20-21, B 22-23."
+  },
+  {
+   "nom": "R5 deux échéances qui se gênent",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 6
+      },
+      "deadline": "2026-12-25"
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 6
+      },
+      "deadline": "2026-12-25"
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "A": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0,
+     "servi_en_premier": true
+    },
+    "B": {
+     "debut": 3,
+     "fin": 5,
+     "ecart_echeance": 3,
+     "servi_en_premier": true
+    }
+   },
+   "calcul": "Échéances le même vendredi 25/12 (semaine 2), un de front. À leur rang : A 0-2, B 3-5, B manque. B seul tient : servi en premier, B 0-2, A 3-5 : A manque à son tour, et tient seul. Même date : le rang départage, A puis B. A 0-2 (écart 0), B 3-5 (écart 3), tous deux servis en premier."
+  },
+  {
+   "nom": "R5 deux échéances qui se gênent (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 6
+      },
+      "deadline": "2026-12-25"
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 6
+      },
+      "deadline": "2026-12-25"
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "A": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0,
+     "servi_en_premier": true
+    },
+    "B": {
+     "debut": 3,
+     "fin": 5,
+     "ecart_echeance": 3,
+     "servi_en_premier": true
+    }
+   },
+   "calcul": "Échéances le même vendredi 25/12 (semaine 2), un de front. À leur rang : A 0-2, B 3-5, B manque. B seul tient : servi en premier, B 0-2, A 3-5 : A manque à son tour, et tient seul. Même date : le rang départage, A puis B. A 0-2 (écart 0), B 3-5 (écart 3), tous deux servis en premier."
+  },
+  {
+   "nom": "R5 une échéance tenable passe avant une intenable",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 20
+      },
+      "deadline": "2026-12-25"
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 4
+      },
+      "deadline": "2026-12-25"
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "A": {
+     "debut": 2,
+     "fin": 11,
+     "ecart_echeance": 9,
+     "servi_en_premier": true
+    },
+    "B": {
+     "debut": 0,
+     "fin": 1,
+     "ecart_echeance": -1,
+     "servi_en_premier": true
+    }
+   },
+   "calcul": "À leur rang : A (20 j) 0-9, B 10-11 : les deux manquent le vendredi 25/12 (semaine 2). A seul : 0-9, intenable ; B seul : 0-1, tenable. La tenable passe devant : B 0-1 (écart −1), A 2-11 (écart 9)."
+  },
+  {
+   "nom": "R5 une échéance tenable passe avant une intenable (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 20
+      },
+      "deadline": "2026-12-25"
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 4
+      },
+      "deadline": "2026-12-25"
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "A": {
+     "debut": 2,
+     "fin": 11,
+     "ecart_echeance": 9,
+     "servi_en_premier": true
+    },
+    "B": {
+     "debut": 0,
+     "fin": 1,
+     "ecart_echeance": -1,
+     "servi_en_premier": true
+    }
+   },
+   "calcul": "À leur rang : A (20 j) 0-9, B 10-11 : les deux manquent le vendredi 25/12 (semaine 2). A seul : 0-9, intenable ; B seul : 0-1, tenable. La tenable passe devant : B 0-1 (écart −1), A 2-11 (écart 9)."
+  },
+  {
+   "nom": "R6 dépendances en chaîne",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 2,
+     "Y": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "Y": 2
+      },
+      "after": [
+       "A"
+      ]
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 2
+      },
+      "after": [
+       "B"
+      ]
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "A": {
+     "debut": 0,
+     "fin": 1
+    },
+    "B": {
+     "debut": 2,
+     "fin": 2
+    },
+    "C": {
+     "debut": 3,
+     "fin": 3
+    }
+   },
+   "calcul": "A fait 4 j sur X : 0-1. B attend la fin de A, se fait en semaine 2 (Y reste libre en 0 et 1) ; C attend B, semaine 3. La pause ne change rien."
+  },
+  {
+   "nom": "R6 dépendances en chaîne (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 2,
+    "people": {
+     "X": 2,
+     "Y": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "Y": 2
+      },
+      "after": [
+       "A"
+      ]
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 2
+      },
+      "after": [
+       "B"
+      ]
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "A": {
+     "debut": 0,
+     "fin": 1
+    },
+    "B": {
+     "debut": 2,
+     "fin": 2
+    },
+    "C": {
+     "debut": 3,
+     "fin": 3
+    }
+   },
+   "calcul": "A fait 4 j sur X : 0-1. B attend la fin de A, se fait en semaine 2 (Y reste libre en 0 et 1) ; C attend B, semaine 3. La pause ne change rien."
+  },
+  {
+   "nom": "R6 un projet mieux rangé que son bloqueur",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 2
+      },
+      "after": [
+       "C"
+      ]
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 4
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "A": {
+     "debut": 4,
+     "fin": 4
+    },
+    "B": {
+     "debut": 0,
+     "fin": 1
+    },
+    "C": {
+     "debut": 2,
+     "fin": 3
+    }
+   },
+   "calcul": "A, au rang 1, attend C sans tenir de place. B prend X : 0-1 ; C : 2-3 ; A en semaine 4. La pause ne change rien."
+  },
+  {
+   "nom": "R6 un projet mieux rangé que son bloqueur (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 2
+      },
+      "after": [
+       "C"
+      ]
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 4
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "A": {
+     "debut": 4,
+     "fin": 4
+    },
+    "B": {
+     "debut": 0,
+     "fin": 1
+    },
+    "C": {
+     "debut": 2,
+     "fin": 3
+    }
+   },
+   "calcul": "A, au rang 1, attend C sans tenir de place. B prend X : 0-1 ; C : 2-3 ; A en semaine 4. La pause ne change rien."
+  },
+  {
+   "nom": "R6 boucle de dépendances",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 2
+      },
+      "after": [
+       "B"
+      ]
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 2
+      },
+      "after": [
+       "A"
+      ]
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 2
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "A": {
+     "debut": null,
+     "fin": null,
+     "raison": "boucle"
+    },
+    "B": {
+     "debut": null,
+     "fin": null,
+     "raison": "boucle"
+    },
+    "C": {
+     "debut": 0,
+     "fin": 0
+    }
+   },
+   "calcul": "A attend B, B attend A : ni l'un ni l'autre n'est planifié (boucle) et ne prend de place. C se fait en semaine 0."
+  },
+  {
+   "nom": "R6 boucle de dépendances (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 2
+      },
+      "after": [
+       "B"
+      ]
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 2
+      },
+      "after": [
+       "A"
+      ]
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 2
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "A": {
+     "debut": null,
+     "fin": null,
+     "raison": "boucle"
+    },
+    "B": {
+     "debut": null,
+     "fin": null,
+     "raison": "boucle"
+    },
+    "C": {
+     "debut": 0,
+     "fin": 0
+    }
+   },
+   "calcul": "A attend B, B attend A : ni l'un ni l'autre n'est planifié (boucle) et ne prend de place. C se fait en semaine 0."
+  },
+  {
+   "nom": "R6 pas avant",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 2
+      },
+      "notBefore": "2026-12-21"
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 6
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "A": {
+     "debut": 2,
+     "fin": 2
+    },
+    "B": {
+     "debut": 0,
+     "fin": 3
+    }
+   },
+   "calcul": "A ne commence pas avant le 21/12 (semaine 2). Pause autorisée : B prend X semaines 0 et 1 (4 j) ; en semaine 2, A (rang 1) reprend la place et finit ; B finit en semaine 3. Pause interdite : B garde X jusqu'à sa fin (0-2), A se fait en semaine 3."
+  },
+  {
+   "nom": "R6 pas avant (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 2
+      },
+      "notBefore": "2026-12-21"
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 6
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "A": {
+     "debut": 3,
+     "fin": 3
+    },
+    "B": {
+     "debut": 0,
+     "fin": 2
+    }
+   },
+   "calcul": "A ne commence pas avant le 21/12 (semaine 2). Pause autorisée : B prend X semaines 0 et 1 (4 j) ; en semaine 2, A (rang 1) reprend la place et finit ; B finit en semaine 3. Pause interdite : B garde X jusqu'à sa fin (0-2), A se fait en semaine 3."
+  },
+  {
+   "nom": "R7 personne sans disponibilité sur un projet ensemble",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2,
+     "Z": 0
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 2,
+       "Z": 1
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 2
+      },
+      "after": [
+       "A"
+      ]
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "A": {
+     "debut": null,
+     "fin": null,
+     "raison": "sans-disponibilite"
+    },
+    "B": {
+     "debut": 0,
+     "fin": 1
+    },
+    "C": {
+     "debut": null,
+     "fin": null,
+     "raison": "bloqueur"
+    }
+   },
+   "calcul": "Z n'a pas de disponibilité : A (« ensemble », X et Z) n'est pas planifié et ne prend aucune place. B fait 4 j sur X : 0-1. C attend A, qui ne finit jamais : non planifié, raison bloqueur."
+  },
+  {
+   "nom": "R7 personne sans disponibilité sur un projet ensemble (pause interdite)",
+   "relu_a_la_main": true,
+   "entrees": {
+    "k": 1,
+    "people": {
+     "X": 2,
+     "Z": 0
+    },
+    "projects": [
+     {
+      "id": "A",
+      "it": {
+       "X": 2,
+       "Z": 1
+      }
+     },
+     {
+      "id": "B",
+      "it": {
+       "X": 4
+      }
+     },
+     {
+      "id": "C",
+      "it": {
+       "X": 2
+      },
+      "after": [
+       "A"
+      ]
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "A": {
+     "debut": null,
+     "fin": null,
+     "raison": "sans-disponibilite"
+    },
+    "B": {
+     "debut": 0,
+     "fin": 1
+    },
+    "C": {
+     "debut": null,
+     "fin": null,
+     "raison": "bloqueur"
+    }
+   },
+   "calcul": "Z n'a pas de disponibilité : A (« ensemble », X et Z) n'est pas planifié et ne prend aucune place. B fait 4 j sur X : 0-1. C attend A, qui ne finit jamais : non planifié, raison bloqueur."
+  },
+  {
+   "nom": "Portefeuille réel, ouverture, 1 de front, effort métier non compté",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 1,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "notBefore": "2027-01-01"
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 10
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 3,
+     "fin": 3,
+     "ecart_echeance": 1,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 3,
+     "fin": 3
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 4,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 6,
+     "fin": 8
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 4,
+     "fin": 6
+    },
+    "PRJ-6": {
+     "debut": 6,
+     "fin": 18
+    },
+    "PRJ-7": {
+     "debut": 11,
+     "fin": 17
+    },
+    "PRJ-8": {
+     "debut": 3,
+     "fin": 13
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, ouverture, 1 de front, effort métier non compté (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 1,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "notBefore": "2027-01-01"
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 10
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 3,
+     "fin": 3,
+     "ecart_echeance": 1,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 3,
+     "fin": 3
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 4,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 6,
+     "fin": 8
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 11,
+     "fin": 13
+    },
+    "PRJ-6": {
+     "debut": 6,
+     "fin": 18
+    },
+    "PRJ-7": {
+     "debut": 11,
+     "fin": 17
+    },
+    "PRJ-8": {
+     "debut": 3,
+     "fin": 10
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, 1 de front, effort métier non compté",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 1,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 10
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 3,
+     "fin": 3,
+     "ecart_echeance": 1,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 3,
+     "fin": 3
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 4,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 6,
+     "fin": 8
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 4,
+     "fin": 6
+    },
+    "PRJ-6": {
+     "debut": 6,
+     "fin": 18
+    },
+    "PRJ-7": {
+     "debut": 11,
+     "fin": 17
+    },
+    "PRJ-8": {
+     "debut": 3,
+     "fin": 13
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, 1 de front, effort métier non compté (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 1,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 10
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 3,
+     "fin": 3,
+     "ecart_echeance": 1,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 3,
+     "fin": 3
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 4,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 6,
+     "fin": 8
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 11,
+     "fin": 13
+    },
+    "PRJ-6": {
+     "debut": 6,
+     "fin": 18
+    },
+    "PRJ-7": {
+     "debut": 11,
+     "fin": 17
+    },
+    "PRJ-8": {
+     "debut": 3,
+     "fin": 10
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, ouverture, 2 de front, effort métier non compté",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 2,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "notBefore": "2027-01-01"
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 1,
+     "ecart_echeance": -1
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 1
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 2,
+     "fin": 4
+    },
+    "PRJ-13": {
+     "debut": 3,
+     "fin": 6
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 2,
+     "fin": 4
+    },
+    "PRJ-6": {
+     "debut": 3,
+     "fin": 15
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 3,
+     "fin": 11
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, ouverture, 2 de front, effort métier non compté (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 2,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "notBefore": "2027-01-01"
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 1,
+     "ecart_echeance": -1
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 1
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 2,
+     "fin": 4
+    },
+    "PRJ-13": {
+     "debut": 3,
+     "fin": 6
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 2,
+     "fin": 4
+    },
+    "PRJ-6": {
+     "debut": 3,
+     "fin": 15
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 3,
+     "fin": 11
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, 2 de front, effort métier non compté",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 2,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 1,
+     "ecart_echeance": -1
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 1
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 2,
+     "fin": 4
+    },
+    "PRJ-13": {
+     "debut": 3,
+     "fin": 6
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 2,
+     "fin": 4
+    },
+    "PRJ-6": {
+     "debut": 3,
+     "fin": 15
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 0,
+     "fin": 11
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, 2 de front, effort métier non compté (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 2,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 1,
+     "ecart_echeance": -1
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 1
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 2,
+     "fin": 4
+    },
+    "PRJ-13": {
+     "debut": 3,
+     "fin": 6
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 3,
+     "fin": 6
+    },
+    "PRJ-6": {
+     "debut": 3,
+     "fin": 15
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 0,
+     "fin": 11
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, ouverture, 3 de front, effort métier non compté",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 3,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "notBefore": "2027-01-01"
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-13": {
+     "debut": 3,
+     "fin": 6
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-6": {
+     "debut": 3,
+     "fin": 15
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 3,
+     "fin": 11
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, ouverture, 3 de front, effort métier non compté (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 3,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "notBefore": "2027-01-01"
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-13": {
+     "debut": 3,
+     "fin": 6
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-6": {
+     "debut": 3,
+     "fin": 15
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 3,
+     "fin": 11
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, 3 de front, effort métier non compté",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 3,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-13": {
+     "debut": 3,
+     "fin": 6
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-6": {
+     "debut": 3,
+     "fin": 15
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 0,
+     "fin": 11
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, 3 de front, effort métier non compté (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 3,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-13": {
+     "debut": 3,
+     "fin": 6
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-6": {
+     "debut": 3,
+     "fin": 15
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 0,
+     "fin": 11
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, ouverture, 1 de front, effort métier compté",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 1,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "notBefore": "2027-01-01"
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 10
+    },
+    "PRJ-4": {
+     "debut": 1,
+     "fin": 6
+    },
+    "PRJ-5": {
+     "debut": 1,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 7,
+     "fin": 8
+    },
+    "PRJ-10": {
+     "debut": 7,
+     "fin": 11
+    },
+    "PRJ-14": {
+     "debut": 7,
+     "fin": 9
+    },
+    "PRJ-13": {
+     "debut": 10,
+     "fin": 14
+    },
+    "PRJ-9": {
+     "debut": 12,
+     "fin": 18
+    },
+    "PRJ-11": {
+     "debut": 3,
+     "fin": 9
+    },
+    "PRJ-6": {
+     "debut": 19,
+     "fin": 31
+    },
+    "PRJ-7": {
+     "debut": 11,
+     "fin": 17
+    },
+    "PRJ-8": {
+     "debut": 32,
+     "fin": 39
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, ouverture, 1 de front, effort métier compté (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 1,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "notBefore": "2027-01-01"
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 10
+    },
+    "PRJ-4": {
+     "debut": 1,
+     "fin": 6
+    },
+    "PRJ-5": {
+     "debut": 1,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 8,
+     "fin": 9
+    },
+    "PRJ-10": {
+     "debut": 7,
+     "fin": 11
+    },
+    "PRJ-14": {
+     "debut": 7,
+     "fin": 9
+    },
+    "PRJ-13": {
+     "debut": 10,
+     "fin": 14
+    },
+    "PRJ-9": {
+     "debut": 12,
+     "fin": 18
+    },
+    "PRJ-11": {
+     "debut": 3,
+     "fin": 7
+    },
+    "PRJ-6": {
+     "debut": 19,
+     "fin": 31
+    },
+    "PRJ-7": {
+     "debut": 11,
+     "fin": 17
+    },
+    "PRJ-8": {
+     "debut": 32,
+     "fin": 39
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, 1 de front, effort métier compté",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 1,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 10
+    },
+    "PRJ-4": {
+     "debut": 1,
+     "fin": 6
+    },
+    "PRJ-5": {
+     "debut": 1,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 7,
+     "fin": 8
+    },
+    "PRJ-10": {
+     "debut": 7,
+     "fin": 11
+    },
+    "PRJ-14": {
+     "debut": 7,
+     "fin": 9
+    },
+    "PRJ-13": {
+     "debut": 10,
+     "fin": 14
+    },
+    "PRJ-9": {
+     "debut": 12,
+     "fin": 18
+    },
+    "PRJ-11": {
+     "debut": 3,
+     "fin": 9
+    },
+    "PRJ-6": {
+     "debut": 19,
+     "fin": 31
+    },
+    "PRJ-7": {
+     "debut": 11,
+     "fin": 17
+    },
+    "PRJ-8": {
+     "debut": 32,
+     "fin": 39
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, 1 de front, effort métier compté (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 1,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 10
+    },
+    "PRJ-4": {
+     "debut": 1,
+     "fin": 6
+    },
+    "PRJ-5": {
+     "debut": 1,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 8,
+     "fin": 9
+    },
+    "PRJ-10": {
+     "debut": 7,
+     "fin": 11
+    },
+    "PRJ-14": {
+     "debut": 7,
+     "fin": 9
+    },
+    "PRJ-13": {
+     "debut": 10,
+     "fin": 14
+    },
+    "PRJ-9": {
+     "debut": 12,
+     "fin": 18
+    },
+    "PRJ-11": {
+     "debut": 3,
+     "fin": 7
+    },
+    "PRJ-6": {
+     "debut": 19,
+     "fin": 31
+    },
+    "PRJ-7": {
+     "debut": 11,
+     "fin": 17
+    },
+    "PRJ-8": {
+     "debut": 32,
+     "fin": 39
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, ouverture, 2 de front, effort métier compté",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 2,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "notBefore": "2027-01-01"
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-10": {
+     "debut": 1,
+     "fin": 10
+    },
+    "PRJ-14": {
+     "debut": 1,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 6,
+     "fin": 10
+    },
+    "PRJ-9": {
+     "debut": 7,
+     "fin": 18
+    },
+    "PRJ-11": {
+     "debut": 3,
+     "fin": 7
+    },
+    "PRJ-6": {
+     "debut": 11,
+     "fin": 26
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 19,
+     "fin": 27
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, ouverture, 2 de front, effort métier compté (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 2,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "notBefore": "2027-01-01"
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-10": {
+     "debut": 1,
+     "fin": 10
+    },
+    "PRJ-14": {
+     "debut": 1,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 6,
+     "fin": 10
+    },
+    "PRJ-9": {
+     "debut": 7,
+     "fin": 18
+    },
+    "PRJ-11": {
+     "debut": 3,
+     "fin": 7
+    },
+    "PRJ-6": {
+     "debut": 11,
+     "fin": 26
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 19,
+     "fin": 27
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, 2 de front, effort métier compté",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 2,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-10": {
+     "debut": 1,
+     "fin": 10
+    },
+    "PRJ-14": {
+     "debut": 1,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 6,
+     "fin": 10
+    },
+    "PRJ-9": {
+     "debut": 7,
+     "fin": 18
+    },
+    "PRJ-11": {
+     "debut": 3,
+     "fin": 7
+    },
+    "PRJ-6": {
+     "debut": 11,
+     "fin": 26
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 19,
+     "fin": 27
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, 2 de front, effort métier compté (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 2,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-10": {
+     "debut": 1,
+     "fin": 10
+    },
+    "PRJ-14": {
+     "debut": 1,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 6,
+     "fin": 10
+    },
+    "PRJ-9": {
+     "debut": 7,
+     "fin": 18
+    },
+    "PRJ-11": {
+     "debut": 3,
+     "fin": 7
+    },
+    "PRJ-6": {
+     "debut": 11,
+     "fin": 26
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 19,
+     "fin": 27
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, ouverture, 3 de front, effort métier compté",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 3,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "notBefore": "2027-01-01"
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 10
+    },
+    "PRJ-14": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 1,
+     "fin": 9
+    },
+    "PRJ-9": {
+     "debut": 1,
+     "fin": 20
+    },
+    "PRJ-11": {
+     "debut": 0,
+     "fin": 6
+    },
+    "PRJ-6": {
+     "debut": 7,
+     "fin": 24
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 11,
+     "fin": 24
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, ouverture, 3 de front, effort métier compté (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 3,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "notBefore": "2027-01-01"
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 10
+    },
+    "PRJ-14": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 1,
+     "fin": 9
+    },
+    "PRJ-9": {
+     "debut": 1,
+     "fin": 20
+    },
+    "PRJ-11": {
+     "debut": 0,
+     "fin": 6
+    },
+    "PRJ-6": {
+     "debut": 7,
+     "fin": 24
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 11,
+     "fin": 24
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, 3 de front, effort métier compté",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 3,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 10
+    },
+    "PRJ-14": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 1,
+     "fin": 9
+    },
+    "PRJ-9": {
+     "debut": 1,
+     "fin": 20
+    },
+    "PRJ-11": {
+     "debut": 0,
+     "fin": 6
+    },
+    "PRJ-6": {
+     "debut": 7,
+     "fin": 24
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 11,
+     "fin": 24
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, 3 de front, effort métier compté (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "8",
+   "entrees": {
+    "k": 3,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 10
+    },
+    "PRJ-14": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 1,
+     "fin": 9
+    },
+    "PRJ-9": {
+     "debut": 1,
+     "fin": 20
+    },
+    "PRJ-11": {
+     "debut": 0,
+     "fin": 6
+    },
+    "PRJ-6": {
+     "debut": 7,
+     "fin": 24
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 11,
+     "fin": 24
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer avec la demande simulée, 2 de front",
+   "relu_a_la_main": false,
+   "regle": "1.6",
+   "entrees": {
+    "k": 2,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "REQ-1",
+      "it": {
+       "Marc Petit": 75
+      },
+      "biz": {
+       "Jacques Dubois": 15
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 1,
+     "ecart_echeance": -1
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 1
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 2,
+     "fin": 4
+    },
+    "REQ-1": {
+     "debut": 0,
+     "fin": 49
+    },
+    "PRJ-13": {
+     "debut": 3,
+     "fin": 6
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 2,
+     "fin": 4
+    },
+    "PRJ-6": {
+     "debut": 3,
+     "fin": 15
+    },
+    "PRJ-7": {
+     "debut": 16,
+     "fin": 34
+    },
+    "PRJ-8": {
+     "debut": 0,
+     "fin": 11
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer avec la demande simulée, 2 de front (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "1.6",
+   "entrees": {
+    "k": 2,
+    "perim": "it",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "REQ-1",
+      "it": {
+       "Marc Petit": 75
+      },
+      "biz": {
+       "Jacques Dubois": 15
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      }
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 2,
+     "ecart_echeance": 0
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 1,
+     "ecart_echeance": -1
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 1
+    },
+    "PRJ-10": {
+     "debut": 0,
+     "fin": 3
+    },
+    "PRJ-14": {
+     "debut": 2,
+     "fin": 4
+    },
+    "REQ-1": {
+     "debut": 0,
+     "fin": 49
+    },
+    "PRJ-13": {
+     "debut": 3,
+     "fin": 6
+    },
+    "PRJ-9": {
+     "debut": 0,
+     "fin": 4
+    },
+    "PRJ-11": {
+     "debut": 3,
+     "fin": 6
+    },
+    "PRJ-6": {
+     "debut": 3,
+     "fin": 15
+    },
+    "PRJ-7": {
+     "debut": 16,
+     "fin": 34
+    },
+    "PRJ-8": {
+     "debut": 0,
+     "fin": 11
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, Projet Fondue en chacun pour soi, effort métier compté",
+   "relu_a_la_main": false,
+   "regle": "4.1",
+   "entrees": {
+    "k": 2,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "mode": "solo"
+     }
+    ],
+    "pause": true
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-10": {
+     "debut": 1,
+     "fin": 10
+    },
+    "PRJ-14": {
+     "debut": 1,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 6,
+     "fin": 10
+    },
+    "PRJ-9": {
+     "debut": 7,
+     "fin": 18
+    },
+    "PRJ-11": {
+     "debut": 3,
+     "fin": 7
+    },
+    "PRJ-6": {
+     "debut": 11,
+     "fin": 26
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 0,
+     "fin": 26,
+     "parts": {
+      "Hugo Mercier": [
+       0,
+       11
+      ],
+      "Maria Casanova": [
+       19,
+       26
+      ]
+     },
+     "tenu_par": [
+      "Maria Casanova"
+     ]
+    }
+   }
+  },
+  {
+   "nom": "Portefeuille réel, proposer, Projet Fondue en chacun pour soi, effort métier compté (pause interdite)",
+   "relu_a_la_main": false,
+   "regle": "4.1",
+   "entrees": {
+    "k": 2,
+    "perim": "full",
+    "today": "2026-12-07",
+    "people": {
+     "Catherine Blanc": 2.3077,
+     "Clara Dupont": 2.3077,
+     "Isabelle Moreau": 2.3077,
+     "Jacques Dubois": 2.3077,
+     "Jan Bakker": 2.3077,
+     "Luca Ferrari": 2.3077,
+     "Maria Casanova": 2.3077,
+     "Sophie Laurent": 2.3077,
+     "Amélie Rousseau": 2.3077,
+     "Hugo Mercier": 2.3077,
+     "Marc Petit": 2.3077,
+     "Lucas Bernard": 2.3077,
+     "Pierre Martin": 2.3077,
+     "Thomas Berger": 2.3077,
+     "Enora Le Floch": 1.1538
+    },
+    "projects": [
+     {
+      "id": "PRJ-16",
+      "it": {
+       "Marc Petit": 24.5
+      },
+      "biz": {
+       "Catherine Blanc": 3.78,
+       "Jacques Dubois": 4.62
+      }
+     },
+     {
+      "id": "PRJ-4",
+      "it": {
+       "Thomas Berger": 3.9,
+       "Lucas Bernard": 5.2,
+       "Pierre Martin": 3.9
+      },
+      "biz": {
+       "Enora Le Floch": 5.85,
+       "Lucas Bernard": 0.65
+      }
+     },
+     {
+      "id": "PRJ-5",
+      "it": {
+       "Jan Bakker": 3.78,
+       "Luca Ferrari": 3.78,
+       "Sophie Laurent": 5.04
+      },
+      "biz": {
+       "Maria Casanova": 12.6
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-3",
+      "it": {
+       "Clara Dupont": 3.63,
+       "Hugo Mercier": 3.63,
+       "Amélie Rousseau": 4.84
+      },
+      "biz": {
+       "Isabelle Moreau": 6.6
+      }
+     },
+     {
+      "id": "PRJ-15",
+      "it": {
+       "Sophie Laurent": 1.32,
+       "Pierre Martin": 1.08
+      },
+      "biz": {
+       "Maria Casanova": 1.8
+      },
+      "deadline": "2026-12-31"
+     },
+     {
+      "id": "PRJ-12",
+      "it": {
+       "Jan Bakker": 1.2,
+       "Clara Dupont": 0.9,
+       "Luca Ferrari": 0.9
+      },
+      "biz": {
+       "Clara Dupont": 1.8
+      }
+     },
+     {
+      "id": "PRJ-10",
+      "it": {
+       "Isabelle Moreau": 7.2
+      },
+      "biz": {
+       "Maria Casanova": 3.3,
+       "Isabelle Moreau": 2.7
+      }
+     },
+     {
+      "id": "PRJ-14",
+      "it": {
+       "Lucas Bernard": 3.38,
+       "Sophie Laurent": 2.535,
+       "Pierre Martin": 2.535
+      },
+      "biz": {
+       "Pierre Martin": 3.9
+      }
+     },
+     {
+      "id": "PRJ-13",
+      "it": {
+       "Thomas Berger": 4.2,
+       "Lucas Bernard": 4.2,
+       "Pierre Martin": 5.6
+      },
+      "biz": {
+       "Lucas Bernard": 7
+      }
+     },
+     {
+      "id": "PRJ-9",
+      "it": {
+       "Maria Casanova": 11
+      },
+      "biz": {
+       "Maria Casanova": 4.05,
+       "Isabelle Moreau": 4.95
+      }
+     },
+     {
+      "id": "PRJ-11",
+      "it": {
+       "Clara Dupont": 3.6,
+       "Hugo Mercier": 4.8,
+       "Amélie Rousseau": 3.6
+      },
+      "biz": {
+       "Amélie Rousseau": 6
+      }
+     },
+     {
+      "id": "PRJ-6",
+      "it": {
+       "Sophie Laurent": 28
+      },
+      "biz": {
+       "Maria Casanova": 16
+      }
+     },
+     {
+      "id": "PRJ-7",
+      "it": {
+       "Marc Petit": 14
+      },
+      "biz": {
+       "Jacques Dubois": 10
+      }
+     },
+     {
+      "id": "PRJ-8",
+      "it": {
+       "Hugo Mercier": 18
+      },
+      "biz": {
+       "Maria Casanova": 8
+      },
+      "mode": "solo"
+     }
+    ],
+    "pause": false
+   },
+   "sorties": {
+    "PRJ-16": {
+     "debut": 0,
+     "fin": 15
+    },
+    "PRJ-4": {
+     "debut": 0,
+     "fin": 5
+    },
+    "PRJ-5": {
+     "debut": 0,
+     "fin": 6,
+     "ecart_echeance": 4,
+     "servi_en_premier": true
+    },
+    "PRJ-3": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-15": {
+     "debut": 0,
+     "fin": 0,
+     "ecart_echeance": -2,
+     "servi_en_premier": true
+    },
+    "PRJ-12": {
+     "debut": 0,
+     "fin": 2
+    },
+    "PRJ-10": {
+     "debut": 1,
+     "fin": 10
+    },
+    "PRJ-14": {
+     "debut": 1,
+     "fin": 5
+    },
+    "PRJ-13": {
+     "debut": 6,
+     "fin": 10
+    },
+    "PRJ-9": {
+     "debut": 7,
+     "fin": 18
+    },
+    "PRJ-11": {
+     "debut": 3,
+     "fin": 7
+    },
+    "PRJ-6": {
+     "debut": 11,
+     "fin": 26
+    },
+    "PRJ-7": {
+     "debut": 0,
+     "fin": 16
+    },
+    "PRJ-8": {
+     "debut": 0,
+     "fin": 26,
+     "parts": {
+      "Hugo Mercier": [
+       0,
+       11
+      ],
+      "Maria Casanova": [
+       19,
+       26
+      ]
+     },
+     "tenu_par": [
+      "Maria Casanova"
+     ]
+    }
+   }
+  }
+ ]
+}
