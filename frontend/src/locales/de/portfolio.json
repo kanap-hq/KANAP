@@ -1522,6 +1522,89 @@
         "blockerHasExpiredFixedPlan": "{{blocker}} hat einen abgelaufenen festen Plan",
         "blockerIsUnschedulable": "{{blocker}} kann nicht eingeplant werden: {{reason}}"
       }
+    },
+    "board": {
+      "title": "Roadmap",
+      "loadFailed": "Die Roadmap konnte nicht geladen werden.",
+      "scale": {
+        "label": "Maßstab",
+        "week": "Wochen",
+        "month": "Monate"
+      },
+      "columns": {
+        "rank": "#",
+        "project": "Projekt",
+        "gap": "Abweichung"
+      },
+      "projects": "Projekte der Roadmap",
+      "load": "Auslastung nach Team und Person",
+      "hiddenProject": "Projekt, das Sie nicht einsehen können",
+      "noTeam": "Kein Team",
+      "tags": {
+        "independent": "jeder für sich",
+        "noDates": "ohne Termine",
+        "servedFirst": "vorgezogen"
+      },
+      "gap": {
+        "late": "+{{weeks}} Wo.",
+        "early": "−{{weeks}} Wo.",
+        "same": "=",
+        "unknownEnd": "Ende unbekannt",
+        "unscheduled": "Nicht eingeplant"
+      },
+      "reasons": {
+        "no_availability": "niemand verfügbar",
+        "blocked": "wartet auf ein Projekt, das nie endet",
+        "loop": "Abhängigkeitsschleife",
+        "unstaffed_side": "auf einer Seite niemand benannt",
+        "beyond_horizon": "endet nach dem Horizont"
+      },
+      "unscheduled": "Nicht eingeplant: {{reason}}",
+      "persons_one": "{{count}} Person",
+      "persons_other": "{{count}} Personen",
+      "daysPerWeek": "{{days}} T/Woche",
+      "empty": {
+        "onHold": "Alle Projekte der Roadmap sind pausiert.",
+        "noEffort": "Kein Projekt hat noch Aufwand zu planen.",
+        "none": "Kein Projekt zu planen."
+      },
+      "legend": {
+        "work": "Arbeit",
+        "wait": "Warten oder Pause",
+        "late": "Ende, das nicht hält",
+        "servedFirst": "Vorgezogen",
+        "inForce": "Geltende Termine",
+        "deadlineHeld": "Frist eingehalten",
+        "deadlineMissed": "Frist verfehlt",
+        "independent": "Jeder für sich",
+        "today": "Heute",
+        "load": "Auslastung der Kapazität"
+      },
+      "tip": {
+        "work": "Arbeit vom {{from}} bis {{to}}",
+        "workUnknownEnd": "Arbeit ab {{from}}, Ende unbekannt",
+        "waiting_one": "Wartet {{count}} Woche auf einen Platz",
+        "waiting_other": "Wartet {{count}} Wochen auf einen Platz",
+        "paused_one": "{{count}} Woche pausiert",
+        "paused_other": "{{count}} Wochen pausiert",
+        "inForce": "Geltende Termine: {{from}} bis {{to}}",
+        "part": "{{who}}: {{from}} bis {{to}}",
+        "deadlineHeld": "Frist {{date}}: eingehalten",
+        "deadlineMissed_one": "Frist {{date}}: um {{count}} Woche verfehlt",
+        "deadlineMissed_other": "Frist {{date}}: um {{count}} Wochen verfehlt",
+        "weekOf": "Woche vom {{date}}",
+        "cell": "{{period}}: {{load}} T Last, {{capacity}} T Kapazität ({{percent}})"
+      },
+      "a11y": {
+        "rank": "Rang {{rank}}",
+        "ends": "endet am {{date}}",
+        "late_one": "{{count}} Woche Verspätung",
+        "late_other": "{{count}} Wochen Verspätung",
+        "early_one": "{{count}} Woche früher",
+        "early_other": "{{count}} Wochen früher",
+        "same": "hält das geltende Ende",
+        "capacity": "Kapazität {{days}} Tage pro Woche"
+      }
     }
   },
   "reports": {
