@@ -308,9 +308,17 @@ describe('PreviewCard in French', () => {
       changes: {
         companies: { label: 'Companies', from: 'Kaas BV', to: null, format: 'text' },
         interfaces_restricted: { label: 'Interfaces that lose the company', from: 'INT-1 - Both feed (Kaas BV)', to: null, format: 'text' },
-        interfaces_deleted: { label: 'Interfaces deleted, their only company removed', from: 'INT-2 - Armor feed (2 legs)', to: null, format: 'text' },
+        interfaces_deleted: {
+          label: 'Interfaces deleted, their only company removed',
+          from: 'INT-2 - Armor feed (2 legs, 1 connection links)',
+          to: null,
+          format: 'text',
+          relation_items: { from: [{ name: 'INT-2 - Armor feed', role: null, contents: { legs: 2, connection_links: 1 } }], to: [] },
+        },
       },
     }));
+    // What goes with the interface deleted reads in the words of the application's removal window.
+    expect(screen.getByText('INT-2 - Armor feed (2 tronçons, 1 lien vers une connexion)')).toBeInTheDocument();
     expect(screen.getByText('Sociétés')).toBeInTheDocument();
     expect(screen.getByText('Interfaces qui perdent la société')).toBeInTheDocument();
     expect(screen.getByText('Interfaces supprimées, leur seule société retirée')).toBeInTheDocument();

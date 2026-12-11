@@ -858,13 +858,18 @@ export class AiRelationMutationSupportService {
     }
     const deleted = thread.filter((item) => item.action === 'delete');
     if (deleted.length > 0) {
+      // The card words what goes with each interface (`contents`, the counts above zero); `from` keeps an English text of it.
       const items = deleted.map((item) => {
-        const contents = Object.entries(item.contents ?? {}).filter(([, total]) => Number(total) > 0).map(([kind, total]) => `${total} ${kind.replace(/_/g, ' ')}`);
-        return { name: contents.length > 0 ? `${named(item)} (${contents.join(', ')})` : named(item), role: null };
+        const contents = Object.fromEntries(Object.entries(item.contents ?? {}).filter(([, total]) => Number(total) > 0).map(([kind, total]) => [kind, Number(total)]));
+        return { name: named(item), role: null, ...(Object.keys(contents).length > 0 ? { contents } : {}) };
+      });
+      const english = items.map((item) => {
+        const words = Object.entries(item.contents ?? {}).map(([kind, total]) => `${total} ${kind.replace(/_/g, ' ')}`);
+        return words.length > 0 ? `${item.name} (${words.join(', ')})` : item.name;
       });
       changes.interfaces_deleted = {
         label: 'Interfaces deleted, their only company removed',
-        from: items.map((item) => item.name).join(', '),
+        from: english.join(', '),
         to: null,
         format: 'text',
         relation_items: { from: items, to: [] },

@@ -112,10 +112,17 @@ async function testApplicationCompanyRemoval() {
     await assert.rejects(() => env.kad.prepareUpdatePreview({ manager: env.m, tenantId: env.tenantId, userId: member } as any, ask),
       (error: any) => error.getStatus() === 403 && /deletes the interfaces/.test(error.message), 'a deletion beyond the person\'s rights refuses the card');
 
+    await env.m.query(
+      `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+       VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 0)`, [env.tenantId, gone]);
     const context = { manager: env.m, tenantId: env.tenantId, userId: admin } as any;
     const prepared = await env.kad.prepareUpdatePreview(context, ask);
     const card = env.kad.presentPreview(preview(prepared));
-    assert.match(String(card.changes.interfaces_deleted?.from), /Armor feed/, 'the card names the interface deleted');
+    assert.match(String(card.changes.interfaces_deleted?.from), /Armor feed \(1 legs\)/, 'the card names the interface deleted, for the model in English');
+    // The card words the contents in the person's language: the item keeps the name alone and the counts apart.
+    const deletedItem = card.changes.interfaces_deleted?.relation_items?.from[0];
+    assert.match(String(deletedItem?.name), /Armor feed$/, 'the name alone');
+    assert.deepEqual(deletedItem?.contents, { legs: 1 }, 'the counts above zero');
     assert.match(String(card.changes.interfaces_restricted?.from), /Both feed \(Armor\)/, 'and the one that loses the company');
 
     await env.kad.executePreview(context, preview(prepared));

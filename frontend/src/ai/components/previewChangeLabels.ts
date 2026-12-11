@@ -599,6 +599,12 @@ export function usePreviewChangeLabels(preview?: AiMutationPreview) {
       if (items.length === 0) return null;
       return items.map((item) => {
         if (item.host) return t('ai:previewCard.relationItems.hostContains', { host: item.host, name: item.name });
+        // An interface a company removal deletes, with what goes with it, in the words of the application's removal window.
+        const contents = Object.entries(item.contents ?? {}).filter(([, total]) => Number(total) > 0);
+        if (contents.length > 0) {
+          const words = contents.map(([kind, total]) => t(`it:workspace.application.removal.contents.${kind}`, { count: Number(total), defaultValue: `${total} ${kind}` }));
+          return `${item.name} (${words.join(', ')})`;
+        }
         const role = item.role;
         if (!role) return item.name;
         if (role.kind === 'server_role') {
