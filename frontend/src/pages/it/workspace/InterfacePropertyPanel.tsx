@@ -9,16 +9,14 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { classificationText } from '../../../utils/applicationClassification';
-import { useLookupHydration, useLookupPicker } from '../../../hooks/useLookupPicker';
+import { useLookupHydration } from '../../../hooks/useLookupPicker';
 import { formatUserOption, USERS_LOOKUP_ENDPOINT, type UserOption } from '../../../components/fields/userLookup';
 import BusinessProcessSelect from '../../../components/fields/BusinessProcessSelect';
 import EnumAutocomplete from '../../../components/fields/EnumAutocomplete';
 import TeamMemberMultiSelect from '../../../components/fields/TeamMemberMultiSelect';
 import { PropertyGroup, PropertyRow } from '../../../components/design';
-import { OptionLabel } from '../../../components/fields/OptionWithHint';
-import MultiChoiceField, { lookupFieldProps } from '../../../components/fields/MultiChoiceField';
-import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
-import { formatItemRef } from '../../../utils/item-ref';
+import MultiChoiceField from '../../../components/fields/MultiChoiceField';
+import InterfaceCompaniesField from './InterfaceCompaniesField';
 import type { CountryOption } from '../../../constants/isoOptions';
 import { filterCountryOptions, useCountryOptions } from '../../../i18n/countries';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
@@ -28,18 +26,11 @@ import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalo
 import { formatShortInstantDate } from '../../../lib/dateFormat';
 import { useLocale } from '../../../i18n/useLocale';
 import type {
-  InterfaceCompany,
   InterfaceDataResidency,
   InterfaceDetail,
   InterfaceOwner,
 } from '../components/interface-workspace/types';
 
-
-type CompanyOption = {
-  id: string;
-  name: string;
-  item_number?: number | null;
-};
 
 type TeamMemberValue = {
   user_id: string;
@@ -87,13 +78,11 @@ export default function InterfacePropertyPanel({
   const [interfaceIdDraft, setInterfaceIdDraft] = React.useState(data?.interface_id || '');
   const [piiDescriptionDraft, setPiiDescriptionDraft] = React.useState(data?.pii_description || '');
   const owners = (data?.owners || []) as InterfaceOwner[];
-  const companies = (data?.companies || []) as InterfaceCompany[];
   const residency = (data?.data_residency || []) as InterfaceDataResidency[];
   const disabled = !canManage;
 
   // The owners' names, read by id (no people list): the names already read are kept, so adding or
-  // removing an owner reads only the new one and the others never flash. The companies are searched
-  // as the user types.
+  // removing an owner reads only the new one and the others never flash.
   const ownerIds = React.useMemo(() => owners.map((owner) => owner.user_id).filter(Boolean), [owners]);
   const knownOwnersRef = React.useRef(new Map<string, UserOption>());
   const ownerHydration = useLookupHydration<UserOption>({
@@ -104,8 +93,6 @@ export default function InterfacePropertyPanel({
   });
   for (const user of ownerHydration.items) knownOwnersRef.current.set(user.id, user);
   const unavailableOwners = ownerHydration.unavailable;
-  const companyIds = React.useMemo(() => companies.map((row) => row.company_id).filter(Boolean), [companies]);
-  const companyPicker = useLookupPicker<CompanyOption>({ endpoint: '/companies/lookup', value: companyIds, enabled: !isCreate });
 
   React.useEffect(() => {
     setInterfaceIdDraft(data?.interface_id || '');
@@ -276,31 +263,11 @@ export default function InterfacePropertyPanel({
               textFieldSx={drawerFieldValueSx}
             />
           </PropertyRow>
-          <PropertyRow label={t('it:workspace.interface.fields.impactedCompanies')}>
-            <MultiChoiceField<(typeof companyPicker.options)[number]>
-              {...lookupFieldProps(companyPicker.autocomplete)}
-              size="small"
-              options={companyPicker.options}
-              value={companyPicker.selected}
-              onChange={(value) => {
-                companyPicker.remember(value);
-                void runPersist(() => onReplaceCompanies(value.map((item) => item.id)));
-              }}
-              getOptionLabel={(option) => companyPicker.label(option, (company) => company.name ?? '')}
-              getOptionKey={(option) => option.id}
-              renderOption={(option) => (
-                <OptionLabel
-                  label={option.name}
-                  trailing={option.item_number ? (
-                    <Box component="span" sx={{ fontFamily: MONO_FONT_FAMILY, fontVariantNumeric: 'tabular-nums' }}>
-                      {formatItemRef('company', option.item_number)}
-                    </Box>
-                  ) : null}
-                />
-              )}
-              sx={drawerFieldValueSx}
-              placeholder={t('it:workspace.interface.fields.addCompanies')}
-              disabled={!canManage || companyPicker.hydrating}
+          <PropertyRow label={t('it:workspace.interface.fields.companies')}>
+            <InterfaceCompaniesField
+              data={data}
+              canManage={canManage}
+              onReplace={(companyIds) => { void runPersist(() => onReplaceCompanies(companyIds)); }}
             />
           </PropertyRow>
         </PropertyGroup>

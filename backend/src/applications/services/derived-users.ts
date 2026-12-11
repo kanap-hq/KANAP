@@ -23,7 +23,9 @@ export function pickMetricForYear<T>(byYear: Map<number, T> | undefined, referen
 
 /**
  * Derived users of applications: the single rule behind the grid column and the
- * application's own total.
+ * application's own total. A company chosen without departments counts whole (its IT users in
+ * `it_users` mode, else its headcount); a company with chosen departments counts by them (the
+ * headcount of each department). The whole group is one row per company, read the same way.
  *
  * The total is the current audience: the metrics of the current year, or the most recent
  * ones entered (see pickMetricForYear). `applications.users_year` is no longer read. No
@@ -63,8 +65,7 @@ export async function buildDerivedUsersByApp(
     for (const l of departmentLinks as any[]) (departmentsByApp[l.application_id] ||= []).push(l.department_id);
   }
 
-  // A department that belongs to one of the application's companies is skipped, so the
-  // company metrics are not double counted.
+  // A company with chosen departments counts by them, so the company metrics are not counted too.
   const departmentIds = [...new Set(Object.values(departmentsByApp).flat())];
   const departmentCompany: Record<string, string> = {};
   if (departmentIds.length > 0) {
@@ -98,12 +99,12 @@ export async function buildDerivedUsersByApp(
       out[app.id] = Math.max(0, Number(app.users_override || 0));
       continue;
     }
-    const appCompanyIds = companiesByApp[app.id] || [];
-    const appCompanyIdSet = new Set(appCompanyIds);
-    const appDepartmentIds = (departmentsByApp[app.id] || []).filter((id) => !appCompanyIdSet.has(departmentCompany[id]));
+    const appDepartmentIds = [...new Set(departmentsByApp[app.id] || [])];
+    const byDepartments = new Set(appDepartmentIds.map((id) => departmentCompany[id]));
     let total = 0;
     const referenceYear = app.reference_year ?? currentYear;
-    for (const companyId of appCompanyIdSet) {
+    for (const companyId of new Set(companiesByApp[app.id] || [])) {
+      if (byDepartments.has(companyId)) continue;
       const metric = pickMetricForYear(companyMetrics[companyId], referenceYear);
       if (!metric) continue;
       total += app.users_mode === 'it_users' ? (metric.itUsers ?? metric.headcount) : metric.headcount;
@@ -120,8 +121,8 @@ export async function buildDerivedUsersByApp(
 /**
  * The derived users of the application `alias` (a row of `applications`) in SQL, for the list's
  * filter: the rule of `buildDerivedUsersByApp` for `currentYear`. Manual: the override, at least
- * 0. Otherwise the metric of each linked company (its IT users in `it_users` mode, else its
- * headcount) plus the headcount of each linked department whose company is not linked, each read
+ * 0. Otherwise the metric of each linked company with no linked department (its IT users in
+ * `it_users` mode, else its headcount) plus the headcount of each linked department, each read
  * for the year as `pickMetricForYear` picks it (that year, else the closest earlier one, else the
  * closest later one). Both must stay the same rule.
  */
@@ -135,12 +136,12 @@ export function derivedTotalUsersSql(alias: string, currentYear: number = new Da
   return `(CASE WHEN ${alias}.users_mode = 'manual' THEN GREATEST(0, COALESCE(${alias}.users_override, 0))
     ELSE COALESCE((SELECT SUM(${pick('company_metrics', 'company_id', 'lc.company_id', companyMetric)})
         FROM (SELECT DISTINCT l.company_id FROM application_companies l
-          WHERE l.application_id = ${alias}.id AND l.tenant_id = ${alias}.tenant_id) lc), 0)
+          WHERE l.application_id = ${alias}.id AND l.tenant_id = ${alias}.tenant_id
+            AND NOT EXISTS (SELECT 1 FROM application_departments ad
+              JOIN departments d ON d.id = ad.department_id AND d.tenant_id = ad.tenant_id
+              WHERE ad.application_id = ${alias}.id AND ad.tenant_id = ${alias}.tenant_id AND d.company_id = l.company_id)) lc), 0)
       + COALESCE((SELECT SUM(${pick('department_metrics', 'department_id', 'ld.department_id', 'COALESCE(m.headcount, 0)')})
         FROM (SELECT DISTINCT l.department_id FROM application_departments l
-          LEFT JOIN departments d ON d.id = l.department_id AND d.tenant_id = l.tenant_id
-          WHERE l.application_id = ${alias}.id AND l.tenant_id = ${alias}.tenant_id
-            AND NOT EXISTS (SELECT 1 FROM application_companies c
-              WHERE c.application_id = ${alias}.id AND c.tenant_id = ${alias}.tenant_id AND c.company_id = d.company_id)) ld), 0)
+          WHERE l.application_id = ${alias}.id AND l.tenant_id = ${alias}.tenant_id) ld), 0)
   END)`;
 }

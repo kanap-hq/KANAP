@@ -355,6 +355,7 @@
     "applications": {
       "_owners": null,
       "access_methods": null,
+      "all_companies": null,
       "attachments": null,
       "category": null,
       "classification_justification": null,
@@ -2573,6 +2574,9 @@
           "vdi": "VDI / Remote Desktop",
           "web": "Web"
         }
+      },
+      "all_companies": {
+        "kind": "boolean"
       },
       "attachments": {
         "kind": "payload"

@@ -19,8 +19,11 @@ import { richTextCell } from '../common/csv/rich-text-cell';
 import { sameApplicationDescription } from './application-description';
 import { sameStoredValue, sameStoredValues } from '../common/csv-sheet/unchanged';
 import { ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
+import { companiesCell, departmentsCell } from './application-audience-csv';
 
 const OWNER_COLUMN = /^(business|it)_owner_email_/;
+/** The columns a handler of `ApplicationsCsvService` writes, beside the owners. */
+const AUDIENCE_COLUMNS = new Set(['data_residency', 'companies', 'departments']);
 
 /** The status as the screen names it, in the language of the file. */
 const APPLICATION_STATUS_LABELS: Record<CsvExportContext['language'], Record<string, string>> = {
@@ -192,7 +195,7 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
 /**
  * The file's columns a row that updates an application changes (lot I3 of 26.11.9, "Update APP-n"):
  * the values it writes as the commit stores them (catalog names resolved), compared with the stored
- * ones; when only its owners or data residency change, the columns that name them.
+ * ones; when only its owners, data residency, companies or departments change, the columns that name them.
  */
 export function changedApplicationColumns(row: CsvImportRow, settings: ItOpsSettings): string[] {
   const stored = row.existingEntity ?? {};
@@ -211,7 +214,7 @@ export function changedApplicationColumns(row: CsvImportRow, settings: ItOpsSett
   }
   if (columns.size === 0) {
     for (const column of Object.keys(row.raw)) {
-      if ((OWNER_COLUMN.test(column) || column === 'data_residency') && importCell(row.raw, column).kind !== 'blank') columns.add(column);
+      if ((OWNER_COLUMN.test(column) || AUDIENCE_COLUMNS.has(column)) && importCell(row.raw, column).kind !== 'blank') columns.add(column);
     }
   }
   return [...columns];
@@ -378,6 +381,8 @@ const APPLICATION_CSV_HEADERS: Record<string, Record<CsvLanguage, string>> = {
     de: 'Enthält personenbezogene Daten',
     es: 'Contiene datos personales',
   },
+  companies: { en: 'Companies', fr: 'Sociétés', de: 'Unternehmen', es: 'Empresas' },
+  departments: { en: 'Departments', fr: 'Départements', de: 'Abteilungen', es: 'Departamentos' },
   data_residency: {
     en: 'Data residency (country codes)',
     fr: 'Résidence des données (codes pays)',
@@ -586,6 +591,30 @@ export const applicationCsvConfig: CsvEntityConfig = {
       group: 'Owners',
       exportFn: (entity: any) => ownerEmails(entity, ownerType)[n - 1] ?? '',
     }))),
+    // The companies and departments, written by `ApplicationsCsvService` through the writer of the
+    // audience (`application-audience-csv.ts`); the export loads `_audience`.
+    {
+      csvColumn: 'companies',
+      entityProperty: '_companies_csv',
+      type: CsvFieldType.COMPUTED,
+      exportable: true,
+      importable: true,
+      defaultExport: true,
+      label: 'Companies',
+      group: 'Users',
+      exportFn: (entity: any) => companiesCell(entity._audience),
+    },
+    {
+      csvColumn: 'departments',
+      entityProperty: '_departments_csv',
+      type: CsvFieldType.COMPUTED,
+      exportable: true,
+      importable: true,
+      defaultExport: true,
+      label: 'Departments',
+      group: 'Users',
+      exportFn: (entity: any) => departmentsCell(entity._audience),
+    },
     {
       csvColumn: 'users_mode',
       entityProperty: 'users_mode',
@@ -801,6 +830,7 @@ export const applicationCsvConfig: CsvEntityConfig = {
         'data_class', 'last_dr_test', 'contains_pii', 'data_residency',
         'business_owner_email_1', 'business_owner_email_2', 'business_owner_email_3', 'business_owner_email_4',
         'it_owner_email_1', 'it_owner_email_2', 'it_owner_email_3', 'it_owner_email_4',
+        'companies', 'departments',
       ],
     },
   ],
@@ -814,8 +844,10 @@ export const applicationCsvConfig: CsvEntityConfig = {
     const catalog = catalogFromMetadata(catalogToMetadata(settings));
     await validateApplicationRows(rows, context, settings);
     for (const row of rows) {
-      // Persist this through the relation handler, never as an application column.
+      // Persist these through their handlers, never as application columns.
       delete row.parsed._data_residency_csv;
+      delete row.parsed._companies_csv;
+      delete row.parsed._departments_csv;
       // The yes/no and the day as their typed columns read them, in the language of the file.
       const typed = { contains_pii: row.parsed.contains_pii, last_dr_test: row.parsed.last_dr_test };
       // The classification goes through its patch (revision, catalog codes): blank and absent cells keep

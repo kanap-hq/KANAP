@@ -5,6 +5,7 @@ const classificationSql = classificationSqlExpressions('a');
 import { AiEntityFilterRegistry } from '../ai-filter.types';
 import { VULNERABILITIES_LIST_FIELD } from '../../../vulnerabilities/vulnerability-list-column';
 import { vulnerabilitiesField, vulnerabilityCountMetric } from '../ai-vulnerability-counts.util';
+import { derivedTotalUsersSql } from '../../../applications/services/derived-users';
 
 export const applicationsRegistry: AiEntityFilterRegistry = {
   entityType: 'applications',
@@ -310,6 +311,52 @@ export const applicationsRegistry: AiEntityFilterRegistry = {
       groupable: false,
       aggregable: true,
     },
+    companies: {
+      ai: 'companies',
+      grid: 'companies',
+      type: 'set',
+      description: 'The companies the application serves, by name. Read with the right on companies (Master data). An application of the whole group (all_companies true) holds every company, '
+        + 'those created later too, so a filter on any company finds it and a grouping counts it in each. [null] matches the applications without a company. Values come from get_filter_values.',
+      dynamic: true,
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+      aliases: ['company', 'societes', 'societe'],
+    },
+    departments: {
+      ai: 'departments',
+      grid: 'departments',
+      type: 'set',
+      description: 'The departments the application chose, each as "Department · Company": a department is chosen among the departments of the application\'s companies, '
+        + 'and a company without a chosen department counts whole. Read with the right on departments (Master data). [null] matches the applications that chose none. Values come from get_filter_values.',
+      dynamic: true,
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+      aliases: ['department', 'departements'],
+    },
+    all_companies: {
+      ai: 'all_companies',
+      grid: 'all_companies',
+      type: 'set',
+      description: 'Whether the application serves the whole group: every company of the workspace, those created later too ("Whole group" on its page).',
+      values: ['true', 'false'],
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+      aliases: ['whole_group', 'tout_le_groupe'],
+    },
+    derived_total_users: {
+      ai: 'derived_total_users',
+      grid: 'derived_total_users',
+      type: 'number',
+      description: 'The users of the application as its page counts them: the count entered by hand (users_mode manual), else the IT users or the headcount of its companies '
+        + 'and chosen departments for the current year, or the nearest year with figures.',
+      sortable: false,
+      groupable: false,
+      aggregable: true,
+      aliases: ['users', 'users_count', 'utilisateurs'],
+    },
     data_residency: {
       ai: 'data_residency',
       grid: 'data_residency',
@@ -488,6 +535,22 @@ export const applicationsRegistry: AiEntityFilterRegistry = {
           `LEFT JOIN users u_it ON u_it.id = ao_it.user_id AND u_it.tenant_id = a.tenant_id`,
         ],
       },
+      companies: {
+        expression: 'co_g.name',
+        joins: [
+          `LEFT JOIN application_companies ac_g ON ac_g.application_id = a.id AND ac_g.tenant_id = a.tenant_id`,
+          `LEFT JOIN companies co_g ON co_g.id = ac_g.company_id AND co_g.tenant_id = a.tenant_id`,
+        ],
+      },
+      departments: {
+        expression: `de_g.name || ' · ' || dc_g.name`,
+        joins: [
+          `LEFT JOIN application_departments ad_g ON ad_g.application_id = a.id AND ad_g.tenant_id = a.tenant_id`,
+          `LEFT JOIN departments de_g ON de_g.id = ad_g.department_id AND de_g.tenant_id = a.tenant_id`,
+          `LEFT JOIN companies dc_g ON dc_g.id = de_g.company_id AND dc_g.tenant_id = a.tenant_id`,
+        ],
+      },
+      all_companies: { expression: `CASE WHEN a.all_companies THEN 'true' ELSE 'false' END` },
       data_residency: {
         expression: 'dr.country_iso',
         joins: [
@@ -516,6 +579,7 @@ export const applicationsRegistry: AiEntityFilterRegistry = {
       severe_vulnerabilities: vulnerabilityCountMetric('applications', 'severe'),
       ...Object.fromEntries(['business_criticality_rank', 'cyber_criticality_rank', 'data_class_rank', 'recovery_wave_order'].map((field) => [field, { expression: classificationSql[field], type: 'number' as const }])),
       users_year: { expression: 'a.users_year', type: 'number' },
+      derived_total_users: { expression: derivedTotalUsersSql('a'), type: 'number' },
       users_override: { expression: 'a.users_override', type: 'number' },
       rto_minutes: { expression: 'a.rto_minutes', type: 'number' },
       rpo_minutes: { expression: 'a.rpo_minutes', type: 'number' },

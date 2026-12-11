@@ -55,6 +55,10 @@ El predeterminado es **Producción**. Los enlaces mostrados en el panel lateral 
 
 Marque los estados del ciclo de vida de las interfaces que quiere mostrar (Activa, Planificada, Obsoleta, etc.). Por defecto **Activa**.
 
+### Empresa
+
+Elija una o varias empresas para mostrar solo las interfaces que sirven a alguna de ellas, con sus aplicaciones. Las empresas de una interfaz son aquellas a las que está restringida o, si no, las calculadas a partir de sus dos aplicaciones (consulte [Empresas de una interfaz](interfaces.md#companies-of-an-interface)). Por defecto: **Todas las empresas**.
+
 ### Aplicaciones
 
 Centre el mapa en aplicaciones o servicios específicos:
@@ -123,6 +127,7 @@ El mapa admite parámetros de URL para compartir vistas específicas:
 | `environment` | Preseleccionar un entorno | `prod`, `dev` |
 | `lifecycles` | Preseleccionar filtros de ciclo de vida (separados por comas) | `active,planned` |
 | `focusInterfaceId` | Resaltar una interfaz específica | UUID |
+| `companies` | Preseleccionar empresas (separadas por comas) | UUIDs |
 | `rootIds` | Preseleccionar aplicaciones en las que centrarse (separadas por comas) | UUIDs |
 | `depth` | Establecer el límite de profundidad | `1`, `2`, `all` |
 

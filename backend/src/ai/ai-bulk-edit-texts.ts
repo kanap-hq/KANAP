@@ -26,6 +26,9 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     dimension_not_applicable: 'Dimension not for this type of line',
     value_not_applicable: 'Value not for this type of line',
     value_not_found: 'Value deleted since',
+    company_inactive: 'Company disabled',
+    company_not_found: 'Company deleted since',
+    company_removal_has_effects: 'Company to remove from the application page: interfaces depend on it',
     other: 'Other reason',
   },
   fr: {
@@ -39,6 +42,9 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     dimension_not_applicable: 'Dimension non prévue pour ce type de ligne',
     value_not_applicable: 'Valeur non prévue pour ce type de ligne',
     value_not_found: 'Valeur supprimée depuis',
+    company_inactive: 'Société désactivée',
+    company_not_found: 'Société supprimée depuis',
+    company_removal_has_effects: 'Société à retirer depuis la fiche : des interfaces en dépendent',
     other: 'Autre raison',
   },
   de: {
@@ -52,6 +58,9 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     dimension_not_applicable: 'Dimension nicht für diese Zeilenart vorgesehen',
     value_not_applicable: 'Wert nicht für diese Zeilenart vorgesehen',
     value_not_found: 'Wert inzwischen gelöscht',
+    company_inactive: 'Unternehmen deaktiviert',
+    company_not_found: 'Unternehmen inzwischen gelöscht',
+    company_removal_has_effects: 'Unternehmen auf der Anwendungsseite entfernen: Schnittstellen hängen davon ab',
     other: 'Anderer Grund',
   },
   es: {
@@ -65,6 +74,9 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     dimension_not_applicable: 'Dimensión no prevista para este tipo de línea',
     value_not_applicable: 'Valor no previsto para este tipo de línea',
     value_not_found: 'Valor eliminado desde entonces',
+    company_inactive: 'Empresa desactivada',
+    company_not_found: 'Empresa eliminada desde entonces',
+    company_removal_has_effects: 'Empresa que se quita desde la ficha: hay interfaces que dependen de ella',
     other: 'Otro motivo',
   },
 };
@@ -201,10 +213,10 @@ export const APPLICATION_YES_NO_WORDS: Readonly<Record<AiWriteLanguage, Readonly
  * `it:classification.cyber_criticality`).
  */
 export const APPLICATION_BULK_FIELD_LABELS: WordTable = {
-  en: { owners_business: 'Business owners', owners_it: 'IT owners', category: 'Category', lifecycle: 'Lifecycle', criticality: 'Business criticality', cyber_criticality: 'Cyber criticality' },
-  fr: { owners_business: 'Responsables métier', owners_it: 'Responsables IT', category: 'Catégorie', lifecycle: 'Cycle de vie', criticality: 'Criticité business', cyber_criticality: 'Criticité cyber' },
-  de: { owners_business: 'Fachverantwortliche', owners_it: 'IT-Verantwortliche', category: 'Kategorie', lifecycle: 'Lebenszyklus', criticality: 'Geschäftskritikalität', cyber_criticality: 'Cyberkritikalität' },
-  es: { owners_business: 'Responsables de negocio', owners_it: 'Responsables IT', category: 'Categoría', lifecycle: 'Ciclo de vida', criticality: 'Criticidad de negocio', cyber_criticality: 'Criticidad cibernética' },
+  en: { owners_business: 'Business owners', owners_it: 'IT owners', companies: 'Companies', category: 'Category', lifecycle: 'Lifecycle', criticality: 'Business criticality', cyber_criticality: 'Cyber criticality' },
+  fr: { owners_business: 'Responsables métier', owners_it: 'Responsables IT', companies: 'Sociétés', category: 'Catégorie', lifecycle: 'Cycle de vie', criticality: 'Criticité business', cyber_criticality: 'Criticité cyber' },
+  de: { owners_business: 'Fachverantwortliche', owners_it: 'IT-Verantwortliche', companies: 'Unternehmen', category: 'Kategorie', lifecycle: 'Lebenszyklus', criticality: 'Geschäftskritikalität', cyber_criticality: 'Cyberkritikalität' },
+  es: { owners_business: 'Responsables de negocio', owners_it: 'Responsables IT', companies: 'Empresas', category: 'Categoría', lifecycle: 'Ciclo de vida', criticality: 'Criticidad de negocio', cyber_criticality: 'Criticidad cibernética' },
 };
 
 /**

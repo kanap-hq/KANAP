@@ -88,8 +88,11 @@ export type MultiChoiceFieldProps<T> = {
   onChange: (value: T[]) => void;
   /** The row of the list, also what the search matches. */
   getOptionLabel: (option: T) => string;
-  /** The short label of a chosen value in the closed field (a code, a name). Defaults to `getOptionLabel`. */
-  getValueLabel?: (option: T) => string;
+  /**
+   * The short label of a chosen value in the closed field (a code, a name). Defaults to
+   * `getOptionLabel`. Several names (a mode, then the values it stands for) read as several values.
+   */
+  getValueLabel?: (option: T) => string | string[];
   getOptionKey?: (option: T) => string;
   isOptionEqualToValue?: (option: T, value: T) => boolean;
   /** The content of a row after its check box. Defaults to `getOptionLabel`. */
@@ -462,7 +465,7 @@ export default function MultiChoiceField<T>({
     [isOptionEqualToValue],
   );
   const labelOf = getValueLabel ?? getOptionLabel;
-  const valueLabels = value.map((item) => labelOf(item));
+  const valueLabels = value.flatMap((item) => labelOf(item));
 
   const typed = inputValue.trim();
   // The add row shows only for a text the field would take.
@@ -673,7 +676,7 @@ export default function MultiChoiceField<T>({
     if (open) popoverActions.current?.updatePosition();
   }, [open, inputValue, options.length, loading]);
 
-  const keys = value.map((item, index) => (getOptionKey ? getOptionKey(item) : labelOf(item)) || String(index));
+  const keys = value.map((item, index) => (getOptionKey ? getOptionKey(item) : [labelOf(item)].flat().join(SEPARATOR)) || String(index));
   const listboxId = `${listId}-listbox`;
   const paperSlot = slotProps?.paper;
   const paperSx = paperSlot?.sx ? [flatPaperSx, ...(Array.isArray(paperSlot.sx) ? paperSlot.sx : [paperSlot.sx])] : flatPaperSx;

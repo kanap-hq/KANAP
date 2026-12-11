@@ -139,8 +139,12 @@ export class InterfacesService {
     return this.bindingsService.listCompanies(interfaceId, opts);
   }
 
-  bulkReplaceCompanies(interfaceId: string, companyIds: string[], userId?: string | null, opts?: ServiceOpts) {
+  bulkReplaceCompanies(interfaceId: string, companyIds: string[], userId?: string | null, opts?: ServiceOpts & { audit?: AuditSourceOptions }) {
     return this.bindingsService.bulkReplaceCompanies(interfaceId, companyIds, userId, opts);
+  }
+
+  companyFilterValues(opts?: ServiceOpts) {
+    return this.listService.companyFilterValues(opts);
   }
 
   // =========================================================================

@@ -8,7 +8,10 @@ import { lockApplicationNames } from './application-rules';
 import { requireImportCatalogs } from '../it-ops-settings/catalog-resolve';
 import { noteNameMatch, proposalFor, undoneMatch } from '../common/name-matching';
 import type { CsvImportContext, CsvImportRow, CsvSettledRow, ImportLookalikeChoice } from '../common/csv';
-import { importCell } from '../common/csv/csv-import-cells';
+import { importCell, noteCleared } from '../common/csv/csv-import-cells';
+import { codedErrorOf } from './application-rules';
+import { ApplicationsOwnersService, type ApplicationAudienceInput } from './services/applications-owners.service';
+import { audienceNamesOf, audienceRowInput, loadAudienceDirectory, loadStoredAudiences } from './application-audience-csv';
 import {
   ApplicationIndex,
   applicationState,
@@ -89,6 +92,9 @@ type LookalikeState = {
 /** A row the load wrote: the application it saved, and its cells (by column), for its owners and data residency. */
 type WrittenRow = { id: string; raw: Record<string, string> };
 
+/** The audience each row asks, by its cells (`raw`), when it changes the stored one (`application-audience-csv.ts`). */
+type AudienceWrites = Map<Record<string, string>, ApplicationAudienceInput>;
+
 /** The text of a cell, by the clearing rule: empty for a blank cell and for `-`. */
 function cellValue(raw: Record<string, string>, column: string): string {
   const cell = importCell(raw, column);
@@ -97,6 +103,9 @@ function cellValue(raw: Record<string, string>, column: string): string {
 
 @Injectable()
 export class ApplicationsCsvService {
+  /** The writer of the companies and departments, every write of them goes through it (made here: the same repository and audit). */
+  private readonly audienceWriter: ApplicationsOwnersService;
+
   constructor(
     @InjectRepository(Application) private readonly apps: Repository<Application>,
     @InjectRepository(ApplicationOwner) private readonly owners: Repository<ApplicationOwner>,
@@ -108,7 +117,9 @@ export class ApplicationsCsvService {
     private readonly listService: ApplicationsListService,
     private readonly itOpsSettings: ItOpsSettingsService,
     @Optional() private readonly integratedDocuments?: IntegratedDocumentsService,
-  ) {}
+  ) {
+    this.audienceWriter = new ApplicationsOwnersService(apps, audit);
+  }
 
   /**
    * Export applications to CSV format (V2).
@@ -227,11 +238,14 @@ export class ApplicationsCsvService {
       // Vulnerabilities to review and severe ones (shared module) of the applications the list
       // reads in the user's scope, empty for an application out of service.
       const vulnerabilityCounts = await applicationVulnerabilityCounts(manager, tenantId, appIds);
+      // The companies and departments by name, the whole group by its reserved word.
+      const audiences = await audienceNamesOf(manager, tenantId, appIds);
 
       // Attach to applications
       for (const app of applications) {
         (app as any)._owners = ownersByApp.get(app.id) || [];
         (app as any)._dataResidency = residencyByApp.get(app.id) || [];
+        (app as any)._audience = audiences.get(app.id);
         (app as any)[VULNERABILITY_CSV_PROPERTY] = vulnerabilityListFields(vulnerabilityCounts.get(app.id));
       }
     }
@@ -287,6 +301,7 @@ export class ApplicationsCsvService {
     const look: LookalikeState = { decisions: new Map(), followed: [], fields: new Map() };
     // The description of each application a row updates, as its page shows it (`settleDescriptions`).
     const descriptions = new Map<string, string | null>();
+    const audiences: AudienceWrites = new Map();
     const changesDescription = async (entity: any) => !(await sameApplicationDescription(descriptions.get(String(entity.id)), entity.description));
     const config = {
       ...applicationCsvConfig,
@@ -301,9 +316,11 @@ export class ApplicationsCsvService {
           if (look.decisions.get(row.rowNumber)?.action === 'update' && row.existingEntity) row.parsed.name = row.existingEntity.name;
         }
         this.supplierFromEditor(rows, context);
+        await this.checkAudiences(rows, context, audiences);
       },
       sameAsStored: async (rows: CsvImportRow[], context: CsvImportContext) => {
-        const same = await applicationCsvConfig.sameAsStored!(rows, context);
+        // A row whose companies or departments change is written, its other columns aside.
+        const same = (await applicationCsvConfig.sameAsStored!(rows, context)).map((value, i) => value && !audiences.has(rows[i].raw));
         const updates = rows.map((row, i) => [row, i] as const).filter(([row]) => look.decisions.get(row.rowNumber)?.action === 'update');
         if (updates.length > 0) {
           const settings = await requireImportCatalogs(context);
@@ -342,6 +359,7 @@ export class ApplicationsCsvService {
     if (result.ok && !params.dryRun) {
       await this.handleOwnerImport(written, opts);
       await this.handleDataResidencyImport(written, opts);
+      await this.handleAudienceImport(written, audiences, opts);
       await this.syncRenamedDocumentTitles(namesBefore, new Set(written.map((row) => row.id)), opts);
     }
 
@@ -591,6 +609,64 @@ export class ApplicationsCsvService {
         name: row.name,
         reference_label: String(row.sequential_id || '').trim() || row.id,
       }, opts.userId ?? null, { manager: opts.manager, audit: opts.audit });
+    }
+  }
+
+  /**
+   * The companies and departments each row gives (`application-audience-csv.ts`), at the check as at
+   * the load: a value the file cannot name, then the writer's own checks on what it names
+   * (`checkCompaniesAndDepartments`: a company or a department unknown, disabled and newly chosen, or
+   * outside the companies), each refused for its row with the writer's code, the other rows read on.
+   * The rows that change the stored audience are kept in `audiences`, written after the load.
+   */
+  private async checkAudiences(rows: CsvImportRow[], context: CsvImportContext, audiences: AudienceWrites): Promise<void> {
+    audiences.clear();
+    const asking = rows.filter((row) => importCell(row.raw, 'companies').kind !== 'blank' || importCell(row.raw, 'departments').kind !== 'blank');
+    if (asking.length === 0) return;
+    const directory = await loadAudienceDirectory(context.manager, context.tenantId);
+    const existing = asking.filter((row) => row.existingEntity?.id).map((row) => row.existingEntity);
+    const stored = await loadStoredAudiences(context.manager, context.tenantId, existing);
+    for (const row of asking) {
+      const appId = row.existingEntity?.id ? String(row.existingEntity.id) : null;
+      const input = audienceRowInput(row.raw, directory, appId ? stored.get(appId) ?? null : null);
+      if (!input) continue;
+      if ('errors' in input) {
+        for (const error of input.errors) row.errors.push({ row: row.rowNumber, column: error.column, message: error.message, code: error.code, params: error.params });
+        continue;
+      }
+      if (!input.changed) continue;
+      try {
+        await this.audienceWriter.checkCompaniesAndDepartments(appId, input.body, { manager: context.manager, tenantId: context.tenantId });
+      } catch (error: any) {
+        const refusal = codedErrorOf(error);
+        if (!refusal.code) throw error;
+        const column = refusal.code.includes('DEPARTMENT') ? 'departments' : 'companies';
+        row.errors.push({ row: row.rowNumber, column, message: error.message, code: refusal.code, ...(refusal.params ? { params: refusal.params as Record<string, string> } : {}) });
+        continue;
+      }
+      if (appId) noteCleared(row, input.removed);
+      audiences.set(row.raw, input.body);
+    }
+  }
+
+  /**
+   * The companies and departments of the rows the load wrote, through the writer of the audience, on
+   * the application each row wrote. The load holds each one FOR NO KEY UPDATE (`handleOwnerImport`):
+   * the writer takes no stronger lock here (`lockedByCaller`).
+   */
+  private async handleAudienceImport(
+    written: readonly WrittenRow[],
+    audiences: AudienceWrites,
+    opts: { manager: EntityManager; tenantId: string; userId?: string | null; audit?: AuditSourceOptions },
+  ) {
+    for (const { id, raw } of written) {
+      const body = audiences.get(raw);
+      if (!body) continue;
+      await this.audienceWriter.replaceCompaniesAndDepartments(id, body, opts.userId ?? null, {
+        manager: opts.manager,
+        lockedByCaller: true,
+        ...(opts.audit?.source ? { audit: { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null } } : {}),
+      });
     }
   }
 

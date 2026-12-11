@@ -138,6 +138,14 @@ export class Application {
   @Column('int', { nullable: true })
   users_override!: number | null;
 
+  /**
+   * Used by the whole group: the application holds every company of the tenant, and each new
+   * company joins it (migration 1856550000000). Written by its own route only
+   * (`ApplicationsOwnersService.replaceCompaniesAndDepartments`).
+   */
+  @Column('boolean', { default: false })
+  all_companies!: boolean;
+
   @Column('text', { default: 'enabled' })
   status!: 'enabled' | 'disabled';
 

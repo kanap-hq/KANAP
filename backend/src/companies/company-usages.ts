@@ -112,21 +112,27 @@ export const COMPANY_USAGE_QUERIES: readonly UsageQuery[] = [
            LIMIT $3`,
   },
   {
+    // The applications that chose the company, whole or by its departments. The rows of an
+    // application used by the whole group are no choice: the delete removes them (`CompaniesDeleteService`).
     type: 'applications',
     resource: 'applications',
-    sql: `SELECT a.id, NULL::text AS reference, a.name, a.lifecycle AS status, ${activeSql('a')} AS active,
+    sql: `SELECT a.id, a.sequential_id AS reference, a.name, a.lifecycle AS status, ${activeSql('a')} AS active,
                  count(*) OVER () AS total
             FROM applications a
            WHERE a.tenant_id = $1
-             AND EXISTS (SELECT 1 FROM application_companies l
-                          WHERE l.tenant_id = $1 AND l.application_id = a.id AND l.company_id = $2)
+             AND ((NOT a.all_companies AND EXISTS (SELECT 1 FROM application_companies l
+                          WHERE l.tenant_id = $1 AND l.application_id = a.id AND l.company_id = $2))
+                  OR EXISTS (SELECT 1 FROM application_departments l
+                               JOIN departments d ON d.tenant_id = l.tenant_id AND d.id = l.department_id
+                              WHERE l.tenant_id = $1 AND l.application_id = a.id AND d.company_id = $2))
            ORDER BY active DESC, lower(a.name), a.id
            LIMIT $3`,
   },
   {
     type: 'interfaces',
     resource: 'applications',
-    sql: `SELECT i.id, i.interface_id AS reference, i.name, i.lifecycle AS status, true AS active, count(*) OVER () AS total
+    // The interfaces whose restriction names the company (`interface-companies.ts`), by their `INT-n`.
+    sql: `SELECT i.id, COALESCE(i.interface_reference, i.interface_id) AS reference, i.name, i.lifecycle AS status, true AS active, count(*) OVER () AS total
             FROM interfaces i
            WHERE i.tenant_id = $1
              AND EXISTS (SELECT 1 FROM interface_companies l

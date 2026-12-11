@@ -770,6 +770,8 @@
         "last_dr_test": "Last recovery test",
         "contains_pii": "Contains personal data",
         "data_residency": "Data residency (country codes)",
+        "companies": "Companies",
+        "departments": "Departments",
         "users_mode": "Users mode",
         "users_year": "Users year",
         "users_override": "Users count (manual)",
@@ -1963,6 +1965,9 @@
       "dimension_not_applicable": "Dimension not for this type of line",
       "value_not_applicable": "Value not for this type of line",
       "value_not_found": "Value deleted since",
+      "company_inactive": "Company disabled",
+      "company_not_found": "Company deleted since",
+      "company_removal_has_effects": "Company to remove from the application page: interfaces depend on it",
       "other": "Other reason"
     },
     "tooMany": "More than 5,000 rows: narrow the filters, or select fewer rows.",

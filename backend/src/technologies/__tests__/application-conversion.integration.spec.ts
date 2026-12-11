@@ -145,6 +145,13 @@ async function seedLinkedApplication(runner: QueryRunner, tenantId: string, stor
   await runner.query(`INSERT INTO application_owners (tenant_id, application_id, user_id, owner_type) VALUES ($1, $2, $3, 'it'), ($1, $2, $4, 'business')`, [tenantId, app, userA, userB]);
   const company = await one(runner, `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Co', 'FR', 'Lyon') RETURNING id`, [tenantId]);
   await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [tenantId, app, company]);
+  // A second company chosen by two of its departments: the audience counts the departments, not the company too.
+  const split = await one(runner, `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Split', 'FR', 'Lyon') RETURNING id`, [tenantId]);
+  await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [tenantId, app, split]);
+  for (const name of ['Sales', 'Plant']) {
+    const department = await one(runner, `INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, $3) RETURNING id`, [tenantId, split, name]);
+    await runner.query(`INSERT INTO application_departments (tenant_id, application_id, department_id) VALUES ($1, $2, $3)`, [tenantId, app, department]);
+  }
   const supplier = await one(runner, `INSERT INTO suppliers (tenant_id, name) VALUES ($1, 'Broadcom') RETURNING id`, [tenantId]);
   const contract = await one(runner, `INSERT INTO contracts (tenant_id, name, company_id, supplier_id, start_date) VALUES ($1, 'VCF', $2, $3, DATE '2026-01-01') RETURNING id`, [tenantId, company, supplier]);
   await runner.query(`INSERT INTO application_contracts (tenant_id, application_id, contract_id) VALUES ($1, $2, $3)`, [tenantId, app, contract]);
@@ -205,7 +212,7 @@ async function testPreviewAndConvert() {
     assert.deepEqual(preview.unlinked, { managed_documents: 1 });
     assert.deepEqual(
       { ...preview.losses },
-      { instances: 3, disabled_instance_servers: 1, suites: 1, predecessor: 1, successors: 1, data_residency: 1, audience: 1,
+      { instances: 3, disabled_instance_servers: 1, suites: 1, predecessor: 1, successors: 1, data_residency: 1, audience: 3,
         links_without_url: 1, knowledge_links: 0, tasks: 0, requests: 0, business_processes: 0, technologies: 0 },
     );
 

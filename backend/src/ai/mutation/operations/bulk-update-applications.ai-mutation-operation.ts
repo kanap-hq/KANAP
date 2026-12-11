@@ -57,6 +57,8 @@ import { AiTaskMutationSupportService } from '../ai-task-mutation-support.servic
  * Kad's change in bulk of applications (lot K1 of 26.11.9): the "Change the selection" of the
  * applications list, under a card the person approves. One field per card, among the dialog's:
  * business owners and IT owners (a list of people that replaces the role's, empty allowed), the
+ * companies (a list of companies by name or reference that replaces the application's, empty
+ * allowed, for a person who reads the companies; the departments of a company removed go with it), the
  * category (one of the categories still offered, never empty; decision D15), the lifecycle (one of
  * the workspace's states, never empty), the business and the cyber criticality (one of the levels
  * still offered, or empty). A category, a state or a level is given by its name or its code. The
@@ -80,7 +82,11 @@ const CARD_EXAMPLES = 5;
 /** The most people one role receives from a card. */
 const MAX_OWNERS = 20;
 
-const FIELDS = ['owners_business', 'owners_it', 'category', 'lifecycle', 'criticality', 'cyber_criticality'] as const;
+const FIELDS = ['owners_business', 'owners_it', 'companies', 'category', 'lifecycle', 'criticality', 'cyber_criticality'] as const;
+/** The most companies one card gives. */
+const MAX_COMPANIES = 200;
+/** The whole group, as the application's page names it, for the value before of an application of the whole group. */
+const WHOLE_GROUP: Record<AiWriteLanguage, string> = { en: 'Whole group', fr: 'Tout le groupe', de: 'Gesamte Gruppe', es: 'Todo el grupo' };
 type BulkField = (typeof FIELDS)[number];
 /** The catalog of the value a field holds, by field (the owners are people). */
 const FIELD_CATALOG = {
@@ -132,17 +138,27 @@ const ONLY_NAMED_CRITERIA = 'Use only the criteria the person named: never add a
   + 'A filter on the field being changed is a criterion only when the person named it ("the proposed applications to active").';
 
 /** A field this tool does not take is said, then changed card by card (lot K1): on dev, Kad hid that the category is not changed in bulk. */
-const OTHER_FIELD = 'Any other field is not changed in bulk: say so in the answer, with the fields that are (business owners, IT owners, category, lifecycle, business criticality, cyber criticality), '
+const OTHER_FIELD = 'Any other field is not changed in bulk: say so in the answer, with the fields that are (business owners, IT owners, companies, category, lifecycle, business criticality, cyber criticality), '
   + 'then prepare one card per application as usual. Never present cards of one application each, nor a prepare_mutation_plan of them, as a change in bulk.';
+
+/**
+ * The companies of an application, in plain words for the model: the companies come first; its
+ * departments are chosen among those of its companies; "Whole group" holds every company, those
+ * created later too, and is set on the application's page.
+ */
+const COMPANIES_RULE = 'companies replaces the companies of each application (names or COMP-n references; [] for none). '
+  + 'The companies come first: a department is chosen among the departments of the application\'s companies, so the departments of a company removed go with it, and those of the companies kept stay. '
+  + 'An application of the whole group ("Whole group": every company, those created later too) leaves it when a company is removed; the whole group itself is set on the application\'s page, not by this card.';
 
 const NO_CRITERION = 'Name the applications to change: a filter of the applications (lifecycle, criticality, supplier, owner...) or their references (rows). '
   + 'Kad does not change every application of the list at once: ask the person which applications.';
 
 export const BulkUpdateApplicationsInputSchema = z.object({
   field: z.enum(FIELDS)
-    .describe('The one field this card changes: owners_business, owners_it, category, lifecycle, criticality (business criticality) or cyber_criticality.'),
-  value: z.union([z.string().trim().min(1).max(500), z.array(z.string().trim().min(1).max(320)).max(MAX_OWNERS), z.null()])
+    .describe('The one field this card changes: owners_business, owners_it, companies, category, lifecycle, criticality (business criticality) or cyber_criticality.'),
+  value: z.union([z.string().trim().min(1).max(500), z.array(z.string().trim().min(1).max(320)).max(MAX_COMPANIES), z.null()])
     .describe('The new value. owners_business and owners_it: the people (names or emails) who replace the role\'s, [] or null for nobody. '
+      + 'companies: the companies (names or COMP-n) that replace the application\'s, [] or null for none. '
       + 'category: a category of the workspace by its name or code, never null. lifecycle: a state of the workspace by its name or code, never null. '
       + 'criticality and cyber_criticality: a level by its name or code, null empties it.'),
   rows: z.array(z.string().trim().min(1).max(40)).min(1).max(BULK_MAX_ROWS).optional()
@@ -192,13 +208,13 @@ function sameWords(value: string): Words {
 @Injectable()
 export class BulkUpdateApplicationsAiMutationOperation implements AiMutationOperation<BulkUpdateApplicationsInput> {
   readonly toolName = TOOL;
-  readonly description = 'Create a card that changes one field on two applications or more at once (business owners, IT owners, category, lifecycle, business criticality or cyber criticality), '
+  readonly description = 'Create a card that changes one field on two applications or more at once (business owners, IT owners, companies, category, lifecycle, business criticality or cyber criticality), '
     + 'as the "Change the selection" of the applications list. Requires explicit user approval before execution. '
     + `${ONLY_NAMED_CRITERIA} A request on all the applications, with no other criterion, gets a question asking for one, and no card. ${OTHER_FIELD}`;
   readonly inputSchema = BulkUpdateApplicationsInputSchema;
   readonly inputSummary = {
-    field: 'One of owners_business, owners_it, category, lifecycle, criticality, cyber_criticality.',
-    value: 'owners_*: the people who replace the role\'s ([] for nobody); category: a category by name or code; lifecycle: a state by name or code; '
+    field: 'One of owners_business, owners_it, companies, category, lifecycle, criticality, cyber_criticality.',
+    value: 'owners_*: the people who replace the role\'s ([] for nobody); companies: the companies that replace the application\'s ([] for none); category: a category by name or code; lifecycle: a state by name or code; '
       + 'criticality, cyber_criticality: a level by name or code, or null.',
     rows: `Or: up to ${BULK_MAX_ROWS} application references (APP-12).`,
     filters: `Or: the query_entities filters of applications (${ACCEPTED_FILTERS}).`,
@@ -209,13 +225,13 @@ export class BulkUpdateApplicationsAiMutationOperation implements AiMutationOper
     fields: [CARD_FIELD],
     reversible: false,
     prompt_hint: 'Use `bulk_update_applications` to change one field on several applications at once, as the "Change the selection" of the applications list: '
-      + 'business owners or IT owners (the people given replace the role\'s people; [] leaves the role empty), the category (a category still offered, never empty), '
+      + 'business owners or IT owners (the people given replace the role\'s people; [] leaves the role empty), the companies (the companies given replace the application\'s; [] leaves none), the category (a category still offered, never empty), '
       + 'the lifecycle (a state of the workspace, never empty), the business criticality or the cyber criticality (a level still offered, or null). '
       + 'One field per card. Give a category, a state or a level by its name or its code. '
       + `Describe the applications with the query_entities filters of applications (\`filters\`: ${ACCEPTED_FILTERS}; take the exact values from get_filter_values) or name them (\`rows\`: APP-12), not both; at most ${BULK_MAX_ROWS} applications. `
       + 'A filter covers the enabled applications of the list, the retired ones left out unless it names the lifecycle. '
       + `${ONLY_NAMED_CRITERIA} A request on all the applications, with no other criterion, gets a question asking for one, and no card. `
-      + `${OTHER_FIELD} `
+      + `${OTHER_FIELD} ${COMPANIES_RULE} `
       + 'For one of these fields set to the same value on two applications or more, named or described by a filter, use this tool: one card, never update_business_record application by application nor prepare_mutation_plan. '
       + 'Different values, several fields or another field stay one card per application. '
       + `The card lists each application it changes (up to ${AI_BULK_EDIT_LIST_MAX}) with its value before, and the person may leave any of them out before approving; it cannot be undone. ` + BULK_EDIT_ANSWER,
@@ -423,6 +439,27 @@ export class BulkUpdateApplicationsAiMutationOperation implements AiMutationOper
           before.set(id, { before: key });
         }
       }
+    } else if (field === 'companies') {
+      const ids = Array.from(new Set(changed.flatMap((row) => row.companies)));
+      const found: Array<{ id: string; name: string }> = ids.length === 0 ? [] : await context.manager.query(
+        `SELECT id::text AS id, name FROM companies WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY lower(name), name`,
+        [context.tenantId, ids],
+      );
+      const order = new Map(found.map((company, index) => [company.id, index]));
+      const names = new Map(found.map((company) => [company.id, company.name]));
+      for (const row of changed) {
+        if (row.all_companies) {
+          words.__whole_group = WHOLE_GROUP;
+          before.set(row.id, { before: '__whole_group' });
+        } else if (row.companies.length === 0) {
+          before.set(row.id, { before: null });
+        } else {
+          const held = [...row.companies].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+          const key = held.join(',');
+          words[key] = sameWords(held.map((id) => names.get(id) ?? '').join(', '));
+          before.set(row.id, { before: key });
+        }
+      }
     } else {
       const list = FIELD_CATALOG[field];
       const options = new Map((await this.catalog(context, list)).map((option) => [option.code, option]));
@@ -573,8 +610,10 @@ export class BulkUpdateApplicationsAiMutationOperation implements AiMutationOper
 
   /** The value in the contract's terms: people's ids, a state's or a level's code. */
   private async resolveChange(context: AiExecutionContextWithManager, field: BulkField, value: string | string[] | null): Promise<ResolvedChange> {
+    if (field === 'companies') return this.resolveCompanies(context, value);
     if (field === 'owners_business' || field === 'owners_it') {
       const refs = value === null ? [] : Array.isArray(value) ? value : [value];
+      if (refs.length > MAX_OWNERS) throw new BadRequestException(`At most ${MAX_OWNERS} people per role.`);
       const people: Array<{ id: string; label: string }> = [];
       for (const ref of refs) {
         try {
@@ -604,6 +643,34 @@ export class BulkUpdateApplicationsAiMutationOperation implements AiMutationOper
       return { changes: { lifecycle: found[0].code }, valueWords: optionWords('lifecycleStates', found[0]) };
     }
     return this.resolveOffered(context, field, value);
+  }
+
+  /**
+   * The companies that replace each application's, by name (case aside) or reference (COMP-4), for a
+   * person who reads the companies, as the dialog lists them. A disabled company is given to the
+   * write, which refuses it for each application that does not hold it already.
+   */
+  private async resolveCompanies(context: AiExecutionContextWithManager, value: string | string[] | null): Promise<ResolvedChange> {
+    if (!(await this.policy.canReadEntityType(context, 'companies', context.manager))) {
+      throw new BadRequestException('This person does not read the companies (Master data): Kad cannot change the companies of applications for them.');
+    }
+    const refs = value === null ? [] : Array.isArray(value) ? value : [value];
+    const companies: Array<{ id: string; name: string; item_number: number | null }> = refs.length === 0 ? [] : await context.manager.query(
+      `SELECT id::text AS id, name, item_number FROM companies WHERE tenant_id = $1`,
+      [context.tenantId],
+    );
+    const chosen: Array<{ id: string; name: string }> = [];
+    for (const ref of refs) {
+      const number = ref.match(/^COMP-?0*(\d{1,9})$/i);
+      const found = (number ? companies.find((company) => Number(company.item_number) === Number(number[1])) : undefined)
+        ?? companies.find((company) => company.name.trim().toLowerCase() === ref.trim().toLowerCase());
+      if (!found) throw new NotFoundException(`No company found matching "${ref}".`);
+      if (!chosen.some((known) => known.id === found.id)) chosen.push({ id: found.id, name: found.name });
+    }
+    return {
+      changes: { companies: chosen.map((company) => company.id) },
+      valueWords: chosen.length === 0 ? null : sameWords(chosen.map((company) => company.name).join(', ')),
+    };
   }
 
   /**

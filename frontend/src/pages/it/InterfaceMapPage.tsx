@@ -26,7 +26,8 @@ import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRig
 import PageHeader from '../../components/PageHeader';
 import ClusterMark from '../../components/workspace/ClusterMark';
 import LightModeIsland from '../../components/LightModeIsland';
-import MultiChoiceField from '../../components/fields/MultiChoiceField';
+import MultiChoiceField, { lookupFieldProps } from '../../components/fields/MultiChoiceField';
+import { useLookupPicker } from '../../hooks/useLookupPicker';
 import api from '../../api';
 import InterfaceMapGraph, { GraphControlsApi, MapGraphLink, MapGraphNode } from './components/InterfaceMapGraph';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
@@ -239,6 +240,9 @@ export default function InterfaceMapPage() {
       .filter((v) => v.length > 0);
     return parts.length > 0 ? parts : ['active'];
   });
+  // The companies the map keeps, by id (`companies` in the address): the interfaces one of whose companies is chosen.
+  const [companyIds, setCompanyIds] = React.useState<string[]>(() => (searchParams.get('companies') || '').split(',').map((v) => v.trim()).filter(Boolean));
+  const companyPicker = useLookupPicker<{ id: string; name: string }>({ endpoint: '/companies/lookup', value: companyIds });
   const [focusInterfaceId, setFocusInterfaceId] = React.useState<string | null>(() => searchParams.get('focusInterfaceId'));
   const [viewMode, setViewMode] = React.useState<'business' | 'technical'>('business');
   const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
@@ -278,13 +282,14 @@ export default function InterfaceMapPage() {
   }, [byField.lifecycleStatus, t]);
 
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery<InterfaceMapResponse>({
-    queryKey: ['interface-map', environment, lifecycles.slice().sort().join(',')],
+    queryKey: ['interface-map', environment, lifecycles.slice().sort().join(','), companyIds.slice().sort().join(',')],
     queryFn: async () => {
       const response = await api.get<InterfaceMapResponse>('/interfaces/map', {
         params: {
           environment,
           lifecycles: lifecycles.join(','),
           includeBindings: true,
+          ...(companyIds.length > 0 ? { companies: companyIds.join(',') } : {}),
         },
       });
       return response.data;
@@ -562,6 +567,30 @@ export default function InterfaceMapPage() {
           setSearchParams(next, { replace: true });
         }}
         label={t('common.lifecycle')}
+        InputLabelProps={{ shrink: true }}
+      />
+      <MultiChoiceField<{ id: string; name: string }>
+        {...lookupFieldProps(companyPicker.autocomplete)}
+        size="small"
+        fullWidth={false}
+        sx={{ width: 220 }}
+        options={companyPicker.options}
+        value={companyPicker.selected}
+        getOptionLabel={(option) => companyPicker.label(option, (company) => company.name ?? '')}
+        getOptionKey={(option) => option.id}
+        onChange={(chosen) => {
+          companyPicker.remember(chosen);
+          const ids = chosen.map((company) => company.id);
+          setCompanyIds(ids);
+          setSelectedNodeId(null);
+          const next = new URLSearchParams(searchParams);
+          if (ids.length > 0) next.set('companies', ids.join(','));
+          else next.delete('companies');
+          setSearchParams(next, { replace: true });
+        }}
+        label={t('pages.interfaceMap.company')}
+        allLabel={t('pages.interfaceMap.allCompanies')}
+        disabled={companyPicker.hydrating}
         InputLabelProps={{ shrink: true }}
       />
       <MultiChoiceField

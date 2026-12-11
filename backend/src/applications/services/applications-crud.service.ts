@@ -12,7 +12,7 @@ import { assertWebLinkUrl } from '../../common/web-link-url';
 import { Application } from '../application.entity';
 import { ApplicationOwner } from '../application-owner.entity';
 import { ApplicationCompany } from '../application-company.entity';
-import { ApplicationDepartment } from '../application-department.entity';
+import { readApplicationDepartments } from './applications-owners.service';
 import { ApplicationLink } from '../application-link.entity';
 import { ApplicationAttachment } from '../application-attachment.entity';
 import { ApplicationDataResidency } from '../application-data-residency.entity';
@@ -106,7 +106,8 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
       [appId, app.tenant_id],
     ).then((rows: OwnerQueryRow[]) => rows.map((row) => ({ ...row, full_name: row.full_name || row.email || row.user_id })));
     const companies = await mg.getRepository(ApplicationCompany).find({ where: { application_id: appId } as any });
-    const departments = await mg.getRepository(ApplicationDepartment).find({ where: { application_id: appId } as any });
+    // Each department with its company; `all_companies` (the whole group) is on the row.
+    const departments = await readApplicationDepartments(mg, app.tenant_id, appId);
     const links = await mg.getRepository(ApplicationLink).find({ where: { application_id: appId } as any });
     const attachments = await mg.getRepository(ApplicationAttachment).find({ where: { application_id: appId } as any, order: { uploaded_at: 'DESC' as any } });
     const data_residency = await mg.getRepository(ApplicationDataResidency).find({ where: { application_id: appId } as any });
@@ -334,6 +335,8 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
     if (description !== undefined) patch.description = description;
     // The modification date is the database's (migration 1856270000000): a date sent by the client never wins.
     for (const key of ['id', 'tenant_id', 'created_at', 'updated_at', 'sequential_id']) delete patch[key];
+    // The whole group comes with its company rows: written by its own route only.
+    delete patch.all_companies;
     if (patch.last_dr_test !== undefined) patch.last_dr_test = patch.last_dr_test ? new Date(patch.last_dr_test as any) : null;
     if (patch.retired_date !== undefined) patch.retired_date = patch.retired_date ? new Date(patch.retired_date as any) : null;
     if (patch.end_of_support_date !== undefined) patch.end_of_support_date = patch.end_of_support_date ? new Date(patch.end_of_support_date as any) : null;
@@ -600,7 +603,8 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
       const copyName = await freeApplicationName(manager, tenantId, requested);
       // The description as the source's page shows it: its document's text, copied into the copy's own.
       const description = (await applicationDescriptions(manager, tenantId, [source])).get(sourceId) ?? null;
-      const entity = manager.getRepository(Application).create({ ...properties, ...copyClassification(source, catalog), name: copyName, description });
+      // A copy carries no company or department (a new version does): nor the whole group, which comes with its rows.
+      const entity = manager.getRepository(Application).create({ ...properties, ...copyClassification(source, catalog), name: copyName, description, all_companies: false });
       const saved = await manager.getRepository(Application).save(entity);
       await this.audit.log({ table: 'applications', recordId: saved.id, action: 'create', before: null, after: saved, userId }, { manager });
       if (this.integratedDocuments) {
