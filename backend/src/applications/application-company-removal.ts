@@ -28,6 +28,8 @@ export type CompanyRemovalCompany = { id: string; name: string };
 export type InterfaceDeletionContents = {
   legs: number;
   bindings: number;
+  /** The links of its bindings to network flows (`interface_connection_links`), deleted with the bindings. */
+  connection_links: number;
   mappings: number;
   dependencies: number;
   links: number;
@@ -140,6 +142,9 @@ export async function planCompanyRemoval(
       `SELECT i.id::text AS id,
               (SELECT count(*) FROM interface_legs x WHERE x.tenant_id = i.tenant_id AND x.interface_id = i.id)::int AS legs,
               (SELECT count(*) FROM interface_bindings x WHERE x.tenant_id = i.tenant_id AND x.interface_id = i.id)::int AS bindings,
+              (SELECT count(*) FROM interface_connection_links x
+                 JOIN interface_bindings b ON b.tenant_id = x.tenant_id AND b.id = x.interface_binding_id
+                WHERE x.tenant_id = i.tenant_id AND b.interface_id = i.id)::int AS connection_links,
               (SELECT count(*) FROM interface_mapping_rules x WHERE x.tenant_id = i.tenant_id AND x.interface_id = i.id)::int AS mappings,
               (SELECT count(*) FROM interface_dependencies x WHERE x.tenant_id = i.tenant_id AND (x.interface_id = i.id OR x.related_interface_id = i.id))::int AS dependencies,
               (SELECT count(*) FROM interface_links x WHERE x.tenant_id = i.tenant_id AND x.interface_id = i.id)::int AS links,
@@ -153,6 +158,7 @@ export async function planCompanyRemoval(
       item.contents = {
         legs: row?.legs ?? 0,
         bindings: row?.bindings ?? 0,
+        connection_links: row?.connection_links ?? 0,
         mappings: row?.mappings ?? 0,
         dependencies: row?.dependencies ?? 0,
         links: row?.links ?? 0,

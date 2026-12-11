@@ -175,8 +175,35 @@ async function testBulkRefuses() {
   });
 }
 
+/** A deletion counts the links of its bindings to network flows, which go with the bindings. */
+async function testConnectionLinks() {
+  await inTenant(async (ctx) => {
+    const deleted = await ctx.intf('Deleted, Armor only', ctx.X, ctx.Z, [ctx.A]);
+    const q = (text: string, params: unknown[]) => ctx.runner.query(text, params);
+    const instance = async (appId: string) => (await q(`INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`, [ctx.tenantId, appId]))[0].id;
+    const [leg] = await q(
+      `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+       VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 0) RETURNING id`, [ctx.tenantId, deleted]);
+    const [binding] = await q(
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+       VALUES ($1, $2, $3, 'prod', $4, $5) RETURNING id`, [ctx.tenantId, deleted, leg.id, await instance(ctx.X), await instance(ctx.Z)]);
+    const flow = async (reference: string) => {
+      const [connection] = await q(`INSERT INTO connections (tenant_id, connection_reference, name, topology) VALUES ($1, $2, $2, 'server_to_server') RETURNING id`, [ctx.tenantId, reference]);
+      await q(`INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1, $2, $3)`, [ctx.tenantId, binding.id, connection.id]);
+    };
+    await flow('CON-1');
+    const body = { company_ids: [ctx.B] };
+    const { removal } = await ctx.owners.previewCompaniesAndDepartments(ctx.X, body, ctx.admin, m(ctx));
+    assert.deepEqual([removal.items[0]?.contents?.bindings, removal.items[0]?.contents?.connection_links], [1, 1], 'the binding and its network flow');
+    await flow('CON-2');
+    await assert.rejects(() => ctx.owners.replaceCompaniesAndDepartments(ctx.X, { ...body, removal_fingerprint: removal.fingerprint }, ctx.admin, m(ctx)),
+      (error: any) => codeOf(error) === 'APPLICATION_COMPANY_REMOVAL_CHANGED', 'a network flow linked since the preview changes the thread');
+  });
+}
+
 void runSpecs('application-company-removal', [
   ['thread, run and refusals', testThreadAndRun],
   ['fingerprint and rights', testFingerprintAndRights],
   ['change in bulk', testBulkRefuses],
+  ['network flows of a deletion', testConnectionLinks],
 ]);
