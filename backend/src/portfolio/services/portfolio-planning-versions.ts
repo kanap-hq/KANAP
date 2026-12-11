@@ -4,8 +4,8 @@
  * calculation with the starts freed (`propose`).
  *
  * - Proposing reads: the rights and the mask of the opening (`openRoadmap`), applied by the same
- *   steps. A person outside some projects orders only those she reads; the others keep their
- *   place of the order in force.
+ *   steps. A person outside some projects orders only those she reads, within the places they hold
+ *   in the order of the opening; nothing else moves.
  * - Validating writes, in the request's transaction, under a lock of the workspace: it refuses when
  *   another version was validated since the proposal (409 `roadmap_version_moved`) or when the
  *   calculation no longer gives the proposal (409 `roadmap_changed`, naming the projects); keeps the
@@ -23,7 +23,7 @@ import { hasLevel } from '../../common/relations/relations-access';
 import { idsInScope } from '../portfolio-linked-reads';
 import { PlanningRoadmapResponse, RoadmapExploration, RoadmapExplorationSchema, RoadmapValidateSchema } from '../dto/planning-roadmap.dto';
 import { todayIn } from './portfolio-flow-report.service';
-import { PlanningProject, PlanningSettings, isStarted, rankProjects } from './portfolio-planning-prepare';
+import { PlanningInput, PlanningProject, PlanningSettings, isStarted, preparePlanning, rankProjects } from './portfolio-planning-prepare';
 import { ServedFirstPart, mondayOf } from './portfolio-planning-calculation';
 import { RoadmapProject, computeRoadmap } from './portfolio-planning-roadmap';
 import type { PortfolioProjectsCrudService } from './portfolio-projects-crud.service';
@@ -50,12 +50,15 @@ export function parseRoadmapBody<S extends ZodTypeAny>(schema: S, body: unknown)
 }
 
 /**
- * The order sent by a person who reads only some projects: every project keeps its place of the
- * order in force (or of the starting order), and the projects she orders share the places they
- * held, in her order. She sees move only what she moved.
+ * The order sent by a person who reads only some projects. The base is the order the opening gives
+ * the projects (the order in force, rule 3.3 for the new ones, the projects not computed at the
+ * place it names them); the projects she orders take the places they hold there, in her order, and
+ * nothing else moves. An order that changes nothing gives the roadmap with no order sent.
  */
-function readerRank(projects: PlanningProject[], inForceRank: string[] | null, sent: string[], readable: Set<string>): string[] {
-  const base = rankProjects(projects, inForceRank);
+function readerRank(input: PlanningInput, sent: string[], readable: Set<string>): string[] {
+  const order = preparePlanning(input).items.map((item) => item.id);
+  const computed = new Set(order);
+  const base = versionOrder(order, input.projects.filter((p) => !computed.has(p.id)).map((p) => p.id), [input.keptRank]);
   const mine = [...new Set(sent)].filter((id) => readable.has(id) && base.includes(id));
   const moved = new Set(mine);
   let next = 0;
@@ -71,13 +74,14 @@ function readerRank(projects: PlanningProject[], inForceRank: string[] | null, s
 export function applyExploration(data: PlanningData, inForce: RoadmapInForce, exploration: RoadmapExploration, readable: Set<string> | null): PlanningData {
   const allowed = (id: string) => !readable || readable.has(id);
   const left = new Set((exploration.excludedProjectIds ?? []).filter(allowed));
-  const projects = data.input.projects.filter((p) => !left.has(p.id));
-  let keptRank = inForce.keptRank;
-  if (exploration.rank) keptRank = readable ? readerRank(projects, inForce.keptRank, exploration.rank, readable) : exploration.rank;
-  return {
-    ...data,
-    input: { ...data.input, projects, settings: { ...inForce.settings, ...exploration.settings }, keptRank },
+  const input: PlanningInput = {
+    ...data.input,
+    projects: data.input.projects.filter((p) => !left.has(p.id)),
+    settings: { ...inForce.settings, ...exploration.settings },
+    keptRank: inForce.keptRank,
   };
+  if (exploration.rank) input.keptRank = readable ? readerRank(input, exploration.rank, readable) : exploration.rank;
+  return { ...data, input };
 }
 
 /** The roadmap proposed for one person: the rights and the mask of the opening, the starts freed. */

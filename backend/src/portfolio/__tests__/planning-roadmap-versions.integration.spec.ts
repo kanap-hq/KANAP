@@ -285,8 +285,8 @@ async function testValidateAndReopen(h: Harness, runner: QueryRunner, s: Seed) {
   assert.deepEqual(h.notified, [], 'no notification');
 
   // A second validation: version 2, and no second version 0.
-  // The order sent places H, on hold, just above A.
-  const exploration = { settings: { maxParallel: 1 }, rank: [s.projects.h, s.projects.a] };
+  // The order sent places H, on hold, at the top, above S.
+  const exploration = { settings: { maxParallel: 1 }, rank: [s.projects.h, s.projects.s, s.projects.a] };
   const again = await call(h, runner, s.tenantId, s.users.admin, 'proposePlanningRoadmap', exploration);
   const second = await call(h, runner, s.tenantId, s.users.admin, 'validatePlanningRoadmap', validationOf(again, exploration));
   assert.equal(second.version?.number, 2);
@@ -295,7 +295,7 @@ async function testValidateAndReopen(h: Harness, runner: QueryRunner, s: Seed) {
   const all = await versions(runner, s.tenantId);
   assert.deepEqual(all.map((v: any) => v.number), [0, 1, 2]);
   const order2 = all[2].projects.map((p: any) => p.projectId);
-  assert.equal(order2.indexOf(s.projects.h), order2.indexOf(s.projects.a) - 1, 'H kept where the order sent placed it');
+  assert.equal(order2.indexOf(s.projects.h), order2.indexOf(s.projects.s) - 1, 'H kept where the order sent placed it');
   assert.deepEqual(all[2].projects.find((p: any) => p.projectId === s.projects.h), { projectId: s.projects.h, rank: order2.indexOf(s.projects.h) + 1, start: null, end: null }, 'a project not computed: no dates in the version');
   assert.deepEqual(await storedDates(runner, s.projects.h), { start: '2026-05-04', end: '2026-06-26' }, 'nothing written on a project not computed');
 }
@@ -305,7 +305,7 @@ async function testConflicts(h: Harness, runner: QueryRunner, s: Seed) {
   const other = await call(h, runner, s.tenantId, s.users.admin2, 'proposePlanningRoadmap', { settings: { allowPause: false } });
   await call(h, runner, s.tenantId, s.users.admin, 'validatePlanningRoadmap', validationOf(first));
   const latest = (await versions(runner, s.tenantId)).at(-1).projects.map((p: any) => p.projectId);
-  assert.equal(latest.indexOf(s.projects.h), latest.indexOf(s.projects.a) - 1, 'no order sent: H keeps its place of the version in force');
+  assert.equal(latest.indexOf(s.projects.h), latest.indexOf(s.projects.s) - 1, 'no order sent: H keeps its place of the version in force');
   const moved = await refused(
     call(h, runner, s.tenantId, s.users.admin2, 'validatePlanningRoadmap', validationOf(other, { settings: { allowPause: false } })),
     ConflictException, 'the second administrator');
@@ -422,6 +422,16 @@ async function testRights(h: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(byId(bc, s.projects.a)?.name, 'Refonte du portail', 'Business Contributor: her own project');
   assert.equal(bc.version?.validatedBy, null, 'Business Contributor: the author of the version is not named');
   assert.ok((bc.version?.number ?? 0) > 0);
+
+  // U, hidden from her, created after the version, which names H (on hold) at the top: an order
+  // that moves nothing gives exactly the roadmap with no order sent.
+  await project(runner, s.tenantId, { item: 66, name: 'Projet cree ensuite', status: 'planned', effort: 2, lead: s.people.x, score: 99 });
+  const unordered = await call(h, runner, s.tenantId, s.users.bc, 'proposePlanningRoadmap', {});
+  const mine = unordered.projects.filter((p) => p.id).map((p) => p.id as string);
+  assert.deepEqual(new Set(mine), new Set([s.projects.a, s.projects.s]));
+  for (const rank of [[s.projects.a], mine]) {
+    assert.deepEqual(await call(h, runner, s.tenantId, s.users.bc, 'proposePlanningRoadmap', { rank }), unordered, `Business Contributor: the order ${rank.length} changes nothing`);
+  }
 
   // She swaps her two projects: they share their two places, the others keep theirs.
   const inForce = (await call(h, runner, s.tenantId, s.users.admin, 'getPlanningRoadmap')).projects.map((p) => p.id as string);
