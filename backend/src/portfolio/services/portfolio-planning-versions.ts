@@ -6,19 +6,39 @@
  * - Proposing reads: the rights and the mask of the opening (`openRoadmap`), applied by the same
  *   steps. A person outside some projects orders only those she reads; the others keep the place
  *   the starting order gives them among hers.
+ * - Validating writes, in the request's transaction, under a lock of the workspace: it refuses when
+ *   another version was validated since the proposal (409 `roadmap_version_moved`) or when the
+ *   calculation no longer gives the proposal (409 `roadmap_changed`, naming the projects); keeps the
+ *   state before as version 0 at the first validation; keeps the new version (order, settings, parts
+ *   served first, dates); writes the dates through the project's own update (history, activity, no
+ *   e-mail: neither a status nor a lead is in the body); then reopens the roadmap.
  */
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { ZodTypeAny, z } from 'zod';
 import { resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
 import { normalizeReportTimeZone } from '../../common/report-period';
+import { moduleRightRequired } from '../../auth/module-right-required';
+import type { AuditService } from '../../audit/audit.service';
 import { hasLevel } from '../../common/relations/relations-access';
 import { idsInScope } from '../portfolio-linked-reads';
-import { PlanningRoadmapResponse, RoadmapExploration, RoadmapExplorationSchema } from '../dto/planning-roadmap.dto';
+import { PlanningRoadmapResponse, RoadmapExploration, RoadmapExplorationSchema, RoadmapValidateSchema } from '../dto/planning-roadmap.dto';
 import { todayIn } from './portfolio-flow-report.service';
+import { PlanningSettings, isStarted, rankProjects } from './portfolio-planning-prepare';
+import type { ServedFirstPart } from './portfolio-planning-calculation';
 import { computeRoadmap } from './portfolio-planning-roadmap';
+import type { PortfolioProjectsCrudService } from './portfolio-projects-crud.service';
 import type { PlanningData } from './portfolio-planning-present';
 import { presentRoadmap } from './portfolio-planning-present';
-import { RoadmapInForce, RoadmapReader, assertCanReadRoadmap, loadPlanningData, readRoadmapInForce } from './portfolio-planning-reading';
+import {
+  NO_ROADMAP_IN_FORCE,
+  READ_STATUSES,
+  RoadmapInForce,
+  RoadmapReader,
+  assertCanReadRoadmap,
+  loadPlanningData,
+  openRoadmap,
+  readRoadmapInForce,
+} from './portfolio-planning-reading';
 
 /** The body, parsed and bounded; a 400 that says what is wrong otherwise. */
 export function parseRoadmapBody<S extends ZodTypeAny>(schema: S, body: unknown): z.output<S> {
@@ -67,4 +87,137 @@ export async function proposeRoadmap(reader: RoadmapReader, body: unknown): Prom
     readableProjectIds,
     readsPersons: hasLevel(reader.access, 'portfolio_reports', 'reader'),
   });
+}
+
+/** What validating writes with: the project's own update, and the audit log. */
+export interface RoadmapWriters {
+  projects: Pick<PortfolioProjectsCrudService, 'update'>;
+  audit: Pick<AuditService, 'log'>;
+}
+
+type VersionRow = { projectId: string; rank: number; start: string | null; end: string | null };
+
+/** One version and its projects, in two statements. */
+async function insertVersion(
+  reader: RoadmapReader,
+  number: number,
+  settings: PlanningSettings,
+  servedFirst: ServedFirstPart[],
+  rows: VersionRow[],
+): Promise<string> {
+  const { tenantId, manager } = reader;
+  const [version] = await manager.query(
+    `INSERT INTO portfolio_roadmap_versions (tenant_id, number, created_by, max_parallel, allow_pause, count_business_effort, served_first)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
+     RETURNING id`,
+    [tenantId, number, reader.userId || null, settings.maxParallel, settings.allowPause, settings.countBusinessEffort, JSON.stringify(servedFirst)],
+  );
+  if (rows.length) {
+    await manager.query(
+      `INSERT INTO portfolio_roadmap_version_projects (tenant_id, version_id, project_id, rank, planned_start, planned_end)
+       SELECT $1, $2, x.project_id, x.rank, x.planned_start, x.planned_end
+       FROM unnest($3::uuid[], $4::int[], $5::date[], $6::date[]) AS x(project_id, rank, planned_start, planned_end)`,
+      [tenantId, version.id, rows.map((r) => r.projectId), rows.map((r) => r.rank), rows.map((r) => r.start), rows.map((r) => r.end)],
+    );
+  }
+  return version.id;
+}
+
+/**
+ * Validates the roadmap proposed. Needs the planning and the projects as a member (the projects of
+ * the whole portfolio get their dates: such a person reads them all), checked here as on the route.
+ */
+export async function validateRoadmap(writer: RoadmapReader, body: unknown, writers: RoadmapWriters): Promise<PlanningRoadmapResponse> {
+  if (!hasLevel(writer.access, 'portfolio_planning', 'admin')) {
+    throw moduleRightRequired('portfolio_planning', 'admin', 'You cannot validate the roadmap.');
+  }
+  if (!hasLevel(writer.access, 'portfolio_projects', 'member')) {
+    throw moduleRightRequired('portfolio_projects', 'member', 'You cannot change the dates of every project.');
+  }
+  const validation = parseRoadmapBody(RoadmapValidateSchema, body);
+  const { tenantId, manager } = writer;
+
+  // One validation at a time in a workspace; the next one reads the version this one wrote.
+  await manager.query(`SELECT pg_advisory_xact_lock(hashtext('roadmap-validation:' || $1::text)::bigint)`, [tenantId]);
+  const inForce = await readRoadmapInForce(writer);
+  const inForceNumber = inForce.version?.number ?? null;
+  if (inForceNumber !== validation.basedOnVersion) {
+    throw new ConflictException({
+      code: 'roadmap_version_moved',
+      message: 'Another roadmap was validated after this one was proposed. Propose it again.',
+      params: { number: inForceNumber },
+    });
+  }
+  // The dates and statuses read stay as they are until the dates are written.
+  await manager.query(
+    `SELECT p.id FROM portfolio_projects p WHERE p.tenant_id = $1 AND p.status = ANY($2::text[]) ORDER BY p.id FOR NO KEY UPDATE`,
+    [tenantId, READ_STATUSES],
+  );
+
+  const today = todayIn(normalizeReportTimeZone(writer.tz));
+  const loaded = await loadPlanningData(writer, today, inForce);
+  const data = applyExploration(loaded, inForce, validation, null);
+  const result = computeRoadmap(data.input, 'propose');
+
+  // The proposal seen against the calculation now: the same projects, the same starts and ends.
+  const proposed = new Map(validation.proposal.map((p) => [p.projectId, p]));
+  const differ: string[] = [];
+  for (const r of result.projects) {
+    const seen = proposed.get(r.projectId);
+    if (!seen || seen.start !== r.start || seen.end !== r.end) differ.push(r.projectId);
+    proposed.delete(r.projectId);
+  }
+  differ.push(...proposed.keys());
+  if (differ.length) {
+    const refs: Array<{ item_number: number }> = await manager.query(
+      `SELECT p.item_number FROM portfolio_projects p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[]) ORDER BY p.item_number`,
+      [tenantId, differ],
+    );
+    const projects = refs.map((r) => `PRJ-${r.item_number}`);
+    throw new ConflictException({
+      code: 'roadmap_changed',
+      message: `The roadmap changed after it was proposed (${projects.join(', ')}). Propose it again.`,
+      params: { projects: projects.join(', ') },
+      projects,
+    });
+  }
+
+  const byId = new Map(loaded.input.projects.map((p) => [p.id, p]));
+  // The first validation keeps the state before: the starting order and the dates stored now.
+  if (inForceNumber == null) {
+    const computed = result.order.map((id) => byId.get(id)!);
+    const before = rankProjects(computed, null).map((id, i) => ({ projectId: id, rank: i + 1, start: byId.get(id)!.plannedStart, end: byId.get(id)!.plannedEnd }));
+    await insertVersion(writer, 0, NO_ROADMAP_IN_FORCE.settings, [], before);
+  }
+  const number = (inForceNumber ?? 0) + 1;
+  const versionId = await insertVersion(writer, number, data.input.settings, result.validation.servedFirst, result.projects.map((r) => ({
+    projectId: r.projectId,
+    rank: r.rank,
+    start: r.validation?.plannedStart ?? null,
+    end: r.validation?.plannedEnd ?? null,
+  })));
+
+  // The dates, project by project: a project not scheduled keeps its dates, a started one its
+  // start, one whose end is unknown gets its start only.
+  const audit = { source: 'user', sourceRef: `roadmap-version:${versionId}` };
+  let changed = 0;
+  for (const r of result.projects) {
+    if (!r.validation) continue;
+    const p = byId.get(r.projectId)!;
+    const dates: { planned_start?: string; planned_end?: string } = {};
+    if (!isStarted(p) && r.validation.plannedStart && r.validation.plannedStart !== p.plannedStart) dates.planned_start = r.validation.plannedStart;
+    if (r.validation.plannedEnd && r.validation.plannedEnd !== p.plannedEnd) dates.planned_end = r.validation.plannedEnd;
+    if (!dates.planned_start && !dates.planned_end) continue;
+    await writers.projects.update(r.projectId, dates as any, tenantId, writer.userId || null, { manager, audit });
+    changed += 1;
+  }
+  await writers.audit.log({
+    table: 'portfolio_roadmap_versions',
+    recordId: versionId,
+    action: 'create',
+    after: { number, settings: data.input.settings, projects: result.projects.length, changed },
+    userId: writer.userId || null,
+  }, { manager });
+
+  return openRoadmap(writer);
 }
