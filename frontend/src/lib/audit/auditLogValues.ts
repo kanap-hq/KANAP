@@ -930,9 +930,10 @@ export function auditFieldLabel(key: string, t: Translate, table?: string): stri
 
 /** The labels of a field on one table (`<table>.<field>`), and their text when the key is missing. */
 const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: string; values?: Record<string, string> }>> = {
-  // A project's schedule constraints, as its property panel names them (another table's `deadline` is a decision's).
+  // A project's schedule constraints and its mode, as its property panel names them (another table's `deadline` is a decision's).
   'portfolio_projects.deadline': { key: 'portfolio:workspace.project.fields.deadline', fallback: 'Deadline' },
   'portfolio_projects.not_before': { key: 'portfolio:workspace.project.fields.notBefore', fallback: 'Not before' },
+  'portfolio_projects.scheduling_mode': { key: 'portfolio:workspace.project.fields.schedulingMode', fallback: 'Teamwork' },
   // The fields of a costed line, as the lines editor names them; the fields the record history declares.
   'spend_round_inputs.quantity_unit': { key: 'ops:budgetTab.lines.unit', fallback: 'Unit' },
   'spend_round_inputs.unit_price': { key: 'ops:budgetTab.lines.unitPrice', fallback: 'Unit price' },

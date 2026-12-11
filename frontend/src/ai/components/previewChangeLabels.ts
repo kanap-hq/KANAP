@@ -288,6 +288,7 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
     planned_end: 'portfolio:workspace.project.fields.plannedEnd',
     deadline: 'portfolio:workspace.project.fields.deadline',
     not_before: 'portfolio:workspace.project.fields.notBefore',
+    scheduling_mode: 'portfolio:workspace.project.fields.schedulingMode',
   },
   requests: {
     ...portfolioRecordFields('request'),

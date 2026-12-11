@@ -408,6 +408,8 @@ describe('formatAuditValue', () => {
     expect(formatAuditValue('fast_track', 'origin', project('en')).text).toBe('Fast-track');
     expect(formatAuditValue('collaborative', 'scheduling_mode', project('fr')).text).toBe('Ensemble');
     expect(formatAuditValue('independent', 'scheduling_mode', project('en')).text).toBe('Each on their own');
+    // The mode's field, as the property panel names it.
+    expect(auditFieldLabel('scheduling_mode', project('en').t, 'portfolio_projects')).toBe('Teamwork');
     expect(formatAuditValue('manual', 'it_effort_allocation_mode', project('en')).text).toBe('Manual');
     expect(formatAuditValue('auto', 'business_effort_allocation_mode', project('en')).text).toBe('Automatic');
     expect(formatAuditValue('business', 'category', project('en')).text).toBe('Business');

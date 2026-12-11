@@ -1607,6 +1607,24 @@ describe('PreviewCard names project and request fields as on their screens', () 
     }
   }
 
+  it("names a project's schedule constraints and its mode as its panel does", () => {
+    renderCard(preview({
+      tool_name: 'update_business_record',
+      target: { entity_type: 'projects', entity_id: 'prj-1', ref: 'PRJ-1', title: 'PRJ-1 - Renewal' },
+      changes: {
+        not_before: { label: 'Not Before', from: null, to: '2026-03-01', format: 'text' },
+        deadline: { label: 'Deadline', from: null, to: '2026-06-30', format: 'text' },
+        scheduling_mode: { label: 'Scheduling Mode', from: 'collaborative', to: 'independent', format: 'text' },
+      },
+    }));
+    for (const key of ['notBefore', 'deadline', 'schedulingMode']) {
+      expect(screen.getByText(i18n.t(`portfolio:workspace.project.fields.${key}`))).toBeInTheDocument();
+    }
+    expect(screen.queryByText('Scheduling Mode')).not.toBeInTheDocument();
+    expect(screen.getByText(i18n.t('portfolio:workspace.project.schedulingModes.collaborative'))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('portfolio:workspace.project.schedulingModes.independent'))).toBeInTheDocument();
+  });
+
   it.each(['en', 'fr', 'de', 'es'] as const)('reads the %s screen labels of a project change and a request change', async (language) => {
     await i18n.changeLanguage(language);
 
