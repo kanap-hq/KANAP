@@ -5,7 +5,7 @@ import { NvdFeedService } from './nvd-feed.service';
 import type { EntityManager } from 'typeorm';
 import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../auth/business-contributor-scope';
-import { assertSetFilterModes } from '../common/ag-grid-filtering';
+import { assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
 import { BULK_MAX_ROWS, bulkListChanged, bulkTooMany, parseBulkConfirmation, parseBulkSelection } from '../common/bulk-edit/bulk-edit';
 import { languageOf } from '../common/csv-sheet';
 import type { CsvLanguage } from '../common/csv-sheet/types';
@@ -759,7 +759,7 @@ export class VulnerabilitiesService {
     }
     const q = String(filters.q ?? '').trim();
     if (q) {
-      const like = push(`%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
+      const like = push(`%${escapeLikePattern(q)}%`);
       where.push(`(tv.cve_id ILIKE ${like} OR t.name ILIKE ${like} OR ${EFFECTIVE_SUMMARY} ILIKE ${like})`);
     }
     const exploited = exploitedChoice(filters.exploited);
