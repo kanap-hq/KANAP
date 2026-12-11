@@ -498,12 +498,12 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
   // List context for prev/next + return navigation.
   // The list's sort, '' for the default one: prev/next and the list then use the current default.
   const budgetColumns = useBudgetColumns();
-  // The list builds a column for each enabled dimension besides the default one; a sort or filter
+  // The list builds a column for each enabled dimension; a sort or filter
   // on another dimension falls back there, and here too.
   const analyticsAxes = useAnalyticsAxes({ scope: nature });
   const listAxes = useAnalyticsAxes({ scope: null });
   const isListField = React.useMemo(
-    () => budgetListFieldPredicate(listAxes.enabled.filter((axis) => !axis.is_default).map((axis) => axis.id)),
+    () => budgetListFieldPredicate(listAxes.enabled.map((axis) => axis.id)),
     [listAxes],
   );
   // Filters saved as a context (`ctx`: a link opened in a new tab, a reload) are read first.
@@ -757,7 +757,7 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
   const conflictFieldLabel = React.useCallback((field: string) => {
     if (field.startsWith(ANALYTICS_CONFLICT_PREFIX)) {
       const axisId = field.slice(ANALYTICS_CONFLICT_PREFIX.length);
-      return analyticsAxes.label(analyticsAxes.axes.find((axis) => axis.id === axisId) ?? { name: null });
+      return analyticsAxes.byId.get(axisId)?.name ?? '';
     }
     const key = CONFLICT_FIELD_LABELS[field];
     return key ? t(key) : field;
@@ -844,7 +844,7 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
       if (entry.state === 'match') continue;
       const key = entry.field === 'run_build' ? 'run_build' : `dimension:${entry.target_axis_id}`;
       marks[key] = t('shared.linkedValueExpected', {
-        dimension: analyticsAxes.label(analyticsAxes.byId.get(entry.source_axis_id) ?? { name: null }),
+        dimension: analyticsAxes.byId.get(entry.source_axis_id)?.name ?? '',
         value: entry.source_category_name,
         expected: entry.field === 'run_build' ? t(`opex.runBuild.${entry.expected}`) : entry.expected_name ?? '',
       });

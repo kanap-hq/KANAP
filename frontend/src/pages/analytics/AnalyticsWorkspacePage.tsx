@@ -10,9 +10,10 @@ import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetai
 import { KanapDialog, PropertyGroup, PropertyRow } from '../../components/design';
 import StatusLifecycleField from '../../components/fields/StatusLifecycleField';
 import LineTypeUsageSelect, { LineTypeUsageConflictNote } from '../../components/fields/LineTypeUsageSelect';
-import { ANALYTICS_AXES_QUERY_KEY, analyticsAxisLabel, axisAppliesTo, useAnalyticsAxes } from '../../hooks/useAnalyticsAxes';
+import { ANALYTICS_AXES_QUERY_KEY, axisAppliesTo, useAnalyticsAxes } from '../../hooks/useAnalyticsAxes';
 import { useAnalyticsNav } from '../../hooks/useAnalyticsNav';
 import {
+  analyticsFieldKey,
   analyticsLinkedValuesKey,
   createAnalyticsValue,
   deleteAnalyticsValue,
@@ -31,7 +32,7 @@ import {
 import AnalyticsCategorySelect from '../../components/fields/AnalyticsCategorySelect';
 import { STATUS_DISABLED, deriveStatusFromDisabledAt, normalizeStatus } from '../../constants/status';
 import { lineTypeUsageConflict, parseLineTypeUsage, type LineType } from '../../constants/lineTypeUsage';
-import { axisListColumn, oneOffListLink } from '../reports/reportListLink';
+import { oneOffListLink } from '../reports/reportListLink';
 import ListLinkAnchor from '../reports/ListLinkAnchor';
 import { keepValues } from '../reports/reportAggregates';
 import { drawerMenuItemSx, drawerSelectSx } from '../../theme/formSx';
@@ -89,14 +90,12 @@ export default function AnalyticsWorkspacePage() {
   const [draft, setDraft] = React.useState<AnalyticsValueDetail>(NEW_VALUE);
   const draftRef = React.useRef(draft);
   const [chosenAxisId, setChosenAxisId] = React.useState<string | null>(null);
-  // A new value goes into an enabled dimension: the page's one when it is enabled, else the default.
+  // A new value goes into an enabled dimension: the page's one when it is enabled, else the first.
   const requestedAxisId = searchParams.get('axis');
   const fallbackAxisId = React.useMemo(() => {
-    const enabledIds = new Set(axes.enabled.map((axis) => axis.id));
-    if (requestedAxisId && enabledIds.has(requestedAxisId)) return requestedAxisId;
-    if (axes.defaultAxis && enabledIds.has(axes.defaultAxis.id)) return axes.defaultAxis.id;
+    if (requestedAxisId && axes.enabled.some((axis) => axis.id === requestedAxisId)) return requestedAxisId;
     return axes.enabled[0]?.id ?? null;
-  }, [axes.defaultAxis, axes.enabled, requestedAxisId]);
+  }, [axes.enabled, requestedAxisId]);
   const newAxisId = chosenAxisId ?? fallbackAxisId;
   // Under a dimension restricted to one type, a value cannot be restricted to the other: a choice
   // made under another dimension falls back to OPEX and CAPEX.
@@ -238,7 +237,7 @@ export default function AnalyticsWorkspacePage() {
     onCancel: leave,
     onCommit: () => creation.attempt(),
   });
-  const dimensionMissing = axes.enabled.length > 0 && !newAxisId;
+  const dimensionMissing = !newAxisId;
   /** The draft as Create sends it: the trimmed name, no line type the dimension leaves out. */
   const draftAsSent = (): AnalyticsValueDetail => {
     const values = draftRef.current;
@@ -266,7 +265,7 @@ export default function AnalyticsWorkspacePage() {
       setPageError(null);
       try {
         const created = await createAnalyticsValue({
-          ...(newAxisId ? { axis_id: newAxisId } : {}),
+          axis_id: newAxisId ?? '',
           name,
           description,
           applies_to,
@@ -313,7 +312,7 @@ export default function AnalyticsWorkspacePage() {
   };
 
   const axis = data ? axes.byId.get(data.axis_id) : undefined;
-  const dimensionLabel = axis ? axes.label(axis) : analyticsAxisLabel({ name: data?.axis_name ?? null }, t);
+  const dimensionLabel = axis?.name ?? data?.axis_name ?? '';
   const lineCount = usedLineCount(data?.opex_count, data?.capex_count);
   // Always asked: unused, a plain Delete; used, the dialog says the lines lose it ("Delete anyway"). Disabling stays possible.
   const confirmation = data ? deleteConfirmation(t, { kind: 'value', name: data.name, lineCount, linkedValueCount }) : null;
@@ -401,7 +400,7 @@ export default function AnalyticsWorkspacePage() {
                 >
                   {axes.enabled.map((option) => (
                     <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>
-                      {axes.label(option)}
+                      {option.name}
                     </MenuItem>
                   ))}
                 </TextField>
@@ -457,7 +456,7 @@ export default function AnalyticsWorkspacePage() {
               <AnalyticsLinesUsage
                 kind="value"
                 lineCount={lineCount}
-                filters={axis && isAnalyticsActive(axis) ? { [axisListColumn(axis)]: keepValues([data.name]) } : null}
+                filters={axis && isAnalyticsActive(axis) ? { [analyticsFieldKey(axis.id)]: keepValues([data.name]) } : null}
               />
             </Typography>}
             <AnalyticsDescriptionField
@@ -622,7 +621,7 @@ function ValueAppliesToRow({
   const conflict = lineTypeUsageConflict(appliesTo, { opex: value.opex_count ?? 0, capex: value.capex_count ?? 0 });
   const shownConflict = conflict && axis && isAnalyticsActive(axis) && axisAppliesTo(axis, conflict.scope) ? conflict : null;
   const link = shownConflict && axis
-    ? oneOffListLink(shownConflict.scope, { [axisListColumn(axis)]: keepValues([value.name]) })
+    ? oneOffListLink(shownConflict.scope, { [analyticsFieldKey(axis.id)]: keepValues([value.name]) })
     : null;
   return (
     <PropertyRow label={t('shared.lineTypeUsage.label')} hint={dimensionHint ?? undefined}>

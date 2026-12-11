@@ -29,7 +29,7 @@ export function useBudgetLineBulkFields(scope: BudgetNatureScope): BulkEditField
   const placement = useLinePlacementFilter(null);
 
   return useMemo<BulkEditField[]>(() => {
-    const dimensionOptions = axes.enabled.map((axis) => ({ value: axis.id, label: axes.label(axis) }));
+    const dimensionOptions = axes.enabled.map((axis) => ({ value: axis.id, label: axis.name }));
     const required = (axisId: string) => {
       const axis = axes.enabled.find((a) => a.id === axisId);
       if (!axis) return false;

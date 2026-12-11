@@ -22,12 +22,12 @@ const get = (api as unknown as { get: ReturnType<typeof vi.fn> }).get;
 
 function axis(id: string, name: string, sortOrder: number, patch: Partial<AnalyticsAxis> = {}): AnalyticsAxis {
   return {
-    id, code: id, name, description: null, sort_order: sortOrder, is_default: false, applies_to: null,
+    id, code: id, name, description: null, sort_order: sortOrder, applies_to: null,
     required: false, status: 'enabled', disabled_at: null, ...patch,
   };
 }
 
-const DEFAULT = axis('ax-default', 'Category', 0, { is_default: true });
+const DEFAULT = axis('ax-default', 'Category', 0);
 const NATURE = axis('ax-nature', 'Nature', 1);
 
 function renderBar(props: { axes: AnalyticsAxis[]; canEdit: boolean; onRecommendedAdded?: () => void }) {
@@ -38,7 +38,6 @@ function renderBar(props: { axes: AnalyticsAxis[]; canEdit: boolean; onRecommend
         <AnalyticsDimensionChipBar
           axes={props.axes}
           selectedAxisId={props.axes[0]?.id ?? null}
-          label={(a) => a.name ?? ''}
           onSelect={vi.fn()}
           onEdit={vi.fn()}
           canEdit={props.canEdit}

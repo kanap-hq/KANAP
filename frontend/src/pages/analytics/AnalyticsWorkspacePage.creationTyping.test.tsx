@@ -10,7 +10,7 @@ import type { AnalyticsValueDetail } from '../../services/analytics';
 
 const stableT = vi.hoisted(() => (key: string) => key);
 const AXES = vi.hoisted(() => [
-  { id: 'ax-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1, is_default: false, status: 'enabled', disabled_at: null },
+  { id: 'ax-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1, status: 'enabled', disabled_at: null },
 ]);
 
 vi.mock('react-i18next', () => ({
@@ -28,7 +28,7 @@ vi.mock('../../services/analytics', async (importOriginal) => ({
 }));
 vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks/useAnalyticsAxes')>();
-  return { ...actual, useAnalyticsAxes: () => actual.buildAnalyticsAxes(AXES as any, ((key: string) => key) as any) };
+  return { ...actual, useAnalyticsAxes: () => actual.buildAnalyticsAxes(AXES as any) };
 });
 vi.mock('../../hooks/useAnalyticsNav', () => ({
   useAnalyticsNav: () => ({ ids: [], index: 0, total: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null }),
@@ -49,7 +49,7 @@ const mocked = service as unknown as {
 /** What the server stores for the value the draft created: only what was sent with it. */
 const STORED: AnalyticsValueDetail = {
   id: 'v-new', axis_id: 'ax-nature', name: 'Hardware', description: null, applies_to: null, sort_order: 1, status: 'enabled',
-  disabled_at: null, axis_name: 'Nature', axis_is_default: false, opex_count: 0, capex_count: 0,
+  disabled_at: null, axis_name: 'Nature', opex_count: 0, capex_count: 0,
 };
 
 /** The server's copy of the value: an update changes what a read returns. */

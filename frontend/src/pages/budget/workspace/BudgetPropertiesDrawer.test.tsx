@@ -57,15 +57,14 @@ vi.mock('../../../components/fields/AnalyticsCategorySelect', () => ({
     </div>
   ),
 }));
-// The tenant's dimensions, set per test; the hook's own core orders them and names the default.
+// The tenant's dimensions, set per test; the hook's own core orders them.
 const dimensions = vi.hoisted(() => ({ list: [] as unknown[], isError: false }));
 vi.mock('../../../hooks/useAnalyticsAxes', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../../hooks/useAnalyticsAxes')>();
-  const t = ((key: string) => key) as unknown as Parameters<typeof mod.buildAnalyticsAxes>[1];
   return {
     ...mod,
     useAnalyticsAxes: (options?: { scope?: 'opex' | 'capex' | null }) => (
-      mod.buildAnalyticsAxes(dimensions.list as never, t, true, dimensions.isError, undefined, options?.scope)
+      mod.buildAnalyticsAxes(dimensions.list as never, true, dimensions.isError, undefined, options?.scope)
     ),
   };
 });
@@ -131,15 +130,15 @@ const otherNature = () => BUDGET_NATURE_CONFIG[nature].otherNature;
 
 const noop = () => undefined;
 
-const dimension = (id: string, name: string | null, sort_order: number, extra: Record<string, unknown> = {}) => ({
-  id, code: id, name, description: null, sort_order, is_default: false, status: 'enabled', disabled_at: null, ...extra,
+const dimension = (id: string, name: string, sort_order: number, extra: Record<string, unknown> = {}) => ({
+  id, code: id, name, description: null, sort_order, status: 'enabled', disabled_at: null, ...extra,
 });
-// Out of order on purpose; the default has no name, one dimension is disabled.
+// Out of order on purpose; one dimension is disabled.
 const DIMENSIONS = [
   dimension('activity', 'Activity', 3),
   dimension('old', 'Old', 2, { status: 'disabled', disabled_at: '2020-01-01T00:00:00.000Z' }),
   dimension('nature', 'Nature', 1),
-  dimension('default', null, 0, { is_default: true }),
+  dimension('default', 'Cost pool', 0),
 ];
 
 function renderDrawer(props: Partial<React.ComponentProps<typeof BudgetPropertiesDrawer>>) {
@@ -516,11 +515,8 @@ describe('BudgetPropertiesDrawer analytics dimensions', () => {
     expect(selects.map((el) => el.getAttribute('data-testid'))).toEqual([
       'analytics-select-default', 'analytics-select-nature', 'analytics-select-activity',
     ]);
-    // The default dimension has no name yet: the translated default label names it.
-    expect(selects.map((el) => el.getAttribute('data-label'))).toEqual([
-      'master-data:analytics.analyticsCategoryFallback', 'Nature', 'Activity',
-    ]);
-    expect(screen.getByText('master-data:analytics.analyticsCategoryFallback')).toBeInTheDocument();
+    expect(selects.map((el) => el.getAttribute('data-label'))).toEqual(['Cost pool', 'Nature', 'Activity']);
+    expect(screen.getByText('Cost pool')).toBeInTheDocument();
     expect(screen.getByText('Nature')).toBeInTheDocument();
     expect(screen.queryByText('Old')).toBeNull();
     expect(screen.getByTestId('analytics-select-default')).toHaveTextContent('value-1');
@@ -540,13 +536,6 @@ describe('BudgetPropertiesDrawer analytics dimensions', () => {
       'analytics-select-default', 'analytics-select-nature', 'analytics-select-activity', 'analytics-select-licence',
     ]);
     expect(screen.queryByText('Investment type')).toBeNull();
-  });
-
-  it('names the default dimension once it has a name', () => {
-    dimensions.list = [dimension('default', 'Cost type', 0, { is_default: true })];
-    renderDrawer({ mode: 'edit' });
-    expect(screen.getByTestId('analytics-select-default')).toHaveAttribute('data-label', 'Cost type');
-    expect(screen.getByText('Cost type')).toBeInTheDocument();
   });
 
   it('reports a picked value and a cleared one with their dimension', () => {
@@ -577,7 +566,7 @@ describe('BudgetPropertiesDrawer analytics dimensions', () => {
     const label = (name: string) => screen.getByText(name).closest('.kanap-field-label');
     expect(label('Nature')).toHaveTextContent('Nature*');
     expect(label('Activity')).toHaveTextContent(/^Activity$/);
-    expect(label('master-data:analytics.analyticsCategoryFallback')).not.toHaveTextContent('*');
+    expect(label('Cost pool')).not.toHaveTextContent('*');
     expect(screen.queryByText('Investment type')).toBeNull();
   });
 

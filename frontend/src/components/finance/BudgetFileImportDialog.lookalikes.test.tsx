@@ -16,12 +16,12 @@ vi.mock('../../api', () => ({
   default: {
     post: vi.fn(),
     get: vi.fn(async (url: string) => {
-      // The tenant's dimensions: the default one has no name.
+      // The tenant's dimensions.
       if (url === '/analytics-axes') {
         return {
           data: {
             items: [
-              { id: 'ax-0', code: 'default', name: null, sort_order: 0, status: 'enabled', disabled_at: null, applies_to: null, required: false },
+              { id: 'ax-0', code: 'cost_pool', name: 'Cost pool', sort_order: 0, status: 'enabled', disabled_at: null, applies_to: null, required: false },
               { id: 'ax-1', code: 'purpose', name: 'Motif', sort_order: 1, status: 'enabled', disabled_at: null, applies_to: null, required: false },
             ],
           },

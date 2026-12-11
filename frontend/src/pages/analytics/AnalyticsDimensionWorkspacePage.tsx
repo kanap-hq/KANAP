@@ -8,7 +8,6 @@ import { useAuth } from '../../auth/AuthContext';
 import { isDataAccessLimited } from '../../auth/dataAccess';
 import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetailWorkspaceShell';
 import { KanapDialog, PropertyGroup, PropertyRow, useKanapDialogs } from '../../components/design';
-import InfoHint from '../../components/workspace/InfoHint';
 import StatusLifecycleField from '../../components/fields/StatusLifecycleField';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { ANALYTICS_AXES_QUERY_KEY, useAnalyticsAxes, type AnalyticsAxes } from '../../hooks/useAnalyticsAxes';
@@ -16,6 +15,7 @@ import { useAnalyticsDimensionNav } from '../../hooks/useAnalyticsNav';
 import {
   ANALYTICS_LINKED_FIELDS_KEY,
   addAnalyticsLinkedField,
+  analyticsFieldKey,
   createAnalyticsAxis,
   deleteAnalyticsAxis,
   getAnalyticsAxis,
@@ -50,7 +50,7 @@ import AnalyticsDescriptionField from './AnalyticsDescriptionField';
 import { useFieldDraft } from '../../hooks/useFieldDraft';
 import LineTypeUsageSelect, { LineTypeUsageConflictNote } from '../../components/fields/LineTypeUsageSelect';
 import { lineTypeUsageConflict, parseLineTypeUsage, type LineType } from '../../constants/lineTypeUsage';
-import { axisListColumn, oneOffListLink } from '../reports/reportListLink';
+import { oneOffListLink } from '../reports/reportListLink';
 import { dropValues, keepValues } from '../reports/reportAggregates';
 import ListLinkAnchor from '../reports/ListLinkAnchor';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
@@ -64,7 +64,7 @@ const DRAWER_KEY = 'kanap.analyticsDimensions.drawerOpen';
 const DRAFT_FIELDS = ['name', 'code', 'description', 'applies_to', 'required', 'open_values', 'status', 'disabled_at'] as const;
 /** What a new dimension starts from. */
 const NEW_DIMENSION: AnalyticsAxisDetail = {
-  id: '', code: '', name: '', description: null, sort_order: 0, is_default: false, applies_to: null, required: false,
+  id: '', code: '', name: '', description: null, sort_order: 0, applies_to: null, required: false,
   open_values: false, status: 'enabled', disabled_at: null, value_count: 0, opex_count: 0, capex_count: 0,
 };
 
@@ -292,7 +292,6 @@ export default function AnalyticsDimensionWorkspacePage() {
     creation.create(title.require);
   };
 
-  const isDefault = !!data?.is_default;
   const disabled = !canEdit;
   const valueCount = data?.value_count ?? 0;
   // The dimension that fills this one loses that linked field with it: its delete says so.
@@ -305,15 +304,13 @@ export default function AnalyticsDimensionWorkspacePage() {
   // Always asked: without values a plain Delete; with values the dialog says what goes with it (from the detail's counts).
   const confirmation = data ? deleteConfirmation(t, {
     kind: 'dimension',
-    name: axes.label(data),
+    name: data.name,
     valueCount,
     lineCount: usedLineCount(data.opex_count, data.capex_count),
     linkedValueCount: data.linked_value_count ?? 0,
-    // Its own name (blank for the unnamed default, which reads as a sentence of its own).
-    filledBy: filledBy ? (axes.byId.get(filledBy.axis_id)?.name || filledBy.axis_name || '') : null,
+    filledBy: filledBy ? (axes.byId.get(filledBy.axis_id)?.name || filledBy.axis_name || null) : null,
   }) : null;
 
-  // The default dimension is never deleted: no button, its reason sits under the lifecycle.
   const actions = isCreate || creation.beingCreated ? (
     <CreationActions
       onCreate={handleCreate}
@@ -322,7 +319,7 @@ export default function AnalyticsDimensionWorkspacePage() {
       writing={creation.writing}
       done={!isCreate}
     />
-  ) : canDelete && data && !isDefault ? (
+  ) : canDelete && data ? (
     <DeleteIconButton onClick={() => setConfirmOpen(true)} disabled={deleting} />
   ) : undefined;
 
@@ -341,8 +338,7 @@ export default function AnalyticsDimensionWorkspacePage() {
         backLabel={t('analytics.title')}
         onBack={isCreate ? leave : handleClose}
         {...(isCreate ? title.shellProps : {
-          // The default dimension without a name shows its translated label, like every other screen.
-          title: data ? axes.label(data) : '',
+          title: data?.name ?? '',
           canEditTitle: canEdit && !!data,
           onTitleSave: (next: string) => {
             if (data && next !== data.name) void patch({ name: next }, 'title');
@@ -368,11 +364,9 @@ export default function AnalyticsDimensionWorkspacePage() {
           <DimensionProperties
             key={fromDraft || isCreate ? 'draft' : data.id}
             axis={data}
-            defaultLabel={t('analytics.analyticsCategoryFallback')}
             disabled={disabled}
             errors={errors}
             missing={creation.marked}
-            onNameCommit={(name) => void patch({ name }, 'name')}
             onCodeCommit={(code) => void patch({ code }, 'code')}
             onAppliesToChange={(appliesTo) => void patch({ applies_to: appliesTo }, 'applies_to')}
             onRequiredChange={(required) => void patch({ required }, 'required')}
@@ -405,7 +399,7 @@ export default function AnalyticsDimensionWorkspacePage() {
                     <AnalyticsLinesUsage
                       kind="dimension"
                       lineCount={usedLineCount(data.opex_count, data.capex_count)}
-                      filters={isAnalyticsActive(data) ? { [axisListColumn(data)]: dropValues([null]) } : null}
+                      filters={isAnalyticsActive(data) ? { [analyticsFieldKey(data.id)]: dropValues([null]) } : null}
                     />
                   </>
                 ) : t('analytics.usage.noValues')}
@@ -443,11 +437,9 @@ export default function AnalyticsDimensionWorkspacePage() {
 
 function DimensionProperties({
   axis,
-  defaultLabel,
   disabled,
   errors,
   missing,
-  onNameCommit,
   onCodeCommit,
   onAppliesToChange,
   onRequiredChange,
@@ -459,12 +451,10 @@ function DimensionProperties({
   onFieldError,
 }: {
   axis: AnalyticsAxisDetail;
-  defaultLabel: string;
   disabled: boolean;
   errors: FieldErrors;
   /** The required fields Create found missing. */
   missing: ReadonlySet<string>;
-  onNameCommit: (name: string | null) => void;
   onCodeCommit: (code: string) => void;
   onAppliesToChange: (appliesTo: LineType | null) => void;
   onRequiredChange: (required: boolean) => void;
@@ -481,23 +471,8 @@ function DimensionProperties({
 }) {
   const { t } = useTranslation(['master-data', 'common']);
   // A refused value stays in its field so it can be corrected; a stored change replaces it.
-  const nameDraft = useFieldDraft(axis.name ?? '');
   const codeDraft = useFieldDraft(axis.code);
-  const name = nameDraft.draft;
   const code = codeDraft.draft;
-
-  const commitName = () => {
-    nameDraft.onBlur();
-    const trimmed = name.trim();
-    if (trimmed === (axis.name ?? '')) return;
-    if (!trimmed) {
-      // Only the default dimension may go back to the translated label; the others need a name.
-      if (axis.is_default) onNameCommit(null);
-      else nameDraft.setDraft(axis.name ?? '');
-      return;
-    }
-    onNameCommit(trimmed);
-  };
 
   const commitCode = () => {
     codeDraft.onBlur();
@@ -526,28 +501,7 @@ function DimensionProperties({
   return (
     <>
       <PropertyGroup>
-        {/* The name is the header title; the default dimension keeps this field, which may be emptied for the translated label. */}
-        {axis.is_default && (
-          <PropertyRow
-            label={t('analytics.fields.name')}
-            hint={t('analytics.hints.nameDefault', { label: defaultLabel })}
-          >
-            <TextField
-              value={name}
-              onChange={(event) => nameDraft.setDraft(event.target.value)}
-              onFocus={nameDraft.onFocus}
-              onBlur={commitName}
-              onKeyDown={blurOnEnter}
-              variant="standard"
-              sx={drawerFieldValueSx}
-              placeholder={defaultLabel}
-              disabled={disabled}
-              error={!!errors.name}
-              helperText={errors.name}
-              inputProps={{ 'aria-label': t('analytics.fields.name'), autoComplete: 'off' }}
-            />
-          </PropertyRow>
-        )}
+        {/* The name is the header title. */}
         <PropertyRow
           label={t('analytics.fields.code')}
           required
@@ -604,8 +558,7 @@ function DimensionProperties({
           <LineTypeUsageSelect
             value={appliesTo}
             label={t('shared.lineTypeUsage.label')}
-            // The default dimension applies to both types, always.
-            disabled={disabled || axis.is_default}
+            disabled={disabled}
             error={errors.applies_to}
             onChange={(next) => {
               if (next !== appliesTo) onAppliesToChange(next);
@@ -622,12 +575,9 @@ function DimensionProperties({
 
       <PropertyGroup>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, py: '5px' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <Typography sx={{ fontSize: 12, lineHeight: 1.3, color: 'kanap.text.tertiary' }}>
-              {t('analytics.fields.lifecycle')}
-            </Typography>
-            {axis.is_default && <InfoHint text={t('analytics.hints.defaultLocked')} />}
-          </Box>
+          <Typography sx={{ fontSize: 12, lineHeight: 1.3, color: 'kanap.text.tertiary' }}>
+            {t('analytics.fields.lifecycle')}
+          </Typography>
           <StatusLifecycleField
             status={normalizeStatus(axis.status)}
             // The date carries the change (the switch sets it too); the server derives the status from it.
@@ -635,7 +585,7 @@ function DimensionProperties({
             disabledAt={axis.disabled_at}
             onDisabledAtChange={onDisabledAtChange}
             onDisableNow={onDisableNow}
-            disabled={disabled || axis.is_default}
+            disabled={disabled}
             disabledAtError={!!errors.disabled_at}
             disabledAtHelperText={errors.disabled_at}
           />
@@ -667,13 +617,10 @@ function LinkedFieldsRow({ axis, axes, readOnly }: { axis: AnalyticsAxisDetail; 
 
   const own = fields.filter((field) => field.axis_id === axis.id);
   const chosen = own.map(linkedChoiceOf);
-  const axisName = (id: string | null, fallback: string | null) => axes.label((id && axes.byId.get(id)) || { name: fallback });
+  const axisName = (id: string | null, fallback: string | null) => (id && axes.byId.get(id)?.name) || fallback || '';
   const filledBy = fields.find((field) => field.target_axis_id === axis.id);
-  /** The server's refusal naming a dimension; the unnamed default dimension has its own wording. */
-  const refusal = (code: string, id: string | null, name: string | null) => {
-    const named = (id && axes.byId.get(id)?.name) || name;
-    return named?.trim() ? t(`errors:${code}`, { dimension: named.trim() }) : t(`errors:${code}_default`);
-  };
+  /** The server's refusal naming a dimension. */
+  const refusal = (code: string, id: string | null, name: string | null) => t(`errors:${code}`, { dimension: axisName(id, name) });
   // Run or build, then the other dimensions: the enabled ones, and any it already fills.
   const options = [
     RUN_BUILD_CHOICE,
@@ -805,7 +752,7 @@ function RequiredNotes({ axis }: { axis: AnalyticsAxisDetail }) {
   const scopes = ([['opex', opexMissing], ['capex', capexMissing]] as const)
     .filter(([, count]) => count > 0)
     .map(([scope]) => scope);
-  const column = axisListColumn(axis);
+  const column = analyticsFieldKey(axis.id);
   return (
     <>
       {missing && (

@@ -1660,8 +1660,7 @@
       "levelValue": "Valor",
       "levelLine": "Línea",
       "hidden_one": "y {{count}} línea fuera de su acceso",
-      "hidden_other": "y {{count}} líneas fuera de su acceso",
-      "defaultDimensionInSentence": "dimensión analítica"
+      "hidden_other": "y {{count}} líneas fuera de su acceso"
     },
     "staffing": {
       "title": "Plantilla por mes",

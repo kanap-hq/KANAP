@@ -16,7 +16,7 @@ type Options = {
   /** The user may change the line. */
   canEdit: boolean;
   /** The page's dimensions (enabled ones apply to the line's type). */
-  axes: Pick<AnalyticsAxes, 'enabled' | 'label'>;
+  axes: Pick<AnalyticsAxes, 'enabled'>;
   /** The values shown on the line, pending edits included, by dimension. */
   values: () => Record<string, string | null | undefined>;
   /** Holds the Properties panel. */
@@ -85,7 +85,7 @@ export function useRequiredDimensionsLeave({ scope, lineId, canEdit, axes, value
     const { axes: dimensions } = latest.current;
     return new Promise<boolean>((resolve) => {
       pending.current = resolve;
-      setAsking({ names: lacking.map((axis) => dimensions.label(axis)), firstAxisId: lacking[0].id });
+      setAsking({ names: lacking.map((axis) => axis.name), firstAxisId: lacking[0].id });
     });
   }, [missing]);
 

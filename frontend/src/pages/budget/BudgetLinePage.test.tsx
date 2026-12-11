@@ -411,7 +411,7 @@ describe('BudgetLinePage create', () => {
   });
 
   it('fills the linked fields a picked value proposes before the line is written, and writes them with it', async () => {
-    const axis = (id: string, sortOrder: number) => ({ id, code: id, name: id, description: null, sort_order: sortOrder, is_default: sortOrder === 0, applies_to: null, required: false, status: 'enabled', disabled_at: null });
+    const axis = (id: string, sortOrder: number) => ({ id, code: id, name: id, description: null, sort_order: sortOrder, applies_to: null, required: false, status: 'enabled', disabled_at: null });
     mocked.get.mockImplementation(async (url: string) => (url === '/analytics-axes' ? { data: { items: [axis('axis-default', 0), axis('axis-nature', 1)] } } : { data: {} }));
     const written = mocked.post.getMockImplementation() as (url: string, body?: unknown) => Promise<unknown>;
     mocked.post.mockImplementation(async (url: string, body?: unknown) => (url === '/budget-lines/linked-values'
@@ -433,7 +433,7 @@ describe('BudgetLinePage create', () => {
   });
 
   it('never fills a linked field the person gave while the proposal was asked', async () => {
-    const axis = (id: string, sortOrder: number) => ({ id, code: id, name: id, description: null, sort_order: sortOrder, is_default: sortOrder === 0, applies_to: null, required: false, status: 'enabled', disabled_at: null });
+    const axis = (id: string, sortOrder: number) => ({ id, code: id, name: id, description: null, sort_order: sortOrder, applies_to: null, required: false, status: 'enabled', disabled_at: null });
     mocked.get.mockImplementation(async (url: string) => (url === '/analytics-axes' ? { data: { items: [axis('axis-default', 0), axis('axis-nature', 1)] } } : { data: {} }));
     const written = mocked.post.getMockImplementation() as (url: string, body?: unknown) => Promise<unknown>;
     let answer: () => void = () => undefined;
@@ -756,7 +756,7 @@ describe('BudgetLinePage picker labels from the detail', () => {
           data: {
             id: ITEM_ID, item_number: 7, product_name: 'Monitoring', supplier_id: 'supplier-1', currency: 'EUR',
             paying_company_id: 'company-1', account_id: 'account-1', effective_start: '2026-01-01',
-            analytics_values: [{ axis_id: 'axis-default', axis_code: 'default', axis_name: null, is_default: true, category_id: 'value-1', category_name: 'Licences' }],
+            analytics_values: [{ axis_id: 'axis-default', axis_code: 'cost_pool', axis_name: 'Cost pool', category_id: 'value-1', category_name: 'Licences' }],
             references: {
               supplier: { id: 'supplier-1', name: 'Société Test', erp_supplier_id: null, status: 'enabled' },
               paying_company: { id: 'company-1', name: 'Company One' },
@@ -866,10 +866,9 @@ describe('BudgetLinePage analytics dimensions', () => {
             id: ITEM_ID, item_number: 7, product_name: 'Monitoring', currency: 'EUR', effective_start: '2026-01-01',
             paying_company_id: 'company-1', account_id: 'account-1',
             analytics_values: [{
-              axis_id: 'axis-default', axis_code: 'default', axis_name: null, is_default: true,
+              axis_id: 'axis-default', axis_code: 'cost_pool', axis_name: 'Cost pool',
               category_id: 'value-1', category_name: 'Licences',
             }],
-            analytics_category_id: 'value-1', analytics_category_name: 'Licences',
           },
         };
       }
@@ -901,8 +900,8 @@ describe('BudgetLinePage analytics dimensions', () => {
       data: {
         id: ITEM_ID, item_number: 7, product_name: 'Monitoring', currency: 'EUR', effective_start: '2026-01-01', paying_company_id: 'company-1', account_id: 'account-1',
         analytics_values: [
-          { axis_id: 'axis-default', axis_code: 'default', axis_name: null, is_default: true, category_id: 'value-1', category_name: 'Licences' },
-          ...(mocked.patch.mock.calls.length > 0 ? [{ axis_id: 'axis-nature', axis_code: 'nature', axis_name: 'Nature', is_default: false, category_id: 'value-2', category_name: 'Two' }] : []),
+          { axis_id: 'axis-default', axis_code: 'cost_pool', axis_name: 'Cost pool', category_id: 'value-1', category_name: 'Licences' },
+          ...(mocked.patch.mock.calls.length > 0 ? [{ axis_id: 'axis-nature', axis_code: 'nature', axis_name: 'Nature', category_id: 'value-2', category_name: 'Two' }] : []),
         ],
       },
     } : { data: {} }));
@@ -1039,7 +1038,7 @@ describe('BudgetLinePage list context and dimensions', () => {
   const OLD = '22222222-2222-4222-8222-222222222222';
   const GONE = '33333333-3333-4333-8333-333333333333';
   const dimension = (id: string, name: string | null, sort_order: number, extra: Record<string, unknown> = {}) => ({
-    id, code: id, name, description: null, sort_order, is_default: false, status: 'enabled', disabled_at: null, ...extra,
+    id, code: id, name, description: null, sort_order, status: 'enabled', disabled_at: null, ...extra,
   });
 
   beforeEach(() => {
@@ -1052,7 +1051,7 @@ describe('BudgetLinePage list context and dimensions', () => {
         return {
           data: {
             items: [
-              dimension('44444444-4444-4444-8444-444444444444', null, 0, { is_default: true }),
+              dimension('44444444-4444-4444-8444-444444444444', 'Cost pool', 0),
               dimension(NATURE, 'Nature', 1),
               dimension(OLD, 'Old', 2, { status: 'disabled', disabled_at: '2020-01-01T00:00:00.000Z' }),
             ],
@@ -1086,12 +1085,13 @@ describe('BudgetLinePage list context and dimensions', () => {
     expect(JSON.parse(stored.filters)).toEqual(kept);
   });
 
-  it('walks prev/next like the list: a sort or filter on a former CAPEX criterion falls back', async () => {
+  it('walks prev/next like the list: a sort or filter on a former CAPEX criterion or the former default dimension column falls back', async () => {
     const kept = { [`analytics_${NATURE}`]: { filterType: 'set', values: ['Licences'] } };
     const filters = {
       ...kept,
       priority: { filterType: 'set', values: ['high'] },
       ppe_type: { filterType: 'set', values: ['hardware'] },
+      analytics_category_name: { filterType: 'set', values: ['Licences'] },
     };
     window.sessionStorage.setItem('budget-list-context', JSON.stringify({
       sort: 'priority:ASC', q: '', filters: JSON.stringify(filters), statusScope: 'enabled',
@@ -2135,11 +2135,11 @@ describe('BudgetLinePage owners across lines', () => {
 
 describe('BudgetLinePage required dimensions before leaving (lot D2)', () => {
   const AXES = [
-    { id: 'axis-default', code: 'default', name: null, description: null, sort_order: 0, is_default: true, applies_to: null, required: false, status: 'enabled', disabled_at: null },
-    { id: 'axis-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1, is_default: false, applies_to: null, required: true, status: 'enabled', disabled_at: null },
+    { id: 'axis-default', code: 'cost_pool', name: 'Cost pool', description: null, sort_order: 0, applies_to: null, required: false, status: 'enabled', disabled_at: null },
+    { id: 'axis-nature', code: 'nature', name: 'Nature', description: null, sort_order: 1, applies_to: null, required: true, status: 'enabled', disabled_at: null },
     // Required for CAPEX lines only, or disabled: never asked here.
-    { id: 'axis-other', code: 'other', name: 'Other', description: null, sort_order: 2, is_default: false, applies_to: lineNature === 'opex' ? 'capex' : 'opex', required: true, status: 'enabled', disabled_at: null },
-    { id: 'axis-old', code: 'old', name: 'Old', description: null, sort_order: 3, is_default: false, applies_to: null, required: true, status: 'disabled', disabled_at: '2020-01-01T00:00:00.000Z' },
+    { id: 'axis-other', code: 'other', name: 'Other', description: null, sort_order: 2, applies_to: lineNature === 'opex' ? 'capex' : 'opex', required: true, status: 'enabled', disabled_at: null },
+    { id: 'axis-old', code: 'old', name: 'Old', description: null, sort_order: 3, applies_to: null, required: true, status: 'disabled', disabled_at: '2020-01-01T00:00:00.000Z' },
   ];
 
   beforeEach(() => {
@@ -2607,9 +2607,9 @@ describe('BudgetLinePage linked value marks (lot B2)', () => {
     });
   });
   const AXES = [
-    { id: 'axis-order', code: 'order', name: 'Internal order', description: null, sort_order: 1, is_default: false, applies_to: null, required: false, status: 'enabled', disabled_at: null },
-    { id: 'axis-activity', code: 'activity', name: 'Activity', description: null, sort_order: 2, is_default: false, applies_to: null, required: false, status: 'enabled', disabled_at: null },
-    { id: 'axis-site', code: 'site', name: 'Site', description: null, sort_order: 3, is_default: false, applies_to: null, required: false, status: 'enabled', disabled_at: null },
+    { id: 'axis-order', code: 'order', name: 'Internal order', description: null, sort_order: 1, applies_to: null, required: false, status: 'enabled', disabled_at: null },
+    { id: 'axis-activity', code: 'activity', name: 'Activity', description: null, sort_order: 2, applies_to: null, required: false, status: 'enabled', disabled_at: null },
+    { id: 'axis-site', code: 'site', name: 'Site', description: null, sort_order: 3, applies_to: null, required: false, status: 'enabled', disabled_at: null },
   ];
   const sentence = (expected: string) => `shared.linkedValueExpected ${JSON.stringify({ dimension: 'Internal order', value: 'OI-1001', expected })}`;
   const marks = () => JSON.parse(document.querySelector('[data-mode="edit"]')!.getAttribute('data-field-marks')!);
@@ -2645,7 +2645,7 @@ describe('BudgetLinePage linked value marks (lot B2)', () => {
     mocked.get.mockImplementation(async (url: string) => (url === `/budget-lines/${ITEM_ID}` ? {
       data: {
         id: ITEM_ID, item_number: 7, product_name: 'Monitoring', currency: 'EUR', effective_start: '2026-01-01', row_version: rowVersion,
-        analytics_values: mocked.patch.mock.calls.length > 0 ? [{ axis_id: 'axis-nature', axis_code: 'nature', axis_name: 'Nature', is_default: false, category_id: 'value-2', category_name: 'Two' }] : [],
+        analytics_values: mocked.patch.mock.calls.length > 0 ? [{ axis_id: 'axis-nature', axis_code: 'nature', axis_name: 'Nature', category_id: 'value-2', category_name: 'Two' }] : [],
       },
     } : read(url)));
     dialogs.confirm.mockClear();

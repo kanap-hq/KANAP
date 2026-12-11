@@ -754,7 +754,6 @@
   },
   "analytics": {
     "title": "Dimensiones analíticas",
-    "analyticsCategoryFallback": "Dimensión analítica",
     "noOptions": "No se encontraron valores",
     "newValue": "Nuevo valor",
     "newDimension": "Nueva dimensión",
@@ -765,7 +764,6 @@
     "openDimension": "Abrir {{name}}",
     "markedDimension": "{{name}}, {{marks}}",
     "disabledMark": "Desactivada",
-    "defaultMark": "Predeterminada",
     "enableToAddValues": "Active esta dimensión para añadir valores.",
     "export": "Exportar valores",
     "import": "Importar valores",
@@ -809,10 +807,8 @@
       "linkedFields": "Campos vinculados"
     },
     "hints": {
-      "nameDefault": "Déjelo vacío para mostrar «{{label}}» en el idioma de cada persona.",
       "code": "Se usa como nombre de columna en los archivos CSV: analytics:{{code}}. Cambiarlo cambia el nombre de la columna.",
       "codeCreate": "Se usa como nombre de columna en los archivos CSV. Letras minúsculas, dígitos, - o _.",
-      "defaultLocked": "Esta dimensión no se puede desactivar ni eliminar: {{agent}} y la API la usan cuando no se nombra ninguna dimensión.",
       "valueDimensionAppliesTo": {
         "opex": "La dimensión {{dimension}} es solo para líneas OPEX.",
         "capex": "La dimensión {{dimension}} es solo para líneas CAPEX."
@@ -850,7 +846,6 @@
       "linkedValues_one": "También se elimina {{count}} valor vinculado.",
       "linkedValues_other": "También se eliminan {{count}} valores vinculados.",
       "filledBy": "{{dimension}} rellena esta dimensión: ese campo vinculado también se quita.",
-      "filledBy_default": "La dimensión analítica rellena esta dimensión: ese campo vinculado también se quita.",
       "valueUsed_one": "Se quita de {{count}} línea presupuestaria. Estos datos no se pueden recuperar.",
       "valueUsed_other": "Se quita de {{count}} líneas presupuestarias. Estos datos no se pueden recuperar.",
       "valuesUsed_one": "{{count}} valor seleccionado está en uso: se quita de {{lines}}. Estos datos no se pueden recuperar.",

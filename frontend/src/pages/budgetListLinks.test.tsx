@@ -29,8 +29,8 @@ vi.mock('../hooks/useAnalyticsAxes', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../hooks/useAnalyticsAxes')>();
   const t = ((key: string) => key) as unknown as Parameters<typeof mod.buildAnalyticsAxes>[1];
   const axes = mod.buildAnalyticsAxes([
-    { id: 'default', code: 'default', name: null, description: null, sort_order: 0, is_default: true, status: 'enabled', disabled_at: null },
-  ] as never, t, true);
+    { id: 'default', code: 'cost_pool', name: 'Cost pool', description: null, sort_order: 0, status: 'enabled', disabled_at: null },
+  ] as never, true);
   return { ...mod, useAnalyticsAxes: () => axes };
 });
 const grid = vi.hoisted(() => ({ api: null as any }));
@@ -173,7 +173,7 @@ describe('OPEX list opened from a report link', () => {
     }
     const savedIds = saved.map((state) => state.colId);
     if (savedIds.length) {
-      expect(savedIds.indexOf('cost_center_label')).toBeGreaterThan(savedIds.indexOf('analytics_category_name'));
+      expect(savedIds.indexOf('cost_center_label')).toBeGreaterThan(savedIds.indexOf('analytics_default'));
       expect(savedIds.indexOf('disabled_at')).toBeGreaterThan(savedIds.indexOf('effective_start'));
     }
   }, 30_000);
@@ -187,7 +187,7 @@ describe('OPEX list opened from a report link', () => {
     expect(saved.find((state) => state.colId === 'supplier_name')?.hide).toBe(true);
     expect(saved.find((state) => state.colId === 'cost_center_label')?.hide).toBe(true);
     const savedIds = saved.map((state) => state.colId);
-    expect(savedIds.indexOf('cost_center_label')).toBeGreaterThan(savedIds.indexOf('analytics_category_name'));
+    expect(savedIds.indexOf('cost_center_label')).toBeGreaterThan(savedIds.indexOf('analytics_default'));
   }, 30_000);
 
   it('asks for every status and the report window, exactly as the link says', async () => {

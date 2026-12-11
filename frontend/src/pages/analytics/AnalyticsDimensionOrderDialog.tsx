@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { lineTypeUsageLabel } from '../../constants/lineTypeUsage';
-import { ANALYTICS_AXES_QUERY_KEY, analyticsAxisLabel, buildAnalyticsAxes } from '../../hooks/useAnalyticsAxes';
+import { ANALYTICS_AXES_QUERY_KEY, buildAnalyticsAxes } from '../../hooks/useAnalyticsAxes';
 import { getAnalyticsAxes, isAnalyticsActive, reorderAnalyticsAxes, type AnalyticsAxis } from '../../services/analytics';
 import SortableOrderDialog from './SortableOrderDialog';
 
@@ -22,13 +22,12 @@ type Props = {
 export default function AnalyticsDimensionOrderDialog({ open, onClose }: Props) {
   const { t } = useTranslation(['master-data', 'common']);
   const queryClient = useQueryClient();
-  const load = React.useCallback(async () => buildAnalyticsAxes(await getAnalyticsAxes(), t).axes, [t]);
-  // The marks of the chip bar, and which dimension is the default.
+  const load = React.useCallback(async () => buildAnalyticsAxes(await getAnalyticsAxes()).axes, []);
+  // The marks of the chip bar.
   const toItem = React.useCallback((axis: AnalyticsAxis) => ({
     id: axis.id,
-    label: analyticsAxisLabel(axis, t),
+    label: axis.name,
     marks: [
-      ...(axis.is_default ? [t('analytics.defaultMark')] : []),
       ...(isAnalyticsActive(axis) ? [] : [t('analytics.disabledMark')]),
       ...(axis.applies_to ? [lineTypeUsageLabel(t, axis.applies_to)] : []),
     ],

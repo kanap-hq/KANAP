@@ -3,7 +3,6 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
-import type { TFunction } from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { ColDef } from 'ag-grid-community';
 import { createAppTheme } from '../../config/ThemeContext';
@@ -43,12 +42,11 @@ const axesState = vi.hoisted(() => ({ list: [] as unknown[] }));
 vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks/useAnalyticsAxes')>();
   const { useMemo } = await import('react');
-  const t = ((key: string) => key) as unknown as TFunction;
   return {
     ...actual,
     useAnalyticsAxes: () => {
       const list = axesState.list;
-      return useMemo(() => actual.buildAnalyticsAxes(list as AnalyticsAxis[], t), [list]);
+      return useMemo(() => actual.buildAnalyticsAxes(list as AnalyticsAxis[]), [list]);
     },
   };
 });
@@ -102,7 +100,7 @@ const Y = new Date().getFullYear();
 const everyColumn = <T,>(value: T) => Object.fromEntries(AMOUNT_COLUMNS.map((column) => [column.key, value]));
 const flat = (value: number) => Array.from({ length: 12 }, () => value);
 
-const DEFAULT_AXIS = axis('ax-def', { is_default: true });
+const DEFAULT_AXIS = axis('ax-def', { name: 'Cost pool' });
 const NATURE = axis('ax-nat', { name: 'Nature', sort_order: 1 });
 
 function node(id: string, code: string, name: string, kind: CostCenterNode['kind'], parent: string | null): CostCenterNode {
@@ -147,7 +145,6 @@ function line(
       ...(extra.nature ? { 'ax-nat': extra.nature[0] } : {}),
     },
     'analytics_ax-def': extra.area?.[1] ?? null,
-    analytics_category_name: extra.area?.[1] ?? null,
     'analytics_ax-nat': extra.nature?.[1] ?? null,
     versions: {
       y: {
@@ -282,10 +279,10 @@ describe('Staffing by month group links', () => {
     expect((await linkOf('reports.staffing.none.supplier')).filters).toEqual(staffed({ supplier_name: set([null]) }, 'capex'));
   });
 
-  it('a dimension value filters its dimension column: the default one, and a value picked as none', async () => {
+  it('a dimension value filters its dimension column, and a value picked as none', async () => {
     renderReport(<StaffingByMonthReport />, '/report?group=axis:ax-def&analytics=ax-nat:none');
-    expect((await linkOf('Apps')).filters).toEqual(staffed({ 'analytics_ax-nat': set([null]), analytics_category_name: set(['Apps']) }));
-    expect((await linkOf('reports.staffing.none.axis')).filters).toEqual(staffed({ 'analytics_ax-nat': set([null]), analytics_category_name: set([null]) }));
+    expect((await linkOf('Apps')).filters).toEqual(staffed({ 'analytics_ax-nat': set([null]), 'analytics_ax-def': set(['Apps']) }));
+    expect((await linkOf('reports.staffing.none.axis')).filters).toEqual(staffed({ 'analytics_ax-nat': set([null]), 'analytics_ax-def': set([null]) }));
   });
 
   it('a cost center row under the picked node keeps its own cost center only', async () => {
@@ -323,8 +320,8 @@ describe('Cost per FTE group links', () => {
 describe('Analytics dimensions report value links', () => {
   it('each value opens the list filtered on it, the bar and the window; the unassigned row on blank; totals plain', async () => {
     renderReport(<AnalyticsCategoryReport />, '/report?fte=with');
-    expect((await linkOf('Cloud')).filters).toEqual(listed({ has_fte: set(['yes']), analytics_category_name: set(['Cloud']) }));
-    expect((await linkOf('reports.analyticsCategory.unassigned')).filters).toEqual(listed({ has_fte: set(['yes']), analytics_category_name: set([null]) }));
+    expect((await linkOf('Cloud')).filters).toEqual(listed({ has_fte: set(['yes']), 'analytics_ax-def': set(['Cloud']) }));
+    expect((await linkOf('reports.analyticsCategory.unassigned')).filters).toEqual(listed({ has_fte: set(['yes']), 'analytics_ax-def': set([null]) }));
     const pinned = await screen.findByTestId('pinned');
     expect(within(pinned).queryByRole('link')).toBeNull();
   });
@@ -336,7 +333,7 @@ describe('Analytics dimensions report value links', () => {
 
   it('the FTE measure adds FTE declared', async () => {
     renderReport(<AnalyticsCategoryReport />, '/report?measure=fte');
-    expect((await linkOf('Cloud')).filters).toEqual(staffed({ analytics_category_name: set(['Cloud']) }));
+    expect((await linkOf('Cloud')).filters).toEqual(staffed({ 'analytics_ax-def': set(['Cloud']) }));
   });
 });
 

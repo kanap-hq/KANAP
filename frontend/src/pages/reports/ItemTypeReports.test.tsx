@@ -21,10 +21,12 @@ vi.mock('../../hooks/useBudgetColumns', async (importOriginal) => {
   const state = await import('./budgetColumnsTestState');
   return { ...actual, useBudgetColumns: () => state.mockedBudgetColumns(actual.resolveBudgetColumns) };
 });
-// The report filter bar reads the dimensions; none here, so the analytics report groups on the default.
+// The report filter bar reads the dimensions: one here, the analytics report groups on it.
 vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks/useAnalyticsAxes')>();
-  return { ...actual, useAnalyticsAxes: () => actual.buildAnalyticsAxes([], ((key: string) => key) as never) };
+  return { ...actual, useAnalyticsAxes: () => actual.buildAnalyticsAxes([
+    { id: 'ax-pool', code: 'cost_pool', name: 'Cost pool', description: null, sort_order: 0, applies_to: null, required: false, status: 'enabled', disabled_at: null },
+  ]) };
 });
 // The real ReportLayout module is loaded for its filter helpers; its locale hook would load i18n.
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));

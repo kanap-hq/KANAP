@@ -80,10 +80,10 @@ function AnalyticsValuesList() {
   const canCreate = hasLevel('analytics', 'member');
   const canAdmin = hasLevel('analytics', 'admin');
 
-  // `?axis=` picks the dimension; absent or unknown, the default one.
+  // `?axis=` picks the dimension; absent or unknown, the first enabled one (else the first).
   const requestedAxisId = searchParams.get('axis');
   const selectedAxis = (requestedAxisId ? axes.byId.get(requestedAxisId) : undefined)
-    ?? axes.defaultAxis
+    ?? axes.enabled[0]
     ?? axes.axes[0]
     ?? null;
   const selectedAxisId = selectedAxis?.id ?? null;
@@ -302,11 +302,11 @@ function AnalyticsValuesList() {
     </>
   );
 
-  // A tenant without dimensions (never after the migration) still lists its values, unfiltered.
+  // A tenant without dimensions (the last one deleted) shows the grid's empty state.
   const gridReady = axes.ready && !axes.isError && (!!selectedAxisId || axes.axes.length === 0);
   const contextTitle = gridReady
     ? [
-      selectedAxis ? axes.label(selectedAxis) : null,
+      selectedAxis?.name ?? null,
       valueTotal != null ? t('analytics.usage.values', { count: valueTotal }) : null,
     ].filter(Boolean).join(' · ')
     : null;
@@ -321,7 +321,6 @@ function AnalyticsValuesList() {
         <AnalyticsDimensionChipBar
           axes={axes.axes}
           selectedAxisId={selectedAxisId}
-          label={axes.label}
           onSelect={selectAxis}
           onEdit={(axisId) => navigate(`${ANALYTICS_DIMENSIONS_PATH}/${axisId}/overview`)}
           canEdit={canCreate}
@@ -383,7 +382,7 @@ function AnalyticsValuesList() {
         <AnalyticsValueOrderDialog
           open={reorderOpen}
           axisId={selectedAxis.id}
-          axisLabel={axes.label(selectedAxis)}
+          axisLabel={selectedAxis.name}
           onClose={() => setReorderOpen(false)}
           onSaved={refresh}
         />

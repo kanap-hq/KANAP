@@ -1660,8 +1660,7 @@
       "levelValue": "Wert",
       "levelLine": "Zeile",
       "hidden_one": "und {{count}} Zeile außerhalb Ihres Zugriffs",
-      "hidden_other": "und {{count}} Zeilen außerhalb Ihres Zugriffs",
-      "defaultDimensionInSentence": "Analysedimension"
+      "hidden_other": "und {{count}} Zeilen außerhalb Ihres Zugriffs"
     },
     "staffing": {
       "title": "Personal nach Monat",

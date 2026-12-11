@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
-import type { TFunction } from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { AMOUNT_COLUMNS, formatFte } from '../../components/finance/amountColumns';
@@ -31,12 +30,11 @@ const axesState = vi.hoisted(() => ({ list: [] as unknown[] }));
 vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks/useAnalyticsAxes')>();
   const { useMemo } = await import('react');
-  const t = ((key: string) => (key === 'master-data:analytics.analyticsCategoryFallback' ? 'Analytics dimension' : key)) as unknown as TFunction;
   return {
     ...actual,
     useAnalyticsAxes: () => {
       const list = axesState.list;
-      return useMemo(() => actual.buildAnalyticsAxes(list as AnalyticsAxis[], t), [list]);
+      return useMemo(() => actual.buildAnalyticsAxes(list as AnalyticsAxis[]), [list]);
     },
   };
 });
@@ -93,7 +91,7 @@ const Y = new Date().getFullYear();
 const everyColumn = <T,>(value: T) => Object.fromEntries(AMOUNT_COLUMNS.map((column) => [column.key, value]));
 const flat = (value: number) => Array.from({ length: 12 }, () => value);
 
-const DEFAULT_AXIS = axis('ax-def', { is_default: true });
+const DEFAULT_AXIS = axis('ax-def', { name: 'Cost pool' });
 const NATURE = axis('ax-nat', { name: 'Nature', sort_order: 1 });
 
 type Staff = { fte: number; months?: number[]; method?: string };
@@ -316,7 +314,7 @@ describe('Staffing by month', () => {
     expect(screen.getByTestId('location').textContent).toBe('?group=item');
     await waitFor(() => expect(gridRows().map((row) => row.group)).toEqual(['Line a', 'Line b', 'Line c', 'Line d', 'Line f']));
 
-    // An analytics dimension: the default one first, then the Dimension select picks another.
+    // An analytics dimension: the first enabled one, then the Dimension select picks another.
     await pick('reports.staffing.groupBy', 'reports.staffing.groups.axis');
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('?group=axis%3Aax-def'));
     await pick('reports.filters.dimension', 'Nature');
@@ -330,7 +328,7 @@ describe('Staffing by month', () => {
     expect(screen.getByTestId('location').textContent).toBe('');
   });
 
-  it('reads a dimension that is no longer enabled as the default one', async () => {
+  it('reads a dimension that is no longer enabled as the first enabled one', async () => {
     renderReport('/report?group=axis:gone');
     await waitFor(() => expect(groupOf(lastRequest())).toEqual(['analytics_id_ax-def', 'analytics_ax-def']));
   });

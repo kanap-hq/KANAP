@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
-import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
@@ -41,13 +40,12 @@ const axesState = vi.hoisted(() => ({ list: [] as unknown[], ready: true, isErro
 vi.mock('../../hooks/useAnalyticsAxes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks/useAnalyticsAxes')>();
   const { useMemo } = await import('react');
-  const t = ((key: string) => (key === 'master-data:analytics.analyticsCategoryFallback' ? 'Analytics dimension' : key)) as unknown as TFunction;
   return {
     ...actual,
     useAnalyticsAxes: (options?: { scope?: 'opex' | 'capex' | null }) => {
       const { list, ready, isError } = axesState;
       const scope = options?.scope ?? null;
-      return useMemo(() => actual.buildAnalyticsAxes(list as AnalyticsAxis[], t, ready, isError, undefined, scope), [list, ready, isError, scope]);
+      return useMemo(() => actual.buildAnalyticsAxes(list as AnalyticsAxis[], ready, isError, undefined, scope), [list, ready, isError, scope]);
     },
   };
 });
@@ -92,10 +90,10 @@ const NODES: CostCenterNode[] = [
   node('out', {}),
 ];
 
-// The default dimension has no name of its own; Activity is enabled but no line holds a value on it.
+// Activity is enabled but no line holds a value on it.
 const AXES: AnalyticsAxis[] = [
   axis('ax-nat', { name: 'Nature', sort_order: 1 }),
-  axis('ax-def', { is_default: true, sort_order: 0 }),
+  axis('ax-def', { name: 'Cost pool', sort_order: 0 }),
   axis('ax-off', { name: 'Old split', sort_order: 2, status: 'disabled', disabled_at: '2020-01-01T00:00:00.000Z' }),
   axis('ax-idle', { name: 'Activity', sort_order: 3 }),
 ];
@@ -224,7 +222,7 @@ const closeList = () => fireEvent.keyDown(screen.getByRole('combobox', { name: '
 const optionNames = () => within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent);
 const costCenterParam = () => new URLSearchParams(seen.search).get('costCenter');
 const runBuildSelect = () => screen.queryByRole('combobox', { name: 'Run or build' });
-const DIMENSION_NAMES = /^(Analytics dimension|Nature|Old split|Activity)$/;
+const DIMENSION_NAMES = /^(Cost pool|Nature|Old split|Activity)$/;
 const dimensionSelects = () => screen.queryAllByRole('combobox', { name: DIMENSION_NAMES }).map((el) => el.getAttribute('aria-label'));
 const dimensionSelect = (name: string) => screen.getByRole('combobox', { name });
 const analyticsParam = () => new URLSearchParams(seen.search).get('analytics');
@@ -446,7 +444,7 @@ describe('BudgetReportFilters options that failed to load', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(screen.queryByRole('status')).toBeNull();
     expect(runBuildSelect()).toBeInTheDocument();
-    expect(dimensionSelects()).toEqual(['Analytics dimension', 'Nature']);
+    expect(dimensionSelects()).toEqual(['Cost pool', 'Nature']);
   });
 });
 
@@ -455,7 +453,7 @@ describe('BudgetReportFilters dimensions', () => {
     await renderBar('/report');
     // The default dimension has no name: it reads as the translated default label. Old split is
     // disabled, and no line holds an Activity value.
-    expect(dimensionSelects()).toEqual(['Analytics dimension', 'Nature']);
+    expect(dimensionSelects()).toEqual(['Cost pool', 'Nature']);
     expect(dimensionSelect('Nature').textContent).toBe('All');
   });
 
@@ -482,7 +480,7 @@ describe('BudgetReportFilters dimensions', () => {
 
   it('shows a dimension the address names although no line holds a value on it', async () => {
     await renderBar('/report?analytics=ax-idle:none');
-    expect(dimensionSelects()).toEqual(['Analytics dimension', 'Nature', 'Activity']);
+    expect(dimensionSelects()).toEqual(['Cost pool', 'Nature', 'Activity']);
     expect(dimensionSelect('Activity').textContent).toBe('No value');
     expect(seen.kept).toEqual(ids(ROWS));
   });
@@ -499,7 +497,7 @@ describe('BudgetReportFilters dimensions', () => {
     expect(seen.kept).toEqual(['a', 'e']);
     closeList();
 
-    fireEvent.mouseDown(dimensionSelect('Analytics dimension'));
+    fireEvent.mouseDown(dimensionSelect('Cost pool'));
     tick('Licences');
     expect(analyticsParam()).toBe('ax-nat:n-hw,ax-def:v-lic');
     expect(seen.kept).toEqual(['a']);
@@ -519,7 +517,7 @@ describe('BudgetReportFilters dimensions', () => {
     closeList();
     expect(dimensionSelect('Nature').textContent).toBe('All');
 
-    fireEvent.mouseDown(dimensionSelect('Analytics dimension'));
+    fireEvent.mouseDown(dimensionSelect('Cost pool'));
     tick('All');
     expect(new URLSearchParams(seen.search).has('analytics')).toBe(false);
     expect(seen.navigation).toBe('REPLACE');
@@ -536,7 +534,7 @@ describe('BudgetReportFilters dimensions', () => {
     // No line holds x1 on Old split: applied, the pair would keep nothing.
     await renderBar('/report?analytics=ax-off:x1,gone:v-1,ax-nat:none');
     expect(seen.kept).toEqual(['b', 'd', 'f']);
-    expect(dimensionSelects()).toEqual(['Analytics dimension', 'Nature']);
+    expect(dimensionSelects()).toEqual(['Cost pool', 'Nature']);
     expect(dimensionSelect('Nature').textContent).toBe('No value');
   });
 
@@ -673,7 +671,7 @@ it('All offers dimensions for both natures and keeps their picks on the unified 
   axesState.list = [AXES[1], { ...AXES[0], applies_to: 'opex' }, { ...AXES[3], applies_to: 'capex' }];
   const rows = [...ROWS, { id: 'cap', ...values({ 'ax-idle': ['v-project', 'Project'] }) }];
   await renderBar('/report?analytics=ax-idle:v-project', rows);
-  expect(dimensionSelects()).toEqual(['Analytics dimension', 'Nature', 'Activity']);
+  expect(dimensionSelects()).toEqual(['Cost pool', 'Nature', 'Activity']);
   expect(dimensionSelect('Activity').textContent).toBe('Project');
   expect(seen.kept).toEqual(['cap']);
   expect(post.mock.calls.every(([url]) => url === '/budget-lines/summary/aggregate')).toBe(true);

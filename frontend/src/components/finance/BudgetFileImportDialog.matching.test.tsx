@@ -16,12 +16,12 @@ vi.mock('../../api', () => ({
   default: {
     post: vi.fn(),
     get: vi.fn(async (url: string) => {
-      // The tenant's dimensions: the default one has no name.
+      // The tenant's dimensions.
       if (url === '/analytics-axes') {
         return {
           data: {
             items: [
-              { id: 'ax-0', code: 'default', name: null, sort_order: 0, status: 'enabled', disabled_at: null, applies_to: null, required: false },
+              { id: 'ax-0', code: 'cost_pool', name: 'Cost pool', sort_order: 0, status: 'enabled', disabled_at: null, applies_to: null, required: false },
               { id: 'ax-1', code: 'purpose', name: 'Motif', sort_order: 1, status: 'enabled', disabled_at: null, applies_to: null, required: false },
             ],
           },
@@ -188,7 +188,7 @@ describe('BudgetFileImportDialog, matching before creating', () => {
     expect(sentChoices(post.mock.calls[1]) ?? []).toEqual([]);
   });
 
-  it('names each dimension of the values to create by its name, the unnamed default one by its label', async () => {
+  it('names each dimension of the values to create by its name', async () => {
     post.mockResolvedValueOnce({
       data: report({
         ok: false,
@@ -197,7 +197,6 @@ describe('BudgetFileImportDialog, matching before creating', () => {
         creates: {
           dimensionValues: [
             { dimension: 'it_tower', name: 'Domaine IT', names: ['Réseau'] },
-            { dimension: 'default', name: null, names: ['Logiciels'] },
           ],
           refusedDimensionValues: [{ dimension: 'purpose', names: ['Autre'] }],
           suppliers: [],
@@ -207,11 +206,10 @@ describe('BudgetFileImportDialog, matching before creating', () => {
     renderDialog();
     await screen.findByText(`${K}notReady`);
     expect(screen.getByText(new RegExp(`dimensionValuesCreated:\\{"dimension":"Domaine IT"`))).toBeInTheDocument();
-    expect(screen.getByText(new RegExp(`dimensionValuesCreated:\\{"dimension":"master-data:analytics.analyticsCategoryFallback"`))).toBeInTheDocument();
     // A dimension the report does not name takes the tenant's name for it, in the refusals and in the errors.
     expect(await screen.findByText(new RegExp(`dimensionValuesRefused:\\{"dimension":"Motif"`))).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`rowColumn:\\{"line":4,"column":"Motif"`))).toBeInTheDocument();
-    expect(screen.queryByText(/"(it_tower|default|purpose|analytics:purpose)"/)).toBeNull();
+    expect(screen.queryByText(/"(it_tower|cost_pool|purpose|analytics:purpose)"/)).toBeNull();
   });
 
   it('gives the closest names of a value to create in a tooltip, and of an unknown company under its error', async () => {

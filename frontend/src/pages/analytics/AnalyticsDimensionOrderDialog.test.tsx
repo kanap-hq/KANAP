@@ -7,7 +7,6 @@ import { createAppTheme } from '../../config/ThemeContext';
 // One `t` for every render: a new one each time would rerun the effects that depend on it.
 const translation = vi.hoisted(() => {
   const t = (key: string, opts?: Record<string, unknown>) => {
-    if (key === 'master-data:analytics.analyticsCategoryFallback') return 'Analytics dimension';
     return opts && 'name' in opts ? `${key}:${opts.name}` : key;
   };
   return { t, i18n: { language: 'en', resolvedLanguage: 'en' } };
@@ -25,18 +24,18 @@ import type { AnalyticsAxis } from '../../services/analytics';
 const get = (api as unknown as { get: ReturnType<typeof vi.fn> }).get;
 const post = (api as unknown as { post: ReturnType<typeof vi.fn> }).post;
 
-function axis(id: string, name: string | null, sortOrder: number, patch: Partial<AnalyticsAxis> = {}): AnalyticsAxis {
+function axis(id: string, name: string, sortOrder: number, patch: Partial<AnalyticsAxis> = {}): AnalyticsAxis {
   return {
-    id, code: id, name, description: null, sort_order: sortOrder, is_default: false, applies_to: null,
+    id, code: id, name, description: null, sort_order: sortOrder, applies_to: null,
     required: false, status: 'enabled', disabled_at: null, ...patch,
   };
 }
 
-// The stored order: the default (unnamed), Nature, Internal order (disabled), Investment (CAPEX only).
+// The stored order: Cost pool, Nature, Internal order (disabled), Investment (CAPEX only).
 // The response order is shuffled: the dialog shows the dimensions in their order.
 const AXES = [
   axis('ax-invest', 'Investment', 3, { applies_to: 'capex' }),
-  axis('ax-default', null, 0, { is_default: true }),
+  axis('ax-default', 'Cost pool', 0),
   axis('ax-order', 'Internal order', 2, { status: 'disabled', disabled_at: '2026-01-01T00:00:00.000Z' }),
   axis('ax-nature', 'Nature', 1),
 ];
@@ -54,7 +53,7 @@ async function keyboardMove(row: HTMLElement, arrow: 'ArrowUp' | 'ArrowDown') {
 const rows = () => Array.from(document.querySelectorAll<HTMLElement>('[data-dimension-id]'));
 const rowTexts = () => rows().map((row) => row.textContent);
 const STORED_ORDER = [
-  '1Analytics dimensionanalytics.defaultMark',
+  '1Cost pool',
   '2Nature',
   '3Internal orderanalytics.disabledMark',
   '4Investmentmaster-data:shared.lineTypeUsage.capex',

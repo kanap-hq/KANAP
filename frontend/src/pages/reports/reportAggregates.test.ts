@@ -195,7 +195,6 @@ describe('per year groups', () => {
     expect(all.query.filters).toEqual({ run_build: keepValues(['run']), analytics_id_ax: dropValues([null]) });
     expect(analyticsLinesRequest({ ...base, scope: 'opex' }).spec.groupBy).toEqual(['analytics_id_ax', 'id', 'product_name', 'line_number']);
     expect(analyticsLinesRequest({ ...base, scope: 'capex' }).spec.groupBy).toEqual(['analytics_id_ax', 'id', 'description', 'line_number']);
-    expect(analyticsLinesRequest({ ...base, scope: 'all', axisId: null }).spec.groupBy[0]).toBe('analytics_category_id');
   });
 
   it('Analytics detail: the lines are grouped by value, in the server order, with their nature', () => {
@@ -251,7 +250,7 @@ describe('per year groups', () => {
   it('Analytics: an excluded "unassigned" leaves out the lines without a value', () => {
     const request = analyticsRequest({ axisId: 'a1', years: [2026], metric: 'budget' as any, excludedIds: ['v1', NO_ANALYTICS_VALUE], filters: {} });
     expect(request.query.filters).toEqual({ analytics_id_a1: dropValues(['v1', null]) });
-    expect(analyticsRequest({ axisId: null, years: [2026], metric: 'budget' as any, excludedIds: [], filters: {} }).query.filters).toEqual({});
+    expect(analyticsRequest({ axisId: 'a1', years: [2026], metric: 'budget' as any, excludedIds: [], filters: {} }).query.filters).toEqual({});
   });
 });
 
@@ -402,7 +401,7 @@ describe('the FTE measure', () => {
   });
 
   it('per year groups: keep the groups that declare FTE in one of the years, a year nobody declares blank', () => {
-    const request = analyticsRequest({ axisId: null, years: [2026, 2027], metric: 'budget', excludedIds: [], filters: {}, measure: 'fte' });
+    const request = analyticsRequest({ axisId: 'a1', years: [2026, 2027], metric: 'budget', excludedIds: [], filters: {}, measure: 'fte' });
     expect(request.spec.measures.map((m) => [m.id, m.field])).toEqual([
       ['y2026', 'fte_y2026Budget'],
       ['y2027', 'fte_y2027Budget'],

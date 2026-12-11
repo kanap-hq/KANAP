@@ -1660,8 +1660,7 @@
       "levelValue": "Value",
       "levelLine": "Line",
       "hidden_one": "and {{count}} line outside your access",
-      "hidden_other": "and {{count}} lines outside your access",
-      "defaultDimensionInSentence": "analytics dimension"
+      "hidden_other": "and {{count}} lines outside your access"
     },
     "staffing": {
       "title": "Staffing by month",

@@ -316,8 +316,8 @@ describe('saved sorts and filters on dimension columns', () => {
     expect(isListField(`analytics_${NATURE.toUpperCase()}`)).toBe(true);
     expect(isListField(`analytics_${OLD}`)).toBe(false);
     expect(isListField(`analytics_${GONE}`)).toBe(false);
-    // The default dimension's column and the other fields are not dimension keys.
-    expect(isListField('analytics_category_name')).toBe(true);
+    // Fields that are not dimension keys.
+    expect(isListField('cost_center_label')).toBe(true);
     expect(isListField('product_name')).toBe(true);
     expect(isListField(amountFieldKey('y', AMOUNT_COLUMNS[0]))).toBe(true);
   });
