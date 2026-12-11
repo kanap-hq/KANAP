@@ -3,14 +3,17 @@
  * (planning rules, sections 8 and 9).
  *
  * One calculation, launched two ways. On opening, the starts in force are
- * kept: a project not started does not start before its planned start.
- * Proposing frees them; "not before", dependencies and deadlines stay. Starts
+ * kept: a project not started does not start before its planned start, and the
+ * parts served first kept by the roadmap in force are served first again, in
+ * their order. Proposing frees the starts and judges every deadline anew;
+ * "not before", dependencies and deadlines stay. Starts
  * are the Monday of the first week, ends the Friday of the last one. Pure
  * functions; the result holds codes, dates and numbers only.
  */
 import {
   PlaceHolder,
   PlanningItem,
+  ServedFirstPart,
   UnscheduledReason,
   lastWeekBy,
   mondayOf,
@@ -96,6 +99,8 @@ export interface RoadmapResult {
   weeks: RoadmapWeek[];
   idleTotal: number;
   maxFront: number;
+  /** What validating keeps for the whole roadmap, with the rank and the settings: the parts served first, in their order. */
+  validation: { servedFirst: ServedFirstPart[] };
 }
 
 export function computeRoadmap(input: PlanningInput, launch: PlanningLaunch): RoadmapResult {
@@ -113,6 +118,7 @@ export function computeRoadmap(input: PlanningInput, launch: PlanningLaunch): Ro
   const r = planPortfolio(items, settings.maxParallel, settings.countBusinessEffort, prepared.capacity, today, {
     allowPause: settings.allowPause,
     stalled: prepared.stalled,
+    servedFirstInForce: launch === 'open' ? input.servedFirstInForce : null,
   });
   const monday = (w: number | null) => (w == null ? null : weekMonday(w, today));
   const friday = (w: number | null) => (w == null ? null : weekFriday(w, today));
@@ -170,5 +176,6 @@ export function computeRoadmap(input: PlanningInput, launch: PlanningLaunch): Ro
     weeks: r.load.map((days, w) => ({ monday: weekMonday(w, today), days, idle: r.idle[w] })),
     idleTotal: r.idleTotal,
     maxFront: r.maxFront,
+    validation: { servedFirst: r.servedFirstOrder },
   };
 }

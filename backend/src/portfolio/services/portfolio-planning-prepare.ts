@@ -9,7 +9,7 @@
  * entered by hand replace it. The result holds codes and numbers only.
  */
 import { AllocationUser, computeAutoAllocations } from '../utils/allocation-utils';
-import { PlanningItem, PlanningMode } from './portfolio-planning-calculation';
+import { PlanningItem, PlanningMode, ServedFirstPart } from './portfolio-planning-calculation';
 
 export type PlanningProjectStatus = 'waiting_list' | 'planned' | 'in_progress' | 'in_testing' | 'on_hold' | 'done' | 'cancelled';
 
@@ -71,6 +71,8 @@ export interface PlanningInput {
   settings: PlanningSettings;
   /** The order kept by the roadmap in force (or by a drag), if any. */
   keptRank: string[] | null;
+  /** The parts served first kept by the roadmap in force, in their order; read on opening only. */
+  servedFirstInForce?: ServedFirstPart[] | null;
 }
 
 export type PlanningSideName = 'it' | 'business';

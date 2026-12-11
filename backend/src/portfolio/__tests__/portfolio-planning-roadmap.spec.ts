@@ -91,9 +91,8 @@ function aStartInForceHoldsBackLikeNotBefore() {
 
 function deadlinesOnOpeningWithTheStartsInForce() {
   // A (15 days) starts in force on Monday 4 January (week 4), due Friday 15 January (week 5).
-  // At free starts it would hold (weeks 0 to 4); with its start in force it is weeks 4 to 8,
-  // still late: it joins the parts served first and cannot hold even alone. 3 weeks late,
-  // 9 of Ann's days fall after the deadline (weeks 6 to 8).
+  // With its start in force it is weeks 4 to 8: late, served first, and it cannot hold even
+  // alone. 3 weeks late, 9 of Ann's days fall after the deadline (weeks 6 to 8).
   const one = get(computeRoadmap(input([project('PRJ-1', { effortIt: 15, plannedStart: '2027-01-04', deadline: '2027-01-15' })]), 'open'), 'PRJ-1');
   assert.deepEqual([one.start, one.end, one.servedFirst, one.deadlineGapWeeks], ['2027-01-04', '2027-02-05', true, 3]);
   assert.deepEqual(one.deadlineMissing, [{ personId: 'Ann', days: 9 }]);
@@ -107,6 +106,93 @@ function deadlinesOnOpeningWithTheStartsInForce() {
   assert.deepEqual([get(two, 'PRJ-1').start, get(two, 'PRJ-1').end], ['2026-12-21', '2027-01-08']);
   const a = get(two, 'PRJ-2');
   assert.deepEqual([a.start, a.end, a.servedFirst, a.deadlineGapWeeks], ['2026-12-07', '2027-01-15', false, 0]);
+}
+
+function aStartedProjectAheadOfADeadlineOnOpening() {
+  // One at a time on Ann. D in progress (rank 1, 15 days); B (15 days) starts in force on Monday
+  // 26 April 2027 (week 20); C (15 days) is due Friday 5 March (week 12). B takes no place before
+  // week 20: D is weeks 0 to 4, C weeks 5 to 9 (ends Friday 12 February), in time at its rank:
+  // nothing is served first. B is weeks 20 to 24.
+  const ahead = computeRoadmap(
+    input([
+      project('PRJ-1', { status: 'in_progress', score: 90, effortIt: 15 }),
+      project('PRJ-2', { score: 80, effortIt: 15, plannedStart: '2027-04-26' }),
+      project('PRJ-3', { score: 70, effortIt: 15, deadline: '2027-03-05' }),
+    ]),
+    'open',
+  );
+  assert.deepEqual([get(ahead, 'PRJ-1').start, get(ahead, 'PRJ-1').end], ['2026-12-07', '2027-01-08']);
+  assert.deepEqual([get(ahead, 'PRJ-3').start, get(ahead, 'PRJ-3').end, get(ahead, 'PRJ-3').servedFirst], ['2027-01-11', '2027-02-12', false]);
+  assert.deepEqual([get(ahead, 'PRJ-2').start, get(ahead, 'PRJ-2').end], ['2027-04-26', '2027-05-28']);
+  assert.deepEqual(ahead.validation.servedFirst, []);
+  // D in progress (rank 1, 15 days); A (15 days) starts in force on Monday 21 December (week 2),
+  // due Friday 8 January (week 4). At its rank A is weeks 5 to 9: late. Served alone from its
+  // start, weeks 2 to 6, it still misses: 6 of Ann's days fall after (weeks 5 and 6). Served
+  // first, A takes Ann from week 2; D does weeks 0 and 1, then 7 to 9.
+  const late = computeRoadmap(
+    input([
+      project('PRJ-1', { status: 'in_progress', score: 90, effortIt: 15 }),
+      project('PRJ-2', { score: 80, effortIt: 15, plannedStart: '2026-12-21', deadline: '2027-01-08' }),
+    ]),
+    'open',
+  );
+  const a = get(late, 'PRJ-2');
+  assert.deepEqual([a.start, a.end, a.servedFirst, a.deadlineGapWeeks], ['2026-12-21', '2027-01-22', true, 2]);
+  assert.deepEqual(a.deadlineMissing, [{ personId: 'Ann', days: 6 }]);
+  assert.deepEqual(get(late, 'PRJ-1').end, '2027-02-12');
+  assert.deepEqual(late.validation.servedFirst, [{ projectId: 'PRJ-2', personId: null }]);
+}
+
+function thePartsServedFirstInForce() {
+  // One at a time on Ann. A (rank 1, 6 days), B (6 days, due Friday 26 February 2027, week 11).
+  // At its rank B is weeks 2 and 3, in time. The roadmap in force served B first: on opening it
+  // is served first again without being judged anew, weeks 0 and 1; A is weeks 2 and 3. A part
+  // of a project without a deadline, or of a project gone, is ignored.
+  const ps = [project('PRJ-1', { score: 90 }), project('PRJ-2', { score: 80, deadline: '2027-02-26' })];
+  const kept = [
+    { projectId: 'PRJ-1', personId: null },
+    { projectId: 'PRJ-9', personId: null },
+    { projectId: 'PRJ-2', personId: null },
+  ];
+  const open = computeRoadmap(input(ps, { servedFirstInForce: kept }), 'open');
+  assert.deepEqual([get(open, 'PRJ-2').start, get(open, 'PRJ-2').end, get(open, 'PRJ-2').servedFirst], ['2026-12-07', '2026-12-18', true]);
+  assert.deepEqual([get(open, 'PRJ-1').start, get(open, 'PRJ-1').end, get(open, 'PRJ-1').servedFirst], ['2026-12-21', '2027-01-01', false]);
+  assert.deepEqual(open.validation.servedFirst, [{ projectId: 'PRJ-2', personId: null }]);
+  // Proposing judges everything anew: B holds at its rank, nothing is served first.
+  const propose = computeRoadmap(input(ps, { servedFirstInForce: kept }), 'propose');
+  assert.deepEqual([get(propose, 'PRJ-2').start, get(propose, 'PRJ-2').servedFirst], ['2026-12-21', false]);
+  assert.deepEqual(propose.validation.servedFirst, []);
+}
+
+function aWaitBeforeTheStartInForce() {
+  // W1 5 days a month (1.15 a week), W3 without availability, W4 15 days a month (3.46 a week);
+  // one at a time. PRJ-1 (rank 1, independent, 24 days: W1 10 %, W3 and W4 45 %): W4's part,
+  // 10.8 days, is weeks 0 to 3 (3 x 3.46 = 10.38, then 0.42). PRJ-2 (W4, 14 days) waits four
+  // weeks behind it and starts in week 4; W4's 3.46 - 0.42 = 3.05 free days of week 3 are idle.
+  const people = [
+    { id: 'W1', firstName: 'W1', lastName: 'Test', availabilityDaysPerMonth: 5 },
+    { id: 'W3', firstName: 'W3', lastName: 'Test', availabilityDaysPerMonth: 0 },
+    { id: 'W4', firstName: 'W4', lastName: 'Test', availabilityDaysPerMonth: 15 },
+  ];
+  const ps = [
+    project('PRJ-1', { score: 90, mode: 'independent', effortIt: 24, it: { leadId: 'W1', memberIds: ['W3', 'W4'] }, deadline: '2027-02-08' }),
+    project('PRJ-2', { score: 80, effortIt: 14, it: { leadId: 'W4', memberIds: [] } }),
+  ];
+  const proposal = computeRoadmap(input(ps, { people }), 'propose');
+  const waited = (r: RoadmapResult) => get(r, 'PRJ-2').parts[0];
+  assert.equal(get(proposal, 'PRJ-2').start, '2027-01-04');
+  assert.deepEqual([waited(proposal).waitWeeks, waited(proposal).waitHolders], [4, [{ projectId: 'PRJ-1', personId: 'W4', weeks: 4 }]]);
+  assert.ok(Math.abs(proposal.idleTotal - (4 * 180) / 52 + 10.8) < 1e-9, String(proposal.idleTotal));
+  // Validated, then reopened: PRJ-2 starts in force in week 4. Before it, one of its persons has
+  // no free place: it still waits four weeks behind PRJ-1, and no capacity counts as idle.
+  const validated = ps.map((p) => {
+    const v = get(proposal, p.id).validation;
+    return v ? { ...p, plannedStart: v.plannedStart, plannedEnd: v.plannedEnd } : p;
+  });
+  const reopened = computeRoadmap(input(validated, { people, keptRank: proposal.order, servedFirstInForce: proposal.validation.servedFirst }), 'open');
+  assert.equal(get(reopened, 'PRJ-2').start, '2027-01-04');
+  assert.deepEqual([waited(reopened).waitWeeks, waited(reopened).waitHolders], [4, [{ projectId: 'PRJ-1', personId: 'W4', weeks: 4 }]]);
+  assert.equal(reopened.idleTotal, 0);
 }
 
 function lateAgainstTheEndInForceAndProjectsWithoutDates() {
@@ -261,6 +347,9 @@ startOnMondayEndOnFriday();
 openingKeepsTheStartsInForceProposingFreesThem();
 aStartInForceHoldsBackLikeNotBefore();
 deadlinesOnOpeningWithTheStartsInForce();
+aStartedProjectAheadOfADeadlineOnOpening();
+aWaitBeforeTheStartInForce();
+thePartsServedFirstInForce();
 lateAgainstTheEndInForceAndProjectsWithoutDates();
 whoHoldsTheDateOfACollaborativeProject();
 aPersonWithoutAvailability();

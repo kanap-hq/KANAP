@@ -29,9 +29,7 @@ export interface PlanningItem {
   deadline?: string | null;
   /**
    * YYYY-MM-DD, on opening only: the start in force of a project not started.
-   * In the run returned it holds back like "not before": no place and no work
-   * before this date's week. The parts served first are chosen at free starts,
-   * as when proposing; a part still late with the starts in force joins them.
+   * It holds back like "not before": no place and no work before this date's week.
    */
   startInForce?: string | null;
   /** A side counted with remaining days and nobody: the other side is planned, the end is unknown. */
@@ -43,6 +41,18 @@ export interface PlanningCoreOptions {
   allowPause: boolean;
   /** Blockers that will never finish although they are not items (on hold, not scheduled). */
   stalled?: string[];
+  /**
+   * On opening, the parts served first kept by the roadmap in force, in their order: served
+   * first again without being judged anew. A part whose project has no deadline or no work
+   * left any more, or that no longer exists, is ignored.
+   */
+  servedFirstInForce?: ServedFirstPart[] | null;
+}
+
+/** A part served first: a collaborative project (personId null) or one person's part of an independent one. */
+export interface ServedFirstPart {
+  projectId: string;
+  personId: string | null;
 }
 
 /**
@@ -103,9 +113,9 @@ export interface PlanningProjectResult {
   deadlineWeek: number | null;
   /** endWeek - deadlineWeek: above 0, missed by that many weeks. */
   deadlineGapWeeks: number | null;
-  /** The deadline cannot hold even when served alone: every person with days after it, most days first; empty otherwise. */
+  /** A part late that cannot hold even served alone: every person with days after the deadline, most days first. */
   missing: Array<{ personId: string; days: number }>;
-  /** The deadline holds alone yet is missed: the deadlines served before it on its persons. */
+  /** A part late: the deadlines served before it on its persons. */
   lateBecause: string[];
 }
 
@@ -120,6 +130,8 @@ export interface PlanningCoreResult {
   idleTotal: number;
   /** Most projects one person worked on in a week. */
   maxFront: number;
+  /** The parts served first, in their order: what validating keeps with the roadmap. */
+  servedFirstOrder: ServedFirstPart[];
 }
 
 const EPS = 1e-6;
@@ -321,7 +333,6 @@ function runWeeks(
   prio: string[],
   today: string,
   allowPause: boolean,
-  withStartsInForce: boolean,
 ): Run {
   const { units, unitsOf, byKey } = U;
   const byId: Record<string, PlanningItem> = {};
@@ -337,7 +348,7 @@ function runWeeks(
   // "Not before" and, on opening, the start in force of a project not started: no place, no work before.
   const nb: Record<string, number> = {};
   const weekOf = (ymd?: string | null) => (ymd ? weekIndex(ymd, today) : 0);
-  items.forEach((i) => (nb[i.id] = Math.max(weekOf(i.notBefore), withStartsInForce ? weekOf(i.startInForce) : 0)));
+  items.forEach((i) => (nb[i.id] = Math.max(weekOf(i.notBefore), weekOf(i.startInForce))));
   const slots: Record<string, string[]> = {};
   persons.forEach((w) => (slots[w] = []));
   const start: Record<string, number> = {};
@@ -354,8 +365,11 @@ function runWeeks(
   // A project without parts is done before week 0: it holds nothing back.
   for (const id of Object.keys(unitsOf)) if (!unitsOf[id].length) doneWeek[id] = -1;
   const projDone = (id: string) => unitsOf[id].length > 0 && unitsOf[id].every((u) => restU[u.key] <= EPS);
-  const eligible = (u: Unit, wk: number) =>
-    !u.blocked && wk >= nb[u.id] && (byId[u.id].after || []).every((b) => !byId[b] || (doneWeek[b] != null && doneWeek[b] < wk));
+  const free = (u: Unit, wk: number, from: number) =>
+    !u.blocked && wk >= from && (byId[u.id].after || []).every((b) => !byId[b] || (doneWeek[b] != null && doneWeek[b] < wk));
+  const eligible = (u: Unit, wk: number) => free(u, wk, nb[u.id]);
+  // Held back by its start in force alone: free under its "not before" and its blockers.
+  const heldByStart = (u: Unit, wk: number) => wk < nb[u.id] && free(u, wk, weekOf(byId[u.id].notBefore));
   let live = units.filter((u) => !u.blocked && restU[u.key] > EPS).length;
 
   let wk = 0;
@@ -371,12 +385,15 @@ function runWeeks(
       const u = byKey[x];
       if (restU[x] <= EPS) continue;
       if (u.ws.every((w) => slots[w].includes(x))) continue;
-      if (!eligible(u, wk)) continue;
-      if (u.ws.every((w) => slots[w].length < k)) {
+      // Before its start in force, a part one of whose persons has no free place waits for it too,
+      // behind what holds the place; that capacity is not counted as idle.
+      const beforeStart = heldByStart(u, wk);
+      if (!eligible(u, wk) && !(beforeStart && u.ws.some((w) => slots[w].length >= k))) continue;
+      if (!beforeStart && u.ws.every((w) => slots[w].length < k)) {
         u.ws.forEach((w) => slots[w].push(x));
         continue;
       }
-      u.ws.forEach((w) => waiting.add(w));
+      if (!beforeStart) u.ws.forEach((w) => waiting.add(w));
       const a = (wait[x] = wait[x] || { weeks: 0, paused: 0, before: new Map(), during: new Map() });
       const started = partStart[x] != null;
       a.weeks++;
@@ -506,16 +523,16 @@ export function planPortfolio(
     if (i.deadline) dl[i.id] = lastWeekBy(i.deadline, today);
   });
   const idOf = (x: string) => U.byKey[x].id;
-  const run = (prio: string[], withStartsInForce: boolean) =>
-    runWeeks(items, k, capacity, U, prio, today, options.allowPause, withStartsInForce);
+  const run = (prio: string[]) => runWeeks(items, k, capacity, U, prio, today, options.allowPause);
   const dUnits = U.units.filter((u) => byId[u.id].deadline && !u.blocked).map((u) => u.key);
   const hold: Record<string, boolean> = {};
   const missingU: Record<string, Array<{ personId: string; days: number }>> = {};
   // A part not finished at the horizon is late too.
   const late = (res: Run, x: string) => !lane.includes(x) && (res.unitEnd[x] ?? Infinity) > dl[idOf(x)];
   // Does it hold when served alone, first? If not, who misses most days after the deadline.
-  const judge = (x: string, withStartsInForce: boolean) => {
-    const alone = run([x], withStartsInForce);
+  const judge = (x: string) => {
+    if (x in hold) return;
+    const alone = run([x]);
     const id = idOf(x);
     hold[x] = alone.unitEnd[x] != null && alone.unitEnd[x] <= dl[id];
     if (hold[x]) return;
@@ -538,28 +555,21 @@ export function planPortfolio(
     return U.byKey[x].rank - U.byKey[y].rank;
   };
 
-  // 1. The parts served first and their order, at free starts (proposing, or the first run of an opening).
-  let lane: string[] = [];
-  let r = run(lane, false);
+  // The parts served first: those kept by the roadmap in force, in their order, not judged
+  // anew; then every other part late in the run, in the order of rule 7.4 between them (one
+  // that can hold alone first, then the nearest date, then the rank), until none is late.
+  const keyOf = (p: ServedFirstPart) => (p.personId == null ? p.projectId : `${p.projectId}@${p.personId}`);
+  const inForce = [...new Set((options.servedFirstInForce ?? []).map(keyOf))].filter((x) => dUnits.includes(x));
+  let fresh: string[] = [];
+  let lane = inForce;
+  let r = run(lane);
   for (let guard = 0; guard < dUnits.length; guard++) {
     const add = dUnits.filter((x) => late(r, x));
     if (!add.length) break;
-    for (const x of add) judge(x, false);
-    // A deadline that can hold goes before one that cannot; then the nearest date; then the rank.
-    lane = [...lane, ...add].sort((x, y) => (hold[x] !== hold[y] ? (hold[x] ? -1 : 1) : byDateThenRank(x, y)));
-    r = run(lane, false);
-  }
-  // 2. On opening, the run returned keeps the starts in force with that choice; 3. a part that
-  // still misses its deadline joins the parts served first, after them, until none does.
-  if (items.some((i) => i.startInForce)) {
-    r = run(lane, true);
-    for (let guard = 0; guard < dUnits.length; guard++) {
-      const add = dUnits.filter((x) => late(r, x));
-      if (!add.length) break;
-      for (const x of add) judge(x, true);
-      lane = [...lane, ...add.sort(byDateThenRank)];
-      r = run(lane, true);
-    }
+    for (const x of add) judge(x);
+    fresh = [...fresh, ...add].sort((x, y) => (hold[x] !== hold[y] ? (hold[x] ? -1 : 1) : byDateThenRank(x, y)));
+    lane = [...inForce, ...fresh];
+    r = run(lane);
   }
 
   const laneSet = new Set(lane);
@@ -609,14 +619,18 @@ export function planPortfolio(
       }
     }
     const deadlineWeek = item.deadline ? dl[id] : null;
-    const missing = units
+    // The cause of a late part, always, served first or not, kept from the roadmap in force or
+    // not: who misses days when it cannot hold even served alone (with the starts in force), and
+    // the deadlines served before it on its persons.
+    const lateUnits = item.deadline ? units.filter((u) => !u.blocked && (r.unitEnd[u.key] ?? Infinity) > dl[id]) : [];
+    lateUnits.forEach((u) => judge(u.key));
+    const missing = lateUnits
       .flatMap((u) => missingU[u.key] ?? [])
       .sort((a, b) => b.days - a.days || nameRank(a.personId) - nameRank(b.personId));
     const deadlineGapWeeks = deadlineWeek != null && endWeek != null ? endWeek - deadlineWeek : null;
-    // A deadline that holds alone yet is missed names the deadlines served before it on its persons.
     const lateBecause: string[] = [];
-    if (deadlineGapWeeks != null && deadlineGapWeeks > 0 && !missing.length) {
-      const mine = new Set(units.flatMap((u) => u.ws));
+    if (lateUnits.length) {
+      const mine = new Set(lateUnits.flatMap((u) => u.ws));
       for (const x of lane) {
         if (idOf(x) === id) break;
         if (U.byKey[x].ws.some((w) => mine.has(w)) && !lateBecause.includes(idOf(x))) lateBecause.push(idOf(x));
@@ -636,5 +650,6 @@ export function planPortfolio(
       lateBecause,
     };
   }
-  return { projects, weeks: r.weeks, load: r.load, idle: r.idle, idleTotal: r.idleTotal, maxFront: r.maxFront };
+  const servedFirstOrder = lane.map((x) => ({ projectId: idOf(x), personId: U.byKey[x].solo ? U.byKey[x].ws[0] : null }));
+  return { projects, weeks: r.weeks, load: r.load, idle: r.idle, idleTotal: r.idleTotal, maxFront: r.maxFront, servedFirstOrder };
 }

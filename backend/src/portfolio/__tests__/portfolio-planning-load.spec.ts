@@ -1,11 +1,11 @@
 import * as assert from 'node:assert/strict';
-import { PlanningInput, PlanningProject, PlanningProjectStatus } from '../services/portfolio-planning-prepare';
+import { PlanningInput, PlanningProject, PlanningProjectStatus, isStarted } from '../services/portfolio-planning-prepare';
 import { RoadmapResult, computeRoadmap } from '../services/portfolio-planning-roadmap';
 
 // The roadmap calculation under load: 200 projects, 60 persons, 40 deadlines,
 // drawn from a fixed seed (with persons without availability, dependencies
 // and loops). It must finish, and nobody may exceed her capacity. Then 400
-// smaller portfolios, all settings mixed: validate, then reopen at once, shows
+// smaller portfolios, all settings mixed: validate, then reopen at once, twice, shows
 // no gap.
 
 function rng(seed: number) {
@@ -84,32 +84,75 @@ for (const week of r.weeks) {
 // Wide bound: the measure is printed for the record.
 assert.ok(ms < 60_000, `${ms} ms`);
 
-/**
- * Validate, then reopen at once: the start written is the first week the project held a
- * place, and on reopening it holds back like a "not before". The gaps in start, end and
- * served first, per project.
- */
-function reopenGaps(proposal: RoadmapResult, from: PlanningInput): string[] {
-  const validated = from.projects.map((p) => {
-    const v = proposal.projects.find((x) => x.projectId === p.id)?.validation;
+/** The paths where two results differ, every field compared. */
+function differences(a: unknown, b: unknown, path = ''): string[] {
+  if (a === b) return [];
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    const keys = new Set([...Object.keys(a as object), ...Object.keys(b as object)]);
+    return [...keys].flatMap((key) => differences((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key], `${path}.${key}`));
+  }
+  return [`${path}: ${JSON.stringify(a)} -> ${JSON.stringify(b)}`];
+}
+
+/** What validating writes (dates, rank, parts served first), on the input it came from. */
+function validated(result: RoadmapResult, from: PlanningInput): PlanningInput {
+  const projects = from.projects.map((p) => {
+    const v = result.projects.find((x) => x.projectId === p.id)?.validation;
     return v ? { ...p, plannedStart: v.plannedStart, plannedEnd: v.plannedEnd ?? p.plannedEnd } : p;
   });
-  const reopened = computeRoadmap({ ...from, projects: validated, keptRank: proposal.order }, 'open');
-  assert.deepEqual(reopened.order, proposal.order);
-  const gaps: string[] = [];
-  for (const p of proposal.projects) {
-    const again = reopened.projects.find((x) => x.projectId === p.projectId)!;
-    const was = [p.start, p.end, p.partialEnd, p.servedFirst];
-    const is = [again.start, again.end, again.partialEnd, again.servedFirst];
-    if (JSON.stringify(was) !== JSON.stringify(is)) gaps.push(`${p.projectId} ${JSON.stringify(was)} -> ${JSON.stringify(is)}`);
-    else if (p.end) assert.deepEqual(again.againstCurrent, { code: 'holds', weeks: 0, personId: null }, p.projectId);
+  return { ...from, projects, keptRank: result.order, servedFirstInForce: result.validation.servedFirst };
+}
+
+/**
+ * Propose, validate, reopen: every field returned is the same, but the comparison with the end
+ * in force, which now holds; validate and reopen again: every field is the same.
+ */
+function reopenGaps(proposal: RoadmapResult, from: PlanningInput): string[] {
+  const first = validated(proposal, from);
+  const once = computeRoadmap(first, 'open');
+  // Not compared on the first reopening: dates now written (noDates), waits and idle capacity before a start in force, and a cause judged from the start in force.
+  const forget = (x: RoadmapResult) => ({
+    ...x,
+    launch: null,
+    idleTotal: null,
+    weeks: x.weeks.map((w) => ({ ...w, idle: null })),
+    projects: x.projects.map((p) => ({
+      ...p,
+      noDates: null,
+      againstCurrent: null,
+      deadlineMissing: null,
+      parts: p.parts.map((part) => ({ ...part, waitWeeks: null, waitHolders: null })),
+    })),
+  });
+  const gaps = differences(forget(proposal), forget(once));
+  for (const p of once.projects) {
+    if (p.end) assert.deepEqual(p.againstCurrent, { code: 'holds', weeks: 0, personId: null }, p.projectId);
   }
-  return gaps;
+  const twice = computeRoadmap(validated(once, first), 'open');
+  return [...gaps, ...differences(once, twice).map((d) => `again ${d}`)];
+}
+
+/** Opening without parts served first in force is the calculation where each start in force is a "not before". */
+function pureGaps(from: PlanningInput): string[] {
+  const open = computeRoadmap(from, 'open');
+  const projects = from.projects.map((p) => {
+    if (isStarted(p) || !p.plannedStart) return p;
+    return { ...p, notBefore: p.notBefore && p.notBefore > p.plannedStart ? p.notBefore : p.plannedStart };
+  });
+  const pure = computeRoadmap({ ...from, projects }, 'propose');
+  // Not compared: the wait for a place before a start in force, counted on opening only.
+  const forget = (x: RoadmapResult) => ({
+    ...x,
+    launch: null,
+    projects: x.projects.map((p) => ({ ...p, parts: p.parts.map((part) => ({ ...part, waitWeeks: null, waitHolders: null })) })),
+  });
+  return differences(forget(open), forget(pure));
 }
 
 const reopenedAt = Date.now();
 const loadGaps = reopenGaps(r, input);
 const msOpen = Date.now() - reopenedAt;
+const loadPure = pureGaps(input);
 
 /** A small portfolio with every setting and constraint mixed: deadlines, dependencies, loops, modes, starts in force. */
 function mixed(seed: number): PlanningInput {
@@ -159,8 +202,8 @@ function mixed(seed: number): PlanningInput {
   };
 }
 
-let gapCount = 0;
-let gapPortfolios = 0;
+let reopenCount = 0;
+let pureCount = 0;
 let smallest: { seed: number; size: number; gaps: string[] } | null = null;
 let servedFirst = 0;
 let startBeforeWork = 0;
@@ -175,18 +218,20 @@ for (let seed = 1; seed <= 400; seed++) {
   }
   startBeforeWork += proposal.projects.filter((p) => p.start && firstWork[p.projectId] && p.start < firstWork[p.projectId]).length;
   const gaps = reopenGaps(proposal, from);
-  gapCount += gaps.length;
-  if (gaps.length) gapPortfolios++;
-  if (gaps.length && (!smallest || from.projects.length < smallest.size)) smallest = { seed, size: from.projects.length, gaps };
+  const pure = pureGaps(from);
+  reopenCount += gaps.length;
+  pureCount += pure.length;
+  const all = [...gaps, ...pure.map((d) => `pure ${d}`)];
+  if (all.length && (!smallest || from.projects.length < smallest.size)) smallest = { seed, size: from.projects.length, gaps: all };
 }
-// The property reaches the case it is about: projects holding a place a week without work.
-assert.ok(startBeforeWork > 0);
 console.log(
-  `reopen: load case ${loadGaps.length} gaps; 400 portfolios, ${gapPortfolios} with a gap, ${gapCount} gaps, ` +
+  `reopen: load case ${loadGaps.length} gaps, pure ${loadPure.length}; 400 portfolios: reopen ${reopenCount} gaps, pure ${pureCount}; ` +
     `${servedFirst} projects served first, ${startBeforeWork} holding a place before their first week of work`,
 );
-if (smallest) console.log(`smallest: seed ${smallest.seed}, ${smallest.size} projects: ${smallest.gaps.join('; ')}`);
+if (smallest) console.log(`smallest: seed ${smallest.seed}, ${smallest.size} projects: ${smallest.gaps.slice(0, 12).join('; ')}`);
 if (loadGaps.length) console.log(`load case: ${loadGaps.slice(0, 5).join('; ')}`);
-assert.deepEqual(loadGaps, []);
-assert.equal(gapCount, 0);
-console.log(`portfolio-planning-load.spec: ok (${r.projects.length} projects, ${r.weeks.length} weeks, proposed in ${ms} ms, reopened in ${msOpen} ms)`);
+// The properties reach the case they are about: projects holding a place a week without work.
+assert.ok(startBeforeWork > 0);
+assert.deepEqual([loadGaps, loadPure], [[], []]);
+assert.deepEqual([reopenCount, pureCount], [0, 0]);
+console.log(`portfolio-planning-load.spec: ok (${r.projects.length} projects, ${r.weeks.length} weeks, proposed in ${ms} ms, reopened twice in ${msOpen} ms)`);
