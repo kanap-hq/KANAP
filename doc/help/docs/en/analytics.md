@@ -20,30 +20,18 @@ Cost pool             IT tower
   Outside services      End user
 ```
 
-### The default dimension
-
-Every workspace has one default dimension. In a new workspace it is the **Cost pool**. Without a name, it shows as **Analytics dimension**, in each person's language. If your workspace already had analytics values, they belong to this dimension and every line keeps its value.
-
-The default dimension has a special role:
-
-- It always applies to OPEX and CAPEX lines: its **Used for** field is locked. See [OPEX or CAPEX dimensions](#opex-or-capex-dimensions).
-- It cannot be disabled or deleted. Its workspace has no **Delete** button, and the info icon next to **Lifecycle** says why: "This dimension cannot be disabled or deleted: Kad and the API use it when no dimension is named."
-- Questions to Kad about the analytics category use it. See [Analytics dimensions in Kad](#analytics-dimensions-in-plaid). In a budget file each dimension has its own column, the default one included: see [Load a budget from a spreadsheet](budget-file.md).
-- It stays the default dimension when you rename it, change its code or move it in the order of the dimensions.
-- Its label is reserved: no other dimension can be named "Analytics dimension", in any of the app's languages.
-
 ### Recommended dimensions
 
 A new workspace starts with four recommended dimensions and their values, in the workspace's language. They are enabled, used for OPEX and CAPEX lines, and none is required:
 
 | Dimension | Code | Values, in order |
 |---|---|---|
-| **Cost pool** | `default` | Hardware, Software, Internal labor, External labor, Outside services, Facilities and power, Telecom, Other |
+| **Cost pool** | `cost_pool` | Hardware, Software, Internal labor, External labor, Outside services, Facilities and power, Telecom, Other |
 | **IT tower** | `it_tower` | Data center, Compute, Storage, Network, Platform, Output, End user, Application, Delivery, Security and compliance, IT management |
 | **Purpose** | `purpose` | Replacement, Capacity, Productivity, Security, Compliance, Business growth, Other |
 | **Priority** | `priority` | Mandatory, High, Medium, Low |
 
-- The cost pool is the default dimension. Cost pools and IT towers follow the TBM (Technology Business Management) model.
+- Cost pools and IT towers follow the TBM (Technology Business Management) model.
 - Each dimension and each value has a description, so teammates classify lines the same way.
 - The language is the workspace's: the language of the browser when the trial starts, or the language set for an installation on your own servers. A workspace reset creates them again in that language.
 - They work like any other dimension. You can rename them and their values, add values, change the order, make one required, disable or delete them.
@@ -53,13 +41,14 @@ A new workspace starts with four recommended dimensions and their values, in the
 - The dimensions the workspace lacks start ticked, except **Recurrence**. A dimension already present is greyed out and marked **Already present**, with its name in the workspace, for example **Already present (Investment type)**: an older **Investment type** dimension stands for the purpose.
 - **Language of the names** starts on your screen language.
 - Click **Add**. A message lists what was created, for example "3 dimensions added: Cost pool, IT tower, Purpose."
-- The cost pool goes on the default dimension when it has neither a name nor values. Otherwise it is created as a new dimension, with the code `cost_pool`.
 - When another dimension already has the name, the new one gets a number, for example **Priority (2)**.
 - The [Audit log](audit-log.md) records each dimension and value created.
 
 **Workspaces created before the recommended dimensions** keep three dimensions that classify CAPEX lines, used for **CAPEX only**, required and enabled: **PP&E type** (`ppe_type`: Hardware, Software), **Investment type** (`investment_type`: Replacement, Capacity, Productivity, Security, Conformity, Business growth, Other) and **Priority** (`priority`: Mandatory, High, Medium, Low). Their names and values are in English. They work like any other dimension.
 
 The code of a dimension names its column in the budget file, for example `analytics:it_tower`. When you change a code, a file exported before the change still has the old column name and is refused with "Unknown dimension". Export a fresh file. See [Load a budget from a spreadsheet](budget-file.md).
+
+**Older workspaces** had a dimension with the code `default`, which held their first analytics values. It keeps its name, its values and the values on the lines. Its code became `cost_pool` when it was named after the cost pool, and otherwise a code made from its name. If it had no name, it took the label it showed, in the workspace's language. A budget file exported before that change has an `analytics:default` column and is refused with "Unknown dimension". Export a fresh file.
 
 ---
 
@@ -68,8 +57,7 @@ The code of a dimension names its column in the budget file, for example `analyt
 Navigate to **Master data > Analytics dimensions** (in the **Finance** section).
 
 1. **Review the recommended dimensions**: a new workspace already has **Cost pool**, **IT tower**, **Purpose** and **Priority**, with their values. Select one in the selector bar to see its values. Rename a value, add one or disable the ones you do not need. An older workspace can add them with **Recommended dimensions**. See [Recommended dimensions](#recommended-dimensions).
-2. **Name the default dimension** if it still shows "Analytics dimension": select it in the selector bar, click **Edit**, then type a name in its workspace.
-3. **Add a dimension** when you need another way of reading the budget: click **New** in the selector bar, then add its values with **New value**.
+2. **Add a dimension** when you need another way of reading the budget: click **New** in the selector bar, then add its values with **New value**.
 
 **Tip**: Start with a few dimensions and 5 to 10 values each. Consistent naming makes the lists easier to scan.
 
@@ -81,13 +69,13 @@ Navigate to **Master data > Analytics dimensions** (in the **Finance** section).
 
 Under the title, a grey band shows your dimensions in order, with one square toggle each. It looks and works like the selector of the charts of accounts. A disabled dimension is marked **Disabled**. A dimension used for one kind of line only is marked **OPEX only** or **CAPEX only**. Each toggle shows the full name of its dimension. With many dimensions, the toggles wrap onto several rows, and the actions stay on the right of the first row. On a narrow screen, the actions move to a row of their own.
 
-- Click a toggle to list the values of that dimension. The selected toggle is filled. The page address keeps your choice, so a bookmarked link opens on the same dimension. Without a choice, the page opens on the default dimension.
+- Click a toggle to list the values of that dimension. The selected toggle is filled. The page address keeps your choice, so a bookmarked link opens on the same dimension. Without a choice, the page opens on the first enabled dimension in the order.
 - On the right of the band, **Edit** opens the workspace of the selected dimension. If you can only read dimensions, the button reads **Open**.
 - **New**, next to it, creates a dimension (requires `analytics:member`).
 - **Recommended dimensions** adds the recommended dimensions the workspace lacks (requires `analytics:admin`). See [Recommended dimensions](#recommended-dimensions).
 - **Reorder** sets the order of the dimensions (requires `analytics:member`). The button is disabled while there is only one dimension. See [Ordering dimensions](#ordering-dimensions).
 
-With a single dimension, the band shows one toggle and the values.
+With a single dimension, the band shows one toggle and the values. A workspace can also have no dimension at all, for example after the last one was deleted: create one with **New**, or add the recommended dimensions.
 
 ### Values list
 
@@ -145,22 +133,22 @@ Open it with **Edit** (**Open** if you can only read) in the selector bar, with 
 
 - **Header**: the name of the dimension. Click it to rename the dimension. **Prev** / **Next** move through the dimensions in order, and the close button returns to the page on this dimension
 - **Main area**: a usage line, then the **Description**. The usage line gives the number of values and of budget lines that hold one of them, OPEX and CAPEX together, for example "12 values · Used by 29 lines". **Used by 29 lines** is a link: it opens those lines in the budget lines list, in a new tab, enabled and disabled lines included. A dimension no line uses reads "Not used yet", and one with no values "No values yet." While the dimension is disabled, the count shows without a link
-- **Properties panel** on the right, in three groups: the dimension itself (**Name**, **Code**, **Required**, **Open values**), what its values reach (**Used for**, **Linked fields**), then **Lifecycle**
+- **Properties panel** on the right, in three groups: the dimension itself (**Code**, **Required**, **Open values**), what its values reach (**Used for**, **Linked fields**), then **Lifecycle**
 
-**Autosave**: Every change saves on its own. There is no Save button. Text fields save when you leave them (in **Name** and **Code**, press Enter to save at once); the **Required** switch and the lifecycle save as soon as you change them. When a change is refused, the reason shows under the field that caused it, for example a duplicate code under **Code**. A name refused in the header shows at the top of the page.
+**Autosave**: Every change saves on its own. There is no Save button. Text fields save when you leave them (in the title and in **Code**, press Enter to save at once); the **Required** switch and the lifecycle save as soon as you change them. When a change is refused, the reason shows under the field that caused it, for example a duplicate code under **Code**. A name refused in the header shows at the top of the page.
 
 ### Dimension fields
 
 | Field | What to enter |
 |---|---|
-| **Name** | Up to 200 characters. Names are unique regardless of case. Required, except on the default dimension: leave it empty there to show "Analytics dimension" in each person's language. The default dimension's label is reserved in every app language ("Analytics dimension", "Dimension analytique", "Analysedimension", "Dimensión analítica"), regardless of case: another dimension with one of these names is refused with "This name is reserved for the default dimension." |
+| **Name** | Up to 200 characters. Names are unique regardless of case. Required. Type it in the title at the top of the dimension's page |
 | **Code** | 1 to 40 characters: lowercase letters, digits, `-` or `_`, starting with a letter or a digit. Each code is unique. The code names the dimension's column in the OPEX and CAPEX files, so changing it changes that column name. Budget lines keep their values when the code changes |
 | **Description** | What the dimension is for, so teammates classify lines the same way |
-| **Required** | A switch. When it is on, every new line of the kinds the dimension is used for needs a value on it, and a line that holds a value cannot lose it. See [Required dimensions](#required-dimensions). The default dimension can be required too |
+| **Required** | A switch. When it is on, every new line of the kinds the dimension is used for needs a value on it, and a line that holds a value cannot lose it. See [Required dimensions](#required-dimensions) |
 | **Open values** | A switch, off by default. When it is on, anyone who can edit a line can add a value, from the line or the budget file. See [Open values](#open-values) |
-| **Used for** | **OPEX and CAPEX**, **OPEX only** or **CAPEX only**. Says which budget lines can have a value on this dimension. See [OPEX or CAPEX dimensions](#opex-or-capex-dimensions). Locked on the default dimension. |
+| **Used for** | **OPEX and CAPEX**, **OPEX only** or **CAPEX only**. Says which budget lines can have a value on this dimension. See [OPEX or CAPEX dimensions](#opex-or-capex-dimensions) |
 | **Linked fields** | What the values of the dimension fill on a budget line: **Run or build**, or another dimension. See [Linked fields](#linked-fields) |
-| **Lifecycle** | The status switch, labelled with the current state (**Enabled** or **Disabled**), and the **End of validity** date. See [Status and lifecycle](#status-and-lifecycle). Locked on the default dimension, and the info icon next to it says why: "This dimension cannot be disabled or deleted: Kad and the API use it when no dimension is named." |
+| **Lifecycle** | The status switch, labelled with the current state (**Enabled** or **Disabled**), and the **End of validity** date. See [Status and lifecycle](#status-and-lifecycle) |
 
 ### Ordering dimensions
 
@@ -253,7 +241,7 @@ The **Delete** button (trash icon) in the header deletes the dimension with its 
 - A dimension whose values no line uses asks first, for example "Delete Recurrence?" with "Its 2 values are deleted too.", then **Delete**.
 - A dimension used by budget lines asks first, with the number of lines: "Its 3 values are deleted, and it is removed from 6 budget lines. This data cannot be recovered." Click **Delete anyway** to go on. The lines lose their value on this dimension, and their history records the change.
 
-The default dimension has no **Delete** button: it cannot be deleted. The [Audit log](audit-log.md) records the deleted dimension with its counts of values and lines, each deleted value, and each line that lost a value.
+The [Audit log](audit-log.md) records the deleted dimension with its counts of values and lines, each deleted value, and each line that lost a value.
 
 To keep the values on the lines instead, disable the dimension.
 
@@ -344,15 +332,13 @@ Dimensions and values each have a status (**Enabled** or **Disabled**) and an op
 - Keeps its values on the lines. Enable the dimension again and they show again.
 - Takes no new values. **New value** is disabled while the dimension is selected, and imported files cannot add or change its values.
 
-The default dimension cannot be disabled.
-
 **Prefer disabling over deleting**: disabling keeps reports consistent while keeping the lists clean.
 
 ---
 
 ## Values on budget lines
 
-In the **Properties** panel of an OPEX or CAPEX line, and when you create one, each enabled dimension used for that kind of line has its own field, named after the dimension, in dimension order. The default dimension shows as **Analytics dimension** until you rename it.
+In the **Properties** panel of an OPEX or CAPEX line, and when you create one, each enabled dimension used for that kind of line has its own field, named after the dimension, in dimension order.
 
 - Pick a value, or clear the field to leave the line without a value on that dimension. The change saves at once.
 - A required dimension's field is marked with an asterisk. On a new line, **Create** marks it as missing until it has a value. On a line that holds a value, the field offers no clear button: you can only pick another value. See [Required dimensions](#required-dimensions).
@@ -370,7 +356,7 @@ The budget lines list has one column per enabled dimension, with checkbox filter
 The **Analytics dimensions** report (under **Reporting**) shows how the budget of your OPEX or CAPEX lines is spread across the values of one dimension. See [Reporting](reports.md#analytics-dimensions) for the full description.
 
 - **Line type**: OPEX or CAPEX
-- **Dimension**: the dimension the report groups on. It shows when you have two or more enabled dimensions, and starts on the default dimension
+- **Dimension**: the dimension the report groups on. It shows when you have two or more enabled dimensions, and starts on the first enabled one in the order
 - **Year range**: single year (pie or bar chart) or several years (line chart)
 - **Metric**: any budget column your organization shows, under its name. Starts on the default column
 - **Exclude values**: leave out some values to focus on the others. The list offers the values used for the selected line type, plus the values the lines hold
@@ -382,13 +368,12 @@ The seven budget reports can also be narrowed to one value of a dimension, with 
 ## Analytics dimensions in Kad { #analytics-dimensions-in-plaid }
 
 - Kad can filter and group OPEX lines on every enabled dimension used for OPEX lines, and CAPEX lines on every enabled dimension used for CAPEX lines.
-- A question about the analytics category uses the default dimension, whatever its name or order.
 - Kad's search and the `@` mentions in the chat find a budget line by the name of a value it holds on a dimension shown for its type, with or without accents.
 - Kad can set, change or clear a line's value on any dimension when it creates or updates a budget line. Ask for example: "Set the Cost pool of BL-12 to Software". Kad finds the value by its name within that dimension and shows the dimension and the value, before and after, in the preview. Nothing changes until you approve it.
 - Kad follows the same rules as the app: only enabled dimensions used for the line's type, only enabled values used for the line's type, and a line keeps a value it already has.
 - When Kad creates a line, it needs a value on each required dimension of the line's type. In a workspace created before the recommended dimensions, a CAPEX line needs **PP&E type**, **Investment type** and **Priority**.
 - Kad knows which dimensions are required. A new line needs a value on each of them, and Kad cannot clear the value of a required dimension. Kad refuses a request that breaks the rule and says why, for example "Cost pool is required for spend item creation."
-- Kad can also create a value in the dimension you name. Without a dimension, the value goes into the default dimension.
+- Kad can also create a value in the dimension you name. When you ask Kad to create a value, or to set one on a line, without naming its dimension, Kad asks which dimension you mean.
 - Kad can set, change or remove a value's linked values, on a value it creates or updates. Ask for example: "Set the Activity of internal order 4100 to Projects". The preview names the field and the linked value. The same rules as on the value's page apply: only a field the dimension fills, and only an enabled value.
 - With read access to analytics, Kad also reads the settings of each dimension, its number of values and the lines that use it. Ask, for example: "Which dimensions are required?"
 - Kad and the MCP server read the linked fields of each dimension and the linked values of each value. Ask, for example: "Which activity does internal order 4100 belong to?"
@@ -401,7 +386,7 @@ The export writes a CSV file or an Excel workbook (`.xlsx`): choose under **Form
 
 Load or update the values of every dimension from one file. Dimensions are created on the page.
 
-To set values on budget lines from a file, use the budget file. In it, one `analytics:<code>` column holds each enabled dimension, the default dimension included. See [Load a budget from a spreadsheet](budget-file.md).
+To set values on budget lines from a file, use the budget file. In it, one `analytics:<code>` column holds each enabled dimension. See [Load a budget from a spreadsheet](budget-file.md).
 
 **Export**: click **Export**, then **Export data**. The file lists the values of every dimension, enabled or disabled, dimension by dimension, each dimension's values in its order. The file has no order column. It also has one column per linked field of the dimensions it lists. For an empty file with the headers only, use **Download template** in the import dialog.
 
@@ -412,7 +397,7 @@ To set values on budget lines from a file, use the budget file. In it, one `anal
 
 | Column | Content |
 |---|---|
-| `axis_code` | The code of the value's dimension, regardless of case. Empty means the default dimension |
+| `axis_code` | Required. The code of the value's dimension, regardless of case |
 | `name` | Required. The name of the value |
 | `description` | Free text |
 | `status` | `enabled` or `disabled`. Empty means `enabled` for a new value and keeps the stored status on an update |
@@ -421,7 +406,7 @@ To set values on budget lines from a file, use the budget file. In it, one `anal
 | `run_build` | The value's linked **Run or build**: `run` or `build`. Only for a value whose dimension fills **Run or build** |
 | `analytics:<code>` | The value's linked value in the dimension `<code>`, by its name, regardless of case. Only for a value whose dimension fills that dimension |
 
-Only `name` is a required column. When the `description`, `status`, `disabled_at` or `applies_to` column is missing, existing values keep what is stored for it, and new values are enabled with no description. A file without `axis_code` puts every row in the default dimension.
+`axis_code` and `name` are the required columns. A file without the `axis_code` column is refused. When the `description`, `status`, `disabled_at` or `applies_to` column is missing, existing values keep what is stored for it, and new values are enabled with no description.
 
 **Import**:
 
@@ -433,7 +418,7 @@ Only `name` is a required column. When the `description`, `status`, `disabled_at
 **How the import works**:
 
 - **The whole file is checked before anything is written.** A file with any error loads nothing: fix the rows and run the preflight again. Each error names its row by the line of the file as a text editor shows it, blank lines and cells that span several lines included.
-- **Matching by dimension and name**: a row whose name exists in its dimension updates that value; any other row creates one. On a stored value, an empty cell keeps what is stored, and `-` clears `description`, `disabled_at` or `applies_to`. An empty `axis_code` still names the default dimension. `-` cannot clear `axis_code`, `name` or `status`: the row is refused. See [Empty cells and `-`](csv-files.md#empty-cells-and-clearing). A name written with another case finds the stored value and does not rename it. To rename a value, rename it on the page.
+- **Matching by dimension and name**: a row whose name exists in its dimension updates that value; any other row creates one. On a stored value, an empty cell keeps what is stored, and `-` clears `description`, `disabled_at` or `applies_to`. `-` cannot clear `axis_code`, `name` or `status`: the row is refused. See [Empty cells and `-`](csv-files.md#empty-cells-and-clearing). A name written with another case finds the stored value and does not rename it. To rename a value, rename it on the page.
 - **Linked values**: an empty cell keeps the linked value, `-` removes it, and any other cell sets or replaces it. A linked value must be an enabled value of its dimension, already stored or created by another row of the file, even further down. A linked value already held stays accepted when it is disabled since. The file never declares a linked field: tick it in the dimension's **Linked fields**. See [Linked fields](#linked-fields).
 - **Unchanged rows**: a row identical to the stored value changes nothing. Exporting and importing the same file reports every row as unchanged.
 - **Disabled dimensions**: a row of a disabled dimension is accepted when it changes nothing, so an exported file imports as it is. A row that would create or change a value there is refused.
@@ -442,6 +427,7 @@ Only `name` is a required column. When the `description`, `status`, `disabled_at
 
 **Common errors**:
 
+- **An empty `axis_code` cell**: the row is in error. Write the code of the value's dimension.
 - **"Unknown dimension '...'."**: the `axis_code` cell matches no dimension. Check the code in the dimension's workspace, or create the dimension first.
 - **"The ... dimension is disabled. Enable it or leave it out."**: a row creates or changes a value in a disabled dimension. Enable the dimension, or remove the row.
 - **"... is already on row N."**: two rows carry the same name for the same dimension. Keep one.

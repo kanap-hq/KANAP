@@ -68,7 +68,7 @@ The budget reports (**Top lines**, **Top increase / decrease**, **Budget compari
 - **Cost center**: tick one or more cost centers or groups. A ticked group includes everything below it, disabled cost centers included, since their lines still belong to the group. **All cost centers** removes the filter. See [Cost centers](cost-centers.md).
 - **Run or build**: tick **Run**, **Build** or **Not set** (the lines that have neither), alone or together. **All** removes the filter.
 - **Lines**: **All lines** or **Lines with FTE**. **Lines with FTE** keeps the lines that declare FTE in at least one budget column of any year. It works with both measures. An Amount report narrowed to **Lines with FTE** compares, for example, the Budget and Actual amounts of staffing lines. The Actual amount covers the whole line.
-- **Analytics dimensions**: one filter per dimension, named after it. The default dimension shows as **Analytics dimension** until it is renamed. Tick one or more values, and **No value** for the lines without a value on that dimension. **All** removes the filter. Each filter offers the values the report's lines hold. See [Analytics dimensions](analytics.md).
+- **Analytics dimensions**: one filter per dimension, named after it. Tick one or more values, and **No value** for the lines without a value on that dimension. **All** removes the filter. Each filter offers the values the report's lines hold. See [Analytics dimensions](analytics.md).
 
 When the filters appear:
 
@@ -413,7 +413,7 @@ View budget data grouped by the values of one analytics dimension. The layout mi
 
 - **Line type**: **All**, **OPEX** or **CAPEX** (see [Choosing the type of lines](#choosing-the-type-of-lines))
 - **Measure**: **Amount** or **FTE** (see [Choosing amount or FTE](#choosing-amount-or-fte))
-- **Dimension**: the dimension the report groups on. It offers the enabled dimensions used for the selected line type, shows when there are two or more, and the report opens on the default dimension. Switching the line type to one that does not use the chosen dimension returns to the default dimension. The page address keeps your choice, so a bookmarked or shared link opens on the same dimension
+- **Dimension**: the dimension the report groups on. It offers the enabled dimensions used for the selected line type, shows when there are two or more, and the report opens on the first enabled one in the order. Switching the line type to one that does not use the chosen dimension returns to the first one that type uses. The page address keeps your choice, so a bookmarked or shared link opens on the same dimension
 - **Start year** and **End year**: Previous, current, or next year
 - **Metric**: Any shown budget column. Starts on the default column
 - **Chart type**: Pie chart or horizontal bar chart. Available for a single year, when **OPEX / CAPEX split** is off
@@ -469,7 +469,7 @@ See how many people each part of the budget plans, month by month. The report re
 - **Year**: Previous, current, or next year
 - **Column**: Any shown budget column. Starts on the default column
 - **Group by**: **Cost center** (the default), **Line**, **Supplier** or **Analytics dimension**
-- **Dimension**: the dimension the report groups on, with **Analytics dimension**. It offers the enabled dimensions used for the lines of the report and shows when there are two or more. The report opens on the default dimension
+- **Dimension**: the dimension the report groups on, with **Analytics dimension**. It offers the enabled dimensions used for the lines of the report and shows when there are two or more. The report opens on the first enabled dimension in the order
 
 The page address keeps the grouping (`?group=item`, `?group=supplier` or `?group=axis:<dimension id>`), so a bookmarked or shared link opens on the same grouping. Without it, the report groups by cost center.
 

@@ -68,7 +68,7 @@ Les rapports budgétaires (**Top lignes**, **Top hausse / baisse**, **Comparaiso
 - **Centre de coûts** : cochez un ou plusieurs centres de coûts ou groupes. Un groupe coché inclut tout ce qui se trouve en dessous, y compris les centres de coûts désactivés, car leurs lignes appartiennent toujours au groupe. **Tous les centres de coûts** retire le filtre. Voir [Centres de coûts](cost-centers.md).
 - **Run ou build** : cochez **Run**, **Build** ou **Non défini** (les lignes qui n'ont ni l'un ni l'autre), seuls ou ensemble. **Tous** retire le filtre.
 - **Lignes** : **Toutes les lignes** ou **Lignes avec ETP**. **Lignes avec ETP** garde les lignes budgétaires qui déclarent des ETP dans au moins une colonne budgétaire, toutes années confondues. Le filtre fonctionne avec les deux mesures. Un rapport en montants restreint à **Lignes avec ETP** compare par exemple les montants Budget et Réalisé des lignes budgétaires de personnel. Le montant Réalisé couvre l'ensemble de la ligne budgétaire.
-- **Dimensions analytiques** : un filtre par dimension, au nom de la dimension. La dimension par défaut s'affiche comme **Dimension analytique** tant qu'elle n'est pas renommée. Cochez une ou plusieurs valeurs, et **Aucune valeur** pour les lignes sans valeur sur cette dimension. **Toutes** retire le filtre. Chaque filtre propose les valeurs que portent les lignes du rapport. Voir [Dimensions analytiques](analytics.md).
+- **Dimensions analytiques** : un filtre par dimension, au nom de la dimension. Cochez une ou plusieurs valeurs, et **Aucune valeur** pour les lignes sans valeur sur cette dimension. **Toutes** retire le filtre. Chaque filtre propose les valeurs que portent les lignes du rapport. Voir [Dimensions analytiques](analytics.md).
 
 Quand les filtres apparaissent :
 
@@ -413,7 +413,7 @@ Consultez les données budgétaires regroupées par les valeurs d'une dimension 
 
 - **Type de ligne** : **Tous**, **OPEX** ou **CAPEX** (voir [Choisir le type de lignes](#choisir-le-type-de-lignes))
 - **Mesure** : **Montant** ou **ETP** (voir [Choisir le montant ou les ETP](#choisir-le-montant-ou-les-etp))
-- **Dimension** : la dimension sur laquelle le rapport regroupe. Elle propose les dimensions activées utilisées pour le type de ligne choisi, s'affiche lorsqu'il y en a au moins deux, et le rapport s'ouvre sur la dimension par défaut. Si vous passez à un type de ligne qui n'utilise pas la dimension choisie, le rapport revient à la dimension par défaut. L'adresse de la page conserve votre choix : un lien enregistré en favori ou partagé s'ouvre sur la même dimension
+- **Dimension** : la dimension sur laquelle le rapport regroupe. Elle propose les dimensions activées utilisées pour le type de ligne choisi, s'affiche lorsqu'il y en a au moins deux, et le rapport s'ouvre sur la première dimension activée dans l'ordre. Si vous passez à un type de ligne qui n'utilise pas la dimension choisie, le rapport revient à la première dimension que ce type utilise. L'adresse de la page conserve votre choix : un lien enregistré en favori ou partagé s'ouvre sur la même dimension
 - **Année de début** et **Année de fin** : Année précédente, en cours ou suivante
 - **Métrique** : Toute colonne budgétaire affichée. Démarre sur la colonne par défaut
 - **Type de graphique** : Graphique en secteurs ou en barres horizontales. Disponible pour une seule année, quand **Répartition OPEX / CAPEX** n'est pas cochée
@@ -469,7 +469,7 @@ Voyez combien de personnes chaque partie du budget prévoit, mois par mois. Le r
 - **Année** : Année précédente, en cours ou suivante
 - **Colonne** : Toute colonne budgétaire affichée. Démarre sur la colonne par défaut
 - **Regrouper par** : **Centre de coûts** (par défaut), **Ligne**, **Fournisseur** ou **Dimension analytique**
-- **Dimension** : la dimension sur laquelle le rapport regroupe, avec **Dimension analytique**. Elle propose les dimensions activées utilisées pour les lignes du rapport et s'affiche lorsqu'il y en a au moins deux. Le rapport s'ouvre sur la dimension par défaut
+- **Dimension** : la dimension sur laquelle le rapport regroupe, avec **Dimension analytique**. Elle propose les dimensions activées utilisées pour les lignes du rapport et s'affiche lorsqu'il y en a au moins deux. Le rapport s'ouvre sur la première dimension activée dans l'ordre
 
 L'adresse de la page conserve le regroupement (`?group=item`, `?group=supplier` ou `?group=axis:<dimension id>`) : un lien enregistré en favori ou partagé s'ouvre sur le même regroupement. Sans ce paramètre, le rapport regroupe par centre de coûts.
 

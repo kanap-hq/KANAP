@@ -42,7 +42,7 @@ Wenn Sie eine neue Zeile vor dem Erstellen verlassen, wird nichts gespeichert un
 - **Lieferant**: Wen Sie bezahlen. Verknüpft mit Ihren Lieferanten in den Stammdaten
 - **Kostenstelle**: Wer für die Ausgabe verantwortlich ist. Siehe [Kostenstellen](cost-centers.md). Sobald das zahlende Unternehmen gewählt ist, zeigt die Liste die Kostenstellen dieses Unternehmens. Ist das zahlende Unternehmen noch leer, füllt die Wahl einer Kostenstelle es mit dem Unternehmen der Kostenstelle
 - **Run oder Build**: **Run** für Ausgaben, die bestehende Services am Laufen halten, **Build** für Ausgaben, die sie schaffen oder verändern
-- **Analysedimensionen**: Ein Feld pro Dimension, die für den Typ der Zeile verwendet wird, nach ihr benannt, für eine eigene Gruppierung in Berichten (z. B. **Software** in **Kostenart**). Die Standarddimension erscheint als **Analysedimension**, bis sie umbenannt wird. Siehe [Analysedimensionen](analytics.md)
+- **Analysedimensionen**: Ein Feld pro Dimension, die für den Typ der Zeile verwendet wird, nach ihr benannt, für eine eigene Gruppierung in Berichten (z. B. **Software** in **Kostenart**). Siehe [Analysedimensionen](analytics.md)
 - **Ende der Gültigkeit**: Das Datum, an dem diese Zeile endet. Lassen Sie es leer, wenn es kein Ende gibt. Danach ist die Zeile deaktiviert und spätere Jahre zählen in den Budgetansichten nicht mehr
 - **IT-Verantwortlicher** / **Fachbereichsverantwortlicher**: Wer verantwortlich ist
 - **Beschreibung** und **Notizen**: Freitext im Tab **Übersicht**, für beide Typen
@@ -72,7 +72,7 @@ Ein neuer Arbeitsbereich beginnt mit vier empfohlenen Dimensionen, mit ihren Wer
 
 | Dimension | Was sie aussagt |
 |---|---|
-| **Kostenart** | Wofür das Geld ausgegeben wird: Hardware, Software, internes und externes Personal, externe Dienstleistungen, Gebäude und Energie, Telekommunikation, Sonstiges. Sie ist die Standarddimension |
+| **Kostenart** | Wofür das Geld ausgegeben wird: Hardware, Software, internes und externes Personal, externe Dienstleistungen, Gebäude und Energie, Telekommunikation, Sonstiges |
 | **IT-Bereich** | Der Teil der IT, dem die Ausgabe dient: Rechenzentrum, Rechenleistung, Speicher, Netzwerk, Plattform, Druck, Arbeitsplatz, Anwendung, Betrieb und Support, Sicherheit und Compliance, IT-Management |
 | **Zweck** | Warum das Geld ausgegeben wird: Ersatz, Kapazität, Produktivität, Sicherheit, Compliance, Wachstum, Sonstiges |
 | **Priorität** | Zwingend, hoch, mittel oder niedrig |
@@ -127,7 +127,7 @@ Die Liste (unter **Budget > Budgetzeilen**) enthält die OPEX- und CAPEX-Zeilen 
 - **Gültig ab**: Startdatum
 - **Ende der Gültigkeit**: Datum, an dem die Zeile endet (leer bedeutet kein Ende)
 - **IT-Verantwortlicher** / **Fachbereichsverantwortlicher**: Zuständige Benutzer
-- **Analysedimensionen**: Eine Spalte pro aktivierter Dimension, nach ihr benannt, mit dem Wert der Zeile, in der Reihenfolge der Dimensionen. Die Spalte der Standarddimension heißt **Analysedimension**, bis sie umbenannt wird
+- **Analysedimensionen**: Eine Spalte pro aktivierter Dimension, nach ihr benannt, mit dem Wert der Zeile, in der Reihenfolge der Dimensionen
 - **Kostenstelle**: Code und Name der Kostenstelle. Fahren Sie mit der Maus darüber, um ihren vollständigen Pfad im Baum zu sehen; klicken Sie darauf, um die Kostenstelle zu öffnen
 - **Budgetverantwortlicher**: Der Budgetverantwortliche der Kostenstelle der Zeile. Er wird aus der Kostenstelle abgeleitet und nicht auf der Zeile gespeichert: Ändern Sie den Budgetverantwortlichen einer Kostenstelle, und alle ihre Zeilen folgen
 - **Run oder Build**: **Run** oder **Build**

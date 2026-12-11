@@ -42,7 +42,7 @@ Leaving a new line before it is created saves nothing and asks nothing. Press Es
 - **Supplier**: Who you are paying. Links to your suppliers in master data
 - **Cost center**: Who owns the spend. See [Cost centers](cost-centers.md). Once the paying company is chosen, the list shows that company's cost centers. When the paying company is still empty, picking a cost center fills it with the cost center's company
 - **Run or build**: **Run** for spend that keeps existing services running, **Build** for spend that creates or changes them
-- **Analytics dimensions**: One field per dimension used for the line's type, named after it, for custom grouping in reports (e.g., **Software** on **Cost pool**). The default dimension shows as **Analytics dimension** until it is renamed. See [Analytics dimensions](analytics.md)
+- **Analytics dimensions**: One field per dimension used for the line's type, named after it, for custom grouping in reports (e.g., **Software** on **Cost pool**). See [Analytics dimensions](analytics.md)
 - **End of validity**: The date this line stops. Leave it blank if there is no end. After it, the line is disabled and later years no longer count in the budget views
 - **IT owner** / **Business owner**: Who is responsible
 - **Description** and **Notes**: Free text on the **Overview** tab, for both types
@@ -72,7 +72,7 @@ A new workspace starts with four recommended dimensions, with their values, in t
 
 | Dimension | What it says |
 |---|---|
-| **Cost pool** | What the money pays for: hardware, software, internal and external labor, outside services, facilities and power, telecom, other. It is the default dimension |
+| **Cost pool** | What the money pays for: hardware, software, internal and external labor, outside services, facilities and power, telecom, other |
 | **IT tower** | The part of IT the spend serves: data center, compute, storage, network, platform, output, end user, application, delivery, security and compliance, IT management |
 | **Purpose** | Why the money is spent: replacement, capacity, productivity, security, compliance, business growth, other |
 | **Priority** | Mandatory, high, medium or low |
@@ -127,7 +127,7 @@ The list (at **Budget > Budget lines**) holds the OPEX and CAPEX lines together.
 - **Effective start**: Start date
 - **End of validity**: Date the line stops (blank means no end)
 - **IT owner** / **Business owner**: Responsible users
-- **Analytics dimensions**: One column per enabled dimension, named after it, with the line's value, in the order of the dimensions. The default dimension's column reads **Analytics dimension** until it is renamed
+- **Analytics dimensions**: One column per enabled dimension, named after it, with the line's value, in the order of the dimensions
 - **Cost center**: The code and name of the cost center. Hover it to see its full path in the tree; click it to open the cost center
 - **Budget holder**: The budget holder of the line's cost center. It is derived from the cost center, not stored on the line: change the budget holder of a cost center and every line on it follows
 - **Run or build**: **Run** or **Build**
