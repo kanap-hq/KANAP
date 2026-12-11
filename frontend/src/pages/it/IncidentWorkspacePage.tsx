@@ -572,15 +572,6 @@ export function IncidentWorkspacePage() {
     { key: RECORD_HISTORY_TAB_KEY, label: t('workspace.incident.tabs.history'), disabled: isCreate },
   ];
 
-  const saveHint = (status: IntegratedDocumentSaveStatus) => (
-    status === 'saving' || status === 'pending'
-      ? t('common:status.saving')
-      : status === 'saved'
-        ? t('common:status.saved')
-        : null
-  );
-  const savingHint = saveHint(autosaveStatus);
-  const reviewHint = saveHint(reviewSaveStatus);
   const lockedBanner = data && locked
     ? t(data.status === 'cancelled' ? 'workspace.incident.overview.cancelledBanner' : 'workspace.incident.overview.closedBanner', {
       date: formatShortInstantDate(data.closed_at || data.updated_at, locale, { year: 'always' }),
@@ -597,9 +588,15 @@ export function IncidentWorkspacePage() {
           size="small"
           onClick={() => void handleExportPdf()}
           disabled={exportingPdf}
-          startIcon={exportingPdf ? <CircularProgress size={14} /> : undefined}
+          aria-busy={exportingPdf || undefined}
+          sx={{ position: 'relative' }}
         >
-          {t('workspace.incident.actions.exportPdf')}
+          {/* While the file is made, the spinner sits over the label, which keeps its place: the
+              pill keeps its width and the header does not move. */}
+          <Box component="span" sx={exportingPdf ? { color: 'transparent' } : undefined}>
+            {t('workspace.incident.actions.exportPdf')}
+          </Box>
+          {exportingPdf && <CircularProgress size={14} sx={{ position: 'absolute' }} />}
         </Button>
       )}
       {!isCreate && data && canEdit && !locked && (
@@ -790,8 +787,8 @@ export function IncidentWorkspacePage() {
                 incident={data}
                 readOnly={!editable}
                 lockedBanner={lockedBanner}
-                savingHint={savingHint}
-                reviewHint={reviewHint}
+                descriptionSaveStatus={autosaveStatus}
+                reviewSaveStatus={reviewSaveStatus}
                 reviewEditorRef={reviewEditorRef}
                 onReviewSaveStateChange={handleReviewSaveStateChange}
                 onPatchDebounced={patchDebounced}

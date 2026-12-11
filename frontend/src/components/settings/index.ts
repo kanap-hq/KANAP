@@ -1,7 +1,7 @@
 export { SettingsSection, SettingsGroup } from './SettingsSection';
 export type { SettingsSectionProps, SettingsGroupProps } from './SettingsSection';
 
-export { SettingsPage, SettingsSaveStatus, useSettingsReadOnly } from './SettingsPage';
+export { SettingsPage, useSettingsReadOnly } from './SettingsPage';
 export type { SettingsPageProps } from './SettingsPage';
 export { SettingField } from './SettingField';
 export type { SettingFieldProps, SettingFieldControl } from './SettingField';

@@ -3116,7 +3116,6 @@
         "legAndTemplate": "Tronçon et modèle technique",
         "deleteEnvironment": "Supprimer l'environnement",
         "noLegs": "Aucun tronçon n'est encore défini pour cette interface.",
-        "autosaveFailed": "Échec de l'enregistrement automatique",
         "closePanel": "Fermer le panneau de liaison",
         "title": "Environnements et liaisons",
         "addEnvironment": "Ajouter un environnement",

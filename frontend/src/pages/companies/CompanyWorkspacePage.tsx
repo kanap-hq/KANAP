@@ -591,6 +591,7 @@ export default function CompanyWorkspacePage() {
           nextLabel: t('companies.next'),
         } : undefined}
         metadata={metadata}
+        saveStatus={isCreate || creation.beingCreated ? undefined : fieldSaves > 0 ? 'saving' : fieldSaved ? 'saved' : 'idle'}
         actions={isCreate || creation.beingCreated ? (
           <CreationActions
             onCreate={handleCreate}
@@ -599,17 +600,8 @@ export default function CompanyWorkspacePage() {
             writing={creation.writing}
             done={!isCreate}
           />
-        ) : (fieldSaves > 0 || fieldSaved || (data && canDelete)) ? (
-          <>
-            {(fieldSaves > 0 || fieldSaved) && (
-              <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary', alignSelf: 'center' }}>
-                {fieldSaves > 0 ? t('common:status.saving') : t('common:status.saved')}
-              </Typography>
-            )}
-            {data && canDelete && (
-              <RecordDeleteButton base="/companies" id={data.id} reference={reference} name={data.name} deleteFailed="companies.messages.deleteFailed" onDeleted={() => { setDeletedId(id); handleClose(); }} />
-            )}
-          </>
+        ) : data && canDelete ? (
+          <RecordDeleteButton base="/companies" id={data.id} reference={reference} name={data.name} deleteFailed="companies.messages.deleteFailed" onDeleted={() => { setDeletedId(id); handleClose(); }} />
         ) : undefined}
         properties={properties}
       >

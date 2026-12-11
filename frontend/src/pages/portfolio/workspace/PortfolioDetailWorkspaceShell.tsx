@@ -16,6 +16,8 @@ import EditableTitle from '../../../components/workspace/EditableTitle';
 import { followCreationFields, useCreationFieldFocus } from '../../../components/workspace/creation/creationFieldFocus';
 import { isCreationWriting } from '../../../components/workspace/creation/CreationActions';
 import RecordHistoryButton from '../../../components/history/RecordHistoryButton';
+import { SaveStatus } from '../../../components/design/SaveStatus';
+import type { AutosaveStatus } from '../../../hooks/useAutosave';
 import PanelResizeHandle, { usePropertiesPanelWidth } from '../../../components/workspace/PanelResizeHandle';
 import { taskDetailTokens, taskDetailTypography } from '../../tasks/theme/taskDetailTokens';
 import WorkspaceTabs, { type WorkspaceTab } from './WorkspaceTabs';
@@ -52,6 +54,17 @@ type PortfolioDetailWorkspaceShellProps = {
   metadata?: React.ReactNode;
   /** Banners under the title row (a failed create, a load or save error), so the header stays where it is. */
   notices?: React.ReactNode;
+  /**
+   * The save state of the record (`useAutosave().status`), at the right of the top bar: it comes and
+   * goes there without moving the title, the metadata or the actions. A page never writes it beside
+   * its title or in its metadata.
+   */
+  saveStatus?: AutosaveStatus;
+  /**
+   * What happened to the record elsewhere while it is open (`OthersChangesNotice`: changed by
+   * someone, deleted), at the right of the top bar before the save state, for the same reason.
+   */
+  statusNotice?: React.ReactNode;
   nav?: PortfolioDetailWorkspaceNav;
   onBack: () => void;
   /** The person may read the record but not change it: a discreet "Read only" mention next to the title. */
@@ -106,6 +119,12 @@ const TITLE_LINE_HEIGHT = `calc(${taskDetailTypography.title.fontSize} * ${taskD
 const ACTION_LINE_HEIGHT = 34;
 /** Where the actions box used to end below the row top (7px + one line), so the tabs keep their place. */
 const ACTIONS_BOTTOM = 41;
+
+/**
+ * The height of the top bar's line: the navigation chip's (a 24px arrow, its padding and border).
+ * The bar keeps it with or without the chip, whatever its right side says, so nothing under it moves.
+ */
+const TOPBAR_LINE_HEIGHT = 30;
 
 /** The width of the "Properties" handle on the drawer's left edge. */
 const DRAWER_HANDLE_WIDTH = 26;
@@ -222,6 +241,8 @@ export default function PortfolioDetailWorkspaceShell({
   itemReference,
   metadata,
   notices,
+  saveStatus,
+  statusNotice,
   nav,
   onBack,
   readOnly = false,
@@ -418,6 +439,25 @@ export default function PortfolioDetailWorkspaceShell({
               <NavChip nav={nav} />
             </Box>
           )}
+          {/* What comes and goes (the save state, a change made elsewhere) says it here: the bar
+              keeps its height, and the title row under it never makes room for it. */}
+          <Box
+            data-testid="workspace-topbar-status"
+            sx={{
+              gridColumn: 3,
+              justifySelf: 'end',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              gap: '12px',
+              minWidth: 0,
+              maxWidth: '100%',
+              height: TOPBAR_LINE_HEIGHT,
+            }}
+          >
+            {statusNotice}
+            {saveStatus !== undefined && <SaveStatus status={saveStatus} />}
+          </Box>
         </Box>
 
         <Box sx={{ pt: taskDetailTokens.titleBlock.pt, px: isCompact ? 2 : taskDetailTokens.titleBlock.px, pb: taskDetailTokens.titleBlock.pb }}>

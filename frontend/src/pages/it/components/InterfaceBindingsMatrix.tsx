@@ -24,7 +24,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CloseIcon from '@mui/icons-material/Close';
 import api from '../../../api';
-import { KanapDialog, PropertyRow, StatusDot } from '../../../components/design';
+import { KanapDialog, PropertyRow, SaveStatus, StatusDot } from '../../../components/design';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import useApplicationClassificationCatalog from '../../../hooks/useApplicationClassificationCatalog';
 import {
@@ -1449,15 +1449,6 @@ export default function InterfaceBindingsMatrix({
 
   const renderBindingSidePanel = () => {
     if (!bindingPanelOpen || !dialogState) return null;
-    const autosaveStatusText = dialogState.mode === 'edit'
-      ? autosaveStatus === 'saving'
-        ? t('common:status.saving')
-        : autosaveStatus === 'saved'
-          ? t('common:status.saved')
-          : autosaveStatus === 'error'
-            ? t('it:workspace.interface.bindings.autosaveFailed')
-            : null
-      : null;
     return (
       <Box
         component="form"
@@ -1505,19 +1496,9 @@ export default function InterfaceBindingsMatrix({
             >
               {`${environmentLabel(t, dialogState.environment)} · ${legTypeLabel(t, dialogState.leg.leg_type)}`}
             </Typography>
-            {autosaveStatusText && (
-              <Typography
-                sx={{
-                  mt: 0.25,
-                  fontSize: 12,
-                  lineHeight: 1.35,
-                  color: autosaveStatus === 'error' ? 'error.main' : 'kanap.text.tertiary',
-                }}
-              >
-                {autosaveStatusText}
-              </Typography>
-            )}
           </Box>
+          {/* Beside the title, at the width of its longest word: the panel's fields never move. */}
+          {dialogState.mode === 'edit' && <SaveStatus status={autosaveStatus} />}
           <IconButton aria-label={t('it:workspace.interface.bindings.closePanel')} size="small" onClick={closeDialog}>
             <CloseIcon sx={{ fontSize: 18 }} />
           </IconButton>

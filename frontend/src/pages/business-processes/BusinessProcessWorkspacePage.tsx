@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Box, IconButton, Stack, Typography } from '@mui/material';
+import { Alert, Box, IconButton, Stack } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import api from '../../api';
@@ -324,13 +324,9 @@ export default function BusinessProcessWorkspacePage() {
             {statusItem}
           </CreationPreview>
         ) : statusItem}
+        saveStatus={isCreate ? undefined : fieldSaves > 0 ? 'saving' : fieldSaved ? 'saved' : 'idle'}
         actions={(
           <>
-            {(fieldSaves > 0 || fieldSaved) && (
-              <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary', alignSelf: 'center' }}>
-                {fieldSaves > 0 ? t('common:status.saving') : t('common:status.saved')}
-              </Typography>
-            )}
             {!beingCreated && process && canDelete && (
               <RecordDeleteButton
                 base="/business-processes"

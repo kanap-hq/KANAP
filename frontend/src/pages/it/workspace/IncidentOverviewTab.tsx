@@ -13,10 +13,10 @@ type Props = {
   incident: Incident;
   readOnly: boolean;
   lockedBanner: string | null;
-  /** Saving/Saved hint of the short description autosave. */
-  savingHint: string | null;
-  /** Saving/Saved hint of the incident review document. */
-  reviewHint: string | null;
+  /** Save state of the short description autosave, said beside its section title. */
+  descriptionSaveStatus: IntegratedDocumentSaveStatus;
+  /** Save state of the incident review document, said beside its section title. */
+  reviewSaveStatus: IntegratedDocumentSaveStatus;
   reviewEditorRef: React.RefObject<IntegratedDocumentEditorHandle>;
   onReviewSaveStateChange: (status: IntegratedDocumentSaveStatus, error: string | null) => void;
   onPatchDebounced: (patch: Partial<Incident>) => void;
@@ -31,7 +31,14 @@ type Props = {
   descriptionResync?: number;
 };
 
-function SectionLabel({ label, hint }: { label: string; hint: string | null }) {
+/** A section title, with "Saving…" then "Saved" at its right while its text is saved. */
+function SectionLabel({ label, status }: { label: string; status: IntegratedDocumentSaveStatus }) {
+  const { t } = useTranslation('common');
+  const hint = status === 'saving' || status === 'pending'
+    ? t('common:status.saving')
+    : status === 'saved'
+      ? t('common:status.saved')
+      : null;
   return (
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
       <Typography component="label" sx={incidentSectionLabelSx}>{label}</Typography>
@@ -44,8 +51,8 @@ export default function IncidentOverviewTab({
   incident,
   readOnly,
   lockedBanner,
-  savingHint,
-  reviewHint,
+  descriptionSaveStatus,
+  reviewSaveStatus,
   reviewEditorRef,
   onReviewSaveStateChange,
   onPatchDebounced,
@@ -74,7 +81,7 @@ export default function IncidentOverviewTab({
       )}
 
       <Box data-creation-description={readOnly ? undefined : ''}>
-        <SectionLabel label={t('workspace.incident.overview.description')} hint={savingHint} />
+        <SectionLabel label={t('workspace.incident.overview.description')} status={descriptionSaveStatus} />
         <TextField
           value={description}
           onChange={(event) => handleDescriptionChange(event.target.value)}
@@ -92,7 +99,7 @@ export default function IncidentOverviewTab({
       </Box>
 
       <Box>
-        <SectionLabel label={t('workspace.incident.overview.review')} hint={reviewHint} />
+        <SectionLabel label={t('workspace.incident.overview.review')} status={reviewSaveStatus} />
         <IntegratedDocumentEditor
           ref={reviewEditorRef}
           entityType="incidents"

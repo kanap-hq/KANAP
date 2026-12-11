@@ -9,7 +9,7 @@ import { KanapDialog } from '../../../components/design';
 import { SettingsHistoryButton } from '../../../components/history/SettingsHistoryButton';
 import InfoHint from '../../../components/workspace/InfoHint';
 import CatalogUsageDialog from '../../../components/settings/CatalogUsageDialog';
-import { SettingsSaveStatus } from '../../../components/settings/SettingsPage';
+import { SaveStatus } from '../../../components/design/SaveStatus';
 import { useSettingsAutosave, type SettingsAutosave } from '../../../components/settings/useSettingsAutosave';
 import { useRequestedValues, type RequestedValues } from '../../../components/settings/useRequestedValues';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../../hooks/useAutosave';
@@ -212,7 +212,7 @@ function TypesDialog({ open, onClose, onExited }: Props & { onExited: () => void
       footerLeft={(
         <Stack direction="row" alignItems="center" spacing={1}>
           <SettingsHistoryButton pageId="knowledge.types" />
-          <SettingsSaveStatus status={autosave.status} />
+          <SaveStatus status={autosave.status} />
         </Stack>
       )}
       sx={{ maxWidth: 880 }}

@@ -32,7 +32,8 @@ import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import { getDotColor } from '../../utils/statusColors';
 import InfoHint from '../../components/workspace/InfoHint';
 import AssetPickerPopover from './netbox/AssetPickerPopover';
-import { SettingsSaveStatus, useSettingsAutosave, type SettingsAutosave } from '../../components/settings';
+import { useSettingsAutosave, type SettingsAutosave } from '../../components/settings';
+import { SaveStatus } from '../../components/design/SaveStatus';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import {
   netboxApi,
@@ -1835,7 +1836,7 @@ export default function NetboxSyncPage() {
   if (!hasLevel('infrastructure', 'admin')) return <ForbiddenPage resource="infrastructure" level="admin" />;
   return (
     <>
-      <PageHeader title={t('pages.netbox.title')} actions={<SettingsSaveStatus status={autosave.status} />} />
+      <PageHeader title={t('pages.netbox.title')} actions={<SaveStatus status={autosave.status} />} />
       <NetboxSyncPanel autosave={autosave} />
     </>
   );

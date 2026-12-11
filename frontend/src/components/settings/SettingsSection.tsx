@@ -12,7 +12,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useTranslation } from 'react-i18next';
 import InfoHint from '../workspace/InfoHint';
 import type { AutosaveStatus } from '../../hooks/useAutosave';
-import { SettingsSaveStatus } from './SettingsPage';
+import { SaveStatus } from '../design/SaveStatus';
 
 export interface SettingsSectionProps {
   title: string;
@@ -70,7 +70,7 @@ function FlatSettingsSection({ title, hint, status, tag, children }: Pick<Settin
       {status === undefined ? heading : (
         <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2} sx={{ mb: 1 }}>
           {heading}
-          <SettingsSaveStatus status={status} />
+          <SaveStatus status={status} />
         </Stack>
       )}
       {children}

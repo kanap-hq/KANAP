@@ -14,7 +14,8 @@ import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import RecordHistoryButton from '../../components/history/RecordHistoryButton';
 import { useDataAccessAdmin } from '../../auth/dataAccess';
 import { KanapDialog, useKanapDialogs } from '../../components/design';
-import { SettingField, SettingsSaveStatus, useSettingsAutosave } from '../../components/settings';
+import { SettingField, useSettingsAutosave } from '../../components/settings';
+import { SaveStatus } from '../../components/design/SaveStatus';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 
 type Role = {
@@ -396,7 +397,7 @@ export default function RolesPage() {
         title={t('roles.title')}
         actions={canEdit && !loadError ? (
           <Stack direction="row" spacing={1} alignItems="center">
-            <SettingsSaveStatus status={autosave.status} />
+            <SaveStatus status={autosave.status} />
             {selected && !isSystem && selected.grantable !== false && (
               <Button variant="action" onClick={() => { void askDuplicate(); }} disabled={duplicating}>
                 {duplicating ? t('roles.actions.duplicating') : t('roles.actions.duplicate')}

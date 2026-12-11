@@ -557,7 +557,10 @@ describe('ContractWorkspacePage', () => {
     const table = screen.getByText('contracts.budget.coverage.columns.committed').closest('table') as HTMLElement;
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows[1]).toHaveTextContent(`${NEXT_YEAR}350,000300,000contracts.budget.unknownFx`);
-    expect(screen.getByRole('status')).toHaveTextContent('ops:shared.fxMissing.excluding:1');
+    // The one status of the tab (the save state of the top bar aside).
+    const statuses = screen.getAllByRole('status').filter((node) => !node.hasAttribute('data-save-status'));
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]).toHaveTextContent('ops:shared.fxMissing.excluding:1');
   });
 
   it('shows a user who cannot read the budget the number of lines only, without names or amounts', async () => {

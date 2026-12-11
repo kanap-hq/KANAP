@@ -1412,12 +1412,6 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     { key: RECORD_HISTORY_TAB_KEY, label: t('opex.tabs.history') },
   ] as Array<{ key: TabKey; label: string }>), [t]);
 
-  const savingHint = autosave.status === 'saving' || autosave.status === 'pending'
-    ? t('common:status.saving', 'Saving…')
-    : autosave.status === 'saved'
-      ? t('common:status.saved', 'Saved')
-      : null;
-
   // A line that could not be read is a screen of its own: the empty record stays hidden.
   // Only a 404 is "not found". A later read that fails another way keeps the line and says why.
   if (!isCreate && error && (!data || isPlaceholderData || httpStatus(error) === 404)) {
@@ -1466,6 +1460,17 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
             )}
           </>
         ) : undefined}
+        saveStatus={isCreate ? undefined : autosave.status}
+        statusNotice={isCreate ? undefined : (
+          <OthersChangesNotice
+            notice={others.notice}
+            gone={others.gone}
+            outdated={conflictBannerShown ? null : others.outdated}
+            reloading={others.reloading}
+            onReload={() => { void others.reload(); }}
+            currentUserId={profile?.id ?? null}
+          />
+        )}
         activeTab={routeTab}
         tabs={tabs.map((tab) => ({
           ...tab,
@@ -1534,24 +1539,9 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
         )}
         actions={(
           <>
-            {!isCreate && (
-              <OthersChangesNotice
-                notice={others.notice}
-                gone={others.gone}
-                outdated={conflictBannerShown ? null : others.outdated}
-                reloading={others.reloading}
-                onReload={() => { void others.reload(); }}
-                currentUserId={profile?.id ?? null}
-              />
-            )}
             {readOnlyInAccess && (
               <Typography data-testid="line-read-only" sx={{ fontSize: 12, color: 'kanap.text.tertiary', alignSelf: 'center', mr: 0.5 }}>
                 {t('budget.readOnlyInYourAccess')}
-              </Typography>
-            )}
-            {savingHint && (
-              <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary', alignSelf: 'center', mr: 0.5 }}>
-                {savingHint}
               </Typography>
             )}
             {!isCreate && uuid && (
