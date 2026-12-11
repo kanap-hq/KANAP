@@ -22,7 +22,7 @@ import { ClassificationCatalog, resolveClassificationOption } from '../../it-ops
 import { PortfolioRequestsService } from '../../portfolio/portfolio-requests.service';
 import { PortfolioProjectsService } from '../../portfolio/services';
 import { PROJECT_SCHEDULING_MODES } from '../../portfolio/portfolio-project.entity';
-import { assertProjectScheduleDates } from '../../portfolio/project-schedule-rules';
+import { assertProjectScheduleDates, PROJECT_DAY_FIELDS, projectDayOf, type ProjectDayField } from '../../portfolio/project-schedule-rules';
 import { BudgetLinesService } from '../../spend/budget-lines.service';
 import { lockBudgetLine } from '../../spend/budget-locks';
 import { BUDGET_LINE_PREFIX, BUDGET_NATURES, BudgetNature, naturesAnd } from '../../spend/budget-nature';
@@ -897,6 +897,12 @@ export class AiBusinessRecordMutationSupportService {
       }
       const value = parsed ? parsed.toISOString() : null;
       return { value, displayValue: value ? value.slice(0, 10) : null };
+    }
+    if (field.kind === 'date' && entityType === 'projects' && (PROJECT_DAY_FIELDS as readonly string[]).includes(fieldName)) {
+      // The write's own reading (`projectDayOf`): a day that does not exist is refused here, and a
+      // date-time shows the day the project will hold.
+      const day = projectDayOf(rawValue, fieldName as ProjectDayField);
+      return { value: day, displayValue: day };
     }
     if (field.kind === 'date') {
       const text = String(rawValue).trim();

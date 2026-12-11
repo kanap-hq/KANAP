@@ -1836,6 +1836,18 @@ async function testProjectScheduleDatesByKad(harness: Harness) {
       [seed.tenantId, seed.projectId],
     );
     assert.deepEqual(row, { deadline: '2027-03-31', not_before: '2027-01-04' }, 'Kad writes both dates');
+    // A day that does not exist is refused at preview, as the write would; a date-time shows its day.
+    await expectRejects(
+      () => harness.tools.execute(ctx, 'update_business_record', {
+        entity_type: 'projects', ref: seed.projectId, fields: { deadline: '2027-02-30' },
+      }),
+      /^deadline is not a valid date\. Use YYYY-MM-DD\.$/,
+    );
+    const timed = await executeToolPreview(harness, ctx, 'update_business_record', {
+      entity_type: 'projects', ref: seed.projectId, fields: { planned_end: '2027-02-15T18:30:00+01:00' },
+    });
+    assert.equal(JSON.stringify(timed).includes('2027-02-15T18:30'), false, 'the card shows the day, never the time');
+    assert.ok(JSON.stringify(timed).includes('2027-02-15'), 'the card shows the day');
     await expectRejects(
       () => harness.tools.execute(ctx, 'update_business_record', {
         entity_type: 'projects', ref: seed.projectId, fields: { not_before: '2027-04-15' },
