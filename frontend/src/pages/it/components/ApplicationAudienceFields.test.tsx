@@ -152,6 +152,16 @@ describe('ApplicationAudienceFields', () => {
     expect(companiesField().textContent).toBe(WHOLE_GROUP);
   });
 
+  it('empties the companies and the departments when the whole group is unticked', async () => {
+    const saves = renderFields({ all_companies: true, company_ids: ['c-1', 'c-2', 'c-3'], department_ids: ['d-1'] });
+    fireEvent.mouseDown(companiesField());
+    fireEvent.click(await screen.findByRole('option', { name: WHOLE_GROUP }));
+    await waitFor(() => expect(saves).toEqual([{ all_companies: false, company_ids: [], department_ids: [] }]));
+    await closeList();
+    await waitFor(() => expect(companiesField().textContent).toBe('common:selects.notSet'));
+    expect(departmentsField()).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('removes the departments of a company taken off, in the same save', async () => {
     const saves = renderFields({ all_companies: false, company_ids: ['c-1', 'c-2'], department_ids: ['d-1', 'd-2'] });
     await waitFor(() => expect(departmentsField().textContent).toContain('Kaas BV'));
@@ -266,6 +276,17 @@ describe('ApplicationAudienceFields', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(companiesField().textContent).toBe('Fromage SA, Kaas BV');
       expect(fingerprints).toEqual([undefined, undefined]);
+    });
+
+    it('shows the whole group again when the person cancels its untick', async () => {
+      renderFields({ all_companies: true, company_ids: ['c-1', 'c-2'], department_ids: [] }, { answer: () => ({ removal: REMOVAL }) });
+      fireEvent.mouseDown(companiesField());
+      fireEvent.click(await screen.findByRole('option', { name: WHOLE_GROUP }));
+      await closeList();
+      fireEvent.click(await screen.findByRole('button', { name: 'buttons.cancel' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(companiesField().textContent).toBe(WHOLE_GROUP);
+      expect(fingerprints).toEqual([undefined]);
     });
   });
 });

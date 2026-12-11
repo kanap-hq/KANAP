@@ -142,10 +142,10 @@ export default function ApplicationAudienceFields({
   const changeCompanies = (next: CompanyOption[]) => {
     const wantsAll = next.some((option) => option.id === ALL_ID);
     if (wantsAll !== shown.all_companies) {
-      // "Whole group" ticked drops the single choices; unticked, the companies stored stay chosen.
+      // "Whole group" is all or nothing: ticked, every company; unticked, none, so no department either.
       void save(wantsAll
         ? { all_companies: true, company_ids: [], department_ids: shown.department_ids }
-        : { ...shown, all_companies: false });
+        : { all_companies: false, company_ids: [], department_ids: [] });
       return;
     }
     const companies = next.filter((option) => option.id !== ALL_ID);
