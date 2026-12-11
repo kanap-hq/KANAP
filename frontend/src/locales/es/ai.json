@@ -262,6 +262,7 @@
       "reason": "Motivo",
       "replaced_host_links": "Vínculos de alojamiento sustituidos",
       "companies_added": "Empresas añadidas con sus departamentos",
+      "companies_removed": "Empresas retiradas",
       "detached_assets": "Activos que quedan sin sub-ubicación",
       "departments_removed": "Departamentos retirados con su empresa",
       "interfaces_deleted": "Interfaces eliminadas, se retira su única empresa",

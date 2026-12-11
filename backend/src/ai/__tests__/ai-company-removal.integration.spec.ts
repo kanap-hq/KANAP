@@ -167,6 +167,7 @@ async function testWholeGroup() {
     const A = await env.company('Armor');
     const B = await env.company('Breizh');
     const X = await env.app('Xerus', [A]);
+    const Z = await env.app('Zephyr', [B]);
     const context = { manager: env.m, tenantId: env.tenantId, userId: await env.user('Administrator', null) } as any;
     const companiesOf = async () => (await env.m.query(`SELECT company_id::text AS id FROM application_companies WHERE tenant_id = $1 AND application_id = $2 ORDER BY 1`, [env.tenantId, X]))
       .map((r: any) => r.id);
@@ -175,11 +176,24 @@ async function testWholeGroup() {
     const [{ all_companies: on }] = await env.m.query(`SELECT all_companies FROM applications WHERE id = $1`, [X]);
     assert.equal(on, true, 'the whole group set');
     assert.deepEqual(await companiesOf(), [A, B].sort(), 'with every company');
+
+    // Cleared, as the page's "Whole group" unticked: no company nor department stays, and the card says what goes.
+    const [{ id: finance }] = await env.m.query(`INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, 'Finance') RETURNING id`, [env.tenantId, A]);
+    await env.m.query(`INSERT INTO application_departments (tenant_id, application_id, department_id) VALUES ($1, $2, $3)`, [env.tenantId, X, finance]);
+    const feed = await env.intf('Armor feed', X, Z, [A]);
     const cleared = await env.records.prepareUpdatePreview(context, { entity_type: 'applications', ref: X, fields: { all_companies: false } } as any);
+    const card = env.records.presentPreview(preview(cleared));
+    assert.equal(card.changes.companies_removed?.from, 'Armor, Breizh', 'the card lists the companies removed');
+    assert.equal(card.changes.departments_removed?.from, 'Finance', 'and the departments');
+    assert.match(String(card.changes.interfaces_deleted?.from), /Armor feed/, 'and the interface its thread deletes');
     await env.records.executePreview(context, preview(cleared));
     const [{ all_companies: off }] = await env.m.query(`SELECT all_companies FROM applications WHERE id = $1`, [X]);
     assert.equal(off, false, 'cleared');
-    assert.deepEqual(await companiesOf(), [A, B].sort(), 'the companies stay');
+    assert.deepEqual(await companiesOf(), [], 'no company stays');
+    assert.equal((await env.m.query(`SELECT 1 FROM application_departments WHERE tenant_id = $1 AND application_id = $2`, [env.tenantId, X])).length, 0, 'nor any department');
+    assert.equal((await env.m.query(`SELECT 1 FROM interfaces WHERE tenant_id = $1 AND id = $2`, [env.tenantId, feed])).length, 0, 'the thread ran');
+    await assert.rejects(() => env.records.prepareReverseUpdatePreview(context, { ...preview(cleared), status: 'executed' }),
+      (error: any) => error.getStatus() === 400 && /cannot be undone/.test(error.message), 'a clearing that took departments or interfaces is not undone');
   });
 }
 

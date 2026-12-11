@@ -262,6 +262,7 @@
       "reason": "Reason",
       "replaced_host_links": "Host links replaced",
       "companies_added": "Companies added with their departments",
+      "companies_removed": "Companies removed",
       "detached_assets": "Assets left without a sub-location",
       "departments_removed": "Departments removed with their company",
       "interfaces_deleted": "Interfaces deleted, their only company removed",

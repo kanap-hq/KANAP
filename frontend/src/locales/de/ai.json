@@ -262,6 +262,7 @@
       "reason": "Grund",
       "replaced_host_links": "Ersetzte Host-Verknüpfungen",
       "companies_added": "Hinzugefügte Unternehmen mit ihren Abteilungen",
+      "companies_removed": "Entfernte Unternehmen",
       "detached_assets": "Assets ohne Unterstandort",
       "departments_removed": "Entfernte Abteilungen mit ihrem Unternehmen",
       "interfaces_deleted": "Gelöschte Schnittstellen, ihr einziges Unternehmen entfernt",

@@ -262,6 +262,7 @@
       "reason": "Raison",
       "replaced_host_links": "Liens d'hébergement remplacés",
       "companies_added": "Sociétés ajoutées avec leurs départements",
+      "companies_removed": "Sociétés retirées",
       "detached_assets": "Actifs laissés sans sous-site",
       "departments_removed": "Départements retirés avec leur société",
       "interfaces_deleted": "Interfaces supprimées, leur seule société retirée",
