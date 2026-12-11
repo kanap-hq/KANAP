@@ -9,7 +9,8 @@ Navigate to **Portfolio Management > Planning**.
 **Permissions**:
 - You need `portfolio_projects:reader` to access the Planning page and timeline data.
 - You need `portfolio_reports:reader` to generate roadmap scenarios.
-- You need `portfolio_projects:contributor` to drag project dates, change a project's scheduling mode, and apply generated dates.
+- You need `portfolio_projects:contributor` to drag project dates and apply generated dates.
+- You need `portfolio_projects:member` to change a project's teamwork.
 
 If you do not see Planning in the menu, ask your administrator to grant the required access.
 
@@ -51,7 +52,6 @@ Roadmap Generator computes proposed project dates from the selected scope and pl
 - **Parallel limit**: maximum concurrent projects per contributor
 - **Optimization mode**: Priority Focused or Completion Focused
 - **Recalculate already scheduled projects** (enabled by default)
-- **Collaborative scheduling** (disabled by default)
 - **Context-switch penalty** and **context-switch grace**
 
 **Important**: when **Recalculate already scheduled projects** is enabled, projects that already have planned dates can move in the generated scenario.
@@ -181,30 +181,30 @@ Ongoing projects are processed in rank order (highest priority first). Each pre-
 
 **Effect**: with **Parallel limit = 1**, a contributor working on a project must finish it (or wait for it to become unblocked) before starting anything new. With higher limits, ongoing work fills slots first and remaining slots become available for new projects.
 
-The continuity rule applies in both collaborative and non-collaborative modes, but the feasibility check differs:
+The continuity rule applies to both teamwork settings, but the feasibility check differs:
 
-- **Collaborative**: all continuing contributors on a project must have free slots for the project to be pre-selected as a whole.
-- **Non-collaborative**: each continuing contributor is individually pre-selected if they have a free slot.
+- **Together**: all continuing contributors on a project must have free slots for the project to be pre-selected as a whole.
+- **Each on their own**: each continuing contributor is individually pre-selected if they have a free slot.
 
-### Collaborative scheduling
+### Teamwork
 
-The **Collaborative scheduling** toggle controls how the scheduler selects projects and distributes work each week.
+Each project's **Teamwork** setting, in its Properties panel, controls how the scheduler selects the project and distributes its work each week.
 
-#### Collaborative (toggle ON)
+#### Together (default)
 
 All contributors assigned to a project must have a free parallelization slot **and** available capacity for the project to be selected. If even one contributor is fully occupied, the entire project waits.
 
 Work is burned **proportionally**: all contributors make progress at the pace of the most constrained contributor. If Contributor A has 4 days available and Contributor B has 1 day, the project progresses at a rate constrained by Contributor B's availability. This keeps all contributors synchronized but means available capacity from faster contributors goes unused on that project.
 
-Use collaborative scheduling when projects genuinely require all team members to work in lockstep (e.g. tightly coupled development phases, workshops, or joint deliverables).
+Use **Together** when projects genuinely require all team members to work in lockstep (e.g. tightly coupled development phases, workshops, or joint deliverables).
 
-#### Non-collaborative (toggle OFF, default)
+#### Each on their own
 
 A project is selected if **any** contributor has a free parallelization slot and available capacity. Contributors work **independently**: each burns effort at their own pace, up to their available weekly capacity. A project can make progress even if some of its contributors are busy with other work.
 
 This mode includes a **minimum-start guard** for new projects: a project only starts if the expected total burn across all feasible contributors is at least 0.5 days that week. This prevents optimistically early start dates from tiny trickle burns. The guard does not apply to continuations (already-started projects keep going via the continuity rule regardless of weekly capacity).
 
-Use non-collaborative scheduling (the default) when contributors can work on their portions independently, which is typical for most IT projects where different team members handle separate tasks.
+Use **Each on their own** when contributors can work on their portions independently, which is typical for most IT projects where different team members handle separate tasks.
 
 ### Parallelization limit
 

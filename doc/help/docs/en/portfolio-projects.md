@@ -14,7 +14,7 @@ For portfolio-wide sequencing and roadmap work, use [Portfolio Planning](portfol
 ## Permissions
 
 - `portfolio_projects:reader`: open the list and view project workspaces
-- `portfolio_projects:contributor`: update the managed **Purpose** document, log time on the project (project-overhead entries and project task entries), and maintain linked records, links and files on the **Relations** tab (dependencies need `portfolio_projects:member`)
+- `portfolio_projects:contributor`: update the managed **Purpose** document, change the planned dates, log time on the project (project-overhead entries and project task entries), and maintain linked records, links and files on the **Relations** tab (dependencies need `portfolio_projects:member`)
 - `portfolio_projects:member`: create projects and manage project data, status, team, relations, timeline, effort, tasks, scoring, comments, and decisions
 - `portfolio_projects:admin`: includes member capabilities and can also import and export, save priority overrides and maintain other users' project-overhead time entries
 - `portfolio_costs:reader`: see the [Costs](#costs) tab of the projects you can open
@@ -144,8 +144,11 @@ Treat the Properties panel as the project's persistent identity card. It is grou
 - Source, Category, Stream
 - Company, Department
 - Planned start, Planned end
+- Not before, Deadline, Teamwork
 
 These fields drive reporting, planning, filtering, and default portfolio context. Classification choices are especially important because they affect where the project appears in cross-portfolio analysis.
+
+**Not before** is the first day the project may start. **Deadline** is the date by which it must be finished. A not-before date after the deadline is refused. **Teamwork** says how the contributors share the work: with **Together**, the default for a new project, they work on it at the same time; with **Each on their own**, each one works on their share when available. The roadmap generator follows this setting (see [Portfolio Planning](portfolio-planning.md#teamwork)). These three fields need `portfolio_projects:member`.
 
 A stream belongs to its category and a department to its company, on this page, in imports and with Kad: a stream given alone brings its category, and a stream of another category is refused, as is a department of another company. Changing the category alone empties a stream of another category, and changing the company alone empties a department of another company.
 
@@ -515,6 +518,7 @@ Imports are designed for controlled bulk changes:
 - validate before importing
 - choose whether the file creates projects, updates them, or both
 - on a project the file updates, an empty cell keeps the stored value, and `-` clears it, the `purpose` included. `-` cannot clear the origin: the row is refused. See [Empty cells and `-`](csv-files.md#empty-cells-and-clearing)
+- the `deadline`, `not_before` and `scheduling_mode` columns hold the deadline, the not-before date and the teamwork (`collaborative` for Together, `independent` for Each on their own, or the name in any of the four languages). A new row with no teamwork works Together. A row whose not-before date comes after its deadline is refused
 - a new row with no origin is stored as Legacy. A new row whose origin is `standard` is refused: the origin Request comes from converting a request. A project that already has that origin keeps it when the file updates the row
 
 Bulk import is useful for large portfolio maintenance, but it is not a shortcut around project governance. Phase planning, tasks, knowledge, and ongoing delivery control still belong in the workspace.
