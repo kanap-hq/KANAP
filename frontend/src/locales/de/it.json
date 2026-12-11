@@ -114,7 +114,7 @@
         "dataClass": "Datenklasse",
         "containsPii": "Enthält PII",
         "dataResidency": "Datenresidenz",
-        "derivedUsersHelp": "Für die Unternehmen und Abteilungen der Zielgruppe gezählte Benutzer im Jahr {{year}} (oder im nächstliegenden Jahr mit Daten), sofern keine Benutzerzahl manuell erfasst ist."
+        "derivedUsersHelp": "Für die Unternehmen und Abteilungen der Anwendung gezählte Benutzer im Jahr {{year}} (oder im nächstliegenden Jahr mit Daten), sofern keine Benutzerzahl manuell erfasst ist."
       },
       "delete": {
         "warning_one": "Ihre Bereitstellungen und Verknüpfungen zu anderen Einträgen werden mit ihr gelöscht. Dies kann nicht rückgängig gemacht werden.",
@@ -3323,7 +3323,7 @@
       "goLiveDate": "Inbetriebnahme",
       "endOfSupportDate": "Ende des Supports",
       "copyOwners": "Verantwortliche (Fach und IT)",
-      "copyCompanies": "Unternehmen (Zielgruppe)",
+      "copyCompanies": "Unternehmen",
       "copyDepartments": "Abteilungen",
       "copyDataResidency": "Datenresidenz",
       "copyLinks": "Links",

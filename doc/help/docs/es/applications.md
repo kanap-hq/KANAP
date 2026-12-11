@@ -491,7 +491,7 @@ Los valores de clasificación y continuidad se copian, pero la nueva versión em
 | Opción | Predeterminado |
 |--------|----------------|
 | Responsables (negocio e IT) | Activado |
-| Empresas (audiencia) | Activado |
+| Empresas | Activado |
 | Departamentos | Activado |
 | Residencia de datos | Activado |
 | Enlaces | Activado |
@@ -549,7 +549,7 @@ Utilice esto cuando desee crear un duplicado independiente de una aplicación, t
 | Relación | Copiar elemento | Nueva versión |
 |----------|-----------------|---------------------|
 | Responsables (negocio e IT) | Sí | Opcional (predeterminado: sí) |
-| Empresas (audiencia) | Sí | Opcional (predeterminado: sí) |
+| Empresas | Sí | Opcional (predeterminado: sí) |
 | Departamentos | Sí | Opcional (predeterminado: sí) |
 | Residencia de datos | Sí | Opcional (predeterminado: sí) |
 | Enlaces | Sí | Opcional (predeterminado: sí) |

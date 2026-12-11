@@ -114,7 +114,7 @@
         "dataClass": "Data class",
         "containsPii": "Contains PII",
         "dataResidency": "Data residency",
-        "derivedUsersHelp": "Users counted for the companies and departments of the audience in {{year}} (or the nearest year with data), unless a user count is entered by hand."
+        "derivedUsersHelp": "Users counted for the companies and departments of the application in {{year}} (or the nearest year with data), unless a user count is entered by hand."
       },
       "delete": {
         "warning_one": "Its deployments and its links to other records are deleted with it. This cannot be undone.",
@@ -3323,7 +3323,7 @@
       "goLiveDate": "Go live",
       "endOfSupportDate": "End of support",
       "copyOwners": "Owners (business and IT)",
-      "copyCompanies": "Companies (audience)",
+      "copyCompanies": "Companies",
       "copyDepartments": "Departments",
       "copyDataResidency": "Data residency",
       "copyLinks": "Links",

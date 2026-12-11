@@ -491,7 +491,7 @@ Les valeurs de classification et de continuité sont copiées, mais la nouvelle 
 | Option | Par défaut |
 |--------|------------|
 | Responsables (métier et IT) | Activé |
-| Sociétés (audience) | Activé |
+| Sociétés | Activé |
 | Départements | Activé |
 | Résidence des données | Activé |
 | Liens | Activé |
@@ -549,7 +549,7 @@ Utilisez cela lorsque vous souhaitez créer un duplicata indépendant d'une appl
 | Relation | Copier l'élément | Nouvelle version |
 |----------|------------------|---------------------------|
 | Responsables (métier et IT) | Oui | Optionnel (par défaut : oui) |
-| Sociétés (audience) | Oui | Optionnel (par défaut : oui) |
+| Sociétés | Oui | Optionnel (par défaut : oui) |
 | Départements | Oui | Optionnel (par défaut : oui) |
 | Résidence des données | Oui | Optionnel (par défaut : oui) |
 | Liens | Oui | Optionnel (par défaut : oui) |

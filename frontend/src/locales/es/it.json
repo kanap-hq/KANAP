@@ -114,7 +114,7 @@
         "dataClass": "Clasificación de datos",
         "containsPii": "Contiene PII",
         "dataResidency": "Residencia de datos",
-        "derivedUsersHelp": "Usuarios contados para las empresas y departamentos de la audiencia en {{year}} (o el año más cercano con datos), salvo que se indique un número de usuarios a mano."
+        "derivedUsersHelp": "Usuarios contados para las empresas y departamentos de la aplicación en {{year}} (o el año más cercano con datos), salvo que se indique un número de usuarios a mano."
       },
       "delete": {
         "warning_one": "Sus despliegues y sus vínculos con otros elementos se eliminan con ella. Esta acción no se puede deshacer.",
@@ -3323,7 +3323,7 @@
       "goLiveDate": "Puesta en marcha",
       "endOfSupportDate": "Fin de soporte",
       "copyOwners": "Responsables (negocio e IT)",
-      "copyCompanies": "Empresas (audiencia)",
+      "copyCompanies": "Empresas",
       "copyDepartments": "Departamentos",
       "copyDataResidency": "Residencia de datos",
       "copyLinks": "Vínculos",

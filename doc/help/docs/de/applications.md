@@ -491,7 +491,7 @@ Klassifizierungs- und Kontinuitätswerte werden kopiert, die neue Version beginn
 | Option | Standard |
 |--------|---------|
 | Verantwortliche (Business und IT) | Ein |
-| Unternehmen (Zielgruppe) | Ein |
+| Unternehmen | Ein |
 | Abteilungen | Ein |
 | Datenhaltung | Ein |
 | Links | Ein |
@@ -549,7 +549,7 @@ Verwenden Sie dies, wenn Sie ein unabhängiges Duplikat einer Anwendung erstelle
 | Beziehung | Element kopieren | Neue Version |
 |----------|-----------|--------------------|
 | Verantwortliche (Business und IT) | Ja | Optional (Standard: ja) |
-| Unternehmen (Zielgruppe) | Ja | Optional (Standard: ja) |
+| Unternehmen | Ja | Optional (Standard: ja) |
 | Abteilungen | Ja | Optional (Standard: ja) |
 | Datenhaltung | Ja | Optional (Standard: ja) |
 | Links | Ja | Optional (Standard: ja) |

@@ -491,7 +491,7 @@ Classification and continuity values are copied, but the new version starts with
 | Option | Default |
 |--------|---------|
 | Owners (business and IT) | On |
-| Companies (audience) | On |
+| Companies | On |
 | Departments | On |
 | Data residency | On |
 | Links | On |
@@ -549,7 +549,7 @@ Use this when you want to create an independent duplicate of an application, typ
 | Relation | Copy item | New version |
 |----------|-----------|--------------------|
 | Owners (business and IT) | Yes | Optional (default: yes) |
-| Companies (audience) | Yes | Optional (default: yes) |
+| Companies | Yes | Optional (default: yes) |
 | Departments | Yes | Optional (default: yes) |
 | Data residency | Yes | Optional (default: yes) |
 | Links | Yes | Optional (default: yes) |
