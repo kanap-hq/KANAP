@@ -24,7 +24,7 @@ import { idsInScope } from '../portfolio-linked-reads';
 import { PlanningRoadmapResponse, RoadmapExploration, RoadmapExplorationSchema, RoadmapValidateSchema } from '../dto/planning-roadmap.dto';
 import { todayIn } from './portfolio-flow-report.service';
 import { PlanningProject, PlanningSettings, isStarted, rankProjects } from './portfolio-planning-prepare';
-import type { ServedFirstPart } from './portfolio-planning-calculation';
+import { ServedFirstPart, mondayOf } from './portfolio-planning-calculation';
 import { RoadmapProject, computeRoadmap } from './portfolio-planning-roadmap';
 import type { PortfolioProjectsCrudService } from './portfolio-projects-crud.service';
 import type { PlanningData } from './portfolio-planning-present';
@@ -172,6 +172,13 @@ export async function validateRoadmap(writer: RoadmapReader, body: unknown, writ
   );
 
   const today = todayIn(normalizeReportTimeZone(writer.tz));
+  // Proposed in another week: every date moves, say so rather than list them all.
+  if (mondayOf(today) !== validation.weekZero) {
+    throw new ConflictException({
+      code: 'roadmap_week_moved',
+      message: 'A new week has started since this roadmap was proposed. Propose it again.',
+    });
+  }
   const loaded = await loadPlanningData(writer, today, inForce);
   const data = applyExploration(loaded, inForce, validation, null);
   const result = computeRoadmap(data.input, 'propose');
@@ -190,11 +197,13 @@ export async function validateRoadmap(writer: RoadmapReader, body: unknown, writ
       `SELECT p.item_number FROM portfolio_projects p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[]) ORDER BY p.item_number`,
       [tenantId, differ],
     );
-    const projects = refs.map((r) => `PRJ-${r.item_number}`);
+    // Ten projects named at most, with the number of them.
+    const projects = refs.slice(0, 10).map((r) => `PRJ-${r.item_number}`);
+    const named = `${projects.join(', ')}${refs.length > projects.length ? ', …' : ''}`;
     throw new ConflictException({
       code: 'roadmap_changed',
-      message: `The roadmap changed after it was proposed (${projects.join(', ')}). Propose it again.`,
-      params: { projects: projects.join(', ') },
+      message: `The roadmap changed after it was proposed. Projects changed: ${refs.length} (${named}). Propose it again.`,
+      params: { projects: named, total: refs.length },
       projects,
     });
   }

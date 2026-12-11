@@ -63,7 +63,7 @@ async function twoValidationsAtOnce() {
     const reader = (manager: EntityManager, userId: string) => ({ tenantId: race.tenantId, manager, userId, access: ADMIN, tz: 'Europe/Paris' });
     const proposer = await race.open('the proposal');
     const proposed: PlanningRoadmapResponse = await race.start(proposer, (manager) => proposeRoadmap(reader(manager, users[0]), {}));
-    const body = { proposal: proposed.projects.map((p) => ({ projectId: p.id, start: p.start, end: p.end })), basedOnVersion: null };
+    const body = { proposal: proposed.projects.map((p) => ({ projectId: p.id, start: p.start, end: p.end })), basedOnVersion: null, weekZero: proposed.weekZero };
 
     const first = await race.open('the first administrator');
     const second = await race.open('the second administrator');

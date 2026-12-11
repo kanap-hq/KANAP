@@ -191,6 +191,7 @@ function validationOf(r: PlanningRoadmapResponse, exploration: Record<string, un
     ...exploration,
     proposal: r.projects.map((p) => ({ projectId: p.id, start: p.start, end: p.end })),
     basedOnVersion: r.version?.number ?? null,
+    weekZero: r.weekZero,
   };
 }
 
@@ -293,6 +294,16 @@ async function testConflicts(h: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(changed.code, 'roadmap_changed');
   assert.ok(changed.projects.includes('PRJ-62'), `names B (${changed.projects})`);
   assert.equal(changed.params.projects, changed.projects.join(', '));
+  assert.equal(changed.params.total, changed.projects.length, 'the number of projects changed');
+
+  // Proposed in another week (here, the week before): refused as such, nothing written.
+  const fresh = await call(h, runner, s.tenantId, s.users.admin, 'proposePlanningRoadmap', {});
+  const lastWeek = new Date(Date.parse(`${fresh.weekZero}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+  const week = await refused(
+    call(h, runner, s.tenantId, s.users.admin, 'validatePlanningRoadmap', { ...validationOf(fresh), weekZero: lastWeek }),
+    ConflictException, 'another week');
+  assert.deepEqual([week.code, week.projects], ['roadmap_week_moved', undefined]);
+  assert.equal((await versions(runner, s.tenantId)).length, before.versions, 'no version written');
   assert.equal((await versions(runner, s.tenantId)).length, before.versions, 'no version written');
   assert.deepEqual(await storedDates(runner, s.projects.b), before.b, 'no date written');
   await runner.query(`UPDATE portfolio_projects SET estimated_effort_it = 4 WHERE id = $1`, [s.projects.b]);

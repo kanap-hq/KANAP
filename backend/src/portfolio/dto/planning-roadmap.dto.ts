@@ -170,8 +170,8 @@ export const RoadmapExplorationSchema = z.object({
 
 /**
  * Validating: the exploration proposed, the start and end of each project as the proposal showed
- * them (`start` and `end` of `projects`), and the number of the version in force it was proposed
- * over (`version.number`, null when none).
+ * them (`start` and `end` of `projects`), the number of the version in force it was proposed over
+ * (`version.number`, null when none) and its `weekZero`.
  */
 export const RoadmapValidateSchema = RoadmapExplorationSchema.extend({
   proposal: z.array(z.object({ projectId: ProjectId, start: YmdOrNull, end: YmdOrNull }).strict())
@@ -184,6 +184,8 @@ export const RoadmapValidateSchema = RoadmapExplorationSchema.extend({
       });
     }),
   basedOnVersion: z.number().int().min(1).nullable(),
+  /** The Monday of week 0 of the proposal (`weekZero`): the calculation's weeks start there. */
+  weekZero: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format'),
 }).strict();
 
 export type RoadmapExploration = z.output<typeof RoadmapExplorationSchema>;
