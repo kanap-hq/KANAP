@@ -224,10 +224,12 @@ export async function validateRoadmap(writer: RoadmapReader, body: unknown, writ
   }
   differ.push(...proposed.keys());
   if (differ.length) {
-    const refs: Array<{ item_number: number }> = await manager.query(
-      `SELECT p.item_number FROM portfolio_projects p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[]) ORDER BY p.item_number`,
+    const refs: Array<{ id: string; item_number: number }> = await manager.query(
+      `SELECT p.id, p.item_number FROM portfolio_projects p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[]) ORDER BY p.item_number`,
       [tenantId, differ],
     );
+    // A project the workspace does not hold is a wrong body, not a change.
+    if (refs.length < differ.length) throw new BadRequestException('proposal: unknown project');
     // Ten projects named at most, with the number of them.
     const projects = refs.slice(0, 10).map((r) => `PRJ-${r.item_number}`);
     const named = `${projects.join(', ')}${refs.length > projects.length ? ', …' : ''}`;

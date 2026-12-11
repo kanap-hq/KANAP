@@ -182,14 +182,14 @@ async function seed(runner: QueryRunner): Promise<Seed> {
 }
 
 /** A route as a request reaches it: the real permission guard, then the controller. */
-async function call(h: Harness, runner: QueryRunner, tenantId: string, userId: string, method: 'getPlanningRoadmap' | 'proposePlanningRoadmap' | 'validatePlanningRoadmap', body?: unknown): Promise<PlanningRoadmapResponse> {
-  const req: any = { user: { sub: userId }, queryRunner: runner, method: method === 'getPlanningRoadmap' ? 'GET' : 'POST' };
+async function call(h: Harness, runner: QueryRunner, tenantId: string, userId: string, method: 'getPlanningRoadmap' | 'proposePlanningRoadmap' | 'validatePlanningRoadmap', body?: unknown, guard = h.guard): Promise<PlanningRoadmapResponse> {
+  const req: any = { user: { sub: userId }, queryRunner: runner, method: method === 'getPlanningRoadmap' ? 'GET' : 'POST', tenant: { id: tenantId } };
   const context = {
     getHandler: () => h.Controller.prototype[method],
     getClass: () => h.Controller,
     switchToHttp: () => ({ getRequest: () => req }),
   };
-  assert.equal(await h.guard.canActivate(context), true);
+  assert.equal(await guard.canActivate(context), true);
   const ctx = { tenantId, userId, isAdmin: req.isAdmin, permissions: req.permissions, manager: runner.manager, queryRunner: runner };
   return method === 'getPlanningRoadmap' ? h.controller.getPlanningRoadmap(ctx, 'Europe/Paris') : h.controller[method](ctx, body ?? {}, 'Europe/Paris');
 }
@@ -375,6 +375,24 @@ async function testDates(h: Harness, runner: QueryRunner, s: Seed) {
   }
 }
 
+/** A proposal naming a project the workspace does not hold: a wrong body (400), not a change. */
+async function testUnknownProject(h: Harness, runner: QueryRunner, s: Seed) {
+  const proposed = await call(h, runner, s.tenantId, s.users.admin, 'proposePlanningRoadmap', {});
+  const body = validationOf(proposed);
+  body.proposal.push({ projectId: randomUUID(), start: null, end: null });
+  const error = await refused(call(h, runner, s.tenantId, s.users.admin, 'validatePlanningRoadmap', body), BadRequestException, 'an unknown project');
+  assert.match(String(error.message), /unknown project/);
+}
+
+/** A frozen workspace (billing on, no subscription): proposing reads and passes, validating is refused. */
+async function testFrozen(h: Harness, runner: QueryRunner, s: Seed) {
+  const frozen = Object.assign(Object.create(Object.getPrototypeOf(h.guard)), h.guard, { stripeConfig: { isConfigured: () => true } });
+  const proposed = await call(h, runner, s.tenantId, s.users.admin, 'proposePlanningRoadmap', {}, frozen);
+  assert.equal(proposed.launch, 'propose', 'frozen: proposing passes');
+  const body = await refused(call(h, runner, s.tenantId, s.users.admin, 'validatePlanningRoadmap', validationOf(proposed), frozen), ForbiddenException, 'frozen: validating');
+  assert.equal(body.code, 'SUBSCRIPTION_FROZEN');
+}
+
 async function testRights(h: Harness, runner: QueryRunner, s: Seed) {
   const guardRefusal = async (userId: string, method: 'proposePlanningRoadmap' | 'validatePlanningRoadmap', resource: string, label: string) => {
     const body = await refused(call(h, runner, s.tenantId, userId, method, { proposal: [], basedOnVersion: null }), ForbiddenException, label);
@@ -434,6 +452,8 @@ async function run() {
       await testConflicts(harness, runner, s);
       await testRemovedProjects(harness, runner, s);
       await testDates(harness, runner, s);
+      await testUnknownProject(harness, runner, s);
+      await testFrozen(harness, runner, s);
       await testRights(harness, runner, s);
       await testOtherTenant(harness, runner, s, other);
     } finally {

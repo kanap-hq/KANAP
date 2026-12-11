@@ -147,7 +147,9 @@ async function testUpDownUp() {
 
     const down = await quietly(() => migration.down(runner));
     assert.deepEqual(await tableStates(runner), [], 'down(): the tables are dropped');
-    assert.match(down.lines.join('\n'), /down: [2-9]\d* audit row\(s\) of the validations deleted, [2-9]\d* project row\(s\) and [2-9]\d* version\(s\) dropped/);
+    // Counts over the whole database: at least this test's two of each.
+    const counts = down.lines.join('\n').match(/down: (\d+) audit row\(s\) of the validations deleted, (\d+) project row\(s\) and (\d+) version\(s\) dropped/);
+    assert.ok(counts && counts.slice(1).every((n) => Number(n) >= 2), `down(): the counts logged (${down.lines.join(' ')})`);
     for (const tenantId of [first, second]) {
       await asTenant(runner, tenantId);
       const [{ n }] = await runner.query(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND table_name = 'portfolio_roadmap_versions'`, [tenantId]);
