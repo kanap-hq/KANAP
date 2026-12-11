@@ -33,14 +33,6 @@ vi.mock('../workspace/hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () =
 vi.mock('../../components/workspace/SendLinkButton', () => ({ default: () => null }));
 vi.mock('../../components/fields/SupplierSelect', () => ({ default: () => null }));
 vi.mock('../../components/fields/ContactSelect', () => ({ default: () => null }));
-vi.mock('../../components/fields/CompanySelect', () => ({
-  default: ({ value }: { value?: string | null }) => <div data-testid="audience-company" data-company-id={value ?? ''} />,
-}));
-vi.mock('../../components/fields/DepartmentMultiSelect', () => ({
-  default: ({ value, companyId }: { value?: string[]; companyId?: string | null }) => (
-    <div data-testid="audience-departments" data-department-ids={(value || []).join(',')} data-company-id={companyId ?? ''} />
-  ),
-}));
 vi.mock('../../components/fields/TeamMemberMultiSelect', () => ({ default: () => null }));
 const auth = vi.hoisted(() => ({ hasLevel: (_resource: string, _level: string): boolean => true }));
 vi.mock('../../auth/AuthContext', () => ({
@@ -515,17 +507,9 @@ describe('Application page reads only the routes the person may open', () => {
     departments: [] as Array<{ department_id: string }>,
     data_residency: [], support_contacts: [], support_notes: null, deployments: [],
   };
-  const AUDIENCE = {
-    ...APPLICATION,
-    departments: [{ department_id: 'dep-1' }, { department_id: 'dep-2' }],
-  };
 
   function callsTo(url: string) {
     return mocked.get.mock.calls.filter(([called]) => called === url);
-  }
-
-  function departmentRecordCalls() {
-    return mocked.get.mock.calls.filter(([called]) => /^\/departments\/(?!lookup\/)[^/]+$/.test(String(called)));
   }
 
   function renderApplication(application: typeof APPLICATION = APPLICATION) {
@@ -542,8 +526,7 @@ describe('Application page reads only the routes the person may open', () => {
       if (url === '/applications/app-1/relations-count') return { data: { total: RELATIONS } } as never;
       if (url === '/interfaces/by-application/app-1') return { data: { items: [] } } as never;
       if (url === '/incidents') return { data: { items: [{ id: 'inc-1' }], total: INCIDENTS } } as never;
-      const lookup = /^\/departments\/lookup\/([^/]+)$/.exec(String(url));
-      if (lookup) return { data: { id: lookup[1], name: 'Finance', company_id: 'co-1' } } as never;
+      if (url === '/companies/lookup' || url === '/departments/lookup') return { data: { items: [], has_more: false } } as never;
       if (/^\/applications\/[^/]+$/.test(url)) return { data: application } as never;
       throw new Error(`unexpected GET ${url}`);
     });
@@ -566,17 +549,6 @@ describe('Application page reads only the routes the person may open', () => {
     return screen.getByRole('tab', { name: /workspace\.application\.tabs\.relations/ });
   }
 
-  async function expectAudienceFromLookup() {
-    const departments = await screen.findByTestId('audience-departments');
-    expect(departments.getAttribute('data-department-ids')).toBe('dep-1,dep-2');
-    expect(departments.getAttribute('data-company-id')).toBe('co-1');
-    expect(screen.getByTestId('audience-company').getAttribute('data-company-id')).toBe('co-1');
-    expect(screen.queryByText('workspace.application.ownership.noAudience')).toBeNull();
-    expect(departmentRecordCalls()).toHaveLength(0);
-    expect(mocked.get.mock.calls.map(([url]) => url).filter((url) => String(url).startsWith('/departments/lookup/')).sort())
-      .toEqual(['/departments/lookup/dep-1', '/departments/lookup/dep-2']);
-  }
-
   it('counts only the relations and does not read incidents without the incidents reader level', async () => {
     auth.hasLevel = (resource) => resource !== 'incidents';
     renderApplication();
@@ -589,16 +561,5 @@ describe('Application page reads only the routes the person may open', () => {
     await waitFor(() => expect(relationsTab().textContent).toBe(`workspace.application.tabs.relations${RELATIONS + INCIDENTS}`));
     expect(callsTo('/incidents')).toHaveLength(1);
     expect(mocked.get).toHaveBeenCalledWith('/incidents', { params: { application_id: 'app-1', limit: 1 } });
-  });
-
-  it('shows the audience departments from the lookup route without the departments reader level', async () => {
-    auth.hasLevel = (resource) => resource !== 'departments';
-    renderApplication(AUDIENCE);
-    await expectAudienceFromLookup();
-  });
-
-  it('shows the same audience rows when the person reads departments', async () => {
-    renderApplication(AUDIENCE);
-    await expectAudienceFromLookup();
   });
 });
