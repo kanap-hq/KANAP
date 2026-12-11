@@ -321,8 +321,9 @@ const SCREEN_TRACES: Readonly<Record<string, ScreenTrace>> = {
  * Taken elsewhere by the approval, the screen's way: a budget line's relations, contacts and links
  * (`lockBudgetLine`, `FOR NO KEY UPDATE` on the line, first); an asset's relations (the clusters
  * then the asset, `applyPlacementRules`); an application's server assignments (the clusters,
- * `lockAssignmentClusters`). The other screens lock no record row (an application's support
- * contacts, an asset's support contacts and web links, a supplier's, a
+ * `lockAssignmentClusters`); an application's deployments (their rows `FOR UPDATE`, which the
+ * Deployments tab's update and deletion take too). The other screens lock no record row (an
+ * application's support contacts, an asset's support contacts and web links, a supplier's, a
  * contract's and a site's contacts and links, a site's sub-locations): neither does the approval.
  */
 /**
@@ -402,7 +403,9 @@ export const ROW_AUDITED_RELATIONS: ReadonlySet<string> = new Set([
  * - an interface's restriction: its service (`InterfacesService.bulkReplaceCompanies`, rule I2);
  * - an application's companies and departments: the writer of the audience
  *   (`ApplicationsOwnersService.bulkReplaceCompanies`, `bulkReplaceDepartments`), which keeps the
- *   company of each department chosen and leaves one audit row per set changed.
+ *   company of each department chosen and leaves one audit row per set changed;
+ * - an application's deployments: the Deployments tab's creation, change and deletion
+ *   (`AppInstancesService`), one deployment per card.
  */
 export const SCREEN_SERVICE_RELATIONS: ReadonlySet<string> = new Set([
   'applications.companies',
@@ -415,6 +418,7 @@ export const SCREEN_SERVICE_RELATIONS: ReadonlySet<string> = new Set([
   'requests.budget_lines',
   'assets.support_contacts',
   'interfaces.companies',
+  'applications.deployments',
 ]);
 
 export function screenTraceOf(sourceEntity: string, relation: string): ScreenTrace | null {

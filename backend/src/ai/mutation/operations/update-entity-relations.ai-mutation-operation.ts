@@ -24,9 +24,9 @@ const UpdateEntityRelationsInputSchema = z.object({
   relation: z.string().trim().min(1)
     .describe('The supported relation name for the selected entity type, such as companies, contacts, owners, links, projects, assets, budget_lines or a site\'s sub_locations.'),
   add: z.array(z.unknown()).optional()
-    .describe('Relation entries to add. Simple relations accept strings or objects with ref/id; role-bearing relations accept objects with role/owner_type and contact/user/asset refs. A contact of a supplier, a contract or a budget line is { contact_ref: its CTCT-n reference, email or name, role: the role the person said, by its name or its code }. When the person said no role, call this tool without one and relay the question its refusal gives, with the names it gives: never choose a role for them and never list the roles yourself.'),
+    .describe('Relation entries to add. Simple relations accept strings or objects with ref/id; role-bearing relations accept objects with role/owner_type and contact/user/asset refs. A contact of a supplier, a contract or a budget line is { contact_ref: its CTCT-n reference, email or name, role: the role the person said, by its name or its code }. When the person said no role, call this tool without one and relay the question its refusal gives, with the names it gives: never choose a role for them and never list the roles yourself. An application\'s deployment (relation deployments) is { environment, lifecycle, base_url, sso_enabled, mfa_supported, region, zone, notes } to create one, or { deployment_id, and the fields to change } to change one. A server assignment names its deployment by deployment_id, or by environment when the application has one deployment there.'),
   remove: z.array(z.unknown()).optional()
-    .describe('Relation entries to remove. Use the same reference shape as add, or an existing link/sub-location/assignment id where applicable.'),
+    .describe('Relation entries to remove. Use the same reference shape as add, or an existing link/sub-location/assignment id where applicable. A deployment to delete is { deployment_id }.'),
 });
 
 @Injectable()
@@ -56,6 +56,8 @@ export class UpdateEntityRelationsAiMutationOperation implements AiMutationOpera
       + 'An application of the whole group ("Whole group": every company, those created later too) is set or cleared with `update_business_record` (field `all_companies`); removing one of its companies ends the whole group. '
       + 'The `companies` of an interface (entity_type `interfaces`) are its restriction: empty, its companies are computed from its applications (those common to both, else those of both); '
       + 'a company of the restriction must be a company of its source or target application, otherwise the card is refused. Removing every company of the restriction goes back to the computed companies. '
+      + 'An application\'s deployments are its `deployments` relation (entity_type `applications`), one deployment per call: `add` `{ environment, lifecycle, ... }` creates one in an environment of prod, pre_prod, qa, test, dev, sandbox, `add` `{ deployment_id, ...the fields to change }` changes one, its environment included, and `remove` `{ deployment_id }` deletes it. Read the application first (get_entity_detail): its `deployments` give each deployment\'s id and fields. The card names the deployment and each field it changes; a deployment still used by servers or interfaces is not deleted. '
+      + 'A server of an application (`asset_assignments`) names its deployment by `deployment_id`, or by `environment` while one deployment only is in that environment; when several are, the refusal lists them: ask the person which one. '
       + 'Removing a sub-location from a site ("retire le sous-site S1 du site LOC-3", "remove sub-location S1 from site LOC-3") is a `remove` of `{ name }` on the site\'s `sub_locations` relation (entity_type `locations`), and adding one is an `add` of `{ name }` there: the card names the assets it leaves without a sub-location.',
   };
 

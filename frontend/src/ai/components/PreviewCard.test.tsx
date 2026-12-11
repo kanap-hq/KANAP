@@ -784,6 +784,27 @@ describe('PreviewCard in French', () => {
     expect(screen.queryByText('retired')).not.toBeInTheDocument();
   });
 
+  it('names the fields and values of an application deployment as the deployment window does', () => {
+    renderCard(preview({
+      tool_name: 'update_entity_relations',
+      target: { entity_type: 'applications', entity_id: 'app-1', ref: 'APP-36', title: 'CheeseTrack' },
+      changes: {
+        environment: { label: 'Environment', from: 'test', to: 'pre_prod', format: 'text' },
+        lifecycle: { label: 'Lifecycle', from: null, to: 'retired', format: 'text' },
+        sso_enabled: { label: 'SSO', from: 'No', to: 'Yes', format: 'text' },
+        base_url: { label: 'URL', from: null, to: 'https://cheese.example', format: 'text' },
+        region: { label: 'Region', from: null, to: 'eu-west', format: 'text' },
+      },
+    }));
+
+    for (const text of ['Environnement', 'Pré-prod', 'Cycle de vie', 'Retirée', 'SSO activé', 'Oui', 'Non', 'URL de base', 'Région']) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+    for (const text of ['Environment', 'Lifecycle', 'retired', 'Yes', 'No', 'URL', 'Region']) {
+      expect(screen.queryByText(text)).not.toBeInTheDocument();
+    }
+  });
+
   it('names a criticality level as the application screen does, from the tenant catalog', async () => {
     renderCard(preview({
       tool_name: 'update_business_record',

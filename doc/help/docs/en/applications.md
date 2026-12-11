@@ -828,6 +828,8 @@ Kad reads the companies and departments of an application and changes them, each
 
 Kad sets the category, the lifecycle and the access methods of an application by their name or their code. It refuses a value no longer offered, unless the application already has it, and lists the values allowed.
 
+With the Member level on applications, Kad creates, changes and deletes a deployment, with the fields of the **Deployments** tab, one deployment per preview. The preview names the deployment by its environment and shows each field it changes. Kad refuses an environment the application already has, and a deployment that servers or interfaces still use. To add a server, Kad names the deployment, and asks you which one when the environment you name has several.
+
 Ask, for example: "Add PostgreSQL 16 to CheeseTrack and its servers", "Remove PostgreSQL 14 from CheeseTrack", "Which applications reach their end of support in the next six months?" or "Which applications declare PostgreSQL 14?"
 
 ---

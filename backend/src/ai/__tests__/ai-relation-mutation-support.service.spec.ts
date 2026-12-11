@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { AiExecutionContextWithManager } from '../ai.types';
-import { AiRelationMutationSupportService } from '../mutation/ai-relation-mutation-support.service';
+import { AiRelationMutationSupportService, pickDeployment } from '../mutation/ai-relation-mutation-support.service';
 import { ROW_AUDITED_RELATIONS, SCREEN_SERVICE_RELATIONS, screenTraceOf } from '../mutation/ai-relation-screen-audit';
 
 const TENANT_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -239,7 +239,7 @@ function testEveryRelationLeavesTheScreensTrace() {
     const [entity, list] = entry.split(': ');
     return list.split(', ').map((relation) => `${entity}.${relation}`);
   });
-  assert.equal(relations.length, 38);
+  assert.equal(relations.length, 39);
   for (const key of relations) {
     const [entity, relation] = key.split('.');
     const ways = [!!screenTraceOf(entity, relation), ROW_AUDITED_RELATIONS.has(key), SCREEN_SERVICE_RELATIONS.has(key)];
@@ -249,10 +249,55 @@ function testEveryRelationLeavesTheScreensTrace() {
   console.log('  every relation leaves the screen trace: OK');
 }
 
+const PROD_A = '77777777-7777-4777-8777-777777777777';
+const PROD_B = '88888888-8888-4888-8888-888888888888';
+const QA = '99999999-9999-4999-8999-999999999999';
+
+/**
+ * A write names an application's deployment by its id, or by its environment while one deployment
+ * only is in it. Two in the same environment: the assistant does not choose, the refusal lists them
+ * (with their id) so that the model asks the person which one.
+ */
+async function testDeploymentResolution() {
+  const deployments = [
+    { id: PROD_A, environment: 'prod', lifecycle: 'active', base_url: 'https://a.example.test' },
+    { id: PROD_B, environment: 'prod', lifecycle: 'retired', base_url: null },
+    { id: QA, environment: 'qa', lifecycle: 'active', base_url: null },
+  ];
+  assert.equal(pickDeployment(deployments, PROD_B.toUpperCase()).id, PROD_B, 'by its id');
+  assert.equal(pickDeployment(deployments, 'QA').id, QA, 'by its environment, one deployment there');
+  assert.throws(() => pickDeployment(deployments, 'prod'), (error: any) => {
+    assert.equal(error.getStatus(), 400);
+    assert.match(error.message, /2 deployments in prod/);
+    assert.ok(error.message.includes(`deployment_id ${PROD_A}, active, https://a.example.test`), error.message);
+    assert.ok(error.message.includes(`deployment_id ${PROD_B}, retired`), error.message);
+    assert.match(error.message, /Ask the person which one/);
+    return true;
+  });
+  assert.throws(() => pickDeployment(deployments, 'dev'), /no deployment in dev/);
+  assert.throws(() => pickDeployment(deployments, '12121212-1212-4212-8212-121212121212'), /no deployment 12121212/);
+
+  // A server assignment asked by environment, where two deployments are: refused before the card.
+  const { context } = createHarness();
+  const query = context.manager.query.bind(context.manager);
+  (context.manager as any).query = async (sql: string, params?: unknown[]) => (/FROM app_instances/.test(sql)
+    ? deployments.map(({ id, environment }) => ({ id, environment }))
+    : query(sql, params));
+  const service = new AiRelationMutationSupportService(null as any, null as any, null as any, null as any);
+  await assert.rejects(
+    service.prepareUpdatePreview(context, {
+      entity_type: 'applications', ref: 'APP-36', relation: 'asset_assignments', add: [{ environment: 'prod', asset_ref: 'AST-12', role: 'web' }],
+    }),
+    (error: any) => /2 deployments in prod/.test(error.message) && error.message.includes(PROD_A) && error.message.includes(PROD_B),
+  );
+  console.log('  deployment resolution by id, by environment, ambiguous environment refused: OK');
+}
+
 async function main(): Promise<void> {
   await testRelationTitleNamesTheReferenceOnce();
   await testRelationAuditParentsTheBudgetLine();
   testEveryRelationLeavesTheScreensTrace();
+  await testDeploymentResolution();
 }
 
 main().catch((error) => {

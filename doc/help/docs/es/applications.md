@@ -828,6 +828,8 @@ Kad lee las empresas y departamentos de una aplicación y los cambia, cada cambi
 
 Kad define la categoría, el ciclo de vida y los métodos de acceso de una aplicación por su nombre o su código. Rechaza un valor que ya no se propone, salvo si la aplicación ya lo tiene, y lista los valores permitidos.
 
+Con el nivel Miembro en las aplicaciones, Kad crea, modifica y elimina un despliegue, con los campos de la pestaña **Despliegues**, un despliegue por vista previa. La vista previa nombra el despliegue por su entorno y muestra cada campo que cambia. Kad rechaza un entorno que la aplicación ya tiene, y un despliegue que todavía usan servidores o interfaces. Para añadir un servidor, Kad nombra el despliegue, y le pregunta cuál cuando el entorno que usted nombra tiene varios.
+
 Pregunte, por ejemplo: «Añade PostgreSQL 16 a CheeseTrack y a sus servidores», «Quita PostgreSQL 14 de CheeseTrack», «¿Qué aplicaciones llegan al fin de soporte en los próximos seis meses?» o «¿Qué aplicaciones declaran PostgreSQL 14?»
 
 ---

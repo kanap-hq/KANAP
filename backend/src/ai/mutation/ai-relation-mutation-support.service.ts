@@ -73,7 +73,8 @@ import {
 import { LINKED_MODULE_RESOURCES, linkedParticipationScope } from '../../common/relations/linked-reads';
 import { idsInScope } from '../../portfolio/portfolio-linked-reads';
 import { SUPPLIER_CONTACT_ROLE_LABELS, supplierContactRoleOf } from '../import/ai-import-code-labels';
-import { aiNamesLanguage } from '../ai-code-names';
+import { aiNamesLanguage, ENVIRONMENT_LABELS } from '../ai-code-names';
+import { AppInstancesService } from '../../app-instances/app-instances.service';
 import { resolveAiEntityReference } from '../ai-entity-reference.util';
 
 export const AI_RELATION_ENTITY_TYPES = [
@@ -115,6 +116,7 @@ type RelationTarget =
 
 type RelationKind =
   | 'app_asset_assignments'
+  | 'app_deployments'
   | 'asset_relations'
   | 'contact_role'
   | 'link'
@@ -218,6 +220,7 @@ const SPECIAL_RELATIONS: SpecialRelationConfig[] = [
   { sourceEntity: 'applications', relation: 'owners', label: 'Owners', kind: 'owner_role', businessResource: 'applications' },
   { sourceEntity: 'applications', relation: 'support_contacts', label: 'Support Contacts', kind: 'contact_role', businessResource: 'applications' },
   { sourceEntity: 'applications', relation: 'asset_assignments', label: 'Asset Assignments', kind: 'app_asset_assignments', businessResource: 'applications' },
+  { sourceEntity: 'applications', relation: 'deployments', label: 'Deployments', kind: 'app_deployments', businessResource: 'applications' },
   { sourceEntity: 'applications', relation: 'links', label: 'Links', kind: 'link', businessResource: 'applications' },
 
   { sourceEntity: 'assets', relation: 'support_contacts', label: 'Support Contacts', kind: 'contact_role', businessResource: 'infrastructure' },
@@ -515,6 +518,99 @@ function assertWritten(label: string, written: number, expected = 1): void {
   if (written < expected) throw new ConflictException(`${label} could not be changed: nothing was written.`);
 }
 
+/** The fields of a deployment the assistant writes: the Deployments tab's dialog, and the region and zone `AppInstancesService` takes. */
+const DEPLOYMENT_FIELDS = ['environment', 'lifecycle', 'sso_enabled', 'mfa_supported', 'base_url', 'region', 'zone', 'notes'] as const;
+
+const DEPLOYMENT_FIELD_LABELS: Readonly<Record<(typeof DEPLOYMENT_FIELDS)[number], string>> = {
+  environment: 'Environment',
+  lifecycle: 'Lifecycle',
+  sso_enabled: 'SSO',
+  mfa_supported: 'MFA',
+  base_url: 'URL',
+  region: 'Region',
+  zone: 'Zone',
+  notes: 'Notes',
+};
+
+/**
+ * A deployment's item: its id as key, its environment as label. `key`: the card's key of a
+ * deployment it creates (`new:<environment>`, or the id an undone deletion had), whose payload holds
+ * no id: the row a preview's rehearsal stored is gone.
+ */
+function deploymentItem(row: Record<string, unknown>, key: string = String(row.id)): RelationItem {
+  return {
+    key,
+    label: String(row.environment),
+    payload: {
+      id: key === String(row.id) ? key : null,
+      environment: String(row.environment),
+      lifecycle: textOrNull(row.lifecycle),
+      sso_enabled: row.sso_enabled === true,
+      mfa_supported: row.mfa_supported === true,
+      base_url: textOrNull(row.base_url),
+      region: textOrNull(row.region),
+      zone: textOrNull(row.zone),
+      notes: textOrNull(row.notes),
+    },
+  };
+}
+
+type NamedDeployment = { id: string; environment: string; lifecycle?: unknown; base_url?: unknown };
+
+/**
+ * The deployment of an application a write names (`ref`): by its id, as the application's read
+ * gives it, else by its environment while one deployment only is in it. When several are, the
+ * assistant does not choose: the refusal lists them, for the model to ask the person which one.
+ */
+export function pickDeployment<T extends NamedDeployment>(deployments: readonly T[], ref: string): T {
+  const said = ref.trim();
+  if (isUuid(said)) {
+    const found = deployments.find((deployment) => deployment.id.toLowerCase() === said.toLowerCase());
+    if (!found) throw new NotFoundException(`This application has no deployment ${said}.`);
+    return found;
+  }
+  const environment = normalizeKey(said);
+  const matching = deployments.filter((deployment) => deployment.environment === environment);
+  if (matching.length === 0) throw new NotFoundException(`This application has no deployment in ${environment}.`);
+  if (matching.length > 1) {
+    const listed = matching
+      .map((deployment) => [`deployment_id ${deployment.id}`, textOrNull(deployment.lifecycle), textOrNull(deployment.base_url)].filter(Boolean).join(', '))
+      .join('; ');
+    throw new BadRequestException(
+      `This application has ${matching.length} deployments in ${environment}: ${listed}. Ask the person which one, then name it by its deployment_id; nothing was prepared.`,
+    );
+  }
+  return matching[0];
+}
+
+/** The deployment a card changes: created (`before` null), changed, or deleted (`after` null). */
+type DeploymentChange = { before: RelationItem | null; after: RelationItem | null };
+
+/**
+ * The one deployment a card changes, so that the card names it and each field it changes; none when
+ * the items are equal. A card that would change several is refused: the model asks once per deployment.
+ */
+function deploymentChange(currentItems: RelationItem[], nextItems: RelationItem[]): DeploymentChange {
+  const currentByKey = new Map(currentItems.map((item) => [item.key, item]));
+  const nextKeys = new Set(nextItems.map((item) => item.key));
+  const changes: DeploymentChange[] = [
+    ...currentItems.filter((item) => !nextKeys.has(item.key)).map((item) => ({ before: item, after: null })),
+    ...nextItems
+      .filter((item) => !currentByKey.has(item.key) || relationItemSignature([item]) !== relationItemSignature([currentByKey.get(item.key)!]))
+      .map((item) => ({ before: currentByKey.get(item.key) ?? null, after: item })),
+  ];
+  if (changes.length > 1) {
+    throw new BadRequestException('A card changes one deployment: call update_entity_relations once for each deployment; nothing was prepared.');
+  }
+  return changes[0] ?? { before: null, after: null };
+}
+
+/** A deployment's value on the card: a yes or no for the two switches, the text otherwise. */
+function deploymentValueText(value: unknown): string | null {
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  return textOrNull(value);
+}
+
 @Injectable()
 export class AiRelationMutationSupportService {
   constructor(
@@ -528,6 +624,7 @@ export class AiRelationMutationSupportService {
     @Optional() private readonly locations?: LocationsService,
     @Optional() private readonly applicationsOwners?: ApplicationsOwnersService,
     @Optional() private readonly interfaces?: InterfacesService,
+    @Optional() private readonly appInstances?: AppInstancesService,
   ) {}
 
   /**
@@ -573,7 +670,8 @@ export class AiRelationMutationSupportService {
     await this.assertWritable(context, config, target.id);
     await this.assertInterfaceRestriction(context, config, target.id, currentItems, askedItems);
     await this.assertClusterMemberAdds(context, config, target.id, currentItems, askedItems);
-    const nextItems = await this.applyAssignmentRules(context, config, currentItems, askedItems);
+    const nextItems = await this.rehearseDeployment(context, config, target.id, currentItems,
+      await this.applyAssignmentRules(context, config, currentItems, askedItems));
     const replaced = await this.applyPlacementRules(context, config, target.id, currentItems, nextItems);
     const detached = await this.detachedAssets(context, config, currentItems, nextItems, true);
     const audience = await this.audienceEffects(context, config, target.id, currentItems, nextItems);
@@ -621,7 +719,8 @@ export class AiRelationMutationSupportService {
     }
     await this.assertWritable(context, config, target.id);
     await this.assertInterfaceRestriction(context, config, target.id, currentItems, originalItems);
-    const previousItems = await this.applyAssignmentRules(context, config, currentItems, originalItems);
+    const previousItems = await this.rehearseDeployment(context, config, target.id, currentItems,
+      await this.applyAssignmentRules(context, config, currentItems, originalItems));
     const replaced = await this.applyPlacementRules(context, config, target.id, currentItems, previousItems);
     const detached = await this.detachedAssets(context, config, currentItems, previousItems, true);
     const audience = await this.audienceEffects(context, config, target.id, currentItems, previousItems);
@@ -652,6 +751,7 @@ export class AiRelationMutationSupportService {
     const currentItems = this.coerceRelationItems(preview.current_values?.items, 'current_values.items');
     const nextItems = this.coerceRelationItems(preview.mutation_input?.next_items, 'mutation_input.next_items');
     const title = textOrNull(preview.current_values?.target_title) || preview.target_entity_id || config.sourceEntity;
+    if (config.kind === 'app_deployments') return this.presentDeploymentPreview(preview, currentItems, nextItems, title, language);
     let summary = `Preview ${preview.id} ${preview.status}.`;
     switch (preview.status) {
       case 'pending':
@@ -863,6 +963,10 @@ export class AiRelationMutationSupportService {
     if (audienceSignature(audienceNow) !== audienceSignature(this.coerceAudienceEffects(preview.mutation_input?.audience_effects))) {
       throw new ConflictException(`The ${config.label} relation changed after the preview was created.`);
     }
+    // The application's deployment rows are locked before they are compared with the card: a change
+    // on the Deployments tab at the same time (its update or deletion holds the row) either committed
+    // first, and the comparison refuses, or waits for this approval.
+    if (config.kind === 'app_deployments') await this.readDeployments(context, preview.target_entity_id, true);
     const liveItems = await this.loadRelationItems(context, config, preview.target_entity_id);
     if (
       relationItemSignature(liveItems) !== relationItemSignature(expectedItems)
@@ -1291,6 +1395,8 @@ export class AiRelationMutationSupportService {
         return this.resolveSubLocationInput(raw, mode, currentItems);
       case 'app_asset_assignments':
         return this.resolveAppAssetAssignmentInput(context, sourceId, raw, mode, currentItems);
+      case 'app_deployments':
+        return this.resolveDeploymentInput(raw, mode, currentItems);
       default:
         throw new BadRequestException(`Unsupported relation kind ${(config as any).kind}.`);
     }
@@ -1525,13 +1631,12 @@ export class AiRelationMutationSupportService {
       if (!existing) throw new BadRequestException(`Asset assignment ${assignmentId} is not currently present.`);
       return existing;
     }
-    const environment = normalizeKey(String(item.environment ?? item.env ?? ''));
-    if (!environment) throw new BadRequestException('Asset assignment environment is required.');
-    const instances = await context.manager.query(
-      `SELECT id, environment FROM app_instances WHERE tenant_id = $1 AND application_id = $2 AND environment = $3 LIMIT 2`,
-      [context.tenantId, applicationId, environment],
-    );
-    if (instances.length === 0) throw new NotFoundException(`Application instance ${environment} not found.`);
+    // The deployment by its id (the application's read gives it), else by its environment while one
+    // deployment only is in it (`pickDeployment`).
+    const deploymentRef = textOrNull(item.deployment_id ?? item.app_instance_id) ?? textOrNull(item.environment ?? item.env);
+    if (!deploymentRef) throw new BadRequestException('Name the deployment of the assignment: its deployment_id, or its environment.');
+    const deployment = pickDeployment(await this.readDeployments(context, applicationId), deploymentRef);
+    const environment = deployment.environment;
     const assetRef = textOrNull(item.asset_ref ?? item.asset_id ?? item.server_ref ?? item.server_id ?? item.ref);
     if (!assetRef) throw new BadRequestException('Asset reference is required.');
     const asset = await this.resolveReference(context, 'assets', assetRef);
@@ -1542,7 +1647,7 @@ export class AiRelationMutationSupportService {
     if (!said) throw new BadRequestException('Asset assignment role is required.');
     const settings = withShippedLabels(await this.itOpsSettings.getSettingsForWrite(context.tenantId, context.manager));
     const role = findCatalogOption(said, settings.serverRoles || [])?.code ?? said;
-    const key = `${instances[0].id}:${asset.id}:${role}`;
+    const key = `${deployment.id}:${asset.id}:${role}`;
     const existing = currentItems.find((candidate) => candidate.key === key);
     if (mode === 'remove') {
       if (!existing) throw new BadRequestException(`${asset.label} is not assigned as ${role} in ${environment}.`);
@@ -1552,13 +1657,178 @@ export class AiRelationMutationSupportService {
       key,
       label: `${environment}: ${asset.label} (${role})`,
       payload: {
-        app_instance_id: instances[0].id,
+        app_instance_id: deployment.id,
         environment,
         asset_id: asset.id,
         role,
         since_date: textOrNull(item.since_date),
         notes: textOrNull(item.notes),
       },
+    };
+  }
+
+  /**
+   * A deployment the card creates, changes or deletes. A removal, or an addition that names an
+   * existing deployment (`deployment_id`, or `deployment`: its id or its environment), takes that
+   * deployment, with the fields given; an addition that names none creates one in `environment`.
+   */
+  private resolveDeploymentInput(raw: unknown, mode: 'add' | 'remove', currentItems: RelationItem[]): RelationItem {
+    const plain = raw != null && typeof raw !== 'object' ? textOrNull(raw) : null;
+    const item = objectValue(raw);
+    const fields: Record<string, unknown> = Object.fromEntries(
+      DEPLOYMENT_FIELDS.filter((field) => Object.hasOwn(item, field)).map((field) => [field, item[field]]),
+    );
+    if (plain && mode === 'add') fields.environment = plain;
+    // Written as the tab's list offers it (`pre-prod` is `pre_prod`); a word of no environment stays, refused by the service.
+    if (typeof fields.environment === 'string') fields.environment = normalizeKey(fields.environment);
+    const named = textOrNull(item.deployment_id ?? item.deployment ?? item.id)
+      ?? (mode === 'remove' ? plain ?? textOrNull(item.environment) : null);
+    if (named) {
+      const picked = pickDeployment(currentItems.map((current) => ({ ...current.payload, id: current.key, environment: String(current.payload.environment) })), named);
+      const existing = currentItems.find((current) => current.key === picked.id)!;
+      return mode === 'remove' ? existing : { ...existing, payload: { ...existing.payload, ...fields } };
+    }
+    if (mode === 'remove') throw new BadRequestException('Name the deployment to delete: its deployment_id, or its environment.');
+    const environment = textOrNull(fields.environment);
+    if (!environment) {
+      throw new BadRequestException('A new deployment needs its environment: prod, pre_prod, qa, test, dev or sandbox. To change a deployment, name it by its deployment_id.');
+    }
+    return { key: `new:${environment}`, label: environment, payload: { id: null, ...fields } };
+  }
+
+  /**
+   * The deployments of an application (`app_instances`), as the Deployments tab lists them. `lock`:
+   * their rows locked, at the approval, before they are compared with the card.
+   */
+  private async readDeployments(context: AiExecutionContextWithManager, applicationId: string, lock = false): Promise<Array<Record<string, unknown> & { id: string; environment: string }>> {
+    return context.manager.query(
+      `SELECT id, environment, lifecycle, sso_enabled, mfa_supported, base_url, region, zone, notes
+         FROM app_instances
+        WHERE tenant_id = $1 AND application_id = $2
+        ORDER BY environment, created_at, id${lock ? ' FOR UPDATE' : ''}`,
+      [context.tenantId, applicationId],
+    );
+  }
+
+  /**
+   * Writes the card's deployment through the Deployments tab's service (`AppInstancesService`), in
+   * the transaction it is given: its checks, its refusals and its audit rows are the screen's, with
+   * the card's source (`audit`). A change writes the fields that differ only. Returns the deployment
+   * as the service stored it, null once deleted.
+   */
+  private async writeDeployment(
+    context: AiExecutionContextWithManager,
+    applicationId: string,
+    change: DeploymentChange,
+    audit: AiMutationAuditOptions | null,
+  ): Promise<RelationItem | null> {
+    if (!this.appInstances) throw new Error('The deployments service is not available.');
+    const opts = { manager: context.manager, tenantId: context.tenantId, ...(audit ? { audit } : {}) };
+    const { before, after } = change;
+    if (!after) {
+      await this.appInstances.delete(String(before!.payload.id), context.userId, opts);
+      return null;
+    }
+    const fields = Object.fromEntries(DEPLOYMENT_FIELDS
+      .filter((field) => (before ? (before.payload[field] ?? null) !== (after.payload[field] ?? null) : after.payload[field] !== undefined))
+      .map((field) => [field, after.payload[field]]));
+    const saved = before
+      ? await this.appInstances.update(String(before.payload.id), fields, context.userId, opts)
+      : await this.appInstances.create(applicationId, fields, context.userId, opts);
+    return deploymentItem(saved as unknown as Record<string, unknown>, before ? before.key : after.key);
+  }
+
+  /**
+   * A deployment card is checked by the Deployments tab's service itself: at the preview, its write
+   * runs in a savepoint rolled back at once, so that each refusal of the screen (an environment
+   * unknown or already taken, a lifecycle no longer offered, a deployment still used by servers or
+   * interfaces) reaches the person before the card, and the card shows the values the service
+   * stores. Returns the next items with that deployment as stored; the other relations pass unchanged.
+   */
+  private async rehearseDeployment(
+    context: AiExecutionContextWithManager,
+    config: RelationConfig,
+    applicationId: string,
+    currentItems: RelationItem[],
+    nextItems: RelationItem[],
+  ): Promise<RelationItem[]> {
+    if (config.kind !== 'app_deployments') return nextItems;
+    const change = deploymentChange(currentItems, nextItems);
+    if (!change.before && !change.after) return nextItems;
+    // Outside the request's transaction the rehearsal would stay written: nothing is prepared.
+    if (!context.manager.queryRunner?.isTransactionActive) throw new Error('A deployment card is prepared in the request transaction only.');
+    await context.manager.query('SAVEPOINT ai_deployment_rehearsal');
+    let stored: RelationItem | null;
+    try {
+      stored = await this.writeDeployment(context, applicationId, change, null);
+    } finally {
+      await context.manager.query('ROLLBACK TO SAVEPOINT ai_deployment_rehearsal');
+      await context.manager.query('RELEASE SAVEPOINT ai_deployment_rehearsal');
+    }
+    const key = (change.before ?? change.after)!.key;
+    const next = [...nextItems.filter((item) => item.key !== key), ...(stored ? [stored] : [])];
+    if (relationItemSignature(next) === relationItemSignature(currentItems)) {
+      throw new BadRequestException('The deployment already has the requested values.');
+    }
+    return next.sort((a, b) => a.label.localeCompare(b.label));
+  }
+
+  /**
+   * The card of a deployment: the application, the deployment by its environment (changed or not),
+   * and each field it changes, before and after. A creation shows the values the deployment takes,
+   * a deletion the values it takes away (the service refuses a deployment still used).
+   */
+  private presentDeploymentPreview(
+    preview: AiMutationPreview,
+    currentItems: RelationItem[],
+    nextItems: RelationItem[],
+    title: string,
+    language: AiWriteLanguage,
+  ): AiMutationPreviewPresentation {
+    const { before, after } = deploymentChange(currentItems, nextItems);
+    const changes: Record<string, AiMutationPreviewChangeDto> = {};
+    for (const field of DEPLOYMENT_FIELDS) {
+      const from = before ? deploymentValueText(before.payload[field]) : null;
+      const to = after ? deploymentValueText(after.payload[field]) : null;
+      if (field !== 'environment' && from === to) continue;
+      changes[field] = { label: DEPLOYMENT_FIELD_LABELS[field], from, to, format: 'text' };
+    }
+    const action = !before ? 'create' : !after ? 'delete' : 'update';
+    const code = String((before ?? after)?.payload.environment ?? '');
+    const environment = ENVIRONMENT_LABELS[language][code] ?? code;
+    const english = { create: ['Create', 'Created'], update: ['Change', 'Changed'], delete: ['Delete', 'Deleted'] }[action];
+    let summary = `Preview ${preview.id} ${preview.status}.`;
+    switch (preview.status) {
+      case 'pending':
+        summary = `${english[0]} the ${environment} deployment of application "${title}".`;
+        break;
+      case 'executed':
+        summary = `${english[1]} the ${environment} deployment of "${title}".`;
+        break;
+      case 'rejected':
+        summary = `Deployment preview for "${title}" was rejected.`;
+        break;
+      case 'expired':
+        summary = `Deployment preview for "${title}" expired before approval.`;
+        break;
+      case 'failed':
+        summary = preview.error_message || `Deployment preview for "${title}" failed.`;
+        break;
+    }
+    if (language !== 'en') {
+      summary = previewSummaryText(language, preview.status, writeActionText.changeDeployment(language, action, environment, quoted(language, title)), {
+        errorMessage: preview.error_message,
+      });
+    }
+    return {
+      target: {
+        entity_type: 'applications',
+        entity_id: preview.target_entity_id ?? null,
+        ref: textOrNull(preview.current_values?.target_ref),
+        title,
+      },
+      changes,
+      summary,
     };
   }
 
@@ -1589,6 +1859,8 @@ export class AiRelationMutationSupportService {
         return this.loadSubLocations(context, sourceId);
       case 'app_asset_assignments':
         return this.loadAppAssetAssignments(context, sourceId);
+      case 'app_deployments':
+        return (await this.readDeployments(context, sourceId)).map((row) => deploymentItem(row));
       default:
         throw new BadRequestException(`Unsupported relation kind ${(config as any).kind}.`);
     }
@@ -1960,6 +2232,12 @@ export class AiRelationMutationSupportService {
       case 'app_asset_assignments':
         await this.replaceAppAssetAssignments(context, sourceId, nextItems, audit);
         return null;
+      case 'app_deployments': {
+        // The items compared under the lock with the card: the deployment it changes.
+        const change = deploymentChange(expectedItems, nextItems);
+        if (change.before || change.after) await this.writeDeployment(context, sourceId, change, audit);
+        return null;
+      }
       default:
         throw new BadRequestException(`Unsupported relation kind ${(config as any).kind}.`);
     }

@@ -424,6 +424,21 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
   },
 };
 
+/**
+ * The fields of an application's deployment, as the deployment window names them: the relations card of
+ * an application sends a deployment's fields under these keys, never another relation's.
+ */
+const DEPLOYMENT_FIELDS: Record<string, string> = {
+  environment: 'it:common.environment',
+  lifecycle: 'it:common.lifecycle',
+  base_url: 'it:components.instances.baseUrl',
+  sso_enabled: 'it:components.instances.ssoEnabled',
+  mfa_supported: 'it:components.instances.mfaSupported',
+  region: 'it:workspace.location.fields.region',
+  zone: 'it:pages.administrationView.columns.zone',
+  notes: 'it:common.notes',
+};
+
 /** The role words of a relation item, as the screens name them: owners, contact roles, asset relations. */
 const RELATION_ROLE_KEYS: Record<'owner' | 'contact' | 'asset_relation', (code: string) => string> = {
   owner: (code) => (code === 'it' ? 'ops:opex.metadata.itOwner' : code === 'business' ? 'ops:opex.metadata.businessOwner' : ''),
@@ -463,8 +478,10 @@ export function usePreviewChangeLabels(preview?: AiMutationPreview) {
   const fieldLabel = useCallback(
     (preview: AiMutationPreview, field: string, label: string | null | undefined): string => {
       const entity = preview.target.entity_type;
+      const relations = preview.tool_name === 'update_entity_relations';
       return known([
-        preview.tool_name === 'update_entity_relations' ? `ai:previewCard.relationFields.${field}` : '',
+        relations ? `ai:previewCard.relationFields.${field}` : '',
+        relations && entity === 'applications' ? DEPLOYMENT_FIELDS[field] ?? '' : '',
         preview.tool_name === 'delete_record' ? 'ai:previewCard.fields.deletion' : '',
         SCREEN_FIELD_KEYS[entity]?.[field] ?? '',
         `ai:previewCard.fields.${field}`,
@@ -514,7 +531,8 @@ export function usePreviewChangeLabels(preview?: AiMutationPreview) {
       if (field === 'protocol_codes' && entity === 'connections') {
         return value.split(', ').map((code) => itOpsSettings?.connectionTypes?.find((type) => type.code === code)?.label || code).join(', ');
       }
-      if (RECORD_TOOLS.has(preview.tool_name) && (value === 'Yes' || value === 'No')) {
+      // A record's Yes/No values, and those of an application's deployment (SSO, MFA).
+      if ((RECORD_TOOLS.has(preview.tool_name) || preview.tool_name === 'update_entity_relations') && (value === 'Yes' || value === 'No')) {
         return known([`it:enums.yesNo.${value.toLowerCase()}`]) ?? value;
       }
       const code = codeOf(value);
