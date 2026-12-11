@@ -756,5 +756,7 @@
   "COST_ITEM_NOT_FOUND": "This cost no longer exists.",
   "COST_BASELINE_STATUS": "The budget is frozen on a project in progress, in testing or on hold only.",
   "COST_BASELINE_EXISTS": "The budget of this project is already frozen.",
-  "COST_BASELINE_MISSING": "This project has no frozen budget to take again."
+  "COST_BASELINE_MISSING": "This project has no frozen budget to take again.",
+  "roadmap_version_moved": "Another roadmap was validated after this one was proposed. Propose it again to see it.",
+  "roadmap_changed": "The roadmap changed after it was proposed: {{projects}}. Propose it again before you validate."
 }

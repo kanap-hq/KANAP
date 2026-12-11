@@ -2081,7 +2081,9 @@
       "portfolio_cost_shares": "Shares of budget lines in costs",
       "portfolio_cost_coverage": "Members covered by a budget line",
       "portfolio_cost_items": "Entered costs",
-      "portfolio_project_cost_baselines": "Budgets of projects"
+      "portfolio_project_cost_baselines": "Budgets of projects",
+      "portfolio_roadmap_versions": "Roadmap versions",
+      "portfolio_roadmap_version_projects": "Projects of a roadmap version"
     },
     "title": "Audit log",
     "values": {
