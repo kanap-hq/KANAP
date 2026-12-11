@@ -334,6 +334,8 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
     if (description !== undefined) patch.description = description;
     // The modification date is the database's (migration 1856270000000): a date sent by the client never wins.
     for (const key of ['id', 'tenant_id', 'created_at', 'updated_at', 'sequential_id']) delete patch[key];
+    // The whole group comes with its company rows: written by its own route only.
+    delete patch.all_companies;
     if (patch.last_dr_test !== undefined) patch.last_dr_test = patch.last_dr_test ? new Date(patch.last_dr_test as any) : null;
     if (patch.retired_date !== undefined) patch.retired_date = patch.retired_date ? new Date(patch.retired_date as any) : null;
     if (patch.end_of_support_date !== undefined) patch.end_of_support_date = patch.end_of_support_date ? new Date(patch.end_of_support_date as any) : null;
