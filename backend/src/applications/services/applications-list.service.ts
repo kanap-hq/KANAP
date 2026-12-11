@@ -197,7 +197,47 @@ const buildApplicationOwnerNamesSql = (ownerType: 'business' | 'it', alias = 'a'
  * Fields whose filter the compilers below read rather than `compileAgFilterCondition`: they take a set
  * model's `values` as the ticked values, so an exclude model answers 400 there (`assertSetFilterModes`).
  */
-const CUSTOM_SET_FILTER_FIELDS = new Set(['environments', 'hosting_types', 'linked_project_name', 'owners_business', 'owners_it', 'data_residency', VULNERABILITIES_LIST_FIELD]);
+const CUSTOM_SET_FILTER_FIELDS = new Set(['environments', 'hosting_types', 'linked_project_name', 'owners_business', 'owners_it', 'data_residency', 'companies', VULNERABILITIES_LIST_FIELD]);
+
+/**
+ * The names of an application's companies, sorted, as the Companies column shows them. An
+ * application of the whole group (`all_companies`) holds a row per company of the tenant
+ * (`ApplicationsOwnersService`), so it shows, and is found by, every company.
+ */
+const APPLICATION_COMPANY_NAMES_SQL = `COALESCE((
+  SELECT string_agg(c.name, ', ' ORDER BY lower(c.name), c.name)
+  FROM application_companies ac
+  JOIN companies c ON c.id = ac.company_id AND c.tenant_id = ac.tenant_id
+  WHERE ac.application_id = a.id AND ac.tenant_id = a.tenant_id
+), '')`;
+
+/**
+ * The Companies column's set filter: the applications of any company ticked, by its name (the
+ * whole group's included, it holds every company); the blank value (null) keeps those that have
+ * none. A text model keeps the text target (`targets`).
+ */
+const compileCompaniesSetFilter = (model: any, nextParam: ParamNameFactory): CompiledCondition | null => {
+  const normalized = normalizeSetFilterModel(model);
+  if (!normalized) return null;
+  const values = normalized.values.filter((v: any) => v !== null && v !== undefined && v !== '');
+  const blank = normalized.values.some((v: any) => v === null || v === undefined || v === '');
+  const chosen = (extra: string) => `EXISTS (
+      SELECT 1 FROM application_companies ac
+      JOIN companies c ON c.id = ac.company_id AND c.tenant_id = ac.tenant_id
+      WHERE ac.application_id = a.id
+        AND ac.tenant_id = a.tenant_id${extra}
+    )`;
+  const clauses: string[] = [];
+  const params: Record<string, unknown> = {};
+  if (values.length > 0) {
+    const param = nextParam();
+    clauses.push(chosen(`\n        AND c.name IN (:...${param})`));
+    params[param] = values.map(String);
+  }
+  if (blank) clauses.push(`NOT ${chosen('')}`);
+  if (clauses.length === 0) return { sql: '1=0', params: {} };
+  return { sql: clauses.length === 1 ? clauses[0] : `(${clauses.join(' OR ')})`, params };
+};
 
 const compileEnvironmentsSetFilter = (model: any, nextParam: ParamNameFactory): CompiledCondition | null => {
   const normalized = normalizeSetFilterModel(model);
@@ -490,6 +530,8 @@ export class ApplicationsListService extends ApplicationsBaseService {
     targets['owners_business'] = { expression: 'a.id', textExpression: buildApplicationOwnerNamesSql('business'), dataType: 'string' };
     targets['owners_it'] = { expression: 'a.id', textExpression: buildApplicationOwnerNamesSql('it'), dataType: 'string' };
     targets['data_residency'] = { expression: 'a.id', textExpression: `COALESCE((SELECT string_agg(dr.country_iso, ',') FROM application_data_residency dr WHERE dr.application_id = a.id AND dr.tenant_id = a.tenant_id), '')`, dataType: 'string' };
+    targets['companies'] = { expression: 'a.id', textExpression: APPLICATION_COMPANY_NAMES_SQL, dataType: 'string' };
+    targets['all_companies'] = { expression: 'a.all_companies', numericExpression: 'a.all_companies', dataType: 'boolean' };
     targets['hosting_types'] = {
       expression: 'a.id',
       textExpression: `COALESCE((SELECT string_agg(DISTINCT l.hosting_type, ',')
@@ -551,6 +593,13 @@ export class ApplicationsListService extends ApplicationsBaseService {
         }
         if (field === 'data_residency') {
           const custom = compileDataResidencySetFilter(model, nextParam);
+          if (custom) {
+            compiledFilters.push(custom);
+            continue;
+          }
+        }
+        if (field === 'companies') {
+          const custom = compileCompaniesSetFilter(model, nextParam);
           if (custom) {
             compiledFilters.push(custom);
             continue;
@@ -713,7 +762,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
     if (entities.length > 0) await withApplicationDescriptions(mg, String((entities[0] as any).tenant_id), entities);
 
     // Prepare expansions
-    const expansions = await this.buildExpansions(pageIds, include, mg);
+    const expansions = await this.buildExpansions(pageIds, include, mg, tenantId);
     // Batched: one set of queries for the whole page instead of 2-5 per application.
     const derivedUsersByApp = await buildDerivedUsersByApp(entities, mg);
     // Vulnerabilities to review and severe ones, one batch for the page, when the column shows.
@@ -740,6 +789,10 @@ export class ApplicationsListService extends ApplicationsBaseService {
         }
         if (include.has('residency')) {
           base.data_residency = expansions.residencyByApp[app.id] || [];
+        }
+        if (include.has('companies')) {
+          // The names, sorted; the whole group is read from `all_companies`, on the row.
+          base.companies = expansions.companiesByApp[app.id] || [];
         }
         if (include.has('hosting')) {
           base.hosting_types = expansions.hostingByApp[app.id] || [];
@@ -933,6 +986,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
       'owners_business',
       'owners_it',
       'data_residency',
+      'companies',
       'external_facing',
       'is_suite',
       'sso_enabled',
@@ -992,6 +1046,8 @@ export class ApplicationsListService extends ApplicationsBaseService {
         textExpression: buildApplicationOwnerNamesSql('it'),
         dataType: 'string',
       },
+      companies: { expression: 'a.id', textExpression: APPLICATION_COMPANY_NAMES_SQL, dataType: 'string' },
+      all_companies: { expression: 'a.all_companies', numericExpression: 'a.all_companies', dataType: 'boolean' },
       environments: {
         expression: 'a.id',
         textExpression:
@@ -1108,6 +1164,13 @@ export class ApplicationsListService extends ApplicationsBaseService {
               continue;
             }
           }
+          if (filterField === 'companies') {
+            const custom = compileCompaniesSetFilter(model, nextParam);
+            if (custom) {
+              compiledFilters.push(custom);
+              continue;
+            }
+          }
           const target = baseTargets[filterField];
           if (!target) continue;
           const cond = compileAgFilterCondition(model, target, nextParam);
@@ -1165,6 +1228,18 @@ export class ApplicationsListService extends ApplicationsBaseService {
         const qb = baseQb.clone();
         qb.leftJoin('application_data_residency', 'dr', 'dr.application_id = a.id AND dr.tenant_id = a.tenant_id');
         qb.select('DISTINCT dr.country_iso', 'value');
+        qb.orderBy('value', 'ASC');
+        const rows = await qb.getRawMany();
+        results[field] = rows.map((r: any) => r.value);
+        continue;
+      }
+
+      // One value per company named, and the blank (null) when an application has none.
+      if (field === 'companies') {
+        const qb = baseQb.clone();
+        qb.leftJoin('application_companies', 'ac', 'ac.application_id = a.id AND ac.tenant_id = a.tenant_id');
+        qb.leftJoin('companies', 'c', 'c.id = ac.company_id AND c.tenant_id = a.tenant_id');
+        qb.select('DISTINCT c.name', 'value');
         qb.orderBy('value', 'ASC');
         const rows = await qb.getRawMany();
         results[field] = rows.map((r: any) => r.value);
@@ -1269,7 +1344,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
   /**
    * Build expansions for list items.
    */
-  private async buildExpansions(pageIds: string[], include: Set<string>, mg: any) {
+  private async buildExpansions(pageIds: string[], include: Set<string>, mg: any, tenantId = '') {
     let ownersByApp: Record<string, { business: string[]; it: string[] }> = {};
     if (include.has('owners') && pageIds.length > 0) {
       const rows: Array<{ application_id: string; first_name: string | null; last_name: string | null; email: string; owner_type: 'business' | 'it' }> =
@@ -1304,6 +1379,19 @@ export class ApplicationsListService extends ApplicationsBaseService {
         map[r.application_id].push((r.country_iso || '').toUpperCase());
       }
       residencyByApp = map;
+    }
+
+    const companiesByApp: Record<string, string[]> = {};
+    if (include.has('companies') && pageIds.length > 0) {
+      const rows: Array<{ application_id: string; name: string }> = await mg.query(
+        `SELECT ac.application_id, c.name
+           FROM application_companies ac
+           JOIN companies c ON c.id = ac.company_id AND c.tenant_id = ac.tenant_id
+          WHERE ac.tenant_id = ${tenantId ? '$2::uuid' : 'app_current_tenant()'} AND ac.application_id = ANY($1)
+          ORDER BY lower(c.name), c.name`,
+        tenantId ? [pageIds, tenantId] : [pageIds],
+      );
+      for (const r of rows) (companiesByApp[r.application_id] ??= []).push(r.name);
     }
 
     let hostingByApp: Record<string, string[]> = {};
@@ -1420,7 +1508,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
       componentsAgg = Object.fromEntries(componentRows.map((r) => [r.application_id, { c: Number(r.c), first_name: r.first_name }]));
     }
 
-    return { ownersByApp, residencyByApp, hostingByApp, instancesByApp, spendAgg, capexAgg, contractAgg, suitesAgg, componentsAgg };
+    return { ownersByApp, residencyByApp, companiesByApp, hostingByApp, instancesByApp, spendAgg, capexAgg, contractAgg, suitesAgg, componentsAgg };
   }
 
   /**
