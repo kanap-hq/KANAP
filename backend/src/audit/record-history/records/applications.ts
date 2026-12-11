@@ -115,6 +115,7 @@ const APPLICATION_FIELDS: HistoryFields = {
   users_mode: shown(),
   users_year: shown(),
   users_override: shown(),
+  all_companies: shown(),
   licensing: shown(),
   // Long free text, as the contract's notes: the entry says that they changed.
   notes: hiddenChanged('application notes: long content', 'notesChanged'),

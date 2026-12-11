@@ -67,6 +67,48 @@ describe('InterfacesPage', () => {
     expect(typeof column('business_process_id').filterParams?.getValues).toBe('function');
   });
 
+  it('shows the companies of an interface: the first one and "+N", a dash for none', () => {
+    render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
+    const column = lastProps().columns.find((c) => c.field === 'companies') as any;
+    expect(column.headerName).toBe('pages.interfaces.columns.companies');
+    expect(column.defaultHidden).toBeUndefined();
+    const text = (companies: string[]) => {
+      const Cell = column.cellRenderer as React.FC<any>;
+      const { container, unmount } = render(
+        <MemoryRouter><Cell value={companies} valueFormatted={column.valueFormatter({ value: companies })} data={{ id: 'i-1', interface_reference: 'INT-7' }} /></MemoryRouter>,
+      );
+      const shown = container.textContent;
+      unmount();
+      return shown;
+    };
+    expect(text([])).toBe('—');
+    expect(text(['Fromage SA'])).toBe('Fromage SA');
+    expect(text(['Fromage SA', 'Kaas BV', 'Lait SRL'])).toBe('Fromage SA +2');
+  });
+
+  it('filters the companies by name, "None" standing for the interfaces without any', async () => {
+    render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
+    const column = lastProps().columns.find((c) => c.field === 'companies') as any;
+    expect(column.filter).toBe(CheckboxSetFilter);
+    vi.mocked(api.get).mockImplementationOnce(async () => ({ data: [{ value: 'Fromage SA', label: 'Fromage SA' }, { value: null, label: null }] }) as any);
+    const options = await column.filterParams.getValues();
+    expect(vi.mocked(api.get)).toHaveBeenLastCalledWith('/interfaces/filter-values/companies');
+    expect(options).toEqual([{ value: 'Fromage SA', label: 'Fromage SA' }, { value: null, label: 'pages.applications.noCompany' }]);
+  });
+
+  it('keeps what the restriction names and whether it is outside the applications as hidden columns', () => {
+    render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
+    const restricted = lastProps().columns.find((c) => c.field === 'restricted_companies') as any;
+    expect(restricted.defaultHidden).toBe(true);
+    expect(restricted.filter).toBe(CheckboxSetFilter);
+    const outOfRule = lastProps().columns.find((c) => c.field === 'companies_out_of_rule') as any;
+    expect(outOfRule.defaultHidden).toBe(true);
+    expect(outOfRule.filterParams.values).toEqual([
+      { value: 'true', label: 'enums.yesNo.yes' },
+      { value: 'false', label: 'enums.yesNo.no' },
+    ]);
+  });
+
   it('sends the filter model, not flattened parameters', () => {
     render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
     expect((lastProps() as any).extraParams).toBeUndefined();

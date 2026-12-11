@@ -94,9 +94,9 @@ Les parties prenantes métier responsables de l'application. Ajoutez une ou plus
 
 Les membres de l'équipe IT responsables de l'exploitation technique et du support. Même mécanisme : ajoutez les personnes.
 
-### Audience (optionnel)
+### Sociétés et départements (optionnel)
 
-Sous **Audience**, choisissez la **Société** et les **Départements** qui utilisent cette application. Kadratis calcule le nombre d'utilisateurs à partir de votre référentiel, ou vous pouvez passer le calcul en manuel et saisir le nombre vous-même.
+Choisissez les **Sociétés** qui utilisent cette application, ou **Tout le groupe**, puis les **Départements** si seuls certains l'utilisent. Kadratis calcule le nombre d'utilisateurs à partir de votre référentiel. Cliquez sur ce nombre pour passer le calcul en manuel et le saisir vous-même.
 
 !!! warning "Pourquoi les responsables comptent"
     La responsabilité permet de **joindre les bonnes personnes** quand c'est important : maintenance planifiée, interruptions de service, décisions de mise à niveau, renouvellements de licences. Elle alimente aussi les filtres de périmètre **Mes apps** et **Apps de mon équipe** de la liste principale. Sans responsables, l'app n'est visible que dans la vue « Toutes les apps », ce qui signifie que personne ne s'en sent responsable et que personne n'est notifié.

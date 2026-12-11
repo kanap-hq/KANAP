@@ -31,6 +31,7 @@ import { markdownWorkBudget, normalizeMarkdownRichText } from '../../common/mark
 import { checkIds, RecordInUseException, refusalDetails, refusalsFrom, type DeleteRefusal } from '../../common/record-in-use';
 import type { BulkDeleteResult } from '../../common/delete.types';
 import { touchUpdatedAt } from '../../common/updated-at-trigger';
+import { assertRestrictionFollowsApplications, lockInterfaceApplications, readInterfaceCompanies, restrictionKeptFor } from '../interface-companies';
 
 /**
  * Texts the specification document of an interface is built from
@@ -152,9 +153,18 @@ export class InterfacesCrudService extends InterfacesBaseService {
       const repoOwner = mg.getRepository(InterfaceOwner);
       data.owners = await repoOwner.find({ where: { interface_id: interfaceDbId } as any });
     }
+    // The interface's companies (`interface-companies.ts`): the effective ones, always; its restriction,
+    // each link with its company's name and its I2 flag, with the relations.
+    const companies = (await readInterfaceCompanies(mg, entity.tenant_id, [entity.id])).get(entity.id);
+    data.effective_companies = companies?.effective ?? [];
     if (includeRelations || include.has('companies')) {
       const repoCompany = mg.getRepository(InterfaceCompany);
-      data.companies = await repoCompany.find({ where: { interface_id: interfaceDbId } as any });
+      const byCompany = new Map((companies?.restriction ?? []).map((link) => [link.company_id, link]));
+      data.companies = (await repoCompany.find({ where: { interface_id: interfaceDbId } as any })).map((link) => ({
+        ...link,
+        name: byCompany.get(link.company_id)?.name ?? null,
+        out_of_rule: byCompany.get(link.company_id)?.out_of_rule ?? false,
+      }));
     }
     if (includeRelations || include.has('dependencies')) {
       const repoDep = mg.getRepository(InterfaceDependency);
@@ -370,6 +380,11 @@ export class InterfacesCrudService extends InterfacesBaseService {
       const app = await this.ensureApplication(body.target_application_id, opts?.manager);
       existing.target_application_id = app.id;
     }
+    // Rule I2: a new source or target keeps every company of the restriction that was in rule. Checked
+    // under the locks of a restriction's write, before anything else of the interface is written.
+    if (existing.source_application_id !== before.source_application_id || existing.target_application_id !== before.target_application_id) {
+      await assertRestrictionFollowsApplications(opts?.manager ?? repo.manager, existing.tenant_id, existing.id, before, existing);
+    }
     if (has('data_category')) {
       existing.data_category = await this.normalizeDataCategory(body.data_category, tenantId, opts?.manager, existing.data_category);
     }
@@ -582,7 +597,9 @@ export class InterfacesCrudService extends InterfacesBaseService {
     // One connection for the request: these reads run one after the other.
     const legs = await legRepo.find({ where: { interface_id: sourceId } as any, order: { order_index: 'ASC' as any } });
     const owners = await mg.getRepository(InterfaceOwner).find({ where: { interface_id: sourceId } as any });
-    const companies = await mg.getRepository(InterfaceCompany).find({ where: { interface_id: sourceId } as any });
+    // Rule I2: the copy keeps the links of the restriction that are in rule.
+    await lockInterfaceApplications(mg, source.tenant_id, [source.source_application_id, source.target_application_id]);
+    const { kept: companies } = await restrictionKeptFor(mg, source.tenant_id, sourceId, [source.source_application_id, source.target_application_id]);
     const dependencies = await mg.getRepository(InterfaceDependency).find({ where: { interface_id: sourceId } as any });
     const keyIdentifiers = await mg.getRepository(InterfaceKeyIdentifier).find({ where: { interface_id: sourceId } as any });
     const links = await mg.getRepository(InterfaceLink).find({ where: { interface_id: sourceId } as any });
@@ -691,10 +708,10 @@ export class InterfacesCrudService extends InterfacesBaseService {
     // Copy companies
     if (companies.length > 0) {
       const companyRepo = mg.getRepository(InterfaceCompany);
-      const newCompanies = companies.map((c) =>
+      const newCompanies = companies.map((companyId) =>
         companyRepo.create({
           interface_id: savedInterface.id,
-          company_id: c.company_id,
+          company_id: companyId,
         }),
       );
       await companyRepo.save(newCompanies);

@@ -288,6 +288,37 @@ async function testCompanyUsedByEveryKindIsRefused() {
   });
 }
 
+/**
+ * The applications of a company: one that chose it by its departments alone counts among its usages;
+ * the row an application used by the whole group holds is no usage, and the delete removes it.
+ */
+async function testCompanyAndItsApplications() {
+  await withRollback(async (runner, t) => {
+    const svc = new CompaniesDeleteService(runner.manager.getRepository(Company), noAudit);
+    const app = (name: string, allCompanies = false) =>
+      one(runner, `INSERT INTO applications (tenant_id, name, all_companies) VALUES ($1, $2, $3) RETURNING id`, [t, name, allCompanies]);
+    const group = await app('Whole group app', true);
+    const byDepartments = await app('By departments app');
+
+    // A company the whole group alone holds: deleted, its row with it, the application stays.
+    const grouped = await company(runner, t, 'Grouped company');
+    const [{ n: held }] = await runner.query(`SELECT count(*)::int AS n FROM application_companies WHERE application_id = $1 AND company_id = $2`, [group, grouped]);
+    assert.equal(held, 1, 'the whole group took the new company');
+    assert.deepEqual(await svc.deleteCheck([grouped], { manager: runner.manager }), { refused: [] });
+    await svc.delete(grouped, { manager: runner.manager, userId: null });
+    assert.deepEqual(await remaining(runner, 'companies', [grouped]), []);
+    assert.deepEqual(await remaining(runner, 'applications', [group]), [group]);
+
+    // A company an application chose by one of its departments alone (no company row): a usage.
+    const split = await company(runner, t, 'Split company');
+    const department = await one(runner, `INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, 'Split sales') RETURNING id`, [t, split]);
+    await runner.query(`DELETE FROM application_companies WHERE tenant_id = $1 AND application_id = $2 AND company_id = $3`, [t, group, split]);
+    await runner.query(`INSERT INTO application_departments (tenant_id, application_id, department_id) VALUES ($1, $2, $3)`, [t, byDepartments, department]);
+    const { refused } = await svc.deleteCheck([split], { manager: runner.manager });
+    assert.deepEqual(refused[0]?.usages, [{ type: 'departments', total: 1 }, { type: 'applications', total: 1 }]);
+  });
+}
+
 /** The keys refuse a raw delete of a company each kind still uses (nothing cascades or clears). */
 async function testCompanyKeysRestrictEveryKind() {
   const expected: Record<string, string> = {
@@ -347,6 +378,7 @@ async function main() {
       testForeignKeysBackTheRefusal,
       testCompanyUsedByEveryKindIsRefused,
       testCompanyKeysRestrictEveryKind,
+      testCompanyAndItsApplications,
       testSupplierDeleteRemovesItsContactLinks,
       testDeleteCheckListsRefusalsFirst,
     ]) {

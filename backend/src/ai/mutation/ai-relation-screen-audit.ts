@@ -1,4 +1,6 @@
 import type { EntityManager } from 'typeorm';
+import { lockInterfaceForRestriction } from '../../interfaces/interface-companies';
+import { lockApplicationCompanies } from '../../applications/application-company-removal';
 import type { AuditService } from '../../audit/audit.service';
 import { singleChangedId, type AuditParent } from '../../audit/audit-parent-rules';
 import { hiddenContractLineCount } from '../../contracts/contract-relations';
@@ -18,8 +20,8 @@ import { linkedEndOf, markLinkedEnds } from '../../common/relations/linked-ends'
  *
  * The trace reads the stored state the screen reads, before and after the assistant's write, in
  * the approval's transaction:
- * - a set the screen replaces whole (an application's owners, companies, departments and support
- *   contacts; an asset's relations and cluster members; a contract's budget lines) is one row: the
+ * - a set the screen replaces whole (an application's owners and support contacts; an asset's
+ *   relations and cluster members; a contract's budget lines) is one row: the
  *   stored set before and after, in the screen's form;
  * - a link a Relations tab adds or removes one at a time (`setOwnedLink`, or a replacement of the
  *   set plus or minus one: an application's contracts) is one row per link added or removed, the
@@ -255,16 +257,11 @@ const idList = (set: string[], hidden: number) => auditedLinkSet(set, hidden);
 const idsSet = (set: string[], hidden: number) => auditedLinkSet({ ids: set }, hidden);
 
 const SCREEN_TRACES: Readonly<Record<string, ScreenTrace>> = {
-  // `ApplicationsOwnersService`: the sorted `"<type>:<user_id>"`, company, department and
-  // `"<contact_id>:<role>"` states of the whole set.
+  // `ApplicationsOwnersService`: the sorted `"<type>:<user_id>"` and `"<contact_id>:<role>"`
+  // states of the whole set. Its companies and departments are written by that service itself
+  // (`SCREEN_SERVICE_RELATIONS`).
   'applications.owners': wholeSet('application_owners', stateList(
     `SELECT owner_type || ':' || user_id::text AS state FROM application_owners WHERE tenant_id = $1 AND application_id = $2`,
-  )),
-  'applications.companies': wholeSet('application_companies', stateList(
-    `SELECT company_id::text AS state FROM application_companies WHERE tenant_id = $1 AND application_id = $2`,
-  )),
-  'applications.departments': wholeSet('application_departments', stateList(
-    `SELECT department_id::text AS state FROM application_departments WHERE tenant_id = $1 AND application_id = $2`,
   )),
   'applications.support_contacts': wholeSet('application_support_contacts', stateList(
     `SELECT contact_id::text || ':' || COALESCE(role, '') AS state FROM application_support_contacts WHERE tenant_id = $1 AND application_id = $2`,
@@ -309,8 +306,8 @@ const SCREEN_TRACES: Readonly<Record<string, ScreenTrace>> = {
  * and in the same mode, so the approval takes it before it compares the links with its preview: a
  * gesture on the screen at the same time either committed first (the links changed: 409) or waits
  * for the approval. The approval takes no other row lock first, so no lock order is reversed.
- * - an application's owners: the application `FOR UPDATE` (`lockApplicationRow`,
- *   `ApplicationsOwnersService.bulkReplaceOwners`);
+ * - an application's owners, companies and departments: the application `FOR UPDATE`
+ *   (`lockApplicationRow`, `ApplicationsOwnersService`), taken again by the service for the last two;
  * - the Relations tab of an application or an asset (`setOwnedLink`, and
  *   `ApplicationsInstancesService.bulkReplaceLinkedContracts`): the record `FOR NO KEY UPDATE`;
  * - a cluster's members: the cluster `FOR UPDATE` (`lockClusterForMembers`,
@@ -325,8 +322,8 @@ const SCREEN_TRACES: Readonly<Record<string, ScreenTrace>> = {
  * (`lockBudgetLine`, `FOR NO KEY UPDATE` on the line, first); an asset's relations (the clusters
  * then the asset, `applyPlacementRules`); an application's server assignments (the clusters,
  * `lockAssignmentClusters`); an application's deployments (their rows `FOR UPDATE`, which the
- * Deployments tab's update and deletion take too). The other screens lock no record row (an application's companies,
- * departments and support contacts, an asset's support contacts and web links, a supplier's, a
+ * Deployments tab's update and deletion take too). The other screens lock no record row (an
+ * application's support contacts, an asset's support contacts and web links, a supplier's, a
  * contract's and a site's contacts and links, a site's sub-locations): neither does the approval.
  */
 /**
@@ -346,6 +343,10 @@ const rowLock = (table: 'applications' | 'assets' | 'contracts' | 'portfolio_pro
 
 const SCREEN_LOCKS: Readonly<Record<string, ScreenLock>> = {
   'applications.owners': lockApplicationRow,
+  // The application with the other applications of its restricted interfaces, in one id order: the
+  // lock of the writer of its companies when it removes some (`lockApplicationForRemoval`).
+  'applications.companies': lockApplicationCompanies,
+  'applications.departments': lockApplicationRow,
   'applications.budget_lines': rowLock('applications'),
   'applications.contracts': rowLock('applications'),
   'applications.projects': rowLock('applications'),
@@ -362,6 +363,8 @@ const SCREEN_LOCKS: Readonly<Record<string, ScreenLock>> = {
   'requests.assets': rowLock('portfolio_requests'),
   'requests.budget_lines': rowLock('portfolio_requests'),
   'requests.business_processes': rowLock('portfolio_requests'),
+  // Its applications `FOR KEY SHARE`, then the interface `FOR UPDATE`: the service's order.
+  'interfaces.companies': lockInterfaceForRestriction,
 };
 
 /** The screen's lock of the relation's record (`SCREEN_LOCKS`), or null when the screen takes none here. */
@@ -397,10 +400,16 @@ export const ROW_AUDITED_RELATIONS: ReadonlySet<string> = new Set([
  *   (`PortfolioRelationsService.setProjectLink`, `setRequestLink`), one link at a time;
  * - an asset's support contacts: the Support panel's replacement of the set
  *   (`AssetsService.bulkReplaceSupportContacts`);
+ * - an interface's restriction: its service (`InterfacesService.bulkReplaceCompanies`, rule I2);
+ * - an application's companies and departments: the writer of the audience
+ *   (`ApplicationsOwnersService.bulkReplaceCompanies`, `bulkReplaceDepartments`), which keeps the
+ *   company of each department chosen and leaves one audit row per set changed;
  * - an application's deployments: the Deployments tab's creation, change and deletion
  *   (`AppInstancesService`), one deployment per card.
  */
 export const SCREEN_SERVICE_RELATIONS: ReadonlySet<string> = new Set([
+  'applications.companies',
+  'applications.departments',
   'projects.applications',
   'projects.assets',
   'projects.budget_lines',
@@ -408,6 +417,7 @@ export const SCREEN_SERVICE_RELATIONS: ReadonlySet<string> = new Set([
   'requests.assets',
   'requests.budget_lines',
   'assets.support_contacts',
+  'interfaces.companies',
   'applications.deployments',
 ]);
 

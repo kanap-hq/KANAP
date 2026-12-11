@@ -3,6 +3,7 @@ import { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { PRODUCT_NAME } from '../../config/product';
 import { ApplicationsService } from '../../applications/services/applications.service';
+import { readApplicationAudience } from '../../applications/services/applications-owners.service';
 import { AssetsService } from '../../assets/services/assets.service';
 import {
   applicationParticipantCondition,
@@ -54,6 +55,9 @@ import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto, AiPreviewClassificationCatalog } from '../ai.types';
 import { previewFieldOrder } from './ai-preview-field-order';
 import { buildAiMutationAudit } from './ai-mutation-audit.util';
+import { companyRemovalCardChanges } from './ai-company-removal-card';
+import type { CompanyRemovalItem } from '../../applications/application-company-removal';
+import { moduleRightRequired } from '../../auth/module-right-required';
 import { aiParticipationScopeSql } from '../query/ai-query-scope.util';
 import {
   AiMutationPreviewPresentation,
@@ -237,6 +241,35 @@ function assertConnectionEnds(fields: Record<string, unknown>): void {
 }
 const RISK_MODES = ['manual', 'derived'] as const;
 
+type NamedRow = { id: string; name: string | null };
+
+/** What clearing an application's whole group removes, as its card stores it (`wholeGroupClearance`). */
+type WholeGroupClearance = {
+  companies: NamedRow[];
+  departments: NamedRow[];
+  removal: { fingerprint: string; items: CompanyRemovalItem[] } | null;
+};
+
+/** The body that empties an application's audience: no whole group, no company, no department. */
+const EMPTY_AUDIENCE = { all_companies: false, company_ids: [], department_ids: [] };
+
+/** The `audience_cleared` a preview stored, read defensively; null when the card does not clear the whole group. */
+function coerceWholeGroupClearance(value: unknown): WholeGroupClearance | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  const rows = (list: unknown): NamedRow[] => (Array.isArray(list) ? list : [])
+    .map((row) => ({ id: String((row as Record<string, unknown>)?.id ?? ''), name: textOrNull((row as Record<string, unknown>)?.name) }))
+    .filter((row) => row.id);
+  const removal = raw.removal && typeof raw.removal === 'object' ? raw.removal as Record<string, unknown> : null;
+  return {
+    companies: rows(raw.companies),
+    departments: rows(raw.departments),
+    removal: removal && typeof removal.fingerprint === 'string' && Array.isArray(removal.items)
+      ? { fingerprint: removal.fingerprint, items: removal.items as CompanyRemovalItem[] }
+      : null,
+  };
+}
+
 /** The relations whose names several records share, and the record's field of their parent (lot I7a of 26.12.1). */
 const MEMBER_PARENT_FIELDS: Partial<Record<string, { kind: 'stream' | 'department'; parent: string }>> = {
   portfolio_streams: { kind: 'stream', parent: 'category_id' },
@@ -296,6 +329,8 @@ const ENTITY_CONFIG: Record<AiBusinessRecordEntityType, EntityConfig> = {
       etl_enabled: { label: 'ETL Enabled', kind: 'boolean' },
       access_methods: { label: 'Access Methods', kind: 'it_catalog_list', itCatalog: 'accessMethods' },
       contains_pii: { label: 'Contains PII', kind: 'boolean' },
+      // The whole group: written with its company rows by the writer of the audience (`updateRecord`).
+      all_companies: { label: 'Whole group', kind: 'boolean', aliases: ['whole_group', 'tout_le_groupe'] },
       licensing: { label: 'Licensing', kind: 'text', nullable: true },
       notes: { label: 'Notes', kind: 'text', nullable: true },
       support_notes: { label: 'Support Notes', kind: 'text', nullable: true },
@@ -2087,6 +2122,14 @@ export class AiBusinessRecordMutationSupportService {
         throw new BadRequestException('Setting the confidentiality cannot be undone here: lifting it needs a register administrator (`set_incident_confidentiality`).');
       }
     }
+    // Clearing the whole group took the departments and the interfaces of its thread with it, which
+    // setting it again would not bring back: such a card is not undone.
+    const cleared = coerceWholeGroupClearance(preview.mutation_input?.audience_cleared);
+    if (cleared && (cleared.departments.length > 0 || (cleared.removal?.items.length ?? 0) > 0)) {
+      throw new BadRequestException(
+        'This change cannot be undone: clearing the whole group removed departments or changed interfaces, which setting it again would not bring back. Choose the companies again with a new change if needed.',
+      );
+    }
     const previousValues = coerceRecord(preview.current_values?.values, 'current_values.values');
     if (entityType === 'incidents' && previousValues.category !== undefined) {
       // The screen also refuses to go back to a retired category, but the sentence names the
@@ -2145,6 +2188,9 @@ export class AiBusinessRecordMutationSupportService {
     const classification = entityType === 'applications'
       ? this.applicationClassificationPreviewState(nextFields, target.row)
       : null;
+    const audienceCleared = entityType === 'applications' && nextFields.all_companies === false
+      ? await this.wholeGroupClearance(context, target.id)
+      : null;
     const warnings = await this.incidentWriteWarnings(context, entityType, target.row, nextFields);
     const linkedValues = isBudgetLineEntity(entityType)
       ? await this.budgetLineLinkedValues(context, nextFields, nextDisplayValues, target.row)
@@ -2161,6 +2207,7 @@ export class AiBusinessRecordMutationSupportService {
         field_labels: fieldLabels,
         source_preview_id: opts.sourcePreviewId,
         ...(classification ? { classification } : {}),
+        ...(audienceCleared ? { audience_cleared: audienceCleared } : {}),
         ...(warnings ? { warnings } : {}),
         ...(linkedValues ? { linked_values: linkedValues.card, linked_plan: linkedValues.plan } : {}),
       },
@@ -2264,6 +2311,40 @@ export class AiBusinessRecordMutationSupportService {
       ...(Object.keys(now.fill.values).length > 0
         ? { analytics_values: { ...((executionFields.analytics_values as Record<string, string | null> | undefined) ?? {}), ...now.fill.values } }
         : {}),
+    };
+  }
+
+  /**
+   * What clearing an application's whole group takes with it, as the page's "Whole group" unticked:
+   * every company and department, and the thread of the companies removed
+   * (`application-company-removal.ts`), measured on the person's rights: beyond them, the card is refused.
+   */
+  private async wholeGroupClearance(context: AiExecutionContextWithManager, applicationId: string): Promise<WholeGroupClearance> {
+    const companies: NamedRow[] = await context.manager.query(
+      `SELECT c.id::text AS id, c.name FROM application_companies l
+         JOIN companies c ON c.tenant_id = l.tenant_id AND c.id = l.company_id
+        WHERE l.tenant_id = $1 AND l.application_id = $2
+        ORDER BY lower(c.name), c.id`,
+      [context.tenantId, applicationId],
+    );
+    const departments: NamedRow[] = await context.manager.query(
+      `SELECT d.id::text AS id, d.name FROM application_departments l
+         JOIN departments d ON d.tenant_id = l.tenant_id AND d.id = l.department_id
+        WHERE l.tenant_id = $1 AND l.application_id = $2
+        ORDER BY lower(d.name), d.id`,
+      [context.tenantId, applicationId],
+    );
+    const { removal } = await this.applications.previewCompaniesAndDepartments(applicationId, EMPTY_AUDIENCE, context.userId, { manager: context.manager });
+    if (removal.blockers.length > 0) {
+      const refs = removal.items.filter((item) => item.action === 'delete').map((item) => item.reference || item.name).join(', ');
+      throw moduleRightRequired('applications', 'admin',
+        `Clearing the whole group removes every company and deletes the interfaces ${refs}, whose restriction names no other company: `
+        + 'deleting an interface needs the administrator level on applications, which this person does not have. Nothing was proposed.');
+    }
+    return {
+      companies,
+      departments,
+      removal: removal.fingerprint ? { fingerprint: removal.fingerprint, items: removal.items } : null,
     };
   }
 
@@ -2413,6 +2494,19 @@ export class AiBusinessRecordMutationSupportService {
       changes.classification_review_state = {
         label: 'Classification Review', from: 'Reviewed', to: 'Stale after this change', format: 'text',
       };
+    }
+    // The whole group cleared: every company and department leaves, with the thread of the companies removed.
+    const cleared = coerceWholeGroupClearance(mutation.audience_cleared);
+    if (cleared) {
+      for (const [key, label, rows] of [
+        ['companies_removed', 'Companies removed', cleared.companies],
+        ['departments_removed', 'Departments removed with their company', cleared.departments],
+      ] as const) {
+        if (rows.length === 0) continue;
+        const items = rows.map((row) => ({ name: row.name ?? '', role: null }));
+        changes[key] = { label, from: items.map((item) => item.name).join(', '), to: null, format: 'text', relation_items: { from: items, to: [] } };
+      }
+      Object.assign(changes, companyRemovalCardChanges(cleared.removal?.items ?? []));
     }
     const warnings = mutation.warnings && typeof mutation.warnings === 'object'
       ? mutation.warnings as Record<string, unknown>
@@ -2581,8 +2675,18 @@ export class AiBusinessRecordMutationSupportService {
     const linkedFields = entityType === 'budget_lines'
       ? await this.linkedExecution(context, mutation, fields, executionFields, live)
       : executionFields;
+    // The whole group cleared removes what the card listed: another set of companies or departments is a
+    // drift; the thread the card showed runs whole when the writer finds it again under its locks.
+    const cleared = entityType === 'applications' ? coerceWholeGroupClearance(mutation.audience_cleared) : null;
+    if (cleared) {
+      const now = await this.wholeGroupClearance(context, preview.target_entity_id);
+      const ids = (rows: NamedRow[]) => rows.map((row) => row.id).sort().join(',');
+      if (ids(now.companies) !== ids(cleared.companies) || ids(now.departments) !== ids(cleared.departments)) {
+        throw new ConflictException('Companies and departments changed after the preview was created.');
+      }
+    }
     try {
-      await this.updateRecord(context, entityType, preview.target_entity_id, linkedFields, audit, NO_LINKED_FILL);
+      await this.updateRecord(context, entityType, preview.target_entity_id, linkedFields, audit, NO_LINKED_FILL, cleared?.removal?.fingerprint ?? null);
     } catch (error) {
       if (entityType === 'incidents' && (error as { getStatus?: () => number })?.getStatus?.() === 423) {
         throw new BadRequestException(PREVIEW_INCIDENT_REVIEW_LOCKED_MESSAGE);
@@ -2696,10 +2800,26 @@ export class AiBusinessRecordMutationSupportService {
     fields: Record<string, unknown>,
     audit?: ReturnType<typeof buildAiMutationAudit>,
     linked?: LinkedFillOptions,
+    removalFingerprint?: string | null,
   ): Promise<unknown> {
     switch (entityType) {
-      case 'applications':
-        return this.applications.update(id, fields as any, context.userId, { manager: context.manager, tenantId: context.tenantId, audit });
+      case 'applications': {
+        // The whole group goes through the writer of the audience, as the page's "Whole group": set, it
+        // adds every company and keeps the departments; cleared, no company nor department stays, and
+        // the thread the card showed (`removalFingerprint`) runs with it.
+        const { all_companies: allCompanies, ...rest } = fields;
+        if (allCompanies !== undefined) {
+          const stored = allCompanies === true ? await readApplicationAudience(context.manager, context.tenantId, id) : null;
+          await this.applications.replaceCompaniesAndDepartments(id, {
+            all_companies: allCompanies === true,
+            company_ids: [],
+            department_ids: stored ? stored.departments.map((row) => row.department_id) : [],
+            ...(removalFingerprint ? { removal_fingerprint: removalFingerprint } : {}),
+          }, context.userId, { manager: context.manager, audit });
+          if (Object.keys(rest).length === 0) return this.applications.get(id, { manager: context.manager, tenantId: context.tenantId });
+        }
+        return this.applications.update(id, rest as any, context.userId, { manager: context.manager, tenantId: context.tenantId, audit });
+      }
       case 'assets':
         return this.assets.update(id, fields as any, context.tenantId, context.userId, { manager: context.manager, tenantId: context.tenantId, osSource: 'ai', ...audit, audit });
       case 'contracts':

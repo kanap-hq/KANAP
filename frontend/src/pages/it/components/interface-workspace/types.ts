@@ -5,9 +5,13 @@ export type InterfaceOwner = {
   owner_type: 'business' | 'it';
 };
 
+/** A link of the restriction: the companies the interface is limited to, each with its rule I2 flag. */
 export type InterfaceCompany = {
   id?: string;
   company_id: string;
+  name?: string | null;
+  /** The company belongs to neither the source nor the target application. */
+  out_of_rule?: boolean;
 };
 
 export type InterfaceDependency = {
@@ -106,6 +110,8 @@ export type InterfaceDetail = {
   middleware_application_ids?: string[];
   owners?: InterfaceOwner[];
   companies?: InterfaceCompany[];
+  /** The companies of the interface: its restriction, else those its applications have. */
+  effective_companies?: Array<{ id: string; name: string }>;
   dependencies?: InterfaceDependency[];
   key_identifiers?: InterfaceKeyIdentifier[];
   data_residency?: InterfaceDataResidency[];

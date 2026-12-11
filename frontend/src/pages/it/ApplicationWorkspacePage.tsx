@@ -33,13 +33,13 @@ import DateEUField from '../../components/fields/DateEUField';
 import EntityKnowledgePanel from '../../components/EntityKnowledgePanel';
 import SupplierSelect from '../../components/fields/SupplierSelect';
 import ContactSelect from '../../components/fields/ContactSelect';
-import CompanySelect from '../../components/fields/CompanySelect';
-import DepartmentMultiSelect from '../../components/fields/DepartmentMultiSelect';
 import TeamMemberMultiSelect from '../../components/fields/TeamMemberMultiSelect';
 import ApplicationProcessesField from './components/ApplicationProcessesField';
 import ApplicationSuitesField from './components/ApplicationSuitesField';
 import ApplicationVersionLinks from './components/ApplicationVersionLinks';
 import DeferredTextField from './components/DeferredTextField';
+import ApplicationAudienceFields, { ApplicationUsersCount, type ApplicationAudience, type AudienceSaveResult } from './components/ApplicationAudienceFields';
+import type { CompanyRemoval } from './components/ApplicationCompanyRemovalDialog';
 import ForbiddenPage from '../ForbiddenPage';
 import { ApplicationFeedbackProvider, useApplicationFeedback } from './applicationFeedback';
 import { compareEnvironments, environmentLabelKey } from '../../utils/applicationEnvironments';
@@ -123,6 +123,8 @@ type ApplicationDetail = {
     last_name?: string | null;
     email?: string | null;
   }>;
+  /** Every company is chosen, and the ones created later too; `companies` then holds them all. */
+  all_companies?: boolean;
   companies: Array<{ company_id: string }>;
   departments: Array<{ department_id: string }>;
   links?: Array<{ id?: string; url?: string | null }>;
@@ -331,8 +333,8 @@ function ApplicationProperties({
   onLocalUpdate: (updater: (prev: ApplicationDetail) => ApplicationDetail) => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
-  const locale = useLocale();
   const feedback = useApplicationFeedback();
+  const queryClient = useQueryClient();
   const { byField } = useItOpsEnumOptions();
   const categoryOptions = byField.applicationCategory || [];
   // Rule P7: the categories still offered, plus the one the application holds.
@@ -340,58 +342,6 @@ function ApplicationProperties({
     () => offeredCatalogOptions(categoryOptions, app.category, (code) => t('common.legacyOption', { label: code })),
     [app.category, categoryOptions, t],
   );
-  const [savingAudience, setSavingAudience] = React.useState(false);
-  const [audienceRows, setAudienceRows] = React.useState<Array<{ key: string; company_id: string | null; department_ids: string[] }>>([]);
-
-  const selectedDepartmentIds = React.useMemo(
-    () => (app.departments || []).map((row) => row.department_id).filter(Boolean),
-    [app.departments],
-  );
-
-  const departmentDetailsQuery = useQuery({
-    queryKey: ['application-audience-departments', app.id, selectedDepartmentIds],
-    queryFn: async () => {
-      const entries = await Promise.all(selectedDepartmentIds.map(async (departmentId) => {
-        // The department record requires the departments reader level. The lookup returns the same
-        // id, name and company, and every reader of applications may call it.
-        const res = await api.get<{ id: string; company_id: string; name: string }>(`/departments/lookup/${departmentId}`);
-        return [departmentId, res.data] as const;
-      }));
-      return Object.fromEntries(entries) as Record<string, { id: string; company_id: string; name: string }>;
-    },
-    enabled: selectedDepartmentIds.length > 0,
-  });
-
-  React.useEffect(() => {
-    const departmentDetails = departmentDetailsQuery.data || {};
-    // Wait for the company of every chosen department: a row rebuilt without it would vanish and
-    // come back, which unmounts its fields and drops the focus on the page.
-    if (selectedDepartmentIds.some((id) => !departmentDetails[id]) && departmentDetailsQuery.isFetching) return;
-    const companyRows = (app.companies || []).map((row) => ({
-      key: `company:${row.company_id}`,
-      company_id: row.company_id,
-      department_ids: [],
-    }));
-    const wholeCompanyIds = new Set(companyRows.map((row) => row.company_id).filter(Boolean));
-    const departmentsByCompany = new Map<string, string[]>();
-    for (const row of app.departments || []) {
-      const companyId = departmentDetails[row.department_id]?.company_id || null;
-      if (!companyId || wholeCompanyIds.has(companyId)) continue;
-      departmentsByCompany.set(companyId, [...(departmentsByCompany.get(companyId) || []), row.department_id]);
-    }
-    const departmentRows = Array.from(departmentsByCompany.entries()).map(([companyId, departmentIds]) => ({
-      key: `company-departments:${companyId}`,
-      company_id: companyId,
-      department_ids: departmentIds,
-    }));
-    const nextRows = [...companyRows, ...departmentRows];
-    // A company keeps the row it already has, so its fields stay mounted and keep the focus.
-    setAudienceRows((previous) => nextRows.map((row) => {
-      const kept = previous.find((item) => item.company_id === row.company_id);
-      return kept ? { ...row, key: kept.key } : row;
-    }));
-  }, [app.companies, app.departments, departmentDetailsQuery.data, departmentDetailsQuery.isFetching, selectedDepartmentIds]);
-
   const savingOwnersRef = React.useRef(false);
   const replaceOwners = React.useCallback(async (owners: ApplicationDetail['owners']) => {
     // One save at a time; the field stays enabled so the focus stays on it.
@@ -428,39 +378,35 @@ function ApplicationProperties({
     }
   }, [app.owners, feedback, replaceOwners, t]);
 
-  const savingAudienceRef = React.useRef(false);
-  const saveAudienceRows = React.useCallback(async (rows: Array<{ company_id: string | null; department_ids: string[] }>, previousRows: typeof audienceRows) => {
-    // One save at a time; the fields stay enabled so the focus stays on them.
-    if (savingAudienceRef.current) return;
-    savingAudienceRef.current = true;
-    setSavingAudience(true);
+  // The audience is replaced in one call; a refusal is told with its own message and the fields show
+  // the saved value again (`ApplicationAudienceFields`). A removal that changes interfaces is answered
+  // with what it takes along (409, or 403 for a person who may not run it): the fields show it and
+  // send the choice again with its fingerprint.
+  const replaceAudience = React.useCallback(async (next: ApplicationAudience, removalFingerprint?: string): Promise<AudienceSaveResult> => {
     try {
-      const companyIds = Array.from(new Set(rows
-        .filter((row) => row.company_id && row.department_ids.length === 0)
-        .map((row) => row.company_id as string)));
-      const allCompanyIds = new Set(companyIds);
-      const departmentIds = Array.from(new Set(rows
-        .filter((row) => row.company_id && !allCompanyIds.has(row.company_id))
-        .flatMap((row) => row.department_ids)));
-      const [companiesRes, departmentsRes] = await Promise.all([
-        api.post<ApplicationDetail['companies']>(`/applications/${app.id}/companies/bulk-replace`, { company_ids: companyIds }),
-        api.post<ApplicationDetail['departments']>(`/applications/${app.id}/departments/bulk-replace`, { department_ids: departmentIds }),
-      ]);
-      onLocalUpdate((prev) => ({
-        ...prev,
-        companies: companiesRes.data || [],
-        departments: departmentsRes.data || [],
-      }));
-      const refreshed = await api.get<ApplicationDetail>(`/applications/${app.id}`, { params: { include: 'deployments,support' } });
-      onLocalUpdate(() => refreshed.data);
+      const res = await api.put<Pick<ApplicationDetail, 'all_companies' | 'companies' | 'departments'>>(
+        `/applications/${app.id}/companies-and-departments`,
+        removalFingerprint ? { ...next, removal_fingerprint: removalFingerprint } : next,
+      );
+      onLocalUpdate((prev) => ({ ...prev, ...res.data }));
+      // The users derived from the audience change with it.
+      const refreshed = await api.get<ApplicationDetail>(`/applications/${app.id}`, { params: { include: 'deployments,support' } }).catch(() => null);
+      if (refreshed) onLocalUpdate(() => refreshed.data);
+      // A confirmed removal deleted or restricted interfaces: the Interfaces tab and its count read them again.
+      if (removalFingerprint) void queryClient.invalidateQueries({ queryKey: ['application-workspace-interfaces', app.id] });
     } catch (err) {
-      setAudienceRows(previousRows);
+      const answer = (err as { response?: { status?: number; data?: { code?: string; removal?: CompanyRemoval } } })?.response;
+      if (answer?.data?.removal && ['APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', 'APPLICATION_COMPANY_REMOVAL_CHANGED', 'APPLICATION_COMPANY_REMOVAL_FORBIDDEN'].includes(answer.data.code ?? '')) {
+        return { removal: answer.data.removal };
+      }
       feedback.error(getApiErrorMessage(err, t, t('messages.saveAudienceFailed')));
-    } finally {
-      savingAudienceRef.current = false;
-      setSavingAudience(false);
     }
-  }, [app.id, feedback, onLocalUpdate, t]);
+  }, [app.id, feedback, onLocalUpdate, queryClient, t]);
+  const savedAudience = React.useMemo<ApplicationAudience>(() => ({
+    all_companies: !!app.all_companies,
+    company_ids: (app.companies || []).map((row) => row.company_id).filter(Boolean),
+    department_ids: (app.departments || []).map((row) => row.department_id).filter(Boolean),
+  }), [app.all_companies, app.companies, app.departments]);
 
   return (
     <>
@@ -509,6 +455,19 @@ function ApplicationProperties({
           />
         </PropertyRow>
         <ApplicationSuitesField applicationId={app.id} canManage={canManage} textFieldSx={drawerFieldValueSx} />
+      </PropertyGroup>
+
+      <PropertyGroup>
+        <ApplicationAudienceFields saved={savedAudience} canManage={canManage} onSave={replaceAudience} />
+        <ApplicationUsersCount
+          applicationId={app.id}
+          mode={app.users_mode}
+          override={app.users_override}
+          derived={app.derived_total_users}
+          noDepartmentHeadcount={(app.departments || []).length > 0}
+          canManage={canManage}
+          onPatch={onPatch}
+        />
       </PropertyGroup>
 
       <PropertyGroup>
@@ -566,133 +525,6 @@ function ApplicationProperties({
             textFieldSx={drawerFieldValueSx}
           />
         </PropertyRow>
-      </PropertyGroup>
-
-      <PropertyGroup>
-        <Stack spacing={0.75}>
-          {audienceRows.length === 0 && (
-            <Typography sx={(theme) => ({ fontSize: 12, color: theme.palette.kanap.text.tertiary })}>
-              {t('workspace.application.ownership.noAudience')}
-            </Typography>
-          )}
-          {audienceRows.map((row, index) => (
-            <Box
-              key={row.key}
-              sx={{
-                position: 'relative',
-                display: 'grid',
-                gridTemplateColumns: 'minmax(0, 1fr)',
-                gap: '4px',
-                pr: canManage ? '28px' : 0,
-                py: 0.25,
-              }}
-            >
-              <CompanySelect
-                value={row.company_id}
-                onChange={(value) => {
-                  const nextRows = audienceRows.map((item, itemIndex) => (
-                    itemIndex === index ? { ...item, company_id: value, department_ids: [] } : item
-                  ));
-                  setAudienceRows(nextRows);
-                  void saveAudienceRows(nextRows, audienceRows);
-                }}
-                disabled={!canManage}
-                size="small"
-                label={t('workspace.application.ownership.company')}
-                hideLabel
-                textFieldSx={drawerFieldValueSx}
-              />
-              <Box>
-                <DepartmentMultiSelect
-                  value={row.department_ids}
-                  companyId={row.company_id}
-                  onChange={(value) => {
-                    const nextRows = audienceRows.map((item, itemIndex) => (
-                      itemIndex === index ? { ...item, department_ids: value } : item
-                    ));
-                    setAudienceRows(nextRows);
-                    if (row.company_id) void saveAudienceRows(nextRows, audienceRows);
-                  }}
-                  disabled={!canManage || !row.company_id}
-                  size="small"
-                  label={t('workspace.application.ownership.departments')}
-                  hideLabel
-                  textFieldSx={drawerFieldValueSx}
-                />
-              </Box>
-              {canManage && (
-                <IconButton
-                  aria-label={t('workspace.application.ownership.removeAudienceRow')}
-                  size="small"
-                  disabled={savingAudience}
-                  onClick={() => {
-                    const nextRows = audienceRows.filter((_, itemIndex) => itemIndex !== index);
-                    setAudienceRows(nextRows);
-                    void saveAudienceRows(nextRows, audienceRows);
-                  }}
-                  sx={{ position: 'absolute', top: 2, right: 0, width: 22, height: 22 }}
-                >
-                  <DeleteIcon sx={{ fontSize: 14 }} />
-                </IconButton>
-              )}
-            </Box>
-          ))}
-          {canManage && (
-            <Box
-              component="button"
-              type="button"
-              disabled={savingAudience}
-              onClick={() => setAudienceRows((rows) => [...rows, { key: `draft:${Date.now()}`, company_id: null, department_ids: [] }])}
-              sx={(theme) => ({
-                alignSelf: 'flex-start',
-                border: 0,
-                p: 0,
-                bgcolor: 'transparent',
-                color: theme.palette.kanap.teal,
-                fontSize: 12,
-                cursor: savingAudience ? 'default' : 'pointer',
-              })}
-            >
-              {t('workspace.application.ownership.addAudience')}
-            </Box>
-          )}
-        </Stack>
-        <Box sx={(theme) => ({ mt: 1, fontSize: 12, color: theme.palette.kanap.text.secondary, lineHeight: 1.5 })}>
-          {t('workspace.application.ownership.usersValue', { value: app.users_mode === 'manual' ? Number(app.users_override || 0).toLocaleString(locale) : Number(app.derived_total_users || 0).toLocaleString(locale) })}
-          {/* Departments count by their headcount (any year when the reference one has none): 0 means none is recorded. */}
-          {app.users_mode !== 'manual' && !app.derived_total_users && (app.companies || []).length === 0 && (app.departments || []).length > 0 && (
-            <Box sx={(theme) => ({ fontSize: 11, color: theme.palette.kanap.text.tertiary })}>
-              {t('workspace.application.ownership.usersNoDepartmentHeadcount')}
-            </Box>
-          )}
-        </Box>
-        <PropertyRow label={t('workspace.application.ownership.calculationMethod')}>
-          <Select
-            value={app.users_mode === 'manual' ? 'manual' : 'it_users'}
-            onChange={(event) => { void onPatch({ users_mode: event.target.value }); }}
-            variant="standard"
-            disabled={!canManage}
-            sx={drawerSelectSx}
-          >
-            <MenuItem value="it_users" sx={drawerMenuItemSx}>{t('workspace.application.ownership.derived')}</MenuItem>
-            <MenuItem value="manual" sx={drawerMenuItemSx}>{t('workspace.application.ownership.manualMethod')}</MenuItem>
-          </Select>
-        </PropertyRow>
-        {app.users_mode === 'manual' && (
-          <PropertyRow label={t('workspace.application.ownership.manualUsers')}>
-            <DeferredTextField
-              value={app.users_override == null ? '' : String(app.users_override)}
-              resetKey={app.id}
-              onSave={(value) => onPatch({ users_override: value === '' ? null : Number(value) }, app.id)}
-              type="number"
-              variant="standard"
-              size="small"
-              fullWidth
-              disabled={!canManage}
-              sx={drawerFieldValueSx}
-            />
-          </PropertyRow>
-        )}
       </PropertyGroup>
     </>
   );

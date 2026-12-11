@@ -264,7 +264,7 @@
   },
   "/applications": {
     "params": {
-      "include": "supplier,owners,residency,hosting,counts,structure,instances,vulnerabilities"
+      "include": "supplier,owners,companies,departments,residency,hosting,counts,structure,instances,vulnerabilities"
     },
     "filters": {
       "sequential_id": "text",
@@ -282,11 +282,13 @@
       "classification_review_state": "set",
       "classification_reviewed_at": "date",
       "editor": "text",
+      "companies": "set",
       "derived_total_users": "number",
       "created_at": "date",
       "supplier_name": "set",
       "owners_business": "set",
       "owners_it": "set",
+      "departments": "set",
       "hosting_types": "set",
       "external_facing": "set",
       "sso_enabled": "set",
@@ -319,6 +321,7 @@
       "supplier_name",
       "owners_business",
       "owners_it",
+      "departments",
       "hosting_types",
       "external_facing",
       "sso_enabled",
@@ -377,12 +380,15 @@
       "binding_environments": "text",
       "source_application_name": "text",
       "target_application_name": "text",
+      "companies": "set",
       "lifecycle": "set",
       "criticality": "set",
       "created_at": "date",
       "business_process_id": "set",
       "data_category": "set",
-      "contains_pii": "set"
+      "contains_pii": "set",
+      "restricted_companies": "set",
+      "companies_out_of_rule": "set"
     },
     "fields": [
       "interface_reference",
@@ -391,12 +397,15 @@
       "binding_environments",
       "source_application_name",
       "target_application_name",
+      "companies",
       "lifecycle",
       "criticality",
       "created_at",
       "business_process_id",
       "data_category",
       "contains_pii",
+      "restricted_companies",
+      "companies_out_of_rule",
       "environment_coverage",
       "bindings_count"
     ]

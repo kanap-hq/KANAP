@@ -502,7 +502,10 @@ export class ApplicationConversionService {
          (SELECT count(DISTINCT l.contact_id)::int FROM application_support_contacts l
             JOIN contacts c ON c.tenant_id = l.tenant_id AND c.id = l.contact_id
            WHERE l.tenant_id = $1 AND l.application_id = $2) AS support_contacts,
-         (SELECT count(*)::int FROM application_companies l WHERE l.tenant_id = $1 AND l.application_id = $2)
+         (SELECT count(*)::int FROM application_companies l WHERE l.tenant_id = $1 AND l.application_id = $2
+             AND NOT EXISTS (SELECT 1 FROM application_departments ad
+               JOIN departments d ON d.tenant_id = ad.tenant_id AND d.id = ad.department_id
+              WHERE ad.tenant_id = $1 AND ad.application_id = $2 AND d.company_id = l.company_id))
            + (SELECT count(*)::int FROM application_departments l WHERE l.tenant_id = $1 AND l.application_id = $2) AS audience,
          (SELECT count(*)::int FROM document_applications l WHERE l.tenant_id = $1 AND l.application_id = $2) AS knowledge_links,
          (SELECT count(*)::int FROM integrated_document_bindings b

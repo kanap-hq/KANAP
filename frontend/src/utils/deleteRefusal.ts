@@ -50,9 +50,9 @@ function applicationNames(applications: string[] | undefined, t: TFunction, lang
   );
 }
 
-/** Up to five connections, then "and N more" for those the server left out. */
-function connectionNames(connections: string[] | undefined, total: number, t: TFunction, language: string): string | null {
-  const names = cleanNames(connections);
+/** Up to five names (connections, a department's applications), then "and N more" for the others. */
+function firstFiveNames(records: string[] | undefined, total: number, t: TFunction, language: string): string | null {
+  const names = cleanNames(records);
   if (names.length === 0) return null;
   const shown = names.slice(0, NAMED_CONNECTIONS);
   const left = Math.max(total, names.length) - shown.length;
@@ -71,8 +71,10 @@ function namedUsage(
   const names = usage.type === 'app_assignments'
     ? applicationNames(applications, t, language)
     : usage.type === 'connections'
-      ? connectionNames(connections, usage.total, t, language)
-      : null;
+      ? firstFiveNames(connections, usage.total, t, language)
+      : usage.type === 'applications'
+        ? firstFiveNames(applications, usage.total, t, language)
+        : null;
   return names ? `${label} (${names})` : label;
 }
 
@@ -91,6 +93,34 @@ export function refusalUsages(
     (usages ?? []).map((usage) => namedUsage(usage, applications, connections, t, language)),
     language,
   );
+}
+
+/** Refusals whose applications choose the department rather than use it: their sentence says so apart. */
+const CHOSEN_BY_APPLICATIONS = new Set(['DEPARTMENT_IN_USE', 'DEPARTMENT_MOVE_IN_USE']);
+
+/**
+ * The values a refusal's sentence takes for its counts (`count`, `{{usages}}`). A department's
+ * applications are worded apart (`{{applications}}`, "chosen by 3 applications (APP-7 · CRM)"),
+ * with the sentence of the context `applications` (nothing else) or `with_applications`.
+ */
+export function refusalSentenceParams(
+  code: string | undefined,
+  usages: DeleteFailure['usages'] | null | undefined,
+  applications: string[] | undefined,
+  t: TFunction,
+  language: string,
+  connections?: string[],
+): Record<string, unknown> {
+  if (!usages || usages.length === 0) return {};
+  const chosen = CHOSEN_BY_APPLICATIONS.has(code ?? '') ? usages.find((usage) => usage.type === 'applications') : undefined;
+  if (!chosen) return { ...usageTotal(usages), usages: refusalUsages(usages, applications, t, language, connections) };
+  const others = usages.filter((usage) => usage !== chosen);
+  return {
+    ...usageTotal(usages),
+    usages: refusalUsages(others, applications, t, language, connections),
+    applications: refusalUsages([chosen], applications, t, language),
+    context: others.length > 0 ? 'with_applications' : 'applications',
+  };
 }
 
 /**
@@ -126,8 +156,8 @@ export function deleteFailureReason(failure: DeleteFailure, t: TFunction, langua
   if (typeof params.columnKey === 'string' || typeof params.columnName === 'string') params.column = frozenColumnLabel(t, params);
   return t(`errors:${failure.code}`, {
     ...params,
-    ...usageTotal(failure.usages),
     usages: refusalUsages(failure.usages, failure.applications, t, language, failure.connections),
+    ...refusalSentenceParams(failure.code, failure.usages, failure.applications, t, language, failure.connections),
     defaultValue: reason,
   }) as string;
 }
