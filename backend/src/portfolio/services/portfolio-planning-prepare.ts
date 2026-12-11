@@ -160,9 +160,10 @@ export function compareStartingOrder(a: PlanningProject, b: PlanningProject): nu
 }
 
 /**
- * The rank: the kept order when there is one, each project it does not know
- * entering just above the first project the starting order places after it;
- * the starting order otherwise.
+ * The rank: the kept order when there is one, the starting order otherwise.
+ * A project the kept order does not know enters just above the first project
+ * of the kept order, read from the top, that the starting order places after
+ * it; at the end when there is none.
  */
 export function rankProjects(projects: PlanningProject[], keptRank: string[] | null): string[] {
   const starting = [...projects].sort(compareStartingOrder).map((p) => p.id);
@@ -170,11 +171,12 @@ export function rankProjects(projects: PlanningProject[], keptRank: string[] | n
   const present = new Set(starting);
   const order = keptRank.filter((id, i) => present.has(id) && keptRank.indexOf(id) === i);
   const placed = new Set(order);
+  const at = new Map(starting.map((id, i) => [id, i]));
   starting.forEach((id, i) => {
     if (placed.has(id)) return;
-    const next = starting.slice(i + 1).find((x) => placed.has(x));
-    if (next == null) order.push(id);
-    else order.splice(order.indexOf(next), 0, id);
+    const next = order.findIndex((x) => (at.get(x) as number) > i);
+    if (next < 0) order.push(id);
+    else order.splice(next, 0, id);
     placed.add(id);
   });
   return order;

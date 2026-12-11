@@ -186,14 +186,19 @@ function theOrder() {
   // A kept rank is the order; projects gone from it are dropped.
   const kept = ['PRJ-4', 'PRJ-2', 'PRJ-99', 'PRJ-1', 'PRJ-3', 'PRJ-8', 'PRJ-7', 'PRJ-5', 'PRJ-6'];
   assert.deepEqual(rankProjects(ps, kept), kept.filter((id) => id !== 'PRJ-99'));
-  // A new project enters just above the first project the starting order places after it:
-  // PRJ-9 (score 60) comes after PRJ-1 and before PRJ-3 in the starting order, so just above PRJ-3.
+  // A new project enters just above the first project of the kept rank, read from the top,
+  // that the starting order places after it. Starting order N (90), B (80), A (70); kept [A, B]:
+  // A comes after N, so N enters above A.
+  const nba = [project('PRJ-1', { score: 70 }), project('PRJ-2', { score: 80 }), project('PRJ-3', { score: 90 })];
+  assert.deepEqual(rankProjects(nba, ['PRJ-1', 'PRJ-2']), ['PRJ-3', 'PRJ-1', 'PRJ-2']);
+  // PRJ-9 (score 60) comes before PRJ-3 in the starting order; read from the top, the kept rank
+  // starts with PRJ-4 (no score, after it): PRJ-9 enters first.
   const withNew = [...ps, project('PRJ-9', { score: 60 })];
   assert.deepEqual(rankProjects(withNew, kept.filter((id) => id !== 'PRJ-99')), [
+    'PRJ-9',
     'PRJ-4',
     'PRJ-2',
     'PRJ-1',
-    'PRJ-9',
     'PRJ-3',
     'PRJ-8',
     'PRJ-7',
