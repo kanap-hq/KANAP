@@ -25,6 +25,7 @@ import { Tenant } from '../../tenants/tenant.entity';
  *   departments of a company removed with it;
  * - a new version copies the whole group, the companies and the departments through the same writer
  *   (departments copied alone bring their companies, disabled ones are carried); a copy carries none;
+ * - the application's read gives the whole group, the companies and each department with its company;
  * - each set that changed leaves one audit row, in the History's form (the sorted ids).
  */
 
@@ -221,6 +222,12 @@ async function testTheNewVersionAndTheCopy() {
 
     const version = await lifecycle.createVersion(seed.app, { name: 'Audience app 2' } as any, null, { manager });
     assert.deepEqual(await audience(version.id), { all: true, companies: [seed.north, seed.south, seed.east].sort(), departments: [seed.sales] }, 'the whole audience, disabled rows carried');
+
+    // The application's read gives the whole group, the companies and each department with its company.
+    const read = await crud.get(version.id, { manager });
+    assert.equal(read.all_companies, true);
+    assert.deepEqual((read.companies as any[]).map((row) => row.company_id).sort(), [seed.north, seed.south, seed.east].sort());
+    assert.deepEqual((read.departments as any[]).map((row) => [row.department_id, row.company_id]), [[seed.sales, seed.north]]);
 
     const departmentsOnly = await lifecycle.createVersion(seed.app, { name: 'Audience app 3', copyCompanies: false } as any, null, { manager });
     assert.deepEqual(await audience(departmentsOnly.id), { all: false, companies: [seed.north], departments: [seed.sales] }, 'the departments bring their company');
