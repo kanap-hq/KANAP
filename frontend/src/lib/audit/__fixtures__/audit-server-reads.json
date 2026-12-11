@@ -1338,6 +1338,7 @@
       "company_id": "company",
       "created_at": null,
       "criteria_values": null,
+      "deadline": null,
       "department_id": "department",
       "estimated_effort_business": null,
       "estimated_effort_it": null,
@@ -1348,6 +1349,7 @@
       "it_sponsor_id": "user",
       "item_number": null,
       "name": null,
+      "not_before": null,
       "origin": null,
       "override_justification": null,
       "override_value": null,
@@ -6256,6 +6258,9 @@
       "criteria_values": {
         "kind": "json"
       },
+      "deadline": {
+        "kind": "date"
+      },
       "department_id": {
         "kind": "reference",
         "family": "department"
@@ -6292,6 +6297,9 @@
       },
       "name": {
         "kind": "text"
+      },
+      "not_before": {
+        "kind": "date"
       },
       "origin": {
         "kind": "code",

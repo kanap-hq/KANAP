@@ -276,6 +276,8 @@ export const PROJECT_TRACKED_FIELDS: FieldConfig[] = [
   { field: 'it_lead_id', fk: FK.user },
   { field: 'planned_start', compare: 'date' },
   { field: 'planned_end', compare: 'date' },
+  { field: 'deadline', compare: 'date' },
+  { field: 'not_before', compare: 'date' },
   { field: 'execution_progress', compare: 'number' },
   { field: 'estimated_effort_it', compare: 'number' },
   { field: 'estimated_effort_business', compare: 'number' },

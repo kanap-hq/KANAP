@@ -379,6 +379,10 @@
         "status": "Estado",
         "stream": "Línea"
       },
+      "schedulingModes": {
+        "collaborative": "Juntos",
+        "independent": "Cada uno por su cuenta"
+      },
       "sections": {
         "core": "Propiedades principales",
         "dependencies": "Dependencias",

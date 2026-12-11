@@ -70,7 +70,7 @@ const VALUE_RULES: ValueRule[] = [
   { entities: ['incidents'], fields: ['severity'], key: (code) => `it:enums.incidentSeverity.${code}` },
   { entities: ['projects'], fields: ['status'], key: (code) => `portfolio:statuses.project.${code}` },
   { entities: ['projects'], fields: ['origin'], key: (code) => `portfolio:origin.${code}` },
-  { entities: ['projects'], fields: ['scheduling_mode'], key: (code) => `portfolio:planning.roadmap.schedulingModes.${code}` },
+  { entities: ['projects'], fields: ['scheduling_mode'], key: (code) => `portfolio:workspace.project.schedulingModes.${code}` },
   { entities: ['requests'], fields: ['status'], key: (code) => `portfolio:statuses.request.${code}` },
   { entities: ['chart_of_accounts'], fields: ['scope'], key: (code) => `ai:previewCard.values.coaScope.${code}` },
   { fields: ['environment'], key: (code) => `it:enums.environment.${snakeToCamel(code)}` },
@@ -286,6 +286,8 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
     execution_progress: 'portfolio:workspace.project.summary.fields.executionProgress',
     planned_start: 'portfolio:workspace.project.fields.plannedStart',
     planned_end: 'portfolio:workspace.project.fields.plannedEnd',
+    deadline: 'portfolio:workspace.project.fields.deadline',
+    not_before: 'portfolio:workspace.project.fields.notBefore',
   },
   requests: {
     ...portfolioRecordFields('request'),

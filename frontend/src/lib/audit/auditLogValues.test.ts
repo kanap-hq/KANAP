@@ -406,7 +406,8 @@ describe('formatAuditValue', () => {
     expect(formatAuditValue('in_progress', 'phase_status', project('en')).text).toBe('In progress');
     expect(formatAuditValue('achieved', 'milestone_status', project('fr')).text).toBe('Atteint');
     expect(formatAuditValue('fast_track', 'origin', project('en')).text).toBe('Fast-track');
-    expect(formatAuditValue('collaborative', 'scheduling_mode', project('fr')).text).toBe('Collaboratif');
+    expect(formatAuditValue('collaborative', 'scheduling_mode', project('fr')).text).toBe('Ensemble');
+    expect(formatAuditValue('independent', 'scheduling_mode', project('en')).text).toBe('Each on their own');
     expect(formatAuditValue('manual', 'it_effort_allocation_mode', project('en')).text).toBe('Manual');
     expect(formatAuditValue('auto', 'business_effort_allocation_mode', project('en')).text).toBe('Automatic');
     expect(formatAuditValue('business', 'category', project('en')).text).toBe('Business');

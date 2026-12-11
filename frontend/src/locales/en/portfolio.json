@@ -367,10 +367,12 @@
         "businessSponsor": "Business sponsor",
         "category": "Category",
         "company": "Company",
+        "deadline": "Deadline",
         "department": "Department",
         "itContributors": "IT contributors",
         "itLead": "IT lead",
         "itSponsor": "IT sponsor",
+        "notBefore": "Not before",
         "origin": "Origin",
         "phase": "Phase",
         "plannedEnd": "Planned end",
@@ -378,6 +380,10 @@
         "source": "Source",
         "status": "Status",
         "stream": "Stream"
+      },
+      "schedulingModes": {
+        "collaborative": "Together",
+        "independent": "Each on their own"
       },
       "sections": {
         "core": "Core properties",
@@ -2274,7 +2280,9 @@
         "businessEffortAllocationMode": "Business effort allocation mode",
         "actualStart": "Actual start",
         "actualEnd": "Actual end",
-        "convertedDate": "Converted on"
+        "convertedDate": "Converted on",
+        "deadline": "Deadline",
+        "notBefore": "Not before"
       },
       "values": {
         "allDimensionsNotAssessed": "All dimensions not assessed",

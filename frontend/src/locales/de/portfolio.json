@@ -379,6 +379,10 @@
         "status": "Status",
         "stream": "Stream"
       },
+      "schedulingModes": {
+        "collaborative": "Gemeinsam",
+        "independent": "Jeder für sich"
+      },
       "sections": {
         "core": "Kerneigenschaften",
         "dependencies": "Abhängigkeiten",

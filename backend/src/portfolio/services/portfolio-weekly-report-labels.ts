@@ -157,6 +157,8 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "override_justification": "Override justification",
       "criteria_values": "Evaluation criteria",
       "scheduling_mode": "Scheduling mode",
+      "deadline": "Deadline",
+      "not_before": "Not before",
       "it_effort_allocation_mode": "IT effort allocation mode",
       "business_effort_allocation_mode": "Business effort allocation mode"
     },

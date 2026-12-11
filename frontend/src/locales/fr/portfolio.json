@@ -379,6 +379,10 @@
         "status": "Statut",
         "stream": "Filière"
       },
+      "schedulingModes": {
+        "collaborative": "Ensemble",
+        "independent": "Chacun pour soi"
+      },
       "sections": {
         "core": "Propriétés principales",
         "dependencies": "Dépendances",
