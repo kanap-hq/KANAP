@@ -173,6 +173,7 @@ describe('InterfaceMapPage application picker', () => {
 describe('InterfaceMapPage company filter', () => {
   beforeEach(() => { get.mockReset(); });
   const mapCalls = () => get.mock.calls.filter(([url]) => url === '/interfaces/map').map(([, config]) => config.params);
+  const lastMapCall = () => mapCalls()[mapCalls().length - 1];
 
   it('asks for every company until one is chosen, then sends the ids and keeps them in the address', async () => {
     renderPage();
@@ -182,13 +183,13 @@ describe('InterfaceMapPage company filter', () => {
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'pages.interfaceMap.company' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Kaas BV' }));
-    await waitFor(() => expect(mapCalls().at(-1)).toMatchObject({ environment: 'prod', companies: 'c-2' }));
+    await waitFor(() => expect(lastMapCall()).toMatchObject({ environment: 'prod', companies: 'c-2' }));
     expect(screen.getByTestId('search').textContent).toContain('companies=c-2');
   });
 
   it('opens on the companies of the address, shown by name', async () => {
     renderPage('/it/interface-map?companies=c-1,c-2');
-    await waitFor(() => expect(mapCalls().at(-1)).toMatchObject({ companies: 'c-1,c-2' }));
+    await waitFor(() => expect(lastMapCall()).toMatchObject({ companies: 'c-1,c-2' }));
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'pages.interfaceMap.company' }).textContent).toBe('Fromage SA, Kaas BV'));
   });
 });
