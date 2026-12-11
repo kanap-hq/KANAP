@@ -9,7 +9,7 @@ export type CompanyRemovalCompany = { id: string; name: string };
 
 /** What deleting an interface takes with it, counted by the server. */
 export type InterfaceDeletionContents = Partial<Record<
-  'legs' | 'bindings' | 'mappings' | 'dependencies' | 'links' | 'attachments' | 'specification' | 'document_links',
+  'legs' | 'bindings' | 'mappings' | 'dependencies' | 'links' | 'attachments' | 'specification' | 'document_links' | 'connection_links',
   number
 >>;
 

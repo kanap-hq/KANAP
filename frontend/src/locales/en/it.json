@@ -2172,7 +2172,9 @@
           "specification_one": "a specification",
           "specification_other": "a specification",
           "document_links_one": "{{count}} linked document",
-          "document_links_other": "{{count}} linked documents"
+          "document_links_other": "{{count}} linked documents",
+          "connection_links_one": "{{count}} link to a connection",
+          "connection_links_other": "{{count}} links to connections"
         }
       }
     },
