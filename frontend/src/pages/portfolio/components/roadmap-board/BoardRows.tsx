@@ -97,6 +97,7 @@ export interface BandCell {
   col: number;
   left: number;
   width: number;
+  /** The ink, as an image over the cell's opaque surface. */
   background: string;
   figure: string | null;
 }
@@ -156,7 +157,7 @@ export const BandRow = React.memo(function BandRow({
             className="rb-cell"
             data-tip="cell"
             data-col={cell.col}
-            style={{ left: cell.left, width: cell.width, background: cell.background }}
+            style={{ left: cell.left, width: cell.width, backgroundImage: cell.background }}
           >
             {cell.figure}
           </span>

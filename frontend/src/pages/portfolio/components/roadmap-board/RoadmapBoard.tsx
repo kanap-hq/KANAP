@@ -178,7 +178,7 @@ function buildBandModel(roadmap: RoadmapResponse, index: LoadIndex, axis: Axis, 
       if (tint == null) return [];
       const figure = cellFigure(value.percent);
       const column = columns[col];
-      return [{ col, left: column.left + 1, width: column.width - 2, background: alpha(ink, tint), figure: figure == null ? null : String(figure) }];
+      return [{ col, left: column.left + 1, width: column.width - 2, background: `linear-gradient(${alpha(ink, tint)}, ${alpha(ink, tint)})`, figure: figure == null ? null : String(figure) }];
     });
     const name = row.name || (row.kind === 'team' ? t(`${K}.noTeam`) : '');
     const days = formatDecimal(row.daysPerWeek, locale, 1);
@@ -277,6 +277,8 @@ function boardSx(theme: Theme) {
     '& .rb-cell': {
       position: 'absolute', top: 3, bottom: 3, borderRadius: '3px', display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontSize: 11, color: k.text.secondary, fontVariantNumeric: 'tabular-nums',
+      // The ink is laid over the opaque surface: the "today" line passes under a cell, not over its figure.
+      backgroundColor: k.bg.primary,
     },
     '& .rb-focus': { position: 'absolute', top: 2, bottom: 2, borderRadius: '3px', boxShadow: `inset 0 0 0 2px ${theme.palette.primary.main}`, pointerEvents: 'none' },
     '& .rb-section': {

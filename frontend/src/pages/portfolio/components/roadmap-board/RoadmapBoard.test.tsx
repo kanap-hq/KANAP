@@ -194,6 +194,8 @@ describe('RoadmapBoard', () => {
     ]);
     expect(rows[0]).not.toHaveAttribute('aria-expanded');
     expect(within(rows[0]).getByText('50')).toBeInTheDocument();
+    // Opaque over the board's surface: the "today" line passes under the cell, not over its figure.
+    expect(within(rows[0]).getByText('50')).toHaveStyle({ backgroundColor: 'rgb(255, 255, 255)' });
   });
 
   it('folds a team and selects a person from the keyboard', () => {
