@@ -177,10 +177,9 @@ const PORTFOLIO_PROJECT_CSV_HEADERS: Record<string, Record<CsvLanguage, string>>
   department_name: { en: 'Department', fr: 'Département', de: 'Abteilung', es: 'Departamento' },
   planned_start: { en: 'Planned start', fr: 'Début prévu', de: 'Geplanter Start', es: 'Inicio planificado' },
   planned_end: { en: 'Planned end', fr: 'Fin prévue', de: 'Geplantes Ende', es: 'Fin planificado' },
-  // English in the four languages until the screen's words are translated.
-  deadline: { en: 'Deadline', fr: 'Deadline', de: 'Deadline', es: 'Deadline' },
-  not_before: { en: 'Not before', fr: 'Not before', de: 'Not before', es: 'Not before' },
-  scheduling_mode: { en: 'Teamwork', fr: 'Teamwork', de: 'Teamwork', es: 'Teamwork' },
+  deadline: { en: 'Deadline', fr: 'Échéance', de: 'Frist', es: 'Fecha límite' },
+  not_before: { en: 'Not before', fr: 'Pas avant', de: 'Nicht vor', es: 'No antes de' },
+  scheduling_mode: { en: 'Teamwork', fr: 'Travail en équipe', de: 'Teamarbeit', es: 'Trabajo en equipo' },
   business_sponsor_email: {
     en: 'Business sponsor email',
     fr: 'E-mail du sponsor métier',

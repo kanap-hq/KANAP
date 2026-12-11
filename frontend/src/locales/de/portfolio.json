@@ -367,17 +367,23 @@
         "businessSponsor": "Fachbereichssponsor",
         "category": "Kategorie",
         "company": "Unternehmen",
+        "deadline": "Frist",
         "department": "Abteilung",
         "itContributors": "IT-Mitwirkende",
         "itLead": "IT-Leiter",
         "itSponsor": "IT-Sponsor",
+        "notBefore": "Nicht vor",
         "origin": "Herkunft",
         "phase": "Phase",
         "plannedEnd": "Geplantes Ende",
         "plannedStart": "Geplanter Start",
+        "schedulingMode": "Teamarbeit",
         "source": "Quelle",
         "status": "Status",
         "stream": "Stream"
+      },
+      "hints": {
+        "schedulingMode": "Gemeinsam: Die Mitwirkenden arbeiten gleichzeitig am Projekt. Jeder für sich: Jeder bearbeitet seinen Anteil, sobald er verfügbar ist."
       },
       "schedulingModes": {
         "collaborative": "Gemeinsam",
@@ -2268,7 +2274,7 @@
         "purpose": "Zweck",
         "requestor": "Antragsteller",
         "risks": "Risiken",
-        "schedulingMode": "Planungsmodus",
+        "schedulingMode": "Teamarbeit",
         "source": "Quelle",
         "status": "Status",
         "stream": "Stream",
@@ -2278,7 +2284,9 @@
         "businessEffortAllocationMode": "Zuordnungsmodus Fachbereichs-Aufwand",
         "actualStart": "Tatsächlicher Beginn",
         "actualEnd": "Tatsächliches Ende",
-        "convertedDate": "Umgewandelt am"
+        "convertedDate": "Umgewandelt am",
+        "deadline": "Frist",
+        "notBefore": "Nicht vor"
       },
       "values": {
         "allDimensionsNotAssessed": "Alle Dimensionen nicht bewertet",
@@ -2448,6 +2456,7 @@
         "create": "Projekt erstellen"
       },
       "fields": {
+        "deadline": "Frist",
         "effortBusiness": "Fachbereichs-Aufwand (PT)",
         "effortIt": "IT-Aufwand (PT)",
         "plannedEnd": "Geplantes Ende",

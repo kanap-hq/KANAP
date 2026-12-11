@@ -440,6 +440,7 @@
   "classification_retired": "Ce niveau n'est plus proposé. Choisissez un autre niveau.",
   "owner_email_unknown": "Aucun utilisateur avec le courriel {{email}}.",
   "dates_inconsistent": "La fin de support et la date de retrait ne peuvent pas précéder la mise en service.",
+  "not_before_after_deadline": "La date « Pas avant » ne peut pas être postérieure à l'échéance.",
   "suite_has_children_one": "Retirez d'abord l'application rattachée.",
   "suite_has_children_other": "Retirez d'abord les {{count}} applications rattachées.",
   "suite_cycle": "Cette application contient déjà {{name}} : elle ne peut pas en faire partie.",

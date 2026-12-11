@@ -367,17 +367,23 @@
         "businessSponsor": "Patrocinador de negocio",
         "category": "Categoría",
         "company": "Empresa",
+        "deadline": "Fecha límite",
         "department": "Departamento",
         "itContributors": "Colaboradores IT",
         "itLead": "Responsable IT",
         "itSponsor": "Patrocinador IT",
+        "notBefore": "No antes de",
         "origin": "Origen",
         "phase": "Fase",
         "plannedEnd": "Fin planificado",
         "plannedStart": "Inicio planificado",
+        "schedulingMode": "Trabajo en equipo",
         "source": "Origen",
         "status": "Estado",
         "stream": "Línea"
+      },
+      "hints": {
+        "schedulingMode": "Juntos: los colaboradores trabajan en el proyecto al mismo tiempo. Cada uno por su cuenta: cada uno trabaja en su parte cuando está disponible."
       },
       "schedulingModes": {
         "collaborative": "Juntos",
@@ -2268,7 +2274,7 @@
         "purpose": "Objetivo",
         "requestor": "Solicitante",
         "risks": "Riesgos",
-        "schedulingMode": "Modo de planificación",
+        "schedulingMode": "Trabajo en equipo",
         "source": "Origen",
         "status": "Estado",
         "stream": "Línea",
@@ -2278,7 +2284,9 @@
         "businessEffortAllocationMode": "Modo de asignación de esfuerzo de negocio",
         "actualStart": "Inicio real",
         "actualEnd": "Fin real",
-        "convertedDate": "Convertido el"
+        "convertedDate": "Convertido el",
+        "deadline": "Fecha límite",
+        "notBefore": "No antes de"
       },
       "values": {
         "allDimensionsNotAssessed": "Todas las dimensiones no evaluadas",
@@ -2448,6 +2456,7 @@
         "create": "Crear proyecto"
       },
       "fields": {
+        "deadline": "Fecha límite",
         "effortBusiness": "Esfuerzo de negocio (DP)",
         "effortIt": "Esfuerzo IT (DP)",
         "plannedEnd": "Fin planificado",

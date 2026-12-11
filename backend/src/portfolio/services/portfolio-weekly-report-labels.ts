@@ -320,7 +320,9 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "override_value": "Valeur de surcharge",
       "override_justification": "Justification de la surcharge",
       "criteria_values": "Critères d'évaluation",
-      "scheduling_mode": "Mode de planification",
+      "scheduling_mode": "Travail en équipe",
+      "deadline": "Échéance",
+      "not_before": "Pas avant",
       "it_effort_allocation_mode": "Mode de ventilation de la charge IT",
       "business_effort_allocation_mode": "Mode de ventilation de la charge métier"
     },
@@ -482,7 +484,9 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "override_value": "Überschreibungswert",
       "override_justification": "Begründung der Überschreibung",
       "criteria_values": "Bewertungskriterien",
-      "scheduling_mode": "Planungsmodus",
+      "scheduling_mode": "Teamarbeit",
+      "deadline": "Frist",
+      "not_before": "Nicht vor",
       "it_effort_allocation_mode": "Zuordnungsmodus IT-Aufwand",
       "business_effort_allocation_mode": "Zuordnungsmodus Fachbereichs-Aufwand"
     },
@@ -644,7 +648,9 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "override_value": "Valor de sobrescritura",
       "override_justification": "Justificación de la sobrescritura",
       "criteria_values": "Criterios de evaluación",
-      "scheduling_mode": "Modo de planificación",
+      "scheduling_mode": "Trabajo en equipo",
+      "deadline": "Fecha límite",
+      "not_before": "No antes de",
       "it_effort_allocation_mode": "Modo de asignación de esfuerzo IT",
       "business_effort_allocation_mode": "Modo de asignación de esfuerzo de negocio"
     },

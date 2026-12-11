@@ -367,17 +367,23 @@
         "businessSponsor": "Sponsor métier",
         "category": "Catégorie",
         "company": "Société",
+        "deadline": "Échéance",
         "department": "Département",
         "itContributors": "Contributeurs IT",
         "itLead": "Responsable IT",
         "itSponsor": "Sponsor IT",
+        "notBefore": "Pas avant",
         "origin": "Origine",
         "phase": "Phase",
         "plannedEnd": "Fin prévue",
         "plannedStart": "Début prévu",
+        "schedulingMode": "Travail en équipe",
         "source": "Source",
         "status": "Statut",
         "stream": "Filière"
+      },
+      "hints": {
+        "schedulingMode": "Ensemble, les contributeurs travaillent le projet en même temps ; chacun pour soi, chacun travaille sa part quand il est disponible."
       },
       "schedulingModes": {
         "collaborative": "Ensemble",
@@ -2268,7 +2274,7 @@
         "purpose": "Objectif",
         "requestor": "Demandeur",
         "risks": "Risques",
-        "schedulingMode": "Mode de planification",
+        "schedulingMode": "Travail en équipe",
         "source": "Source",
         "status": "Statut",
         "stream": "Filière",
@@ -2278,7 +2284,9 @@
         "businessEffortAllocationMode": "Mode de ventilation de la charge métier",
         "actualStart": "Début réel",
         "actualEnd": "Fin réelle",
-        "convertedDate": "Converti le"
+        "convertedDate": "Converti le",
+        "deadline": "Échéance",
+        "notBefore": "Pas avant"
       },
       "values": {
         "allDimensionsNotAssessed": "Toutes les dimensions non évaluées",
@@ -2448,6 +2456,7 @@
         "create": "Créer le projet"
       },
       "fields": {
+        "deadline": "Échéance",
         "effortBusiness": "Charge métier (JH)",
         "effortIt": "Charge IT (JH)",
         "plannedEnd": "Fin prévue",
