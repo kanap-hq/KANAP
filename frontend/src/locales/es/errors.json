@@ -349,9 +349,13 @@
     "clear": "Vaciar"
   },
   "DEPARTMENT_IN_USE": "Este departamento se usa en las asignaciones de {{usages}}. Desactívelo en lugar de eliminarlo.",
+  "DEPARTMENT_IN_USE_applications": "Este departamento está elegido por {{applications}}. Desactívelo en lugar de eliminarlo.",
+  "DEPARTMENT_IN_USE_with_applications": "Este departamento se usa en las asignaciones de {{usages}} y está elegido por {{applications}}. Desactívelo en lugar de eliminarlo.",
   "DEPARTMENT_OUTSIDE_COMPANY": "El departamento «{{child}}» pertenece a la empresa «{{childParent}}». No puede ir con la empresa «{{parent}}».",
   "STREAM_OUTSIDE_CATEGORY": "La línea «{{child}}» pertenece a la categoría «{{childParent}}». No puede ir con la categoría «{{parent}}».",
   "DEPARTMENT_MOVE_IN_USE": "El departamento «{{name}}» se usa en {{usages}}. No puede cambiar de empresa.",
+  "DEPARTMENT_MOVE_IN_USE_applications": "El departamento «{{name}}» está elegido por {{applications}}. No puede cambiar de empresa.",
+  "DEPARTMENT_MOVE_IN_USE_with_applications": "El departamento «{{name}}» se usa en {{usages}} y está elegido por {{applications}}. No puede cambiar de empresa.",
   "STREAM_MOVE_IN_USE": "La línea «{{name}}» se usa en {{usages}}. No puede cambiar de categoría.",
   "BUSINESS_PROCESS_IN_USE": "Este proceso de negocio se usa en {{usages}}. Desactívelo en lugar de eliminarlo.",
   "BUSINESS_PROCESS_OWN_PARENT": "Un proceso de negocio no puede ser su propio proceso padre.",

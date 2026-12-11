@@ -349,9 +349,13 @@
     "clear": "Vider"
   },
   "DEPARTMENT_IN_USE": "Ce département est utilisé dans les ventilations de {{usages}}. Désactivez-le plutôt que de le supprimer.",
+  "DEPARTMENT_IN_USE_applications": "Ce département est choisi par {{applications}}. Désactivez-le plutôt que de le supprimer.",
+  "DEPARTMENT_IN_USE_with_applications": "Ce département est utilisé dans les ventilations de {{usages}} et choisi par {{applications}}. Désactivez-le plutôt que de le supprimer.",
   "DEPARTMENT_OUTSIDE_COMPANY": "Le département « {{child}} » appartient à la société « {{childParent}} ». Il ne peut pas aller avec la société « {{parent}} ».",
   "STREAM_OUTSIDE_CATEGORY": "La filière « {{child}} » appartient à la catégorie « {{childParent}} ». Elle ne peut pas aller avec la catégorie « {{parent}} ».",
   "DEPARTMENT_MOVE_IN_USE": "Le département « {{name}} » est utilisé par {{usages}}. Il ne peut pas changer de société.",
+  "DEPARTMENT_MOVE_IN_USE_applications": "Le département « {{name}} » est choisi par {{applications}}. Il ne peut pas changer de société.",
+  "DEPARTMENT_MOVE_IN_USE_with_applications": "Le département « {{name}} » est utilisé par {{usages}} et choisi par {{applications}}. Il ne peut pas changer de société.",
   "STREAM_MOVE_IN_USE": "La filière « {{name}} » est utilisée par {{usages}}. Elle ne peut pas changer de catégorie.",
   "BUSINESS_PROCESS_IN_USE": "Ce processus métier est utilisé par {{usages}}. Désactivez-le plutôt que de le supprimer.",
   "BUSINESS_PROCESS_OWN_PARENT": "Un processus métier ne peut pas être son propre parent.",

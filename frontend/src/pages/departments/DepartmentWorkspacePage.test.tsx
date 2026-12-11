@@ -33,11 +33,20 @@ vi.mock('../../hooks/useFreezeState', () => ({
 vi.mock('../../components/history/RecordHistory', () => ({
   default: ({ table, recordId }: { table: string; recordId: string }) => <div>{`${table}:${recordId}`}</div>,
 }));
-vi.mock('../../components/fields/CompanySelect', () => ({
-  default: (props: { onChange: (v: string | null) => void }) => (
-    <button type="button" onClick={() => props.onChange('company-2')}>pick company</button>
-  ),
-}));
+vi.mock('../../components/fields/CompanySelect', async () => {
+  const { useState } = await import('react');
+  // Like the real field, it keeps showing a pick until it is drawn again.
+  function CompanySelectMock(props: { value: string | null; helperText?: string; onChange: (v: string | null) => void }) {
+    const [picked, setPicked] = useState<string | null>(null);
+    return (
+      <>
+        <button type="button" data-shown={picked ?? props.value ?? ''} onClick={() => { setPicked('company-2'); props.onChange('company-2'); }}>pick company</button>
+        {props.helperText && <span>{props.helperText}</span>}
+      </>
+    );
+  }
+  return { default: CompanySelectMock };
+});
 
 import api from '../../api';
 import DepartmentWorkspacePage from './DepartmentWorkspacePage';
@@ -204,6 +213,15 @@ describe('DepartmentWorkspacePage', () => {
     renderAt('/master-data/departments/dep-1/overview');
     fireEvent.click(await screen.findByRole('button', { name: 'pick company' }));
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/departments/dep-1', { company_id: 'company-2' }));
+  });
+
+  it('shows the saved company again when a company change is refused', async () => {
+    mocked.patch.mockRejectedValueOnce({ response: { status: 400, data: { code: 'DEPARTMENT_MOVE_IN_USE', message: 'In use.', params: { name: 'Finance' } } } });
+    renderAt('/master-data/departments/dep-1/overview');
+    const field = await screen.findByRole('button', { name: 'pick company' });
+    fireEvent.click(field);
+    expect(await screen.findByText('errors:DEPARTMENT_MOVE_IN_USE')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'pick company' })).toHaveAttribute('data-shown', 'company-1'));
   });
 
   it('saves the headcount per year on blur', async () => {
