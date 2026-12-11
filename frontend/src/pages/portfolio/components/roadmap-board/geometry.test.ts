@@ -49,7 +49,16 @@ describe('the time axis', () => {
     const columns = columnsOf(axis);
     expect(columns.map((c) => c.end - c.start)).toEqual([3, 31, 28]);
     expect(columns.map((c) => c.width)).toEqual([6, 62, 56]);
-    expect(monthMarks(axis, columns, 'en').map((m) => m.label)).toEqual(['Dec 2025', 'Jan 2026', 'Feb']);
+    // Three days of December leave no room for its year: the label is shortened, never laid over January.
+    expect(monthMarks(axis, columns, 'en').map((m) => [m.label, m.width])).toEqual([['Dec', 6], ['Jan 2026', 62], ['Feb', 56]]);
+  });
+
+  it('widens the month view to the width it is given, and only the month view', () => {
+    const month = makeAxis('2026-12-07', 30, 'month', 1201);
+    expect(month.width).toBe(1200);
+    expect(xOf(month, toDay('2027-01-01'))).toBe(Math.round(25 * month.pxPerDay));
+    expect(makeAxis('2026-12-07', 30, 'month', 200).pxPerDay).toBe(2);
+    expect(makeAxis('2026-12-07', 30, 'week', 5000).width).toBe(30 * WEEK_PX);
   });
 
   it('labels the months of the week view by Intl, in the reader language', () => {

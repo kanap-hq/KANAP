@@ -51,11 +51,15 @@ export function horizonWeeks(roadmap: Pick<RoadmapResponse, 'weekZero' | 'weeks'
   return Math.max(MIN_WEEKS, last + 1) + MARGIN_WEEKS;
 }
 
-export function makeAxis(weekZero: string, weeks: number, scale: RoadmapScale): Axis {
+/**
+ * The axis of `weeks` weeks from `weekZero`. The month view runs to the end of its last month and,
+ * when `fillWidth` is given, widens its scale until it fills that width (never below 2 px a day).
+ */
+export function makeAxis(weekZero: string, weeks: number, scale: RoadmapScale, fillWidth = 0): Axis {
   const origin = toDay(weekZero);
   let end = origin + weeks * 7;
   if (scale === 'month') end = firstOfNextMonth(end - 1);
-  const pxPerDay = PX_PER_DAY[scale];
+  const pxPerDay = scale === 'month' ? Math.max(PX_PER_DAY.month, (fillWidth - 1) / (end - origin)) : PX_PER_DAY.week;
   return { scale, origin, weeks, end, pxPerDay, width: Math.round((end - origin) * pxPerDay) };
 }
 
@@ -107,17 +111,29 @@ export function monthLabel(day: number, locale: string, withYear: boolean): stri
   return format.format(dayDate(day));
 }
 
-/** Month labels of the header: at the first week whose Monday is in the month (week view), at the month (month view). */
-export function monthMarks(axis: Axis, columns: Column[], locale: string): Array<{ left: number; label: string }> {
-  const marks: Array<{ left: number; label: string }> = [];
+/** Rough width of an 11 px label, its 4 px left padding included: enough to choose a shorter one. */
+const labelWidth = (label: string) => label.length * 6.2 + 8;
+
+/**
+ * Month labels of the header: at the first week whose Monday is in the month (week view), at the
+ * month (month view). Each has the width up to the next one; the year (in January and on the first
+ * label) is dropped when the label would not fit, and what still does not fit is cut, never laid over.
+ */
+export function monthMarks(axis: Axis, columns: Column[], locale: string): Array<{ left: number; width: number; label: string }> {
+  const starts: Array<{ left: number; day: number; withYear: boolean }> = [];
   let lastMonth = -1;
   columns.forEach((column, index) => {
     const month = dayDate(column.start).getUTCMonth();
     if (month === lastMonth) return;
     lastMonth = month;
-    marks.push({ left: column.left, label: monthLabel(column.start, locale, month === 0 || index === 0) });
+    starts.push({ left: column.left, day: column.start, withYear: month === 0 || index === 0 });
   });
-  return marks;
+  return starts.map((mark, i) => {
+    const width = (starts[i + 1]?.left ?? axis.width) - mark.left;
+    const full = monthLabel(mark.day, locale, mark.withYear);
+    const label = mark.withYear && labelWidth(full) > width ? monthLabel(mark.day, locale, false) : full;
+    return { left: mark.left, width, label };
+  });
 }
 
 /** Day of the month of a column's first day ("07"), under the month in the week view. */

@@ -228,7 +228,7 @@ describe('RoadmapBoard', () => {
   it('gives the month its percent, and its days of load and capacity in the tooltip', async () => {
     const team: RoadmapWho = { personId: null, teamId: 't1', persons: 2 };
     const load = (days: number) => [{ who: team, projectKey: 'p-late', days }];
-    renderBoard(roadmap({
+    const { container } = renderBoard(roadmap({
       readsPersons: false,
       persons: [],
       teams: [{ id: 't1', name: 'Applications' }],
@@ -241,6 +241,8 @@ describe('RoadmapBoard', () => {
         { monday: '2026-12-28', load: load(10) },
       ],
     }), { scale: 'month' });
+    // December starts on the 7th: 50 px, too short for its year, so the label drops it.
+    expect(Array.from(container.querySelectorAll('.rb-month')).slice(0, 2).map((mark) => mark.textContent)).toEqual(['Dec', 'Jan 2027']);
     const row = bandRows()[0];
     expect(Array.from(row.querySelectorAll('.rb-cell')).map((cell) => cell.textContent)).toEqual(['61', '']);
     act(() => row.focus());

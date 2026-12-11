@@ -238,7 +238,10 @@ function boardSx(theme: Theme) {
     '& .rb-chev': { width: 14, flex: 'none', display: 'inline-flex', color: k.text.tertiary, '& svg': { fontSize: 14 } },
     '& .rb-team .rb-name': { fontWeight: 500 },
     '& .rb-person .rb-name': { pl: '14px', color: k.text.secondary },
-    '& .rb-month': { position: 'absolute', top: 4, pl: '4px', whiteSpace: 'nowrap', fontSize: 11, color: k.text.secondary },
+    '& .rb-month': {
+      position: 'absolute', top: 4, pl: '4px', boxSizing: 'border-box', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+      fontSize: 11, color: k.text.secondary,
+    },
     '& .rb-day': { position: 'absolute', bottom: 4, textAlign: 'center', fontSize: 11, fontWeight: 400, color: k.text.tertiary, fontVariantNumeric: 'tabular-nums' },
     '& .rb-bar': { position: 'absolute', top: 8, height: 12, borderRadius: '3px', bgcolor: k.roadmap.bar, boxSizing: 'border-box' },
     '& .rb-first': { bgcolor: k.text.secondary },
@@ -293,7 +296,7 @@ const BoardHeader = React.memo(function BoardHeader({ axis, columns, locale, t }
         <span className="rb-end">{t(`${K}.columns.gap`)}</span>
       </div>
       <div className="rb-time" style={{ width: axis.width }}>
-        {marks.map((mark) => <span key={mark.left} className="rb-month" style={{ left: mark.left }}>{mark.label}</span>)}
+        {marks.map((mark) => <span key={mark.left} className="rb-month" style={{ left: mark.left, maxWidth: mark.width }}>{mark.label}</span>)}
         {axis.scale === 'week' && columns.map((column) => (
           <span key={column.start} className="rb-day" style={{ left: column.left, width: column.width }}>{dayOfMonth(column.start)}</span>
         ))}
@@ -365,7 +368,22 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
   const theme = useTheme();
   const ink = theme.palette.kanap.roadmap.loadInk;
 
-  const axis = React.useMemo(() => makeAxis(roadmap.weekZero, horizonWeeks(roadmap), scale), [roadmap, scale]);
+  const projectZone = React.useRef<HTMLDivElement>(null);
+  // Width of the timeline the month view fills: measured, kept while it moves by less than a pixel.
+  const [timelineWidth, setTimelineWidth] = React.useState(0);
+  React.useLayoutEffect(() => {
+    const measure = () => {
+      const zone = projectZone.current;
+      if (!zone) return;
+      const next = Math.floor(zone.clientWidth - LEFT_WIDTH);
+      setTimelineWidth((prev) => (Math.abs(prev - next) > 1 ? next : prev));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [roadmap.projects.length]);
+  const fillWidth = scale === 'month' ? timelineWidth : 0;
+  const axis = React.useMemo(() => makeAxis(roadmap.weekZero, horizonWeeks(roadmap), scale, fillWidth), [roadmap, scale, fillWidth]);
   const columns = React.useMemo(() => columnsOf(axis), [axis]);
   const index = React.useMemo(() => indexLoad(roadmap.weeks, roadmap.capacity), [roadmap]);
   const today = xOf(axis, toDay(roadmap.today));
@@ -396,7 +414,6 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect }: Ro
   const tabbableProject = [activeProject, selectedProject].find((key) => key && projectRows.some((row) => row.key === key)) ?? projectRows[0]?.key;
   const tabbableBand = [activeBand, selectedPerson].find((key) => key && bandRows.some((row) => row.key === key)) ?? bandRows[0]?.key;
 
-  const projectZone = React.useRef<HTMLDivElement>(null);
   const bandZone = React.useRef<HTMLDivElement>(null);
   const tip = React.useRef<BoardTipHandle>(null);
   const tipAnchor = React.useRef<Element | null>(null);
