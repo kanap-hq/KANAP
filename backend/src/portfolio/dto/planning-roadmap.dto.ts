@@ -8,6 +8,7 @@
  * Persons appear as a `PlanningRoadmapWho`: one named person when the person reads the portfolio
  * reports, otherwise the persons of one team put together (`personId` null, `persons` counted).
  */
+import { z } from 'zod';
 import type { PlanningExclusionCode, PlanningProjectStatus, PlanningSideName } from '../services/portfolio-planning-prepare';
 import type { PlanningMode, UnscheduledCode } from '../services/portfolio-planning-calculation';
 import type { RoadmapAgainstCurrent } from '../services/portfolio-planning-roadmap';
@@ -146,3 +147,44 @@ export interface PlanningRoadmapResponse {
   /** Empty when `readsPersons` is false. */
   persons: PlanningRoadmapPerson[];
 }
+
+/** A ceiling on every list a roadmap body carries, so a huge body fails once. */
+const MAX_ROADMAP_LIST = 10_000;
+const ProjectId = z.string().uuid().transform((id) => id.toLowerCase());
+const YmdOrNull = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').nullable();
+
+/**
+ * An exploration of the roadmap, over the roadmap in force: an order (project ids, top first; a
+ * project it does not name keeps the place the starting order gives it), the three settings, and
+ * projects left out. Each part is optional: absent, the roadmap in force's.
+ */
+export const RoadmapExplorationSchema = z.object({
+  rank: z.array(ProjectId).max(MAX_ROADMAP_LIST).optional(),
+  settings: z.object({
+    maxParallel: z.number().int().min(1).max(3).optional(),
+    allowPause: z.boolean().optional(),
+    countBusinessEffort: z.boolean().optional(),
+  }).strict().optional(),
+  excludedProjectIds: z.array(ProjectId).max(MAX_ROADMAP_LIST).optional(),
+}).strict();
+
+/**
+ * Validating: the exploration proposed, the start and end of each project as the proposal showed
+ * them (`start` and `end` of `projects`), and the number of the version in force it was proposed
+ * over (`version.number`, null when none).
+ */
+export const RoadmapValidateSchema = RoadmapExplorationSchema.extend({
+  proposal: z.array(z.object({ projectId: ProjectId, start: YmdOrNull, end: YmdOrNull }).strict())
+    .max(MAX_ROADMAP_LIST)
+    .superRefine((rows, ctx) => {
+      const seen = new Set<string>();
+      rows.forEach((row, index) => {
+        if (seen.has(row.projectId)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Duplicate projectId '${row.projectId}'`, path: [index, 'projectId'] });
+        seen.add(row.projectId);
+      });
+    }),
+  basedOnVersion: z.number().int().min(1).nullable(),
+}).strict();
+
+export type RoadmapExploration = z.output<typeof RoadmapExplorationSchema>;
+export type RoadmapValidation = z.output<typeof RoadmapValidateSchema>;

@@ -96,7 +96,7 @@ export async function readRoadmapInForce(db: { tenantId: string; manager: Entity
 }
 
 /** The statuses the roadmap reads: those computed, and on hold (listed, and a blocker that never finishes). */
-const READ_STATUSES: PlanningProjectStatus[] = ['waiting_list', 'planned', 'in_progress', 'in_testing', 'on_hold'];
+export const READ_STATUSES: PlanningProjectStatus[] = ['waiting_list', 'planned', 'in_progress', 'in_testing', 'on_hold'];
 
 /** Reading the roadmap needs the planning and the projects; the refusal names the right missing. */
 export function assertCanReadRoadmap(access: RoadmapAccess): void {
