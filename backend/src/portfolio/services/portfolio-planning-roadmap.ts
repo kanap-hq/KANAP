@@ -102,7 +102,7 @@ export function computeRoadmap(input: PlanningInput, launch: PlanningLaunch): Ro
   const prepared = preparePlanning(input);
   const byId = new Map(input.projects.map((p) => [p.id, p]));
 
-  // On opening, a project not started does no work before its planned start.
+  // On opening, a project not started takes no place and does no work before its planned start.
   const items: PlanningItem[] = prepared.items.map((item) => {
     const p = byId.get(item.id);
     if (launch !== 'open' || !p || isStarted(p) || !p.plannedStart) return item;

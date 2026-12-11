@@ -29,8 +29,9 @@ export interface PlanningItem {
   deadline?: string | null;
   /**
    * YYYY-MM-DD, on opening only: the start in force of a project not started.
-   * No work before this date's week; the parts served first are chosen as if
-   * starts were free, so that a validated roadmap reopens without a gap.
+   * In the run returned it holds back like "not before": no place and no work
+   * before this date's week. The parts served first are chosen at free starts,
+   * as when proposing; a part still late with the starts in force joins them.
    */
   startInForce?: string | null;
 }
@@ -60,6 +61,7 @@ export interface PlaceHolder {
 
 export interface PlanningPartResult {
   persons: string[];
+  /** First week the part holds a place, whether it works or not. */
   startWeek: number | null;
   /** Last week of work; null while days remain (a part that cannot be scheduled). */
   endWeek: number | null;
@@ -74,6 +76,10 @@ export interface PlanningPartResult {
 }
 
 export interface PlanningProjectResult {
+  /**
+   * First week the project holds a place, whether it works or not: the start
+   * validation writes, so that its "not before" on reopening gives the same places.
+   */
   startWeek: number | null;
   endWeek: number | null;
   /** Independent project with a part that cannot be scheduled: last week of the other parts. */
@@ -298,7 +304,7 @@ function runWeeks(
   prio: string[],
   today: string,
   allowPause: boolean,
-  keepStartsInForce: boolean,
+  withStartsInForce: boolean,
 ): Run {
   const { units, unitsOf, byKey } = U;
   const byId: Record<string, PlanningItem> = {};
@@ -311,12 +317,11 @@ function runWeeks(
   order.forEach((x, i) => (pos[x] = i));
   const restU: Record<string, number> = {};
   units.forEach((u) => (restU[u.key] = u.tot));
+  // "Not before" and, on opening, the start in force of a project not started: no place, no work before.
   const nb: Record<string, number> = {};
-  items.forEach((i) => (nb[i.id] = i.notBefore ? weekIndex(i.notBefore, today) : 0));
-  // On opening, a project not started does no work before its start in force (it may hold places).
-  const sif: Record<string, number> = {};
-  if (keepStartsInForce) items.forEach((i) => (sif[i.id] = i.startInForce ? weekIndex(i.startInForce, today) : 0));
-  const lastNotBefore = Math.max(0, ...Object.values(nb), ...Object.values(sif));
+  const weekOf = (ymd?: string | null) => (ymd ? weekIndex(ymd, today) : 0);
+  items.forEach((i) => (nb[i.id] = Math.max(weekOf(i.notBefore), withStartsInForce ? weekOf(i.startInForce) : 0)));
+  const lastNotBefore = Math.max(0, ...Object.values(nb));
   const slots: Record<string, string[]> = {};
   persons.forEach((w) => (slots[w] = []));
   const start: Record<string, number> = {};
@@ -373,8 +378,12 @@ function runWeeks(
       }
     }
     const act = order.filter((x) => restU[x] > EPS && byKey[x].ws.every((w) => slots[w].includes(x)));
+    // A project, and a part, starts the first week it holds a place, whether it works or not.
+    for (const x of act) {
+      if (start[byKey[x].id] == null) start[byKey[x].id] = wk;
+      if (partStart[x] == null) partStart[x] = wk;
+    }
     const give = (x: string, b: number) => {
-      if (keepStartsInForce && wk < sif[byKey[x].id]) return;
       if (b > 1e-9) {
         gave = true;
         burn[x] = (burn[x] || 0) + b;
@@ -433,8 +442,6 @@ function runWeeks(
       const u = byKey[x];
       restU[x] -= burn[x];
       if (restU[x] <= EPS && !u.blocked) live--;
-      if (start[u.id] == null) start[u.id] = wk;
-      if (partStart[x] == null) partStart[x] = wk;
       partEnd[x] = wk;
       const p = (pace[x] = pace[x] || {});
       p[pacer[x]] = (p[pacer[x]] || 0) + 1;
@@ -491,43 +498,57 @@ export function planPortfolio(
     if (i.deadline) dl[i.id] = lastWeekBy(i.deadline, today);
   });
   const idOf = (x: string) => U.byKey[x].id;
-  const run = (prio: string[], keepStartsInForce = false) =>
-    runWeeks(items, k, capacity, U, prio, today, options.allowPause, keepStartsInForce);
+  const run = (prio: string[], withStartsInForce: boolean) =>
+    runWeeks(items, k, capacity, U, prio, today, options.allowPause, withStartsInForce);
   const dUnits = U.units.filter((u) => byId[u.id].deadline && !u.blocked).map((u) => u.key);
   const hold: Record<string, boolean> = {};
   const missingU: Record<string, { personId: string; days: number }> = {};
-  let lane: string[] = [];
-  let r = run(lane);
-  for (let guard = 0; guard < dUnits.length; guard++) {
-    const add = dUnits.filter((x) => !lane.includes(x) && r.unitEnd[x] != null && r.unitEnd[x] > dl[idOf(x)]);
-    if (!add.length) break;
-    for (const x of add) {
-      // Does it hold when served alone, first?
-      const alone = run([x]);
-      const id = idOf(x);
-      hold[x] = alone.unitEnd[x] != null && alone.unitEnd[x] <= dl[id];
-      if (!hold[x]) {
-        const by: Record<string, number> = {};
-        const ws = U.byKey[x].ws;
-        alone.load.forEach((row, wk) => {
-          if (wk <= dl[id]) return;
-          for (const w of ws) if (row[w]?.[id]) by[w] = (by[w] || 0) + row[w][id];
-        });
-        const who = Object.keys(by).sort((a, b) => by[b] - by[a])[0];
-        missingU[x] = { personId: who, days: by[who] };
-      }
-    }
-    // A deadline that can hold goes before one that cannot; then the nearest date; then the rank.
-    lane = [...lane, ...add].sort((x, y) => {
-      if (hold[x] !== hold[y]) return hold[x] ? -1 : 1;
-      const dx = byId[idOf(x)].deadline as string;
-      const dy = byId[idOf(y)].deadline as string;
-      if (dx !== dy) return dx < dy ? -1 : 1;
-      return U.byKey[x].rank - U.byKey[y].rank;
+  const late = (res: Run, x: string) => !lane.includes(x) && res.unitEnd[x] != null && res.unitEnd[x] > dl[idOf(x)];
+  // Does it hold when served alone, first? If not, who misses most days after the deadline.
+  const judge = (x: string, withStartsInForce: boolean) => {
+    const alone = run([x], withStartsInForce);
+    const id = idOf(x);
+    hold[x] = alone.unitEnd[x] != null && alone.unitEnd[x] <= dl[id];
+    if (hold[x]) return;
+    const by: Record<string, number> = {};
+    const ws = U.byKey[x].ws;
+    alone.load.forEach((row, wk) => {
+      if (wk <= dl[id]) return;
+      for (const w of ws) if (row[w]?.[id]) by[w] = (by[w] || 0) + row[w][id];
     });
-    r = run(lane);
+    const who = Object.keys(by).sort((a, b) => by[b] - by[a])[0];
+    missingU[x] = { personId: who, days: by[who] };
+  };
+  const byDateThenRank = (x: string, y: string) => {
+    const dx = byId[idOf(x)].deadline as string;
+    const dy = byId[idOf(y)].deadline as string;
+    if (dx !== dy) return dx < dy ? -1 : 1;
+    return U.byKey[x].rank - U.byKey[y].rank;
+  };
+
+  // 1. The parts served first and their order, at free starts (proposing, or the first run of an opening).
+  let lane: string[] = [];
+  let r = run(lane, false);
+  for (let guard = 0; guard < dUnits.length; guard++) {
+    const add = dUnits.filter((x) => late(r, x));
+    if (!add.length) break;
+    for (const x of add) judge(x, false);
+    // A deadline that can hold goes before one that cannot; then the nearest date; then the rank.
+    lane = [...lane, ...add].sort((x, y) => (hold[x] !== hold[y] ? (hold[x] ? -1 : 1) : byDateThenRank(x, y)));
+    r = run(lane, false);
   }
-  if (items.some((i) => i.startInForce)) r = run(lane, true);
+  // 2. On opening, the run returned keeps the starts in force with that choice; 3. a part that
+  // still misses its deadline joins the parts served first, after them, until none does.
+  if (items.some((i) => i.startInForce)) {
+    r = run(lane, true);
+    for (let guard = 0; guard < dUnits.length; guard++) {
+      const add = dUnits.filter((x) => late(r, x));
+      if (!add.length) break;
+      for (const x of add) judge(x, true);
+      lane = [...lane, ...add.sort(byDateThenRank)];
+      r = run(lane, true);
+    }
+  }
 
   const laneSet = new Set(lane);
   const persons = Object.keys(capacity);

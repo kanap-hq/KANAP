@@ -76,6 +76,39 @@ function openingKeepsTheStartsInForceProposingFreesThem() {
   assert.deepEqual(get(propose, 'PRJ-1').validation, { plannedStart: '2026-12-07', plannedEnd: '2026-12-18' });
 }
 
+function aStartInForceHoldsBackLikeNotBefore() {
+  // One at a time on Ann (3 days a week). A (rank 1, 15 days) starts in force on Monday 15
+  // February 2027, week 10: it takes no place before. B (15 days) takes Ann at once, weeks 0
+  // to 4, without waiting; A is weeks 10 to 14. Nothing waits for a place: no idle capacity.
+  const r = computeRoadmap(
+    input([project('PRJ-1', { score: 90, effortIt: 15, plannedStart: '2027-02-15' }), project('PRJ-2', { score: 80, effortIt: 15 })]),
+    'open',
+  );
+  assert.deepEqual([get(r, 'PRJ-2').start, get(r, 'PRJ-2').end, get(r, 'PRJ-2').parts[0].waitWeeks], ['2026-12-07', '2027-01-08', 0]);
+  assert.deepEqual([get(r, 'PRJ-1').start, get(r, 'PRJ-1').end], ['2027-02-15', '2027-03-19']);
+  assert.equal(r.idleTotal, 0);
+}
+
+function deadlinesOnOpeningWithTheStartsInForce() {
+  // A (15 days) starts in force on Monday 4 January (week 4), due Friday 15 January (week 5).
+  // At free starts it would hold (weeks 0 to 4); with its start in force it is weeks 4 to 8,
+  // still late: it joins the parts served first and cannot hold even alone. 3 weeks late,
+  // 9 of Ann's days fall after the deadline (weeks 6 to 8).
+  const one = get(computeRoadmap(input([project('PRJ-1', { effortIt: 15, plannedStart: '2027-01-04', deadline: '2027-01-15' })]), 'open'), 'PRJ-1');
+  assert.deepEqual([one.start, one.end, one.servedFirst, one.deadlineGapWeeks], ['2027-01-04', '2027-02-05', true, 3]);
+  assert.deepEqual(one.deadlineMissing, { personId: 'Ann', days: 9 });
+  // B (rank 1, 9 days) starts in force on Monday 21 December (week 2); A (9 days) is due Friday
+  // 15 January (week 5). A takes Ann in weeks 0 and 1 (6 days), gives the place back to B in
+  // weeks 2 to 4, and does its last 3 days in week 5: it holds at its rank, not served first.
+  const two = computeRoadmap(
+    input([project('PRJ-1', { score: 90, effortIt: 9, plannedStart: '2026-12-21' }), project('PRJ-2', { score: 80, effortIt: 9, deadline: '2027-01-15' })]),
+    'open',
+  );
+  assert.deepEqual([get(two, 'PRJ-1').start, get(two, 'PRJ-1').end], ['2026-12-21', '2027-01-08']);
+  const a = get(two, 'PRJ-2');
+  assert.deepEqual([a.start, a.end, a.servedFirst, a.deadlineGapWeeks], ['2026-12-07', '2027-01-15', false, 0]);
+}
+
 function lateAgainstTheEndInForceAndProjectsWithoutDates() {
   const r = computeRoadmap(
     input([
@@ -180,6 +213,8 @@ function validateThenReopenShowsNoGap() {
 
 startOnMondayEndOnFriday();
 openingKeepsTheStartsInForceProposingFreesThem();
+aStartInForceHoldsBackLikeNotBefore();
+deadlinesOnOpeningWithTheStartsInForce();
 lateAgainstTheEndInForceAndProjectsWithoutDates();
 aPersonWithoutAvailability();
 blockersOfEachKind();

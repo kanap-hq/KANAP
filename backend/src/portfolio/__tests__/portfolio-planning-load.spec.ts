@@ -1,10 +1,12 @@
 import * as assert from 'node:assert/strict';
 import { PlanningInput, PlanningProject, PlanningProjectStatus } from '../services/portfolio-planning-prepare';
-import { computeRoadmap } from '../services/portfolio-planning-roadmap';
+import { RoadmapResult, computeRoadmap } from '../services/portfolio-planning-roadmap';
 
 // The roadmap calculation under load: 200 projects, 60 persons, 40 deadlines,
 // drawn from a fixed seed (with persons without availability, dependencies
-// and loops). It must finish, and nobody may exceed her capacity.
+// and loops). It must finish, and nobody may exceed her capacity. Then 400
+// smaller portfolios, all settings mixed: validate, then reopen at once, shows
+// no gap.
 
 function rng(seed: number) {
   return () => {
@@ -82,19 +84,109 @@ for (const week of r.weeks) {
 // Wide bound: the measure is printed for the record.
 assert.ok(ms < 60_000, `${ms} ms`);
 
-// Validate, then reopen at once: no gap, deadlines served first included (the small
-// hand cases cannot reach the parts that hold a place a week without work).
-const validated = input.projects.map((p) => {
-  const v = r.projects.find((x) => x.projectId === p.id)?.validation;
-  return v ? { ...p, plannedStart: v.plannedStart, plannedEnd: v.plannedEnd ?? p.plannedEnd } : p;
-});
-const reopenedAt = Date.now();
-const reopened = computeRoadmap({ ...input, projects: validated, keptRank: r.order }, 'open');
-const msOpen = Date.now() - reopenedAt;
-assert.deepEqual(reopened.order, r.order);
-for (const p of r.projects) {
-  const again = reopened.projects.find((x) => x.projectId === p.projectId)!;
-  assert.deepEqual([again.start, again.end, again.partialEnd], [p.start, p.end, p.partialEnd], p.projectId);
-  if (p.end) assert.deepEqual(again.againstCurrent, { code: 'holds', weeks: 0, personId: null }, p.projectId);
+/**
+ * Validate, then reopen at once: the start written is the first week the project held a
+ * place, and on reopening it holds back like a "not before". The gaps in start, end and
+ * served first, per project.
+ */
+function reopenGaps(proposal: RoadmapResult, from: PlanningInput): string[] {
+  const validated = from.projects.map((p) => {
+    const v = proposal.projects.find((x) => x.projectId === p.id)?.validation;
+    return v ? { ...p, plannedStart: v.plannedStart, plannedEnd: v.plannedEnd ?? p.plannedEnd } : p;
+  });
+  const reopened = computeRoadmap({ ...from, projects: validated, keptRank: proposal.order }, 'open');
+  assert.deepEqual(reopened.order, proposal.order);
+  const gaps: string[] = [];
+  for (const p of proposal.projects) {
+    const again = reopened.projects.find((x) => x.projectId === p.projectId)!;
+    const was = [p.start, p.end, p.partialEnd, p.servedFirst];
+    const is = [again.start, again.end, again.partialEnd, again.servedFirst];
+    if (JSON.stringify(was) !== JSON.stringify(is)) gaps.push(`${p.projectId} ${JSON.stringify(was)} -> ${JSON.stringify(is)}`);
+    else if (p.end) assert.deepEqual(again.againstCurrent, { code: 'holds', weeks: 0, personId: null }, p.projectId);
+  }
+  return gaps;
 }
+
+const reopenedAt = Date.now();
+const loadGaps = reopenGaps(r, input);
+const msOpen = Date.now() - reopenedAt;
+
+/** A small portfolio with every setting and constraint mixed: deadlines, dependencies, loops, modes, starts in force. */
+function mixed(seed: number): PlanningInput {
+  const R = rng(seed);
+  const pick = <T>(xs: T[]) => xs[Math.floor(R() * xs.length)];
+  const today = pick(['2026-12-07', '2026-12-09', '2026-12-13', '2026-12-30', '2027-03-28']);
+  const day = (week: number) => new Date(Date.parse(`${today}T00:00:00Z`) + Math.floor(week * 7) * 86_400_000).toISOString().slice(0, 10);
+  const people = Array.from({ length: 2 + Math.floor(R() * 7) }, (_, i) => ({
+    id: `W${i}`,
+    firstName: `First${i}`,
+    lastName: `Last${i}`,
+    availabilityDaysPerMonth: pick([null, 3, 5, 5, 8, 10, 13, 15, 20]),
+  }));
+  const ids = people.map((p) => p.id);
+  const team = (n: number) => Array.from({ length: n }, () => pick(ids));
+  const n = 2 + Math.floor(R() * 13);
+  const statuses: PlanningProjectStatus[] = ['waiting_list', 'planned', 'planned', 'planned', 'in_progress', 'in_testing', 'on_hold'];
+  const projects: PlanningProject[] = Array.from({ length: n }, (_, i) => {
+    const status = pick(statuses);
+    const started = status === 'in_progress' || status === 'in_testing';
+    const plannedStart = R() < 0.3 ? null : day(-6 + R() * 26);
+    return {
+      id: `P${i}`,
+      itemNumber: i + 1,
+      status,
+      effortIt: 2 + Math.floor(R() * 30),
+      effortBusiness: Math.floor(R() * 12),
+      progress: started ? pick([0, 10, 40, 80]) : 0,
+      score: R() < 0.3 ? null : Math.round(R() * 100),
+      plannedStart,
+      plannedEnd: plannedStart && R() < 0.7 ? day(4 + R() * 30) : null,
+      actualStart: null,
+      mode: R() < 0.35 ? 'independent' : 'collaborative',
+      it: { leadId: pick(ids), memberIds: team(Math.floor(R() * 3)) },
+      business: { leadId: R() < 0.7 ? pick(ids) : null, memberIds: team(Math.floor(R() * 3)) },
+      blockers: R() < 0.25 ? [`P${Math.floor(R() * n)}`] : [],
+      notBefore: R() < 0.15 ? day(R() * 16) : null,
+      deadline: R() < 0.35 ? day(1 + R() * 24) : null,
+    };
+  });
+  return {
+    today,
+    people,
+    projects,
+    settings: { maxParallel: pick([1, 2, 2, 3]), allowPause: R() < 0.6, countBusinessEffort: R() < 0.5 },
+    keptRank: null,
+  };
+}
+
+let gapCount = 0;
+let gapPortfolios = 0;
+let smallest: { seed: number; size: number; gaps: string[] } | null = null;
+let servedFirst = 0;
+let startBeforeWork = 0;
+for (let seed = 1; seed <= 400; seed++) {
+  const from = mixed(seed);
+  const proposal = computeRoadmap(from, 'propose');
+  servedFirst += proposal.projects.filter((p) => p.servedFirst).length;
+  // Projects holding a place before their first week of work: the case the definition of the start settles.
+  const firstWork: Record<string, string> = {};
+  for (const w of proposal.weeks) {
+    for (const days of Object.values(w.days)) for (const id of Object.keys(days)) if (!firstWork[id] || w.monday < firstWork[id]) firstWork[id] = w.monday;
+  }
+  startBeforeWork += proposal.projects.filter((p) => p.start && firstWork[p.projectId] && p.start < firstWork[p.projectId]).length;
+  const gaps = reopenGaps(proposal, from);
+  gapCount += gaps.length;
+  if (gaps.length) gapPortfolios++;
+  if (gaps.length && (!smallest || from.projects.length < smallest.size)) smallest = { seed, size: from.projects.length, gaps };
+}
+// The property reaches the case it is about: projects holding a place a week without work.
+assert.ok(startBeforeWork > 0);
+console.log(
+  `reopen: load case ${loadGaps.length} gaps; 400 portfolios, ${gapPortfolios} with a gap, ${gapCount} gaps, ` +
+    `${servedFirst} projects served first, ${startBeforeWork} holding a place before their first week of work`,
+);
+if (smallest) console.log(`smallest: seed ${smallest.seed}, ${smallest.size} projects: ${smallest.gaps.join('; ')}`);
+if (loadGaps.length) console.log(`load case: ${loadGaps.slice(0, 5).join('; ')}`);
+assert.deepEqual(loadGaps, []);
+assert.equal(gapCount, 0);
 console.log(`portfolio-planning-load.spec: ok (${r.projects.length} projects, ${r.weeks.length} weeks, proposed in ${ms} ms, reopened in ${msOpen} ms)`);

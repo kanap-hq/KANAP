@@ -285,7 +285,7 @@
   {
    "nom": "C6 solo à échéance",
    "relu_a_la_main": true,
-   "calcul": "Échéance le lundi 14/12 : elle n'admet que les semaines dont le vendredi ne la dépasse pas, donc la semaine 0. Sans service en premier, la part X de P3 attend une place chez X (P1 et P2 la tiennent) jusqu'à la semaine 5 et finit en semaine 6 : manquée. La part Y fait 2 j par semaine, finit en semaine 1 (vendredi 18/12) : manquée aussi. Seule, la part X tient (2 j de X en semaine 0) ; la part Y ne tient pas même seule (il lui manque 2 j après la semaine 0). Les deux parts passent devant, la tenable d'abord. P1 et P2 commencent en semaine 1 : P1 1,33 j par semaine jusqu'à la semaine 4, 0,67 j en semaine 5 ; P2 0,67 j par semaine, 1,33 j en semaine 5, ses 2 j restants en semaine 6. P3 : 0-1, écart 1, tenu par Y.",
+   "calcul": "Échéance le lundi 14/12 : elle n'admet que les semaines dont le vendredi ne la dépasse pas, donc la semaine 0. Sans service en premier, la part X de P3 attend une place chez X (P1 et P2 la tiennent) jusqu'à la semaine 5 et finit en semaine 6 : manquée. La part Y fait 2 j par semaine, finit en semaine 1 (vendredi 18/12) : manquée aussi. Seule, la part X tient (2 j de X en semaine 0) ; la part Y ne tient pas même seule (il lui manque 2 j après la semaine 0). Les deux parts passent devant, la tenable d'abord. En semaine 0, la part X de P3 prend une place de X et ses 2 j ; P1 prend la seconde place de X sans y travailler : un projet commence la première semaine où il tient une place, P1 commence donc en semaine 0. P1 et P2 travaillent à partir de la semaine 1 (P2 y prend sa place) : P1 1,33 j par semaine jusqu'à la semaine 4, 0,67 j en semaine 5 ; P2 0,67 j par semaine, 1,33 j en semaine 5, ses 2 j restants en semaine 6. P3 : 0-1, écart 1, tenu par Y.",
    "entrees": {
     "k": 2,
     "people": {
@@ -318,7 +318,7 @@
    },
    "sorties": {
     "P1": {
-     "debut": 1,
+     "debut": 0,
      "fin": 5
     },
     "P2": {
@@ -4276,7 +4276,7 @@
      "fin": 2
     },
     "PRJ-15": {
-     "debut": 2,
+     "debut": 0,
      "fin": 2,
      "ecart_echeance": 0
     },
@@ -4289,7 +4289,7 @@
      "fin": 3
     },
     "PRJ-14": {
-     "debut": 2,
+     "debut": 0,
      "fin": 4
     },
     "PRJ-13": {
@@ -4515,7 +4515,7 @@
      "fin": 2
     },
     "PRJ-15": {
-     "debut": 2,
+     "debut": 0,
      "fin": 2,
      "ecart_echeance": 0
     },
@@ -4528,7 +4528,7 @@
      "fin": 3
     },
     "PRJ-14": {
-     "debut": 2,
+     "debut": 0,
      "fin": 4
     },
     "PRJ-13": {
@@ -4753,7 +4753,7 @@
      "fin": 2
     },
     "PRJ-15": {
-     "debut": 2,
+     "debut": 0,
      "fin": 2,
      "ecart_echeance": 0
     },
@@ -4766,7 +4766,7 @@
      "fin": 3
     },
     "PRJ-14": {
-     "debut": 2,
+     "debut": 0,
      "fin": 4
     },
     "PRJ-13": {
@@ -4991,7 +4991,7 @@
      "fin": 2
     },
     "PRJ-15": {
-     "debut": 2,
+     "debut": 0,
      "fin": 2,
      "ecart_echeance": 0
     },
@@ -5004,7 +5004,7 @@
      "fin": 3
     },
     "PRJ-14": {
-     "debut": 2,
+     "debut": 0,
      "fin": 4
     },
     "PRJ-13": {
@@ -6198,7 +6198,7 @@
      "fin": 2
     },
     "PRJ-10": {
-     "debut": 6,
+     "debut": 1,
      "fin": 10
     },
     "PRJ-14": {
@@ -6438,7 +6438,7 @@
      "fin": 2
     },
     "PRJ-10": {
-     "debut": 6,
+     "debut": 1,
      "fin": 10
     },
     "PRJ-14": {
@@ -6677,7 +6677,7 @@
      "fin": 2
     },
     "PRJ-10": {
-     "debut": 6,
+     "debut": 1,
      "fin": 10
     },
     "PRJ-14": {
@@ -6916,7 +6916,7 @@
      "fin": 2
     },
     "PRJ-10": {
-     "debut": 6,
+     "debut": 1,
      "fin": 10
     },
     "PRJ-14": {
@@ -7156,7 +7156,7 @@
      "fin": 3
     },
     "PRJ-10": {
-     "debut": 6,
+     "debut": 0,
      "fin": 10
     },
     "PRJ-14": {
@@ -7168,7 +7168,7 @@
      "fin": 9
     },
     "PRJ-9": {
-     "debut": 6,
+     "debut": 1,
      "fin": 20
     },
     "PRJ-11": {
@@ -7396,7 +7396,7 @@
      "fin": 3
     },
     "PRJ-10": {
-     "debut": 6,
+     "debut": 0,
      "fin": 10
     },
     "PRJ-14": {
@@ -7408,7 +7408,7 @@
      "fin": 9
     },
     "PRJ-9": {
-     "debut": 6,
+     "debut": 1,
      "fin": 20
     },
     "PRJ-11": {
@@ -7635,7 +7635,7 @@
      "fin": 3
     },
     "PRJ-10": {
-     "debut": 6,
+     "debut": 0,
      "fin": 10
     },
     "PRJ-14": {
@@ -7647,7 +7647,7 @@
      "fin": 9
     },
     "PRJ-9": {
-     "debut": 6,
+     "debut": 1,
      "fin": 20
     },
     "PRJ-11": {
@@ -7874,7 +7874,7 @@
      "fin": 3
     },
     "PRJ-10": {
-     "debut": 6,
+     "debut": 0,
      "fin": 10
     },
     "PRJ-14": {
@@ -7886,7 +7886,7 @@
      "fin": 9
     },
     "PRJ-9": {
-     "debut": 6,
+     "debut": 1,
      "fin": 20
     },
     "PRJ-11": {
@@ -8614,7 +8614,7 @@
      "fin": 2
     },
     "PRJ-10": {
-     "debut": 6,
+     "debut": 1,
      "fin": 10
     },
     "PRJ-14": {
@@ -8867,7 +8867,7 @@
      "fin": 2
     },
     "PRJ-10": {
-     "debut": 6,
+     "debut": 1,
      "fin": 10
     },
     "PRJ-14": {
