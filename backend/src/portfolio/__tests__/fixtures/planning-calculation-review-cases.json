@@ -1,0 +1,557 @@
+{
+ "readme": "Two portfolios from the second review of the roadmap calculation, kept to prove that a late part always gets its cause. seed340: first opening (no roadmap in force). seed77097: a proposal validated, then opened a week later without the parts served first in force.",
+ "seed340": {
+  "today": "2026-12-13",
+  "people": [
+   {
+    "id": "W0",
+    "firstName": "First0",
+    "lastName": "Last0",
+    "availabilityDaysPerMonth": 3
+   },
+   {
+    "id": "W1",
+    "firstName": "First1",
+    "lastName": "Last1",
+    "availabilityDaysPerMonth": 10
+   },
+   {
+    "id": "W2",
+    "firstName": "First2",
+    "lastName": "Last2",
+    "availabilityDaysPerMonth": 20
+   }
+  ],
+  "projects": [
+   {
+    "id": "P0",
+    "itemNumber": 1,
+    "status": "planned",
+    "effortIt": 14,
+    "effortBusiness": 8,
+    "progress": 0,
+    "score": 71,
+    "plannedStart": "2027-02-26",
+    "plannedEnd": "2027-02-14",
+    "actualStart": null,
+    "mode": "collaborative",
+    "it": {
+     "leadId": "W0",
+     "memberIds": []
+    },
+    "business": {
+     "leadId": "W2",
+     "memberIds": [
+      "W2",
+      "W1"
+     ]
+    },
+    "blockers": [],
+    "notBefore": "2027-02-26",
+    "deadline": "2027-02-02"
+   },
+   {
+    "id": "P1",
+    "itemNumber": 2,
+    "status": "in_progress",
+    "effortIt": 7,
+    "effortBusiness": 0,
+    "progress": 40,
+    "score": 70,
+    "plannedStart": "2026-11-21",
+    "plannedEnd": "2027-05-26",
+    "actualStart": null,
+    "mode": "collaborative",
+    "it": {
+     "leadId": "W0",
+     "memberIds": [
+      "W2",
+      "W0"
+     ]
+    },
+    "business": {
+     "leadId": "W1",
+     "memberIds": [
+      "W0",
+      "W1"
+     ]
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": "2027-02-07"
+   },
+   {
+    "id": "P2",
+    "itemNumber": 3,
+    "status": "in_progress",
+    "effortIt": 25,
+    "effortBusiness": 9,
+    "progress": 10,
+    "score": 33,
+    "plannedStart": "2026-12-11",
+    "plannedEnd": "2027-02-17",
+    "actualStart": null,
+    "mode": "collaborative",
+    "it": {
+     "leadId": "W1",
+     "memberIds": []
+    },
+    "business": {
+     "leadId": "W1",
+     "memberIds": [
+      "W1"
+     ]
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": "2027-04-04"
+   },
+   {
+    "id": "P3",
+    "itemNumber": 4,
+    "status": "on_hold",
+    "effortIt": 15,
+    "effortBusiness": 11,
+    "progress": 0,
+    "score": null,
+    "plannedStart": "2027-03-15",
+    "plannedEnd": "2027-01-19",
+    "actualStart": null,
+    "mode": "collaborative",
+    "it": {
+     "leadId": "W0",
+     "memberIds": [
+      "W0",
+      "W0"
+     ]
+    },
+    "business": {
+     "leadId": "W2",
+     "memberIds": [
+      "W1"
+     ]
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": null
+   },
+   {
+    "id": "P4",
+    "itemNumber": 5,
+    "status": "in_progress",
+    "effortIt": 30,
+    "effortBusiness": 7,
+    "progress": 10,
+    "score": 90,
+    "plannedStart": null,
+    "plannedEnd": null,
+    "actualStart": null,
+    "mode": "independent",
+    "it": {
+     "leadId": "W0",
+     "memberIds": []
+    },
+    "business": {
+     "leadId": "W1",
+     "memberIds": []
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": "2027-01-09"
+   },
+   {
+    "id": "P5",
+    "itemNumber": 6,
+    "status": "planned",
+    "effortIt": 21,
+    "effortBusiness": 4,
+    "progress": 0,
+    "score": 17,
+    "plannedStart": null,
+    "plannedEnd": null,
+    "actualStart": null,
+    "mode": "independent",
+    "it": {
+     "leadId": "W2",
+     "memberIds": [
+      "W1"
+     ]
+    },
+    "business": {
+     "leadId": "W2",
+     "memberIds": []
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": null
+   },
+   {
+    "id": "P6",
+    "itemNumber": 7,
+    "status": "planned",
+    "effortIt": 15,
+    "effortBusiness": 9,
+    "progress": 0,
+    "score": 57,
+    "plannedStart": "2027-04-21",
+    "plannedEnd": "2027-07-28",
+    "actualStart": null,
+    "mode": "independent",
+    "it": {
+     "leadId": "W1",
+     "memberIds": [
+      "W2",
+      "W2"
+     ]
+    },
+    "business": {
+     "leadId": null,
+     "memberIds": [
+      "W0",
+      "W2"
+     ]
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": "2027-01-27"
+   }
+  ],
+  "settings": {
+   "maxParallel": 3,
+   "allowPause": false,
+   "countBusinessEffort": false
+  },
+  "keptRank": null
+ },
+ "seed77097": {
+  "today": "2026-12-20",
+  "people": [
+   {
+    "id": "W0",
+    "firstName": "F0",
+    "lastName": "L0",
+    "availabilityDaysPerMonth": 5
+   },
+   {
+    "id": "W1",
+    "firstName": "F1",
+    "lastName": "L1",
+    "availabilityDaysPerMonth": 8
+   },
+   {
+    "id": "W2",
+    "firstName": "F2",
+    "lastName": "L2",
+    "availabilityDaysPerMonth": 5
+   }
+  ],
+  "projects": [
+   {
+    "id": "P0",
+    "itemNumber": 1,
+    "status": "waiting_list",
+    "effortIt": 9,
+    "effortBusiness": 2,
+    "progress": 0,
+    "score": 58,
+    "plannedStart": "2026-12-07",
+    "plannedEnd": "2027-01-08",
+    "actualStart": null,
+    "mode": "collaborative",
+    "it": {
+     "leadId": "W0",
+     "memberIds": [
+      "W0",
+      "W1"
+     ]
+    },
+    "business": {
+     "leadId": null,
+     "memberIds": []
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": "2027-01-11"
+   },
+   {
+    "id": "P1",
+    "itemNumber": 2,
+    "status": "in_testing",
+    "effortIt": 23,
+    "effortBusiness": 2,
+    "progress": 0,
+    "score": null,
+    "plannedStart": "2027-02-21",
+    "plannedEnd": "2027-07-09",
+    "actualStart": null,
+    "mode": "collaborative",
+    "it": {
+     "leadId": "W0",
+     "memberIds": [
+      "W2",
+      "W0"
+     ]
+    },
+    "business": {
+     "leadId": "W1",
+     "memberIds": [
+      "W1"
+     ]
+    },
+    "blockers": [
+     "P0",
+     "P0"
+    ],
+    "notBefore": null,
+    "deadline": "2027-03-22"
+   },
+   {
+    "id": "P2",
+    "itemNumber": 3,
+    "status": "planned",
+    "effortIt": 35,
+    "effortBusiness": 13,
+    "progress": 0,
+    "score": 42,
+    "plannedStart": "2027-04-26",
+    "plannedEnd": "2028-01-14",
+    "actualStart": null,
+    "mode": "collaborative",
+    "it": {
+     "leadId": "W2",
+     "memberIds": [
+      "W0"
+     ]
+    },
+    "business": {
+     "leadId": null,
+     "memberIds": []
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": null
+   },
+   {
+    "id": "P3",
+    "itemNumber": 4,
+    "status": "in_progress",
+    "effortIt": 18,
+    "effortBusiness": 13,
+    "progress": 40,
+    "score": 3,
+    "plannedStart": "2027-05-03",
+    "plannedEnd": "2027-03-12",
+    "actualStart": null,
+    "mode": "collaborative",
+    "it": {
+     "leadId": "W0",
+     "memberIds": [
+      "W0"
+     ]
+    },
+    "business": {
+     "leadId": "W1",
+     "memberIds": [
+      "W0",
+      "W1"
+     ]
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": null
+   },
+   {
+    "id": "P4",
+    "itemNumber": 5,
+    "status": "planned",
+    "effortIt": null,
+    "effortBusiness": 2,
+    "progress": 0,
+    "score": null,
+    "plannedStart": "2027-04-28",
+    "plannedEnd": "2027-02-18",
+    "actualStart": null,
+    "mode": "collaborative",
+    "it": {
+     "leadId": "W0",
+     "memberIds": [
+      "W2",
+      "W2"
+     ],
+     "shares": [
+      {
+       "personId": "W0",
+       "pct": 20
+      },
+      {
+       "personId": "W2",
+       "pct": 20
+      }
+     ]
+    },
+    "business": {
+     "leadId": "W1",
+     "memberIds": [
+      "W1"
+     ]
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": "2027-01-09"
+   },
+   {
+    "id": "P5",
+    "itemNumber": 6,
+    "status": "waiting_list",
+    "effortIt": 26,
+    "effortBusiness": 10,
+    "progress": 0,
+    "score": 81,
+    "plannedStart": "2026-12-07",
+    "plannedEnd": "2027-05-07",
+    "actualStart": null,
+    "mode": "independent",
+    "it": {
+     "leadId": "W1",
+     "memberIds": [
+      "W1",
+      "W1"
+     ]
+    },
+    "business": {
+     "leadId": null,
+     "memberIds": [],
+     "shares": []
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": "2027-05-08"
+   },
+   {
+    "id": "P6",
+    "itemNumber": 7,
+    "status": "waiting_list",
+    "effortIt": 2,
+    "effortBusiness": 10,
+    "progress": 0,
+    "score": null,
+    "plannedStart": "2027-05-10",
+    "plannedEnd": "2027-06-04",
+    "actualStart": null,
+    "mode": "independent",
+    "it": {
+     "leadId": "W1",
+     "memberIds": [
+      "W1"
+     ]
+    },
+    "business": {
+     "leadId": "W2",
+     "memberIds": []
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": null
+   },
+   {
+    "id": "P7",
+    "itemNumber": 8,
+    "status": "planned",
+    "effortIt": 17,
+    "effortBusiness": 10,
+    "progress": 0,
+    "score": null,
+    "plannedStart": "2027-01-11",
+    "plannedEnd": "2027-06-11",
+    "actualStart": null,
+    "mode": "collaborative",
+    "it": {
+     "leadId": "W1",
+     "memberIds": []
+    },
+    "business": {
+     "leadId": "W1",
+     "memberIds": [
+      "W0",
+      "W0"
+     ]
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": null
+   },
+   {
+    "id": "P8",
+    "itemNumber": 9,
+    "status": "planned",
+    "effortIt": 28,
+    "effortBusiness": 11,
+    "progress": 20,
+    "score": null,
+    "plannedStart": null,
+    "plannedEnd": "2027-04-23",
+    "actualStart": null,
+    "mode": "collaborative",
+    "it": {
+     "leadId": "W2",
+     "memberIds": []
+    },
+    "business": {
+     "leadId": null,
+     "memberIds": [
+      "W2",
+      "W1"
+     ]
+    },
+    "blockers": [],
+    "notBefore": null,
+    "deadline": "2026-12-27"
+   },
+   {
+    "id": "P9",
+    "itemNumber": 10,
+    "status": "on_hold",
+    "effortIt": 12,
+    "effortBusiness": 9,
+    "progress": 0,
+    "score": 33,
+    "plannedStart": "2026-11-11",
+    "plannedEnd": null,
+    "actualStart": null,
+    "mode": "collaborative",
+    "it": {
+     "leadId": "W1",
+     "memberIds": [
+      "W1"
+     ]
+    },
+    "business": {
+     "leadId": null,
+     "memberIds": []
+    },
+    "blockers": [
+     "P6",
+     "P4"
+    ],
+    "notBefore": null,
+    "deadline": null
+   }
+  ],
+  "settings": {
+   "maxParallel": 2,
+   "allowPause": false,
+   "countBusinessEffort": false
+  },
+  "keptRank": [
+   "P3",
+   "P1",
+   "P8",
+   "P5",
+   "P0",
+   "P2",
+   "P7",
+   "P6"
+  ],
+  "servedFirstInForce": null
+ }
+}

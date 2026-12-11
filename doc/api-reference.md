@@ -1894,6 +1894,17 @@ The cost of the time of a project or a request, recomputed at each read (nothing
   - Success response: `{ updated: number }`
   - Error response (HTTP 400):
     - `{ message: "Roadmap apply failed", code: "ROADMAP_APPLY_FAILED", details: [{ projectId, error }] }`
+- GET `/portfolio/planning/roadmap?tz=Europe/Paris` — the roadmap on opening, computed from the portfolio **[Requires: portfolio_planning:reader and portfolio_projects:reader]**
+  - Rights: the guard asks for `portfolio_planning:reader`, the route for `portfolio_projects:reader` too. A refusal is a 403 `MODULE_RIGHT_REQUIRED` whose `params.resource` names the right missing. A read: open to a frozen workspace.
+  - Reads the projects waiting, planned, in progress, in testing and on hold, their leads, named persons, entered shares (manual mode only, as the Effort tab), dependencies (a blocker done or cancelled is dropped), the contributor cards and the teams. Today is the day in `tz` (UTC by default). Default settings: 2 projects at once, business effort not counted, pause allowed; the starting order.
+  - Masking, applied to the whole response after the calculation:
+    - A project outside a Business Contributor's participation keeps its bars and its load under an opaque key of the response (`hidden-1`, `hidden-2`...), the same everywhere; no name, reference or id.
+    - Without `portfolio_reports:reader`, no person is named: every `who` is a team (`personId: null`, `teamId`, `persons` counted; `teamId: null` = no team) and `persons` is empty.
+  - Response (camelCase, codes and numbers, dates `YYYY-MM-DD`): `{ launch: 'open', today, weekZero, settings, readsPersons, projects, onHold, capacity, weeks, idleTotal, maxFront, missing, teams, persons }`
+    - `projects`: in order, each `{ key, id, ref, name, status, mode, plannedStart, plannedEnd, blockers, deadline, notBefore, rank, start, firstWork, end, partialEnd, noDates, reason, parts, heldBy, servedFirst, deadlineGapWeeks, deadlineMissing, deadlineLateBecause, againstCurrent }`; `deadline` and `notBefore` are null for now.
+    - `weeks`: `{ monday, load: [{ who, projectKey, days }], idle: [{ who, days }] }`; `capacity`: `[{ who, daysPerWeek }]`.
+    - `missing`: `excluded` (projects not computed, with their code), `signals` (`lead_only`, `started_without_progress`), `shareGaps`, `withoutCard` (persons with work and no contributor card), `defaultAvailability` (availability still 5 days a month).
+    - `teams`: `[{ id, name }]`; `persons` (with the reports only): `[{ id, firstName, lastName, ref: 'MEM-4' | null, teamId }]`.
 
 ### Effort Allocations
 - GET `/portfolio/projects/:id/effort-allocations/:effortType` — get allocations for a project **[Requires: portfolio_projects:reader]**
