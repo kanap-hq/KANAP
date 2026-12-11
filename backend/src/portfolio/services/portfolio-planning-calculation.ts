@@ -66,7 +66,7 @@ export interface UnscheduledReason {
   code: UnscheduledCode;
   /** no_availability: the persons without availability. */
   persons?: string[];
-  /** blocked or loop: the blockers that never finish. */
+  /** blocked or loop: the blockers that never finish; beyond_horizon: those not finished by then. */
   blockers?: string[];
   /** unstaffed_side: the side without anyone and its days not planned. */
   side?: 'it' | 'business';
@@ -617,6 +617,8 @@ export function planPortfolio(
     const finished = units.filter((u) => r.unitEnd[u.key] != null).map((u) => r.unitEnd[u.key]);
     if (endWeek == null && finished.length) partialEndWeek = Math.max(...finished);
     const beyondHorizon = units.some((u) => !u.blocked && r.restU[u.key] > EPS);
+    // Beyond the horizon because of a blocker not finished by then: it is named.
+    const unfinished = (item.after || []).filter((b) => U.unitsOf[b]?.some((u) => r.restU[u.key] > EPS));
     // Who holds the date: the persons whose part finishes last (independent), or the person
     // who set the pace most weeks (collaborative; a tied week counts for each tied person);
     // on equal weeks, the most loaded against her capacity, then the name order.
@@ -653,7 +655,7 @@ export function planPortfolio(
       firstWorkWeek: r.firstWork[id] ?? null,
       endWeek,
       partialEndWeek,
-      reason: U.unscheduled[id] ?? (beyondHorizon ? { code: 'beyond_horizon' } : null),
+      reason: U.unscheduled[id] ?? (beyondHorizon ? { code: 'beyond_horizon', ...(unfinished.length ? { blockers: unfinished } : {}) } : null),
       parts,
       heldBy,
       servedFirst: units.some((u) => laneSet.has(u.key)),

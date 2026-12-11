@@ -205,7 +205,9 @@ function theCalculationAlwaysFinishes() {
   assert.equal(slow.projects.A.missing[0].personId, 'X');
   assert.ok(Math.abs(slow.projects.A.missing[0].days - (40 - 2.4 / 52)) < 1e-6, String(slow.projects.A.missing[0].days));
   // Not before 2206: no place, no start, end unknown; B is week 0 and no empty week follows.
-  const far = plan([{ id: 'A', it: { X: 2 }, notBefore: '2206-03-01' }, { id: 'B', it: { X: 2 } }], { X: 2 });
+  // C waits for A: beyond the horizon too, and it names A.
+  const far = plan([{ id: 'A', it: { X: 2 }, notBefore: '2206-03-01' }, { id: 'B', it: { X: 2 } }, { id: 'C', it: { X: 2 }, after: ['A'] }], { X: 2 });
+  assert.deepEqual(far.projects.C.reason, { code: 'beyond_horizon', blockers: ['A'] });
   assert.deepEqual([far.projects.A.startWeek, far.projects.A.endWeek, far.projects.A.reason], [null, null, { code: 'beyond_horizon' }]);
   assert.deepEqual([far.projects.B.endWeek, far.weeks], [0, 1]);
   // A capacity of 1.2e-6 day a week advances by less than the rounding: end unknown, at once.
