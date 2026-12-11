@@ -258,8 +258,14 @@ async function testValidateAndReopen(h: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(v1.number, 1);
   assert.equal(v1.created_by, s.users.admin);
   assert.deepEqual(v1.served_first, [{ projectId: s.projects.d, personId: null }], 'the version keeps the parts served first');
-  assert.deepEqual(v1.projects.map((p: any) => p.projectId), [...proposed.projects.map((p) => p.id), s.projects.h], 'the version keeps the order, a project on hold named by no order last');
-  assert.deepEqual(v1.projects.at(-1), { projectId: s.projects.h, rank: 5, start: null, end: null }, 'a project not computed: no dates in the version');
+  assert.deepEqual(v1.projects.map((p: any) => p.projectId), proposed.projects.map((p) => p.id), 'the version keeps the order; H, on hold and named by no order, is not kept');
+
+  // H resumes: it enters where a new project would (rule 3.3), above A, the first one the starting order places after it.
+  await runner.query(`UPDATE portfolio_projects SET status = 'planned' WHERE id = $1`, [s.projects.h]);
+  const resumed = (await call(h, runner, s.tenantId, s.users.admin, 'getPlanningRoadmap')).projects.map((p) => p.id);
+  assert.deepEqual(resumed, [s.projects.s, s.projects.h, s.projects.a, s.projects.b, s.projects.d].filter((id) => resumed.includes(id)), 'H resumed enters as a new project');
+  assert.equal(resumed.indexOf(s.projects.h), resumed.indexOf(s.projects.a) - 1);
+  await runner.query(`UPDATE portfolio_projects SET status = 'on_hold' WHERE id = $1`, [s.projects.h]);
 
   // The dates written: the proposal's, the start of a started project kept.
   const a = byId(proposed, s.projects.a)!;
@@ -290,6 +296,7 @@ async function testValidateAndReopen(h: Harness, runner: QueryRunner, s: Seed) {
   assert.deepEqual(all.map((v: any) => v.number), [0, 1, 2]);
   const order2 = all[2].projects.map((p: any) => p.projectId);
   assert.equal(order2.indexOf(s.projects.h), order2.indexOf(s.projects.a) - 1, 'H kept where the order sent placed it');
+  assert.deepEqual(all[2].projects.find((p: any) => p.projectId === s.projects.h), { projectId: s.projects.h, rank: order2.indexOf(s.projects.h) + 1, start: null, end: null }, 'a project not computed: no dates in the version');
   assert.deepEqual(await storedDates(runner, s.projects.h), { start: '2026-05-04', end: '2026-06-26' }, 'nothing written on a project not computed');
 }
 

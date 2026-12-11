@@ -120,9 +120,9 @@ function writtenDates(r: RoadmapProject, p: PlanningProject): { start: string | 
 
 /**
  * The order a version keeps: the projects computed, in their order, and those read but not computed
- * (on hold, without effort) at the place they held in the first of `references` that names them (the
- * order sent, then the one in force): just above the first project placed after them there. A
- * project no reference names goes last.
+ * (on hold, without effort) that the first of `references` names (the order sent, then the one in
+ * force), at their place there: just above the first project placed after them. A project no
+ * reference names is not kept: when it comes back, it enters as a new project does.
  */
 function versionOrder(order: string[], notComputed: string[], references: Array<string[] | null>): string[] {
   const out = [...order];
@@ -135,7 +135,7 @@ function versionOrder(order: string[], notComputed: string[], references: Array<
     }
     left = left.filter((x) => !at.has(x));
   }
-  return [...out, ...left];
+  return out;
 }
 
 /** One version and its projects, in two statements. */
