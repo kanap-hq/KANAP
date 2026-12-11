@@ -193,10 +193,14 @@ describe('Application workspace, recette C1a', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('link', { name: 'Armor feed' })).toHaveAttribute('href', '/it/interfaces/INT-1/overview');
     expect(screen.queryByText(/errors:APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS/)).toBeNull();
+    const interfaceReads = () => mocked.get.mock.calls.filter(([url]) => url === '/interfaces/by-application/app-1').length;
+    const readsBefore = interfaceReads();
     fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.remove' }));
     await waitFor(() => expect(mocked.put).toHaveBeenCalledTimes(2));
     expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/companies-and-departments', { all_companies: false, company_ids: [], department_ids: [], removal_fingerprint: 'fp-1' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // The Interfaces tab and its count read the interfaces again, without a reload.
+    await waitFor(() => expect(interfaceReads()).toBe(readsBefore + 1));
   });
 
   it('reads the chosen departments from the lookup route, never from the department record', async () => {

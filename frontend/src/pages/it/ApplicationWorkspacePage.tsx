@@ -334,6 +334,7 @@ function ApplicationProperties({
 }) {
   const { t } = useTranslation(['it', 'common']);
   const feedback = useApplicationFeedback();
+  const queryClient = useQueryClient();
   const { byField } = useItOpsEnumOptions();
   const categoryOptions = byField.applicationCategory || [];
   // Rule P7: the categories still offered, plus the one the application holds.
@@ -391,6 +392,8 @@ function ApplicationProperties({
       // The users derived from the audience change with it.
       const refreshed = await api.get<ApplicationDetail>(`/applications/${app.id}`, { params: { include: 'deployments,support' } }).catch(() => null);
       if (refreshed) onLocalUpdate(() => refreshed.data);
+      // A confirmed removal deleted or restricted interfaces: the Interfaces tab and its count read them again.
+      if (removalFingerprint) void queryClient.invalidateQueries({ queryKey: ['application-workspace-interfaces', app.id] });
     } catch (err) {
       const answer = (err as { response?: { status?: number; data?: { code?: string; removal?: CompanyRemoval } } })?.response;
       if (answer?.data?.removal && ['APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', 'APPLICATION_COMPANY_REMOVAL_CHANGED', 'APPLICATION_COMPANY_REMOVAL_FORBIDDEN'].includes(answer.data.code ?? '')) {
@@ -398,7 +401,7 @@ function ApplicationProperties({
       }
       feedback.error(getApiErrorMessage(err, t, t('messages.saveAudienceFailed')));
     }
-  }, [app.id, feedback, onLocalUpdate, t]);
+  }, [app.id, feedback, onLocalUpdate, queryClient, t]);
   const savedAudience = React.useMemo<ApplicationAudience>(() => ({
     all_companies: !!app.all_companies,
     company_ids: (app.companies || []).map((row) => row.company_id).filter(Boolean),
