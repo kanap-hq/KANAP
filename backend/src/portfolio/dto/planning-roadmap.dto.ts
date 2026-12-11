@@ -38,7 +38,7 @@ export interface PlanningRoadmapProjectHeader {
   plannedEnd: string | null;
   /** Keys of the projects this one waits for (a blocker done or cancelled is not one). */
   blockers: string[];
-  /** Mandatory deadline and "not before": not stored yet, always null. */
+  /** The project's deadline and its "not before" date (`YYYY-MM-DD`), null when not set. */
   deadline: string | null;
   notBefore: string | null;
 }
