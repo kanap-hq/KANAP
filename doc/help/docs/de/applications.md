@@ -220,7 +220,7 @@ Wenn Sie einen Verantwortlichen, einen Geschäftsprozess, eine Suite oder einen 
 **Unternehmen und Abteilungen**: wer die Anwendung nutzt.
 
 - **Unternehmen**: Wählen Sie ein oder mehrere Unternehmen. Jedes Unternehmen und jede Abteilung zeigt die Referenz, etwa `COMP-3` oder `DEPT-4`, neben dem Namen, und die Eingabe der Referenz findet den Datensatz.
-- **Gesamter Konzern**, oben in der Liste: Die Anwendung wird von allen Unternehmen genutzt, auch von den später angelegten.
+- **Gesamter Konzern**, oben in der Liste: Die Anwendung wird von allen Unternehmen genutzt, auch von den später angelegten. Wenn Sie **Gesamter Konzern** abwählen, werden alle Unternehmen und Abteilungen entfernt: Wählen Sie dann die gewünschten Unternehmen.
 - **Abteilungen**: Die Liste bietet die Abteilungen der gewählten Unternehmen an, nach Unternehmen gruppiert, wenn es mehrere sind. Ein Unternehmen ohne gewählte Abteilung zählt ganz (das Feld zeigt dann **Alle Abteilungen**). Ein Unternehmen mit gewählten Abteilungen zählt nur über diese Abteilungen.
 - Eine Anwendung ohne Unternehmen bedeutet, dass noch niemand angegeben hat, wer sie nutzt. Um alle Unternehmen abzudecken, wählen Sie **Gesamter Konzern**. Der Wert **Keine** im Filter **Unternehmen** der Liste findet die Anwendungen ohne Unternehmen.
 - Die Benutzerzahl steht in einer Zeile unter den Abteilungen, zum Beispiel „250 Benutzer“. Klicken Sie darauf, um die **Berechnungsmethode** zu öffnen: **Abgeleitet** zählt die IT-Benutzer jedes ganz gezählten Unternehmens und die Mitarbeiterzahl jeder gewählten Abteilung, für das laufende Jahr oder das nächstliegende Jahr mit Daten. **Manuell** übernimmt die Zahl, die Sie unter **Manuelle Benutzer** eingeben.
@@ -824,7 +824,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad deklariert auch eine Technologie für eine Anwendung oder entfernt sie, mit ihrer Version und, wenn Sie es verlangen, auf den Deployment-Servern der Anwendung. Dazu brauchen Sie das Recht, Anwendungen zu lesen, und die Stufe Mitglied für die Infrastruktur. Ein Business Contributor tut dies nur für die Anwendungen, an denen er beteiligt ist. Kad verknüpft kein Betriebssystem: Erfassen Sie es auf der Seite des Servers. Jede Änderung kommt als Vorschau, die Sie genehmigen. Wenn Sie Kad bitten, sie rückgängig zu machen, stellt es genau das wieder her, was es geändert hat. Eine dabei angelegte Version bleibt bei der Technologie.
 
-Kad liest die Unternehmen und Abteilungen einer Anwendung und ändert sie, jede Änderung als Vorschau, die Sie genehmigen. Er kann auch **Gesamter Konzern** wählen. Ändert das Entfernen eines Unternehmens Schnittstellen, listet seine Vorschau die Schnittstellen auf, die das Unternehmen verlieren, und die gelöschten.
+Kad liest die Unternehmen und Abteilungen einer Anwendung und ändert sie, jede Änderung als Vorschau, die Sie genehmigen. Er kann auch **Gesamter Konzern** wählen oder entfernen: Die Anwendung hat dann kein Unternehmen und keine Abteilung mehr, wie auf ihrer Seite. Ändert das Entfernen eines Unternehmens Schnittstellen, listet seine Vorschau die Schnittstellen auf, die das Unternehmen verlieren, und die gelöschten.
 
 Kad setzt Kategorie, Lebenszyklus und Zugriffsmethoden einer Anwendung über ihren Namen oder ihren Code. Einen nicht mehr angebotenen Wert lehnt Kad ab, außer die Anwendung hat ihn bereits, und listet die zulässigen Werte auf.
 

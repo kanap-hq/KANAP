@@ -220,7 +220,7 @@ Removing an owner, a business process, a suite or a support contact shows a mess
 **Companies and departments**: who uses the application.
 
 - **Companies**: pick one or more companies. Each company and department shows its reference, such as `COMP-3` or `DEPT-4`, next to its name, and typing the reference finds it.
-- **Whole group**, at the top of the list: the application is used by every company, including the companies created later.
+- **Whole group**, at the top of the list: the application is used by every company, including the companies created later. Unticking **Whole group** removes every company and department: then choose the companies you want.
 - **Departments**: the list offers the departments of the companies chosen, grouped by company when there are several. A company with no department chosen counts whole (the field then shows **All departments**). A company with departments chosen counts by those departments only.
 - An application with no company means that nobody has said yet who uses it. To cover every company, choose **Whole group**. The **None** value of the **Companies** filter in the list finds the applications without a company.
 - The number of users shows in a line under the departments, for example "250 users". Click it to open the **Calculation method**: **Derived** counts the IT users of each company counted whole and the headcount of each department chosen, for the current year or the nearest year with data. **Manual** takes the number you type in **Manual users**.
@@ -824,7 +824,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad also declares a technology on an application, or removes it, with its version and, if you ask, on the application's deployment servers. This needs the right to read applications and the Member level on infrastructure. A Business Contributor does it only on the applications they take part in. Kad does not link an operating system: set it on the server's page. Every change comes as a preview that you approve. When you ask Kad to undo it, it puts back exactly what it changed. A version created along the way stays on the technology.
 
-Kad reads the companies and departments of an application and changes them, each change as a preview that you approve. It can also choose **Whole group**. When removing a company changes interfaces, its preview lists the interfaces that lose the company and those deleted.
+Kad reads the companies and departments of an application and changes them, each change as a preview that you approve. It can also choose **Whole group**, or remove it: the application then has no company and no department, as on its page. When removing a company changes interfaces, its preview lists the interfaces that lose the company and those deleted.
 
 Kad sets the category, the lifecycle and the access methods of an application by their name or their code. It refuses a value no longer offered, unless the application already has it, and lists the values allowed.
 

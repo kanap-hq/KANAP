@@ -220,7 +220,7 @@ Al quitar un responsable, un proceso de negocio, una suite o un contacto de sopo
 **Empresas y departamentos**: quién usa la aplicación.
 
 - **Empresas**: elija una o varias empresas. Cada empresa y cada departamento muestra su referencia, por ejemplo `COMP-3` o `DEPT-4`, junto a su nombre, y escribir la referencia encuentra ese registro.
-- **Todo el grupo**, al principio de la lista: la aplicación la usan todas las empresas, incluidas las creadas más adelante.
+- **Todo el grupo**, al principio de la lista: la aplicación la usan todas las empresas, incluidas las creadas más adelante. Desmarcar **Todo el grupo** quita todas las empresas y todos los departamentos: elija después las empresas que desee.
 - **Departamentos**: la lista ofrece los departamentos de las empresas elegidas, agrupados por empresa cuando hay varias. Una empresa sin departamento elegido cuenta entera (el campo muestra entonces **Todos los departamentos**). Una empresa con departamentos elegidos cuenta solo por esos departamentos.
 - Una aplicación sin empresa significa que nadie ha indicado todavía quién la usa. Para cubrir todas las empresas, elija **Todo el grupo**. El valor **Ninguna** del filtro **Empresas** de la lista encuentra las aplicaciones sin empresa.
 - El número de usuarios aparece en una línea bajo los departamentos, por ejemplo «250 usuarios». Haga clic en él para abrir el **Método de cálculo**: **Derivado** cuenta los usuarios IT de cada empresa contada entera y la plantilla de cada departamento elegido, en el año en curso o el año más cercano con datos. **Manual** toma el número indicado en **Usuarios manuales**.
@@ -824,7 +824,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad también declara una tecnología en una aplicación, o la quita, con su versión y, si usted lo pide, en los servidores de despliegue de la aplicación. Para ello necesita el derecho de leer las aplicaciones y el nivel Miembro en la infraestructura. Un Business Contributor solo lo hace en las aplicaciones en las que participa. Kad no vincula un sistema operativo: indíquelo en la página del servidor. Cada cambio llega como una vista previa que usted aprueba. Cuando pide a Kad que lo deshaga, restablece exactamente lo que cambió. Una versión creada de paso se queda en la tecnología.
 
-Kad lee las empresas y departamentos de una aplicación y los cambia, cada cambio como una vista previa que usted aprueba. También puede elegir **Todo el grupo**. Cuando quitar una empresa cambia interfaces, su vista previa lista las interfaces que pierden la empresa y las que se eliminan.
+Kad lee las empresas y departamentos de una aplicación y los cambia, cada cambio como una vista previa que usted aprueba. También puede elegir **Todo el grupo**, o quitarlo: la aplicación ya no tiene ninguna empresa ni ningún departamento, como en su página. Cuando quitar una empresa cambia interfaces, su vista previa lista las interfaces que pierden la empresa y las que se eliminan.
 
 Kad define la categoría, el ciclo de vida y los métodos de acceso de una aplicación por su nombre o su código. Rechaza un valor que ya no se propone, salvo si la aplicación ya lo tiene, y lista los valores permitidos.
 

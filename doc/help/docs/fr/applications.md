@@ -220,7 +220,7 @@ Le retrait d'un responsable, d'un processus métier, d'une suite ou d'un contact
 **Sociétés et départements** : qui utilise l'application.
 
 - **Sociétés** : choisissez une ou plusieurs sociétés. Chaque société et chaque département montre sa référence, par exemple `COMP-3` ou `DEPT-4`, à côté de son nom, et saisir la référence le trouve.
-- **Tout le groupe**, en tête de liste : l'application est utilisée par toutes les sociétés, y compris celles créées plus tard.
+- **Tout le groupe**, en tête de liste : l'application est utilisée par toutes les sociétés, y compris celles créées plus tard. Décocher **Tout le groupe** retire toutes les sociétés et tous les départements : choisissez ensuite les sociétés voulues.
 - **Départements** : la liste propose les départements des sociétés choisies, regroupés par société quand il y en a plusieurs. Une société sans département choisi compte entière (le champ affiche alors **Tous les départements**). Une société avec des départements choisis compte par ces seuls départements.
 - Une application sans société signifie que personne n'a encore dit qui l'utilise. Pour couvrir toutes les sociétés, choisissez **Tout le groupe**. La valeur **Aucune** du filtre **Sociétés** de la liste retrouve les applications sans société.
 - Le nombre d'utilisateurs s'affiche sur une ligne sous les départements, par exemple « 250 utilisateurs ». Cliquez dessus pour ouvrir la **Méthode de calcul** : **Dérivé** compte les utilisateurs IT de chaque société comptée entière et l'effectif de chaque département choisi, sur l'année en cours ou l'année la plus proche qui a des données. **Manuel** prend le nombre saisi dans **Utilisateurs manuels**.
@@ -824,7 +824,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad déclare aussi une technologie sur une application, ou la retire, avec sa version et, si vous le demandez, sur les serveurs de déploiement de l'application. Il faut pour cela le droit de lire les applications et le niveau Membre sur l'infrastructure. Un Business Contributor ne le fait que sur les applications auxquelles il participe. Kad ne lie pas un système d'exploitation : renseignez-le sur la page du serveur. Chaque modification arrive sous forme d'aperçu que vous approuvez. Quand vous demandez à Kad de l'annuler, il remet exactement ce qu'il a changé. Une version créée au passage reste sur la technologie.
 
-Kad lit les sociétés et départements d'une application et les modifie, chaque modification sous forme d'aperçu que vous approuvez. Il peut aussi choisir **Tout le groupe**. Quand retirer une société modifie des interfaces, son aperçu liste les interfaces qui perdent la société et celles qui sont supprimées.
+Kad lit les sociétés et départements d'une application et les modifie, chaque modification sous forme d'aperçu que vous approuvez. Il peut aussi choisir **Tout le groupe**, ou le retirer : l'application n'a alors plus aucune société ni aucun département, comme sur sa page. Quand retirer une société modifie des interfaces, son aperçu liste les interfaces qui perdent la société et celles qui sont supprimées.
 
 Kad définit la catégorie, le cycle de vie et les méthodes d'accès d'une application par leur nom ou leur code. Il refuse une valeur qui n'est plus proposée, sauf si l'application l'a déjà, et liste les valeurs autorisées.
 
