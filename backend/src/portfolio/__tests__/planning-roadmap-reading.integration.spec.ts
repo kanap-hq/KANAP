@@ -44,9 +44,13 @@ type Account = 'planningAdmin' | 'portfolioMember' | 'itMember' | 'planningOnly'
 type Seed = {
   tenantId: string;
   users: Record<Account, string>;
-  people: { x: string; y: string; z: string };
+  people: { x: string; y: string; z: string; w: string };
   team: string;
-  projects: { p1: string; p2: string; p3: string; p4: string; p5: string; p6: string };
+  projects: { p1: string; p2: string; p3: string; p4: string; p5: string; p6: string; p7: string };
+  /** Ids, names and references of every project but P3 (the Business Contributors' own one). */
+  foreignSecrets: string[];
+  /** Ids, names and `MEM-` references of every person of the workspace. */
+  personSecrets: string[];
 };
 
 async function createHarness(): Promise<Harness> {
@@ -104,11 +108,11 @@ async function user(runner: QueryRunner, tenantId: string, first: string, last: 
   return id;
 }
 
-type ProjectSpec = { item: number; name: string; status: string; mode: 'independent' | 'collaborative'; effort: number | null; lead?: string; manual?: boolean };
+type ProjectSpec = { item: number; name: string; status: string; mode: 'independent' | 'collaborative'; effort: number | null; lead?: string; manual?: boolean; plannedEnd?: string };
 const project = (runner: QueryRunner, tenantId: string, p: ProjectSpec) => insertId(runner,
-  `INSERT INTO portfolio_projects (tenant_id, item_number, name, status, scheduling_mode, estimated_effort_it, it_lead_id, it_effort_allocation_mode)
-   VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-  [tenantId, p.item, p.name, p.status, p.mode, p.effort, p.lead ?? null, p.manual ? 'manual' : 'auto']);
+  `INSERT INTO portfolio_projects (tenant_id, item_number, name, status, scheduling_mode, estimated_effort_it, it_lead_id, it_effort_allocation_mode, planned_end)
+   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+  [tenantId, p.item, p.name, p.status, p.mode, p.effort, p.lead ?? null, p.manual ? 'manual' : 'auto', p.plannedEnd ?? null]);
 
 /** A second workspace, seeded first: its project and its person must never reach the first one. */
 async function seedOtherTenant(runner: QueryRunner) {
@@ -146,13 +150,14 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     x: await user(runner, tenantId, 'Maelys', 'Quemener', [r.tasks]),
     y: await user(runner, tenantId, 'Tanguy', 'Riouallon', [r.tasks]),
     z: await user(runner, tenantId, 'Yuna', 'Sanscarte', [r.tasks]), // named, no contributor card
+    w: await user(runner, tenantId, 'Erwan', 'Kerdoncuff', [r.tasks]),
   };
   const team = await insertId(runner, `INSERT INTO portfolio_teams (tenant_id, name) VALUES ($1, 'Equipe Odet')`, [tenantId]);
   // 2 days a week each, in days a month (8.7 a month gives 2.008 a week: the same weeks as 2).
   await runner.query(
     `INSERT INTO portfolio_team_member_configs (tenant_id, user_id, team_id, project_availability, item_number)
-     VALUES ($1, $2, $4, 8.7, 71), ($1, $3, NULL, 8.7, 72)`,
-    [tenantId, people.x, people.y, team],
+     VALUES ($1, $2, $4, 8.7, 71), ($1, $3, NULL, 8.7, 72), ($1, $5, $4, 8.7, 73)`,
+    [tenantId, people.x, people.y, team, people.w],
   );
   // C10: P1 independent X 2 + Y 6 (shares entered), P2 X 2 after P1 (its lead alone), P3 X 2 (named).
   const p1 = await project(runner, tenantId, { item: 51, name: 'Refonte confidentielle', status: 'waiting_list', mode: 'independent', effort: 8, manual: true });
@@ -161,6 +166,8 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   const p4 = await project(runner, tenantId, { item: 54, name: 'Chantier en pause', status: 'on_hold', mode: 'collaborative', effort: 3, lead: people.y });
   const p5 = await project(runner, tenantId, { item: 55, name: 'Projet sans fiche', status: 'waiting_list', mode: 'collaborative', effort: 3 });
   const p6 = await project(runner, tenantId, { item: 56, name: 'Projet termine', status: 'done', mode: 'collaborative', effort: 3, lead: people.x });
+  // Late on its end in force, on W alone (C10 untouched).
+  const p7 = await project(runner, tenantId, { item: 57, name: 'Inventaire en retard', status: 'waiting_list', mode: 'collaborative', effort: 4, lead: people.w, plannedEnd: '2026-01-30' });
   await runner.query(
     `INSERT INTO portfolio_project_effort_allocations (tenant_id, project_id, user_id, effort_type, allocation_pct)
      VALUES ($1, $2, $3, 'it', 25), ($1, $2, $4, 'it', 75)`,
@@ -181,7 +188,15 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   await blocks(p2, p1);
   await blocks(p3, p6); // done: holds nothing back
   await blocks(p5, p4); // on hold: transmitted
-  return { tenantId, users, people, team, projects: { p1, p2, p3, p4, p5, p6 } };
+  const projects = { p1, p2, p3, p4, p5, p6, p7 };
+  const foreignSecrets = [
+    p1, 'Refonte confidentielle', 'PRJ-51', p2, 'Migration secrete', 'PRJ-52', p4, 'Chantier en pause', 'PRJ-54',
+    p5, 'Projet sans fiche', 'PRJ-55', p6, 'Projet termine', 'PRJ-56', p7, 'Inventaire en retard', 'PRJ-57',
+  ];
+  const userRows: Array<{ id: string; first_name: string; last_name: string }> = await runner.query(
+    `SELECT id, first_name, last_name FROM users WHERE tenant_id = $1`, [tenantId]);
+  const personSecrets = [...userRows.flatMap((u) => [u.id, u.first_name, u.last_name]), 'MEM-71', 'MEM-72', 'MEM-73'];
+  return { tenantId, users, people, team, projects, foreignSecrets, personSecrets };
 }
 
 /** The route as a request reaches it: the real permission guard, then the controller. */
@@ -215,29 +230,35 @@ function assertNamed(r: PlanningRoadmapResponse, s: Seed, label: string) {
 
 function assertNoPersonNamed(r: PlanningRoadmapResponse, s: Seed, label: string) {
   const text = JSON.stringify(r);
-  for (const hidden of [s.people.x, s.people.y, s.people.z, 'Maelys', 'Quemener', 'Riouallon', 'Sanscarte', 'MEM-71']) {
+  for (const hidden of s.personSecrets) {
     assert.ok(!text.includes(hidden), `${label}: no person (${hidden})`);
   }
   assert.equal(r.readsPersons, false, `${label}: by team`);
   assert.deepEqual(r.teams, [{ id: s.team, name: 'Equipe Odet' }], `${label}: the teams`);
-  assert.ok(r.capacity.some((c) => c.who.teamId === s.team && c.who.persons === 1), `${label}: capacity by team`);
+  assert.ok(r.capacity.some((c) => c.who.teamId === s.team && c.who.persons === 2), `${label}: capacity by team (X and W)`);
 }
 
 function assertForeignHidden(r: PlanningRoadmapResponse, s: Seed, label: string) {
   const text = JSON.stringify(r);
-  for (const hidden of [s.projects.p1, 'Refonte confidentielle', 'PRJ-51', s.projects.p2, 'Migration secrete', 'PRJ-52', s.projects.p4, 'Chantier en pause']) {
+  for (const hidden of s.foreignSecrets) {
     assert.ok(!text.includes(hidden), `${label}: no foreign project (${hidden})`);
   }
   const own = byRef(r, 'PRJ-53');
   assert.equal(own?.name, 'Portail des cidres', `${label}: own project named`);
   // The foreign projects keep their bars under an opaque key, the same in the load.
   const foreign = r.projects.filter((p) => p.id == null);
-  assert.equal(foreign.length, 3, `${label}: P1, P2, P5 hidden`);
+  assert.equal(foreign.length, 4, `${label}: P1, P2, P5, P7 hidden`);
   const loadKeys = new Set(r.weeks.flatMap((w) => w.load.map((l) => l.projectKey)));
   for (const p of foreign) assert.match(p.key, /^hidden-\d+$/);
   assert.ok(foreign.filter((p) => p.end).every((p) => loadKeys.has(p.key)), `${label}: hidden projects carry their load`);
   const p2 = foreign.find((p) => p.rank === 2);
   assert.deepEqual(p2?.blockers, [foreign.find((p) => p.rank === 1)?.key], `${label}: P2 waits for P1, by key`);
+  // P7 is late on its end in force: the late code and its weeks stay, who holds it as the view allows.
+  const late = foreign.find((p) => p.againstCurrent.code === 'late');
+  assert.ok(late && (late.againstCurrent.weeks ?? 0) > 0, `${label}: the late foreign project`);
+  const holder = late.againstCurrent.who;
+  if (r.readsPersons) assert.equal(holder?.personId, s.people.w, `${label}: late because of W`);
+  else assert.deepEqual(holder, { personId: null, teamId: s.team, persons: 1 }, `${label}: late because of a person of the team`);
 }
 
 async function testRefusals(h: Harness, runner: QueryRunner, s: Seed) {
@@ -268,7 +289,11 @@ async function testNumbers(h: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(p5?.end, null);
   assert.deepEqual(r.onHold.map((p) => p.ref), ['PRJ-54']);
   assert.deepEqual(r.missing.withoutCard, [{ personId: s.people.z, teamId: null, persons: 1 }]);
-  assert.deepEqual(r.missing.signals, [{ code: 'lead_only', projectKey: s.projects.p2, side: 'it' }]);
+  assert.deepEqual(r.missing.signals, [
+    { code: 'lead_only', projectKey: s.projects.p2, side: 'it' },
+    { code: 'lead_only', projectKey: s.projects.p7, side: 'it' },
+  ]);
+  assert.equal(byRef(r, 'PRJ-57')?.againstCurrent.code, 'late');
   assert.ok(!r.projects.some((p) => p.ref === 'PRJ-56'), 'a done project is not read');
 }
 

@@ -129,8 +129,31 @@ function testPersonsBecomeTeams() {
   assert.deepEqual(masked.teams, [{ id: TEAM, name: 'Infrastructure' }]);
 }
 
+/** Deadlines under the mask: who misses days becomes a team, the deadline served first an opaque key. */
+function testDeadlinesUnderTheMask() {
+  const LONG = 'dddddddd-0000-4000-8000-000000000001';
+  const SHORT = 'dddddddd-0000-4000-8000-000000000002'; // foreign
+  const lead = (id: string, n: number, effort: number, deadline: string) =>
+    project(id, n, { effortIt: effort, deadline, it: { leadId: ANNE, memberIds: [], shares: null } });
+  const deadlines: PlanningInput = { ...input, people: [input.people[0]], projects: [lead(LONG, 1, 20, '2026-12-18'), lead(SHORT, 2, 3, '2026-12-25')] };
+  const r = computeRoadmap(deadlines, 'open');
+  const named = presentRoadmap(r, { ...data, input: deadlines }, { readableProjectIds: new Set([LONG, SHORT]), readsPersons: true });
+  const hiddenView = presentRoadmap(r, { ...data, input: deadlines }, { readableProjectIds: new Set([LONG]), readsPersons: false });
+  const longNamed = named.projects.find((p) => p.key === LONG);
+  assert.deepEqual(longNamed?.deadlineLateBecause, [SHORT], 'the case: SHORT served before LONG');
+  assert.deepEqual(longNamed?.deadlineMissing.map((m) => m.who.personId), [ANNE], 'the case: Anne misses days');
+  const long = hiddenView.projects.find((p) => p.key === LONG);
+  const short = hiddenView.projects.find((p) => p.key !== LONG);
+  assert.match(short?.key ?? '', /^hidden-\d+$/);
+  assert.deepEqual(long?.deadlineLateBecause, [short?.key], 'late because of the foreign deadline, by its key');
+  assert.deepEqual(long?.deadlineMissing, [{ who: { personId: null, teamId: TEAM, persons: 1 }, days: longNamed?.deadlineMissing[0].days }]);
+  const text = JSON.stringify(hiddenView);
+  for (const secret of [SHORT, ANNE, 'Anne', 'Arzel', 'MEM-7']) assert.ok(!text.includes(secret), `deadlines: no ${secret}`);
+}
+
 testTotalLoadUnchanged();
 testNothingForeignLeaks();
 testOneOpaqueKeyPerProject();
 testPersonsBecomeTeams();
+testDeadlinesUnderTheMask();
 console.log('portfolio-planning-present.spec: ok');
