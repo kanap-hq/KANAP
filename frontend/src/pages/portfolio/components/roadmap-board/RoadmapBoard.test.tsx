@@ -134,6 +134,23 @@ describe('RoadmapBoard', () => {
     expect(projectRows().filter((row) => row.querySelector('.rb-late'))).toHaveLength(0);
   });
 
+  it('writes the gap the answer gives, counted from Friday to Friday by the server', () => {
+    renderBoard(roadmap({
+      projects: [
+        // 176 days apart (25.1 weeks), but the last Friday by Thursday 17 December is the 11th: 26 weeks.
+        project('p-a', 1, { end: '2027-06-11', plannedEnd: '2026-12-17', againstCurrent: { code: 'late', weeks: 26 } }),
+        // Ends Friday 25 December; the end in force, Thursday 31, holds until Friday 25: equal.
+        project('p-b', 2, { end: '2026-12-25', plannedEnd: '2026-12-31', againstCurrent: { code: 'holds', weeks: 0 } }),
+        project('p-c', 3, { end: '2026-12-25', plannedEnd: '2027-01-29', againstCurrent: { code: 'holds', weeks: -5 } }),
+      ],
+    }));
+    const [a, b, c] = projectRows();
+    expect(within(a).getByText('+26 wk')).toBeInTheDocument();
+    expect(a).toHaveAccessibleName(/26 weeks late/);
+    expect(within(b).getByText('=')).toBeInTheDocument();
+    expect(within(c).getByText('−5 wk')).toBeInTheDocument();
+  });
+
   it('fills the diamond of a missed deadline and draws the wait apart from the work', () => {
     renderBoard(roadmap());
     const row = projectRows()[1];
