@@ -167,6 +167,8 @@ export function PanelPeriod({ children }: { children: React.ReactNode }) {
 /** A line as typed. It is saved once complete; until then the server keeps its last complete version, if any. */
 export type LineDraft = {
   key: string;
+  /** The stored row's durable key, sent back with the line; none for a row added here. */
+  rowKey?: string;
   label: string;
   unit: QuantityUnit;
   quantity: string;
@@ -192,6 +194,7 @@ const ADD_LINE = 'add-line';
 function draftOf(line: RoundLine): LineDraft {
   return {
     key: line.id || newDraftKey(),
+    ...(line.row_key ? { rowKey: line.row_key } : {}),
     label: line.label ?? '',
     unit: line.quantity_unit,
     quantity: trimDecimal(line.quantity),
@@ -364,9 +367,9 @@ export default function LinesPanel({
   const queuedRef = React.useRef<{ force?: boolean } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
-  // What a commit sends for each draft: the line, its last complete version, or nothing.
+  // What a commit sends for each draft: the line with its row's key, its last complete version, or nothing.
   const linesToSend = (next: LineDraft[]): Array<LinePayload | null> => next.map((d) => (
-    lineProblem(year, d) ? keptRef.current?.get(d.key) ?? null : payloadOf(d)
+    lineProblem(year, d) ? keptRef.current?.get(d.key) ?? null : { ...payloadOf(d), ...(d.rowKey ? { row_key: d.rowKey } : {}) }
   ));
 
   const update = (change: (prev: LineDraft[]) => LineDraft[]): LineDraft[] => {
@@ -383,7 +386,8 @@ export default function LinesPanel({
     const lines = rows.map((index) => sendable[index] as LinePayload);
     // Lines that are all incomplete stay here: only removing the last line clears the column's lines.
     if (lines.length === 0 && next.length > 0) return;
-    const signature = JSON.stringify(lines);
+    // Compared without the rows' keys: a key alone is no change.
+    const signature = JSON.stringify(lines.map(linePayloadOf));
     if (!options.force && signature === sentRef.current) return;
     if (inFlightRef.current > 0) {
       const queued = queuedRef.current;
@@ -439,6 +443,11 @@ export default function LinesPanel({
       if (signature !== sentRef.current) return;
       if (signature === storedSignature) {
         startedFromRef.current = stored;
+        // A row added here got its key from the save: the next one sends it back.
+        const keys = (record?.lines ?? []).map((line) => line.row_key);
+        if (current.some((d, index) => keys[index] && d.rowKey !== keys[index])) {
+          update((prev) => prev.map((d, index) => (keys[index] ? { ...d, rowKey: keys[index] } : d)));
+        }
         return;
       }
     }

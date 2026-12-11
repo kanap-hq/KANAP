@@ -71,6 +71,12 @@ export type CostLine = {
   period_start: string;
   period_end: string;
   working_day_profile_id: string | null;
+  /**
+   * The row's durable key (`spend_round_input_lines.row_key`), when the line was read from a stored
+   * row: the write keeps it (`round-inputs.util.ts`, `replaceLines`). Never part of the computation,
+   * nor of a comparison of lines (`sameLines`).
+   */
+  row_key?: string;
 };
 
 /** What one line computes to; arrays hold the twelve months. */
@@ -286,10 +292,15 @@ export function parseCostLine(raw: unknown, year: number, n: number): CostLine {
   if (price_basis === 'per_day' && !working_day_profile_id) throw lineError(n, 'choose a calendar for a price per day.');
   if (price_basis !== 'per_day' && working_day_profile_id) throw lineError(n, 'a calendar is used only with a price per day.');
 
+  // A key that is not one is no key: the write gives the row one (never a refusal).
+  const key = typeof line.row_key === 'string' && ROW_KEY_PATTERN.test(line.row_key) ? line.row_key.toLowerCase() : null;
   return {
     label, quantity_unit, quantity, unit_price, price_basis, frequency, days_per_month, period_start, period_end, working_day_profile_id,
+    ...(key ? { row_key: key } : {}),
   };
 }
+
+const ROW_KEY_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The lines of a request: a list of at most 50, each checked (see `parseCostLine`). */
 export function parseCostLines(raw: unknown, year: number): CostLine[] {

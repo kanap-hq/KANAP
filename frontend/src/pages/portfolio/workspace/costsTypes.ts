@@ -14,12 +14,19 @@ export type CostPerson = {
   /** Null for a person with time on the record but no contributor page. */
   contributor_id: string | null;
   daily_rate: number | null;
-  rate_origin: 'contributor' | 'employment_type' | 'none';
+  /** `line`: the row of a budget line chosen for the covered person (its price of the current year, else of the nearest). */
+  rate_origin: 'line' | 'contributor' | 'employment_type' | 'none';
   /** A budget line linked to the project covers the person: their time adds no estimate. */
   covered?: true;
   /** Only lines outside the reader's data access cover them. */
   covered_by_hidden?: true;
-  years: Array<Figures & Days>;
+  /** The years the person logged time while the row chosen for them is not on the line: the next rate applies. */
+  rate_row_missing_years?: number[];
+  /**
+   * `day_rate`, `day_rate_origin`: the rate the year is valued at and where it comes from (the tab
+   * shows the year looked at); `fx_missing`: valued at a row of a line without an exchange rate (not counted).
+   */
+  years: Array<Figures & Days & { day_rate?: number | null; day_rate_origin?: CostPerson['rate_origin']; fx_missing?: true }>;
 };
 export type CostEffortLine = { category: 'it' | 'business'; days: number; amount: number; daily_rate: number | null };
 export type CostBlock = { employment_type_id: string | null; years: Figures[]; people?: CostPerson[]; efforts?: CostEffortLine[] };
@@ -35,7 +42,12 @@ export type CostLineYear = {
   pct: number | null;
   amount: number;
   fx_missing?: true;
+  /** What the line counts in the totals once the members it covers are valued on their own; absent: its whole part. */
+  counted?: Counted;
 };
+
+/** The part of a line counted in the totals, for the estimate and for the cost at completion. */
+export type Counted = { estimate: number; at_completion: number };
 
 export type CostLine = {
   id: string;
@@ -50,7 +62,14 @@ export type CostLine = {
   years: CostLineYear[];
   /** Detailed view, on a project's link: the team members the line covers. */
   covered_user_ids?: string[];
+  /** For a member of the costs (who may save the link's dialog), on a project's link: the row chosen for each covered member, by user id. */
+  covered_rate_rows?: Record<string, { row_key: string; label: string }>;
+  /** For a member of the costs, on a project's link: the rows priced per day a member may be valued at (current year, else the nearest). */
+  day_rates?: CostDayRate[];
 };
+
+/** A row priced per day of a line: its key, its place, its label, its year and its price per day (reporting currency). */
+export type CostDayRate = { row_key: string; position: number; label: string; year: number; daily_rate: number | null };
 
 export type CostItem = { id: string; label: string; category_id: string | null; years: YearAmount[] };
 
@@ -67,9 +86,10 @@ export type RecordCosts = {
   budget_column: { key: string; label: string };
   nature_dimension: { id: string; name: string | null; values: Array<{ id: string; name: string; status: string }> } | null;
   lines: CostLine[];
-  hidden_lines: { count: number; years: YearAmount[]; fx_missing: boolean } | null;
+  hidden_lines: { count: number; years: Array<YearAmount & { counted?: Counted }>; fx_missing: boolean } | null;
   items: CostItem[];
-  natures: Array<{ category_id: string | null; years: YearAmount[] }>;
+  /** By origin (the budget lines, what they count; the entered costs), then cost nature. `amount`: the estimate; `at_completion` when it differs. */
+  natures: Array<{ origin: 'lines' | 'items'; category_id: string | null; years: Array<YearAmount & { at_completion?: number }> }>;
   /** The time alone (the blocks' sum). */
   time_totals: Figures[];
   /** Detailed view, on a project: whom a line may cover. */

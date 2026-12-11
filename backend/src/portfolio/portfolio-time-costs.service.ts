@@ -7,6 +7,7 @@ import { HOURS_PER_DAY } from './utils/time-units';
 import { hasLevel } from '../common/relations/relations-access';
 import { normalizeReportTimeZone } from '../common/report-period';
 import { todayIn } from './services/portfolio-flow-report.service';
+import { nearestYear } from './portfolio-cost-rate-rows';
 
 /**
  * Who reads the costs. `reader` (`portfolio_costs:reader`) receives amounts by contract type and
@@ -22,11 +23,21 @@ export function costsViewOf(ctx: { isAdmin?: boolean; permissions?: Record<strin
 
 /** The amounts of one fiscal year, in the reporting currency. */
 export type CostFigures = { year: number; estimate: number; actual: number; at_completion: number };
+/**
+ * A person's year: the daily rate their time of that year is valued at and where it comes from
+ * (`day_rate`, `day_rate_origin`: the row of a line on some years, their own or their contract
+ * type's on the others; the person's `daily_rate` is one of them); `fx_missing` when their time was
+ * valued at a row of a line without an exchange rate that year.
+ */
+export type CostPersonYear = CostFigures & CostDays & { day_rate: number | null; day_rate_origin: RateOrigin; fx_missing?: true };
 /** The days of one fiscal year behind the amounts. */
 export type CostDays = { year: number; estimate_days: number; actual_days: number; at_completion_days: number };
 
-/** Where a person's daily rate comes from (D1): their contributor card, their contract type, or nowhere. */
-export type RateOrigin = 'contributor' | 'employment_type' | 'none';
+/**
+ * Where a person's daily rate comes from (D1): the row of a budget line that covers them (`line`),
+ * their contributor card, their contract type, or nowhere.
+ */
+export type RateOrigin = 'line' | 'contributor' | 'employment_type' | 'none';
 
 export type CostPerson = {
   user_id: string;
@@ -36,8 +47,9 @@ export type CostPerson = {
   daily_rate: number | null;
   rate_origin: RateOrigin;
   /**
-   * A budget line linked to the project covers the person (D9): their estimate and their cost at
-   * completion are the line's, not counted here (0); their actual stays.
+   * A budget line linked to the project covers the person (D9). A year they have a daily rate, they
+   * are valued here as anyone and the line counts the rest of its part (R27); a year without one,
+   * their estimate and cost at completion are the line's (0 here); their actual stays.
    */
   covered?: true;
   /**
@@ -45,7 +57,12 @@ export type CostPerson = {
    * stays out for everyone, and the reader learns where the cover comes from, never which line.
    */
   covered_by_hidden?: true;
-  years: Array<CostFigures & CostDays>;
+  /**
+   * The years the person logged time while the row of the line chosen for them is not found there
+   * (renamed nor kept, deleted, a year without it): that time takes the next rate of the order.
+   */
+  rate_row_missing_years?: number[];
+  years: CostPersonYear[];
 };
 
 /** A request's effort of one kind (IT or business), valued at the first built-in contract type's rate. */
@@ -55,7 +72,7 @@ export type CostEffortLine = {
   /** Days × rate, rounded once (`roundAmount`); the block is their sum. */
   amount: number;
   daily_rate: number | null;
-  rate_origin: Exclude<RateOrigin, 'contributor'>;
+  rate_origin: 'employment_type' | 'none';
 };
 
 export type CostEmploymentType = { id: string; name: string; is_system: boolean };
@@ -98,10 +115,29 @@ export type CostsReadOptions = {
   /** Years the answer covers besides those of the time (the years of the lines and of the entered costs). */
   years?: readonly number[];
   /**
-   * The persons a budget line of the project covers (D9): their time adds nothing to the estimate
-   * nor to the cost at completion, which count the line instead; their actual stays.
+   * The persons a budget line of the project covers (D9): a year without a daily rate, their time adds
+   * nothing to the estimate nor to the cost at completion, which count the line instead; a year with
+   * one, they are valued here (R27) and `coveredAmounts` says how much. Their actual stays.
    */
   covered?: ReadonlySet<string>;
+  /**
+   * The daily rate of each covered person's chosen row, by fiscal year, in the reporting currency
+   * (`PortfolioCostsService`): it values their time of that year before their own rate (D1).
+   */
+  lineRates?: ReadonlyMap<string, ReadonlyMap<number, number | null>>;
+  /** The covered persons who have a row chosen, found or not. */
+  chosen?: ReadonlySet<string>;
+  /**
+   * Filled here: the estimate and cost at completion of each covered person on each year they are
+   * valued on their own (a daily rate above 0), which the costs service takes off the line that
+   * covers them (R27). Never in the answer.
+   */
+  coveredAmounts?: Map<string, Map<number, { estimate: number; at_completion: number }>>;
+  /**
+   * The reader may save the dialog of a project's link (`portfolio_costs:member`, the right of its
+   * write, E3b): the lines carry their rows priced per day and the rows chosen (absent: not).
+   */
+  writesCosts?: boolean;
   /** The reader has `budget:reader`: the lines carry their supplier (the costs service; absent: not). */
   readsBudget?: boolean;
 };
@@ -169,6 +205,17 @@ export function spreadOverYears(
 }
 
 const add = (map: YearMap, year: number, value: number) => map.set(year, (map.get(year) ?? 0) + value);
+const total = (map: YearMap) => [...map.values()].reduce((sum, value) => sum + value, 0);
+
+/**
+ * The days left to do of a person (P45, R29), over all years: what their logged days `actual` have
+ * not used of their estimated days `estimate`. The logged time uses up the estimate first; the
+ * expected landing (logged + left) is the larger of the estimate and the actual. The project's
+ * progress plays no part.
+ */
+export function remainingDays(estimate: number, actual: number): number {
+  return Math.max(0, estimate - actual);
+}
 const at = (map: YearMap, year: number) => map.get(year) ?? 0;
 export const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 /**
@@ -195,7 +242,10 @@ function rateOf(row: PersonRateRow | undefined): { rate: number | null; origin: 
  *   (`readEffortAllocations`), times each person's rate;
  * - actual: the hours logged on the project and on its tasks, as days (`HOURS_PER_DAY`), times the
  *   rate of whoever logged them; hours without a person are not valued;
- * - at completion: the actual, plus the remaining work (estimate × (1 − progress)) times the rate.
+ * - expected landing (`at_completion`): the actual, plus the remaining work times the rate. The
+ *   logged time uses up the estimate first (P45, R29, `remainingDays`), per person over all years,
+ *   whatever the project's progress; the time logged beyond a person's estimate (and all the time of
+ *   someone without a share) uses up the effort no one is allocated first.
  *
  * The rates are read here, for the people concerned only, and leave this service only in the
  * `detailed` view. Reads run on the request's manager (its data scope applies) and name the tenant.
@@ -218,7 +268,7 @@ export class PortfolioTimeCostsService {
     const timeZone = normalizeReportTimeZone(opts.timeZone);
     const today = opts.today ?? todayIn(timeZone);
     const [project] = await manager.query(
-      `SELECT estimated_effort_it, estimated_effort_business, execution_progress,
+      `SELECT estimated_effort_it, estimated_effort_business,
               planned_start::text AS planned_start, planned_end::text AS planned_end
          FROM portfolio_projects WHERE tenant_id = $1 AND id = $2`,
       [tenantId, projectId],
@@ -226,7 +276,6 @@ export class PortfolioTimeCostsService {
     if (!project) throw new NotFoundException('Project not found');
 
     const window = { today, start: project.planned_start ?? null, end: project.planned_end ?? null };
-    const remainingShare = 1 - Math.min(100, Math.max(0, Number(project.execution_progress) || 0)) / 100;
     const work = new Map<string, PersonWork>();
     const unassigned: PersonWork = { estimate: new Map(), actual: new Map(), remaining: new Map() };
     const workOf = (userId: string | null) => {
@@ -246,9 +295,9 @@ export class PortfolioTimeCostsService {
         const pct = Number(row.allocation_pct) || 0;
         if (pct <= 0) continue;
         allocated += pct;
-        this.addEstimate(workOf(String(row.user_id)), (estimated * pct) / 100, remainingShare, window);
+        this.addEstimate(workOf(String(row.user_id)), (estimated * pct) / 100, window);
       }
-      if (allocated < 100) this.addEstimate(unassigned, (estimated * (100 - allocated)) / 100, remainingShare, window);
+      if (allocated < 100) this.addEstimate(unassigned, (estimated * (100 - allocated)) / 100, window);
     }
 
     // The hours logged on the project and on its tasks, by person and year: the year of the day in the
@@ -268,8 +317,25 @@ export class PortfolioTimeCostsService {
     );
     for (const row of hours) add(workOf(row.user_id).actual, Number(row.year), Number(row.hours) / HOURS_PER_DAY);
 
+    // The remaining work, spread from today to the planned end (P45): each person's logged time uses
+    // up their estimate first; what goes beyond it uses up the effort no one is allocated.
+    let beyond = 0;
+    for (const entry of work.values()) {
+      const estimate = total(entry.estimate);
+      const actual = total(entry.actual);
+      beyond += Math.max(0, actual - estimate);
+      this.addRemaining(entry, remainingDays(estimate, actual), window);
+    }
+    this.addRemaining(unassigned, remainingDays(total(unassigned.estimate), total(unassigned.actual) + beyond), window);
+
     const rates = await this.personRates(manager, tenantId, [...work.keys()]);
-    return this.assemble(manager, tenantId, view, today, work, unassigned, rates, { years: opts.years ?? [], covered: opts.covered ?? new Set() });
+    return this.assemble(manager, tenantId, view, today, work, unassigned, rates, {
+      years: opts.years ?? [],
+      covered: opts.covered ?? new Set(),
+      lineRates: opts.lineRates ?? new Map(),
+      chosen: opts.chosen ?? new Set(),
+      coveredAmounts: opts.coveredAmounts ?? new Map(),
+    });
   }
 
   /**
@@ -327,9 +393,12 @@ export class PortfolioTimeCostsService {
     };
   }
 
-  private addEstimate(target: PersonWork, days: number, remainingShare: number, window: { today: string; start: string | null; end: string | null }) {
+  private addEstimate(target: PersonWork, days: number, window: { today: string; start: string | null; end: string | null }) {
     for (const [year, value] of spreadOverYears(days, window, 'estimate')) add(target.estimate, year, value);
-    for (const [year, value] of spreadOverYears(days * remainingShare, window, 'remaining')) add(target.remaining, year, value);
+  }
+
+  private addRemaining(target: PersonWork, days: number, window: { today: string; start: string | null; end: string | null }) {
+    for (const [year, value] of spreadOverYears(days, window, 'remaining')) add(target.remaining, year, value);
   }
 
   /**
@@ -368,7 +437,13 @@ export class PortfolioTimeCostsService {
     work: Map<string, PersonWork>,
     unassigned: PersonWork,
     rates: Map<string, PersonRateRow>,
-    extra: { years: readonly number[]; covered: ReadonlySet<string> },
+    extra: {
+      years: readonly number[];
+      covered: ReadonlySet<string>;
+      lineRates: ReadonlyMap<string, ReadonlyMap<number, number | null>>;
+      chosen: ReadonlySet<string>;
+      coveredAmounts: Map<string, Map<number, { estimate: number; at_completion: number }>>;
+    },
   ): Promise<TimeCosts> {
     const yearSet = new Set<number>([Number(today.slice(0, 4)), ...extra.years]);
     for (const entry of [...work.values(), unassigned]) {
@@ -386,24 +461,44 @@ export class PortfolioTimeCostsService {
       return [estimate, actual, actual + at(entry.remaining, year)];
     };
 
+    const currentYear = Number(today.slice(0, 4));
     for (const [userId, entry] of work) {
       const row = rates.get(userId);
-      const { rate, origin } = rateOf(row);
+      const own = rateOf(row);
+      // The row chosen on a line that covers the person, on each year it is found; else their own.
+      // A row found without an exchange rate values nothing (null): no fall back to the person's own.
+      const byLine = extra.lineRates.get(userId);
+      const rateIn = (year: number) => (byLine?.has(year) ? byLine.get(year) ?? null : own.rate);
+      // The rate shown: the row's of the current year, else of the nearest year it is found with a rate.
+      const priced = [...(byLine ?? [])].flatMap(([year, value]) => (value == null ? [] : [year]));
+      const shownYear = priced.length ? nearestYear(priced, currentYear) : null;
+      const rate = shownYear != null ? byLine!.get(shownYear)! : byLine?.size ? null : own.rate;
+      const origin: RateOrigin = byLine?.size ? 'line' : own.origin;
+      const missing: number[] = [];
       const covered = extra.covered.has(userId);
       const typeId = row?.contributor_id ? row.employment_type_id ?? null : null;
       let block = blocks.get(typeId);
       if (!block) blocks.set(typeId, (block = { amounts: [new Map(), new Map(), new Map()], people: [] }));
-      const personYears: Array<CostFigures & CostDays> = [];
+      const personYears: CostPersonYear[] = [];
       for (const year of years) {
         const days = daysOf(entry, year);
-        // Each amount of the person rounded once; the block and the totals add these. A covered
-        // person's estimate and cost at completion are the line's (D9): nothing here, nor unvalued.
-        const amounts = days.map((value, index) => (covered && index !== 1 ? 0 : roundAmount(value * (rate ?? 0))));
+        const yearRate = rateIn(year);
+        if (extra.chosen.has(userId) && days[1] > 0 && !byLine?.has(year)) missing.push(year);
+        // Each amount of the person rounded once; the block and the totals add these. A covered person
+        // with a daily rate that year is valued as any other, and the line gives up as much (R27);
+        // without one, their estimate and cost at completion are the line's (D9): nothing here, nor unvalued.
+        const byTheLine = covered && !yearRate;
+        const amounts = days.map((value, index) => (byTheLine && index !== 1 ? 0 : roundAmount(value * (yearRate ?? 0))));
         amounts.forEach((value, index) => {
           add(block!.amounts[index], year, value);
           add(totals[index], year, value);
         });
-        if (!rate) days.forEach((value, index) => { if (!covered || index === 1) add(unvalued[index], year, value); });
+        if (!yearRate) days.forEach((value, index) => { if (!byTheLine || index === 1) add(unvalued[index], year, value); });
+        if (covered && yearRate) {
+          let valued = extra.coveredAmounts.get(userId);
+          if (!valued) extra.coveredAmounts.set(userId, (valued = new Map()));
+          valued.set(year, { estimate: amounts[0], at_completion: amounts[2] });
+        }
         personYears.push({
           year,
           estimate: amounts[0],
@@ -412,6 +507,9 @@ export class PortfolioTimeCostsService {
           estimate_days: round2(days[0]),
           actual_days: round2(days[1]),
           at_completion_days: round2(days[2]),
+          day_rate: yearRate,
+          day_rate_origin: byLine?.has(year) ? 'line' : yearRate == null ? 'none' : own.origin,
+          ...(byLine?.has(year) && yearRate == null && days[1] > 0 ? { fx_missing: true as const } : {}),
         });
       }
       block.people.push({
@@ -422,6 +520,7 @@ export class PortfolioTimeCostsService {
         daily_rate: rate,
         rate_origin: origin,
         ...(covered ? { covered: true as const } : {}),
+        ...(missing.length ? { rate_row_missing_years: missing } : {}),
         years: personYears,
       });
     }

@@ -174,6 +174,8 @@ const FULL_DATA_ACCESS_CALLS: Record<string, number> = {
   'common/record-membership-moves.ts': 1,
   'portfolio/portfolio-costs.service.ts': 1,
   'portfolio/portfolio-cost-baselines.service.ts': 1,
+  // One row per member and project: the links of lines outside the person's access count too.
+  'portfolio/portfolio-cost-writes.service.ts': 1,
 };
 
 /** A reference to the full-data-access module, whatever the binding it makes. */

@@ -314,15 +314,15 @@ The **Costs** tab shows what the project costs, in the reporting currency. It sh
 
 - **Estimate**: the estimated effort at each person's daily cost, plus the share of the budget lines and the entered costs
 - **Actual**: the time logged on the project and its tasks, times the daily cost of whoever logged it. Eight hours count as one day. Purchases are not followed: the budget lines and the entered costs add nothing here
-- **At completion**: the actual cost of the time, plus the remaining work at the same daily costs, plus the share of the budget lines and the entered costs
+- **Expected landing**: the cost of the time once the work is done, plus the share of the budget lines and the entered costs. The time logged uses up the estimate first: the expected landing of a person's time goes above their estimate only when their time logged does
 
-The band at the top gives the budget, the actual and the cost at completion for the whole project, then the variance (see [The budget and the variance](#cost-budget)). Below it, one tab per fiscal year. The years are those of the planned dates (the current year when the project has none), plus the years of the time, of the shares and of the entered costs.
+The band at the top gives the budget, the actual and the expected landing for the whole project, then the variance (see [The budget and the variance](#cost-budget)). Below it, one tab per fiscal year. The years are those of the planned dates (the current year when the project has none), plus the years of the time, of the shares and of the entered costs.
 
 The figures are computed each time the tab opens. Change a daily cost or revise a budget line and the figures follow, past years included.
 
 ### The budget and the variance { #cost-budget }
 
-The budget is frozen the first time the project moves to **In progress**, at the same time as the baseline effort. It keeps the estimate of that day: the time, the budget lines with their share, and the entered costs. A new daily cost or a revised line then moves the cost at completion, and the budget stays. The info icon beside the budget gives the date, who froze it and how:
+The budget is frozen the first time the project moves to **In progress**, at the same time as the baseline effort. It keeps the estimate of that day: the time, the budget lines with their share, and the entered costs. A new daily cost or a revised line then moves the expected landing, and the budget stays. The info icon beside the budget gives the date, who froze it and how:
 
 - **Frozen at the first move to In progress**: by the status change
 - **Frozen by hand**: a project already under way had no budget
@@ -336,7 +336,7 @@ With the **Admin** level, the arrow beside the budget freezes it again, after a 
 
 A warning icon beside the budget means it could not count everything on the day it was frozen: a budget line without an exchange rate, or estimated days without a daily cost, counted 0. Its tooltip says which. Freeze the budget again once the rate or the daily cost is set.
 
-The **Variance** is the cost at completion less the budget, in amount and in percent. Above the budget it reads in red, below it in green. **Causes**, beside it, opens the list of its causes. A cause compares one part of the cost today with the same part in the budget:
+The **Variance** is the expected landing less the budget, in amount and in percent. Above the budget it reads in red, below it in green. **Causes**, beside it, opens the list of its causes. A cause compares one part of the cost today with the same part in the budget:
 
 - a budget line, by its reference and name
 - an entered cost, by its label
@@ -344,7 +344,7 @@ The **Variance** is the cost at completion less the budget, in amount and in per
 - the lines outside your access, on one cause with their count
 - a person deleted since reads **Deleted person**
 
-A cause marked **new** was not in the budget; one marked **removed** is no longer in the cost. The causes add up to the variance. The list gives each one with its budget, its cost at completion and its signed amount, the largest first.
+A cause marked **new** was not in the budget; one marked **removed** is no longer in the cost. The causes add up to the variance. The list gives each one with its budget, its expected landing and its signed amount, the largest first.
 
 The budget keeps the reporting currency of its day. If your organisation changes its reporting currency later, the budget shows in its own currency and a warning takes the place of the variance: two currencies are never compared. Freeze the budget again to compare in the new currency.
 
@@ -355,11 +355,11 @@ A request has no budget: its **Costs** tab shows the estimate only.
 The first table adds up the year:
 
 - **Time**: the cost of the time, grouped by contract type. The **Reader** level sees these groups only. From **Detailed reader** up, each group lists its people, with their days and their daily cost. A person's name opens their contributor profile, and a warning icon marks a missing daily cost: its tooltip says what is missing. **Days not valued** counts the days that add nothing to the amounts: those of a person with a daily cost of zero or without one, and time logged or estimated for no person
-- **The budget lines and the entered costs**, one row per value of the **Cost pool** dimension, under the name your organisation gave it (see [Recommended dimensions](analytics.md#recommended-dimensions)). A line takes its own value of that dimension; an entered cost, the one chosen for it. **Unclassified** holds the others. Without that dimension, a single row holds them all
-- **Lines outside your access**: the lines you cannot read, on one row with their count and their amount. Their name and reference never show
+- **Budget lines**: what the linked lines count, one row per value of the **Cost pool** dimension, under the name your organisation gave it (see [Recommended dimensions](analytics.md#recommended-dimensions)). A line takes its own value of that dimension; **Unclassified** holds the others. Then the lines you cannot read, on one row with their count and their amount: their name and reference never show
+- **Entered costs**: the costs entered by hand, one row per value of the same dimension, the one chosen for each cost. Without that dimension, **Budget lines** and **Entered costs** show their total alone
 - **Total**
 
-A person's daily cost is the one on their contributor profile, or else the one of their contract type (see [Portfolio Settings](portfolio-settings.md#daily-cost)). The estimate is spread evenly over the planned dates, from the planned start to the planned end. The remaining work is spread from today (or the planned start, if later) to the planned end.
+A person's daily cost is the one on their contributor profile, or else the one of their contract type (see [Portfolio Settings](portfolio-settings.md#daily-cost)). For the logged time of a covered member, the line's price chosen in their **Rate** list comes first (see [Members covered by a line](#members-covered-by-a-line)). The estimate is spread evenly over the planned dates, from the planned start to the planned end. What is left of the estimate once the time logged is counted is spread from today (or the planned start, if later) to the planned end.
 
 ### Budget lines
 
@@ -384,9 +384,12 @@ An external contractor is often paid through a budget line, while logging time o
 
 For a covered person:
 
-- the estimate and the remaining work of their time add nothing: the line counts instead
-- their logged time stays in the actual, so you can compare it with the line
+- when they have a daily cost for the year, their time is valued on their own row like anyone's (estimate, actual and expected landing), and the line counts only the rest of its share: its share less their estimate, never below zero, and what a year of the line cannot take off comes off its other years, the nearest first. The **Budget lines** table still shows the full share
+- without a daily cost for the year, their estimate and remaining work add nothing: the line counts instead, and their logged time stays in the actual
+- when several lines cover the same person, their time comes off one line only: the line of their chosen rate, or else the line linked first
 - the time rows say **covered by** and the line's reference, or **covered by a line outside your access** when only lines you cannot read cover them
+
+In the share window, each covered member also gets a **Rate** list. Keep the cost of their contributor profile, or pick a quantity and price line of the budget line priced per day (see [Quantity and price](budget-lines.md#quantity-and-price)). Their logged time is then valued at that line's price, for each fiscal year. If that line cannot be found in a year, their time takes their own daily cost, then their contract type's, and the Costs tab shows a warning on the person. A member has one chosen rate per project: another linked line cannot give them a second one. If the line is found but its currency has no exchange rate for the year, their time is not valued.
 
 A person who leaves the team counts again at their daily cost. The covered members show from the **Detailed reader** level, under each line.
 

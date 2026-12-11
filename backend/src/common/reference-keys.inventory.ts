@@ -73,6 +73,10 @@ export const UNKEYED_REFERENCE_COLUMNS: Readonly<Record<string, string>> = {
     'whose source is gone anyway is released by the daily cleanup (knowledge/integrated-document-orphans.ts).',
   'tasks.owner_ids': 'List of users (jsonb). Deleting a user removes it from the lists (UsersDeleteService).',
   'tasks.viewer_ids': 'List of users (jsonb). Deleting a user removes it from the lists (UsersDeleteService).',
+  'spend_round_input_lines.row_key': 'The durable key of a quantity x price row, kept across the saves of its column: it names no other row.',
+  // Its companion `portfolio_project_opex.covered_rate_rows` (jsonb object keyed by user id: the row each
+  // covered member is valued at) is no reference column by name or type, so the spec does not list it:
+  // deleting a user removes their key there too (UsersDeleteService).
   'portfolio_project_opex.covered_user_ids': 'Team members a budget line covers in the project costs (jsonb list). Deleting a user removes it from the lists (UsersDeleteService).',
   'asset_external_links.candidate_asset_ids':
     'Match candidates (uuid[]) recomputed at every Netbox sync; the reader drops the ids of assets that are gone.',

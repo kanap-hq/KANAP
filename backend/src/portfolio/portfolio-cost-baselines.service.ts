@@ -58,7 +58,7 @@ export const BASELINE_GESTURE_STATUSES: ReadonlySet<string> = new Set(['in_progr
 /** One person's time in the photo: the estimate of each fiscal year, as an amount. */
 type StoredPerson = { user_id: string; covered?: true; years: CostAmount[] };
 type StoredBlock = { employment_type_id: string | null; employment_type_name: string | null; people: StoredPerson[] };
-type StoredLine = Omit<CostLine, 'supplier_name'>;
+type StoredLine = Omit<CostLine, 'supplier_name' | 'covered_rate_rows' | 'day_rates'>;
 
 /** The stored detail of a photo (`detail`). */
 export type CostBaselineDetail = {
@@ -223,7 +223,12 @@ export function baselineDetail(costs: RecordCosts): CostBaselineDetail {
         years: person.years.filter((entry) => entry.estimate !== 0).map((entry) => ({ year: entry.year, amount: entry.estimate })),
       })),
     })),
-    lines: costs.lines.map(({ supplier_name: _supplier, ...line }) => line),
+    // No rate in the photo: neither the rows of a line nor the row chosen for a member. A line keeps
+    // what it counts in the estimate: its part less the members it covers valued on their own (R27).
+    lines: costs.lines.map(({ supplier_name: _supplier, covered_rate_rows: _rows, day_rates: _rates, ...line }) => ({
+      ...line,
+      years: line.years.map(({ counted, ...entry }) => (counted ? { ...entry, amount: counted.estimate } : entry)),
+    })),
     items: costs.items,
     unrated_days: unratedDays(costs),
   };
@@ -404,22 +409,23 @@ export class PortfolioCostBaselinesService {
           : {}),
       };
     });
-    const natures = new Map<string | null, Map<number, number>>();
-    const natureOf = (id: string | null) => {
-      let map = natures.get(id);
-      if (!map) natures.set(id, (map = new Map()));
+    // The lines and the entered costs apart, each by value of the cost nature dimension.
+    const natures = { lines: new Map<string | null, Map<number, number>>(), items: new Map<string | null, Map<number, number>>() };
+    const natureOf = (origin: 'lines' | 'items', id: string | null) => {
+      let map = natures[origin].get(id);
+      if (!map) natures[origin].set(id, (map = new Map()));
       return map;
     };
     for (const line of named) {
       addYears(totals, line.years);
-      addYears(natureOf(line.category_id), line.years);
+      addYears(natureOf('lines', line.category_id), line.years);
     }
     const hiddenYears = new Map<number, number>();
     for (const line of outside) addYears(hiddenYears, line.years);
     addYears(totals, [...hiddenYears].map(([year, amount]) => ({ year, amount })));
     for (const item of detail.items) {
       addYears(totals, item.years);
-      addYears(natureOf(item.category_id), item.years);
+      addYears(natureOf('items', item.category_id), item.years);
     }
     const order = new Map((live.nature_dimension?.values ?? []).map((value, index) => [value.id, index]));
     const rank = (id: string | null) => (id == null ? Number.MAX_SAFE_INTEGER : order.get(id) ?? Number.MAX_SAFE_INTEGER - 1);
@@ -443,9 +449,9 @@ export class PortfolioCostBaselinesService {
         }
         : null,
       items: detail.items,
-      natures: [...natures.entries()]
+      natures: (['lines', 'items'] as const).flatMap((origin) => [...natures[origin].entries()]
         .sort(([a], [b]) => rank(a) - rank(b))
-        .map(([categoryId, map]) => ({ category_id: categoryId, years: asAmounts(map, detail.years) })),
+        .map(([categoryId, map]) => ({ origin, category_id: categoryId, years: asAmounts(map, detail.years) }))),
     };
     return { view: masked, outsideIds: outside.map((line) => line.id), names };
   }
@@ -525,12 +531,15 @@ export class PortfolioCostBaselinesService {
       kind: 'line', line_id: line.id, item_number: line.item_number, nature: line.nature, product_name: line.product_name,
     });
     for (const line of baseline.view.lines) inBudget(`line:${line.id}`, lineIdentity(line), yearsSum(line.years));
-    for (const line of live.lines) inLive(`line:${line.id}`, lineIdentity(line), yearsSum(line.years));
+    // Today's line counts its part less the members it covers valued on their own (R27).
+    const atCompletionOf = (years: ReadonlyArray<{ amount: number; counted?: { at_completion: number } }>) =>
+      sum(years.map((entry) => entry.counted?.at_completion ?? entry.amount));
+    for (const line of live.lines) inLive(`line:${line.id}`, lineIdentity(line), atCompletionOf(line.years));
     const outsidePhoto = new Set(baseline.outsideIds);
     // The larger of the two rows: a hidden line replaced by another stays one line (never "2").
     const hiddenCount = Math.max(outsidePhoto.size, liveHiddenIds.length);
     if (outsidePhoto.size > 0) inBudget('hidden', { kind: 'hidden_lines', count: hiddenCount }, yearsSum(baseline.view.hidden_lines?.years ?? []));
-    if (live.hidden_lines) inLive('hidden', { kind: 'hidden_lines', count: hiddenCount }, yearsSum(live.hidden_lines.years));
+    if (live.hidden_lines) inLive('hidden', { kind: 'hidden_lines', count: hiddenCount }, atCompletionOf(live.hidden_lines.years));
 
     for (const item of detail.items) inBudget(`item:${item.id}`, { kind: 'item', item_id: item.id, label: item.label }, yearsSum(item.years));
     for (const item of live.items) inLive(`item:${item.id}`, { kind: 'item', item_id: item.id, label: item.label }, yearsSum(item.years));

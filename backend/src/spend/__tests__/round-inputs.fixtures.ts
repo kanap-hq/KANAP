@@ -239,6 +239,7 @@ export async function readRecords(runner: QueryRunner, kind: Kind, versionId: st
 
 export type StoredLine = {
   id: string;
+  row_key: string;
   tenant_id: string;
   sort: number;
   label: string;
@@ -256,7 +257,7 @@ export type StoredLine = {
 /** The stored lines of one column of a version, in order; decimals as stored ('1.000', '400.0000'). */
 export async function readLines(runner: QueryRunner, kind: Kind, versionId: string, measure: Measure): Promise<StoredLine[]> {
   return runner.query(
-    `SELECT l.id, l.tenant_id, l.sort, l.label, l.quantity_unit::text AS quantity_unit, l.quantity::text AS quantity,
+    `SELECT l.id, l.row_key::text AS row_key, l.tenant_id, l.sort, l.label, l.quantity_unit::text AS quantity_unit, l.quantity::text AS quantity,
             l.unit_price::text AS unit_price, l.price_basis::text AS price_basis, l.frequency::text AS frequency,
             l.days_per_month::text AS days_per_month, l.working_day_profile_id,
             to_char(l.period_start, 'YYYY-MM-DD') AS period_start, to_char(l.period_end, 'YYYY-MM-DD') AS period_end

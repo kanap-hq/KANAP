@@ -182,12 +182,12 @@ async function testLinesWrite(kind: Kind) {
       fte: '0.75',
       lines: [
         {
-          id: stored[0].id, sort: 1, label: 'Consultant', quantity_unit: 'people', quantity: '1', unit_price: '400', price_basis: 'per_day',
+          id: stored[0].id, row_key: stored[0].row_key, sort: 1, label: 'Consultant', quantity_unit: 'people', quantity: '1', unit_price: '400', price_basis: 'per_day',
           frequency: 'per_month', days_per_month: null, period_start: `${YEAR}-02-01`, period_end: `${YEAR}-10-30`,
           working_day_profile_id: calendarId, working_day_profile_code: 'FR218', working_day_profile_name: 'France 218',
         },
         {
-          id: stored[1].id, sort: 2, label: 'Licences', quantity_unit: 'pieces', quantity: '10', unit_price: '200', price_basis: 'per_piece',
+          id: stored[1].id, row_key: stored[1].row_key, sort: 2, label: 'Licences', quantity_unit: 'pieces', quantity: '10', unit_price: '200', price_basis: 'per_piece',
           frequency: 'per_month', days_per_month: null, period_start: `${YEAR}-01-01`, period_end: `${YEAR}-12-31`,
           working_day_profile_id: null, working_day_profile_code: null, working_day_profile_name: null,
         },

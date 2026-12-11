@@ -396,6 +396,54 @@ async function testTheTimeZoneOfThePerson(): Promise<void> {
 }
 
 /**
+ * Bob (External, 800 a day), covered by line A on the row "Senior consultant" priced 1 000 a day,
+ * logs a day in Y: Kad and MCP read his actual at the row's price, as the Costs tab does.
+ */
+async function testTheRowOfACoveredMember(): Promise<void> {
+  const { AiEntityService } = require('../ai-entity.service');
+  await inTransaction(async (runner, s) => {
+    const [bob] = await runner.query(`SELECT id::text AS id FROM users WHERE tenant_id = $1 AND first_name = 'Bob'`, [s.tenantId]);
+    const [version] = await runner.query(`SELECT id::text AS id FROM spend_versions WHERE tenant_id = $1 AND spend_item_id = $2`, [s.tenantId, s.lines.A]);
+    const calendar = await one(runner, `INSERT INTO working_day_profiles (tenant_id, code, name) VALUES ($1, 'FR', 'France') RETURNING id`, [s.tenantId]);
+    const round = await one(runner,
+      `INSERT INTO spend_round_inputs (tenant_id, version_id, measure, period_start, period_end, method, fte) VALUES ($1, $2, 'planned', $3, $4, 'manual', 1) RETURNING id`,
+      [s.tenantId, version.id, `${Y}-01-01`, `${Y}-12-31`]);
+    const key = await one(runner,
+      `INSERT INTO spend_round_input_lines (tenant_id, round_input_id, sort, label, quantity_unit, quantity, unit_price, price_basis, frequency, working_day_profile_id, period_start, period_end)
+       VALUES ($1, $2, 1, 'Senior consultant', 'people', 1, 1000, 'per_day', 'per_month', $3, $4, $5) RETURNING row_key AS id`,
+      [s.tenantId, round, calendar, `${Y}-01-01`, `${Y}-12-31`]);
+    await runner.query(`UPDATE portfolio_project_opex SET covered_user_ids = $3::jsonb, covered_rate_rows = $4::jsonb WHERE tenant_id = $1 AND project_id = $2 AND opex_id = $5`,
+      [s.tenantId, s.project, JSON.stringify([bob.id]), JSON.stringify({ [bob.id]: { row_key: key, label: 'Senior consultant' } }), s.lines.A]);
+    await runner.query(`INSERT INTO portfolio_project_time_entries (tenant_id, project_id, category, user_id, hours, logged_at) VALUES ($1, $2, 'it', $3, 8, $4)`,
+      [s.tenantId, s.project, bob.id, `${Y}-03-02T10:00:00Z`]);
+    for (const surface of ['chat', 'mcp'] as const) {
+      const context = await app.get(AiEntityService).getEntityContext(aiContext(runner, s, 'member', surface), { entity_type: 'projects', entity_id: 'PRJ-1' });
+      const people = (context.cost.time_by_contract_type as any[]).flatMap((block) => block.people ?? []);
+      const person = people.find((entry: any) => entry.user_id === bob.id);
+      assert.equal(person.rate_origin, 'line', `${surface}: Bob's rate is the row's`);
+      assert.equal(person.daily_rate, 1000, `${surface}: the row's price`);
+      assert.equal(person.years.find((entry: any) => entry.year === Y).actual_amount, 1000, `${surface}: his day valued at the row`);
+      // R27: his 10 estimated days are on his row; line A (1 000, 10 %) gives them up, down to 0.
+      assert.equal(person.years.find((entry: any) => entry.year === Y).estimate_amount, 10000, `${surface}: his estimate on his row`);
+      const lineA = (context.cost.lines as any[]).find((line) => line.product_name === 'Line A');
+      assert.deepEqual(lineA.years.find((entry: any) => entry.year === Y).counted, { estimate_amount: 0, at_completion_amount: 0 }, `${surface}: line A counts the rest`);
+      assertSameFigures(context.cost, json(await routeCosts(runner, s, 'member', 'projects', s.project)), `${surface}: the Costs tab's figures`);
+    }
+    // Neither the rows of a line, nor the row chosen for a member, nor a row's key: at no level.
+    for (const account of ['member', 'detailed', 'reader', 'limited'] as const) {
+      await as(runner, s, account, async () => {
+        for (const surface of ['chat', 'mcp'] as const) {
+          const context = await app.get(AiEntityService).getEntityContext(aiContext(runner, s, account, surface), { entity_type: 'projects', entity_id: 'PRJ-1' });
+          assert.ok(!/row_key|day_rates|covered_rate_rows/.test(JSON.stringify(context.cost)), `${account}, ${surface}: no row of the line in the block`);
+          assert.ok(!JSON.stringify(context.cost).includes(key), `${account}, ${surface}: no key of a row`);
+        }
+      });
+    }
+  });
+  console.log('ok - the actual of a covered member valued at the row of the line, as the Costs tab');
+}
+
+/**
  * A person who reads in French: the reasons stay English sentences, with the right and its level
  * named as the Roles screen names them in their language.
  */
@@ -725,6 +773,7 @@ async function run(): Promise<void> {
     for (const [name, test] of [
       ['five accounts', testTheBlockForFiveAccounts],
       ['time zone', testTheTimeZoneOfThePerson],
+      ['row of a covered member', testTheRowOfACoveredMember],
       ['language', testTheRightInThePersonsLanguage],
       ['limits', async () => testTheLimitsSpeakOfTheTab()],
       ['two writes', testTheTwoWrites],

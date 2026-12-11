@@ -208,12 +208,12 @@ async function testShares(h: Harness, runner: QueryRunner, w: World) {
 
 async function testCovered(h: Harness, runner: QueryRunner, w: World) {
   const cover = (ids: string[]) => as(runner, w, 'mia', () => h.projects.setCostsCovered(w.project, w.lineA, { user_ids: ids }, ctxOf(w, runner, 'mia')));
-  assert.deepEqual((await cover([w.people.bob])).value, { line_id: w.lineA, covered_user_ids: [w.people.bob] });
+  assert.deepEqual((await cover([w.people.bob])).value, { line_id: w.lineA, covered_user_ids: [w.people.bob], covered_rate_rows: {} });
   assert.deepEqual(refused(await cover([w.people.bob, w.people.carol]), 400, 'COST_COVERED_NOT_IN_TEAM', 'Carol').params, { count: 1 });
   refused(await cover(['not-an-id']), 400, 'COST_COVERED_INVALID', 'not an id');
   assert.deepEqual((await link(runner, w, 'project_id', w.project, w.lineA)).covered_user_ids, [w.people.bob]);
   const rows = await auditRows(runner, w, 'portfolio_cost_coverage', w.project);
-  assert.deepEqual(rows.map((row: any) => row.after_json), [{ opex_id: w.lineA, covered_user_ids: [w.people.bob] }]);
+  assert.deepEqual(rows.map((row: any) => row.after_json), [{ opex_id: w.lineA, covered_user_ids: [w.people.bob], covered_rate_rows: {} }]);
 }
 
 async function testItems(h: Harness, runner: QueryRunner, w: World) {

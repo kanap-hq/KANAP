@@ -276,7 +276,7 @@ async function replaceWithBudgetTabSpread(ctx: Pick<Ctx, 'runner' | 'versionId'>
   );
 }
 
-const COMPARISON_IGNORED = new Set(['id', 'tenant_id', 'version_id', 'round_input_id', 'updated_at', 'updated_by', 'working_day_profile_id']);
+const COMPARISON_IGNORED = new Set(['id', 'tenant_id', 'version_id', 'round_input_id', 'updated_at', 'updated_by', 'working_day_profile_id', 'row_key']);
 
 /** What two tenants' copies of the same column can be compared on: the rows' keys and the calendar's UUID differ. */
 function comparable(value: any): any {

@@ -100,8 +100,8 @@ export class UsersDeleteService extends BaseDeleteService<User> {
       // The team members a budget line covers in a project's costs: a list without a key. The link
       // carries no modification date.
       await manager.query(
-        `UPDATE portfolio_project_opex SET covered_user_ids = covered_user_ids - $2::text
-          WHERE tenant_id = $1 AND covered_user_ids @> to_jsonb($2::text)`,
+        `UPDATE portfolio_project_opex SET covered_user_ids = covered_user_ids - $2::text, covered_rate_rows = covered_rate_rows - $2::text
+          WHERE tenant_id = $1 AND (covered_user_ids @> to_jsonb($2::text) OR covered_rate_rows ? $2::text)`,
         [user.tenant_id, id],
       );
       await repo.delete({ id } as any);

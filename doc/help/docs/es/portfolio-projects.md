@@ -314,15 +314,16 @@ La pestaña **Costes** muestra lo que cuesta el proyecto, en la moneda de report
 
 - **Estimación**: el esfuerzo estimado al coste diario de cada persona, más la parte de las líneas presupuestarias y los costes introducidos
 - **Realizado**: el tiempo registrado en el proyecto y sus tareas, por el coste diario de quien lo registró. Ocho horas cuentan como un día. Las compras no se siguen: las líneas presupuestarias y los costes introducidos no suman nada aquí
-- **Al finalizar**: el coste realizado del tiempo, más el trabajo restante con los mismos costes diarios, más la parte de las líneas presupuestarias y los costes introducidos
+- **Aterrizaje previsto**: el coste del tiempo una vez hecho el trabajo, más la parte de las líneas presupuestarias y los costes introducidos. El tiempo registrado consume primero la estimación: el aterrizaje previsto del tiempo de una persona solo supera su estimación cuando su tiempo registrado la supera
 
-La banda superior da el presupuesto, el realizado y el coste al finalizar de todo el proyecto, y luego la desviación (vea [El presupuesto y la desviación](#cost-budget)). Debajo, una pestaña por ejercicio fiscal. Los años son los de las fechas previstas (el año en curso cuando el proyecto no tiene), más los años del tiempo, de las partes y de los costes introducidos.
+La banda superior da el presupuesto, el realizado y el aterrizaje previsto de todo el proyecto, y luego la desviación (vea [El presupuesto y la desviación](#cost-budget)). Debajo, una pestaña por ejercicio fiscal. Los años son los de las fechas previstas (el año en curso cuando el proyecto no tiene), más los años del tiempo, de las partes y de los costes introducidos.
 
 Los importes se calculan cada vez que se abre la pestaña. Cambie un coste diario o revise una línea presupuestaria y los importes lo siguen, años anteriores incluidos.
 
 ### El presupuesto y la desviación { #cost-budget }
 
-El presupuesto se congela la primera vez que el proyecto pasa a **En curso**, al mismo tiempo que el esfuerzo de línea base. Guarda la estimación de ese día: el tiempo, las líneas presupuestarias con su parte y los costes introducidos. Un nuevo coste diario o una línea revisada mueven después el coste al finalizar, y el presupuesto se mantiene. El icono de información junto al presupuesto indica la fecha, quién lo congeló y cómo:
+El presupuesto se congela la primera vez que el proyecto pasa a **En curso**, al mismo tiempo que el esfuerzo de línea base. Guarda la estimación de ese día: el tiempo, las líneas presupuestarias con su parte y los costes introducidos. Un nuevo coste diario o una línea revisada mueven después el aterrizaje previsto, y el presupuesto se mantiene. El icono de información junto al presupuesto indica la fecha, quién lo congeló y cómo:
+
 
 - **Congelado al pasar por primera vez a En curso**: por el cambio de estado
 - **Congelado manualmente**: un proyecto ya iniciado no tenía presupuesto
@@ -336,7 +337,7 @@ Con el nivel **Administrador**, la flecha junto al presupuesto lo vuelve a conge
 
 Un icono de advertencia junto al presupuesto indica que no pudo contarlo todo el día en que se congeló: una línea presupuestaria sin tipo de cambio, o días estimados sin coste diario, contaron como 0. Su información emergente indica cuál. Vuelva a congelar el presupuesto cuando el tipo de cambio o el coste diario estén definidos.
 
-La **Desviación** es el coste al finalizar menos el presupuesto, en importe y en porcentaje. Por encima del presupuesto se muestra en rojo; por debajo, en verde. **Causas**, a su lado, abre la lista de sus causas. Una causa compara una parte del coste de hoy con la misma parte en el presupuesto:
+La **Desviación** es el aterrizaje previsto menos el presupuesto, en importe y en porcentaje. Por encima del presupuesto se muestra en rojo; por debajo, en verde. **Causas**, a su lado, abre la lista de sus causas. Una causa compara una parte del coste de hoy con la misma parte en el presupuesto:
 
 - una línea presupuestaria, por su referencia y su nombre
 - un coste introducido, por su etiqueta
@@ -344,7 +345,7 @@ La **Desviación** es el coste al finalizar menos el presupuesto, en importe y e
 - las líneas fuera de su acceso, reunidas en una sola causa con su número
 - una persona eliminada después aparece como **Persona eliminada**
 
-Una causa marcada como **nuevo** no estaba en el presupuesto; una marcada como **retirado** ya no está en el coste. Las causas suman la desviación. La lista muestra cada una con su presupuesto, su coste al finalizar y su importe con signo, de mayor a menor.
+Una causa marcada como **nuevo** no estaba en el presupuesto; una marcada como **retirado** ya no está en el coste. Las causas suman la desviación. La lista muestra cada una con su presupuesto, su aterrizaje previsto y su importe con signo, de mayor a menor.
 
 El presupuesto conserva la moneda de reporting del día en que se congeló. Si su organización cambia después de moneda de reporting, el presupuesto se muestra en su propia moneda y un aviso ocupa el lugar de la desviación: nunca se comparan dos monedas. Vuelva a congelar el presupuesto para comparar en la nueva moneda.
 
@@ -355,11 +356,11 @@ Una solicitud no tiene presupuesto: su pestaña **Costes** muestra solo la estim
 La primera tabla suma el año:
 
 - **Tiempo**: el coste del tiempo, agrupado por tipo de contrato. El nivel **Lector** ve solo estos grupos. A partir de **Lector detallado**, cada grupo lista sus personas, con sus días y su coste diario. El nombre de una persona abre su perfil de colaborador, y un icono de advertencia señala un coste diario que falta: su información emergente indica qué falta. **Días no valorados** cuenta los días que no suman nada a los importes: los de una persona con un coste diario de cero o sin coste, y el tiempo registrado o estimado sin persona
-- **Las líneas presupuestarias y los costes introducidos**, una fila por valor de la dimensión **Tipo de coste**, con el nombre que le dio su organización (vea [Dimensiones recomendadas](analytics.md#dimensiones-recomendadas)). Una línea presupuestaria toma su propio valor de esa dimensión; un coste introducido, el elegido para él. **Sin clasificar** agrupa los demás. Sin esa dimensión, una sola fila los agrupa todos
-- **Líneas fuera de su acceso**: las líneas presupuestarias que usted no puede leer, en una sola fila con su número y su importe. Su nombre y su referencia nunca se muestran
+- **Líneas presupuestarias**: lo que cuentan las líneas vinculadas, una fila por valor de la dimensión **Tipo de coste**, con el nombre que le dio su organización (vea [Dimensiones recomendadas](analytics.md#dimensiones-recomendadas)). Una línea presupuestaria toma su propio valor de esa dimensión; **Sin clasificar** agrupa los demás. Después, las líneas que usted no puede leer, en una sola fila con su número y su importe: su nombre y su referencia nunca se muestran
+- **Costes introducidos**: los costes introducidos a mano, una fila por valor de la misma dimensión, el elegido para cada coste. Sin esa dimensión, **Líneas presupuestarias** y **Costes introducidos** muestran solo su total
 - **Total**
 
-El coste diario de una persona es el que figura en su perfil de colaborador o, si no tiene, el de su tipo de contrato (vea [Configuración del portafolio](portfolio-settings.md#daily-cost)). La estimación se reparte por igual entre las fechas previstas, desde el inicio previsto hasta el fin previsto. El trabajo restante se reparte desde hoy (o desde el inicio previsto, si es posterior) hasta el fin previsto.
+El coste diario de una persona es el que figura en su perfil de colaborador o, si no tiene, el de su tipo de contrato (vea [Configuración del portafolio](portfolio-settings.md#daily-cost)). Para el tiempo registrado de un miembro cubierto, el precio de la línea elegida en su lista **Tarifa** va primero (vea [Miembros cubiertos por una línea](#miembros-cubiertos-por-una-linea)). La estimación se reparte por igual entre las fechas previstas, desde el inicio previsto hasta el fin previsto. Lo que queda de la estimación una vez contado el tiempo registrado se reparte desde hoy (o desde el inicio previsto, si es posterior) hasta el fin previsto.
 
 ### Líneas presupuestarias
 
@@ -384,9 +385,12 @@ Un contratista externo a menudo se paga mediante una línea presupuestaria, mien
 
 Para una persona cubierta:
 
-- la estimación y el trabajo restante de su tiempo no suman nada: la línea cuenta en su lugar
-- su tiempo registrado se queda en el realizado, para que pueda compararlo con la línea
+- cuando tiene un coste diario para el ejercicio, su tiempo se valora en su propia fila de tiempo como el de cualquier otra persona (estimación, realizado y aterrizaje previsto), y la línea presupuestaria solo cuenta el resto de su parte: su parte menos la estimación de la persona, nunca por debajo de cero. Lo que un ejercicio de la línea no puede descontar se descuenta de sus otros ejercicios, empezando por el más cercano. La tabla **Líneas presupuestarias** sigue mostrando la parte entera
+- sin coste diario para el ejercicio, su estimación y su trabajo restante no suman nada: la línea cuenta en su lugar, y su tiempo registrado se queda en el realizado
+- cuando varias líneas cubren a la misma persona, su tiempo se descuenta de una sola: la línea de su tarifa elegida o, si no, la primera línea vinculada
 - las filas de tiempo indican **cubierto por** y la referencia de la línea, o **cubierto por una línea fuera de su acceso** cuando solo la cubren líneas que usted no puede leer
+
+En la ventana de la parte, cada miembro cubierto recibe también una lista **Tarifa**. Conserve el coste de su perfil de colaborador, o elija una línea de cantidad y precio de la línea presupuestaria con precio por día (vea [Cantidad y precio](budget-lines.md#cantidad-y-precio)). Su tiempo registrado se valora entonces al precio de esa línea, para cada ejercicio. Si esa línea no se encuentra en un ejercicio, su tiempo toma su propio coste diario, después el de su tipo de contrato, y la pestaña Costes muestra un aviso sobre la persona. Un miembro solo tiene una tarifa elegida por proyecto: otra línea vinculada no puede darle una segunda. Si la línea se encuentra pero su moneda no tiene tipo de cambio para el ejercicio, su tiempo no se valora.
 
 Una persona que deja el equipo vuelve a contar a su coste diario. Los miembros cubiertos se muestran a partir del nivel **Lector detallado**, bajo cada línea.
 

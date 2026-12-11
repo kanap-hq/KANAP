@@ -49,6 +49,8 @@ export type RecordHistoryChange = {
   changed?: boolean;
   /** A fixed word standing for the change of a hidden value (a document body): `contentChanged`. */
   text?: string;
+  /** The covered member whose rate row a `covered_rate` change names. */
+  member?: unknown;
   /** The costed line a change names: its description (absent when it has none) and its place, from 1. */
   line?: string;
   lineNumber?: number;
@@ -939,8 +941,21 @@ function costShareText(value: unknown, context: HistoryTextContext): string {
   return context.t('auditLogs.history.wholeLine');
 }
 
+/** The row a covered member's time is valued at: its label, or the contributor profile's cost (null). */
+function coveredRateText(value: unknown, t: Translate): string {
+  if (!isPlainObject(value)) return t('auditLogs.history.coveredRateCard');
+  return typeof value.label === 'string' && value.label.trim() ? value.label.trim() : t('auditLogs.history.coveredRateUnnamed');
+}
+
 /** A change of the costs: a line's share or an entered cost's amount, per year; the others as any field. */
 function costLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine | null {
+  if (change.field === 'covered_rate') {
+    return {
+      label: context.t('auditLogs.history.coveredRate', { name: historyValueText(change.member, 'covered_member', context) }),
+      before: coveredRateText(change.before, context.t),
+      after: coveredRateText(change.after, context.t),
+    };
+  }
   if (change.field === 'cost_share' && typeof change.year === 'number') {
     return {
       label: context.t('auditLogs.history.costShareYear', { year: change.year }),

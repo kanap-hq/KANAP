@@ -8,7 +8,7 @@ import { PermissionGuard } from '../../auth/permission.guard';
 import { PortfolioProjectsController } from '../portfolio-projects.controller';
 import { PortfolioRequestsController } from '../portfolio-requests.controller';
 import { backendPath } from '../../common/__tests__/backend-root';
-import { costsViewOf, spreadOverYears } from '../portfolio-time-costs.service';
+import { costsViewOf, remainingDays, spreadOverYears } from '../portfolio-time-costs.service';
 import { AI_COST_IMPORTERS } from './ai-cost-importers';
 
 // The cost of a project's and a request's time, around its computation (the figures are in
@@ -131,6 +131,18 @@ function testTheView() {
   assert.equal(costsViewOf({ isAdmin: true }), 'detailed', 'an Administrator');
 }
 
+/**
+ * P45, R29: the logged time uses up the estimate first, whatever the progress. Six days estimated at
+ * 410: the expected landing is (logged + remaining) x 410, the larger of the estimate and the actual.
+ */
+function testTheRemainingDays() {
+  const landing = (logged: number) => (logged + remainingDays(6, logged)) * 410;
+  assert.equal(landing(2), 2460, '2 days logged: the estimate');
+  assert.equal(landing(7), 2870, 'logged beyond the estimate: the actual');
+  assert.equal(landing(5), 2460, '5 logged (at 50 % or any progress): the estimate');
+  assert.equal(landing(4), 2460, '4 logged (at 100 % or any progress): the estimate');
+}
+
 function testTheSpread() {
   type What = 'estimate' | 'remaining';
   const spread = (days: number, today: string, start: string | null, end: string | null, what: What = 'remaining') =>
@@ -228,6 +240,7 @@ async function run() {
   await testTheHandlers();
   testTheView();
   testTheSpread();
+  testTheRemainingDays();
   testNoAiImport();
   testTheBaselineTableIsNamedByItsOwnersOnly();
   console.log('portfolio-time-costs.spec: ok');

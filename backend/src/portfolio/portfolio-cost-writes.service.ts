@@ -6,6 +6,9 @@ import { isDeepStrictEqual as deepEqual } from 'node:util';
 import { COST_OWNERS, storedShare, type CostFamily, type CostShare } from './portfolio-costs.service';
 import { lockProject } from './project-budget-links.util';
 import { BUDGET_NATURES, naturesAnd } from '../spend/budget-nature';
+import { readProjectBudgetColumn } from '../budget-columns/budget-columns.util';
+import { withFullDataAccess } from '../data-access/full-data-access';
+import { readDayRows, storedRateRows, type DayRowsOfYear, type RateRowChoice } from './portfolio-cost-rate-rows';
 
 /**
  * The writes of the costs of a project or a request (D7, from `portfolio_costs:member`): the share of
@@ -19,7 +22,8 @@ import { BUDGET_NATURES, naturesAnd } from '../spend/budget-nature';
  *
  * Audit rows, `record_id` the project or the request, closed to whoever lacks the costs right
  * (`right-closed-labels.ts`): `portfolio_cost_shares` (`{ opex_id, shares }`),
- * `portfolio_cost_coverage` (`{ opex_id, covered_user_ids }`, a project's only; persons: from the detailed level) and
+ * `portfolio_cost_coverage` (`{ opex_id, covered_user_ids, covered_rate_rows }`, a project's only; persons: from the
+ * detailed level) and
  * `portfolio_cost_items` (`{ id, label, category_id, amounts }`).
  */
 
@@ -138,14 +142,26 @@ export class PortfolioCostWritesService {
   /**
    * Sets the team members a line linked to a project covers (D9, E3-10): persons of the project's
    * team only. A request has no time per person, so no covered member.
+   *
+   * `rate_rows` (absent: the choices of the members still covered stay): the row each covered member's
+   * time is valued at, `{ "<user id>": { "row_key": "..." } }`, null or absent for the cost of their
+   * contributor profile. A row priced per day of the line on the column the projects read, in any
+   * fiscal year; the label it has then is kept with its key. A choice sent again as stored stays,
+   * even when its row is gone. A member unticked loses their choice.
    */
   async setCovered(tenantId: string, ownerId: string, lineId: string, body: unknown, opts: WriteOpts) {
     const family: CostFamily = 'project';
-    const raw = (body && typeof body === 'object' ? (body as Record<string, unknown>).user_ids : undefined);
+    const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const raw = input.user_ids;
     if (!Array.isArray(raw) || raw.some((id) => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
       throw badRequest({ code: 'COST_COVERED_INVALID', message: 'Give the people the line covers as a list of user ids.' });
     }
     const wanted = [...new Set(raw.map((id) => String(id).toLowerCase()))].sort();
+    const sentRows = parseRateRows(input.rate_rows);
+    const outsideCover = sentRows ? Object.keys(sentRows).filter((userId) => !wanted.includes(userId)) : [];
+    if (outsideCover.length > 0) {
+      throw badRequest({ code: 'COST_RATE_ROW_NOT_COVERED', message: 'A rate is chosen for a person the budget line does not cover.' });
+    }
     const { manager } = opts;
     await lockOwner(manager, family, tenantId, ownerId);
     const team = await teamIds(manager, family, tenantId, ownerId);
@@ -155,22 +171,24 @@ export class PortfolioCostWritesService {
     }
     const link = await lockLink(manager, family, tenantId, ownerId, lineId);
     const before = (Array.isArray(link.covered_user_ids) ? link.covered_user_ids.map(String) : []).sort();
-    if (!deepEqual(before, wanted)) {
+    const rowsBefore = storedRateRows(link.covered_rate_rows);
+    const rowsAfter = await chosenRows(manager, tenantId, ownerId, link.opex_id, wanted, rowsBefore, sentRows);
+    if (!deepEqual(before, wanted) || !deepEqual(rowsBefore, rowsAfter)) {
       const links = COST_OWNERS[family].links;
       await manager.query(
-        `UPDATE ${links} SET covered_user_ids = $3::jsonb WHERE tenant_id = $1 AND id = $2`,
-        [tenantId, link.id, JSON.stringify(wanted)],
+        `UPDATE ${links} SET covered_user_ids = $3::jsonb, covered_rate_rows = $4::jsonb WHERE tenant_id = $1 AND id = $2`,
+        [tenantId, link.id, JSON.stringify(wanted), JSON.stringify(rowsAfter)],
       );
       await writeAuditLog(manager, {
         table: 'portfolio_cost_coverage',
         recordId: ownerId,
         action: 'update',
-        before: { opex_id: link.opex_id, covered_user_ids: before },
-        after: { opex_id: link.opex_id, covered_user_ids: wanted },
+        before: { opex_id: link.opex_id, covered_user_ids: before, covered_rate_rows: rowsBefore },
+        after: { opex_id: link.opex_id, covered_user_ids: wanted, covered_rate_rows: rowsAfter },
         userId: opts.userId,
       });
     }
-    return { line_id: link.opex_id, covered_user_ids: wanted };
+    return { line_id: link.opex_id, covered_user_ids: wanted, covered_rate_rows: rowsAfter };
   }
 
   async createItem(family: CostFamily, tenantId: string, ownerId: string, body: unknown, opts: WriteOpts): Promise<ItemRow> {
@@ -238,9 +256,9 @@ async function lockOwner(manager: EntityManager, family: CostFamily, tenantId: s
 async function lockLink(manager: EntityManager, family: CostFamily, tenantId: string, ownerId: string, lineId: string) {
   if (!UUID_PATTERN.test(String(lineId ?? ''))) throw notLinked();
   const owner = COST_OWNERS[family];
-  const [link]: Array<{ id: string; opex_id: string; shares: Record<string, unknown>; covered_user_ids: unknown[] }> = await manager.query(
+  const [link]: Array<{ id: string; opex_id: string; shares: Record<string, unknown>; covered_user_ids: unknown[]; covered_rate_rows: unknown }> = await manager.query(
     `SELECT l.id::text AS id, l.opex_id::text AS opex_id, l.shares,
-            ${family === 'project' ? 'l.covered_user_ids' : `'[]'::jsonb AS covered_user_ids`}
+            ${family === 'project' ? 'l.covered_user_ids, l.covered_rate_rows' : `'[]'::jsonb AS covered_user_ids, '{}'::jsonb AS covered_rate_rows`}
        FROM ${owner.links} l
        JOIN spend_items i ON i.tenant_id = l.tenant_id AND i.id = l.opex_id
       WHERE l.tenant_id = $1 AND l.${owner.column} = $2 AND l.opex_id = $3${naturesAnd('i', BUDGET_NATURES)}
@@ -260,6 +278,81 @@ async function lockItem(manager: EntityManager, family: CostFamily, tenantId: st
   );
   if (!row) throw itemGone();
   return row;
+}
+
+const RATE_ROWS_INVALID: Refusal = {
+  code: 'COST_RATE_ROW_INVALID',
+  message: 'Give the rate of each covered person as the key of a row of the line, or null.',
+};
+
+/** `rate_rows` as sent: by user id, a row key or null; undefined when absent. */
+function parseRateRows(value: unknown): Record<string, string | null> | undefined {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw badRequest(RATE_ROWS_INVALID);
+  const out: Record<string, string | null> = {};
+  for (const [userId, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (!UUID_PATTERN.test(userId)) throw badRequest(RATE_ROWS_INVALID);
+    if (entry === null) {
+      out[userId.toLowerCase()] = null;
+      continue;
+    }
+    const key = entry && typeof entry === 'object' && !Array.isArray(entry) ? (entry as Record<string, unknown>).row_key : undefined;
+    if (typeof key !== 'string' || !UUID_PATTERN.test(key)) throw badRequest(RATE_ROWS_INVALID);
+    out[userId.toLowerCase()] = key.toLowerCase();
+  }
+  return out;
+}
+
+/**
+ * The choices after the write, for the members covered: those sent (absent: the stored ones), each a
+ * row priced per day of the line on the column the projects read, in any fiscal year, kept with the
+ * label it has on the year nearest today; a choice sent as stored stays as stored.
+ * 400 `COST_RATE_ROW_NOT_FOUND` for a row the line does not have.
+ */
+async function chosenRows(
+  manager: EntityManager,
+  tenantId: string,
+  projectId: string,
+  lineId: string,
+  covered: string[],
+  stored: Record<string, RateRowChoice>,
+  sent: Record<string, string | null> | undefined,
+): Promise<Record<string, RateRowChoice>> {
+  const out: Record<string, RateRowChoice> = {};
+  const wanted: Array<[string, string]> = [];
+  for (const userId of covered) {
+    const key = sent ? sent[userId] ?? null : stored[userId]?.row_key ?? null;
+    if (!key) continue;
+    if (stored[userId]?.row_key === key) out[userId] = stored[userId];
+    else wanted.push([userId, key]);
+  }
+  if (wanted.length === 0) return out;
+  // One row per member and project: a member valued at a row of another linked line keeps it. Every
+  // link is read, those of lines outside the person's access too (the refusal names none of them).
+  const elsewhere: Array<{ user_id: string }> = await withFullDataAccess(manager, (full) => full.query(
+    `SELECT DISTINCT k AS user_id
+       FROM portfolio_project_opex l
+       JOIN spend_items i ON i.tenant_id = l.tenant_id AND i.id = l.opex_id
+       CROSS JOIN LATERAL jsonb_object_keys(l.covered_rate_rows) k
+      WHERE l.tenant_id = $1 AND l.project_id = $2 AND l.opex_id <> $3${naturesAnd('i', BUDGET_NATURES)} AND k = ANY($4::text[])`,
+    [tenantId, projectId, lineId, wanted.map(([userId]) => userId)],
+  ));
+  if (elsewhere.length > 0) {
+    throw badRequest({ code: 'COST_RATE_ROW_ELSEWHERE', message: 'This person is already valued at a costed line of another budget line of the project.' });
+  }
+  const column = await readProjectBudgetColumn(manager, tenantId);
+  const years = (await readDayRows(manager, tenantId, [lineId], column.key)).get(lineId) ?? new Map<number, DayRowsOfYear>();
+  const current = new Date().getUTCFullYear();
+  const ordered = [...years.keys()].sort((a, b) => Math.abs(a - current) - Math.abs(b - current) || a - b);
+  for (const [userId, key] of wanted) {
+    const year = ordered.find((candidate) => years.get(candidate)!.rows.some((row) => row.row_key === key));
+    if (year === undefined) {
+      throw badRequest({ code: 'COST_RATE_ROW_NOT_FOUND', message: 'This rate is not a costed line priced per day of the budget line.' });
+    }
+    const row = years.get(year)!.rows.find((candidate) => candidate.row_key === key)!;
+    out[userId] = { row_key: key, label: row.label.trim() };
+  }
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 /** The record's team: its leads and its team members. */

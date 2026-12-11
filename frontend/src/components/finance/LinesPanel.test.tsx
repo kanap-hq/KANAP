@@ -324,6 +324,15 @@ describe('LinesPanel', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
+  it('sends a stored row back with its key, a new row without one; a key alone changes nothing', async () => {
+    const { onSave } = renderPanel({ record: roundWith([storedLine({ row_key: 'key-1' })]) });
+    await settle();
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Full time' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0]).toEqual([expect.objectContaining({ label: 'Project manager', row_key: 'key-1' })]);
+  });
+
   it('Full time ticked on a line with days saves it once, without them', async () => {
     const { onSave } = renderPanel({ record: roundWith([storedLine()]) });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Full time' }));

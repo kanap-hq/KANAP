@@ -1,7 +1,7 @@
 import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
-import { auditTableOf } from './budget-nature';
+import { auditTableOf, BUDGET_NATURES, naturesAnd } from './budget-nature';
 import { toCents } from '../common/amount';
 import {
   AMOUNT_MEASURES,
@@ -133,6 +133,8 @@ export const ROUND_INPUT_CALCULATION_DECIMALS = [
 /** A stored line as the API returns it; decimals are plain strings without trailing zeros. */
 export type RoundLine = {
   id: string;
+  /** The row's durable key: kept by every save of the column, a copy and a restore (`replaceLines`). */
+  row_key: string;
   sort: number;
   label: string;
   quantity_unit: QuantityUnit;
@@ -245,6 +247,7 @@ const plain = (value: string | null) => (value == null ? null : Decimal.from(val
 function toLine(row: StoredLine): RoundLine {
   return {
     id: row.id,
+    row_key: row.row_key,
     sort: Number(row.sort),
     label: row.label,
     quantity_unit: row.quantity_unit,
@@ -289,7 +292,13 @@ export function costLine(line: RoundLine): CostLine {
     period_start: line.period_start,
     period_end: line.period_end,
     working_day_profile_id: line.working_day_profile_id,
+    ...(line.row_key ? { row_key: line.row_key } : {}),
   };
+}
+
+/** A stored line as an audit row holds it: without its key, which no person reads. */
+function auditLine({ row_key: _key, ...line }: RoundLine): Omit<RoundLine, 'row_key'> {
+  return line;
 }
 
 /** A record's fields as a write would set them. */
@@ -309,13 +318,13 @@ const MEASURE_ORDER = new Map(ROUND_MEASURES.map((m, i) => [m as string, i]));
 /**
  * The lines of several records in one query, keyed by record id, in `sort`
  * order; each with its calendar's code and name (the composite key keeps the
- * calendar in the line's tenant). Also read by the backfill 1853880000000.
+ * calendar in the line's tenant).
  */
 export async function readLines(manager: EntityManager, scope: AmountScope, tenantId: string, roundIds: string[]): Promise<Map<string, RoundLine[]>> {
   const result = new Map<string, RoundLine[]>(roundIds.map((id) => [id, []]));
   if (roundIds.length === 0) return result;
   const rows: StoredLine[] = await manager.query(
-    `SELECT l.id, l.round_input_id, l.sort, l.label, l.quantity_unit::text AS quantity_unit,
+    `SELECT l.id, l.row_key::text AS row_key, l.round_input_id, l.sort, l.label, l.quantity_unit::text AS quantity_unit,
             l.quantity::text AS quantity, l.unit_price::text AS unit_price, l.price_basis::text AS price_basis,
             l.frequency::text AS frequency, l.days_per_month::text AS days_per_month,
             to_char(l.period_start, 'YYYY-MM-DD') AS period_start, to_char(l.period_end, 'YYYY-MM-DD') AS period_end,
@@ -420,9 +429,77 @@ function assertPeriodInVersionYear(version: AmountVersion, fields: RoundInputFie
  */
 export const ROUND_INPUT_REWRITTEN_LISTS = ['lines'] as const;
 
-/** Replace a record's lines wholesale: delete them, insert the new ones in order (`sort` from 1). */
-async function replaceLines(ctx: RoundInputsContext, roundId: string, lines: readonly CostLine[]) {
+const labelOf = (label: string) => label.trim().toLowerCase();
+
+/**
+ * The durable key of each new line (`row_key`), in order:
+ * 1. the key the caller sent, when a row of the same budget line already holds it (any column, any
+ *    fiscal year), or, for a row deleted since (a restore), when a project's link to the line names
+ *    it as a member's row (`portfolio_project_opex.covered_rate_rows`, read only for a key unknown
+ *    among the rows); any other key is left out without an error;
+ * 2. without one, the key of the record's stored row of the same label not taken yet: of the same
+ *    unit and price when there is one, else the first;
+ * 3. else a new key (null here, the column's default).
+ * Two rows of one record never share a key: the second gets a new one.
+ */
+async function lineKeys(ctx: RoundInputsContext, stored: readonly RoundLine[], lines: readonly CostLine[]): Promise<Array<string | null>> {
+  const sent = [...new Set(lines.flatMap((line) => (line.row_key ? [line.row_key] : [])))];
+  const known = new Set<string>();
+  if (sent.length > 0) {
+    const rows: Array<{ row_key: string }> = await ctx.manager.query(
+      `SELECT DISTINCT l.row_key::text AS row_key
+         FROM spend_versions me
+         JOIN spend_items i ON i.tenant_id = me.tenant_id AND i.id = me.spend_item_id
+         JOIN spend_versions v ON v.tenant_id = me.tenant_id AND v.spend_item_id = me.spend_item_id
+         JOIN ${ROUND_TABLE[ctx.scope]} r ON r.tenant_id = v.tenant_id AND r.version_id = v.id
+         JOIN ${LINE_TABLE[ctx.scope]} l ON l.tenant_id = r.tenant_id AND l.round_input_id = r.id
+        WHERE me.tenant_id = $1 AND me.id = $2${naturesAnd('i', BUDGET_NATURES)} AND l.row_key = ANY($3::uuid[])`,
+      [ctx.version.tenant_id, ctx.version.id, sent],
+    );
+    for (const row of rows) known.add(row.row_key);
+    const unknown = sent.filter((key) => !known.has(key));
+    if (unknown.length > 0) {
+      const named: Array<{ row_key: string }> = await ctx.manager.query(
+        `SELECT DISTINCT c.value->>'row_key' AS row_key
+           FROM spend_versions me
+           JOIN spend_items i ON i.tenant_id = me.tenant_id AND i.id = me.spend_item_id
+           JOIN portfolio_project_opex l ON l.tenant_id = me.tenant_id AND l.opex_id = me.spend_item_id
+           CROSS JOIN LATERAL jsonb_each(l.covered_rate_rows) c
+          WHERE me.tenant_id = $1 AND me.id = $2${naturesAnd('i', BUDGET_NATURES)} AND c.value->>'row_key' = ANY($3::text[])`,
+        [ctx.version.tenant_id, ctx.version.id, unknown],
+      );
+      for (const row of named) known.add(row.row_key);
+    }
+  }
+  const taken = new Set<string>();
+  // A key held by an earlier row of the request: a new one (`duplicate`); a key unknown here: as none.
+  const duplicate = new Set<number>();
+  const keys: Array<string | null> = lines.map((line, index) => {
+    if (!line.row_key || !known.has(line.row_key)) return null;
+    if (taken.has(line.row_key)) {
+      duplicate.add(index);
+      return null;
+    }
+    taken.add(line.row_key);
+    return line.row_key;
+  });
+  return lines.map((line, index) => {
+    if (keys[index] || duplicate.has(index)) return keys[index];
+    const free = stored.filter((row) => !taken.has(row.row_key) && labelOf(row.label) === labelOf(line.label));
+    const same = free.find((row) => row.quantity_unit === line.quantity_unit && Decimal.from(row.unit_price).cmp(line.unit_price) === 0) ?? free[0];
+    if (!same) return null;
+    taken.add(same.row_key);
+    return same.row_key;
+  });
+}
+
+/**
+ * Replace a record's lines wholesale: delete them, insert the new ones in order (`sort` from 1), each
+ * with its durable key (`lineKeys`).
+ */
+async function replaceLines(ctx: RoundInputsContext, roundId: string, stored: readonly RoundLine[], lines: readonly CostLine[]) {
   const table = LINE_TABLE[ctx.scope];
+  const keys = lines.length === 0 ? [] : await lineKeys(ctx, stored, lines);
   await ctx.manager.query(`DELETE FROM ${table} WHERE tenant_id = $1 AND round_input_id = $2`, [ctx.version.tenant_id, roundId]);
   if (lines.length === 0) return;
   const params: unknown[] = [ctx.version.tenant_id, roundId];
@@ -439,10 +516,11 @@ async function replaceLines(ctx: RoundInputsContext, roundId: string, lines: rea
     value(line.working_day_profile_id, 'uuid'),
     value(line.period_start, 'date'),
     value(line.period_end, 'date'),
+    `coalesce(${value(keys[index], 'uuid')}, gen_random_uuid())`,
   ].join(', ')})`);
   await ctx.manager.query(
     `INSERT INTO ${table}
-       (tenant_id, round_input_id, sort, label, quantity_unit, quantity, unit_price, price_basis, frequency, days_per_month, working_day_profile_id, period_start, period_end)
+       (tenant_id, round_input_id, sort, label, quantity_unit, quantity, unit_price, price_basis, frequency, days_per_month, working_day_profile_id, period_start, period_end, row_key)
      VALUES ${rows.join(', ')}`,
     params,
   );
@@ -507,7 +585,7 @@ export async function saveRoundInput(
   );
   let savedLines = storedLines;
   if (linesChanged) {
-    await replaceLines(ctx, saved.id, newLines!);
+    await replaceLines(ctx, saved.id, storedLines, newLines!);
     savedLines = (await readLines(ctx.manager, ctx.scope, ctx.version.tenant_id, [saved.id])).get(saved.id) ?? [];
   }
   await ctx.audit.log(
@@ -516,8 +594,8 @@ export async function saveRoundInput(
       recordId: saved.id,
       action: ctx.auditAction ?? (stored ? 'update' : 'create'),
       // The lines ride along when they change: one audit row per column write.
-      before: stored && linesChanged ? { ...stored, lines: storedLines } : stored,
-      after: linesChanged ? { ...saved, lines: savedLines } : saved,
+      before: stored && linesChanged ? { ...stored, lines: storedLines.map(auditLine) } : stored,
+      after: linesChanged ? { ...saved, lines: savedLines.map(auditLine) } : saved,
       userId: ctx.userId,
       ...auditSourceOf(ctx),
     },
@@ -567,7 +645,7 @@ export async function deleteRoundInput(ctx: RoundInputsContext, rawMeasure: stri
       table: auditTableOf(ctx.scope, ROUND_TABLE[ctx.scope]),
       recordId: stored.id,
       action: ctx.auditAction ?? 'delete',
-      before: lines.length ? { ...stored, lines } : stored,
+      before: lines.length ? { ...stored, lines: lines.map(auditLine) } : stored,
       after: null,
       userId: ctx.userId,
       ...auditSourceOf(ctx),
@@ -882,7 +960,8 @@ export function linesCalculation(
     month_amounts: result.month_cents.map(centsToDecimal),
     fte_months: result.fte_months,
     active_months: result.active_months,
-    lines: lines.map((line, index) => {
+    // The row's key is not a result: never in a calculation.
+    lines: lines.map(({ row_key: _key, ...line }, index) => {
       const computed = result.lines[index];
       const calendar = line.working_day_profile_id ? calendars.get(line.working_day_profile_id) : undefined;
       return {

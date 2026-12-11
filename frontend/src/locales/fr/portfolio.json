@@ -914,7 +914,7 @@
       }
     },
     "costs": {
-      "hint": "Le nombre de jours multiplié par le coût journalier : celui du contributeur, sinon celui de son type de contrat. Estimation : la charge estimée, répartie comme l'onglet Charge la répartit. Réalisé : le temps saisi. À terminaison : le réalisé plus le reste à faire. L'estimation est répartie à parts égales sur les dates prévues ; le reste à faire, d'aujourd'hui à la fin prévue.",
+      "hint": "Le nombre de jours multiplié par le coût journalier : celui du contributeur, sinon celui de son type de contrat. Estimation : la charge estimée, répartie comme l'onglet Charge la répartit. Réalisé : le temps saisi. Atterrissage prévu : le temps saisi consomme d'abord l'estimation, et ne la dépasse que quand le temps saisi la dépasse. L'estimation est répartie à parts égales sur les dates prévues ; ce qui reste, d'aujourd'hui à la fin prévue.",
       "hintRequest": "La charge choisie dans l'évaluation, multipliée par le coût journalier du premier type de contrat intégré.",
       "loadError": "Les coûts n'ont pas pu être chargés.",
       "empty": "Aucune charge n'est estimée ni saisie sur ce projet pour le moment.",
@@ -922,7 +922,7 @@
       "figures": {
         "estimate": "Estimation",
         "actual": "Réalisé",
-        "atCompletion": "À terminaison"
+        "atCompletion": "Atterrissage prévu"
       },
       "budget": {
         "label": "Budget",
@@ -968,7 +968,6 @@
         "total": "Total ({{currency}})",
         "time": "Temps",
         "unclassified": "Non classé",
-        "linesAndItems": "Lignes budgétaires et coûts saisis",
         "hiddenLines_one": "{{count}} ligne hors de votre accès",
         "hiddenLines_other": "{{count}} lignes hors de votre accès",
         "coveredBy": "couvert par {{lines}}",
@@ -988,7 +987,8 @@
         "inheritedNone": "{{type}} · aucun coût journalier",
         "useType": "Reprendre le coût du type de contrat",
         "invalid": "Saisissez un montant de 0 ou plus, avec deux décimales au plus.",
-        "saveFailed": "Le coût journalier n'a pas pu être enregistré."
+        "saveFailed": "Le coût journalier n'a pas pu être enregistré.",
+        "rowMissingHint": "La ligne chiffrée choisie pour cette personne est introuvable en {{year}} : son temps est valorisé à son propre coût journalier ou à celui de son type de contrat."
       },
       "writeFailed": "La modification n'a pas pu être enregistrée.",
       "lines": {
@@ -1004,6 +1004,7 @@
         },
         "fromBudgetFile": "Liée par le fichier budgétaire : compte comme une ligne entière.",
         "fxMissing": "Aucun taux de change pour {{year}} : non comptée.",
+        "counted": "Compté dans les totaux : {{estimate}} dans l'estimation, {{atCompletion}} dans l'atterrissage prévu. Le reste est sur les lignes de temps des membres que cette ligne couvre.",
         "fxMissingHidden": "Certaines de ces lignes n'ont pas de taux de change : non comptées.",
         "covers": "Couvre {{names}}",
         "edit": "Modifier la part de {{name}}",
@@ -1016,6 +1017,12 @@
         "pctOf": "Part de {{year}} en pourcentage",
         "amountOf": "Part de {{year}} en {{currency}}",
         "covered": "Membres couverts par cette ligne",
+        "rateOf": "Tarif de {{name}}",
+        "cardRate": "Coût du profil de contributeur",
+        "rateOption": "{{label}} · {{rate}}",
+        "rateRow": "Ligne chiffrée {{position}}",
+        "rateRowUnnamed": "Ligne chiffrée sans description",
+        "rateMissing": "{{label}} (n'est plus sur la ligne)",
         "saveFailed": "La part n'a pas pu être enregistrée."
       },
       "items": {

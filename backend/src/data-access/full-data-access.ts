@@ -25,6 +25,10 @@ import { EntityManager } from 'typeorm';
  * (`portfolio/portfolio-cost-baselines.service.ts`): the photo is written after the window, whole,
  * and every reading masks the lines the person does not read.
  *
+ * It also reads, before the row a covered member's time is valued at is chosen on a project's link,
+ * whether another link of the project already values them (`portfolio/portfolio-cost-writes.service.ts`):
+ * one row per member and project, whoever reads the other line; the refusal names none.
+ *
  * `withFullDataAccess` is that window, and the only code besides `data_access_apply` that changes
  * the role (inventory: `data-access-inventory.spec.ts`, which also checks its two callers: the
  * chargeback report and the contract coverage):

@@ -138,8 +138,20 @@ export default function CostsTab({ kind, id, status }: {
    * type nor cost of their own, or a contract type without a cost. Its tooltip, opened on hover and
    * on focus, says what is missing and is its accessible name.
    */
+  /** The rate the year shown is valued at, and where it comes from; the person's own for an answer without it. */
+  const rateOfYear = (person: Person): { dailyRate: number | null; origin: Person['rate_origin'] } => {
+    const entry = ofYear(person.years);
+    return entry && entry.day_rate !== undefined
+      ? { dailyRate: entry.day_rate, origin: entry.day_rate_origin ?? 'none' }
+      : { dailyRate: person.daily_rate, origin: person.rate_origin };
+  };
   const personRate = (person: Person, typeId: string | null) => {
-    if (person.rate_origin !== 'none' && person.daily_rate != null) return rate(person.daily_rate, person.rate_origin);
+    const { dailyRate, origin } = rateOfYear(person);
+    if (origin !== 'none' && dailyRate != null) return rate(dailyRate, origin);
+    // A row of the line whose currency has no exchange rate: the line's mark.
+    if (origin === 'line') return <FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissing', { year: shownYear })} />;
+    // Valued at a row of a line out of the reader's view: no rate, no warning (the cover says where it comes from).
+    if (person.covered_by_hidden) return null;
     const hint = !person.contributor_id
       ? t('portfolio:workspace.costs.rate.notContributorHint')
       : typeId
@@ -168,23 +180,43 @@ export default function CostsTab({ kind, id, status }: {
   const unassigned = ofYear(data.unassigned);
   const hasUnvalued = columns.some((key) => (unvalued?.[DAY_KEYS[key]] ?? 0) > 0);
   const hasTime = data.blocks.length > 0 || hasUnvalued;
-  // The lines and entered costs by cost nature, for the year (one row without the dimension).
-  const natureRows = data.natures
-    .map((group) => ({ categoryId: group.category_id, amount: ofYear(group.years)?.amount ?? 0 }))
-    .filter((row) => row.amount !== 0);
+  // The budget lines (what they count) and the entered costs apart, each by cost nature, for the year.
+  const natureRows = (origin: 'lines' | 'items') => data.natures
+    .filter((group) => group.origin === origin)
+    .map((group) => {
+      const entry = ofYear(group.years);
+      return { categoryId: group.category_id, amount: entry?.amount ?? 0, atCompletion: entry?.at_completion ?? entry?.amount ?? 0 };
+    })
+    .filter((row) => row.amount !== 0 || row.atCompletion !== 0);
+  const lineRows = natureRows('lines');
+  const itemRows = natureRows('items');
   const hidden = data.hidden_lines;
-  const empty = !hasTime && natureRows.length === 0 && !hidden;
+  // What the lines outside the reader's access count, once the members they cover are valued on their own.
+  const hiddenEntry = ofYear(hidden?.years);
+  const hiddenCounted = { amount: hiddenEntry?.counted?.estimate ?? hiddenEntry?.amount ?? 0, atCompletion: hiddenEntry?.counted?.at_completion ?? hiddenEntry?.amount ?? 0 };
+  const sumOfRows = (rows: Array<{ amount: number; atCompletion: number }>) => rows.reduce(
+    (acc, row) => ({ amount: acc.amount + row.amount, atCompletion: acc.atCompletion + row.atCompletion }),
+    { amount: 0, atCompletion: 0 },
+  );
+  const linesSum = sumOfRows([...lineRows, ...(hidden ? [hiddenCounted] : [])]);
+  const itemsSum = sumOfRows(itemRows);
+  const hasLines = lineRows.length > 0 || !!hidden;
+  const hasItems = itemRows.length > 0;
+  const empty = !hasTime && !hasLines && !hasItems;
   // Who holds the days not valued, for the detailed view: the persons at zero or without a cost, and nobody.
   const unvaluedNames = data.blocks.flatMap((block) => block.people ?? [])
-    .filter((person) => !person.daily_rate && columns.some((key) => (ofYear(person.years)?.[DAY_KEYS[key]] ?? 0) > 0))
+    .filter((person) => (person.covered_by_hidden && rateOfYear(person).dailyRate == null
+      // Valued out of view: only the logged days that came to nothing.
+      ? (ofYear(person.years)?.actual_days ?? 0) > 0 && !ofYear(person.years)?.actual
+      : !rateOfYear(person).dailyRate && columns.some((key) => (ofYear(person.years)?.[DAY_KEYS[key]] ?? 0) > 0)))
     .map((person) => personName(person));
   if (columns.some((key) => (unassigned?.[DAY_KEYS[key]] ?? 0) > 0)) unvaluedNames.push(t('portfolio:workspace.costs.rows.unassigned'));
   const unvaluedHint = data.view === 'detailed' && unvaluedNames.length
     ? t('portfolio:workspace.costs.rows.unvaluedWho', { names: unvaluedNames.join(', ') })
     : t('portfolio:workspace.costs.rows.unvaluedHint');
   // The purchases are not followed (D8): no actual outside the time.
-  const otherCells = (value: number) => columns.map((key) => (
-    <td key={key} className="r">{key === 'actual' ? DASH : amount(value)}</td>
+  const otherCells = (estimate: number, atCompletion = estimate) => columns.map((key) => (
+    <td key={key} className="r">{key === 'actual' ? DASH : amount(key === 'at_completion' ? atCompletion : estimate)}</td>
   ));
   const teamNames = new Map((data.team ?? []).map((member) => [member.user_id, personName(member)]));
   const readColumn = (() => {
@@ -261,12 +293,33 @@ export default function CostsTab({ kind, id, status }: {
                                 estimate: days(row?.estimate_days),
                                 actual: days(row?.actual_days),
                               })}
-                              {' · '}
-                              {personRate(person, block.employment_type_id)}
+                              {(() => {
+                                const shown = personRate(person, block.employment_type_id);
+                                return shown == null ? null : <>{' · '}{shown}</>;
+                              })()}
+                              {person.rate_row_missing_years?.includes(shownYear) && (
+                                <>
+                                  {' '}
+                                  <Tooltip title={t('portfolio:workspace.costs.rate.rowMissingHint', { year: shownYear })} placement="top">
+                                    <WarningAmberOutlinedIcon
+                                      tabIndex={0}
+                                      role="img"
+                                      aria-hidden={false}
+                                      aria-label={t('portfolio:workspace.costs.rate.rowMissingHint', { year: shownYear })}
+                                      className="kanap-cost-missing"
+                                    />
+                                  </Tooltip>
+                                </>
+                              )}
                               {covered && ` · ${covered}`}
                             </Box>
                           </td>
-                          {columns.map((key) => <td key={key} className="r">{amount(row?.[key])}</td>)}
+                          {columns.map((key) => (
+                            <td key={key} className="r">
+                              {key === 'actual' && row?.fx_missing && <><FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissing', { year: shownYear })} />{' '}</>}
+                              {amount(row?.[key])}
+                            </td>
+                          ))}
                         </tr>
                       );
                     })}
@@ -297,21 +350,39 @@ export default function CostsTab({ kind, id, status }: {
                     {columns.map((key) => <td key={key} className="r kanap-text-tertiary">{days(unvalued?.[DAY_KEYS[key]])}</td>)}
                   </tr>
                 )}
-                {natureRows.map((row) => (
-                  <tr key={row.categoryId ?? 'none'} className="kanap-cost-group">
-                    <td>{data.nature_dimension ? natureName(row.categoryId) : t('portfolio:workspace.costs.rows.linesAndItems')}</td>
-                    {otherCells(row.amount)}
+                {hasLines && (
+                  <tr className="kanap-cost-group">
+                    <td>{t('portfolio:workspace.costs.lines.title')}</td>
+                    {otherCells(linesSum.amount, linesSum.atCompletion)}
+                  </tr>
+                )}
+                {data.nature_dimension && lineRows.map((row) => (
+                  <tr key={`lines-${row.categoryId ?? 'none'}`} className="kanap-cost-block">
+                    <td>{natureName(row.categoryId)}</td>
+                    {otherCells(row.amount, row.atCompletion)}
                   </tr>
                 ))}
                 {hidden && (
-                  <tr className="kanap-cost-group">
+                  <tr className="kanap-cost-block">
                     <td>
                       {t('portfolio:workspace.costs.rows.hiddenLines', { count: hidden.count })}
                       {hidden.fx_missing && <>{' '}<FxMissingMark text={t('portfolio:workspace.costs.lines.fxMissingHidden')} /></>}
                     </td>
-                    {otherCells(ofYear(hidden.years)?.amount ?? 0)}
+                    {otherCells(hiddenCounted.amount, hiddenCounted.atCompletion)}
                   </tr>
                 )}
+                {hasItems && (
+                  <tr className="kanap-cost-group">
+                    <td>{t('portfolio:workspace.costs.items.title')}</td>
+                    {otherCells(itemsSum.amount, itemsSum.atCompletion)}
+                  </tr>
+                )}
+                {data.nature_dimension && itemRows.map((row) => (
+                  <tr key={`items-${row.categoryId ?? 'none'}`} className="kanap-cost-block">
+                    <td>{natureName(row.categoryId)}</td>
+                    {otherCells(row.amount, row.atCompletion)}
+                  </tr>
+                ))}
                 <tr className="kanap-cost-total">
                   <td>{t('portfolio:workspace.costs.rows.total', { currency: data.currency })}</td>
                   {columns.map((key) => <td key={key} className="r">{amount(ofYear(data.totals)?.[key])}</td>)}

@@ -81,6 +81,8 @@ export type RecordHistoryChange = {
   node?: RecordHistoryAccessNode;
   /** The level of a data access node added or removed (`read`, `edit`). */
   access?: string;
+  /** The covered member whose rate row a `covered_rate` change names. */
+  member?: unknown;
 };
 
 /** A node of a person's data access as its audit entry stores it: names, never ids. */
@@ -2372,6 +2374,18 @@ function costShareChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[
     const now = new Set(linkSetIds(after.covered_user_ids));
     for (const id of now) if (!was.has(id)) changes.push({ field: 'covered_member', event: 'added', after: userValue(ctx, id) });
     for (const id of was) if (!now.has(id)) changes.push({ field: 'covered_member', event: 'removed', before: userValue(ctx, id) });
+    // The row a member's time is valued at: by its label, never its key; a member unticked says it alone.
+    const rateRow = (value: unknown) => (isPlainObject(value) && typeof value.row_key === 'string'
+      ? { label: typeof value.label === 'string' ? value.label : '' }
+      : null);
+    const rowsBefore = isPlainObject(before.covered_rate_rows) ? before.covered_rate_rows : {};
+    const rowsAfter = isPlainObject(after.covered_rate_rows) ? after.covered_rate_rows : {};
+    for (const id of now) {
+      const a = isPlainObject(rowsAfter[id]) ? rowsAfter[id] as Record<string, unknown> : null;
+      const b = isPlainObject(rowsBefore[id]) ? rowsBefore[id] as Record<string, unknown> : null;
+      if ((a?.row_key ?? null) === (b?.row_key ?? null)) continue;
+      changes.push({ field: 'covered_rate', member: userValue(ctx, id), before: was.has(id) ? rateRow(b) : null, after: rateRow(a) });
+    }
     return changes;
   }
   const b = isPlainObject(before.shares) ? before.shares : {};

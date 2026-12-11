@@ -487,6 +487,14 @@ describe('costs entries of a project or a request', () => {
       { field: 'covered_member', event: 'removed', before: { hidden: true, kind: 'user', deleted: true } },
     ]), context);
     expect(covered.map((line) => line.text)).toEqual(['Covers Alice Doe', 'No longer covers a deleted user']);
+    const rates = historyLines(item({ kind: 'cost_share', label: 'BL-3: Workday' }, [
+      { field: 'covered_rate', member: { kind: 'user', id: ID, label: 'Alice Doe' }, before: null, after: { label: 'Senior consultant' } },
+      { field: 'covered_rate', member: { kind: 'user', id: ID, label: 'Alice Doe' }, before: { label: 'Senior consultant' }, after: { label: '' } },
+    ]), context);
+    expect(rates.map((line) => [line.label, line.before, line.after])).toEqual([
+      ['Rate of Alice Doe', 'Contributor profile cost', 'Senior consultant'],
+      ['Rate of Alice Doe', 'Senior consultant', 'Costed line without description'],
+    ]);
   });
 
   it('names an entered cost, its nature and its amount per year', () => {
