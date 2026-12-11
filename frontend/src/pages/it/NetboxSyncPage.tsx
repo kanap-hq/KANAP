@@ -21,7 +21,7 @@ import { useTheme, type Theme } from '@mui/material/styles';
 import PageHeader from '../../components/PageHeader';
 import ForbiddenPage from '../ForbiddenPage';
 import { useAuth } from '../../auth/AuthContext';
-import { KanapDialog, StatusDot } from '../../components/design';
+import { KanapDialog, StatusDot, WorkingLabel } from '../../components/design';
 import { drawerMenuItemSx, pageSelectSx } from '../../theme/formSx';
 import { metricStripSx } from '../../theme/stripSx';
 import { formatShortDateTime } from '../../lib/dateFormat';
@@ -1689,8 +1689,9 @@ export function NetboxSyncPanel({ autosave }: { autosave: SettingsAutosave }) {
               variant="contained"
               onClick={() => previewMutation.mutate()}
               disabled={previewMutation.isPending || isRunning || !status.enabled}
+              aria-busy={previewMutation.isPending || undefined}
             >
-              {previewMutation.isPending ? t('pages.netbox.actions.preparing') : t('pages.netbox.actions.syncNow')}
+              <WorkingLabel working={previewMutation.isPending}>{t('pages.netbox.actions.syncNow')}</WorkingLabel>
             </Button>
             {!status.enabled ? (
               <Typography variant="caption" color="text.secondary">{t('pages.netbox.disabledHint')}</Typography>

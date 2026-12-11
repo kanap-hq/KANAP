@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, Box, Button, CircularProgress, Menu, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Menu, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,7 +12,7 @@ import {
   type UpdateIncidentInput,
 } from '../../api/endpoints/incidents';
 import { useAuth } from '../../auth/AuthContext';
-import { StatusDot, useKanapDialogs } from '../../components/design';
+import { StatusDot, useKanapDialogs, WorkingLabel } from '../../components/design';
 import EntityKnowledgePanel from '../../components/EntityKnowledgePanel';
 import type {
   IntegratedDocumentEditorHandle,
@@ -589,14 +589,8 @@ export function IncidentWorkspacePage() {
           onClick={() => void handleExportPdf()}
           disabled={exportingPdf}
           aria-busy={exportingPdf || undefined}
-          sx={{ position: 'relative' }}
         >
-          {/* While the file is made, the spinner sits over the label, which keeps its place: the
-              pill keeps its width and the header does not move. */}
-          <Box component="span" sx={exportingPdf ? { color: 'transparent' } : undefined}>
-            {t('workspace.incident.actions.exportPdf')}
-          </Box>
-          {exportingPdf && <CircularProgress size={14} sx={{ position: 'absolute' }} />}
+          <WorkingLabel working={exportingPdf}>{t('workspace.incident.actions.exportPdf')}</WorkingLabel>
         </Button>
       )}
       {!isCreate && data && canEdit && !locked && (

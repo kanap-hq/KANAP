@@ -23,6 +23,7 @@ the rest.
 | `FieldLabel`, `RequiredMark`, `MissingIcon` | `design/FieldLabel.tsx` | A field label outside `PropertyRow`, with the orange asterisk or the "Missing" mark. | `pages/it/settings/ItSettingsLists.tsx` |
 | `StatusDot` | `design/StatusDot.tsx` | The status dot before a status label; colour from `utils/statusColors.ts`. | `pages/admin/AdminTenantsPage.tsx` |
 | `SaveStatus` | `design/SaveStatus.tsx` | "Saving…", "Saved", "Not saved" of a page, a section or a panel; keeps the width of its longest word, so nothing beside it moves. A record page gives it to its shell (`saveStatus`). | `components/settings/SettingsPage.tsx` |
+| `WorkingLabel` | `design/WorkingLabel.tsx` | The label of a button that works for a moment (export, import, run, sync): a spinner over the label, which keeps its place, so the button keeps its width; the button says `aria-busy`. | `components/ExportButton.tsx` |
 | `MultiChoiceField` | `fields/MultiChoiceField.tsx` | Any field that takes several values: text and "+N" closed, check boxes with a search open. | `pages/admin/AdminTrialsPage.tsx` |
 | `UserSelect` | `fields/UserSelect.tsx` | One person in a properties panel or a form (names only). | `pages/budget/workspace/BudgetPropertiesDrawer.tsx` |
 | `UserMultiSelect` | `fields/UserMultiSelect.tsx` | Several people, on `MultiChoiceField`. | `pages/it/applicationBulkFields.tsx` |

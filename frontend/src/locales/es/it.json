@@ -1258,7 +1258,6 @@
       "actions": {
         "syncNow": "Sincronizar ahora",
         "nextBatch": "Revisar el lote siguiente",
-        "preparing": "Preparando la vista previa…",
         "openSettings": "Abrir la configuración de la integración",
         "linkTo": "Vincular a…",
         "createAsset": "Crear un activo",

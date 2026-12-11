@@ -1386,7 +1386,6 @@
       "capexYearAmountNote": "CAPEX lines count for their amount of the year, without depreciation.",
       "loadingData": "Loading data…",
       "run": "Run",
-      "refreshing": "Refreshing…",
       "noDataForYear": "No KPI data available for the selected year.",
       "warningsTitle": "Some allocations were skipped",
       "keyTable": "Key table",

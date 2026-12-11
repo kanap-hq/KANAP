@@ -2390,7 +2390,6 @@
       "keptAdministrator": "Cuenta mantenida activa (último administrador): {{name}}",
       "error": "La última sincronización falló: {{message}}",
       "syncNow": "Sincronizar ahora",
-      "syncing": "Sincronizando…",
       "consentSuccess": "Acceso concedido. La primera sincronización está en curso.",
       "consentError": "Microsoft no concedió el acceso. Pida a un administrador de Microsoft Entra que apruebe la solicitud.",
       "resultOk": "Sincronización completada: {{refreshed}}, {{disabled}}.",
@@ -2862,7 +2861,6 @@
   "roles": {
     "actions": {
       "duplicate": "Duplicar",
-      "duplicating": "Duplicando…",
       "newRole": "Nuevo rol"
     },
     "badges": {
@@ -3381,7 +3379,6 @@
       "new": "Nuevo",
       "importCsv": "Importar CSV",
       "invite": "Invitar ({{count}})",
-      "inviting": "Invitando…",
       "rowMenu": "Acciones de usuario",
       "edit": "Editar",
       "view": "Ver",

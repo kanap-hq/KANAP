@@ -1,9 +1,9 @@
 import React from 'react';
-import { Button, CircularProgress, Menu, MenuItem } from '@mui/material';
+import { Button, Menu, MenuItem } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { exportDocument, DocumentExportFormat } from '../api/endpoints/export';
 import { downloadBlob } from '../utils/downloadBlob';
-import { useKanapDialogs } from './design';
+import { useKanapDialogs, WorkingLabel } from './design';
 
 interface ExportButtonProps {
   content: string;
@@ -92,13 +92,13 @@ export default function ExportButton({
         size={size}
         variant={buttonVariant as any}
         disabled={!canExport || exporting !== null}
+        aria-busy={exporting !== null || undefined}
         onClick={(event) => {
           if (getContent && !String(getContent() || '').trim()) return;
           setAnchorEl(event.currentTarget);
         }}
-        startIcon={exporting ? <CircularProgress size={14} /> : undefined}
       >
-        {exporting ? t('status.exporting', { format: exporting.toUpperCase() }) : t('export.button')}
+        <WorkingLabel working={exporting !== null}>{t('export.button')}</WorkingLabel>
       </Button>
       <Menu
         anchorEl={anchorEl}

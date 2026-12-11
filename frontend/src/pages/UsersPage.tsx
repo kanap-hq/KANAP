@@ -17,7 +17,7 @@ import { useLocale } from '../i18n/useLocale';
 import { formatShortDateTime } from '../lib/dateFormat';
 import { useTranslation } from 'react-i18next';
 import ForbiddenPage from './ForbiddenPage';
-import { StatusDot, useKanapDialogs } from '../components/design';
+import { StatusDot, useKanapDialogs, WorkingLabel } from '../components/design';
 import { getDotColor, USER_ACCOUNT_STATUS_COLORS } from '../utils/statusColors';
 import CheckboxSetFilter from '../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../components/CheckboxSetFloatingFilter';
@@ -437,8 +437,9 @@ export default function UsersPage() {
           variant="action"
           onClick={handleInviteSelected}
           disabled={inviting || selectedRows.length === 0}
+          aria-busy={inviting || undefined}
         >
-          {inviting ? t('users.actions.inviting') : t('users.actions.invite', { count: selectedRows.length })}
+          <WorkingLabel working={inviting}>{t('users.actions.invite', { count: selectedRows.length })}</WorkingLabel>
         </Button>
       )}
       {canManageUsers && (

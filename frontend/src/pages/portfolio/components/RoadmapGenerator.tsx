@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   Checkbox,
-  CircularProgress,
   Collapse,
   Divider,
   Drawer,
@@ -43,7 +42,7 @@ import api from '../../../api';
 import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import { buildItemPath, itemAddress } from '../../../utils/item-ref';
 import { useAuth } from '../../../auth/AuthContext';
-import { KanapDialog, StatusDot } from '../../../components/design';
+import { KanapDialog, StatusDot, WorkingLabel } from '../../../components/design';
 import LightModeIsland from '../../../components/LightModeIsland';
 import InfoHint from '../../../components/workspace/InfoHint';
 import DateEUField from '../../../components/fields/DateEUField';
@@ -2291,8 +2290,9 @@ export default function RoadmapGenerator({ onApplied }: Props) {
               variant="contained"
               onClick={handleGenerate}
               disabled={loading || statuses.length === 0 || !startDate}
+              aria-busy={loading || undefined}
             >
-              {loading ? t('planning.roadmap.actions.generating') : t('planning.roadmap.actions.generate')}
+              <WorkingLabel working={loading}>{t('planning.roadmap.actions.generate')}</WorkingLabel>
             </Button>
           </Stack>
         </Stack>
@@ -3148,9 +3148,9 @@ export default function RoadmapGenerator({ onApplied }: Props) {
                   color="primary"
                   disabled={selectedSchedulableCount === 0 || applying}
                   onClick={() => setConfirmOpen(true)}
-                  startIcon={applying ? <CircularProgress size={16} /> : undefined}
+                  aria-busy={applying || undefined}
                 >
-                  {applying ? t('planning.roadmap.apply.applying') : t('planning.roadmap.apply.button')}
+                  <WorkingLabel working={applying}>{t('planning.roadmap.apply.button')}</WorkingLabel>
                 </Button>
               </Stack>
             </Paper>

@@ -2390,7 +2390,6 @@
       "keptAdministrator": "Compte gardé actif (dernier administrateur) : {{name}}",
       "error": "La dernière synchronisation a échoué : {{message}}",
       "syncNow": "Synchroniser maintenant",
-      "syncing": "Synchronisation…",
       "consentSuccess": "Accès accordé. La première synchronisation est en cours.",
       "consentError": "Microsoft n'a pas accordé l'accès. Demandez à un administrateur Microsoft Entra d'approuver la demande.",
       "resultOk": "Synchronisation terminée : {{refreshed}}, {{disabled}}.",
@@ -2862,7 +2861,6 @@
   "roles": {
     "actions": {
       "duplicate": "Dupliquer",
-      "duplicating": "Duplication en cours…",
       "newRole": "Nouveau rôle"
     },
     "badges": {
@@ -3381,7 +3379,6 @@
       "new": "Nouveau",
       "importCsv": "Importer CSV",
       "invite": "Inviter ({{count}})",
-      "inviting": "Invitation en cours…",
       "rowMenu": "Actions utilisateur",
       "edit": "Modifier",
       "view": "Consulter",

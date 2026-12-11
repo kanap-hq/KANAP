@@ -2390,7 +2390,6 @@
       "keptAdministrator": "Konto aktiv gelassen (letzter Administrator): {{name}}",
       "error": "Die letzte Synchronisierung ist fehlgeschlagen: {{message}}",
       "syncNow": "Jetzt synchronisieren",
-      "syncing": "Synchronisierung…",
       "consentSuccess": "Zugriff gewährt. Die erste Synchronisierung läuft.",
       "consentError": "Microsoft hat den Zugriff nicht gewährt. Bitten Sie einen Microsoft Entra-Administrator, die Anfrage zu genehmigen.",
       "resultOk": "Synchronisierung abgeschlossen: {{refreshed}}, {{disabled}}.",
@@ -2862,7 +2861,6 @@
   "roles": {
     "actions": {
       "duplicate": "Duplizieren",
-      "duplicating": "Wird dupliziert…",
       "newRole": "Neue Rolle"
     },
     "badges": {
@@ -3381,7 +3379,6 @@
       "new": "Neu",
       "importCsv": "CSV importieren",
       "invite": "Einladen ({{count}})",
-      "inviting": "Wird eingeladen…",
       "rowMenu": "Benutzeraktionen",
       "edit": "Bearbeiten",
       "view": "Anzeigen",

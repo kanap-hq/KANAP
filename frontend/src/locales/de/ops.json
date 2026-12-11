@@ -1386,7 +1386,6 @@
       "capexYearAmountNote": "CAPEX-Zeilen zählen mit ihrem Betrag des Jahres, ohne Abschreibung.",
       "loadingData": "Daten werden geladen…",
       "run": "Ausführen",
-      "refreshing": "Wird aktualisiert…",
       "noDataForYear": "Keine KPI-Daten für das ausgewählte Jahr verfügbar.",
       "warningsTitle": "Einige Zuordnungen wurden übersprungen",
       "keyTable": "Schlüsseltabelle",

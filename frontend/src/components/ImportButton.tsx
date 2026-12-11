@@ -1,13 +1,12 @@
 import React from 'react';
 import {
   Button,
-  CircularProgress,
   Typography,
 } from '@mui/material';
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import { useTranslation } from 'react-i18next';
 import type { ImportDocumentResult } from '../api/endpoints/import';
-import { KanapDialog, useKanapDialogs } from './design';
+import { KanapDialog, useKanapDialogs, WorkingLabel, workingIconSx } from './design';
 import { useNotify } from './notify/NotifyProvider';
 import { getApiErrorMessage } from '../utils/apiErrorMessage';
 
@@ -152,10 +151,11 @@ export default function ImportButton({
           size={size}
           variant={buttonVariant as any}
           disabled={disabled || importing}
+          aria-busy={importing || undefined}
           onClick={openPicker}
-          startIcon={importing ? <CircularProgress size={14} /> : <UploadFileOutlinedIcon fontSize="small" />}
+          startIcon={<UploadFileOutlinedIcon fontSize="small" sx={importing ? workingIconSx : undefined} />}
         >
-          {importing ? t('status.importing') : t('import.button')}
+          <WorkingLabel working={importing}>{t('import.button')}</WorkingLabel>
         </Button>
       </span>
       <input
