@@ -36,7 +36,7 @@ import { budgetLineIdsOfKind, CAPEX_ITEMS_NOT_FOUND, insertProjectBudgetLinks, l
 import { givenMembership, membershipReadLock, PORTFOLIO_PAIRS, settleRecordMembership } from '../../common/record-membership';
 import { appliedLinks, wroteLinks } from '../portfolio-link-writes.util';
 import { PortfolioCostBaselinesService } from '../portfolio-cost-baselines.service';
-import { assertProjectScheduleDates } from '../project-schedule-rules';
+import { assertProjectScheduleDates, projectDayOf, type ProjectDayField } from '../project-schedule-rules';
 
 const ACTUAL_DATE_FIELDS = ['actual_start', 'actual_end'] as const;
 
@@ -51,6 +51,12 @@ function refuseActualDates(body: object | null | undefined): void {
   const listed = present.join(' and ');
   const dates = present.length === 1 ? 'The date comes' : 'The dates come';
   throw new BadRequestException(`${listed} cannot be set here. ${dates} from the project status.`);
+}
+
+/** A date field of the body as the column stores it (`projectDayOf`): a day, or null. */
+function dayOf(body: Partial<PortfolioProject>, field: ProjectDayField): Date | null {
+  // The column takes the day as text; the entity's `Date` type is what the driver reads back.
+  return projectDayOf(body[field], field) as unknown as Date | null;
 }
 
 /**
@@ -383,10 +389,10 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
       scheduling_mode: this.normalizeSchedulingMode(body.scheduling_mode),
       priority_score: body.priority_score ?? null,
       execution_progress: 0,
-      planned_start: body.planned_start || null,
-      planned_end: body.planned_end || null,
-      deadline: body.deadline || null,
-      not_before: body.not_before || null,
+      planned_start: dayOf(body, 'planned_start'),
+      planned_end: dayOf(body, 'planned_end'),
+      deadline: dayOf(body, 'deadline'),
+      not_before: dayOf(body, 'not_before'),
       estimated_effort_it: body.estimated_effort_it ?? null,
       estimated_effort_business: body.estimated_effort_business ?? null,
       business_sponsor_id: body.business_sponsor_id || null,
@@ -495,11 +501,11 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
       override_value: request.override_value,
       override_justification: request.override_justification,
       execution_progress: 0,
-      planned_start: overrides.planned_start || null,
-      planned_end: overrides.planned_end || null,
+      planned_start: dayOf(overrides, 'planned_start'),
+      planned_end: dayOf(overrides, 'planned_end'),
       // The dialog's values only: the target delivery date of the request is offered on the screen.
-      deadline: overrides.deadline || null,
-      not_before: overrides.not_before || null,
+      deadline: dayOf(overrides, 'deadline'),
+      not_before: dayOf(overrides, 'not_before'),
       estimated_effort_it: overrides.estimated_effort_it ?? effortFromCriteria.estimated_effort_it,
       estimated_effort_business: overrides.estimated_effort_business ?? effortFromCriteria.estimated_effort_business,
       business_sponsor_id: overrides.business_sponsor_id ?? request.business_sponsor_id,
@@ -689,10 +695,10 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     }
 
     // Timeline fields
-    if (has('planned_start')) existing.planned_start = body.planned_start || null;
-    if (has('planned_end')) existing.planned_end = body.planned_end || null;
-    if (has('deadline')) existing.deadline = body.deadline || null;
-    if (has('not_before')) existing.not_before = body.not_before || null;
+    if (has('planned_start')) existing.planned_start = dayOf(body, 'planned_start');
+    if (has('planned_end')) existing.planned_end = dayOf(body, 'planned_end');
+    if (has('deadline')) existing.deadline = dayOf(body, 'deadline');
+    if (has('not_before')) existing.not_before = dayOf(body, 'not_before');
     // On the resulting values: a change of one date is compared with the other one stored.
     if (has('deadline') || has('not_before')) assertProjectScheduleDates(existing);
 

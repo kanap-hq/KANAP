@@ -30,7 +30,10 @@ import { portfolioProjectCsvConfig } from '../portfolio-project-csv.config';
 // - a "not before" date after the deadline is refused (equal days are accepted), on the resulting
 //   values: at creation, at the conversion of a request, and on an update of one of the two dates
 //   compared with the other one stored. The refusal is a 400 coded `not_before_after_deadline`
-//   with its two days.
+//   with its two days;
+// - a date field (the planned dates, the deadline, the "not before" date) holds a real day or
+//   nothing: anything else is a 400 `date_invalid` naming the field, never a database error; a
+//   date-time keeps its day, as the database's cast does.
 // The projects import writes the projects itself: it reads the three columns (the mode by its code
 // or its name in any language) and refuses the same dates on a row's resulting values; the export
 // writes them.
@@ -135,6 +138,46 @@ async function testDatesAtCreationAndUpdate() {
   });
 }
 
+const refusedDay = (field: string, value: string) => (response: any) => {
+  assert.equal(response.code, 'date_invalid');
+  assert.deepEqual(response.params, { field });
+  assert.ok(!String(response.message).includes(value), `the refusal does not quote ${value}`);
+};
+
+async function testMalformedDates() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, creatorId } = await seedCreationTenant(runner, { portfolio_projects: 'member', portfolio_requests: 'member' });
+    const crud = crudFor(runner);
+    const opts = { manager: runner.manager };
+    for (const value of ['garbage', '2027-02-30', '2026-13-40', '9999-99-99']) {
+      await refusedAs(() => crud.create({ name: `Bad ${value}`, origin: 'fast_track', deadline: value } as any, tenantId, creatorId, opts), refusedDay('deadline', value));
+    }
+    await refusedAs(() => crud.create({ name: 'Bad number', origin: 'fast_track', planned_start: 20270331 } as any, tenantId, creatorId, opts), refusedDay('planned_start', '20270331'));
+
+    const project: { id: string } = await crud.create(
+      { name: 'Day kept', origin: 'fast_track', deadline: '2027-03-31T10:30:00Z', not_before: '2027-01-04' } as any, tenantId, creatorId, opts,
+    );
+    assert.deepEqual(await stored(runner, project.id), { scheduling_mode: 'collaborative', deadline: '2027-03-31', not_before: '2027-01-04' }, 'a date-time keeps its day');
+    // With a stored "not before", a malformed deadline is a malformed date, never a late one.
+    await refusedAs(() => crud.update(project.id, { deadline: '2026-13-40' } as any, tenantId, creatorId, opts), refusedDay('deadline', '2026-13-40'));
+    for (const field of ['planned_start', 'planned_end', 'not_before']) {
+      await refusedAs(() => crud.update(project.id, { [field]: '2027-02-30' } as any, tenantId, creatorId, opts), refusedDay(field, '2027-02-30'));
+    }
+    assert.deepEqual(await stored(runner, project.id), { scheduling_mode: 'collaborative', deadline: '2027-03-31', not_before: '2027-01-04' }, 'a refused update writes nothing');
+
+    const [request] = await runner.query(
+      `INSERT INTO portfolio_requests (tenant_id, item_number, name, status, current_situation, expected_benefits,
+         criteria_values, feasibility_review, priority_override, created_at, updated_at)
+       VALUES ($1, 302, 'Approved request', 'approved', 'Situation', 'Benefits', '{}'::jsonb, '{}'::jsonb, false, now(), now())
+       RETURNING id`,
+      [tenantId],
+    );
+    await refusedAs(() => crud.convertFromRequest(request.id, { not_before: 'garbage' } as any, tenantId, creatorId, opts), refusedDay('not_before', 'garbage'));
+    const [{ count }] = await runner.query(`SELECT count(*)::int AS count FROM portfolio_projects WHERE tenant_id = $1 AND name LIKE 'Bad %'`, [tenantId]);
+    assert.equal(count, 0, 'a refused creation writes nothing');
+  });
+}
+
 async function testDatesAtConversion() {
   await inRolledBackTransaction(async (runner) => {
     const { tenantId, creatorId } = await seedCreationTenant(runner, { portfolio_projects: 'member', portfolio_requests: 'member' });
@@ -204,6 +247,8 @@ async function main() {
     console.log('  ok testDatesAtCreationAndUpdate');
     await testDatesAtConversion();
     console.log('  ok testDatesAtConversion');
+    await testMalformedDates();
+    console.log('  ok testMalformedDates');
     await testImportAndExport();
     console.log('  ok testImportAndExport');
   } finally {
