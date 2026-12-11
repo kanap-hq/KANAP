@@ -181,7 +181,7 @@ Les projets en cours sont traités dans l'ordre de classement (priorité la plus
 
 **Effet** : avec **Limite de parallélisme = 1**, un contributeur travaillant sur un projet doit le terminer (ou attendre qu'il soit débloqué) avant d'en commencer un nouveau. Avec des limites plus élevées, le travail en cours remplit d'abord les slots et les slots restants deviennent disponibles pour de nouveaux projets.
 
-La règle de continuité s'applique aux deux réglages du travail en équipe, mais la vérification de faisabilité diffère :
+La règle de continuité s'applique aux deux valeurs du travail en équipe, mais la vérification de faisabilité diffère :
 
 - **Ensemble** : tous les contributeurs qui continuent sur un projet doivent avoir des slots libres pour que le projet soit pré-sélectionné dans son ensemble.
 - **Chacun pour soi** : chaque contributeur qui continue est individuellement pré-sélectionné s'il a un slot libre.

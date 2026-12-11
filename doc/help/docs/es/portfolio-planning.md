@@ -181,7 +181,7 @@ Los proyectos en curso se procesan en orden de clasificación (mayor prioridad p
 
 **Efecto**: con **Límite de paralelismo = 1**, un colaborador trabajando en un proyecto debe terminarlo (o esperar a que se desbloquee) antes de iniciar algo nuevo. Con límites más altos, el trabajo en curso llena ranuras primero y las ranuras restantes quedan disponibles para nuevos proyectos.
 
-La regla de continuidad se aplica a los dos ajustes del trabajo en equipo, pero la verificación de viabilidad difiere:
+La regla de continuidad se aplica a los dos valores del trabajo en equipo, pero la verificación de viabilidad difiere:
 
 - **Juntos**: todos los colaboradores que continúan en un proyecto deben tener ranuras libres para que el proyecto sea preseleccionado como un todo.
 - **Cada uno por su cuenta**: cada colaborador que continúa es preseleccionado individualmente si tiene una ranura libre.
