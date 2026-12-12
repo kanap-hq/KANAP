@@ -81,6 +81,11 @@ export const PROJECT_TEAMS = {
     it: ['sophie.laurent@fromage-co.example', 'pierre.martin@fromage-co.example', 'lucas.bernard@fromage-co.example'],
     business: [],
   },
+  // Enora Le Floch carries IT work here, so the roadmap names her availability with its default settings.
+  'Project Fondue': {
+    it: ['enora.lefloch@fromage-co.example'],
+    business: [],
+  },
   'Cave Climate Digital Twin': {
     it: ['marc.petit@fromage-co.example'],
     business: ['jacques.dubois@fromage-co.example', 'catherine.blanc@fromage-co.example'],

@@ -329,6 +329,12 @@ async function oneAvailabilityNeverEnteredAndEveryoneElseInATeam(f: Fixture) {
   assert.deepEqual(named, [], 'everyone named has a card');
   const enora = input.projects.find((p) => p.id === 'PRJ-4') as PlanningProject;
   assert.deepEqual(enora.business.memberIds, ['enora.lefloch@fromage-co.example'], 'Enora works on Zero Trust Fromage');
+  // She carries IT work on Project Fondue: with the default settings (business effort not
+  // counted), the roadmap names her availability as never entered, and her alone.
+  for (const day of DAYS) {
+    const signals = computeRoadmap(scenario(f, day), 'open').signals.filter((s) => s.code === 'default_availability');
+    assert.deepEqual(signals.map((s) => s.personId), ['enora.lefloch@fromage-co.example'], day);
+  }
 }
 
 /** The two time estimations of each project score are the ranges its effort falls in. */
