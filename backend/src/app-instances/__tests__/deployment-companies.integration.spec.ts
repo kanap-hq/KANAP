@@ -18,7 +18,8 @@ import { AppInstancesService, companySetKey, DEPLOYMENT_NAME_MAX, type Deploymen
 
 // The companies and the name of a deployment, through `AppInstancesService` and the writers around
 // it: one deployment per environment, set of companies and name; companies among the application's;
-// a deployment never shared by accident; its bindings follow its environment; its companies and name
+// a deployment never shared by accident; its bindings follow its environment, never apart from their
+// other end; its companies and name
 // in the application's history; a company it names leaves the application only through the guided
 // removal (a write without its preview is refused) and is a usage of the company; a new version keeps them, or makes them shared.
 
@@ -175,6 +176,12 @@ async function testEnvironmentChangeMovesBindings() {
     );
     // qa already holds the same set: the move is refused before anything moves.
     await refused(runner, () => w.svc.instances.update(prod.id, { environment: 'qa' }, null, w.opts), 409, 'deployment_environment_taken');
+    // Its binding's other end stays in production: refused, as the writers of a binding refuse two environments.
+    await refused(runner, () => w.svc.instances.update(prod.id, { environment: 'test' }, null, w.opts), 409, 'deployment_binding_environment_mismatch');
+    const [unmoved] = await runner.query(`SELECT environment FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, binding]);
+    assert.equal(unmoved.environment, 'prod', 'nothing moved');
+    // The other end moved first (a binding left across two environments): the move brings them together.
+    await runner.query(`UPDATE app_instances SET environment = 'test' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, target.id]);
     const moved = await w.svc.instances.update(prod.id, { environment: 'test' }, null, w.opts) as DeploymentRead;
     assert.equal(moved.environment, 'test');
     const [row] = await runner.query(`SELECT environment FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, binding]);
@@ -185,7 +192,8 @@ async function testEnvironmentChangeMovesBindings() {
     );
     assert.equal(n, 1, 'one audit row of the binding moved');
     // Another binding of the leg already in the next environment: refused.
-    const other = await w.svc.instances.create(w.other, { environment: 'dev' }, null, w.opts);
+    await runner.query(`UPDATE app_instances SET environment = 'dev' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, target.id]);
+    const other = await w.svc.instances.create(w.other, { environment: 'dev', name: 'Second' }, null, w.opts);
     const devSource = await w.svc.instances.create(w.app, { environment: 'dev' }, null, w.opts);
     await runner.query(
       `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id)
@@ -260,7 +268,7 @@ runSpecs('deployment-companies.integration.spec', [
   ['create, read and one deployment per environment, companies and name', testCreateReadAndUniqueness],
   ['a hundred companies, and the bound of a name', testHundredCompaniesAndLongNames],
   ['update of the companies, never shared by accident', testUpdateCompaniesAndShared],
-  ['a change of environment moves the bindings', testEnvironmentChangeMovesBindings],
+  ['a change of environment moves the bindings, never apart from their other end', testEnvironmentChangeMovesBindings],
   ['companies and name in the application history', testHistoryReadsCompaniesAndName],
   ['a company named by a deployment leaves only through the guided removal', testCompanyNamedByADeploymentStays],
   ['a new version keeps the companies or shares the deployments', testNewVersionKeepsOrSharesDeployments],

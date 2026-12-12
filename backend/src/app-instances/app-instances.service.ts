@@ -437,10 +437,28 @@ export class AppInstancesService {
 
   /**
    * A deployment moved to another environment: its interface bindings follow it (each binding's
-   * `environment`), one audit row each. A leg that already has a binding in that environment is
-   * refused (409 `deployment_binding_environment_taken`): one binding per leg and environment.
+   * `environment`), one audit row each. As the writers of a binding, which refuse two ends in two
+   * environments, a binding whose other end stays in another environment is refused (409
+   * `deployment_binding_environment_mismatch`); so is a leg that already has a binding in that
+   * environment (409 `deployment_binding_environment_taken`): one binding per leg and environment.
    */
   private async moveBindings(mg: EntityManager, tenantId: string, instanceId: string, environment: string, userId: string | null, audit: AuditSourceOptions | undefined) {
+    const [apart] = await mg.query(
+      `SELECT 1 FROM interface_bindings b
+         JOIN app_instances o ON o.tenant_id = b.tenant_id
+                             AND o.id = CASE WHEN b.source_instance_id = $2 THEN b.target_instance_id ELSE b.source_instance_id END
+        WHERE b.tenant_id = $1 AND (b.source_instance_id = $2 OR b.target_instance_id = $2) AND b.environment <> $3
+          AND o.id <> $2 AND o.environment <> $3
+        LIMIT 1`,
+      [tenantId, instanceId, environment],
+    );
+    if (apart) {
+      throw applicationConflict(
+        'deployment_binding_environment_mismatch',
+        `An interface binding of this deployment joins a deployment that is not in environment "${environment}". Remove that binding first.`,
+        { environment },
+      );
+    }
     const [taken] = await mg.query(
       `SELECT 1 FROM interface_bindings b
         WHERE b.tenant_id = $1 AND (b.source_instance_id = $2 OR b.target_instance_id = $2) AND b.environment <> $3
