@@ -155,7 +155,7 @@ Una celda sin valor muestra un guion.
 
 **Responsables**: Las personas elegidas sustituyen a los responsables de ese rol en cada aplicación. El otro rol conserva sus personas: modificar los **Responsables de negocio** deja los **Responsables IT** como estaban.
 
-**Empresas**: Las empresas elegidas sustituyen a las de cada aplicación. Los departamentos de una empresa quitada se van con ella; los de las empresas que se mantienen se quedan. Una retirada que cambiaría interfaces de una aplicación se rechaza para esa aplicación: quite la empresa desde su ficha, que muestra lo que se va con ella (consulte [Quitar una empresa](#removing-a-company)).
+**Empresas**: Las empresas elegidas sustituyen a las de cada aplicación. Los departamentos de una empresa quitada se van con ella; los de las empresas que se mantienen se quedan. Una retirada que cambiaría interfaces o despliegues de una aplicación se rechaza para esa aplicación: quite la empresa desde su ficha, que muestra lo que se va con ella (consulte [Quitar una empresa](#removing-a-company)).
 
 **Vaciar un campo**: En **Responsables de negocio**, **Responsables IT**, **Empresas**, **Criticidad de negocio** y **Criticidad cibernética**, haga clic en **Vaciar el campo** (icono de goma) junto al valor. El valor muestra **Vacío**. En los responsables, el rol queda sin nadie. La **Categoría** y el **Ciclo de vida** no se pueden vaciar.
 
@@ -229,14 +229,22 @@ Cada cambio se guarda al momento. Un departamento elegido por una aplicación no
 
 #### Quitar una empresa { #removing-a-company }
 
-Una interfaz de la aplicación puede estar restringida a la empresa que usted quita (consulte [Empresas de una interfaz](interfaces.md#companies-of-an-interface)). El cambio no se guarda entonces de inmediato: una ventana lista primero esas interfaces.
+Las interfaces y los despliegues de la aplicación pueden depender de la empresa que usted quita (consulte [Empresas de una interfaz](interfaces.md#companies-of-an-interface) y [Empresas de un despliegue](#deployments)). El cambio no se guarda entonces de inmediato: una ventana lista primero lo que se va con ella.
 
-- Una interfaz restringida también a otras empresas pierde la empresa.
-- Una interfaz cuya única empresa era esta se elimina, con lo que contiene. La ventana lo cuenta, por ejemplo sus tramos, enlaces, correspondencias, vínculos y archivos adjuntos.
+- Una interfaz restringida también a otras empresas pierde la empresa. Una interfaz cuya única empresa era esta se elimina, con lo que contiene. La ventana lo cuenta, por ejemplo sus tramos, enlaces, correspondencias, vínculos y archivos adjuntos.
+- Un despliegue reservado también a otras empresas pierde la empresa. Un despliegue cuya única empresa era esta se elimina, con sus asignaciones de servidores y sus enlaces de interfaz. La ventana los cuenta. Un despliegue compartido no cambia.
+- Un enlace de interfaz se elimina cuando su despliegue ya no serviría a ninguna de las empresas de la interfaz.
+- La ventana nombra también los tramos que se quedan sin enlace en un entorno, y las conexiones que pierden su interfaz.
+
+La misma ventana se abre cuando usted desmarca una empresa en las **Empresas** de un despliegue, o en las **Empresas** de una interfaz, y ese cambio elimina enlaces.
 
 Haga clic en **Quitar** para confirmar, o en **Cancelar** para conservar la empresa. Si la lista cambió entretanto, la ventana lo indica y la muestra de nuevo.
 
-Eliminar una interfaz requiere el nivel Administrador en las aplicaciones. Sin él, la ventana lista las interfaces y solo ofrece **Cerrar**: pida a un administrador de las aplicaciones que las elimine, o cambie antes sus empresas.
+**Cuando la retirada está bloqueada**, la ventana lista lo que se iría, indica por qué y solo ofrece **Cerrar**:
+
+- Eliminar una interfaz requiere el nivel Administrador en las aplicaciones. Pida a un administrador de las aplicaciones que la elimine, o cambie antes sus empresas.
+- Eliminar un despliegue con sus servidores requiere el nivel Miembro en la infraestructura. Quite antes sus servidores, o pídalo a una persona con ese nivel.
+- Un despliegue quedaría con las mismas empresas y el mismo nombre que otro despliegue de su entorno. Cambie el nombre de uno de los dos o elimínelo primero.
 
 La modificación masiva y la importación rechazan esa retirada: hágala desde la ficha de la aplicación.
 
@@ -259,19 +267,31 @@ La pestaña Vista general es la narrativa de la aplicación. Contiene:
 
 ---
 
-### Despliegues
+### Despliegues { #deployments }
 
-La pestaña Despliegues documenta dónde se ejecuta realmente la aplicación: un bloque por entorno, con los servidores asignados a cada uno.
+La pestaña Despliegues documenta dónde se ejecuta realmente la aplicación: un bloque por despliegue, con los servidores asignados a cada uno.
 
-**Entornos**: Producción, Pre-producción, QA, Test, Desarrollo, Sandbox.
+**Entornos**: Producción, Pre-producción, QA, Test, Desarrollo, Sandbox. Un entorno puede contener varios despliegues, por ejemplo una producción por empresa o por región.
 
 **Para cada despliegue puede capturar**:
-- **Ciclo de vida**: estado por entorno (Activo, Propuesto, Obsoleto, Retirado, etc.)
-- **URL base**: la URL de acceso para este entorno
+- **Nombre**: opcional. Distingue los despliegues de un mismo entorno, por ejemplo «Europa» o «Planta de Lyon»
+- **Empresas**: las empresas a las que sirve el despliegue (vea más abajo)
+- **Ciclo de vida**: el estado de este despliegue (Activo, Propuesto, Obsoleto, Retirado, etc.)
+- **URL base**: la URL de acceso de este despliegue
 - **SSO habilitado** / **MFA soportado**
 - **Notas**
 
-**Añadir despliegue** abre un diálogo donde define entorno, ciclo de vida, URL base, indicadores SSO/MFA y notas. Cada entorno solo puede añadirse una vez. El chip de ciclo de vida en el encabezado de un despliegue también puede cambiarse en línea desde un menú emergente. Un despliegue que todavía tiene servidores o enlaces de interfaz no se puede eliminar: retírelos primero.
+**Añadir despliegue** abre un diálogo con estos campos. Un despliegue nuevo empieza en el primer entorno que aún no tiene ninguno. Dos despliegues del mismo entorno, con las mismas empresas y el mismo nombre, se rechazan: dé un nombre a uno de ellos, u otras empresas. El chip de ciclo de vida en el encabezado de un despliegue también puede cambiarse en línea desde un menú emergente. Un despliegue que todavía tiene servidores o enlaces de interfaz no se puede eliminar: retírelos primero.
+
+Pasar un despliegue a otro entorno lleva con él sus enlaces de interfaz. Se rechaza cuando un enlace uniría entonces despliegues de dos entornos, o cuando un tramo de una de sus interfaces ya tiene un enlace en el nuevo entorno: cambie primero esos enlaces.
+
+**Empresas de un despliegue**: el campo aparece cuando la aplicación tiene empresas, y solo ofrece esas.
+
+- **Todas las empresas de la aplicación** está marcado por defecto. El despliegue es entonces compartido: sirve a todas las empresas de la aplicación, incluida una empresa añadida más tarde a la aplicación.
+- Marcar empresas reserva el despliegue para ellas. Marque de nuevo **Todas las empresas de la aplicación**, o desmarque la última empresa, para compartirlo de nuevo.
+- Desmarcar una empresa de la que dependen enlaces de interfaz abre la ventana de [Quitar una empresa](#removing-a-company) antes de guardar nada.
+
+**Etiqueta de un despliegue**: el único despliegue de un entorno se nombra solo por su entorno, por ejemplo «Producción». Cuando un entorno contiene varios, cada uno se nombra por su entorno, su nombre y sus empresas, por ejemplo «Producción · Europa · Empresa A», o «todas las empresas» para uno compartido. A partir de tres empresas, la etiqueta muestra las dos primeras y un número, y su información emergente las nombra todas. Los servidores, las interfaces, los mapas, el historial y Kad usan la misma etiqueta.
 
 **Servidores por despliegue**: Cada bloque de despliegue muestra una tabla de servidores asignados:
 
@@ -509,7 +529,9 @@ Los valores de clasificación y continuidad se copian, pero la nueva versión em
 
 Durante la creación de versiones, el asistente muestra todas las interfaces donde esta aplicación es origen, destino o middleware (cuando ETL está habilitado). Las interfaces seleccionadas se duplican con sus referencias actualizadas a la nueva versión. Cada interfaz migrada incluye sus tramos, responsables, empresas, identificadores clave, enlaces, residencia de datos y su especificación (el texto del origen y sus imágenes). Un ID de interfaz vacío permanece vacío. Las interfaces migradas comienzan con un ciclo de vida **Propuesto**. Las interfaces originales permanecen vinculadas a la versión anterior.
 
-**Copiar enlaces**: Si selecciona tanto **Despliegues** como **Enlaces de despliegue**, los enlaces de interfaz también se copian. Los enlaces se mapean a los despliegues de la nueva aplicación (emparejados por entorno); los detalles específicos del entorno (endpoints, autenticación, nombres de trabajo) se borran y el estado del enlace se restablece a **Propuesto**.
+**Copiar despliegues**: los despliegues copiados conservan su nombre. Con **Empresas** copiadas también, conservan sus empresas. Sin ellas, cada copia es compartida. Cuando dos despliegues de un entorno y un nombre solo difieren por sus empresas, la copia se rechaza: copie las empresas de la aplicación con ellos.
+
+**Copiar enlaces**: Si selecciona tanto **Despliegues** como **Enlaces de despliegue**, los enlaces de interfaz también se copian. Cada enlace pasa a la copia de su despliegue; los detalles específicos del entorno (endpoints, autenticación, nombres de trabajo) se borran y el estado del enlace se restablece a **Propuesto**.
 
 **Aplicaciones ETL/Middleware**: Si la aplicación tiene **Integración de datos / ETL** habilitado, el asistente también muestra interfaces que *fluyen a través de* esta aplicación como middleware. Estas son interfaces donde otro origen envía datos a otro destino a través de su ETL. Copiarlas crea nuevas definiciones de interfaz para el ETL actualizado, con las referencias de middleware debidamente actualizadas.
 
@@ -642,7 +664,8 @@ La verificación previa aplica las mismas reglas que el espacio de trabajo. Una 
 - su categoría o su ciclo de vida no coincide con ningún código ni ningún nombre del catálogo;
 - un correo de responsable no coincide con ningún usuario;
 - una empresa o un departamento es desconocido o está desactivado, un departamento pertenece a una empresa que la fila no elige, o un nombre de departamento es ambiguo (consulte [Empresas y departamentos](#csv-companies-and-departments));
-- quitar una empresa cambiaría interfaces de la aplicación (consulte [Quitar una empresa](#removing-a-company));
+- quitar una empresa cambiaría interfaces o despliegues de la aplicación (consulte [Quitar una empresa](#removing-a-company));
+- su celda **Despliegues** no se puede leer, o nombra una empresa que la fila no elige (consulte [Despliegues](#csv-deployments));
 - su **Fin de soporte** o su **Fecha de retiro** es anterior a su **Puesta en marcha**;
 - `is_suite` vale `no` para una suite que aún contiene aplicaciones.
 
@@ -725,6 +748,30 @@ Los responsables de cada tipo siguen sus propias celdas. Cuando todas las celdas
 
 Una celda vacía conserva el valor guardado, y `-` vacía la columna. Vaciar **Empresas** vacía también **Departamentos**. Cuando la celda **Empresas** cambia y la celda **Departamentos** está vacía, los departamentos de las empresas que se mantienen se quedan, y los de las empresas quitadas se van. La exportación escribe cada departamento con su empresa cuando la aplicación tiene varias empresas.
 
+#### Despliegues { #csv-deployments }
+
+| Columna CSV | Descripción | Notas |
+|------------|-------------|-------|
+| `deployments` | Los despliegues de la aplicación | Una entrada por despliegue, separadas por `; `. Vea más abajo |
+
+Cada entrada se escribe `entorno/nombre:Empresa 1|Empresa 2`:
+
+- el entorno es su código: `prod`, `pre_prod`, `qa`, `test`, `dev` o `sandbox`;
+- `/` y un nombre son opcionales. Un nombre tiene como máximo 200 caracteres;
+- `:` y las empresas son opcionales. Las empresas se separan con `|`, por nombre (sin distinguir mayúsculas y minúsculas) o por referencia (`COMP-4`). Sin empresas, el despliegue es compartido;
+- en el nombre de un despliegue o de una empresa, `\` conserva el carácter siguiente como texto: escriba `\;`, `\:`, `\/`, `\|` y `\\` para esos caracteres, por ejemplo `prod/EU\:Oeste:Empresa A`.
+
+Por ejemplo, `prod:Empresa A; prod:Empresa B; prod/Grupo; qa` da dos producciones reservadas a una empresa cada una, una producción compartida llamada «Grupo» y un despliegue QA compartido. La exportación escribe primero la producción, con esos caracteres protegidos, para que cualquier nombre se vuelva a importar tal cual.
+
+Al importar:
+
+- Una entrada que coincide con un despliegue por su entorno, su nombre y sus empresas no cambia nada.
+- Si no, una entrada con empresas se las da al único despliegue de ese entorno y ese nombre que ninguna otra entrada de la celda nombra. Sin tal despliegue, la entrada crea uno.
+- Una entrada sin empresas es un despliegue compartido, que se crea si no existe. Nunca vuelve compartido un despliegue que nombra empresas. Para añadir un despliegue compartido junto a ese despliegue, escriba también este en la celda, con sus empresas.
+- La importación nunca elimina un despliegue. Una celda vacía conserva los despliegues, y `-` se rechaza.
+
+Las empresas de una entrada deben ser empresas de la aplicación una vez escrita la fila: nómbrelas primero en `companies`. La fila se rechaza cuando una entrada no se puede leer o está escrita dos veces, cuando un entorno o una empresa es desconocido, cuando una entrada podría cambiar varios despliegues (escriba cada despliegue con sus empresas, o deles nombres), cuando una entrada sin empresas volvería compartido un despliegue que nombra empresas, cuando un nombre es demasiado largo, y cuando una empresa que deja un despliegue eliminaría enlaces de interfaz. Una exportación importada de nuevo tal cual no cambia nada.
+
 **Campos solo de exportación** (incluidos en Exportación completa pero no importables):
 
 | Columna CSV | Descripción |
@@ -792,7 +839,7 @@ La ventana vuelve a la comprobación, con la fila rechazada en error. Elija de n
 
 ### Limitaciones
 
-- **Despliegues no incluidos**: Los despliegues por entorno (Prod, QA, Dev) requieren configuración en el espacio de trabajo
+- **Despliegues: solo entorno, nombre y empresas**: los demás campos de un despliegue (ciclo de vida, URL base, SSO, MFA, notas) se indican en la pestaña **Despliegues**
 - **Asignaciones de servidores excluidas**: Los enlaces a servidores deben configurarse en la pestaña Despliegues
 - **Interfaces excluidas**: Las definiciones de integración no son parte de la importación y exportación
 - **Máximo 4 responsables por tipo**: Se pueden importar/exportar hasta 4 responsables de negocio y 4 responsables IT
@@ -824,11 +871,11 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad también declara una tecnología en una aplicación, o la quita, con su versión y, si usted lo pide, en los servidores de despliegue de la aplicación. Para ello necesita el derecho de leer las aplicaciones y el nivel Miembro en la infraestructura. Un Business Contributor solo lo hace en las aplicaciones en las que participa. Kad no vincula un sistema operativo: indíquelo en la página del servidor. Cada cambio llega como una vista previa que usted aprueba. Cuando pide a Kad que lo deshaga, restablece exactamente lo que cambió. Una versión creada de paso se queda en la tecnología.
 
-Kad lee las empresas y departamentos de una aplicación y los cambia, cada cambio como una vista previa que usted aprueba. También puede elegir **Todo el grupo**, o quitarlo: la aplicación ya no tiene ninguna empresa ni ningún departamento, como en su página. Cuando quitar una empresa cambia interfaces, su vista previa lista las interfaces que pierden la empresa y las que se eliminan.
+Kad lee las empresas y departamentos de una aplicación y los cambia, cada cambio como una vista previa que usted aprueba. También puede elegir **Todo el grupo**, o quitarlo: la aplicación ya no tiene ninguna empresa ni ningún departamento, como en su página. Cuando quitar una empresa cambia interfaces o despliegues, su vista previa lista las interfaces y los despliegues que pierden la empresa, los que se eliminan y los enlaces eliminados. Aprobarla los quita como la ventana de [Quitar una empresa](#removing-a-company). Ese cambio no se puede deshacer: vuelva a añadir la empresa con una nueva vista previa.
 
 Kad define la categoría, el ciclo de vida y los métodos de acceso de una aplicación por su nombre o su código. Rechaza un valor que ya no se propone, salvo si la aplicación ya lo tiene, y lista los valores permitidos.
 
-Con el nivel Miembro en las aplicaciones, Kad crea, modifica y elimina un despliegue, con los campos de la pestaña **Despliegues**, un despliegue por vista previa. La vista previa nombra el despliegue por su entorno y muestra cada campo que cambia. Kad rechaza un entorno que la aplicación ya tiene, y un despliegue que todavía usan servidores o interfaces. Para añadir un servidor, Kad nombra el despliegue, y le pregunta cuál cuando el entorno que usted nombra tiene varios.
+Con el nivel Miembro en las aplicaciones, Kad crea, modifica y elimina un despliegue, con los campos de la pestaña **Despliegues**, su nombre y sus empresas incluidos, un despliegue por vista previa. La vista previa nombra el despliegue por su etiqueta y muestra cada campo que cambia. Puede nombrar un despliegue como lo diría, por ejemplo «la producción de la empresa A»: Kad toma, entre los despliegues de ese entorno que sirven a la empresa, el que tiene menos empresas. Cuando varios empatan, Kad los lista y le pregunta cuál. Rechaza un despliegue con el mismo entorno, las mismas empresas y el mismo nombre que otro, y la eliminación de un despliegue que todavía usan servidores o interfaces. Nombrar empresas requiere el derecho de leer las empresas. Cuando una empresa que deja un despliegue elimina enlaces, la vista previa los lista, y el cambio no se puede deshacer. Para añadir un servidor, Kad nombra su despliegue de la misma manera.
 
 Pregunte, por ejemplo: «Añade PostgreSQL 16 a CheeseTrack y a sus servidores», «Quita PostgreSQL 14 de CheeseTrack», «¿Qué aplicaciones llegan al fin de soporte en los próximos seis meses?» o «¿Qué aplicaciones declaran PostgreSQL 14?»
 

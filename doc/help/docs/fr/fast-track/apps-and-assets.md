@@ -63,7 +63,7 @@ Tant que vous êtes sur sa page, **Terminé** dans l'en-tête enregistre la nouv
 
 Chaque application tourne quelque part. L'onglet **Déploiements** documente vos environnements.
 
-Ouvrez votre application et allez dans l'onglet **Déploiements**. Cliquez sur **Ajouter un déploiement** et choisissez l'environnement (PROD, PRE-PROD, QA, TEST, DEV ou SANDBOX).
+Ouvrez votre application et allez dans l'onglet **Déploiements**. Cliquez sur **Ajouter un déploiement** et choisissez l'environnement (PROD, PRE-PROD, QA, TEST, DEV ou SANDBOX). Un environnement peut contenir plusieurs déploiements, par exemple une production par société : donnez à chacun un **Nom** ou ses **Sociétés**. Voir [Déploiements](../applications.md#deployments).
 
 Pour chaque déploiement, vous pouvez saisir :
 

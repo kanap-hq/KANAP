@@ -72,7 +72,7 @@ La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
 **Actions** :
 
 - **Ajouter une interface** : Créer une nouvelle interface (nécessite `applications:member`)
-- **Dupliquer l'interface** : Créer une copie d'une interface sélectionnée (nécessite `applications:member`). Sélectionnez exactement une ligne pour activer cette action. Une boîte de dialogue vous permet de choisir si vous voulez copier les liaisons d'environnement. Voir [Copier des interfaces](#copier-des-interfaces) ci-dessous.
+- **Dupliquer l'interface** : Créer une copie d'une interface sélectionnée (nécessite `applications:member`). Sélectionnez exactement une ligne pour activer cette action. Une boîte de dialogue vous permet de choisir si vous voulez copier les liaisons d'environnement, et si la copie est faite pour une société. Voir [Copier des interfaces](#copier-des-interfaces) ci-dessous.
 - **Supprimer la sélection** : Supprimer les interfaces sélectionnées (nécessite `applications:admin`). Avant la confirmation, la fenêtre liste comme conservées les interfaces qui ont des liaisons, avec leur nombre de liaisons. Cochez **Supprimer également les liaisons associées** pour les supprimer avec leurs liaisons ; leurs connexions sont conservées. Le message nomme ensuite les interfaces supprimées et celles conservées, avec la raison.
 
 ---
@@ -128,6 +128,8 @@ Une société de la restriction qui n'est plus une société de la source ni de 
 
 Quand une société est retirée d'une application, les interfaces restreintes à cette société la perdent, ou sont supprimées quand c'était leur seule société. La fiche de l'application les liste avant tout enregistrement. Voir [Retirer une société](applications.md#removing-a-company).
 
+**Sociétés et liaisons** : une liaison relie des déploiements qui servent une société de l'interface (voir [Environnements](#environnements)). Changer les sociétés de l'interface peut laisser une liaison dont le déploiement n'en sert plus aucune. Une telle liaison est supprimée, et une fenêtre la liste avant tout enregistrement, avec les tronçons laissés sans liaison et les connexions qui perdent leur interface. Voir [Retirer une société](applications.md#removing-a-company).
+
 ---
 
 ### Vue d'ensemble
@@ -167,16 +169,18 @@ L'onglet Environnements gère les liaisons par environnement qui transforment le
 
 **Environnements** :
 
-- **Ajouter un environnement** (`applications:member`) propose les environnements où les applications source et cible (et le middleware, pour une route via middleware) ont toutes un déploiement. Les déploiements se créent dans l'espace de travail Applications.
+- **Ajouter un environnement** (`applications:member`) propose les environnements où les applications source et cible (et le middleware, pour une route via middleware) ont toutes un déploiement qu'une liaison peut relier (voir **Panneau de liaison** ci-dessous). Les déploiements se créent dans l'espace de travail Applications.
 - Un environnement apparaît dans la matrice dès que vous l'ajoutez ou qu'il a une liaison.
 - Pour supprimer un environnement, cliquez sur l'icône corbeille dans l'en-tête de sa colonne. La confirmation indique le nombre de liaisons supprimées avec lui.
 - Un bandeau au-dessus de la matrice montre chaque environnement avec le nombre de legs configurés sur le total, par exemple `QA 2/3`. Le point est vert quand chaque leg est configuré, orange quand certains le sont, et gris quand aucun ne l'est.
 
-**Cellules** : Chaque cellule montre le statut de la liaison et ses points de terminaison source et cible. Une fois la liaison ouverte, sa cellule montre aussi sa connexion d'infrastructure : la première, avec le nombre des autres quand il y en a plusieurs (`+2`). Une liaison **Actif** sans connexion d'infrastructure affiche alors **Connexion manquante** en orange. Cliquez sur une cellule vide pour ajouter une liaison, ou sur une cellule configurée pour la modifier. L'icône corbeille d'une cellule supprime sa liaison, après une confirmation.
+**Cellules** : Chaque cellule montre le statut de la liaison et ses points de terminaison source et cible. Quand un environnement contient plusieurs déploiements d'une application, la cellule nomme aussi les déploiements source et cible par leur [libellé](applications.md#deployments). Une fois la liaison ouverte, sa cellule montre aussi sa connexion d'infrastructure : la première, avec le nombre des autres quand il y en a plusieurs (`+2`). Une liaison **Actif** sans connexion d'infrastructure affiche alors **Connexion manquante** en orange. Cliquez sur une cellule vide pour ajouter une liaison, ou sur une cellule configurée pour la modifier. L'icône corbeille d'une cellule supprime sa liaison, après une confirmation.
+
+Une liaison enregistrée avant la règle ci-dessous peut relier un déploiement qui ne sert aucune des sociétés de l'interface. Sa cellule porte une icône d'alerte orange, et l'infobulle nomme le côté concerné. Kadratis garde une telle liaison telle quelle.
 
 **Panneau de liaison** : Un clic sur une cellule ouvre un panneau à côté de la matrice.
 
-- Pour une nouvelle liaison, remplissez les champs et cliquez sur **Ajouter une liaison**. Les sélecteurs **Déploiement source** et **Déploiement cible** apparaissent quand l'application a plusieurs déploiements dans cet environnement ; sinon, le seul déploiement est utilisé. Le sélecteur **Outil d'intégration** apparaît, et devient obligatoire, pour une route via middleware quand plusieurs applications middleware ont un déploiement dans l'environnement.
+- Pour une nouvelle liaison, remplissez les champs et cliquez sur **Ajouter une liaison**. Les sélecteurs **Déploiement source** et **Déploiement cible** ne proposent que les déploiements qui servent au moins une société de l'interface. Un déploiement partagé les sert toutes. Un côté dont l'application n'a aucune des sociétés de l'interface n'est pas limité, pas plus que les déploiements du middleware. Les sélecteurs apparaissent quand plusieurs déploiements conviennent dans cet environnement ; sinon, le seul est utilisé. Le sélecteur **Outil d'intégration** apparaît, et devient obligatoire, pour une route via middleware quand plusieurs applications middleware ont un déploiement dans l'environnement.
 - Pour une liaison existante, chaque modification est enregistrée au fil de l'eau. L'en-tête du panneau indique quand la modification est enregistrée.
 
 **Champs de liaison** :
@@ -274,6 +278,14 @@ Utilisez cela lorsque vous voulez une copie indépendante d'une interface, typiq
 3. Choisissez si vous voulez copier les liaisons d'environnement :
    - **Sans liaisons** : Une copie propre, avec juste la définition de l'interface, les legs, responsables et métadonnées
    - **Avec liaisons** : Copie également les liaisons d'environnement, mais efface les détails spécifiques à l'environnement (points de terminaison, authentification, noms de jobs) afin que vous puissiez les configurer à frais
+4. Choisissez au besoin une société dans **Pour une société** (voir ci-dessous). **Non, garder ses sociétés** est la valeur par défaut
+
+**Pour une société** : utilisez-le quand les deux mêmes applications échangent les mêmes données pour une autre société, sur d'autres déploiements. Le champ propose les sociétés de la source et de la cible, et s'affiche quand elles en ont. La copie est restreinte à la société choisie. Chaque liaison copiée passe, côté par côté, sur le déploiement qui sert la société dans son environnement : parmi ceux qui la servent, celui qui a le moins de sociétés. Un côté dont l'application n'utilise pas la société garde son déploiement, de même que ceux du middleware.
+
+Avec **Copier les liaisons d'environnement** coché, la boîte de dialogue montre les liaisons avant que vous confirmiez :
+
+- **Ces liaisons sont copiées sur les déploiements de la société**, chacune avec son environnement, son tronçon et ses deux déploiements
+- **Ces liaisons ne sont pas copiées**, avec la raison : plusieurs déploiements d'un côté servent la société à égalité, ou aucun déploiement de ce côté ne la sert
 
 **Ce qui est copié** :
 
@@ -307,7 +319,7 @@ Utilisez cela lors de la mise à niveau d'une application vers une nouvelle vers
 | Références d'app | Inchangées | Mises à jour vers la nouvelle version |
 | Références middleware | Inchangées | Mises à jour si l'app est middleware |
 | Dépendances | Copiées | Non copiées |
-| Liaisons | Optionnel (instances inchangées) | Optionnel (instances mappées vers nouvelle app) |
+| Liaisons | Optionnel (déploiements inchangés, ou ceux de la société choisie) | Optionnel (déploiements mappés vers nouvelle app) |
 | Cycle de vie | Préservé | Réinitialisé à Proposé |
 | Suffixe de nom | « - copy » | « (new version) » |
 
@@ -315,7 +327,7 @@ Utilisez cela lors de la mise à niveau d'une application vers une nouvelle vers
 
 ## Demander à l'assistant
 
-[Kad](ai-assistant.md) lit les sociétés de chaque interface, calculées ou restreintes. Il restreint aussi une interface à certaines sociétés, ou efface la restriction, sous forme d'aperçu que vous approuvez.
+[Kad](ai-assistant.md) lit les sociétés de chaque interface, calculées ou restreintes. Il restreint aussi une interface à certaines sociétés, ou efface la restriction, sous forme d'aperçu que vous approuvez. Quand la modification supprime des liaisons, l'aperçu les liste, et l'approbation les vérifie de nouveau. Une telle modification ne peut pas être annulée : changez de nouveau les sociétés par un nouvel aperçu.
 
 ---
 

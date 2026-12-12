@@ -29,7 +29,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 **Qué hacer.** Lea el panel de propiedades y abra luego las pestañas **Despliegues**, **Interfaces**, **Operaciones** y **Relaciones**.
 
-**Qué ve.** El panel de propiedades da el editor, las fechas de su ciclo de vida y sus responsables. **Despliegues** muestra un bloque por entorno con los servidores donde se ejecuta. **Interfaces** lista los flujos de datos entrantes y salientes. **Operaciones** lista las tecnologías de las que depende la aplicación, con su fin de soporte. **Relaciones** la vincula con líneas presupuestarias, contratos y proyectos.
+**Qué ve.** El panel de propiedades da el editor, las fechas de su ciclo de vida y sus responsables. **Despliegues** muestra un bloque por despliegue con los servidores donde se ejecuta. **Interfaces** lista los flujos de datos entrantes y salientes. **Operaciones** lista las tecnologías de las que depende la aplicación, con su fin de soporte. **Relaciones** la vincula con líneas presupuestarias, contratos y proyectos.
 
 ## 3. Los activos
 

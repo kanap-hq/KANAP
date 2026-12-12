@@ -76,6 +76,7 @@ La liste des actifs vous donne une vue filtrable et triable de chaque actif de v
 - **Mise en production** : Date à laquelle l'actif est entré en production
 - **Fin de vie** : Date de retrait planifiée ou effective
 - **Zone d'administration** : La zone de votre modèle d'administration à laquelle appartient l'actif
+- **Sociétés servies** : les sociétés des déploiements que l'actif héberge, calculées (voir [Sociétés servies](#companies-served))
 
 **Filtrage** :
 
@@ -93,6 +94,7 @@ La plupart des colonnes prennent en charge des filtres par jeu de cases à coche
 | Zone réseau | Filtrer par segment réseau |
 | Cycle de vie | Filtrer par statut de cycle de vie |
 | Zone d'administration | Inclut « (Vide) » pour les actifs sans zone |
+| Sociétés servies | Par nom de société. **Aucune** trouve les actifs qui ne servent aucune société |
 | Vulnérabilités à traiter | **Avec des vulnérabilités graves**, **Avec des vulnérabilités** ou **Sans**. Un actif retiré n'entre dans aucune de ces valeurs |
 
 Le tri sur **Vulnérabilités à traiter** classe les actifs par leurs vulnérabilités critiques ou élevées, puis par leur total. Les actifs retirés viennent en dernier. La colonne ne compte que les liens directs : une machine virtuelle ne compte pas les vulnérabilités de son hôte. Voir [Ce que Kadratis compte](vulnerabilities.md#what-kanap-counts).
@@ -188,6 +190,7 @@ Le panneau affiche la carte d'identité de l'actif sur chaque onglet. Les modifi
 - **Type d'actif** (obligatoire) : un nouvel actif le demande avant d'être créé
 - **Cluster** : activez-le pour marquer l'actif comme cluster. Le changement s'enregistre aussitôt et ne retire rien. Il est refusé pour un cluster qui a des membres et pour un membre d'un cluster. Voir [Clusters](#clusters)
 - **Environnement** : Prod, Pré-prod, QA, Test, Dev, Sandbox
+- **Sociétés servies** : en lecture seule, calculées. Voir [Sociétés servies](#companies-served)
 - **Zone d'administration** : La zone de votre modèle d'administration à laquelle appartient l'actif, par exemple le Tier 0 pour un contrôleur de domaine et l'hyperviseur qui le fait tourner. Choisissez parmi les zones configurées dans **Cartographie > Paramètres**, ou **Sans zone**. L'actif apparaît alors dans cette zone sur la page [Zones d'administration](administration-view.md)
 
 **Site** :
@@ -238,14 +241,18 @@ L'onglet Exploitation montre le cluster de l'actif et ce qui tourne sur lui : le
 | Colonne | Ce qu'elle affiche |
 |---------|--------------------|
 | **Application** | Nom de l'application. Cliquez dessus pour ouvrir l'application sur son onglet **Déploiements** |
-| **Déploiement** | Le déploiement de l'application que l'actif sert, nommé d'après son environnement |
+| **Déploiement** | Le déploiement de l'application que l'actif sert, par son [libellé](applications.md#deployments) : son environnement seul quand c'est le seul déploiement de cet environnement, sinon son environnement, son nom et ses sociétés |
 | **Rôle** | Rôle serveur (Web, Base de données, Application, etc.) |
 | **Depuis** | Date à laquelle le serveur a été affecté |
 | **Notes** | Notes en texte libre |
 
-Cliquez sur **Ajouter une affectation** pour rattacher cet actif à un déploiement d'application. Choisissez l'application, puis son déploiement. Quand l'application n'a pas encore de déploiement dans un environnement, **+ Créer le déploiement …** le crée avec l'affectation. Choisissez ensuite le rôle et la date / les notes optionnelles. Sur un membre d'un cluster, Kadratis demande d'abord s'il faut affecter le cluster ou ce serveur seulement. Voir [Applications sur un cluster](#applications-on-a-cluster). Le crayon en fin de ligne ouvre l'application : l'affectation se modifie dans son onglet **Déploiements**. L'icône corbeille retire l'affectation, après une confirmation. **Ajouter une affectation** est indisponible tant qu'aucun rôle serveur n'est configuré dans **Cartographie > Paramètres**. Ces commandes demandent `infrastructure:member` et `applications:member`. Sans les deux, le tableau est en lecture seule.
+Cliquez sur **Ajouter une affectation** pour rattacher cet actif à un déploiement d'application. Choisissez l'application, puis son déploiement, nommé par son libellé. **+ Créer le déploiement …** crée un déploiement avec l'affectation : dans un environnement qui n'en a pas, ou, pour une application qui a des sociétés, à côté des autres de cet environnement. Pour une application qui a des sociétés, un champ **Sociétés** demande alors quelles sociétés sert le nouveau déploiement : **Toutes les sociétés de l'application** par défaut. Choisissez ensuite le rôle et la date / les notes optionnelles. Sur un membre d'un cluster, Kadratis demande d'abord s'il faut affecter le cluster ou ce serveur seulement. Voir [Applications sur un cluster](#applications-on-a-cluster). Le crayon en fin de ligne ouvre l'application : l'affectation se modifie dans son onglet **Déploiements**. L'icône corbeille retire l'affectation, après une confirmation. **Ajouter une affectation** est indisponible tant qu'aucun rôle serveur n'est configuré dans **Cartographie > Paramètres**. Ces commandes demandent `infrastructure:member` et `applications:member`. Sans les deux, le tableau est en lecture seule.
 
 Sur un membre, une application affectée à son cluster s'affiche « via » le nom du cluster, sans crayon ni corbeille : modifiez-la sur le cluster.
+
+#### Sociétés servies { #companies-served }
+
+**Sociétés servies**, dans le panneau des propriétés, liste les sociétés pour lesquelles l'actif travaille. Kadratis les calcule à partir des déploiements que l'actif héberge : les sociétés de chaque déploiement, et toutes les sociétés de l'application pour un déploiement partagé. Un membre d'un cluster compte les déploiements affectés à son cluster. Le champ est en lecture seule : pour le changer, changez les sociétés des déploiements, ou les affectations. La liste a la même colonne, masquée par défaut, avec un filtre, et l'export a une colonne `served_companies` (export seulement).
 
 Sur un cluster, quand une application est affectée directement à chacun de ses membres en service, une ligne sous le tableau les nomme, avec **Affecter au cluster**. Après une confirmation, le cluster prend l'affectation et les affectations propres des membres sont retirées. L'application reste alors disponible tant qu'un membre tient.
 
@@ -535,6 +542,7 @@ Certains champs sont calculés et ne peuvent pas être importés :
 - **Fournisseur** : Dérivé automatiquement du site de l'actif, et mis à jour quand le site change
 - **Hébergement** : un serveur est hébergé comme son site, sur site ou dans un cloud. **Cloud** n'est pas un type d'actif : pour une instance cloud, choisissez un site dont le type d'hébergement est un cloud. Quand votre fichier donne **Cloud** comme type, Kad demande quel type ont ces serveurs, et la conversion paraît ensuite parmi les rapprochements de son aperçu, avec **Défaire**. Quand [Kad](ai-assistant.md#importer-un-tableur) importe des serveurs, son aperçu nomme l'hébergement de chaque site du fichier, par exemple `LOC-4 Datacenter de Paris (sur site)`
 - **FQDN** : Calculé à partir du nom d'hôte + domaine
+- **Sociétés servies** : `served_companies`, les noms séparés par des virgules, calculés comme dans le panneau des propriétés. Export seulement : l'import l'ignore
 - **Vulnérabilités** : `vulnerabilities_to_review` (les vulnérabilités encore à traiter) et `severe_vulnerabilities` (celles critiques ou élevées), comptées comme dans la colonne de la liste. Export seulement : l'import les ignore. Vides pour un actif retiré. Absentes du fichier quand les vulnérabilités ne sont pas suivies
 
 ### Limitations

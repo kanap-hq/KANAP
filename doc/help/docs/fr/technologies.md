@@ -229,12 +229,12 @@ Un serveur retiré reste listé, grisé et marqué « retiré », pour que vous 
 
 ### Applications
 
-Les applications qui utilisent la technologie, une ligne par application, environnement, serveur et version. Il faut pouvoir lire les applications pour voir cet onglet ; sans ce droit, une seule ligne le dit. Un Business Contributor ne voit que ses propres applications.
+Les applications qui utilisent la technologie, une ligne par application, déploiement, serveur et version. Il faut pouvoir lire les applications pour voir cet onglet ; sans ce droit, une seule ligne le dit. Un Business Contributor ne voit que ses propres applications.
 
 | Colonne | Ce qu'elle montre |
 |---|---|
 | **Réf.**, **Application** | L'application. Cliquez sur la ligne pour l'ouvrir |
-| **Environnement** | L'environnement du déploiement |
+| **Environnement** | Le déploiement, par son [libellé](applications.md#deployments) : son environnement seul quand c'est le seul déploiement de cet environnement |
 | **Criticité** | La criticité métier de l'application |
 | **Externe** | « Oui » quand l'application est exposée à l'extérieur |
 | **Serveur** | Le serveur qui porte la technologie pour ce déploiement, avec son hôte quand il tourne dans un autre serveur. **Déclarée** pour une ligne ajoutée à la main |

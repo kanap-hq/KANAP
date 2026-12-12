@@ -155,7 +155,7 @@ Une cellule sans valeur affiche un tiret.
 
 **Responsables** : Les personnes choisies remplacent les responsables de ce rôle sur chaque application. L'autre rôle garde ses personnes : modifier les **Responsables métier** laisse les **Responsables IT** tels quels.
 
-**Sociétés** : Les sociétés choisies remplacent celles de chaque application. Les départements d'une société retirée partent avec elle ; ceux des sociétés gardées restent. Un retrait qui modifierait des interfaces d'une application est refusé pour cette application : retirez la société depuis sa fiche, qui montre ce qui part avec elle (voir [Retirer une société](#removing-a-company)).
+**Sociétés** : Les sociétés choisies remplacent celles de chaque application. Les départements d'une société retirée partent avec elle ; ceux des sociétés gardées restent. Un retrait qui modifierait des interfaces ou des déploiements d'une application est refusé pour cette application : retirez la société depuis sa fiche, qui montre ce qui part avec elle (voir [Retirer une société](#removing-a-company)).
 
 **Vider un champ** : Pour **Responsables métier**, **Responsables IT**, **Sociétés**, **Criticité business** et **Criticité cyber**, cliquez sur **Vider le champ** (icône de gomme) à côté de la valeur. La valeur affiche **Vide**. Pour les responsables, le rôle reste sans personne. La **Catégorie** et le **Cycle de vie** ne peuvent pas être vidés.
 
@@ -229,14 +229,22 @@ Chaque modification s'enregistre aussitôt. Un département choisi par une appli
 
 #### Retirer une société { #removing-a-company }
 
-Une interface de l'application peut être restreinte à la société que vous retirez (voir [Sociétés d'une interface](interfaces.md#companies-of-an-interface)). La modification ne s'enregistre alors pas tout de suite : une fenêtre liste d'abord ces interfaces.
+Les interfaces et les déploiements de l'application peuvent dépendre de la société que vous retirez (voir [Sociétés d'une interface](interfaces.md#companies-of-an-interface) et [Sociétés d'un déploiement](#deployments)). La modification ne s'enregistre alors pas tout de suite : une fenêtre liste d'abord ce qui part avec elle.
 
-- Une interface restreinte aussi à d'autres sociétés perd la société.
-- Une interface dont c'était la seule société est supprimée, avec ce qu'elle contient. La fenêtre le compte, par exemple ses tronçons, liaisons, correspondances, liens et pièces jointes.
+- Une interface restreinte aussi à d'autres sociétés perd la société. Une interface dont c'était la seule société est supprimée, avec ce qu'elle contient. La fenêtre le compte, par exemple ses tronçons, liaisons, correspondances, liens et pièces jointes.
+- Un déploiement réservé aussi à d'autres sociétés perd la société. Un déploiement dont c'était la seule société est supprimé, avec ses affectations de serveurs et ses liaisons d'interface. La fenêtre les compte. Un déploiement partagé ne change pas.
+- Une liaison d'interface est supprimée quand son déploiement ne servirait plus aucune des sociétés de l'interface.
+- La fenêtre nomme aussi les tronçons laissés sans liaison dans un environnement, et les connexions qui perdent leur interface.
+
+La même fenêtre s'ouvre quand vous décochez une société dans les **Sociétés** d'un déploiement, ou dans les **Sociétés** d'une interface, et que ce changement supprime des liaisons.
 
 Cliquez sur **Retirer** pour confirmer, ou sur **Annuler** pour garder la société. Quand la liste a changé entre-temps, la fenêtre le dit et la montre de nouveau.
 
-Supprimer une interface demande le niveau Administrateur sur les applications. Sans lui, la fenêtre liste les interfaces et ne propose que **Fermer** : demandez à un administrateur des applications de les supprimer, ou changez d'abord leurs sociétés.
+**Quand le retrait est bloqué**, la fenêtre liste ce qui partirait, dit pourquoi et ne propose que **Fermer** :
+
+- Supprimer une interface demande le niveau Administrateur sur les applications. Demandez à un administrateur des applications de la supprimer, ou changez d'abord ses sociétés.
+- Supprimer un déploiement avec ses serveurs demande le niveau Membre sur l'infrastructure. Retirez d'abord ses serveurs, ou demandez-le à une personne qui a ce niveau.
+- Un déploiement se retrouverait avec les mêmes sociétés et le même nom qu'un autre déploiement de son environnement. Renommez ou supprimez d'abord l'un des deux.
 
 La modification en masse et l'import refusent un tel retrait : faites-le depuis la fiche de l'application.
 
@@ -259,19 +267,31 @@ L'onglet Vue d'ensemble est le récit de l'application. Il contient :
 
 ---
 
-### Déploiements
+### Déploiements { #deployments }
 
-L'onglet Déploiements documente où l'application s'exécute réellement : un bloc par environnement, avec les serveurs attachés à chacun.
+L'onglet Déploiements documente où l'application s'exécute réellement : un bloc par déploiement, avec les serveurs attachés à chacun.
 
-**Environnements** : Production, Pré-prod, QA, Test, Dev, Sandbox.
+**Environnements** : Production, Pré-prod, QA, Test, Dev, Sandbox. Un environnement peut contenir plusieurs déploiements, par exemple une production par société ou par région.
 
 **Pour chaque déploiement, vous pouvez capturer** :
-- **Cycle de vie** : statut spécifique à l'environnement (Actif, Proposé, Obsolète, Retiré, etc.)
-- **URL de base** : l'URL d'accès pour cet environnement
+- **Nom** : facultatif. Il distingue les déploiements d'un même environnement, par exemple « Europe » ou « Usine de Lyon »
+- **Sociétés** : les sociétés que sert le déploiement (voir plus bas)
+- **Cycle de vie** : le statut de ce déploiement (Actif, Proposé, Obsolète, Retiré, etc.)
+- **URL de base** : l'URL d'accès de ce déploiement
 - **SSO activé** / **MFA supporté**
 - **Notes**
 
-**Ajouter un déploiement** ouvre une boîte de dialogue où vous définissez l'environnement, le cycle de vie, l'URL de base, les indicateurs SSO/MFA et les notes. Chaque environnement ne peut être ajouté qu'une seule fois. La pastille de cycle de vie sur l'en-tête d'un déploiement peut aussi être modifiée en ligne depuis un menu contextuel. Un déploiement qui a encore des serveurs ou des liaisons d'interface ne peut pas être supprimé : retirez-les d'abord.
+**Ajouter un déploiement** ouvre une boîte de dialogue avec ces champs. Un nouveau déploiement part sur le premier environnement qui n'en a pas encore. Deux déploiements du même environnement, avec les mêmes sociétés et le même nom, sont refusés : donnez un nom à l'un d'eux, ou d'autres sociétés. La pastille de cycle de vie sur l'en-tête d'un déploiement peut aussi être modifiée en ligne depuis un menu contextuel. Un déploiement qui a encore des serveurs ou des liaisons d'interface ne peut pas être supprimé : retirez-les d'abord.
+
+Passer un déploiement dans un autre environnement y emmène ses liaisons d'interface. C'est refusé quand une liaison relierait alors des déploiements de deux environnements, ou quand un tronçon de l'une de ses interfaces a déjà une liaison dans le nouvel environnement : modifiez d'abord ces liaisons.
+
+**Sociétés d'un déploiement** : le champ s'affiche quand l'application a des sociétés, et ne propose que celles-ci.
+
+- **Toutes les sociétés de l'application** est coché par défaut. Le déploiement est alors partagé : il sert toutes les sociétés de l'application, y compris une société ajoutée plus tard à l'application.
+- Cocher des sociétés réserve le déploiement à celles-ci. Cochez de nouveau **Toutes les sociétés de l'application**, ou décochez la dernière société, pour le partager de nouveau.
+- Décocher une société dont dépendent des liaisons d'interface ouvre la fenêtre de [Retirer une société](#removing-a-company) avant tout enregistrement.
+
+**Libellé d'un déploiement** : le seul déploiement d'un environnement est nommé par son environnement seul, par exemple « Production ». Quand un environnement en contient plusieurs, chacun est nommé par son environnement, son nom et ses sociétés, par exemple « Production · Europe · Société A », ou « toutes les sociétés » pour un déploiement partagé. Au-delà de deux sociétés, le libellé montre les deux premières et un nombre, et son infobulle les nomme toutes. Les serveurs, les interfaces, les cartes, l'historique et Kad utilisent le même libellé.
 
 **Serveurs par déploiement** : Chaque bloc de déploiement affiche un tableau des serveurs affectés :
 
@@ -509,7 +529,9 @@ Les valeurs de classification et de continuité sont copiées, mais la nouvelle 
 
 Pendant la création de version, l'assistant affiche toutes les interfaces où cette application est source, cible ou middleware (lorsque ETL est activé). Les interfaces sélectionnées sont dupliquées avec leurs références mises à jour vers la nouvelle version. Chaque interface migrée inclut ses legs, responsables, sociétés, identifiants clés, liens, sa résidence des données et sa spécification (le texte de la source et ses images). Un identifiant d'interface vide le reste. Les interfaces migrées démarrent avec un cycle de vie **Proposé**. Les interfaces originales restent liées à l'ancienne version.
 
-**Copie des liaisons** : Si vous sélectionnez à la fois **Déploiements** et **Liaisons de déploiement**, les liaisons d'interfaces sont également copiées. Les liaisons sont mappées vers les déploiements de la nouvelle application (associées par environnement) ; les détails spécifiques à l'environnement (endpoints, authentification, noms de jobs) sont effacés, et le statut de liaison est réinitialisé à **Proposé**.
+**Copie des déploiements** : les déploiements copiés gardent leur nom. Avec **Sociétés** copiées aussi, ils gardent leurs sociétés. Sans elles, chaque copie est partagée. Quand deux déploiements d'un environnement et d'un nom ne diffèrent que par leurs sociétés, la copie est refusée : copiez les sociétés de l'application avec eux.
+
+**Copie des liaisons** : Si vous sélectionnez à la fois **Déploiements** et **Liaisons de déploiement**, les liaisons d'interfaces sont également copiées. Chaque liaison passe sur la copie de son déploiement ; les détails spécifiques à l'environnement (endpoints, authentification, noms de jobs) sont effacés, et le statut de liaison est réinitialisé à **Proposé**.
 
 **Applications ETL/Middleware** : Si l'application a **Intégration de données / ETL** activé, l'assistant affiche également les interfaces qui *transitent par* cette application en tant que middleware. Ce sont des interfaces où une autre source envoie des données vers une autre cible via votre ETL. Les copier crée de nouvelles définitions d'interfaces pour l'ETL mis à niveau, avec les références middleware correctement mises à jour.
 
@@ -642,7 +664,8 @@ La vérification préalable applique les mêmes règles que l'espace de travail.
 - sa catégorie ou son cycle de vie ne correspond à aucun code ni à aucun nom du catalogue ;
 - un e-mail de responsable ne correspond à aucun utilisateur ;
 - une société ou un département est inconnu ou désactivé, un département appartient à une société que la ligne ne choisit pas, ou un nom de département est ambigu (voir [Sociétés et départements](#csv-companies-and-departments)) ;
-- retirer une société modifierait des interfaces de l'application (voir [Retirer une société](#removing-a-company)) ;
+- retirer une société modifierait des interfaces ou des déploiements de l'application (voir [Retirer une société](#removing-a-company)) ;
+- sa cellule **Déploiements** ne peut pas être lue, ou nomme une société que la ligne ne choisit pas (voir [Déploiements](#csv-deployments)) ;
 - sa **Fin de support** ou sa **Date de retrait** précède sa **Mise en production** ;
 - `is_suite` vaut `no` pour une suite qui contient encore des applications.
 
@@ -725,6 +748,30 @@ Les responsables de chaque type suivent leurs propres cellules. Quand toutes les
 
 Une cellule vide garde la valeur enregistrée, et `-` vide la colonne. Vider **Sociétés** vide aussi **Départements**. Quand la cellule **Sociétés** change et que la cellule **Départements** est vide, les départements des sociétés gardées restent, et ceux des sociétés retirées partent. L'export écrit chaque département avec sa société quand l'application a plusieurs sociétés.
 
+#### Déploiements { #csv-deployments }
+
+| Colonne CSV | Description | Notes |
+|------------|-------------|-------|
+| `deployments` | Les déploiements de l'application | Une entrée par déploiement, séparées par `; `. Voir ci-dessous |
+
+Chaque entrée s'écrit `environnement/nom:Société 1|Société 2` :
+
+- l'environnement est son code : `prod`, `pre_prod`, `qa`, `test`, `dev` ou `sandbox` ;
+- `/` et un nom sont facultatifs. Un nom compte au plus 200 caractères ;
+- `:` et les sociétés sont facultatifs. Les sociétés sont séparées par `|`, par leur nom (majuscules et minuscules indifférentes) ou leur référence (`COMP-4`). Sans sociétés, le déploiement est partagé ;
+- dans le nom d'un déploiement ou d'une société, `\` garde le caractère suivant comme texte : écrivez `\;`, `\:`, `\/`, `\|` et `\\` pour ces caractères, par exemple `prod/EU\:Ouest:Société A`.
+
+Par exemple, `prod:Société A; prod:Société B; prod/Groupe; qa` donne deux productions réservées chacune à une société, une production partagée nommée « Groupe » et un déploiement QA partagé. L'export écrit la production en premier, avec ces caractères protégés, pour que tout nom se réimporte tel quel.
+
+À l'import :
+
+- Une entrée qui correspond à un déploiement par son environnement, son nom et ses sociétés ne change rien.
+- Sinon, une entrée avec des sociétés les donne au seul déploiement de cet environnement et de ce nom qu'aucune autre entrée de la cellule ne nomme. Sans un tel déploiement, l'entrée en crée un.
+- Une entrée sans sociétés est un déploiement partagé, créé s'il n'existe pas. Elle ne rend jamais partagé un déploiement qui nomme des sociétés. Pour ajouter un déploiement partagé à côté d'un tel déploiement, écrivez aussi celui-ci dans la cellule, avec ses sociétés.
+- L'import ne supprime jamais de déploiement. Une cellule vide garde les déploiements, et `-` est refusé.
+
+Les sociétés d'une entrée doivent être des sociétés de l'application une fois la ligne écrite : nommez-les d'abord dans `companies`. La ligne est refusée quand une entrée ne peut pas être lue ou est écrite deux fois, quand un environnement ou une société est inconnu, quand une entrée pourrait modifier plusieurs déploiements (écrivez chaque déploiement avec ses sociétés, ou donnez-leur des noms), quand une entrée sans sociétés rendrait partagé un déploiement qui nomme des sociétés, quand un nom est trop long, et quand une société qui quitte un déploiement supprimerait des liaisons d'interface. Un export réimporté tel quel ne change rien.
+
 **Champs en export uniquement** (inclus dans Export complet mais non importables) :
 
 | Colonne CSV | Description |
@@ -792,7 +839,7 @@ La fenêtre revient à la vérification, la ligne refusée en erreur. Choisissez
 
 ### Limitations
 
-- **Déploiements non inclus** : Les déploiements d'environnement (Prod, QA, Dev) nécessitent une configuration dans l'espace de travail
+- **Déploiements : environnement, nom et sociétés seulement** : les autres champs d'un déploiement (cycle de vie, URL de base, SSO, MFA, notes) se renseignent dans l'onglet **Déploiements**
 - **Affectations de serveurs exclues** : Les liaisons serveur doivent être configurées dans l'onglet Déploiements
 - **Interfaces exclues** : Les définitions d'intégration ne font pas partie de l'import et de l'export
 - **Maximum 4 responsables par type** : Jusqu'à 4 responsables métier et 4 responsables IT peuvent être importés/exportés
@@ -824,11 +871,11 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad déclare aussi une technologie sur une application, ou la retire, avec sa version et, si vous le demandez, sur les serveurs de déploiement de l'application. Il faut pour cela le droit de lire les applications et le niveau Membre sur l'infrastructure. Un Business Contributor ne le fait que sur les applications auxquelles il participe. Kad ne lie pas un système d'exploitation : renseignez-le sur la page du serveur. Chaque modification arrive sous forme d'aperçu que vous approuvez. Quand vous demandez à Kad de l'annuler, il remet exactement ce qu'il a changé. Une version créée au passage reste sur la technologie.
 
-Kad lit les sociétés et départements d'une application et les modifie, chaque modification sous forme d'aperçu que vous approuvez. Il peut aussi choisir **Tout le groupe**, ou le retirer : l'application n'a alors plus aucune société ni aucun département, comme sur sa page. Quand retirer une société modifie des interfaces, son aperçu liste les interfaces qui perdent la société et celles qui sont supprimées.
+Kad lit les sociétés et départements d'une application et les modifie, chaque modification sous forme d'aperçu que vous approuvez. Il peut aussi choisir **Tout le groupe**, ou le retirer : l'application n'a alors plus aucune société ni aucun département, comme sur sa page. Quand retirer une société modifie des interfaces ou des déploiements, son aperçu liste les interfaces et les déploiements qui perdent la société, ceux qui sont supprimés et les liaisons supprimées. L'approuver les retire comme la fenêtre de [Retirer une société](#removing-a-company). Une telle modification ne peut pas être annulée : rajoutez la société par un nouvel aperçu.
 
 Kad définit la catégorie, le cycle de vie et les méthodes d'accès d'une application par leur nom ou leur code. Il refuse une valeur qui n'est plus proposée, sauf si l'application l'a déjà, et liste les valeurs autorisées.
 
-Avec le niveau Membre sur les applications, Kad crée, modifie et supprime un déploiement, avec les champs de l'onglet **Déploiements**, un déploiement par aperçu. L'aperçu nomme le déploiement par son environnement et montre chaque champ qu'il modifie. Kad refuse un environnement que l'application a déjà, et un déploiement que des serveurs ou des interfaces utilisent encore. Pour ajouter un serveur, Kad nomme le déploiement, et vous demande lequel quand l'environnement que vous nommez en a plusieurs.
+Avec le niveau Membre sur les applications, Kad crée, modifie et supprime un déploiement, avec les champs de l'onglet **Déploiements**, son nom et ses sociétés compris, un déploiement par aperçu. L'aperçu nomme le déploiement par son libellé et montre chaque champ qu'il modifie. Vous pouvez nommer un déploiement comme vous le diriez, par exemple « la production de la société A » : Kad prend, parmi les déploiements de cet environnement qui servent la société, celui qui a le moins de sociétés. Quand plusieurs sont à égalité, Kad les liste et vous demande lequel. Il refuse un déploiement qui a le même environnement, les mêmes sociétés et le même nom qu'un autre, et la suppression d'un déploiement que des serveurs ou des interfaces utilisent encore. Nommer des sociétés demande le droit de lire les sociétés. Quand une société qui quitte un déploiement supprime des liaisons, l'aperçu les liste, et la modification ne peut pas être annulée. Pour ajouter un serveur, Kad nomme son déploiement de la même façon.
 
 Demandez par exemple : « Ajoute PostgreSQL 16 à CheeseTrack et à ses serveurs », « Retire PostgreSQL 14 de CheeseTrack », « Quelles applications arrivent en fin de support dans les six mois ? » ou « Quelles applications déclarent PostgreSQL 14 ? »
 

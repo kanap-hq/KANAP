@@ -72,7 +72,7 @@ Das Schnittstellenraster zeigt Ihr Integrationsverzeichnis auf einen Blick.
 **Aktionen**:
 
 - **Schnittstelle hinzufügen**: Eine neue Schnittstelle erstellen (erfordert `applications:member`)
-- **Schnittstelle duplizieren**: Eine Kopie einer ausgewählten Schnittstelle erstellen (erfordert `applications:member`). Wählen Sie genau eine Zeile aus, um diese Aktion zu aktivieren. Ein Dialog ermöglicht es Ihnen zu wählen, ob Umgebungs-Bindungen kopiert werden sollen. Siehe [Schnittstellen kopieren](#schnittstellen-kopieren) unten.
+- **Schnittstelle duplizieren**: Eine Kopie einer ausgewählten Schnittstelle erstellen (erfordert `applications:member`). Wählen Sie genau eine Zeile aus, um diese Aktion zu aktivieren. Ein Dialog ermöglicht es Ihnen zu wählen, ob Umgebungs-Bindungen kopiert werden sollen und ob die Kopie für ein Unternehmen erstellt wird. Siehe [Schnittstellen kopieren](#schnittstellen-kopieren) unten.
 - **Ausgewählte löschen**: Ausgewählte Schnittstellen entfernen (erfordert `applications:admin`). Vor der Bestätigung führt das Fenster die Schnittstellen mit Bindungen als behalten auf, mit der Anzahl ihrer Bindungen. Aktivieren Sie **Zugehörige Bindungen ebenfalls löschen**, um sie mit ihren Bindungen zu löschen; ihre Verbindungen bleiben erhalten. Die Meldung nennt danach die gelöschten und die behaltenen Schnittstellen mit dem Grund.
 
 ---
@@ -128,6 +128,8 @@ Ein Unternehmen der Beschränkung, das weder ein Unternehmen der Quelle noch des
 
 Wird ein Unternehmen aus einer Anwendung entfernt, verlieren die darauf beschränkten Schnittstellen es oder werden gelöscht, wenn es ihr einziges Unternehmen war. Die Seite der Anwendung listet sie auf, bevor etwas gespeichert wird. Siehe [Ein Unternehmen entfernen](applications.md#removing-a-company).
 
+**Unternehmen und Bindungen**: Eine Bindung verbindet Bereitstellungen, die einem Unternehmen der Schnittstelle dienen (siehe [Umgebungen](#umgebungen)). Eine Änderung der Unternehmen der Schnittstelle kann eine Bindung hinterlassen, deren Bereitstellung keinem davon mehr dient. Eine solche Bindung wird gelöscht, und ein Fenster listet sie auf, bevor etwas gespeichert wird, mit den Abschnitten, die ohne Bindung bleiben, und den Verbindungen, die ihre Schnittstelle verlieren. Siehe [Ein Unternehmen entfernen](applications.md#removing-a-company).
+
 ---
 
 ### Übersicht
@@ -167,16 +169,18 @@ Der Reiter Umgebungen verwaltet die umgebungsspezifischen Bindungen, die die Leg
 
 **Umgebungen**:
 
-- **Umgebung hinzufügen** (`applications:member`) bietet die Umgebungen an, in denen Quell- und Zielanwendung (bei einer Route über Middleware auch die Middleware) alle eine Bereitstellung haben. Bereitstellungen legen Sie im Arbeitsbereich Anwendungen an.
+- **Umgebung hinzufügen** (`applications:member`) bietet die Umgebungen an, in denen Quell- und Zielanwendung (bei einer Route über Middleware auch die Middleware) alle eine Bereitstellung haben, die eine Bindung verbinden kann (siehe **Bindungsbereich** unten). Bereitstellungen legen Sie im Arbeitsbereich Anwendungen an.
 - Eine Umgebung erscheint in der Matrix, sobald Sie sie hinzufügen oder sobald sie eine Bindung hat.
 - Um eine Umgebung zu löschen, klicken Sie auf das Papierkorbsymbol in ihrem Spaltenkopf. Die Bestätigung nennt die Anzahl der Bindungen, die mit ihr gelöscht werden.
 - Ein Streifen über der Matrix zeigt jede Umgebung mit der Anzahl der konfigurierten Legs im Verhältnis zur Gesamtzahl, zum Beispiel `QA 2/3`. Der Punkt ist grün, wenn jeder Leg konfiguriert ist, orange, wenn einige konfiguriert sind, und grau, wenn keiner konfiguriert ist.
 
-**Zellen**: Jede Zelle zeigt den Status der Bindung sowie ihren Quell- und Zielendpunkt. Sobald Sie eine Bindung geöffnet haben, zeigt ihre Zelle auch ihre Infrastrukturverbindung: die erste, mit der Anzahl der weiteren, wenn es mehrere gibt (`+2`). Eine Bindung im Status **Aktiv** ohne Infrastrukturverbindung zeigt dann **Verbindung fehlt** in Orange. Klicken Sie auf eine leere Zelle, um eine Bindung hinzuzufügen, oder auf eine konfigurierte Zelle, um sie zu bearbeiten. Das Papierkorbsymbol in einer Zelle löscht ihre Bindung nach einer Bestätigung.
+**Zellen**: Jede Zelle zeigt den Status der Bindung sowie ihren Quell- und Zielendpunkt. Enthält eine Umgebung mehrere Bereitstellungen einer Anwendung, nennt die Zelle auch die Quell- und Zielbereitstellung mit ihrer [Bezeichnung](applications.md#deployments). Sobald Sie eine Bindung geöffnet haben, zeigt ihre Zelle auch ihre Infrastrukturverbindung: die erste, mit der Anzahl der weiteren, wenn es mehrere gibt (`+2`). Eine Bindung im Status **Aktiv** ohne Infrastrukturverbindung zeigt dann **Verbindung fehlt** in Orange. Klicken Sie auf eine leere Zelle, um eine Bindung hinzuzufügen, oder auf eine konfigurierte Zelle, um sie zu bearbeiten. Das Papierkorbsymbol in einer Zelle löscht ihre Bindung nach einer Bestätigung.
+
+Eine Bindung, die vor der unten beschriebenen Regel erfasst wurde, kann eine Bereitstellung verbinden, die keinem Unternehmen der Schnittstelle dient. Ihre Zelle trägt ein oranges Warnsymbol, und der Tooltip nennt die betroffene Seite. Kadratis lässt eine solche Bindung unverändert.
 
 **Bindungsbereich**: Ein Klick auf eine Zelle öffnet einen Bereich neben der Matrix.
 
-- Für eine neue Bindung füllen Sie die Felder aus und klicken auf **Bindung hinzufügen**. Die Auswahlfelder **Quellbereitstellung** und **Zielbereitstellung** erscheinen, wenn die Anwendung in dieser Umgebung mehr als eine Bereitstellung hat. Andernfalls wird die einzige Bereitstellung verwendet. Das Auswahlfeld **Integrationswerkzeug** erscheint bei einer Route über Middleware, wenn mehr als eine Middleware-Anwendung in der Umgebung eine Bereitstellung hat. Es ist dann erforderlich.
+- Für eine neue Bindung füllen Sie die Felder aus und klicken auf **Bindung hinzufügen**. Die Auswahlfelder **Quellbereitstellung** und **Zielbereitstellung** bieten nur die Bereitstellungen an, die mindestens einem Unternehmen der Schnittstelle dienen. Eine gemeinsame Bereitstellung dient allen. Eine Seite, deren Anwendung keines der Unternehmen der Schnittstelle hat, ist nicht eingeschränkt, ebenso wenig die Bereitstellungen der Middleware. Die Auswahlfelder erscheinen, wenn in dieser Umgebung mehr als eine Bereitstellung in Frage kommt. Andernfalls wird die einzige verwendet. Das Auswahlfeld **Integrationswerkzeug** erscheint bei einer Route über Middleware, wenn mehr als eine Middleware-Anwendung in der Umgebung eine Bereitstellung hat. Es ist dann erforderlich.
 - Bei einer vorhandenen Bindung wird jede Änderung sofort gespeichert. Die Kopfzeile des Bereichs zeigt an, wann die Änderung gespeichert ist.
 
 **Bindungsfelder**:
@@ -274,6 +278,14 @@ Verwenden Sie dies, wenn Sie eine unabhängige Kopie einer Schnittstelle wünsch
 3. Wählen Sie, ob Umgebungs-Bindungen kopiert werden sollen:
    - **Ohne Bindungen**: Eine saubere Kopie: nur die Schnittstellendefinition, Legs, Verantwortliche und Metadaten
    - **Mit Bindungen**: Kopiert auch Umgebungs-Bindungen, löscht aber umgebungsspezifische Details (Endpunkte, Authentifizierung, Job-Namen), sodass Sie sie neu konfigurieren können
+4. Wählen Sie bei Bedarf ein Unternehmen unter **Für ein Unternehmen** (siehe unten). **Nein, Unternehmen beibehalten** ist die Voreinstellung
+
+**Für ein Unternehmen**: Verwenden Sie es, wenn dieselben zwei Anwendungen dieselben Daten für ein anderes Unternehmen austauschen, über andere Bereitstellungen. Das Feld bietet die Unternehmen der Quelle und des Ziels an und erscheint, wenn sie welche haben. Die Kopie wird auf das gewählte Unternehmen beschränkt. Jede kopierte Bindung geht, Seite für Seite, auf die Bereitstellung über, die dem Unternehmen in ihrer Umgebung dient: unter denen, die ihm dienen, die mit den wenigsten Unternehmen. Eine Seite, deren Anwendung das Unternehmen nicht nutzt, behält ihre Bereitstellung, ebenso die der Middleware.
+
+Ist **Umgebungs-Bindungen kopieren** angehakt, zeigt der Dialog die Bindungen, bevor Sie bestätigen:
+
+- **Diese Bindungen werden auf die Bereitstellungen des Unternehmens kopiert**, jede mit ihrer Umgebung, ihrem Abschnitt und ihren zwei Bereitstellungen
+- **Diese Bindungen werden nicht kopiert**, mit dem Grund: Mehrere Bereitstellungen einer Seite dienen dem Unternehmen gleichermaßen, oder keine Bereitstellung dieser Seite dient ihm
 
 **Was kopiert wird**:
 
@@ -307,7 +319,7 @@ Verwenden Sie dies beim Upgrade einer Anwendung auf eine neue Version, wenn Sie 
 | App-Referenzen | Unverändert | Auf neue Version aktualisiert |
 | Middleware-Referenzen | Unverändert | Aktualisiert, wenn App Middleware ist |
 | Abhängigkeiten | Kopiert | Nicht kopiert |
-| Bindungen | Optional (Instanzen unverändert) | Optional (Instanzen der neuen App zugeordnet) |
+| Bindungen | Optional (Bereitstellungen unverändert, oder die des gewählten Unternehmens) | Optional (Bereitstellungen der neuen App zugeordnet) |
 | Lebenszyklus | Erhalten | Auf Vorgeschlagen zurückgesetzt |
 | Namenssuffix | „ - copy" | „ (new version)" |
 
@@ -315,7 +327,7 @@ Verwenden Sie dies beim Upgrade einer Anwendung auf eine neue Version, wenn Sie 
 
 ## Den Assistenten fragen
 
-[Kad](ai-assistant.md) liest die Unternehmen jeder Schnittstelle, berechnet oder beschränkt. Er beschränkt eine Schnittstelle auch auf einige Unternehmen oder hebt die Beschränkung auf, als Vorschau, die Sie genehmigen.
+[Kad](ai-assistant.md) liest die Unternehmen jeder Schnittstelle, berechnet oder beschränkt. Er beschränkt eine Schnittstelle auch auf einige Unternehmen oder hebt die Beschränkung auf, als Vorschau, die Sie genehmigen. Löscht die Änderung Bindungen, listet die Vorschau sie auf, und die Genehmigung prüft sie erneut. Eine solche Änderung kann nicht rückgängig gemacht werden: Ändern Sie die Unternehmen erneut mit einer neuen Vorschau.
 
 ---
 

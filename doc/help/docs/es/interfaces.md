@@ -72,7 +72,7 @@ La cuadrícula de Interfaces muestra su registro de integraciones de un vistazo.
 **Acciones**:
 
 - **Añadir interfaz**: Crear una nueva interfaz (requiere `applications:member`)
-- **Duplicar interfaz**: Crear una copia de una interfaz seleccionada (requiere `applications:member`). Seleccione exactamente una fila para activar esta acción. Un diálogo le permite elegir si copiar los enlaces de entorno; consulte [Copiar interfaces](#copiar-interfaces) más abajo.
+- **Duplicar interfaz**: Crear una copia de una interfaz seleccionada (requiere `applications:member`). Seleccione exactamente una fila para activar esta acción. Un diálogo le permite elegir si copiar los enlaces de entorno, y si la copia se hace para una empresa; consulte [Copiar interfaces](#copiar-interfaces) más abajo.
 - **Eliminar seleccionadas**: Eliminar interfaces seleccionadas (requiere `applications:admin`). Antes de la confirmación, la ventana muestra como conservadas las interfaces que tienen enlaces, con su número de enlaces. Marque **Eliminar también los enlaces relacionados** para eliminarlas con sus enlaces; sus conexiones se conservan. El mensaje nombra después las interfaces eliminadas y las conservadas, con el motivo.
 
 ---
@@ -128,6 +128,8 @@ Una empresa de la restricción que ya no es una empresa del origen ni del destin
 
 Cuando se quita una empresa de una aplicación, las interfaces restringidas a ella la pierden, o se eliminan cuando era su única empresa. La ficha de la aplicación las lista antes de guardar nada. Consulte [Quitar una empresa](applications.md#removing-a-company).
 
+**Empresas y enlaces**: un enlace une despliegues que sirven a una empresa de la interfaz (consulte [Entornos](#entornos)). Cambiar las empresas de la interfaz puede dejar un enlace cuyo despliegue ya no sirve a ninguna. Ese enlace se elimina, y una ventana lo lista antes de guardar nada, con los tramos que se quedan sin enlace y las conexiones que pierden su interfaz. Consulte [Quitar una empresa](applications.md#removing-a-company).
+
 ---
 
 ### Vista general
@@ -167,16 +169,18 @@ La pestaña Entornos gestiona los enlaces por entorno que convierten las plantil
 
 **Entornos**:
 
-- **Añadir entorno** (`applications:member`) ofrece los entornos donde las aplicaciones de origen y destino (y el middleware, en una ruta vía middleware) tienen todas un despliegue. Los despliegues se crean en el espacio de trabajo Aplicaciones.
+- **Añadir entorno** (`applications:member`) ofrece los entornos donde las aplicaciones de origen y destino (y el middleware, en una ruta vía middleware) tienen todas un despliegue que un enlace puede unir (vea **Panel de enlace** más abajo). Los despliegues se crean en el espacio de trabajo Aplicaciones.
 - Un entorno aparece en la matriz cuando usted lo añade o cuando tiene un enlace.
 - Para eliminar un entorno, haga clic en el icono de papelera de la cabecera de su columna. La confirmación indica el número de enlaces que se eliminan con él.
 - Una banda encima de la matriz muestra cada entorno con el número de tramos configurados sobre el total, por ejemplo `QA 2/3`. El punto es verde cuando todos los tramos están configurados, naranja cuando lo están algunos y gris cuando no lo está ninguno.
 
-**Celdas**: Cada celda muestra el estado del enlace y sus puntos de conexión de origen y destino. Una vez abierto un enlace, su celda muestra también su conexión de infraestructura: la primera, con el número de las demás cuando hay más (`+2`). Un enlace **Activo** sin conexión de infraestructura muestra entonces **Falta la conexión** en naranja. Haga clic en una celda vacía para añadir un enlace, o en una celda configurada para editarlo. El icono de papelera de una celda elimina su enlace, tras una confirmación.
+**Celdas**: Cada celda muestra el estado del enlace y sus puntos de conexión de origen y destino. Cuando un entorno contiene varios despliegues de una aplicación, la celda nombra también los despliegues de origen y destino por su [etiqueta](applications.md#deployments). Una vez abierto un enlace, su celda muestra también su conexión de infraestructura: la primera, con el número de las demás cuando hay más (`+2`). Un enlace **Activo** sin conexión de infraestructura muestra entonces **Falta la conexión** en naranja. Haga clic en una celda vacía para añadir un enlace, o en una celda configurada para editarlo. El icono de papelera de una celda elimina su enlace, tras una confirmación.
+
+Un enlace registrado antes de la regla siguiente puede unir un despliegue que no sirve a ninguna de las empresas de la interfaz. Su celda lleva un icono de alerta naranja, y la información emergente nombra el lado afectado. Kadratis conserva ese enlace tal cual.
 
 **Panel del enlace**: Al hacer clic en una celda se abre un panel junto a la matriz.
 
-- Para un enlace nuevo, rellene los campos y haga clic en **Añadir enlace**. Los selectores **Despliegue de origen** y **Despliegue de destino** aparecen cuando la aplicación tiene más de un despliegue en ese entorno. Si no, se usa el único despliegue. El selector **Herramienta de integración** aparece, y es obligatorio, en una ruta vía middleware cuando más de una aplicación middleware tiene un despliegue en el entorno.
+- Para un enlace nuevo, rellene los campos y haga clic en **Añadir enlace**. Los selectores **Despliegue de origen** y **Despliegue de destino** solo ofrecen los despliegues que sirven al menos a una empresa de la interfaz. Un despliegue compartido las sirve a todas. Un lado cuya aplicación no tiene ninguna de las empresas de la interfaz no está limitado, ni tampoco los despliegues del middleware. Los selectores aparecen cuando más de un despliegue cumple la condición en ese entorno. Si no, se usa el único. El selector **Herramienta de integración** aparece, y es obligatorio, en una ruta vía middleware cuando más de una aplicación middleware tiene un despliegue en el entorno.
 - Para un enlace existente, cada cambio se guarda sobre la marcha. La cabecera del panel indica cuándo se ha guardado el cambio.
 
 **Campos del enlace**:
@@ -274,6 +278,14 @@ Use esto cuando desee una copia independiente de una interfaz, típicamente para
 3. Elija si copiar los enlaces de entorno:
    - **Sin enlaces**: Una copia limpia: solo la definición de la interfaz, los tramos, los responsables y los metadatos
    - **Con enlaces**: También copia los enlaces de entorno, pero borra los detalles específicos del entorno (puntos finales, autenticación, nombres de trabajo) para que pueda configurarlos de nuevo
+4. Si lo necesita, elija una empresa en **Para una empresa** (vea más abajo). **No, conservar sus empresas** es el valor por defecto
+
+**Para una empresa**: úselo cuando las mismas dos aplicaciones intercambian los mismos datos para otra empresa, en otros despliegues. El campo ofrece las empresas del origen y del destino, y aparece cuando tienen alguna. La copia se restringe a la empresa elegida. Cada enlace copiado pasa, lado por lado, al despliegue que sirve a la empresa en su entorno: entre los que la sirven, el que tiene menos empresas. Un lado cuya aplicación no usa la empresa conserva su despliegue, igual que los del middleware.
+
+Con **Copiar enlaces de entorno** marcado, el diálogo muestra los enlaces antes de que confirme:
+
+- **Estos enlaces se copian en los despliegues de la empresa**, cada uno con su entorno, su tramo y sus dos despliegues
+- **Estos enlaces no se copian**, con el motivo: varios despliegues de un lado sirven a la empresa por igual, o ningún despliegue de ese lado la sirve
 
 **Qué se copia**:
 
@@ -307,7 +319,7 @@ Use esto al actualizar una aplicación a una nueva versión y necesite migrar in
 | Referencias de app | Sin cambios | Actualizadas a la nueva versión |
 | Referencias de middleware | Sin cambios | Actualizadas si la app es middleware |
 | Dependencias | Copiadas | No copiadas |
-| Enlaces | Opcional (instancias sin cambios) | Opcional (instancias mapeadas a la nueva app) |
+| Enlaces | Opcional (despliegues sin cambios, o los de la empresa elegida) | Opcional (despliegues mapeados a la nueva app) |
 | Ciclo de vida | Preservado | Restablecido a Propuesto |
 | Sufijo de nombre | " - copia" | " (nueva versión)" |
 
@@ -315,7 +327,7 @@ Use esto al actualizar una aplicación a una nueva versión y necesite migrar in
 
 ## Preguntar al asistente
 
-[Kad](ai-assistant.md) lee las empresas de cada interfaz, calculadas o restringidas. También restringe una interfaz a algunas empresas, o quita la restricción, como una vista previa que usted aprueba.
+[Kad](ai-assistant.md) lee las empresas de cada interfaz, calculadas o restringidas. También restringe una interfaz a algunas empresas, o quita la restricción, como una vista previa que usted aprueba. Cuando el cambio elimina enlaces, la vista previa los lista, y la aprobación los comprueba de nuevo. Ese cambio no se puede deshacer: cambie de nuevo las empresas con una nueva vista previa.
 
 ---
 
