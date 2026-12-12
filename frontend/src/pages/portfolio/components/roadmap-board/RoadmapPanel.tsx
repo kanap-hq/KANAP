@@ -23,8 +23,6 @@ import type { RoadmapResponse, RoadmapSelection, RoadmapWho } from './types';
 
 const K = 'planning.board';
 const P = `${K}.panel`;
-/** Width of the panel, laid over the right edge of the timeline. */
-export const PANEL_WIDTH = 320;
 
 interface Words {
   t: TFunction;
@@ -85,17 +83,10 @@ function ProjectLabel({ project, href }: { project: ProjectMention; href: string
 const panelSx = (theme: Theme) => {
   const k = theme.palette.kanap;
   return {
-    position: 'absolute', inset: 0, zIndex: 5, outline: 'none',
-    boxSizing: 'border-box',
-    bgcolor: k.bg.drawer, borderLeft: `1px solid ${k.border.default}`,
+    // The column the page gives it: the cross stays put while the content scrolls on its own.
+    position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', outline: 'none',
     fontSize: 13, color: k.text.primary,
-    // The content keeps below the app bar while the page scrolls along the board; the cross stays
-    // put while the content scrolls on its own.
-    '& .rp-body': {
-      position: 'sticky', top: 'var(--rp-top, 0px)', display: 'flex', flexDirection: 'column',
-      maxHeight: 'min(100%, calc(100dvh - var(--rp-top, 0px) - 16px))',
-    },
-    '& .rp-scroll': { flex: '0 1 auto', minHeight: 0, overflowY: 'auto' },
+    '& .rp-scroll': { flex: 1, minHeight: 0, overflowY: 'auto', pb: '14px' },
     '& .rp-head': { display: 'flex', alignItems: 'flex-start', gap: 1, pl: '18px', pr: '40px', pt: '12px' },
     '& .rp-title': { flex: 1, minWidth: 0, m: 0, fontSize: 14, lineHeight: 1.43, fontWeight: 500, overflowWrap: 'anywhere' },
     '& .rp-ref': { fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: k.text.tertiary, mr: '6px' },
@@ -119,7 +110,6 @@ function ProjectPanel({ w, projectKey }: { w: Words; projectKey: string }) {
   const p = why.project;
   const meta = [
     t(`${P}.rank`, { rank: p.rank }),
-    !why.hidden && p.score != null ? t(`${P}.score`, { score: formatDecimal(p.score, w.locale, 0) }) : '',
     t(p.started ? `${P}.started` : `${P}.notStarted`),
   ].filter(Boolean).join(' · ');
 
@@ -188,6 +178,9 @@ function ProjectPanel({ w, projectKey }: { w: Words; projectKey: string }) {
       </Box>
       <Box className="rp-sub">{meta}</Box>
       <PropertyGroup sx={{ pt: '8px' }}>
+        {!why.hidden && (
+          <PropertyRow label={t(`${P}.fields.priority`)}>{p.score != null ? formatDecimal(p.score, w.locale, 0) : '—'}</PropertyRow>
+        )}
         <PropertyRow label={t(`${P}.fields.status`)}>{t(`statuses.project.${p.status}`)}</PropertyRow>
         <PropertyRow label={t(`${P}.fields.mode`)}>{t(`${P}.modes.${p.mode}`)}</PropertyRow>
         <PropertyRow label={t(`${P}.fields.start`)}>{p.start ? day(w, p.start) : t(`${K}.gap.unscheduled`)}</PropertyRow>
@@ -352,51 +345,36 @@ export interface RoadmapPanelProps {
 }
 
 /**
- * The side panel of the roadmap, not modal: why a project ends when it does, what a person
- * carries, or what to complete. It lies over the right edge of the timeline; the board stays in
- * use beside it. Closed by its cross and by Escape (handled by the page).
+ * The content of the roadmap's properties panel: why a project ends when it does, what a person
+ * carries, or what to complete. The page gives it its column; closed by its cross and by Escape
+ * (handled by the page).
  */
 export default function RoadmapPanel({ roadmap, selection, onClose, focusOnOpen = false, canOpenContributors }: RoadmapPanelProps) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const w: Words = { t, locale, roadmap };
   const ref = React.useRef<HTMLElement>(null);
-  // The panel's content sticks under whatever covers the top of the page's scroll area (the app
-  // bar), measured once drawn and again when the window is resized.
-  React.useLayoutEffect(() => {
-    const panel = ref.current;
-    if (!panel) return undefined;
-    const measure = () => {
-      let scroller: HTMLElement | null = panel.parentElement;
-      while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-      const scrollTop = scroller ? scroller.getBoundingClientRect().top : 0;
-      const bar = document.querySelector('.MuiAppBar-positionFixed')?.getBoundingClientRect().bottom ?? 0;
-      panel.style.setProperty('--rp-top', `${Math.max(0, bar - scrollTop)}px`);
-    };
-    measure();
-    if (focusOnOpen) panel.focus({ preventScroll: true });
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+  // Opened by the page's address: the panel takes the focus, so Escape closes it.
+  React.useEffect(() => {
+    if (focusOnOpen) ref.current?.focus({ preventScroll: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const label = selection.kind === 'project' ? t(`${P}.whyTitle`)
     : selection.kind === 'person' ? t(`${P}.person.title`) : t(`${K}.facts.toComplete.title`);
   return (
     <Box component="aside" ref={ref} tabIndex={-1} aria-label={label} sx={panelSx} data-testid="roadmap-panel">
-      <Box className="rp-body">
-        <IconButton
-          size="small"
-          aria-label={t('common:buttons.close')}
-          title={t('common:buttons.close')}
-          onClick={onClose}
-          sx={{ position: 'absolute', top: 6, right: 6, zIndex: 1 }}
-        >
-          <CloseIcon fontSize="small" />
-        </IconButton>
-        <Box className="rp-scroll">
-          {selection.kind === 'project' && <ProjectPanel w={w} projectKey={selection.key} />}
-          {selection.kind === 'person' && <PersonPanel w={w} personId={selection.key} canOpenContributors={canOpenContributors} />}
-          {selection.kind === 'missing' && <ToCompletePanel w={w} canOpenContributors={canOpenContributors} />}
-        </Box>
+      <IconButton
+        size="small"
+        aria-label={t('common:buttons.close')}
+        title={t('common:buttons.close')}
+        onClick={onClose}
+        sx={{ position: 'absolute', top: 6, right: 6, zIndex: 1 }}
+      >
+        <CloseIcon fontSize="small" />
+      </IconButton>
+      <Box className="rp-scroll">
+        {selection.kind === 'project' && <ProjectPanel w={w} projectKey={selection.key} />}
+        {selection.kind === 'person' && <PersonPanel w={w} personId={selection.key} canOpenContributors={canOpenContributors} />}
+        {selection.kind === 'missing' && <ToCompletePanel w={w} canOpenContributors={canOpenContributors} />}
       </Box>
     </Box>
   );

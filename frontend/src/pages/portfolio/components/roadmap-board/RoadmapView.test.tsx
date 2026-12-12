@@ -179,3 +179,23 @@ describe('RoadmapView, the focus and the address on closing', () => {
     expect(document.activeElement).toBe(row);
   });
 });
+
+describe('RoadmapView, the properties panel of the record pages', () => {
+  it('opens a column beside the board on a selection, resizable, closed by its tab', async () => {
+    window.localStorage.removeItem('kanap.planning.drawerWidth');
+    renderAt('/portfolio/planning?view=board');
+    await screen.findByRole('listbox', { name: 'Projects of the roadmap' });
+    expect(screen.queryByTestId('roadmap-panel-column')).toBeNull();
+    expect(screen.queryByRole('separator')).toBeNull();
+    fireEvent.click(screen.getAllByRole('option').find((option) => option.getAttribute('data-row') === 'a')!);
+    const column = screen.getByTestId('roadmap-panel-column');
+    expect(column.style.width).toBe('280px');
+    const handle = screen.getByRole('separator', { name: 'Resize properties' });
+    fireEvent.keyDown(handle, { key: 'ArrowLeft' });
+    expect(column.style.width).toBe('296px');
+    expect(window.localStorage.getItem('kanap.planning.drawerWidth')).toBe('296');
+    fireEvent.click(screen.getByRole('button', { name: 'Close properties' }));
+    expect(screen.queryByTestId('roadmap-panel-column')).toBeNull();
+    window.localStorage.removeItem('kanap.planning.drawerWidth');
+  });
+});

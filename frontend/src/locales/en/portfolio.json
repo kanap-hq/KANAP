@@ -1567,7 +1567,7 @@
         "rank": "#",
         "project": "Project",
         "gap": "Gap",
-        "score": "Score"
+        "score": "Priority"
       },
       "projects": "Projects of the roadmap",
       "load": "Load by team and person",
@@ -1631,7 +1631,7 @@
       },
       "a11y": {
         "rank": "rank {{rank}}",
-        "score": "score {{score}}",
+        "score": "priority {{score}}",
         "ends": "ends on {{date}}",
         "late_one": "{{count}} week late",
         "late_other": "{{count}} weeks late",
@@ -1643,10 +1643,10 @@
       "panel": {
         "whyTitle": "Why this date",
         "rank": "Rank {{rank}}",
-        "score": "score {{score}}",
         "started": "started",
         "notStarted": "not started",
         "fields": {
+          "priority": "Priority",
           "status": "Status",
           "mode": "Teamwork",
           "start": "Start",

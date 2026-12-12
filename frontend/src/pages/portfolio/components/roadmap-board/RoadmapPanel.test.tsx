@@ -75,7 +75,8 @@ describe('RoadmapPanel, why this date', () => {
   it('names the project with a real link, its rank and score, and who holds its date', () => {
     renderPanel(roadmap(), { kind: 'project', key: 'a' });
     expect(within(panel()).getByRole('link', { name: 'PRJ-1Project 1' })).toHaveAttribute('href', '/portfolio/projects/PRJ-1');
-    expect(panel().textContent).toContain('Rank 1 · score 44 · started');
+    expect(panel().textContent).toContain('Rank 1 · started');
+    expect(panel().textContent).toContain('Priority44');
     expect(panel().textContent).toContain('Held by Ada Lovelace: 3.5 d to do, 2.3 d a week.');
     expect(panel().textContent).toContain('Holds its place from 7 Dec 2026; its first week of work is the week of 14 Dec 2026, 1 week later.');
     expect(panel().textContent).toContain('End in force on 18 Dec 2026: does not hold, 3 weeks more.');
@@ -86,7 +87,7 @@ describe('RoadmapPanel, why this date', () => {
     expect(within(panel()).queryByRole('link')).toBeNull();
     expect(panel().textContent).toContain('Project you cannot read');
     expect(panel().textContent).toContain('Rank 2 · started');
-    expect(panel().textContent).not.toContain('score');
+    expect(panel().textContent).not.toContain('Priority');
   });
 
   it('names the team, never a person, without the portfolio reports', () => {
@@ -160,6 +161,13 @@ describe('RoadmapPanel, why this date', () => {
     expect(panel().textContent).toContain('Deadline of 31 Dec 2026: does not hold, the project is not scheduled.');
     expect(panel().textContent).toContain('Still missing: 6 d of Ada Lovelace.');
     expect(panel().textContent).not.toContain('held.');
+  });
+
+  it('says a project without a priority with an empty value', () => {
+    const data = roadmap();
+    data.projects[0].score = null;
+    renderPanel(data, { kind: 'project', key: 'a' });
+    expect(panel().textContent).toContain('Priority—');
   });
 
   it('titles the panel as a heading', () => {

@@ -1567,7 +1567,7 @@
         "rank": "#",
         "project": "Projet",
         "gap": "Écart",
-        "score": "Score"
+        "score": "Priorité"
       },
       "projects": "Projets de la feuille de route",
       "load": "Charge par équipe et par personne",
@@ -1631,7 +1631,7 @@
       },
       "a11y": {
         "rank": "rang {{rank}}",
-        "score": "score {{score}}",
+        "score": "priorité {{score}}",
         "ends": "se termine le {{date}}",
         "late_one": "{{count}} semaine de retard",
         "late_other": "{{count}} semaines de retard",
@@ -1643,10 +1643,10 @@
       "panel": {
         "whyTitle": "Pourquoi cette date",
         "rank": "Rang {{rank}}",
-        "score": "score {{score}}",
         "started": "commencé",
         "notStarted": "non commencé",
         "fields": {
+          "priority": "Priorité",
           "status": "Statut",
           "mode": "Travail en équipe",
           "start": "Début",

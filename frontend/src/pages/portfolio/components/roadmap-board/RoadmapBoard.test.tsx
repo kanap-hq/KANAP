@@ -117,7 +117,7 @@ describe('RoadmapBoard', () => {
     renderBoard(data);
     const rows = projectRows();
     expect(rows[0].querySelector('.rb-score')?.textContent).toBe('44');
-    expect(rows[0].getAttribute('aria-label')).toContain('score 44');
+    expect(rows[0].getAttribute('aria-label')).toContain('priority 44');
     expect(rows[2].querySelector('.rb-score')?.textContent).toBe('');
   });
 
@@ -293,17 +293,16 @@ describe('RoadmapBoard', () => {
     expect(projectRows().map((row) => row.classList.contains('rb-dim'))).toEqual([true, true, true, false, true]);
   });
 
-  it('dims nothing for a selected project, and lays the panel over the board', () => {
+  it('dims nothing for a selected project', () => {
     render(
       <ThemeProvider theme={theme}>
         <MemoryRouter>
-          <RoadmapBoard roadmap={roadmap()} scale="week" selection={{ kind: 'project', key: 'p-solo' }} onSelect={vi.fn()} panel={<aside data-testid="panel" />} />
+          <RoadmapBoard roadmap={roadmap()} scale="week" selection={{ kind: 'project', key: 'p-solo' }} onSelect={vi.fn()} />
         </MemoryRouter>
       </ThemeProvider>,
     );
     expect(projectRows().some((row) => row.classList.contains('rb-dim'))).toBe(false);
     expect(projectRows()[3]).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('panel')).toBeInTheDocument();
   });
 
   it('unfolds the team of a person selected by the address, once', () => {
@@ -340,20 +339,6 @@ describe('RoadmapBoard', () => {
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     }
-  });
-
-  it('gives the track the width of the open panel as room to scroll', () => {
-    const { rerender } = renderBoard(roadmap());
-    const width = () => parseFloat((projectRows()[0].querySelector('.rb-time') as HTMLElement).style.width);
-    const closed = width();
-    rerender(
-      <ThemeProvider theme={theme}>
-        <MemoryRouter>
-          <RoadmapBoard roadmap={roadmap()} scale="week" selection={{ kind: 'project', key: 'p-late' }} onSelect={vi.fn()} panel={<aside />} />
-        </MemoryRouter>
-      </ThemeProvider>,
-    );
-    expect(width()).toBe(closed + 320);
   });
 
   it('says the cause when there is no project to draw', () => {

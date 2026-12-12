@@ -1643,10 +1643,10 @@
       "panel": {
         "whyTitle": "Por qué esta fecha",
         "rank": "Puesto {{rank}}",
-        "score": "puntuación {{score}}",
         "started": "iniciado",
         "notStarted": "no iniciado",
         "fields": {
+          "priority": "Priority",
           "status": "Estado",
           "mode": "Trabajo en equipo",
           "start": "Inicio",
