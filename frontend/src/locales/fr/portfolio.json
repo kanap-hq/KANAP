@@ -1608,51 +1608,51 @@
         "capacity": "capacité de {{days}} jours par semaine"
       },
       "facts": {
-        "none": "None",
+        "none": "Aucune",
         "lateEnds": {
-          "title": "Ends that do not hold",
-          "value": "{{late}} of {{total}}",
-          "noneOf": "None of {{total}}",
-          "latest_one": "Latest: {{name}}, {{count}} week late",
-          "latest_other": "Latest: {{name}}, {{count}} weeks late"
+          "title": "Fins qui ne tiennent pas",
+          "value": "{{late}} sur {{total}}",
+          "noneOf": "Aucune sur {{total}}",
+          "latest_one": "La plus tardive\u00a0: {{name}}, {{count}} semaine de retard",
+          "latest_other": "La plus tardive\u00a0: {{name}}, {{count}} semaines de retard"
         },
         "because": {
-          "title": "Because of",
-          "holder_one": "{{name}} · {{count}} project",
-          "holder_other": "{{name}} · {{count}} projects",
-          "nobody": "Nobody"
+          "title": "À cause de",
+          "holder_one": "{{name}} · {{count}} projet",
+          "holder_other": "{{name}} · {{count}} projets",
+          "nobody": "Personne"
         },
         "end": {
-          "title": "Roadmap end",
-          "noDate": "No date",
-          "deadlinesMissed_one": "Deadline missed: {{names}}",
-          "deadlinesMissed_other": "{{count}} deadlines missed: {{names}}"
+          "title": "Fin de la feuille de route",
+          "noDate": "Aucune date",
+          "deadlinesMissed_one": "Échéance manquée\u00a0: {{names}}",
+          "deadlinesMissed_other": "{{count}} échéances manquées\u00a0: {{names}}"
         },
         "toComplete": {
-          "title": "To complete",
-          "nothing": "Nothing",
-          "effortMissing_one": "{{count}} project without effort",
-          "effortMissing_other": "{{count}} projects without effort",
-          "leadOnly_one": "{{count}} project with only its lead named",
-          "leadOnly_other": "{{count}} projects with only their lead named",
-          "nobodyNamed_one": "{{count}} project with nobody named",
-          "nobodyNamed_other": "{{count}} projects with nobody named",
-          "withoutCard_one": "{{count}} person without a contributor card",
-          "withoutCard_other": "{{count}} persons without a contributor card",
-          "defaultAvailability_one": "{{count}} availability left at the default",
-          "defaultAvailability_other": "{{count}} availabilities left at the default"
+          "title": "À compléter",
+          "nothing": "Rien",
+          "effortMissing_one": "{{count}} projet sans charge",
+          "effortMissing_other": "{{count}} projets sans charge",
+          "leadOnly_one": "{{count}} projet dont seul le responsable est nommé",
+          "leadOnly_other": "{{count}} projets dont seul le responsable est nommé",
+          "nobodyNamed_one": "{{count}} projet sans personne nommée",
+          "nobodyNamed_other": "{{count}} projets sans personne nommée",
+          "withoutCard_one": "{{count}} personne sans fiche contributeur",
+          "withoutCard_other": "{{count}} personnes sans fiche contributeur",
+          "defaultAvailability_one": "{{count}} disponibilité laissée à la valeur par défaut",
+          "defaultAvailability_other": "{{count}} disponibilités laissées à la valeur par défaut"
         }
       },
       "settings": {
-        "maxParallel": "Projects led at once per person",
-        "allowPause": "Allow a project to be paused",
-        "countBusinessEffort": "Count business effort",
-        "yes": "Yes",
-        "no": "No",
-        "notCounted": "{{days}} d not counted",
-        "version": "Dates in force: version {{number}} of {{date}}",
-        "versionBy": "Dates in force: version {{number}} of {{date}}, by {{name}}",
-        "noVersion": "Dates in force: no validated version"
+        "maxParallel": "Projets menés de front par personne",
+        "allowPause": "Autoriser la mise en pause",
+        "countBusinessEffort": "Compter l'effort métier",
+        "yes": "Oui",
+        "no": "Non",
+        "notCounted": "{{days}}\u00a0j non comptés",
+        "version": "Dates en vigueur\u00a0: version {{number}} du {{date}}",
+        "versionBy": "Dates en vigueur\u00a0: version {{number}} du {{date}}, par {{name}}",
+        "noVersion": "Dates en vigueur\u00a0: aucune version validée"
       }
     }
   },
