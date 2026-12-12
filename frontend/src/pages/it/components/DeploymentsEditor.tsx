@@ -50,6 +50,8 @@ import ApplicationCompanyRemovalDialog, { companyRemovalOf, type CompanyRemoval 
 import DeploymentCompaniesField, { type DeploymentCompaniesValue, type DeploymentCompany } from './DeploymentCompaniesField';
 
 const ENV_OPTIONS = APPLICATION_ENVIRONMENTS;
+/** The longest name of a deployment (the API's `DEPLOYMENT_NAME_MAX`). */
+const DEPLOYMENT_NAME_MAX = 200;
 
 export type DeploymentRecord = {
   id: string;
@@ -697,7 +699,7 @@ export default function DeploymentsEditor({
               variant="standard"
               fullWidth
               placeholder={t('workspace.application.deployments.namePlaceholder')}
-              inputProps={{ 'aria-label': t('workspace.application.deployments.name') }}
+              inputProps={{ 'aria-label': t('workspace.application.deployments.name'), maxLength: DEPLOYMENT_NAME_MAX }}
               sx={drawerFieldValueSx}
             />
           </PropertyRow>
