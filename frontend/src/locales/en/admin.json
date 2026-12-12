@@ -1774,7 +1774,8 @@
         "first": "Budget frozen at the first move to In progress",
         "manual": "Budget frozen by hand",
         "redone": "Budget frozen again"
-      }
+      },
+      "deployment": "{{deployment}} deployment"
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."

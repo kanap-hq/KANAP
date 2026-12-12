@@ -19,6 +19,7 @@ import { accessLevelLabel, accessNodeReference, type DataAccessLevel } from '../
  */
 
 import type { RecordHistoryActor } from './recordHistoryActor';
+import { deploymentLabelFull } from '../../utils/deploymentLabel';
 
 export type { RecordHistoryActor, RecordHistoryActorKind } from './recordHistoryActor';
 export type RecordHistoryReference = {
@@ -72,6 +73,8 @@ export type RecordHistorySubject = {
     | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate' | 'cost_share' | 'cost_item'
     | 'cost_baseline';
   label?: string | null;
+  /** A deployment (or a server of it) whose environment holds several: the rest of its label beside the environment in `label`. */
+  deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
 };
 export type RecordHistoryItem = {
   id: string;
@@ -325,7 +328,13 @@ export function historySubjectText(subject: RecordHistorySubject, t: Translate, 
   }
   // A deployment, and a server of a deployment, are titled by the deployment's environment.
   if (subject.kind === 'instance' || subject.kind === 'assignment') {
-    return subject.label ? t('auditLogs.history.instance', { environment: environmentText(subject.label, t) }) : null;
+    if (!subject.label) return null;
+    const environment = environmentText(subject.label, t);
+    // Several deployments in the environment: the deployment by its whole label.
+    if (subject.deployment) {
+      return t('auditLogs.history.deployment', { deployment: deploymentLabelFull(t, { environment: subject.label, ...subject.deployment, alone: false }, environment) });
+    }
+    return t('auditLogs.history.instance', { environment });
   }
   return null;
 }

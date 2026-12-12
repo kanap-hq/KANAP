@@ -1774,7 +1774,8 @@
         "first": "Budget figé au premier passage En cours",
         "manual": "Budget figé à la main",
         "redone": "Budget figé de nouveau"
-      }
+      },
+      "deployment": "Déploiement {{deployment}}"
     },
     "messages": {
       "loadDetailsFailed": "Impossible de charger les détails de l'entrée d'audit."

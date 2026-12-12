@@ -1774,7 +1774,8 @@
         "first": "Presupuesto congelado al pasar por primera vez a En curso",
         "manual": "Presupuesto congelado manualmente",
         "redone": "Presupuesto congelado de nuevo"
-      }
+      },
+      "deployment": "Despliegue {{deployment}}"
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."

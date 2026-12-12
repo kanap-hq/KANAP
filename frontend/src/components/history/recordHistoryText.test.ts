@@ -441,6 +441,12 @@ describe('application history entries', () => {
     expect(historySubjectText({ kind: 'instance', label: 'prod' }, en)).toBe('Prod environment');
   });
 
+  it('names a deployment whole when its environment holds several', () => {
+    const subject = { kind: 'assignment' as const, label: 'prod', deployment: { name: 'Europe', companies: [{ id: 'c-1', name: 'Fromage SA' }], shared: false } };
+    expect(historySubjectText(subject, en)).toBe('Prod · Europe · Fromage SA deployment');
+    expect(historySubjectText({ ...subject, deployment: { name: null, companies: [], shared: true } }, fr)).toBe('Déploiement Prod · toutes les sociétés');
+  });
+
   it('names a server under its environment, or the noun when the asset is not readable', () => {
     const changes: RecordHistoryChange[] = [{ field: 'assignment', event: 'added', after: { kind: 'asset', id: ID, label: 'srv-db-1', reference: 'AST-4' } }];
     expect(historyLines(item({ kind: 'assignment', label: 'prod' }, changes), { t: en, locale: 'en' })[0].text).toBe('Server added: srv-db-1 (AST-4)');

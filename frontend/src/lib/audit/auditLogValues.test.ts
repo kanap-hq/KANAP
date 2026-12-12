@@ -1094,6 +1094,15 @@ describe('values the screens write that the detail read raw', () => {
     expect(text).toBe('Relation type: Contains · Related asset: AST-1 Rack · Additional data: (Notes: x)');
   });
 
+  it('names a deployment among several of its environment by its application, then its label', () => {
+    const deployment = { environment: 'prod', name: 'Europe', companies: [{ id: 'c-1', name: 'Fromage SA' }], shared: false };
+    const text = formatAuditValue(uuid, 'app_instance_id', context({
+      table: 'app_asset_assignments',
+      referencedRecords: { [uuid]: { ref: 'APP-3', name: 'CheeseTrack', deployment } },
+    })).text;
+    expect(text).toBe('APP-3 CheeseTrack · Prod · Europe · Fromage SA');
+  });
+
   it('reads a scoring criterion\'s values as its dialog names them', () => {
     const value = (mandatory: boolean) => ({ name: 'Value', values: [{ id: uuid, label: 'High', position: 0, triggers_mandatory_bypass: mandatory }] });
     const rows = rowsOf('portfolio_criteria', value(false), value(true));

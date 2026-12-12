@@ -1774,7 +1774,8 @@
         "first": "Budget beim ersten Wechsel zu In Bearbeitung eingefroren",
         "manual": "Budget manuell eingefroren",
         "redone": "Budget neu eingefroren"
-      }
+      },
+      "deployment": "Bereitstellung {{deployment}}"
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."
