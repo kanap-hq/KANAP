@@ -108,9 +108,9 @@ export const REQUEST_TEAMS = {
  */
 export const PROJECT_SCORES = [
   score('Zero Trust Fromage', ['50-200k€', 'Top', '50-200k€', 'Not quantifiable', 'Medium', 'Critical', '10-20 MD', '0-10 MD']),
-  score('Workday Global Rollout', ['200-500k€', 'High', '200-500k€', '2-5y', 'Medium', 'High', '10-20 MD', '10-20 MD']),
+  score('Workday Global Rollout', ['200-500k€', 'High', '200-500k€', '2-5y', 'Medium', 'Critical', '20-50 MD', '10-20 MD']),
   score('Fromage-as-a-Service', ['>500k€', 'High', '200-500k€', '1-2y', 'Medium', 'Medium', '20-50 MD', '10-20 MD']),
-  score('Facturation électronique 2026', ['10-50k€', 'Medium', '50-200k€', 'Not quantifiable', 'Medium', 'Critical', '10-20 MD', '0-10 MD']),
+  score('Facturation électronique 2026', ['10-50k€', 'High', '50-200k€', 'Not quantifiable', 'Medium', 'Critical', '20-50 MD', '0-10 MD']),
   score('Customer 360 Data Contracts', ['10-50k€', 'Medium', '50-200k€', '5-10y', 'Medium', 'Low', '0-10 MD', '0-10 MD']),
   score('Espace contrats fournisseurs', ['10-50k€', 'Medium', '50-200k€', '5-10y', 'Medium', 'Low', '10-20 MD', '0-10 MD']),
   score('Endpoint Compliance Automation', ['10-50k€', 'Medium', '50-200k€', 'Not quantifiable', 'Medium', 'Medium', '10-20 MD', '0-10 MD']),

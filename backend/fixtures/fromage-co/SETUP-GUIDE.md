@@ -106,9 +106,9 @@ its own: load the current dataset on a new tenant instead.
    file. A supplier or contact the file names and the tenant lacks stops the
    runner.
    **Demand scores**: after the requests import, the runner fills the default
-   criteria of three demands, in the workspace language. On the demand list, Cave Climate
-   Digital Twin scores 64, AI Cheese Grading scores 44 and Smart Packaging
-   Automation scores 26. Automated Warehouse Inventory stays unscored. A
+   criteria of the four demands, in the workspace language. On the demand list, Cave Climate
+   Digital Twin scores 64, AI Cheese Grading scores 44, Automated Warehouse
+   Inventory scores 38 and Smart Packaging Automation scores 26. A
    re-run writes the same choices and leaves the scores as they are. When
    the tenant's criteria differ from that default set, the runner
    leaves the scores as they are and continues.
@@ -117,7 +117,8 @@ its own: load the current dataset on a new tenant instead.
    starting order is the planning mock-up's: started projects first, then
    the others, each by score. A project that holds them already is left as
    it is. The project converted from Cave Climate Digital Twin keeps its
-   demand's score.
+   demand's score. The two done projects stay unscored: the API refuses to
+   score a done or cancelled project.
 5. **Demo user passwords**: all 19 imported users get the required
    `--demo-password` so you can log in as e.g.
    `thomas.berger@fromage-co.example` during a demo. Pass `--demo-password ''`
@@ -262,12 +263,14 @@ The portfolio is dated from the day of the load instead: the projects
 the tasks of a project in `19-tasks.csv`, the project phases and the project
 converted from Cave Climate Digital Twin move by whole weeks, from the week of
 Monday 7 December 2026 to the week of the load. The days of the week stay as
-written, so the roadmap tells the same story whatever the day: two projects
-end later than planned, simulating AI Cheese Grading pushes Digital Cheese
-Passport past its planned end, two projects wait for another one, Workday
-Global Rollout and Facturation électronique 2026 are due on 31 December and
-Branch Network Segmentation starts no earlier than 11 January (the `deadline`
-and `not_before` columns; dates of the anchor week). The loader sets no
+written, so the roadmap tells the same story whatever the day: Workday Global
+Rollout and Facturation électronique 2026 are due on 31 December and miss it by
+one and five weeks, even served first; three projects end later than planned
+(Facturation électronique 2026, Espace contrats fournisseurs, Endpoint
+Compliance Automation); simulating AI Cheese Grading pushes Digital Cheese
+Passport past its planned end; two projects wait for another one; Branch
+Network Segmentation starts no earlier than 15 February (the `deadline` and
+`not_before` columns; dates of the anchor week). The loader sets no
 scheduling mode: every project takes the default, together
 (`portfolio-story.mjs` holds the teams, contributor cards, scores and
 dependencies; `src/portfolio/__tests__/sample-roadmap-scenario.spec.ts`

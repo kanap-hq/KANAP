@@ -237,11 +237,12 @@ async function theScoresGiveTheOrderOfTheMockUp(f: Fixture) {
   assert.deepEqual(f.story.PROJECT_SCORES.map((s) => s.name).sort(), open, 'a score for every open project of the file');
 }
 
-async function twoEndsDoNotHoldWhateverTheDay(f: Fixture) {
+async function threeEndsDoNotHoldWhateverTheDay(f: Fixture) {
   for (const day of DAYS) {
     assert.deepEqual(late(computeRoadmap(scenario(f, day), 'open')), [
+      { project: 'PRJ-15', weeks: 5, heldBy: 'sophie.laurent@fromage-co.example' },
       { project: 'PRJ-10', weeks: 2, heldBy: 'isabelle.moreau@fromage-co.example' },
-      { project: 'PRJ-14', weeks: 3, heldBy: 'sophie.laurent@fromage-co.example' },
+      { project: 'PRJ-14', weeks: 7, heldBy: 'sophie.laurent@fromage-co.example' },
     ], day);
   }
 }
@@ -259,7 +260,7 @@ async function simulatingTheRequestPushesAProject(f: Fixture) {
     assert.equal(get(after, 'PRJ-16').againstCurrent.code, 'holds', day);
     assert.equal(get(before, 'PRJ-7').againstCurrent.code, 'holds', day);
     assert.deepEqual(get(after, 'PRJ-7').againstCurrent, { code: 'late', weeks: 6, personId: 'marc.petit@fromage-co.example' }, day);
-    assert.deepEqual(late(after).map((l) => l.project), ['PRJ-10', 'PRJ-14', 'PRJ-7'], day);
+    assert.deepEqual(late(after).map((l) => l.project), ['PRJ-15', 'PRJ-10', 'PRJ-14', 'PRJ-7'], day);
   }
 }
 
@@ -293,21 +294,19 @@ async function theDeadlinesAndTheNotBefore(f: Fixture) {
     const dated = input.projects.filter((p) => p.deadline || p.notBefore).map((p) => [p.id, p.deadline, p.notBefore]);
     assert.deepEqual(dated, [
       ['PRJ-5', anchorDay('2026-12-31'), null],
-      ['PRJ-13', null, anchorDay('2027-01-11')],
+      ['PRJ-13', null, anchorDay('2027-02-15')],
       ['PRJ-15', anchorDay('2026-12-31'), null],
     ], day);
     const r = computeRoadmap(input, 'open');
-    // Workday Global Rollout would end the week after its deadline: served first, it holds, and
-    // Sophie Laurent's other projects wait. Facturation électronique 2026 holds at its rank.
-    const workday = get(r, 'PRJ-5');
-    assert.deepEqual([workday.servedFirst, workday.deadlineGapWeeks], [true, 0], `${day}: PRJ-5`);
-    const unserved = computeRoadmap({ ...input, projects: input.projects.map((p) => (p.id === 'PRJ-5' ? { ...p, deadline: null } : p)) }, 'open');
-    assert.ok((get(unserved, 'PRJ-5').end as string) > (anchorDay('2026-12-31') as string), `${day}: PRJ-5 needs to be served first`);
-    const invoicing = get(r, 'PRJ-15');
-    assert.deepEqual([invoicing.servedFirst, invoicing.deadlineGapWeeks], [false, 0], `${day}: PRJ-15`);
+    // Both deadlines are served first and still do not hold: Sophie Laurent carries both.
+    const missed = ['PRJ-5', 'PRJ-15'].map((id) => {
+      const p = get(r, id);
+      return [id, p.servedFirst, p.deadlineGapWeeks, p.deadlineMissing.map((m) => m.personId).includes('sophie.laurent@fromage-co.example')];
+    });
+    assert.deepEqual(missed, [['PRJ-5', true, 1, true], ['PRJ-15', true, 5, true]], day);
     // Branch Network Segmentation starts the week of its "not before", later than it could.
     const free = computeRoadmap({ ...input, projects: input.projects.map((p) => ({ ...p, notBefore: null })) }, 'open');
-    assert.equal(get(r, 'PRJ-13').firstWork, anchorDay('2027-01-11'), day);
+    assert.equal(get(r, 'PRJ-13').firstWork, anchorDay('2027-02-15'), day);
     assert.ok((get(free, 'PRJ-13').firstWork as string) < (get(r, 'PRJ-13').firstWork as string), `${day}: PRJ-13 would start earlier`);
   }
 }
@@ -332,7 +331,7 @@ async function oneAvailabilityNeverEnteredAndEveryoneElseInATeam(f: Fixture) {
 async function main() {
   const f = await fixture();
   await theScoresGiveTheOrderOfTheMockUp(f);
-  await twoEndsDoNotHoldWhateverTheDay(f);
+  await threeEndsDoNotHoldWhateverTheDay(f);
   await simulatingTheRequestPushesAProject(f);
   await twoProjectsWaitForTheirPredecessor(f);
   await theLoaderLeavesTheModeToTheDefault();
