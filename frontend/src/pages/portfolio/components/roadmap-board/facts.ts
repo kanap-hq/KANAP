@@ -3,7 +3,7 @@
  * one of these, and can be redone by hand from the response. A hidden project is counted, never
  * named (its name is null).
  */
-import type { RoadmapResponse, RoadmapWho } from './types';
+import type { RoadmapProject, RoadmapResponse, RoadmapWho } from './types';
 
 export interface LateEnds {
   /** Projects whose calculated end is after their end in force. */
@@ -45,6 +45,16 @@ export function lateHolders(roadmap: RoadmapResponse): Holder[] {
   return [...byKey.values()].sort((a, b) => b.projects - a.projects);
 }
 
+/**
+ * How a project's deadline stands: held only when its calculated end is known and not after it;
+ * missed by n weeks; or not held because the project has no calculated end. Null without a deadline.
+ */
+export function deadlineState(p: Pick<RoadmapProject, 'deadline' | 'deadlineGapWeeks'>): 'held' | 'missed' | 'unscheduled' | null {
+  if (!p.deadline) return null;
+  if (p.deadlineGapWeeks == null) return 'unscheduled';
+  return p.deadlineGapWeeks > 0 ? 'missed' : 'held';
+}
+
 export interface RoadmapEnd {
   /** The latest calculated end (`YYYY-MM-DD`), or null when no project has one. */
   end: string | null;
@@ -56,7 +66,9 @@ export function roadmapEnd(roadmap: RoadmapResponse): RoadmapEnd {
   const end = roadmap.projects.reduce<string | null>((max, p) => (p.end && (!max || p.end > max) ? p.end : max), null);
   return {
     end,
-    deadlinesMissed: roadmap.projects.filter((p) => (p.deadlineGapWeeks ?? 0) > 0).map((p) => ({ key: p.key, name: p.name })),
+    deadlinesMissed: roadmap.projects
+      .filter((p) => { const state = deadlineState(p); return state === 'missed' || state === 'unscheduled'; })
+      .map((p) => ({ key: p.key, name: p.name })),
   };
 }
 

@@ -291,7 +291,6 @@ describe('RoadmapBoard', () => {
   it('dims the projects the selected person does not work on', () => {
     renderBoard(roadmap(), { selection: { kind: 'person', key: 'u-linus' } });
     expect(projectRows().map((row) => row.classList.contains('rb-dim'))).toEqual([true, true, true, false, true]);
-    expect(bandRows().find((row) => row.getAttribute('data-row') === 'p:u-linus')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('dims nothing for a selected project, and lays the panel over the board', () => {
@@ -307,9 +306,54 @@ describe('RoadmapBoard', () => {
     expect(screen.getByTestId('panel')).toBeInTheDocument();
   });
 
-  it('unfolds the team of a person selected from elsewhere', () => {
-    renderBoard(roadmap(), { selection: { kind: 'person', key: 'u-linus' } });
+  it('unfolds the team of a person selected by the address, once', () => {
+    const onRevealed = vi.fn();
+    render(
+      <ThemeProvider theme={theme}>
+        <MemoryRouter>
+          <RoadmapBoard roadmap={roadmap()} scale="week" selection={{ kind: 'person', key: 'u-linus' }} onSelect={vi.fn()} reveal onRevealed={onRevealed} />
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
     expect(bandRows().map((row) => row.getAttribute('data-row'))).toContain('p:u-linus');
+    expect(onRevealed).toHaveBeenCalled();
+  });
+
+  it('lets the team of the selected person fold, and never scrolls the page on a click', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      const { onSelect, rerender } = renderBoard(roadmap());
+      fireEvent.click(bandRows().find((row) => row.getAttribute('data-row') === 'p:u-ada')!);
+      expect(onSelect).toHaveBeenLastCalledWith({ kind: 'person', key: 'u-ada' });
+      rerender(
+        <ThemeProvider theme={theme}>
+          <MemoryRouter>
+            <RoadmapBoard roadmap={roadmap()} scale="week" selection={{ kind: 'person', key: 'u-ada' }} onSelect={onSelect} />
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+      fireEvent.click(projectRows()[1]);
+      fireEvent.click(bandRows()[0]);
+      expect(bandRows().map((row) => row.getAttribute('data-row'))).not.toContain('p:u-ada');
+      expect(scroll).not.toHaveBeenCalled();
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it('gives the track the width of the open panel as room to scroll', () => {
+    const { rerender } = renderBoard(roadmap());
+    const width = () => parseFloat((projectRows()[0].querySelector('.rb-time') as HTMLElement).style.width);
+    const closed = width();
+    rerender(
+      <ThemeProvider theme={theme}>
+        <MemoryRouter>
+          <RoadmapBoard roadmap={roadmap()} scale="week" selection={{ kind: 'project', key: 'p-late' }} onSelect={vi.fn()} panel={<aside />} />
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    expect(width()).toBe(closed + 320);
   });
 
   it('says the cause when there is no project to draw', () => {

@@ -79,7 +79,7 @@ function ProjectLabel({ project, href }: { project: ProjectMention; href: string
 const panelSx = (theme: Theme) => {
   const k = theme.palette.kanap;
   return {
-    position: 'absolute', top: 0, right: 0, bottom: 0, width: PANEL_WIDTH, zIndex: 5,
+    position: 'absolute', inset: 0, zIndex: 5, outline: 'none',
     boxSizing: 'border-box',
     bgcolor: k.bg.drawer, borderLeft: `1px solid ${k.border.default}`,
     fontSize: 13, color: k.text.primary,
@@ -91,7 +91,7 @@ const panelSx = (theme: Theme) => {
     },
     '& .rp-scroll': { flex: '0 1 auto', minHeight: 0, overflowY: 'auto' },
     '& .rp-head': { display: 'flex', alignItems: 'flex-start', gap: 1, pl: '18px', pr: '40px', pt: '12px' },
-    '& .rp-title': { flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500, overflowWrap: 'anywhere' },
+    '& .rp-title': { flex: 1, minWidth: 0, m: 0, fontSize: 14, lineHeight: 1.43, fontWeight: 500, overflowWrap: 'anywhere' },
     '& .rp-ref': { fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: k.text.tertiary, mr: '6px' },
     '& .rp-sub': { px: '18px', pt: '2px', fontSize: 12, color: k.text.secondary },
     '& .rp-section': { px: '18px', pt: '12px', pb: '4px', fontSize: 12, fontWeight: 500, color: k.text.tertiary },
@@ -148,14 +148,17 @@ function ProjectPanel({ w, projectKey }: { w: Words; projectKey: string }) {
   const deadline = why.deadline;
   const deadlineLines: Array<{ text: string; alert?: boolean }> = [];
   if (deadline) {
-    deadlineLines.push(deadline.missedWeeks > 0
+    const notHeld = deadline.state !== 'held';
+    deadlineLines.push(deadline.state === 'missed'
       ? { text: t(`${P}.deadlineMissed`, { date: day(w, deadline.date), count: deadline.missedWeeks }), alert: true }
-      : { text: t(`${P}.deadlineHeld`, { date: day(w, deadline.date) }) });
-    if (deadline.missedWeeks > 0 && deadline.missing.length) {
+      : deadline.state === 'unscheduled'
+        ? { text: t(`${P}.deadlineUnscheduled`, { date: day(w, deadline.date) }), alert: true }
+        : { text: t(`${P}.deadlineHeld`, { date: day(w, deadline.date) }) });
+    if (notHeld && deadline.missing.length) {
       const list = deadline.missing.map((m) => t(`${P}.deadlineMissingItem`, { days: days(w, m.days), who: whoText(w, m.who) })).join(', ');
       deadlineLines.push({ text: t(`${P}.deadlineMissing`, { list }) });
     }
-    if (deadline.missedWeeks > 0 && deadline.servedBefore.length) {
+    if (notHeld && deadline.servedBefore.length) {
       deadlineLines.push({ text: t(`${P}.deadlineServedBefore`, { names: deadline.servedBefore.map((m) => projectText(w, m)).join(', ') }) });
     }
   }
@@ -171,7 +174,7 @@ function ProjectPanel({ w, projectKey }: { w: Words; projectKey: string }) {
   return (
     <>
       <Box className="rp-head">
-        <Box className="rp-title">
+        <Box component="h2" className="rp-title">
           {why.hidden ? t(`${K}.hiddenProject`) : (
             <ProjectLabel project={{ key: p.key, ref: p.ref, name: p.name }} href={p.ref ? buildItemPath('project', p.ref) : null} />
           )}
@@ -186,12 +189,12 @@ function ProjectPanel({ w, projectKey }: { w: Words; projectKey: string }) {
         <PropertyRow label={t(`${P}.fields.end`)}>{end ? day(w, end) : t(`${K}.gap.unknownEnd`)}</PropertyRow>
       </PropertyGroup>
       <Typography component="h3" className="rp-section">{t(`${P}.whyTitle`)}</Typography>
-      {lines.map((line) => <Typography key={line.text} className={line.alert ? 'rp-text rp-alert' : 'rp-text'}>{line.text}</Typography>)}
+      {lines.map((line, index) => <Typography key={index} className={line.alert ? 'rp-text rp-alert' : 'rp-text'}>{line.text}</Typography>)}
       <Typography className={inForce.code === 'late' ? 'rp-text rp-alert' : 'rp-text'}>{inForceText}</Typography>
       {deadlineLines.length > 0 && (
         <>
           <Typography component="h3" className="rp-section">{t(`${P}.sections.deadline`)}</Typography>
-          {deadlineLines.map((line) => <Typography key={line.text} className={line.alert ? 'rp-text rp-alert' : 'rp-text'}>{line.text}</Typography>)}
+          {deadlineLines.map((line, index) => <Typography key={index} className={line.alert ? 'rp-text rp-alert' : 'rp-text'}>{line.text}</Typography>)}
         </>
       )}
       {why.blockers.length > 0 && (
@@ -249,7 +252,7 @@ function PersonPanel({ w, personId, canOpenContributors }: { w: Words; personId:
   return (
     <>
       <Box className="rp-head">
-        <Box className="rp-title">
+        <Box component="h2" className="rp-title">
           {href ? (
             <Link component={RouterLink} to={href} underline="hover">
               {person.ref && <Box component="span" className="rp-ref">{person.ref}</Box>}
@@ -263,11 +266,13 @@ function PersonPanel({ w, personId, canOpenContributors }: { w: Words; personId:
       {person.holds.length > 0 && (
         <Typography className="rp-text rp-alert">{t(`${P}.person.holds`, { count: person.holds.length, names: heldNames })}</Typography>
       )}
-      <Typography className="rp-text">
-        {person.projects.length === 0 ? t(`${P}.person.noLoad`)
-          : person.halfFreeFrom ? t(`${P}.person.freeFrom`, { date: day(w, person.halfFreeFrom) })
-            : t(`${P}.person.freeNow`)}
-      </Typography>
+      {!person.busyToHorizon && (
+        <Typography className="rp-text">
+          {person.projects.length === 0 ? t(`${P}.person.noLoad`)
+            : person.halfFreeFrom ? t(`${P}.person.freeFrom`, { date: day(w, person.halfFreeFrom) })
+              : t(`${P}.person.freeNow`)}
+        </Typography>
+      )}
       {person.projects.length > 0 && (
         <>
           <Typography component="h3" className="rp-section">{t(`${P}.sections.projects`)}</Typography>
@@ -300,7 +305,7 @@ function ToCompletePanel({ w, canOpenContributors }: { w: Words; canOpenContribu
   const lines = toCompleteLines(w.roadmap);
   return (
     <>
-      <Box className="rp-head"><Box className="rp-title">{t(`${K}.facts.toComplete.title`)}</Box></Box>
+      <Box className="rp-head"><Box component="h2" className="rp-title">{t(`${K}.facts.toComplete.title`)}</Box></Box>
       {lines.length === 0 && <Typography className="rp-text" sx={{ pt: 1 }}>{t(`${K}.facts.toComplete.nothing`)}</Typography>}
       {lines.map((line) => {
         const count = line.projects.length + line.hiddenProjects + line.persons.reduce((sum, p) => sum + p.who.persons, 0);
@@ -334,6 +339,8 @@ export interface RoadmapPanelProps {
   roadmap: RoadmapResponse;
   selection: NonNullable<RoadmapSelection>;
   onClose: () => void;
+  /** Take the keyboard focus once drawn (a panel opened by the page's address), so Escape closes it. */
+  focusOnOpen?: boolean;
   /** Whether the person may open a contributor's page (the persons named, and the portfolio settings in read). */
   canOpenContributors: boolean;
 }
@@ -343,26 +350,32 @@ export interface RoadmapPanelProps {
  * carries, or what to complete. It lies over the right edge of the timeline; the board stays in
  * use beside it. Closed by its cross and by Escape (handled by the page).
  */
-export default function RoadmapPanel({ roadmap, selection, onClose, canOpenContributors }: RoadmapPanelProps) {
+export default function RoadmapPanel({ roadmap, selection, onClose, focusOnOpen = false, canOpenContributors }: RoadmapPanelProps) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const w: Words = { t, locale, roadmap };
   const ref = React.useRef<HTMLElement>(null);
   // The panel's content sticks under whatever covers the top of the page's scroll area (the app
-  // bar), measured once the panel is drawn.
+  // bar), measured once drawn and again when the window is resized.
   React.useLayoutEffect(() => {
     const panel = ref.current;
-    if (!panel) return;
-    let scroller: HTMLElement | null = panel.parentElement;
-    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-    const scrollTop = scroller ? scroller.getBoundingClientRect().top : 0;
-    const bar = document.querySelector('.MuiAppBar-positionFixed')?.getBoundingClientRect().bottom ?? 0;
-    panel.style.setProperty('--rp-top', `${Math.max(0, bar - scrollTop)}px`);
-  }, []);
+    if (!panel) return undefined;
+    const measure = () => {
+      let scroller: HTMLElement | null = panel.parentElement;
+      while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+      const scrollTop = scroller ? scroller.getBoundingClientRect().top : 0;
+      const bar = document.querySelector('.MuiAppBar-positionFixed')?.getBoundingClientRect().bottom ?? 0;
+      panel.style.setProperty('--rp-top', `${Math.max(0, bar - scrollTop)}px`);
+    };
+    measure();
+    if (focusOnOpen) panel.focus({ preventScroll: true });
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const label = selection.kind === 'project' ? t(`${P}.whyTitle`)
     : selection.kind === 'person' ? t(`${P}.person.title`) : t(`${K}.facts.toComplete.title`);
   return (
-    <Box component="aside" ref={ref} aria-label={label} sx={panelSx} data-testid="roadmap-panel">
+    <Box component="aside" ref={ref} tabIndex={-1} aria-label={label} sx={panelSx} data-testid="roadmap-panel">
       <Box className="rp-body">
         <IconButton
           size="small"

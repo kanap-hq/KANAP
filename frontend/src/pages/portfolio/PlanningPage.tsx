@@ -110,6 +110,9 @@ export default function PlanningPage() {
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       next.set('view', view);
+      // A record asked by the address is selected once, on arrival: another view forgets it.
+      next.delete('project');
+      next.delete('contributor');
       return next;
     }, { replace });
   }, [setSearchParams]);

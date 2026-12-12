@@ -58,6 +58,7 @@ function Fact({ title, value, sub, alert, onOpen, open }: {
       <Box
         ref={ref}
         className={onOpen ? 'rf-fact rf-open' : 'rf-fact'}
+        data-fact={onOpen ? 'open' : undefined}
         tabIndex={cut || onOpen ? 0 : undefined}
         {...(onOpen ? {
           role: 'button',

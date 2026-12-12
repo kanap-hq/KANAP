@@ -313,6 +313,23 @@ describe('Planning page views', () => {
     expect(viewButton(i18n.t('portfolio:planning.board.title'))).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('forgets the record asked by the address when the view changes', async () => {
+    const router = createMemoryRouter([{ path: '/portfolio/planning', element: <PlanningPage /> }], { initialEntries: ['/portfolio/planning?view=board&project=PRJ-1&contributor=MEM-2'] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <QueryClientProvider client={client}>
+          <KanapDialogProvider>
+            <RouterProvider router={router} />
+          </KanapDialogProvider>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    await screen.findByText(i18n.t('portfolio:planning.board.facts.lateEnds.title'));
+    openView('portfolio:planning.views.timeline');
+    await waitFor(() => expect(router.state.location.search).toBe('?view=timeline'));
+  });
+
   it('says the right missing without the projects, and sends nothing', async () => {
     auth.projects = false;
     auth.contributor = false;

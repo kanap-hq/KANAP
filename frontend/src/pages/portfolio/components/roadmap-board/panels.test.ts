@@ -81,10 +81,18 @@ describe('whyDate', () => {
   it('says the deadline missed, what it lacks and what was served before, and the gap with the end in force', () => {
     const why = whyDate(data, 'a')!;
     expect(why.deadline).toEqual({
-      date: '2027-01-01', missedWeeks: 2, missing: [{ who: ada, days: 3.5 }],
+      date: '2027-01-01', state: 'missed', missedWeeks: 2, missing: [{ who: ada, days: 3.5 }],
       servedBefore: [{ key: 'b', ref: 'PRJ-2', name: 'Project 2' }],
     });
     expect(why.inForce).toEqual({ date: '2026-12-31', code: 'late', weeks: 2 });
+  });
+
+  it('holds a deadline only with a calculated end on or before it', () => {
+    const at = (over: Partial<RoadmapProject>) => whyDate(roadmap({ projects: [project('a', 1, { deadline: '2027-01-01', ...over })] }), 'a')!.deadline!.state;
+    expect(at({ deadlineGapWeeks: 0 })).toBe('held');
+    expect(at({ deadlineGapWeeks: -2 })).toBe('held');
+    expect(at({ deadlineGapWeeks: 1 })).toBe('missed');
+    expect(at({ start: null, firstWork: null, end: null, deadlineGapWeeks: null })).toBe('unscheduled');
   });
 
   it('gives no days to a team holding the date (without the portfolio reports)', () => {
@@ -124,6 +132,12 @@ describe('personLoad', () => {
     // 2.3 then 1.2 (over 1.15) then 1 (under): half free from the week of 21 December.
     expect(personLoad(data, 'u-ada')!.halfFreeFrom).toBe('2026-12-21');
     expect(personLoad(roadmap({ weeks: [{ monday: '2026-12-07', load: [{ who: ada, projectKey: 'a', days: 1 }] }] }), 'u-ada')!.halfFreeFrom).toBeNull();
+    expect(personLoad(data, 'u-ada')!.busyToHorizon).toBe(false);
+  });
+
+  it('gives no date when her load stays over half up to the last week computed', () => {
+    const busy = roadmap({ weeks: [{ monday: '2026-12-07', load: [{ who: ada, projectKey: 'a', days: 2 }] }] });
+    expect(personLoad(busy, 'u-ada')!.busyToHorizon).toBe(true);
   });
 
   it('names the late ends she holds, a hidden one without its name', () => {

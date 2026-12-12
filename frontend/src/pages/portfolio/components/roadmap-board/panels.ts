@@ -4,6 +4,7 @@
  * and can be redone by hand from the response. A hidden project is counted, never named: its key
  * (`hidden-N`) never leaves the page.
  */
+import { deadlineState } from './facts';
 import { toDay } from './geometry';
 import type { RoadmapProject, RoadmapResponse, RoadmapSelection, RoadmapWho } from './types';
 
@@ -90,7 +91,8 @@ export interface WhyDate {
   paused: { weeks: number; holders: PlaceHolding[] };
   deadline: {
     date: string;
-    /** Weeks missed; 0 when it holds. */
+    /** Held, missed by `missedWeeks`, or not held because the project has no calculated end. */
+    state: 'held' | 'missed' | 'unscheduled';
     missedWeeks: number;
     missing: Array<{ who: RoadmapWho; days: number }>;
     servedBefore: ProjectMention[];
@@ -146,6 +148,7 @@ export function whyDate(roadmap: RoadmapResponse, key: string): WhyDate | null {
     deadline: project.deadline
       ? {
         date: project.deadline,
+        state: deadlineState(project)!,
         missedWeeks: Math.max(0, project.deadlineGapWeeks ?? 0),
         missing: project.deadlineMissing,
         servedBefore: project.deadlineLateBecause.map((k) => mention(mentions, k)),
@@ -172,6 +175,8 @@ export interface PersonLoad {
    * when it never does (free from this week). Without capacity, after her last week of load.
    */
   halfFreeFrom: string | null;
+  /** Her load runs over half of her capacity up to the last week computed: no date to give. */
+  busyToHorizon: boolean;
   /** The late ends she holds, in rank order. */
   holds: ProjectMention[];
 }
@@ -183,6 +188,7 @@ export function personLoad(roadmap: RoadmapResponse, personId: string): PersonLo
   const perWeek = capacityOf(roadmap, who);
   const byProject = new Map<string, { days: number; last: string }>();
   let busyUntil: string | null = null;
+  const lastWeek = roadmap.weeks[roadmap.weeks.length - 1]?.monday ?? null;
   roadmap.weeks.forEach((week) => {
     let total = 0;
     for (const entry of week.load) {
@@ -210,6 +216,7 @@ export function personLoad(roadmap: RoadmapResponse, personId: string): PersonLo
     defaultAvailability: roadmap.missing.defaultAvailability.some((d) => d.personId === personId),
     projects,
     halfFreeFrom: busyUntil == null ? null : ymd(toDay(busyUntil) + 7),
+    busyToHorizon: busyUntil != null && busyUntil === lastWeek,
     holds: roadmap.projects
       .filter((p) => p.againstCurrent.code === 'late' && p.againstCurrent.who?.personId === personId)
       .map((p) => ({ key: p.key, ref: p.ref, name: p.name })),

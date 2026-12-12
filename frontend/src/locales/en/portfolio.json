@@ -1594,6 +1594,7 @@
         "deadlineHeld": "Deadline {{date}}: held",
         "deadlineMissed_one": "Deadline {{date}}: missed by {{count}} week",
         "deadlineMissed_other": "Deadline {{date}}: missed by {{count}} weeks",
+        "deadlineUnscheduled": "Deadline {{date}}: does not hold, the project is not scheduled",
         "weekOf": "Week of {{date}}",
         "cell": "{{period}}: {{load}} d of load, {{capacity}} d of capacity ({{percent}})"
       },
@@ -1645,6 +1646,7 @@
         "deadlineHeld": "Deadline of {{date}}: held.",
         "deadlineMissed_one": "Deadline of {{date}}: missed by {{count}} week.",
         "deadlineMissed_other": "Deadline of {{date}}: missed by {{count}} weeks.",
+        "deadlineUnscheduled": "Deadline of {{date}}: does not hold, the project is not scheduled.",
         "deadlineMissing": "Still missing: {{list}}.",
         "deadlineMissingItem": "{{days}} d of {{who}}",
         "deadlineServedBefore": "Deadlines served before it: {{names}}.",
@@ -1673,8 +1675,8 @@
         "person": {
           "title": "Person",
           "defaultAvailability": "availability never entered",
-          "holds_one": "Holds {{count}} end that does not hold: {{names}}.",
-          "holds_other": "Holds {{count}} ends that do not hold: {{names}}.",
+          "holds_one": "{{count}} end does not hold because of this person: {{names}}.",
+          "holds_other": "{{count}} ends do not hold because of this person: {{names}}.",
           "freeNow": "More than half of the availability is free from this week.",
           "freeFrom": "More than half free from the week of {{date}}.",
           "noLoad": "No counted effort."

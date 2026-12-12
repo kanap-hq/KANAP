@@ -1594,6 +1594,7 @@
         "deadlineHeld": "Fecha límite {{date}}: cumplida",
         "deadlineMissed_one": "Fecha límite {{date}}: incumplida por {{count}} semana",
         "deadlineMissed_other": "Fecha límite {{date}}: incumplida por {{count}} semanas",
+        "deadlineUnscheduled": "Deadline {{date}}: does not hold, the project is not scheduled",
         "weekOf": "Semana del {{date}}",
         "cell": "{{period}}: {{load}} d de carga, {{capacity}} d de capacidad ({{percent}})"
       },
@@ -1645,6 +1646,7 @@
         "deadlineHeld": "Fecha límite {{date}}: cumplida.",
         "deadlineMissed_one": "Fecha límite {{date}}: incumplida por {{count}} semana.",
         "deadlineMissed_other": "Fecha límite {{date}}: incumplida por {{count}} semanas.",
+        "deadlineUnscheduled": "Deadline of {{date}}: does not hold, the project is not scheduled.",
         "deadlineMissing": "Aún falta: {{list}}.",
         "deadlineMissingItem": "{{days}} d de {{who}}",
         "deadlineServedBefore": "Fechas límite atendidas antes: {{names}}.",

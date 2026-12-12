@@ -61,8 +61,10 @@ describe('the four facts', () => {
       project('a', 1, { end: '2027-03-26', deadline: '2027-03-01', deadlineGapWeeks: 4 }),
       project('hidden-1', 2, { id: null, ref: null, name: null, end: '2027-01-08', deadline: '2027-02-01', deadlineGapWeeks: 0 }),
       project('c', 3, { end: null, partialEnd: '2027-06-04' }),
+      // A deadline without a calculated end does not hold.
+      project('d', 4, { start: null, firstWork: null, end: null, deadline: '2027-04-01', deadlineGapWeeks: null }),
     ]);
-    expect(roadmapEnd(r)).toEqual({ end: '2027-03-26', deadlinesMissed: [{ key: 'a', name: 'Project 1' }] });
+    expect(roadmapEnd(r)).toEqual({ end: '2027-03-26', deadlinesMissed: [{ key: 'a', name: 'Project 1' }, { key: 'd', name: 'Project 4' }] });
   });
 
   it('says nothing on an empty roadmap', () => {

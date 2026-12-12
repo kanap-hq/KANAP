@@ -9,7 +9,7 @@ import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import RoadmapBoard from './RoadmapBoard';
 import RoadmapPanel from './RoadmapPanel';
 import { RoadmapFacts, RoadmapSettings } from './RoadmapSummary';
-import { arrivalOf, type ArrivalMiss } from './panels';
+import { arrivalOf, personLoad, type ArrivalMiss } from './panels';
 import type { RoadmapResponse, RoadmapScale, RoadmapSelection } from './types';
 
 /**
@@ -23,8 +23,10 @@ export default function RoadmapView() {
   const [scale, setScale] = React.useState<RoadmapScale>('week');
   const [selection, setSelection] = React.useState<RoadmapSelection>(null);
   const [miss, setMiss] = React.useState<ArrivalMiss | null>(null);
+  /** A selection made by the address, still to bring into view and to give the focus to. */
+  const [arrival, setArrival] = React.useState(false);
   const tz = React.useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', []);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const askedProject = searchParams.get('project');
   const askedContributor = searchParams.get('contributor');
 
@@ -45,20 +47,42 @@ export default function RoadmapView() {
     if (!arrival) return;
     if ('selection' in arrival) {
       setSelection(arrival.selection);
+      setArrival(true);
       setMiss(null);
     } else setMiss(arrival.miss);
   }, [data, askedProject, askedContributor]);
 
   const select = React.useCallback((next: RoadmapSelection) => {
     setSelection(next);
+    setArrival(false);
     setMiss(null);
   }, []);
   const close = React.useCallback(() => {
     const key = selection?.kind === 'project' ? selection.key : selection?.kind === 'person' ? `p:${selection.key}` : null;
     select(null);
-    // The focus goes back to the row the panel explained, when it is still drawn.
-    if (key) document.querySelector<HTMLElement>(`[data-row="${key}"]`)?.focus({ preventScroll: true });
-  }, [selection, select]);
+    // The address no longer asks for what was closed.
+    if (searchParams.has('project') || searchParams.has('contributor')) {
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        next.delete('project');
+        next.delete('contributor');
+        return next;
+      }, { replace: true });
+    }
+    // The focus goes back to what opened the panel: its row, the "to complete" fact, or else the
+    // row of the board that takes the Tab.
+    const target = key ? document.querySelector<HTMLElement>(`[data-row="${key}"]`)
+      : selection?.kind === 'missing' ? document.querySelector<HTMLElement>('[data-fact="open"]') : null;
+    (target ?? document.querySelector<HTMLElement>('.rb-row[tabindex="0"]'))?.focus({ preventScroll: true });
+  }, [selection, select, searchParams, setSearchParams]);
+
+  // A selection the answer no longer holds (after a reload) closes its panel.
+  const vanished = !!data && !!selection && (
+    (selection.kind === 'project' && !data.projects.some((p) => p.key === selection.key))
+    || (selection.kind === 'person' && !personLoad(data, selection.key)));
+  React.useEffect(() => {
+    if (vanished) select(null);
+  }, [vanished, select]);
 
   if (isLoading) return <CircularProgress size={20} />;
   if (error || !data) {
@@ -76,13 +100,13 @@ export default function RoadmapView() {
   return (
     <Box
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && selection) select(null);
+        if (event.key === 'Escape' && selection) close();
       }}
     >
       <RoadmapFacts
         roadmap={data}
         toCompleteOpen={selection?.kind === 'missing'}
-        onToComplete={() => select(selection?.kind === 'missing' ? null : { kind: 'missing', key: 'missing' })}
+        onToComplete={() => (selection?.kind === 'missing' ? close() : select({ kind: 'missing', key: 'missing' }))}
       />
       <RoadmapSettings roadmap={data}>
         <ToggleButtonGroup
@@ -106,7 +130,19 @@ export default function RoadmapView() {
         scale={scale}
         selection={selection}
         onSelect={select}
-        panel={selection ? <RoadmapPanel roadmap={data} selection={selection} onClose={close} canOpenContributors={canOpenContributors} /> : null}
+        reveal={arrival}
+        onRevealed={() => setArrival(false)}
+        panel={selection && !vanished ? (
+          <RoadmapPanel
+            // A new instance per selection: its scroll starts at the top.
+            key={`${selection.kind}:${selection.key}`}
+            roadmap={data}
+            selection={selection}
+            onClose={close}
+            focusOnOpen={arrival}
+            canOpenContributors={canOpenContributors}
+          />
+        ) : null}
       />
     </Box>
   );

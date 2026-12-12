@@ -51,6 +51,7 @@ function roadmap(over: Partial<RoadmapResponse> = {}): RoadmapResponse {
     weeks: [
       { monday: '2026-12-14', load: [{ who: ada, projectKey: 'a', days: 2 }] },
       { monday: '2026-12-21', load: [{ who: ada, projectKey: 'a', days: 1.5 }] },
+      { monday: '2026-12-28', load: [] },
     ],
     teams: [{ id: 't1', name: 'Applications' }],
     persons: [{ id: 'u-ada', firstName: 'Ada', lastName: 'Lovelace', ref: 'MEM-4', teamId: 't1' }],
@@ -122,6 +123,24 @@ describe('RoadmapPanel, why this date', () => {
     expect(panel().textContent).toContain('Still missing: 4 d of Ada Lovelace.');
     expect(panel().textContent).toContain('Deadlines served before it: a project you cannot read.');
   });
+
+  it('never says held a deadline of a project without a calculated end', () => {
+    const data = roadmap({
+      projects: [project('a', 1, {
+        start: null, firstWork: null, end: null, reason: { code: 'no_availability' },
+        deadline: '2026-12-31', deadlineGapWeeks: null, deadlineMissing: [{ who: ada, days: 6 }],
+      })],
+    });
+    renderPanel(data, { kind: 'project', key: 'a' });
+    expect(panel().textContent).toContain('Deadline of 31 Dec 2026: does not hold, the project is not scheduled.');
+    expect(panel().textContent).toContain('Still missing: 6 d of Ada Lovelace.');
+    expect(panel().textContent).not.toContain('held.');
+  });
+
+  it('titles the panel as a heading', () => {
+    renderPanel(roadmap(), { kind: 'project', key: 'a' });
+    expect(within(panel()).getByRole('heading', { level: 2 })).toHaveTextContent('PRJ-1Project 1');
+  });
 });
 
 describe('RoadmapPanel, person', () => {
@@ -129,7 +148,7 @@ describe('RoadmapPanel, person', () => {
     renderPanel(roadmap(), { kind: 'person', key: 'u-ada' });
     expect(within(panel()).getByRole('link', { name: 'MEM-4Ada Lovelace' })).toHaveAttribute('href', '/portfolio/contributors/MEM-4');
     expect(panel().textContent).toContain('Applications · 2.3 d/wk');
-    expect(panel().textContent).toContain('Holds 2 ends that do not hold: Project 1, Project you cannot read.');
+    expect(panel().textContent).toContain('2 ends do not hold because of this person: Project 1, Project you cannot read.');
     expect(panel().textContent).toContain('More than half free from the week of 28 Dec 2026.');
     const rows = within(panel()).getAllByRole('row');
     expect(rows[1].textContent).toBe('PRJ-1Project 13.525 Dec 2026');

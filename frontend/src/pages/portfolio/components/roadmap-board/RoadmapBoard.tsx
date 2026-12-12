@@ -36,7 +36,9 @@ import {
   type LoadIndex,
   type Run,
 } from './geometry';
+import { deadlineState } from './facts';
 import { projectsWithout } from './panels';
+import { PANEL_WIDTH } from './RoadmapPanel';
 import type { RoadmapProject, RoadmapResponse, RoadmapScale, RoadmapSelection, RoadmapWho } from './types';
 
 /** Width of the frozen column. */
@@ -52,6 +54,9 @@ export interface RoadmapBoardProps {
   onSelect: (selection: RoadmapSelection) => void;
   /** The side panel, laid over the right edge of the board. */
   panel?: React.ReactNode;
+  /** The selection comes from the page's address: bring its row into view once, then call `onRevealed`. */
+  reveal?: boolean;
+  onRevealed?: () => void;
 }
 
 type Ctx = { axis: Axis; index: LoadIndex; t: TFunction; locale: string; launch: RoadmapResponse['launch'] };
@@ -82,7 +87,9 @@ function markOf(axis: Axis, run: Run, part: number | null, parts: number): RowMa
 function deadlineText(p: RoadmapProject, ctx: Ctx): string {
   if (!p.deadline) return '';
   const date = formatDay(toDay(p.deadline), ctx.locale);
-  return (p.deadlineGapWeeks ?? 0) > 0
+  const state = deadlineState(p);
+  if (state === 'unscheduled') return ctx.t(`${K}.tip.deadlineUnscheduled`, { date });
+  return state === 'missed'
     ? ctx.t(`${K}.tip.deadlineMissed`, { date, count: p.deadlineGapWeeks })
     : ctx.t(`${K}.tip.deadlineHeld`, { date });
 }
@@ -107,7 +114,7 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
     const to = toDay(p.plannedEnd) + 1;
     if (to > from && from < axis.end) inForce = spanBox(axis, from, to, 0, 2);
   }
-  const deadline = p.deadline ? { left: xOf(axis, toDay(p.deadline) + 1), missed: (p.deadlineGapWeeks ?? 0) > 0 } : null;
+  const deadline = p.deadline ? { left: xOf(axis, toDay(p.deadline) + 1), missed: deadlineState(p) !== 'held' } : null;
 
   const unscheduled = gap.kind === 'unscheduled'
     ? (p.reason ? t(`${K}.unscheduled`, { reason: t(`${K}.reasons.${p.reason.code}`) }) : t(`${K}.gap.unscheduled`))
@@ -317,7 +324,7 @@ const GridLayer = React.memo(function GridLayer({ axis, columns, today }: { axis
   );
 });
 
-const BoardHeader = React.memo(function BoardHeader({ axis, columns, locale, t }: { axis: Axis; columns: Column[]; locale: string; t: TFunction }) {
+const BoardHeader = React.memo(function BoardHeader({ axis, columns, locale, t, width }: { axis: Axis; columns: Column[]; locale: string; t: TFunction; width: number }) {
   const marks = React.useMemo(() => monthMarks(axis, columns, locale), [axis, columns, locale]);
   return (
     <div className="rb-head" aria-hidden>
@@ -328,7 +335,7 @@ const BoardHeader = React.memo(function BoardHeader({ axis, columns, locale, t }
         <span className="rb-score">{t(`${K}.columns.score`)}</span>
         <span className="rb-end">{t(`${K}.columns.gap`)}</span>
       </div>
-      <div className="rb-time" style={{ width: axis.width }}>
+      <div className="rb-time" style={{ width }}>
         {marks.map((mark) => <span key={mark.left} className="rb-month" style={{ left: mark.left, maxWidth: mark.width }}>{mark.label}</span>)}
         {axis.scale === 'week' && columns.map((column) => (
           <span key={column.start} className="rb-day" style={{ left: column.left, width: column.width }}>{dayOfMonth(column.start)}</span>
@@ -395,7 +402,7 @@ function isFocusVisible(element: Element): boolean {
  * The portfolio roadmap: the projects in rank order on a time axis, and under them, on the same
  * weeks, the load of each team and person. A function of the answer it is given: no request.
  */
-export default function RoadmapBoard({ roadmap, scale, selection, onSelect, panel }: RoadmapBoardProps) {
+export default function RoadmapBoard({ roadmap, scale, selection, onSelect, panel, reveal = false, onRevealed }: RoadmapBoardProps) {
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const theme = useTheme();
@@ -415,7 +422,10 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, pane
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, [roadmap.projects.length]);
-  const fillWidth = scale === 'month' ? timelineWidth : 0;
+  // An open panel lies over the end of the track: the track gets its width again as room to scroll,
+  // so every week can come out from under it.
+  const extra = panel ? PANEL_WIDTH : 0;
+  const fillWidth = scale === 'month' ? Math.max(0, timelineWidth - extra) : 0;
   const axis = React.useMemo(() => makeAxis(roadmap.weekZero, horizonWeeks(roadmap), scale, fillWidth), [roadmap, scale, fillWidth]);
   const columns = React.useMemo(() => columnsOf(axis), [axis]);
   const index = React.useMemo(() => indexLoad(roadmap.weeks, roadmap.capacity), [roadmap]);
@@ -534,10 +544,10 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, pane
       return next;
     });
   };
-  // A selection made elsewhere (the page's address): unfold the person's team, then bring the
-  // row into view. A row already in view does not move.
+  // A selection made by the page's address: unfold the person's team, then bring the row into
+  // view, once. A click never scrolls the page, and the team can be folded again.
   React.useEffect(() => {
-    if (selection?.kind !== 'project' && selection?.kind !== 'person') return;
+    if (!reveal || (selection?.kind !== 'project' && selection?.kind !== 'person')) return;
     const zone = selection.kind === 'project' ? projectZone.current : bandZone.current;
     const key = selection.kind === 'project' ? selection.key : `p:${selection.key}`;
     const row = rowElement(zone, key);
@@ -548,8 +558,19 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, pane
     }
     if (zone) revealRow(zone, row, selection.kind === 'project' ? HEADER_HEIGHT : 0);
     zone?.scrollIntoView?.({ block: 'nearest' });
-    // Only a new selection, or its row just drawn, moves the view.
-  }, [selection, bandRows.length]); // eslint-disable-line react-hooks/exhaustive-deps
+    onRevealed?.();
+  }, [reveal, selection, bandRows.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The panel leaves the scroll bars of the zones free: their width and height, measured.
+  const [bars, setBars] = React.useState({ right: 0, bottom: 0 });
+  React.useLayoutEffect(() => {
+    if (!panel) return;
+    const zones = [projectZone.current, bandZone.current].filter((zone): zone is HTMLDivElement => !!zone);
+    const right = Math.max(0, ...zones.map((zone) => zone.offsetWidth - zone.clientWidth));
+    const last = zones[zones.length - 1];
+    const bottom = last ? Math.max(0, last.offsetHeight - last.clientHeight) : 0;
+    setBars((prev) => (prev.right === right && prev.bottom === bottom ? prev : { right, bottom }));
+  });
 
   const activateBandRow = (key: string) => {
     const row = bandRows.find((candidate) => candidate.key === key);
@@ -737,12 +758,12 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, pane
         >
           <div className="rb-inner">
             <GridLayer axis={axis} columns={columns} today={today} />
-            <BoardHeader axis={axis} columns={columns} locale={locale} t={t} />
+            <BoardHeader axis={axis} columns={columns} locale={locale} t={t} width={axis.width + extra} />
             {projectRows.map((row) => (
               <ProjectRow
                 key={row.key}
                 row={row}
-                width={axis.width}
+                width={axis.width + extra}
                 selected={row.key === selectedProject}
                 dimmed={dimmed?.has(row.key) ?? false}
                 tabbable={row.key === tabbableProject}
@@ -772,7 +793,7 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, pane
                   <BandRow
                     key={row.key}
                     row={row}
-                    width={axis.width}
+                    width={axis.width + extra}
                     open={open.has(row.key)}
                     selected={row.key === selectedPerson}
                     tabbable={row.key === tabbableBand}
@@ -783,7 +804,9 @@ export default function RoadmapBoard({ roadmap, scale, selection, onSelect, pane
             </div>
           </>
         )}
-        {panel}
+        {panel && (
+          <Box sx={{ position: 'absolute', top: 0, right: bars.right, bottom: bars.bottom, width: PANEL_WIDTH, zIndex: 5 }}>{panel}</Box>
+        )}
       </Box>
       <BoardTip ref={tip} />
     </Box>

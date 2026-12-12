@@ -1594,6 +1594,7 @@
         "deadlineHeld": "Frist {{date}}: eingehalten",
         "deadlineMissed_one": "Frist {{date}}: um {{count}} Woche verfehlt",
         "deadlineMissed_other": "Frist {{date}}: um {{count}} Wochen verfehlt",
+        "deadlineUnscheduled": "Deadline {{date}}: does not hold, the project is not scheduled",
         "weekOf": "Woche vom {{date}}",
         "cell": "{{period}}: {{load}} T Last, {{capacity}} T Kapazität ({{percent}})"
       },
@@ -1645,6 +1646,7 @@
         "deadlineHeld": "Frist {{date}}: eingehalten.",
         "deadlineMissed_one": "Frist {{date}}: um {{count}} Woche verfehlt.",
         "deadlineMissed_other": "Frist {{date}}: um {{count}} Wochen verfehlt.",
+        "deadlineUnscheduled": "Deadline of {{date}}: does not hold, the project is not scheduled.",
         "deadlineMissing": "Es fehlen noch: {{list}}.",
         "deadlineMissingItem": "{{days}} T von {{who}}",
         "deadlineServedBefore": "Davor bediente Fristen: {{names}}.",

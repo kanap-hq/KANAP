@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import portfolioEn from '../../../../locales/en/portfolio.json';
@@ -61,6 +61,11 @@ const data: RoadmapResponse = {
   persons: [{ id: 'u-ada', firstName: 'Ada', lastName: 'Lovelace', ref: 'MEM-4', teamId: 't1' }],
 };
 
+function Location() {
+  const location = useLocation();
+  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+}
+
 function renderAt(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -68,6 +73,7 @@ function renderAt(path: string) {
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[path]}>
           <RoadmapView />
+          <Location />
         </MemoryRouter>
       </QueryClientProvider>
     </ThemeProvider>,
@@ -137,5 +143,39 @@ describe('RoadmapView, the address and the panel', () => {
     renderAt('/portfolio/planning?view=board');
     fireEvent.click(await screen.findByRole('button', { name: /To complete/ }));
     expect(within(screen.getByTestId('roadmap-panel')).queryByRole('link', { name: 'Ada Lovelace' })).toBeNull();
+  });
+});
+
+describe('RoadmapView, the focus and the address on closing', () => {
+  it('gives the focus to a panel opened by the address, and Escape closes it and clears the address', async () => {
+    renderAt('/portfolio/planning?view=board&project=PRJ-12');
+    const panel = await screen.findByTestId('roadmap-panel');
+    expect(document.activeElement).toBe(panel);
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    expect(screen.queryByTestId('roadmap-panel')).toBeNull();
+    expect(screen.getByTestId('location').textContent).toBe('/portfolio/planning?view=board');
+    expect(document.activeElement?.getAttribute('data-row')).toBe('a');
+  });
+
+  it('brings the focus back to the "to complete" fact when Escape is pressed on the panel cross', async () => {
+    renderAt('/portfolio/planning?view=board');
+    const fact = await screen.findByRole('button', { name: /To complete/ });
+    fireEvent.click(fact);
+    const cross = within(screen.getByTestId('roadmap-panel')).getByRole('button', { name: 'common:buttons.close' });
+    cross.focus();
+    fireEvent.keyDown(cross, { key: 'Escape' });
+    expect(screen.queryByTestId('roadmap-panel')).toBeNull();
+    expect(document.activeElement).toBe(fact);
+  });
+
+  it('brings the focus back to the selected row when the panel of a row is closed', async () => {
+    renderAt('/portfolio/planning?view=board');
+    await screen.findByRole('listbox', { name: 'Projects of the roadmap' });
+    const row = screen.getAllByRole('option').find((option) => option.getAttribute('data-row') === 'a')!;
+    fireEvent.click(row);
+    const cross = within(screen.getByTestId('roadmap-panel')).getByRole('button', { name: 'common:buttons.close' });
+    cross.focus();
+    fireEvent.click(cross);
+    expect(document.activeElement).toBe(row);
   });
 });
