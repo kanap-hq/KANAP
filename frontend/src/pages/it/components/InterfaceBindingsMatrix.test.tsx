@@ -84,8 +84,29 @@ const BINDING = {
 
 type RenderOptions = {
   canManage?: boolean;
-  bindings?: typeof BINDING[];
+  bindings?: Array<typeof BINDING & Record<string, unknown>>;
   connectionLinks?: typeof INTERFACE_LINK[];
+  /** `GET /interfaces/:id/binding-deployments`, production by default. */
+  bindingDeployments?: unknown[];
+  legs?: unknown[];
+  middlewareApplicationIds?: string[];
+  integrationRouteType?: 'direct' | 'via_middleware';
+};
+
+const deploymentOption = (id: string, applicationId: string, extra: Record<string, unknown> = {}) => ({
+  id, application_id: applicationId, environment: 'prod', name: null, companies: [], shared: true, alone: true, ...extra,
+});
+const LEG = {
+  id: 'leg-1',
+  interface_id: 'iface-1',
+  leg_type: 'direct',
+  from_role: 'source',
+  to_role: 'target',
+  trigger_type: 'event_based',
+  integration_pattern: 'rest_api_sync',
+  data_format: 'json',
+  job_name: null,
+  order_index: 0,
 };
 
 function bindingLinksPayload(bindingId: string, connectionLinks: typeof INTERFACE_LINK[]) {
@@ -104,18 +125,17 @@ function renderMatrix({
   canManage = true,
   bindings = [],
   connectionLinks = [INTERFACE_LINK],
+  bindingDeployments = [{ environment: 'prod', source: [deploymentOption('inst-src', 'app-src')], target: [deploymentOption('inst-tgt', 'app-tgt')], middleware: [] }],
+  legs = [LEG],
+  middlewareApplicationIds = [],
+  integrationRouteType = 'direct',
 }: RenderOptions = {}) {
   get.mockImplementation(async (url: string) => {
     if (url === '/interfaces/iface-1/bindings') return { data: { items: bindings } };
     if (url === '/interfaces/iface-1/connection-links') return { data: { items: connectionLinks } };
     const bindingLinks = /^\/interface-bindings\/([^/]+)\/connection-links$/.exec(url);
     if (bindingLinks) return { data: { items: bindingLinksPayload(bindingLinks[1], connectionLinks) } };
-    if (url === '/applications/app-src/instances') {
-      return { data: [{ id: 'inst-src', application_id: 'app-src', environment: 'prod' }] };
-    }
-    if (url === '/applications/app-tgt/instances') {
-      return { data: [{ id: 'inst-tgt', application_id: 'app-tgt', environment: 'prod' }] };
-    }
+    if (url === '/interfaces/iface-1/binding-deployments') return { data: { items: bindingDeployments } };
     if (url === '/connections') return { data: { items: [CONNECTION] } };
     return { data: { items: [] } };
   });
@@ -131,20 +151,9 @@ function renderMatrix({
             targetApplicationId="app-tgt"
             sourceApplicationName="Fromage"
             targetApplicationName="Compta"
-            middlewareApplicationIds={[]}
-            legs={[{
-              id: 'leg-1',
-              interface_id: 'iface-1',
-              leg_type: 'direct',
-              from_role: 'source',
-              to_role: 'target',
-              trigger_type: 'event_based',
-              integration_pattern: 'rest_api_sync',
-              data_format: 'json',
-              job_name: null,
-              order_index: 0,
-            }]}
-            integrationRouteType="direct"
+            middlewareApplicationIds={middlewareApplicationIds}
+            legs={legs as never}
+            integrationRouteType={integrationRouteType}
           />
         </MemoryRouter>
       </ThemeProvider>
@@ -288,6 +297,49 @@ describe('InterfaceBindingsMatrix empty environments', () => {
   afterEach(async () => {
     cleanup();
     await i18n.changeLanguage('en');
+  });
+
+  it('names the deployments of a binding when the environment holds several, and flags one out of rule', async () => {
+    await i18n.changeLanguage('en');
+    renderMatrix({
+      bindings: [{
+        ...BINDING,
+        source_deployment: { environment: 'prod', name: null, companies: [{ id: 'c-1', name: 'Fromage SA' }], shared: false, alone: false },
+        target_deployment: { environment: 'prod', name: null, companies: [], shared: true, alone: true },
+        out_of_rule: true,
+        out_of_rule_sides: ['source'],
+      }],
+    });
+    expect(await screen.findByText('Prod · Fromage SA → Prod')).toBeInTheDocument();
+    expect(screen.getByTestId('binding-out-of-rule')).toHaveAttribute('aria-label', "The deployment of Fromage serves none of the interface's companies.");
+  });
+
+  it('offers on each side the deployments the server allows, by their label', async () => {
+    await i18n.changeLanguage('en');
+    renderMatrix({
+      bindings: [{ ...BINDING, source_instance_id: 'inst-src', target_instance_id: 'inst-mid-1' }],
+      legs: [{ ...LEG, from_role: 'source', to_role: 'middleware', leg_type: 'extract' }, { ...LEG, id: 'leg-2', from_role: 'middleware', to_role: 'target', leg_type: 'load', order_index: 1 }],
+      middlewareApplicationIds: ['app-mid'],
+      integrationRouteType: 'via_middleware',
+      bindingDeployments: [{
+        environment: 'prod',
+        source: [deploymentOption('inst-src', 'app-src')],
+        target: [deploymentOption('inst-tgt', 'app-tgt')],
+        middleware: [
+          deploymentOption('inst-mid-1', 'app-mid', { name: 'Europe', shared: false, alone: false, companies: [{ id: 'c-1', name: 'Fromage SA' }] }),
+          deploymentOption('inst-mid-2', 'app-mid', { name: 'Benelux', shared: false, alone: false, companies: [{ id: 'c-2', name: 'Kaas BV' }] }),
+        ],
+      }],
+    });
+    fireEvent.click(await screen.findByText('Click to add'));
+    await screen.findByText('Source deployment');
+    const source = (await screen.findAllByRole('combobox')).find((node) => node.textContent?.startsWith('Middleware - '))!;
+    expect(source.textContent).toBe('Middleware - Prod · Europe · Fromage SA');
+    fireEvent.mouseDown(source);
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Middleware - Prod · Europe · Fromage SA',
+      'Middleware - Prod · Benelux · Kaas BV',
+    ]);
   });
 
   it('shows one line when the interface has no environments', async () => {

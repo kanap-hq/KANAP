@@ -3189,7 +3189,8 @@
         "deleteBindingMessage": "Diese Umgebungsbindung löschen. Die mit ihr verknüpften Infrastrukturverbindungen werden ebenfalls entfernt.",
         "deleteEnvironmentMessage_one": "{{count}} Bindung für {{env}} löschen.",
         "deleteEnvironmentMessage_other": "Alle {{count}} Bindungen für {{env}} löschen.",
-        "deleteEnvironmentFallback": "Diese Umgebung löschen."
+        "deleteEnvironmentFallback": "Diese Umgebung löschen.",
+        "outOfRule": "Die Bereitstellung von {{sides}} bedient keines der Unternehmen der Schnittstelle."
       }
     },
     "location": {

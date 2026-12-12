@@ -3189,7 +3189,8 @@
         "deleteBindingMessage": "Supprimer cette liaison d'environnement. Les connexions d'infrastructure liées à cette liaison seront aussi retirées.",
         "deleteEnvironmentMessage_one": "Supprimer {{count}} liaison pour {{env}}.",
         "deleteEnvironmentMessage_other": "Supprimer les {{count}} liaisons pour {{env}}.",
-        "deleteEnvironmentFallback": "Supprimer cet environnement."
+        "deleteEnvironmentFallback": "Supprimer cet environnement.",
+        "outOfRule": "Le déploiement de {{sides}} ne sert aucune société de l'interface."
       }
     },
     "location": {

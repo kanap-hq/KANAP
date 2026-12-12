@@ -3189,7 +3189,8 @@
         "deleteBindingMessage": "Delete this environment binding. Linked infra connections for this binding will also be removed.",
         "deleteEnvironmentMessage_one": "Delete {{count}} binding for {{env}}.",
         "deleteEnvironmentMessage_other": "Delete all {{count}} bindings for {{env}}.",
-        "deleteEnvironmentFallback": "Delete this environment."
+        "deleteEnvironmentFallback": "Delete this environment.",
+        "outOfRule": "The deployment of {{sides}} serves none of the interface's companies."
       }
     },
     "location": {

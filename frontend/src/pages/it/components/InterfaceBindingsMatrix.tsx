@@ -23,6 +23,7 @@ import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CloseIcon from '@mui/icons-material/Close';
+import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import api from '../../../api';
 import { KanapDialog, PropertyRow, SaveStatus, StatusDot } from '../../../components/design';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
@@ -41,6 +42,7 @@ import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { environmentLabel } from '../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../utils/interfaceLegType';
+import { deploymentLabelFull, type DeploymentLabelPieces } from '../../../utils/deploymentLabel';
 const ENVIRONMENTS = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'] as const;
 
 type InterfaceLeg = {
@@ -78,17 +80,29 @@ type BindingRow = {
   updated_at: string;
   source_application_id: string;
   target_application_id: string;
+  /** The deployments the binding names, with the pieces of their label. */
+  source_deployment?: DeploymentLabelPieces | null;
+  target_deployment?: DeploymentLabelPieces | null;
+  /** Stored before rule I3: a side's deployment serves none of the interface's companies (flagged, never changed). */
+  out_of_rule?: boolean;
+  out_of_rule_sides?: Array<'source' | 'target'>;
 };
 
-type AppInstanceOption = {
+/** A deployment a binding may name, as `GET /interfaces/:id/binding-deployments` offers it. */
+type AppInstanceOption = DeploymentLabelPieces & {
   id: string;
   application_id: string;
-  environment: string;
-  lifecycle?: string | null;
-  status?: string | null;
   base_url?: string | null;
   region?: string | null;
   zone?: string | null;
+};
+
+/** The deployments a binding may name in one environment, by side: those that keep rule I3, and every middleware deployment. */
+type BindingDeploymentsByEnvironment = {
+  environment: string;
+  source: AppInstanceOption[];
+  target: AppInstanceOption[];
+  middleware: AppInstanceOption[];
 };
 
 type IntegrationToolOption = {
@@ -133,6 +147,8 @@ type Props = {
   middlewareApplicationIds: string[];
   legs: InterfaceLeg[];
   integrationRouteType: 'direct' | 'via_middleware';
+  /** The interface's companies (ids joined): a change reads the deployments offered again. */
+  companiesKey?: string;
 };
 
 type BindingDialogState = {
@@ -197,7 +213,7 @@ function formatInstanceOption(
 ) {
   const roleLabel = getRoleLabel(t, role, sourceName, targetName);
   const details = [instance.base_url, instance.region, instance.zone].filter(Boolean).join(' / ');
-  return [roleLabel, environmentLabel(t, instance.environment), details || instance.id.slice(0, 8)]
+  return [roleLabel, deploymentLabelFull(t, instance), details]
     .filter(Boolean)
     .join(' - ');
 }
@@ -291,13 +307,14 @@ export default function InterfaceBindingsMatrix({
   middlewareApplicationIds,
   legs,
   integrationRouteType,
+  companiesKey = '',
 }: Props) {
   const { data: classificationCatalog } = useApplicationClassificationCatalog();
   const { t } = useTranslation(['it', 'common']);
   const theme = useTheme();
   const { byField, labelFor } = useItOpsEnumOptions();
   const [bindings, setBindings] = React.useState<BindingRow[]>([]);
-  const [instancesByAppId, setInstancesByAppId] = React.useState<Record<string, AppInstanceOption[]>>({});
+  const [deploymentsByEnv, setDeploymentsByEnv] = React.useState<Record<string, BindingDeploymentsByEnvironment>>({});
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [linksByBindingId, setLinksByBindingId] = React.useState<Record<string, BindingConnection[]>>({});
@@ -328,40 +345,28 @@ export default function InterfaceBindingsMatrix({
   const [pendingDeleteEnvironment, setPendingDeleteEnvironment] = React.useState<string | null>(null);
   const autosaveRequestRef = React.useRef(0);
 
-  const appIds = React.useMemo(() => {
-    const ids = new Set<string>();
-    if (sourceApplicationId) ids.add(sourceApplicationId);
-    if (targetApplicationId) ids.add(targetApplicationId);
-    for (const mid of middlewareApplicationIds || []) {
-      if (mid) ids.add(mid);
-    }
-    return Array.from(ids);
-  }, [sourceApplicationId, targetApplicationId, middlewareApplicationIds]);
+  // The deployments offered depend on the applications and on the companies of the interface: read again when they change.
+  const appsKey = [sourceApplicationId, targetApplicationId, ...(middlewareApplicationIds || [])].join(',');
 
   const load = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [bindingsRes, linksRes, ...instanceRes] = await Promise.all([
+      const [bindingsRes, linksRes, deploymentsRes] = await Promise.all([
         api.get<{ items: BindingRow[] }>(`/interfaces/${interfaceId}/bindings`),
         api.get<{ items: InterfaceConnectionLinkItem[] }>(`/interfaces/${interfaceId}/connection-links`),
-        ...appIds.map((appId) => api.get<AppInstanceOption[]>(`/applications/${appId}/instances`).then((r) => r.data as any)),
+        api.get<{ items: BindingDeploymentsByEnvironment[] }>(`/interfaces/${interfaceId}/binding-deployments`),
       ]);
       const nextBindings = (bindingsRes.data?.items || []) as BindingRow[];
       setBindings(nextBindings);
       setLinksByBindingId(groupConnectionLinksByBinding(nextBindings, linksRes.data?.items || []));
-      const nextInstances: Record<string, AppInstanceOption[]> = {};
-      appIds.forEach((appId, idx) => {
-        const list = instanceRes[idx] || [];
-        nextInstances[appId] = list;
-      });
-      setInstancesByAppId(nextInstances);
+      setDeploymentsByEnv(Object.fromEntries((deploymentsRes.data?.items || []).map((item) => [item.environment, item])));
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('messages.loadBindingsFailed')));
     } finally {
       setLoading(false);
     }
-  }, [interfaceId, appIds]);
+  }, [interfaceId, appsKey, companiesKey]);
 
   React.useEffect(() => {
     void load();
@@ -399,43 +404,17 @@ export default function InterfaceBindingsMatrix({
     return set;
   }, [bindings, manualEnvs]);
 
+  // The environments where a binding can be made: a deployment on each side that keeps the rule (and a middleware one).
   const candidateEnvs = React.useMemo(() => {
-    const envsByAppId: Record<string, Set<string>> = {};
-    for (const [appId, list] of Object.entries(instancesByAppId)) {
-      const envSet = new Set<string>();
-      for (const inst of list) {
-        if (inst.environment) envSet.add(inst.environment);
-      }
-      envsByAppId[appId] = envSet;
-    }
-
-    const sourceEnvs = envsByAppId[sourceApplicationId] || new Set<string>();
-    const targetEnvs = envsByAppId[targetApplicationId] || new Set<string>();
-
     const result = new Set<string>();
 
     if (!sourceApplicationId || !targetApplicationId) {
       return [] as string[];
     }
 
-    if (integrationRouteType === 'direct') {
-      for (const env of sourceEnvs) {
-        if (targetEnvs.has(env)) result.add(env);
-      }
-    } else {
-      const middlewareEnvUnion = new Set<string>();
-      for (const mid of middlewareApplicationIds || []) {
-        const envs = envsByAppId[mid];
-        if (!envs) continue;
-        for (const env of envs) {
-          middlewareEnvUnion.add(env);
-        }
-      }
-      for (const env of sourceEnvs) {
-        if (targetEnvs.has(env) && middlewareEnvUnion.has(env)) {
-          result.add(env);
-        }
-      }
+    for (const item of Object.values(deploymentsByEnv)) {
+      const middlewareOk = integrationRouteType === 'direct' || item.middleware.length > 0;
+      if (item.source.length > 0 && item.target.length > 0 && middlewareOk) result.add(item.environment);
     }
 
     const ordered: string[] = ENVIRONMENTS.filter((e) => result.has(e));
@@ -443,7 +422,7 @@ export default function InterfaceBindingsMatrix({
       if (!ENVIRONMENTS.includes(e as any)) ordered.push(e);
     }
     return ordered;
-  }, [instancesByAppId, integrationRouteType, middlewareApplicationIds, sourceApplicationId, targetApplicationId]);
+  }, [deploymentsByEnv, integrationRouteType, sourceApplicationId, targetApplicationId]);
 
   const selectableEnvs = React.useMemo(
     () => candidateEnvs.filter((env) => !usedEnvs.has(env)),
@@ -516,21 +495,14 @@ export default function InterfaceBindingsMatrix({
   const instanceOptionsFor = React.useCallback(
     (role: string, environment: string): AppInstanceOption[] => {
       const roleLower = String(role || '').toLowerCase();
-      const apps: string[] = [];
-      if (roleLower === 'source') apps.push(sourceApplicationId);
-      else if (roleLower === 'target') apps.push(targetApplicationId);
-      else if (roleLower === 'middleware') apps.push(...middlewareApplicationIds);
-      if (apps.length === 0) return [];
-      const opts: AppInstanceOption[] = [];
-      for (const appId of apps) {
-        const list = instancesByAppId[appId] || [];
-        for (const inst of list) {
-          if (inst.environment === environment) opts.push(inst);
-        }
-      }
-      return opts;
+      const offered = deploymentsByEnv[environment];
+      if (!offered) return [];
+      if (roleLower === 'source') return offered.source;
+      if (roleLower === 'target') return offered.target;
+      if (roleLower === 'middleware') return offered.middleware;
+      return [];
     },
-    [instancesByAppId, middlewareApplicationIds, sourceApplicationId, targetApplicationId],
+    [deploymentsByEnv],
   );
 
   const integrationToolOptionsFor = React.useCallback((environment: string): IntegrationToolOption[] => {
@@ -539,7 +511,7 @@ export default function InterfaceBindingsMatrix({
     const seen = new Set<string>();
     for (const appId of middlewareApplicationIds || []) {
       if (!appId || seen.has(appId)) continue;
-      const instance = (instancesByAppId[appId] || []).find((item) => item.environment === environment);
+      const instance = (deploymentsByEnv[environment]?.middleware || []).find((item) => item.application_id === appId);
       if (!instance) continue;
       seen.add(appId);
       options.push({
@@ -549,7 +521,7 @@ export default function InterfaceBindingsMatrix({
     }
     return options;
   }, [
-    instancesByAppId,
+    deploymentsByEnv,
     integrationRouteType,
     middlewareApplicationIds,
     sourceApplicationName,
@@ -1244,6 +1216,15 @@ export default function InterfaceBindingsMatrix({
           : t('it:workspace.interface.bindings.noInfraConnection');
     const emptyDetails = binding && endpointLines.length === 0 && !connectionSummary;
     const actionable = Boolean(binding) || canManage;
+    // The deployments of the binding, named when the environment alone does not tell them apart.
+    const deploymentLine = binding && (binding.source_deployment?.alone === false || binding.target_deployment?.alone === false)
+      ? [binding.source_deployment, binding.target_deployment].map((deployment) => (deployment ? deploymentLabelFull(t, deployment) : '—')).join(' → ')
+      : null;
+    const outOfRuleText = binding?.out_of_rule
+      ? t('it:workspace.interface.bindings.outOfRule', {
+        sides: (binding.out_of_rule_sides ?? []).map((side) => getRoleLabel(t, side, sourceApplicationName, targetApplicationName)).join(', '),
+      })
+      : null;
 
     return (
       <TableCell key={`${env}-${leg.id}`} sx={{ width: 220, minWidth: 220, verticalAlign: 'top' }}>
@@ -1276,7 +1257,14 @@ export default function InterfaceBindingsMatrix({
           })}
         >
           <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between" sx={{ minWidth: 0 }}>
-            {renderStatusDot(statusLabel, statusColor)}
+            <Stack direction="row" spacing={0.5} alignItems="center" sx={{ minWidth: 0 }}>
+              {renderStatusDot(statusLabel, statusColor)}
+              {outOfRuleText && (
+                <Tooltip title={outOfRuleText}>
+                  <WarningAmberOutlinedIcon aria-label={outOfRuleText} data-testid="binding-out-of-rule" sx={{ fontSize: 15, color: 'kanap.orange', flexShrink: 0 }} />
+                </Tooltip>
+              )}
+            </Stack>
             {binding && canManage && (
               <Stack direction="row" spacing={0.25} alignItems="center" sx={{ flex: '0 0 auto' }}>
                 <Tooltip title={t('it:workspace.interface.bindings.editBinding')}>
@@ -1321,6 +1309,22 @@ export default function InterfaceBindingsMatrix({
               }}
             >
               {t('it:workspace.interface.bindings.clickToAdd')}
+            </Typography>
+          )}
+          {deploymentLine && (
+            <Typography
+              sx={{
+                mt: 0.625,
+                fontSize: 12,
+                lineHeight: 1.35,
+                color: 'kanap.text.secondary',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+              title={deploymentLine}
+            >
+              {deploymentLine}
             </Typography>
           )}
           {endpointLines.map((line) => (

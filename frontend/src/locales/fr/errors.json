@@ -795,5 +795,6 @@
   "INTERFACE_COMPANY_REMOVAL_HAS_EFFECTS": "Retirer la société « {{name}} » de l'interface supprime des liaisons. Faites-le depuis la fiche de l'interface, qui montre ce qui part avec.",
   "INTERFACE_COMPANY_REMOVAL_CHANGED": "Ce que le retrait de la société entraîne a changé depuis l'affichage. Relisez-le.",
   "INTERFACE_COMPANY_REMOVAL_FORBIDDEN": "Retirer cette société supprime des éléments que vos droits ne permettent pas de supprimer.",
-  "INTERFACE_COMPANY_REMOVAL_BLOCKED": "Un déploiement aurait les mêmes sociétés et le même nom qu'un autre de son environnement. Renommez ou supprimez d'abord l'un d'eux."
+  "INTERFACE_COMPANY_REMOVAL_BLOCKED": "Un déploiement aurait les mêmes sociétés et le même nom qu'un autre de son environnement. Renommez ou supprimez d'abord l'un d'eux.",
+  "INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE": "Le déploiement « {{deployment}} » ne sert aucune société de l'interface ({{companies}}). Choisissez un autre déploiement."
 }

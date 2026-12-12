@@ -3189,7 +3189,8 @@
         "deleteBindingMessage": "Eliminar este enlace de entorno. También se quitarán las conexiones de infraestructura vinculadas a este enlace.",
         "deleteEnvironmentMessage_one": "Eliminar {{count}} enlace de {{env}}.",
         "deleteEnvironmentMessage_other": "Eliminar los {{count}} enlaces de {{env}}.",
-        "deleteEnvironmentFallback": "Eliminar este entorno."
+        "deleteEnvironmentFallback": "Eliminar este entorno.",
+        "outOfRule": "El despliegue de {{sides}} no sirve a ninguna empresa de la interfaz."
       }
     },
     "location": {

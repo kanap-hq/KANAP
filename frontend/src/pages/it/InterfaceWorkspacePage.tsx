@@ -907,6 +907,7 @@ export default function InterfaceWorkspacePage() {
               middlewareApplicationIds={(current.middleware_application_ids || []) as string[]}
               legs={(current.legs || []) as InterfaceLeg[]}
               integrationRouteType={current.integration_route_type || 'direct'}
+              companiesKey={(current.effective_companies || []).map((company) => company.id).sort().join(',')}
             />
           ) : !isCreate ? (
             <Alert severity="info">{t('workspace.interface.selectSourceTarget')}</Alert>

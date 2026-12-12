@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { deploymentLabel, deploymentLabelFull } from './deploymentLabel';
 
 const t = (key: string) => ({
-  'enums.environment.prod': 'Prod',
+  'it:enums.environment.prod': 'Prod',
   'it:components.deploymentLabel.allCompanies': 'all companies',
 }[key] ?? key);
 

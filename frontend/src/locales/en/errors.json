@@ -795,5 +795,6 @@
   "INTERFACE_COMPANY_REMOVAL_HAS_EFFECTS": "Removing the company \"{{name}}\" from the interface deletes bindings. Change it from the interface's page, which shows what goes with it.",
   "INTERFACE_COMPANY_REMOVAL_CHANGED": "What removing the company takes with it changed since it was shown. Check it again.",
   "INTERFACE_COMPANY_REMOVAL_FORBIDDEN": "Removing this company deletes records your access does not let you delete.",
-  "INTERFACE_COMPANY_REMOVAL_BLOCKED": "A deployment would be left with the same companies and name as another one of its environment. Rename or delete one of them first."
+  "INTERFACE_COMPANY_REMOVAL_BLOCKED": "A deployment would be left with the same companies and name as another one of its environment. Rename or delete one of them first.",
+  "INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE": "The deployment \"{{deployment}}\" serves none of the interface's companies ({{companies}}). Choose another deployment."
 }

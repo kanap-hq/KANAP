@@ -36,7 +36,7 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 export function deploymentLabel(
   t: Translate,
   deployment: DeploymentLabelPieces,
-  environment: string = environmentLabel(t, deployment.environment),
+  environment: string = environmentLabel((key) => t(`it:${key}`), deployment.environment),
 ): DeploymentLabelText {
   if (deployment.alone) return { text: environment, full: null };
   const name = deployment.name?.trim() || null;

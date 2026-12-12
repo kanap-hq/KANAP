@@ -795,5 +795,6 @@
   "INTERFACE_COMPANY_REMOVAL_HAS_EFFECTS": "Quitar la empresa «{{name}}» de la interfaz elimina enlaces. Cámbiela desde la ficha de la interfaz, que muestra lo que se va con ella.",
   "INTERFACE_COMPANY_REMOVAL_CHANGED": "Lo que conlleva quitar la empresa ha cambiado desde que se mostró. Revíselo de nuevo.",
   "INTERFACE_COMPANY_REMOVAL_FORBIDDEN": "Quitar esta empresa elimina elementos que sus permisos no le permiten eliminar.",
-  "INTERFACE_COMPANY_REMOVAL_BLOCKED": "Un despliegue quedaría con las mismas empresas y el mismo nombre que otro de su entorno. Cambie primero el nombre de uno de ellos o elimínelo."
+  "INTERFACE_COMPANY_REMOVAL_BLOCKED": "Un despliegue quedaría con las mismas empresas y el mismo nombre que otro de su entorno. Cambie primero el nombre de uno de ellos o elimínelo.",
+  "INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE": "El despliegue «{{deployment}}» no sirve a ninguna empresa de la interfaz ({{companies}}). Elija otro despliegue."
 }

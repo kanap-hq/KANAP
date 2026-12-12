@@ -488,11 +488,23 @@ describe('getApiErrorMessage', () => {
     }
   });
 
+  it('names a binding deployment out of rule by its label in the screen language', () => {
+    const fr = i18n.getFixedT('fr');
+    const refused = { response: { status: 400, data: {
+      code: 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE',
+      message: 'The source deployment "prod · Kaas BV" serves none of the companies of this interface (Fromage SA).',
+      params: { side: 'source', deployment: 'prod · Kaas BV', companies: 'Fromage SA' },
+      deployment: { id: 'd-1', application_id: 'a-1', environment: 'prod', name: null, companies: [{ id: 'c-2', name: 'Kaas BV' }], shared: false, alone: false },
+    } } };
+    const sentence = getApiErrorMessage(refused, fr, 'fallback');
+    expect(sentence).toMatch(/^Le déploiement «\s?Prod · Kaas BV\s?» ne sert aucune société de l'interface \(Fromage SA\)/);
+  });
+
   it('translates the deployment and server refusals, the environment by its name', () => {
     const fr = i18n.getFixedT('fr');
     const taken = { response: { status: 409, data: { code: 'deployment_environment_taken', message: 'Environment', params: { environment: 'pre_prod' } } } };
-    expect(getApiErrorMessage(taken, fr, 'fallback')).toBe('Cette application a déjà un déploiement Préproduction.');
-    expect(getApiErrorMessage(taken, t, 'fallback')).toBe('This application already has a Pre-production deployment.');
+    expect(getApiErrorMessage(taken, fr, 'fallback')).toBe("Cette application a déjà un déploiement Préproduction pour les mêmes sociétés et avec le même nom. Donnez-lui un nom, ou d'autres sociétés.");
+    expect(getApiErrorMessage(taken, t, 'fallback')).toBe('This application already has a Pre-production deployment for the same companies with the same name. Give it a name, or other companies.');
     const duplicate = { response: { status: 409, data: { code: 'assignment_duplicate', message: 'Asset already assigned' } } };
     expect(getApiErrorMessage(duplicate, fr, 'fallback')).toBe('Ce serveur a déjà ce rôle sur ce déploiement.');
     const date = { response: { status: 400, data: { code: 'date_invalid', message: 'since_date', params: { field: 'since_date', value: 'x' } } } };

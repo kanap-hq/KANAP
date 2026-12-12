@@ -795,5 +795,6 @@
   "INTERFACE_COMPANY_REMOVAL_HAS_EFFECTS": "Das Entfernen des Unternehmens „{{name}}“ aus der Schnittstelle löscht Bindungen. Ändern Sie es auf der Seite der Schnittstelle, die zeigt, was damit wegfällt.",
   "INTERFACE_COMPANY_REMOVAL_CHANGED": "Was das Entfernen des Unternehmens mit sich bringt, hat sich seit der Anzeige geändert. Prüfen Sie es erneut.",
   "INTERFACE_COMPANY_REMOVAL_FORBIDDEN": "Das Entfernen dieses Unternehmens löscht Einträge, die Sie mit Ihren Rechten nicht löschen dürfen.",
-  "INTERFACE_COMPANY_REMOVAL_BLOCKED": "Eine Bereitstellung hätte dieselben Unternehmen und denselben Namen wie eine andere ihrer Umgebung. Benennen Sie zuerst eine davon um oder löschen Sie sie."
+  "INTERFACE_COMPANY_REMOVAL_BLOCKED": "Eine Bereitstellung hätte dieselben Unternehmen und denselben Namen wie eine andere ihrer Umgebung. Benennen Sie zuerst eine davon um oder löschen Sie sie.",
+  "INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE": "Die Bereitstellung „{{deployment}}“ bedient keines der Unternehmen der Schnittstelle ({{companies}}). Wählen Sie eine andere Bereitstellung."
 }

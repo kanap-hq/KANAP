@@ -57,8 +57,8 @@ describe('ApplicationCompanyRemovalDialog', () => {
     const dialog = renderDialog(REMOVAL);
     expect(within(dialog).getByText('workspace.application.removal.deployment.remove_companies:1')).toBeInTheDocument();
     expect(within(dialog).getByText('workspace.application.removal.deployment.delete:1')).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'enums.environment.prod · Fromage SA, Kaas BV' })).toHaveAttribute('href', '/it/applications/app-1/deployments');
-    const deleted = rowOf(dialog, 'enums.environment.prod · Kaas BV');
+    expect(within(dialog).getByRole('link', { name: 'it:enums.environment.prod · Fromage SA, Kaas BV' })).toHaveAttribute('href', '/it/applications/app-1/deployments');
+    const deleted = rowOf(dialog, 'it:enums.environment.prod · Kaas BV');
     expect(deleted).toContain('workspace.application.removal.contents.server_assignments:2');
     expect(deleted).toContain('workspace.application.removal.contents.bindings:1');
     expect(deleted).not.toContain('connection_links');
