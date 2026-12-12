@@ -1609,6 +1609,8 @@
       },
       "facts": {
         "none": "Keine",
+        "hiddenProjects_one": "{{count}} project you cannot read",
+        "hiddenProjects_other": "{{count}} projects you cannot read",
         "lateEnds": {
           "title": "Enden, die nicht halten",
           "value": "{{late}} von {{total}}",

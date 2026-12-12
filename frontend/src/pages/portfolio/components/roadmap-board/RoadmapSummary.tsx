@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { formatDecimal } from '../../../../i18n/formatters';
@@ -52,8 +53,14 @@ export function RoadmapFacts({ roadmap }: { roadmap: RoadmapResponse }) {
   const becauseSub = holders.slice(1).map((_, i) => holderText(i + 1)).join(', ');
 
   const endValue = end.end ? formatDay(toDay(end.end), locale) : t(`${F}.end.noDate`);
+  // The projects named, then those the person cannot read, counted once.
+  const hiddenMissed = end.deadlinesMissed.filter((p) => p.name == null).length;
+  const missedNames = [
+    ...end.deadlinesMissed.flatMap((p) => (p.name == null ? [] : [p.name])),
+    ...(hiddenMissed ? [t(`${F}.hiddenProjects`, { count: hiddenMissed })] : []),
+  ];
   const endSub = end.deadlinesMissed.length
-    ? t(`${F}.end.deadlinesMissed`, { count: end.deadlinesMissed.length, names: end.deadlinesMissed.map((p) => projectName(p.name)).join(', ') })
+    ? t(`${F}.end.deadlinesMissed`, { count: end.deadlinesMissed.length, names: missedNames.join(', ') })
     : '';
 
   const toCompleteLines = (['effortMissing', 'leadOnly', 'nobodyNamed', 'withoutCard', 'defaultAvailability'] as const)
@@ -85,12 +92,28 @@ export function RoadmapFacts({ roadmap }: { roadmap: RoadmapResponse }) {
   );
 }
 
+/**
+ * Read only, the value chosen must still read at a glance: MUI marks it with a pale fill only.
+ * It keeps the primary text and a full border; the others stay tertiary.
+ */
+const segmentSx = (theme: Theme) => {
+  const k = theme.palette.kanap;
+  return {
+    '& .MuiToggleButton-root': { py: 0.25, px: 1.25, fontWeight: 400 },
+    '& .MuiToggleButton-root.Mui-disabled': { color: k.text.tertiary },
+    '& .MuiToggleButton-root.Mui-disabled.Mui-selected': {
+      color: k.text.primary, fontWeight: 500, bgcolor: k.bg.primary,
+      boxShadow: `inset 0 0 0 1px ${k.text.secondary}`,
+    },
+  };
+};
+
 function Setting({ label, value, options, children }: { label: string; value: string; options: Array<[string, string]>; children?: React.ReactNode }) {
   return (
     <Stack direction="row" alignItems="center" spacing={1}>
       <Typography sx={{ fontSize: 13, color: 'text.secondary', whiteSpace: 'nowrap' }}>{label}</Typography>
-      <ToggleButtonGroup size="small" exclusive disabled value={value} aria-label={label}>
-        {options.map(([v, text]) => <ToggleButton key={v} value={v} sx={{ py: 0.25, px: 1.25 }}>{text}</ToggleButton>)}
+      <ToggleButtonGroup size="small" exclusive disabled value={value} aria-label={label} sx={segmentSx}>
+        {options.map(([v, text]) => <ToggleButton key={v} value={v}>{text}</ToggleButton>)}
       </ToggleButtonGroup>
       {children}
     </Stack>

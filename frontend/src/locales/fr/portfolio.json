@@ -1609,6 +1609,8 @@
       },
       "facts": {
         "none": "Aucune",
+        "hiddenProjects_one": "{{count}} projet que vous ne lisez pas",
+        "hiddenProjects_other": "{{count}} projets que vous ne lisez pas",
         "lateEnds": {
           "title": "Fins qui ne tiennent pas",
           "value": "{{late}} sur {{total}}",
@@ -1644,14 +1646,14 @@
         }
       },
       "settings": {
-        "maxParallel": "Projets menés de front par personne",
+        "maxParallel": "Projets menés en même temps par personne",
         "allowPause": "Autoriser la mise en pause",
-        "countBusinessEffort": "Compter l'effort métier",
+        "countBusinessEffort": "Compter la charge métier",
         "yes": "Oui",
         "no": "Non",
         "notCounted": "{{days}}\u00a0j non comptés",
-        "version": "Dates en vigueur\u00a0: version {{number}} du {{date}}",
-        "versionBy": "Dates en vigueur\u00a0: version {{number}} du {{date}}, par {{name}}",
+        "version": "Dates en vigueur\u00a0: version {{number}}, validée le {{date}}",
+        "versionBy": "Dates en vigueur\u00a0: version {{number}}, validée le {{date}} par {{name}}",
         "noVersion": "Dates en vigueur\u00a0: aucune version validée"
       }
     }

@@ -53,30 +53,47 @@ const renderIn = (node: React.ReactNode) => render(<ThemeProvider theme={theme}>
 const fact = (title: string) => screen.getByText(title).parentElement as HTMLElement;
 
 describe('RoadmapFacts', () => {
-  it('names the latest late end, a hidden one without its name, and who holds them', () => {
+  // A hidden project and a named person never come together: both need the portfolio reports.
+  const team1: RoadmapWho = { personId: null, teamId: 't1', persons: 3 };
+
+  it('names the latest late end, a hidden one without its name, and the team that holds them', () => {
     renderIn(<RoadmapFacts roadmap={roadmap({
+      readsPersons: false,
+      persons: [],
       projects: [
-        project('a', 1, { end: '2027-01-15', againstCurrent: { code: 'late', weeks: 2, who: ada } }),
-        project('hidden-1', 2, { id: null, ref: null, name: null, end: '2027-03-05', againstCurrent: { code: 'late', weeks: 9, who: ada } }),
+        project('a', 1, { end: '2027-01-15', againstCurrent: { code: 'late', weeks: 2, who: team1 } }),
+        project('hidden-1', 2, { id: null, ref: null, name: null, end: '2027-03-05', againstCurrent: { code: 'late', weeks: 9, who: team1 } }),
         project('c', 3),
       ],
-      missing: { excluded: [], signals: [{ code: 'lead_only', projectKey: 'a' }], withoutCard: [], defaultAvailability: [ada] },
+      missing: { excluded: [], signals: [{ code: 'lead_only', projectKey: 'a' }], withoutCard: [], defaultAvailability: [{ personId: null, teamId: 't1', persons: 1 }] },
     })} />);
     expect(within(fact('Ends that do not hold')).getByText('2 of 3')).toBeInTheDocument();
     expect(within(fact('Ends that do not hold')).getByText('Latest: Project you cannot read, 9 weeks late')).toBeInTheDocument();
-    expect(within(fact('Because of')).getByText('Ada Lovelace · 2 projects')).toBeInTheDocument();
+    // The team, never its number of persons.
+    expect(within(fact('Because of')).getByText('Applications · 2 projects')).toBeInTheDocument();
     expect(within(fact('Roadmap end')).getByText('5 Mar 2027')).toBeInTheDocument();
     expect(within(fact('To complete')).getByText('1 project with only its lead named')).toBeInTheDocument();
     expect(within(fact('To complete')).getByText('1 availability left at the default')).toBeInTheDocument();
   });
 
-  it('says the team without the portfolio reports, never a number of persons', () => {
+  it('names the person who holds a late end with the portfolio reports', () => {
+    renderIn(<RoadmapFacts roadmap={roadmap({
+      projects: [project('a', 1, { end: '2027-01-15', againstCurrent: { code: 'late', weeks: 2, who: ada } })],
+    })} />);
+    expect(within(fact('Because of')).getByText('Ada Lovelace · 1 project')).toBeInTheDocument();
+  });
+
+  it('counts the hidden projects of a fact once instead of repeating their label', () => {
     renderIn(<RoadmapFacts roadmap={roadmap({
       readsPersons: false,
       persons: [],
-      projects: [project('a', 1, { end: '2027-01-15', againstCurrent: { code: 'late', weeks: 2, who: { personId: null, teamId: 't1', persons: 3 } } })],
+      projects: [
+        project('a', 1, { deadline: '2026-12-18', deadlineGapWeeks: 1 }),
+        project('hidden-1', 2, { id: null, ref: null, name: null, deadline: '2026-12-18', deadlineGapWeeks: 2 }),
+        project('hidden-2', 3, { id: null, ref: null, name: null, deadline: '2026-12-18', deadlineGapWeeks: 3 }),
+      ],
     })} />);
-    expect(within(fact('Because of')).getByText('Applications · 1 project')).toBeInTheDocument();
+    expect(within(fact('Roadmap end')).getByText('3 deadlines missed: Project 1, 2 projects you cannot read')).toBeInTheDocument();
   });
 
   it('says nothing to report on an empty roadmap', () => {
@@ -92,7 +109,7 @@ describe('RoadmapSettings', () => {
   it('shows the three settings read only, the business days not counted and the version', () => {
     renderIn(<RoadmapSettings roadmap={roadmap({
       notCounted: { businessDays: 103.625 },
-      version: { number: 3, validatedAt: '2026-12-10T09:00:00.000Z', validatedBy: { id: 'u-ada', firstName: 'Ada', lastName: 'Lovelace' } },
+      version: { number: 3, validatedAt: '2026-12-10T12:00:00.000Z', validatedBy: { id: 'u-ada', firstName: 'Ada', lastName: 'Lovelace' } },
     })} />);
     const group = (name: string) => screen.getByRole('group', { name });
     for (const name of ['Projects led at once per person', 'Allow a project to be paused', 'Count business effort']) {
@@ -102,16 +119,16 @@ describe('RoadmapSettings', () => {
     expect(within(group('Allow a project to be paused')).getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(group('Count business effort')).getByRole('button', { name: 'No' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('103.6 d not counted')).toBeInTheDocument();
-    expect(screen.getByText('Dates in force: version 3 of 10 Dec 2026, by Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('Dates in force: version 3, validated on 10 Dec 2026 by Ada Lovelace')).toBeInTheDocument();
   });
 
   it('names no author without the reports, and says when no version was validated', () => {
     const { unmount } = renderIn(<RoadmapSettings roadmap={roadmap({
       settings: { maxParallel: 1, allowPause: false, countBusinessEffort: true },
       notCounted: { businessDays: 0 },
-      version: { number: 1, validatedAt: '2026-12-01T09:00:00.000Z', validatedBy: null },
+      version: { number: 1, validatedAt: '2026-12-01T12:00:00.000Z', validatedBy: null },
     })} />);
-    expect(screen.getByText('Dates in force: version 1 of 1 Dec 2026')).toBeInTheDocument();
+    expect(screen.getByText('Dates in force: version 1, validated on 1 Dec 2026')).toBeInTheDocument();
     expect(screen.queryByText(/not counted/)).toBeNull();
     unmount();
     renderIn(<RoadmapSettings roadmap={roadmap()} />);

@@ -1609,6 +1609,8 @@
       },
       "facts": {
         "none": "Ninguno",
+        "hiddenProjects_one": "{{count}} project you cannot read",
+        "hiddenProjects_other": "{{count}} projects you cannot read",
         "lateEnds": {
           "title": "Fines que no se cumplen",
           "value": "{{late}} de {{total}}",
