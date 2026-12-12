@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -108,6 +108,31 @@ describe('RoadmapPanel, why this date', () => {
     expect(panel().textContent).not.toContain('Ada');
     expect(panel().textContent).not.toContain('to do');
     expect(within(panel()).getAllByRole('row')[1].textContent).toBe('Applications218 Dec 2026');
+  });
+
+  it('says how many places it lists no more than three of, and groups the projects that cannot be read', () => {
+    const holders = ['b', 'c', 'd', 'e'].map((key, i) => ({ projectKey: key, who: ada, weeks: 4 - i }));
+    const data = roadmap({
+      projects: [
+        project('a', 1, { parts: [{ who: [ada], start: '2026-12-07', firstWork: '2026-12-14', end: '2027-01-08', waitWeeks: 4, pausedWeeks: 0, waitHolders: holders, pauseHolders: [] }] }),
+        project('b', 2), project('c', 3), project('d', 4), project('e', 5),
+      ],
+    });
+    renderPanel(data, { kind: 'project', key: 'a' });
+    expect(panel().textContent).toContain('held by Project 2 with Ada Lovelace (4 wk), Project 3 with Ada Lovelace (3 wk), Project 4 with Ada Lovelace (2 wk) and 1 other.');
+    cleanup();
+    const teams = roadmap({
+      readsPersons: false, persons: [],
+      projects: [
+        project('a', 1, { heldBy: [apps], parts: [{ who: [apps], start: '2026-12-07', firstWork: '2026-12-14', end: '2027-01-08', waitWeeks: 2, pausedWeeks: 0, waitHolders: [{ projectKey: 'hidden-1', who: apps, weeks: 2 }, { projectKey: 'hidden-2', who: apps, weeks: 1 }], pauseHolders: [] }] }),
+        project('hidden-1', 2, { id: null, ref: null, name: null, score: null }),
+        project('hidden-2', 3, { id: null, ref: null, name: null, score: null }),
+      ],
+      capacity: [{ who: apps, daysPerWeek: 4.6 }],
+      weeks: [],
+    });
+    renderPanel(teams, { kind: 'project', key: 'a' });
+    expect(panel().textContent).toContain('held by 2 projects you cannot read with the Applications team (3 wk).');
   });
 
   it('says a missed deadline, what it lacks and the deadlines served before it', () => {

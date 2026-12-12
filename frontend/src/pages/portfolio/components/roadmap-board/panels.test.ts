@@ -100,6 +100,25 @@ describe('whyDate', () => {
     expect(whyDate(teams, 'a')!.heldBy).toEqual([{ who: apps, days: null, perWeek: null }]);
   });
 
+  it('groups the projects that cannot be read, held with the same team, into one mention', () => {
+    const teams = roadmap({
+      readsPersons: false, persons: [],
+      projects: [
+        project('a', 1, {
+          parts: [{
+            who: [apps], start: '2026-12-07', firstWork: '2026-12-21', end: '2027-01-15', waitWeeks: 3, pausedWeeks: 0,
+            waitHolders: [{ projectKey: 'hidden-1', who: apps, weeks: 2 }, { projectKey: 'hidden-2', who: apps, weeks: 1 }, { projectKey: 'b', who: apps, weeks: 1 }],
+            pauseHolders: [],
+          }],
+        }),
+        project('b', 2),
+        project('hidden-1', 3, { id: null, ref: null, name: null }),
+        project('hidden-2', 4, { id: null, ref: null, name: null }),
+      ],
+    });
+    expect(whyDate(teams, 'a')!.waited.holders.map((h) => [h.project.name, h.hiddenCount ?? 0, h.weeks])).toEqual([[null, 2, 3], ['Project 2', 0, 1]]);
+  });
+
   it('knows a hidden project as hidden, and nothing of a key it does not compute', () => {
     expect(whyDate(data, 'hidden-1')!.hidden).toBe(true);
     expect(whyDate(data, 'zzz')).toBeNull();
@@ -135,9 +154,12 @@ describe('personLoad', () => {
     expect(personLoad(data, 'u-ada')!.busyToHorizon).toBe(false);
   });
 
-  it('gives no date when her load stays over half up to the last week computed', () => {
-    const busy = roadmap({ weeks: [{ monday: '2026-12-07', load: [{ who: ada, projectKey: 'a', days: 2 }] }] });
-    expect(personLoad(busy, 'u-ada')!.busyToHorizon).toBe(true);
+  it('frees her the week after the last week of the answer, unless one of her projects has no end', () => {
+    const weeks = [{ monday: '2026-12-07', load: [{ who: ada, projectKey: 'a', days: 2 }] }];
+    const ends = personLoad(roadmap({ weeks, projects: [project('a', 1)] }), 'u-ada')!;
+    expect(ends.busyToHorizon).toBe(false);
+    expect(ends.halfFreeFrom).toBe('2026-12-14');
+    expect(personLoad(roadmap({ weeks, projects: [project('a', 1, { end: null, partialEnd: '2027-06-04' })] }), 'u-ada')!.busyToHorizon).toBe(true);
   });
 
   it('names the late ends she holds, a hidden one without its name', () => {

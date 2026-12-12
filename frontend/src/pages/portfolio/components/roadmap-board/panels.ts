@@ -76,6 +76,8 @@ export interface PlaceHolding {
   project: ProjectMention;
   who: RoadmapWho;
   weeks: number;
+  /** Projects the person cannot read, held with the same person or team: one mention, weeks added. */
+  hiddenCount?: number;
 }
 
 export interface WhyDate {
@@ -110,7 +112,20 @@ function holdings(roadmap: RoadmapResponse, mentions: Map<string, ProjectMention
     if (known) known.weeks = Math.max(known.weeks, holder.weeks);
     else out.push({ project: mention(mentions, holder.projectKey), who: holder.who, weeks: holder.weeks });
   }
-  return out.sort((a, b) => b.weeks - a.weeks);
+  // The projects the person cannot read are told apart by nothing: one mention per person or team.
+  const grouped: PlaceHolding[] = [];
+  for (const holding of out) {
+    if (holding.project.name != null) {
+      grouped.push(holding);
+      continue;
+    }
+    const known = grouped.find((h) => h.hiddenCount && sameWho(h.who, holding.who));
+    if (known) {
+      known.weeks += holding.weeks;
+      known.hiddenCount! += 1;
+    } else grouped.push({ project: { key: 'hidden', ref: null, name: null }, who: holding.who, weeks: holding.weeks, hiddenCount: 1 });
+  }
+  return grouped.sort((a, b) => b.weeks - a.weeks);
 }
 
 /** Why a project ends when it does; null when the key is not a computed project. */
@@ -175,7 +190,7 @@ export interface PersonLoad {
    * when it never does (free from this week). Without capacity, after her last week of load.
    */
   halfFreeFrom: string | null;
-  /** Her load runs over half of her capacity up to the last week computed: no date to give. */
+  /** Her load runs over half of her capacity up to the last week of the answer on a project without a calculated end: no date to give. */
   busyToHorizon: boolean;
   /** The late ends she holds, in rank order. */
   holds: ProjectMention[];
@@ -216,7 +231,10 @@ export function personLoad(roadmap: RoadmapResponse, personId: string): PersonLo
     defaultAvailability: roadmap.missing.defaultAvailability.some((d) => d.personId === personId),
     projects,
     halfFreeFrom: busyUntil == null ? null : ymd(toDay(busyUntil) + 7),
-    busyToHorizon: busyUntil != null && busyUntil === lastWeek,
+    // Over half up to the last week of the answer: free the week after, unless one of her projects
+    // has no calculated end (its load runs past what the answer holds).
+    busyToHorizon: busyUntil != null && busyUntil === lastWeek
+      && roadmap.projects.some((p) => byProject.has(p.key) && !p.end),
     holds: roadmap.projects
       .filter((p) => p.againstCurrent.code === 'late' && p.againstCurrent.who?.personId === personId)
       .map((p) => ({ key: p.key, ref: p.ref, name: p.name })),

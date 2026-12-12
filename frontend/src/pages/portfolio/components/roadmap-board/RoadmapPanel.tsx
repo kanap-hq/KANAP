@@ -60,9 +60,15 @@ function projectText(w: Words, project: ProjectMention): string {
 }
 
 function holdersText(w: Words, holders: PlaceHolding[]): string {
-  return holders.slice(0, 3)
-    .map((h) => w.t(`${P}.holder`, { project: projectText(w, h.project), who: whoText(w, h.who), weeks: h.weeks }))
+  const shown = holders.slice(0, 3)
+    .map((h) => w.t(`${P}.holder`, {
+      project: h.hiddenCount ? w.t(`${P}.hiddenProjects`, { count: h.hiddenCount }) : projectText(w, h.project),
+      who: whoText(w, h.who),
+      weeks: h.weeks,
+    }))
     .join(', ');
+  const rest = holders.length - 3;
+  return rest > 0 ? `${shown} ${w.t(`${P}.holdersMore`, { count: rest })}` : shown;
 }
 
 /** A project as a list names it: reference and name, a link when the page gives one. */
