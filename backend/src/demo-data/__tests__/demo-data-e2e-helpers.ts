@@ -835,9 +835,9 @@ export async function checkPortfolioStory(port: number, host: string, token: str
   assert.ok(project.estimated_it > 0 && project.estimated_business > 0, 'planned effort');
   assert.ok(project.actual_it > 0 && project.actual_business > 0, 'consumed effort');
   assert.ok(project.tasks >= 6, `${project.tasks} tasks`);
-  // The earliest open task, 'Collect CaveGuard sensor history', is due on 31 March of the load's year.
-  if (today > `${new Date().getFullYear()}-03-31`) assert.ok(project.overdue >= 1, 'one task is overdue');
-  else assert.equal(project.overdue, 0, 'no task is due yet');
+  // The portfolio is dated from the week of the load: the earliest open task, 'Collect CaveGuard
+  // sensor history', is due months before it.
+  assert.ok(project.overdue >= 1, 'one task is overdue');
   assert.ok(project.phases >= 4, `${project.phases} phases`);
   assert.ok(project.it_team >= 1 && project.business_team >= 1, 'both teams');
   assert.ok(project.applications >= 1, 'an application');

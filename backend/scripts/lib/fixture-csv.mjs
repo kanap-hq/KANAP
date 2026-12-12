@@ -8,10 +8,28 @@
 // `headcount_2025` ...). Everything else is kept byte for byte, so a shift of
 // zero gives the file unchanged. A 29 February moved to a common year becomes
 // the 28th.
+//
+// The portfolio is dated from the day of the load instead: its dates move by
+// whole weeks, from the week of PORTFOLIO_ANCHOR_DAY to the week of the load
+// (portfolioWeekShift), so the roadmap tells the same story whatever the day.
+// In the files, that is every date of the projects and the requests, and the
+// dates of the tasks of a project (PORTFOLIO_ROWS); the runner moves the dates
+// it writes itself (phases, the converted project) the same way.
 
 /** The year the fixture files are written for. */
 export const DATASET_YEAR = 2026;
 
+/** The Monday the portfolio dates are written for. */
+export const PORTFOLIO_ANCHOR_DAY = '2026-12-07';
+
+/** The rows whose dates move by whole weeks, per file: the portfolio. */
+const PORTFOLIO_ROWS = {
+  '16-portfolio-projects.csv': () => true,
+  '17-portfolio-requests.csv': () => true,
+  '19-tasks.csv': (row) => row.related_object_type === 'project',
+};
+
+const DAY_MS = 86_400_000;
 const DATE_IN_TEXT = /(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g;
 const HEADER_YEAR = /_(\d{4})(\s*"?\s*)$/;
 const YEAR_VALUE = /^(\s*"?\s*)(\d{4})(\s*"?\s*)$/;
@@ -37,6 +55,27 @@ export function shiftIsoDate(value, years) {
   const target = year + years;
   const targetDay = Math.min(day, daysInMonth(target, month));
   return `${pad(target, 4)}-${pad(month, 2)}-${pad(targetDay, 2)}`;
+}
+
+/** Milliseconds of a real `YYYY-MM-DD` at midnight UTC, or null. */
+function utcDay(value) {
+  if (shiftIsoDate(value, 0) === null) return null;
+  return Date.parse(`${value}T00:00:00.000Z`);
+}
+
+/** `YYYY-MM-DD` moved by `weeks` whole weeks (same day of the week), or null when the value is not a real date. */
+export function shiftIsoDateByWeeks(value, weeks) {
+  const day = utcDay(String(value ?? ''));
+  if (day === null) return null;
+  return new Date(day + weeks * 7 * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Whole weeks from the week of PORTFOLIO_ANCHOR_DAY to the week of `loadDay` (`YYYY-MM-DD`). */
+export function portfolioWeekShift(loadDay) {
+  const day = utcDay(String(loadDay ?? ''));
+  if (day === null) throw new Error(`The day of the load must be a date YYYY-MM-DD (got ${loadDay}).`);
+  const monday = day - ((new Date(day).getUTCDay() + 6) % 7) * DAY_MS;
+  return Math.round((monday - utcDay(PORTFOLIO_ANCHOR_DAY)) / (7 * DAY_MS));
 }
 
 function normalizeValue(value) {
@@ -83,11 +122,13 @@ export function unquote(raw) {
 }
 
 /**
- * A fixture CSV text with every date and year moved by `years` (see the top of
- * this file). Only the digits of the moved values change.
+ * A CSV text with its dates and years moved: by `weeks` in the rows `byWeeks`
+ * selects (called with the row's cells keyed by lower-case header), by `years`
+ * everywhere else. Only the digits of the moved values change.
  */
-export function shiftCsvText(content, years, delimiter = ';') {
+function moveCsvText(content, delimiter, years, weeks, byWeeks) {
   if (!Number.isInteger(years)) throw new Error(`years must be an integer (got ${years}).`);
+  if (!Number.isInteger(weeks)) throw new Error(`weeks must be an integer (got ${weeks}).`);
   const fields = fieldSpans(content, delimiter);
   const rowHasContent = new Map();
   for (const field of fields) {
@@ -97,6 +138,15 @@ export function shiftCsvText(content, years, delimiter = ';') {
   const headers = fields
     .filter((field) => field.row === headerRow)
     .map((field) => normalizeValue(unquote(content.slice(field.start, field.end))).toLowerCase());
+  const cells = new Map();
+  if (byWeeks) {
+    for (const field of fields) {
+      if (field.row === headerRow) continue;
+      if (!cells.has(field.row)) cells.set(field.row, {});
+      cells.get(field.row)[headers[field.col]] = normalizeValue(unquote(content.slice(field.start, field.end)));
+    }
+  }
+  const inWeeks = new Set([...cells].filter(([, row]) => byWeeks(row)).map(([index]) => index));
 
   // Only plausible years move: a code that happens to end in four digits is left alone.
   const shiftYear = (digits) => (Number(digits) >= 1900 && Number(digits) < 2200 ? pad(Number(digits) + years, 4) : digits);
@@ -109,6 +159,8 @@ export function shiftCsvText(content, years, delimiter = ';') {
       next = raw.replace(HEADER_YEAR, (_, year, rest) => `_${shiftYear(year)}${rest}`);
     } else if (headers[field.col] === 'year') {
       next = raw.replace(YEAR_VALUE, (_, before, year, after) => `${before}${shiftYear(year)}${after}`);
+    } else if (inWeeks.has(field.row)) {
+      next = raw.replace(DATE_IN_TEXT, (date) => shiftIsoDateByWeeks(date, weeks) ?? date);
     } else {
       next = raw.replace(DATE_IN_TEXT, (date) => shiftIsoDate(date, years) ?? date);
     }
@@ -116,6 +168,23 @@ export function shiftCsvText(content, years, delimiter = ';') {
     cursor = field.end;
   }
   return out + content.slice(cursor);
+}
+
+/**
+ * A fixture CSV text with every date and year moved by `years` (see the top of
+ * this file). Only the digits of the moved values change.
+ */
+export function shiftCsvText(content, years, delimiter = ';') {
+  return moveCsvText(content, delimiter, years, 0, null);
+}
+
+/**
+ * A fixture file as the loader sends it: the portfolio's rows moved by `weeks`
+ * (PORTFOLIO_ROWS), every other date by `years`. `name` is the file's name,
+ * the same in every language.
+ */
+export function shiftFixtureText(name, content, { years, weeks }, delimiter = ';') {
+  return moveCsvText(content, delimiter, years, weeks, PORTFOLIO_ROWS[name] ?? null);
 }
 
 /** Rows of a `;` CSV as objects keyed by the trimmed headers; blank rows are skipped. */

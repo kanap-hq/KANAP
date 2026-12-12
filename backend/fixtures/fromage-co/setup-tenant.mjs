@@ -20,6 +20,11 @@
 // --language <en|fr|de|es>: the language of the dataset (default en). The French,
 // German and Spanish sets are generated from the English files (tools/translate-dataset.mjs).
 //
+// --today <YYYY-MM-DD>: the day the portfolio is dated from (default: the day of the run). Its
+// projects, requests, tasks and phases move by whole weeks from the week of 7 December 2026 to
+// that day's week, so the roadmap tells the same story whatever the day; time is still booked in
+// the past only. The rest of the dataset follows --shift-years.
+//
 // --contact-suppliers-only: on a tenant already loaded, only links the demo contacts
 // to their suppliers (09b-contact-suppliers.csv), then stops. --demo-password is not needed.
 //
@@ -48,7 +53,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildLinesFile, buildMonthlyFile, loadBudgetFile } from '../../scripts/lib/budget-file.mjs';
-import { DATASET_YEAR, parseCsv, shiftCsvText, shiftIsoDate } from '../../scripts/lib/fixture-csv.mjs';
+import { DATASET_YEAR, parseCsv, portfolioWeekShift, shiftFixtureText, shiftIsoDate, shiftIsoDateByWeeks } from '../../scripts/lib/fixture-csv.mjs';
 import { createHttpClient } from '../../scripts/lib/http-client.mjs';
 import { listAllPages as paginatedList } from '../../scripts/lib/list-all-pages.mjs';
 import { analyticsValuesText, fixtureDimensions, resolveFixtureLanguage, withFixtureDimensionValues } from './fixture-dimensions.mjs';
@@ -78,6 +83,7 @@ const options = {
   demoPassword: null, // required: set by --demo-password ('' = no password)
   year: DEFAULTS.year,
   yearShift: null, // --shift-years; null = the dataset's dates as written
+  today: null, // --today; null = the day of the run (the portfolio's dates)
   skipRelations: false,
   skipAgents: false,
   netboxTestCases: false,
@@ -144,6 +150,8 @@ if (serverMode) {
     else if (arg === '--year') options.year = Number(argv[++i] ?? options.year);
     // Moves every date of the dataset by N years (N = target year - 2026), as the server mode does.
     else if (arg === '--shift-years') options.yearShift = Number(argv[++i]);
+    // The day the portfolio is dated from (see the header).
+    else if (arg === '--today') options.today = argv[++i] ?? '';
     else if (arg === '--skip-relations') options.skipRelations = true;
     else if (arg === '--skip-agents') options.skipAgents = true;
     // Confirms the KANAP included model as the tenant administrator (see the header).
@@ -172,6 +180,9 @@ if (serverMode) {
   }
   if (options.yearShift !== null && !Number.isInteger(options.yearShift)) {
     missingArgs.push('--shift-years takes a whole number of years (target year - 2026).');
+  }
+  if (options.today !== null && shiftIsoDate(options.today, 0) === null) {
+    missingArgs.push('--today takes a date YYYY-MM-DD.');
   }
   if (missingArgs.length > 0) refuseToStart(missingArgs);
 
@@ -231,18 +242,25 @@ const INCIDENT_FILES = new Set(['19b-incident-tasks.csv', '31-incidents.csv', '3
 const INCIDENTS_LAST_DAY = '2026-10-19';
 const INCIDENT_YEAR_SHIFT = shiftIsoDate(INCIDENTS_LAST_DAY, YEAR_SHIFT) < localDay() ? YEAR_SHIFT : YEAR_SHIFT - 1;
 
-/** A dataset file as loaded: its dates moved by YEAR_SHIFT (INCIDENT_YEAR_SHIFT for the incidents). */
+/** Whole weeks the portfolio's dates move by: from the week of 7 December 2026 to the week of the load. */
+const PORTFOLIO_WEEKS = portfolioWeekShift(options.today ?? localDay());
+
+/**
+ * A dataset file as loaded: its dates moved by YEAR_SHIFT (INCIDENT_YEAR_SHIFT for the incidents),
+ * the portfolio's by PORTFOLIO_WEEKS.
+ */
 function fixtureText(name) {
-  return shiftCsvText(readFileSync(file(name), 'utf8'), INCIDENT_FILES.has(name) ? INCIDENT_YEAR_SHIFT : YEAR_SHIFT);
+  const years = INCIDENT_FILES.has(name) ? INCIDENT_YEAR_SHIFT : YEAR_SHIFT;
+  return shiftFixtureText(name, readFileSync(file(name), 'utf8'), { years, weeks: PORTFOLIO_WEEKS });
 }
 
 function readCsv(name) {
   return parseCsv(fixtureText(name));
 }
 
-/** A date written in this script, moved like the dataset. */
-function shiftedDate(value) {
-  return shiftIsoDate(value, YEAR_SHIFT) ?? value;
+/** A portfolio date written in this script (phases, the converted project), moved like the portfolio files. */
+function portfolioDate(value) {
+  return shiftIsoDateByWeeks(value, PORTFOLIO_WEEKS) ?? value;
 }
 
 function splitList(value) {
@@ -1047,8 +1065,8 @@ async function ensureCaveRequestConverted() {
     return;
   }
   await apiPost(`/portfolio/requests/${request.id}/convert`, {
-    planned_start: shiftedDate(CAVE_PROJECT.planned_start),
-    planned_end: shiftedDate(CAVE_PROJECT.planned_end),
+    planned_start: portfolioDate(CAVE_PROJECT.planned_start),
+    planned_end: portfolioDate(CAVE_PROJECT.planned_end),
     estimated_effort_it: 35,
     estimated_effort_business: 12,
   });
@@ -1930,7 +1948,7 @@ async function ensurePortfolioTeamsAndCapacity() {
   ok('Portfolio teams and capacity ensured');
 }
 
-// Dates of the dataset year (2026), moved by YEAR_SHIFT when they are sent.
+// Dates of the portfolio, moved by PORTFOLIO_WEEKS when they are sent.
 const PROJECT_PHASES = {
   'Fromage-as-a-Service': [
     [t('Discovery & UX Design'), '2025-06-01', '2025-09-30', 'completed'],
@@ -1963,8 +1981,8 @@ async function ensureProjectPhases() {
     }
     const existing = items(await apiGet(`/portfolio/projects/${projectId}/phases`));
     for (const [name, start, end, status] of phases) {
-      const planned_start = shiftedDate(start);
-      const planned_end = shiftedDate(end);
+      const planned_start = portfolioDate(start);
+      const planned_end = portfolioDate(end);
       const phase = existing.find((item) => item.name === name);
       if (phase) {
         await apiPatch(`/portfolio/projects/${projectId}/phases/${phase.id}`, { name, planned_start, planned_end, status });
@@ -2043,15 +2061,16 @@ function utcDay(ymd) {
 }
 
 /**
- * The day a sample time entry is booked on: its dataset day, moved like the dataset. A load made
- * before the shifted LAST_BOOKED_DAY has passed moves every entry back by the same number of days,
- * so the last one lands on yesterday (local) and the gaps between entries stay as written.
+ * The day a sample time entry is booked on: its day, moved like the portfolio. When the moved
+ * LAST_BOOKED_DAY is not yet past (a --today in the future), every entry moves back by the same
+ * number of days, so the last one lands on yesterday (local) and the gaps between entries stay
+ * as written: the project route refuses a future day.
  */
 function bookedDay(day) {
   const yesterday = utcDay(localDay(1));
-  const last = utcDay(shiftedDate(LAST_BOOKED_DAY));
+  const last = utcDay(portfolioDate(LAST_BOOKED_DAY));
   const back = Math.max(0, last - yesterday);
-  return new Date(utcDay(shiftedDate(day)) - back).toISOString().slice(0, 10);
+  return new Date(utcDay(portfolioDate(day)) - back).toISOString().slice(0, 10);
 }
 
 async function ensureCaveProjectStory() {
@@ -2062,8 +2081,8 @@ async function ensureCaveProjectStory() {
   }
   await apiPatch(`/portfolio/projects/${projectId}`, {
     status: 'in_progress',
-    planned_start: shiftedDate(CAVE_PROJECT.planned_start),
-    planned_end: shiftedDate(CAVE_PROJECT.planned_end),
+    planned_start: portfolioDate(CAVE_PROJECT.planned_start),
+    planned_end: portfolioDate(CAVE_PROJECT.planned_end),
     estimated_effort_it: 35,
     estimated_effort_business: 12,
     execution_progress: 30,
@@ -2072,7 +2091,7 @@ async function ensureCaveProjectStory() {
   // first phase, set like the other projects' dates: by the projects import (upsert on the name,
   // a column left out is left as it is).
   const project = await apiGet(`/portfolio/projects/${projectId}`);
-  const startCsv = `name;actual_start\n${csvCell(String(project?.name ?? ''))};${shiftedDate(CAVE_PROJECT.actual_start)}\n`;
+  const startCsv = `name;actual_start\n${csvCell(String(project?.name ?? ''))};${portfolioDate(CAVE_PROJECT.actual_start)}\n`;
   const started = await request('POST', '/portfolio/projects/import?dryRun=false', undefined, {
     uploadBytes: Buffer.from(startCsv, 'utf8'),
     uploadName: 'cave-project-start.csv',
