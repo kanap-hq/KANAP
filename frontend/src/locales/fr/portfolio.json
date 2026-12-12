@@ -1153,7 +1153,7 @@
     }
   },
   "planning": {
-    "title": "Chronologie du portefeuille",
+    "title": "Planification",
     "views": {
       "timeline": "Chronologie",
       "generator": "Générateur précédent"
@@ -1524,8 +1524,8 @@
       }
     },
     "board": {
-      "title": "Roadmap",
-      "loadFailed": "La roadmap n'a pas pu être chargée.",
+      "title": "Feuille de route",
+      "loadFailed": "La feuille de route n'a pas pu être chargée.",
       "scale": {
         "label": "Échelle",
         "week": "Semaines",
@@ -1537,7 +1537,7 @@
         "gap": "Écart",
         "score": "Score"
       },
-      "projects": "Projets de la roadmap",
+      "projects": "Projets de la feuille de route",
       "load": "Charge par équipe et par personne",
       "hiddenProject": "Projet que vous ne pouvez pas consulter",
       "noTeam": "Aucune équipe",
@@ -1565,7 +1565,7 @@
       "persons_other": "{{count}} personnes",
       "daysPerWeek": "{{days}}\u00a0j/semaine",
       "empty": {
-        "onHold": "Tous les projets de la roadmap sont suspendus.",
+        "onHold": "Tous les projets de la feuille de route sont suspendus.",
         "noEffort": "Aucun projet n'a de charge restante à planifier.",
         "none": "Aucun projet à planifier."
       },
