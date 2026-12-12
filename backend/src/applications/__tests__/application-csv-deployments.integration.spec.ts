@@ -21,8 +21,9 @@ import { ApplicationsOwnersService } from '../services/applications-owners.servi
 // writes each deployment `environment[/name][:Company|Company]`; imported back as it is, it changes
 // nothing. The import creates the deployments missing and gives a deployment the companies its entry
 // names, through `AppInstancesService`, and deletes none; a value it cannot read, a company outside
-// the application, an ambiguous entry or a change with a thread (bindings it would delete) is an
-// error of its row, the other rows read on.
+// the application, an ambiguous entry, an entry without companies that would make a named deployment
+// shared, or a change with a thread (bindings it would delete) is an error of its row, the other rows
+// read on. A name holding the cell's reserved characters is escaped by the export and read back.
 
 type Ctx = {
   runner: QueryRunner;
@@ -169,13 +170,14 @@ async function testImportCreatesAndRefusesRowByRow() {
       '2 deployments APPLICATION_DEPLOYMENT_COMPANY_OUTSIDE',
       '3 deployments DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS',
       '4 deployments APPLICATION_DEPLOYMENTS_CELL_INVALID',
-      '5 deployments APPLICATION_DEPLOYMENT_AMBIGUOUS',
+      '5 deployments APPLICATION_DEPLOYMENT_NOT_SHARED',
       '6 deployments APPLICATION_DEPLOYMENT_ENVIRONMENT_INVALID',
       '7 deployments CSV_VALUE_CANNOT_BE_CLEARED',
       '8 deployments APPLICATION_DEPLOYMENT_COMPANY_NOT_FOUND',
     ], 'each refusal for its row, the other rows read on');
     assert.equal(check.errors.find((error) => error.row === 2)?.params?.name, 'West', 'the refusal names the company');
     assert.equal(check.errors.find((error) => error.row === 3)?.params?.name, 'South', 'the company whose removal has a thread');
+    assert.equal(check.errors.find((error) => error.row === 5)?.params?.value, 'prod', 'an entry without companies never makes a named deployment shared');
 
     const good = [
       'name,companies,deployments',
@@ -203,7 +205,33 @@ async function testImportCreatesAndRefusesRowByRow() {
   });
 }
 
+/** Names holding `:`, `;`, `/`, `|` and `\\`: escaped by the export, imported back unchanged. */
+async function testReservedCharactersInNames() {
+  await inTenant(async (ctx) => {
+    const one = async (sql: string, params: unknown[]) => String((await ctx.runner.query(sql, params))[0].id);
+    const odd = await one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Est: Nord|Sud \\ SA', 'FR', 'Quimper') RETURNING id`, [ctx.tenantId]);
+    await ctx.runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [ctx.tenantId, ctx.apps.delta, odd]);
+    const named = await one(`INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'prod', 'EU:West;1/a|b\\c') RETURNING id`, [ctx.tenantId, ctx.apps.delta]);
+    await ctx.runner.query(`INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)`, [ctx.tenantId, ctx.apps.delta, named, odd]);
+    await ctx.runner.query(`INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'qa', 'Lab;2')`, [ctx.tenantId, ctx.apps.delta]);
+    const { content, cells } = await exportedCells(ctx);
+    assert.equal(cells.get('Delta'), 'prod/EU\\:West\\;1\\/a\\|b\\\\c:Est\\: Nord\\|Sud \\\\ SA; qa/Lab\\;2', 'each reserved character escaped');
+    const before = await deploymentsOf(ctx, 'Delta');
+    const check = await importCsv(ctx, content, { dryRun: true });
+    assert.deepEqual(check.errors, [], 'the export imports back without an error');
+    assert.deepEqual([check.inserted, check.updated, check.unchanged], [0, 0, 5], 'nothing changes');
+    const load = await importCsv(ctx, content);
+    assert.equal(load.ok, true, JSON.stringify(load.errors));
+    assert.deepEqual(await deploymentsOf(ctx, 'Delta'), before, 'the deployments stay');
+    // Written by hand: a new escaped name creates its deployment.
+    const typed = await importCsv(ctx, 'name,companies,deployments\nDelta,,dev/R\\&D\\: Lab\n');
+    assert.equal(typed.ok, true, JSON.stringify(typed.errors));
+    assert.ok((await deploymentsOf(ctx, 'Delta')).includes('dev/R&D: Lab:'), JSON.stringify(await deploymentsOf(ctx, 'Delta')));
+  });
+}
+
 runSpecs('application-csv-deployments.integration.spec', [
+  ['reserved characters in names', testReservedCharactersInNames],
   ['export imports back unchanged', testExportImportsBackUnchanged],
   ['import creates and refuses row by row', testImportCreatesAndRefusesRowByRow],
 ]).catch((error) => {

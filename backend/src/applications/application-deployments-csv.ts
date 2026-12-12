@@ -1,6 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import { importCell } from '../common/csv/csv-import-cells';
 import { findCompany, type AudienceDirectory } from './application-audience-csv';
+import { DEPLOYMENT_NAME_MAX } from '../app-instances/app-instances.service';
 
 /**
  * The Deployments column of the applications file (export and import). Each deployment is written
@@ -8,15 +9,18 @@ import { findCompany, type AudienceDirectory } from './application-audience-csv'
  * `prod:Armor SA; prod:Bretagne SAS; prod/Group; qa`. The environment is its code (prod, pre_prod,
  * qa, test, dev, sandbox); `/` brings the deployment's name, `:` its companies, separated by `|`. A
  * deployment without companies is shared: it serves every company of the application. A company is
- * read by its name (case aside) or its reference (COMP-4); the export writes the reference of a
- * company whose name holds `|` or `;`. A deployment's name cannot hold `:` or `;`.
+ * read by its name (case aside) or its reference (COMP-4). In a name, `\` escapes the next character:
+ * the export writes `\;`, `\:`, `\/`, `\|` and `\\` for those characters of a deployment's or a
+ * company's name, so that any name imports back as it is.
  *
  * The import never deletes a deployment the cell leaves out. Each entry names a deployment of the
  * application by its environment, name and companies: when one has exactly those, nothing changes.
- * Otherwise, the one deployment of that environment and name that no other entry names takes the
- * entry's companies (none: it becomes shared); with none, the entry creates a deployment; with
- * several such deployments, or several entries for them, the row is refused as ambiguous. The writes
- * go through `AppInstancesService`, after the application and its companies are written.
+ * Otherwise an entry with companies gives them to the one deployment of that environment and name
+ * that no other entry names; with none, it creates a deployment; with several such deployments, or
+ * several entries for them, the row is refused as ambiguous. An entry without companies is a shared
+ * deployment: it creates one, and never makes shared a deployment that names companies (the row is
+ * refused, `APPLICATION_DEPLOYMENT_NOT_SHARED`). The writes go through `AppInstancesService`, after
+ * the application and its companies are written.
  */
 
 const ENVIRONMENTS = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'] as const;
@@ -24,6 +28,34 @@ const LIST_SEPARATOR = '; ';
 const NAME_MARK = '/';
 const COMPANIES_MARK = ':';
 const COMPANY_SEPARATOR = '|';
+const ESCAPE = '\\';
+
+/** A name as the cell writes it: `\` before each reserved character (`\ ; : / |`). */
+const escapeName = (text: string) => text.replace(/[\\;:/|]/g, (char) => `${ESCAPE}${char}`);
+
+/** `text` cut at each `separator` that no `\` escapes (the escapes kept). */
+function splitUnescaped(text: string, separator: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    if (text[at] === ESCAPE) at += 1;
+    else if (text[at] === separator) {
+      parts.push(text.slice(start, at));
+      start = at + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts;
+}
+
+/** The first `separator` of `text` that no `\` escapes, or -1. */
+const indexUnescaped = (text: string, separator: string) => {
+  const head = splitUnescaped(text, separator)[0];
+  return head.length === text.length ? -1 : head.length;
+};
+
+/** A name read back: `\x` is `x`; a `\` at the end stays. */
+const unescapeName = (text: string) => text.replace(/\\([\s\S])/g, '$1');
 
 /** A deployment as the file reads it: its environment, name and companies (ids). */
 type StoredDeployment = { id: string; environment: string; name: string | null; companyIds: string[] };
@@ -66,10 +98,8 @@ export async function deploymentCellsOf(manager: EntityManager, tenantId: string
 }
 
 function deploymentEntry(environment: string, name: string | null, companies: Array<{ name: string; item_number: number | null }>): string {
-  const token = (company: { name: string; item_number: number | null }) =>
-    /[|;]/.test(company.name) && company.item_number != null ? `COMP-${company.item_number}` : company.name;
-  const head = name?.trim() ? `${environment}${NAME_MARK}${name.trim()}` : environment;
-  return companies.length > 0 ? `${head}${COMPANIES_MARK}${companies.map(token).join(COMPANY_SEPARATOR)}` : head;
+  const head = name?.trim() ? `${environment}${NAME_MARK}${escapeName(name.trim())}` : environment;
+  return companies.length > 0 ? `${head}${COMPANIES_MARK}${companies.map((company) => escapeName(company.name)).join(COMPANY_SEPARATOR)}` : head;
 }
 
 /** The deployments of applications, with their companies, keyed by application. */
@@ -113,15 +143,19 @@ export function deploymentRowPlan(
   const errors: DeploymentCellError[] = [];
   const ofApplication = new Set(companyIds);
   const entries: Entry[] = [];
-  for (const text of cell.text.split(';').map((part) => part.trim()).filter(Boolean)) {
-    const at = text.indexOf(COMPANIES_MARK);
+  for (const text of splitUnescaped(cell.text, LIST_SEPARATOR.trim()).map((part) => part.trim()).filter(Boolean)) {
+    const at = indexUnescaped(text, COMPANIES_MARK);
     const head = at < 0 ? text : text.slice(0, at);
-    const slash = head.indexOf(NAME_MARK);
+    const slash = indexUnescaped(head, NAME_MARK);
     const environment = (slash < 0 ? head : head.slice(0, slash)).trim().toLowerCase().replace(/[\s-]+/g, '_');
-    const name = slash < 0 ? null : head.slice(slash + 1).trim();
-    const tokens = at < 0 ? [] : text.slice(at + 1).split(COMPANY_SEPARATOR).map((token) => token.trim());
+    const name = slash < 0 ? null : unescapeName(head.slice(slash + 1)).trim();
+    const tokens = at < 0 ? [] : splitUnescaped(text.slice(at + 1), COMPANY_SEPARATOR).map((token) => unescapeName(token).trim());
     if (!environment || name === '' || (at >= 0 && (tokens.length === 0 || tokens.some((token) => !token)))) {
       errors.push(cellError('APPLICATION_DEPLOYMENTS_CELL_INVALID', `"${text}" is not a deployment. Write environment/name:Company 1|Company 2.`, { value: text }));
+      continue;
+    }
+    if (name && [...name].length > DEPLOYMENT_NAME_MAX) {
+      errors.push(cellError('deployment_name_too_long', `A deployment's name holds at most ${DEPLOYMENT_NAME_MAX} characters.`, { max: String(DEPLOYMENT_NAME_MAX) }));
       continue;
     }
     if (!(ENVIRONMENTS as readonly string[]).includes(environment)) {
@@ -157,6 +191,15 @@ export function deploymentRowPlan(
     if (exact.has(entry)) continue;
     const sameSlot = (other: { environment: string; name: string | null }) => other.environment === entry.environment && nameKey(other.name) === nameKey(entry.name);
     const candidates = stored.filter((deployment) => sameSlot(deployment) && !named.has(deployment.id));
+    // An entry without companies is a shared deployment: it never takes the place of one that names companies.
+    if (entry.companyIds.length === 0 && candidates.length > 0) {
+      errors.push(cellError(
+        'APPLICATION_DEPLOYMENT_NOT_SHARED',
+        `"${entry.text}" names no company, and the deployment it would change serves named companies. Write its companies, or write that deployment too to add a shared one beside it.`,
+        { value: entry.text },
+      ));
+      continue;
+    }
     const rivals = entries.filter((other) => other !== entry && !exact.has(other) && sameSlot(other));
     if (candidates.length > 1 || (candidates.length === 1 && rivals.length > 0)) {
       errors.push(cellError(

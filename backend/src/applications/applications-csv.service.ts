@@ -730,7 +730,7 @@ export class ApplicationsCsvService {
         continue;
       }
       for (const write of plan.writes) {
-        if (write.kind !== 'update' || write.leaving.length === 0 || write.companyIds.length === 0) continue;
+        if (write.kind !== 'update' || write.leaving.length === 0) continue;
         const removal = await planDeploymentCompanyRemoval(context.manager, context.tenantId, write.id, { companyIds: write.companyIds, shared: false }, context.userId ?? null);
         if (removal.items.length === 0) continue;
         const name = removal.companies[0]?.name ?? '';
@@ -749,8 +749,9 @@ export class ApplicationsCsvService {
 
   /**
    * The deployments of the rows the load wrote, through the Deployments tab's service, on the
-   * application each row wrote, after its companies: created with their name and companies, or given
-   * the companies the row names (none: shared). Its checks and audit rows are the screen's.
+   * application each row wrote, after its companies: created with their name and companies (none:
+   * shared), or given the companies the row names (never none: the import makes no deployment shared).
+   * Its checks and audit rows are the screen's.
    */
   private async handleDeploymentImport(
     written: readonly WrittenRow[],
@@ -763,8 +764,7 @@ export class ApplicationsCsvService {
         if (write.kind === 'create') {
           await this.deploymentWriter.create(id, { environment: write.environment, name: write.name, company_ids: write.companyIds }, opts.userId ?? null, serviceOpts);
         } else {
-          const body = write.companyIds.length > 0 ? { company_ids: write.companyIds } : { shared: true };
-          await this.deploymentWriter.update(write.id, body, opts.userId ?? null, serviceOpts);
+          await this.deploymentWriter.update(write.id, { company_ids: write.companyIds }, opts.userId ?? null, serviceOpts);
         }
       }
     }
