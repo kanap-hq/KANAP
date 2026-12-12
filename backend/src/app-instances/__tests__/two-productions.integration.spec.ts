@@ -4,6 +4,11 @@ import type { EntityManager, QueryRunner } from 'typeorm';
 import { Application } from '../../applications/application.entity';
 import { ApplicationsListService } from '../../applications/services/applications-list.service';
 import { TechnologyReachService } from '../../technologies/technology-reach.service';
+import { TechnologyLinksService } from '../../technologies/technology-links.service';
+import { AssetImpactService } from '../../assets/services/asset-impact.service';
+import { AssetsListService } from '../../assets/services/assets-list.service';
+import { Asset } from '../../assets/asset.entity';
+import { readLocationRelations } from '../../locations/location-relations';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 
 // "Two productions": the readers of the deployments once an environment holds several of them. The
@@ -130,7 +135,40 @@ async function testTechnologyReach() {
   });
 }
 
+/** Point 3: the impact, the map's side panel, the location's Relations tab and the offered servers name each deployment. */
+async function testServerAndLocationReaders() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seed(runner, 'two-prod-servers');
+    const ids = (rows: Array<{ id: string }>) => rows.map((row) => row.id);
+
+    const impact = await new AssetImpactService().impactOf(w.srvCommon, { manager: w.manager, tenantId: w.tenantId, applications: {}, processes: false });
+    const ledger = impact.applications!.find((app) => app.id === w.app)!;
+    assert.deepEqual(ledger.environments, ['prod'], 'the environments stay as they were');
+    assert.deepEqual(ids(ledger.deployments), [w.prodA, w.prodB], 'both productions on the common server, each once');
+    for (const deployment of ledger.deployments) assert.deepEqual(piecesOf(deployment), pieces(w, deployment.id));
+
+    const summary = await new AssetsListService(w.manager.getRepository(Asset)).mapSummary(w.srvCommon, { manager: w.manager, tenantId: w.tenantId });
+    assert.deepEqual(summary.assigned_applications.map((row: any) => row.app_instance_id).sort(), [w.prodA, w.prodB].sort(), 'one row per production, none merged');
+    for (const row of summary.assigned_applications as any[]) assert.deepEqual(piecesOf(row.deployment), pieces(w, row.app_instance_id));
+
+    const [{ location_id }] = await runner.query(`SELECT location_id FROM assets WHERE id = $1`, [w.srvA]);
+    const relations = await readLocationRelations(w.manager, location_id, { access: { assets: true, applications: true } as any });
+    const atLocation = relations.applications!.find((app) => app.id === w.app)!;
+    assert.deepEqual(atLocation.environments, ['prod', 'qa']);
+    assert.deepEqual(ids(atLocation.deployments), [w.prodA, w.prodB, w.prodGroup, w.qa], 'production first, then by label');
+    assert.deepEqual(piecesOf(atLocation.deployments[2]), pieces(w, w.prodGroup), 'the shared one says so');
+
+    const links = new TechnologyLinksService(null as any, new TechnologyReachService(), null as any);
+    const servers = await links.deploymentServersOfApplication(w.app, { manager: w.manager, tenantId: w.tenantId });
+    const common = servers.find((server) => server.asset_id === w.srvCommon)!;
+    assert.deepEqual(common.environments, ['prod']);
+    assert.deepEqual(ids(common.deployments), [w.prodA, w.prodB], 'the common server runs both productions');
+    assert.deepEqual(ids(servers.find((server) => server.asset_id === w.srvGroup)!.deployments), [w.prodGroup]);
+  });
+}
+
 void runSpecs('two-productions', [
   ['applications list: each environment once', testApplicationsListEnvironments],
   ['technology reach: rows per deployment', testTechnologyReach],
+  ['impact, map panel, location, offered servers: each deployment named', testServerAndLocationReaders],
 ]);

@@ -54,6 +54,33 @@ export function deploymentLabelText(label: DeploymentLabel, environment: string 
   return [environment, label.name, companies].filter(Boolean).join(' · ');
 }
 
+/** A deployment in a list of deployments (an application's on a server, a location, an impact): its id, environment and label's pieces. */
+export type DeploymentRef = DeploymentLabel & { id: string };
+
+/** The deployments of `ids` as `DeploymentRef`s, production first then by label, each once. */
+export function deploymentRefs(designations: Map<string, DeploymentDesignation>, ids: Iterable<string>): DeploymentRef[] {
+  const seen = new Set<string>();
+  const out: DeploymentRef[] = [];
+  for (const raw of ids) {
+    const id = raw.toLowerCase();
+    const found = designations.get(id);
+    if (!found || seen.has(id)) continue;
+    seen.add(id);
+    const { application_id: _application, ...ref } = found;
+    out.push(ref);
+  }
+  const rank = (environment: string) => {
+    const at = ENVIRONMENT_ORDER.indexOf(environment);
+    return at < 0 ? ENVIRONMENT_ORDER.length : at;
+  };
+  return out.sort((a, b) => rank(a.environment) - rank(b.environment)
+    || deploymentLabelText(a).localeCompare(deploymentLabelText(b), undefined, { sensitivity: 'base' })
+    || a.id.localeCompare(b.id));
+}
+
+/** The environments in the order the screens list them, production first. */
+const ENVIRONMENT_ORDER = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'];
+
 /** The pieces a row about a deployment adds (the environment stays where the row had it). */
 export function deploymentPieces(designation: DeploymentDesignation | undefined | null) {
   if (!designation) return null;

@@ -12,6 +12,7 @@ import { clusterMembershipsOf, clusterNamesText, realClusterMembershipSql } from
 import { assertSetFilterModes, bindPositional, compileAgFilterCondition, createParamNameGenerator, escapeLikePattern } from '../../common/ag-grid-filtering';
 import { assetCountsForTenantSql, assetVulnerabilityCounts, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
 import { effectiveAssignmentsSql, ViaCluster } from '../../app-asset-assignments/effective-assignments';
+import { deploymentPieces, readDeploymentDesignations } from '../../app-instances/deployment-designation';
 import {
   VULNERABILITIES_LIST_FIELD,
   vulnerabilityFilterPredicateSql,
@@ -735,14 +736,15 @@ export class AssetsListService extends AssetsBaseService {
     }
 
     // Effective: a member lists what its clusters carry too (`inherited`, `via_clusters`).
-    const assignedRows: Array<{ app_id: string; app_reference: string | null; app_name: string; environment: string; inherited: boolean; via_clusters: ViaCluster[] }> = await mg.query(
-      `SELECT a.id AS app_id, a.sequential_id AS app_reference, a.name AS app_name, ai.environment, e.inherited, e.via_clusters
+    const assignedRows: Array<{ app_id: string; app_reference: string | null; app_name: string; environment: string; app_instance_id: string; inherited: boolean; via_clusters: ViaCluster[] }> = await mg.query(
+      `SELECT a.id AS app_id, a.sequential_id AS app_reference, a.name AS app_name, ai.environment, ai.id AS app_instance_id, e.inherited, e.via_clusters
        FROM (${effectiveAssignmentsSql({ tenant: '$2', assets: 'ARRAY[$1::uuid]' })}) e
        JOIN app_instances ai ON ai.id = e.app_instance_id AND ai.tenant_id = e.tenant_id
        JOIN applications a ON a.id = ai.application_id AND a.tenant_id = ai.tenant_id
-       ORDER BY array_position(ARRAY['prod','pre_prod','qa','test','dev','sandbox'], ai.environment), a.name ASC, e.inherited`,
+       ORDER BY array_position(ARRAY['prod','pre_prod','qa','test','dev','sandbox'], ai.environment), a.name ASC, ai.id, e.inherited`,
       [id, asset.tenant_id],
     );
+    const designations = await readDeploymentDesignations(mg, asset.tenant_id, assignedRows.map((row) => row.app_instance_id));
 
     const assigned_applications = assignedRows.map((row) => ({
       id: row.app_id,
@@ -750,6 +752,9 @@ export class AssetsListService extends AssetsBaseService {
       reference: row.app_reference ?? null,
       name: row.app_name,
       environment: row.environment,
+      // The deployment and its label's pieces: an environment may hold several deployments of the application.
+      app_instance_id: row.app_instance_id,
+      deployment: deploymentPieces(designations.get(row.app_instance_id.toLowerCase())),
       inherited: !!row.inherited,
       via_clusters: row.via_clusters ?? [],
     }));

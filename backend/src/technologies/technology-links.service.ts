@@ -17,7 +17,7 @@ import { catalogFromMetadata } from '../it-ops-settings/classification-catalog';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { operatingSystemLabelSql } from './operating-system-codes';
 import { assetInServiceSql, inServiceSql, TechnologyReachService, type ReachDeployment, type ReachedAsset, type ReachingTechnology } from './technology-reach.service';
-import { deploymentLabelText } from '../app-instances/deployment-designation';
+import { deploymentLabelText, deploymentRefs, readDeploymentDesignations, type DeploymentRef } from '../app-instances/deployment-designation';
 import { readTechnology, resolveVersionLabel, technologyReference, UUID_RE, versionOfInput, type VersionAuditOptions } from './technology-rows';
 
 export type LinkOpts = {
@@ -65,6 +65,8 @@ export type DeploymentServer = {
   name: string;
   asset_reference: string | null;
   environments: string[];
+  /** The deployments it runs, production first, each with its label's pieces (an environment may hold several). */
+  deployments: DeploymentRef[];
   roles: string[];
 };
 
@@ -623,11 +625,12 @@ export class TechnologyLinksService {
     return this.deploymentServers(mg, tenantId, appId);
   }
 
-  private deploymentServers(mg: EntityManager, tenantId: string, appId: string, only?: string[]): Promise<DeploymentServer[]> {
+  private async deploymentServers(mg: EntityManager, tenantId: string, appId: string, only?: string[]): Promise<DeploymentServer[]> {
     // The hostings the reach counts: an instance and its application in service, a server in service.
-    return mg.query(
+    const rows: Array<Omit<DeploymentServer, 'deployments'> & { instance_ids: string[] }> = await mg.query(
       `SELECT a.id AS asset_id, a.name, a.asset_reference,
               COALESCE(array_agg(DISTINCT i.environment) FILTER (WHERE i.environment IS NOT NULL), '{}') AS environments,
+              array_agg(DISTINCT i.id::text) AS instance_ids,
               COALESCE(array_agg(DISTINCT x.role) FILTER (WHERE x.role IS NOT NULL), '{}') AS roles
          FROM app_instances i
          JOIN applications ap ON ap.tenant_id = $1 AND ap.id = i.application_id AND ${inServiceSql('ap', 'i')}
@@ -638,6 +641,8 @@ export class TechnologyLinksService {
         ORDER BY lower(a.name), a.id`,
       only ? [tenantId, appId, only] : [tenantId, appId],
     );
+    const designations = await readDeploymentDesignations(mg, tenantId, rows.flatMap((row) => row.instance_ids));
+    return rows.map(({ instance_ids, ...row }) => ({ ...row, deployments: deploymentRefs(designations, instance_ids) }));
   }
 
   /** The servers asked (`raw`), checked in one query: each one a deployment server of the application. */
