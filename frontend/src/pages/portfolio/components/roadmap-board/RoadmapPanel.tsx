@@ -48,6 +48,12 @@ function whoText(w: Words, who: RoadmapWho): string {
   return team ? w.t(`${P}.team`, { name: team }) : w.t(`${P}.noTeam`);
 }
 
+/** A person, or a team by its name alone (a table cell). */
+function whoName(w: Words, who: RoadmapWho): string {
+  const name = who.personId ? personName(w.roadmap, who.personId) : '';
+  return name || (w.roadmap.teams.find((candidate) => candidate.id === who.teamId)?.name ?? w.t(`${K}.noTeam`));
+}
+
 /** A project inside a sentence: its name, or "a project you cannot read". */
 function projectText(w: Words, project: ProjectMention): string {
   return project.name ?? w.t(`${P}.hiddenProject`);
@@ -74,9 +80,11 @@ const panelSx = (theme: Theme) => {
   const k = theme.palette.kanap;
   return {
     position: 'absolute', top: 0, right: 0, bottom: 0, width: PANEL_WIDTH, zIndex: 5,
-    boxSizing: 'border-box', overflowY: 'auto',
+    boxSizing: 'border-box',
     bgcolor: k.bg.drawer, borderLeft: `1px solid ${k.border.default}`,
     fontSize: 13, color: k.text.primary,
+    // The content keeps to the top of the page's view while the page scrolls along the board.
+    '& .rp-body': { position: 'sticky', top: 0, maxHeight: 'min(100%, calc(100dvh - 112px))', overflowY: 'auto' },
     '& .rp-head': { display: 'flex', alignItems: 'flex-start', gap: 1, pl: '18px', pr: '40px', pt: '12px' },
     '& .rp-title': { flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500, overflowWrap: 'anywhere' },
     '& .rp-ref': { fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: k.text.tertiary, mr: '6px' },
@@ -203,7 +211,7 @@ function ProjectPanel({ w, projectKey }: { w: Words; projectKey: string }) {
             <TableBody>
               {why.load.map((line) => (
                 <TableRow key={`${line.who.personId ?? ''}|${line.who.teamId ?? ''}`}>
-                  <TableCell>{whoText(w, line.who)}</TableCell>
+                  <TableCell>{whoName(w, line.who)}</TableCell>
                   <TableCell className="rp-num">{days(w, line.days)}</TableCell>
                   <TableCell className="rp-num">{formatDay(toDay(line.to) + 4, w.locale)}</TableCell>
                 </TableRow>
@@ -338,18 +346,20 @@ export default function RoadmapPanel({ roadmap, selection, onClose, canOpenContr
     : selection.kind === 'person' ? t(`${P}.person.title`) : t(`${K}.facts.toComplete.title`);
   return (
     <Box component="aside" aria-label={label} sx={panelSx} data-testid="roadmap-panel">
-      <IconButton
-        size="small"
-        aria-label={t('common:buttons.close')}
-        title={t('common:buttons.close')}
-        onClick={onClose}
-        sx={{ position: 'absolute', top: 6, right: 6 }}
-      >
-        <CloseIcon fontSize="small" />
-      </IconButton>
-      {selection.kind === 'project' && <ProjectPanel w={w} projectKey={selection.key} />}
-      {selection.kind === 'person' && <PersonPanel w={w} personId={selection.key} canOpenContributors={canOpenContributors} />}
-      {selection.kind === 'missing' && <ToCompletePanel w={w} canOpenContributors={canOpenContributors} />}
+      <Box className="rp-body">
+        <IconButton
+          size="small"
+          aria-label={t('common:buttons.close')}
+          title={t('common:buttons.close')}
+          onClick={onClose}
+          sx={{ position: 'absolute', top: 6, right: 6 }}
+        >
+          <CloseIcon fontSize="small" />
+        </IconButton>
+        {selection.kind === 'project' && <ProjectPanel w={w} projectKey={selection.key} />}
+        {selection.kind === 'person' && <PersonPanel w={w} personId={selection.key} canOpenContributors={canOpenContributors} />}
+        {selection.kind === 'missing' && <ToCompletePanel w={w} canOpenContributors={canOpenContributors} />}
+      </Box>
     </Box>
   );
 }

@@ -214,7 +214,8 @@ function boardSx(theme: Theme) {
     border: `1px solid ${k.border.default}`,
     borderRadius: '8px',
     bgcolor: k.bg.primary,
-    overflow: 'hidden',
+    // Clipped without being a scroll container: the side panel's content can stick to the page's view.
+    overflow: 'clip',
     fontSize: 13,
     color: k.text.primary,
     '& .rb-zone': { position: 'relative', overflowY: 'auto', outline: 'none' },

@@ -106,6 +106,7 @@ describe('RoadmapPanel, why this date', () => {
     expect(panel().textContent).toContain('Waited 2 weeks for a place, held by a project you cannot read with the Applications team (2 wk).');
     expect(panel().textContent).not.toContain('Ada');
     expect(panel().textContent).not.toContain('to do');
+    expect(within(panel()).getAllByRole('row')[1].textContent).toBe('Applications218 Dec 2026');
   });
 
   it('says a missed deadline, what it lacks and the deadlines served before it', () => {
