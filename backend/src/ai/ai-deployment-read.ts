@@ -47,3 +47,33 @@ export function aiDeploymentMetadata(designation: DeploymentDesignation, readsCo
     companies: read.companies === null ? null : designation.shared ? AI_SHARED_DEPLOYMENT : read.companies.join(', '),
   };
 }
+
+/** "Shared" in the words of a card, in the person's language. */
+export const AI_SHARED_DEPLOYMENT_WORDS: Readonly<Record<'en' | 'fr' | 'de' | 'es', string>> = {
+  en: AI_SHARED_DEPLOYMENT,
+  fr: 'toutes les sociétés de l\'application',
+  de: 'alle Unternehmen der Anwendung',
+  es: 'todas las empresas de la aplicación',
+};
+
+/**
+ * The pieces of a deployment's label as a card keeps them: its companies by name (null when the
+ * person does not read the companies), shared, and alone in its environment.
+ */
+export type AiDeploymentCardPieces = { environment: string; name: string | null; companies: string[] | null; shared: boolean; alone: boolean };
+
+/**
+ * A deployment's label on a card, in the person's language: its environment's name alone when it
+ * suffices, else the environment, its name and its companies (the whole list), or the words of a
+ * shared one. `environmentName`: the environment as the language names it.
+ */
+export function aiDeploymentCardLabel(pieces: AiDeploymentCardPieces, environmentName: string, language: 'en' | 'fr' | 'de' | 'es'): string {
+  if (pieces.alone) return environmentName;
+  return [environmentName, pieces.name, aiDeploymentCardCompanies(pieces, language)].filter(Boolean).join(' · ');
+}
+
+/** A deployment's companies on a card: their names, the words of a shared one, null when withheld. */
+export function aiDeploymentCardCompanies(pieces: AiDeploymentCardPieces, language: 'en' | 'fr' | 'de' | 'es'): string | null {
+  if (pieces.companies === null) return null;
+  return pieces.shared ? AI_SHARED_DEPLOYMENT_WORDS[language] : pieces.companies.join(', ');
+}

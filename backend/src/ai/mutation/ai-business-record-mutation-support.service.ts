@@ -55,9 +55,8 @@ import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto, AiPreviewClassificationCatalog } from '../ai.types';
 import { previewFieldOrder } from './ai-preview-field-order';
 import { buildAiMutationAudit } from './ai-mutation-audit.util';
-import { companyRemovalCardChanges } from './ai-company-removal-card';
+import { companyRemovalCardChanges, companyRemovalRefusal } from './ai-company-removal-card';
 import type { CompanyRemovalItem } from '../../applications/application-company-removal';
-import { moduleRightRequired } from '../../auth/module-right-required';
 import { aiParticipationScopeSql } from '../query/ai-query-scope.util';
 import {
   AiMutationPreviewPresentation,
@@ -2335,12 +2334,7 @@ export class AiBusinessRecordMutationSupportService {
       [context.tenantId, applicationId],
     );
     const { removal } = await this.applications.previewCompaniesAndDepartments(applicationId, EMPTY_AUDIENCE, context.userId, { manager: context.manager });
-    if (removal.blockers.length > 0) {
-      const refs = removal.items.filter((item) => item.action === 'delete').map((item) => item.reference || item.name).join(', ');
-      throw moduleRightRequired('applications', 'admin',
-        `Clearing the whole group removes every company and deletes the interfaces ${refs}, whose restriction names no other company: `
-        + 'deleting an interface needs the administrator level on applications, which this person does not have. Nothing was proposed.');
-    }
+    if (removal.blockers.length > 0) throw companyRemovalRefusal(removal, 'Clearing the whole group removes every company and');
     return {
       companies,
       departments,
@@ -2506,7 +2500,7 @@ export class AiBusinessRecordMutationSupportService {
         const items = rows.map((row) => ({ name: row.name ?? '', role: null }));
         changes[key] = { label, from: items.map((item) => item.name).join(', '), to: null, format: 'text', relation_items: { from: items, to: [] } };
       }
-      Object.assign(changes, companyRemovalCardChanges(cleared.removal?.items ?? []));
+      Object.assign(changes, companyRemovalCardChanges(cleared.removal?.items ?? [], language));
     }
     const warnings = mutation.warnings && typeof mutation.warnings === 'object'
       ? mutation.warnings as Record<string, unknown>
