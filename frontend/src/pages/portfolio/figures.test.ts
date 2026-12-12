@@ -1,8 +1,16 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import i18n, { i18nReady } from '../../i18n';
-import { formatFigure, formatLocaleFigure } from './figures';
+import { daysPerWeekFromMonth, formatFigure, formatLocaleFigure } from './figures';
 
 const NBSP = '\u00a0';
+
+describe('daysPerWeekFromMonth', () => {
+  it('turns days a month into days a week as the server does (12 months over 52 weeks)', () => {
+    expect(formatFigure(daysPerWeekFromMonth(10), 'fr', 1)).toBe('2,3');
+    expect(formatFigure(daysPerWeekFromMonth(5), 'en', 1)).toBe('1.2');
+    expect(daysPerWeekFromMonth(0)).toBe(0);
+  });
+});
 
 describe('formatFigure', () => {
   it('writes a decimal comma in French, German and Spanish, and a point in English', () => {

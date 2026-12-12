@@ -213,6 +213,7 @@
         "skillCount_one": "{{count}} Kompetenz",
         "skillCount_other": "{{count}} Kompetenzen",
         "daysPerMonthShort": "{{count}}\u00a0T/Monat",
+        "daysPerWeekShort": "{{count}} d/wk",
         "noManager": "Kein Vorgesetzter",
         "fromEntra": "Aus Microsoft Entra"
       },

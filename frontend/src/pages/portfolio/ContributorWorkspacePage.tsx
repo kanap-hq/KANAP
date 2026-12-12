@@ -7,7 +7,7 @@ import ChartCard from '../../components/reports/ChartCard';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useLocale } from '../../i18n/useLocale';
-import { formatFigure } from './figures';
+import { daysPerWeekFromMonth, formatFigure } from './figures';
 import useAutosave, { autosaveErrorMessage } from '../../hooks/useAutosave';
 import { sendPatchBuffer, usePatchBuffer } from '../../hooks/patchBuffer';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
@@ -604,6 +604,8 @@ export default function ContributorWorkspacePage() {
       )}
       <PortfolioMetadataItem label={t('portfolio:workspace.contributor.metadata.availability')} mono>
         {t('portfolio:workspace.contributor.values.daysPerMonthShort', { count: formatFigure(view.project_availability, locale, 1) })}
+        {' · '}
+        {t('portfolio:workspace.contributor.values.daysPerWeekShort', { count: formatFigure(daysPerWeekFromMonth(view.project_availability), locale, 1) })}
       </PortfolioMetadataItem>
       <PortfolioMetadataItem>
         {t('portfolio:workspace.contributor.values.skillCount', { count: skills.length })}

@@ -213,6 +213,7 @@
         "skillCount_one": "{{count}} compétence",
         "skillCount_other": "{{count}} compétences",
         "daysPerMonthShort": "{{count}}\u00a0j/mois",
+        "daysPerWeekShort": "{{count}}\u00a0j/semaine",
         "noManager": "Sans responsable",
         "fromEntra": "Depuis Microsoft Entra"
       },

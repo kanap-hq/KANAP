@@ -15,6 +15,14 @@ export function formatFigure(value: number, locale: string, digits = 1): string 
 }
 
 /**
+ * Days a week of an availability entered in days a month: 12 months over 52 weeks, the server's
+ * own formula (`weeklyCapacity`).
+ */
+export function daysPerWeekFromMonth(daysPerMonth: number): number {
+  return (daysPerMonth * 12) / 52;
+}
+
+/**
  * A figure that English still writes with `toFixed` (2.00, 1.5). French, German
  * and Spanish use the same rounding and drop the trailing zeros (2, 1,5).
  */
