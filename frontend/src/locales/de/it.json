@@ -1902,7 +1902,11 @@
         "removeFailed": "Fehler beim Entfernen der Bereitstellung",
         "saveAssignmentFailed": "Fehler beim Speichern des Servers",
         "removeAssignmentFailed": "Fehler beim Entfernen des Servers",
-        "baseUrlPlaceholder": "z. B. https://app.example.com"
+        "baseUrlPlaceholder": "z. B. https://app.example.com",
+        "name": "Name",
+        "namePlaceholder": "z. B. Europa",
+        "companies": "Unternehmen",
+        "allCompanies": "Alle Unternehmen der Anwendung"
       },
       "relations": {
         "noChildApps": "Noch keine untergeordneten Anwendungen verknüpft.",

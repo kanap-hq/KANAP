@@ -1902,7 +1902,11 @@
         "removeFailed": "Échec de la suppression du déploiement",
         "saveAssignmentFailed": "Échec de l'enregistrement du serveur",
         "removeAssignmentFailed": "Échec du retrait du serveur",
-        "baseUrlPlaceholder": "ex. : https://app.example.com"
+        "baseUrlPlaceholder": "ex. : https://app.example.com",
+        "name": "Nom",
+        "namePlaceholder": "ex. : Europe",
+        "companies": "Sociétés",
+        "allCompanies": "Toutes les sociétés de l'application"
       },
       "relations": {
         "noChildApps": "Aucune application enfant liée pour le moment.",

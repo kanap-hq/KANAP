@@ -568,7 +568,7 @@
   "cluster_os_with_members": "Retirez d'abord son système d'exploitation ({{os}}).",
   "os_cluster_with_members": "Ce cluster a des membres : pas de système d'exploitation.",
   "assignment_role_invalid": "Rôle inconnu : {{value}}. Valeurs possibles : {{allowed}}.",
-  "deployment_environment_taken": "Cette application a déjà un déploiement {{environment}}.",
+  "deployment_environment_taken": "Cette application a déjà un déploiement {{environment}} pour les mêmes sociétés et avec le même nom. Donnez-lui un nom, ou d'autres sociétés.",
   "deployment_lifecycle_invalid": "Cycle de vie inconnu : {{value}}. Valeurs possibles : {{allowed}}.",
   "date_invalid": "{{field}} n’est pas une date valide.",
   "deployment_environment_invalid": "Environnement inconnu : {{value}}. Choisissez un environnement de la liste.",
@@ -782,5 +782,10 @@
   "roadmap_version_moved": "Une autre roadmap a été validée après la proposition de celle-ci. Proposez-la de nouveau pour la voir.",
   "roadmap_validation_with_removed_projects": "Une roadmap dont des projets ont été retirés ne peut pas être validée. Remettez-les d'abord.",
   "roadmap_week_moved": "Une nouvelle semaine a commencé depuis la proposition de cette roadmap. Proposez-la de nouveau avant de la valider.",
-  "roadmap_changed": "La roadmap a changé depuis sa proposition. Projets modifiés : {{total}} ({{projects}}). Proposez-la de nouveau avant de la valider."
+  "roadmap_changed": "La roadmap a changé depuis sa proposition. Projets modifiés : {{total}} ({{projects}}). Proposez-la de nouveau avant de la valider.",
+  "deployment_company_outside_application": "« {{name}} » n'est pas une société de l'application. Ajoutez-la d'abord dans Sociétés.",
+  "deployment_last_company": "Un déploiement garde au moins une société. Choisissez Toutes les sociétés de l'application pour le partager.",
+  "deployment_companies_invalid": "Les sociétés n'ont pas pu être lues. Rechargez la page et réessayez.",
+  "deployment_binding_environment_taken": "Un tronçon de l'une de ses interfaces a déjà une liaison pour l'environnement {{environment}}. Modifiez d'abord cette liaison.",
+  "deployment_copy_needs_companies": "Les déploiements {{environment}} servent des sociétés différentes : copiez aussi les sociétés de l'application."
 }

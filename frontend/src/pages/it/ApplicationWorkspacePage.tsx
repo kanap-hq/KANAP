@@ -146,6 +146,10 @@ type ApplicationDetail = {
     id: string;
     application_id: string;
     environment: string;
+    name?: string | null;
+    companies?: Array<{ id: string; name: string }> | null;
+    shared?: boolean;
+    alone?: boolean;
     lifecycle: string;
     base_url: string | null;
     sso_enabled: boolean;
@@ -1744,7 +1748,7 @@ export default function ApplicationWorkspacePage() {
         )}
 
         {!isCreate && app && routeTab === 'deployments' && (
-          <DeploymentsEditor applicationId={app.id} deployments={deployments as any} onRefresh={async () => { await appQuery.refetch(); }} readOnly={!canManage} applicationName={app.name} />
+          <DeploymentsEditor applicationId={app.id} deployments={deployments as any} onRefresh={async () => { await appQuery.refetch(); }} readOnly={!canManage} applicationName={app.name} companyIds={(app.companies || []).map((row) => row.company_id).filter(Boolean)} />
         )}
 
         {!isCreate && app && routeTab === 'interfaces' && (

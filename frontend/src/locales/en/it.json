@@ -1902,7 +1902,11 @@
         "removeFailed": "Failed to remove deployment",
         "saveAssignmentFailed": "Failed to save server",
         "removeAssignmentFailed": "Failed to remove server",
-        "baseUrlPlaceholder": "e.g., https://app.example.com"
+        "baseUrlPlaceholder": "e.g., https://app.example.com",
+        "name": "Name",
+        "namePlaceholder": "e.g., Europe",
+        "companies": "Companies",
+        "allCompanies": "All companies of the application"
       },
       "relations": {
         "noChildApps": "No child applications linked yet.",

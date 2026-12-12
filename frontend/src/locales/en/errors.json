@@ -568,7 +568,7 @@
   "cluster_os_with_members": "Remove its operating system ({{os}}) first.",
   "os_cluster_with_members": "This cluster has members: no operating system.",
   "assignment_role_invalid": "Unknown role: {{value}}. Use one of: {{allowed}}.",
-  "deployment_environment_taken": "This application already has a {{environment}} deployment.",
+  "deployment_environment_taken": "This application already has a {{environment}} deployment for the same companies with the same name. Give it a name, or other companies.",
   "deployment_lifecycle_invalid": "Unknown lifecycle: {{value}}. Use one of: {{allowed}}.",
   "date_invalid": "{{field}} is not a valid date.",
   "deployment_environment_invalid": "Unknown environment: {{value}}. Choose an environment from the list.",
@@ -782,5 +782,10 @@
   "roadmap_version_moved": "Another roadmap was validated after this one was proposed. Propose it again to see it.",
   "roadmap_validation_with_removed_projects": "A roadmap with projects left out cannot be validated. Put them back first.",
   "roadmap_week_moved": "A new week has started since this roadmap was proposed. Propose it again before you validate.",
-  "roadmap_changed": "The roadmap changed after it was proposed. Projects changed: {{total}} ({{projects}}). Propose it again before you validate."
+  "roadmap_changed": "The roadmap changed after it was proposed. Projects changed: {{total}} ({{projects}}). Propose it again before you validate.",
+  "deployment_company_outside_application": "\"{{name}}\" is not a company of the application. Add it in Companies first.",
+  "deployment_last_company": "A deployment keeps at least one company. Choose All companies of the application to share it.",
+  "deployment_companies_invalid": "The companies could not be read. Reload the page and try again.",
+  "deployment_binding_environment_taken": "A leg of one of its interfaces already has a binding for the {{environment}} environment. Change that binding first.",
+  "deployment_copy_needs_companies": "The {{environment}} deployments serve different companies: copy the companies of the application with them."
 }

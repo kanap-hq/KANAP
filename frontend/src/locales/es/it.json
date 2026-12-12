@@ -1902,7 +1902,11 @@
         "removeFailed": "Error al eliminar el despliegue",
         "saveAssignmentFailed": "Error al guardar el servidor",
         "removeAssignmentFailed": "Error al quitar el servidor",
-        "baseUrlPlaceholder": "p. ej., https://app.example.com"
+        "baseUrlPlaceholder": "p. ej., https://app.example.com",
+        "name": "Nombre",
+        "namePlaceholder": "p. ej., Europa",
+        "companies": "Empresas",
+        "allCompanies": "Todas las empresas de la aplicación"
       },
       "relations": {
         "noChildApps": "Todavía no hay aplicaciones secundarias vinculadas.",

@@ -164,6 +164,39 @@ describe('DeploymentsEditor servers', () => {
     expect(screen.getByText('1 Jan 2026')).toBeTruthy();
   });
 
+  it('names each deployment of an environment by its label, and creates a second one with its name and companies', async () => {
+    apiGet.mockImplementation((url: string) => (url === '/companies/lookup'
+      ? Promise.resolve({ data: { items: [{ id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas BV' }], has_more: false } })
+      : routeGets(url)));
+    apiPost.mockResolvedValue({ data: {} });
+    render(withProviders(
+      <DeploymentsEditor
+        applicationId="app-1"
+        companyIds={['c-1', 'c-2']}
+        deployments={[
+          { ...deployment, id: 'dep-a', companies: [], shared: true, alone: false },
+          { ...deployment, id: 'dep-b', name: 'Europe', companies: [{ id: 'c-1', name: 'Fromage SA' }], shared: false, alone: false },
+        ]}
+        onRefresh={vi.fn()}
+      />,
+    ));
+    expect(await screen.findByText('Prod · all companies')).toBeInTheDocument();
+    expect(screen.getByText('Prod · Europe · Fromage SA')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add deployment' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), { target: { value: 'Benelux' } });
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Companies' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Kaas BV' }));
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/applications/app-1/deployments', expect.objectContaining({
+      environment: 'pre_prod',
+      name: 'Benelux',
+      company_ids: ['c-2'],
+    })));
+  });
+
   it('lists the deployments in the one environment order and shows their notes', async () => {
     const deployments: DeploymentRecord[] = [
       { ...deployment, id: 'dep-d', environment: 'dev' },

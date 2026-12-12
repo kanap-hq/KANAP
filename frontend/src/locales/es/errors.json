@@ -568,7 +568,7 @@
   "cluster_os_with_members": "Quite primero su sistema operativo ({{os}}).",
   "os_cluster_with_members": "Este clúster tiene miembros: sin sistema operativo.",
   "assignment_role_invalid": "Rol desconocido: {{value}}. Valores posibles: {{allowed}}.",
-  "deployment_environment_taken": "Esta aplicación ya tiene un despliegue {{environment}}.",
+  "deployment_environment_taken": "Esta aplicación ya tiene un despliegue {{environment}} para las mismas empresas y con el mismo nombre. Dele un nombre u otras empresas.",
   "deployment_lifecycle_invalid": "Ciclo de vida desconocido: {{value}}. Valores posibles: {{allowed}}.",
   "date_invalid": "{{field}} no es una fecha válida.",
   "deployment_environment_invalid": "Entorno desconocido: {{value}}. Elija un entorno de la lista.",
@@ -782,5 +782,10 @@
   "roadmap_version_moved": "Se validó otra hoja de ruta después de proponer esta. Vuelva a proponerla para verla.",
   "roadmap_validation_with_removed_projects": "No se puede validar una hoja de ruta con proyectos excluidos. Vuelva a incluirlos primero.",
   "roadmap_week_moved": "Ha empezado una nueva semana desde que se propuso esta hoja de ruta. Vuelva a proponerla antes de validarla.",
-  "roadmap_changed": "La hoja de ruta cambió desde que se propuso. Proyectos modificados: {{total}} ({{projects}}). Vuelva a proponerla antes de validarla."
+  "roadmap_changed": "La hoja de ruta cambió desde que se propuso. Proyectos modificados: {{total}} ({{projects}}). Vuelva a proponerla antes de validarla.",
+  "deployment_company_outside_application": "«{{name}}» no es una empresa de la aplicación. Añádala primero en Empresas.",
+  "deployment_last_company": "Un despliegue conserva al menos una empresa. Elija Todas las empresas de la aplicación para compartirlo.",
+  "deployment_companies_invalid": "No se pudieron leer las empresas. Recargue la página e inténtelo de nuevo.",
+  "deployment_binding_environment_taken": "Un tramo de una de sus interfaces ya tiene un enlace para el entorno {{environment}}. Cambie primero ese enlace.",
+  "deployment_copy_needs_companies": "Los despliegues {{environment}} sirven a empresas distintas: copie también las empresas de la aplicación."
 }

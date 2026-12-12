@@ -568,7 +568,7 @@
   "cluster_os_with_members": "Entfernen Sie zuerst sein Betriebssystem ({{os}}).",
   "os_cluster_with_members": "Dieser Cluster hat Mitglieder: kein Betriebssystem.",
   "assignment_role_invalid": "Unbekannte Rolle: {{value}}. Mögliche Werte: {{allowed}}.",
-  "deployment_environment_taken": "Diese Anwendung hat bereits eine Bereitstellung {{environment}}.",
+  "deployment_environment_taken": "Diese Anwendung hat bereits eine Bereitstellung {{environment}} für dieselben Unternehmen mit demselben Namen. Geben Sie ihr einen Namen oder andere Unternehmen.",
   "deployment_lifecycle_invalid": "Unbekannter Lebenszyklus: {{value}}. Mögliche Werte: {{allowed}}.",
   "date_invalid": "{{field}} ist kein gültiges Datum.",
   "deployment_environment_invalid": "Unbekannte Umgebung: {{value}}. Wählen Sie eine Umgebung aus der Liste.",
@@ -782,5 +782,10 @@
   "roadmap_version_moved": "Nach dem Vorschlag dieser Roadmap wurde eine andere Roadmap validiert. Schlagen Sie sie erneut vor, um sie zu sehen.",
   "roadmap_validation_with_removed_projects": "Eine Roadmap, aus der Projekte herausgenommen wurden, kann nicht validiert werden. Nehmen Sie sie zuerst wieder auf.",
   "roadmap_week_moved": "Seit dem Vorschlag dieser Roadmap hat eine neue Woche begonnen. Schlagen Sie sie erneut vor, bevor Sie sie validieren.",
-  "roadmap_changed": "Die Roadmap hat sich seit dem Vorschlag geändert. Geänderte Projekte: {{total}} ({{projects}}). Schlagen Sie sie erneut vor, bevor Sie sie validieren."
+  "roadmap_changed": "Die Roadmap hat sich seit dem Vorschlag geändert. Geänderte Projekte: {{total}} ({{projects}}). Schlagen Sie sie erneut vor, bevor Sie sie validieren.",
+  "deployment_company_outside_application": "„{{name}}“ ist kein Unternehmen der Anwendung. Fügen Sie es zuerst unter Unternehmen hinzu.",
+  "deployment_last_company": "Eine Bereitstellung behält mindestens ein Unternehmen. Wählen Sie „Alle Unternehmen der Anwendung“, um sie zu teilen.",
+  "deployment_companies_invalid": "Die Unternehmen konnten nicht gelesen werden. Laden Sie die Seite neu und versuchen Sie es erneut.",
+  "deployment_binding_environment_taken": "Ein Abschnitt einer ihrer Schnittstellen hat bereits eine Bindung für die Umgebung {{environment}}. Ändern Sie zuerst diese Bindung.",
+  "deployment_copy_needs_companies": "Die Bereitstellungen {{environment}} bedienen verschiedene Unternehmen: Kopieren Sie die Unternehmen der Anwendung mit."
 }
