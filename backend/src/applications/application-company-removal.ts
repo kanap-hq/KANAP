@@ -28,8 +28,9 @@ import { LEVEL_RANK, readRolesPermissions, type PermissionLevel } from '../permi
  *   rule do not count), are deleted (`delete`); the deployments of X that name it lose it
  *   (`deployment`, `remove_companies`) or, when it was their only company, are deleted (`delete`);
  *   the bindings of the interfaces of X that would then break rule I3 are deleted (`binding`, `delete`);
- * - from a deployment D (`planDeploymentCompanyRemoval`): the bindings of D that would break rule I3,
- *   and D itself when it loses its only company without becoming shared;
+ * - from a deployment D (`planDeploymentCompanyRemoval`): the bindings of D that would break rule I3
+ *   once it serves fewer companies (a shared D given companies included), and D itself when it loses
+ *   its only company without becoming shared;
  * - from the restriction of an interface I (`planRestrictionChange`): the bindings of I that would
  *   break rule I3 (an empty restriction falls back to the computed companies, as it always did).
  *
@@ -467,9 +468,11 @@ async function interfacesOfDeployment(mg: EntityManager, tenantId: string, insta
 }
 
 /**
- * The thread of a change of the companies of the deployment `instanceId` to `next` (`shared`: it
- * becomes shared, and serves every company of its application: nothing breaks). Emptied without
- * becoming shared, the deployment is deleted with what it takes.
+ * The thread of a change of the companies of the deployment `instanceId` to `next`, measured on the
+ * companies it serves: a shared deployment serves every company of its application, so naming
+ * companies narrows it (shared given Armor SA: the other companies leave). `shared` (or a shared
+ * deployment left without companies) serves them all again: nothing breaks. Emptied without becoming
+ * shared, the deployment is deleted with what it takes.
  */
 export async function planDeploymentCompanyRemoval(
   mg: EntityManager,
@@ -486,9 +489,15 @@ export async function planDeploymentCompanyRemoval(
   const world = await readRuleWorld(mg, tenantId, await interfacesOfDeployment(mg, tenantId, instanceId), [row.application_id]);
   const deployment = world.deployments.get(instanceId);
   if (!deployment) return emptyRemoval();
-  const kept = new Set(next.companyIds);
-  const leaving = deployment.companies.filter((company) => !kept.has(company.id));
-  if (leaving.length === 0 || next.shared) return emptyRemoval(leaving);
+  const ofApplication = world.applicationCompanies.get(row.application_id) ?? [];
+  const wasShared = deployment.companies.length === 0;
+  const staysShared = next.shared || (wasShared && next.companyIds.length === 0);
+  const servedBefore = wasShared ? ofApplication : deployment.companies.map((company) => company.id);
+  const servedAfter = new Set(staysShared ? ofApplication : next.companyIds);
+  const leaving = servedBefore.filter((id) => !servedAfter.has(id))
+    .map((id) => ({ id, name: world.companyNames.get(id) ?? '' }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
+  if (leaving.length === 0 || staysShared) return emptyRemoval(leaving);
   const deletes = next.companyIds.length === 0;
   const change: ThreadChange = { deployments: new Map([[instanceId, deletes ? null : next.companyIds]]), interfaces: new Map() };
   const items: CompanyRemovalItem[] = [];

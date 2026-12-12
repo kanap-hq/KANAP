@@ -344,10 +344,11 @@ export class AppInstancesService {
   }
 
   /**
-   * The single entry point before companies leave a deployment (an explicit change of its set, the
-   * switch to shared, its last company removed): the thread of `planDeploymentCompanyRemoval` (the
-   * bindings of the deployment that would break rule I3, and the deployment itself when it loses its
-   * only company without becoming shared), computed under the locks the caller took
+   * The single entry point before a deployment's companies change (an explicit change of its set, a
+   * shared deployment given companies, the switch to shared, its last company removed): the thread of
+   * `planDeploymentCompanyRemoval`, measured on the companies it serves (the bindings of the deployment
+   * that would break rule I3, and the deployment itself when it loses its only company without
+   * becoming shared), computed under the locks the caller took
    * (`lockDeploymentRemoval`). Empty, nothing happens. Else it runs when `fingerprint` is its
    * preview's (`assertRemovalRuns`, codes `DEPLOYMENT_COMPANY_REMOVAL_*`), every change under the
    * caller's audit source or the gesture's own (`company_removal`). Returns the audit source of the
@@ -567,8 +568,9 @@ export class AppInstancesService {
   }
 
   /**
-   * Modifies a deployment. `company_ids` replaces its companies (by difference). A company leaving
-   * runs the guided removal (`beforeDeploymentCompaniesRemoval`): the bindings it would break, and the
+   * Modifies a deployment. `company_ids` replaces its companies (by difference). A company it no longer
+   * serves (a shared deployment serves every company of the application) runs the guided removal
+   * (`beforeDeploymentCompaniesRemoval`): the bindings it would break, and the
    * deployment itself when its last company goes, need `removal_fingerprint`, the fingerprint of its
    * preview. Without it, removing the last company is refused (409 `deployment_last_company`): a
    * deployment never becomes shared by accident, only by `shared: true`; with it, the deployment is
@@ -621,9 +623,10 @@ export class AppInstancesService {
     if (companiesChanged || environmentChanged || (name ?? '') !== (existing.name ?? '')) {
       await this.assertDeploymentAvailable(mg, tenantId, existing.application_id, { environment, companyIds: nextCompanies, name }, existing.id);
     }
-    const leaving = storedCompanies.filter((id) => !nextCompanies.includes(id));
-    if (leaving.length > 0) {
-      audit = (await this.beforeDeploymentCompaniesRemoval(mg, tenantId, existing, { companyIds: nextCompanies, shared: payload.shared === true }, { userId, fingerprint, audit })).audit;
+    // Measured on the companies it serves (a shared deployment serves the application's): the plan
+    // says whether any leaves, a shared deployment given companies included.
+    if (companiesChanged) {
+      audit =(await this.beforeDeploymentCompaniesRemoval(mg, tenantId, existing, { companyIds: nextCompanies, shared: payload.shared === true }, { userId, fingerprint, audit })).audit;
     }
 
     if (environmentChanged) {

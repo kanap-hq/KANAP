@@ -21,9 +21,11 @@ import { AppInstancesService } from '../app-instances.service';
 //   interfaces, in that order for both), then runs its own thread, without a deadlock;
 // - a binding written on a deployment that a removal deletes: it waits for the removal's locks, then
 //   is refused as naming an unknown deployment, never left on a deployment gone.
-// - a change of a deployment's companies that removes none (a shared deployment given one): it takes
-//   the removal's locks all the same, decided on its body, so a company that another write adds and
-//   this one then removes is never removed outside them.
+// - a shared deployment given a company, which then serves fewer companies: its thread takes the
+//   same locks in the same order, beside a restriction's change on the same interface;
+// - a change of a deployment's companies takes the removal's locks decided on its body, before it
+//   reads what leaves, so a company that another write adds and this one then removes is never
+//   removed outside them.
 
 const SETTINGS = {
   getSettings: async () => ({ lifecycleStates: [{ code: 'active' }, { code: 'proposed' }] }),
@@ -118,6 +120,35 @@ async function deploymentAndRestriction() {
   });
 }
 
+/**
+ * A shared deployment given a company, whose binding then breaks, and a restriction's change on the
+ * same interface: the same locks in the same order as a removal of a company, no deadlock.
+ */
+async function sharedDeploymentAndRestriction() {
+  await withRace('removal-shared-restriction', async (race) => {
+    const w = await race.seedWith((runner) => seedWorld(runner, race.tenantId));
+    const opts = (m: EntityManager) => ({ manager: m, tenantId: race.tenantId });
+    // Yole's shared QA given Armor: its QA binding (I1, Breizh) breaks. I1 restricted to Armor: Yole B's production binding breaks.
+    const deploymentPreview = await race.seedWith((runner) => services(runner.manager).instances.previewUpdate(w.yQa, { company_ids: [w.A] }, null, opts(runner.manager)));
+    const restrictionPreview = await race.seedWith((runner) => services(runner.manager).restrictions.previewCompanies(w.I1, [w.A], null, { manager: runner.manager }));
+    assert.equal(deploymentPreview.removal.items.length, 1, 'the shared deployment given a company has its thread');
+    assert.equal(restrictionPreview.removal.items.length, 1);
+
+    const first = await race.open('shared deployment given Armor');
+    const second = await race.open('restriction change');
+    const gate = race.gate(first, { label: 'lock the interfaces', when: 'after', match: sql.lockOn('interfaces') });
+    const firstWork = race.start(first, (m) => services(m).instances.update(w.yQa, { company_ids: [w.A], removal_fingerprint: deploymentPreview.removal.fingerprint }, null, opts(m)));
+    assert.equal(await progress(firstWork, { party: first, gate }), 'gated');
+    const secondWork = race.start(second, (m) => services(m).restrictions.bulkReplaceCompanies(w.I1, [w.A], null, { manager: m, removalFingerprint: restrictionPreview.removal.fingerprint }));
+    assert.equal(await progress(secondWork, { party: second }), 'blocked', 'the restriction waits for the deployment\'s locks');
+    gate.release();
+    assertSucceeded(await settle(firstWork), 'shared deployment given Armor');
+    assertSucceeded(await settle(secondWork), 'restriction change');
+    const left = await race.read(`SELECT count(*)::int AS n FROM interface_bindings WHERE interface_id = $1`, [w.I1]);
+    assert.equal(left[0].n, 0, 'each thread took its binding');
+  });
+}
+
 /** A binding written on a deployment that a guided removal deletes. */
 async function bindingDuringADeletion() {
   await withRace('removal-deployment-binding', async (race) => {
@@ -141,7 +172,7 @@ async function bindingDuringADeletion() {
   });
 }
 
-/** A change of companies that removes none waits for the removal's locks (here an interface held). */
+/** A change of companies without a thread waits for the removal's locks all the same (here an interface held). */
 async function companiesAskedTakeTheLocks() {
   await withRace('removal-deployment-asked', async (race) => {
     const w = await race.seedWith((runner) => seedWorld(runner, race.tenantId));
@@ -161,5 +192,6 @@ async function companiesAskedTakeTheLocks() {
 void runRaceSpecs('deployment-removal-race', [
   ['a change of companies takes the removal locks on its body', companiesAskedTakeTheLocks],
   ['a deployment removal and a restriction change', deploymentAndRestriction],
+  ['a shared deployment given a company and a restriction change', sharedDeploymentAndRestriction],
   ['a binding written during a deletion', bindingDuringADeletion],
 ]);

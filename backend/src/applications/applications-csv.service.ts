@@ -700,7 +700,8 @@ export class ApplicationsCsvService {
    * The deployments each row gives (`application-deployments-csv.ts`), at the check as at the load,
    * once its companies are known (those its Companies cell gives, else the stored ones): a value the
    * file cannot read, a company outside the application, an ambiguous entry, and a change of an
-   * existing deployment that removes a company something depends on (the guided removal's thread:
+   * existing deployment that stops serving a company something depends on, a shared deployment given
+   * companies included (the guided removal's thread:
    * `DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS`, the import never runs it) are refused for the row.
    * `-` is refused: the import deletes no deployment. The rows that create or change one are kept in
    * `deployments`, written after the load.
@@ -730,7 +731,8 @@ export class ApplicationsCsvService {
         continue;
       }
       for (const write of plan.writes) {
-        if (write.kind !== 'update' || write.leaving.length === 0) continue;
+        // Measured on the companies it serves: a shared deployment given companies may narrow them.
+        if (write.kind !== 'update') continue;
         const removal = await planDeploymentCompanyRemoval(context.manager, context.tenantId, write.id, { companyIds: write.companyIds, shared: false }, context.userId ?? null);
         if (removal.items.length === 0) continue;
         const name = removal.companies[0]?.name ?? '';

@@ -10,8 +10,8 @@ import { DataSource, EntityManager } from 'typeorm';
 // - a creation with its companies and name, the card naming the deployment by its label;
 // - a deployment designated by its company ("the production of Bretagne SAS"); several answering,
 //   the refusal lists their labels; a server attached the same way;
-// - a company leaving a deployment, or an interface's restriction, takes the bindings it would no
-//   longer serve: the card lists them, the approval runs them with its fingerprint, refused when
+// - a company leaving a deployment (a shared deployment given companies included), or an interface's
+//   restriction, takes the bindings it would no longer serve: the card lists them, the approval runs them with its fingerprint, refused when
 //   they changed since the card; such a card is not undone;
 // - a thread beyond the person's rights refuses the card at once; a reader writes nothing, and a
 //   person who does not read the companies cannot name them.
@@ -102,7 +102,7 @@ async function main() {
       };
       const prodA = await deployment(ledger, 'prod', [A]);
       const prodB = await deployment(ledger, 'prod', [B]);
-      await deployment(ledger, 'prod', [], 'Group');
+      const group = await deployment(ledger, 'prod', [], 'Group');
       await deployment(ledger, 'qa', []);
       const millProd = await deployment(mill, 'prod', []);
       const server = (name: string) => id(m,
@@ -130,8 +130,11 @@ async function main() {
       const I3 = await intf('Payments', []);
       const i1Binding = await bind(I1, prodB);
       const i2Binding = await bind(I2, prodA);
+      // I4 restricted to Armor SA, bound from the shared Group production.
+      const I4 = await intf('Settlements', [A]);
+      const i4Binding = await bind(I4, group);
       return {
-        A, B, C, ledger, prodA, prodB, srvX, I1, I2, I3, i1Binding, i2Binding, bind,
+        A, B, C, ledger, prodA, prodB, group, srvX, I1, I2, I3, i1Binding, i2Binding, i4Binding, bind,
         writer: await user('Writer', WRITER),
         reader: await user('Reader', READER),
         blind: await user('Blind', NO_COMPANIES),
@@ -223,6 +226,19 @@ async function main() {
     const undo = await refusal(() => inTenant((m) => relations.prepareReversePreview(ctx(m), executed)));
     assert.match(String(undo.message), /cannot be undone/);
     console.log('  a company leaving a deployment: its bindings on the card, a stale fingerprint refused, not undone: OK');
+
+    // A shared deployment given a company serves fewer: the binding it no longer serves is on the card.
+    const narrowShared = await card({ relation: 'deployments', add: [{ deployment_id: s.group, companies: ['Cornouaille SARL'] }] });
+    assert.match(String(changed(narrowShared).bindings_deleted?.[0]), /Settlements \(Prod · Group/, JSON.stringify(narrowShared.changes));
+    assert.ok(await bindingExists(s.i4Binding), 'the card deletes nothing');
+    assert.ok((await stored(narrowShared)).mutation_input?.thread_removal?.fingerprint, 'the card holds the thread\'s fingerprint');
+    assert.equal((await approve(narrowShared)).status, 'executed');
+    const sharedRun = await stored(narrowShared);
+    assert.equal(await bindingExists(s.i4Binding), false, 'the binding goes with the approval');
+    assert.deepEqual((await deploymentsOf(s.ledger)).find((d) => d.id === s.group)?.companies, ['Cornouaille SARL']);
+    const sharedUndo = await refusal(() => inTenant((m) => relations.prepareReversePreview(ctx(m), sharedRun)));
+    assert.match(String(sharedUndo.message), /cannot be undone/);
+    console.log('  a shared deployment given a company: its bindings on the card, not undone: OK');
 
     // An interface's restriction narrowed: its binding out of the new restriction goes with it.
     const restrict: any = await inTenant((m) => previews.createPreview(ctx(m), 'update_entity_relations', { entity_type: 'interfaces', ref: s.I2.id, relation: 'companies', remove: ['Armor SA'] }));

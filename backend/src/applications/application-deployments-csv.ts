@@ -63,7 +63,7 @@ type StoredDeployment = { id: string; environment: string; name: string | null; 
 /** What the load writes for a row: deployments created, and deployments whose companies change. */
 export type DeploymentWrite =
   | { kind: 'create'; environment: string; name: string | null; companyIds: string[] }
-  | { kind: 'update'; id: string; companyIds: string[]; leaving: string[] };
+  | { kind: 'update'; id: string; companyIds: string[] };
 
 /** A value of the cell the import refuses, coded for the screen (`errors:<code>`). */
 export type DeploymentCellError = { column: 'deployments'; code: string; message: string; params: Record<string, string> };
@@ -211,7 +211,7 @@ export function deploymentRowPlan(
     }
     if (candidates.length === 1) {
       const [target] = candidates;
-      writes.push({ kind: 'update', id: target.id, companyIds: entry.companyIds, leaving: target.companyIds.filter((id) => !entry.companyIds.includes(id)) });
+      writes.push({ kind: 'update', id: target.id, companyIds: entry.companyIds });
     } else {
       writes.push({ kind: 'create', environment: entry.environment, name: entry.name, companyIds: entry.companyIds });
     }

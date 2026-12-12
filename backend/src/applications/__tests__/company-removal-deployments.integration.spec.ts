@@ -212,6 +212,32 @@ async function testFromADeployment() {
   });
 }
 
+/**
+ * A shared deployment given companies serves fewer: measured on the companies of its application, the
+ * bindings it then breaks are its thread; one that breaks nothing is written at once.
+ */
+async function testFromASharedDeployment() {
+  await inWorld(async (ctx) => {
+    // Group (shared) given Breizh: I1 (Armor and Breizh) is still served, nothing to show.
+    const quiet = await ctx.instances.previewUpdate(ctx.xGroup, { company_ids: [ctx.B] }, ctx.admin, opts(ctx));
+    assert.deepEqual([quiet.removal.items, quiet.removal.fingerprint], [[], null], 'no thread');
+    await ctx.instances.update(ctx.xGroup, { company_ids: [ctx.B] }, ctx.admin, opts(ctx));
+    assert.deepEqual(await companiesOf(ctx, ctx.xGroup), [ctx.B], 'written without a preview');
+
+    // I1 restricted to Armor: Yole's shared QA given Breizh no longer serves it.
+    await ctx.runner.query(`INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)`, [ctx.tenantId, ctx.I1, ctx.A]);
+    const body = { company_ids: [ctx.B] };
+    await refused(ctx, () => ctx.instances.update(ctx.yQa, body, ctx.admin, opts(ctx)), 409, 'DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS', 'its binding breaks');
+    const { removal } = await ctx.instances.previewUpdate(ctx.yQa, body, ctx.admin, opts(ctx));
+    assert.deepEqual(removal.companies.map((company) => company.name), ['Armor'], 'Armor stops being served');
+    assert.deepEqual(removal.items.map((item) => [item.type, item.action, item.id, item.binding?.side]), [['binding', 'delete', ctx.i1Qa, 'target']],
+      'the binding it breaks; Group → Yole A, out of rule since Group serves Breizh alone, is not in it');
+    await ctx.instances.update(ctx.yQa, { ...body, removal_fingerprint: removal.fingerprint }, ctx.admin, opts(ctx));
+    assert.deepEqual(await companiesOf(ctx, ctx.yQa), [ctx.B]);
+    assert.ok(!(await bindings(ctx)).includes(ctx.i1Qa) && (await bindings(ctx)).includes(ctx.i1Prod), 'the binding broken goes');
+  });
+}
+
 /** From the restriction of an interface: the bindings it breaks. */
 async function testFromARestriction() {
   await inWorld(async (ctx) => {
@@ -298,6 +324,7 @@ async function testDeploymentSetTaken() {
 void runSpecs('company-removal-deployments', [
   ['from an application', testFromAnApplication],
   ['from a deployment', testFromADeployment],
+  ['from a shared deployment given companies', testFromASharedDeployment],
   ['from the restriction of an interface', testFromARestriction],
   ['stale fingerprint and rights', testStaleFingerprintAndRights],
   ['a deployment left as another', testDeploymentSetTaken],

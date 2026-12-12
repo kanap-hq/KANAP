@@ -205,6 +205,42 @@ async function testImportCreatesAndRefusesRowByRow() {
   });
 }
 
+/** A shared deployment given companies that a binding then leaves out of rule: the row is refused; without effect, it is written. */
+async function testSharedDeploymentGivenCompanies() {
+  await inTenant(async (ctx) => {
+    const one = async (sql: string, params: unknown[]) => String((await ctx.runner.query(sql, params))[0].id);
+    const [north] = await ctx.runner.query(`SELECT id::text AS id FROM companies WHERE tenant_id = $1 AND name = 'North'`, [ctx.tenantId]);
+    const [betaProd] = await ctx.runner.query(`SELECT id::text AS id FROM app_instances WHERE tenant_id = $1 AND application_id = $2`, [ctx.tenantId, ctx.apps.beta]);
+    const [group] = await ctx.runner.query(`SELECT id::text AS id FROM app_instances WHERE tenant_id = $1 AND application_id = $2 AND name = 'Group'`, [ctx.tenantId, ctx.apps.alpha]);
+    // Beta → Alpha restricted to North, bound to Alpha's shared Group production.
+    const intf = await one(
+      `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
+       VALUES ($1, 'Beta to Alpha', 'Purpose', $2, $3, 'master_data', 'direct', 'active') RETURNING id`,
+      [ctx.tenantId, ctx.apps.beta, ctx.apps.alpha],
+    );
+    await ctx.runner.query(`INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)`, [ctx.tenantId, intf, north.id]);
+    const leg = await one(
+      `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+       VALUES ($1, $2, 'direct', 'source', 'target', 'schedule', 'batch', 'json', 0) RETURNING id`,
+      [ctx.tenantId, intf],
+    );
+    await ctx.runner.query(
+      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id) VALUES ($1, $2, $3, 'prod', $4, $5)`,
+      [ctx.tenantId, intf, leg, betaProd.id, group.id],
+    );
+    const before = await deploymentsOf(ctx, 'Alpha');
+    for (const dryRun of [true, false]) {
+      const result = await importCsv(ctx, 'name,companies,deployments\nAlpha,,prod/Group:South\n', { dryRun });
+      assert.deepEqual(result.errors.map((error) => `${error.row} ${error.column} ${error.code} ${error.params?.name}`),
+        ['2 deployments DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS North'], `Group would no longer serve North (dry run: ${dryRun})`);
+    }
+    assert.deepEqual(await deploymentsOf(ctx, 'Alpha'), before, 'nothing written');
+    const quiet = await importCsv(ctx, 'name,companies,deployments\nAlpha,,prod/Group:North\n');
+    assert.equal(quiet.ok, true, JSON.stringify(quiet.errors));
+    assert.ok((await deploymentsOf(ctx, 'Alpha')).includes('prod/Group:North'), 'still serving North: written');
+  });
+}
+
 /** Names holding `:`, `;`, `/`, `|` and `\\`: escaped by the export, imported back unchanged. */
 async function testReservedCharactersInNames() {
   await inTenant(async (ctx) => {
@@ -234,6 +270,7 @@ runSpecs('application-csv-deployments.integration.spec', [
   ['reserved characters in names', testReservedCharactersInNames],
   ['export imports back unchanged', testExportImportsBackUnchanged],
   ['import creates and refuses row by row', testImportCreatesAndRefusesRowByRow],
+  ['a shared deployment given companies', testSharedDeploymentGivenCompanies],
 ]).catch((error) => {
   console.error(error);
   process.exit(1);

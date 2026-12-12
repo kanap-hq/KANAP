@@ -1882,18 +1882,19 @@ export class AiRelationMutationSupportService {
     return ids(before) !== ids(after) ? String(before.payload.id) : null;
   }
 
-  /** The deployment a change removes companies from (an existing one, not emptied into shared), else null. */
+  /**
+   * The deployment a change gives other companies (an existing one, not made shared), else null: the
+   * plan measures what it stops serving, a shared deployment given companies included.
+   */
   private deploymentLosingCompanies(change: DeploymentChange): string | null {
-    const { before, after } = change;
-    if (!before || !after || !textOrNull(before.payload.id)) return null;
-    const next = (after.payload.company_ids as string[] | undefined) ?? [];
-    const leaving = ((before.payload.company_ids as string[] | undefined) ?? []).filter((id) => !next.includes(id));
-    return leaving.length > 0 && next.length > 0 ? String(before.payload.id) : null;
+    const id = this.deploymentChangingCompanies(change);
+    return id && ((change.after!.payload.company_ids as string[] | undefined) ?? []).length > 0 ? id : null;
   }
 
   /**
    * The guided removal a card runs, measured on the person's rights (`application-company-removal.ts`):
-   * for a deployment that loses companies, the bindings it would leave out of rule I3
+   * for a deployment that serves fewer companies (a shared one given companies included), the
+   * bindings it would leave out of rule I3
    * (`AppInstancesService.previewUpdate`); for an interface's restriction, the bindings the new
    * restriction would leave out (`previewCompanies`). Null when it takes nothing. `refuseBlocked`: at
    * the preview, a thread beyond the person's rights, or one that would leave a deployment as another,
