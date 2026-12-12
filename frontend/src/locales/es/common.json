@@ -1967,7 +1967,7 @@
       "value_not_found": "Valor eliminado desde entonces",
       "company_inactive": "Empresa desactivada",
       "company_not_found": "Empresa eliminada desde entonces",
-      "company_removal_has_effects": "Empresa que se quita desde la ficha: hay interfaces que dependen de ella",
+      "company_removal_has_effects": "Empresa que se quita desde la ficha: hay interfaces o despliegues que dependen de ella",
       "other": "Otro motivo"
     },
     "tooMany": "Más de 5000 filas: acote los filtros o seleccione menos filas.",

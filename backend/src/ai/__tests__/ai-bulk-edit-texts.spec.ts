@@ -136,8 +136,8 @@ function run() {
     }
   }
   // A company removal that touches interfaces is done from the application page: the refusal says so.
-  assert.equal(BULK_EDIT_REFUSAL_WORDS.en.company_removal_has_effects, 'Company to remove from the application page: interfaces depend on it');
-  assert.equal(BULK_EDIT_REFUSAL_WORDS.fr.company_removal_has_effects, 'Société à retirer depuis la fiche : des interfaces en dépendent');
+  assert.equal(BULK_EDIT_REFUSAL_WORDS.en.company_removal_has_effects, 'Company to remove from the application page: interfaces or deployments depend on it');
+  assert.equal(BULK_EDIT_REFUSAL_WORDS.fr.company_removal_has_effects, 'Société à retirer depuis la fiche : des interfaces ou des déploiements en dépendent');
   testApprovalRefusals();
   console.log('ai-bulk-edit-texts.spec: ok');
 }

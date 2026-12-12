@@ -1967,7 +1967,7 @@
       "value_not_found": "Valeur supprimée depuis",
       "company_inactive": "Société désactivée",
       "company_not_found": "Société supprimée depuis",
-      "company_removal_has_effects": "Société à retirer depuis la fiche : des interfaces en dépendent",
+      "company_removal_has_effects": "Société à retirer depuis la fiche : des interfaces ou des déploiements en dépendent",
       "other": "Autre raison"
     },
     "tooMany": "Plus de 5 000 lignes : resserrez les filtres ou sélectionnez moins de lignes.",
