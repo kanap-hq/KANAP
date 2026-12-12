@@ -126,7 +126,7 @@ export interface PreparedPlanning {
   /**
    * Business days left out when business effort is not counted: for each project that enters, its
    * business effort times what is left of it (1 - progress), projects with business effort only
-   * included; 0 when business effort is counted.
+   * included, rounded to one decimal; 0 when business effort is counted.
    */
   notCountedBusinessDays: number;
 }
@@ -312,5 +312,6 @@ export function preparePlanning(input: PlanningInput): PreparedPlanning {
     };
   });
 
-  return { capacity, items, stalled: [...stalled], excluded, signals, shareGaps, notCountedBusinessDays };
+  // Read as it is by the page, the assistant and the MCP server: one decimal, as the page shows it.
+  return { capacity, items, stalled: [...stalled], excluded, signals, shareGaps, notCountedBusinessDays: Math.round(notCountedBusinessDays * 10) / 10 };
 }

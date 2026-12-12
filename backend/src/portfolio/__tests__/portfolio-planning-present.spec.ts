@@ -177,6 +177,9 @@ function testScoreStartedNotCounted() {
   // 4 days left at 75 % on A, 6 on B (business only, listed out of scope), 2 on C; D on hold is not read.
   assert.equal(named.notCounted.businessDays, 4 * 0.75 + 6 + 2);
   assert.deepEqual(hiddenView.notCounted, named.notCounted, 'the mask changes no number');
+  // One decimal: 10 days at 33 % give 6.7, not 6.700000000000001.
+  const third: PlanningInput = { ...scored, projects: [project(A, 1, { effortIt: 1, effortBusiness: 10, progress: 33, it: lead })] };
+  assert.equal(computeRoadmap(third, 'open').notCounted.businessDays, 6.7);
   const counted = { ...scored, settings: { ...scored.settings, countBusinessEffort: true } };
   assert.equal(presentRoadmap(computeRoadmap(counted, 'open'), { ...data, input: counted }, { readableProjectIds: new Set([A]), readsPersons: false }).notCounted.businessDays, 0);
 

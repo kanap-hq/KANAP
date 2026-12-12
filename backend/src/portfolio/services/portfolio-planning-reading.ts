@@ -250,16 +250,16 @@ export function computeOpeningRoadmap(data: PlanningData): RoadmapResult {
 /**
  * The projects of the roadmap the person reads by name. Whoever reads the portfolio reports reads
  * them all (the reports already name every project); otherwise a Business Contributor reads those
- * she takes part in, everyone else all. `limited`: some project is not read.
+ * she takes part in, everyone else all. `byParticipation`: read under a participation scope.
  */
-export async function readableRoadmapProjects(reader: RoadmapReader, projectIds: string[]): Promise<{ ids: Set<string>; limited: boolean }> {
-  if (hasLevel(reader.access, 'portfolio_reports', 'reader')) return { ids: new Set(projectIds), limited: false };
+export async function readableRoadmapProjects(reader: RoadmapReader, projectIds: string[]): Promise<{ ids: Set<string>; byParticipation: boolean }> {
+  if (hasLevel(reader.access, 'portfolio_reports', 'reader')) return { ids: new Set(projectIds), byParticipation: false };
   const scope = await resolveBusinessContributorScopeForUser(
     { manager: reader.manager, userId: reader.userId, tenantId: reader.tenantId, isAdmin: reader.access.isAdmin },
     'portfolio_projects',
     'reader',
   );
-  return { ids: await idsInScope(reader.manager, 'projects', projectIds, scope), limited: !!scope };
+  return { ids: await idsInScope(reader.manager, 'projects', projectIds, scope), byParticipation: !!scope };
 }
 
 /**

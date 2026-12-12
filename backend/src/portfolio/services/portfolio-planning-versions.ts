@@ -91,7 +91,7 @@ export async function proposeRoadmap(reader: RoadmapReader, body: unknown): Prom
   const inForce = await readRoadmapInForce(reader);
   const loaded = await loadPlanningData(reader, today, inForce);
   const readable = await readableRoadmapProjects(reader, loaded.input.projects.map((p) => p.id));
-  const data = applyExploration(loaded, inForce, exploration, readable.limited ? readable.ids : null);
+  const data = applyExploration(loaded, inForce, exploration, readable.byParticipation ? readable.ids : null);
   return presentRoadmap(computeRoadmap(data.input, 'propose'), data, {
     readableProjectIds: readable.ids,
     readsPersons: hasLevel(reader.access, 'portfolio_reports', 'reader'),

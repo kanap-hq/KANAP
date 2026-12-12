@@ -152,7 +152,8 @@ export interface PlanningRoadmapResponse {
   /**
    * Remaining effort the settings leave out of the calculation, in days. `businessDays`: when
    * `countBusinessEffort` is false, the business effort of every project read and not on hold
-   * (projects with business effort only included) times what is left of it (1 - progress); 0 otherwise.
+   * (projects with business effort only included) times what is left of it (1 - progress), rounded
+   * to one decimal; 0 otherwise.
    */
   notCounted: { businessDays: number };
   missing: PlanningRoadmapMissing;
