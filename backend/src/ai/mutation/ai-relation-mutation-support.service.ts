@@ -47,7 +47,7 @@ import { assertRestrictionAdds } from '../../interfaces/interface-companies';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto, AiPreviewRelationItem } from '../ai.types';
 import { AiMutationAuditOptions, buildAiMutationAudit } from './ai-mutation-audit.util';
-import { companyRemovalCardChanges, companyRemovalRefusal } from './ai-company-removal-card';
+import { companyRemovalCardChanges, companyRemovalRefusal, DEPLOYMENTS_DELETED_LABEL } from './ai-company-removal-card';
 import { firstReturnedRow } from '../../analytics/analytics-context';
 import {
   afterExecutionRollback,
@@ -2236,8 +2236,8 @@ export class AiRelationMutationSupportService {
    * The card of a deployment: the application, the deployment by its label (its environment alone
    * when it suffices, else with its name and companies, in the person's language), each field it
    * changes, before and after, its companies, and the bindings their removal deletes. A creation
-   * shows the values the deployment takes, a deletion the values it takes away (the service refuses
-   * a deployment still used).
+   * shows the values the deployment takes. A deletion shows the deployment deleted and what goes with
+   * it, never its fields one by one (the service refuses a shared deployment still used).
    */
   private presentDeploymentPreview(
     preview: AiMutationPreview,
@@ -2247,29 +2247,44 @@ export class AiRelationMutationSupportService {
     language: AiWriteLanguage,
   ): AiMutationPreviewPresentation {
     const { before, after } = deploymentChange(currentItems, nextItems);
-    const changes: Record<string, AiMutationPreviewChangeDto> = {};
-    // Each field the card changes, an environment by its name; a field left as it is has no line.
-    const valueText = (field: (typeof DEPLOYMENT_FIELDS)[number], item: RelationItem | null) => {
-      const text = item ? deploymentValueText(item.payload[field]) : null;
-      return field === 'environment' && text ? ENVIRONMENT_LABELS[language][text] ?? text : text;
-    };
-    for (const field of DEPLOYMENT_FIELDS) {
-      const from = valueText(field, before);
-      const to = valueText(field, after);
-      if (from === to) continue;
-      changes[field] = { label: DEPLOYMENT_FIELD_LABELS[field], from, to, format: 'text' };
-    }
-    const card = objectValue(preview.mutation_input?.deployment_card) as Partial<DeploymentCard>;
-    const companiesFrom = card.before ? aiDeploymentCardCompanies(card.before, language) : null;
-    const companiesTo = card.after ? aiDeploymentCardCompanies(card.after, language) : null;
-    if (companiesFrom !== companiesTo) changes.companies = { label: 'Companies', from: companiesFrom, to: companiesTo, format: 'text' };
-    Object.assign(changes, companyRemovalCardChanges(this.coerceThreadRemoval(preview.mutation_input?.thread_removal)?.items ?? [], language));
     const action = !before ? 'create' : !after ? 'delete' : 'update';
+    const card = objectValue(preview.mutation_input?.deployment_card) as Partial<DeploymentCard>;
     const code = String((before ?? after)?.payload.environment ?? '');
     const named = action === 'create' ? card.after : card.before;
     const environment = named
       ? aiDeploymentCardLabel(named, ENVIRONMENT_LABELS[language][named.environment] ?? named.environment, language)
       : ENVIRONMENT_LABELS[language][code] ?? code;
+    const changes: Record<string, AiMutationPreviewChangeDto> = {};
+    const threadItems = this.coerceThreadRemoval(preview.mutation_input?.thread_removal)?.items ?? [];
+    if (action === 'delete') {
+      // The deletion and what goes with it: the deployment by its label, its contents counted.
+      Object.assign(changes, companyRemovalCardChanges(threadItems, language));
+      if (!changes.deployments_deleted) {
+        changes.deployments_deleted = {
+          label: DEPLOYMENTS_DELETED_LABEL,
+          from: environment,
+          to: null,
+          format: 'text',
+          relation_items: { from: [{ name: environment, role: null }], to: [] },
+        };
+      }
+    } else {
+      // Each field the card changes, an environment by its name; a field left as it is has no line.
+      const valueText = (field: (typeof DEPLOYMENT_FIELDS)[number], item: RelationItem | null) => {
+        const text = item ? deploymentValueText(item.payload[field]) : null;
+        return field === 'environment' && text ? ENVIRONMENT_LABELS[language][text] ?? text : text;
+      };
+      for (const field of DEPLOYMENT_FIELDS) {
+        const from = valueText(field, before);
+        const to = valueText(field, after);
+        if (from === to) continue;
+        changes[field] = { label: DEPLOYMENT_FIELD_LABELS[field], from, to, format: 'text' };
+      }
+      const companiesFrom = card.before ? aiDeploymentCardCompanies(card.before, language) : null;
+      const companiesTo = card.after ? aiDeploymentCardCompanies(card.after, language) : null;
+      if (companiesFrom !== companiesTo) changes.companies = { label: 'Companies', from: companiesFrom, to: companiesTo, format: 'text' };
+      Object.assign(changes, companyRemovalCardChanges(threadItems, language));
+    }
     const english = { create: ['Create', 'Created'], update: ['Change', 'Changed'], delete: ['Delete', 'Deleted'] }[action];
     let summary = `Preview ${preview.id} ${preview.status}.`;
     switch (preview.status) {

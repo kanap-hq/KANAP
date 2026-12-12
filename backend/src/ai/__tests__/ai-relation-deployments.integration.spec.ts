@@ -184,8 +184,9 @@ async function main() {
     assert.match(inUse.message, /^This shared deployment is still used by 1 server assignment\. Remove its servers/, inUse.message);
     // A deleted deployment: the card says what it takes away, the approval deletes it as the screen.
     const remove = await card({ relation: 'deployments', remove: [{ deployment_id: qa.id }] });
-    assert.deepEqual(changed(remove).environment, ['Test', null]);
-    assert.deepEqual(changed(remove).notes, ['Recette', null]);
+    // Only the deletion: no field of the deployment emptied one by one.
+    assert.deepEqual(Object.keys(remove.changes), ['deployments_deleted'], JSON.stringify(remove.changes));
+    assert.deepEqual(changed(remove).deployments_deleted, ['Test', null]);
     assert.equal((await approve(remove)).status, 'executed');
     assert.ok(!(await rows(seed.appId)).some((row: any) => row.id === qa.id), 'the deployment is deleted');
     const deleted = (await auditOf(qa.id)).at(-1);

@@ -267,6 +267,11 @@ async function main() {
     // Its deletion asked directly takes the same way, its server counted.
     const removed = await card({ relation: 'deployments', remove: [{ deployment_id: s.prodA }] });
     assert.deepEqual(removed.changes.deployments_deleted?.relation_items?.from?.[0]?.contents, { server_assignments: 1 }, JSON.stringify(removed.changes));
+    // A deletion card shows the deletion and what it takes, no field emptied one by one.
+    for (const deletion of [emptied, removed]) {
+      const fields = Object.keys(deletion.changes).filter((key) => !/_deleted$/.test(key));
+      assert.deepEqual(fields, [], JSON.stringify(deletion.changes));
+    }
     assert.ok((await stored(removed)).mutation_input?.thread_removal?.fingerprint, 'the deletion holds the thread\'s fingerprint');
     console.log('  its last company removed, or its deletion asked: the deployment deleted with its server, counted, not undone: OK');
 

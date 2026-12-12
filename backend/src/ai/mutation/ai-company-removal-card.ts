@@ -6,6 +6,9 @@ import { ENVIRONMENT_LABELS } from '../ai-code-names';
 import { aiDeploymentCardLabel } from '../ai-deployment-read';
 import type { AiWriteLanguage } from '../ai-write-texts';
 
+/** The line of the deployments a removal deletes. */
+export const DEPLOYMENTS_DELETED_LABEL = 'Deployments deleted, their only company removed, with their bindings and server assignments';
+
 /**
  * The card lines of the thread of an application's companies removed (`application-company-removal.ts`):
  * the interfaces that lose them, and those deleted with what goes with them; the deployments that lose
@@ -42,7 +45,7 @@ export function companyRemovalCardChanges(items: CompanyRemovalItem[], language:
   line('deployments_restricted', 'Deployments that lose the company',
     items.filter((item) => item.type === 'deployment' && item.action === 'remove_companies').map((item) => ({ name: `${deploymentName(item, item.name)} (${companiesOf(item)})` })));
   // A deployment deleted with what it carries: its server assignments, its bindings and their links to flows, counted.
-  line('deployments_deleted', 'Deployments deleted, their only company removed, with their bindings and server assignments',
+  line('deployments_deleted', DEPLOYMENTS_DELETED_LABEL,
     items.filter((item) => item.type === 'deployment' && item.action === 'delete').map((item) => ({ name: deploymentName(item, item.name), contents: contentsOf(item) })));
   line('bindings_deleted', 'Interface bindings deleted: their deployment would serve none of the interface\'s companies',
     items.filter((item) => item.type === 'binding').map((item) => ({ name: `${named(item)} (${deploymentName(item, environmentName(item.binding?.environment ?? ''))})` })));
