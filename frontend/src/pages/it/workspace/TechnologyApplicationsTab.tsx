@@ -14,6 +14,8 @@ import { RelationRef, RelationsEmpty, RelationsSection, RelationsTable, type Rel
 import RelationAddPicker, { type RelationOption } from '../../../components/workspace/RelationAddPicker';
 import { invalidateTechnologyLinks } from '../components/technologyLinkQueries';
 import TechnologyVersionPicker, { type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
+import DeploymentLabel from '../components/DeploymentLabel';
+import type { DeploymentLabelPieces } from '../../../utils/deploymentLabel';
 
 /** One row of `GET /technologies/:id/applications` (doc/api-reference.md, "Applications"). */
 export type TechnologyApplicationRow = {
@@ -26,6 +28,9 @@ export type TechnologyApplicationRow = {
   external_facing: boolean;
   it_owner_names: string[];
   environment: string | null;
+  /** Hosted: its deployment and the pieces of its label (an environment may hold several). */
+  app_instance_id?: string | null;
+  deployment?: Omit<DeploymentLabelPieces, 'environment'> | null;
   asset_id: string | null;
   asset_name: string | null;
   via_asset_id: string | null;
@@ -173,7 +178,11 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
     { key: 'name', header: t('workspace.technology.applications.columns.application'), render: (row) => <span title={row.application_name ?? undefined}>{row.application_name ?? dash}</span> },
     {
       key: 'environment', header: t('workspace.technology.applications.columns.environment'), width: 110, hideOrder: 4,
-      render: (row) => (row.environment ? t(`enums.environment.${snakeToCamel(row.environment)}`, { defaultValue: row.environment }) : dash),
+      render: (row) => {
+        if (!row.environment) return dash;
+        const environment = t(`enums.environment.${snakeToCamel(row.environment)}`, { defaultValue: row.environment });
+        return row.deployment ? <DeploymentLabel deployment={{ environment: row.environment, ...row.deployment }} environment={environment} /> : environment;
+      },
     },
     { key: 'criticality', header: t('workspace.technology.applications.columns.criticality'), width: 100, render: (row) => criticality(row.criticality) },
     {
@@ -265,7 +274,7 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
             ariaLabel={title}
             columns={columns}
             rows={rows}
-            rowKey={(row) => `${row.kind}:${row.link_id ?? ''}:${row.application_id}:${row.environment ?? ''}:${row.asset_id ?? ''}:${row.via_asset_id ?? ''}:${row.technology_version_id ?? ''}`}
+            rowKey={(row) => `${row.kind}:${row.link_id ?? ''}:${row.application_id}:${row.environment ?? ''}:${row.app_instance_id ?? ''}:${row.asset_id ?? ''}:${row.via_asset_id ?? ''}:${row.technology_version_id ?? ''}`}
             rowHref={(row) => `/it/applications/${row.application_reference || row.application_id}/overview`}
             onRemove={canManage ? (row) => { void remove(row); } : undefined}
             canRemove={(row) => withdrawRows.has(row)}

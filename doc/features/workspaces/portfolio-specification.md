@@ -192,6 +192,9 @@ Projects may exist without a source Request to accommodate fast-track executive 
 | Target delivery date | Date | From Request, editable |
 | Planned start | Date | User-defined; required before transition to In progress |
 | Planned end | Date | User-defined; required before transition to In progress |
+| Deadline | Date | Optional; the date the project must be delivered by. Members only |
+| Not before | Date | Optional; the project starts no earlier than this date, never after the deadline (equal accepted). Members only |
+| Scheduling mode | Enum | `collaborative` (default: the team works on the project together) or `independent` (each contributor on their own). Members only |
 | Actual start | Date | Auto when status → In progress |
 | Actual end | Date | Auto when status → Done |
 
@@ -407,7 +410,7 @@ The Activity model supports three entry types:
 
 - **Tasks:** `title`, `description`, `status`, `task_type_id`, `priority_level`, `creator_id`, `assignee_user_id`, `start_date`, `due_date`, `labels`, `phase_id`, `source_id`, `category_id`, `stream_id`, `company_id`, plus synthetic `related_to` on context change.
 - **Requests:** `name`, `purpose`, `requestor_id`, `target_delivery_date`, classification/org fields, sponsors/leads, analysis fields (`current_situation`, `expected_benefits`, `risks`, `feasibility_review`), and sub-entity diffs (`business_team`, `it_team`, `dependency`, `capex_items`, `opex_items`).
-- **Projects:** `name`, `purpose`, classification/org fields, sponsors/leads, `planned_start`, `planned_end`, `execution_progress`, effort fields, effort-allocation mode fields, and sub-entity diffs (`business_team`, `it_team`, `dependency`, `capex_items`, `opex_items`, `phase`, `phase.<phaseId>.<field>`, `task_created`, `created_from_request`).
+- **Projects:** `name`, `scheduling_mode`, `purpose`, classification/org fields, sponsors/leads, `planned_start`, `planned_end`, `deadline`, `not_before`, `execution_progress`, effort fields, effort-allocation mode fields, and sub-entity diffs (`business_team`, `it_team`, `dependency`, `capex_items`, `opex_items`, `phase`, `phase.<phaseId>.<field>`, `task_created`, `created_from_request`).
 - **Scoring (requests/projects):** `priority_score` when the score moves numerically, plus `criteria_values` as readable before/after labels of the criteria that changed — never the raw criterion/value identifier maps.
 - **Managed documents (requests/projects):** `document_updated` holding the slot key (`purpose`, `risks_mitigations`), which the UI labels in the reader's language.
 - **Scoring overrides (requests/projects):** `priority_override`, `override_value`, `override_justification`, `priority_score`.

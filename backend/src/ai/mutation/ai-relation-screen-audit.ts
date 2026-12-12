@@ -321,8 +321,9 @@ const SCREEN_TRACES: Readonly<Record<string, ScreenTrace>> = {
  * Taken elsewhere by the approval, the screen's way: a budget line's relations, contacts and links
  * (`lockBudgetLine`, `FOR NO KEY UPDATE` on the line, first); an asset's relations (the clusters
  * then the asset, `applyPlacementRules`); an application's server assignments (the clusters,
- * `lockAssignmentClusters`); an application's deployments (their rows `FOR UPDATE`, which the
- * Deployments tab's update and deletion take too). The other screens lock no record row (an
+ * `lockAssignmentClusters`); an application's deployments (`lockApplicationDeployments`: the guided
+ * removal's locks when a deployment's companies change, then the application `FOR NO KEY UPDATE`,
+ * which the Deployments tab's writers take first, then the deployment rows). The other screens lock no record row (an
  * application's support contacts, an asset's support contacts and web links, a supplier's, a
  * contract's and a site's contacts and links, a site's sub-locations): neither does the approval.
  */

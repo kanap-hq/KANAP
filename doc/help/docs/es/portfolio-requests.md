@@ -363,6 +363,7 @@ El flujo de conversión le permite:
 
 - confirmar o ajustar el nombre del proyecto
 - establecer fechas de inicio y fin planificadas
+- fijar una fecha límite, propuesta a partir de la fecha de entrega objetivo de la solicitud
 - revisar el texto actual del Propósito
 - arrastrar el esfuerzo IT y de Negocio estimado derivado de las entradas de evaluación de la solicitud
 

@@ -19,6 +19,7 @@ import {
 } from '../common/csv';
 import type { ExportFileFormat } from '../common/xlsx';
 import { clusterMembershipsOf, clusterNamesText, lockAssetNames } from './asset-rules';
+import { servedCompaniesOf } from '../app-asset-assignments/served-companies';
 import { assetEnvironmentLabel } from './asset-environments';
 import { assetCsvConfig } from './asset-csv.config';
 import { inIdOrder } from '../common/pagination';
@@ -83,9 +84,12 @@ export class AssetsCsvService {
         if (!option) return code;
         return shippedLabelIn('ipAddressTypes', option, opts.language) ?? (option.label || code);
       };
+      // The companies it serves, computed from the deployments it runs (export only).
+      const served = await servedCompaniesOf(manager, tenantId, assets.map((asset) => asset.id));
       for (const asset of assets) {
         asset.operating_system = labels.get(asset.id) ?? null;
         asset.cluster = clusterNamesText(memberships.get(asset.id));
+        (asset as any).served_companies = (served.get(asset.id) ?? []).map((company) => company.name).join(', ');
         exportCatalogLabelsIn(asset, {
           kind: { list: 'serverKinds', options: settings.serverKinds },
           status: { list: 'lifecycleStates', options: settings.lifecycleStates },

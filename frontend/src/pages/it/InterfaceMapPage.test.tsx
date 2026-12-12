@@ -289,6 +289,31 @@ describe('InterfaceMapPage connection card', () => {
   });
 });
 
+describe('InterfaceMapPage bindings in the panel', () => {
+  beforeEach(() => { get.mockReset(); });
+
+  const binding = (source: Record<string, unknown> | null, target: Record<string, unknown> | null) => ({
+    id: 'bind-1', interface_id: 'if-1', leg_id: 'leg-1', leg_type: 'direct', from_role: 'source', to_role: 'target', environment: 'dev',
+    source_application_id: 'app-1', target_application_id: 'app-2', integration_tool_application_id: null, status: 'active',
+    source_endpoint: null, target_endpoint: null, trigger_details: null, env_job_name: null, authentication_mode: null,
+    monitoring_url: null, env_notes: null, source_deployment: source, target_deployment: target,
+  });
+
+  it('names the deployments a binding joins when their environment holds several', async () => {
+    const source = { environment: 'dev', name: 'Takeover', companies: [{ id: 'c-2', name: 'Kaas BV' }], shared: false, alone: false };
+    const target = { environment: 'dev', name: null, companies: [], shared: true, alone: true };
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', { ...LINKED_MAP, bindings: [binding(source, target)] } as typeof LINKED_MAP);
+    expect(await screen.findByText(/Takeover · Kaas BV → /)).toBeTruthy();
+  });
+
+  it('adds no deployment line when the environment suffices', async () => {
+    const alone = { environment: 'dev', name: null, companies: [], shared: true, alone: true };
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', { ...LINKED_MAP, bindings: [binding(alone, alone)] } as typeof LINKED_MAP);
+    await screen.findByText('pages.interfaceMap.endpointsEnv');
+    expect(screen.getAllByText(/ → /).map((line) => line.textContent)).toEqual([expect.stringMatching(/^CheeseTrack → Billing/)]);
+  });
+});
+
 describe('InterfaceMapPage connection map link', () => {
   beforeEach(() => { get.mockReset(); });
 

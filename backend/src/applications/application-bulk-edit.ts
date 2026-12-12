@@ -45,7 +45,7 @@ import {
  * hold, gone since the count) is counted for it under the writer's code, in lower case without its
  * `APPLICATION_` prefix (`company_inactive`), and leaves it as it was; the others are written. Any
  * refusal that writer adds is reported the same way. A company whose removal takes something with it
- * (its interfaces, `application-company-removal.ts`) is never removed here: the change in bulk never
+ * (its interfaces, deployments or bindings, `application-company-removal.ts`) is never removed here: the change in bulk never
  * runs that thread, the application is refused (`company_removal_has_effects`) and its page does it.
  */
 

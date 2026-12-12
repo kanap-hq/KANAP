@@ -106,7 +106,8 @@ async function run() {
     assert.ok(!/Secret/.test(JSON.stringify(bcAsset)), 'contributor: nothing unseen on the asset');
     // The answer says the lists are partial, so that a short list does not read as "only these".
     assert.deepEqual(notes(await lineDetail(bcId)), { withheld: [], partial: ['linked_applications', 'projects'] }, 'contributor: the line lists said partial');
-    assert.deepEqual(notes(await assetDetail(bcId)), { withheld: [], partial: ['projects'] }, 'contributor: the asset projects said partial');
+    // The companies a server serves are read with the right on companies, which a contributor lacks: withheld, as an application's companies.
+    assert.deepEqual(notes(await assetDetail(bcId)), { withheld: ['served_companies'], partial: ['projects'] }, 'contributor: the asset projects said partial');
     console.log('  a Business Contributor sees the linked records of their participation: OK');
 
     const readerLine = await lineOf(readerId);

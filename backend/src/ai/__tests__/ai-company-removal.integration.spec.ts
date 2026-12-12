@@ -51,7 +51,7 @@ async function inTenant(fn: (env: Env) => Promise<void>) {
       m.getRepository(Application), m.getRepository(InterfaceBinding), settings] as const;
     const interfacesCrud = new InterfacesCrudService(...repos, audit, { deleteForEntity: async () => {} } as any, {} as any, {} as any);
     const bindings = new InterfaceBindingsManagementService(...repos, audit);
-    const interfaces = { delete: interfacesCrud.delete.bind(interfacesCrud), bulkReplaceCompanies: bindings.bulkReplaceCompanies.bind(bindings) };
+    const interfaces = { delete: interfacesCrud.delete.bind(interfacesCrud), bulkReplaceCompanies: bindings.bulkReplaceCompanies.bind(bindings), previewCompanies: bindings.previewCompanies.bind(bindings) };
     const owners = new ApplicationsOwnersService(m.getRepository(Application), audit, interfaces as any);
     const kad = new AiRelationMutationSupportService(audit, undefined as any, new AiTaskMutationSupportService(), settings,
       undefined, undefined, undefined, undefined, owners, interfaces as any);
@@ -118,7 +118,7 @@ async function testApplicationCompanyRemoval() {
     const context = { manager: env.m, tenantId: env.tenantId, userId: admin } as any;
     const prepared = await env.kad.prepareUpdatePreview(context, ask);
     const card = env.kad.presentPreview(preview(prepared));
-    assert.match(String(card.changes.interfaces_deleted?.from), /Armor feed \(1 legs\)/, 'the card names the interface deleted, for the model in English');
+    assert.match(String(card.changes.interfaces_deleted?.from), /Armor feed \(1 leg\)/, 'the card names the interface deleted, for the model in English');
     // The card words the contents in the person's language: the item keeps the name alone and the counts apart.
     const deletedItem = card.changes.interfaces_deleted?.relation_items?.from[0];
     assert.match(String(deletedItem?.name), /Armor feed$/, 'the name alone');

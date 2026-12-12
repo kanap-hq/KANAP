@@ -59,11 +59,11 @@ import {
 } from './portfolio-relations.service';
 
 /**
- * The fields the screens let a contributor change: the purpose (project page), the planned dates
- * (the Gantt of the planning page) and the scheduling mode (its roadmap). Every other field needs
- * `member` (`canManage` on the project page).
+ * The fields the screens let a contributor change: the purpose (project page) and the planned dates
+ * (the Gantt of the planning page). Every other field needs `member` (`canManage` on the project
+ * page), the scheduling mode, the deadline and the "not before" date included.
  */
-const CONTRIBUTOR_PROJECT_FIELDS = new Set(['purpose', 'planned_start', 'planned_end', 'scheduling_mode']);
+const CONTRIBUTOR_PROJECT_FIELDS = new Set(['purpose', 'planned_start', 'planned_end']);
 
 /** 403 naming the fields a contributor sent that the project page keeps for members. */
 function assertContributorProjectFields(ctx: TenantRequest, body: Record<string, unknown>): void {
@@ -73,7 +73,7 @@ function assertContributorProjectFields(ctx: TenantRequest, body: Record<string,
     throw moduleRightRequired(
       'portfolio_projects',
       'member',
-      `Changing ${refused.join(', ')} needs the member level on projects. A contributor can change the purpose, the planned dates and the scheduling mode.`,
+      `Changing ${refused.join(', ')} needs the member level on projects. A contributor can change the purpose and the planned dates.`,
     );
   }
 }

@@ -406,7 +406,10 @@ describe('formatAuditValue', () => {
     expect(formatAuditValue('in_progress', 'phase_status', project('en')).text).toBe('In progress');
     expect(formatAuditValue('achieved', 'milestone_status', project('fr')).text).toBe('Atteint');
     expect(formatAuditValue('fast_track', 'origin', project('en')).text).toBe('Fast-track');
-    expect(formatAuditValue('collaborative', 'scheduling_mode', project('fr')).text).toBe('Collaboratif');
+    expect(formatAuditValue('collaborative', 'scheduling_mode', project('fr')).text).toBe('Ensemble');
+    expect(formatAuditValue('independent', 'scheduling_mode', project('en')).text).toBe('Each on their own');
+    // The mode's field, as the property panel names it.
+    expect(auditFieldLabel('scheduling_mode', project('en').t, 'portfolio_projects')).toBe('Teamwork');
     expect(formatAuditValue('manual', 'it_effort_allocation_mode', project('en')).text).toBe('Manual');
     expect(formatAuditValue('auto', 'business_effort_allocation_mode', project('en')).text).toBe('Automatic');
     expect(formatAuditValue('business', 'category', project('en')).text).toBe('Business');
@@ -1092,6 +1095,22 @@ describe('values the screens write that the detail read raw', () => {
     const text = formatAuditValue([{ relation_type: 'contains', related_asset_id: uuid, __secret: 'z', search_text: 'noise', metadata: { notes: 'x' } }],
       'relations', context({ table: 'asset_relations', referencedRecords: { [uuid]: { ref: 'AST-1', name: 'Rack' } } })).text;
     expect(text).toBe('Relation type: Contains · Related asset: AST-1 Rack · Additional data: (Notes: x)');
+  });
+
+  it('names a deployment among several of its environment by its application, then its label', () => {
+    const deployment = { environment: 'prod', name: 'Europe', companies: [{ id: 'c-1', name: 'Fromage SA' }], shared: false };
+    const text = formatAuditValue(uuid, 'app_instance_id', context({
+      table: 'app_asset_assignments',
+      referencedRecords: { [uuid]: { ref: 'APP-3', name: 'CheeseTrack', deployment } },
+    })).text;
+    expect(text).toBe('APP-3 CheeseTrack · Prod · Europe · Fromage SA');
+  });
+
+  it('names the source and target deployments of an interface binding by their label', () => {
+    const deployment = { environment: 'prod', name: null, companies: [{ id: 'c-2', name: 'Kaas BV' }], shared: false };
+    const named = context({ table: 'interface_bindings', referencedRecords: { [uuid]: { ref: 'APP-11', name: 'Ledger', deployment } } });
+    expect(formatAuditValue(uuid, 'source_instance_id', named).text).toBe('APP-11 Ledger · Prod · Kaas BV');
+    expect(formatAuditValue(uuid, 'target_instance_id', named).text).toBe('APP-11 Ledger · Prod · Kaas BV');
   });
 
   it('reads a scoring criterion\'s values as its dialog names them', () => {

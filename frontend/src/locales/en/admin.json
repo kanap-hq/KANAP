@@ -635,6 +635,7 @@
       "period_start": "Period start",
       "personal_data_affected": "Personal data affected",
       "planned_end": "Planned end",
+      "not_before": "Not before",
       "planned_start": "Planned start",
       "predecessor_id": "Predecessor",
       "primary_role": "Primary role",
@@ -929,7 +930,7 @@
       "override_value": "Override value",
       "priority_override": "Priority override",
       "priority_score": "Priority score",
-      "scheduling_mode": "Scheduling mode",
+      "scheduling_mode": "Teamwork",
       "source_request_id": "Created from request",
       "requestor_id": "Requestor",
       "target_delivery_date": "Target delivery date",
@@ -1774,7 +1775,8 @@
         "first": "Budget frozen at the first move to In progress",
         "manual": "Budget frozen by hand",
         "redone": "Budget frozen again"
-      }
+      },
+      "deployment": "{{deployment}} deployment"
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."
@@ -1804,6 +1806,7 @@
     "sources": {
       "ai_chat": "AI chat",
       "budget_file": "Budget file import",
+      "company_removal": "Company removal",
       "import": "Import",
       "screen": "Screen",
       "system": "System",
@@ -1854,6 +1857,7 @@
       "analytics_linked_values": "Linked values",
       "app_asset_assignments": "Deployment assets",
       "app_instances": "Deployments",
+      "app_instance_companies": "Deployment companies",
       "application_attachments": "Application attachments",
       "application_business_processes": "Application business processes",
       "application_capex_items": "Application CAPEX lines",

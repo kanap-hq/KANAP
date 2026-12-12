@@ -300,7 +300,7 @@ async function testApplicationContextOmitsLegacyEnvironment() {
     getKnowledgeContextForEntity: async () => ({ access: 'none', total: 0, groups: [] }),
   };
 
-  const run = async (instances: Array<{ environment: string }>) => {
+  const run = async (instances: Array<{ id: string; environment: string }>) => {
     const sqlSeen: string[] = [];
     const context = createContext(async (sql, params) => {
       sqlSeen.push(sql);
@@ -331,7 +331,7 @@ async function testApplicationContextOmitsLegacyEnvironment() {
           retired_date: null,
         }];
       }
-      if (/SELECT ai\.environment/.test(sql)) {
+      if (/SELECT ai\.id, ai\.environment/.test(sql)) {
         assert.match(sql, /ai\.tenant_id = \$2/);
         assert.equal(params?.[0], applicationId);
         assert.equal(params?.[1], context.tenantId);
@@ -341,7 +341,7 @@ async function testApplicationContextOmitsLegacyEnvironment() {
       return [];
     });
     const result = await service.getEntityContext(context, { entity_type: 'applications', entity_id: applicationId });
-    assert.ok(sqlSeen.some((sql) => /SELECT ai\.environment/.test(sql)), 'the context reads the deployments');
+    assert.ok(sqlSeen.some((sql) => /SELECT ai\.id, ai\.environment/.test(sql)), 'the context reads the deployments');
     return result;
   };
 
@@ -349,7 +349,7 @@ async function testApplicationContextOmitsLegacyEnvironment() {
   assert.equal(bare.entity.metadata?.environment, undefined);
   assert.equal(bare.entity.metadata?.environments, null);
 
-  const deployed = await run([{ environment: 'dev' }, { environment: 'prod' }]);
+  const deployed = await run([{ id: randomUUID(), environment: 'dev' }, { id: randomUUID(), environment: 'prod' }]);
   assert.equal(deployed.entity.metadata?.environment, undefined);
   assert.equal(deployed.entity.metadata?.environments, 'dev, prod');
 }

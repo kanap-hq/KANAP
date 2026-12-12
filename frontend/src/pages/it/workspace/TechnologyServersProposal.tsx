@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { snakeToCamel } from '../../../lib/snakeToCamel';
 import type { DeploymentServer } from './ApplicationRelationsTab';
+import { deploymentLabelFull } from '../../../utils/deploymentLabel';
 
 type Props = {
   anchorEl: HTMLElement;
@@ -56,7 +57,9 @@ export default function TechnologyServersProposal({ anchorEl, align = 'left', te
     setSaving(false);
   };
   const details = (server: DeploymentServer) => [
-    ...server.environments.map((env) => t(`enums.environment.${snakeToCamel(env)}`, { defaultValue: env })),
+    ...(server.deployments
+      ? server.deployments.map((deployment) => deploymentLabelFull(t, deployment, t(`enums.environment.${snakeToCamel(deployment.environment)}`, { defaultValue: deployment.environment })))
+      : server.environments.map((env) => t(`enums.environment.${snakeToCamel(env)}`, { defaultValue: env }))),
     ...server.roles.map((role) => labelFor('serverRole', role) || role),
   ].join(', ');
 

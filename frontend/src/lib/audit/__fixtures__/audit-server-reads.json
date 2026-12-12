@@ -4,6 +4,7 @@
     "analytics_axes",
     "analytics_categories",
     "app_asset_assignments",
+    "app_instance_companies",
     "app_instances",
     "application_attachments",
     "application_business_processes",
@@ -218,6 +219,14 @@
       "tenant_id": null,
       "updated_at": null
     },
+    "app_instance_companies": {
+      "app_instance_id": null,
+      "application_id": "application",
+      "company_id": "company",
+      "created_at": null,
+      "id": null,
+      "tenant_id": null
+    },
     "app_instances": {
       "application_id": "application",
       "base_url": null,
@@ -227,6 +236,7 @@
       "id": null,
       "lifecycle": null,
       "mfa_supported": null,
+      "name": null,
       "notes": null,
       "region": null,
       "sso_enabled": null,
@@ -1339,6 +1349,7 @@
       "company_id": "company",
       "created_at": null,
       "criteria_values": null,
+      "deadline": null,
       "department_id": "department",
       "estimated_effort_business": null,
       "estimated_effort_it": null,
@@ -1349,6 +1360,7 @@
       "it_sponsor_id": "user",
       "item_number": null,
       "name": null,
+      "not_before": null,
       "origin": null,
       "override_justification": null,
       "override_value": null,
@@ -2145,6 +2157,28 @@
         "kind": "date"
       }
     },
+    "app_instance_companies": {
+      "app_instance_id": {
+        "kind": "id"
+      },
+      "application_id": {
+        "kind": "reference",
+        "family": "application"
+      },
+      "company_id": {
+        "kind": "reference",
+        "family": "company"
+      },
+      "created_at": {
+        "kind": "date"
+      },
+      "id": {
+        "kind": "id"
+      },
+      "tenant_id": {
+        "kind": "id"
+      }
+    },
     "app_instances": {
       "application_id": {
         "kind": "reference",
@@ -2191,6 +2225,9 @@
       },
       "mfa_supported": {
         "kind": "boolean"
+      },
+      "name": {
+        "kind": "text"
       },
       "notes": {
         "kind": "text"
@@ -6260,6 +6297,9 @@
       "criteria_values": {
         "kind": "json"
       },
+      "deadline": {
+        "kind": "date"
+      },
       "department_id": {
         "kind": "reference",
         "family": "department"
@@ -6296,6 +6336,9 @@
       },
       "name": {
         "kind": "text"
+      },
+      "not_before": {
+        "kind": "date"
       },
       "origin": {
         "kind": "code",
@@ -8147,6 +8190,7 @@
     "ai_settings.chat_model_config_id",
     "allocation_rules.company_ids",
     "app_asset_assignments.app_instance_id",
+    "app_instance_companies.app_instance_id",
     "application_technologies.technology_version_id",
     "asset_relations.relations",
     "asset_technologies.technology_version_id",
@@ -9088,6 +9132,7 @@
     "analytics_axes",
     "analytics_categories",
     "app_asset_assignments",
+    "app_instance_companies",
     "app_instances",
     "application_attachments",
     "application_business_processes",
@@ -9315,6 +9360,7 @@
     "analytics_linked_fields",
     "analytics_linked_values",
     "app_asset_assignments",
+    "app_instance_companies",
     "app_instances",
     "application_attachments",
     "application_business_processes",

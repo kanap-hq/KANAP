@@ -121,9 +121,9 @@ async function main() {
     const create = await card({ relation: 'deployments', add: [body] });
     assert.equal(create.status, 'pending');
     assert.deepEqual(changed(create), {
-      environment: [null, 'qa'], lifecycle: [null, 'active'], sso_enabled: [null, 'Yes'], mfa_supported: [null, 'No'], base_url: [null, 'https://qa.example.test'],
+      environment: [null, 'QA'], lifecycle: [null, 'active'], sso_enabled: [null, 'Yes'], mfa_supported: [null, 'No'], base_url: [null, 'https://qa.example.test'],
     });
-    assert.match(create.summary, /Create the QA deployment of application "APP-1 - Caisse"/);
+    assert.match(create.summary, /Create a deployment of application "APP-1 - Caisse" \(QA\)/);
     assert.equal((await rows(seed.appId)).length, 1, 'the card wrote no deployment');
     assert.equal((await approve(create)).status, 'executed');
     const qa = (await rows(seed.appId)).find((row: any) => row.environment === 'qa');
@@ -148,7 +148,7 @@ async function main() {
 
     // A change, its environment included: the card names the deployment and each field changed.
     const update = await card({ relation: 'deployments', add: [{ deployment_id: qa.id, environment: 'test', notes: 'Recette' }] });
-    assert.deepEqual(changed(update), { environment: ['qa', 'test'], notes: [null, 'Recette'] });
+    assert.deepEqual(changed(update), { environment: ['QA', 'Test'], notes: [null, 'Recette'] });
     assert.equal((await approve(update)).status, 'executed');
     const test = (await rows(seed.appId)).find((row: any) => row.id === qa.id);
     assert.equal(test.environment, 'test');
@@ -181,11 +181,12 @@ async function main() {
 
     // A deployment used by a server is not deleted: the service's refusal, at the card.
     const inUse = await refusal(() => card({ relation: 'deployments', remove: [{ deployment_id: seed.prodId }] }));
-    assert.match(inUse.message, /server assignments/);
+    assert.match(inUse.message, /^This shared deployment is still used by 1 server assignment\. Remove its servers/, inUse.message);
     // A deleted deployment: the card says what it takes away, the approval deletes it as the screen.
     const remove = await card({ relation: 'deployments', remove: [{ deployment_id: qa.id }] });
-    assert.deepEqual(changed(remove).environment, ['test', null]);
-    assert.deepEqual(changed(remove).notes, ['Recette', null]);
+    // Only the deletion: no field of the deployment emptied one by one.
+    assert.deepEqual(Object.keys(remove.changes), ['deployments_deleted_direct'], JSON.stringify(remove.changes));
+    assert.deepEqual(changed(remove).deployments_deleted_direct, ['Test', null]);
     assert.equal((await approve(remove)).status, 'executed');
     assert.ok(!(await rows(seed.appId)).some((row: any) => row.id === qa.id), 'the deployment is deleted');
     const deleted = (await auditOf(qa.id)).at(-1);

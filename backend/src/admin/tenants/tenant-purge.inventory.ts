@@ -147,6 +147,8 @@ export const TENANT_PURGE_TABLES = [
   'application_contracts',
   'application_spend_items',
   'application_departments',
+  // A deployment's companies name the application's companies (a key without cascade).
+  'app_instance_companies',
   'application_companies',
   'application_owners',
   'application_data_residency',

@@ -164,6 +164,110 @@ describe('DeploymentsEditor servers', () => {
     expect(screen.getByText('1 Jan 2026')).toBeTruthy();
   });
 
+  it('names each deployment of an environment by its label, and creates a second one with its name and companies', async () => {
+    apiGet.mockImplementation((url: string) => (url === '/companies/lookup'
+      ? Promise.resolve({ data: { items: [{ id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas BV' }], has_more: false } })
+      : routeGets(url)));
+    apiPost.mockResolvedValue({ data: {} });
+    render(withProviders(
+      <DeploymentsEditor
+        applicationId="app-1"
+        companyIds={['c-1', 'c-2']}
+        deployments={[
+          { ...deployment, id: 'dep-a', companies: [], shared: true, alone: false },
+          { ...deployment, id: 'dep-b', name: 'Europe', companies: [{ id: 'c-1', name: 'Fromage SA' }], shared: false, alone: false },
+        ]}
+        onRefresh={vi.fn()}
+      />,
+    ));
+    expect(await screen.findByText('Prod · Europe')).toBeInTheDocument();
+    expect(screen.getByText('Prod')).toBeInTheDocument();
+    expect(screen.getByText('All companies of the application')).toBeInTheDocument();
+    expect(screen.getByText('Fromage SA')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add deployment' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), { target: { value: 'Benelux' } });
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Companies' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Kaas BV' }));
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/applications/app-1/deployments', expect.objectContaining({
+      environment: 'pre_prod',
+      name: 'Benelux',
+      company_ids: ['c-2'],
+    })));
+  });
+
+  it.each([false, true])('shows the companies of a deployment alone in its environment, sorted and shortened, in place of its URL (read only: %s)', async (readOnly) => {
+    render(withProviders(
+      <DeploymentsEditor
+        applicationId="app-1"
+        companyIds={['c-1', 'c-2', 'c-3']}
+        readOnly={readOnly}
+        deployments={[{
+          ...deployment,
+          base_url: 'https://prod.example',
+          sso_enabled: true,
+          companies: [{ id: 'c-3', name: 'Queso SL' }, { id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas BV' }],
+          shared: false,
+          alone: true,
+        }]}
+        onRefresh={vi.fn()}
+      />,
+    ));
+    expect(await screen.findByText('Prod')).toBeInTheDocument();
+    expect(screen.getByText('Companies')).toBeInTheDocument();
+    expect(screen.getByLabelText('Fromage SA, Kaas BV, Queso SL').textContent).toBe('Fromage SA, Kaas BV +1');
+    expect(screen.queryByText('https://prod.example')).toBeNull();
+    expect(screen.queryByText('SSO')).toBeNull();
+  });
+
+  it('shows no companies for an application without any', async () => {
+    renderEditor(true, undefined, [{ ...deployment, companies: [], shared: true, alone: true }]);
+    expect(await screen.findByText('Prod')).toBeInTheDocument();
+    expect(screen.queryByText('Companies')).toBeNull();
+    expect(screen.queryByText('All companies of the application')).toBeNull();
+  });
+
+  it('shows what a company leaving a deployment takes with it, then saves with the fingerprint of what it showed', async () => {
+    apiGet.mockImplementation((url: string) => (url === '/companies/lookup'
+      ? Promise.resolve({ data: { items: [{ id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas BV' }], has_more: false } })
+      : routeGets(url)));
+    const removal = {
+      companies: [{ id: 'c-2', name: 'Kaas BV' }],
+      items: [{ type: 'binding', action: 'delete', id: 'b-1', reference: 'INT-4', name: 'Orders to ERP', companies: [{ id: 'c-2', name: 'Kaas BV' }] }],
+      blockers: [],
+      effects: { unbound_steps: [], unlinked_connections: [] },
+      fingerprint: 'fp-1',
+    };
+    apiPatch.mockReset();
+    apiPatch
+      .mockRejectedValueOnce({ response: { status: 409, data: { code: 'DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS', removal } } })
+      .mockResolvedValueOnce({ data: { id: 'dep-b', deleted: false } });
+    render(withProviders(
+      <DeploymentsEditor
+        applicationId="app-1"
+        companyIds={['c-1', 'c-2']}
+        deployments={[{ ...deployment, id: 'dep-b', companies: [{ id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas BV' }], shared: false, alone: true }]}
+        onRefresh={vi.fn()}
+      />,
+    ));
+    fireEvent.click(await screen.findByRole('button', { name: /^Edit .* deployment$/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Companies' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Kaas BV' }));
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const review = await screen.findByRole('dialog', { name: /Kaas BV/ });
+    expect(within(review).getByRole('link', { name: 'Orders to ERP' })).toBeInTheDocument();
+    fireEvent.click(within(review).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(apiPatch).toHaveBeenLastCalledWith('/app-deployments/dep-b', expect.objectContaining({
+      company_ids: ['c-1'],
+      removal_fingerprint: 'fp-1',
+    })));
+  });
+
   it('lists the deployments in the one environment order and shows their notes', async () => {
     const deployments: DeploymentRecord[] = [
       { ...deployment, id: 'dep-d', environment: 'dev' },

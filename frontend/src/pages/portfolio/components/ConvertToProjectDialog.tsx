@@ -36,6 +36,7 @@ export default function ConvertToProjectDialog({
   const [name, setName] = useState(request.name);
   const [plannedStart, setPlannedStart] = useState<string>('');
   const [plannedEnd, setPlannedEnd] = useState<string>('');
+  const [deadline, setDeadline] = useState<string>('');
   const [effortIt, setEffortIt] = useState<number | null>(null);
   const [effortBusiness, setEffortBusiness] = useState<number | null>(null);
   const [loadingEffort, setLoadingEffort] = useState(false);
@@ -52,6 +53,8 @@ export default function ConvertToProjectDialog({
       setName(request.name);
       setPlannedStart('');
       setPlannedEnd('');
+      // The request's target delivery date is offered as the project's deadline.
+      setDeadline((request.target_delivery_date || '').slice(0, 10));
       setError(null);
       setPurposePreview('');
 
@@ -99,6 +102,7 @@ export default function ConvertToProjectDialog({
       };
       if (plannedStart) body.planned_start = plannedStart;
       if (plannedEnd) body.planned_end = plannedEnd;
+      if (deadline) body.deadline = deadline;
       if (effortIt != null) body.estimated_effort_it = effortIt;
       if (effortBusiness != null) body.estimated_effort_business = effortBusiness;
 
@@ -114,7 +118,7 @@ export default function ConvertToProjectDialog({
     } finally {
       setSaving(false);
     }
-  }, [request.id, name, plannedStart, plannedEnd, effortIt, effortBusiness, onSuccess, t]);
+  }, [request.id, name, plannedStart, plannedEnd, deadline, effortIt, effortBusiness, onSuccess, t]);
 
   return (
     <KanapDialog
@@ -192,6 +196,12 @@ export default function ConvertToProjectDialog({
               valueYmd={plannedEnd}
               onChangeYmd={setPlannedEnd}
             />
+            <DateEUField
+              label={t('portfolio:dialogs.convertToProject.fields.deadline')}
+              valueYmd={deadline}
+              onChangeYmd={setDeadline}
+            />
+            <Box />
             <FormattedNumberField
               label={t('portfolio:dialogs.convertToProject.fields.effortIt')}
               value={effortIt ?? ''}

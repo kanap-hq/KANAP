@@ -202,6 +202,15 @@ export default function InterfacePropertyPanel({
             disabled={disabled}
           />
         </PropertyRow>
+        {!isCreate && (
+          <PropertyRow label={t('it:workspace.interface.fields.companies')}>
+            <InterfaceCompaniesField
+              data={data}
+              canManage={canManage}
+              onReplace={(companyIds) => { void runPersist(() => onReplaceCompanies(companyIds)); }}
+            />
+          </PropertyRow>
+        )}
         <PropertyRow label={t('it:workspace.interface.fields.businessProcess')}>
           <BusinessProcessSelect
             value={data?.business_process_id || null}
@@ -261,13 +270,6 @@ export default function InterfacePropertyPanel({
               disabled={!canManage}
               hideLabel
               textFieldSx={drawerFieldValueSx}
-            />
-          </PropertyRow>
-          <PropertyRow label={t('it:workspace.interface.fields.companies')}>
-            <InterfaceCompaniesField
-              data={data}
-              canManage={canManage}
-              onReplace={(companyIds) => { void runPersist(() => onReplaceCompanies(companyIds)); }}
             />
           </PropertyRow>
         </PropertyGroup>

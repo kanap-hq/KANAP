@@ -367,17 +367,27 @@
         "businessSponsor": "Sponsor métier",
         "category": "Catégorie",
         "company": "Société",
+        "deadline": "Échéance",
         "department": "Département",
         "itContributors": "Contributeurs IT",
         "itLead": "Responsable IT",
         "itSponsor": "Sponsor IT",
+        "notBefore": "Pas avant",
         "origin": "Origine",
         "phase": "Phase",
         "plannedEnd": "Fin prévue",
         "plannedStart": "Début prévu",
+        "schedulingMode": "Travail en équipe",
         "source": "Source",
         "status": "Statut",
         "stream": "Filière"
+      },
+      "hints": {
+        "schedulingMode": "Ensemble, les contributeurs travaillent le projet en même temps ; chacun pour soi, chacun travaille sa part quand il est disponible."
+      },
+      "schedulingModes": {
+        "collaborative": "Ensemble",
+        "independent": "Chacun pour soi"
       },
       "sections": {
         "core": "Propriétés principales",
@@ -506,8 +516,7 @@
           "milestone": "Jalon",
           "name": "Nom",
           "start": "Début",
-          "targetDate": "Date cible",
-          "assignee": "Assigné"
+          "targetDate": "Date cible"
         },
         "messages": {
           "addMilestoneFailed": "Échec de l'ajout du jalon",
@@ -529,7 +538,8 @@
           "baseline": "Référence (capturée au passage En cours)",
           "milestones": "Jalons",
           "phases": "Phases",
-          "projectDates": "Dates du projet"
+          "projectDates": "Dates du projet",
+          "planning": "Planning"
         },
         "states": {
           "noMilestones": "Aucun jalon pour le moment.",
@@ -552,16 +562,15 @@
           "table": "Tableau"
         },
         "summary": {
-          "title": "Chronologie du projet",
+          "title": "Dates réelles et de lancement",
           "actual": "Réel",
           "actualTooltip": "Date à laquelle le statut du projet est passé à En cours",
-          "planned": "Planifié",
-          "plannedTooltip": "Dates cibles définies par le chef de projet lors de la planification",
-          "baseline": "Référence",
-          "baselineAt": "au passage En cours",
-          "baselineTooltip": "Instantané des dates planifiées capturé lorsque le projet est passé à En cours",
+          "baseline": "Prévu au lancement",
+          "baselineTooltip": "Dates prévues telles qu'elles étaient au passage du projet à En cours",
           "varianceLate": "{{days}} j de retard",
-          "varianceEarly": "{{days}} j d'avance"
+          "varianceEarly": "{{days}} j d'avance",
+          "baselineOn": "Prévu au lancement ({{date}})",
+          "endVariance": "Écart sur la fin"
         },
         "zoom": {
           "day": "Jour",
@@ -573,6 +582,27 @@
           "completedWithOpenTasks": "Phase marquée terminée alors que certaines tâches sont encore ouvertes.",
           "endBeforeTaskEnd": "Une tâche liée a une échéance postérieure à la date de fin de la phase.",
           "overdue": "La date de fin de la phase est dépassée mais elle n'est pas terminée."
+        },
+        "strip": {
+          "plannedStart": "Début prévu : {{date}}",
+          "plannedEnd": "Fin prévue : {{date}}",
+          "actualStart": "Début réel : {{date}}",
+          "actualEnd": "Fin réelle : {{date}}",
+          "baselineStart": "Début prévu au lancement : {{date}}",
+          "baselineEnd": "Fin prévue au lancement : {{date}}",
+          "notBefore": "Pas avant : {{date}}",
+          "deadline": "Échéance : {{date}}",
+          "deadlineMissed": "Échéance dépassée : {{date}}",
+          "today": "Aujourd'hui : {{date}}",
+          "legend": {
+            "planned": "Prévu",
+            "actual": "Réel",
+            "baseline": "Prévu au lancement",
+            "notBefore": "Pas avant",
+            "deadline": "Échéance",
+            "deadlineMissed": "Échéance dépassée",
+            "today": "Aujourd'hui"
+          }
         }
       }
     },
@@ -2398,7 +2428,7 @@
         "purpose": "Objectif",
         "requestor": "Demandeur",
         "risks": "Risques",
-        "schedulingMode": "Mode de planification",
+        "schedulingMode": "Travail en équipe",
         "source": "Source",
         "status": "Statut",
         "stream": "Filière",
@@ -2408,7 +2438,9 @@
         "businessEffortAllocationMode": "Mode de ventilation de la charge métier",
         "actualStart": "Début réel",
         "actualEnd": "Fin réelle",
-        "convertedDate": "Converti le"
+        "convertedDate": "Converti le",
+        "deadline": "Échéance",
+        "notBefore": "Pas avant"
       },
       "values": {
         "allDimensionsNotAssessed": "Toutes les dimensions non évaluées",
@@ -2578,6 +2610,7 @@
         "create": "Créer le projet"
       },
       "fields": {
+        "deadline": "Échéance",
         "effortBusiness": "Charge métier (JH)",
         "effortIt": "Charge IT (JH)",
         "plannedEnd": "Fin prévue",

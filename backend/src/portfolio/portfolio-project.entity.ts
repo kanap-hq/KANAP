@@ -12,7 +12,14 @@ export type ProjectStatus =
 export type ProjectOrigin = 'standard' | 'fast_track' | 'legacy';
 
 export type EffortAllocationMode = 'auto' | 'manual';
-export type ProjectSchedulingMode = 'independent' | 'collaborative';
+/**
+ * How a project's team works on it: `collaborative` (together, the default) or `independent`
+ * (each contributor on their own). The only list and the only default: the entity, the services
+ * and the imports read them here.
+ */
+export const PROJECT_SCHEDULING_MODES = ['independent', 'collaborative'] as const;
+export type ProjectSchedulingMode = (typeof PROJECT_SCHEDULING_MODES)[number];
+export const DEFAULT_PROJECT_SCHEDULING_MODE: ProjectSchedulingMode = 'collaborative';
 
 @Entity('portfolio_projects')
 @Index(['tenant_id', 'name'])
@@ -57,7 +64,7 @@ export class PortfolioProject {
   @Column('text', { default: 'waiting_list' })
   status!: ProjectStatus;
 
-  @Column('text', { default: 'independent' })
+  @Column('text', { default: DEFAULT_PROJECT_SCHEDULING_MODE })
   scheduling_mode!: ProjectSchedulingMode;
 
   // === Scoring Section ===
@@ -85,6 +92,14 @@ export class PortfolioProject {
 
   @Column('date', { nullable: true })
   planned_end!: Date | null;
+
+  /** The date the project must be delivered by. */
+  @Column('date', { nullable: true })
+  deadline!: Date | null;
+
+  /** The project starts no earlier than this date; never after the deadline. */
+  @Column('date', { nullable: true })
+  not_before!: Date | null;
 
   @Column('date', { nullable: true })
   actual_start!: Date | null;

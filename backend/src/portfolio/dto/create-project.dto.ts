@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PROJECT_SCHEDULING_MODES } from '../portfolio-project.entity';
 
 /**
  * Valid project status values.
@@ -17,7 +18,7 @@ export const ProjectStatuses = [
  * Valid project origin values.
  */
 export const ProjectOrigins = ['standard', 'fast_track', 'legacy'] as const;
-export const ProjectSchedulingModes = ['independent', 'collaborative'] as const;
+export const ProjectSchedulingModes = PROJECT_SCHEDULING_MODES;
 
 /**
  * Zod schema for creating a portfolio project.
@@ -50,8 +51,8 @@ export const CreateProjectSchema = z.object({
   /** Project status */
   status: z.enum(ProjectStatuses).optional().default('waiting_list'),
 
-  /** Scheduling mode */
-  scheduling_mode: z.enum(ProjectSchedulingModes).optional().default('independent'),
+  /** Scheduling mode; absent, the default of the entity (`DEFAULT_PROJECT_SCHEDULING_MODE`) */
+  scheduling_mode: z.enum(ProjectSchedulingModes).optional(),
 
   /** Priority score (optional) */
   priority_score: z.number().nullable().optional(),
@@ -76,6 +77,12 @@ export const CreateProjectSchema = z.object({
 
   /** Planned end date (YYYY-MM-DD) */
   planned_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').nullable().optional(),
+
+  /** Deadline: the date the project must be delivered by (YYYY-MM-DD) */
+  deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').nullable().optional(),
+
+  /** Not before: the project starts no earlier than this date (YYYY-MM-DD), never after the deadline */
+  not_before: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').nullable().optional(),
 
   /** Baseline start date (YYYY-MM-DD) */
   baseline_start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format').nullable().optional(),

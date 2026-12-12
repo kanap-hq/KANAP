@@ -197,14 +197,16 @@
         "goLive": "Mise en service",
         "endOfLife": "Fin de vie",
         "assignments": "Affectations",
-        "created": "Créé le"
+        "created": "Créé le",
+        "servedCompanies": "Sociétés servies"
       },
       "filters": {
         "noCluster": "(Aucun cluster)",
         "isCluster": "(Est un cluster)",
         "noLocation": "(Aucun site)",
         "noSubLocation": "(Aucun sous-site)",
-        "blank": "(Vide)"
+        "blank": "(Vide)",
+        "noCompany": "Aucune"
       },
       "delete": {
         "toDelete_one": "{{count}} actif sera supprimé :",
@@ -787,7 +789,17 @@
       },
       "duplicated": "Interface dupliquée sous le nom « {{name}} »",
       "thisInterface": "cette interface",
-      "empty": "Aucune interface pour l'instant."
+      "empty": "Aucune interface pour l'instant.",
+      "duplicateCompany": "Pour une société",
+      "duplicateCompanyNone": "Non, garder ses sociétés",
+      "duplicateCopied_one": "Cette liaison est copiée sur les déploiements de la société",
+      "duplicateCopied_other": "Ces liaisons sont copiées sur les déploiements de la société",
+      "duplicateLeftOut_one": "Cette liaison n'est pas copiée",
+      "duplicateLeftOut_other": "Ces liaisons ne sont pas copiées",
+      "duplicateReason": {
+        "tie": "plusieurs déploiements de {{side}} servent la société",
+        "noDeployment": "aucun déploiement de {{side}} ne sert la société"
+      }
     },
     "locations": {
       "title": "Sites",
@@ -1902,7 +1914,11 @@
         "removeFailed": "Échec de la suppression du déploiement",
         "saveAssignmentFailed": "Échec de l'enregistrement du serveur",
         "removeAssignmentFailed": "Échec du retrait du serveur",
-        "baseUrlPlaceholder": "ex. : https://app.example.com"
+        "baseUrlPlaceholder": "ex. : https://app.example.com",
+        "name": "Nom",
+        "namePlaceholder": "ex. : Europe",
+        "companies": "Sociétés",
+        "allCompanies": "Toutes les sociétés de l'application"
       },
       "relations": {
         "noChildApps": "Aucune application enfant liée pour le moment.",
@@ -2174,8 +2190,28 @@
           "document_links_one": "{{count}} document lié",
           "document_links_other": "{{count}} documents liés",
           "connection_links_one": "{{count}} lien vers une connexion",
-          "connection_links_other": "{{count}} liens vers des connexions"
-        }
+          "connection_links_other": "{{count}} liens vers des connexions",
+          "server_assignments_one": "{{count}} serveur",
+          "server_assignments_other": "{{count}} serveurs"
+        },
+        "deployment": {
+          "remove_companies_one": "Ce déploiement perd la société",
+          "remove_companies_other": "Ces déploiements perdent la société",
+          "delete_one": "Ce déploiement est supprimé, cette société était la seule",
+          "delete_other": "Ces déploiements sont supprimés, cette société était la seule"
+        },
+        "binding": {
+          "delete_one": "Cette liaison est supprimée, son déploiement ne servirait plus aucune société de l'interface",
+          "delete_other": "Ces liaisons sont supprimées, leur déploiement ne servirait plus aucune société de l'interface"
+        },
+        "effects": {
+          "unboundSteps_one": "Ce tronçon reste sans liaison",
+          "unboundSteps_other": "Ces tronçons restent sans liaison",
+          "unlinkedConnections_one": "Cette connexion perd son interface",
+          "unlinkedConnections_other": "Ces connexions perdent leur interface"
+        },
+        "blockedServers": "Supprimer ces déploiements retire leurs serveurs, ce qui demande le niveau membre sur l'infrastructure.",
+        "blockedSetTaken": "Un déploiement aurait les mêmes sociétés et le même nom qu'un autre de son environnement. Renommez ou supprimez d'abord l'un d'eux."
       }
     },
     "asset": {
@@ -2253,7 +2289,8 @@
         "hostnamePlaceholder": "ex. : srv-paris-01",
         "aliasesExamplePlaceholder": "ex. : srv-paris-01, srv-paris-02",
         "ipAddressPlaceholder": "ex. : 10.12.34.56",
-        "removeIpAddress": "Retirer l'adresse IP"
+        "removeIpAddress": "Retirer l'adresse IP",
+        "servedCompanies": "Sociétés servies"
       },
       "technologies": {
         "title": "Technologies",
@@ -2984,7 +3021,8 @@
         "flow": "Flux",
         "route": "Route",
         "data": "Données",
-        "applicationsMissing": "Applications manquantes"
+        "applicationsMissing": "Applications manquantes",
+        "openApplication": "Ouvrir l'application"
       },
       "relations": {
         "upstream": "Interfaces en amont",
@@ -3160,12 +3198,20 @@
         "addEnvironment": "Ajouter un environnement",
         "loadingBindings": "Chargement des liaisons…",
         "noEnvironments": "Aucun environnement pour l'instant.",
+        "addEnvironmentBlocked": {
+          "noDeployment": "{{application}} n'a aucun déploiement.",
+          "noMiddlewareDeployment": "Le middleware n'a aucun déploiement.",
+          "noCommonEnvironment": "Les applications n'ont aucun environnement en commun.",
+          "noDeploymentServesCompanies": "Aucun déploiement ne sert une société de l'interface.",
+          "allEnvironmentsAdded": "Tous les environnements possibles sont déjà ajoutés."
+        },
         "bindingIn": "Liaison en {{env}}",
         "noPii": "Pas de PII",
         "deleteBindingMessage": "Supprimer cette liaison d'environnement. Les connexions d'infrastructure liées à cette liaison seront aussi retirées.",
         "deleteEnvironmentMessage_one": "Supprimer {{count}} liaison pour {{env}}.",
         "deleteEnvironmentMessage_other": "Supprimer les {{count}} liaisons pour {{env}}.",
-        "deleteEnvironmentFallback": "Supprimer cet environnement."
+        "deleteEnvironmentFallback": "Supprimer cet environnement.",
+        "outOfRule": "Le déploiement de {{sides}} ne sert aucune société de l'interface."
       }
     },
     "location": {
@@ -3396,6 +3442,9 @@
       "inClusters": "{{host}} fait partie de plusieurs clusters.",
       "placeInCluster": "Placer dans le cluster",
       "hostOnly": "Cet hôte seulement"
+    },
+    "deploymentLabel": {
+      "allCompanies": "toutes les sociétés"
     }
   },
   "enums": {

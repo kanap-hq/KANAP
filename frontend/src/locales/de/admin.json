@@ -635,6 +635,7 @@
       "period_start": "Periodenbeginn",
       "personal_data_affected": "Personenbezogene Daten betroffen",
       "planned_end": "Geplantes Ende",
+      "not_before": "Nicht vor",
       "planned_start": "Geplanter Start",
       "predecessor_id": "Vorgänger",
       "primary_role": "Hauptrolle",
@@ -929,7 +930,7 @@
       "override_value": "Überschreibungswert",
       "priority_override": "Prioritätsüberschreibung",
       "priority_score": "Prioritätsscore",
-      "scheduling_mode": "Planungsmodus",
+      "scheduling_mode": "Teamarbeit",
       "source_request_id": "Erstellt aus Anfrage",
       "requestor_id": "Antragsteller",
       "target_delivery_date": "Ziellieferdatum",
@@ -1774,7 +1775,8 @@
         "first": "Budget beim ersten Wechsel zu In Bearbeitung eingefroren",
         "manual": "Budget manuell eingefroren",
         "redone": "Budget neu eingefroren"
-      }
+      },
+      "deployment": "Bereitstellung {{deployment}}"
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."
@@ -1804,6 +1806,7 @@
     "sources": {
       "ai_chat": "KI-Chat",
       "budget_file": "Import der Budgetdatei",
+      "company_removal": "Entfernen eines Unternehmens",
       "import": "Import",
       "screen": "Bildschirm",
       "system": "System",
@@ -1854,6 +1857,7 @@
       "analytics_linked_values": "Verknüpfte Werte",
       "app_asset_assignments": "Assets der Bereitstellungen",
       "app_instances": "Bereitstellungen",
+      "app_instance_companies": "Unternehmen der Bereitstellungen",
       "application_attachments": "Anwendungsanhänge",
       "application_business_processes": "Geschäftsprozesse von Anwendungen",
       "application_capex_items": "CAPEX-Zeilen von Anwendungen",

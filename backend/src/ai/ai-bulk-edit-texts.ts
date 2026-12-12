@@ -28,7 +28,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     value_not_found: 'Value deleted since',
     company_inactive: 'Company disabled',
     company_not_found: 'Company deleted since',
-    company_removal_has_effects: 'Company to remove from the application page: interfaces depend on it',
+    company_removal_has_effects: 'Company to remove from the application page: interfaces or deployments depend on it',
     other: 'Other reason',
   },
   fr: {
@@ -44,7 +44,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     value_not_found: 'Valeur supprimée depuis',
     company_inactive: 'Société désactivée',
     company_not_found: 'Société supprimée depuis',
-    company_removal_has_effects: 'Société à retirer depuis la fiche : des interfaces en dépendent',
+    company_removal_has_effects: 'Société à retirer depuis la fiche : des interfaces ou des déploiements en dépendent',
     other: 'Autre raison',
   },
   de: {
@@ -60,7 +60,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     value_not_found: 'Wert inzwischen gelöscht',
     company_inactive: 'Unternehmen deaktiviert',
     company_not_found: 'Unternehmen inzwischen gelöscht',
-    company_removal_has_effects: 'Unternehmen auf der Anwendungsseite entfernen: Schnittstellen hängen davon ab',
+    company_removal_has_effects: 'Unternehmen auf der Anwendungsseite entfernen: Schnittstellen oder Bereitstellungen hängen davon ab',
     other: 'Anderer Grund',
   },
   es: {
@@ -76,7 +76,7 @@ export const BULK_EDIT_REFUSAL_WORDS: WordTable = {
     value_not_found: 'Valor eliminado desde entonces',
     company_inactive: 'Empresa desactivada',
     company_not_found: 'Empresa eliminada desde entonces',
-    company_removal_has_effects: 'Empresa que se quita desde la ficha: hay interfaces que dependen de ella',
+    company_removal_has_effects: 'Empresa que se quita desde la ficha: hay interfaces o despliegues que dependen de ella',
     other: 'Otro motivo',
   },
 };

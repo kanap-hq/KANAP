@@ -17,6 +17,7 @@ import {
 } from '../../admin/tenants/__tests__/tenant-reset-test-helpers';
 import { TENANT_RESETTING_CODE } from '../../common/tenancy/request-tenancy.middleware';
 import {
+  checkCompanyDeployments,
   checkContactSuppliers,
   checkDimensions,
   checkExchangeRates,
@@ -39,7 +40,8 @@ import {
 // The sample data load end to end (demo-data-e2e-helpers.ts): the whole application listening on a
 // local port, a trial tenant as activation leaves it, and the real loader calling the API. Then:
 // - the load ends `loaded`, with the landscape (instances, interfaces, bindings, connections)
-//   and the `.example` users of the data set, and no e-mail sent;
+//   and the `.example` users of the data set, and no e-mail sent; the deployments per company of
+//   the data set, again after a second load;
 // - USD has a rate for years N-1 through N+2 and no currency in use is missing one.
 //   The rate sources are pointed at a closed port, so that rate is the loader's
 //   documented manual fallback, not a fetch;
@@ -115,7 +117,8 @@ async function testLoadResetAndFailure() {
     await checkExchangeRates(served.port, hostA, token);
     await checkVmwareLandscape(served.port, a.tenantId, hostA, token);
     await checkVmwareNotes(a.tenantId);
-    lap('VMware landscape checked');
+    await checkCompanyDeployments(a.tenantId);
+    lap('VMware landscape and deployments per company checked');
 
     // A tenant built before this lot: no third host, old notes, a host link to a VM of the
     // cluster, no dependency. A full loader run brings it back in line.
@@ -130,6 +133,7 @@ async function testLoadResetAndFailure() {
     await runLoader(served.loaderEnvs[0]);
     lap('idempotence load ended');
     assert.deepEqual(await vmwareSnapshot(a.tenantId), snapshot, 'a second load changes nothing');
+    await checkCompanyDeployments(a.tenantId);
     assert.deepEqual(await portfolioFingerprint(a.tenantId), portfolio, 'a second load changes nothing in the portfolio story');
     await checkPortfolioStory(served.port, hostA, token, a.tenantId);
     await checkExchangeRates(served.port, hostA, token);
