@@ -67,7 +67,7 @@ async function cardAgainstScreen(tag: string, card: 'field' | 'create' | 'shared
       return services(m).instances.update(w.d, { shared: true }, null, opts(m));
     });
     assert.equal(await progress(kadWork, { party: kad, gate }), 'gated', 'harness: the card holds its locks');
-    const screenWork = race.start(screen, (m) => (card === 'shared'
+    const screenWork = race.start(screen, (m): Promise<unknown> => (card === 'shared'
       ? services(m).owners.replaceCompaniesAndDepartments(w.app, { company_ids: [w.A, w.B] }, null, { manager: m })
       : services(m).instances.update(w.d, { notes: 'screen' }, null, opts(m))));
     assert.equal(await progress(screenWork, { party: screen }), 'blocked', 'the screen waits for the card on the application');
