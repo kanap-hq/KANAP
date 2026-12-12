@@ -1567,7 +1567,7 @@
         "rank": "#",
         "project": "Proyecto",
         "gap": "Desvío",
-        "score": "Puntuación"
+        "score": "Prioridad"
       },
       "projects": "Proyectos de la hoja de ruta",
       "load": "Carga por equipo y persona",
@@ -1631,7 +1631,7 @@
       },
       "a11y": {
         "rank": "puesto {{rank}}",
-        "score": "puntuación {{score}}",
+        "score": "prioridad {{score}}",
         "ends": "termina el {{date}}",
         "late_one": "{{count}} semana de retraso",
         "late_other": "{{count}} semanas de retraso",
@@ -1646,7 +1646,7 @@
         "started": "iniciado",
         "notStarted": "no iniciado",
         "fields": {
-          "priority": "Priority",
+          "priority": "Prioridad",
           "status": "Estado",
           "mode": "Trabajo en equipo",
           "start": "Inicio",

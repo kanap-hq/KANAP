@@ -1567,7 +1567,7 @@
         "rank": "#",
         "project": "Projekt",
         "gap": "Abweichung",
-        "score": "Score"
+        "score": "Priorität"
       },
       "projects": "Projekte der Roadmap",
       "load": "Auslastung nach Team und Person",
@@ -1631,7 +1631,7 @@
       },
       "a11y": {
         "rank": "Rang {{rank}}",
-        "score": "Score {{score}}",
+        "score": "Priorität {{score}}",
         "ends": "endet am {{date}}",
         "late_one": "{{count}} Woche Verspätung",
         "late_other": "{{count}} Wochen Verspätung",
@@ -1646,7 +1646,7 @@
         "started": "begonnen",
         "notStarted": "nicht begonnen",
         "fields": {
-          "priority": "Priority",
+          "priority": "Priorität",
           "status": "Status",
           "mode": "Teamarbeit",
           "start": "Beginn",
