@@ -1,26 +1,31 @@
-application_name;environment;lifecycle;status;base_url;region;zone;notes
-SAP S/4HANA;prod;active;enabled;;;EU-Paris;SAP production instance
-SAP S/4HANA;qa;active;enabled;;;EU-Paris;SAP QA instance for multi-environment showcase
-Salesforce Sales Cloud;prod;active;enabled;;;EU-West;Salesforce production org
-Salesforce Sales Cloud;qa;active;enabled;;;EU-West;Salesforce QA org for multi-environment showcase
-SAP BW/4HANA;prod;active;enabled;;;EU-Paris;SAP BW production
-Power BI;prod;active;enabled;;;EU-West;Power BI production
-HubSpot Marketing Hub;prod;active;enabled;;;EU-West;HubSpot production
-CheeseTrack;prod;active;enabled;;;EU-Paris;CheeseTrack production
-CaveGuard IoT;prod;active;enabled;;;EU-Paris;CaveGuard production
-Cave Monitoring Dashboard;prod;active;enabled;;;EU-Paris;Grafana dashboard production
-Datadog;prod;active;enabled;;;EU-West;Datadog production
-Okta Workforce Identity;prod;active;enabled;;;EU-West;Okta production
-Microsoft 365;prod;active;enabled;;;EU-Global;M365 tenant production
-Workday HCM;prod;active;enabled;;;EU-West;Workday production
-PagerDuty;prod;active;enabled;;;US-East;PagerDuty production
-Talend Data Integration;prod;active;enabled;;;EU-Paris;Talend production runtime
-Talend Data Integration;qa;active;enabled;;;EU-Paris;Talend QA runtime for multi-environment showcase
-Snowflake;prod;active;enabled;;;EU-Central;Snowflake production warehouse
-Fromage B2B Portal;prod;active;enabled;https://b2b.fromage-co.example;;EU-Paris;B2B portal production instance
-QualityLab LIMS;prod;active;enabled;;;EU-Paris;LIMS production instance
-La Boutique du Fromage;prod;active;enabled;https://boutique.fromage-co.example;eu-west-1;;Online shop production instance
-Sage X3;prod;active;enabled;;;EU-Gouda;Sage X3 production instance for the Dutch and Italian sites
-PRTG Network Monitor;prod;active;enabled;;;EU-Paris;PRTG production server
-Veeam Backup & Replication;prod;active;enabled;;;EU-Paris;Veeam production backup
-VMware vSphere;prod;active;enabled;;;EU-Paris;Paris vSphere production platform
+application_name;environment;name;companies;lifecycle;status;base_url;region;zone;notes
+SAP S/4HANA;prod;;;active;enabled;;;EU-Paris;SAP production instance
+SAP S/4HANA;qa;;;active;enabled;;;EU-Paris;SAP QA instance for multi-environment showcase
+Salesforce Sales Cloud;prod;;;active;enabled;;;EU-West;Salesforce production org
+Salesforce Sales Cloud;qa;;;active;enabled;;;EU-West;Salesforce QA org for multi-environment showcase
+SAP BW/4HANA;prod;;;active;enabled;;;EU-Paris;SAP BW production
+Power BI;prod;;;active;enabled;;;EU-West;Power BI production
+HubSpot Marketing Hub;prod;;;active;enabled;;;EU-West;HubSpot production
+CheeseTrack;prod;;;active;enabled;;;EU-Paris;CheeseTrack production
+CaveGuard IoT;prod;;;active;enabled;;;EU-Paris;CaveGuard production
+Cave Monitoring Dashboard;prod;;;active;enabled;;;EU-Paris;Grafana dashboard production
+Datadog;prod;;;active;enabled;;;EU-West;Datadog production
+Okta Workforce Identity;prod;;;active;enabled;;;EU-West;Okta production
+Microsoft 365;prod;;;active;enabled;;;EU-Global;M365 tenant production
+Workday HCM;prod;;;active;enabled;;;EU-West;Workday production
+PagerDuty;prod;;;active;enabled;;;US-East;PagerDuty production
+Talend Data Integration;prod;;;active;enabled;;;EU-Paris;Talend production runtime
+Talend Data Integration;qa;;;active;enabled;;;EU-Paris;Talend QA runtime for multi-environment showcase
+Snowflake;prod;;;active;enabled;;;EU-Central;Snowflake production warehouse
+Fromage B2B Portal;prod;;;active;enabled;https://b2b.fromage-co.example;;EU-Paris;B2B portal production instance
+QualityLab LIMS;prod;;;active;enabled;;;EU-Paris;LIMS production instance
+La Boutique du Fromage;prod;Retail;Fromage & Co SA;active;enabled;https://boutique.fromage-co.example;eu-west-1;;Online shop production instance
+La Boutique du Fromage;prod;Trade;Fromage & Co SA;active;enabled;https://pro.boutique.fromage-co.example;eu-west-1;;Online shop production instance for trade customers
+Sage X3;prod;;Kaasmeester BV;active;enabled;;;EU-Gouda;Sage X3 production of the Dutch subsidiary
+Sage X3;prod;;Formaggio Supremo SRL;active;enabled;;;EU-Parma;Sage X3 production of the Italian subsidiary
+Sage X3;prod;Consolidation;;active;enabled;;;EU-Paris;Group consolidation instance, shared by every company of the application
+Sage X3;qa;;;active;enabled;;;EU-Paris;Sage X3 QA instance, shared by every company of the application
+PRTG Network Monitor;prod;;;active;enabled;;;EU-Paris;PRTG production server
+Veeam Backup & Replication;prod;;;active;enabled;;;EU-Paris;Veeam production backup
+VMware vSphere;prod;;;active;enabled;;;EU-Paris;Paris vSphere production platform
+QuickBooks Online;prod;;;active;enabled;;;US-East;QuickBooks company file of the US distribution entity

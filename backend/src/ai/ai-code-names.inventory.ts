@@ -35,7 +35,7 @@ export const AI_NOT_CODE_FIELDS: Readonly<Record<string, Readonly<Record<string,
     editor: NAME, end_of_support_year: DATE_PART, supplier: NAME, it_owner: NAME, business_owner: NAME, companies: NAME, departments: NAME,
   },
   assets: {
-    asset_reference: REFERENCE, region: FREE, zone: FREE, os: NAME, location: NAME, cluster: NAME,
+    asset_reference: REFERENCE, region: FREE, zone: FREE, os: NAME, location: NAME, cluster: NAME, served_companies: NAME,
   },
   budget_lines: {
     line: REFERENCE, currency: CURRENCY, supplier: NAME, paying_company: NAME, account: NAME, consolidation_account: NAME,

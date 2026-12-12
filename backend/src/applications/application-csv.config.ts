@@ -23,7 +23,7 @@ import { companiesCell, departmentsCell } from './application-audience-csv';
 
 const OWNER_COLUMN = /^(business|it)_owner_email_/;
 /** The columns a handler of `ApplicationsCsvService` writes, beside the owners. */
-const AUDIENCE_COLUMNS = new Set(['data_residency', 'companies', 'departments']);
+const AUDIENCE_COLUMNS = new Set(['data_residency', 'companies', 'departments', 'deployments']);
 
 /** The status as the screen names it, in the language of the file. */
 const APPLICATION_STATUS_LABELS: Record<CsvExportContext['language'], Record<string, string>> = {
@@ -195,7 +195,7 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
 /**
  * The file's columns a row that updates an application changes (lot I3 of 26.11.9, "Update APP-n"):
  * the values it writes as the commit stores them (catalog names resolved), compared with the stored
- * ones; when only its owners, data residency, companies or departments change, the columns that name them.
+ * ones; when only its owners, data residency, companies, departments or deployments change, the columns that name them.
  */
 export function changedApplicationColumns(row: CsvImportRow, settings: ItOpsSettings): string[] {
   const stored = row.existingEntity ?? {};
@@ -383,6 +383,7 @@ const APPLICATION_CSV_HEADERS: Record<string, Record<CsvLanguage, string>> = {
   },
   companies: { en: 'Companies', fr: 'Sociétés', de: 'Unternehmen', es: 'Empresas' },
   departments: { en: 'Departments', fr: 'Départements', de: 'Abteilungen', es: 'Departamentos' },
+  deployments: { en: 'Deployments', fr: 'Déploiements', de: 'Bereitstellungen', es: 'Despliegues' },
   data_residency: {
     en: 'Data residency (country codes)',
     fr: 'Résidence des données (codes pays)',
@@ -615,6 +616,19 @@ export const applicationCsvConfig: CsvEntityConfig = {
       group: 'Users',
       exportFn: (entity: any) => departmentsCell(entity._audience),
     },
+    // The deployments, written by `ApplicationsCsvService` through `AppInstancesService`
+    // (`application-deployments-csv.ts`); the export loads `_deployments`.
+    {
+      csvColumn: 'deployments',
+      entityProperty: '_deployments_csv',
+      type: CsvFieldType.COMPUTED,
+      exportable: true,
+      importable: true,
+      defaultExport: true,
+      label: 'Deployments',
+      group: 'Technical',
+      exportFn: (entity: any) => entity._deployments ?? '',
+    },
     {
       csvColumn: 'users_mode',
       entityProperty: 'users_mode',
@@ -830,7 +844,7 @@ export const applicationCsvConfig: CsvEntityConfig = {
         'data_class', 'last_dr_test', 'contains_pii', 'data_residency',
         'business_owner_email_1', 'business_owner_email_2', 'business_owner_email_3', 'business_owner_email_4',
         'it_owner_email_1', 'it_owner_email_2', 'it_owner_email_3', 'it_owner_email_4',
-        'companies', 'departments',
+        'companies', 'departments', 'deployments',
       ],
     },
   ],
@@ -848,6 +862,7 @@ export const applicationCsvConfig: CsvEntityConfig = {
       delete row.parsed._data_residency_csv;
       delete row.parsed._companies_csv;
       delete row.parsed._departments_csv;
+      delete row.parsed._deployments_csv;
       // The yes/no and the day as their typed columns read them, in the language of the file.
       const typed = { contains_pii: row.parsed.contains_pii, last_dr_test: row.parsed.last_dr_test };
       // The classification goes through its patch (revision, catalog codes): blank and absent cells keep

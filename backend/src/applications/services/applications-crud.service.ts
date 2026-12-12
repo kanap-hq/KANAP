@@ -1,3 +1,4 @@
+import { deploymentPieces, readDeploymentDesignations } from '../../app-instances/deployment-designation';
 import { TechnologyCpeEvents } from '../../technologies/technology-cpe-events';
 import { linkedLineOf } from '../../spend/budget-nature';
 import { hiddenLineCount } from '../../data-access/hidden-links';
@@ -126,6 +127,9 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
          ORDER BY environment ASC, created_at ASC`,
         [appId],
       );
+      // Each with its name and the companies it serves, as its label's pieces (an environment may hold several).
+      const designations = await readDeploymentDesignations(mg, app.tenant_id, instances.map((row) => row.id));
+      instances = instances.map((row) => ({ ...row, ...deploymentPieces(designations.get(String(row.id).toLowerCase())) }));
     }
     const classification_reviewer_name = await this.classificationReviewerName(app, mg);
     const result: any = { ...app, ...classificationReadState(app), classification_reviewer_name, owners, companies, departments, links, attachments, data_residency, derived_total_users };

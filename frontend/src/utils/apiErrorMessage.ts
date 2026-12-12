@@ -2,6 +2,8 @@ import i18next, { type TFunction } from 'i18next';
 import { refusalSentenceParams, type DeleteFailure } from './deleteRefusal';
 import { moduleRightLabel, rightLevelLabel } from './permissionLabels';
 import { catalogValueName } from './catalogValueName';
+import { deploymentLabelFull, type DeploymentLabelPieces } from './deploymentLabel';
+import { environmentLabel } from './applicationEnvironments';
 
 type ApiErrorPayload = {
   message?: unknown;
@@ -323,9 +325,14 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
       const labelKey = LINE_FIELD_LABEL_KEYS[params.field];
       if (labelKey) params.field = t(`ops:budgetTab.lines.${labelKey}`, { defaultValue: params.field });
     }
-    // An environment the sentence names (`pre_prod`) is shown by its name (Pre-production).
+    // A deployment the sentence names is written by its label in the screen's language (the server's is English).
+    const deployment = (payload as { deployment?: unknown } | undefined)?.deployment;
+    if (code === 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE' && deployment && typeof deployment === 'object' && typeof (deployment as { environment?: unknown }).environment === 'string') {
+      params.deployment = deploymentLabelFull(t, deployment as DeploymentLabelPieces);
+    }
+    // An environment the sentence names (`pre_prod`) is shown as the Deployments tab names it (Pre-prod).
     if (typeof params.environment === 'string' && params.environment) {
-      params.environment = t(`it:pages.applications.environments.${params.environment}.name`, { defaultValue: params.environment });
+      params.environment = environmentLabel((key) => t(`it:${key}`), params.environment) || params.environment;
     }
     // A family the sentence names (`applications`, `interface_bindings`) is shown by its plural name.
     if (typeof params.family === 'string' && params.family) {

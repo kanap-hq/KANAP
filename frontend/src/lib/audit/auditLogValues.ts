@@ -19,6 +19,7 @@ import { auditIdentity } from './auditIdentity';
 import AUDIT_DECIMAL_FIELDS from './audit-decimal-fields.json';
 import AUDIT_REWRITTEN_LISTS from './audit-rewritten-lists.json';
 import { namesInheritedMember, own } from './ownEntry';
+import { deploymentLabelFull } from '../../utils/deploymentLabel';
 
 /**
  * The readable face of an audit entry: the field rows the detail dialog shows, the reference of
@@ -110,7 +111,13 @@ export type AuditLinkedRecord = { ref: string | null; name: string } | { hidden:
 
 /** A record an entry names: its reference and name, or the word that it was deleted. */
 /** `code`: a setting's code, which names a shipped one in the reader's language (a task type). */
-export type AuditReferencedRecord = { ref: string | null; name: string | null; code?: string } | { deleted: true } | { hidden: true; kind: string };
+export type AuditReferencedRecord = {
+  ref: string | null;
+  name: string | null;
+  code?: string;
+  /** A deployment whose environment holds several: the pieces of its label (the name names its application). */
+  deployment?: { environment: string; name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
+} | { deleted: true } | { hidden: true; kind: string };
 
 /**
  * The catalog lists an audit value may name with a tenant label: the IT settings
@@ -303,7 +310,7 @@ const ENUM_GROUPS: Record<string, string> = {
   // never read as the project's), the scheduling mode and the effort allocation modes.
   phase_status: 'portfolio:statuses.phase',
   milestone_status: 'portfolio:statuses.milestone',
-  scheduling_mode: 'portfolio:planning.roadmap.schedulingModes',
+  scheduling_mode: 'portfolio:workspace.project.schedulingModes',
   it_effort_allocation_mode: 'auditLogs.values.allocationMode',
   business_effort_allocation_mode: 'auditLogs.values.allocationMode',
   // The units an account expects its calculation lines in, named as the budget tab names them.
@@ -930,6 +937,10 @@ export function auditFieldLabel(key: string, t: Translate, table?: string): stri
 
 /** The labels of a field on one table (`<table>.<field>`), and their text when the key is missing. */
 const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: string; values?: Record<string, string> }>> = {
+  // A project's schedule constraints and its mode, as its property panel names them (another table's `deadline` is a decision's).
+  'portfolio_projects.deadline': { key: 'portfolio:workspace.project.fields.deadline', fallback: 'Deadline' },
+  'portfolio_projects.not_before': { key: 'portfolio:workspace.project.fields.notBefore', fallback: 'Not before' },
+  'portfolio_projects.scheduling_mode': { key: 'portfolio:workspace.project.fields.schedulingMode', fallback: 'Teamwork' },
   // The fields of a costed line, as the lines editor names them; the fields the record history declares.
   'spend_round_inputs.quantity_unit': { key: 'ops:budgetTab.lines.unit', fallback: 'Unit' },
   'spend_round_inputs.unit_price': { key: 'ops:budgetTab.lines.unitPrice', fallback: 'Unit price' },
@@ -1338,6 +1349,10 @@ function referencedText(context: AuditValueContext, id: string): AuditValue | nu
   // A task type that keeps its shipped name reads in the reader's language, as the task screens show it.
   const name = record.code && record.name ? taskTypeLabel(record.name, record.code, context.locale.slice(0, 2) as CatalogLocale) : record.name;
   const text = [record.ref, name].filter(Boolean).join(' ');
+  // A deployment among several of its environment: its application, then its label.
+  if (record.deployment) {
+    return { text: [text, deploymentLabelFull(context.t, { ...record.deployment, alone: false })].filter(Boolean).join(' · ') };
+  }
   return text ? { text } : null;
 }
 

@@ -1,3 +1,4 @@
+import { servedCompanyIdsSql } from '../../../app-asset-assignments/served-companies';
 import { operatingSystemLabelSql } from '../../../technologies/operating-system-codes';
 import { effectiveAssignmentsSql } from '../../../app-asset-assignments/effective-assignments';
 import { AiEntityFilterRegistry } from '../ai-filter.types';
@@ -163,6 +164,19 @@ export const assetsRegistry: AiEntityFilterRegistry = {
       sortable: true,
       groupable: true,
     },
+    served_companies: {
+      ai: 'served_companies',
+      grid: 'served_companies',
+      type: 'set',
+      description: 'The companies the asset serves, by name: the companies of the deployments it runs (a member of a cluster runs what its cluster carries), '
+        + 'a shared deployment bringing every company of its application. Computed, read only. Read with the right on companies (Master data). '
+        + '[null] matches the assets that serve no company. Values come from get_filter_values.',
+      dynamic: true,
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+      aliases: ['companies', 'company', 'societes', 'societe'],
+    },
     is_cluster: {
       ai: 'is_cluster',
       grid: 'is_cluster',
@@ -250,6 +264,15 @@ export const assetsRegistry: AiEntityFilterRegistry = {
         ],
       },
       is_cluster: { expression: `CASE WHEN COALESCE(a.is_cluster, false) THEN 'true' ELSE 'false' END` },
+      served_companies: {
+        expression: 'sc_co.name',
+        // A server serving several companies counts once in each.
+        countDistinct: true,
+        joins: [
+          `LEFT JOIN LATERAL (${servedCompanyIdsSql({ tenant: 'a.tenant_id', assets: 'ARRAY[a.id]' })}) sc_g ON true`,
+          `LEFT JOIN companies sc_co ON sc_co.id = sc_g.company_id AND sc_co.tenant_id = a.tenant_id`,
+        ],
+      },
     },
     metricFields: {
       open_vulnerabilities: vulnerabilityCountMetric('assets', 'open'),

@@ -2,7 +2,7 @@ import { markLinkedEnds } from '../../common/relations/linked-ends';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { copyClassification } from './application-classification';
 import { Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { assertApplicationDates, assertApplicationNameFree, lockApplicationNames, normalizeApplicationName } from '../application-rules';
+import { applicationConflict, assertApplicationDates, assertApplicationNameFree, lockApplicationNames, normalizeApplicationName } from '../application-rules';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { Application } from '../application.entity';
@@ -171,7 +171,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
 
     let instanceMapping = new Map<string, string>();
     if (copyOpts.copyInstances) {
-      instanceMapping = await this.copyInstancesInternal(sourceId, saved.id, mg);
+      instanceMapping = await this.copyInstancesInternal(sourceId, saved.id, source.tenant_id, copyOpts.copyCompanies, mg);
     }
 
     if (body.interfaceIds?.length) {
@@ -434,16 +434,48 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     }
   }
 
-  private async copyInstancesInternal(sourceId: string, targetId: string, mg: EntityManager): Promise<Map<string, string>> {
+  /**
+   * The source's deployments, with their names. With the application's companies copied, each keeps
+   * its companies; without them, each is shared. Two shared copies of one environment and name would
+   * be the same deployment: refused (409 `deployment_copy_needs_companies`), the companies are to be
+   * copied too.
+   */
+  private async copyInstancesInternal(sourceId: string, targetId: string, tenantId: string, withCompanies: boolean, mg: EntityManager): Promise<Map<string, string>> {
     const instanceMapping = new Map<string, string>();
     const repo = mg.getRepository(AppInstance);
-    const items = await repo.find({ where: { application_id: sourceId } as any });
-    if (items.length) {
+    const items = await repo.find({ where: { tenant_id: tenantId, application_id: sourceId } as any, order: { created_at: 'ASC', id: 'ASC' } as any });
+    if (items.length === 0) return instanceMapping;
+    const links: Array<{ instance_id: string; company_id: string }> = withCompanies
+      ? await mg.query(
+        `SELECT app_instance_id::text AS instance_id, company_id::text AS company_id
+           FROM app_instance_companies WHERE tenant_id = $1 AND application_id = $2`,
+        [tenantId, sourceId],
+      )
+      : [];
+    if (!withCompanies) {
+      const seen = new Set<string>();
       for (const item of items) {
-        const oldId = item.id;
-        const newInstance = repo.create({ ...item, id: undefined, application_id: targetId });
-        const saved = await repo.save(newInstance as any);
-        instanceMapping.set(oldId, saved.id);
+        const key = `${item.environment}\u0000${(item.name ?? '').trim().toLowerCase()}`;
+        if (seen.has(key)) {
+          throw applicationConflict(
+            'deployment_copy_needs_companies',
+            `The deployments of environment "${item.environment}" serve different companies: copy the companies of the application with them.`,
+            { environment: item.environment },
+          );
+        }
+        seen.add(key);
+      }
+    }
+    for (const item of items) {
+      const saved = await repo.save(repo.create({ ...item, id: undefined, application_id: targetId }) as any) as AppInstance;
+      instanceMapping.set(item.id, saved.id);
+      const companyIds = links.filter((link) => link.instance_id === item.id).map((link) => link.company_id);
+      if (companyIds.length > 0) {
+        await mg.query(
+          `INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id)
+           SELECT $1, $2, $3, unnest($4::uuid[])`,
+          [tenantId, targetId, saved.id, companyIds],
+        );
       }
     }
     return instanceMapping;

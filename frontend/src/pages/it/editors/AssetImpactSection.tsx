@@ -9,11 +9,17 @@ import { snakeToCamel } from '../../../lib/snakeToCamel';
 import { StatusDot } from '../../../components/design';
 import { RelationRef, RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import { ASSET_IMPACT_CLUSTER_COLORS, getDotColor } from '../../../utils/statusColors';
+import { deploymentLabelFull, type DeploymentLabelPieces } from '../../../utils/deploymentLabel';
 
 type Ref = { id: string; name: string };
 type ImpactAsset = { id: string; reference: string | null; name: string; kind: string; depth: number; relation: 'contains' | 'depends_on' | 'member' | null; via: Ref[] };
 type ImpactCluster = { id: string; reference: string | null; name: string; state: 'degraded' | 'down'; members: number; fallen_members: number; applications: number | null; via: Ref[]; via_total: number };
-type ImpactApplication = { id: string; reference: string | null; name: string; criticality: string | null; environments: string[]; via: Ref[]; via_total: number };
+type ImpactApplication = {
+  id: string; reference: string | null; name: string; criticality: string | null; environments: string[];
+  /** The deployments that fall, production first, each with the pieces of its label. */
+  deployments?: Array<DeploymentLabelPieces & { id: string }>;
+  via: Ref[]; via_total: number;
+};
 type ImpactTechnology = { id: string; reference: string; name: string; versions: string[]; via: Ref[]; via_total: number };
 type ImpactProcess = { id: string; name: string; via: Ref[]; via_total: number };
 
@@ -125,7 +131,9 @@ export default function AssetImpactSection({ assetId, isServer = true }: Props) 
   const applicationColumns: Array<RelationsColumn<ImpactApplication>> = [
     { key: 'ref', header: t(k('columns.reference')), width: 72, render: (row) => <RelationRef>{row.reference}</RelationRef> },
     { key: 'name', header: t(k('columns.name')), render: (row) => row.name },
-    { key: 'environment', header: t(k('columns.environment')), width: 130, hideOrder: 2, render: (row) => row.environments.map(environment).join(', ') },
+    { key: 'environment', header: t(k('columns.environment')), width: 130, hideOrder: 2, render: (row) => (row.deployments
+      ? row.deployments.map((deployment) => deploymentLabelFull(t, deployment, environment(deployment.environment)))
+      : row.environments.map(environment)).join(', ') },
     { key: 'criticality', header: t(k('columns.criticality')), width: 130, render: (row) => criticality(row.criticality) },
     { key: 'via', header: t(k('columns.via')), width: 200, hideOrder: 1, wrap: true, render: (row) => <span title={viaNames(row)}>{viaNames(row, 'on')}</span> },
   ];

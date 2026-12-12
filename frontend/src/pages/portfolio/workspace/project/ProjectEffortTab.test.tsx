@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../../config/ThemeContext';
@@ -44,7 +44,8 @@ vi.mock('../../../../i18n/useLocale', () => ({
   useLocale: () => 'en-GB',
 }));
 
-vi.mock('../../../../components/design', () => ({
+vi.mock('../../../../components/design', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../components/design')>()),
   useKanapDialogs: () => ({
     confirm: vi.fn(async () => true),
   }),
@@ -262,5 +263,30 @@ describe('ProjectEffortTab', () => {
     });
     expect(screen.getByRole('link', { name: 'Order cheese' })).toHaveAttribute('href', '/portfolio/tasks/T-9');
     expect(screen.getByRole('link', { name: 'Taste cheese' })).toHaveAttribute('href', '/portfolio/tasks/task-2');
+  });
+});
+
+describe('ProjectEffortTab, the teamwork beside the allocation', () => {
+  const teamwork = () => screen.getByRole('combobox', { name: 'Teamwork' });
+
+  it('shows the project\'s teamwork, a project without one working together', () => {
+    renderEffortTab({ form: { ...baseForm, scheduling_mode: 'independent' } });
+    expect(teamwork()).toHaveTextContent('Each on their own');
+    cleanup();
+    renderEffortTab();
+    expect(teamwork()).toHaveTextContent('Together');
+  });
+
+  it('saves another teamwork as the page saves the project', () => {
+    const onUpdate = vi.fn();
+    renderEffortTab({ onUpdate });
+    fireEvent.mouseDown(teamwork());
+    fireEvent.click(within(screen.getByRole('listbox')).getByText('Each on their own'));
+    expect(onUpdate).toHaveBeenCalledWith({ scheduling_mode: 'independent' });
+  });
+
+  it('leaves it read-only without the right to change the project', () => {
+    renderEffortTab({ canManage: false });
+    expect(teamwork()).toHaveAttribute('aria-disabled', 'true');
   });
 });

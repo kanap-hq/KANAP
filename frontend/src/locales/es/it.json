@@ -197,14 +197,16 @@
         "goLive": "Puesta en marcha",
         "endOfLife": "Fin de vida",
         "assignments": "Asignaciones",
-        "created": "Creado el"
+        "created": "Creado el",
+        "servedCompanies": "Empresas atendidas"
       },
       "filters": {
         "noCluster": "(Sin clúster)",
         "isCluster": "(Es un clúster)",
         "noLocation": "(Sin ubicación)",
         "noSubLocation": "(Sin sub-ubicación)",
-        "blank": "(Vacío)"
+        "blank": "(Vacío)",
+        "noCompany": "Ninguna"
       },
       "delete": {
         "toDelete_one": "Se eliminará {{count}} activo:",
@@ -787,7 +789,17 @@
       },
       "duplicated": "Interfaz duplicada como «{{name}}»",
       "thisInterface": "esta interfaz",
-      "empty": "Todavía no hay interfaces."
+      "empty": "Todavía no hay interfaces.",
+      "duplicateCompany": "Para una empresa",
+      "duplicateCompanyNone": "No, conservar sus empresas",
+      "duplicateCopied_one": "Este enlace se copia en los despliegues de la empresa",
+      "duplicateCopied_other": "Estos enlaces se copian en los despliegues de la empresa",
+      "duplicateLeftOut_one": "Este enlace no se copia",
+      "duplicateLeftOut_other": "Estos enlaces no se copian",
+      "duplicateReason": {
+        "tie": "varios despliegues de {{side}} sirven a la empresa",
+        "noDeployment": "ningún despliegue de {{side}} sirve a la empresa"
+      }
     },
     "locations": {
       "title": "Ubicaciones",
@@ -1902,7 +1914,11 @@
         "removeFailed": "Error al eliminar el despliegue",
         "saveAssignmentFailed": "Error al guardar el servidor",
         "removeAssignmentFailed": "Error al quitar el servidor",
-        "baseUrlPlaceholder": "p. ej., https://app.example.com"
+        "baseUrlPlaceholder": "p. ej., https://app.example.com",
+        "name": "Nombre",
+        "namePlaceholder": "p. ej., Europa",
+        "companies": "Empresas",
+        "allCompanies": "Todas las empresas de la aplicación"
       },
       "relations": {
         "noChildApps": "Todavía no hay aplicaciones secundarias vinculadas.",
@@ -2174,8 +2190,28 @@
           "document_links_one": "{{count}} documento vinculado",
           "document_links_other": "{{count}} documentos vinculados",
           "connection_links_one": "{{count}} vínculo con una conexión",
-          "connection_links_other": "{{count}} vínculos con conexiones"
-        }
+          "connection_links_other": "{{count}} vínculos con conexiones",
+          "server_assignments_one": "{{count}} servidor",
+          "server_assignments_other": "{{count}} servidores"
+        },
+        "deployment": {
+          "remove_companies_one": "Este despliegue pierde la empresa",
+          "remove_companies_other": "Estos despliegues pierden la empresa",
+          "delete_one": "Este despliegue se elimina, la empresa era la única",
+          "delete_other": "Estos despliegues se eliminan, la empresa era la única"
+        },
+        "binding": {
+          "delete_one": "Este enlace se elimina, su despliegue ya no serviría a ninguna empresa de la interfaz",
+          "delete_other": "Estos enlaces se eliminan, su despliegue ya no serviría a ninguna empresa de la interfaz"
+        },
+        "effects": {
+          "unboundSteps_one": "Este tramo queda sin enlace",
+          "unboundSteps_other": "Estos tramos quedan sin enlace",
+          "unlinkedConnections_one": "Esta conexión pierde su interfaz",
+          "unlinkedConnections_other": "Estas conexiones pierden su interfaz"
+        },
+        "blockedServers": "Eliminar estos despliegues retira sus servidores, lo que requiere el nivel de miembro en la infraestructura.",
+        "blockedSetTaken": "Un despliegue quedaría con las mismas empresas y el mismo nombre que otro de su entorno. Cambie primero el nombre de uno de ellos o elimínelo."
       }
     },
     "asset": {
@@ -2253,7 +2289,8 @@
         "hostnamePlaceholder": "p. ej., server1",
         "aliasesExamplePlaceholder": "p. ej., server1, srv1",
         "ipAddressPlaceholder": "p. ej., 10.12.34.56",
-        "removeIpAddress": "Eliminar dirección IP"
+        "removeIpAddress": "Eliminar dirección IP",
+        "servedCompanies": "Empresas atendidas"
       },
       "technologies": {
         "title": "Tecnologías",
@@ -2984,7 +3021,8 @@
         "flow": "Flujo",
         "route": "Ruta",
         "data": "Datos",
-        "applicationsMissing": "Faltan las aplicaciones"
+        "applicationsMissing": "Faltan las aplicaciones",
+        "openApplication": "Abrir la aplicación"
       },
       "relations": {
         "upstream": "Interfaces anteriores",
@@ -3160,12 +3198,20 @@
         "addEnvironment": "Añadir entorno",
         "loadingBindings": "Cargando enlaces…",
         "noEnvironments": "Todavía no hay entornos.",
+        "addEnvironmentBlocked": {
+          "noDeployment": "{{application}} no tiene ningún despliegue.",
+          "noMiddlewareDeployment": "El middleware no tiene ningún despliegue.",
+          "noCommonEnvironment": "Las aplicaciones no tienen ningún entorno en común.",
+          "noDeploymentServesCompanies": "Ningún despliegue sirve a una empresa de la interfaz.",
+          "allEnvironmentsAdded": "Todos los entornos posibles ya están añadidos."
+        },
         "bindingIn": "Enlace en {{env}}",
         "noPii": "Sin PII",
         "deleteBindingMessage": "Eliminar este enlace de entorno. También se quitarán las conexiones de infraestructura vinculadas a este enlace.",
         "deleteEnvironmentMessage_one": "Eliminar {{count}} enlace de {{env}}.",
         "deleteEnvironmentMessage_other": "Eliminar los {{count}} enlaces de {{env}}.",
-        "deleteEnvironmentFallback": "Eliminar este entorno."
+        "deleteEnvironmentFallback": "Eliminar este entorno.",
+        "outOfRule": "El despliegue de {{sides}} no sirve a ninguna empresa de la interfaz."
       }
     },
     "location": {
@@ -3396,6 +3442,9 @@
       "inClusters": "{{host}} pertenece a varios clústeres.",
       "placeInCluster": "Colocar en el clúster",
       "hostOnly": "Solo este host"
+    },
+    "deploymentLabel": {
+      "allCompanies": "todas las empresas"
     }
   },
   "enums": {

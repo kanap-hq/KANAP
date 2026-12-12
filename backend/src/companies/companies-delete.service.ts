@@ -10,6 +10,9 @@ import { assertNotInUse, RecordInUseException, refusalDetails, refusalsOf, type 
 import { COMPANY_USAGE_QUERIES, companyUsageQueries } from './company-usages';
 import type { IncidentViewer } from '../incidents/incident-visibility';
 
+/** The key from `app_instance_companies` to `application_companies` (migration 1856580000000), deferred. */
+const DEPLOYMENT_COMPANY_KEY = 'fk_app_instance_companies_application_company';
+
 /** Tables whose foreign key can block a company delete, in plain words. */
 const COMPANY_REFERENCING_TABLES: Record<string, string> = {
   // The allocations of the OPEX and CAPEX lines alike (one family since lot Z1).
@@ -22,6 +25,7 @@ const COMPANY_REFERENCING_TABLES: Record<string, string> = {
   locations: 'locations',
   tasks: 'tasks',
   application_companies: 'applications',
+  app_instance_companies: 'deployments',
   interface_companies: 'interfaces',
   portfolio_projects: 'projects',
   portfolio_requests: 'requests',
@@ -84,6 +88,9 @@ export class CompaniesDeleteService extends BaseDeleteService<Company> {
     await this.beforeDelete(company, manager);
 
     try {
+      // The key from a deployment's companies is deferred to the commit: checked now, so that a row
+      // added since the check above is refused here, with its code, rather than at the commit.
+      await manager.query(`SET CONSTRAINTS ${DEPLOYMENT_COMPANY_KEY} IMMEDIATE`);
       // The applications used by the whole group hold a row of every company: theirs goes with it.
       await manager.query(
         `DELETE FROM application_companies l USING applications a
@@ -92,6 +99,7 @@ export class CompaniesDeleteService extends BaseDeleteService<Company> {
       );
       // Delete the company
       await repo.delete({ id: companyId } as any);
+      await manager.query(`SET CONSTRAINTS ${DEPLOYMENT_COMPANY_KEY} DEFERRED`);
     } catch (error: any) {
       // A foreign key the reference check did not cover (or a row added since): say which records, when known.
       if (error.code === '23503' || error.message?.includes('foreign key constraint')) {

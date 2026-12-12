@@ -22,6 +22,7 @@ import {
   type CompiledCondition,
 } from '../../common/ag-grid-filtering';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
+import { deploymentRefs, readDeploymentDesignations } from '../../app-instances/deployment-designation';
 import {
   InterfacesBaseService,
   ServiceOpts,
@@ -242,19 +243,28 @@ export class InterfacesListService extends InterfacesBaseService {
     const { raw, entities } = await qb.getRawAndEntities();
     const pageIds = entities.map((e) => e.id);
     let bindingsAgg: Record<string, { total: number; environments: number; envs: string[] }> = {};
+    let deploymentIdsByInterface = new Map<string, string[]>();
     if (pageIds.length > 0) {
-      const rows: Array<{ interface_id: string; total: string; environments: string; envs: string | null }> =
+      const rows: Array<{ interface_id: string; total: string; environments: string; envs: string | null; deployments: string[] | null }> =
         await (opts?.manager ?? repo.manager).query(
           `SELECT b.interface_id,
                   COUNT(*)::text as total,
                   COUNT(DISTINCT b.environment)::text as environments,
-                  STRING_AGG(DISTINCT b.environment, ',') as envs
+                  STRING_AGG(DISTINCT b.environment, ',') as envs,
+                  -- The deployments of the source and the target its bindings name (the middleware's aside).
+                  ARRAY(SELECT DISTINCT d.id::text
+                          FROM interface_bindings b2
+                          JOIN interfaces i2 ON i2.tenant_id = b2.tenant_id AND i2.id = b2.interface_id
+                          JOIN app_instances d ON d.tenant_id = b2.tenant_id AND d.id IN (b2.source_instance_id, b2.target_instance_id)
+                         WHERE b2.tenant_id = app_current_tenant() AND b2.interface_id = b.interface_id
+                           AND d.application_id IN (i2.source_application_id, i2.target_application_id)) AS deployments
            FROM interface_bindings b
            WHERE b.tenant_id = app_current_tenant()
              AND b.interface_id = ANY($1)
            GROUP BY b.interface_id`,
           [pageIds],
         );
+      deploymentIdsByInterface = new Map(rows.map((r) => [r.interface_id, r.deployments ?? []]));
       bindingsAgg = Object.fromEntries(
         rows.map((r) => {
           const envList =
@@ -279,6 +289,11 @@ export class InterfacesListService extends InterfacesBaseService {
       ? await readInterfaceCompanies(opts?.manager ?? repo.manager, entities[0].tenant_id, pageIds)
       : new Map();
 
+    // The deployments its bindings name, each with the pieces of its label: one environment may hold several.
+    const designations = entities.length > 0
+      ? await readDeploymentDesignations(opts?.manager ?? repo.manager, entities[0].tenant_id, [...deploymentIdsByInterface.values()].flat())
+      : new Map();
+
     const items = entities.map((entity, idx) => {
       const base: any = { ...entity };
       const r = (raw[idx] || {}) as any;
@@ -289,6 +304,7 @@ export class InterfacesListService extends InterfacesBaseService {
       base.bindings_count = agg?.total ?? 0;
       base.environment_coverage = agg?.environments ?? 0;
       base.binding_environments = agg?.envs ?? [];
+      base.binding_deployments = deploymentRefs(designations, deploymentIdsByInterface.get(entity.id) ?? []);
       const read = companies.get(entity.id);
       base.companies = (read?.effective ?? []).map((company: { name: string }) => company.name);
       base.restricted_companies = (read?.restriction ?? []).map((link: { name: string }) => link.name);
@@ -385,6 +401,7 @@ export class InterfacesListService extends InterfacesBaseService {
       middleware_application_ids: string[] | null;
       middleware_application_names: string[] | null;
       via_middleware: boolean;
+      deployment_id: string | null;
       is_middleware: boolean;
       is_integration_tool: boolean;
     }> = await mg.query(
@@ -418,6 +435,7 @@ export class InterfacesListService extends InterfacesBaseService {
            ORDER BY mwa.name ASC
          ) AS middleware_application_names,
          (i.integration_route_type = 'via_middleware') AS via_middleware,
+         (CASE WHEN si.application_id = $2 THEN si.id WHEN ti.application_id = $2 THEN ti.id END)::text AS deployment_id,
          EXISTS (
            SELECT 1
            FROM interface_middleware_applications mw
@@ -459,10 +477,14 @@ export class InterfacesListService extends InterfacesBaseService {
            )
            OR b.integration_tool_application_id = $2
          )
-       ORDER BY i.id, b.environment NULLS LAST, b.created_at ASC`,
+       -- In each environment, a binding that names a deployment of the application first: through a
+       -- middleware, the step that does not reach it must not hide the one that does.
+       ORDER BY i.id, b.environment NULLS LAST,
+                (CASE WHEN si.application_id = $2 OR ti.application_id = $2 THEN 0 ELSE 1 END), b.created_at ASC`,
       [tenantId, appId],
     );
 
+    const designations = await readDeploymentDesignations(mg, tenantId, rows.map((row) => row.deployment_id));
     const items = rows.map((row) => ({
       id: row.interface_id,
       interface_reference: row.interface_reference,
@@ -478,6 +500,8 @@ export class InterfacesListService extends InterfacesBaseService {
       middleware_application_ids: row.middleware_application_ids || [],
       middleware_application_names: row.middleware_application_names || [],
       via_middleware: !!(row.via_middleware || row.is_middleware || row.is_integration_tool),
+      // The application's deployment this row's binding names: an environment may hold several.
+      deployment: row.deployment_id ? designations.get(row.deployment_id.toLowerCase()) ?? null : null,
     }));
 
     return { items };
@@ -636,6 +660,15 @@ export class InterfacesListService extends InterfacesBaseService {
           monitoring_url: row.monitoring_url,
           env_notes: row.env_notes,
         });
+      }
+    }
+
+    // Each binding names its deployments, with the pieces of their labels: one environment may hold several.
+    if (includeBindings) {
+      const designations = await readDeploymentDesignations(manager, tenantId, bindingsForResponse.flatMap((b) => [b.source_instance_id, b.target_instance_id]));
+      for (const binding of bindingsForResponse) {
+        binding.source_deployment = designations.get(String(binding.source_instance_id).toLowerCase()) ?? null;
+        binding.target_deployment = designations.get(String(binding.target_instance_id).toLowerCase()) ?? null;
       }
     }
 

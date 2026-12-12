@@ -9,7 +9,8 @@ Navegue a **Portafolio > Planificación**.
 **Permisos**:
 - Necesita `portfolio_projects:reader` para acceder a la página de Planificación y datos del cronograma.
 - Necesita `portfolio_reports:reader` para generar escenarios de hoja de ruta.
-- Necesita `portfolio_projects:contributor` para arrastrar las fechas de los proyectos, cambiar el modo de planificación de un proyecto y aplicar las fechas generadas.
+- Necesita `portfolio_projects:contributor` para arrastrar las fechas de los proyectos y aplicar las fechas generadas.
+- Necesita `portfolio_projects:member` para cambiar el trabajo en equipo de un proyecto.
 
 Si no ve Planificación en el menú, solicite a su administrador que le otorgue el acceso requerido.
 
@@ -51,7 +52,6 @@ El Generador de hoja de ruta calcula las fechas propuestas del proyecto a partir
 - **Límite de paralelismo**: máximo de proyectos concurrentes por colaborador
 - **Modo de optimización**: Enfocado en prioridad o Enfocado en completitud
 - **Recalcular proyectos ya programados** (habilitado por defecto)
-- **Programación colaborativa** (deshabilitada por defecto)
 - **Penalización por cambio de contexto** y **tolerancia de cambio de contexto**
 
 **Importante**: cuando **Recalcular proyectos ya programados** está habilitado, los proyectos que ya tienen fechas planificadas pueden moverse en el escenario generado.
@@ -181,30 +181,30 @@ Los proyectos en curso se procesan en orden de clasificación (mayor prioridad p
 
 **Efecto**: con **Límite de paralelismo = 1**, un colaborador trabajando en un proyecto debe terminarlo (o esperar a que se desbloquee) antes de iniciar algo nuevo. Con límites más altos, el trabajo en curso llena ranuras primero y las ranuras restantes quedan disponibles para nuevos proyectos.
 
-La regla de continuidad se aplica tanto en modo colaborativo como no colaborativo, pero la verificación de viabilidad difiere:
+La regla de continuidad se aplica a los dos valores del trabajo en equipo, pero la verificación de viabilidad difiere:
 
-- **Colaborativo**: todos los colaboradores que continúan en un proyecto deben tener ranuras libres para que el proyecto sea preseleccionado como un todo.
-- **No colaborativo**: cada colaborador que continúa es preseleccionado individualmente si tiene una ranura libre.
+- **Juntos**: todos los colaboradores que continúan en un proyecto deben tener ranuras libres para que el proyecto sea preseleccionado como un todo.
+- **Cada uno por su cuenta**: cada colaborador que continúa es preseleccionado individualmente si tiene una ranura libre.
 
-### Programación colaborativa
+### Trabajo en equipo { #teamwork }
 
-El interruptor de **Programación colaborativa** controla cómo el programador selecciona proyectos y distribuye trabajo cada semana.
+El ajuste **Trabajo en equipo** de cada proyecto, en su pestaña **Esfuerzo**, controla cómo el programador selecciona el proyecto y distribuye su trabajo cada semana.
 
-#### Colaborativa (interruptor ON)
+#### Juntos (predeterminado)
 
 Todos los colaboradores asignados a un proyecto deben tener una ranura de paralelización libre **y** capacidad disponible para que el proyecto sea seleccionado. Si incluso un colaborador está totalmente ocupado, todo el proyecto espera.
 
 El trabajo se quema **proporcionalmente**: todos los colaboradores avanzan al ritmo del colaborador más restringido. Si el Colaborador A tiene 4 días disponibles y el Colaborador B tiene 1 día, el proyecto avanza a un ritmo limitado por la disponibilidad del Colaborador B. Esto mantiene a todos los colaboradores sincronizados pero significa que la capacidad disponible de los colaboradores más rápidos queda sin usar en ese proyecto.
 
-Use la programación colaborativa cuando los proyectos genuinamente requieren que todos los miembros del equipo trabajen al mismo paso (p. ej., fases de desarrollo estrechamente acopladas, talleres o entregables conjuntos).
+Use **Juntos** cuando los proyectos genuinamente requieren que todos los miembros del equipo trabajen al mismo paso (p. ej., fases de desarrollo estrechamente acopladas, talleres o entregables conjuntos).
 
-#### No colaborativa (interruptor OFF, predeterminado)
+#### Cada uno por su cuenta
 
 Un proyecto se selecciona si **cualquier** colaborador tiene una ranura de paralelización libre y capacidad disponible. Los colaboradores trabajan **independientemente**: cada uno quema esfuerzo a su propio ritmo, hasta su capacidad semanal disponible. Un proyecto puede avanzar incluso si algunos de sus colaboradores están ocupados con otro trabajo.
 
 Este modo incluye una **protección de inicio mínimo** para nuevos proyectos: un proyecto solo comienza si la quema total esperada entre todos los colaboradores viables es al menos 0.5 días esa semana. Esto previene fechas de inicio optimistamente tempranas por quemas de goteo mínimas. La protección no se aplica a continuaciones (los proyectos ya iniciados siguen adelante vía la regla de continuidad independientemente de la capacidad semanal).
 
-Use la programación no colaborativa (la predeterminada) cuando los colaboradores pueden trabajar en sus porciones independientemente, lo cual es típico para la mayoría de proyectos IT donde diferentes miembros del equipo manejan tareas separadas.
+Use **Cada uno por su cuenta** cuando los colaboradores pueden trabajar en sus porciones independientemente, lo cual es típico para la mayoría de proyectos IT donde diferentes miembros del equipo manejan tareas separadas.
 
 ### Límite de paralelización
 

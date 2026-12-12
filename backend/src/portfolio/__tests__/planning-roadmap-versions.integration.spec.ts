@@ -6,7 +6,7 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 import { DataSource, QueryRunner } from 'typeorm';
 import type { PlanningRoadmapResponse } from '../dto/planning-roadmap.dto';
 import type { PlanningInput } from '../services/portfolio-planning-prepare';
-import { weekFriday } from '../services/portfolio-planning-calculation';
+import { weekFriday, weekMonday } from '../services/portfolio-planning-calculation';
 import { todayIn } from '../services/portfolio-flow-report.service';
 
 // Proposing and validating the roadmap (`POST /portfolio/planning/roadmap/propose` and `/validate`),
@@ -14,7 +14,8 @@ import { todayIn } from '../services/portfolio-flow-report.service';
 // - propose, validate, reopen the same day: no gap of start, end or "served first"; version 0
 //   holds the state before; a second validation gives version 2 and no second version 0;
 // - a deadline that does not hold at its rank is served first, kept by the version, served first
-//   again on opening;
+//   again on opening; a project with a "not before" date starts no earlier; both dates are read
+//   from the project and carried by the response;
 // - a second administrator who proposed over the former version is refused (409
 //   `roadmap_version_moved`); a change of data between proposing and validating (an effort) is
 //   refused (409 `roadmap_changed`, naming the project) and writes nothing;
@@ -23,7 +24,6 @@ import { todayIn } from '../services/portfolio-flow-report.service';
 //   refused; the service itself refuses a planning administrator who is not a projects member;
 // - the start of a started project is not rewritten; the projects' audit rows carry the version;
 //   no notification goes out; another workspace reads neither versions nor their projects.
-// The deadline column does not exist yet: the calculation's input gets it (`computeRoadmap` wrapped).
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.JWT_SECRET ||= 'test-jwt-secret-of-at-least-32-characters';
@@ -51,8 +51,6 @@ type Seed = {
   projects: { a: string; b: string; d: string; s: string; h: string };
 };
 
-/** The deadline the calculation reads for D (no column yet): the Friday of week 1. */
-let deadlineOf: Record<string, string> = {};
 /** The order of the last calculation, masked or not. */
 let lastOrder: string[] = [];
 
@@ -61,7 +59,7 @@ async function createHarness(): Promise<Harness> {
   const roadmap = require('../services/portfolio-planning-roadmap');
   const compute = roadmap.computeRoadmap;
   roadmap.computeRoadmap = (input: PlanningInput, launch: string) => {
-    const result = compute({ ...input, projects: input.projects.map((p) => (deadlineOf[p.id] ? { ...p, deadline: deadlineOf[p.id] } : p)) }, launch);
+    const result = compute(input, launch);
     lastOrder = result.order;
     return result;
   };
@@ -231,12 +229,14 @@ async function storedDates(runner: QueryRunner, id: string) {
 
 async function testValidateAndReopen(h: Harness, runner: QueryRunner, s: Seed) {
   const today = todayIn('Europe/Paris');
-  deadlineOf = { [s.projects.d]: weekFriday(1, today) };
+  const deadline = weekFriday(1, today);
+  await runner.query(`UPDATE portfolio_projects SET deadline = $2 WHERE tenant_id = $3 AND id = $1`, [s.projects.d, deadline, s.tenantId]);
   const opened = await call(h, runner, s.tenantId, s.users.admin, 'getPlanningRoadmap');
   assert.equal(opened.version, null, 'no version yet');
   const proposed = await call(h, runner, s.tenantId, s.users.admin, 'proposePlanningRoadmap', {});
   assert.equal(proposed.launch, 'propose');
   assert.equal(byId(proposed, s.projects.d)?.servedFirst, true, 'D does not hold at its rank: served first');
+  assert.equal(byId(proposed, s.projects.d)?.deadline, deadline, 'the response carries the deadline read from the project');
   assert.deepEqual(byId(proposed, s.projects.d)?.deadlineGapWeeks != null && byId(proposed, s.projects.d)!.deadlineGapWeeks! <= 0, true, 'D holds its deadline served first');
 
   const reopened = await call(h, runner, s.tenantId, s.users.admin, 'validatePlanningRoadmap', validationOf(proposed));
@@ -368,7 +368,13 @@ async function seedDates(runner: QueryRunner) {
   await runner.query(`INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, 'it_team')`, [tenantId, e, z]);
   // F, in progress, planned to start after the end the calculation gives it.
   const f = await project(runner, tenantId, { item: 2, name: 'Debut futur', status: 'in_progress', progress: 50, effort: 2, lead: x, score: 90, start: '2027-09-06', end: '2027-12-31' });
-  return { tenantId, admin, e, f };
+  // G, first by score on a person of its own, may not start before the Monday of week 6.
+  const w = await user(runner, tenantId, 'Gwenn', 'Pasavant', [tasks]);
+  await runner.query(`INSERT INTO portfolio_team_member_configs (tenant_id, user_id, project_availability, item_number) VALUES ($1, $2, 10, 2)`, [tenantId, w]);
+  const g = await project(runner, tenantId, { item: 3, name: 'Pas avant', status: 'waiting_list', effort: 2, lead: w, score: 99 });
+  const notBefore = weekMonday(6, todayIn('Europe/Paris'));
+  await runner.query(`UPDATE portfolio_projects SET not_before = $2 WHERE tenant_id = $3 AND id = $1`, [g, notBefore, tenantId]);
+  return { tenantId, admin, e, f, g, notBefore };
 }
 
 async function testDates(h: Harness, runner: QueryRunner, s: Seed) {
@@ -382,6 +388,10 @@ async function testDates(h: Harness, runner: QueryRunner, s: Seed) {
     const f = byId(proposed, d.f)!;
     assert.ok(f.end && f.end < '2027-09-06', 'F ends before its planned start');
     assert.deepEqual(await storedDates(runner, d.f), { start: f.start, end: f.end }, 'a started project whose start falls after its end gets the start calculated');
+    const g = byId(proposed, d.g)!;
+    assert.equal(g.notBefore, d.notBefore, 'the response carries the "not before" date read from the project');
+    assert.ok(g.start && g.start >= d.notBefore, `G starts no earlier than ${d.notBefore} (${g.start})`);
+    assert.equal((await storedDates(runner, d.g)).start, g.start, 'its start is written');
   } finally {
     await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [s.tenantId]);
   }

@@ -1,7 +1,12 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
+/**
+ * A deployment of an application. Its companies are in `app_instance_companies` (none: shared, it
+ * serves every company of the application). One deployment per environment, set of companies and
+ * name (`uq_app_instances_env_companies_name`, deferred to the commit, on `company_set_key` and
+ * `name_key`, which the database keeps and the entity does not map).
+ */
 @Entity('app_instances')
-@Index(['tenant_id', 'application_id', 'environment'], { unique: true })
 @Index(['tenant_id', 'environment'])
 @Index(['tenant_id', 'application_id'])
 export class AppInstance {
@@ -13,6 +18,10 @@ export class AppInstance {
 
   @Column('uuid')
   application_id!: string;
+
+  /** Optional, to tell apart two deployments of one environment that serve the same companies. */
+  @Column('text', { nullable: true })
+  name!: string | null;
 
   @Column('text')
   environment!: 'prod' | 'pre_prod' | 'qa' | 'test' | 'dev' | 'sandbox';

@@ -363,6 +363,7 @@ Der Konvertierungsfluss ermöglicht es Ihnen:
 
 - den Projektnamen zu bestätigen oder anzupassen
 - geplante Start- und Enddaten festzulegen
+- eine Frist festzulegen, vorgeschlagen aus dem Ziel-Liefertermin der Anfrage
 - den aktuellen Zweck-Text zu überprüfen
 - den geschätzten IT- und Fachbereichs-Aufwand vorzutragen, der aus den Anfragen-Bewertungseingaben abgeleitet wurde
 

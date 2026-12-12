@@ -6,7 +6,7 @@ import { IncidentViewer, taskIncidentVisibilitySql } from '../incidents/incident
  * The objects that keep a company from being deleted, read like a supplier's usages
  * (`suppliers/supplier-usages.ts`): budget lines of both natures that it pays or that allocate to
  * it, the default allocation methods of the years that spread over it, contracts, cost centers,
- * departments, users, locations it operates, tasks, applications, interfaces, portfolio projects
+ * departments, users, locations it operates, tasks, applications, the deployments that name it, interfaces, portfolio projects
  * and requests, and the team members it is the default company of. Every key into companies is ON DELETE RESTRICT (migration 1854090000000) except its own
  * yearly metrics, which go with it. There is no "Used by" panel for a company yet; these are the
  * delete check's groups.
@@ -126,6 +126,22 @@ export const COMPANY_USAGE_QUERIES: readonly UsageQuery[] = [
                                JOIN departments d ON d.tenant_id = l.tenant_id AND d.id = l.department_id
                               WHERE l.tenant_id = $1 AND l.application_id = a.id AND d.company_id = $2))
            ORDER BY active DESC, lower(a.name), a.id
+           LIMIT $3`,
+  },
+  {
+    // The deployments that name the company (`app_instance_companies`): also those of an application
+    // used by the whole group, whose company row the delete would otherwise remove under them.
+    type: 'app_instances',
+    resource: 'applications',
+    sql: `SELECT i.id, a.sequential_id AS reference,
+                 CASE WHEN i.name IS NULL THEN a.name || ' · ' || i.environment ELSE a.name || ' · ' || i.environment || ' · ' || i.name END AS name,
+                 i.status, ${activeSql('i')} AS active, count(*) OVER () AS total
+            FROM app_instances i
+            JOIN applications a ON a.tenant_id = i.tenant_id AND a.id = i.application_id
+           WHERE i.tenant_id = $1
+             AND EXISTS (SELECT 1 FROM app_instance_companies l
+                          WHERE l.tenant_id = $1 AND l.app_instance_id = i.id AND l.company_id = $2)
+           ORDER BY active DESC, lower(a.name), i.environment, i.id
            LIMIT $3`,
   },
   {

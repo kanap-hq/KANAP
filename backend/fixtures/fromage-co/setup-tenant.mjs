@@ -1436,18 +1436,33 @@ async function ensureDemoUsers() {
 
 // ── App instances / interfaces ───────────────────────────────────────────────
 
+// A deployment of 20-app-instances.csv is its application, environment, name and companies (`|`
+// between them, none: shared, it serves every company of the application). Sage X3 shows the model:
+// a production per subsidiary, a shared production named Consolidation and a shared QA; La Boutique
+// du Fromage two productions of one company told apart by their names.
+const deploymentKey = (environment, name, companyIds) =>
+  `${environment}|${String(name ?? '').trim().toLowerCase()}|${[...companyIds].sort().join(',')}`;
+
 async function ensureAppInstances() {
   info('Ensuring app instances');
+  const companies = await getAll('/companies?limit=500');
   for (const row of readCsv('20-app-instances.csv')) {
     const appId = await appIdByName(row.application_name);
     if (!appId) {
       warn(`Skipping app instance for missing app '${row.application_name}'`);
       continue;
     }
+    const companyIds = normalizeValue(row.companies).split('|').map((name) => name.trim()).filter(Boolean).map((name) => {
+      const id = firstBy(companies, (item) => item.name === name);
+      if (!id) warn(`Company '${name}' not found for a deployment of '${row.application_name}'`);
+      return id;
+    }).filter(Boolean);
+    const key = deploymentKey(row.environment, row.name, companyIds);
     const existing = items(await apiGet(`/applications/${appId}/instances`))
-      .find((instance) => instance.environment === row.environment);
+      .find((instance) => deploymentKey(instance.environment, instance.name, (instance.companies ?? []).map((company) => company.id)) === key);
     const body = {
       environment: row.environment,
+      name: row.name || null,
       lifecycle: lower(row.lifecycle) || 'active',
       region: row.region || null,
       zone: row.zone || null,
@@ -1457,7 +1472,7 @@ async function ensureAppInstances() {
       notes: row.notes || null,
     };
     if (existing) await apiPatch(`/app-instances/${existing.id}`, body);
-    else await apiPost(`/applications/${appId}/instances`, body);
+    else await apiPost(`/applications/${appId}/instances`, { ...body, company_ids: companyIds });
   }
   ok('App instances ensured');
 }
@@ -1579,10 +1594,24 @@ async function ensureConnectionLegs(refToId) {
   ok('Connection legs ensured');
 }
 
-async function instanceIdByAppEnv(appName, environment) {
+/**
+ * The deployment of an application in an environment, as a row names it: by its name (`name`, as the
+ * data set's language writes it), or by a company it serves (`company`: among those serving it, the
+ * one of the fewest companies, a shared one last), else the only one of the environment.
+ */
+async function instanceIdByAppEnv(appName, environment, { name = '', company = '' } = {}) {
   const appId = await appIdByName(appName);
   if (!appId) return '';
-  return firstBy(items(await apiGet(`/applications/${appId}/instances`)), (item) => item.environment === environment);
+  let found = items(await apiGet(`/applications/${appId}/instances`)).filter((item) => item.environment === environment);
+  if (name) found = found.filter((item) => String(item.name ?? '').trim().toLowerCase() === name.trim().toLowerCase());
+  if (company) {
+    const size = (item) => (item.companies ?? []).length || Number.MAX_SAFE_INTEGER;
+    const serving = found.filter((item) => (item.companies ?? []).length === 0 || item.companies.some((entry) => entry.name === company));
+    const smallest = Math.min(...serving.map(size));
+    found = serving.filter((item) => size(item) === smallest);
+  }
+  if (found.length > 1) warn(`Several '${appName}' deployments in ${environment}${name ? ` named '${name}'` : ''}${company ? ` for '${company}'` : ''}; the first is taken`);
+  return found[0]?.id ?? '';
 }
 
 async function ensureInterfaceBindings() {
@@ -1593,8 +1622,9 @@ async function ensureInterfaceBindings() {
       warn(`Skipping binding for missing interface '${row.interface_id}'`);
       continue;
     }
-    const sourceInstanceId = await instanceIdByAppEnv(row.source_application_name, row.environment);
-    const targetInstanceId = await instanceIdByAppEnv(row.target_application_name, row.environment);
+    // The deployment of the company a row names (an interface restricted to one company, bound to the deployment of that company).
+    const sourceInstanceId = await instanceIdByAppEnv(row.source_application_name, row.environment, { company: row.source_company });
+    const targetInstanceId = await instanceIdByAppEnv(row.target_application_name, row.environment, { company: row.target_company });
     if (!sourceInstanceId || !targetInstanceId) {
       warn(`Skipping binding for missing instance '${row.source_application_name}' -> '${row.target_application_name}'/${row.environment}`);
       continue;
@@ -1687,7 +1717,8 @@ const APP_WHOLE_GROUP = ['Microsoft 365', 'Okta Workforce Identity', 'Sophos Int
 const APP_WITHOUT_COMPANY = ['Lotus Notes', 'Old Intranet', 'Figma', 'SonarQube'];
 const APP_COMPANIES = {
   'QuickBooks Online': ['Fromage & Co Inc.'],
-  'Sage X3': ['Kaasmeester BV', 'Formaggio Supremo SRL'],
+  // The two subsidiaries' accounting, consolidated by the parent company.
+  'Sage X3': ['Kaasmeester BV', 'Formaggio Supremo SRL', 'Fromage & Co SA'],
   'Coupa Procurement': ['Fromage & Co SA', 'Kaasmeester BV'],
   'Snowflake': ['Fromage & Co SA', 'Kaasmeester BV'],
   'SAP Concur': ['Fromage & Co SA', 'Fromage & Co Inc.'],
@@ -1743,8 +1774,9 @@ async function linkApplicationCompaniesAndDepartments() {
 }
 
 // The restriction of interfaces: two feeds between the same two applications, each restricted to
-// one company (both companies of Sage X3); the others keep their computed companies (QuickBooks to
-// SAP, of two different companies, has both).
+// one company (a subsidiary of Sage X3) and bound to that company's production
+// (22-interface-bindings.csv); the others keep their computed companies (QuickBooks to SAP, of two
+// different companies, has both: a flow between companies).
 const INTERFACE_COMPANIES = {
   'IF-FROMAGE-011': ['Kaasmeester BV'],
   'IF-FROMAGE-012': ['Formaggio Supremo SRL'],
@@ -2476,7 +2508,11 @@ const ASSET_DEPENDS_ON = {
   'PAR-ESX-05': ['PAR-SAN-01'],
 };
 
-/** [application, environment, server, role]: the instances of 20-app-instances.csv on their servers. */
+/**
+ * [application, environment, server, role, deployment]: the instances of 20-app-instances.csv on their
+ * servers; `deployment` names one of several in the environment (`{ company }` or `{ name }`). The
+ * Sage X3 database cluster serves both subsidiaries' productions.
+ */
 const APP_SERVERS = [
   ['SAP S/4HANA', 'prod', 'PAR-ERP-01', 'app'],
   ['SAP S/4HANA', 'qa', 'PAR-ERP-QA-01', 'app'],
@@ -2485,14 +2521,15 @@ const APP_SERVERS = [
   ['Fromage B2B Portal', 'prod', 'PAR-APP-01', 'app'],
   ['Fromage B2B Portal', 'prod', 'PAR-DB-01', 'db'],
   ['QualityLab LIMS', 'prod', 'PAR-APP-01', 'app'],
-  ['La Boutique du Fromage', 'prod', 'AWS-EC2-BOUTIQUE', 'web'],
-  ['La Boutique du Fromage', 'prod', 'AWS-RDS-BOUTIQUE', 'db'],
+  ['La Boutique du Fromage', 'prod', 'AWS-EC2-BOUTIQUE', 'web', { name: t('Retail') }],
+  ['La Boutique du Fromage', 'prod', 'AWS-RDS-BOUTIQUE', 'db', { name: t('Retail') }],
   // On a cluster, the row of the cluster replaces those of its members (an older fixture's rows on
   // PAR-SQL-01, PAR-SQL-02, PAR-ESX-01 and PAR-ESX-02 are deleted when it is written).
   ['CheeseTrack', 'prod', 'PAR-SQL-CL01', 'db'],
-  ['Sage X3', 'prod', 'GOU-SAGE-01', 'app'],
-  ['Sage X3', 'prod', 'PRM-SAGE-01', 'app'],
-  ['Sage X3', 'prod', 'PAR-SQL-CL01', 'db'],
+  ['Sage X3', 'prod', 'GOU-SAGE-01', 'app', { company: 'Kaasmeester BV' }],
+  ['Sage X3', 'prod', 'PRM-SAGE-01', 'app', { company: 'Formaggio Supremo SRL' }],
+  ['Sage X3', 'prod', 'PAR-SQL-CL01', 'db', { company: 'Kaasmeester BV' }],
+  ['Sage X3', 'prod', 'PAR-SQL-CL01', 'db', { company: 'Formaggio Supremo SRL' }],
   ['CaveGuard IoT', 'prod', 'CAVE-EDGE-01', 'app'],
   ['CaveGuard IoT', 'prod', 'CAVE-GW-01', 'proxy'],
   ['CaveGuard IoT', 'prod', 'CAVE-GW-02', 'proxy'],
@@ -2630,9 +2667,9 @@ async function ensureAssetGraph() {
 async function ensureApplicationServers() {
   info('Assigning applications to their servers');
   const assets = await getAll('/assets?limit=1000');
-  for (const [appName, environment, server, role] of APP_SERVERS) {
+  for (const [appName, environment, server, role, deployment] of APP_SERVERS) {
     const assetId = assets.find((item) => item.name === server)?.id;
-    const instanceId = await instanceIdByAppEnv(appName, environment);
+    const instanceId = await instanceIdByAppEnv(appName, environment, deployment);
     if (!assetId || !instanceId) {
       warn(`Cannot assign '${appName}' (${environment}) to '${server}'`);
       continue;

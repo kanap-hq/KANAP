@@ -63,7 +63,7 @@ Solange Sie auf ihrer Seite sind, speichert **Fertig** in der Kopfzeile die neue
 
 Jede Anwendung läuft irgendwo. Der Tab **Bereitstellungen** dokumentiert Ihre Umgebungen.
 
-Öffnen Sie Ihre Anwendung und gehen Sie zum Tab **Bereitstellungen**. Klicken Sie auf **Bereitstellung hinzufügen** und wählen Sie die Umgebung (PROD, PRE-PROD, QA, TEST, DEV oder SANDBOX).
+Öffnen Sie Ihre Anwendung und gehen Sie zum Tab **Bereitstellungen**. Klicken Sie auf **Bereitstellung hinzufügen** und wählen Sie die Umgebung (PROD, PRE-PROD, QA, TEST, DEV oder SANDBOX). Eine Umgebung kann mehrere Bereitstellungen enthalten, zum Beispiel eine Produktion pro Unternehmen: Geben Sie jeder einen **Name** oder ihre **Unternehmen**. Siehe [Bereitstellungen](../applications.md#deployments).
 
 Für jede Bereitstellung können Sie erfassen:
 

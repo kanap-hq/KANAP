@@ -635,6 +635,7 @@
       "period_start": "Début de période",
       "personal_data_affected": "Données personnelles concernées",
       "planned_end": "Fin prévue",
+      "not_before": "Pas avant",
       "planned_start": "Début prévu",
       "predecessor_id": "Prédécesseur",
       "primary_role": "Rôle principal",
@@ -929,7 +930,7 @@
       "override_value": "Valeur de surcharge",
       "priority_override": "Surcharge de priorité",
       "priority_score": "Score de priorité",
-      "scheduling_mode": "Mode de planification",
+      "scheduling_mode": "Travail en équipe",
       "source_request_id": "Créé à partir de la demande",
       "requestor_id": "Demandeur",
       "target_delivery_date": "Date de livraison cible",
@@ -1774,7 +1775,8 @@
         "first": "Budget figé au premier passage En cours",
         "manual": "Budget figé à la main",
         "redone": "Budget figé de nouveau"
-      }
+      },
+      "deployment": "Déploiement {{deployment}}"
     },
     "messages": {
       "loadDetailsFailed": "Impossible de charger les détails de l'entrée d'audit."
@@ -1804,6 +1806,7 @@
     "sources": {
       "ai_chat": "Chat IA",
       "budget_file": "Import du fichier budgétaire",
+      "company_removal": "Retrait d'une société",
       "import": "Import",
       "screen": "Écran",
       "system": "Système",
@@ -1854,6 +1857,7 @@
       "analytics_linked_values": "Valeurs liées",
       "app_asset_assignments": "Actifs des déploiements",
       "app_instances": "Déploiements",
+      "app_instance_companies": "Sociétés des déploiements",
       "application_attachments": "Pièces jointes d'application",
       "application_business_processes": "Processus métier d'application",
       "application_capex_items": "Lignes CAPEX d'application",

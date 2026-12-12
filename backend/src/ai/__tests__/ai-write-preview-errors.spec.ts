@@ -44,6 +44,13 @@ function testRelationCards() {
     de: 'Projekte: der Eintrag wurde nicht gefunden.',
     es: 'Proyectos: no se ha encontrado el registro.',
   });
+  // A shared deployment still used, refused at the approval (`deploymentInUseRefusal`): its uses and what to remove first.
+  expectTranslated('This shared deployment is still used by 2 interface bindings and 1 server assignment. '
+    + 'Remove its servers (relation asset_assignments) and its bindings (the Environments tab of each interface) first, then delete it. Nothing was deleted.', {
+    fr: "Ce déploiement partagé est encore utilisé par 2 liaisons et 1 serveur. Retirez d'abord ses serveurs (onglet Déploiements de l'application) et ses liaisons (onglet Environnements de chaque interface), puis supprimez-le. Rien n'a été supprimé.",
+    de: 'Diese gemeinsame Bereitstellung wird noch verwendet: 2 Bindungen und 1 Server. Entfernen Sie zuerst ihre Server (Registerkarte Bereitstellungen der Anwendung) und ihre Bindungen (Registerkarte Umgebungen jeder Schnittstelle) und löschen Sie sie dann. Es wurde nichts gelöscht.',
+    es: 'Este despliegue compartido todavía se usa: 2 enlaces y 1 servidor. Retire primero sus servidores (pestaña Despliegues de la aplicación) y sus enlaces (pestaña Entornos de cada interfaz) y luego elimínelo. No se ha eliminado nada.',
+  });
   console.log('  relation cards: OK');
 }
 

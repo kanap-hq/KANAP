@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
 import { createAppTheme } from '../../../config/ThemeContext';
 
-const auth = vi.hoisted(() => ({ contributor: true }));
+const auth = vi.hoisted(() => ({ contributor: true, member: false }));
 const api = vi.hoisted(() => ({
   get: vi.fn(async () => ({ data: [] })),
   post: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock('../../../api', () => ({ default: api }));
 vi.mock('../../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) =>
-      resource === 'portfolio_projects' && level === 'contributor' && auth.contributor,
+      resource === 'portfolio_projects' && (level === 'contributor' ? auth.contributor || auth.member : level === 'member' && auth.member),
   }),
 }));
 // The Gantt records the rows it is given.
@@ -105,6 +105,7 @@ function renderGenerator() {
 describe('RoadmapGenerator', () => {
   afterEach(async () => {
     auth.contributor = true;
+    auth.member = false;
     await i18n.changeLanguage('en');
   });
 
@@ -172,11 +173,19 @@ describe('RoadmapGenerator', () => {
     expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled();
   });
 
-  it('offers apply and the scheduling mode to a contributor', async () => {
+  it('offers apply to a contributor, the scheduling mode to a member only', async () => {
     auth.contributor = true;
     api.post.mockResolvedValue({ data: generated });
     await i18n.loadNamespaces(['portfolio', 'common']);
     await i18n.changeLanguage('en');
+    const { unmount } = renderGenerator();
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    expect(await screen.findByRole('button', { name: 'Apply dates' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Scheduling' })).toBeNull();
+    unmount();
+
+    auth.contributor = false;
+    auth.member = true;
     renderGenerator();
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
     expect(await screen.findByRole('button', { name: 'Apply dates' })).toBeInTheDocument();

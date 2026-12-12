@@ -153,27 +153,32 @@ async function testProjectUpdateFields() {
   const { controller, calls, ctx } = projectController();
   const contributor = ctx({ portfolio_projects: 'contributor' });
 
-  // Counter-check: the purpose (project page), the planned dates (planning Gantt) and the scheduling
-  // mode (roadmap) go through for a contributor.
+  // Counter-check: the purpose (project page) and the planned dates (planning Gantt) go through for a
+  // contributor.
   await controller.update(PROJECT, { purpose: '<p>Why</p>' }, contributor);
-  await controller.update(PROJECT, { planned_start: '2026-11-01', planned_end: '2026-12-01', scheduling_mode: 'manual' }, contributor);
+  await controller.update(PROJECT, { planned_start: '2026-11-01', planned_end: '2026-12-01' }, contributor);
   assert.deepEqual(calls, ['update', 'update']);
 
-  for (const body of [{ name: 'Renamed' }, { purpose: 'x', status: 'done' }, { execution_progress: 50 }, { business_lead_id: USER }, { planned_end: '2026-12-01', estimated_effort_it: 10 }]) {
+  // The scheduling mode, the deadline and the "not before" date are a member's.
+  for (const body of [
+    { name: 'Renamed' }, { purpose: 'x', status: 'done' }, { execution_progress: 50 }, { business_lead_id: USER }, { planned_end: '2026-12-01', estimated_effort_it: 10 },
+    { scheduling_mode: 'independent' }, { deadline: '2027-03-31' }, { planned_start: '2026-11-01', not_before: '2026-11-01' },
+  ]) {
     const error = await refusal(() => controller.update(PROJECT, body, contributor));
     assert.ok(error instanceof ForbiddenException, JSON.stringify(body));
     assert.match(error.message, /member level on projects/, 'names the missing right');
     const response = error.getResponse() as { code?: string; params?: unknown };
     assert.equal(response.code, 'MODULE_RIGHT_REQUIRED', 'the screen translates the right');
     assert.deepEqual(response.params, { resource: 'portfolio_projects', level: 'member' });
-    assert.match(error.message, new RegExp(`^Changing ${Object.keys(body).filter((k) => !['purpose', 'planned_end'].includes(k)).join(', ')} needs`), 'names the refused fields only');
+    assert.match(error.message, new RegExp(`^Changing ${Object.keys(body).filter((k) => !['purpose', 'planned_start', 'planned_end'].includes(k)).join(', ')} needs`), 'names the refused fields only');
   }
   assert.deepEqual(calls, ['update', 'update'], 'nothing written after a refusal');
 
   // A member changes every field, as before.
   await controller.update(PROJECT, { name: 'Renamed', status: 'done', purpose: 'x' }, ctx({ portfolio_projects: 'member' }));
+  await controller.update(PROJECT, { scheduling_mode: 'independent', deadline: '2027-03-31', not_before: '2027-01-04' }, ctx({ portfolio_projects: 'member' }));
   await controller.update(PROJECT, { name: 'Renamed' }, { ...ctx({}), isAdmin: true });
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 5);
 }
 
 async function testProjectBulkReplaceNeedsTheLinkedFamily() {

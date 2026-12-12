@@ -1,3 +1,4 @@
+import { deploymentRefs, readDeploymentDesignations, type DeploymentRef } from '../app-instances/deployment-designation';
 import { NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
@@ -43,6 +44,8 @@ export type LocationRelatedApplication = {
   lifecycle: string;
   status: string;
   environments: string[];
+  /** Its deployments on the location's assets, production first, each with its label's pieces (an environment may hold several). */
+  deployments: DeploymentRef[];
 };
 
 export type LocationRelations = {
@@ -104,9 +107,10 @@ async function listApplications(
 ): Promise<LocationRelatedApplication[]> {
   const params: unknown[] = [location.tenant_id, location.id];
   const scoped = scopeSql(params, scope);
-  const rows: Array<Omit<LocationRelatedApplication, 'environments'> & { environments: Array<string | null> | null }> = await manager.query(
+  const rows: Array<Omit<LocationRelatedApplication, 'environments' | 'deployments'> & { environments: Array<string | null> | null; instance_ids: string[] }> = await manager.query(
     `SELECT a.id, a.sequential_id AS reference, a.name, a.lifecycle, a.status::text AS status,
-            ARRAY_AGG(DISTINCT ai.environment ORDER BY ai.environment) AS environments
+            ARRAY_AGG(DISTINCT ai.environment ORDER BY ai.environment) AS environments,
+            ARRAY_AGG(DISTINCT ai.id::text) AS instance_ids
        FROM assets s
        JOIN (${applicationsAtLocationSql}) asa ON asa.asset_id = s.id AND asa.tenant_id = s.tenant_id
        JOIN app_instances ai ON ai.id = asa.app_instance_id AND ai.tenant_id = asa.tenant_id
@@ -116,9 +120,11 @@ async function listApplications(
       ORDER BY lower(a.name), a.id`,
     params,
   );
-  return rows.map((row) => ({
+  const designations = await readDeploymentDesignations(manager, location.tenant_id, rows.flatMap((row) => row.instance_ids ?? []));
+  return rows.map(({ instance_ids, ...row }) => ({
     ...row,
     environments: (row.environments ?? []).filter((env): env is string => !!env),
+    deployments: deploymentRefs(designations, instance_ids ?? []),
   }));
 }
 

@@ -169,7 +169,10 @@ async function run() {
     const ofA = await assignments.listByAsset(clA, opts);
     assert.ok(Array.isArray(ofA), 'the Operations tab read answers an array (API contract)');
     assert.deepEqual(ofA.map((row) => [row.application.name, row.inherited, row.id]), [['ERP', false, onA]]);
-    assert.deepEqual((await assignments.listGroupableByAsset(clA, opts)).items, expectedGroup, 'a cluster: the sets of its members that could move to it');
+    // Each set names its deployment whole (`deployment`); here the only one of its environment.
+    const groupable = (await assignments.listGroupableByAsset(clA, opts)).items;
+    assert.deepEqual(groupable.map((item: any) => item.deployment), groupable.map(() => ({ name: null, companies: [], shared: true, alone: true })));
+    assert.deepEqual(groupable.map(({ deployment: _deployment, ...item }: any) => item), expectedGroup, 'a cluster: the sets of its members that could move to it');
     assert.deepEqual((await assignments.listGroupableByAsset(clB, opts)).items, [], 'a cluster with one member: nothing to group');
     assert.deepEqual((await assignments.listGroupableByAsset(m2, opts)).items, [], 'a member: no set of its own');
     assert.deepEqual(await assignments.listByAsset(m3, opts), [], 'a retired member inherits nothing');

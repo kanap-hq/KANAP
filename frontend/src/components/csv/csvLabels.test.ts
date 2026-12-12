@@ -67,7 +67,7 @@ const ASSET_COLUMNS = [
   'ip_2_type', 'ip_2_address', 'ip_2_subnet_cidr',
   'ip_3_type', 'ip_3_address', 'ip_3_subnet_cidr',
   'ip_4_type', 'ip_4_address', 'ip_4_subnet_cidr',
-  'vulnerabilities_to_review', 'severe_vulnerabilities',
+  'vulnerabilities_to_review', 'severe_vulnerabilities', 'served_companies',
 ];
 const TASK_COLUMNS = [
   'id', 'reference', 'title', 'description', 'task_type_name',
@@ -145,7 +145,8 @@ describe('assets and tasks export labels', () => {
 const PROJECT_COLUMNS = [
   'id', 'reference', 'name', 'status', 'purpose', 'origin',
   'source_name', 'category_name', 'stream_name', 'company_name', 'department_name',
-  'planned_start', 'planned_end', 'actual_start', 'actual_end', 'baseline_start_date', 'baseline_end_date',
+  'planned_start', 'planned_end', 'deadline', 'not_before', 'scheduling_mode',
+  'actual_start', 'actual_end', 'baseline_start_date', 'baseline_end_date',
   'execution_progress',
   'estimated_effort_it', 'estimated_effort_business',
   'actual_effort_it', 'actual_effort_business',

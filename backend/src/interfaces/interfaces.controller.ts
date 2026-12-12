@@ -456,17 +456,33 @@ export class InterfacesController {
     return cancelCreation('interfaces', id, body?.token, ctx, (manager) => this.svc.delete(id, ctx.userId || null, { manager, deleteRelatedBindings: true }));
   }
 
+  /**
+   * What duplicating for a company does with the bindings: each one copied onto that company's
+   * deployment, or left out and why (`interface-copy-for-company.ts`). Nothing is written.
+   */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Post(':id/duplicate/preview')
+  previewDuplicate(
+    @Param('id') id: string,
+    @Body() body: { company_id?: string },
+    @Tenant() ctx: TenantRequest,
+  ) {
+    return this.svc.previewDuplicate(id, body ?? {}, { manager: ctx.manager });
+  }
+
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Post(':id/duplicate')
   duplicate(
     @Param('id') id: string,
-    @Body() body: { copyBindings?: boolean },
+    @Body() body: { copyBindings?: boolean; company_id?: string },
     @Tenant() ctx: TenantRequest,
   ) {
     return this.svc.duplicate(id, ctx.tenantId, ctx.userId || null, {
       manager: ctx.manager,
       copyBindings: body?.copyBindings === true,
+      companyId: body?.company_id,
     });
   }
 
@@ -559,15 +575,31 @@ export class InterfacesController {
     return this.svc.listCompanies(id, { manager: ctx.manager });
   }
 
+  /**
+   * What `POST :id/companies/bulk-replace` would take with it for the same list: the bindings the new
+   * restriction would leave out of rule I3, the fingerprint and the blockers. Nothing is written.
+   */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Post(':id/companies/preview')
+  previewCompanies(
+    @Param('id') id: string,
+    @Body() body: { company_ids: string[] },
+    @Tenant() ctx: TenantRequest,
+  ) {
+    return this.svc.previewCompanies(id, body?.company_ids ?? [], ctx.userId || null, { manager: ctx.manager });
+  }
+
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Post(':id/companies/bulk-replace')
   bulkReplaceCompanies(
     @Param('id') id: string,
-    @Body() body: { company_ids: string[] },
+    @Body() body: { company_ids: string[]; removal_fingerprint?: string },
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.bulkReplaceCompanies(id, body?.company_ids ?? [], ctx.userId || null, { manager: ctx.manager });
+    const fingerprint = typeof body?.removal_fingerprint === 'string' && body.removal_fingerprint.trim() ? body.removal_fingerprint.trim() : null;
+    return this.svc.bulkReplaceCompanies(id, body?.company_ids ?? [], ctx.userId || null, { manager: ctx.manager, removalFingerprint: fingerprint });
   }
 
   // Dependencies
