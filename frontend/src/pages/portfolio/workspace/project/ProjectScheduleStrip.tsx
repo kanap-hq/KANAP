@@ -250,6 +250,8 @@ export default function ProjectScheduleStrip({ form }: { form: any }) {
     point('bar-start', `ps-line ps-bar-point ps-${barStart.kind}`, barStart.left, layout.started ? actualStartTip : plannedStartTip);
   }
   if (barEnd) point('bar-end', `ps-line ps-bar-point ps-${barEnd.kind}`, barEnd.left, layout.finished ? actualEndTip : plannedEndTip);
+  // A planned end the running project has left behind keeps its tick.
+  point('planned-end', 'ps-line ps-bar-point ps-planned', layout.plannedEnd, plannedEndTip);
 
   const baselineRange = (value: StripRange) => {
     const startTip = t(`${K}.baselineStart`, { date: date(form?.baseline_start_date) });
@@ -287,7 +289,10 @@ export default function ProjectScheduleStrip({ form }: { form: any }) {
   (['actual', 'planned'] as const).forEach((kind) => {
     if (parts.some((part) => part.kind === kind && part.lateFrom !== 0)) {
       legend.push({ key: kind, swatch: <span className={`ps-swatch ps-swatch-bar ps-swatch-${kind}`} /> });
-    } else if (parts.length === 0 && (barStart?.kind === kind || barEnd?.kind === kind)) {
+    } else if (
+      (parts.length === 0 && (barStart?.kind === kind || barEnd?.kind === kind))
+      || (kind === 'planned' && layout.plannedEnd != null)
+    ) {
       legend.push({ key: kind, swatch: <span className={`ps-swatch ps-swatch-tick ps-swatch-${kind}`} /> });
     }
   });

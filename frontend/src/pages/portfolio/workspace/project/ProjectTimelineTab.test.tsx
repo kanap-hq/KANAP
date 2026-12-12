@@ -403,7 +403,17 @@ describe('ProjectTimelineTab schedule', () => {
     expect(mark('bar-actual')).toHaveAttribute('aria-label', `Actual start: ${day('2027-03-08')} · Today: ${day('2027-04-01')}`);
     expect(mark('bar-actual')!.querySelector('.ps-late')).not.toBeNull();
     expect(mark('deadline')).toHaveClass('ps-missed');
-    expect(legend().map(([key]) => key)).toEqual(['actual', 'deadlineMissed', 'today']);
+    // The planned end left behind keeps its tick, named in the legend by the same tick.
+    expect(mark('planned-end')).toHaveAttribute('aria-label', `Planned end: ${day('2027-03-20')}`);
+    expect(mark('planned-end')).toHaveClass('ps-bar-point');
+    expect(legend().map(([key]) => key)).toEqual(['actual', 'planned', 'deadlineMissed', 'today']);
+    expect(document.querySelector('[data-legend="planned"] .ps-swatch-tick')).not.toBeNull();
+    cleanup();
+    // A planned end before the actual start: the same tick, on its day.
+    renderTimeline({ form: { ...FORM, actual_start: '2027-03-08', planned_end: '2027-03-01' } });
+    await settle();
+    expect(mark('planned-end')).toHaveAttribute('aria-label', `Planned end: ${day('2027-03-01')}`);
+    expect(parseFloat(mark('planned-end')!.style.left)).toBeLessThan(parseFloat(mark('bar-actual')!.style.left));
   });
 
   it('names in its legend the marks of this strip only', async () => {
@@ -604,5 +614,24 @@ describe('ProjectTimelineTab schedule', () => {
     fireEvent.blur(phaseName);
     await settle();
     expect(patch).toHaveBeenCalledWith('/portfolio/projects/project-1/phases/phase-1', { name: 'Framing' });
+  });
+
+  it("keeps the milestones' phase column while a linked phase's name is emptied in typing", async () => {
+    const form = {
+      ...FORM,
+      phases: [{ ...FORM.phases[0], name: 'Documentation and competence transfer' }],
+      milestones: [{ ...MILESTONE_FORM.milestones[0], phase_id: 'phase-1' }],
+    };
+    renderTimeline({ form, stateful: true });
+    await settle();
+    const milestones = document.querySelector('.kanap-milestones-table') as HTMLElement;
+    const phaseHead = within(milestones).getByRole('columnheader', { name: 'Phase' });
+    const width = phaseHead.style.width;
+    const phaseName = screen.getByDisplayValue('Documentation and competence transfer');
+    fireEvent.focus(phaseName);
+    fireEvent.change(phaseName, { target: { value: '' } });
+    expect(phaseHead.style.width).toBe(width);
+    fireEvent.change(phaseName, { target: { value: 'Doc' } });
+    expect(parseFloat(phaseHead.style.width)).toBeLessThan(parseFloat(width));
   });
 });

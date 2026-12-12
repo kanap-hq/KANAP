@@ -119,6 +119,8 @@ type SortablePhaseRowProps = {
   onTaskUpdate: (taskId: string, patch: Record<string, any>) => void;
   anomalies: PhaseAnomaly[];
   onLinkExistingTask: () => void;
+  /** The name as it is when its field takes the focus (the saved name, while the field is emptied). */
+  onNameFocus: (phaseId: string, name: string) => void;
 };
 
 /** The phase table's columns: #, expand, name, start, end, status, milestone, actions. */
@@ -614,6 +616,7 @@ function SortablePhaseRow({
   onTaskUpdate,
   anomalies,
   onLinkExistingTask,
+  onNameFocus,
 }: SortablePhaseRowProps) {
   const { t } = useTranslation(['portfolio', 'common', 'errors']);
   const dialogs = useKanapDialogs();
@@ -729,7 +732,7 @@ function SortablePhaseRow({
               ),
             }));
           }}
-          onFocus={() => { savedName.current = phase.name; }}
+          onFocus={() => { savedName.current = phase.name; onNameFocus(phase.id, phase.name); }}
           onBlur={async () => {
             // A phase keeps a name: one emptied takes back the name it had, and nothing is sent.
             if (!String(phase.name ?? '').trim()) {
@@ -1085,9 +1088,19 @@ export default function ProjectTimelineTab({
     // The fonts' loading measures the names again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sortedPhases, anomaliesByPhase, measureBody, phaseFrame, fontsLoaded]);
-  const milestonePhaseText = React.useCallback((milestone: any) => (
-    (form?.phases || []).find((phase: any) => phase.id === milestone.phase_id)?.name ?? '—'
-  ), [form?.phases]);
+  // A phase name being typed is measured as saved while its field is empty: the milestones' phase
+  // column keeps its width.
+  const savedPhaseNames = React.useRef(new Map<string, string>());
+  const rememberPhaseName = React.useCallback((phaseId: string, name: string) => {
+    savedPhaseNames.current.set(phaseId, name);
+  }, []);
+  const phaseShownName = React.useCallback((phase: any) => (
+    String(phase?.name ?? '').trim() ? phase.name : (savedPhaseNames.current.get(phase?.id) ?? '')
+  ), []);
+  const milestonePhaseText = React.useCallback((milestone: any) => {
+    const phase = (form?.phases || []).find((candidate: any) => candidate.id === milestone.phase_id);
+    return phase ? phaseShownName(phase) || '—' : '—';
+  }, [form?.phases, phaseShownName]);
   const milestoneColumns = React.useMemo(() => {
     const milestones = form?.milestones || [];
     const name = Math.max(0, ...milestones.map((milestone: any) => measureBody(milestone.name || '')));
@@ -1382,6 +1395,7 @@ export default function ProjectTimelineTab({
                           onTaskUpdate={handleTaskUpdate}
                           anomalies={anomaliesByPhase.get(phase.id) || []}
                           onLinkExistingTask={() => { setLinkTaskValue(null); setLinkDialogPhase(phase); }}
+                          onNameFocus={rememberPhaseName}
                         />
                       ))}
                     </TableBody>
@@ -1441,7 +1455,7 @@ export default function ProjectTimelineTab({
                 const linkedPhase = (form?.phases || []).find((phase: any) => phase.id === milestone.phase_id);
                 // A phase cut by a narrow frame is read whole in its tooltip.
                 const phaseCut = !!linkedPhase && milestoneColumns.phase != null
-                  && measureBody(linkedPhase.name || '') + PHASE_TEXT_CHROME > milestoneColumns.phase;
+                  && measureBody(phaseShownName(linkedPhase)) + PHASE_TEXT_CHROME > milestoneColumns.phase;
                 return (
                   <TableRow key={milestone.id}>
                     <TableCell>

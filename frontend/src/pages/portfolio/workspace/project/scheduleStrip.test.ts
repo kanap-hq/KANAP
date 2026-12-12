@@ -89,14 +89,24 @@ describe('scheduleStripLayout', () => {
     ]);
     expect(running.deadlineMissed).toBe(true);
     expect(running.bar.parts[0].lateFrom).toBeCloseTo((91 / 103) * 100, 10);
+    // The planned end left behind keeps its tick, at the end of 1 Nov. Axis: 1 Aug 2026 to 1 Jan 2027,
+    // 153 days; 2 Nov is 31 + 30 + 31 + 1 = 93 days in.
+    expect(running.start).toBe(stripDay('2026-08-01'));
+    expect(running.end).toBe(stripDay('2027-01-01'));
+    expect(running.plannedEnd).toBeCloseTo((93 / 153) * 100, 10);
     // A planned end before the actual start, or none: the same, a lived part up to today.
     const behind = scheduleStripLayout({ plannedEnd: '2026-11-01', actualStart: '2026-12-08', today: '2026-12-12' }, 'en')!;
     expect(behind.bar.parts.map((part) => [part.kind, part.from, part.to])).toEqual([
       ['actual', stripDay('2026-12-08'), stripDay('2026-12-12')],
     ]);
+    // Its planned end, before the actual start, keeps its tick and the axis covers it: 1 Oct 2026 to
+    // 1 Jan 2027 (92 days), 2 Nov is 32 days in.
+    expect(behind.start).toBe(stripDay('2026-10-01'));
+    expect(behind.plannedEnd).toBeCloseTo((32 / 92) * 100, 10);
     const none = scheduleStripLayout({ actualStart: '2026-12-08', today: '2026-12-12' }, 'en')!;
     expect(none.bar.parts).toHaveLength(1);
     expect(none.bar.start).toBeNull();
+    expect(none.plannedEnd).toBeNull();
   });
 
   it('bounds the axis by the dates it draws: a planned start left behind by the actual one is not drawn', () => {

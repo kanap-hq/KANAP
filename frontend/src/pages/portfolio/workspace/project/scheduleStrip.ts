@@ -64,6 +64,11 @@ export type ScheduleStripLayout = {
   /** The labelled months, at their first day. */
   months: Array<{ left: number; label: string }>;
   bar: StripBar;
+  /**
+   * A started project still running whose planned end is behind (or before its actual start): that
+   * end keeps a mark of its own, at the end of its day.
+   */
+  plannedEnd: number | null;
   /** The project has started, and has finished. */
   started: boolean;
   finished: boolean;
@@ -138,7 +143,9 @@ export function scheduleStripLayout(
   }
   const barStart = actualFrom ?? plannedFrom;
   const barEnd = plannedTo ?? actualTo;
-  const present = [barStart, barEnd, baselineStart, baselineEnd, notBefore, deadline]
+  // Started and running, its planned end already behind: the bar no longer shows it, a mark does.
+  const plannedEndBehind = started && !finished && plannedEnd != null && plannedTo == null ? plannedEnd : null;
+  const present = [barStart, barEnd, plannedEndBehind, baselineStart, baselineEnd, notBefore, deadline]
     .filter((day): day is number => day != null);
   if (present.length === 0) return null;
 
@@ -201,6 +208,7 @@ export function scheduleStripLayout(
     end,
     months,
     bar,
+    plannedEnd: plannedEndBehind != null ? at(plannedEndBehind + 1) : null,
     started,
     finished,
     baseline: range(baselineStart, baselineEnd),
