@@ -136,6 +136,32 @@ async function testAssignmentWrites(h: Harness, runner: QueryRunner, s: Seed) {
   assert.ok(labels(preview.mutationInput.next_items).includes('prod · Armor SA: AST-2 - srv-b (app)'), 'the new one named the same way');
 }
 
+/** Point 7: the companies a server serves, in the assistant's list, filter, grouping and detail; withheld without the right. */
+async function testServedCompanies(h: Harness, runner: QueryRunner, s: Seed) {
+  const c = ctx(runner, s, 'master');
+  const list = await h.executor.execute(c, { entity_type: 'assets', sort: { field: 'label', direction: 'asc' } });
+  const byName = new Map<string, any>(list.items.map((item: any) => [item.label.replace(/^AST-\d+ - /, ''), item.metadata]));
+  assert.equal(byName.get('srv-common')?.served_companies, 'Armor SA, Bretagne SAS', `the list (${JSON.stringify([...byName.keys()])})`);
+  assert.equal(byName.get('srv-a')?.served_companies, 'Armor SA');
+  const refs = (result: any) => (result.items ?? []).map((item: any) => item.ref).sort();
+  assert.deepEqual(refs(await h.executor.execute(c, { entity_type: 'assets', filters: { served_companies: ['Armor SA'] } })), ['AST-1', 'AST-3', 'AST-4', 'AST-5'], 'a filter on a company served');
+  const grouped: any = await h.aggregates.execute(c, { entity_type: 'assets', group_by: 'served_companies' });
+  const counts = Object.fromEntries(grouped.groups.map((group: any) => [String(group.key ?? group.label ?? null), Number(group.count)]));
+  assert.deepEqual([counts['Armor SA'], counts['Bretagne SAS']], [4, 4], `grouped (${JSON.stringify(grouped.groups)})`);
+  const detail = await h.executor.executeDetail(c, { entity_type: 'assets', entity_id: 'AST-3' });
+  assert.deepEqual(detail.data.served_companies, ['Armor SA', 'Bretagne SAS'], 'the detail');
+
+  const without = ctx(runner, s, 'landscape');
+  for (const item of (await h.executor.execute(without, { entity_type: 'assets' })).items) {
+    assert.equal(item.metadata.served_companies, null, 'null, never "none"');
+  }
+  const refused = await h.executor.execute(without, { entity_type: 'assets', filters: { served_companies: [null] } });
+  assert.equal(refused.status, 'invalid_filter', 'no filter on what the person does not read');
+  const hidden = await h.executor.executeDetail(without, { entity_type: 'assets', entity_id: 'AST-3' });
+  assert.equal(hidden.data.served_companies, null);
+  assert.ok((hidden.fields_withheld ?? []).some((entry: any) => entry.field === 'served_companies'), 'the detail says why');
+}
+
 async function run() {
   const h = await createHarness();
   const runner = h.dataSource.createQueryRunner();
@@ -144,7 +170,7 @@ async function run() {
   const failures: string[] = [];
   try {
     const s = await seed(runner);
-    for (const [label, test] of [['reader', testReader], ['without companies', testWithoutCompanies], ['assignment writes', testAssignmentWrites]] as const) {
+    for (const [label, test] of [['reader', testReader], ['without companies', testWithoutCompanies], ['assignment writes', testAssignmentWrites], ['served companies', testServedCompanies]] as const) {
       try {
         await test(h, runner, s);
       } catch (error) {

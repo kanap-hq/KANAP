@@ -16,6 +16,14 @@ import { readableFamilies } from '../../audit/record-history/families';
 import { seedPerson, type Level } from '../../audit/__tests__/record-history.fixtures';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { AppInstancesService } from '../app-instances.service';
+import { servedCompaniesOf } from '../../app-asset-assignments/served-companies';
+import { AssetsCrudService } from '../../assets/services/assets-crud.service';
+import { AssetsCsvService } from '../../assets/assets-csv.service';
+import { CsvExportService } from '../../common/csv/csv-export.service';
+import { CsvResolverService } from '../../common/csv/csv-resolver.service';
+import { DEFAULT_HOSTING_TYPES, DEFAULT_TECHNOLOGY_FAMILIES } from '../../it-ops-settings/it-ops-settings.service';
+import { OperatingSystemService } from '../../technologies/operating-system.service';
+import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
 import { pieces, piecesOf, seed } from './two-productions.fixtures';
 
 // "Two productions": the readers of the deployments once an environment holds several of them
@@ -128,9 +136,65 @@ async function testHistory() {
   });
 }
 
+/** Point 7: the companies a server serves, computed (a member through its cluster, a shared deployment bringing its application's), in its read, the list (column, filter, values) and the export. */
+async function testServedCompanies() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seed(runner, 'two-prod-served');
+    const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
+    const [{ location_id }] = await runner.query(`SELECT location_id FROM assets WHERE id = $1`, [w.srvA]);
+    const asset = (name: string, reference: string, cluster = false) => one(
+      `INSERT INTO assets (tenant_id, name, asset_reference, kind, provider, environment, status, is_cluster, location_id, created_at, updated_at)
+       VALUES ($1, $2, $3, 'physical_server', 'on_premise', 'prod', 'active', $4, $5, now(), now()) RETURNING id`,
+      [w.tenantId, name, reference, cluster, location_id]);
+    // A cluster carrying Production A, its member inheriting it; a server of nothing.
+    const cluster = await asset('cl-a', 'AST-6', true);
+    const node = await asset('node-a', 'AST-7');
+    const lonely = await asset('srv-lonely', 'AST-8');
+    await runner.query(`INSERT INTO asset_cluster_members (tenant_id, cluster_id, asset_id) VALUES ($1, $2, $3)`, [w.tenantId, cluster, node]);
+    await runner.query(`INSERT INTO app_asset_assignments (tenant_id, app_instance_id, asset_id, role) VALUES ($1, $2, $3, 'app')`, [w.tenantId, w.prodA, cluster]);
+
+    const served = await servedCompaniesOf(w.manager, w.tenantId, [w.srvA, w.srvB, w.srvCommon, w.srvGroup, w.srvQa, cluster, node, lonely]);
+    const names = (id: string) => (served.get(id) ?? []).map((company) => company.name);
+    assert.deepEqual(names(w.srvA), ['Armor SA'], 'Production A serves A');
+    assert.deepEqual(names(w.srvB), ['Bretagne SAS']);
+    assert.deepEqual(names(w.srvCommon), ['Armor SA', 'Bretagne SAS'], 'the common server serves both');
+    assert.deepEqual(names(w.srvGroup), ['Armor SA', 'Bretagne SAS'], 'a shared deployment brings every company of its application');
+    assert.deepEqual(names(node), ['Armor SA'], 'a member through its cluster');
+    assert.deepEqual(names(lonely), [], 'nothing deployed: none');
+
+
+    const list = new AssetsListService(w.manager.getRepository(Asset));
+    const opts = { manager: w.manager, tenantId: w.tenantId };
+    const filtered = async (values: Array<string | null>) => (await list.list({ sort: 'name:ASC', filters: JSON.stringify({ served_companies: { filterType: 'set', values } }) }, opts)).items.map((item: any) => item.name);
+    assert.deepEqual(await filtered(['Bretagne SAS']), ['srv-b', 'srv-common', 'srv-group', 'srv-qa']);
+    assert.deepEqual(await filtered([null]), ['srv-lonely'], '"None": a server that serves no company');
+    assert.deepEqual(await filtered(['Armor SA', null]), ['cl-a', 'node-a', 'srv-a', 'srv-common', 'srv-group', 'srv-lonely', 'srv-qa']);
+    const all = await list.list({ sort: 'name:ASC', limit: 50 }, opts);
+    assert.deepEqual(all.items.find((item: any) => item.name === 'srv-common')?.served_companies, ['Armor SA', 'Bretagne SAS'], 'the list column');
+    const values = await list.listFilterValues({ fields: 'served_companies' }, opts);
+    assert.deepEqual(values.served_companies, ['Armor SA', 'Bretagne SAS', null]);
+
+    const settings: any = { serverKinds: [], lifecycleStates: [], domains: [], adminZones: [], ipAddressTypes: [], technologyFamilies: DEFAULT_TECHNOLOGY_FAMILIES, hostingTypes: DEFAULT_HOSTING_TYPES };
+    const itOps = { getSettings: async () => settings, getSettingsForWrite: async () => settings };
+    const audit = { log: async () => undefined };
+    const operatingSystems = new OperatingSystemService(audit as any, itOps as any, new TechnologyCatalogService(audit as any, itOps as any));
+    const read = await new AssetsCrudService(w.manager.getRepository(Asset), null as any, null as any, null as any, null as any, operatingSystems)
+      .get(w.srvCommon, { manager: w.manager, tenantId: w.tenantId } as any);
+    assert.deepEqual(read.served_companies, [{ id: w.A, name: 'Armor SA' }, { id: w.B, name: 'Bretagne SAS' }], 'the asset read');
+
+    const csv = new AssetsCsvService(new CsvExportService(new CsvResolverService()), null as any, itOps as any, operatingSystems, list);
+    const exported = await csv.export({ manager: w.manager, tenantId: w.tenantId, language: 'en', scope: 'data', fields: ['name', 'served_companies'], query: { sort: 'name:ASC' } });
+    const lines = String(exported.content).replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+    assert.equal(lines[0], 'Name,Companies served');
+    assert.ok(lines.includes('srv-common,"Armor SA, Bretagne SAS"'), lines.join('\n'));
+    assert.ok(lines.includes('srv-lonely,'), lines.join('\n'));
+  });
+}
+
 void runSpecs('two-productions', [
   ['applications list: each environment once', testApplicationsListEnvironments],
   ['technology reach: rows per deployment', testTechnologyReach],
   ['impact, map panel, location, offered servers: each deployment named', testServerAndLocationReaders],
   ['history and audit log detail: a deployment named whole', testHistory],
+  ['companies served by a server', testServedCompanies],
 ]);

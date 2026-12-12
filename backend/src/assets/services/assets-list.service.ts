@@ -1,3 +1,4 @@
+import { servedCompaniesOf, servedCompaniesSetPredicate, servedCompanyIdsSql } from '../../app-asset-assignments/served-companies';
 import { Injectable, Optional } from '@nestjs/common';
 import { textSortKey, type TextSortKey } from '../../common/list-sort';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -462,6 +463,12 @@ export class AssetsListService extends AssetsBaseService {
     for (const item of items) {
       (item as any).cluster = clusterNamesText(memberships.get(item.id));
     }
+
+    // The companies it serves, by name: those of the deployments it runs (`served-companies.ts`).
+    const served = await servedCompaniesOf(mg, tenantId, ids);
+    for (const item of items) {
+      (item as any).served_companies = (served.get(item.id) ?? []).map((company) => company.name);
+    }
   }
 
   /**
@@ -494,6 +501,7 @@ export class AssetsListService extends AssetsBaseService {
       sub_location_name: 'sl.name',
       network_segment: ASSET_NETWORK_ZONE_SQL,
       cluster: 'cluster_asset.name',
+      served_companies: 'served_companies',
     };
 
     const fields = rawFields.filter((field) => Object.prototype.hasOwnProperty.call(FILTER_VALUE_FIELDS, field));
@@ -513,7 +521,23 @@ export class AssetsListService extends AssetsBaseService {
       // The Cluster column: the names of the real clusters the kept assets belong to, then
       // `CLUSTER_FILTER_IS_CLUSTER` when a cluster is kept, then null for a plain asset of no cluster.
       // Every statement starts with the tenant's subnets: a filter may read the network zone.
-      const distinctQuery = field === 'cluster'
+      // The companies served: the names the kept assets serve, then null for an asset that serves none.
+      const distinctQuery = field === 'served_companies'
+        ? `
+        WITH ${assetSubnetsCte(tenantParam)},
+        kept AS MATERIALIZED (SELECT DISTINCT a.id, a.tenant_id ${keptRows})
+        SELECT value FROM (
+          SELECT DISTINCT c.name AS value, 0 AS bucket
+            FROM kept k
+            JOIN LATERAL (${servedCompanyIdsSql({ tenant: 'k.tenant_id', assets: 'ARRAY[k.id]' })}) s ON true
+            JOIN companies c ON c.tenant_id = k.tenant_id AND c.id = s.company_id
+          UNION
+          SELECT NULL, 1 FROM kept k
+           WHERE NOT EXISTS (SELECT 1 FROM (${servedCompanyIdsSql({ tenant: 'k.tenant_id', assets: 'ARRAY[k.id]' })}) s)
+        ) v
+        ORDER BY bucket, value ASC
+      `
+        : field === 'cluster'
         ? `
         WITH ${assetSubnetsCte(tenantParam)},
         kept AS MATERIALIZED (SELECT DISTINCT a.id, a.tenant_id, COALESCE(a.is_cluster, false) AS is_cluster ${keptRows})
@@ -587,6 +611,7 @@ export class AssetsListService extends AssetsBaseService {
       sub_location_name: 'sl.name',
       network_segment: ASSET_NETWORK_ZONE_SQL,
       cluster: 'cluster_asset.name',
+      served_companies: 'served_companies',
     };
 
     // Date filters (date models by day, blank checks; a text model answers 400): the shared compiler.
@@ -640,6 +665,11 @@ export class AssetsListService extends AssetsBaseService {
       if (!expression) continue;
       if (field === 'cluster' && model?.filterType === 'set' && Array.isArray(model.values)) {
         whereConditions += ` AND ${clusterSetPredicate(model.values, params)}`;
+        continue;
+      }
+      // The companies served (computed): a set of names, null for "None"; no other model.
+      if (field === 'served_companies') {
+        if (model?.filterType === 'set' && Array.isArray(model.values)) whereConditions += ` AND ${servedCompaniesSetPredicate(model.values, params)}`;
         continue;
       }
 

@@ -20,12 +20,16 @@ export type AssignmentReader = { status: AssignmentReaderStatus; reason: string 
 /** Paths relative to `backend/`. */
 export const ASSIGNMENT_READERS: Readonly<Record<string, AssignmentReader>> = {
   'src/app-asset-assignments/effective-assignments.ts': { status: 'effective', reason: 'The definition itself.' },
+  'src/app-asset-assignments/served-companies.ts': {
+    status: 'effective',
+    reason: 'The companies a server serves: those of the deployments it runs, a member of a cluster through its cluster (asset read, list column and filter, export, assistant).',
+  },
   'src/app-asset-assignments/app-asset-assignments.service.ts': {
     status: 'effective',
     reason: 'The Deployments and Operations tabs and the connection map preselection read effective rows; create, update and delete write the stored rows.',
   },
-  'src/assets/services/assets-list.service.ts': { status: 'effective', reason: 'The assets list count, its filter and the asset summary.' },
-  'src/ai/query/registries/assets.registry.ts': { status: 'effective', reason: 'The assistant\'s assignment count of an asset.' },
+  'src/assets/services/assets-list.service.ts': { status: 'effective', reason: 'The assets list count, its filter, the companies served (column, filter, values) and the asset summary.' },
+  'src/ai/query/registries/assets.registry.ts': { status: 'effective', reason: 'The assistant\'s assignment count of an asset, and the grouping by the companies it serves.' },
   'src/ai/query/registries/applications.registry.ts': { status: 'effective', reason: 'The assistant\'s hosting types of an application.' },
   'src/applications/services/applications-relations.service.ts': { status: 'effective', reason: 'The asset count of the application relations badge.' },
   'src/connections/services/connections-list.service.ts': { status: 'effective', reason: 'The tier of a server on the connection map.' },

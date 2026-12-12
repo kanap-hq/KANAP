@@ -1288,7 +1288,11 @@ export class AiQueryExecutor {
     });
   }
 
-  private mapAsset(row: any): AiEntitySummaryDto {
+  /** With the list's `registry`, the companies served are null for a person who does not read them (`RIGHT_GATED_FIELDS`). */
+  private mapAsset(row: any, registry?: AiEntityFilterRegistry): AiEntitySummaryDto {
+    const served = (registry && !registry.fields.served_companies) || !Array.isArray(row.served_companies)
+      ? null
+      : row.served_companies.map((item: any) => (typeof item === 'string' ? item : item?.name)).filter(Boolean).join(', ');
     return toEntitySummary('assets', {
       id: row.id,
       reference: row.asset_reference ?? null,
@@ -1315,6 +1319,8 @@ export class AiQueryExecutor {
         hosting_type: scalar(row.hosting_type),
         sub_location: scalar(row.sub_location_name),
         cluster: scalar(row.cluster),
+        // The companies of the deployments it runs, by name; null when withheld, never "none".
+        served_companies: scalar(served),
         is_cluster: row.is_cluster == null ? null : Boolean(row.is_cluster),
         assignments_count: numericScalar(row.assignments_count),
         go_live_date: scalar(row.go_live_date),
@@ -2815,7 +2821,7 @@ export class AiQueryExecutor {
       const returned = Array.isArray(result.items) ? result.items.length : 0;
       const truncated = (result.total ?? 0) > ((resultPage - 1) * resultLimit + returned);
       return {
-        items: (result.items || []).map((row: any) => this.mapAsset(row)),
+        items: (result.items || []).map((row: any) => this.mapAsset(row, registry)),
         total: result.total ?? 0,
         page: resultPage,
         limit: resultLimit,
@@ -4125,7 +4131,15 @@ export class AiQueryExecutor {
       row.links = await this.assets.listLinks(entityId, { manager: context.manager, tenantId: context.tenantId }).catch(() => []);
       row.attachments = await this.assets.listAttachments(entityId, { manager: context.manager, tenantId: context.tenantId }).catch(() => []);
       Object.assign(row, vulnerabilityCountsOf((await assetVulnerabilityCounts(context.manager, context.tenantId, [row.id])).get(row.id)));
-      return { ...this.toDetailResult(this.mapAsset(row), row), ...await this.linkedListNotes(context, row, [{ field: 'projects', family: 'projects' }]) };
+      // The companies it serves (computed), with the right on companies; null and said otherwise, never "none".
+      const assetRegistry = await resolveAiEntityRegistry(context, 'assets', this.readProbe(context));
+      const servedWithheld = (assetRegistry.withheldFields ?? []).filter((entry) => entry.field === 'served_companies');
+      row.served_companies = assetRegistry.fields.served_companies && Array.isArray(row.served_companies)
+        ? row.served_companies.map((company: { name: string }) => company.name)
+        : null;
+      const notes = await this.linkedListNotes(context, row, [{ field: 'projects', family: 'projects' }]);
+      const withheld = [...((notes as any).fields_withheld ?? []), ...servedWithheld];
+      return { ...this.toDetailResult(this.mapAsset(row, assetRegistry), row), ...notes, ...(withheld.length ? { fields_withheld: withheld } : {}) };
     }
 
     if (entityType === 'budget_lines') {

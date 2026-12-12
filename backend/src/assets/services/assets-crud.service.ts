@@ -1,3 +1,4 @@
+import { servedCompaniesOf } from '../../app-asset-assignments/served-companies';
 import { TechnologyCpeEvents } from '../../technologies/technology-cpe-events';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -84,11 +85,19 @@ export class AssetsCrudService extends AssetsBaseService {
    * Get a single asset by ID.
    */
   async get(id: string, opts?: ServiceOpts) {
-    return this.withOperatingSystem(await this.withExternalLinks(await this.ensureAsset(id, opts?.manager, opts?.tenantId), opts), opts);
+    return this.withServedCompanies(await this.withOperatingSystem(await this.withExternalLinks(await this.ensureAsset(id, opts?.manager, opts?.tenantId), opts), opts), opts);
   }
 
   async getByReference(reference: string, opts?: ServiceOpts) {
-    return this.withOperatingSystem(await this.withExternalLinks(await this.ensureAssetByReference(reference, opts?.manager, opts?.tenantId), opts), opts);
+    return this.withServedCompanies(await this.withOperatingSystem(await this.withExternalLinks(await this.ensureAssetByReference(reference, opts?.manager, opts?.tenantId), opts), opts), opts);
+  }
+
+  /** The companies it serves (`served-companies.ts`): computed from the deployments it runs, read only. */
+  private async withServedCompanies<T extends { id: string; tenant_id?: string | null }>(asset: T, opts?: ServiceOpts) {
+    const tenantId = this.normalizeNullable(opts?.tenantId ?? asset.tenant_id);
+    if (!tenantId) return { ...asset, served_companies: [] as Array<{ id: string; name: string }> };
+    const served = await servedCompaniesOf(this.getManager(opts), tenantId, [asset.id]);
+    return { ...asset, served_companies: served.get(asset.id) ?? [] };
   }
 
   private async withOperatingSystem<T extends { id: string; tenant_id?: string | null }>(asset: T, opts?: ServiceOpts) {
