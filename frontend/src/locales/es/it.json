@@ -2178,8 +2178,28 @@
           "document_links_one": "{{count}} documento vinculado",
           "document_links_other": "{{count}} documentos vinculados",
           "connection_links_one": "{{count}} vínculo con una conexión",
-          "connection_links_other": "{{count}} vínculos con conexiones"
-        }
+          "connection_links_other": "{{count}} vínculos con conexiones",
+          "server_assignments_one": "{{count}} servidor",
+          "server_assignments_other": "{{count}} servidores"
+        },
+        "deployment": {
+          "remove_companies_one": "Este despliegue pierde la empresa",
+          "remove_companies_other": "Estos despliegues pierden la empresa",
+          "delete_one": "Este despliegue se elimina, la empresa era la única",
+          "delete_other": "Estos despliegues se eliminan, la empresa era la única"
+        },
+        "binding": {
+          "delete_one": "Este enlace se elimina, su despliegue ya no serviría a ninguna empresa de la interfaz",
+          "delete_other": "Estos enlaces se eliminan, su despliegue ya no serviría a ninguna empresa de la interfaz"
+        },
+        "effects": {
+          "unboundSteps_one": "Este tramo queda sin enlace",
+          "unboundSteps_other": "Estos tramos quedan sin enlace",
+          "unlinkedConnections_one": "Esta conexión pierde su interfaz",
+          "unlinkedConnections_other": "Estas conexiones pierden su interfaz"
+        },
+        "blockedServers": "Eliminar estos despliegues retira sus servidores, lo que requiere el nivel de miembro en la infraestructura.",
+        "blockedSetTaken": "Un despliegue quedaría con las mismas empresas y el mismo nombre que otro de su entorno. Cambie primero el nombre de uno de ellos o elimínelo."
       }
     },
     "asset": {

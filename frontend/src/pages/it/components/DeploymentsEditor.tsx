@@ -46,6 +46,7 @@ import { invalidateTechnologyLinks } from './technologyLinkQueries';
 import ClusterGroupLine from './ClusterGroupLine';
 import useClusterAssignmentQuestion from './useClusterAssignmentQuestion';
 import DeploymentLabel from './DeploymentLabel';
+import ApplicationCompanyRemovalDialog, { companyRemovalOf, type CompanyRemoval } from './ApplicationCompanyRemovalDialog';
 import DeploymentCompaniesField, { type DeploymentCompaniesValue, type DeploymentCompany } from './DeploymentCompaniesField';
 
 const ENV_OPTIONS = APPLICATION_ENVIRONMENTS;
@@ -199,6 +200,9 @@ export default function DeploymentsEditor({
   const [error, setError] = React.useState<string | null>(null);
   // The refusal of the dialog that is open, shown in it (the page's alert sits behind the dialog's veil).
   const [dialogError, setDialogError] = React.useState<string | null>(null);
+  // A company leaving the deployment that takes bindings with it (or the deployment itself): the
+  // window of the guided removal, then the same write with the fingerprint of what it showed.
+  const [removalReview, setRemovalReview] = React.useState<{ removal: CompanyRemoval; changed: boolean } | null>(null);
   // Production first, then the deployments of an environment by label.
   const sortedDeployments = React.useMemo(
     () => [...deployments].sort((a, b) => compareEnvironments(a.environment, b.environment)
@@ -294,7 +298,7 @@ export default function DeploymentsEditor({
     setDeploymentDialogOpen(true);
   }, []);
 
-  const saveDeployment = React.useCallback(async () => {
+  const saveDeployment = React.useCallback(async (removalFingerprint?: string) => {
     setSaving(true);
     setDialogError(null);
     try {
@@ -320,19 +324,27 @@ export default function DeploymentsEditor({
         notes: deploymentDraft.notes.trim() ? deploymentDraft.notes.trim() : null,
       };
       if (deploymentDraft.id) {
-        await api.patch(`/app-deployments/${deploymentDraft.id}`, payload);
+        // The answer may be `{ deleted: true }`: the removal took the deployment; the list read again says so.
+        await api.patch(`/app-deployments/${deploymentDraft.id}`, removalFingerprint ? { ...payload, removal_fingerprint: removalFingerprint } : payload);
       } else {
         await api.post(`/applications/${applicationId}/deployments`, payload);
       }
       setDeploymentDialogOpen(false);
+      setRemovalReview(null);
+      if (removalFingerprint) await loadAssignments();
       await onRefresh();
       void invalidateTechnologyLinks(queryClient);
     } catch (err: any) {
-      setDialogError(getApiErrorMessage(err, t, t('workspace.application.deployments.saveFailed')));
+      const asked = companyRemovalOf(err);
+      if (asked) setRemovalReview(asked);
+      else {
+        setRemovalReview(null);
+        setDialogError(getApiErrorMessage(err, t, t('workspace.application.deployments.saveFailed')));
+      }
     } finally {
       setSaving(false);
     }
-  }, [applicationId, deploymentDraft, deployments, offeredCompanies.length, onRefresh, queryClient, t]);
+  }, [applicationId, deploymentDraft, deployments, loadAssignments, offeredCompanies.length, onRefresh, queryClient, t]);
 
   const deleteDeployment = React.useCallback(async (deployment: DeploymentRecord) => {
     if (!(await dialogs.confirm({
@@ -656,7 +668,7 @@ export default function DeploymentsEditor({
         open={deploymentDialogOpen}
         title={deploymentDraft.id ? t('workspace.application.deployments.editDeployment') : t('workspace.application.deployments.newDeployment')}
         onClose={() => { setDeploymentDialogOpen(false); setDialogError(null); }}
-        onSave={saveDeployment}
+        onSave={() => saveDeployment()}
         saveLabel={t('common:buttons.save')}
         saveDisabled={!deploymentDraft.environment || !deploymentDraft.lifecycle}
         saveLoading={saving}
@@ -749,6 +761,16 @@ export default function DeploymentsEditor({
       </KanapDialog>
 
       {questionDialog}
+
+      {removalReview && (
+        <ApplicationCompanyRemovalDialog
+          removal={removalReview.removal}
+          changed={removalReview.changed}
+          working={saving}
+          onConfirm={() => { void saveDeployment(removalReview.removal.fingerprint ?? undefined); }}
+          onCancel={() => setRemovalReview(null)}
+        />
+      )}
 
       <KanapDialog
         open={assignmentDialogOpen}

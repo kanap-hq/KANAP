@@ -2178,8 +2178,28 @@
           "document_links_one": "{{count}} document lié",
           "document_links_other": "{{count}} documents liés",
           "connection_links_one": "{{count}} lien vers une connexion",
-          "connection_links_other": "{{count}} liens vers des connexions"
-        }
+          "connection_links_other": "{{count}} liens vers des connexions",
+          "server_assignments_one": "{{count}} serveur",
+          "server_assignments_other": "{{count}} serveurs"
+        },
+        "deployment": {
+          "remove_companies_one": "Ce déploiement perd la société",
+          "remove_companies_other": "Ces déploiements perdent la société",
+          "delete_one": "Ce déploiement est supprimé, cette société était la seule",
+          "delete_other": "Ces déploiements sont supprimés, cette société était la seule"
+        },
+        "binding": {
+          "delete_one": "Cette liaison est supprimée, son déploiement ne servirait plus aucune société de l'interface",
+          "delete_other": "Ces liaisons sont supprimées, leur déploiement ne servirait plus aucune société de l'interface"
+        },
+        "effects": {
+          "unboundSteps_one": "Ce tronçon reste sans liaison",
+          "unboundSteps_other": "Ces tronçons restent sans liaison",
+          "unlinkedConnections_one": "Cette connexion perd son interface",
+          "unlinkedConnections_other": "Ces connexions perdent leur interface"
+        },
+        "blockedServers": "Supprimer ces déploiements retire leurs serveurs, ce qui demande le niveau membre sur l'infrastructure.",
+        "blockedSetTaken": "Un déploiement aurait les mêmes sociétés et le même nom qu'un autre de son environnement. Renommez ou supprimez d'abord l'un d'eux."
       }
     },
     "asset": {

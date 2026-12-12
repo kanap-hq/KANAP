@@ -787,5 +787,13 @@
   "deployment_last_company": "Un despliegue conserva al menos una empresa. Elija Todas las empresas de la aplicación para compartirlo.",
   "deployment_companies_invalid": "No se pudieron leer las empresas. Recargue la página e inténtelo de nuevo.",
   "deployment_binding_environment_taken": "Un tramo de una de sus interfaces ya tiene un enlace para el entorno {{environment}}. Cambie primero ese enlace.",
-  "deployment_copy_needs_companies": "Los despliegues {{environment}} sirven a empresas distintas: copie también las empresas de la aplicación."
+  "deployment_copy_needs_companies": "Los despliegues {{environment}} sirven a empresas distintas: copie también las empresas de la aplicación.",
+  "APPLICATION_COMPANY_REMOVAL_BLOCKED": "Un despliegue quedaría con las mismas empresas y el mismo nombre que otro de su entorno. Cambie primero el nombre de uno de ellos o elimínelo.",
+  "DEPLOYMENT_COMPANY_REMOVAL_CHANGED": "Lo que conlleva quitar la empresa ha cambiado desde que se mostró. Revíselo de nuevo.",
+  "DEPLOYMENT_COMPANY_REMOVAL_FORBIDDEN": "Quitar esta empresa elimina un despliegue con sus servidores, lo que requiere el nivel de miembro en la infraestructura.",
+  "DEPLOYMENT_COMPANY_REMOVAL_BLOCKED": "El despliegue quedaría con las mismas empresas y el mismo nombre que otro de su entorno. Cambie primero el nombre de uno de ellos o elimínelo.",
+  "INTERFACE_COMPANY_REMOVAL_HAS_EFFECTS": "Quitar la empresa «{{name}}» de la interfaz elimina enlaces. Cámbiela desde la ficha de la interfaz, que muestra lo que se va con ella.",
+  "INTERFACE_COMPANY_REMOVAL_CHANGED": "Lo que conlleva quitar la empresa ha cambiado desde que se mostró. Revíselo de nuevo.",
+  "INTERFACE_COMPANY_REMOVAL_FORBIDDEN": "Quitar esta empresa elimina elementos que sus permisos no le permiten eliminar.",
+  "INTERFACE_COMPANY_REMOVAL_BLOCKED": "Un despliegue quedaría con las mismas empresas y el mismo nombre que otro de su entorno. Cambie primero el nombre de uno de ellos o elimínelo."
 }

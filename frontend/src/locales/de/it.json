@@ -2178,8 +2178,28 @@
           "document_links_one": "{{count}} verknüpftes Dokument",
           "document_links_other": "{{count}} verknüpfte Dokumente",
           "connection_links_one": "{{count}} Verknüpfung mit einer Verbindung",
-          "connection_links_other": "{{count}} Verknüpfungen mit Verbindungen"
-        }
+          "connection_links_other": "{{count}} Verknüpfungen mit Verbindungen",
+          "server_assignments_one": "{{count}} Server",
+          "server_assignments_other": "{{count}} Server"
+        },
+        "deployment": {
+          "remove_companies_one": "Diese Bereitstellung verliert das Unternehmen",
+          "remove_companies_other": "Diese Bereitstellungen verlieren das Unternehmen",
+          "delete_one": "Diese Bereitstellung wird gelöscht, das Unternehmen war ihr einziges",
+          "delete_other": "Diese Bereitstellungen werden gelöscht, das Unternehmen war ihr einziges"
+        },
+        "binding": {
+          "delete_one": "Diese Bindung wird gelöscht, ihre Bereitstellung würde keines der Unternehmen der Schnittstelle mehr bedienen",
+          "delete_other": "Diese Bindungen werden gelöscht, ihre Bereitstellung würde keines der Unternehmen der Schnittstelle mehr bedienen"
+        },
+        "effects": {
+          "unboundSteps_one": "Dieser Abschnitt bleibt ohne Bindung",
+          "unboundSteps_other": "Diese Abschnitte bleiben ohne Bindung",
+          "unlinkedConnections_one": "Diese Verbindung verliert ihre Schnittstelle",
+          "unlinkedConnections_other": "Diese Verbindungen verlieren ihre Schnittstelle"
+        },
+        "blockedServers": "Das Löschen dieser Bereitstellungen entfernt ihre Server, was die Mitglied-Ebene für die Infrastruktur erfordert.",
+        "blockedSetTaken": "Eine Bereitstellung hätte dieselben Unternehmen und denselben Namen wie eine andere ihrer Umgebung. Benennen Sie zuerst eine davon um oder löschen Sie sie."
       }
     },
     "asset": {

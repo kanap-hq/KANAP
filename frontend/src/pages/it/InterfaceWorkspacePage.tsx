@@ -16,6 +16,7 @@ import { type IntegratedDocumentEditorHandle } from '../../components/Integrated
 import RecordDeleteButton from '../../components/workspace/RecordDeleteButton';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
 import InterfaceBindingsMatrix from './components/InterfaceBindingsMatrix';
+import ApplicationCompanyRemovalDialog, { companyRemovalOf, type CompanyRemoval } from './components/ApplicationCompanyRemovalDialog';
 import type {
   InterfaceCompany,
   InterfaceDataResidency,
@@ -383,7 +384,11 @@ export default function InterfaceWorkspacePage() {
     }
   }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, replaceCurrent, t]);
 
-  const persistCompanies = React.useCallback(async (companyIds: string[]) => {
+  // A restriction that would leave bindings out of rule is not written until the person has read
+  // what goes with it: the window, then the same write with the fingerprint of what it showed.
+  const [companyRemoval, setCompanyRemoval] = React.useState<{ companyIds: string[]; removal: CompanyRemoval; changed: boolean } | null>(null);
+  const [companyRemovalWorking, setCompanyRemovalWorking] = React.useState(false);
+  const persistCompanies = React.useCallback(async (companyIds: string[], removalFingerprint?: string) => {
     const uniqueIds = Array.from(new Set(companyIds.filter(Boolean)));
     const nextRows: InterfaceCompany[] = uniqueIds.map((company_id) => ({ company_id }));
 
@@ -401,15 +406,36 @@ export default function InterfaceWorkspacePage() {
     const previous = cloneState(getCurrentState());
     applyLocalPatch({ companies: nextRows });
     try {
-      await api.post(`/interfaces/${interfaceApiId}/companies/bulk-replace`, { company_ids: uniqueIds });
+      await api.post(
+        `/interfaces/${interfaceApiId}/companies/bulk-replace`,
+        removalFingerprint ? { company_ids: uniqueIds, removal_fingerprint: removalFingerprint } : { company_ids: uniqueIds },
+      );
+      setCompanyRemoval(null);
       // The companies shown (the restriction's names and flags, or the computed ones) are the server's.
       const refreshed = await api.get<InterfaceDetail>(`/interfaces/${interfaceApiId}`, { params: { include: 'relations,legs' } }).catch(() => null);
       if (refreshed) replaceCurrent(refreshed.data);
     } catch (saveError) {
       replaceCurrent(previous);
+      const asked = companyRemovalOf(saveError);
+      if (asked) {
+        setCompanyRemoval({ companyIds: uniqueIds, ...asked });
+        return;
+      }
       throw saveError;
     }
   }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, replaceCurrent, t]);
+  const confirmCompanyRemoval = React.useCallback(async () => {
+    if (!companyRemoval) return;
+    setCompanyRemovalWorking(true);
+    try {
+      await persistCompanies(companyRemoval.companyIds, companyRemoval.removal.fingerprint ?? undefined);
+    } catch (confirmError) {
+      setCompanyRemoval(null);
+      setError(getApiErrorMessage(confirmError, t, t('messages.saveInterfaceFailed')));
+    } finally {
+      setCompanyRemovalWorking(false);
+    }
+  }, [companyRemoval, persistCompanies, t]);
 
   const persistDataResidency = React.useCallback(async (codes: string[]) => {
     const uniqueCodes = Array.from(new Set(
@@ -770,6 +796,15 @@ export default function InterfaceWorkspacePage() {
 
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      {companyRemoval && (
+        <ApplicationCompanyRemovalDialog
+          removal={companyRemoval.removal}
+          changed={companyRemoval.changed}
+          working={companyRemovalWorking}
+          onConfirm={() => { void confirmCompanyRemoval(); }}
+          onCancel={() => setCompanyRemoval(null)}
+        />
+      )}
       <PortfolioDetailWorkspaceShell
         notices={(error || (loading && !isCreate && !current)) ? (
           <>

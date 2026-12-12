@@ -197,6 +197,44 @@ describe('DeploymentsEditor servers', () => {
     })));
   });
 
+  it('shows what a company leaving a deployment takes with it, then saves with the fingerprint of what it showed', async () => {
+    apiGet.mockImplementation((url: string) => (url === '/companies/lookup'
+      ? Promise.resolve({ data: { items: [{ id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas BV' }], has_more: false } })
+      : routeGets(url)));
+    const removal = {
+      companies: [{ id: 'c-2', name: 'Kaas BV' }],
+      items: [{ type: 'binding', action: 'delete', id: 'b-1', reference: 'INT-4', name: 'Orders to ERP', companies: [{ id: 'c-2', name: 'Kaas BV' }] }],
+      blockers: [],
+      effects: { unbound_steps: [], unlinked_connections: [] },
+      fingerprint: 'fp-1',
+    };
+    apiPatch.mockReset();
+    apiPatch
+      .mockRejectedValueOnce({ response: { status: 409, data: { code: 'DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS', removal } } })
+      .mockResolvedValueOnce({ data: { id: 'dep-b', deleted: false } });
+    render(withProviders(
+      <DeploymentsEditor
+        applicationId="app-1"
+        companyIds={['c-1', 'c-2']}
+        deployments={[{ ...deployment, id: 'dep-b', companies: [{ id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas BV' }], shared: false, alone: true }]}
+        onRefresh={vi.fn()}
+      />,
+    ));
+    fireEvent.click(await screen.findByRole('button', { name: /^Edit .* deployment$/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Companies' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Kaas BV' }));
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const review = await screen.findByRole('dialog', { name: /Kaas BV/ });
+    expect(within(review).getByRole('link', { name: 'Orders to ERP' })).toBeInTheDocument();
+    fireEvent.click(within(review).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(apiPatch).toHaveBeenLastCalledWith('/app-deployments/dep-b', expect.objectContaining({
+      company_ids: ['c-1'],
+      removal_fingerprint: 'fp-1',
+    })));
+  });
+
   it('lists the deployments in the one environment order and shows their notes', async () => {
     const deployments: DeploymentRecord[] = [
       { ...deployment, id: 'dep-d', environment: 'dev' },

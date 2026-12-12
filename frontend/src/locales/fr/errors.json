@@ -787,5 +787,13 @@
   "deployment_last_company": "Un déploiement garde au moins une société. Choisissez Toutes les sociétés de l'application pour le partager.",
   "deployment_companies_invalid": "Les sociétés n'ont pas pu être lues. Rechargez la page et réessayez.",
   "deployment_binding_environment_taken": "Un tronçon de l'une de ses interfaces a déjà une liaison pour l'environnement {{environment}}. Modifiez d'abord cette liaison.",
-  "deployment_copy_needs_companies": "Les déploiements {{environment}} servent des sociétés différentes : copiez aussi les sociétés de l'application."
+  "deployment_copy_needs_companies": "Les déploiements {{environment}} servent des sociétés différentes : copiez aussi les sociétés de l'application.",
+  "APPLICATION_COMPANY_REMOVAL_BLOCKED": "Un déploiement aurait les mêmes sociétés et le même nom qu'un autre de son environnement. Renommez ou supprimez d'abord l'un d'eux.",
+  "DEPLOYMENT_COMPANY_REMOVAL_CHANGED": "Ce que le retrait de la société entraîne a changé depuis l'affichage. Relisez-le.",
+  "DEPLOYMENT_COMPANY_REMOVAL_FORBIDDEN": "Retirer cette société supprime un déploiement avec ses serveurs, ce qui demande le niveau membre sur l'infrastructure.",
+  "DEPLOYMENT_COMPANY_REMOVAL_BLOCKED": "Le déploiement aurait les mêmes sociétés et le même nom qu'un autre de son environnement. Renommez ou supprimez d'abord l'un d'eux.",
+  "INTERFACE_COMPANY_REMOVAL_HAS_EFFECTS": "Retirer la société « {{name}} » de l'interface supprime des liaisons. Faites-le depuis la fiche de l'interface, qui montre ce qui part avec.",
+  "INTERFACE_COMPANY_REMOVAL_CHANGED": "Ce que le retrait de la société entraîne a changé depuis l'affichage. Relisez-le.",
+  "INTERFACE_COMPANY_REMOVAL_FORBIDDEN": "Retirer cette société supprime des éléments que vos droits ne permettent pas de supprimer.",
+  "INTERFACE_COMPANY_REMOVAL_BLOCKED": "Un déploiement aurait les mêmes sociétés et le même nom qu'un autre de son environnement. Renommez ou supprimez d'abord l'un d'eux."
 }

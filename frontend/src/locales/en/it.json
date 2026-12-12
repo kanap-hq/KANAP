@@ -2178,8 +2178,28 @@
           "document_links_one": "{{count}} linked document",
           "document_links_other": "{{count}} linked documents",
           "connection_links_one": "{{count}} link to a connection",
-          "connection_links_other": "{{count}} links to connections"
-        }
+          "connection_links_other": "{{count}} links to connections",
+          "server_assignments_one": "{{count}} server",
+          "server_assignments_other": "{{count}} servers"
+        },
+        "deployment": {
+          "remove_companies_one": "This deployment loses the company",
+          "remove_companies_other": "These deployments lose the company",
+          "delete_one": "This deployment is deleted, the company was its only one",
+          "delete_other": "These deployments are deleted, the company was their only one"
+        },
+        "binding": {
+          "delete_one": "This binding is deleted, its deployment would serve none of the interface's companies",
+          "delete_other": "These bindings are deleted, their deployment would serve none of the interface's companies"
+        },
+        "effects": {
+          "unboundSteps_one": "This leg is left without a binding",
+          "unboundSteps_other": "These legs are left without a binding",
+          "unlinkedConnections_one": "This connection loses its interface",
+          "unlinkedConnections_other": "These connections lose their interface"
+        },
+        "blockedServers": "Deleting these deployments takes their servers with them, which needs the member level on infrastructure.",
+        "blockedSetTaken": "A deployment would be left with the same companies and name as another one of its environment. Rename or delete one of them first."
       }
     },
     "asset": {

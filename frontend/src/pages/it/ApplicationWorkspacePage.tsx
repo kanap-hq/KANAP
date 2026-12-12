@@ -39,7 +39,7 @@ import ApplicationSuitesField from './components/ApplicationSuitesField';
 import ApplicationVersionLinks from './components/ApplicationVersionLinks';
 import DeferredTextField from './components/DeferredTextField';
 import ApplicationAudienceFields, { ApplicationUsersCount, type ApplicationAudience, type AudienceSaveResult } from './components/ApplicationAudienceFields';
-import type { CompanyRemoval } from './components/ApplicationCompanyRemovalDialog';
+import { companyRemovalOf } from './components/ApplicationCompanyRemovalDialog';
 import ForbiddenPage from '../ForbiddenPage';
 import { ApplicationFeedbackProvider, useApplicationFeedback } from './applicationFeedback';
 import { compareEnvironments, environmentLabelKey } from '../../utils/applicationEnvironments';
@@ -399,10 +399,8 @@ function ApplicationProperties({
       // A confirmed removal deleted or restricted interfaces: the Interfaces tab and its count read them again.
       if (removalFingerprint) void queryClient.invalidateQueries({ queryKey: ['application-workspace-interfaces', app.id] });
     } catch (err) {
-      const answer = (err as { response?: { status?: number; data?: { code?: string; removal?: CompanyRemoval } } })?.response;
-      if (answer?.data?.removal && ['APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS', 'APPLICATION_COMPANY_REMOVAL_CHANGED', 'APPLICATION_COMPANY_REMOVAL_FORBIDDEN'].includes(answer.data.code ?? '')) {
-        return { removal: answer.data.removal };
-      }
+      const asked = companyRemovalOf(err);
+      if (asked) return { removal: asked.removal };
       feedback.error(getApiErrorMessage(err, t, t('messages.saveAudienceFailed')));
     }
   }, [app.id, feedback, onLocalUpdate, queryClient, t]);

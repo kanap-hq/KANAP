@@ -787,5 +787,13 @@
   "deployment_last_company": "A deployment keeps at least one company. Choose All companies of the application to share it.",
   "deployment_companies_invalid": "The companies could not be read. Reload the page and try again.",
   "deployment_binding_environment_taken": "A leg of one of its interfaces already has a binding for the {{environment}} environment. Change that binding first.",
-  "deployment_copy_needs_companies": "The {{environment}} deployments serve different companies: copy the companies of the application with them."
+  "deployment_copy_needs_companies": "The {{environment}} deployments serve different companies: copy the companies of the application with them.",
+  "APPLICATION_COMPANY_REMOVAL_BLOCKED": "A deployment would be left with the same companies and name as another one of its environment. Rename or delete one of them first.",
+  "DEPLOYMENT_COMPANY_REMOVAL_CHANGED": "What removing the company takes with it changed since it was shown. Check it again.",
+  "DEPLOYMENT_COMPANY_REMOVAL_FORBIDDEN": "Removing this company deletes a deployment with its servers, which needs the member level on infrastructure.",
+  "DEPLOYMENT_COMPANY_REMOVAL_BLOCKED": "The deployment would be left with the same companies and name as another one of its environment. Rename or delete one of them first.",
+  "INTERFACE_COMPANY_REMOVAL_HAS_EFFECTS": "Removing the company \"{{name}}\" from the interface deletes bindings. Change it from the interface's page, which shows what goes with it.",
+  "INTERFACE_COMPANY_REMOVAL_CHANGED": "What removing the company takes with it changed since it was shown. Check it again.",
+  "INTERFACE_COMPANY_REMOVAL_FORBIDDEN": "Removing this company deletes records your access does not let you delete.",
+  "INTERFACE_COMPANY_REMOVAL_BLOCKED": "A deployment would be left with the same companies and name as another one of its environment. Rename or delete one of them first."
 }
