@@ -39,7 +39,7 @@ import {
 import type { RoadmapProject, RoadmapResponse, RoadmapScale, RoadmapSelection, RoadmapWho } from './types';
 
 /** Width of the frozen column. */
-const LEFT_WIDTH = 380;
+const LEFT_WIDTH = 434;
 const HEADER_HEIGHT = 40;
 const K = 'planning.board';
 
