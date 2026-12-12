@@ -15,12 +15,27 @@ import {
   ParticipationAccessScope,
 } from '../auth/business-contributor-scope';
 import { applicationBadRequest, applicationConflict } from '../applications/application-rules';
+import { UUID_RE } from '../common/relations/relation-target';
+import type { DeploymentCompany } from './deployment-label';
 
 /** `audit`: the source of a write made for someone else (the assistant's card), as the screen's otherwise. */
 type ServiceOpts = { manager?: EntityManager; tenantId?: string | null; audit?: AuditSourceOptions };
 
 const ENVIRONMENTS = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'] as const;
 type EnvironmentValue = (typeof ENVIRONMENTS)[number];
+
+/** The key of one deployment per environment, set of companies and name (migration 1856580000000), and of its companies. */
+const UNIQUE_KEY = 'uq_app_instances_env_companies_name';
+const COMPANY_KEY = 'fk_app_instance_companies_application_company';
+
+/** A deployment as the routes answer it: its row, its name, and the companies it serves (none: shared). */
+export type DeploymentRead = AppInstance & { companies: DeploymentCompany[] };
+
+/** The company set of a deployment as its key stores it: ids sorted (byte order, as `COLLATE "C"`) and joined. */
+function companySetKey(ids: readonly string[]): string {
+  return [...ids].sort().join(',');
+}
+
 @Injectable()
 export class AppInstancesService {
   constructor(
@@ -138,41 +153,261 @@ export class AppInstancesService {
     const tenantId = await this.tenantOf(mg, opts?.tenantId);
     const app = await this.ensureApplication(applicationId, tenantId, mg, opts?.accessScope);
     const repo = this.getRepo(mg);
-    return repo.find({
+    const rows = await repo.find({
       where: { tenant_id: tenantId, application_id: app.id } as any,
       order: { environment: 'ASC', created_at: 'ASC' } as any,
     });
+    return this.withCompanies(rows, tenantId, mg);
   }
 
-  private async assertEnvironmentAvailable(
-    applicationId: string,
-    environment: EnvironmentValue,
+  /** The deployments with the companies each serves, sorted by name, read in one statement. */
+  private async withCompanies(rows: AppInstance[], tenantId: string, mg: EntityManager): Promise<DeploymentRead[]> {
+    if (rows.length === 0) return [];
+    const links: Array<{ instance_id: string; id: string; name: string }> = await mg.query(
+      `SELECT l.app_instance_id::text AS instance_id, c.id::text AS id, c.name
+         FROM app_instance_companies l
+         JOIN companies c ON c.tenant_id = l.tenant_id AND c.id = l.company_id
+        WHERE l.tenant_id = $1 AND l.app_instance_id = ANY($2::uuid[])
+        ORDER BY lower(c.name), c.id`,
+      [tenantId, rows.map((row) => row.id)],
+    );
+    return rows.map((row) => ({
+      ...row,
+      companies: links.filter((link) => link.instance_id === row.id).map(({ id, name }) => ({ id, name })),
+    }));
+  }
+
+  /**
+   * The application's row, `FOR NO KEY UPDATE`, before a deployment is written: two writes of its
+   * deployments wait for each other, so the uniqueness check below reads what the first committed,
+   * and a removal of one of its companies (which takes the row `FOR UPDATE`) waits for the write,
+   * or the write for it.
+   */
+  private async lockApplication(mg: EntityManager, tenantId: string, applicationId: string): Promise<void> {
+    const rows = await mg.query(`SELECT 1 FROM applications WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE`, [tenantId, applicationId]);
+    if (rows.length === 0) throw new NotFoundException('Application not found');
+  }
+
+  /**
+   * The companies of a body: `undefined` when it names none (`company_ids` absent, no `shared`),
+   * else the set asked for, ids lower case, each once. `shared: true` asks for the shared deployment
+   * (no company); it cannot come with companies.
+   */
+  private companiesOf(payload: any): string[] | undefined {
+    const shared = payload.shared === true;
+    const value = payload.company_ids;
+    if (value === undefined || value === null) return shared ? [] : undefined;
+    const invalid = () => applicationBadRequest('deployment_companies_invalid', 'company_ids must be a list of company ids.', { field: 'company_ids' });
+    if (!Array.isArray(value)) throw invalid();
+    const ids = Array.from(new Set(value.map((id) => String(id ?? '').trim().toLowerCase()).filter(Boolean)));
+    if (ids.some((id) => !UUID_RE.test(id))) throw invalid();
+    if (shared && ids.length > 0) {
+      throw applicationBadRequest('deployment_companies_invalid', 'A shared deployment names no company.', { field: 'company_ids' });
+    }
+    return ids;
+  }
+
+  /** 400 `deployment_company_outside_application` when one of `companyIds` is not a company of the application. */
+  private async assertCompaniesOfApplication(mg: EntityManager, tenantId: string, applicationId: string, companyIds: string[]) {
+    if (companyIds.length === 0) return;
+    const held: Array<{ id: string }> = await mg.query(
+      `SELECT company_id::text AS id FROM application_companies
+        WHERE tenant_id = $1 AND application_id = $2 AND company_id = ANY($3::uuid[])`,
+      [tenantId, applicationId, companyIds],
+    );
+    const heldIds = new Set(held.map((row) => row.id));
+    const outside = companyIds.filter((id) => !heldIds.has(id));
+    if (outside.length === 0) return;
+    const [named] = await mg.query(`SELECT name FROM companies WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY lower(name), id LIMIT 1`, [tenantId, outside]);
+    throw this.outsideApplication(named?.name ?? null);
+  }
+
+  private outsideApplication(name: string | null) {
+    return applicationBadRequest(
+      'deployment_company_outside_application',
+      name
+        ? `The company "${name}" is not a company of this application. Add it to the application first.`
+        : 'One or more companies are not companies of this application.',
+      { name: name ?? '' },
+    );
+  }
+
+  /** 409 `deployment_environment_taken`: the application has a deployment of the same environment, companies and name. */
+  private deploymentTaken(environment: string, name: string | null) {
+    return applicationConflict(
+      'deployment_environment_taken',
+      name
+        ? `This application already has a deployment "${name}" in environment "${environment}" for the same companies`
+        : `Environment "${environment}" already exists for this application for the same companies`,
+      name ? { environment, name } : { environment },
+    );
+  }
+
+  /**
+   * One deployment per environment, set of companies and name (the name compared trimmed and
+   * without case, as `name_key`), instead of one per environment. Read under the application's lock
+   * (`lockApplication`); the database's key refuses the rest, at the commit (`checkKeysNow`).
+   */
+  private async assertDeploymentAvailable(
+    mg: EntityManager,
     tenantId: string,
-    opts: { manager?: EntityManager; ignoreId?: string | null } = {},
+    applicationId: string,
+    next: { environment: string; companyIds: string[]; name: string | null },
+    ignoreId: string | null,
   ) {
-    const repo = this.getRepo(opts.manager);
-    const existing = await repo.findOne({
-      where: {
-        tenant_id: tenantId,
-        application_id: applicationId,
-        environment,
-      } as any,
-    });
-    if (existing && existing.id !== opts.ignoreId) {
+    const rows = await mg.query(
+      `SELECT id FROM app_instances
+        WHERE tenant_id = $1 AND application_id = $2 AND environment = $3
+          AND company_set_key = $4 AND name_key = lower(btrim(COALESCE($5::text, '')))
+          AND ($6::uuid IS NULL OR id <> $6::uuid)
+        LIMIT 1`,
+      [tenantId, applicationId, next.environment, companySetKey(next.companyIds), next.name, ignoreId],
+    );
+    if (rows.length > 0) throw this.deploymentTaken(next.environment, next.name);
+  }
+
+  /**
+   * The deferred keys of the deployment, checked now rather than at the commit, so that a write the
+   * checks above could not see (another writer of the tables) gets the same coded refusal: the
+   * uniqueness (23505) as `deployment_environment_taken`, a company that left the application (23503)
+   * as `deployment_company_outside_application`.
+   */
+  private async checkKeysNow(mg: EntityManager, next: { environment: string; name: string | null }) {
+    try {
+      await mg.query(`SET CONSTRAINTS ${UNIQUE_KEY}, ${COMPANY_KEY} IMMEDIATE`);
+    } catch (error: any) {
+      const constraint = error?.constraint ?? error?.driverError?.constraint;
+      const code = error?.code ?? error?.driverError?.code;
+      if (code === '23505' && constraint === UNIQUE_KEY) throw this.deploymentTaken(next.environment, next.name);
+      if (code === '23503' && constraint === COMPANY_KEY) throw this.outsideApplication(null);
+      throw error;
+    }
+    await mg.query(`SET CONSTRAINTS ${UNIQUE_KEY}, ${COMPANY_KEY} DEFERRED`);
+  }
+
+  /** The companies a deployment serves, as stored (ids, lower case, sorted). */
+  private async storedCompanyIds(mg: EntityManager, tenantId: string, instanceId: string): Promise<string[]> {
+    const rows: Array<{ id: string }> = await mg.query(
+      `SELECT company_id::text AS id FROM app_instance_companies WHERE tenant_id = $1 AND app_instance_id = $2 ORDER BY company_id`,
+      [tenantId, instanceId],
+    );
+    return rows.map((row) => row.id).sort();
+  }
+
+  /**
+   * The single entry point before companies leave a deployment (an explicit change of its set, the
+   * switch to shared). Nothing to do yet; the guided removal of a company plugs in here.
+   */
+  async beforeDeploymentCompaniesRemoval(
+    _mg: EntityManager,
+    _tenantId: string,
+    _instance: AppInstance,
+    _companyIds: string[],
+  ): Promise<void> {
+    // The guided removal of a company (a later step) plugs in here.
+  }
+
+  /**
+   * Writes the companies of a deployment by difference, then one audit row of its set (`record_id` the
+   * deployment, its application as the parent), when it changed.
+   */
+  private async writeCompanies(
+    mg: EntityManager,
+    instance: AppInstance,
+    before: string[],
+    after: string[],
+    userId: string | null,
+    audit: AuditSourceOptions | undefined,
+  ) {
+    const kept = new Set(after);
+    const had = new Set(before);
+    const removed = before.filter((id) => !kept.has(id));
+    const added = after.filter((id) => !had.has(id));
+    if (removed.length > 0) {
+      await mg.query(
+        `DELETE FROM app_instance_companies WHERE tenant_id = $1 AND app_instance_id = $2 AND company_id = ANY($3::uuid[])`,
+        [instance.tenant_id, instance.id, removed],
+      );
+    }
+    if (added.length > 0) {
+      await mg.query(
+        `INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id)
+         SELECT $1, $2, $3, unnest($4::uuid[])`,
+        [instance.tenant_id, instance.application_id, instance.id, added],
+      );
+    }
+    if (removed.length + added.length === 0) return;
+    await this.audit.log(
+      {
+        table: 'app_instance_companies',
+        recordId: instance.id,
+        action: 'update',
+        before: [...before].sort(),
+        after: [...after].sort(),
+        userId,
+        source: audit?.source,
+        sourceRef: audit?.sourceRef ?? null,
+        parent: { table: 'applications', id: instance.application_id },
+      },
+      { manager: mg },
+    );
+  }
+
+  /**
+   * A deployment moved to another environment: its interface bindings follow it (each binding's
+   * `environment`), one audit row each. A leg that already has a binding in that environment is
+   * refused (409 `deployment_binding_environment_taken`): one binding per leg and environment.
+   */
+  private async moveBindings(mg: EntityManager, tenantId: string, instanceId: string, environment: string, userId: string | null, audit: AuditSourceOptions | undefined) {
+    const [taken] = await mg.query(
+      `SELECT 1 FROM interface_bindings b
+        WHERE b.tenant_id = $1 AND (b.source_instance_id = $2 OR b.target_instance_id = $2) AND b.environment <> $3
+          AND EXISTS (SELECT 1 FROM interface_bindings o
+                       WHERE o.tenant_id = b.tenant_id AND o.interface_leg_id = b.interface_leg_id
+                         AND o.environment = $3 AND o.id <> b.id)
+        LIMIT 1`,
+      [tenantId, instanceId, environment],
+    );
+    if (taken) {
       throw applicationConflict(
-        'deployment_environment_taken',
-        `Environment "${environment}" already exists for this application`,
+        'deployment_binding_environment_taken',
+        `An interface of this deployment already has a binding in environment "${environment}". Remove it first.`,
         { environment },
+      );
+    }
+    const bindingsRepo = this.getBindingsRepo(mg);
+    const bindings = await bindingsRepo
+      .createQueryBuilder('b')
+      .where('b.tenant_id = :tenantId', { tenantId })
+      .andWhere('(b.source_instance_id = :id OR b.target_instance_id = :id)', { id: instanceId })
+      .andWhere('b.environment <> :environment', { environment })
+      .orderBy('b.id', 'ASC')
+      .setLock('pessimistic_write')
+      .getMany();
+    for (const binding of bindings) {
+      const before = { ...binding };
+      binding.environment = environment;
+      binding.updated_at = new Date();
+      const saved = await bindingsRepo.save(binding);
+      await this.audit.log(
+        { table: 'interface_bindings', recordId: saved.id, action: 'update', before, after: saved, userId, source: audit?.source, sourceRef: audit?.sourceRef ?? null },
+        { manager: mg },
       );
     }
   }
 
+  /**
+   * Creates a deployment: its environment, its optional `name`, and the companies it serves
+   * (`company_ids`, among the application's; none, or `shared: true`, is a shared deployment).
+   * Refused (409 `deployment_environment_taken`) when the application has one of the same
+   * environment, companies and name.
+   */
   async create(
     applicationId: string,
     payload: any,
     userId: string | null,
     opts?: ServiceOpts,
-  ) {
+  ): Promise<DeploymentRead> {
     const mg = opts?.manager ?? this.repo.manager;
     const repo = this.getRepo(mg);
     const tenantId = await this.tenantOf(mg, opts?.tenantId);
@@ -181,7 +416,11 @@ export class AppInstancesService {
       throw applicationBadRequest('body_required', 'Body is required');
     }
     const environment = this.normalizeEnvironment(payload.environment ?? payload.env ?? payload.environment_id);
-    await this.assertEnvironmentAvailable(app.id, environment, tenantId, { manager: mg });
+    const name = this.normalizeNullableText(payload.name);
+    const companyIds = this.companiesOf(payload) ?? [];
+    await this.lockApplication(mg, tenantId, app.id);
+    await this.assertCompaniesOfApplication(mg, tenantId, app.id, companyIds);
+    await this.assertDeploymentAvailable(mg, tenantId, app.id, { environment, companyIds, name }, null);
 
     const ssoEnabled = this.normalizeBoolean(payload.sso_enabled, app.sso_enabled);
     const mfaSupported = this.normalizeBoolean(payload.mfa_supported, app.mfa_supported);
@@ -196,6 +435,7 @@ export class AppInstancesService {
       tenant_id: tenantId,
       application_id: app.id,
       environment,
+      name,
       lifecycle,
       sso_enabled: ssoEnabled,
       mfa_supported: mfaSupported,
@@ -211,7 +451,10 @@ export class AppInstancesService {
       { table: 'app_instances', recordId: saved.id, action: 'create', before: null, after: saved, userId, source: opts?.audit?.source, sourceRef: opts?.audit?.sourceRef ?? null },
       { manager: mg },
     );
-    return saved;
+    await this.writeCompanies(mg, saved, [], companyIds, userId, opts?.audit);
+    await this.checkKeysNow(mg, { environment, name });
+    const [read] = await this.withCompanies([saved], tenantId, mg);
+    return read;
   }
 
   private async findOrFail(instanceId: string, tenantId: string, manager?: EntityManager) {
@@ -223,21 +466,54 @@ export class AppInstancesService {
     return instance;
   }
 
-  async update(instanceId: string, payload: any, userId: string | null, opts?: ServiceOpts) {
+  /**
+   * Modifies a deployment. `company_ids` replaces its companies (by difference); removing the last
+   * one is refused (409 `deployment_last_company`): a deployment never becomes shared by accident,
+   * only by `shared: true`. Its environment, companies or name changed, the uniqueness is checked
+   * again; its environment changed, its interface bindings follow it.
+   */
+  async update(instanceId: string, payload: any, userId: string | null, opts?: ServiceOpts): Promise<DeploymentRead> {
     const mg = opts?.manager ?? this.repo.manager;
     if (!payload || typeof payload !== 'object') {
       throw applicationBadRequest('body_required', 'Body is required');
     }
     const repo = this.getRepo(mg);
     const tenantId = await this.tenantOf(mg, opts?.tenantId);
+    const found = await this.findOrFail(instanceId, tenantId, mg);
+    await this.lockApplication(mg, tenantId, found.application_id);
+    // Read again under the lock: a write that held it may have changed the deployment.
     const existing = await this.findOrFail(instanceId, tenantId, mg);
     const before = { ...existing };
     let lifecycle: string | undefined;
 
-    if (payload.environment && payload.environment !== existing.environment) {
-      const env = this.normalizeEnvironment(payload.environment);
-      await this.assertEnvironmentAvailable(existing.application_id, env, tenantId, { manager: mg, ignoreId: instanceId });
-      existing.environment = env;
+    const storedCompanies = await this.storedCompanyIds(mg, tenantId, existing.id);
+    const askedCompanies = this.companiesOf(payload);
+    const nextCompanies = askedCompanies ?? storedCompanies;
+    if (askedCompanies !== undefined && askedCompanies.length === 0 && storedCompanies.length > 0 && payload.shared !== true) {
+      throw applicationConflict(
+        'deployment_last_company',
+        'A deployment keeps at least one company. To serve every company of the application, make it shared.',
+      );
+    }
+    const environment = payload.environment && payload.environment !== existing.environment
+      ? this.normalizeEnvironment(payload.environment)
+      : existing.environment;
+    const name = payload.name !== undefined ? this.normalizeNullableText(payload.name) : existing.name;
+    const companiesChanged = companySetKey(nextCompanies) !== companySetKey(storedCompanies);
+    const environmentChanged = environment !== existing.environment;
+    if (companiesChanged) await this.assertCompaniesOfApplication(mg, tenantId, existing.application_id, nextCompanies);
+    if (companiesChanged || environmentChanged || (name ?? '') !== (existing.name ?? '')) {
+      await this.assertDeploymentAvailable(mg, tenantId, existing.application_id, { environment, companyIds: nextCompanies, name }, existing.id);
+    }
+    const leaving = storedCompanies.filter((id) => !nextCompanies.includes(id));
+    if (leaving.length > 0) await this.beforeDeploymentCompaniesRemoval(mg, tenantId, existing, leaving);
+
+    if (environmentChanged) {
+      await this.moveBindings(mg, tenantId, existing.id, environment, userId, opts?.audit);
+      existing.environment = environment as EnvironmentValue;
+    }
+    if (payload.name !== undefined) {
+      existing.name = name;
     }
 
     if (payload.base_url !== undefined) {
@@ -292,7 +568,10 @@ export class AppInstancesService {
       { table: 'app_instances', recordId: saved.id, action: 'update', before, after: saved, userId, source: opts?.audit?.source, sourceRef: opts?.audit?.sourceRef ?? null },
       { manager: mg },
     );
-    return saved;
+    await this.writeCompanies(mg, saved, storedCompanies, nextCompanies, userId, opts?.audit);
+    await this.checkKeysNow(mg, { environment, name });
+    const [read] = await this.withCompanies([saved], tenantId, mg);
+    return read;
   }
 
   async delete(instanceId: string, userId: string | null, opts?: ServiceOpts) {
