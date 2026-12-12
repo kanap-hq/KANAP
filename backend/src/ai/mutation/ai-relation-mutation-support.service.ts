@@ -47,7 +47,7 @@ import { assertRestrictionAdds } from '../../interfaces/interface-companies';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto, AiPreviewRelationItem } from '../ai.types';
 import { AiMutationAuditOptions, buildAiMutationAudit } from './ai-mutation-audit.util';
-import { companyRemovalCardChanges, companyRemovalRefusal, DEPLOYMENTS_DELETED_LABEL } from './ai-company-removal-card';
+import { companyRemovalCardChanges, companyRemovalRefusal, DEPLOYMENTS_DELETED_DIRECT_LABEL, DEPLOYMENTS_DELETED_LABEL } from './ai-company-removal-card';
 import { firstReturnedRow } from '../../analytics/analytics-context';
 import {
   afterExecutionRollback,
@@ -513,7 +513,8 @@ type AudienceEffects = {
 type ThreadRemoval = { fingerprint: string; items: CompanyRemovalItem[] };
 
 /** The label of the deployment a card changes, before and after, by its pieces (`aiDeploymentCardLabel`). */
-type DeploymentCard = { before: AiDeploymentCardPieces | null; after: AiDeploymentCardPieces | null };
+/** `emptied`: a deletion by the removal of its last company (`companies: []`), not asked directly. */
+type DeploymentCard = { before: AiDeploymentCardPieces | null; after: AiDeploymentCardPieces | null; emptied?: true };
 
 /** The assets named on a card before their count: the first ones, then "+N". */
 const DETACHED_ASSETS_NAMED = 10;
@@ -742,7 +743,8 @@ export class AiRelationMutationSupportService {
     const replaced = await this.applyPlacementRules(context, config, target.id, currentItems, nextItems);
     const detached = await this.detachedAssets(context, config, currentItems, nextItems, true);
     const audience = await this.audienceEffects(context, config, target.id, currentItems, nextItems);
-    const card = await this.deploymentCard(context, config, currentItems, nextItems);
+    // A card changes one deployment: deleted without a removal asked, its last company was removed.
+    const card = await this.deploymentCard(context, config, currentItems, nextItems, (input.remove ?? []).length === 0);
     const assignmentDeployments = await this.assignmentDeployments(context, config, [...currentItems, ...nextItems]);
     return {
       targetEntityType: config.sourceEntity,
@@ -2123,6 +2125,7 @@ export class AiRelationMutationSupportService {
     config: RelationConfig,
     currentItems: RelationItem[],
     nextItems: RelationItem[],
+    emptied = false,
   ): Promise<DeploymentCard | null> {
     if (config.kind !== 'app_deployments') return null;
     const { before, after } = deploymentChange(currentItems, nextItems);
@@ -2145,7 +2148,7 @@ export class AiRelationMutationSupportService {
       const label = deploymentLabel(labelled(item), items.map(labelled));
       return { environment: label.environment, name: label.name, companies: readsCompanies ? label.companies.map((company) => company.name) : null, shared: label.shared, alone: label.alone };
     };
-    return { before: pieces(before, currentItems), after: pieces(after, nextItems) };
+    return { before: pieces(before, currentItems), after: pieces(after, nextItems), ...(emptied && before && !after ? { emptied: true as const } : {}) };
   }
 
   /**
@@ -2257,11 +2260,14 @@ export class AiRelationMutationSupportService {
     const changes: Record<string, AiMutationPreviewChangeDto> = {};
     const threadItems = this.coerceThreadRemoval(preview.mutation_input?.thread_removal)?.items ?? [];
     if (action === 'delete') {
-      // The deletion and what goes with it: the deployment by its label, its contents counted.
-      Object.assign(changes, companyRemovalCardChanges(threadItems, language));
-      if (!changes.deployments_deleted) {
-        changes.deployments_deleted = {
-          label: DEPLOYMENTS_DELETED_LABEL,
+      // The deletion and what goes with it: the deployment by its label, its contents counted. Its
+      // last company removed says so; a deletion asked directly does not.
+      const direct = card.emptied !== true;
+      const key = direct ? 'deployments_deleted_direct' : 'deployments_deleted';
+      Object.assign(changes, companyRemovalCardChanges(threadItems, language, direct));
+      if (!changes[key]) {
+        changes[key] = {
+          label: direct ? DEPLOYMENTS_DELETED_DIRECT_LABEL : DEPLOYMENTS_DELETED_LABEL,
           from: environment,
           to: null,
           format: 'text',

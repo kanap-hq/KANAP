@@ -269,6 +269,7 @@
       "interfaces_restricted": "Interfaces qui perdent la société",
       "deployments_restricted": "Déploiements qui perdent la société",
       "deployments_deleted": "Déploiements supprimés, leur seule société retirée, avec leurs liaisons et leurs serveurs",
+      "deployments_deleted_direct": "Déploiements supprimés, avec leurs liaisons et leurs serveurs",
       "bindings_deleted": "Liaisons d'interface supprimées : leur déploiement ne servirait aucune société de l'interface",
       "reporting_currency": "Devise de reporting",
       "review_due_at": "Revue prévue le",

@@ -269,6 +269,7 @@
       "interfaces_restricted": "Schnittstellen, die das Unternehmen verlieren",
       "deployments_restricted": "Bereitstellungen, die das Unternehmen verlieren",
       "deployments_deleted": "Gelöschte Bereitstellungen, ihr einziges Unternehmen entfernt, mit ihren Bindungen und Serverzuordnungen",
+      "deployments_deleted_direct": "Gelöschte Bereitstellungen, mit ihren Bindungen und Serverzuordnungen",
       "bindings_deleted": "Gelöschte Schnittstellenbindungen: ihre Bereitstellung würde keines der Unternehmen der Schnittstelle bedienen",
       "reporting_currency": "Berichtswährung",
       "review_due_at": "Review fällig am",

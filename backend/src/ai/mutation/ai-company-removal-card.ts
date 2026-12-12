@@ -6,8 +6,10 @@ import { ENVIRONMENT_LABELS } from '../ai-code-names';
 import { aiDeploymentCardLabel } from '../ai-deployment-read';
 import type { AiWriteLanguage } from '../ai-write-texts';
 
-/** The line of the deployments a removal deletes. */
+/** The line of the deployments deleted with their last company removed. */
 export const DEPLOYMENTS_DELETED_LABEL = 'Deployments deleted, their only company removed, with their bindings and server assignments';
+/** The line of the deployments whose deletion was asked directly (`deployments_deleted_direct`). */
+export const DEPLOYMENTS_DELETED_DIRECT_LABEL = 'Deployments deleted, with their bindings and server assignments';
 
 /**
  * The card lines of the thread of an application's companies removed (`application-company-removal.ts`):
@@ -15,9 +17,14 @@ export const DEPLOYMENTS_DELETED_LABEL = 'Deployments deleted, their only compan
  * them or are deleted, and the bindings deleted (English labels until the card words them; a
  * deployment by its label, in `language`). Shared by the relation card (`companies`), the card that
  * clears the whole group (`all_companies`), and the cards of a deployment's companies and of an
- * interface's restriction.
+ * interface's restriction, and the card deleting a deployment.
  */
-export function companyRemovalCardChanges(items: CompanyRemovalItem[], language: AiWriteLanguage = 'en'): Record<string, AiMutationPreviewChangeDto> {
+export function companyRemovalCardChanges(
+  items: CompanyRemovalItem[],
+  language: AiWriteLanguage = 'en',
+  /** A deployment's deletion asked directly: its line does not say its only company was removed. */
+  directDeletion = false,
+): Record<string, AiMutationPreviewChangeDto> {
   const thread = items.filter((item) => item.type === 'interface');
   const changes: Record<string, AiMutationPreviewChangeDto> = {};
   const named = (item: CompanyRemovalItem) => [item.reference, item.name].filter(Boolean).join(' - ');
@@ -45,7 +52,7 @@ export function companyRemovalCardChanges(items: CompanyRemovalItem[], language:
   line('deployments_restricted', 'Deployments that lose the company',
     items.filter((item) => item.type === 'deployment' && item.action === 'remove_companies').map((item) => ({ name: `${deploymentName(item, item.name)} (${companiesOf(item)})` })));
   // A deployment deleted with what it carries: its server assignments, its bindings and their links to flows, counted.
-  line('deployments_deleted', DEPLOYMENTS_DELETED_LABEL,
+  line(directDeletion ? 'deployments_deleted_direct' : 'deployments_deleted', directDeletion ? DEPLOYMENTS_DELETED_DIRECT_LABEL : DEPLOYMENTS_DELETED_LABEL,
     items.filter((item) => item.type === 'deployment' && item.action === 'delete').map((item) => ({ name: deploymentName(item, item.name), contents: contentsOf(item) })));
   line('bindings_deleted', 'Interface bindings deleted: their deployment would serve none of the interface\'s companies',
     items.filter((item) => item.type === 'binding').map((item) => ({ name: `${named(item)} (${deploymentName(item, environmentName(item.binding?.environment ?? ''))})` })));

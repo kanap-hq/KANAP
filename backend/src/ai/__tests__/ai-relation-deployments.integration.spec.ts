@@ -185,8 +185,8 @@ async function main() {
     // A deleted deployment: the card says what it takes away, the approval deletes it as the screen.
     const remove = await card({ relation: 'deployments', remove: [{ deployment_id: qa.id }] });
     // Only the deletion: no field of the deployment emptied one by one.
-    assert.deepEqual(Object.keys(remove.changes), ['deployments_deleted'], JSON.stringify(remove.changes));
-    assert.deepEqual(changed(remove).deployments_deleted, ['Test', null]);
+    assert.deepEqual(Object.keys(remove.changes), ['deployments_deleted_direct'], JSON.stringify(remove.changes));
+    assert.deepEqual(changed(remove).deployments_deleted_direct, ['Test', null]);
     assert.equal((await approve(remove)).status, 'executed');
     assert.ok(!(await rows(seed.appId)).some((row: any) => row.id === qa.id), 'the deployment is deleted');
     const deleted = (await auditOf(qa.id)).at(-1);
