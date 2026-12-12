@@ -83,8 +83,13 @@ const panelSx = (theme: Theme) => {
     boxSizing: 'border-box',
     bgcolor: k.bg.drawer, borderLeft: `1px solid ${k.border.default}`,
     fontSize: 13, color: k.text.primary,
-    // The content keeps to the top of the page's view while the page scrolls along the board.
-    '& .rp-body': { position: 'sticky', top: 0, maxHeight: 'min(100%, calc(100dvh - 112px))', overflowY: 'auto' },
+    // The content keeps below the app bar while the page scrolls along the board; the cross stays
+    // put while the content scrolls on its own.
+    '& .rp-body': {
+      position: 'sticky', top: 'var(--rp-top, 0px)', display: 'flex', flexDirection: 'column',
+      maxHeight: 'min(100%, calc(100dvh - var(--rp-top, 0px) - 16px))',
+    },
+    '& .rp-scroll': { flex: '0 1 auto', minHeight: 0, overflowY: 'auto' },
     '& .rp-head': { display: 'flex', alignItems: 'flex-start', gap: 1, pl: '18px', pr: '40px', pt: '12px' },
     '& .rp-title': { flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500, overflowWrap: 'anywhere' },
     '& .rp-ref': { fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: k.text.tertiary, mr: '6px' },
@@ -342,23 +347,37 @@ export default function RoadmapPanel({ roadmap, selection, onClose, canOpenContr
   const { t } = useTranslation('portfolio');
   const locale = useLocale();
   const w: Words = { t, locale, roadmap };
+  const ref = React.useRef<HTMLElement>(null);
+  // The panel's content sticks under whatever covers the top of the page's scroll area (the app
+  // bar), measured once the panel is drawn.
+  React.useLayoutEffect(() => {
+    const panel = ref.current;
+    if (!panel) return;
+    let scroller: HTMLElement | null = panel.parentElement;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    const scrollTop = scroller ? scroller.getBoundingClientRect().top : 0;
+    const bar = document.querySelector('.MuiAppBar-positionFixed')?.getBoundingClientRect().bottom ?? 0;
+    panel.style.setProperty('--rp-top', `${Math.max(0, bar - scrollTop)}px`);
+  }, []);
   const label = selection.kind === 'project' ? t(`${P}.whyTitle`)
     : selection.kind === 'person' ? t(`${P}.person.title`) : t(`${K}.facts.toComplete.title`);
   return (
-    <Box component="aside" aria-label={label} sx={panelSx} data-testid="roadmap-panel">
+    <Box component="aside" ref={ref} aria-label={label} sx={panelSx} data-testid="roadmap-panel">
       <Box className="rp-body">
         <IconButton
           size="small"
           aria-label={t('common:buttons.close')}
           title={t('common:buttons.close')}
           onClick={onClose}
-          sx={{ position: 'absolute', top: 6, right: 6 }}
+          sx={{ position: 'absolute', top: 6, right: 6, zIndex: 1 }}
         >
           <CloseIcon fontSize="small" />
         </IconButton>
-        {selection.kind === 'project' && <ProjectPanel w={w} projectKey={selection.key} />}
-        {selection.kind === 'person' && <PersonPanel w={w} personId={selection.key} canOpenContributors={canOpenContributors} />}
-        {selection.kind === 'missing' && <ToCompletePanel w={w} canOpenContributors={canOpenContributors} />}
+        <Box className="rp-scroll">
+          {selection.kind === 'project' && <ProjectPanel w={w} projectKey={selection.key} />}
+          {selection.kind === 'person' && <PersonPanel w={w} personId={selection.key} canOpenContributors={canOpenContributors} />}
+          {selection.kind === 'missing' && <ToCompletePanel w={w} canOpenContributors={canOpenContributors} />}
+        </Box>
       </Box>
     </Box>
   );
