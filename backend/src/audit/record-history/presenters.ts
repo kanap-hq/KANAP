@@ -98,7 +98,15 @@ export type RecordHistorySubject = {
    * reader who does not read the companies.
    */
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
+  /**
+   * An interface's binding whose source or target environment holds several deployments: the label's
+   * pieces of each side (null for a side its environment names alone, or gone since).
+   */
+  bindingDeployments?: { source: BindingDeployment | null; target: BindingDeployment | null };
 };
+
+/** One side of a binding, named as the interface's Environments screen names it. */
+export type BindingDeployment = { environment: string; name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
 
 export type RecordHistoryItem = {
   id: string;
@@ -1721,6 +1729,23 @@ function subjectDeployment(row: AuditRow, kind: RecordHistoryChildKind | null, c
   return { name: found.name, companies: ctx.readable.company ? found.companies : null, shared: found.shared };
 }
 
+/** The source and target deployments of a binding, when either environment holds several; none otherwise. */
+function subjectBindingDeployments(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: PageContext): RecordHistorySubject['bindingDeployments'] | null {
+  if (kind !== 'binding') return null;
+  const side = (key: 'source_instance_id' | 'target_instance_id'): BindingDeployment | null => {
+    for (const payload of [row.after_json, row.before_json]) {
+      if (!isPlainObject(payload) || !isUuid(payload[key])) continue;
+      const found = ctx.instanceLabels?.get(payload[key].toLowerCase());
+      if (!found || found.alone) return null;
+      return { environment: found.environment, name: found.name, companies: ctx.readable.company ? found.companies : null, shared: found.shared };
+    }
+    return null;
+  };
+  const source = side('source_instance_id');
+  const target = side('target_instance_id');
+  return source || target ? { source, target } : null;
+}
+
 function assignmentInstanceId(row: AuditRow): string | null {
   for (const payload of [row.after_json, row.before_json]) {
     if (isPlainObject(payload) && isUuid(payload.app_instance_id)) return payload.app_instance_id.toLowerCase();
@@ -2698,6 +2723,7 @@ export function presentItem(row: AuditRow, entry: RecordHistoryRecord, ctx: Page
   const label = subjectLabel(row, kind, ctx, changes)
     ?? (kind === 'instance' && deployment ? instanceEnvironment(row, 'after') ?? instanceEnvironment(row, 'before') : null);
   // A deployment's companies are an entry on the deployment: titled as the deployment, never as a set.
+  const bindingDeployments = subjectBindingDeployments(row, kind, ctx);
   const subjectKind = kind === 'set' && row.table_name === 'app_instance_companies' ? 'instance' : kind ?? 'record';
   return {
     id: row.id,
@@ -2708,6 +2734,7 @@ export function presentItem(row: AuditRow, entry: RecordHistoryRecord, ctx: Page
       kind: subjectKind,
       ...(label ? { label } : {}),
       ...(deployment ? { deployment } : {}),
+      ...(bindingDeployments ? { bindingDeployments } : {}),
     },
     changes,
   };

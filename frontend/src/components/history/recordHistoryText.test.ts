@@ -457,6 +457,17 @@ describe('application history entries', () => {
     expect(historyLines(companies, { t: fr, locale: 'fr' }).map((line) => line.text?.replace(/\s/g, ' '))).toEqual(['Société ajoutée : Fromage SA']);
   });
 
+  it('names an interface binding by its environment, and its deployments when the environment holds several', () => {
+    const removed = { ...item({ kind: 'binding', label: 'prod' }, []), action: 'delete' };
+    expect(historyChildTitle(removed, en)).toBe('Binding Prod removed');
+    const added = {
+      ...item({ kind: 'binding', label: 'qa', bindingDeployments: { source: { environment: 'qa', name: 'Takeover', companies: [{ id: 'c-2', name: 'Kaas BV' }], shared: false }, target: null } }, []),
+      action: 'create',
+    };
+    expect(historyChildTitle(added, en)).toBe('Binding QA · Takeover · Kaas BV → QA added');
+    expect(historySubjectText({ kind: 'binding', label: 'pre_prod' }, en)).toBe('Binding Pre-prod');
+  });
+
   it('names a server under its environment, or the noun when the asset is not readable', () => {
     const changes: RecordHistoryChange[] = [{ field: 'assignment', event: 'added', after: { kind: 'asset', id: ID, label: 'srv-db-1', reference: 'AST-4' } }];
     expect(historyLines(item({ kind: 'assignment', label: 'prod' }, changes), { t: en, locale: 'en' })[0].text).toBe('Server added: srv-db-1 (AST-4)');

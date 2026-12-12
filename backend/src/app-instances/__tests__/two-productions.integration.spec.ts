@@ -170,6 +170,41 @@ async function testHistoryDeploymentEntries() {
   });
 }
 
+/** An interface's binding names its source and target deployments when their environment holds several. */
+async function testHistoryBindings() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seed(runner, 'two-prod-history-bindings');
+    const audit = new AuditService(w.manager.getRepository(AuditLog));
+    const reads: Record<string, Level> = { applications: 'reader', companies: 'reader' };
+    const person = await seedPerson(runner, w.tenantId, { first: 'Binding', last: 'Reader' }, reads);
+    const [{ id: iface }] = await runner.query(
+      `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, interface_reference)
+       VALUES ($1, 'Ledger feed', 'Feed', $2, $2, 'operational', 'direct', 'INT-1') RETURNING id`,
+      [w.tenantId, w.app],
+    );
+    const [{ id: leg }] = await runner.query(
+      `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+       VALUES ($1, $2, 'direct', 'source', 'target', 'scheduled', 'batch', 'csv', 1) RETURNING id`,
+      [w.tenantId, iface],
+    );
+    const binding = (environment: string, source: string, target: string) => ({ interface_id: iface, interface_leg_id: leg, environment, source_instance_id: source, target_instance_id: target });
+    const [{ id: onProd }] = await runner.query(`SELECT gen_random_uuid()::text AS id`);
+    const [{ id: onQa }] = await runner.query(`SELECT gen_random_uuid()::text AS id`);
+    await audit.log({ table: 'interface_bindings', recordId: onProd, action: 'create', before: null, after: binding('prod', w.prodA, w.prodGroup), userId: person.id }, { manager: w.manager });
+    await audit.log({ table: 'interface_bindings', recordId: onQa, action: 'delete', before: binding('qa', w.qa, w.qa), after: null, userId: person.id }, { manager: w.manager });
+
+    const items = (await new RecordHistoryService().list(
+      { tenantId: w.tenantId, userId: person.id, isAdmin: false, permissions: reads, manager: w.manager }, 'interfaces', iface,
+    )).items.filter((item) => item.subject.kind === 'binding');
+    const prod = items.find((item) => item.subject.label === 'prod');
+    assert.deepEqual(prod?.subject.bindingDeployments, {
+      source: { environment: 'prod', name: null, companies: [{ id: w.A, name: 'Armor SA' }], shared: false },
+      target: { environment: 'prod', name: 'Group', companies: [], shared: true },
+    }, 'both productions named whole');
+    assert.equal(items.find((item) => item.subject.label === 'qa')?.subject.bindingDeployments, undefined, 'the only QA: its environment suffices');
+  });
+}
+
 /** Point 7: the companies a server serves, computed (a member through its cluster, a shared deployment bringing its application's), in its read, the list (column, filter, values) and the export. */
 async function testServedCompanies() {
   await inRolledBackTransaction(async (runner) => {
@@ -249,6 +284,7 @@ void runSpecs('two-productions', [
   ['impact, map panel, location, offered servers: each deployment named', testServerAndLocationReaders],
   ['history and audit log detail: a deployment named whole', testHistory],
   ['history: companies, creation and deleted deployment named', testHistoryDeploymentEntries],
+  ['history: a binding names its deployments', testHistoryBindings],
   ['companies served by a server', testServedCompanies],
   ['other readers: server tab, map panel, list', testOtherReaders],
 ]);

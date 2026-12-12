@@ -20,6 +20,7 @@ import { accessLevelLabel, accessNodeReference, type DataAccessLevel } from '../
 
 import type { RecordHistoryActor } from './recordHistoryActor';
 import { deploymentLabelFull } from '../../utils/deploymentLabel';
+import { environmentLabel } from '../../utils/applicationEnvironments';
 
 export type { RecordHistoryActor, RecordHistoryActorKind } from './recordHistoryActor';
 export type RecordHistoryReference = {
@@ -75,6 +76,8 @@ export type RecordHistorySubject = {
   label?: string | null;
   /** A deployment (or a server of it) whose environment holds several: the rest of its label beside the environment in `label`. */
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
+  /** A binding whose source or target environment holds several deployments: each side's label pieces (null: the environment suffices). */
+  bindingDeployments?: { source: BindingSide | null; target: BindingSide | null };
 };
 export type RecordHistoryItem = {
   id: string;
@@ -233,11 +236,26 @@ function namedValue(value: unknown, kind: string, t: Translate): string {
   return unnamedRecord(kind, t);
 }
 
+type BindingSide = { environment: string; name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
+
+/**
+ * A binding's environment as the Environments screen names it ("Prod"), or its source and target
+ * deployments when either environment holds several ("Prod · Takeover · Kaas BV → Prod").
+ */
+function bindingText(subject: RecordHistorySubject, t: Translate): string | null {
+  if (!subject.label) return null;
+  const environment = environmentText(subject.label, t);
+  const sides = subject.bindingDeployments;
+  if (!sides) return environment;
+  const side = (pieces: BindingSide | null) => (pieces
+    ? deploymentLabelFull(t, { ...pieces, alone: false }, environmentText(pieces.environment, t))
+    : environment);
+  return `${side(sides.source)} → ${side(sides.target)}`;
+}
+
 /** An application deployment's environment, as the IT screens name it (`it:enums.environment`). */
 function environmentText(code: string, t: Translate): string {
-  const key = `it:enums.environment.${code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`;
-  const value = t(key, { defaultValue: '' });
-  return value && value !== key ? value : code;
+  return environmentLabel((key) => t(`it:${key}`), code) || code;
 }
 
 function measureLabel(measure: string | null | undefined, t: Translate): string | null {
@@ -310,7 +328,8 @@ export function historySubjectText(subject: RecordHistorySubject, t: Translate, 
       : t('auditLogs.history.segment', { index: subject.label });
   }
   if (subject.kind === 'binding') {
-    return subject.label ? t('auditLogs.history.binding', { environment: subject.label }) : null;
+    const environment = bindingText(subject, t);
+    return environment ? t('auditLogs.history.binding', { environment }) : null;
   }
   if (subject.kind === 'person') {
     return subject.label || null;
@@ -380,7 +399,7 @@ export function historyChildTitle(item: RecordHistoryItem, t: Translate, table?:
   }
   if (item.subject.kind === 'binding' && item.subject.label) {
     return t(item.action === 'create' ? 'auditLogs.history.bindingCreated' : 'auditLogs.history.bindingDeleted', {
-      environment: item.subject.label,
+      environment: bindingText(item.subject, t),
     });
   }
   // A budget year is masculine in French and Spanish: "{{title}} added" would read "Budget 2027 ajoutée".

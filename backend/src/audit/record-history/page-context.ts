@@ -275,6 +275,15 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
     if (label === 'app_instance_companies' && isUuid(row.record_id)) instances.add(String(row.record_id).toLowerCase());
     // A deployment itself: its label beside its environment when the environment holds several.
     if (label === 'app_instances' && isUuid(row.record_id)) instances.add(String(row.record_id).toLowerCase());
+    // An interface's binding links a source and a target deployment: named when their environment holds several.
+    if (label === 'interface_bindings') {
+      for (const payload of payloads(row)) {
+        if (!isPlainObject(payload)) continue;
+        for (const key of ['source_instance_id', 'target_instance_id'] as const) {
+          if (isUuid(payload[key])) instances.add(payload[key].toLowerCase());
+        }
+      }
+    }
   };
 
   for (const row of rows) {
@@ -401,8 +410,10 @@ export async function loadPageContext(
     for (const row of rows) instances.set(row.id.toLowerCase(), row.environment ?? null);
   }
   // Their label's pieces: an entry on a deployment whose environment holds several names it whole.
-  const instanceLabels = instances.size > 0
-    ? await readDeploymentDesignations(reader.manager, tenantId, instances.keys())
+  // An interface's bindings: the deployments they link, named the same way.
+  const bindingInstances = entry.table === 'interfaces' ? Array.from(collected.instances) : [];
+  const instanceLabels = instances.size > 0 || bindingInstances.length > 0
+    ? await readDeploymentDesignations(reader.manager, tenantId, [...instances.keys(), ...bindingInstances])
     : new Map<string, DeploymentDesignation>();
   // A deployment deleted since reads as the journal keeps it: its environment and its name, from its
   // last own row under this application.
