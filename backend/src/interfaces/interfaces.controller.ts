@@ -456,17 +456,33 @@ export class InterfacesController {
     return cancelCreation('interfaces', id, body?.token, ctx, (manager) => this.svc.delete(id, ctx.userId || null, { manager, deleteRelatedBindings: true }));
   }
 
+  /**
+   * What duplicating for a company does with the bindings: each one copied onto that company's
+   * deployment, or left out and why (`interface-copy-for-company.ts`). Nothing is written.
+   */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Post(':id/duplicate/preview')
+  previewDuplicate(
+    @Param('id') id: string,
+    @Body() body: { company_id?: string },
+    @Tenant() ctx: TenantRequest,
+  ) {
+    return this.svc.previewDuplicate(id, body ?? {}, { manager: ctx.manager });
+  }
+
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Post(':id/duplicate')
   duplicate(
     @Param('id') id: string,
-    @Body() body: { copyBindings?: boolean },
+    @Body() body: { copyBindings?: boolean; company_id?: string },
     @Tenant() ctx: TenantRequest,
   ) {
     return this.svc.duplicate(id, ctx.tenantId, ctx.userId || null, {
       manager: ctx.manager,
       copyBindings: body?.copyBindings === true,
+      companyId: body?.company_id,
     });
   }
 
