@@ -1156,7 +1156,7 @@
     "title": "Portfolio timeline",
     "views": {
       "timeline": "Timeline",
-      "roadmap": "Roadmap generator"
+      "generator": "Previous generator"
     },
     "navigation": {
       "backOneMonth": "Go back 1 month",
@@ -1521,6 +1521,140 @@
         "blockerIsOnHold": "{{blocker}} is on hold",
         "blockerHasExpiredFixedPlan": "{{blocker}} has an expired fixed plan",
         "blockerIsUnschedulable": "{{blocker}} cannot be scheduled: {{reason}}"
+      }
+    },
+    "board": {
+      "title": "Roadmap",
+      "loadFailed": "The roadmap could not be loaded.",
+      "scale": {
+        "label": "Scale",
+        "week": "Weeks",
+        "month": "Months"
+      },
+      "columns": {
+        "rank": "#",
+        "project": "Project",
+        "gap": "Gap",
+        "score": "Score"
+      },
+      "projects": "Projects of the roadmap",
+      "load": "Load by team and person",
+      "hiddenProject": "Project you cannot read",
+      "noTeam": "No team",
+      "tags": {
+        "independent": "each on their own",
+        "noDates": "no dates",
+        "servedFirst": "served first"
+      },
+      "gap": {
+        "late": "+{{weeks}} wk",
+        "early": "−{{weeks}} wk",
+        "same": "=",
+        "unknownEnd": "End unknown",
+        "unscheduled": "Not scheduled"
+      },
+      "reasons": {
+        "no_availability": "nobody available",
+        "blocked": "waits for a project that never ends",
+        "loop": "dependency loop",
+        "unstaffed_side": "nobody named on one side",
+        "beyond_horizon": "ends beyond the horizon"
+      },
+      "unscheduled": "Not scheduled: {{reason}}",
+      "persons_one": "{{count}} person",
+      "persons_other": "{{count}} persons",
+      "daysPerWeek": "{{days}} d/wk",
+      "empty": {
+        "onHold": "Every project of the roadmap is on hold.",
+        "noEffort": "No project has effort left to plan.",
+        "none": "No project to plan."
+      },
+      "legend": {
+        "work": "Work",
+        "wait": "Waiting or paused",
+        "late": "End that does not hold",
+        "servedFirst": "Served first",
+        "inForce": "Dates in force",
+        "deadlineHeld": "Deadline held",
+        "deadlineMissed": "Deadline missed",
+        "independent": "Each on their own",
+        "today": "Today",
+        "load": "Load on capacity"
+      },
+      "tip": {
+        "work": "Work from {{from}} to {{to}}",
+        "workUnknownEnd": "Work from {{from}}, end unknown",
+        "waiting_one": "Waiting {{count}} week for a place",
+        "waiting_other": "Waiting {{count}} weeks for a place",
+        "paused_one": "Paused {{count}} week",
+        "paused_other": "Paused {{count}} weeks",
+        "inForce": "Dates in force: {{from}} to {{to}}",
+        "part": "{{who}}: {{from}} to {{to}}",
+        "deadlineHeld": "Deadline {{date}}: held",
+        "deadlineMissed_one": "Deadline {{date}}: missed by {{count}} week",
+        "deadlineMissed_other": "Deadline {{date}}: missed by {{count}} weeks",
+        "weekOf": "Week of {{date}}",
+        "cell": "{{period}}: {{load}} d of load, {{capacity}} d of capacity ({{percent}})"
+      },
+      "a11y": {
+        "rank": "rank {{rank}}",
+        "score": "score {{score}}",
+        "ends": "ends on {{date}}",
+        "late_one": "{{count}} week late",
+        "late_other": "{{count}} weeks late",
+        "early_one": "{{count}} week early",
+        "early_other": "{{count}} weeks early",
+        "same": "holds its end in force",
+        "capacity": "capacity {{days}} days a week"
+      },
+      "facts": {
+        "none": "None",
+        "hiddenProjects_one": "Project you cannot read",
+        "hiddenProjects_other": "{{count}} projects you cannot read",
+        "lateEnds": {
+          "title": "Ends that do not hold",
+          "value": "{{late}} of {{total}}",
+          "noneOf": "None of {{total}}",
+          "latest_one": "Latest, {{count}} week late: {{name}}",
+          "latest_other": "Latest, {{count}} weeks late: {{name}}"
+        },
+        "because": {
+          "title": "Because of",
+          "holder_one": "{{name}} · {{count}} project",
+          "holder_other": "{{name}} · {{count}} projects",
+          "nobody": "Nobody"
+        },
+        "end": {
+          "title": "Roadmap end",
+          "noDate": "No date",
+          "deadlinesMissed_one": "Deadline missed: {{names}}",
+          "deadlinesMissed_other": "{{count}} deadlines missed: {{names}}"
+        },
+        "toComplete": {
+          "title": "To complete",
+          "nothing": "Nothing",
+          "effortMissing_one": "{{count}} project without effort",
+          "effortMissing_other": "{{count}} projects without effort",
+          "leadOnly_one": "{{count}} project with only its lead named",
+          "leadOnly_other": "{{count}} projects with only their lead named",
+          "nobodyNamed_one": "{{count}} project with nobody named",
+          "nobodyNamed_other": "{{count}} projects with nobody named",
+          "withoutCard_one": "{{count}} person without a contributor card",
+          "withoutCard_other": "{{count}} persons without a contributor card",
+          "defaultAvailability_one": "{{count}} availability left at the default",
+          "defaultAvailability_other": "{{count}} availabilities left at the default"
+        }
+      },
+      "settings": {
+        "maxParallel": "Projects led at once per person",
+        "allowPause": "Allow a project to be paused",
+        "countBusinessEffort": "Count business effort",
+        "yes": "Yes",
+        "no": "No",
+        "notCounted": "{{days}} d not counted",
+        "version": "Version in force: {{number}}, validated on {{date}}",
+        "versionBy": "Version in force: {{number}}, validated on {{date}} by {{name}}",
+        "noVersion": "Version in force: none"
       }
     }
   },

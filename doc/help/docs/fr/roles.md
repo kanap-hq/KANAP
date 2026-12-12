@@ -134,6 +134,8 @@ Un Contributeur métier **ne peut pas** :
 
 Ce rôle comble le fossé entre l'accès en lecture seule (Reader) et la gestion complète de projet (Member), permettant aux utilisateurs métier de contribuer activement sans pouvoir créer de nouveaux projets.
 
+Sur la feuille de route de la page [planification](portfolio-planning.md), qui demande aussi Planification du portefeuille, un Contributeur métier voit sans leur nom les projets auxquels il ne participe pas. Avec le niveau Reader sur Rapports du portefeuille, tous les projets y sont nommés, comme dans les rapports. La charge de chaque personne demande aussi Rapports du portefeuille ; sans ce droit, la feuille de route montre la charge de chaque équipe, quelle que soit sa taille.
+
 ## Le rôle Contact
 
 Le rôle **Contact** est un rôle système spécial pour les utilisateurs qui apparaissent dans les listes déroulantes mais n'ont pas besoin de se connecter. Utilisations courantes :

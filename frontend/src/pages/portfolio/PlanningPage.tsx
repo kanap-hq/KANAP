@@ -1,5 +1,6 @@
-import { useState, useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useState, useCallback, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import {
   Box,
   FormControl,
@@ -29,6 +30,8 @@ import { useHeldChoices } from '../../components/fields/useHeldChoices';
 import { useAuth } from '../../auth/AuthContext';
 import { PortfolioGantt } from './components/PortfolioGantt';
 import RoadmapGenerator from './components/RoadmapGenerator';
+import RoadmapView from './components/roadmap-board/RoadmapView';
+import { moduleRightLabel, rightLevelLabel } from '../../utils/permissionLabels';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useLocale } from '../../i18n/useLocale';
@@ -82,12 +85,38 @@ const formatViewPeriod = (monthOffset: number, months: number, locale: string): 
   return `${startStr} - ${endStr}`;
 };
 
+type PlanningView = 'board' | 'timeline' | 'generator';
+
+/**
+ * The planning page: three views read from `?view=`, the roadmap by default, the timeline, and
+ * the previous generator. The page needs the projects in read before any request (the routes of
+ * the roadmap and of the timeline do); the previous generator, whose route needs only the
+ * portfolio reports, is offered with both (product choice: no view without the projects).
+ */
 export default function PlanningPage() {
-  const { t } = useTranslation(['portfolio', 'errors']);
+  const { t } = useTranslation(['portfolio', 'errors', 'admin']);
   const { hasLevel } = useAuth();
   const canEditProjectDates = hasLevel('portfolio_projects', 'contributor');
+  const canReadProjects = hasLevel('portfolio_projects', 'reader');
+  const views: PlanningView[] = canReadProjects
+    ? ['board', 'timeline', ...(hasLevel('portfolio_reports', 'reader') ? ['generator' as const] : [])]
+    : [];
+  const [searchParams, setSearchParams] = useSearchParams();
+  const asked = searchParams.get('view');
+  const planningView: PlanningView | null = canReadProjects ? (views.find((v) => v === asked) ?? 'board') : null;
+  // A switch is a step of the history (Back returns to the previous view); a view the page
+  // does not serve is replaced in the address by the one it serves.
+  const setPlanningView = useCallback((view: PlanningView, replace = false) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set('view', view);
+      return next;
+    }, { replace });
+  }, [setSearchParams]);
+  useEffect(() => {
+    if (asked != null && planningView != null && asked !== planningView) setPlanningView(planningView, true);
+  }, [asked, planningView, setPlanningView]);
   const locale = useLocale();
-  const [planningView, setPlanningView] = useState<'timeline' | 'roadmap'>('timeline');
   const [months, setMonths] = useState(3);
   const [monthOffset, setMonthOffset] = useState(0); // Offset from current month
   // The categories ticked; none: every category.
@@ -112,7 +141,7 @@ export default function PlanningPage() {
   ];
 
   // Fetch timeline data
-  const { data: timelineData, isLoading, error, refetch } = useQuery({
+  const { data: timelineData, isLoading, error } = useQuery({
     queryKey: ['portfolio-timeline', months, categoryIds, status],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -136,9 +165,14 @@ export default function PlanningPage() {
     enabled: planningView === 'timeline',
   });
 
+  // Dates written from the timeline or the previous generator: both views that read them are
+  // stale. An invalidation refetches only a query in use (never the timeline from another view);
+  // the roadmap reloads when its view opens again.
+  const queryClient = useQueryClient();
   const handleRefetch = useCallback(() => {
-    refetch();
-  }, [refetch]);
+    void queryClient.invalidateQueries({ queryKey: ['portfolio-timeline'] });
+    void queryClient.invalidateQueries({ queryKey: ['portfolio', 'planning', 'roadmap'] });
+  }, [queryClient]);
 
   const loadErrorMessage = error
     ? getApiErrorMessage(error, t, t('planning.messages.loadFailed'))
@@ -160,19 +194,37 @@ export default function PlanningPage() {
     <Box>
       <PageHeader title={t('planning.title')} />
 
-      <Stack direction="row" spacing={2} sx={{ px: 3, pb: 2 }}>
-        <ToggleButtonGroup
-          size="small"
-          value={planningView}
-          exclusive
-          onChange={(_, value) => {
-            if (value) setPlanningView(value);
-          }}
-        >
-          <ToggleButton value="timeline">{t('planning.views.timeline')}</ToggleButton>
-          <ToggleButton value="roadmap">{t('planning.views.roadmap')}</ToggleButton>
-        </ToggleButtonGroup>
-      </Stack>
+      {!canReadProjects && (
+        <Box role="alert" sx={(theme) => ({ px: 3, fontSize: 13, color: theme.palette.kanap.text.secondary })}>
+          {t('errors:MODULE_RIGHT_REQUIRED', {
+            resource: moduleRightLabel(t, 'portfolio_projects'),
+            level: rightLevelLabel(t, 'reader', 'portfolio_projects'),
+          })}
+        </Box>
+      )}
+
+      {planningView && (
+        <Stack direction="row" spacing={2} sx={{ px: 3, pb: 2 }}>
+          <ToggleButtonGroup
+            size="small"
+            value={planningView}
+            exclusive
+            onChange={(_, value: PlanningView | null) => {
+              if (value) setPlanningView(value);
+            }}
+          >
+            <ToggleButton value="board">{t('planning.board.title')}</ToggleButton>
+            <ToggleButton value="timeline">{t('planning.views.timeline')}</ToggleButton>
+            {views.includes('generator') && <ToggleButton value="generator">{t('planning.views.generator')}</ToggleButton>}
+          </ToggleButtonGroup>
+        </Stack>
+      )}
+
+      {planningView === 'board' && (
+        <Box sx={{ px: 3, pb: 2 }}>
+          <RoadmapView />
+        </Box>
+      )}
 
       {planningView === 'timeline' && (
         <>
@@ -289,7 +341,7 @@ export default function PlanningPage() {
         </>
       )}
 
-      {planningView === 'roadmap' && (
+      {planningView === 'generator' && (
         <Box sx={{ px: 3, pb: 2 }}>
           <RoadmapGenerator onApplied={handleRefetch} />
         </Box>

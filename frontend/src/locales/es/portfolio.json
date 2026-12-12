@@ -1156,7 +1156,7 @@
     "title": "Cronograma del portafolio",
     "views": {
       "timeline": "Cronograma",
-      "roadmap": "Generador de hoja de ruta"
+      "generator": "Generador anterior"
     },
     "navigation": {
       "backOneMonth": "Retroceder un mes",
@@ -1521,6 +1521,140 @@
         "blockerIsOnHold": "{{blocker}} está en pausa",
         "blockerHasExpiredFixedPlan": "{{blocker}} tiene un plan fijo vencido",
         "blockerIsUnschedulable": "{{blocker}} no se puede planificar: {{reason}}"
+      }
+    },
+    "board": {
+      "title": "Hoja de ruta",
+      "loadFailed": "No se pudo cargar la hoja de ruta.",
+      "scale": {
+        "label": "Escala",
+        "week": "Semanas",
+        "month": "Meses"
+      },
+      "columns": {
+        "rank": "#",
+        "project": "Proyecto",
+        "gap": "Desvío",
+        "score": "Puntuación"
+      },
+      "projects": "Proyectos de la hoja de ruta",
+      "load": "Carga por equipo y persona",
+      "hiddenProject": "Proyecto que usted no puede consultar",
+      "noTeam": "Sin equipo",
+      "tags": {
+        "independent": "cada uno por su cuenta",
+        "noDates": "sin fechas",
+        "servedFirst": "atendido primero"
+      },
+      "gap": {
+        "late": "+{{weeks}} sem.",
+        "early": "−{{weeks}} sem.",
+        "same": "=",
+        "unknownEnd": "Fin desconocido",
+        "unscheduled": "Sin planificar"
+      },
+      "reasons": {
+        "no_availability": "nadie disponible",
+        "blocked": "espera un proyecto que nunca termina",
+        "loop": "bucle de dependencias",
+        "unstaffed_side": "nadie asignado en un lado",
+        "beyond_horizon": "termina más allá del horizonte"
+      },
+      "unscheduled": "Sin planificar: {{reason}}",
+      "persons_one": "{{count}} persona",
+      "persons_other": "{{count}} personas",
+      "daysPerWeek": "{{days}} d/semana",
+      "empty": {
+        "onHold": "Todos los proyectos de la hoja de ruta están en pausa.",
+        "noEffort": "Ningún proyecto tiene esfuerzo pendiente de planificar.",
+        "none": "Ningún proyecto que planificar."
+      },
+      "legend": {
+        "work": "Trabajo",
+        "wait": "Espera o pausa",
+        "late": "Fin que no se cumple",
+        "servedFirst": "Atendido primero",
+        "inForce": "Fechas vigentes",
+        "deadlineHeld": "Fecha límite cumplida",
+        "deadlineMissed": "Fecha límite incumplida",
+        "independent": "Cada uno por su cuenta",
+        "today": "Hoy",
+        "load": "Carga sobre la capacidad"
+      },
+      "tip": {
+        "work": "Trabajo del {{from}} al {{to}}",
+        "workUnknownEnd": "Trabajo desde el {{from}}, fin desconocido",
+        "waiting_one": "En espera de un lugar durante {{count}} semana",
+        "waiting_other": "En espera de un lugar durante {{count}} semanas",
+        "paused_one": "En pausa durante {{count}} semana",
+        "paused_other": "En pausa durante {{count}} semanas",
+        "inForce": "Fechas vigentes: del {{from}} al {{to}}",
+        "part": "{{who}}: del {{from}} al {{to}}",
+        "deadlineHeld": "Fecha límite {{date}}: cumplida",
+        "deadlineMissed_one": "Fecha límite {{date}}: incumplida por {{count}} semana",
+        "deadlineMissed_other": "Fecha límite {{date}}: incumplida por {{count}} semanas",
+        "weekOf": "Semana del {{date}}",
+        "cell": "{{period}}: {{load}} d de carga, {{capacity}} d de capacidad ({{percent}})"
+      },
+      "a11y": {
+        "rank": "puesto {{rank}}",
+        "score": "puntuación {{score}}",
+        "ends": "termina el {{date}}",
+        "late_one": "{{count}} semana de retraso",
+        "late_other": "{{count}} semanas de retraso",
+        "early_one": "{{count}} semana de adelanto",
+        "early_other": "{{count}} semanas de adelanto",
+        "same": "mantiene su fin vigente",
+        "capacity": "capacidad de {{days}} días por semana"
+      },
+      "facts": {
+        "none": "Ninguno",
+        "hiddenProjects_one": "Proyecto que usted no puede consultar",
+        "hiddenProjects_other": "{{count}} proyectos que usted no puede consultar",
+        "lateEnds": {
+          "title": "Fines que no se cumplen",
+          "value": "{{late}} de {{total}}",
+          "noneOf": "Ninguno de {{total}}",
+          "latest_one": "El más tardío, {{count}} semana de retraso: {{name}}",
+          "latest_other": "El más tardío, {{count}} semanas de retraso: {{name}}"
+        },
+        "because": {
+          "title": "A causa de",
+          "holder_one": "{{name}} · {{count}} proyecto",
+          "holder_other": "{{name}} · {{count}} proyectos",
+          "nobody": "Nadie"
+        },
+        "end": {
+          "title": "Fin de la hoja de ruta",
+          "noDate": "Sin fecha",
+          "deadlinesMissed_one": "Fecha límite incumplida: {{names}}",
+          "deadlinesMissed_other": "{{count}} fechas límite incumplidas: {{names}}"
+        },
+        "toComplete": {
+          "title": "Por completar",
+          "nothing": "Nada",
+          "effortMissing_one": "{{count}} proyecto sin esfuerzo",
+          "effortMissing_other": "{{count}} proyectos sin esfuerzo",
+          "leadOnly_one": "{{count}} proyecto con solo su responsable asignado",
+          "leadOnly_other": "{{count}} proyectos con solo su responsable asignado",
+          "nobodyNamed_one": "{{count}} proyecto sin nadie asignado",
+          "nobodyNamed_other": "{{count}} proyectos sin nadie asignado",
+          "withoutCard_one": "{{count}} persona sin perfil de colaborador",
+          "withoutCard_other": "{{count}} personas sin perfil de colaborador",
+          "defaultAvailability_one": "{{count}} disponibilidad con el valor por defecto",
+          "defaultAvailability_other": "{{count}} disponibilidades con el valor por defecto"
+        }
+      },
+      "settings": {
+        "maxParallel": "Proyectos llevados a la vez por persona",
+        "allowPause": "Permitir poner un proyecto en pausa",
+        "countBusinessEffort": "Contar el esfuerzo de negocio",
+        "yes": "Sí",
+        "no": "No",
+        "notCounted": "{{days}} d no contados",
+        "version": "Versión vigente: {{number}}, validada el {{date}}",
+        "versionBy": "Versión vigente: {{number}}, validada el {{date}} por {{name}}",
+        "noVersion": "Versión vigente: ninguna"
       }
     }
   },

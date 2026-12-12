@@ -134,6 +134,8 @@ A Business Contributor **cannot**:
 
 This role bridges the gap between read-only access (Reader) and full project management (Member), letting business users actively contribute without the ability to create new projects.
 
+On the roadmap of the [planning](portfolio-planning.md) page, which also needs Portfolio planning, a Business Contributor sees the projects they do not take part in without their name. With the Reader level on Portfolio reports, every project is named there, as in the reports. The load of each person also needs Portfolio reports; without it, the roadmap shows the load of each team, whatever its size.
+
 ## The Contact Role
 
 The **Contact** role is a special system role for users who appear in dropdown lists but don't need to log in. Common uses:

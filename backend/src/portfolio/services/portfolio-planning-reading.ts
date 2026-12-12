@@ -6,8 +6,8 @@
  *
  * Rights, checked by `openRoadmap` itself: reading the roadmap needs the planning and the projects. A
  * project outside a Business Contributor's participation stays in the calculation with its bars
- * and its load, without its name, reference or id. Without the portfolio reports, persons are put
- * together by team.
+ * and its load, without its name, reference, id or score, unless she reads the portfolio reports,
+ * which name every project. Without the portfolio reports, persons are put together by team.
  */
 import { EntityManager } from 'typeorm';
 import { resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
@@ -248,23 +248,32 @@ export function computeOpeningRoadmap(data: PlanningData): RoadmapResult {
 }
 
 /**
- * The roadmap on opening for one person: her rights checked, her participation scope resolved
- * (a Business Contributor reads the projects she takes part in), then load (with the roadmap in
- * force), compute, mask and shape.
+ * The projects of the roadmap the person reads by name. Whoever reads the portfolio reports reads
+ * them all (the reports already name every project); otherwise a Business Contributor reads those
+ * she takes part in, everyone else all. `byParticipation`: read under a participation scope.
  */
-export async function openRoadmap(reader: RoadmapReader): Promise<PlanningRoadmapResponse> {
-  assertCanReadRoadmap(reader.access);
+export async function readableRoadmapProjects(reader: RoadmapReader, projectIds: string[]): Promise<{ ids: Set<string>; byParticipation: boolean }> {
+  if (hasLevel(reader.access, 'portfolio_reports', 'reader')) return { ids: new Set(projectIds), byParticipation: false };
   const scope = await resolveBusinessContributorScopeForUser(
     { manager: reader.manager, userId: reader.userId, tenantId: reader.tenantId, isAdmin: reader.access.isAdmin },
     'portfolio_projects',
     'reader',
   );
+  return { ids: await idsInScope(reader.manager, 'projects', projectIds, scope), byParticipation: !!scope };
+}
+
+/**
+ * The roadmap on opening for one person: her rights checked, then load (with the roadmap in
+ * force), compute, mask (the projects she reads by name, `readableRoadmapProjects`) and shape.
+ */
+export async function openRoadmap(reader: RoadmapReader): Promise<PlanningRoadmapResponse> {
+  assertCanReadRoadmap(reader.access);
   const today = todayIn(normalizeReportTimeZone(reader.tz));
   const data = await loadPlanningData(reader, today, await readRoadmapInForce(reader));
   const result = computeOpeningRoadmap(data);
-  const readableProjectIds = await idsInScope(reader.manager, 'projects', data.input.projects.map((p) => p.id), scope);
+  const readable = await readableRoadmapProjects(reader, data.input.projects.map((p) => p.id));
   return presentRoadmap(result, data, {
-    readableProjectIds,
+    readableProjectIds: readable.ids,
     readsPersons: hasLevel(reader.access, 'portfolio_reports', 'reader'),
   });
 }

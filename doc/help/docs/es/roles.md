@@ -134,6 +134,8 @@ Un Colaborador de negocio **no puede**:
 
 Este rol cubre la brecha entre el acceso de solo lectura (Lector) y la gestión completa de proyectos (Miembro), permitiendo a los usuarios de negocio contribuir activamente sin la capacidad de crear nuevos proyectos.
 
+En la hoja de ruta de la página de [planificación](portfolio-planning.md), que también requiere Planificación del portafolio, un Colaborador de negocio ve sin su nombre los proyectos en los que no participa. Con el nivel Lector en Informes del portafolio, todos los proyectos aparecen allí con su nombre, como en los informes. La carga de cada persona también requiere Informes del portafolio; sin este derecho, la hoja de ruta muestra la carga de cada equipo, sea cual sea su tamaño.
+
 ## El rol de Contacto
 
 El rol de **Contacto** es un rol especial del sistema para usuarios que aparecen en listas desplegables pero no necesitan iniciar sesión. Usos comunes:

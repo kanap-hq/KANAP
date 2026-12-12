@@ -1156,7 +1156,7 @@
     "title": "Chronologie du portefeuille",
     "views": {
       "timeline": "Chronologie",
-      "roadmap": "Générateur de roadmap"
+      "generator": "Générateur précédent"
     },
     "navigation": {
       "backOneMonth": "Reculer d'un mois",
@@ -1521,6 +1521,140 @@
         "blockerIsOnHold": "{{blocker}} est en pause",
         "blockerHasExpiredFixedPlan": "{{blocker}} a un plan fixe expiré",
         "blockerIsUnschedulable": "{{blocker}} ne peut pas être planifié : {{reason}}"
+      }
+    },
+    "board": {
+      "title": "Roadmap",
+      "loadFailed": "La roadmap n'a pas pu être chargée.",
+      "scale": {
+        "label": "Échelle",
+        "week": "Semaines",
+        "month": "Mois"
+      },
+      "columns": {
+        "rank": "#",
+        "project": "Projet",
+        "gap": "Écart",
+        "score": "Score"
+      },
+      "projects": "Projets de la roadmap",
+      "load": "Charge par équipe et par personne",
+      "hiddenProject": "Projet que vous ne pouvez pas consulter",
+      "noTeam": "Aucune équipe",
+      "tags": {
+        "independent": "chacun pour soi",
+        "noDates": "sans dates",
+        "servedFirst": "servi en premier"
+      },
+      "gap": {
+        "late": "+{{weeks}}\u00a0sem.",
+        "early": "−{{weeks}}\u00a0sem.",
+        "same": "=",
+        "unknownEnd": "Fin inconnue",
+        "unscheduled": "Non planifié"
+      },
+      "reasons": {
+        "no_availability": "personne n'est disponible",
+        "blocked": "attend un projet qui ne finit jamais",
+        "loop": "boucle de dépendances",
+        "unstaffed_side": "personne n'est nommé d'un côté",
+        "beyond_horizon": "se termine au-delà de l'horizon"
+      },
+      "unscheduled": "Non planifié\u00a0: {{reason}}",
+      "persons_one": "{{count}} personne",
+      "persons_other": "{{count}} personnes",
+      "daysPerWeek": "{{days}}\u00a0j/semaine",
+      "empty": {
+        "onHold": "Tous les projets de la roadmap sont suspendus.",
+        "noEffort": "Aucun projet n'a de charge restante à planifier.",
+        "none": "Aucun projet à planifier."
+      },
+      "legend": {
+        "work": "Travail",
+        "wait": "Attente ou pause",
+        "late": "Fin qui ne tient pas",
+        "servedFirst": "Servi en premier",
+        "inForce": "Dates en vigueur",
+        "deadlineHeld": "Échéance tenue",
+        "deadlineMissed": "Échéance manquée",
+        "independent": "Chacun pour soi",
+        "today": "Aujourd'hui",
+        "load": "Charge sur la capacité"
+      },
+      "tip": {
+        "work": "Travail du {{from}} au {{to}}",
+        "workUnknownEnd": "Travail à partir du {{from}}, fin inconnue",
+        "waiting_one": "En attente d'une place pendant {{count}} semaine",
+        "waiting_other": "En attente d'une place pendant {{count}} semaines",
+        "paused_one": "En pause pendant {{count}} semaine",
+        "paused_other": "En pause pendant {{count}} semaines",
+        "inForce": "Dates en vigueur\u00a0: du {{from}} au {{to}}",
+        "part": "{{who}}\u00a0: du {{from}} au {{to}}",
+        "deadlineHeld": "Échéance du {{date}}\u00a0: tenue",
+        "deadlineMissed_one": "Échéance du {{date}}\u00a0: manquée de {{count}} semaine",
+        "deadlineMissed_other": "Échéance du {{date}}\u00a0: manquée de {{count}} semaines",
+        "weekOf": "Semaine du {{date}}",
+        "cell": "{{period}}\u00a0: {{load}}\u00a0j de charge, {{capacity}}\u00a0j de capacité ({{percent}})"
+      },
+      "a11y": {
+        "rank": "rang {{rank}}",
+        "score": "score {{score}}",
+        "ends": "se termine le {{date}}",
+        "late_one": "{{count}} semaine de retard",
+        "late_other": "{{count}} semaines de retard",
+        "early_one": "{{count}} semaine d'avance",
+        "early_other": "{{count}} semaines d'avance",
+        "same": "tient sa fin en vigueur",
+        "capacity": "capacité de {{days}} jours par semaine"
+      },
+      "facts": {
+        "none": "Aucune",
+        "hiddenProjects_one": "Projet que vous ne pouvez pas consulter",
+        "hiddenProjects_other": "{{count}} projets que vous ne pouvez pas consulter",
+        "lateEnds": {
+          "title": "Fins qui ne tiennent pas",
+          "value": "{{late}} sur {{total}}",
+          "noneOf": "Aucune sur {{total}}",
+          "latest_one": "La plus tardive, {{count}} semaine de retard\u00a0: {{name}}",
+          "latest_other": "La plus tardive, {{count}} semaines de retard\u00a0: {{name}}"
+        },
+        "because": {
+          "title": "À cause de",
+          "holder_one": "{{name}} · {{count}} projet",
+          "holder_other": "{{name}} · {{count}} projets",
+          "nobody": "Personne"
+        },
+        "end": {
+          "title": "Fin de la feuille de route",
+          "noDate": "Aucune date",
+          "deadlinesMissed_one": "Échéance manquée\u00a0: {{names}}",
+          "deadlinesMissed_other": "{{count}} échéances manquées\u00a0: {{names}}"
+        },
+        "toComplete": {
+          "title": "À compléter",
+          "nothing": "Rien",
+          "effortMissing_one": "{{count}} projet sans charge",
+          "effortMissing_other": "{{count}} projets sans charge",
+          "leadOnly_one": "{{count}} projet dont seul le responsable est nommé",
+          "leadOnly_other": "{{count}} projets dont seul le responsable est nommé",
+          "nobodyNamed_one": "{{count}} projet sans personne nommée",
+          "nobodyNamed_other": "{{count}} projets sans personne nommée",
+          "withoutCard_one": "{{count}} personne sans fiche contributeur",
+          "withoutCard_other": "{{count}} personnes sans fiche contributeur",
+          "defaultAvailability_one": "{{count}} disponibilité laissée à la valeur par défaut",
+          "defaultAvailability_other": "{{count}} disponibilités laissées à la valeur par défaut"
+        }
+      },
+      "settings": {
+        "maxParallel": "Projets menés en même temps par personne",
+        "allowPause": "Autoriser la mise en pause",
+        "countBusinessEffort": "Compter la charge métier",
+        "yes": "Oui",
+        "no": "Non",
+        "notCounted": "{{days}}\u00a0j non comptés",
+        "version": "Version en vigueur\u00a0: {{number}}, validée le {{date}}",
+        "versionBy": "Version en vigueur\u00a0: {{number}}, validée le {{date}} par {{name}}",
+        "noVersion": "Version en vigueur\u00a0: aucune"
       }
     }
   },

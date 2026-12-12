@@ -27,7 +27,8 @@ export class PortfolioRoadmapController {
   /**
    * The roadmap on opening, computed from the portfolio. Needs the planning and the projects, both
    * in read. A project outside a Business Contributor's participation keeps its bars and its load
-   * under an opaque key; without the portfolio reports persons are put together by team. A read:
+   * under an opaque key, unless she reads the portfolio reports, which name every project; without
+   * the portfolio reports persons are put together by team. A read:
    * open to a frozen workspace. `tz`: the person's time zone, today is the day there. The service
    * checks the projects right and resolves the participation scope itself.
    */
