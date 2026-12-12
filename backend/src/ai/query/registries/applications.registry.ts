@@ -559,6 +559,8 @@ export const applicationsRegistry: AiEntityFilterRegistry = {
       },
       environments: {
         expression: 'ai.environment',
+        // An environment may hold several deployments of the application: it counts the application once.
+        countDistinct: true,
         joins: [
           `LEFT JOIN app_instances ai ON ai.application_id = a.id AND ai.tenant_id = a.tenant_id`,
         ],

@@ -543,11 +543,11 @@ export class ApplicationsListService extends ApplicationsBaseService {
       updated_at: { expression: 'a.updated_at', textExpression: 'CAST(a.updated_at AS TEXT)', dataType: 'string' },
     };
 
-    // Environment summary based on instances
+    // Environment summary based on instances: each environment once, however many deployments it holds.
     targets['environments'] = {
       expression: 'a.id',
       textExpression:
-        `COALESCE((SELECT string_agg(ai.environment, ',') ` +
+        `COALESCE((SELECT string_agg(DISTINCT ai.environment, ',') ` +
         `FROM app_instances ai ` +
         `WHERE ai.application_id = a.id AND ai.tenant_id = a.tenant_id), '')`,
       dataType: 'string',
@@ -1105,7 +1105,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
       environments: {
         expression: 'a.id',
         textExpression:
-          `COALESCE((SELECT string_agg(ai.environment, ',') ` +
+          `COALESCE((SELECT string_agg(DISTINCT ai.environment, ',') ` +
           `FROM app_instances ai ` +
           `WHERE ai.application_id = a.id AND ai.tenant_id = a.tenant_id), '')`,
         dataType: 'string',

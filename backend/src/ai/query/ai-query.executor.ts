@@ -953,8 +953,9 @@ export class AiQueryExecutor {
         category: scalar(row.category),
         editor: scalar(row.editor),
         // Deployments only. The legacy applications.environment column defaults to prod and is not a deployment.
+        // Each environment once: an environment may hold several deployments (one per set of companies).
         environments: scalar(Array.isArray(row.instances)
-          ? row.instances.map((item: any) => item.environment).filter(Boolean).join(', ')
+          ? Array.from(new Set(row.instances.map((item: any) => item.environment).filter(Boolean))).join(', ')
           : null),
         hosting_model: scalar(row.hosting_model),
         hosting_types: scalar(Array.isArray(row.hosting_types) ? row.hosting_types.join(', ') : null),
