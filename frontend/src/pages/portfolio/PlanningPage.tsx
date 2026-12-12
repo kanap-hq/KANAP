@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -104,11 +104,18 @@ export default function PlanningPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const asked = searchParams.get('view');
   const planningView: PlanningView | null = canReadProjects ? (views.find((v) => v === asked) ?? 'board') : null;
-  const setPlanningView = (view: PlanningView) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('view', view);
-    setSearchParams(next, { replace: true });
-  };
+  // A switch is a step of the history (Back returns to the previous view); a view the page
+  // does not serve is replaced in the address by the one it serves.
+  const setPlanningView = useCallback((view: PlanningView, replace = false) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set('view', view);
+      return next;
+    }, { replace });
+  }, [setSearchParams]);
+  useEffect(() => {
+    if (asked != null && planningView != null && asked !== planningView) setPlanningView(planningView, true);
+  }, [asked, planningView, setPlanningView]);
   const locale = useLocale();
   const [months, setMonths] = useState(3);
   const [monthOffset, setMonthOffset] = useState(0); // Offset from current month

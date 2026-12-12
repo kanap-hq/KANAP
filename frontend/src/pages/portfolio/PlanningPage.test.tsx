@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -290,6 +290,27 @@ describe('Planning page views', () => {
     expect(timelineCalls()).toBe(0);
     openView('portfolio:planning.board.title');
     await waitFor(() => expect(roadmapCalls()).toBe(2));
+  });
+
+  it('steps through the history between views, and writes the view it serves for an unknown one', async () => {
+    const router = createMemoryRouter([{ path: '/portfolio/planning', element: <PlanningPage /> }], { initialEntries: ['/portfolio/planning?view=elsewhere'] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <QueryClientProvider client={client}>
+          <KanapDialogProvider>
+            <RouterProvider router={router} />
+          </KanapDialogProvider>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    await screen.findByText(i18n.t('portfolio:planning.board.facts.lateEnds.title'));
+    await waitFor(() => expect(router.state.location.search).toBe('?view=board'));
+    openView('portfolio:planning.views.timeline');
+    await waitFor(() => expect(router.state.location.search).toBe('?view=timeline'));
+    await act(async () => { await router.navigate(-1); });
+    await waitFor(() => expect(router.state.location.search).toBe('?view=board'));
+    expect(viewButton(i18n.t('portfolio:planning.board.title'))).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('says the right missing without the projects, and sends nothing', async () => {
