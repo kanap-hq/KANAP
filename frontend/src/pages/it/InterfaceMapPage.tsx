@@ -89,6 +89,9 @@ type ApiMapBinding = {
   authentication_mode: string | null;
   monitoring_url: string | null;
   env_notes: string | null;
+  /** The deployments the binding joins, with the pieces of their labels (an environment may hold several). */
+  source_deployment?: DeploymentLabelPieces | null;
+  target_deployment?: DeploymentLabelPieces | null;
 };
 
 type InterfaceConnectionLinkSummary = {
@@ -1013,6 +1016,11 @@ export default function InterfaceMapPage() {
                             <Typography variant="body2" color="text.secondary">
                               {`${sourceApp} → ${targetApp} (${legTypeLabel(t, binding.leg_type)})`}
                             </Typography>
+                            {(binding.source_deployment?.alone === false || binding.target_deployment?.alone === false) && (
+                              <Typography variant="body2" sx={{ color: 'kanap.text.tertiary' }}>
+                                {[binding.source_deployment, binding.target_deployment].map((deployment) => (deployment ? deploymentLabelFull(t, deployment) : '—')).join(' → ')}
+                              </Typography>
+                            )}
                             {jobName && (
                               <Typography variant="body2">
                                 {t('pages.interfaceMap.job', { value: jobName })}
