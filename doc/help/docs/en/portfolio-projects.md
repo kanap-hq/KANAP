@@ -117,7 +117,7 @@ The workspace header is a control strip, not decoration.
 - The project title (click to edit when you have manage rights)
 - A compact metadata row: **Status**, **Score**, **Progress**, **IT Lead**, **Planned End**, and **Origin** (or the source request reference for request-origin projects)
 - **Previous** and **Next** move through the current list result set, not through every project in the system
-- The roadmap icon opens **Planning** with this project selected on the roadmap and its "why this date" panel open. It shows when you can read the planning and the projects, for a project in a status the roadmap plans (not done or cancelled)
+- The roadmap icon opens **Planning** with this project selected on the roadmap and its "why this date" panel open. It shows when you can read the planning and the projects, for a project that is not done or cancelled
 - **Share** emails the current project URL with an optional message
 - **Create** (then **Done**) and **Cancel**, while the project is being created. See [Creating or cancelling](#cancelling-a-creation)
 
