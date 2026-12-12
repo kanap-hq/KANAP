@@ -93,6 +93,7 @@ El panel lateral permanece visible en cada pestaña. Haga clic en su pestaña **
 
 - **Referencia**: Asignada por Kadratis, de solo lectura
 - **Código de interfaz**: Su propio código corto
+- **Empresas**: Las empresas a las que sirve la interfaz. Consulte [Empresas de una interfaz](#companies-of-an-interface)
 - **Proceso de negocio**: Vínculo a un proceso de negocio de los datos maestros
 - **Ciclo de vida**
 - **Creado el** y **Actualizado el**: Fechas de solo lectura
@@ -101,7 +102,6 @@ El panel lateral permanece visible en cada pestaña. Haga clic en su pestaña **
 
 - **Responsables de negocio**: Partes interesadas del negocio responsables de la integración
 - **Responsables de IT**: Miembros del equipo técnico responsables del mantenimiento
-- **Empresas**: Las empresas a las que sirve la interfaz. Consulte [Empresas de una interfaz](#companies-of-an-interface)
 
 **Datos y conformidad**:
 

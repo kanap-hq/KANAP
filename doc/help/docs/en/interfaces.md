@@ -93,6 +93,7 @@ The side panel stays visible across every tab. Click its **Properties** tab to c
 
 - **Reference**: Assigned by Kadratis, read-only
 - **Interface code**: Your own short code
+- **Companies**: The companies the interface serves. See [Companies of an interface](#companies-of-an-interface)
 - **Business process**: Link to a business process from master data
 - **Lifecycle**
 - **Created on** and **Updated on**: Read-only dates
@@ -101,7 +102,6 @@ The side panel stays visible across every tab. Click its **Properties** tab to c
 
 - **Business owners**: Business stakeholders accountable for the integration
 - **IT owners**: Technical team members responsible for maintenance
-- **Companies**: The companies the interface serves. See [Companies of an interface](#companies-of-an-interface)
 
 **Data and compliance**:
 

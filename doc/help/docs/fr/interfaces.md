@@ -93,6 +93,7 @@ Le panneau latéral reste visible sur chaque onglet. Cliquez sur son onglet **Pr
 
 - **Référence** : Attribuée par Kadratis, en lecture seule
 - **Code d'interface** : Votre propre code court
+- **Sociétés** : Les sociétés que sert l'interface. Voir [Sociétés d'une interface](#companies-of-an-interface)
 - **Processus métier** : Lien vers un processus métier du référentiel
 - **Cycle de vie**
 - **Créé le** et **Mis à jour le** : Dates en lecture seule
@@ -101,7 +102,6 @@ Le panneau latéral reste visible sur chaque onglet. Cliquez sur son onglet **Pr
 
 - **Responsables métier** : Parties prenantes métier redevables de l'intégration
 - **Responsables IT** : Membres de l'équipe technique responsables de la maintenance
-- **Sociétés** : Les sociétés que sert l'interface. Voir [Sociétés d'une interface](#companies-of-an-interface)
 
 **Données et conformité** :
 

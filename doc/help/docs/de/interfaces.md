@@ -93,6 +93,7 @@ Das Seitenpanel bleibt in jedem Reiter sichtbar. Klicken Sie auf seinen Reiter *
 
 - **Referenz**: Von Kadratis vergeben, schreibgeschützt
 - **Schnittstellencode**: Ihr eigener Kurzcode
+- **Unternehmen**: Die Unternehmen, denen die Schnittstelle dient. Siehe [Unternehmen einer Schnittstelle](#companies-of-an-interface)
 - **Geschäftsprozess**: Verknüpfung mit einem Geschäftsprozess aus den Stammdaten
 - **Lebenszyklus**
 - **Erstellt am** und **Aktualisiert am**: Schreibgeschützte Datumsangaben
@@ -101,7 +102,6 @@ Das Seitenpanel bleibt in jedem Reiter sichtbar. Klicken Sie auf seinen Reiter *
 
 - **Fachliche Verantwortliche**: Geschäftliche Stakeholder, die für die Integration rechenschaftspflichtig sind
 - **IT-Verantwortliche**: Technische Teammitglieder, die für die Wartung verantwortlich sind
-- **Unternehmen**: Die Unternehmen, denen die Schnittstelle dient. Siehe [Unternehmen einer Schnittstelle](#companies-of-an-interface)
 
 **Daten und Compliance**:
 
