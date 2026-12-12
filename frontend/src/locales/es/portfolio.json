@@ -1552,6 +1552,89 @@
         "blockerHasExpiredFixedPlan": "{{blocker}} tiene un plan fijo vencido",
         "blockerIsUnschedulable": "{{blocker}} no se puede planificar: {{reason}}"
       }
+    },
+    "board": {
+      "title": "Hoja de ruta",
+      "loadFailed": "No se pudo cargar la hoja de ruta.",
+      "scale": {
+        "label": "Escala",
+        "week": "Semanas",
+        "month": "Meses"
+      },
+      "columns": {
+        "rank": "#",
+        "project": "Proyecto",
+        "gap": "Desvío"
+      },
+      "projects": "Proyectos de la hoja de ruta",
+      "load": "Carga por equipo y persona",
+      "hiddenProject": "Proyecto que usted no puede consultar",
+      "noTeam": "Sin equipo",
+      "tags": {
+        "independent": "cada uno por su cuenta",
+        "noDates": "sin fechas",
+        "servedFirst": "atendido primero"
+      },
+      "gap": {
+        "late": "+{{weeks}} sem.",
+        "early": "−{{weeks}} sem.",
+        "same": "=",
+        "unknownEnd": "Fin desconocido",
+        "unscheduled": "Sin planificar"
+      },
+      "reasons": {
+        "no_availability": "nadie disponible",
+        "blocked": "espera un proyecto que nunca termina",
+        "loop": "bucle de dependencias",
+        "unstaffed_side": "nadie asignado en un lado",
+        "beyond_horizon": "termina más allá del horizonte"
+      },
+      "unscheduled": "Sin planificar: {{reason}}",
+      "persons_one": "{{count}} persona",
+      "persons_other": "{{count}} personas",
+      "daysPerWeek": "{{days}} d/semana",
+      "empty": {
+        "onHold": "Todos los proyectos de la hoja de ruta están en pausa.",
+        "noEffort": "Ningún proyecto tiene esfuerzo pendiente de planificar.",
+        "none": "Ningún proyecto que planificar."
+      },
+      "legend": {
+        "work": "Trabajo",
+        "wait": "Espera o pausa",
+        "late": "Fin que no se cumple",
+        "servedFirst": "Atendido primero",
+        "inForce": "Fechas vigentes",
+        "deadlineHeld": "Fecha límite cumplida",
+        "deadlineMissed": "Fecha límite incumplida",
+        "independent": "Cada uno por su cuenta",
+        "today": "Hoy",
+        "load": "Carga sobre la capacidad"
+      },
+      "tip": {
+        "work": "Trabajo del {{from}} al {{to}}",
+        "workUnknownEnd": "Trabajo desde el {{from}}, fin desconocido",
+        "waiting_one": "En espera de un lugar durante {{count}} semana",
+        "waiting_other": "En espera de un lugar durante {{count}} semanas",
+        "paused_one": "En pausa durante {{count}} semana",
+        "paused_other": "En pausa durante {{count}} semanas",
+        "inForce": "Fechas vigentes: del {{from}} al {{to}}",
+        "part": "{{who}}: del {{from}} al {{to}}",
+        "deadlineHeld": "Fecha límite {{date}}: cumplida",
+        "deadlineMissed_one": "Fecha límite {{date}}: incumplida por {{count}} semana",
+        "deadlineMissed_other": "Fecha límite {{date}}: incumplida por {{count}} semanas",
+        "weekOf": "Semana del {{date}}",
+        "cell": "{{period}}: {{load}} d de carga, {{capacity}} d de capacidad ({{percent}})"
+      },
+      "a11y": {
+        "rank": "puesto {{rank}}",
+        "ends": "termina el {{date}}",
+        "late_one": "{{count}} semana de retraso",
+        "late_other": "{{count}} semanas de retraso",
+        "early_one": "{{count}} semana de adelanto",
+        "early_other": "{{count}} semanas de adelanto",
+        "same": "mantiene su fin vigente",
+        "capacity": "capacidad de {{days}} días por semana"
+      }
     }
   },
   "reports": {

@@ -1552,6 +1552,89 @@
         "blockerHasExpiredFixedPlan": "{{blocker}} a un plan fixe expiré",
         "blockerIsUnschedulable": "{{blocker}} ne peut pas être planifié : {{reason}}"
       }
+    },
+    "board": {
+      "title": "Roadmap",
+      "loadFailed": "La roadmap n'a pas pu être chargée.",
+      "scale": {
+        "label": "Échelle",
+        "week": "Semaines",
+        "month": "Mois"
+      },
+      "columns": {
+        "rank": "#",
+        "project": "Projet",
+        "gap": "Écart"
+      },
+      "projects": "Projets de la roadmap",
+      "load": "Charge par équipe et par personne",
+      "hiddenProject": "Projet que vous ne pouvez pas consulter",
+      "noTeam": "Aucune équipe",
+      "tags": {
+        "independent": "chacun pour soi",
+        "noDates": "sans dates",
+        "servedFirst": "servi en premier"
+      },
+      "gap": {
+        "late": "+{{weeks}}\u00a0sem.",
+        "early": "−{{weeks}}\u00a0sem.",
+        "same": "=",
+        "unknownEnd": "Fin inconnue",
+        "unscheduled": "Non planifié"
+      },
+      "reasons": {
+        "no_availability": "personne n'est disponible",
+        "blocked": "attend un projet qui ne finit jamais",
+        "loop": "boucle de dépendances",
+        "unstaffed_side": "personne n'est nommé d'un côté",
+        "beyond_horizon": "se termine au-delà de l'horizon"
+      },
+      "unscheduled": "Non planifié\u00a0: {{reason}}",
+      "persons_one": "{{count}} personne",
+      "persons_other": "{{count}} personnes",
+      "daysPerWeek": "{{days}}\u00a0j/semaine",
+      "empty": {
+        "onHold": "Tous les projets de la roadmap sont suspendus.",
+        "noEffort": "Aucun projet n'a de charge restante à planifier.",
+        "none": "Aucun projet à planifier."
+      },
+      "legend": {
+        "work": "Travail",
+        "wait": "Attente ou pause",
+        "late": "Fin qui ne tient pas",
+        "servedFirst": "Servi en premier",
+        "inForce": "Dates en vigueur",
+        "deadlineHeld": "Échéance tenue",
+        "deadlineMissed": "Échéance manquée",
+        "independent": "Chacun pour soi",
+        "today": "Aujourd'hui",
+        "load": "Charge sur la capacité"
+      },
+      "tip": {
+        "work": "Travail du {{from}} au {{to}}",
+        "workUnknownEnd": "Travail à partir du {{from}}, fin inconnue",
+        "waiting_one": "En attente d'une place pendant {{count}} semaine",
+        "waiting_other": "En attente d'une place pendant {{count}} semaines",
+        "paused_one": "En pause pendant {{count}} semaine",
+        "paused_other": "En pause pendant {{count}} semaines",
+        "inForce": "Dates en vigueur\u00a0: du {{from}} au {{to}}",
+        "part": "{{who}}\u00a0: du {{from}} au {{to}}",
+        "deadlineHeld": "Échéance du {{date}}\u00a0: tenue",
+        "deadlineMissed_one": "Échéance du {{date}}\u00a0: manquée de {{count}} semaine",
+        "deadlineMissed_other": "Échéance du {{date}}\u00a0: manquée de {{count}} semaines",
+        "weekOf": "Semaine du {{date}}",
+        "cell": "{{period}}\u00a0: {{load}}\u00a0j de charge, {{capacity}}\u00a0j de capacité ({{percent}})"
+      },
+      "a11y": {
+        "rank": "rang {{rank}}",
+        "ends": "se termine le {{date}}",
+        "late_one": "{{count}} semaine de retard",
+        "late_other": "{{count}} semaines de retard",
+        "early_one": "{{count}} semaine d'avance",
+        "early_other": "{{count}} semaines d'avance",
+        "same": "tient sa fin en vigueur",
+        "capacity": "capacité de {{days}} jours par semaine"
+      }
     }
   },
   "reports": {
