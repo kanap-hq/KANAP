@@ -1594,7 +1594,7 @@
         "deadlineHeld": "Frist {{date}}: eingehalten",
         "deadlineMissed_one": "Frist {{date}}: um {{count}} Woche verfehlt",
         "deadlineMissed_other": "Frist {{date}}: um {{count}} Wochen verfehlt",
-        "deadlineUnscheduled": "Deadline {{date}}: does not hold, the project is not scheduled",
+        "deadlineUnscheduled": "Frist {{date}}: hält nicht, das Projekt ist nicht eingeplant",
         "weekOf": "Woche vom {{date}}",
         "cell": "{{period}}: {{load}} T Last, {{capacity}} T Kapazität ({{percent}})"
       },
@@ -1646,7 +1646,7 @@
         "deadlineHeld": "Frist {{date}}: eingehalten.",
         "deadlineMissed_one": "Frist {{date}}: um {{count}} Woche verfehlt.",
         "deadlineMissed_other": "Frist {{date}}: um {{count}} Wochen verfehlt.",
-        "deadlineUnscheduled": "Deadline of {{date}}: does not hold, the project is not scheduled.",
+        "deadlineUnscheduled": "Frist {{date}}: hält nicht, das Projekt ist nicht eingeplant.",
         "deadlineMissing": "Es fehlen noch: {{list}}.",
         "deadlineMissingItem": "{{days}} T von {{who}}",
         "deadlineServedBefore": "Davor bediente Fristen: {{names}}.",
@@ -1675,8 +1675,8 @@
         "person": {
           "title": "Person",
           "defaultAvailability": "Verfügbarkeit nie erfasst",
-          "holds_one": "Hält {{count}} Ende, das nicht hält: {{names}}.",
-          "holds_other": "Hält {{count}} Enden, die nicht halten: {{names}}.",
+          "holds_one": "{{count}} Ende hält wegen dieser Person nicht: {{names}}.",
+          "holds_other": "{{count}} Enden halten wegen dieser Person nicht: {{names}}.",
           "freeNow": "Mehr als die Hälfte der Verfügbarkeit ist ab dieser Woche frei.",
           "freeFrom": "Mehr als die Hälfte frei ab der Woche vom {{date}}.",
           "noLoad": "Kein gezählter Aufwand."

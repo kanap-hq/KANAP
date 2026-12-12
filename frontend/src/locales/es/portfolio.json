@@ -1594,7 +1594,7 @@
         "deadlineHeld": "Fecha límite {{date}}: cumplida",
         "deadlineMissed_one": "Fecha límite {{date}}: incumplida por {{count}} semana",
         "deadlineMissed_other": "Fecha límite {{date}}: incumplida por {{count}} semanas",
-        "deadlineUnscheduled": "Deadline {{date}}: does not hold, the project is not scheduled",
+        "deadlineUnscheduled": "Fecha límite {{date}}: no se cumple, el proyecto no está planificado",
         "weekOf": "Semana del {{date}}",
         "cell": "{{period}}: {{load}} d de carga, {{capacity}} d de capacidad ({{percent}})"
       },
@@ -1646,7 +1646,7 @@
         "deadlineHeld": "Fecha límite {{date}}: cumplida.",
         "deadlineMissed_one": "Fecha límite {{date}}: incumplida por {{count}} semana.",
         "deadlineMissed_other": "Fecha límite {{date}}: incumplida por {{count}} semanas.",
-        "deadlineUnscheduled": "Deadline of {{date}}: does not hold, the project is not scheduled.",
+        "deadlineUnscheduled": "Fecha límite {{date}}: no se cumple, el proyecto no está planificado.",
         "deadlineMissing": "Aún falta: {{list}}.",
         "deadlineMissingItem": "{{days}} d de {{who}}",
         "deadlineServedBefore": "Fechas límite atendidas antes: {{names}}.",
@@ -1675,8 +1675,8 @@
         "person": {
           "title": "Persona",
           "defaultAvailability": "disponibilidad nunca introducida",
-          "holds_one": "Retiene {{count}} fin que no se cumple: {{names}}.",
-          "holds_other": "Retiene {{count}} fines que no se cumplen: {{names}}.",
+          "holds_one": "{{count}} fin no se cumple a causa de esta persona: {{names}}.",
+          "holds_other": "{{count}} fines no se cumplen a causa de esta persona: {{names}}.",
           "freeNow": "Más de la mitad de su disponibilidad está libre desde esta semana.",
           "freeFrom": "Más de la mitad de su disponibilidad está libre desde la semana del {{date}}.",
           "noLoad": "Ningún esfuerzo contabilizado."

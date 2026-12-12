@@ -1594,7 +1594,7 @@
         "deadlineHeld": "Échéance du {{date}}\u00a0: tenue",
         "deadlineMissed_one": "Échéance du {{date}}\u00a0: manquée de {{count}} semaine",
         "deadlineMissed_other": "Échéance du {{date}}\u00a0: manquée de {{count}} semaines",
-        "deadlineUnscheduled": "Échéance du {{date}} : ne tient pas, le projet n'est pas planifié",
+        "deadlineUnscheduled": "Échéance du {{date}}\u00a0: ne tient pas, le projet n'est pas planifié",
         "weekOf": "Semaine du {{date}}",
         "cell": "{{period}}\u00a0: {{load}}\u00a0j de charge, {{capacity}}\u00a0j de capacité ({{percent}})"
       },
@@ -1646,7 +1646,7 @@
         "deadlineHeld": "Échéance du {{date}}\u00a0: tenue.",
         "deadlineMissed_one": "Échéance du {{date}}\u00a0: manquée de {{count}} semaine.",
         "deadlineMissed_other": "Échéance du {{date}}\u00a0: manquée de {{count}} semaines.",
-        "deadlineUnscheduled": "Échéance du {{date}} : ne tient pas, le projet n'est pas planifié.",
+        "deadlineUnscheduled": "Échéance du {{date}}\u00a0: ne tient pas, le projet n'est pas planifié.",
         "deadlineMissing": "Il manque encore {{list}}.",
         "deadlineMissingItem": "{{days}}\u00a0j de {{who}}",
         "deadlineServedBefore": "Échéances servies avant elle\u00a0: {{names}}.",
@@ -1675,8 +1675,8 @@
         "person": {
           "title": "Personne",
           "defaultAvailability": "disponibilité jamais saisie",
-          "holds_one": "{{count}} fin qui ne tient pas est tenue par cette personne\u00a0: {{names}}.",
-          "holds_other": "{{count}} fins qui ne tiennent pas sont tenues par cette personne\u00a0: {{names}}.",
+          "holds_one": "{{count}} fin ne tient pas à cause de cette personne\u00a0: {{names}}.",
+          "holds_other": "{{count}} fins ne tiennent pas à cause de cette personne\u00a0: {{names}}.",
           "freeNow": "Plus de la moitié de sa disponibilité est libre dès cette semaine.",
           "freeFrom": "Plus de la moitié de sa disponibilité est libre dès la semaine du {{date}}.",
           "noLoad": "Aucune charge comptée."
