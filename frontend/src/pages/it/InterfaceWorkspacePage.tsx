@@ -783,6 +783,8 @@ export default function InterfaceWorkspacePage() {
       classificationIncomplete={!!current.classification_incomplete}
       sourceName={current.source_application_name}
       targetName={current.target_application_name}
+      sourceApplicationId={current.source_application_id}
+      targetApplicationId={current.target_application_id}
       routeType={current.integration_route_type || 'direct'}
       dataClass={current.data_class || ''}
       containsPii={!!current.contains_pii}

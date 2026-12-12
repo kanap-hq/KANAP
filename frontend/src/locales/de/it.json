@@ -3021,7 +3021,8 @@
         "flow": "Fluss",
         "route": "Route",
         "data": "Daten",
-        "applicationsMissing": "Anwendungen fehlen"
+        "applicationsMissing": "Anwendungen fehlen",
+        "openApplication": "Anwendung öffnen"
       },
       "relations": {
         "upstream": "Vorgelagerte Schnittstellen",

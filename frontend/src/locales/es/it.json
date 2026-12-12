@@ -3021,7 +3021,8 @@
         "flow": "Flujo",
         "route": "Ruta",
         "data": "Datos",
-        "applicationsMissing": "Faltan las aplicaciones"
+        "applicationsMissing": "Faltan las aplicaciones",
+        "openApplication": "Abrir la aplicación"
       },
       "relations": {
         "upstream": "Interfaces anteriores",
