@@ -188,8 +188,9 @@ async function completeThread(
     if (next === null) {
       deletedDeployments.add(id);
     } else {
-      const kept = new Set(next);
-      deployment.companies = deployment.companies.filter((company) => kept.has(company.id));
+      // The set it is given, whole: a company may join as another leaves (Armor SA becoming Breizh).
+      deployment.companies = next.map((companyId) => deployment.companies.find((company) => company.id === companyId)
+        ?? { id: companyId, name: after.companyNames.get(companyId) ?? companyId });
     }
   }
   const deletedInterfaces = new Set<string>();
